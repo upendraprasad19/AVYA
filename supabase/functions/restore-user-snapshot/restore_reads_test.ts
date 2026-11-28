@@ -34,6 +34,7 @@ import {
   parseReadConcurrency,
   parseRestoreFlags,
   READS,
+  readFlagsBody,
   runLimited,
   timingLogLine,
   WEEK_ROW_READS,
@@ -450,4 +451,26 @@ Deno.test("parseRestoreFlags: only a boolean week_rows === true in a small JSON 
   ];
   for (const raw of on) assertEquals(parseRestoreFlags(raw), { weekRows: true }, raw);
   for (const raw of off) assertEquals(parseRestoreFlags(raw), { weekRows: false }, String(raw).slice(0, 40));
+});
+
+Deno.test("readFlagsBody (build review P2-4): a declared length over the cap is never read; no header reads; errors are empty", async () => {
+  const flag = JSON.stringify({ week_rows: true });
+  const post = (body: BodyInit | null, headers: Record<string, string> = {}) =>
+    new Request("http://x/", { method: "POST", body, headers });
+  assertEquals(await readFlagsBody(post(flag, { "content-length": String(flag.length) })), flag);
+  // Over the cap by its header: not read (the stream stays unread).
+  const big = post(flag, { "content-length": String(MAX_FLAGS_BODY_CHARS + 1) });
+  assertEquals(await readFlagsBody(big), "");
+  assertEquals(big.bodyUsed, false, "an over-cap body must not be read");
+  for (const bad of ["abc", "-1e9x", "Infinity"]) {
+    const r = post(flag, { "content-length": bad });
+    assertEquals(await readFlagsBody(r), "", bad);
+  }
+  assertEquals(await readFlagsBody(post(null)), "");
+  // No length header (a stream): read, then parseRestoreFlags applies the cap itself.
+  const stream = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(flag)); c.close(); } });
+  assertEquals(parseRestoreFlags(await readFlagsBody(post(stream))), { weekRows: true });
+  // A body that errors while read is "no flags", never a throw.
+  const broken = new ReadableStream({ start(c) { c.error(new Error("reset")); } });
+  assertEquals(await readFlagsBody(post(broken)), "");
 });

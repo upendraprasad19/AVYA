@@ -44,8 +44,10 @@ export interface LoaderDeps {
   planRead: "primary" | "fallback";
   /**
    * OI-530 Landing B (env `PARTIAL_DAY_WEEK_ROWS`, exactly `"true"`): read today's row from the user's
-   * `user_schedule_weeks` row for this IST week first; only the users with NO week row this week fall back to the
-   * `user_progress` plan read above. Absent / false = today's reads, byte-identical.
+   * `user_schedule_weeks` row for this IST week first; a user whose week row has no row for today, or who has no
+   * week row this week, falls back to the `user_progress` plan read above (while the bundle is still pushed it is
+   * never older than the week row; after Landing C clears it, the fallback finds nothing). Absent / false = today's
+   * reads, byte-identical.
    */
   weekRowRead?: boolean;
 }
@@ -115,16 +117,16 @@ export async function loadPartialDays(
         ids,
         { orderBy: "user_id", label: "partial-day week" },
       );
-      const withWeekRow = new Set<string>();
       for (const r of weekRows) {
         const uid = r.user_id;
-        if (typeof uid !== "string" || withWeekRow.has(uid)) continue;
-        withWeekRow.add(uid);
-        // A week row without today's key means "no row today" (as an absent bundle key does): no fallback.
+        if (typeof uid !== "string" || todayRowByUser.has(uid)) continue;
         if (r.today_row !== undefined && r.today_row !== null) todayRowByUser.set(uid, r.today_row);
       }
-      bundleIds = ids.filter((id) => !withWeekRow.has(id));
-      console.log(`[partial-day] week-rows users=${withWeekRow.size} fallback=${bundleIds.length}`);
+      // Build review P2-3: a week row WITHOUT today's key falls back too. A week upsert can fail while the bundle push
+      // succeeded (the bundle goes first), so that row may be older than the bundle; the bundle answers the same
+      // "no row today" when today really has no row.
+      bundleIds = ids.filter((id) => !todayRowByUser.has(id));
+      console.log(`[partial-day] week-rows users=${todayRowByUser.size} fallback=${bundleIds.length}`);
     }
 
     // The select strings are TEMPLATE LITERALS (dynamic date key) on purpose:

@@ -162,6 +162,25 @@ export const WEEK_ROW_READS: ReadonlySet<string> = new Set(["user_schedule_weeks
 export const MAX_FLAGS_BODY_CHARS = 1024;
 
 /**
+ * The raw body for [parseRestoreFlags], never throwing. Build review P2-4: a body whose declared Content-Length is
+ * over MAX_FLAGS_BODY_CHARS is not read at all ("no flags"); a body with no length header is read (the gateway
+ * bounds it) and an over-long one is then refused by parseRestoreFlags. A read error is "no flags".
+ */
+export async function readFlagsBody(req: Request): Promise<string> {
+  const declared = req.headers.get("content-length");
+  if (declared !== null) {
+    const n = Number(declared.trim());
+    if (!Number.isFinite(n) || n > MAX_FLAGS_BODY_CHARS) return "";
+    if (n === 0) return "";
+  }
+  try {
+    return await req.text();
+  } catch {
+    return "";
+  }
+}
+
+/**
  * The request flags, from the raw body. PURE and tolerant: an empty, non-JSON, non-object or over-long body means
  * "no flags" (today's client sends no body at all). Only a boolean `week_rows === true` turns the flag on; every
  * other key or value is ignored.

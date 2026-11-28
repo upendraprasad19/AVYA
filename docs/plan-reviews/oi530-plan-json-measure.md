@@ -18,7 +18,13 @@ bpass_review: docs/reviews/oi530-landing-b-bpass.md
   flip with full x2 review, old path removed, cleanup) is separate.
 - **Blast radius:** `platform` (`scripts/blast_radius_from_diff.dart` over `origin/main..HEAD` paths).
 - **Plan rounds:** 8 context-blind rounds on the plan (converged at round 8; dispositions in the plan, section 6).
-- **Build round (§4.12.4 ship-dark):** PENDING, on the CI-green head.
+- **Build round (§4.12.4 ship-dark):** one context-blind Sonnet reviewer on the CI-green head `ca00b10f`
+  (diff `25382f4f..ca00b10f`, lenses L1, L2, L9, L10, L11, L14, L15, L17): **converged**, no P0/P1, five P2.
+  Dispositions in `docs/audit/oi530-landing-b-build-review.closure.yaml`: P2-3 (loader falls back when the week
+  row has no row for today) and P2-4 (an over-cap body is never read) fixed with mutated tests; P2-2 verified
+  clean on live data (0 of 1034 keys); P2-5 by design, precondition written on the switch; P2-1 (plan row
+  blocked by one failing week, masked by the dual write) written into the plan as required before Landing C
+  step 3.
 - **B-pass:** PENDING.
 
 ## Ground truth verified (this session)

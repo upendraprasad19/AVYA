@@ -188,6 +188,8 @@ pending:
   - flag: enable_sched_week_restore
     branch: oi530-plan-json-measure
     build_commit: 7d13062d  # restore + launch pull; the single-call week_rows request is in the Edge Function commit
+    # PRECONDITION (plan 5.4, build review P2-5): ON with no user_workout_plan row restores NO schedule (no bundle
+    # fallback by design), so this flips only after the Landing C backfill and its key-set check.
     build_date: 2026-11-28
     flip_reviewed: false
     flip_commit: null
@@ -195,7 +197,7 @@ pending:
   # Edge Function env (partial_day_loader.ts), exactly "true" turns it on; unset = today's plan_json read.
   - flag: PARTIAL_DAY_WEEK_ROWS
     branch: oi530-plan-json-measure
-    build_commit: null  # stamped with the Landing B Edge Function commit
+    build_commit: 298fff3e  # the Landing B Edge Function commit
     build_date: 2026-11-28
     flip_reviewed: false
     flip_commit: null

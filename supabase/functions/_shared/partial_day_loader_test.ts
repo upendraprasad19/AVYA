@@ -447,18 +447,18 @@ Deno.test("week rows OFF (env absent): no week-table request, the bundle read an
   assertEquals(logs, ["[partial-day] users=1 counted=1 null=0"]);
 });
 
-Deno.test("week rows ON: the week row wins; only users with NO week row this week fall back to the bundle read", async () => {
+Deno.test("week rows ON: the week row wins; users with no row for today in this week's row (or no week row) fall back to the bundle read", async () => {
   const { sb, queries } = recordingFake({
     user_schedule_weeks: [
       { user_id: "u1", week_start: "2026-11-09", today_row: plan({ workout_name: "From week" }) },
-      // u2 has this week's row but nothing today: "no row today", never a fallback.
+      // u2 has this week's row but nothing today (a week upsert that failed after the bundle push): fallback.
       { user_id: "u2", week_start: "2026-11-09", today_row: null },
       // u3's row is for ANOTHER week: it must not count as this week's row.
       { user_id: "u3", week_start: "2026-11-02", today_row: plan({ workout_name: "Old week" }) },
     ],
     user_progress: [
       { id: 1, user_id: "u1", today_row: plan({ workout_name: "From bundle" }) },
-      { id: 2, user_id: "u2", today_row: plan({ workout_name: "From bundle" }) },
+      { id: 2, user_id: "u2", today_row: plan({ workout_name: "Bundle u2" }) },
       { id: 3, user_id: "u3", today_row: plan({ workout_name: "Bundle u3" }) },
     ],
     workout_log_exercises: [
@@ -470,16 +470,16 @@ Deno.test("week rows ON: the week row wins; only users with NO week row this wee
   const { out, logs } = await withEnv("PARTIAL_DAY_WEEK_ROWS", "true", () =>
     captureConsole(() => loadPartialDays(sb, ["u1", "u2", "u3"], TODAY)));
   assertEquals(out.get("u1")?.workoutName, "From week");
-  assertEquals(out.has("u2"), false, "a week row without today's key is not a fallback");
+  assertEquals(out.get("u2")?.workoutName, "Bundle u2", "a week row without today's key falls back (build review P2-3)");
   assertEquals(out.get("u3")?.workoutName, "Bundle u3");
   const weekQ = queries.find((q) => q.table === "user_schedule_weeks")!;
   assertEquals(weekQ.select, `user_id, week_start, today_row:days->schedule_${TODAY}`);
   assertEquals(weekQ.filters.find((f) => f[0] === "eq"), ["eq", "week_start", "2026-11-09"]);
   assertEquals(weekQ.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u1", "u2", "u3"]]);
   for (const q of queries.filter((q) => q.table === "user_progress")) {
-    assertEquals(q.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u3"]], "fallback for u3 only");
+    assertEquals(q.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u2", "u3"]], "fallback for u2 and u3 only");
   }
-  assertEquals(logs[0], "[partial-day] week-rows users=2 fallback=1");
+  assertEquals(logs[0], "[partial-day] week-rows users=1 fallback=2");
 });
 
 Deno.test("week rows ON: every user has a week row -> no bundle request at all", async () => {

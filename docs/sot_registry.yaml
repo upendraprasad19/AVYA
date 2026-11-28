@@ -3878,7 +3878,7 @@ concepts:
           The ONLY place the paged reads are built. The user scope, the explicit order
           directions, the 51-page per-table ceiling and the shared budget live here.
       - file: supabase/functions/restore-user-snapshot/index.ts
-        line_range: 97-177
+        line_range: 97-171
         method: serve handler
         notes: |
           Creates ONE budget per request (inside the handler) and hands it to
@@ -17457,7 +17457,7 @@ concepts:
         fields_read: [week_start, days, updated_at]
       - file: supabase/functions/_shared/partial_day_loader.ts
         line_range: 1-9999
-        method: "loadPartialDays (env PARTIAL_DAY_WEEK_ROWS: days->schedule_<todayIST> of this IST week's row; per-user fallback to plan_json)"
+        method: "loadPartialDays (env PARTIAL_DAY_WEEK_ROWS: days->schedule_<todayIST> of this IST week's row; per-user fallback to plan_json when that row has no row for today or is absent)"
         semantic: latest
         fields_read: [user_id, week_start, days]
     regression_test: test/sync/sched_week_restore_test.dart
@@ -18683,9 +18683,9 @@ concepts:
         method: countPartialDay
         notes: The pure count (matched / planned, swapped_from tolerant, stale-plan guard); partialDayWorkoutName at 113-122, partialDayKillSwitchOn at 125-127.
       - file: supabase/functions/_shared/partial_day_loader.ts
-        line_range: 86-223
+        line_range: 88-225
         method: loadPartialDays
-        notes: Kill switch at 97; OI-530 week-row read (env PARTIAL_DAY_WEEK_ROWS) 108-128, the users with no week row fall back to the plan read 134-151; wle read 153-163; never throws (read-level catch at 219).
+        notes: Kill switch at 99; OI-530 week-row read (env PARTIAL_DAY_WEEK_ROWS) 110-130, the users with no row for today in this week's row (or no week row) fall back to the plan read 136-153; wle read 155-165; never throws (read-level catch at 221).
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts

@@ -281,6 +281,12 @@ full ×2 at the flip. Each switch logged in `docs/ship_dark_pending_review.yaml`
    query compares KEY SETS: every valid bundle key is in its week row's `days` (this covers the 23 days with no
    `scheduled_workouts` row, round 1 #3); 0 missing.
 2. Flip the switches ON in code (defaults), EF env on, device check on the phone and the web app.
+   **Required before step 3 (Landing B build review P2-1, 2026-11-29):** today the plan row (plan, window,
+   manifest) is pushed only when every changed week of the pass confirmed, so ONE week whose upsert keeps failing
+   blocks plan and window edits from reaching the cloud. The bundle dual write masks that until step 3 deletes it.
+   Landing C's plan decides, under its own x2 review, how the plan row moves when a week keeps failing (for example
+   the plan and window pushed with the last manifest the cloud holds), with a test where one week fails for N
+   passes while the window moves.
 3. Same batch as the flip (§4.6 step 4): delete the old bundle paths (`_syncWorkoutPlan`'s bundle write, the L2
    bundle skip, `workout_plan` in the EF, the bundle fallback in `partial_day_loader`), keep the strippers until
    the column is gone.

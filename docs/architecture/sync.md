@@ -705,7 +705,8 @@ anon revoked, a no-op-suppressing touch trigger that stamps `updated_at`.
   `sched_week_pull_wm`, `plan_row_pull_wm`; `SyncSkipIndex.clearAll` deletes all four, so a `sync_epoch` bump or the
   sim reset re-pulls every week.
 - **Server readers:** `partial_day_loader.ts` reads today's row from this IST week's row with env
-  `PARTIAL_DAY_WEEK_ROWS` exactly `true`; users with no week row fall back to the bundle read, per user. The boot heal
+  `PARTIAL_DAY_WEEK_ROWS` exactly `true`; a user whose week row has no row for today (or who has none) falls back to
+  the bundle read, per user. The boot heal
   (`PlanIntegrityReconciler.reconcile`) reads `SyncService.scheduleWeeksBundle` under the restore switch.
 - **Landing C** (founder go per live step): backfill the week rows from the bundles, flip the switches with the full
   ×2 review, delete the bundle paths in the same batch, then clear `plan_json`.
