@@ -42,6 +42,11 @@ ALTER TABLE public.user_schedule_weeks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_workout_plan ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.user_schedule_weeks FROM anon;
 REVOKE ALL ON TABLE public.user_workout_plan FROM anon;
+-- authenticated keeps exactly SELECT / INSERT / UPDATE (and DELETE, which RLS denies: no delete policy). TRUNCATE is not
+-- subject to RLS, and REFERENCES / TRIGGER have no use for an API client; PostgREST cannot issue any of them, so this is
+-- hardening, not a reachable hole (migration review P2-3).
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLE public.user_schedule_weeks FROM authenticated;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLE public.user_workout_plan FROM authenticated;
 
 DROP POLICY IF EXISTS user_schedule_weeks_select_own ON public.user_schedule_weeks;
 CREATE POLICY user_schedule_weeks_select_own ON public.user_schedule_weeks
@@ -109,7 +114,8 @@ CREATE TRIGGER trg_user_workout_plan_touch
   BEFORE UPDATE ON public.user_workout_plan
   FOR EACH ROW EXECUTE FUNCTION private.user_workout_plan_touch();
 
--- 5. Self-check: RLS on, no anon privilege, no delete policy, both triggers present. Aborts the migration otherwise.
+-- 5. Self-check: RLS on, no anon privilege, no TRUNCATE/REFERENCES/TRIGGER for authenticated, no delete policy, both
+--    triggers present and enabled. Aborts the migration otherwise.
 DO $check$
 DECLARE
   t text;
@@ -127,9 +133,14 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND cmd IN ('DELETE', 'ALL')) THEN
       RAISE EXCEPTION 'oi530: % has a delete-capable policy', t;
     END IF;
+    IF has_table_privilege('authenticated', 'public.' || t, 'TRUNCATE')
+       OR has_table_privilege('authenticated', 'public.' || t, 'REFERENCES')
+       OR has_table_privilege('authenticated', 'public.' || t, 'TRIGGER') THEN
+      RAISE EXCEPTION 'oi530: authenticated holds TRUNCATE, REFERENCES or TRIGGER on %', t;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = ('public.' || t)::regclass AND tgname = 'trg_' || t || '_touch'
-                   AND NOT tgisinternal) THEN
-      RAISE EXCEPTION 'oi530: touch trigger missing on %', t;
+                   AND NOT tgisinternal AND tgenabled <> 'D') THEN
+      RAISE EXCEPTION 'oi530: touch trigger missing or disabled on %', t;
     END IF;
   END LOOP;
 END

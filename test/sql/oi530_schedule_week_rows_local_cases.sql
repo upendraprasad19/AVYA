@@ -120,6 +120,15 @@ BEGIN
     WHEN raise_exception THEN RAISE;
     WHEN OTHERS THEN RAISE EXCEPTION 'R4b FAIL: expected 42501, got % (%)', SQLSTATE, SQLERRM;
   END;
+  -- R4c the same unfiltered re-own on the weeks table (migration review P2-1: R4 alone is masked by the SELECT policy).
+  BEGIN
+    UPDATE public.user_schedule_weeks SET user_id = '00000000-0000-4000-8000-00000000000c';
+    RAISE EXCEPTION 'R4c FAIL: A re-owned its week rows with no filter';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+    WHEN raise_exception THEN RAISE;
+    WHEN OTHERS THEN RAISE EXCEPTION 'R4c FAIL: expected 42501, got % (%)', SQLSTATE, SQLERRM;
+  END;
   -- R5 no delete policy: A deletes nothing, not even its own row.
   DELETE FROM public.user_schedule_weeks WHERE user_id = '00000000-0000-4000-8000-00000000000a';
   GET DIAGNOSTICS n = ROW_COUNT;
