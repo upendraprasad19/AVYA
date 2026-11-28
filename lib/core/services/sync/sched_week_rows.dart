@@ -27,6 +27,48 @@ class SchedWeekRows {
   /// The one row key of [SyncSkipDomain.planRow].
   static const String planRowKey = 'row';
 
+  /// `workoutBox` keys: the launch-pull watermarks, the raw `updated_at` string of the newest row merged by a
+  /// complete pull (plan 5.5). Written only after every page merged and the owner is unchanged.
+  static const String weeksWatermarkKey = 'sched_week_pull_wm';
+  static const String planWatermarkKey = 'plan_row_pull_wm';
+
+  /// Every `workoutBox` key of the week path besides the two skip indexes. Cleared with them by
+  /// [SyncSkipIndex.clearAll] (the `sync_epoch` lever and the simulation reset), so a reset re-pulls in full.
+  static const List<String> resetKeys = [keysIndexKey, manifestKey, weeksWatermarkKey, planWatermarkKey];
+
+  /// The overlap the launch pull re-reads below a stored watermark (plan 5.5): a row committed after a reader stored
+  /// its watermark can carry an earlier `updated_at` (statement start), bounded by the 8 s statement timeout.
+  static const Duration watermarkOverlap = Duration(minutes: 2);
+
+  /// The lower bound sent for a stored watermark: watermark minus [watermarkOverlap], as a UTC `...Z` string (a
+  /// `+05:30` offset would reach PostgREST unencoded). Null when [raw] does not parse.
+  static String? lowerBound(String? raw) {
+    if (raw == null) return null;
+    final t = DateTime.tryParse(raw);
+    if (t == null) return null;
+    return t.toUtc().subtract(watermarkOverlap).toIso8601String();
+  }
+
+  /// The later of two raw timestamps by instant (`DateTime.parse(raw).toUtc()`); an unparsable value loses.
+  static String? laterRaw(String? a, String? b) {
+    final ta = a == null ? null : DateTime.tryParse(a);
+    final tb = b == null ? null : DateTime.tryParse(b);
+    if (ta == null) return tb == null ? null : b;
+    if (tb == null) return a;
+    return tb.toUtc().isAfter(ta.toUtc()) ? b : a;
+  }
+
+  /// A manifest received from the cloud: only `YYYY-MM-DD` strings that round-trip, sorted, distinct. Null when
+  /// [raw] is not a list.
+  static List<String>? parseManifest(Object? raw) {
+    if (raw is! List) return null;
+    final out = <String>{};
+    for (final v in raw) {
+      if (v is String && dateOfKey('$_prefix$v') == v) out.add(v);
+    }
+    return out.toList()..sort();
+  }
+
   static final RegExp _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
   static const String _prefix = 'schedule_';
 

@@ -1633,6 +1633,50 @@ extension SyncServiceWorkout on SyncService {
         manifest: SchedWeekRows.readManifest(workoutBox));
   }
 
+  /// Seeds `current_plan` when missing (never clobbering a local one) and
+  /// re-anchors plan_start / plan_end from a cloud copy (PlanWindowReanchor:
+  /// monotonic, phase-gated). Shared verbatim by the bundle restore
+  /// ([_restoreWorkoutPlan]) and the week-row restore (OI-530 Landing B,
+  /// plan 5.4: "today's current_plan seed / PlanWindowReanchor code runs on
+  /// it").
+  Future<void> _applyCloudPlanAndWindow(
+      Object? plan, Object? planStart, Object? planEnd) async {
+    // Seed the plan object when missing, but don't clobber a (possibly
+    // fresher) local one.
+    if (plan != null && _hive.workoutBox.get('current_plan') == null) {
+      await _hive.workoutBox.put('current_plan',
+          plan is Map ? Map<String, dynamic>.from(plan) : plan);
+    }
+    // plan_start / plan_end are the synced source of truth for the current
+    // phase window. Re-anchor them MONOTONICALLY + phase-gated (free-tier-hold
+    // durability #1, PlanWindowReanchor): a hold extends plan_end locally, and
+    // this stale-cloud snapshot must NOT collapse it — same phase keeps the
+    // later plan_end; a fresh install / phase advance takes cloud verbatim
+    // (preserving the a7d3f1 stale-plan_start heal).
+    final reanchor = PlanWindowReanchor.resolve(
+      localStart: MigratedKey.read<String>('plan_start_date'),
+      localEnd: MigratedKey.read<String>('plan_end_date'),
+      cloudStart: planStart is String ? planStart : null,
+      cloudEnd: planEnd is String ? planEnd : null,
+      // Read AFTER the `current_plan` seed above: a null local blob was just
+      // seeded from the cloud, so the phases are equal and cloud wins.
+      localPlanPhase: PlanWindowReanchor.blobPhase(_hive.workoutBox.get('current_plan')),
+      cloudPlanPhase: PlanWindowReanchor.blobPhase(plan),
+      keepNewerLocalPhase: SyncFlags.planWindowNewerLocalGuardEnabled,
+      localWindowPinned: planWindowPinnedByAdvance,
+    );
+    final reStart = reanchor.planStart;
+    final reEnd = reanchor.planEnd;
+    // Re-checked before EACH write: an advance can start between the decision
+    // and the first awaited write (B-pass round 2, finding 7).
+    if (reStart != null && !planWindowPinnedByAdvance) {
+      await MigratedKey.write('plan_start_date', reStart);
+    }
+    if (reEnd != null && !planWindowPinnedByAdvance) {
+      await MigratedKey.write('plan_end_date', reEnd);
+    }
+  }
+
   /// Restores the workout plan from Supabase `plan_json` on a new device.
   ///
   /// Restore-skip bug (closes-diagnose: 2026-06-06-restore-plan-json-skip):
@@ -1653,6 +1697,14 @@ extension SyncServiceWorkout on SyncService {
       {Object? preFetched = _kNoInject,
       Set<String>? preFetchedDeletedTemplateIds}) async {
     try {
+      // OI-530 Landing B (plan 5.4): a FULL restore from week rows with
+      // enable_sched_week_restore; no fallback to the bundle when ON.
+      if (SyncFlags.schedWeekRestoreEnabled) {
+        await _restoreScheduleWeeks(userId,
+            full: true,
+            preFetchedDeletedTemplateIds: preFetchedDeletedTemplateIds);
+        return;
+      }
       final rows = identical(preFetched, _kNoInject)
           ? await _supabase.client
               .from('user_progress')
@@ -1671,40 +1723,7 @@ extension SyncServiceWorkout on SyncService {
       final planEnd = bundle['plan_end_date'];
       final schedules = bundle['schedules'];
 
-      // Seed the plan object when missing, but don't clobber a (possibly
-      // fresher) local one.
-      if (plan != null && _hive.workoutBox.get('current_plan') == null) {
-        await _hive.workoutBox.put('current_plan',
-            plan is Map ? Map<String, dynamic>.from(plan) : plan);
-      }
-      // plan_start / plan_end are the synced source of truth for the current
-      // phase window. Re-anchor them MONOTONICALLY + phase-gated (free-tier-hold
-      // durability #1, PlanWindowReanchor): a hold extends plan_end locally, and
-      // this stale-cloud snapshot must NOT collapse it — same phase keeps the
-      // later plan_end; a fresh install / phase advance takes cloud verbatim
-      // (preserving the a7d3f1 stale-plan_start heal).
-      final reanchor = PlanWindowReanchor.resolve(
-        localStart: MigratedKey.read<String>('plan_start_date'),
-        localEnd: MigratedKey.read<String>('plan_end_date'),
-        cloudStart: planStart is String ? planStart : null,
-        cloudEnd: planEnd is String ? planEnd : null,
-        // Read AFTER the `current_plan` seed above: a null local blob was just
-        // seeded from the cloud, so the phases are equal and cloud wins.
-        localPlanPhase: PlanWindowReanchor.blobPhase(_hive.workoutBox.get('current_plan')),
-        cloudPlanPhase: PlanWindowReanchor.blobPhase(plan),
-        keepNewerLocalPhase: SyncFlags.planWindowNewerLocalGuardEnabled,
-        localWindowPinned: planWindowPinnedByAdvance,
-      );
-      final reStart = reanchor.planStart;
-      final reEnd = reanchor.planEnd;
-      // Re-checked before EACH write: an advance can start between the decision
-      // and the first awaited write (B-pass round 2, finding 7).
-      if (reStart != null && !planWindowPinnedByAdvance) {
-        await MigratedKey.write('plan_start_date', reStart);
-      }
-      if (reEnd != null && !planWindowPinnedByAdvance) {
-        await MigratedKey.write('plan_end_date', reEnd);
-      }
+      await _applyCloudPlanAndWindow(plan, planStart, planEnd);
       // Day-swapper + sync-load Task 22 (spec sec 5.7 L2): skip the WHOLE
       // merge when this device already knows the cloud holds exactly this
       // bundle -- either because THIS device just confirmed a push of it

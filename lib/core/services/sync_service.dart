@@ -87,6 +87,7 @@ part 'sync/sync_profile.dart';
 part 'sync/sync_restore_completeness.dart';
 part 'sync/sync_restore_failure_collector.dart';
 part 'sync/sync_resilience.dart';
+part 'sync/sync_sched_weeks.dart';
 part 'sync/sync_workout.dart';
 
 /// Result of a [SyncService.restoreFromCloudForUser] call.
@@ -1780,7 +1781,7 @@ class SyncService {
             // stale. _restoreWorkoutPlan is idempotent — it applies the
             // cloud plan_json via the completed-day-preserving
             // PlanIntegrityReconciler merge (diagnose a7d3f1).
-            _safeRestoreOp('workout_plan', _restoreWorkoutPlan(userId)),
+            _safeRestoreOp('workout_plan', _launchPlanRestore(userId)),
           ],
           eagerError: false,
         );
@@ -1802,8 +1803,9 @@ class SyncService {
           _safeRestoreOp('workout_templates', _restoreWorkoutTemplates(userId)),
           _safeRestoreOp('user_preferences', _restoreUserPreferences(userId)),
           // F38 (2026-06-07) — see rationale above; unchanged.
+          // OI-530 Landing B: the week-row pull with enable_sched_week_restore.
           _safeRestoreOp('workout_plan',
-              _restoreWorkoutPlan(userId, preFetched: progressRows)),
+              _launchPlanRestore(userId, preFetched: progressRows)),
         ],
         eagerError: false,
       );

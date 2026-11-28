@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:uuid/uuid.dart';
 
@@ -482,6 +483,19 @@ class SyncSkipIndex {
         unawaited(ErrorTelemetry.recordNonFatal(e, st,
             reason: 'sync_skip_clear_all', extra: {'domain': d.name}));
       }
+    }
+    // OI-530 Landing B: the week path's companion keys (keys index, manifest, launch-pull watermarks) go with
+    // the indexes, so a reset re-pulls every week in full (plan 5.5).
+    try {
+      final wb = boxFor(SyncSkipBox.workout);
+      for (final k in SchedWeekRows.resetKeys) {
+        if (wb.containsKey(k)) await wb.delete(k);
+      }
+    } catch (e, st) {
+      failed++;
+      debugPrint('[SyncSkipIndex] clearAll sched_week keys: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_skip_clear_all', extra: {'domain': 'sched_week_keys'}));
     }
     return ClearAllResult(cleared: cleared, failed: failed);
   }

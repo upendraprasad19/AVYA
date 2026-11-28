@@ -525,19 +525,32 @@ class PlanIntegrityReconciler {
         return PlanReconcileOutcome.skipped('no_user');
       }
 
-      final rows = await SupabaseService.instance.client
-          .from('user_progress')
-          .select('plan_json')
-          .eq('user_id', userId)
-          .limit(1);
-      if (rows.isEmpty) {
-        return PlanReconcileOutcome.skipped('no_cloud_row');
+      // OI-530 Landing B (plan 5.4, "same source switch"): with
+      // enable_sched_week_restore the snapshot is the plan row plus every week
+      // its manifest lists, in the same bundle shape; the rest is unchanged.
+      final Map<String, dynamic> bundle;
+      if (SyncFlags.schedWeekRestoreEnabled) {
+        final fromWeeks =
+            await SyncService.instance.scheduleWeeksBundle(userId);
+        if (fromWeeks == null) {
+          return PlanReconcileOutcome.skipped('no_cloud_row');
+        }
+        bundle = fromWeeks;
+      } else {
+        final rows = await SupabaseService.instance.client
+            .from('user_progress')
+            .select('plan_json')
+            .eq('user_id', userId)
+            .limit(1);
+        if (rows.isEmpty) {
+          return PlanReconcileOutcome.skipped('no_cloud_row');
+        }
+        final planJson = rows.first['plan_json'];
+        if (planJson is! Map) {
+          return PlanReconcileOutcome.skipped('no_plan_json');
+        }
+        bundle = Map<String, dynamic>.from(planJson);
       }
-      final planJson = rows.first['plan_json'];
-      if (planJson is! Map) {
-        return PlanReconcileOutcome.skipped('no_plan_json');
-      }
-      final bundle = Map<String, dynamic>.from(planJson);
 
       // Re-anchor plan_start / plan_end from the snapshot, MONOTONICALLY +
       // phase-gated (free-tier-hold durability #1, PlanWindowReanchor): same
