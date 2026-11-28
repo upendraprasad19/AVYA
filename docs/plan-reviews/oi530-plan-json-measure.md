@@ -1,15 +1,65 @@
 ---
 branch: oi530-plan-json-measure
-plan: docs/plans/oi530-landing-a-one-plan-read.md
+plan: docs/plans/oi530-per-day-schedule-sync.md
 blast_radius: platform
-review_rounds: 3
+review_rounds: 8
 ground_truth_verified: true
 verdict: converged
 bpass: accepted
-bpass_review: docs/reviews/oi530-landing-a-bpass.md
+bpass_review: docs/reviews/oi530-landing-b-bpass.md
 ---
 
-# Plan Review — OI-530 Landing A (a restore reads the plan bundle once)
+# Plan Review — OI-530 Landing B (schedule sync by week row, built dark)
+
+- **Scope of this merge:** Landing B of `docs/plans/oi530-per-day-schedule-sync.md` (5.1-5.6): migration 192
+  (applied live on the founder's go, 2026-11-28 23:27 IST), the week push, the restore + launch pull, the Edge
+  Function half. Every switch default OFF: `enable_sched_week_push`, `enable_sched_week_restore` (client),
+  request flag `week_rows` (sent only with the restore switch), env `PARTIAL_DAY_WEEK_ROWS`. Landing C (backfill,
+  flip with full x2 review, old path removed, cleanup) is separate.
+- **Blast radius:** `platform` (`scripts/blast_radius_from_diff.dart` over `origin/main..HEAD` paths).
+- **Plan rounds:** 8 context-blind rounds on the plan (converged at round 8; dispositions in the plan, section 6).
+- **Build round (§4.12.4 ship-dark):** one context-blind Sonnet reviewer on the CI-green head `ca00b10f`
+  (diff `25382f4f..ca00b10f`, lenses L1, L2, L9, L10, L11, L14, L15, L17): **converged**, no P0/P1, five P2.
+  Dispositions in `docs/audit/oi530-landing-b-build-review.closure.yaml`: P2-3 (loader falls back when the week
+  row has no row for today) and P2-4 (an over-cap body is never read) fixed with mutated tests; P2-2 verified
+  clean on live data (0 of 1034 keys); P2-5 by design, precondition written on the switch; P2-1 (plan row
+  blocked by one failing week, masked by the dual write) written into the plan as required before Landing C
+  step 3.
+- **B-pass:** **accepted** (`docs/reviews/oi530-landing-b-bpass.md`, one fresh context-blind Sonnet seat on
+  `97a25f1a`): no P0/P1, three P2. #2 (a failed week read turned the loader off for everyone) and #3 (the launch
+  plan-row watermark advanced while a phase advance pinned the window) fixed with mutated tests; #1 (a stale
+  week row that has today's key) by design: `PARTIAL_DAY_WEEK_ROWS` turns on only with Landing C step 3, the
+  precondition is written on its ship-dark entry and the loader's over-claiming comment is reworded.
+
+## Ground truth verified (this session)
+- Live after the apply: both tables exist, RLS on, own-row policies only (no delete), anon has no privilege,
+  authenticated has no TRUNCATE/REFERENCES/TRIGGER, both touch triggers enabled, both tables empty (SELECT only).
+- Writers/readers by file: push `sync/sync_workout.dart` `_pushScheduleWeeks` (from `_syncWorkoutPlan` only);
+  restore `sync/sync_sched_weeks.dart` `_restoreScheduleWeeks`; boot heal `plan_integrity_reconciler.dart`
+  `reconcile` -> `scheduleWeeksBundle`; EF `restore-user-snapshot/restore_reads.ts` READS (last two tuples),
+  `_shared/partial_day_loader.ts`.
+
+## Deviations from the plan (stated for the build round)
+- Timing pin (plan 7): the test seeds the post-`generateAndSchedule` state and runs `syncWorkoutDataNow`,
+  instead of running `generateAndSchedule` itself; the fan-out mutant reddens it.
+- Reconcile source: a source pin (the switch branch calls `scheduleWeeksBundle` before the `plan_json` read)
+  plus a behaviour test of `scheduleWeeksBundle`.
+- OI-532 pending-swap marker (plan 7 "merge rules"): read only by `_restoreScheduledWorkouts` (step B), which
+  this landing leaves unchanged; neither the bundle merge nor the week merge consults it, so both paths agree.
+- The single-call restore consumes the EF week rows (`preFetchedPlanRows` / `preFetchedWeekRows`), so the
+  flag saves the two reads; the plan named the flag, not the consumption.
+- RLS case (e): an UPDATE-policy-only loosening is not reddened, because Postgres applies the SELECT policy to
+  the rows an UPDATE's WHERE reads (an equivalent mutant here); the SELECT-policy mutant is.
+- `test/contracts/sync_noop_trigger_tables_test.dart` was red from the push commit `f9880f8d` until `298fff3e`
+  (classified there); found by running it, before CI.
+
+## Mutations (rule 21)
+- Migration 192 local harness: 17 mutants, all killed. Push: 4. Restore: R1-R6, launch wiring, watermark write.
+- Edge Functions: 5 (restore_reads) + 5 (partial_day_loader). Client single-call: 3 (one re-run as a
+  compiling mutant after the first form was a compile error). Migration 192 no-op pin: 1 (restored by `cp`,
+  ledger hash re-verified). B-pass folds: 3 killed, 1 recorded survivor (the review file lists them).
+
+## History: Landing A (merged as PR #364, main `25382f4f`; record as it stood at that merge)
 
 - **Scope of this branch:** Landing A only (`docs/plans/oi530-landing-a-one-plan-read.md`). The wider plan
   `docs/plans/oi530-per-day-schedule-sync.md` (Landings B/C, schedule sync by week row) is committed here as a
@@ -17,7 +67,7 @@ bpass_review: docs/reviews/oi530-landing-a-bpass.md
 - **Blast radius:** `platform` (`scripts/blast_radius_from_diff.dart` over the branch paths).
 - **Founder decision:** Option C + the quick win, 2026-11-28. EF deploy needs its own go (§4.3).
 
-## Rounds (context-blind Sonnet reviewers, each verified claims against code; rounds 1-2 also read the live DB, SELECT only)
+### Rounds (context-blind Sonnet reviewers, each verified claims against code; rounds 1-2 also read the live DB, SELECT only)
 
 | Round | Reviewed | Verdict | Landing-A findings | Disposition |
 |---|---|---|---|---|
@@ -25,7 +75,7 @@ bpass_review: docs/reviews/oi530-landing-a-bpass.md
 | 2 | whole plan, draft 2 | not converged (7 P1 — B/C) | #6: a post-step append reorders the golden's keys; H-1 header; rollback needs the slot. #8: the lightweight helper swallows a fetch failure to `[]` (would settle the streak marker over an unrestored row); sharing one row list is safe (`Map.from` copy) | folded: placeholder keeps the key position; strict shared fetch, op names kept |
 | 3 | Landing A plan only | **converged** (P2 only) | copy before strip (the fake shares row objects); `singlePlanRead` defaults false so every existing test is the rollback mode; timing test per mode; registry range; switch doc; test locations | all folded (plan section 6) |
 
-## Ground truth verified (this session)
+### Ground truth verified (this session)
 - `restore_reads.ts` READS reads `user_progress` `*` (:54-55) and `plan_json` (:68-70); `assembleTables` assigns
   tables by input index; index.ts reads nothing from `user_progress[0]` after assembly.
 - Client readers: `_restoreUserProgress` copies then removes `plan_json` (`sync_profile.dart:1105-1124`);
@@ -35,17 +85,17 @@ bpass_review: docs/reviews/oi530-landing-a-bpass.md
   cached builder still made two reads; the shared read is an async closure's Future
   (`sync_service.dart` `_legacyPlanAndProgressRestores`).
 
-## Mutations (rule 21)
+### Mutations (rule 21)
 - EF: (1) issue the skipped request anyway, (2) skip the strip, (3) derive from the wrong table: each reddened
   3 of 25 `restore_reads_test.ts` tests.
 - Client: (1) swallow the shared-read error (the marker test reddened), (2) ignore the kill switch (the
   switch test reddened); the builder-caching defect itself reddened the request-count test before the fix.
 
-## B-pass
+### B-pass
 - `docs/reviews/oi530-landing-a-bpass.md`: one fresh Sonnet seat on `a23e72622eed`; 3 P2 registry cites (the
   TS file's sibling cites not shifted), all fixed; reviewer mutants M1-M3 each reddened a test.
 
-## Deploy (founder go 2026-11-28)
+### Deploy (founder go 2026-11-28)
 - `restore-user-snapshot` v16 -> v17 at 22:16 IST from `251f4858` (host-shell `emit_payload --auto` +
   `deploy_via_api`, verify_jwt true, 4 files). Before: live v16 decoded files equal `main` `bde20648` (4/4) =
   rollback source. After: decoded v17 files equal `251f4858` (4/4); anon-Bearer boot-verify = the module's own

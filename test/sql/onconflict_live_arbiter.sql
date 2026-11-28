@@ -497,6 +497,48 @@ BEGIN
     INSERT INTO _v_results VALUES ('subscription_mirror:dropped', 'fail', SQLSTATE, SQLERRM);
   END;
 
+  ----- 29. user_schedule_weeks (user_id, week_start) -- OI-530 Landing B ----
+  -- `_pushScheduleWeeks` (sync_workout.dart) upserts onConflict 'user_id,week_start' (migration 192 PK). The second
+  -- upsert must UPDATE the same row (one row, new days), not insert a second.
+  BEGIN
+    INSERT INTO public.user_schedule_weeks (user_id, week_start, days)
+      VALUES (v_user, DATE '2026-11-23', '{"schedule_2026-11-24": {"status": "planned"}}'::jsonb)
+      ON CONFLICT (user_id, week_start) DO UPDATE SET days = EXCLUDED.days;
+    INSERT INTO public.user_schedule_weeks (user_id, week_start, days)
+      VALUES (v_user, DATE '2026-11-23', '{"schedule_2026-11-24": {"status": "completed"}}'::jsonb)
+      ON CONFLICT (user_id, week_start) DO UPDATE SET days = EXCLUDED.days;
+    IF (SELECT count(*) FROM public.user_schedule_weeks WHERE user_id = v_user AND week_start = DATE '2026-11-23') = 1
+       AND (SELECT days->'schedule_2026-11-24'->>'status' FROM public.user_schedule_weeks
+             WHERE user_id = v_user AND week_start = DATE '2026-11-23') = 'completed' THEN
+      INSERT INTO _v_results VALUES ('user_schedule_weeks:user_id,week_start', 'ok', NULL, NULL);
+    ELSE
+      INSERT INTO _v_results VALUES ('user_schedule_weeks:user_id,week_start', 'fail', 'ASSERT',
+        'expected one row whose days were replaced by the second upsert');
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    INSERT INTO _v_results VALUES ('user_schedule_weeks:user_id,week_start', 'fail', SQLSTATE, SQLERRM);
+  END;
+
+  ----- 30. user_workout_plan (user_id) -- OI-530 Landing B ---------------
+  -- `_pushScheduleWeeks` upserts the plan row onConflict 'user_id' (migration 192 PK).
+  BEGIN
+    INSERT INTO public.user_workout_plan (user_id, plan, plan_start_date, plan_end_date, weeks)
+      VALUES (v_user, '{"phase": 1}'::jsonb, '2026-11-16', '2026-12-13', '["2026-11-16"]'::jsonb)
+      ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, weeks = EXCLUDED.weeks;
+    INSERT INTO public.user_workout_plan (user_id, plan, plan_start_date, plan_end_date, weeks)
+      VALUES (v_user, '{"phase": 2}'::jsonb, '2026-11-16', '2026-12-13', '["2026-11-16", "2026-11-23"]'::jsonb)
+      ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, weeks = EXCLUDED.weeks;
+    IF (SELECT count(*) FROM public.user_workout_plan WHERE user_id = v_user) = 1
+       AND (SELECT jsonb_array_length(weeks) FROM public.user_workout_plan WHERE user_id = v_user) = 2 THEN
+      INSERT INTO _v_results VALUES ('user_workout_plan:user_id', 'ok', NULL, NULL);
+    ELSE
+      INSERT INTO _v_results VALUES ('user_workout_plan:user_id', 'fail', 'ASSERT',
+        'expected one plan row carrying the second upsert''s manifest');
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    INSERT INTO _v_results VALUES ('user_workout_plan:user_id', 'fail', SQLSTATE, SQLERRM);
+  END;
+
 END $outer$;
 
 -- Emit results. The Dart caller parses this resultset.

@@ -430,3 +430,105 @@ Deno.test("loader: the default deps are the primary read, the default compute fn
   assert(d.computeUser === defaultComputeUser);
   assert(d.workoutLogIdForDate === workoutLogIdForDate);
 });
+
+// ── OI-530 Landing B: today's row from the week row (env PARTIAL_DAY_WEEK_ROWS, plan 5.6) ──
+// TODAY = 2026-11-10 is a Tuesday; its IST week starts Monday 2026-11-09.
+
+Deno.test("week rows OFF (env absent): no week-table request, the bundle read and the log lines unchanged", async () => {
+  const { sb, queries } = recordingFake({
+    user_schedule_weeks: [{ user_id: "u1", week_start: "2026-11-09", today_row: plan({ workout_name: "Week" }) }],
+    user_progress: [{ id: 1, user_id: "u1", today_row: plan() }],
+    workout_log_exercises: [await wle("u1", "Bench Press", 10)],
+  });
+  const { out, logs } = await withEnv("PARTIAL_DAY_WEEK_ROWS", undefined, () =>
+    captureConsole(() => loadPartialDays(sb, ["u1"], TODAY)));
+  assertEquals(out.get("u1")?.workoutName, "Push Day");
+  assert(!queries.some((q) => q.table === "user_schedule_weeks"));
+  assertEquals(logs, ["[partial-day] users=1 counted=1 null=0"]);
+});
+
+Deno.test("week rows ON: the week row wins; users with no row for today in this week's row (or no week row) fall back to the bundle read", async () => {
+  const { sb, queries } = recordingFake({
+    user_schedule_weeks: [
+      { user_id: "u1", week_start: "2026-11-09", today_row: plan({ workout_name: "From week" }) },
+      // u2 has this week's row but nothing today (a week upsert that failed after the bundle push): fallback.
+      { user_id: "u2", week_start: "2026-11-09", today_row: null },
+      // u3's row is for ANOTHER week: it must not count as this week's row.
+      { user_id: "u3", week_start: "2026-11-02", today_row: plan({ workout_name: "Old week" }) },
+    ],
+    user_progress: [
+      { id: 1, user_id: "u1", today_row: plan({ workout_name: "From bundle" }) },
+      { id: 2, user_id: "u2", today_row: plan({ workout_name: "Bundle u2" }) },
+      { id: 3, user_id: "u3", today_row: plan({ workout_name: "Bundle u3" }) },
+    ],
+    workout_log_exercises: [
+      await wle("u1", "Bench Press", 10),
+      await wle("u2", "Bench Press", 11),
+      await wle("u3", "Bench Press", 12),
+    ],
+  });
+  const { out, logs } = await withEnv("PARTIAL_DAY_WEEK_ROWS", "true", () =>
+    captureConsole(() => loadPartialDays(sb, ["u1", "u2", "u3"], TODAY)));
+  assertEquals(out.get("u1")?.workoutName, "From week");
+  assertEquals(out.get("u2")?.workoutName, "Bundle u2", "a week row without today's key falls back (build review P2-3)");
+  assertEquals(out.get("u3")?.workoutName, "Bundle u3");
+  const weekQ = queries.find((q) => q.table === "user_schedule_weeks")!;
+  assertEquals(weekQ.select, `user_id, week_start, today_row:days->schedule_${TODAY}`);
+  assertEquals(weekQ.filters.find((f) => f[0] === "eq"), ["eq", "week_start", "2026-11-09"]);
+  assertEquals(weekQ.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u1", "u2", "u3"]]);
+  for (const q of queries.filter((q) => q.table === "user_progress")) {
+    assertEquals(q.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u2", "u3"]], "fallback for u2 and u3 only");
+  }
+  assertEquals(logs[0], "[partial-day] week-rows users=1 fallback=2");
+});
+
+Deno.test("week rows ON: every user has a week row -> no bundle request at all", async () => {
+  const { sb, queries } = recordingFake({
+    user_schedule_weeks: [{ user_id: "u1", week_start: "2026-11-09", today_row: plan() }],
+    workout_log_exercises: [],
+  });
+  await withEnv("PARTIAL_DAY_WEEK_ROWS", "true", () => captureConsole(() => loadPartialDays(sb, ["u1"], TODAY)));
+  assert(!queries.some((q) => q.table === "user_progress"));
+});
+
+Deno.test("week rows ON on a Sunday and a Monday: the week_start filter is that day's own IST Monday", async () => {
+  for (const [day, monday] of [["2026-11-15", "2026-11-09"], ["2026-11-16", "2026-11-16"]]) {
+    const { sb, queries } = recordingFake({ user_schedule_weeks: [], user_progress: [], workout_log_exercises: [] });
+    await withEnv("PARTIAL_DAY_WEEK_ROWS", "true", () => captureConsole(() => loadPartialDays(sb, ["u1"], day)));
+    const weekQ = queries.find((q) => q.table === "user_schedule_weeks")!;
+    assertEquals(weekQ.filters.find((f) => f[0] === "eq"), ["eq", "week_start", monday], day);
+  }
+});
+
+Deno.test("week rows: only exactly lowercase \"true\" turns the read on", async () => {
+  for (const raw of ["TRUE", "1", "yes", " true", ""]) {
+    const { sb, queries } = recordingFake({ user_progress: [], workout_log_exercises: [] });
+    await withEnv("PARTIAL_DAY_WEEK_ROWS", raw, () => captureConsole(() => loadPartialDays(sb, ["u1"], TODAY)));
+    assert(!queries.some((q) => q.table === "user_schedule_weeks"), JSON.stringify(raw));
+  }
+});
+
+Deno.test("week rows ON (B-pass 2): a failed week read falls back to the plan read for every user, as OFF would", async () => {
+  const { sb, queries } = recordingFake({
+    user_progress: [{ id: 1, user_id: "u1", today_row: plan() }],
+    workout_log_exercises: [await wle("u1", "Bench Press", 10)],
+  }, { throwOn: "user_schedule_weeks" });
+  const { out, errors, logs } = await withEnv("PARTIAL_DAY_WEEK_ROWS", "true", () =>
+    captureConsole(() => loadPartialDays(sb, ["u1"], TODAY)));
+  assertEquals(out.get("u1"), { planned: 3, logged: 1, left: 2, workoutName: "Push Day" });
+  assertEquals(errors.length, 1);
+  assert(errors[0].startsWith("[partial-day] week-rows read failed:"), errors[0]);
+  assert(!errors[0].includes("u1"), "names only, never a user id");
+  for (const q of queries.filter((q) => q.table === "user_progress")) {
+    assertEquals(q.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u1"]]);
+  }
+  assertEquals(logs[0], "[partial-day] week-rows users=0 fallback=1");
+});
+
+Deno.test("week rows ON: a failed PLAN read still degrades to the empty map (the loader's own contract)", async () => {
+  const { sb } = recordingFake({ user_schedule_weeks: [], workout_log_exercises: [] }, { throwOn: "user_progress" });
+  const { out, errors } = await withEnv("PARTIAL_DAY_WEEK_ROWS", "true", () =>
+    captureConsole(() => loadPartialDays(sb, ["u1"], TODAY)));
+  assertEquals(out.size, 0);
+  assertEquals(errors.length, 1);
+});
