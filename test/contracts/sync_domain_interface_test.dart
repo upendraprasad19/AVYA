@@ -270,6 +270,12 @@ void main() {
         'RankPromotions',
         'ReferralCodes',
         'ReferralRedemptions',
+        // OI-530 Landing B: the week-row restore and its reporting wrapper.
+        // Their push is `_pushScheduleWeeks`, called only from
+        // `_syncWorkoutPlan` (never the fan-out, OI-189), so no `_sync` twin
+        // exists by design.
+        'ScheduleWeeks',
+        'ScheduleWeeksReported',
       };
 
       final unmatchedPushes = syncSuffixes
