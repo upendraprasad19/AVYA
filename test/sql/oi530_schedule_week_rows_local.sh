@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # test/sql/oi530_schedule_week_rows_local.sh
 #
-# Local proof of the OI-530 Landing B migration draft (test/sql/oi530_schedule_week_rows_draft.sql). LOCAL ONLY: it creates
+# Local proof of migration 192 (OI-530 Landing B; reviewed as test/sql/oi530_schedule_week_rows_draft.sql, copied byte for
+# byte to supabase/migrations/192_schedule_week_rows.sql and applied 2026-11-28; the draft is deleted). LOCAL ONLY: it creates
 # and drops databases inside ONE docker container whose name must be on the allowlist below, and it never takes a host or
 # URL argument, so it cannot reach the live project.
 #
-#   sh test/sql/oi530_schedule_week_rows_local.sh [migration-file]   # default: the draft; after the mint, pass the minted file
+#   sh test/sql/oi530_schedule_week_rows_local.sh [migration-file]   # default: migration 192; pass a copy to try a mutant
 #
 # Steps:
 #   1. Container oi530-pgtest (public.ecr.aws/supabase/postgres:17.6.1.084, 127.0.0.1:54337) is started if absent.
@@ -21,7 +22,7 @@ CONTAINER=oi530-pgtest
 case "$CONTAINER" in oi530-pgtest) ;; *) echo "REFUSED: container not on the allowlist"; exit 2 ;; esac
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-MIG="${1:-$ROOT/test/sql/oi530_schedule_week_rows_draft.sql}"
+MIG="${1:-$ROOT/supabase/migrations/192_schedule_week_rows.sql}"
 CASES="$ROOT/test/sql/oi530_schedule_week_rows_local_cases.sql"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

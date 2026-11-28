@@ -1,6 +1,6 @@
 -- test/sql/oi530_schedule_week_rows_local_cases.sql
 --
--- Cases for the OI-530 Landing B migration draft (test/sql/oi530_schedule_week_rows_draft.sql). LOCAL ONLY: run by
+-- Cases for migration 192 (OI-530 Landing B, supabase/migrations/192_schedule_week_rows.sql). LOCAL ONLY: run by
 -- test/sql/oi530_schedule_week_rows_local.sh inside a disposable supabase/postgres container, never against the live project
 -- (it inserts and deletes fixture users). Every case RAISEs on failure; the last line printed is the summary.
 \set ON_ERROR_STOP 1
