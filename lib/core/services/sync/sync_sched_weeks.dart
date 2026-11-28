@@ -60,7 +60,8 @@ extension SyncServiceSchedWeeks on SyncService {
     if (planRows.isNotEmpty) {
       final row = Map<String, dynamic>.from(planRows.first as Map);
       if (ownerChangedSince(userId)) return;
-      await _applyCloudPlanAndWindow(row['plan'], row['plan_start_date'], row['plan_end_date']);
+      final windowSettled =
+          await _applyCloudPlanAndWindow(row['plan'], row['plan_start_date'], row['plan_end_date']);
       final received = SchedWeekRows.parseManifest(row['weeks']) ?? const <String>[];
       if (ownerChangedSince(userId)) return;
       await SchedWeekRows.writeManifest(wb, received);
@@ -74,8 +75,10 @@ extension SyncServiceSchedWeeks on SyncService {
             'plan_end_date': row['plan_end_date'],
             'weeks': received,
           }));
+      // A window a phase advance pinned was not considered: keep the old plan watermark so the next launch re-reads
+      // this row (B-pass finding 3; the bundle path re-applies the window every launch).
       final raw = row['updated_at'];
-      if (raw is String) newPlanWm = raw;
+      if (raw is String && windowSettled) newPlanWm = raw;
     }
     final manifest = SchedWeekRows.readManifest(wb);
     if (manifest == null) {

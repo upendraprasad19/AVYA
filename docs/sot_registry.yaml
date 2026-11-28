@@ -3908,7 +3908,7 @@ concepts:
           Pure. Behavioural test test/sync/restore_readiness_prefetch_test.dart (also
           pins the call site's order and the shared _fetchReadinessRows read).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2438-2809
+        line_range: 2451-2822
         method: _restoreScheduledWorkouts
         semantic: pass-through
         fields_read: [template]
@@ -4900,7 +4900,7 @@ concepts:
           — see SyncService._restoreScheduledWorkouts below, whose guard
           assumed that field would be present.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2366-2737
+        line_range: 2379-2750
         method: _restoreScheduledWorkouts
         notes: |
           Timestamp-aware MERGE writer (deliberate design, not redundant with
@@ -5208,7 +5208,7 @@ concepts:
           circular-dependency avoidance; that stays the caller's
           responsibility (`TemplatesNotifier.deleteTemplate`).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1829-1880
+        line_range: 1842-1893
         method: _drainPendingTemplateDeletes
         notes: |
           OI-252 — drains the queue by UPSERTing a tombstone per id
@@ -5251,7 +5251,7 @@ concepts:
           (templates are identified by type field per the writer
           contract — saveTemplate / createMultiDayTemplate stamp it).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1882-2106
+        line_range: 1895-2119
         method: _syncWorkoutTemplates (cloud projection)
         semantic: pass-through
         fields_read: [all tmpl_* fields]
@@ -5260,7 +5260,7 @@ concepts:
           (legacy-key rekey gate, scoped to this function only — never
           `_restoreIfNeeded` as a whole) then `_drainPendingTemplateDeletes`.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2066-2223
+        line_range: 2079-2236
         method: _restoreWorkoutTemplates
         semantic: pass-through
         fields_read: [id, name, workout_type, deleted_at, template_exercises]
@@ -5275,7 +5275,7 @@ concepts:
           positive-evidence-only removal replaces it (a legacy sweep would
           delete every not-yet-pushed local template on a first restore).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1680-1827
+        line_range: 1693-1840
         method: _restoreWorkoutPlan
         semantic: cross-concept ghost-day filter
         fields_read: [template_id, template.deleted_at (embed)]
@@ -5288,7 +5288,7 @@ concepts:
           this concept's delete semantics leaking into a sibling concept's
           restore path.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2343-2748
+        line_range: 2356-2761
         method: _restoreScheduledWorkouts
         semantic: cross-concept ghost-day filter
         fields_read: [template_id, template.deleted_at (embed)]
@@ -6343,7 +6343,7 @@ concepts:
           lookup could not answer" (null) as "none deleted": it skips every
           `tmpl_<uuid>` day then (B-pass reviewer B F1).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2186-2187
+        line_range: 2199-2200
         method: deletedTemplateCloudIdsForUser
         notes: |
           Public forwarder of `_deletedTemplateCloudIdsOrNull`: `null` = could not
@@ -14364,7 +14364,7 @@ concepts:
       read gives no hold and today's text. Stated limits: a stale current_phase is read as it is; rows of a failed or
       crash-partial hold that already synced can name a hold the app does not show until the next generation's sweep.
     writers:
-      - { file: lib/core/services/sync/sync_workout.dart, line: 2484, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
+      - { file: lib/core/services/sync/sync_workout.dart, line: 2497, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
     reader_manifest_complete: true
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
@@ -18683,7 +18683,7 @@ concepts:
         method: countPartialDay
         notes: The pure count (matched / planned, swapped_from tolerant, stale-plan guard); partialDayWorkoutName at 113-122, partialDayKillSwitchOn at 125-127.
       - file: supabase/functions/_shared/partial_day_loader.ts
-        line_range: 88-225
+        line_range: 91-237
         method: loadPartialDays
         notes: Kill switch at 99; OI-530 week-row read (env PARTIAL_DAY_WEEK_ROWS) 110-130, the users with no row for today in this week's row (or no week row) fall back to the plan read 136-153; wle read 155-165; never throws (read-level catch at 221).
     reader_manifest_complete: true

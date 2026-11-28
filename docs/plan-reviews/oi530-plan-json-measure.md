@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 8
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/oi530-landing-b-bpass.md
 ---
 
@@ -25,7 +25,11 @@ bpass_review: docs/reviews/oi530-landing-b-bpass.md
   clean on live data (0 of 1034 keys); P2-5 by design, precondition written on the switch; P2-1 (plan row
   blocked by one failing week, masked by the dual write) written into the plan as required before Landing C
   step 3.
-- **B-pass:** PENDING.
+- **B-pass:** **accepted** (`docs/reviews/oi530-landing-b-bpass.md`, one fresh context-blind Sonnet seat on
+  `97a25f1a`): no P0/P1, three P2. #2 (a failed week read turned the loader off for everyone) and #3 (the launch
+  plan-row watermark advanced while a phase advance pinned the window) fixed with mutated tests; #1 (a stale
+  week row that has today's key) by design: `PARTIAL_DAY_WEEK_ROWS` turns on only with Landing C step 3, the
+  precondition is written on its ship-dark entry and the loader's over-claiming comment is reworded.
 
 ## Ground truth verified (this session)
 - Live after the apply: both tables exist, RLS on, own-row policies only (no delete), anon has no privilege,
@@ -53,7 +57,7 @@ bpass_review: docs/reviews/oi530-landing-b-bpass.md
 - Migration 192 local harness: 17 mutants, all killed. Push: 4. Restore: R1-R6, launch wiring, watermark write.
 - Edge Functions: 5 (restore_reads) + 5 (partial_day_loader). Client single-call: 3 (one re-run as a
   compiling mutant after the first form was a compile error). Migration 192 no-op pin: 1 (restored by `cp`,
-  ledger hash re-verified).
+  ledger hash re-verified). B-pass folds: 3 killed, 1 recorded survivor (the review file lists them).
 
 ## History: Landing A (merged as PR #364, main `25382f4f`; record as it stood at that merge)
 

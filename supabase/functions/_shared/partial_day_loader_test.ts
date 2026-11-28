@@ -508,8 +508,25 @@ Deno.test("week rows: only exactly lowercase \"true\" turns the read on", async 
   }
 });
 
-Deno.test("week rows ON: a failed week read degrades to the empty map like any other read failure", async () => {
-  const { sb } = recordingFake({ user_progress: [], workout_log_exercises: [] }, { throwOn: "user_schedule_weeks" });
+Deno.test("week rows ON (B-pass 2): a failed week read falls back to the plan read for every user, as OFF would", async () => {
+  const { sb, queries } = recordingFake({
+    user_progress: [{ id: 1, user_id: "u1", today_row: plan() }],
+    workout_log_exercises: [await wle("u1", "Bench Press", 10)],
+  }, { throwOn: "user_schedule_weeks" });
+  const { out, errors, logs } = await withEnv("PARTIAL_DAY_WEEK_ROWS", "true", () =>
+    captureConsole(() => loadPartialDays(sb, ["u1"], TODAY)));
+  assertEquals(out.get("u1"), { planned: 3, logged: 1, left: 2, workoutName: "Push Day" });
+  assertEquals(errors.length, 1);
+  assert(errors[0].startsWith("[partial-day] week-rows read failed:"), errors[0]);
+  assert(!errors[0].includes("u1"), "names only, never a user id");
+  for (const q of queries.filter((q) => q.table === "user_progress")) {
+    assertEquals(q.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u1"]]);
+  }
+  assertEquals(logs[0], "[partial-day] week-rows users=0 fallback=1");
+});
+
+Deno.test("week rows ON: a failed PLAN read still degrades to the empty map (the loader's own contract)", async () => {
+  const { sb } = recordingFake({ user_schedule_weeks: [], workout_log_exercises: [] }, { throwOn: "user_progress" });
   const { out, errors } = await withEnv("PARTIAL_DAY_WEEK_ROWS", "true", () =>
     captureConsole(() => loadPartialDays(sb, ["u1"], TODAY)));
   assertEquals(out.size, 0);

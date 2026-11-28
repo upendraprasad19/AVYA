@@ -195,6 +195,9 @@ pending:
     flip_commit: null
     flip_review_record: null
   # Edge Function env (partial_day_loader.ts), exactly "true" turns it on; unset = today's plan_json read.
+  # PRECONDITION (B-pass 1): ON only with Landing C step 3 (the bundle push removed). While both are pushed, a week
+  # upsert that failed after the bundle push leaves a week row older than the bundle, and a row that still has
+  # today's key is read as is (a row WITHOUT today's key, and a failed week read, fall back to the bundle).
   - flag: PARTIAL_DAY_WEEK_ROWS
     branch: oi530-plan-json-measure
     build_commit: 298fff3e  # the Landing B Edge Function commit

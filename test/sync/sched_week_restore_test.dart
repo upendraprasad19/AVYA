@@ -4,6 +4,7 @@
 @Timeout(Duration(minutes: 4))
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
 
 import '../helpers/hive_test_setup.dart' show kTestUserId;
 import '../helpers/sync_stub_server.dart' show StubReadReply;
@@ -445,6 +447,39 @@ void main() {
     h.server.clear();
     await launch();
     expect(weekReads().first.hasKey('updated_at'), isFalse, reason: 'no watermark: the full pull, no gte bound');
+  });
+
+  test('B-pass 3: a launch while a phase advance pins the window keeps the plan watermark, so the next launch re-reads '
+      'the plan row and applies the cloud window (the bundle path re-applies it every launch)', () async {
+    seedCloud(_fixture('2026-11-02', 2), start: '2026-11-02', end: '2026-11-29');
+    await fullRestore();
+    final planWm = wb().get(SchedWeekRows.planWatermarkKey);
+    expect(MigratedKey.read<String>('plan_start_date'), '2026-11-02');
+    // Another device advanced the phase: a later window, a higher phase.
+    final row = h.server.pagedTables['user_workout_plan']!.single;
+    row['plan'] = {'phase': 3, 'name': 'Strength'};
+    row['plan_start_date'] = '2026-11-30';
+    row['plan_end_date'] = '2026-12-27';
+    row['updated_at'] = stamp();
+
+    final release = Completer<void>();
+    final advance = withPhaseAdvanceLock<bool>(() async {
+      await release.future;
+      return true;
+    }, ifBusy: false);
+    try {
+      expect(planWindowPinnedByAdvance, isTrue, reason: 'the fixture must actually pin the window');
+      await launch();
+      expect(MigratedKey.read<String>('plan_start_date'), '2026-11-02', reason: 'pinned: the local window is kept');
+      expect(wb().get(SchedWeekRows.planWatermarkKey), planWm, reason: 'the declined row must be read again');
+    } finally {
+      release.complete();
+      await advance;
+    }
+    await launch();
+    expect(MigratedKey.read<String>('plan_start_date'), '2026-11-30');
+    expect(MigratedKey.read<String>('plan_end_date'), '2026-12-27');
+    expect(wb().get(SchedWeekRows.planWatermarkKey), row['updated_at']);
   });
 
   test('single-call restore (week_rows): the rows the bundle carried are used instead of the two reads, with the same '

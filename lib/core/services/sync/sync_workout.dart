@@ -1639,7 +1639,12 @@ extension SyncServiceWorkout on SyncService {
   /// ([_restoreWorkoutPlan]) and the week-row restore (OI-530 Landing B,
   /// plan 5.4: "today's current_plan seed / PlanWindowReanchor code runs on
   /// it").
-  Future<void> _applyCloudPlanAndWindow(
+  ///
+  /// Returns false when a phase advance pinned the local window at any check
+  /// (the cloud window was not considered); the week-row launch pull then keeps
+  /// its plan watermark so the next launch re-reads the row, as the bundle path
+  /// re-applies it every launch (Landing B B-pass finding 3).
+  Future<bool> _applyCloudPlanAndWindow(
       Object? plan, Object? planStart, Object? planEnd) async {
     // Seed the plan object when missing, but don't clobber a (possibly
     // fresher) local one.
@@ -1653,6 +1658,8 @@ extension SyncServiceWorkout on SyncService {
     // this stale-cloud snapshot must NOT collapse it — same phase keeps the
     // later plan_end; a fresh install / phase advance takes cloud verbatim
     // (preserving the a7d3f1 stale-plan_start heal).
+    // Read in the same synchronous step as `localWindowPinned:` below (no await between), so the two agree.
+    final pinnedAtDecision = planWindowPinnedByAdvance;
     final reanchor = PlanWindowReanchor.resolve(
       localStart: MigratedKey.read<String>('plan_start_date'),
       localEnd: MigratedKey.read<String>('plan_end_date'),
@@ -1669,12 +1676,18 @@ extension SyncServiceWorkout on SyncService {
     final reEnd = reanchor.planEnd;
     // Re-checked before EACH write: an advance can start between the decision
     // and the first awaited write (B-pass round 2, finding 7).
+    var settled = !pinnedAtDecision;
     if (reStart != null && !planWindowPinnedByAdvance) {
       await MigratedKey.write('plan_start_date', reStart);
+    } else if (reStart != null) {
+      settled = false;
     }
     if (reEnd != null && !planWindowPinnedByAdvance) {
       await MigratedKey.write('plan_end_date', reEnd);
+    } else if (reEnd != null) {
+      settled = false;
     }
+    return settled;
   }
 
   /// Restores the workout plan from Supabase `plan_json` on a new device.
