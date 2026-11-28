@@ -176,6 +176,34 @@ class SyncFlags {
     }
   }
 
+  /// OI-530 Landing B (docs/plans/oi530-per-day-schedule-sync.md 5.3): push the
+  /// schedule as week rows (`user_schedule_weeks`) plus the plan row and manifest
+  /// (`user_workout_plan`), from inside `_syncWorkoutPlan` only, next to the
+  /// verbatim bundle write (dual write while dark). Opt-IN, default OFF:
+  /// `configBox['enable_sched_week_push'] = true`. OFF sends no new request and
+  /// writes no new Hive key.
+  static bool get schedWeekPushEnabled {
+    try {
+      return HiveService.instance.configBox.get('enable_sched_week_push') ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// OI-530 Landing B (plan 5.4/5.5): restore and launch-pull the schedule from
+  /// week rows instead of `user_progress.plan_json`. Opt-IN, default OFF:
+  /// `configBox['enable_sched_week_restore'] = true`. Turned on only after the
+  /// Landing C backfill. OFF = today's bundle path verbatim.
+  static bool get schedWeekRestoreEnabled {
+    try {
+      return HiveService.instance.configBox.get('enable_sched_week_restore') ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Kill switch for the per-launch restore write skip (Hermes h7F1/h7F2,
   /// diagnose f1c6b4). `_restoreWorkoutTemplates`, `_restoreUserProgress` and
   /// `_restoreUserProfile` run on EVERY launch; each now writes Hive only when

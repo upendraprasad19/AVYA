@@ -171,6 +171,26 @@ pending:
 #   4. The edit-after-LOG test (validated capture on every keystroke) green.
 #   5. Founder's explicit go on the flip.
 
+  # ── OI-530 Landing B: schedule sync by week row (plan docs/plans/oi530-per-day-schedule-sync.md) ──
+  # Both client switches default OFF (== true gated, SyncFlags.schedWeekPushEnabled / schedWeekRestoreEnabled);
+  # OFF sends no new request and writes no new Hive key (test/sync/sched_week_push_test.dart, switch OFF case).
+  # Flip-on is Landing C: backfill FIRST (founder go), then the flip with full x2 + B-pass, device check on phone
+  # and web, then the old bundle path removed in the same batch (CLAUDE.md 4.6 step 4).
+  - flag: enable_sched_week_push
+    branch: oi530-plan-json-measure
+    build_commit: null  # stamped when the Landing B build commit lands
+    build_date: 2026-11-28
+    flip_reviewed: false
+    flip_commit: null
+    flip_review_record: null
+  - flag: enable_sched_week_restore
+    branch: oi530-plan-json-measure
+    build_commit: null  # stamped when the Landing B build commit lands
+    build_date: 2026-11-28
+    flip_reviewed: false
+    flip_commit: null
+    flip_review_record: null
+
 # ── HARD PRECONDITIONS for flipping enable_hold_weeks ─────────────────────
 # Not a wish-list. The flip-on commit already requires the full ×2 + bpass
 # (§4.12.4); this is the checklist that review must show closed. Every item was

@@ -33,6 +33,7 @@ import 'package:icanbefitter/core/services/sync_domains/restore_completeness_syn
 import 'package:icanbefitter/core/services/sync_domains/streaks_sync_domain.dart';
 import 'package:icanbefitter/core/services/sync_domains/workouts_sync_domain.dart';
 import 'package:icanbefitter/core/services/sync/schedule_completion_time.dart';
+import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/core/services/sync/sched_unpushed_swaps.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
@@ -150,6 +151,10 @@ int _coerceInt(dynamic value, {required int fallback}) {
 const Object _kNoInject = Object();
 
 class SyncService {
+  /// OI-530 Landing B: a `schedule_<date>` key whose date does not round-trip
+  /// is skipped by the week push and reported ONCE per app session.
+  static bool _schedWeekInvalidKeysReported = false;
+
   /// §4.6 kill-switch for the OI-150 profile derived-target recompute on
   /// restore. Set `true` in `configBox` for verbatim pre-fix behaviour.
   @visibleForTesting

@@ -70,7 +70,15 @@ enum SyncSkipDomain {
   nslot('sync_nslot_payload_hash_index', 'disable_nslot_hash_skip',
       'sync_nslot_put', SyncSkipBox.nutrition),
   customItem('sync_custom_item_payload_hash_index',
-      'disable_custom_item_hash_skip', 'sync_custom_items', SyncSkipBox.custom);
+      'disable_custom_item_hash_skip', 'sync_custom_items', SyncSkipBox.custom),
+  // OI-530 Landing B: one row per IST Mon-Sun week (`user_schedule_weeks`, row
+  // key = the week's Monday `YYYY-MM-DD`) and the one plan row + manifest
+  // (`user_workout_plan`, row key [SchedWeekRows.planRowKey]). Written only
+  // with configBox['enable_sched_week_push'] on.
+  schedWeek('sync_sched_week_payload_hash_index', 'disable_sched_week_hash_skip',
+      'upsert_schedule_week', SyncSkipBox.workout),
+  planRow('sync_plan_row_payload_hash_index', 'disable_plan_row_hash_skip',
+      'upsert_workout_plan_row', SyncSkipBox.workout);
 
   const SyncSkipDomain(this.indexKey, this.killSwitchKey, this.opType, this.box);
 
