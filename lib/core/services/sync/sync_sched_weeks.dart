@@ -19,11 +19,19 @@ extension SyncServiceSchedWeeks on SyncService {
   /// Week-row restore. [full] (a full restore: new device, reinstall) reads the plan row and every week regardless of
   /// the stored watermarks; otherwise (the per-launch pull) only rows changed since them, then the manifest catch-up
   /// and the per-week self-heal. Throws on a read failure; callers report.
+  ///
+  /// [preFetchedPlanRows] / [preFetchedWeekRows] (a FULL restore only): the `user_workout_plan` and
+  /// `user_schedule_weeks` rows the single-call restore already received (`restore-user-snapshot` with
+  /// `week_rows: true`, every week of the caller, ordered by week_start), used instead of the two reads.
   Future<void> _restoreScheduleWeeks(
     String userId, {
     required bool full,
     Set<String>? preFetchedDeletedTemplateIds,
+    List<dynamic>? preFetchedPlanRows,
+    List<dynamic>? preFetchedWeekRows,
   }) async {
+    assert(full || (preFetchedPlanRows == null && preFetchedWeekRows == null),
+        'pre-fetched week rows are a full restore');
     final wb = _hive.workoutBox;
     final client = _supabase.client;
     final rawPlanWm = wb.get(SchedWeekRows.planWatermarkKey);
@@ -34,7 +42,9 @@ extension SyncServiceSchedWeeks on SyncService {
     // 1. The plan row (empty = unchanged since the watermark). Today's seed / re-anchor runs on it, and its `weeks`
     //    replaces the stored manifest.
     final planLower = SchedWeekRows.lowerBound(storedPlanWm);
-    final planRows = planLower == null
+    final planRows = full && preFetchedPlanRows != null
+        ? preFetchedPlanRows
+        : planLower == null
         ? await client
             .from('user_workout_plan')
             .select(_kPlanRowColumns)
@@ -112,8 +122,10 @@ extension SyncServiceSchedWeeks on SyncService {
       received.clear();
       maxWeeksWm = null;
       take(
-          await _fetchAllRows('user_schedule_weeks', userId,
-              orderBy: 'week_start', selectColumns: _kSchedWeekColumns),
+          full && preFetchedWeekRows != null
+              ? preFetchedWeekRows
+              : await _fetchAllRows('user_schedule_weeks', userId,
+                  orderBy: 'week_start', selectColumns: _kSchedWeekColumns),
           advancesWatermark: true);
     }
 
@@ -220,9 +232,11 @@ extension SyncServiceSchedWeeks on SyncService {
 
   /// [_restoreScheduleWeeks] with today's error contract for the plan op: a failure is recorded and reported as
   /// `restore_workout_plan`, never thrown.
-  Future<void> _restoreScheduleWeeksReported(String userId, {required bool full}) async {
+  Future<void> _restoreScheduleWeeksReported(String userId,
+      {required bool full, List<dynamic>? preFetchedPlanRows, List<dynamic>? preFetchedWeekRows}) async {
     try {
-      await _restoreScheduleWeeks(userId, full: full);
+      await _restoreScheduleWeeks(userId,
+          full: full, preFetchedPlanRows: preFetchedPlanRows, preFetchedWeekRows: preFetchedWeekRows);
     } catch (e, st) {
       debugPrint('[SyncService._restoreScheduleWeeks] $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'sync_service_restore_schedule_weeks', skipServerPost: true));
@@ -268,6 +282,13 @@ extension SyncServiceSchedWeeks on SyncService {
   /// Test seam: the week-row restore with an injected deleted-template set (no network for that lookup).
   @visibleForTesting
   Future<void> restoreScheduleWeeksForTest(String userId,
-          {required bool full, Set<String>? preFetchedDeletedTemplateIds}) =>
-      _restoreScheduleWeeks(userId, full: full, preFetchedDeletedTemplateIds: preFetchedDeletedTemplateIds);
+          {required bool full,
+          Set<String>? preFetchedDeletedTemplateIds,
+          List<dynamic>? preFetchedPlanRows,
+          List<dynamic>? preFetchedWeekRows}) =>
+      _restoreScheduleWeeks(userId,
+          full: full,
+          preFetchedDeletedTemplateIds: preFetchedDeletedTemplateIds,
+          preFetchedPlanRows: preFetchedPlanRows,
+          preFetchedWeekRows: preFetchedWeekRows);
 }

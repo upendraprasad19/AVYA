@@ -67,3 +67,12 @@ export function istWeekStartIso(d: Date = new Date()): string {
   const mondayDateStr = mondayIst.toISOString().substring(0, 10);
   return `${mondayDateStr}T00:00:00+05:30`;
 }
+
+/// The IST Monday of the IST week containing `d`, as a plain 'YYYY-MM-DD' date
+/// (OI-530 Landing B, `user_schedule_weeks.week_start`; equal to the client's
+/// `DaySwapRules.mondayOf`). Use this, NOT `istWeekStartIso`, for a `date`
+/// column filter: that one carries a `+05:30` offset, whose `+` reaches
+/// PostgREST unencoded.
+export function istMondayDateStr(d: Date = new Date()): string {
+  return istWeekStartIso(d).substring(0, 10);
+}

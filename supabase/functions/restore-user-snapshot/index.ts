@@ -59,7 +59,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { createPageBudget, rowCountLogLine, UUID_RE } from "./paged_reads.ts";
-import { assembleTables, parseReadConcurrency } from "./restore_reads.ts";
+import { assembleTables, parseReadConcurrency, parseRestoreFlags } from "./restore_reads.ts";
 
 // Bump SCHEMA_VERSION whenever the bundle shape or table set changes — the client
 // rejects a bundle whose schema_version it does not recognise (→ legacy fallback).
@@ -138,10 +138,20 @@ serve(async (req: Request) => {
     const limit = parseReadConcurrency(Deno.env.get("RESTORE_READ_CONCURRENCY"));
     // OI-530 Landing A: the plan bundle is read once (from the user_progress row) unless the
     // rollback secret RESTORE_SINGLE_PLAN_READ_OFF is exactly "true" (read per request).
+    // OI-530 Landing B: a tolerant body read; only `{"week_rows": true}` changes anything (the client sends it only
+    // with enable_sched_week_restore on). A body that cannot be read is "no flags", never an error.
+    let rawBody = "";
+    try {
+      rawBody = await req.text();
+    } catch {
+      rawBody = "";
+    }
+    const { weekRows } = parseRestoreFlags(rawBody);
     const { tables } = await assembleTables(db, vUid, budget, limit, {
       authMs: performance.now() - authStarted,
       requestId,
       singlePlanRead: Deno.env.get("RESTORE_SINGLE_PLAN_READ_OFF") !== "true",
+      weekRows,
     });
 
     // Table names and row COUNTS only (never a row value): the live behaviour of the paged reads

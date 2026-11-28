@@ -446,6 +446,64 @@ void main() {
     await launch();
     expect(weekReads().first.hasKey('updated_at'), isFalse, reason: 'no watermark: the full pull, no gte bound');
   });
+
+  test('single-call restore (week_rows): the rows the bundle carried are used instead of the two reads, with the same '
+      'Hive result, manifest and watermarks as the network path', () async {
+    final cloud = _fixture('2026-09-07', 12);
+    seedCloud(cloud);
+    // The network path, as the reference.
+    await fullRestore();
+    final viaNetwork = localSchedule();
+    final wmNetwork = [wb().get(SchedWeekRows.weeksWatermarkKey), wb().get(SchedWeekRows.planWatermarkKey)];
+    final manifestNetwork = SchedWeekRows.readManifest(wb());
+
+    // What restore-user-snapshot returns with week_rows: true (restore_reads.ts): every week of the caller ordered by
+    // week_start (week_start, days, updated_at), and the plan row.
+    final weekRows = [
+      for (final r in [...h.server.pagedTables['user_schedule_weeks']!]
+        ..sort((a, b) => (a['week_start'] as String).compareTo(b['week_start'] as String)))
+        {'week_start': r['week_start'], 'days': r['days'], 'updated_at': r['updated_at']},
+    ];
+    final planRow = h.server.pagedTables['user_workout_plan']!.single;
+    final planRows = [
+      {for (final k in ['plan', 'plan_start_date', 'plan_end_date', 'weeks', 'updated_at']) k: planRow[k]},
+    ];
+
+    await resetLocal(const {});
+    h.server.clear();
+    await SyncService.instance.restoreScheduleWeeksForTest(kTestUserId,
+        full: true, preFetchedDeletedTemplateIds: _deleted, preFetchedPlanRows: planRows, preFetchedWeekRows: weekRows);
+    expect(
+        h.server.requests.where((r) => r.table == 'user_schedule_weeks' || r.table == 'user_workout_plan'),
+        isEmpty,
+        reason: 'the bundle already carried both');
+    expect(localSchedule(), viaNetwork);
+    expect([wb().get(SchedWeekRows.weeksWatermarkKey), wb().get(SchedWeekRows.planWatermarkKey)], wmNetwork);
+    expect(SchedWeekRows.readManifest(wb()), manifestNetwork);
+  });
+
+  test('single-call wiring: week_rows is sent, required and applied only under the switch, read ONCE per restore', () {
+    final src = File('lib/core/services/sync_service.dart').readAsStringSync();
+    final start = src.indexOf('Future<RestoreResult?> _attemptSingleCallRestore(');
+    final end = src.indexOf('static Map? validatedSnapshotTables(');
+    expect(start, greaterThan(0));
+    final body = src.substring(start, end);
+    expect(RegExp(r'SyncFlags\.schedWeekRestoreEnabled').allMatches(body), hasLength(1),
+        reason: 'one read of the switch, so the request and the apply step agree');
+    expect(body, contains("final weekRows = SyncFlags.schedWeekRestoreEnabled;"));
+    expect(body, contains("weekRows\n          ? await _supabase.callFunction('restore-user-snapshot',\n"
+        "              body: const {'week_rows': true})\n          : await _supabase.callFunction('restore-user-snapshot');"));
+    expect(body, contains('validatedSnapshotTables(resp.status, resp.data, weekRows: weekRows)'));
+    final apply = body.indexOf("'workout_plan',");
+    expect(apply, greaterThan(0));
+    final applyBlock = body.substring(apply, body.indexOf('swA.stop();', apply));
+    expect(applyBlock, contains('weekRows'));
+    expect(applyBlock, contains('_restoreScheduleWeeksReported(userId,'));
+    expect(applyBlock, contains("preFetchedPlanRows: row('user_workout_plan') as List?"));
+    expect(applyBlock, contains("preFetchedWeekRows: row('user_schedule_weeks') as List?"));
+    expect(applyBlock, contains("_restoreWorkoutPlan(userId, preFetched: row('workout_plan'))"),
+        reason: 'switch off: the bundle path, verbatim');
+  });
 }
 
 /// A GET's query, read back by column.

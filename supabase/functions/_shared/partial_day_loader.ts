@@ -11,6 +11,7 @@
 
 import { fetchAllByIds } from "./paged_fetch.ts";
 import { workoutLogIdForDate } from "./uuid_v5.ts";
+import { istMondayDateStr } from "./ist_date.ts";
 import {
   countPartialDay,
   type PartialDayInfo,
@@ -41,6 +42,17 @@ export interface LoaderDeps {
    * diagnose-doc (hard precondition for the deploy, U2).
    */
   planRead: "primary" | "fallback";
+  /**
+   * OI-530 Landing B (env `PARTIAL_DAY_WEEK_ROWS`, exactly `"true"`): read today's row from the user's
+   * `user_schedule_weeks` row for this IST week first; only the users with NO week row this week fall back to the
+   * `user_progress` plan read above. Absent / false = today's reads, byte-identical.
+   */
+  weekRowRead?: boolean;
+}
+
+/** The env switch of the week-row read (OI-530 Landing B). Exactly lowercase `"true"` turns it on. */
+export function partialDayWeekRowsOn(raw: string | undefined): boolean {
+  return raw === "true";
 }
 
 /** The default per-user rule. */
@@ -58,6 +70,7 @@ export function realLoaderDeps(): LoaderDeps {
     computeUser: defaultComputeUser,
     workoutLogIdForDate,
     planRead: "primary",
+    weekRowRead: partialDayWeekRowsOn(Deno.env.get("PARTIAL_DAY_WEEK_ROWS")),
   };
 }
 
@@ -88,16 +101,44 @@ export async function loadPartialDays(
     const ids = [...new Set(userIds)];
     const workoutLogId = await deps.workoutLogIdForDate(todayIST); // once, BEFORE the chunk callback
 
+    // OI-530 Landing B: today's row from this IST week's week row, for every user that has one. The Monday comes from
+    // `todayIST` itself (noon IST of that day), so it can never name a different week than the caller's today.
+    const todayRowByUser = new Map<string, unknown>();
+    let bundleIds = ids;
+    if (deps.weekRowRead === true) {
+      const monday = istMondayDateStr(new Date(`${todayIST}T12:00:00+05:30`));
+      const weekRows = await fetchAllByIds<Record<string, unknown>>(
+        (chunk) =>
+          supabase.from("user_schedule_weeks").select(
+            `user_id, week_start, today_row:days->schedule_${todayIST}`,
+          ).in("user_id", chunk).eq("week_start", monday),
+        ids,
+        { orderBy: "user_id", label: "partial-day week" },
+      );
+      const withWeekRow = new Set<string>();
+      for (const r of weekRows) {
+        const uid = r.user_id;
+        if (typeof uid !== "string" || withWeekRow.has(uid)) continue;
+        withWeekRow.add(uid);
+        // A week row without today's key means "no row today" (as an absent bundle key does): no fallback.
+        if (r.today_row !== undefined && r.today_row !== null) todayRowByUser.set(uid, r.today_row);
+      }
+      bundleIds = ids.filter((id) => !withWeekRow.has(id));
+      console.log(`[partial-day] week-rows users=${withWeekRow.size} fallback=${bundleIds.length}`);
+    }
+
     // The select strings are TEMPLATE LITERALS (dynamic date key) on purpose:
     // scripts/check_schema_column_refs.dart only extracts select arguments from
     // plain quoted literals and would misread `today_row:plan_json->...` as a
     // nonexistent `user_progress` column; a backtick template is never matched.
-    const planRows = deps.planRead === "fallback"
+    const planRows = bundleIds.length === 0
+      ? []
+      : deps.planRead === "fallback"
       ? await fetchAllByIds<Record<string, unknown>>(
         (chunk) =>
           supabase.from("user_progress").select(`id, user_id, schedules:plan_json->schedules`)
             .in("user_id", chunk),
-        ids,
+        bundleIds,
         { orderBy: "id", chunkSize: PLAN_FALLBACK_CHUNK_SIZE, label: "partial-day plan (fallback)" },
       )
       : await fetchAllByIds<Record<string, unknown>>(
@@ -105,7 +146,7 @@ export async function loadPartialDays(
           supabase.from("user_progress").select(
             `id, user_id, today_row:plan_json->schedules->schedule_${todayIST}`,
           ).in("user_id", chunk),
-        ids,
+        bundleIds,
         { orderBy: "id", label: "partial-day plan" },
       );
 
@@ -122,7 +163,6 @@ export async function loadPartialDays(
     );
 
     // Group by the row's own user_id; only REQUESTED ids are ever read back.
-    const todayRowByUser = new Map<string, unknown>();
     for (const r of planRows) {
       const uid = r.user_id;
       if (typeof uid !== "string" || todayRowByUser.has(uid)) continue;

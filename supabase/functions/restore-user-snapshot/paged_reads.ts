@@ -216,6 +216,20 @@ export const PAGED_READS: Record<string, PagedReadSpec> = {
 
 /** The bundle keys read through this module, in the order `index.ts` assigns them. */
 export const PAGED_READ_NAMES: string[] = Object.keys(PAGED_READS);
+
+/**
+ * OI-530 Landing B (docs/plans/oi530-per-day-schedule-sync.md 5.6): the week rows, read only when the client sends
+ * `week_rows: true` (restore_reads.ts WEEK_ROW_READS). Kept OUT of PAGED_READS on purpose, so PAGED_READ_NAMES (the
+ * thirteen reads `rowCountLogLine` iterates) and that log line stay byte-identical with the flag off. `week_start` is
+ * unique per user (primary key `(user_id, week_start)`), so it is a complete page key on its own.
+ */
+export const WEEK_ROWS_TABLE = "user_schedule_weeks";
+export const EXTRA_PAGED_READS: Record<string, PagedReadSpec> = {
+  user_schedule_weeks: {
+    select: "week_start, days, updated_at",
+    order: [{ column: "week_start", ascending: true }],
+  },
+};
 export const COACH_TABLE = "ai_coach_interactions";
 
 function assertUserId(vUid: unknown): asserts vUid is string {
@@ -268,13 +282,13 @@ export async function readPaged(
   budget: PageBudget,
 ): Promise<unknown[]> {
   assertUserId(vUid);
-  if (!Object.hasOwn(PAGED_READS, name)) {
+  if (!Object.hasOwn(PAGED_READS, name) && !Object.hasOwn(EXTRA_PAGED_READS, name)) {
     throw new Error(`paged_reads: unknown paged read '${name}'`);
   }
   if (!budget || !Number.isInteger(budget.remaining) || budget.remaining < 1) {
     throw new Error(`paged_reads: page budget exhausted before '${name}'`);
   }
-  const spec = PAGED_READS[name];
+  const spec = Object.hasOwn(PAGED_READS, name) ? PAGED_READS[name] : EXTRA_PAGED_READS[name];
 
   // OI-348 B10 (a0d5f7): the shared budget is charged PER PAGE, inside the factory, right before
   // the page request is built. Several paged reads now run at once (restore_reads.ts runLimited),
