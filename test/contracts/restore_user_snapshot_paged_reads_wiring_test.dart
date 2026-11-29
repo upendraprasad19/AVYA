@@ -209,7 +209,15 @@ void main() {
       RegExp(r'^readPaged\(db,vUid,'),
       RegExp(r'^readCoachNewest\(db,vUid\)$'),
     ];
-    for (final t in tuples) {
+    // OI-530 Landing D: a "static" slot reads NOTHING (no db, no vUid), so it cannot return another user's rows.
+    // Pinned tighter than "scoped": exactly one, the retired workout_plan bundle, and its body is exactly
+    // Promise.resolve([]) -- any other body (a db read included) fails here.
+    final statics = tuples.where((t) => t.kind == 'static').toList();
+    expect(statics.map((t) => t.name).toList(), ['workout_plan'],
+        reason: 'the only static slot is the retired plan bundle');
+    expect(_flat(statics.single.body), 'Promise.resolve([])',
+        reason: 'a static slot must read nothing: its body is exactly Promise.resolve([])');
+    for (final t in tuples.where((t) => t.kind != 'static')) {
       final body = _flat(t.body);
       expect(scoped.any((r) => r.hasMatch(body)), isTrue,
           reason: 'tuple "${t.name}" is read without the caller scope');
