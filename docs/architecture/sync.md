@@ -677,6 +677,40 @@ overwrite the only real copy; (2) the push guards on
 `SyncService.pausedForSimulation` first, so the dev year-sim harness's
 in-loop advances no-op it (its own end-of-run flush pushes once instead).
 
+### Schedule sync by week row (OI-530 Landing B, 2026-11-28, built dark)
+
+Plan `docs/plans/oi530-per-day-schedule-sync.md`. The whole-history `plan_json` bundle (927 KB on the founder's
+account, 2.28 MB per upload at two years) is replaced, step by step, by one cloud row per IST Monday-Sunday week
+(`user_schedule_weeks`, `days` = that week's `schedule_<date>` map) plus one plan row per user (`user_workout_plan`:
+`plan`, the phase window, `weeks` = the manifest). Migration 192 (applied 2026-11-28): own-row RLS, no delete policy,
+anon revoked, a no-op-suppressing touch trigger that stamps `updated_at`.
+
+- **Same behaviour, smaller unit.** Weeks feed the SAME merge as the bundle (ghost filter, then
+  `PlanIntegrityReconciler.mergeScheduleBundleIntoHive`: L1 rest guard, L3 arrangement, completed preserve), always
+  as whole weeks (a swap inside a week arrives on the other device in one row); merge only, never delete. A week row
+  the manifest does not list is ignored, as a key absent from the bundle is never seen.
+- **Push** (`enable_sched_week_push`, default OFF): only from `_syncWorkoutPlan`, i.e. the same moments as the
+  bundle push, never the `syncWorkoutData()` fan-out (the OI-189 invariant above holds unchanged). Each changed week
+  is upserted alone (`SyncSkipDomain.schedWeek`, key = the week's Monday); the plan row (`planRow`) only when every
+  changed week of the pass confirmed, so the manifest never lists a week the cloud lacks. Dual write: the bundle is
+  still pushed until Landing C.
+- **Restore and launch pull** (`enable_sched_week_restore`, default OFF): `_restoreWorkoutPlan` and the per-launch
+  restore go to `_restoreScheduleWeeks` (`sync/sync_sched_weeks.dart`). The launch asks for the plan row and weeks
+  with `updated_at >= watermark - 2 min` (a full pull on the first run or when the incremental read returns 1000 rows),
+  then the stateless manifest catch-up (every listed week with no keys-index entry) and the per-week self-heal (a
+  listed key missing locally). Watermarks are written only after the owner check. The single-call restore asks
+  `restore-user-snapshot` for the rows (`{"week_rows": true}`) and feeds them in instead of the two reads; an Edge
+  Function that predates the flag omits the keys, which is a bundle fault, so the legacy restore runs.
+- **Device bookkeeping** (SoT `schedule_week_sync_state`): `sched_week_manifest`, `sched_week_keys_index`,
+  `sched_week_pull_wm`, `plan_row_pull_wm`; `SyncSkipIndex.clearAll` deletes all four, so a `sync_epoch` bump or the
+  sim reset re-pulls every week.
+- **Server readers:** `partial_day_loader.ts` reads today's row from this IST week's row with env
+  `PARTIAL_DAY_WEEK_ROWS` exactly `true`; a user whose week row has no row for today (or who has none) falls back to
+  the bundle read, per user. The boot heal
+  (`PlanIntegrityReconciler.reconcile`) reads `SyncService.scheduleWeeksBundle` under the restore switch.
+- **Landing C** (founder go per live step): backfill the week rows from the bundles, flip the switches with the full
+  ×2 review, delete the bundle paths in the same batch, then clear `plan_json`.
+
 ### Restore-completeness sync (Theme A — Test #11, 2026-05-04)
 
 Three additional ad-hoc sync methods exist outside the workout/nutrition

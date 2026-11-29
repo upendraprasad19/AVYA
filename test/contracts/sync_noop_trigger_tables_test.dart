@@ -42,6 +42,16 @@ const _expectedGenericTriggerTables = <String>{
 const _migrationPath =
     'supabase/migrations/149_sync_noop_suppress_completed_guard_sync_epoch.sql';
 
+/// OI-530 Landing B (migration 192): the week-row tables carry their OWN
+/// touch trigger, which suppresses a no-op update (`IF NEW IS NOT DISTINCT
+/// FROM OLD THEN RETURN NULL`) before it stamps `updated_at` (the launch
+/// pull's watermark column), so they are not in migration 149's set.
+const _ownTouchTriggerTables = <String, String>{
+  'user_schedule_weeks': 'user_schedule_weeks_touch',
+  'user_workout_plan': 'user_workout_plan_touch',
+};
+const _weekRowsMigrationPath = 'supabase/migrations/192_schedule_week_rows.sql';
+
 /// Strips the commented rollback block, then strips `--` line comments, so a
 /// table name mentioned only in header prose or the commented rollback
 /// cannot satisfy a `contains`/regex assertion below (CLAUDE.md: strip
@@ -111,6 +121,23 @@ void main() {
       );
     });
 
+    test('the week-row tables (migration 192) each have a BEFORE UPDATE touch trigger that suppresses a no-op first',
+        () {
+      final active192 = _activeSql(File(_weekRowsMigrationPath).readAsStringSync());
+      for (final e in _ownTouchTriggerTables.entries) {
+        final fn = 'private.${e.value}()';
+        expect(active192, contains('CREATE TRIGGER trg_${e.value}\n  BEFORE UPDATE ON public.${e.key}\n'
+            '  FOR EACH ROW EXECUTE FUNCTION $fn;'));
+        final start = active192.indexOf('CREATE OR REPLACE FUNCTION $fn');
+        expect(start, greaterThanOrEqualTo(0), reason: fn);
+        final body = active192.substring(start, active192.indexOf(r'$function$;', start));
+        final noop = body.indexOf('IF NEW IS NOT DISTINCT FROM OLD THEN\n    RETURN NULL;');
+        final stamp = body.indexOf('NEW.updated_at := now();');
+        expect(noop, greaterThan(0), reason: '${e.key}: the no-op suppression');
+        expect(stamp, greaterThan(noop), reason: '${e.key}: a no-op must return before the stamp');
+      }
+    });
+
     test('sync_epoch column is added to user_progress with default 0', () {
       expect(
         active,
@@ -134,6 +161,7 @@ void main() {
           ..._expectedGenericTriggerTables,
           'scheduled_workouts',
           ..._deliberatelyUntriggered.keys,
+          ..._ownTouchTriggerTables.keys,
         }),
       );
       // The three sets must not overlap: a table in two classes is a
@@ -145,6 +173,9 @@ void main() {
       );
       expect(_deliberatelyUntriggered.containsKey('scheduled_workouts'),
           isFalse);
+      for (final t in _ownTouchTriggerTables.keys) {
+        expect(_expectedGenericTriggerTables.contains(t) || _deliberatelyUntriggered.containsKey(t), isFalse, reason: t);
+      }
     });
   });
 }

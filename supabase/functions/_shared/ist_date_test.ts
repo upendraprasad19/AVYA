@@ -1,5 +1,5 @@
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { istWeekStartIso, istYesterdayWindow } from "./ist_date.ts";
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { istMondayDateStr, istWeekStartIso, istYesterdayWindow } from "./ist_date.ts";
 
 Deno.test("istYesterdayWindow — UTC evening still lands on the same IST calendar day boundary", () => {
   // 2026-09-13 20:00 UTC = 2026-09-14 01:30 IST — "today" is the 14th, "yesterday" the 13th.
@@ -35,4 +35,15 @@ Deno.test("istWeekStartIso — mid-week Saturday resolves to that week's Monday"
 Deno.test("istWeekStartIso — called exactly on a Monday returns that same day", () => {
   const now = new Date("2026-09-28T04:00:00.000Z"); // 2026-09-28 09:30 IST, Monday
   assertEquals(istWeekStartIso(now), "2026-09-28T00:00:00+05:30");
+});
+
+Deno.test("istMondayDateStr (OI-530) — a plain YYYY-MM-DD Monday across Sunday 18:30 UTC (Monday 00:00 IST)", () => {
+  // Sunday 23:59 IST: still the week of Monday 2026-09-21.
+  assertEquals(istMondayDateStr(new Date("2026-09-27T18:29:00.000Z")), "2026-09-21");
+  // Monday 00:00 IST: the new week.
+  assertEquals(istMondayDateStr(new Date("2026-09-27T18:30:00.000Z")), "2026-09-28");
+  // Sunday 22:00 UTC is already Monday 03:30 IST.
+  assertEquals(istMondayDateStr(new Date("2026-09-27T22:00:00.000Z")), "2026-09-28");
+  // No offset, no time: safe in a PostgREST date filter.
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(istMondayDateStr(new Date("2026-11-10T06:00:00Z"))));
 });

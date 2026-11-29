@@ -88,8 +88,19 @@ void main() {
       expect(start, greaterThan(-1), reason: 'restoreLightweightAlways must exist');
       final nextFut = s.indexOf('Future<', start + 30);
       final body = s.substring(start, nextFut > start ? nextFut : s.length);
-      expect(body.contains('_restoreWorkoutPlan'), isTrue,
+      // OI-530 Landing B: the launch goes through _launchPlanRestore, which runs
+      // _restoreWorkoutPlan with the week-row switch off and the week pull
+      // (whose plan row re-anchors through _applyCloudPlanAndWindow) with it on.
+      expect(body.contains('_launchPlanRestore('), isTrue,
           reason: 'F38: plan_start drift from another device was never re-anchored on a normal launch');
+      final w = _read('lib/core/services/sync/sync_sched_weeks.dart');
+      final ls = w.indexOf('Future<void> _launchPlanRestore(');
+      expect(ls, greaterThan(-1));
+      final launch = w.substring(ls, w.indexOf(';', ls) + 1);
+      expect(launch.contains('_restoreWorkoutPlan(userId'), isTrue,
+          reason: 'F38: with the switch off the launch must still run the bundle re-anchor');
+      expect(w.contains('_applyCloudPlanAndWindow('), isTrue,
+          reason: 'F38: the week-row restore re-anchors through the shared helper');
     });
   });
 
