@@ -20,19 +20,20 @@
 //     index.ts BEFORE assembleTables is called; the paged readers re-validate it.
 //   • Fail-closed: the first rejected read makes assembleTables reject (nothing new starts; the
 //     reads already in flight settle first), and index.ts answers the same 500.
-//   • The freezes projection stays its own read (H-1). OI-530 Landing A
-//     (docs/plans/oi530-landing-a-one-plan-read.md): with `singlePlanRead` (index.ts, env
-//     RESTORE_SINGLE_PLAN_READ_OFF not "true") the `workout_plan` read is NOT issued; its slot is
-//     kept and filled from the `user_progress` row by `deriveWorkoutPlan`, which also drops
-//     `plan_json` from that row, so the bundle (often 0.3-1 MB) crosses the wire once instead of
-//     twice. Two user_progress reads then, three with the switch (today's code, verbatim).
+//   • The freezes projection stays its own read (H-1).
+//   • OI-530 Landing D (docs/plans/oi530-landing-d-cleanup.md 3.1): `user_progress.plan_json` (the old plan
+//     bundle) is never read. The `workout_plan` slot keeps its place in the key order (every app build requires
+//     the key, `sync_service.dart` `_kSingleCallBundleKeys`) and is always `[]`, for every caller; the
+//     `user_progress` row is always sent as a copy without `plan_json` (`withoutPlanJson`), a no-op once the
+//     column is dropped. A `week_rows: true` response is byte-identical to v18's.
 //
 // ── KINDS ──
-//   "query": a PostgREST builder; assembleTables wraps it as q(name, builder) (destructures
-//            {data, error}, throws `query_failed:<name>:<msg>` on an error). The label IS the
-//            tuple name, so no body repeats it and a label cannot drift.
-//   "paged": readPaged / readCoachNewest, which already return plain arrays and throw their own
-//            errors; NOT wrapped (wrapping a plain array would yield undefined).
+//   "query":  a PostgREST builder; assembleTables wraps it as q(name, builder) (destructures
+//             {data, error}, throws `query_failed:<name>:<msg>` on an error). The label IS the
+//             tuple name, so no body repeats it and a label cannot drift.
+//   "paged":  readPaged / readCoachNewest, which already return plain arrays and throw their own
+//             errors; NOT wrapped (wrapping a plain array would yield undefined).
+//   "static": no request at all; the slot is always `[]` and gets no timing (Landing D: `workout_plan`).
 //
 // ── TIMINGS ──
 //   One log line per request, names and numbers only, written in a `finally` so a failed or slow
@@ -42,7 +43,7 @@
 
 import { type DbLike, type PageBudget, readCoachNewest, readPaged } from "./paged_reads.ts";
 
-export type ReadKind = "paged" | "query";
+export type ReadKind = "paged" | "query" | "static";
 export type ReadFn = (db: DbLike, vUid: string, budget: PageBudget) => PromiseLike<unknown>;
 
 /** The default and the bounds of RESTORE_READ_CONCURRENCY. */
@@ -69,9 +70,9 @@ export const READS: ReadonlyArray<readonly [string, ReadKind, ReadFn]> = [
       .eq("user_id", vUid)
       .order("deleted_at", { ascending: true, nullsFirst: true })
       .limit(500)],
-  // workout_plan = the plan_json snapshot on user_progress (parser reads rows.first['plan_json']).
-  ["workout_plan", "query", (db, vUid) =>
-    db.from("user_progress").select("plan_json").eq("user_id", vUid).limit(1)],
+  // workout_plan: was the user_progress.plan_json bundle; since OI-530 Landing D a STATIC empty slot (no request),
+  // kept in place because every app build requires the key (week rows carry the schedule since Landing C).
+  ["workout_plan", "static", () => Promise.resolve([])],
   ["user_custom_exercises", "paged", (db, vUid, budget) =>
     readPaged(db, vUid, "user_custom_exercises", budget)],
   ["user_custom_foods", "paged", (db, vUid, budget) =>
@@ -307,40 +308,28 @@ export function timingLogLine(o: {
   ].join(" ");
 }
 
-/** The READS slot whose request `singlePlanRead` skips (OI-530 Landing A). */
-export const DERIVED_PLAN_READ = "workout_plan";
-
 /**
- * OI-530 Landing A. PURE: returns a copy of `tables` where `workout_plan` is what the live
- * `user_progress select("plan_json").eq(user_id).limit(1)` read returns (`[]` with no row,
- * `[{plan_json: null}]` for a null or missing column) and `user_progress[0]` is a COPY of the row
- * without `plan_json`. Never mutates an input object: a stored row can be shared by several
- * slots (the freezes projection reads the same row), and the caller's tables keep their key order
- * because `workout_plan` is assigned to an existing key.
+ * OI-530 Landing D. PURE: returns a copy of `tables` whose `user_progress[0]` is a COPY of the row without
+ * `plan_json` (the old plan bundle; up to ~0.9 MB while the column exists, absent after the drop). Never mutates an
+ * input object: a stored row can be shared by several slots (the freezes projection reads the same row), and the
+ * caller's tables keep their key order because `user_progress` is assigned to an existing key.
  */
-export function deriveWorkoutPlan(tables: Record<string, unknown>): Record<string, unknown> {
+export function withoutPlanJson(tables: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...tables };
   const progress = tables["user_progress"];
   const row = Array.isArray(progress) && progress.length > 0 ? progress[0] : null;
-  if (row === null || typeof row !== "object") {
-    out[DERIVED_PLAN_READ] = [];
-    return out;
-  }
-  const { plan_json: planJson, ...rest } = row as Record<string, unknown>;
-  out[DERIVED_PLAN_READ] = [{ plan_json: planJson ?? null }];
+  if (row === null || typeof row !== "object") return out;
+  const { plan_json: _planJson, ...rest } = row as Record<string, unknown>;
   out["user_progress"] = [rest, ...(progress as unknown[]).slice(1)];
   return out;
 }
 
 /**
- * `opts.weekRows` (OI-530 Landing B, the request flag `week_rows`): also read WEEK_ROW_READS, and skip the
- * `workout_plan` request (its slot becomes `[]`). Off (default): those two reads issue no request and their keys are
- * absent, so the bundle, the requests and the timing line equal Landing A's.
+ * `opts.weekRows` (OI-530 Landing B, the request flag `week_rows`): also read WEEK_ROW_READS. Off (default): those two
+ * reads issue no request and their keys are absent. A "static" slot (`workout_plan`) never issues a request.
  *
  * Assembles the whole bundle for an ALREADY-VALIDATED vUid. Rejects on the first failed read
  * (fail-closed; index.ts maps it to the 500). Logs the timing line in a `finally`.
- * `opts.singlePlanRead` (default false = the pre-Landing-A behaviour): skip the `workout_plan`
- * request and derive that slot from `user_progress` (`deriveWorkoutPlan`).
  */
 export async function assembleTables(
   db: DbLike,
@@ -352,11 +341,9 @@ export async function assembleTables(
     requestId: string;
     clock?: () => number;
     log?: (line: string) => void;
-    singlePlanRead?: boolean;
     weekRows?: boolean;
   },
 ): Promise<{ tables: Record<string, unknown>; timings: Record<string, number> }> {
-  const singlePlanRead = opts.singlePlanRead === true;
   const weekRows = opts.weekRows === true;
   const clock = opts.clock ?? (() => performance.now());
   const log = opts.log ?? ((line: string) => console.log(line));
@@ -374,8 +361,8 @@ export async function assembleTables(
   try {
     const values = await runLimited(
       READS.map(([name, kind, f]) => () =>
-        (singlePlanRead || weekRows) && name === DERIVED_PLAN_READ
-          ? Promise.resolve(null) // placeholder: no request; filled below
+        kind === "static"
+          ? Promise.resolve([]) // no request, no timing (Landing D: workout_plan)
           : !weekRows && WEEK_ROW_READS.has(name)
           ? Promise.resolve(null) // placeholder: no request; the key is removed below
           : run(name, kind, f)
@@ -388,11 +375,7 @@ export async function assembleTables(
       tables[name] = values[i];
     });
     ok = true;
-    const out = singlePlanRead ? deriveWorkoutPlan(tables) : tables;
-    // With the flag the client restores the schedule from the week rows: the bundle read is skipped and its slot
-    // (kept in place, so the key order is unchanged) is an empty list.
-    if (weekRows) out[DERIVED_PLAN_READ] = [];
-    return { tables: out, timings };
+    return { tables: withoutPlanJson(tables), timings };
   } finally {
     log(timingLogLine({
       requestId: opts.requestId,

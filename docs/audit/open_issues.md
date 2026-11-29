@@ -7000,3 +7000,13 @@ Found in OI-532's plan review round 2 (R2-7, `docs/plans/oi532-sched-restore-unp
 **What.** A repeat phase pins the previous phase's exercise names. `ExerciseSelector.buildPinnedDays` (`lib/shared/repositories/plan_engine/exercise_selector.dart`, `resolve`) drops a pinned name whose current library row needs kit the user does not have (`EquipmentCapability.canOfferInPicker`). The day is filled fresh only when the whole variant empties; the day-floor top-up runs for injured users only. So the day comes out one exercise short.
 **First trigger.** Library v30 moved E027 T-Bar Row from barbell to machines (full gym only). A basic_gym plan saved before v30 that holds it loses it on a repeat; G0574 Landmine T-Bar Row is not substituted for a pin. Any later retag that takes a row out of a tier does the same, to real users after launch.
 **Done when.** A repeat with a pin the user can no longer do ends with as many exercises on that day as before (a fill, or a refusal of the pins), proved by a test that builds its pins from a pre-retag library; or the founder records that the shorter day is accepted.
+
+## OI-535 — Drop private.oi530_plan_json_backup (the last user_progress.plan_json values) on the founder's go after the OI-530 Landing D column drop has soaked
+
+- **Status**: OPEN
+- **Blocked on**: OI-530 Landing D live steps (`docs/plans/oi530-landing-d-cleanup.md` section 4): L3 creates the table, L5 drops the column; reopen_when: L5 applied and soaked, then the founder's own go (founder decision 2026-11-29: removing the backup is its own go).
+- **Verified**: never
+- **Identified**: 2026-11-29 · filed via mint_oi.sh from branch `oi530-plan-json-measure`
+
+**What.** Landing D's migration A copies every non-null `user_progress.plan_json` (25 bundles, 1811 kB on 2026-11-29, test accounts only) into `private.oi530_plan_json_backup` (keyed `(user_id, backed_up_at)`, FK `users(id) ON DELETE CASCADE`, no API grant, schema `private`), then nulls the column; migration B drops it. The backup is the only rollback of both migrations, so it stays until the drop has soaked, and the founder asked for its removal to be a separate go.
+**Done when.** After L5 and a soak with no `plan_json` / `PGRST` failure in `client_errors` or the function logs, and on the founder's go: a migration (`Destructive?: yes`, minted with `scripts/mint_migration.sh`, rehearsed locally) runs `DROP TABLE private.oi530_plan_json_backup`, with the ledger in the same commit, and `docs/naming_conventions.md`'s `oi530_plan_json_backup` row is marked retired.

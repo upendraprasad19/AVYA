@@ -45,9 +45,6 @@ enum SyncSkipDomain {
       SyncSkipBox.workout),
   template('sync_template_payload_hash_index', 'disable_template_hash_skip',
       'upsert_workout_template', SyncSkipBox.workout),
-  // No writer since OI-530 Landing C (kept for clearAll, see kPlanBundleRowKey).
-  plan('sync_plan_payload_hash_index', 'disable_plan_hash_skip',
-      'sync_workout_plan', SyncSkipBox.workout),
   streak('sync_streak_payload_hash_index', 'disable_streak_hash_skip',
       'upsert_streak', SyncSkipBox.health),
   water('sync_water_payload_hash_index', 'disable_water_hash_skip',
@@ -95,12 +92,17 @@ enum SyncSkipDomain {
   final SyncSkipBox box;
 }
 
-/// The plan domain has one row. Its stored fingerprint WAS
-/// `plan_bundle_cloud_fingerprint` (spec §5.7 L2). No writer or reader since
-/// OI-530 Landing C (the plan bundle is gone); [SyncSkipDomain.plan] and this
-/// key stay until Landing D so `SyncSkipIndex.clearAll`, which loops
-/// `SyncSkipDomain.values`, still deletes a fingerprint an older build stored.
-const String kPlanBundleRowKey = 'bundle';
+/// workoutBox keys of RETIRED skip-index domains: no writer and no reader, but
+/// an older build may have stored one. [SyncSkipIndex.clearAll] deletes them
+/// (not counted in `cleared`, a throw counts in `failed`), so the next
+/// `sync_epoch` bump or sim reset still removes the value.
+///
+/// `sync_plan_payload_hash_index`: the old plan-bundle fingerprint
+/// (`SyncSkipDomain.plan`, row `bundle`), retired at OI-530 Landing D; the
+/// bundle itself (`user_progress.plan_json`) has had no writer since Landing C.
+const List<String> kRetiredSkipIndexKeys = <String>[
+  'sync_plan_payload_hash_index',
+];
 
 /// UUID v5 over canonical JSON — the same primitive and namespace as
 /// `SyncService._deterministicId`.
@@ -460,6 +462,11 @@ class SyncSkipIndex {
   @visibleForTesting
   static bool Function(SyncSkipDomain)? debugForceClearFailureForTests;
 
+  /// Same seam for the retired-keys block of [clearAll] (OI-530 Landing D):
+  /// `true` makes that block throw. Production leaves it false.
+  @visibleForTesting
+  static bool debugForceRetiredClearFailureForTests = false;
+
   /// Deletes every domain's index (the `sync_epoch` repair lever, spec
   /// §5.10 rule 3). A per-domain failure is caught here and reported (never
   /// rethrown, so one bad domain cannot abort the rest of the sweep) but is
@@ -500,6 +507,22 @@ class SyncSkipIndex {
       debugPrint('[SyncSkipIndex] clearAll sched_week keys: $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'sync_skip_clear_all', extra: {'domain': 'sched_week_keys'}));
+    }
+    // OI-530 Landing D: indexes of retired domains (kRetiredSkipIndexKeys), same
+    // counting as the block above.
+    try {
+      if (debugForceRetiredClearFailureForTests) {
+        throw StateError('debugForceRetiredClearFailureForTests: retired keys');
+      }
+      final wb = boxFor(SyncSkipBox.workout);
+      for (final k in kRetiredSkipIndexKeys) {
+        if (wb.containsKey(k)) await wb.delete(k);
+      }
+    } catch (e, st) {
+      failed++;
+      debugPrint('[SyncSkipIndex] clearAll retired keys: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_skip_clear_all', extra: {'domain': 'retired_keys'}));
     }
     return ClearAllResult(cleared: cleared, failed: failed);
   }

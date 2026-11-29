@@ -158,7 +158,8 @@ this one, so they stay as no-ops after the drop; their comments are rewritten to
     H changed.
   - plus counts: bundles, entries, week rows with `updated_at > T0`, users with any such row.
   T0 is a literal in the file (`2026-11-29 03:49:19.856113+00`), read from the live table above.
-- Rehearsal: `test/sql/oi530_backfill_local.sh` gains cases for both files (local docker, container
+- Rehearsal (build deviation: in `test/sql/oi530_plan_json_cleanup_local.sh` with A, B and the recipe, so the Landing C
+  script stays the frozen record of what was applied): cases for both files (local docker, container
   `oi530-pgtest`): top-up leaves a user with a plan row byte-identical and fills a user without one; the gate is 0
   on the golden, and each g column turns non-zero on its own damage (a missing week row, a frozen week edited in
   the bundle, a deleted plan row, a T0 plan row whose plan or window differs), and stays 0 when a week row is newer
@@ -343,7 +344,7 @@ C, plus `RESTORE_SINGLE_PLAN_READ_OFF`, `disable_plan_hash_skip`; add `oi530_pla
 stays `retired` with its writer `clearAll` via `kRetiredSkipIndexKeys`), `docs/ship_dark_pending_review.yaml:185-190`
 (the "Residue kept until Landing D" note, now resolved), `docs/architecture/sync.md:714` (the `SyncSkipDomain.plan`
 sentence), `test/sql/onconflict_live_arbiter.sql` case 11
-(F6), the OI-530 entry, and a new OI for "drop `private.oi530_plan_json_backup`" (minted with `scripts/mint_oi.sh`;
+(F6), the OI-530 entry, and a new OI for "drop `private.oi530_plan_json_backup`" (OI-535, minted with `scripts/mint_oi.sh`;
 `reopen_when`: the founder's go after the drop has soaked).
 
 ## 4. Live order (after the merge, the APK and C3; each step its own founder go)

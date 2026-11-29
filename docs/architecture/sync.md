@@ -183,7 +183,6 @@ each `(indexKey, killSwitchKey, opType, box)`:
 | `wlog` | `sync_wlog_payload_hash_index` | workout | `disable_wlog_hash_skip` | `_syncWorkoutLogs` (`sync_workout.dart`) — SoT concept `sync_workout_log_payload_hash_index` (the Hive key stays the short `wlog` form; only the SoT registry concept name spells it out) |
 | `completion` | `sync_completion_payload_hash_index` | workout | `disable_completion_hash_skip` | `_syncScheduleCompletions` (`sync_workout.dart`) — SoT `sync_schedule_completion_payload_hash_index` |
 | `template` | `sync_template_payload_hash_index` | workout | `disable_template_hash_skip` | `_syncWorkoutTemplates` (`sync_workout.dart`) — SoT `sync_workout_template_payload_hash_index` |
-| `plan` | `sync_plan_payload_hash_index` | workout | `disable_plan_hash_skip` | `_syncWorkoutPlan` (`sync_workout.dart`, public entry `pushWorkoutPlanForSyncDomain`) — one row, key `kPlanBundleRowKey = 'bundle'`; SoT `sync_workout_plan_payload_hash_index`, aliased `plan_bundle_cloud_fingerprint` |
 | `streak` | `sync_streak_payload_hash_index` | health | `disable_streak_hash_skip` | `_syncStreaks` (`sync_workout.dart`) |
 | `water` | `sync_water_payload_hash_index` | health | `disable_water_hash_skip` | `_syncWaterLogs` (`sync_nutrition.dart`) — SoT `sync_water_log_payload_hash_index` |
 | `steps` | `sync_steps_payload_hash_index` | health | `disable_steps_hash_skip` | `_syncStepsLogs` (`sync_health.dart`) — SoT `sync_daily_steps_payload_hash_index` |
@@ -381,7 +380,7 @@ date already carried a template link; travels WITH the template so a swap-back c
 **9. Kill switches (all local `configBox` flags; no remote config for any of them):**
 `disable_sched_hash_skip` / `disable_exlog_hash_skip` / `disable_nlog_hash_skip` /
 `disable_wlog_hash_skip` / `disable_completion_hash_skip` / `disable_template_hash_skip` /
-`disable_plan_hash_skip` / `disable_streak_hash_skip` / `disable_water_hash_skip` /
+`disable_streak_hash_skip` / `disable_water_hash_skip` /
 `disable_steps_hash_skip` / `disable_urine_hash_skip` / `disable_sleep_hash_skip` /
 `disable_weight_hash_skip` / `disable_measurement_hash_skip` / `disable_readiness_hash_skip` /
 `disable_saved_meal_hash_skip` / `disable_custom_item_hash_skip` (per-domain, point 2 table);
@@ -711,13 +710,25 @@ anon revoked, a no-op-suppressing touch trigger that stamps `updated_at`.
   the merge) is what gives every existing account its rows.
 - **Device bookkeeping** (SoT `schedule_week_sync_state`): `sched_week_manifest`, `sched_week_keys_index`,
   `sched_week_pull_wm`, `plan_row_pull_wm`; `SyncSkipIndex.clearAll` deletes all four, so a `sync_epoch` bump or the
-  sim reset re-pulls every week. `SyncSkipDomain.plan` / `kPlanBundleRowKey` (the old bundle fingerprint) have no
-  writer and stay only so `clearAll` removes a stale value, until Landing D.
+  sim reset re-pulls every week. The old bundle fingerprint's domain (`SyncSkipDomain.plan`, workoutBox
+  `sync_plan_payload_hash_index`, SoT `sync_workout_plan_payload_hash_index`) was retired at Landing D: the key is
+  listed in `kRetiredSkipIndexKeys`, which `clearAll` also deletes (not counted in `cleared`, a throw counts in
+  `failed`), so a value an older build stored still goes.
 - **Server readers:** `partial_day_loader.ts` reads today's row from this IST week's row only (the `plan_json`
   fallback and env `PARTIAL_DAY_WEEK_ROWS` are gone; live after the `workout-window-closing` / `streak-guardian`
   redeploy). The boot heal (`PlanIntegrityReconciler.reconcile`) reads `SyncService.scheduleWeeksBundle`.
-- **Landing D** (its own x2 review, after the device check): stop the Edge Function's flag-less `workout_plan` key,
-  remove `SyncSkipDomain.plan`, and clear the `plan_json` column (plan `docs/plans/oi530-landing-c-flip.md` section 4).
+- **Landing D** (`docs/plans/oi530-landing-d-cleanup.md`, three review rounds): CODE (merged before the founder's
+  APK): `restore-user-snapshot` never reads `plan_json` (`workout_plan` is a static `[]` slot for every caller, the
+  `user_progress` row goes out without the column; the Landing A switch `RESTORE_SINGLE_PLAN_READ_OFF` is gone),
+  `SyncSkipDomain.plan` retired (above). The three app strippers of `plan_json` (`sync_profile.dart`
+  `_restoreUserProgress`, `UserRepository._controlPlaneKeys`, `ScheduleHybridRepairMigrator`) STAY: the column exists
+  until the drop and no APK follows this one; after the drop they are no-ops. LIVE (after the APK and the device
+  check, each its own go): the read-only gate `test/sql/oi530_cleanup_gate.sql` (bundle-set hash H unchanged since
+  2026-11-29 10:07 IST, else g1-g4), the top-up only if H changed, the restore-user-snapshot deploy, migration A
+  (private backup + null, drafted at `test/sql/oi530_plan_json_backup_null_draft.sql`), a 24 h soak, migration B
+  (drop, `test/sql/oi530_plan_json_drop_draft.sql`; the late-write recipe `test/sql/oi530_plan_json_late_rebackup.sql`
+  if a value came back). Orphan week rows are kept (readers ignore unlisted weeks). Rehearsal:
+  `test/sql/oi530_plan_json_cleanup_local.sh`.
 
 ### Restore-completeness sync (Theme A — Test #11, 2026-05-04)
 

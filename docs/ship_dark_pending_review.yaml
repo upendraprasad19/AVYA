@@ -187,7 +187,10 @@ resolved:
   # (review_rounds 4 on the Landing C plan, converged; bpass before the merge). The backfill of the week tables from
   # the bundles is a reviewed operator SQL step before the merge (plan section 2, its own founder go). flip_commit is
   # the Landing C code commit. Residue kept until Landing D (plan section 4): the EF's flag-less workout_plan key,
-  # SyncSkipDomain.plan / kPlanBundleRowKey, and the user_progress.plan_json column itself.
+  # SyncSkipDomain.plan / kPlanBundleRowKey, and the user_progress.plan_json column itself. Landing D
+  # (docs/plans/oi530-landing-d-cleanup.md) removes the first two in code (workout_plan is a static [] slot for every
+  # caller; the domain is retired, its key in kRetiredSkipIndexKeys) and the column in its live steps (private backup,
+  # null, drop), each on its own founder go after the APK and the device check.
   - flag: enable_sched_week_push
     branch: oi530-plan-json-measure
     build_commit: f9880f8d

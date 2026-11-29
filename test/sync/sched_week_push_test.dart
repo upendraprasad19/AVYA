@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
-import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 
 import 'sync_domain_skip_harness.dart';
@@ -62,7 +61,7 @@ void main() {
     expect(h.server.requests.where((r) => r.table == 'user_progress'), isEmpty);
     expect(weeksSent()..sort(), ['2026-11-16', '2026-11-23'], reason: 'a stored enable_sched_week_push=false is inert');
     final added = HiveService.instance.workoutBox.keys.toSet().difference(keysBefore);
-    expect(added.contains(SyncSkipDomain.plan.indexKey), isFalse, reason: 'the bundle skip index has no writer');
+    expect(added.contains('sync_plan_payload_hash_index'), isFalse, reason: 'the bundle skip index has no writer');
   });
 
   test('the first pass sends every week once and the plan row with the manifest; a second pass sends '

@@ -251,8 +251,8 @@ void main() {
 
   test('recordConfirmed writes one row; clearAll deletes every domain index', () async {
     final wb = HiveService.instance.workoutBox;
-    await SyncSkipIndex.recordConfirmed(wb, SyncSkipDomain.plan, kPlanBundleRowKey, 'fpP');
-    expect(SyncSkipIndex.readIndex(wb, SyncSkipDomain.plan.indexKey), {'bundle': 'fpP'});
+    await SyncSkipIndex.recordConfirmed(wb, SyncSkipDomain.template, 'tmpl_a', 'fpP');
+    expect(SyncSkipIndex.readIndex(wb, SyncSkipDomain.template.indexKey), {'tmpl_a': 'fpP'});
     await box.put(SyncSkipDomain.water.indexKey, {'d': 'x'});
     final result = await SyncSkipIndex.clearAll((b) => switch (b) {
           SyncSkipBox.workout => HiveService.instance.workoutBox,
@@ -266,7 +266,7 @@ void main() {
     expect(result.cleared, 2);
     expect(result.failed, 0);
     expect(result.allSucceeded, isTrue);
-    expect(wb.containsKey(SyncSkipDomain.plan.indexKey), isFalse);
+    expect(wb.containsKey(SyncSkipDomain.template.indexKey), isFalse);
     expect(box.containsKey(SyncSkipDomain.water.indexKey), isFalse);
   });
 
@@ -274,7 +274,7 @@ void main() {
       'clear" (diagnose a9d3f6)', () async {
     final wb = HiveService.instance.workoutBox;
     await SyncSkipIndex.recordConfirmed(
-        wb, SyncSkipDomain.plan, kPlanBundleRowKey, 'fpP');
+        wb, SyncSkipDomain.template, 'tmpl_a', 'fpP');
     await box.put(SyncSkipDomain.water.indexKey, {'d': 'x'});
     SyncSkipIndex.debugForceClearFailureForTests =
         (d) => d == SyncSkipDomain.water;
@@ -287,13 +287,53 @@ void main() {
           SyncSkipBox.custom => HiveService.instance.customBox,
         });
 
-    expect(result.cleared, 1, reason: 'plan cleared; water was forced to fail');
+    expect(result.cleared, 1, reason: 'template cleared; water was forced to fail');
     expect(result.failed, 1);
     expect(result.allSucceeded, isFalse);
-    expect(wb.containsKey(SyncSkipDomain.plan.indexKey), isFalse,
+    expect(wb.containsKey(SyncSkipDomain.template.indexKey), isFalse,
         reason: 'a failure in one domain must not abort the rest of the sweep');
     expect(box.containsKey(SyncSkipDomain.water.indexKey), isTrue,
         reason: 'the forced-failure domain is left untouched, not deleted');
+  });
+
+  // OI-530 Landing D: the retired plan-bundle index (kRetiredSkipIndexKeys).
+  test('clearAll deletes a retired index an older build stored, without counting it in cleared', () async {
+    final wb = HiveService.instance.workoutBox;
+    expect(kRetiredSkipIndexKeys, ['sync_plan_payload_hash_index']);
+    expect(SyncSkipDomain.values.map((d) => d.indexKey),
+        isNot(contains('sync_plan_payload_hash_index')),
+        reason: 'the plan domain is retired, not live');
+    await wb.put('sync_plan_payload_hash_index', {'bundle': 'fp-old-build'});
+    final result = await SyncSkipIndex.clearAll((b) => switch (b) {
+          SyncSkipBox.workout => HiveService.instance.workoutBox,
+          SyncSkipBox.nutrition => HiveService.instance.nutritionBox,
+          SyncSkipBox.health => HiveService.instance.healthBox,
+          SyncSkipBox.custom => HiveService.instance.customBox,
+        });
+    expect(wb.containsKey('sync_plan_payload_hash_index'), isFalse);
+    expect(result.cleared, 0, reason: 'cleared counts live domain indexes only');
+    expect(result.failed, 0);
+    expect(result.allSucceeded, isTrue);
+  });
+
+  test('a failure while deleting the retired keys counts in failed (sync_epoch_seen must not advance)', () async {
+    final wb = HiveService.instance.workoutBox;
+    await wb.put('sync_plan_payload_hash_index', {'bundle': 'fp-old-build'});
+    await box.put(SyncSkipDomain.water.indexKey, {'d': 'x'});
+    SyncSkipIndex.debugForceRetiredClearFailureForTests = true;
+    addTearDown(() => SyncSkipIndex.debugForceRetiredClearFailureForTests = false);
+    final result = await SyncSkipIndex.clearAll((b) => switch (b) {
+          SyncSkipBox.workout => HiveService.instance.workoutBox,
+          SyncSkipBox.nutrition => HiveService.instance.nutritionBox,
+          SyncSkipBox.health => HiveService.instance.healthBox,
+          SyncSkipBox.custom => HiveService.instance.customBox,
+        });
+    expect(result.failed, 1);
+    expect(result.allSucceeded, isFalse);
+    expect(result.cleared, 1, reason: 'the live domains are still swept');
+    expect(box.containsKey(SyncSkipDomain.water.indexKey), isFalse);
+    expect(wb.containsKey('sync_plan_payload_hash_index'), isTrue,
+        reason: 'the forced failure left the retired key in place');
   });
 
   group('SyncFingerprint', () {

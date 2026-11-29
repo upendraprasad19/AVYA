@@ -136,15 +136,13 @@ serve(async (req: Request) => {
     // (paged_reads.ts: TOTAL_PAGE_BUDGET, charged per page).
     const budget = createPageBudget();
     const limit = parseReadConcurrency(Deno.env.get("RESTORE_READ_CONCURRENCY"));
-    // OI-530 Landing A: the plan bundle is read once (from the user_progress row) unless the
-    // rollback secret RESTORE_SINGLE_PLAN_READ_OFF is exactly "true" (read per request).
-    // OI-530 Landing B: a tolerant body read; only `{"week_rows": true}` changes anything (the client sends it only
-    // with enable_sched_week_restore on). A body that cannot be read is "no flags", never an error.
+    // OI-530 Landing D: user_progress.plan_json is never read; `workout_plan` is always [] (restore_reads.ts).
+    // OI-530 Landing B: a tolerant body read; only `{"week_rows": true}` changes anything (every app build since
+    // Landing C sends it). A body that cannot be read is "no flags", never an error.
     const { weekRows } = parseRestoreFlags(await readFlagsBody(req));
     const { tables } = await assembleTables(db, vUid, budget, limit, {
       authMs: performance.now() - authStarted,
       requestId,
-      singlePlanRead: Deno.env.get("RESTORE_SINGLE_PLAN_READ_OFF") !== "true",
       weekRows,
     });
 

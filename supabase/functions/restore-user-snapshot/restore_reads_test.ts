@@ -28,8 +28,6 @@ import {
 import {
   assembleTables,
   DEFAULT_READ_CONCURRENCY,
-  DERIVED_PLAN_READ,
-  deriveWorkoutPlan,
   MAX_FLAGS_BODY_CHARS,
   parseReadConcurrency,
   parseRestoreFlags,
@@ -38,6 +36,7 @@ import {
   runLimited,
   timingLogLine,
   WEEK_ROW_READS,
+  withoutPlanJson,
 } from "./restore_reads.ts";
 
 const golden = JSON.parse(
@@ -68,17 +67,39 @@ async function assemble(limit: number, o: { latency?: Record<string, number>; fa
   return { ...out, db, lines };
 }
 
-// ── parity with the e28cdab8 serial code ─────────────────────────────────────────────────────
+// ── parity with the e28cdab8 serial code, minus the plan bundle (OI-530 Landing D) ─────────────
+// The golden is still the serial code's bundle. Landing D changes exactly two slots of it and one request:
+// `workout_plan` is [] (a static slot, no request), the `user_progress` row carries no `plan_json`, and the
+// `select("plan_json")` chain is gone. This is also what v18 sent to a `week_rows: true` caller for those slots
+// (Landing A's strip + Landing B's empty slot), so the expectation below pins byte identity with v18.
+
+function expectedTables(): Record<string, unknown> {
+  const t = structuredClone(golden.tables) as Record<string, unknown>;
+  const row = (t.user_progress as Record<string, unknown>[])[0];
+  assert("plan_json" in row, "the golden's user_progress row must carry plan_json for the strip to be tested");
+  delete row.plan_json;
+  t.workout_plan = [];
+  return t;
+}
+
+function expectedCalls(): Record<string, string[]> {
+  const expected = structuredClone(golden.calls);
+  const planChain = expected.user_progress.findIndex((c) => c.includes('["select","plan_json"]'));
+  assert(planChain >= 0, "the golden must carry the plan_json chain this landing removes");
+  expected.user_progress.splice(planChain, 1);
+  return expected;
+}
 
 for (const limit of [1, 3]) {
-  Deno.test(`limit=${limit}: the bundle equals the golden recorded from the serial code, byte for byte`, async () => {
+  Deno.test(`limit=${limit}: the bundle is the golden with plan_json stripped and workout_plan [], in the golden's key order`, async () => {
     const { tables } = await assemble(limit, { latency: skewedLatency() });
-    assertEquals(JSON.stringify(tables), JSON.stringify(golden.tables));
+    assertEquals(JSON.stringify(tables), JSON.stringify(expectedTables()));
+    assertEquals(Object.keys(tables), Object.keys(golden.tables));
   });
 
-  Deno.test(`limit=${limit}: every request chain equals the golden's (per table, order-independent)`, async () => {
+  Deno.test(`limit=${limit}: the request chains are the golden's minus the one select("plan_json") chain`, async () => {
     const { db } = await assemble(limit, { latency: skewedLatency() });
-    assertEquals(canonicalCalls(db.calls), golden.calls);
+    assertEquals(canonicalCalls(db.calls), expectedCalls());
   });
 }
 
@@ -94,9 +115,10 @@ Deno.test("READS: 31 unique names; the first 29 (the flag-off bundle) in the gol
   assertEquals([...WEEK_ROW_READS].sort(), [WEEK_ROWS_TABLE, "user_workout_plan"].sort());
 });
 
-Deno.test("READS kinds: every paged name is a paged read, and only those", () => {
+Deno.test("READS kinds: every paged name is a paged read, and only those; workout_plan is the only static slot", () => {
   const paged = READS.filter(([, k]) => k === "paged").map(([n]) => n);
   assertEquals(paged.sort(), [...PAGED_READ_NAMES, "ai_coach_interactions", WEEK_ROWS_TABLE].sort());
+  assertEquals(READS.filter(([, k]) => k === "static").map(([n]) => n), ["workout_plan"]);
   assert(!PAGED_READ_NAMES.includes(WEEK_ROWS_TABLE), "kept out of the rowCountLogLine set (byte-identical log line)");
   assertEquals(Object.keys(EXTRA_PAGED_READS), [WEEK_ROWS_TABLE]);
 });
@@ -258,7 +280,8 @@ Deno.test("the timing line: names and numbers only, in READS order, finished rea
   assert(line.startsWith("restore_timings request_id=req1 auth_ms=12 reads_ms="), line);
   assertStringIncludes(line, " limit=3 ok=true ");
   const names = [...line.matchAll(/ ([a-z_]+)_ms=\d+/g)].map((m) => m[1]).filter((n) => n !== "auth" && n !== "reads");
-  assertEquals(names, BUNDLE_READS.map(([n]) => n));
+  // A static slot makes no request and has no timing (Landing D: workout_plan; v18's default mode had none either).
+  assertEquals(names, BUNDLE_READS.filter(([, k]) => k !== "static").map(([n]) => n));
   assert(!line.includes(ME), "the line must not carry the user id");
   assert(!line.includes("P-a"), "the line must not carry a row value");
 });
@@ -284,77 +307,46 @@ Deno.test("parseReadConcurrency: the clamp table", () => {
   assertEquals(DEFAULT_READ_CONCURRENCY, 3);
 });
 
-// ── OI-530 Landing A: the plan bundle is read once (docs/plans/oi530-landing-a-one-plan-read.md) ──
-// Every test above runs the DEFAULT `singlePlanRead: false` (the pre-Landing-A code, which index.ts
-// still runs when RESTORE_SINGLE_PLAN_READ_OFF is "true"): those goldens ARE the rollback mode.
+// ── OI-530 Landing D: the plan bundle is never read (docs/plans/oi530-landing-d-cleanup.md 3.1) ──
 
-async function assembleSingle(limit: number, latency?: Record<string, number>) {
-  const db = makeFakeDb(restoreDataset(), { latency });
-  const lines: string[] = [];
-  const out = await assembleTables(db, ME, createPageBudget(), limit, {
-    authMs: 12.4,
-    requestId: "req1",
-    log: (l) => lines.push(l),
-    singlePlanRead: true,
-  });
-  return { ...out, db, lines };
-}
-
-// What the live PostgREST answers for the skipped read, from the golden's user_progress row (the
-// fake ignores projections, so the golden's own `workout_plan` slot carries the whole row).
-function expectedSingleTables(): Record<string, unknown> {
-  const t = structuredClone(golden.tables) as Record<string, unknown>;
-  const row = (t.user_progress as Record<string, unknown>[])[0];
-  const planJson = row.plan_json;
-  delete row.plan_json;
-  t.workout_plan = [{ plan_json: planJson }];
-  return t;
-}
-
-for (const limit of [1, 3]) {
-  Deno.test(`Landing A limit=${limit}: the bundle is the golden with exactly two changes, in the golden's key order`, async () => {
-    const { tables } = await assembleSingle(limit, skewedLatency());
-    assertEquals(JSON.stringify(tables), JSON.stringify(expectedSingleTables()));
-    assertEquals(Object.keys(tables), Object.keys(golden.tables));
-  });
-
-  Deno.test(`Landing A limit=${limit}: the requests are the golden's minus the one select("plan_json") chain`, async () => {
-    const { db } = await assembleSingle(limit, skewedLatency());
-    const expected = structuredClone(golden.calls);
-    const planChain = expected.user_progress.findIndex((c) => c.includes('["select","plan_json"]'));
-    assert(planChain >= 0, "the golden must carry the plan_json chain this landing removes");
-    expected.user_progress.splice(planChain, 1);
-    assertEquals(canonicalCalls(db.calls), expected);
-  });
-}
-
-Deno.test("Landing A: the freezes projection still carries its own row, untouched by the strip", async () => {
-  const { tables } = await assembleSingle(3);
+Deno.test("Landing D: the freezes projection still carries its own row, untouched by the strip", async () => {
+  const { tables } = await assemble(3);
   assertEquals(JSON.stringify(tables.freezes), JSON.stringify(golden.tables.freezes));
 });
 
-Deno.test("Landing A: the timing line has no workout_plan_ms (no request was made)", async () => {
-  const { lines } = await assembleSingle(3);
+Deno.test("Landing D: the timing line has no workout_plan_ms (no request was made)", async () => {
+  const { lines } = await assemble(3);
   const names = [...lines[0].matchAll(/ ([a-z_]+)_ms=\d+/g)].map((m) => m[1]).filter((n) => n !== "auth" && n !== "reads");
-  assertEquals(names, BUNDLE_READS.map(([n]) => n).filter((n) => n !== DERIVED_PLAN_READ));
+  assertEquals(names, BUNDLE_READS.map(([n]) => n).filter((n) => n !== "workout_plan"));
 });
 
-Deno.test("deriveWorkoutPlan: the live shapes of select(plan_json).limit(1), and no input mutated", () => {
-  const cases: [unknown, unknown, unknown][] = [
-    // [user_progress in, workout_plan out, user_progress out]
-    [[], [], []],
-    [undefined, [], undefined],
-    [[{ user_id: "u", plan_json: null }], [{ plan_json: null }], [{ user_id: "u" }]],
-    [[{ user_id: "u" }], [{ plan_json: null }], [{ user_id: "u" }]],
-    [[{ user_id: "u", plan_json: { a: 1 }, x: 2 }], [{ plan_json: { a: 1 } }], [{ user_id: "u", x: 2 }]],
+Deno.test("Landing D: no user_progress chain selects plan_json, with or without the flag", async () => {
+  for (const weekRows of [false, true]) {
+    const db = makeFakeDb(restoreDataset());
+    await assembleTables(db, ME, createPageBudget(), 3, { authMs: 0, requestId: "r", log: () => {}, weekRows });
+    const chains = canonicalCalls(db.calls).user_progress;
+    assert(chains.length > 0, "user_progress is still read (the row, the freezes projection)");
+    assert(!chains.some((c) => c.includes("plan_json")), `weekRows=${weekRows}: a plan_json read was issued`);
+  }
+});
+
+Deno.test("withoutPlanJson: every user_progress shape, key order kept, no input mutated", () => {
+  const cases: [unknown, unknown][] = [
+    // [user_progress in, user_progress out]
+    [[], []],
+    [undefined, undefined],
+    [[{ user_id: "u", plan_json: null }], [{ user_id: "u" }]],
+    [[{ user_id: "u" }], [{ user_id: "u" }]],
+    [[{ user_id: "u", plan_json: { a: 1 }, x: 2 }], [{ user_id: "u", x: 2 }]],
+    [[{ user_id: "u", plan_json: { a: 1 } }, { second: true }], [{ user_id: "u" }, { second: true }]],
   ];
-  for (const [up, wp, upOut] of cases) {
-    const input: Record<string, unknown> = { a: 1, user_progress: up, workout_plan: null, z: 2 };
+  for (const [up, upOut] of cases) {
+    const input: Record<string, unknown> = { a: 1, user_progress: up, workout_plan: [], z: 2 };
     const before = JSON.stringify(input);
-    const out = deriveWorkoutPlan(input);
+    const out = withoutPlanJson(input);
     assertEquals(JSON.stringify(input), before, "input must not be mutated");
-    assertEquals(out.workout_plan, wp);
     assertEquals(out.user_progress, upOut);
+    assertEquals(out.workout_plan, []);
     assertEquals(Object.keys(out), ["a", "user_progress", "workout_plan", "z"]);
   }
 });
@@ -377,28 +369,27 @@ function weekRowsDataset(): Record<string, Row[]> {
   return data;
 }
 
-async function assembleWeeks(limit: number, o: { singlePlanRead?: boolean; weekRows?: boolean } = {}) {
+async function assembleWeeks(limit: number, o: { weekRows?: boolean } = {}) {
   const db = makeFakeDb(weekRowsDataset(), { latency: skewedLatency() });
   const lines: string[] = [];
   const out = await assembleTables(db, ME, createPageBudget(), limit, {
     authMs: 12.4,
     requestId: "req1",
     log: (l) => lines.push(l),
-    singlePlanRead: o.singlePlanRead,
     weekRows: o.weekRows,
   });
   return { ...out, db, lines };
 }
 
 for (const limit of [1, 3]) {
-  Deno.test(`week_rows OFF limit=${limit}: rows in the week tables change nothing (Landing A's bundle, no request to them)`, async () => {
-    const { tables, db } = await assembleWeeks(limit, { singlePlanRead: true });
-    assertEquals(JSON.stringify(tables), JSON.stringify(expectedSingleTables()));
+  Deno.test(`week_rows OFF limit=${limit}: rows in the week tables change nothing (no request to them)`, async () => {
+    const { tables, db } = await assembleWeeks(limit);
+    assertEquals(JSON.stringify(tables), JSON.stringify(expectedTables()));
     assert(!db.calls.some((c) => WEEK_ROW_READS.has(c.table)), "a week table was read with the flag off");
   });
 
-  Deno.test(`week_rows ON limit=${limit}: both week reads appended last, scoped to the caller, workout_plan = [] with no request`, async () => {
-    const { tables, db, lines } = await assembleWeeks(limit, { singlePlanRead: true, weekRows: true });
+  Deno.test(`week_rows ON limit=${limit}: v18's bundle byte for byte (both week reads appended last, workout_plan = [])`, async () => {
+    const { tables, db, lines } = await assembleWeeks(limit, { weekRows: true });
     assertEquals(Object.keys(tables), [...Object.keys(golden.tables), WEEK_ROWS_TABLE, "user_workout_plan"]);
     assertEquals(tables.workout_plan, []);
     const weeks = tables[WEEK_ROWS_TABLE] as Row[];
@@ -408,12 +399,10 @@ for (const limit of [1, 3]) {
     const plan = tables.user_workout_plan as Row[];
     assertEquals(plan.length, 1);
     assertEquals((plan[0].plan as { tag: string }).tag, "a");
-    // Every earlier slot is Landing A's, except workout_plan.
-    const expected = expectedSingleTables();
-    for (const k of Object.keys(golden.tables)) {
-      if (k === DERIVED_PLAN_READ) continue;
-      assertEquals(JSON.stringify(tables[k]), JSON.stringify(expected[k]), k);
-    }
+    // The whole earlier bundle is v18's for a week_rows caller: the golden with plan_json stripped and
+    // workout_plan [] (expectedTables), compared as ONE string so key order and every slot count.
+    const earlier = Object.fromEntries(Object.keys(golden.tables).map((k) => [k, tables[k]]));
+    assertEquals(JSON.stringify(earlier), JSON.stringify(expectedTables()));
     const chains = canonicalCalls(db.calls);
     assertEquals(chains.user_workout_plan, [JSON.stringify([
       ["select", "plan, plan_start_date, plan_end_date, weeks, updated_at"], ["eq", "user_id", ME], ["limit", 1],
@@ -425,13 +414,6 @@ for (const limit of [1, 3]) {
     assertStringIncludes(lines[0], " user_workout_plan_ms=");
   });
 }
-
-Deno.test("week_rows ON with the Landing A rollback (singlePlanRead off): still no bundle read, workout_plan = []", async () => {
-  const { tables, db } = await assembleWeeks(3, { singlePlanRead: false, weekRows: true });
-  assertEquals(tables.workout_plan, []);
-  assert(!canonicalCalls(db.calls).user_progress.some((c) => c.includes('["select","plan_json"]')));
-  assertEquals((tables[WEEK_ROWS_TABLE] as Row[]).length, 3);
-});
 
 Deno.test("week_rows ON: a failed week read rejects the whole assembly (fail-closed, the client falls back)", async () => {
   for (const failTable of [WEEK_ROWS_TABLE, "user_workout_plan"]) {
