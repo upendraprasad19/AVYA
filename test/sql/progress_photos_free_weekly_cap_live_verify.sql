@@ -1,17 +1,17 @@
 -- test/sql/progress_photos_free_weekly_cap_live_verify.sql
 --
--- Live-Postgres verification of the progress-photos free weekly cap (OI-348 Landing 3c; draft
--- test/sql/progress_photos_free_weekly_cap_draft.sql, plan docs/plans/oi348-landing3c.md section 2).
+-- Live-Postgres verification of the progress-photos free weekly cap (OI-348 Landing 3c; migration
+-- supabase/migrations/193_progress_photos_free_weekly_cap.sql, plan docs/plans/oi348-landing3c.md section 2).
 -- Supersedes test/sql/progress_photos_pro_insert_rule_live_verify.sql, which proves migration 154's
 -- PRO-only rule.
 --
 -- SHAPE. ONE DO block that ALWAYS aborts with RAISE EXCEPTION 'VERIFY_RESULTS ...', so nothing it
 -- writes survives (the technique of migration 152's prod dry run and of the 154 verify). Run it with
 -- the founder's go through execute_sql; every line of VERIFY_RESULTS must read `ok`. As the REHEARSAL
--- before the apply it runs AFTER the draft inside one statement:
---   DO $rh$ BEGIN EXECUTE <the draft's DO statement>; EXECUTE <this DO statement>; END $rh$;
+-- before the apply it ran AFTER the migration's DO statement inside one statement:
+--   DO $rh$ BEGIN EXECUTE <the migration's DO statement>; EXECUTE <this DO statement>; END $rh$;
 -- (each EXECUTE string dollar-quoted with a tag neither block uses, e.g. $x1$ / $x2$; inner tags: $mig$, $fn$, $v$)
--- so the draft's DDL is rolled back with the verify's abort.
+-- so the migration's DDL was rolled back with the verify's abort. Applied and run plainly 2026-11-29: 25 of 25 ok.
 --
 -- WHO IS N. A real user (auth.users joined to public.users) with no subscriptions row, no progress_photos
 -- row and no object in the bucket, chosen as postgres before any role switch. No user id is written to

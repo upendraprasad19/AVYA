@@ -1342,18 +1342,18 @@ concepts:
         method: "ProgressPhotosScreen _reload / _onAddPhoto / _onProRefused (OI-314 unit B2; OI-348 Landing 3c): the screen asks SubscriptionService.instance.gateAndVerify(AppConstants.featureProgressPhotos) (server-verified, a high-value feature) in the single writer _reload and on Add; the verdict picks pro (uploads uncapped) or free (a lapsed PRO included: the weekly slot check before the picker, the weekly-used snackbar, GO PRO only behind showsUpgradeAffordance()); everyone gets the gallery and Add; behavioural proof in test/contracts/progress_photos_screen_gate_test.dart, progress_photos_lapsed_flow_test.dart, progress_photos_free_flow_test.dart"
         semantic: flag-check
         fields_read: [isPro]
-      - file: test/sql/progress_photos_free_weekly_cap_draft.sql
+      - file: supabase/migrations/193_progress_photos_free_weekly_cap.sql
         line_range: 1-9999
-        method: "progress-photos free weekly cap (OI-348 Landing 3c, diagnose f3c9a1; DRAFT until the founder go, then supabase/migrations/NNN_progress_photos_free_weekly_cap.sql) -- enforce_progress_photo_object_cap (BEFORE INSERT trigger on storage.objects WHEN bucket progress-photos) and enforce_progress_photo_pro (the row door) read public.subscriptions: status = active AND end_date > now()"
+        method: "progress-photos free weekly cap (OI-348 Landing 3c, diagnose f3c9a1; migration 193, applied live 2026-11-29) -- enforce_progress_photo_object_cap (BEFORE INSERT trigger on storage.objects WHEN bucket progress-photos) and enforce_progress_photo_pro (the row door) read public.subscriptions: status = active AND end_date > now()"
         semantic: flag-check
         fields_read: [status, end_date]
         notes: |
           Replaces migration 154 rule (PRO-only) with PRO-or-under-the-free-cap: a non-PRO owner may hold one object and one
           row per IST week. Pinned by test/contracts/progress_photos_free_weekly_cap_rule_test.dart; behavioural proof
-          test/sql/progress_photos_free_weekly_cap_live_verify.sql (founder go).
+          test/sql/progress_photos_free_weekly_cap_live_verify.sql (25 of 25 lines ok live, 2026-11-29, after the apply).
       - file: supabase/migrations/154_progress_photos_pro_insert_rls_rule.sql
         line_range: 1-9999
-        method: "progress-photos server rule (progress-photos-pro-server-rule B1, applied live 2026-10-07, diagnose d8f2a6 -- the Storage INSERT policy progress_photos_insert_own and the BEFORE INSERT trigger trg_progress_photo_pro / enforce_progress_photo_pro read public.subscriptions: status = 'active' AND end_date > now())"
+        method: "progress-photos server rule (progress-photos-pro-server-rule B1, applied live 2026-10-07, diagnose d8f2a6; SUPERSEDED live by migration 193 on 2026-11-29 -- as applied then, the Storage INSERT policy progress_photos_insert_own and the BEFORE INSERT trigger trg_progress_photo_pro / enforce_progress_photo_pro read public.subscriptions: status = 'active' AND end_date > now())"
         semantic: flag-check
         fields_read: [status, end_date]
         notes: |

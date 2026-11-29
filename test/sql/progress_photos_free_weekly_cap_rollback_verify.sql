@@ -7,14 +7,15 @@
 -- SHAPE. ONE DO block that ALWAYS aborts with RAISE EXCEPTION 'ROLLBACK_VERIFY_RESULTS ...'. It is run, with
 -- the founder's go, as the SECOND rehearsal, inside one statement after the forward block and the rollback:
 --   DO $rh2$ BEGIN
---     EXECUTE <the draft's forward DO statement>;
---     EXECUTE <the draft's commented rollback DO statement, with the leading "-- " removed>;
+--     EXECUTE <migration 193's forward DO statement>;
+--     EXECUTE <migration 193's commented rollback DO statement, with the leading "-- " removed>;
 --     EXECUTE <this DO statement>;
 --   END $rh2$;
 -- Each EXECUTE takes its DO statement as a dollar-quoted string whose tag none of the three uses ($x1$, $x2$,
 -- $x3$; the inner tags are $mig$, $fn$, $rb$, $rv$). All three roll back with this block's abort and nothing
 -- persists. Every line must read `ok`.
--- (Run plainly on the live database BEFORE the apply, it also reads all `ok`: that is 154's state today.)
+-- (A plain run reads all `ok` only against 154's state, which was live until the 2026-11-29 apply. Against
+-- migration 193's objects it does not.)
 
 DO $rv$
 DECLARE

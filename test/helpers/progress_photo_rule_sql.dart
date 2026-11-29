@@ -638,7 +638,11 @@ List<String> tripwireViolations(
 /// OR past the rule), and no policy other than the rule's own `progress_photos_insert_own` in
 /// [b1Path] may name 'progress-photos' with such a command. Applies to EVERY numbered file
 /// (the unnumbered baseline, the combined dump, is never applied).
-List<String> secondDoorViolations(Map<String, String> files, {required String b1Path}) {
+///
+/// [successors] (`file base name -> ruleSqlHash`) names later migrations that deliberately
+/// re-state the rule's policy. Only that policy name is accepted there, and only while the
+/// file's hash matches: an edit, a copy under another name or a second policy is a door again.
+List<String> secondDoorViolations(Map<String, String> files, {required String b1Path, Map<String, String> successors = const <String, String>{}}) {
   final out = <String>[];
   // A policy name is a plain word or a double-quoted name that may hold spaces (the dashboard names
   // its policies "Allow authenticated uploads to avatars").
@@ -655,7 +659,8 @@ List<String> secondDoorViolations(Map<String, String> files, {required String b1
       if (!RegExp(r"bucket_id\s*=\s*'[^']+'").hasMatch(rest)) {
         out.add('$name: policy $policy ON storage.objects (command $cmd) names no bucket_id literal');
       }
-      final isRule = e.key == b1Path && policy == 'progress_photos_insert_own';
+      final isRuleFile = e.key == b1Path || successors[name] == ruleSqlHash(e.value);
+      final isRule = isRuleFile && policy == 'progress_photos_insert_own';
       if (rest.contains("'progress-photos'") && !isRule) {
         out.add('$name: policy $policy is a second door into the progress-photos bucket (command $cmd)');
       }

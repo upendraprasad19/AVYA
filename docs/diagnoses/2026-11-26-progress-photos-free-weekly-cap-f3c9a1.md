@@ -2,7 +2,7 @@
 bug_id: f3c9a1
 date: 2026-11-26
 batch: OI-348 Landing 3c (P2)
-status: fixed_in_code_apply_pending
+status: fixed
 tier: full
 blast_radius: account
 symptom: |
@@ -10,12 +10,12 @@ symptom: |
 concept: subscription_state
 sot_registry_entry: subscription_state
 writers:
-  - { file: lib/features/profile/repositories/progress_photo_repository.dart, method_or_widget: "ProgressPhotoRepository.capture (the Storage object + the progress_photos row)", line: 279 }
-  - { file: test/sql/progress_photos_free_weekly_cap_draft.sql, method_or_widget: "enforce_progress_photo_pro: NEW.created_at := the object's created_at (row door writer of created_at)", line: 171 }
+  - { file: lib/features/profile/repositories/progress_photo_repository.dart, method_or_widget: "ProgressPhotoRepository.capture (the Storage object + the progress_photos row)", line: 328 }
+  - { file: supabase/migrations/193_progress_photos_free_weekly_cap.sql, method_or_widget: "enforce_progress_photo_pro: NEW.created_at := the object's created_at (row door writer of created_at)", line: 177 }
 readers:
-  - { file: test/sql/progress_photos_free_weekly_cap_draft.sql, method_or_widget: "enforce_progress_photo_object_cap (storage door: counts the owner's objects this IST week; reads subscriptions)", line: 97 }
-  - { file: test/sql/progress_photos_free_weekly_cap_draft.sql, method_or_widget: "enforce_progress_photo_pro (row door: counts rows in the object's IST week; reads subscriptions)", line: 166 }
-  - { file: lib/features/profile/repositories/progress_photo_repository.dart, method_or_widget: "freeSlotOpen / ensureFreeSlotOpen (client courtesy count of this week's objects)", line: 381 }
+  - { file: supabase/migrations/193_progress_photos_free_weekly_cap.sql, method_or_widget: "enforce_progress_photo_object_cap (storage door: counts the owner's objects this IST week; reads subscriptions)", line: 100 }
+  - { file: supabase/migrations/193_progress_photos_free_weekly_cap.sql, method_or_widget: "enforce_progress_photo_pro (row door: counts rows in the object's IST week; reads subscriptions)", line: 169 }
+  - { file: lib/features/profile/repositories/progress_photo_repository.dart, method_or_widget: "freeSlotOpen / ensureFreeSlotOpen (client courtesy count of this week's objects; ensureFreeSlotOpen is at line 301, freeSlotOpen at 462)", line: 462 }
   - { file: lib/features/profile/screens/progress_photos_screen.dart, method_or_widget: "_reload (gateAndVerify verdict -> pro / free) and _onAddPhoto (free path: slot check before the picker)", line: 110 }
 hive_key_prefix: "none (cloud-primary feature, no Hive mirror)"
 hive_key_formula: "n/a"
@@ -37,11 +37,11 @@ forbidden_patterns_checked:
   - { pattern: "an orphan sweep over ALL objects vs ALL rows (bounded to this IST week's candidates, rows read by path)", absent: true }
   - { pattern: "an automatic paywall push on a free user's refusal; GO PRO without showsUpgradeAffordance() (ADR-0022)", absent: true }
 proposed_fix: |
-  Plan docs/plans/oi348-landing3c.md (plan review x2, both rounds' findings folded: sections 2 and 6a). Server, one migration drafted at test/sql/progress_photos_free_weekly_cap_draft.sql (number minted after the founder's go): week-start function; a BEFORE INSERT trigger on storage.objects WHEN bucket = progress-photos (SECURITY DEFINER, advisory lock per owner, PRO passes, a non-PRO owner may hold one object created this IST week; anon/authenticated into another folder left to RLS; NULL / non-uuid folder refused); the INSERT policy back to own-folder only; the row door made SECURITY DEFINER and week-aware (created_at from the object, count in that week); a BEFORE UPDATE guard keeping created_at; EXECUTE revoked; inline rollback to 154's live state including its ACL. Client: capture makes no tier decision, picks 2048/2048/85, uploads bytes (uploadBinary), removes its own object after a failed row insert only once a read shows no row; ensureFreeSlotOpen (list, bounded sweep, count) before the picker for a free verdict; the screen shows everyone the gallery and Add, the free caption, the weekly-used snackbar (GO PRO behind showsUpgradeAffordance()); copy in lib/core/copy/progress_photo_copy.dart; paywall benefit and subtitle; hub subtitle.
+  Plan docs/plans/oi348-landing3c.md (plan review x2, both rounds' findings folded: sections 2 and 6a). Server, one migration (reviewed as a draft; applied live 2026-11-29 as supabase/migrations/193_progress_photos_free_weekly_cap.sql): week-start function; a BEFORE INSERT trigger on storage.objects WHEN bucket = progress-photos (SECURITY DEFINER, advisory lock per owner, PRO passes, a non-PRO owner may hold one object created this IST week; anon/authenticated into another folder left to RLS; NULL / non-uuid folder refused); the INSERT policy back to own-folder only; the row door made SECURITY DEFINER and week-aware (created_at from the object, count in that week); a BEFORE UPDATE guard keeping created_at; EXECUTE revoked; inline rollback to 154's live state including its ACL. Client: capture makes no tier decision, picks 2048/2048/85, uploads bytes (uploadBinary), removes its own object after a failed row insert only once a read shows no row; ensureFreeSlotOpen (list, bounded sweep, count) before the picker for a free verdict; the screen shows everyone the gallery and Add, the free caption, the weekly-used snackbar (GO PRO behind showsUpgradeAffordance()); copy in lib/core/copy/progress_photo_copy.dart; paywall benefit and subtitle; hub subtitle.
 regression_test_planned: |
-  test/contracts/progress_photos_free_weekly_cap_rule_test.dart (19: whole-text pins + 15 in-process mutants + rollback = 154); test/contracts/progress_photo_client_rules_test.dart (week start, held count, orphan candidates, content type, classifier literal); test/contracts/progress_photo_free_slot_test.dart (14, repository seams); test/contracts/progress_photo_capture_wiring_test.dart (presence); screen: progress_photos_screen_gate_test.dart, progress_photos_lapsed_flow_test.dart, progress_photos_free_flow_test.dart; live: test/sql/progress_photos_free_weekly_cap_live_verify.sql (W1-W16 with W8b, W10b, W14b; C1-C5) and test/sql/progress_photos_free_weekly_cap_rollback_verify.sql (R1-R6).
+  test/contracts/progress_photos_free_weekly_cap_rule_test.dart (22: whole-text pins + 18 in-process mutants + rollback = 154 + week start); test/contracts/progress_photo_client_rules_test.dart (week start, held count, orphan candidates, content type, classifier literal); test/contracts/progress_photo_free_slot_test.dart (14, repository seams); test/contracts/progress_photo_capture_wiring_test.dart (presence); screen: progress_photos_screen_gate_test.dart, progress_photos_lapsed_flow_test.dart, progress_photos_free_flow_test.dart; live: test/sql/progress_photos_free_weekly_cap_live_verify.sql (W1-W16 with W8b, W10b, W14b; C1-C5) and test/sql/progress_photos_free_weekly_cap_rollback_verify.sql (R1-R6).
 mutation_proof: |
-  SQL text: 15 mutants applied in-process by the rule test (each asserts its pattern occurs in the draft before rewriting it), 15 of 15 break at least one pin. Repository: see "Mutations" below. Screen: see "Mutations" below.
+  SQL text: 18 mutants applied in-process by the rule test (each asserts its pattern occurs in the SQL before rewriting it), 18 of 18 break at least one pin. Repository: see "Mutations" below. Screen: see "Mutations" below. At the apply (2026-11-29), moving the SQL into supabase/migrations/ reddened migration 154's later-migration tripwire and four second-door tests (debugging bug-class 2.139, again). The second-door pin now accepts the rule's one policy in the acknowledged, hash-bound successor file. Two mutants of that exemption (hash comparison dropped; policy-name condition dropped) each reddened the new E5 successor test.
 impact_analysis: |
   Free and lapsed users can add one progress photo per IST week from web and Android; PRO users add without a cap. Old +50 clients keep their PRO-only screen (the server change is a superset for PRO). Photos are smaller (2048 px, JPEG 85 instead of 3000 px, 95). The server rule now fails OPEN if the storage trigger is ever dropped (154's conjunct failed closed): accepted and named on OI-316.
 touched_layers_checked:
@@ -49,10 +49,10 @@ touched_layers_checked:
   - { tier: 2, name: "Hive (local state)", status: not_applicable, evidence: "No Hive mirror for progress photos." }
   - { tier: 3, name: "Postgres schema", status: verified, evidence: "Live 2026-11-26: progress_photos columns (created_at timestamptz default now() nullable), trigger trg_progress_photo_pro, enforce_progress_photo_pro prosecdef=false with ACL {=X,postgres,anon,authenticated,service_role}; postgres holds TRIGGER on storage.objects; auth.role()/auth.uid() definitions read." }
   - { tier: 4, name: "Postgres data", status: verified, evidence: "1 progress_photos row, 1 object in the bucket: the feature is unused; no data migration." }
-  - { tier: 5, name: "Migrations applied", status: deferred, evidence: "The migration is applied only after the founder's go (draft + rehearsal first); ledger and snapshot in the apply commit." }
+  - { tier: 5, name: "Migrations applied", status: fixed_in_this_batch, evidence: "Migration 193 applied live 2026-11-29 on the founder's go, after two always-aborting rehearsals. The statements recorded in supabase_migrations.schema_migrations hash to the same md5 as the file; md5(prosrc) of the four functions equals the file's bodies; anon and authenticated cannot execute them; the live verify, run plainly after the apply, read ok on all 25 lines and left row counts unchanged. Ledger entry in the same commit; no column change." }
   - { tier: 6, name: "Edge Function code vs deploy", status: not_applicable, evidence: "No Edge Function changed (ai-media-proxy and the purge list only name the bucket)." }
   - { tier: 7, name: "Cron jobs", status: not_applicable, evidence: "None (clean-orphan-media sweeps chat-media only)." }
-  - { tier: 8, name: "RLS policies", status: fixed_in_this_batch, evidence: "progress_photos_insert_own back to own-folder only (draft); live policy set read 2026-11-26: no UPDATE policy on the bucket; SELECT/DELETE own folder." }
+  - { tier: 8, name: "RLS policies", status: fixed_in_this_batch, evidence: "progress_photos_insert_own back to own-folder only (migration 193, applied live 2026-11-29); live policy set read 2026-11-26: no UPDATE policy on the bucket; SELECT/DELETE own folder." }
   - { tier: 9, name: "Storage buckets", status: verified, evidence: "progress-photos: private, 8 MiB, jpeg/png/webp (live 2026-11-26); content type now from the picker's MIME within that set." }
   - { tier: 10, name: "Secrets / API keys", status: not_applicable, evidence: "None." }
   - { tier: 11, name: "External services", status: deferred, evidence: "Supabase Storage's mapping of a trigger 42501 and its signed-upload path are checked by the founder's web upload after the apply (plan section 6)." }
@@ -69,19 +69,32 @@ The founder's walk (P2) found no way for a free user to add a progress photo. Th
 Reading the upload path turned up two defects that would have broken the new feature at once: the web upload used `dart:io File`, which cannot open a web pick (so no web user, free or PRO, could ever upload), and the orphan sweeper compared every object with every row.
 
 ## PROVEN
-- The SQL draft's text, whole, and 15 regressions of it (rule test).
+- The text of migration 193, whole, and 18 regressions of it (rule test).
 - The client week start, slot count, orphan selection and content type (pure tests); the slot check, sweep and cleanup through the repository seams.
 - The screen's free / PRO / lapsed / refusal flows (widget tests, real SubscriptionService).
 
-## NOT YET PROVEN (founder go needed)
-- The migration on the live database: two always-aborting rehearsals (draft + live verify; draft + rollback + rollback verify), then the apply and the live verify.
-- Storage's answer to a trigger refusal and a real upload from the web app (the founder's check, plan section 6, including two tabs at once for the concurrency design).
+## PROVEN LIVE (2026-11-29, on the founder's go)
+- Two always-aborting rehearsals, the apply of migration 193, and the live verify (25 of 25 ok).
+- A catalog read after the apply (pg_policies + pg_trigger): storage.objects keeps three policies naming
+  progress-photos (progress_photos_select_own SELECT, progress_photos_insert_own INSERT, progress_photos_delete_own
+  DELETE; all {authenticated}); public.progress_photos keeps four (select, insert, update, delete `_own`; all {public});
+  public.subscriptions keeps one (subscriptions_select_own SELECT {public}); none of the eight reads subscriptions.
+  trg_progress_photo_pro and trg_progress_photo_object_cap are BEFORE INSERT (the second WHEN bucket =
+  progress-photos); trg_progress_photo_created_at_keep is BEFORE UPDATE. The six storage.objects policies for UPDATE
+  or ALL are all UPDATE policies limited by USING (also the check, no WITH CHECK) to avatars or banners, so none can
+  move an object into progress-photos.
+
+## NOT YET PROVEN (after the merge)
+- Storage's answer to a trigger refusal and a real upload from the web app (the founder's check, plan section 6,
+  including two tabs at once for the concurrency design).
 
 ## Mutations
 Rule 21. Every mutant applied by a script that refuses unless its pattern matches EXACTLY once; the file restored
 by `cp` from a snapshot and `cmp`-identical after every mutant (never `git checkout`).
 
-- SQL text (rule test, in-process): 15 of 15 break at least one pin (WHEN dropped, week bound dropped, lock
+- SQL text (rule test, in-process): 18 of 18 break at least one pin (the list below names the first 15; three more
+  followed the Hermes pass: storage_path may move on UPDATE, the row door answers for another user, and the
+  row-door guard without its role test) (WHEN dropped, week bound dropped, lock
   removed, INVOKER, PRO branch disabled, the role test of the early return replaced by the round-1 form, NULL owner
   allowed, the object's created_at never adopted, the owner prefix of the adoption dropped, the row week's upper
   bound dropped, the UPDATE guard dropped, 154's conjunct kept in the policy, a REVOKE dropped,

@@ -1,12 +1,11 @@
 // PRESENCE pins on the progress-photos free weekly cap migration (OI-348 Landing 3c),
-// read from its DRAFT `test/sql/progress_photos_free_weekly_cap_draft.sql` until the
-// founder's go turns it into supabase/migrations/NNN_progress_photos_free_weekly_cap.sql
-// (then [_sqlPath] follows the file; supabase/migrations/CLAUDE.md, migration-190 rule).
+// read from migration 193 (applied live 2026-11-29; reviewed as a draft first,
+// supabase/migrations/CLAUDE.md, migration-190 rule).
 //
 // Each object is pinned WHOLE (comment- and whitespace-insensitive, through the readers
 // of test/helpers/progress_photo_rule_sql.dart) against a hand-written literal, so a
 // deliberate change has to edit the pin on purpose. Every protection is then MUTATED
-// in-process (a [_mutants] entry rewrites the draft text the way a regression would
+// in-process (a [_mutants] entry rewrites the migration text the way a regression would
 // re-enter) and each mutant must break at least one pin. The behavioural proof is the
 // always-aborting live verify `test/sql/progress_photos_free_weekly_cap_live_verify.sql`,
 // run with the founder's go.
@@ -19,19 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/progress_photo_rule_sql.dart';
 
-const String _draftPath = 'test/sql/progress_photos_free_weekly_cap_draft.sql';
-
-/// The draft, or the applied migration once it exists (exactly one of them).
-String get _sqlPath {
-  final applied = Directory('supabase/migrations')
-      .listSync()
-      .whereType<File>()
-      .map((f) => f.path.replaceAll(r'\', '/'))
-      .where((p) => RegExp(r'/\d{3}_progress_photos_free_weekly_cap\.sql$').hasMatch(p))
-      .toList();
-  if (applied.isNotEmpty) return applied.single;
-  return _draftPath;
-}
+const String _sqlPath =
+    'supabase/migrations/193_progress_photos_free_weekly_cap.sql';
 
 const String _weekStart = r'''
 CREATE OR REPLACE FUNCTION public.progress_photo_week_start(p_at timestamptz)
@@ -197,7 +185,7 @@ bool _listEq(List<String> a, List<String> b) {
   return true;
 }
 
-/// Regressions the pins must catch: (name, from, to). `from` must occur in the draft.
+/// Regressions the pins must catch: (name, from, to). `from` must occur in the migration.
 const List<(String, String, String)> _mutants = [
   ('WHEN clause dropped (every bucket calls the function)',
       "  FOR EACH ROW\n    WHEN (NEW.bucket_id = 'progress-photos')\n", '  FOR EACH ROW\n'),
