@@ -30,6 +30,7 @@ import 'package:icanbefitter/features/dev/simulation_service.dart';
 
 import '../helpers/hive_test_setup.dart';
 import 'sync_domain_skip_harness.dart';
+import '../helpers/sched_week_restore_fixture.dart';
 
 // Week of Mon 21 – Sun 27 Sep 2026; "today" is Thu 24.
 const thu = '2026-09-24';
@@ -320,22 +321,17 @@ void main() {
     expect(marks(), isEmpty);
   });
 
-  test('T8: launch order — the plan bundle restore then the schedule restore, '
+  test('T8: launch order — the plan restore (week rows since OI-530 Landing C) then the schedule restore, '
       'both stale, keep the swap', () async {
     await seedConfirmed();
     await swapOffline();
 
-    await SyncService.instance.restoreWorkoutPlanForTest(kTestUserId,
-        preFetched: [
-          {
-            'plan_json': {
-              'schedules': {
-                'schedule_$fri': friTemplateWorkout(),
-                'schedule_$sat': satRest(),
-              }
-            }
-          }
-        ]);
+    await restorePlanFromBundle(kTestUserId, {
+      'schedules': {
+        'schedule_$fri': friTemplateWorkout(),
+        'schedule_$sat': satRest(),
+      }
+    });
     await restore(preSwapCloudRows());
 
     expectSwapSurvived();
@@ -624,7 +620,8 @@ void main() {
     expect(start, greaterThan(0));
     final body = src.substring(start);
     final mark = body.indexOf('SchedUnpushedSwaps.fetchMark()');
-    final call = body.indexOf("callFunction('restore-user-snapshot')");
+    // OI-530 Landing C: the one call sends the week-rows body (the no-body call was the switch-off branch).
+    final call = body.indexOf("callFunction('restore-user-snapshot', body: kSingleCallRestoreBody)");
     final pass = body.indexOf('fetchMark: schedFetchMark');
     expect(mark, greaterThan(0));
     expect(call, greaterThan(mark));

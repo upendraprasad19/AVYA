@@ -67,7 +67,6 @@ lib/core/services/sync/sync_workout.dart::sync_service_for_23
 lib/core/services/sync/sync_workout.dart::sync_service_for_24
 lib/core/services/sync/sync_workout.dart::sync_service_if_12
 lib/core/services/sync/sync_workout.dart::sync_service_if_16
-lib/core/services/sync/sync_workout.dart::sync_service_if_17
 lib/core/services/sync/sync_workout.dart::sync_service_if_18
 lib/core/services/sync/sync_workout.dart::sync_service_if_19
 lib/core/services/sync/sync_workout.dart::sync_service_if_20

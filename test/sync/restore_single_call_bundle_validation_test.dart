@@ -20,7 +20,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 
 void main() {
-  // A well-formed bundle: every canonical key present. `overrideTables` swaps the
+  // OI-530 Landing C: every request asks for the week rows, so a well-formed
+  // bundle carries the canonical keys AND the two week-row keys (as lists).
+  final allKeys = [
+    ...SyncService.singleCallBundleKeys,
+    ...SyncService.singleCallWeekRowKeys,
+  ];
+  // A well-formed bundle: every key present. `overrideTables` swaps the
   // tables map; `schemaVersion` swaps the sentinel.
   Map<String, dynamic> bundle({
     Map<dynamic, dynamic>? overrideTables,
@@ -30,14 +36,14 @@ void main() {
         'schema_version': schemaVersion,
         'generated_at': '2026-06-30T00:00:00Z',
         'tables': overrideTables ??
-            {for (final k in SyncService.singleCallBundleKeys) k: <dynamic>[]},
+            {for (final k in allKeys) k: <dynamic>[]},
       };
 
   group('validatedSnapshotTables — fail-closed bundle contract (Hermes H-2)', () {
     test('valid 200 bundle with EVERY key → returns the tables map', () {
       final tables = SyncService.validatedSnapshotTables(200, bundle());
       expect(tables, isNotNull);
-      expect(tables!.length, SyncService.singleCallBundleKeys.length);
+      expect(tables!.length, allKeys.length);
     });
 
     test('non-200 status → null (an EF table-query error returns non-200 → '
@@ -49,9 +55,9 @@ void main() {
 
     test('ANY single ABSENT key → null (a partial bundle is a fault → legacy '
         'fallback; H-2a — the silent-data-loss guard)', () {
-      for (final missing in SyncService.singleCallBundleKeys) {
+      for (final missing in allKeys) {
         final tables = {
-          for (final k in SyncService.singleCallBundleKeys)
+          for (final k in allKeys)
             if (k != missing) k: <dynamic>[]
         };
         expect(
@@ -66,7 +72,9 @@ void main() {
     test('present key with null OR empty value → NOT a fault '
         '(a user with no rows is legitimately empty)', () {
       final allNull = {
-        for (final k in SyncService.singleCallBundleKeys) k: null
+        for (final k in SyncService.singleCallBundleKeys) k: null,
+        // the week-row keys must be lists; an empty list is the empty table
+        for (final k in SyncService.singleCallWeekRowKeys) k: <dynamic>[],
       };
       expect(
         SyncService.validatedSnapshotTables(200, bundle(overrideTables: allNull)),
@@ -97,41 +105,28 @@ void main() {
     });
   });
 
-  // OI-530 Landing B: the request flag week_rows (restore-user-snapshot restore_reads.ts WEEK_ROW_READS).
-  group('validatedSnapshotTables — week_rows (OI-530 Landing B)', () {
-    Map<String, dynamic> withWeekKeys(Map<String, Object?> extra) => {
-          for (final k in SyncService.singleCallBundleKeys) k: <dynamic>[],
-          ...extra,
-        };
-
-    test('flag OFF: the week-row keys are neither required nor checked (an old or flag-off bundle passes)', () {
-      expect(SyncService.validatedSnapshotTables(200, bundle()), isNotNull);
-      expect(
-          SyncService.validatedSnapshotTables(
-              200, bundle(overrideTables: withWeekKeys({'user_schedule_weeks': 'junk'}))),
-          isNotNull);
+  // OI-530: the request flag week_rows (restore-user-snapshot restore_reads.ts WEEK_ROW_READS), always sent since
+  // Landing C.
+  group('validatedSnapshotTables — week_rows (always required since OI-530 Landing C)', () {
+    test('an Edge Function that predates the flag (no week keys) is a fault -> legacy restore', () {
+      final base = {for (final k in SyncService.singleCallBundleKeys) k: <dynamic>[]};
+      expect(SyncService.validatedSnapshotTables(200, bundle(overrideTables: base)), isNull);
     });
 
-    test('flag ON: an Edge Function that predates the flag (no week keys) is a fault -> legacy restore', () {
-      expect(SyncService.validatedSnapshotTables(200, bundle(), weekRows: true), isNull);
-      for (final k in SyncService.singleCallWeekRowKeys) {
-        final only = withWeekKeys({for (final o in SyncService.singleCallWeekRowKeys) if (o != k) o: <dynamic>[]});
-        expect(SyncService.validatedSnapshotTables(200, bundle(overrideTables: only), weekRows: true), isNull,
-            reason: '$k absent');
-      }
-    });
-
-    test('flag ON: both keys present as lists (empty is a legitimately empty table) passes; a non-list is a fault', () {
-      final ok = withWeekKeys({'user_schedule_weeks': <dynamic>[], 'user_workout_plan': <dynamic>[]});
-      expect(SyncService.validatedSnapshotTables(200, bundle(overrideTables: ok), weekRows: true), isNotNull);
+    test('a week-row key that is not a list is a fault (null, a string, a map)', () {
       for (final k in SyncService.singleCallWeekRowKeys) {
         for (final bad in <Object?>[null, 'x', <String, dynamic>{}]) {
-          final t = Map<String, dynamic>.from(ok)..[k] = bad;
-          expect(SyncService.validatedSnapshotTables(200, bundle(overrideTables: t), weekRows: true), isNull,
+          final t = <String, Object?>{for (final o in allKeys) o: <dynamic>[]}..[k] = bad;
+          expect(SyncService.validatedSnapshotTables(200, bundle(overrideTables: t)), isNull,
               reason: '$k = $bad');
         }
       }
       expect(SyncService.singleCallWeekRowKeys, ['user_schedule_weeks', 'user_workout_plan']);
+    });
+
+    test('the bundle key workout_plan stays required until Landing D (old Edge Functions and old builds share the '
+        'contract; the new client ignores its value)', () {
+      expect(SyncService.singleCallBundleKeys, contains('workout_plan'));
     });
   });
 }

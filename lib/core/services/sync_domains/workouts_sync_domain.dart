@@ -12,7 +12,7 @@
 //   - workout_logs           : _syncWorkoutLogs           ↔ _restoreWorkoutLogs
 //   - exercise_logs          : _syncExerciseLogs          ↔ _restoreExerciseLogs
 //   - schedule_completions   : _syncScheduleCompletions   ↔ _restoreScheduleCompletions
-//   - workout_plan           : _syncWorkoutPlan           ↔ _restoreWorkoutPlan
+//   - workout_plan           : _syncWorkoutPlan           ↔ _restoreScheduleWeeksReported
 //   - workout_templates      : _syncWorkoutTemplates      ↔ _restoreWorkoutTemplates
 //   - scheduled_workouts     : _syncScheduledWorkouts     ↔ _restoreScheduledWorkouts
 //

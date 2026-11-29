@@ -654,11 +654,12 @@ canonical multi-failure-mode this contract prevents. `weeklyFullSync()`
 remains the safety net but is no longer the only path for workout-domain
 or nutrition-domain rows reaching cloud.
 
-### `plan_json` push is NOT part of the workout fan-out (OI-189, 2026-09-13)
+### The plan push is NOT part of the workout fan-out (OI-189, 2026-09-13)
 
-`user_progress.plan_json` (the whole-blob mirror of the workout box's
-`plan_start_date`/`plan_end_date`/`schedule_*`/`displaced_*` keys, restored
-verbatim by `_restoreWorkoutPlan`) is pushed by a SEPARATE, targeted method —
+The plan's cloud copy (until OI-530 Landing C the `user_progress.plan_json` whole-blob mirror of the workout box's
+`plan_start_date`/`plan_end_date`/`schedule_*`/`displaced_*` keys, restored verbatim by `_restoreWorkoutPlan`; since
+Landing C the week rows + plan row of the next section, restored by `_restoreScheduleWeeks`) is pushed by a SEPARATE,
+targeted method —
 `SyncService.pushWorkoutPlanForSyncDomain()` (`sync/sync_workout.dart`) — that
 is **not** one of `syncWorkoutData()`'s fan-out targets above. A caller that
 only fires `syncWorkoutData()`/`syncWorkoutDataNow()` after touching the plan
@@ -668,7 +669,7 @@ window does NOT push `plan_json`; `weeklyFullSync()` is the only other caller.
 SWEEPS non-completed rows past `plan_end` or MOVES the window
 (`plan_start_date`/`plan_end_date`) must call `pushWorkoutPlanForSyncDomain()`
 immediately after, or the swept/moved state is invisible to the cloud copy
-and `_restoreWorkoutPlan`/`PlanWindowReanchor` can resurrect it on the next
+and the plan restore/`PlanWindowReanchor` can resurrect it on the next
 restore. Two exceptions, both deliberate: (1) `generateAndSchedule` (writer A)
 pushes only when explicitly told to (`pushPlanWindow: true`, passed only at
 the two live phase-advance sites) — its reinstall/repair callers generate a
@@ -677,7 +678,7 @@ overwrite the only real copy; (2) the push guards on
 `SyncService.pausedForSimulation` first, so the dev year-sim harness's
 in-loop advances no-op it (its own end-of-run flush pushes once instead).
 
-### Schedule sync by week row (OI-530 Landing B, 2026-11-28, built dark)
+### Schedule sync by week row (OI-530 Landing B 2026-11-28 built dark; Landing C: the only path)
 
 Plan `docs/plans/oi530-per-day-schedule-sync.md`. The whole-history `plan_json` bundle (927 KB on the founder's
 account, 2.28 MB per upload at two years) is replaced, step by step, by one cloud row per IST Monday-Sunday week
@@ -689,27 +690,33 @@ anon revoked, a no-op-suppressing touch trigger that stamps `updated_at`.
   `PlanIntegrityReconciler.mergeScheduleBundleIntoHive`: L1 rest guard, L3 arrangement, completed preserve), always
   as whole weeks (a swap inside a week arrives on the other device in one row); merge only, never delete. A week row
   the manifest does not list is ignored, as a key absent from the bundle is never seen.
-- **Push** (`enable_sched_week_push`, default OFF): only from `_syncWorkoutPlan`, i.e. the same moments as the
-  bundle push, never the `syncWorkoutData()` fan-out (the OI-189 invariant above holds unchanged). Each changed week
-  is upserted alone (`SyncSkipDomain.schedWeek`, key = the week's Monday); the plan row (`planRow`) only when every
-  changed week of the pass confirmed, so the manifest never lists a week the cloud lacks. Dual write: the bundle is
-  still pushed until Landing C.
-- **Restore and launch pull** (`enable_sched_week_restore`, default OFF): `_restoreWorkoutPlan` and the per-launch
-  restore go to `_restoreScheduleWeeks` (`sync/sync_sched_weeks.dart`). The launch asks for the plan row and weeks
-  with `updated_at >= watermark - 2 min` (a full pull on the first run or when the incremental read returns 1000 rows),
+- **Push** (Landing C: no switch, no bundle): only from `_syncWorkoutPlan`, never the `syncWorkoutData()` fan-out
+  (the OI-189 invariant above holds unchanged). Each changed week is upserted alone (`SyncSkipDomain.schedWeek`,
+  key = the week's Monday); then the plan row (`planRow`) on every non-aborted pass (Landing C plan 3.1), whose
+  manifest lists a local week only when this pass confirmed it or the stored manifest lists it, so it never lists a
+  week the cloud lacks and one failing week cannot hold back a plan or window edit. With no stored manifest (first
+  launch of the build, after `clearAll` or sign-out) the plan row goes only when every changed week confirmed. The
+  `user_progress.plan_json` bundle is no longer written.
+- **Restore and launch pull** (Landing C: no switch): every plan restore is `_restoreScheduleWeeks`
+  (`sync/sync_sched_weeks.dart`) through `_restoreScheduleWeeksReported`: FULL (watermarks ignored) from
+  `restoreFromCloud`, the legacy step A of `restoreFromCloudForUser` and `restoreWorkoutPlanForSyncDomain`;
+  incremental from the per-launch `_launchPlanRestore`. The launch asks for the plan row and weeks with
+  `updated_at >= watermark - 2 min` (a full pull on the first run or when the incremental read returns 1000 rows),
   then the stateless manifest catch-up (every listed week with no keys-index entry) and the per-week self-heal (a
-  listed key missing locally). Watermarks are written only after the owner check. The single-call restore asks
-  `restore-user-snapshot` for the rows (`{"week_rows": true}`) and feeds them in instead of the two reads; an Edge
-  Function that predates the flag omits the keys, which is a bundle fault, so the legacy restore runs.
+  listed key missing locally). Watermarks are written only after the owner check. The single-call restore always
+  sends `kSingleCallRestoreBody` (`{"week_rows": true}`) and feeds the two row sets in; an Edge Function that
+  predates the flag omits the keys, which is a bundle fault, so the legacy restore runs. No user plan row = no
+  schedule restored (no bundle fallback): the Landing C backfill (`test/sql/oi530_week_rows_backfill.sql`, before
+  the merge) is what gives every existing account its rows.
 - **Device bookkeeping** (SoT `schedule_week_sync_state`): `sched_week_manifest`, `sched_week_keys_index`,
   `sched_week_pull_wm`, `plan_row_pull_wm`; `SyncSkipIndex.clearAll` deletes all four, so a `sync_epoch` bump or the
-  sim reset re-pulls every week.
-- **Server readers:** `partial_day_loader.ts` reads today's row from this IST week's row with env
-  `PARTIAL_DAY_WEEK_ROWS` exactly `true`; a user whose week row has no row for today (or who has none) falls back to
-  the bundle read, per user. The boot heal
-  (`PlanIntegrityReconciler.reconcile`) reads `SyncService.scheduleWeeksBundle` under the restore switch.
-- **Landing C** (founder go per live step): backfill the week rows from the bundles, flip the switches with the full
-  ×2 review, delete the bundle paths in the same batch, then clear `plan_json`.
+  sim reset re-pulls every week. `SyncSkipDomain.plan` / `kPlanBundleRowKey` (the old bundle fingerprint) have no
+  writer and stay only so `clearAll` removes a stale value, until Landing D.
+- **Server readers:** `partial_day_loader.ts` reads today's row from this IST week's row only (the `plan_json`
+  fallback and env `PARTIAL_DAY_WEEK_ROWS` are gone; live after the `workout-window-closing` / `streak-guardian`
+  redeploy). The boot heal (`PlanIntegrityReconciler.reconcile`) reads `SyncService.scheduleWeeksBundle`.
+- **Landing D** (its own x2 review, after the device check): stop the Edge Function's flag-less `workout_plan` key,
+  remove `SyncSkipDomain.plan`, and clear the `plan_json` column (plan `docs/plans/oi530-landing-c-flip.md` section 4).
 
 ### Restore-completeness sync (Theme A — Test #11, 2026-05-04)
 

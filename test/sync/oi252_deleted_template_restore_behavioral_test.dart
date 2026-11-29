@@ -14,7 +14,7 @@
 //
 // closes-diagnose: 2026-09-27-template-delete-resurrects-via-restore-<id>
 // BEHAVIORAL: seeds the real workoutBox + runs the REAL restore/merge code
-// path (`restoreScheduledWorkoutsForTest` / `restoreWorkoutPlanForTest` —
+// path (`restoreScheduledWorkoutsForTest` / the week-row `restorePlanFromBundle` helper —
 // preFetched rows, no Supabase query). Each case FAILS against the pre-fix
 // code (the row is written/hydrated/kept instead of dropped/cleaned).
 
@@ -28,6 +28,7 @@ import 'package:icanbefitter/core/services/template_identity.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/sched_week_restore_fixture.dart';
 
 void main() {
   late Directory tempDir;
@@ -155,7 +156,7 @@ void main() {
     });
   });
 
-  group('_restoreWorkoutPlan — plan_json ghost-day filter (OI-252)', () {
+  group('the week-row plan restore — ghost-day filter (OI-252; the plan_json bundle path before OI-530 Landing C)', () {
     Map<String, dynamic> planJsonBundle(String date, {String? templateId}) => {
           'plan_json': {
             'plan': null,
@@ -177,10 +178,10 @@ void main() {
     test('a day scheduled against a deleted template is dropped, never '
         'written', () async {
       const date = '2026-12-10';
-      await SyncService.instance.restoreWorkoutPlanForTest(
+      await restorePlanFromBundle(
         kTestUserId,
-        preFetched: [planJsonBundle(date, templateId: hiveKey)],
-        preFetchedDeletedTemplateIds: {cloudId},
+        planJsonBundle(date, templateId: hiveKey)['plan_json'] as Map<String, dynamic>,
+        deletedTemplateIds: {cloudId},
       );
 
       expect(scheduleRow(date), isNull,
@@ -192,10 +193,10 @@ void main() {
     test('a day scheduled against a LIVE template is written normally',
         () async {
       const date = '2026-12-11';
-      await SyncService.instance.restoreWorkoutPlanForTest(
+      await restorePlanFromBundle(
         kTestUserId,
-        preFetched: [planJsonBundle(date, templateId: hiveKey)],
-        preFetchedDeletedTemplateIds: const {},
+        planJsonBundle(date, templateId: hiveKey)['plan_json'] as Map<String, dynamic>,
+        deletedTemplateIds: const {},
       );
 
       final row = scheduleRow(date);
@@ -206,10 +207,10 @@ void main() {
     test('a plain rest day (no template_id) is unaffected by the filter',
         () async {
       const date = '2026-12-12';
-      await SyncService.instance.restoreWorkoutPlanForTest(
+      await restorePlanFromBundle(
         kTestUserId,
-        preFetched: [planJsonBundle(date)],
-        preFetchedDeletedTemplateIds: {cloudId},
+        planJsonBundle(date)['plan_json'] as Map<String, dynamic>,
+        deletedTemplateIds: {cloudId},
       );
 
       final row = scheduleRow(date);

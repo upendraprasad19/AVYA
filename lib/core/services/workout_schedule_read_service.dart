@@ -352,8 +352,8 @@ class WorkoutScheduleReadService {
     // OI-189: a phase advance MOVES plan_start/plan_end (above) and until
     // now pushed no plan_json — only weeklyFullSync did, ≤24h later. In
     // between, PlanWindowReanchor treats the CLOUD window as authoritative on
-    // a phase advance (plan_window_reanchor.dart) and _restoreWorkoutPlan
-    // runs on every launch, so a same-day relaunch could revert the window to
+    // a phase advance (plan_window_reanchor.dart) and the plan restore
+    // (_restoreScheduleWeeks since OI-530 Landing C) runs on every launch, so a same-day relaunch could revert the window to
     // the previous phase (diagnose c9e4b7 — the founder account sat in that
     // state). Harmless while nothing trusted plan_end; now the regen sweep
     // does, and a reverted window would make this phase's rows look like
@@ -630,8 +630,9 @@ class WorkoutScheduleReadService {
 
     // OI-189 durability: the coalesced syncWorkoutData fan-out above runs
     // _syncScheduledWorkouts only, and pushSnapshot is the daily-snapshot EF —
-    // neither carries plan_json. _restoreWorkoutPlan mirrors cloud plan_json
-    // back on EVERY launch (restoreLightweightAlways), so without this the
+    // neither carries the plan. The plan restore (_restoreScheduleWeeks, week
+    // rows since OI-530 Landing C) mirrors the cloud copy back on EVERY launch
+    // (restoreLightweightAlways), so without this the
     // swept rows come back tomorrow. Same block holdWeek carries
     // (workout_schedule_write_service.dart:359-367). Self-catching inside;
     // the try/catch guards the _ensureSessionOpen await outside it so a push
@@ -1794,10 +1795,10 @@ class WorkoutScheduleReadService {
   /// writes the keys independently (sync/sync_workout.dart) and that partial
   /// state is not a window. Key scan, not a date loop: no horizon assumption
   /// (the coach path could write up to 12 weeks); same shape as
-  /// [_scheduledWorkoutDays]. Local Hive only — every caller pushes plan_json
+  /// [_scheduledWorkoutDays]. Local Hive only — every caller pushes the plan
   /// right after (SyncService.pushWorkoutPlanForSyncDomain, the holdWeek
-  /// precedent), because _restoreWorkoutPlan mirrors cloud plan_json back on
-  /// EVERY launch. The cloud `scheduled_workouts` copy is NOT pruned here
+  /// precedent), because the plan restore (`_restoreScheduleWeeks`, week rows
+  /// since OI-530 Landing C) mirrors the cloud copy back on EVERY launch. The cloud `scheduled_workouts` copy is NOT pruned here
   /// (OI-174, open).
   ///
   /// ⚠ This makes `plan_end_date` DESTRUCTIVE. It trusts the stored window;

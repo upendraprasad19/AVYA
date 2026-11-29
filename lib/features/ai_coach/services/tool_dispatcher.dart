@@ -1179,8 +1179,9 @@ class ToolDispatcher {
     // requested start is past plan_end, or every remaining day is completed.
     // Before this the loop ran zero times and the tool reported success with
     // count 0. The sweep above may have changed Hive, so the window push runs
-    // HERE too (_restoreWorkoutPlan would otherwise mirror the swept rows back
-    // from cloud on the next launch). Then:
+    // HERE too (the plan restore, _restoreScheduleWeeks since OI-530 Landing C,
+    // would otherwise mirror the swept rows back from cloud on the next
+    // launch). Then:
     //   swept.removed > 0  → SUCCESS with count 0 + cleared N. The sweep WAS
     //                the work the preview promised, and execute() runs its
     //                invalidate/sync/marker tail only on success — Home's
@@ -1299,8 +1300,9 @@ class ToolDispatcher {
     }
 
     // OI-189 durability: execute()'s tail runs syncWorkoutData (rows only) and
-    // pushSnapshot (daily-snapshot EF) — neither carries plan_json, and
-    // _restoreWorkoutPlan mirrors the cloud copy back on every launch. Push
+    // pushSnapshot (daily-snapshot EF) — neither carries the plan (week rows +
+    // plan row since OI-530 Landing C), and the plan restore mirrors the cloud
+    // copy back on every launch. Push
     // the swept + spliced state now, after the blob write, before every
     // return. Same block holdWeek carries; self-catching inside.
     try {

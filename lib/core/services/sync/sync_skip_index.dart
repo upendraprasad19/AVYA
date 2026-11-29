@@ -45,6 +45,7 @@ enum SyncSkipDomain {
       SyncSkipBox.workout),
   template('sync_template_payload_hash_index', 'disable_template_hash_skip',
       'upsert_workout_template', SyncSkipBox.workout),
+  // No writer since OI-530 Landing C (kept for clearAll, see kPlanBundleRowKey).
   plan('sync_plan_payload_hash_index', 'disable_plan_hash_skip',
       'sync_workout_plan', SyncSkipBox.workout),
   streak('sync_streak_payload_hash_index', 'disable_streak_hash_skip',
@@ -74,8 +75,8 @@ enum SyncSkipDomain {
       'disable_custom_item_hash_skip', 'sync_custom_items', SyncSkipBox.custom),
   // OI-530 Landing B: one row per IST Mon-Sun week (`user_schedule_weeks`, row
   // key = the week's Monday `YYYY-MM-DD`) and the one plan row + manifest
-  // (`user_workout_plan`, row key [SchedWeekRows.planRowKey]). Written only
-  // with configBox['enable_sched_week_push'] on.
+  // (`user_workout_plan`, row key [SchedWeekRows.planRowKey]). Written by every
+  // plan push since Landing C (the switch is gone).
   schedWeek('sync_sched_week_payload_hash_index', 'disable_sched_week_hash_skip',
       'upsert_schedule_week', SyncSkipBox.workout),
   planRow('sync_plan_row_payload_hash_index', 'disable_plan_row_hash_skip',
@@ -94,8 +95,11 @@ enum SyncSkipDomain {
   final SyncSkipBox box;
 }
 
-/// The plan domain has one row. Its stored fingerprint IS
-/// `plan_bundle_cloud_fingerprint` (spec §5.7 L2).
+/// The plan domain has one row. Its stored fingerprint WAS
+/// `plan_bundle_cloud_fingerprint` (spec §5.7 L2). No writer or reader since
+/// OI-530 Landing C (the plan bundle is gone); [SyncSkipDomain.plan] and this
+/// key stay until Landing D so `SyncSkipIndex.clearAll`, which loops
+/// `SyncSkipDomain.values`, still deletes a fingerprint an older build stored.
 const String kPlanBundleRowKey = 'bundle';
 
 /// UUID v5 over canonical JSON — the same primitive and namespace as
