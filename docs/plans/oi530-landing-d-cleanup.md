@@ -134,7 +134,8 @@ this one, so they stay as no-ops after the drop; their comments are rewritten to
 - `test/sql/oi530_week_rows_topup.sql` (case (d)): same rules as the backfill, but only for a user whose qualifying
   bundle has NO plan row (`NOT EXISTS user_workout_plan`); both inserts `ON CONFLICT DO NOTHING`; no "tables
   empty" precondition; postcondition: every qualifying bundle has a plan row. One transaction, `lock_timeout 5s`,
-  `statement_timeout 60s`. Today it would insert nothing (0 bundles without a plan row); it exists for a bundle an
+  `statement_timeout 60s`, and (B-pass F5) `LOCK user_workout_plan IN SHARE ROW EXCLUSIVE` first with a guard that
+  asserts the lock and the timeout, so no plan row can commit between the two inserts' snapshots. Today it would insert nothing (0 bundles without a plan row); it exists for a bundle an
   old build creates between now and the null.
 - `test/sql/oi530_cleanup_gate.sql` (case (a), READ-ONLY). Its FIRST column is `h_unchanged`: the bundle-set hash
   H (section 2) recomputed equals `d7d7dc6348f249f49cd79b3f7123c8f4`. TRUE = no bundle changed since 10:07 IST, when
@@ -275,9 +276,10 @@ run on a go only if B's pre-check fires; round 2 P2 fixes its scope): one transa
 guard (without the H clause); `INSERT ... SELECT` the non-null rows into the backup with `backed_up_at = now()`
 (the transaction's start time, so no key conflict with A's rows and one value for the whole run); then the null
 joined ONLY to this run's rows (`b.backed_up_at = now()`) and counted against ONLY this run's rows, so a late value
-equal to one backed up earlier matches exactly one backup row; 0 rows backed up = 0 nulled = pass. It then REPORTS,
-read-only, for each late value whether the week rows hold its keys (g1 / g2 / g4 logic over the backup rows of this
-run): no automatic repair; the late value stays in the backup, and the founder decides per user (a stale tab's edit
+equal to one backed up earlier matches exactly one backup row; 0 rows backed up = 0 nulled = pass. It then COMMITS
+and REPORTS, read-only, as the file's last statement (B-pass F2: so its rows are what `execute_sql` returns), for each
+late value of the latest run: entries, week row missing (g1), value differs (g2), plan row missing (g3), plan /
+window / weeks differ (g4): no automatic repair; the late value stays in the backup, and the founder decides per user (a stale tab's edit
 also sits in that browser's local Hive and reaches the week rows when the tab reloads into the new build). Then B
 again. Rehearsed with A and B.
 
@@ -434,6 +436,13 @@ sentence), `test/sql/onconflict_live_arbiter.sql` case 11
 | P3-2 | Pause mechanism; `ON_ERROR_STOP` | FIXED: "Mechanics" (3.5.1) |
 | P3-3 | Lock order bounds a deadlock, does not prevent it | FIXED: wording (3.5) |
 | P3-4 | H moving twice | FIXED: L3 |
+
+### B-pass (two context-blind Sonnet seats on `e44c7ec0`, CI green, 2026-11-29): 0 P0 / 0 P1, 2 P2, 6 P3
+
+Dispositions: `docs/reviews/oi530-landing-d-bpass.md`, ledger `docs/audit/oi530-landing-d-bpass.closure.yaml`. The
+rehearsal now has a damage case and a mutant for every gate clause (GD7-GD11), the recipe's report runs after its
+COMMIT and is asserted (R6, RL), each guard clause of the top-up, A, the recipe and B has its own case (T5/T6, A5/A6,
+R4/R5, B3/B4) and mutant, A10 checks RLS, and the top-up locks the plan-row table. Drafts A and B are unchanged.
 
 **Converged after round 3** (rounds 1 and 2 full, round 3 narrow on the text they changed; no P0/P1 in any round).
 Execution: inline, worktree `oi530-plan-json-measure`.

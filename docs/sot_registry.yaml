@@ -3917,7 +3917,7 @@ concepts:
           null embed (a foreign or deleted template) is handled.
     additional_tests:
       - test/contracts/restore_user_snapshot_paged_reads_wiring_test.dart  # presence-only: every READS tuple (restore_reads.ts) routes its key through readPaged with vUid; index.ts makes the one per-request budget
-      - supabase/functions/restore-user-snapshot/restore_reads_test.ts  # OI-348 B10 a0d5f7: golden parity with the e28cdab8 serial code at limit 1 and 3, runLimited, budget under concurrency, clamp table; OI-530 Landing A: singlePlanRead = the golden with exactly two changes and one fewer request chain, deriveWorkoutPlan live shapes
+      - supabase/functions/restore-user-snapshot/restore_reads_test.ts  # OI-348 B10 a0d5f7: golden parity with the e28cdab8 serial code at limit 1 and 3, runLimited, budget under concurrency, clamp table; OI-530 Landing D: the golden minus plan_json in the user_progress row and workout_plan = [] for every caller (the static kind: no request, no timing), no user_progress chain selects plan_json, withoutPlanJson shapes, week_rows ON full-string equality
       - test/sync/restore_legacy_single_plan_fetch_test.dart  # OI-530 Landing C: the legacy restoreFromCloudForUser reads user_progress once (its own op) and never select=plan_json; the plan from the week rows; a failed read withholds the marker naming its own op only
       - test/sync/restore_readiness_prefetch_test.dart  # OI-348 B10 a0d5f7: the client readiness prefetch
       - test/sync/restore_single_call_bundle_validation_test.dart  # fail-closed bundle contract, unchanged

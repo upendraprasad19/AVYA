@@ -8,13 +8,29 @@
 -- (a bundle an old build created after the backfill, for a user with no device on the new build). A user WITH a plan
 -- row is never touched: a new build already pushed that user's weeks and plan, and its rows win. Both inserts are
 -- ON CONFLICT DO NOTHING. No "tables empty" precondition (they are not). Postcondition: every qualifying bundle has a
--- plan row. One transaction; any failure rolls the whole file back. Rehearsed by test/sql/oi530_backfill_local.sh.
+-- plan row. One transaction; any failure rolls the whole file back. Rehearsed by test/sql/oi530_plan_json_cleanup_local.sh.
+--
+-- The plan-row table is locked first (B-pass seat B, F5): under READ COMMITTED each NOT EXISTS below sees its own
+-- statement's snapshot, so without the lock a new build could commit a user's plan row between the two inserts and the
+-- top-up would still write that user's week rows. SHARE ROW EXCLUSIVE blocks plan-row writes (a client's push waits at
+-- most this file's few milliseconds, or the 5 s lock_timeout aborts it with nothing changed) and still allows reads.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
+LOCK TABLE public.user_workout_plan IN SHARE ROW EXCLUSIVE MODE;
+
+DO $guard$
+BEGIN
+  IF current_setting('lock_timeout') <> '5s'
+     OR NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
+                    AND relation = 'public.user_workout_plan'::regclass AND mode = 'ShareRowExclusiveLock') THEN
+    RAISE EXCEPTION 'oi530 top-up: lock or timeout not in force; nothing changed';
+  END IF;
+END
+$guard$;
 
 -- user_schedule_weeks: one row per (user, IST Monday) of each qualifying bundle WITHOUT a plan row. Runs before the
--- plan-row insert below, so its NOT EXISTS sees the table as it was when the file started.
+-- plan-row insert below, so its NOT EXISTS sees the plan-row table as it was when the file took its lock.
 INSERT INTO public.user_schedule_weeks (user_id, week_start, days)
 SELECT p.user_id, substr(e.key, 10)::date - (extract(isodow FROM substr(e.key, 10)::date)::int - 1),
        jsonb_object_agg(e.key, e.value)
