@@ -96,4 +96,42 @@ void main() {
           reason: 'tables not a Map');
     });
   });
+
+  // OI-530 Landing B: the request flag week_rows (restore-user-snapshot restore_reads.ts WEEK_ROW_READS).
+  group('validatedSnapshotTables — week_rows (OI-530 Landing B)', () {
+    Map<String, dynamic> withWeekKeys(Map<String, Object?> extra) => {
+          for (final k in SyncService.singleCallBundleKeys) k: <dynamic>[],
+          ...extra,
+        };
+
+    test('flag OFF: the week-row keys are neither required nor checked (an old or flag-off bundle passes)', () {
+      expect(SyncService.validatedSnapshotTables(200, bundle()), isNotNull);
+      expect(
+          SyncService.validatedSnapshotTables(
+              200, bundle(overrideTables: withWeekKeys({'user_schedule_weeks': 'junk'}))),
+          isNotNull);
+    });
+
+    test('flag ON: an Edge Function that predates the flag (no week keys) is a fault -> legacy restore', () {
+      expect(SyncService.validatedSnapshotTables(200, bundle(), weekRows: true), isNull);
+      for (final k in SyncService.singleCallWeekRowKeys) {
+        final only = withWeekKeys({for (final o in SyncService.singleCallWeekRowKeys) if (o != k) o: <dynamic>[]});
+        expect(SyncService.validatedSnapshotTables(200, bundle(overrideTables: only), weekRows: true), isNull,
+            reason: '$k absent');
+      }
+    });
+
+    test('flag ON: both keys present as lists (empty is a legitimately empty table) passes; a non-list is a fault', () {
+      final ok = withWeekKeys({'user_schedule_weeks': <dynamic>[], 'user_workout_plan': <dynamic>[]});
+      expect(SyncService.validatedSnapshotTables(200, bundle(overrideTables: ok), weekRows: true), isNotNull);
+      for (final k in SyncService.singleCallWeekRowKeys) {
+        for (final bad in <Object?>[null, 'x', <String, dynamic>{}]) {
+          final t = Map<String, dynamic>.from(ok)..[k] = bad;
+          expect(SyncService.validatedSnapshotTables(200, bundle(overrideTables: t), weekRows: true), isNull,
+              reason: '$k = $bad');
+        }
+      }
+      expect(SyncService.singleCallWeekRowKeys, ['user_schedule_weeks', 'user_workout_plan']);
+    });
+  });
 }

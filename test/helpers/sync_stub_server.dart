@@ -283,6 +283,23 @@ class SyncStubServer {
           if (row[e.key] != null) return false;
           continue;
         }
+        if (op == 'in') {
+          // `in.(a,b,c)` (OI-530 Landing B catch-up read): membership as text;
+          // the Dart client double-quotes each value (`in.("2026-11-09")`),
+          // so surrounding quotes are stripped before the comparison.
+          if (!operand.startsWith('(') || !operand.endsWith(')')) {
+            throw StateError('paged stub: malformed in.$operand on ${e.key}');
+          }
+          final members = operand
+              .substring(1, operand.length - 1)
+              .split(',')
+              .map((v) => v.startsWith('"') && v.endsWith('"') && v.length >= 2
+                  ? v.substring(1, v.length - 1)
+                  : v)
+              .toSet();
+          if (!members.contains(row[e.key]?.toString())) return false;
+          continue;
+        }
         final c = _compareValue(row[e.key], operand);
         final ok = switch (op) {
           'eq' => c == 0,

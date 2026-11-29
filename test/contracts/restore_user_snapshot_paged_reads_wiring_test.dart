@@ -44,12 +44,25 @@ String _read(String name) {
   return _stripTs(f.readAsStringSync());
 }
 
-/// The top-level keys of `export const PAGED_READS = { ... }` in paged_reads.ts.
+/// The top-level keys of `export const <manifest> = { ... }` in paged_reads.ts (PAGED_READS, or OI-530 Landing B's
+/// EXTRA_PAGED_READS, the week rows read only with the request flag `week_rows`).
 Set<String> _manifestNames(String paged) {
   final start = paged.indexOf('export const PAGED_READS');
   expect(start, greaterThan(0), reason: 'PAGED_READS manifest not found');
   final end = paged.indexOf('export const PAGED_READ_NAMES', start);
   expect(end, greaterThan(start), reason: 'PAGED_READ_NAMES not found after the manifest');
+  return RegExp(r'^  ([a-z_]+): \{', multiLine: true)
+      .allMatches(paged.substring(start, end))
+      .map((m) => m.group(1)!)
+      .toSet();
+}
+
+/// The keys of `export const EXTRA_PAGED_READS = { ... }` (OI-530 Landing B), up to the next export.
+Set<String> _extraManifestNames(String paged) {
+  final start = paged.indexOf('export const EXTRA_PAGED_READS');
+  expect(start, greaterThan(0), reason: 'EXTRA_PAGED_READS manifest not found');
+  final end = paged.indexOf('\n};', start);
+  expect(end, greaterThan(start));
   return RegExp(r'^  ([a-z_]+): \{', multiLine: true)
       .allMatches(paged.substring(start, end))
       .map((m) => m.group(1)!)
@@ -127,8 +140,10 @@ void main() {
         .where((t) => t.kind == 'paged' && t.name != 'ai_coach_interactions')
         .map((t) => t.name)
         .toSet();
-    expect(wired, _manifestNames(paged));
-    expect(wired.length, 13);
+    expect(wired, {..._manifestNames(paged), ..._extraManifestNames(paged)});
+    expect(_manifestNames(paged).length, 13, reason: 'the thirteen rowCountLogLine reads are unchanged');
+    expect(_extraManifestNames(paged), {'user_schedule_weeks'});
+    expect(wired.length, 14);
   });
 
   test('ai_coach_interactions is read exactly once, through readCoachNewest(db, vUid)', () {
@@ -186,7 +201,8 @@ void main() {
   test('EVERY tuple is scoped by the caller (vUid in a call position of its body)', () {
     // PRESENCE only (the Deno fake proves the behaviour): service_role bypasses RLS, so a read with
     // no vUid at all would return the whole table.
-    expect(tuples.length, SyncService.singleCallBundleKeys.length);
+    expect(tuples.length,
+        SyncService.singleCallBundleKeys.length + SyncService.singleCallWeekRowKeys.length);
     final scoped = [
       RegExp(r'\.eq\("[a-z_]+",vUid\)'),
       RegExp(r'\.or\(`[^`]*\$\{vUid\}[^`]*`\)'),
@@ -204,11 +220,18 @@ void main() {
     }
   });
 
-  test('the READS names and SyncService._kSingleCallBundleKeys are the same set', () {
+  test('the READS names and SyncService._kSingleCallBundleKeys (+ the week_rows keys) are the same set', () {
     final names = tuples.map((t) => t.name).toList();
-    expect(names.length, 29);
+    expect(names.length, 31);
     expect(names.toSet().length, names.length, reason: 'a bundle key is read twice');
-    expect(names.toSet(), SyncService.singleCallBundleKeys.toSet());
+    // OI-530 Landing B: the last two READS exist only with the request flag `week_rows`, and the client requires
+    // exactly those two only when it sent the flag.
+    expect(names.sublist(0, 29).toSet(), SyncService.singleCallBundleKeys.toSet());
+    expect(names.sublist(29), SyncService.singleCallWeekRowKeys);
+    final weekRowReads = RegExp(r'WEEK_ROW_READS[^=]*=\s*new Set\(\[([^\]]*)\]\)').firstMatch(reads);
+    expect(weekRowReads, isNotNull);
+    expect(RegExp(r'"([a-z_]+)"').allMatches(weekRowReads!.group(1)!).map((m) => m.group(1)).toList(),
+        SyncService.singleCallWeekRowKeys);
   });
 
   test('the user scope lives in paged_reads.ts itself; the modules import only what they need', () {

@@ -296,11 +296,13 @@ void main() {
         // already flagged and 1 (the nlog item catch) fixed with it.
         // 76 with OI-348 Landing 1a-ii's pullNutritionSlots catch (a NEW pair,
         // flagged from the start); 77 with the new-mode _restoreNutritionLogs
-        // catch (B-pass seat B P3, flagged from the start).
+        // catch (B-pass seat B P3, flagged from the start); 78 with OI-530
+        // Landing B's _restoreScheduleWeeksReported catch (a NEW pair,
+        // flagged from the start).
         expect(
           pairedSiteCount,
-          equals(77),
-          reason: 'expected exactly 77 caller-level H-42 telemetry-pair '
+          equals(78),
+          reason: 'expected exactly 78 caller-level H-42 telemetry-pair '
               'sites across sync_service.dart + lib/core/services/sync/ '
               '(verified live 2026-09-28) — if this count changes, a new '
               'pair was added (it needs skipServerPost:true from the '

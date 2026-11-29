@@ -33,6 +33,7 @@ import 'package:icanbefitter/core/services/sync_domains/restore_completeness_syn
 import 'package:icanbefitter/core/services/sync_domains/streaks_sync_domain.dart';
 import 'package:icanbefitter/core/services/sync_domains/workouts_sync_domain.dart';
 import 'package:icanbefitter/core/services/sync/schedule_completion_time.dart';
+import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/core/services/sync/sched_unpushed_swaps.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
@@ -86,6 +87,7 @@ part 'sync/sync_profile.dart';
 part 'sync/sync_restore_completeness.dart';
 part 'sync/sync_restore_failure_collector.dart';
 part 'sync/sync_resilience.dart';
+part 'sync/sync_sched_weeks.dart';
 part 'sync/sync_workout.dart';
 
 /// Result of a [SyncService.restoreFromCloudForUser] call.
@@ -150,6 +152,10 @@ int _coerceInt(dynamic value, {required int fallback}) {
 const Object _kNoInject = Object();
 
 class SyncService {
+  /// OI-530 Landing B: a `schedule_<date>` key whose date does not round-trip
+  /// is skipped by the week push and reported ONCE per app session.
+  static bool _schedWeekInvalidKeysReported = false;
+
   /// §4.6 kill-switch for the OI-150 profile derived-target recompute on
   /// restore. Set `true` in `configBox` for verbatim pre-fix behaviour.
   @visibleForTesting
@@ -1775,7 +1781,7 @@ class SyncService {
             // stale. _restoreWorkoutPlan is idempotent — it applies the
             // cloud plan_json via the completed-day-preserving
             // PlanIntegrityReconciler merge (diagnose a7d3f1).
-            _safeRestoreOp('workout_plan', _restoreWorkoutPlan(userId)),
+            _safeRestoreOp('workout_plan', _launchPlanRestore(userId)),
           ],
           eagerError: false,
         );
@@ -1797,8 +1803,9 @@ class SyncService {
           _safeRestoreOp('workout_templates', _restoreWorkoutTemplates(userId)),
           _safeRestoreOp('user_preferences', _restoreUserPreferences(userId)),
           // F38 (2026-06-07) — see rationale above; unchanged.
+          // OI-530 Landing B: the week-row pull with enable_sched_week_restore.
           _safeRestoreOp('workout_plan',
-              _restoreWorkoutPlan(userId, preFetched: progressRows)),
+              _launchPlanRestore(userId, preFetched: progressRows)),
         ],
         eagerError: false,
       );
@@ -2453,15 +2460,25 @@ class SyncService {
       // bundle is in flight (or while steps A/B run) still guards its date.
       final schedFetchMark = SchedUnpushedSwaps.fetchMark();
 
+      // OI-530 Landing B (plan 5.6): with enable_sched_week_restore the
+      // request asks for the week rows (`week_rows: true`) and the plan is
+      // restored from them; read ONCE here, so the request, the validation
+      // and the apply step below all agree even if the switch moves mid-call.
+      // OFF = no body, exactly as before.
+      final weekRows = SyncFlags.schedWeekRestoreEnabled;
+
       // ── Fetch (one round-trip; e8a1c3 auth via callFunction/fresh token) ──
-      final FunctionResponse resp =
-          await _supabase.callFunction('restore-user-snapshot');
+      final FunctionResponse resp = weekRows
+          ? await _supabase.callFunction('restore-user-snapshot',
+              body: const {'week_rows': true})
+          : await _supabase.callFunction('restore-user-snapshot');
 
       // ── FAIL-CLOSED validation (H-1/H-2) — extracted to the pure
       // `validatedSnapshotTables` helper so the partial-200 / missing-key /
       // bad-schema fault contract is BEHAVIORALLY pinned
       // (test/sync/restore_single_call_bundle_validation_test.dart). ─────────
-      final Map? tables = validatedSnapshotTables(resp.status, resp.data);
+      final Map? tables =
+          validatedSnapshotTables(resp.status, resp.data, weekRows: weekRows);
       if (tables == null) {
         debugPrint('[SyncService._attemptSingleCallRestore] '
             'bundle validation failed (status=${resp.status}) → legacy fallback');
@@ -2505,8 +2522,14 @@ class SyncService {
               preFetched: row('workout_templates')));
       await _safeRestoreOp('user_preferences',
           _restoreUserPreferences(userId, preFetched: row('user_preferences')));
-      await _safeRestoreOp('workout_plan',
-          _restoreWorkoutPlan(userId, preFetched: row('workout_plan')));
+      await _safeRestoreOp(
+          'workout_plan',
+          weekRows
+              ? _restoreScheduleWeeksReported(userId,
+                  full: true,
+                  preFetchedPlanRows: row('user_workout_plan') as List?,
+                  preFetchedWeekRows: row('user_schedule_weeks') as List?)
+              : _restoreWorkoutPlan(userId, preFetched: row('workout_plan')));
       swA.stop();
       unawaited(ErrorTelemetry.logEvent('restore_step_done',
           message: 'step=A ms=${swA.elapsedMilliseconds} path=singlecall'));
@@ -2662,7 +2685,13 @@ class SyncService {
   /// fault. Pure + `@visibleForTesting` so the fail-closed contract is pinned by
   /// a behavioral test rather than a source-grep (feedback_source_grep_false_confidence).
   @visibleForTesting
-  static Map? validatedSnapshotTables(int status, Object? data) {
+  ///
+  /// [weekRows] (OI-530 Landing B): the request asked for the week rows, so
+  /// the two week-row keys must ALSO be present AND be lists (an Edge Function
+  /// that predates the flag omits them: the legacy restore runs, which reads
+  /// the week rows itself).
+  static Map? validatedSnapshotTables(int status, Object? data,
+      {bool weekRows = false}) {
     if (status != 200) return null;
     if (data is! Map) return null;
     if (data['schema_version'] != 1) return null;
@@ -2671,8 +2700,20 @@ class SyncService {
     for (final key in _kSingleCallBundleKeys) {
       if (!tables.containsKey(key)) return null; // ABSENT key = partial = fault
     }
+    if (weekRows) {
+      for (final key in singleCallWeekRowKeys) {
+        if (tables[key] is! List) return null;
+      }
+    }
     return tables;
   }
+
+  /// The bundle keys `restore-user-snapshot` adds for `week_rows: true`
+  /// (restore_reads.ts WEEK_ROW_READS), required only when the request sent it.
+  static const List<String> singleCallWeekRowKeys = <String>[
+    'user_schedule_weeks',
+    'user_workout_plan',
+  ];
 
   /// The canonical single-call bundle keys, exposed so the fail-closed validation
   /// behavioral test asserts against the SAME source of truth the EF + validator

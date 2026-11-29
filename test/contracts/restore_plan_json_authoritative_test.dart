@@ -228,7 +228,14 @@ void main() {
       expect(slice.contains('PlanIntegrityReconciler.mergeScheduleBundleIntoHive'),
           isTrue,
           reason: 'restore must apply plan_json via the shared L1+L3 bundle helper');
-      expect(slice.contains("MigratedKey.write('plan_start_date'"), isTrue,
+      // OI-530 Landing B moved the seed + re-anchor into one helper shared by
+      // the bundle and the week-row restore: the chain is _restoreWorkoutPlan
+      // -> _applyCloudPlanAndWindow -> MigratedKey.write('plan_start_date'.
+      expect(slice.contains('_applyCloudPlanAndWindow('), isTrue,
+          reason: 'restore must run the shared seed + re-anchor helper');
+      final helper = _methodSlice(restoreSrc, '_applyCloudPlanAndWindow');
+      expect(helper, isNotNull);
+      expect(helper!.contains("MigratedKey.write('plan_start_date'"), isTrue,
           reason: 'restore must always re-anchor plan_start_date');
     });
 

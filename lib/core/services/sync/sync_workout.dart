@@ -1513,6 +1513,17 @@ extension SyncServiceWorkout on SyncService {
         },
       );
       await index.commit(liveKeys: {kPlanBundleRowKey});
+      // OI-530 Landing B (plan 5.3): the week rows and the plan row are sent
+      // from HERE only, i.e. at exactly today's plan-push moments; nothing is
+      // added to the syncWorkoutData fan-out (OI-189, b9e4d1). Dual write while
+      // dark: the bundle above is still written verbatim.
+      if (SyncFlags.schedWeekPushEnabled) {
+        await _pushScheduleWeeks(userId,
+            plan: planCopy,
+            planStart: planStart,
+            planEnd: planEnd,
+            schedules: schedules);
+      }
     } catch (e, st) {
       debugPrint('[SyncService._syncWorkoutPlan] $e');
       // audit-2026-05-11 H-42 — telemetry pair.
@@ -1522,6 +1533,161 @@ extension SyncServiceWorkout on SyncService {
         await _reportSyncFailure(opType: 'sync_workout_plan', error: e);
       } catch (_) {}
     }
+  }
+
+  /// OI-530 Landing B (docs/plans/oi530-per-day-schedule-sync.md 5.3): sends
+  /// each CHANGED week of [schedules] as one `user_schedule_weeks` row (the
+  /// device's full local copy of that week replaces the cloud week, as the
+  /// bundle replaces the whole history today), then, only when every changed
+  /// week of this pass confirmed, the plan row with the manifest of weeks this
+  /// device holds. A week failure skips the plan row, so the manifest never
+  /// lists a week the cloud does not hold in its new form; the next pass
+  /// retries both. A week that lost all its local keys is not pushed: it
+  /// leaves the manifest, which is what removes it for readers.
+  Future<void> _pushScheduleWeeks(
+    String userId, {
+    required Object? plan,
+    required String? planStart,
+    required String? planEnd,
+    required Map<String, dynamic> schedules,
+  }) async {
+    final workoutBox = _hive.workoutBox;
+    final grouped = SchedWeekRows.groupByWeek(schedules);
+    if (grouped.invalid > 0 && !SyncService._schedWeekInvalidKeysReported) {
+      SyncService._schedWeekInvalidKeysReported = true;
+      unawaited(ErrorTelemetry.logEvent('sched_week_invalid_keys',
+          message: 'count=${grouped.invalid}'));
+    }
+    final weeks = grouped.byWeek.keys.toList()..sort();
+    final weekIndex = SyncSkipIndex(
+      box: workoutBox,
+      domain: SyncSkipDomain.schedWeek,
+      disabled: _hashSkipKillSwitchOn(SyncSkipDomain.schedWeek),
+      ownerChangedNow: () => ownerChangedSince(userId),
+      reportFailure: (op, e, st) =>
+          unawaited(_reportSyncFailure(opType: op, error: e)),
+    );
+    final confirmedKeys = <String, List<String>>{};
+    var allConfirmed = true;
+    for (final weekStart in weeks) {
+      final days = grouped.byWeek[weekStart]!;
+      final ok = await weekIndex.pushIfChanged(
+        weekStart,
+        () => SyncFingerprint.of(days),
+        () async {
+          await _supabase.client.from('user_schedule_weeks').upsert({
+            'user_id': userId,
+            'week_start': weekStart,
+            'days': days,
+          }, onConflict: 'user_id,week_start');
+          return true;
+        },
+      );
+      if (weekIndex.aborted) return;
+      if (ok) {
+        confirmedKeys[weekStart] = days.keys.toList();
+      } else {
+        allConfirmed = false;
+      }
+    }
+    await weekIndex.commit(liveKeys: weeks.toSet());
+    if (weekIndex.aborted || ownerChangedSince(userId)) return;
+
+    final manifest = SchedWeekRows.manifestOf(weeks);
+    var manifestConfirmed = false;
+    if (allConfirmed) {
+      final body = <String, dynamic>{
+        'plan': plan,
+        'plan_start_date': planStart,
+        'plan_end_date': planEnd,
+        'weeks': manifest,
+      };
+      final planIndex = SyncSkipIndex(
+        box: workoutBox,
+        domain: SyncSkipDomain.planRow,
+        disabled: _hashSkipKillSwitchOn(SyncSkipDomain.planRow),
+        ownerChangedNow: () => ownerChangedSince(userId),
+        reportFailure: (op, e, st) =>
+            unawaited(_reportSyncFailure(opType: op, error: e)),
+      );
+      manifestConfirmed = await planIndex.pushIfChanged(
+        SchedWeekRows.planRowKey,
+        () => SyncFingerprint.of(body),
+        () async {
+          await _supabase.client.from('user_workout_plan').upsert({
+            'user_id': userId,
+            ...body,
+          }, onConflict: 'user_id');
+          return true;
+        },
+      );
+      await planIndex.commit(liveKeys: {SchedWeekRows.planRowKey});
+      if (planIndex.aborted || ownerChangedSince(userId)) return;
+    }
+    // After a confirmed plan-row push the device stores the manifest it sent,
+    // so its own echo is not new on the next launch pull (plan 5.5).
+    if (manifestConfirmed) {
+      await SchedWeekRows.writeManifest(workoutBox, manifest);
+    }
+    await SchedWeekRows.updateKeysIndex(workoutBox, confirmedKeys,
+        manifest: SchedWeekRows.readManifest(workoutBox));
+  }
+
+  /// Seeds `current_plan` when missing (never clobbering a local one) and
+  /// re-anchors plan_start / plan_end from a cloud copy (PlanWindowReanchor:
+  /// monotonic, phase-gated). Shared verbatim by the bundle restore
+  /// ([_restoreWorkoutPlan]) and the week-row restore (OI-530 Landing B,
+  /// plan 5.4: "today's current_plan seed / PlanWindowReanchor code runs on
+  /// it").
+  ///
+  /// Returns false when a phase advance pinned the local window at any check
+  /// (the cloud window was not considered); the week-row launch pull then keeps
+  /// its plan watermark so the next launch re-reads the row, as the bundle path
+  /// re-applies it every launch (Landing B B-pass finding 3).
+  Future<bool> _applyCloudPlanAndWindow(
+      Object? plan, Object? planStart, Object? planEnd) async {
+    // Seed the plan object when missing, but don't clobber a (possibly
+    // fresher) local one.
+    if (plan != null && _hive.workoutBox.get('current_plan') == null) {
+      await _hive.workoutBox.put('current_plan',
+          plan is Map ? Map<String, dynamic>.from(plan) : plan);
+    }
+    // plan_start / plan_end are the synced source of truth for the current
+    // phase window. Re-anchor them MONOTONICALLY + phase-gated (free-tier-hold
+    // durability #1, PlanWindowReanchor): a hold extends plan_end locally, and
+    // this stale-cloud snapshot must NOT collapse it — same phase keeps the
+    // later plan_end; a fresh install / phase advance takes cloud verbatim
+    // (preserving the a7d3f1 stale-plan_start heal).
+    // Read in the same synchronous step as `localWindowPinned:` below (no await between), so the two agree.
+    final pinnedAtDecision = planWindowPinnedByAdvance;
+    final reanchor = PlanWindowReanchor.resolve(
+      localStart: MigratedKey.read<String>('plan_start_date'),
+      localEnd: MigratedKey.read<String>('plan_end_date'),
+      cloudStart: planStart is String ? planStart : null,
+      cloudEnd: planEnd is String ? planEnd : null,
+      // Read AFTER the `current_plan` seed above: a null local blob was just
+      // seeded from the cloud, so the phases are equal and cloud wins.
+      localPlanPhase: PlanWindowReanchor.blobPhase(_hive.workoutBox.get('current_plan')),
+      cloudPlanPhase: PlanWindowReanchor.blobPhase(plan),
+      keepNewerLocalPhase: SyncFlags.planWindowNewerLocalGuardEnabled,
+      localWindowPinned: planWindowPinnedByAdvance,
+    );
+    final reStart = reanchor.planStart;
+    final reEnd = reanchor.planEnd;
+    // Re-checked before EACH write: an advance can start between the decision
+    // and the first awaited write (B-pass round 2, finding 7).
+    var settled = !pinnedAtDecision;
+    if (reStart != null && !planWindowPinnedByAdvance) {
+      await MigratedKey.write('plan_start_date', reStart);
+    } else if (reStart != null) {
+      settled = false;
+    }
+    if (reEnd != null && !planWindowPinnedByAdvance) {
+      await MigratedKey.write('plan_end_date', reEnd);
+    } else if (reEnd != null) {
+      settled = false;
+    }
+    return settled;
   }
 
   /// Restores the workout plan from Supabase `plan_json` on a new device.
@@ -1544,6 +1710,14 @@ extension SyncServiceWorkout on SyncService {
       {Object? preFetched = _kNoInject,
       Set<String>? preFetchedDeletedTemplateIds}) async {
     try {
+      // OI-530 Landing B (plan 5.4): a FULL restore from week rows with
+      // enable_sched_week_restore; no fallback to the bundle when ON.
+      if (SyncFlags.schedWeekRestoreEnabled) {
+        await _restoreScheduleWeeks(userId,
+            full: true,
+            preFetchedDeletedTemplateIds: preFetchedDeletedTemplateIds);
+        return;
+      }
       final rows = identical(preFetched, _kNoInject)
           ? await _supabase.client
               .from('user_progress')
@@ -1562,40 +1736,7 @@ extension SyncServiceWorkout on SyncService {
       final planEnd = bundle['plan_end_date'];
       final schedules = bundle['schedules'];
 
-      // Seed the plan object when missing, but don't clobber a (possibly
-      // fresher) local one.
-      if (plan != null && _hive.workoutBox.get('current_plan') == null) {
-        await _hive.workoutBox.put('current_plan',
-            plan is Map ? Map<String, dynamic>.from(plan) : plan);
-      }
-      // plan_start / plan_end are the synced source of truth for the current
-      // phase window. Re-anchor them MONOTONICALLY + phase-gated (free-tier-hold
-      // durability #1, PlanWindowReanchor): a hold extends plan_end locally, and
-      // this stale-cloud snapshot must NOT collapse it — same phase keeps the
-      // later plan_end; a fresh install / phase advance takes cloud verbatim
-      // (preserving the a7d3f1 stale-plan_start heal).
-      final reanchor = PlanWindowReanchor.resolve(
-        localStart: MigratedKey.read<String>('plan_start_date'),
-        localEnd: MigratedKey.read<String>('plan_end_date'),
-        cloudStart: planStart is String ? planStart : null,
-        cloudEnd: planEnd is String ? planEnd : null,
-        // Read AFTER the `current_plan` seed above: a null local blob was just
-        // seeded from the cloud, so the phases are equal and cloud wins.
-        localPlanPhase: PlanWindowReanchor.blobPhase(_hive.workoutBox.get('current_plan')),
-        cloudPlanPhase: PlanWindowReanchor.blobPhase(plan),
-        keepNewerLocalPhase: SyncFlags.planWindowNewerLocalGuardEnabled,
-        localWindowPinned: planWindowPinnedByAdvance,
-      );
-      final reStart = reanchor.planStart;
-      final reEnd = reanchor.planEnd;
-      // Re-checked before EACH write: an advance can start between the decision
-      // and the first awaited write (B-pass round 2, finding 7).
-      if (reStart != null && !planWindowPinnedByAdvance) {
-        await MigratedKey.write('plan_start_date', reStart);
-      }
-      if (reEnd != null && !planWindowPinnedByAdvance) {
-        await MigratedKey.write('plan_end_date', reEnd);
-      }
+      await _applyCloudPlanAndWindow(plan, planStart, planEnd);
       // Day-swapper + sync-load Task 22 (spec sec 5.7 L2): skip the WHOLE
       // merge when this device already knows the cloud holds exactly this
       // bundle -- either because THIS device just confirmed a push of it

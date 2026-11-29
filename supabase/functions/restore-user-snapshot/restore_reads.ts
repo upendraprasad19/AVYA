@@ -143,7 +143,59 @@ export const READS: ReadonlyArray<readonly [string, ReadKind, ReadFn]> = [
       .select("code, referrer_id, referee_id, days_granted_each, created_at")
       .or(`referrer_id.eq.${vUid},referee_id.eq.${vUid}`)
       .order("created_at", { ascending: false }).limit(50)],
+  // ── OI-530 Landing B: only with the request flag `week_rows: true` (WEEK_ROW_READS) ──
+  // Appended at the END so the key order of every earlier slot is unchanged. Without the flag their thunks are not
+  // called and assembleTables removes both keys, so the bundle is byte-identical to Landing A's.
+  ["user_schedule_weeks", "paged", (db, vUid, budget) =>
+    readPaged(db, vUid, "user_schedule_weeks", budget)],
+  ["user_workout_plan", "query", (db, vUid) =>
+    db.from("user_workout_plan")
+      .select("plan, plan_start_date, plan_end_date, weeks, updated_at")
+      .eq("user_id", vUid)
+      .limit(1)],
 ];
+
+/** The READS slots that exist only with `week_rows: true` (OI-530 Landing B). */
+export const WEEK_ROW_READS: ReadonlySet<string> = new Set(["user_schedule_weeks", "user_workout_plan"]);
+
+/** Bodies longer than this are not parsed (no flags): the client's body is a few bytes. */
+export const MAX_FLAGS_BODY_CHARS = 1024;
+
+/**
+ * The raw body for [parseRestoreFlags], never throwing. Build review P2-4: a body whose declared Content-Length is
+ * over MAX_FLAGS_BODY_CHARS is not read at all ("no flags"); a body with no length header is read (the gateway
+ * bounds it) and an over-long one is then refused by parseRestoreFlags. A read error is "no flags".
+ */
+export async function readFlagsBody(req: Request): Promise<string> {
+  const declared = req.headers.get("content-length");
+  if (declared !== null) {
+    const n = Number(declared.trim());
+    if (!Number.isFinite(n) || n > MAX_FLAGS_BODY_CHARS) return "";
+    if (n === 0) return "";
+  }
+  try {
+    return await req.text();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The request flags, from the raw body. PURE and tolerant: an empty, non-JSON, non-object or over-long body means
+ * "no flags" (today's client sends no body at all). Only a boolean `week_rows === true` turns the flag on; every
+ * other key or value is ignored.
+ */
+export function parseRestoreFlags(raw: string | null | undefined): { weekRows: boolean } {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > MAX_FLAGS_BODY_CHARS) return { weekRows: false };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { weekRows: false };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return { weekRows: false };
+  return { weekRows: (parsed as Record<string, unknown>)["week_rows"] === true };
+}
 
 /**
  * RESTORE_READ_CONCURRENCY -> the number of reads in flight. PURE.
@@ -281,6 +333,10 @@ export function deriveWorkoutPlan(tables: Record<string, unknown>): Record<strin
 }
 
 /**
+ * `opts.weekRows` (OI-530 Landing B, the request flag `week_rows`): also read WEEK_ROW_READS, and skip the
+ * `workout_plan` request (its slot becomes `[]`). Off (default): those two reads issue no request and their keys are
+ * absent, so the bundle, the requests and the timing line equal Landing A's.
+ *
  * Assembles the whole bundle for an ALREADY-VALIDATED vUid. Rejects on the first failed read
  * (fail-closed; index.ts maps it to the 500). Logs the timing line in a `finally`.
  * `opts.singlePlanRead` (default false = the pre-Landing-A behaviour): skip the `workout_plan`
@@ -297,9 +353,11 @@ export async function assembleTables(
     clock?: () => number;
     log?: (line: string) => void;
     singlePlanRead?: boolean;
+    weekRows?: boolean;
   },
 ): Promise<{ tables: Record<string, unknown>; timings: Record<string, number> }> {
   const singlePlanRead = opts.singlePlanRead === true;
+  const weekRows = opts.weekRows === true;
   const clock = opts.clock ?? (() => performance.now());
   const log = opts.log ?? ((line: string) => console.log(line));
   const timings: Record<string, number> = {};
@@ -316,18 +374,25 @@ export async function assembleTables(
   try {
     const values = await runLimited(
       READS.map(([name, kind, f]) => () =>
-        singlePlanRead && name === DERIVED_PLAN_READ
-          ? Promise.resolve(null) // placeholder: no request; filled by deriveWorkoutPlan below
+        (singlePlanRead || weekRows) && name === DERIVED_PLAN_READ
+          ? Promise.resolve(null) // placeholder: no request; filled below
+          : !weekRows && WEEK_ROW_READS.has(name)
+          ? Promise.resolve(null) // placeholder: no request; the key is removed below
           : run(name, kind, f)
       ),
       limit,
     );
     const tables: Record<string, unknown> = {};
     READS.forEach(([name], i) => {
+      if (!weekRows && WEEK_ROW_READS.has(name)) return;
       tables[name] = values[i];
     });
     ok = true;
-    return { tables: singlePlanRead ? deriveWorkoutPlan(tables) : tables, timings };
+    const out = singlePlanRead ? deriveWorkoutPlan(tables) : tables;
+    // With the flag the client restores the schedule from the week rows: the bundle read is skipped and its slot
+    // (kept in place, so the key order is unchanged) is an empty list.
+    if (weekRows) out[DERIVED_PLAN_READ] = [];
+    return { tables: out, timings };
   } finally {
     log(timingLogLine({
       requestId: opts.requestId,

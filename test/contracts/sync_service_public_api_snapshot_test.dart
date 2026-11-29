@@ -153,6 +153,13 @@ void main() {
         // unchanged.
         'restoreWorkoutPlanForTest',
         'restoreWorkoutTemplatesForSyncDomain',
+        // OI-530 Landing B - the @visibleForTesting seam for the week-row
+        // restore (sync_sched_weeks.dart). Its public sibling
+        // scheduleWeeksBundle returns Future<Map<String, dynamic>?>, a nested
+        // generic this scanner's signature pattern does not match, so it is
+        // not listed here (listing it fails the set equality); its
+        // presence is pinned by test/sync/sched_week_restore_test.dart.
+        'restoreScheduleWeeksForTest',
         // OI-252 B-pass finding 2 (2026-09-27) — test seam: injects
         // preFetched workout_templates rows so the legacy-key-migrator gate
         // added to _restoreWorkoutTemplates is behaviorally testable without
