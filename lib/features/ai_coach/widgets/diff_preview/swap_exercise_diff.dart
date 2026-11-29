@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/hive_service.dart';
+import '../../../../core/services/swap_service.dart' show SwapService;
 import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -22,7 +23,11 @@ class SwapExerciseDiff extends StatelessWidget {
     final fromId = intent.payload['exerciseId']?.toString() ?? '';
     final toId = intent.payload['newExerciseId']?.toString() ?? '';
     final fromName = _resolveExerciseName(fromId) ?? fromId;
-    final toName = _resolveExerciseName(toId) ?? toId;
+    // The row the swap writes, so APPLY approves what lands in the workout.
+    final toName =
+        SwapService.targetRow(HiveService.instance, toId)?['name']?.toString() ??
+            _resolveExerciseName(toId) ??
+            toId;
     final reason = intent.payload['reason']?.toString();
 
     return Column(
