@@ -145,13 +145,9 @@ void main() {
         'restoreWeightLogsForSyncDomain',
         'restoreWorkoutLogsForSyncDomain',
         'restoreWorkoutPlanForSyncDomain',
-        // T21 (day-swapper-sync-load) + OI-252 — test seam: injects
-        // preFetched user_progress rows (+ an optional pre-resolved
-        // deleted-template-id set) so the L1/L3 restore-merge (spec sec 5.7)
-        // and the ghost-day filter are behaviorally testable without a live
-        // Supabase query; delegates to _restoreWorkoutPlan, production path
-        // unchanged.
-        'restoreWorkoutPlanForTest',
+        // (restoreWorkoutPlanForTest, the plan-bundle seam, was removed with
+        // the bundle restore in OI-530 Landing C; restoreScheduleWeeksForTest
+        // below is the plan restore's seam.)
         'restoreWorkoutTemplatesForSyncDomain',
         // OI-530 Landing B - the @visibleForTesting seam for the week-row
         // restore (sync_sched_weeks.dart). Its public sibling

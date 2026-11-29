@@ -1,15 +1,40 @@
 ---
 branch: oi530-plan-json-measure
-plan: docs/plans/oi530-per-day-schedule-sync.md
+plan: docs/plans/oi530-landing-c-flip.md
 blast_radius: platform
-review_rounds: 8
+review_rounds: 4
 ground_truth_verified: true
 verdict: converged
 bpass: accepted
-bpass_review: docs/reviews/oi530-landing-b-bpass.md
+bpass_review: docs/reviews/oi530-landing-c-bpass.md
 ---
 
-# Plan Review — OI-530 Landing B (schedule sync by week row, built dark)
+# Plan Review — OI-530 Landing C (backfill, switch on, plan bundle removed)
+
+- **Scope of this merge:** Landing C of `docs/plans/oi530-landing-c-flip.md`: the reviewed backfill SQL
+  (`test/sql/oi530_week_rows_backfill.sql`, applied by `execute_sql` on the founder's go right before the merge),
+  the flip (the Landing B switches deleted, the week rows always on), the plan-row rule for a failing week, and the
+  plan-bundle upload and read paths removed. The cleanup after the device check (null `plan_json`, orphans, the
+  column drop) is Landing D, after the founder's C3 confirmation.
+- **Founder decisions:** one release (2026-11-29); the web app deploys from `main` on every push (`vercel.json`).
+- **Blast radius:** `platform` (sync, Edge Function, data).
+- **Plan rounds:** 4 context-blind Sonnet rounds, each on the revised plan (round 1: 3 P1; round 2: 1 P1, then the
+  §4.12.1 split of C4/C5 into Landing D; round 3: 1 P1; round 4 narrow: converged). Dispositions in the plan,
+  section 9. This landing flips ship-dark switches, so it carries the full ×2 (not the ship-dark single round).
+- **B-pass:** ACCEPTED (`docs/reviews/oi530-landing-c-bpass.md`, two context-blind seats on the CI-green head
+  `94eb3a0a`): no P0/P1; 7 findings (2 P2, 5 P3), all terminal in `docs/audit/oi530-landing-c-bpass.closure.yaml`. The P2s
+  are fixed with mutants: the reminder loader now honours the plan row's manifest, and the rehearsal protects every
+  check clause. The backfill also copies a window date only when it is a JSON string.
+
+## Ground truth verified (this session, SELECT only)
+- Postgres 17.6 (`server_version_num` 170006), `pg_input_is_valid` present.
+- 25 `user_progress` rows with a non-null `plan_json`; `user_schedule_weeks` and `user_workout_plan` empty.
+- No SQL function, view or cron job reads `plan_json`.
+- Backfill SQL run on a local `supabase/postgres:17.6.1.084` copy: Sunday files under its Monday, invalid keys and
+  JSON-null days skipped, a null plan and an array `schedules` skipped.
+
+
+## History: Landing B (merged as PR #366, main `273b5f06`; record as it stood at that merge)
 
 - **Scope of this merge:** Landing B of `docs/plans/oi530-per-day-schedule-sync.md` (5.1-5.6): migration 192
   (applied live on the founder's go, 2026-11-28 23:27 IST), the week push, the restore + launch pull, the Edge
@@ -31,7 +56,7 @@ bpass_review: docs/reviews/oi530-landing-b-bpass.md
   week row that has today's key) by design: `PARTIAL_DAY_WEEK_ROWS` turns on only with Landing C step 3, the
   precondition is written on its ship-dark entry and the loader's over-claiming comment is reworded.
 
-## Ground truth verified (this session)
+### Ground truth verified (this session)
 - Live after the apply: both tables exist, RLS on, own-row policies only (no delete), anon has no privilege,
   authenticated has no TRUNCATE/REFERENCES/TRIGGER, both touch triggers enabled, both tables empty (SELECT only).
 - Writers/readers by file: push `sync/sync_workout.dart` `_pushScheduleWeeks` (from `_syncWorkoutPlan` only);
@@ -39,7 +64,7 @@ bpass_review: docs/reviews/oi530-landing-b-bpass.md
   `reconcile` -> `scheduleWeeksBundle`; EF `restore-user-snapshot/restore_reads.ts` READS (last two tuples),
   `_shared/partial_day_loader.ts`.
 
-## Deviations from the plan (stated for the build round)
+### Deviations from the plan (stated for the build round)
 - Timing pin (plan 7): the test seeds the post-`generateAndSchedule` state and runs `syncWorkoutDataNow`,
   instead of running `generateAndSchedule` itself; the fan-out mutant reddens it.
 - Reconcile source: a source pin (the switch branch calls `scheduleWeeksBundle` before the `plan_json` read)
@@ -53,13 +78,13 @@ bpass_review: docs/reviews/oi530-landing-b-bpass.md
 - `test/contracts/sync_noop_trigger_tables_test.dart` was red from the push commit `f9880f8d` until `298fff3e`
   (classified there); found by running it, before CI.
 
-## Mutations (rule 21)
+### Mutations (rule 21)
 - Migration 192 local harness: 17 mutants, all killed. Push: 4. Restore: R1-R6, launch wiring, watermark write.
 - Edge Functions: 5 (restore_reads) + 5 (partial_day_loader). Client single-call: 3 (one re-run as a
   compiling mutant after the first form was a compile error). Migration 192 no-op pin: 1 (restored by `cp`,
   ledger hash re-verified). B-pass folds: 3 killed, 1 recorded survivor (the review file lists them).
 
-## History: Landing A (merged as PR #364, main `25382f4f`; record as it stood at that merge)
+### History: Landing A (merged as PR #364, main `25382f4f`; record as it stood at that merge)
 
 - **Scope of this branch:** Landing A only (`docs/plans/oi530-landing-a-one-plan-read.md`). The wider plan
   `docs/plans/oi530-per-day-schedule-sync.md` (Landings B/C, schedule sync by week row) is committed here as a

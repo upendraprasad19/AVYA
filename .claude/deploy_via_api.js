@@ -752,6 +752,9 @@ const SMOKE_TOLERATED_CODES = {
   // separate change with its own review; noting it here so the next person
   // hitting a fourth instance has the diagnosis rather than the symptom.
   'weekly-recap-ready': [401],
+  // FOURTH instance (2026-11-29, OI-530 Landing B deploy v24): gates on `isAuthorizedCronCall`
+  // (workout-window-closing/index.ts:105, answers {"error":"Unauthorized"}); its healthy 401 was reported as a FAIL.
+  'workout-window-closing': [401],
   'future-prediction': [400, 401],
   'assess-body-composition': [400, 401],
   'weekly-report': [400, 401],

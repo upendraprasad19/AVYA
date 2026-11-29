@@ -254,6 +254,11 @@ void main() {
         // _syncUserPreferences (and its coach clear-marker push) for the sync
         // test; restore is _restoreUserPreferences.
         'UserPreferencesForTest',
+        // OI-530 Landing C (docs/plans/oi530-landing-c-flip.md 3.3): the plan
+        // bundle restore `_restoreWorkoutPlan` is gone; the push half of the
+        // plan is `_syncWorkoutPlan` (week rows + plan row) and its restore is
+        // `_restoreScheduleWeeksReported` (asserted present below).
+        'WorkoutPlan',
       };
       const restoreOnlyAllowlist = <String>{
         'IfNeeded',
@@ -300,6 +305,12 @@ void main() {
               'with no matching `_sync${unmatchedRestores.isEmpty ? "X" : unmatchedRestores.first}` '
               '— restore-only surfaces should be rare. Either add the missing '
               'push helper OR extend the restoreOnlyAllowlist in this test.');
+
+      // The WorkoutPlan push-only entry is safe only while its restore twin
+      // exists under the week-row name (OI-530 Landing C).
+      expect(restoreSuffixes.contains('ScheduleWeeksReported'), isTrue,
+          reason: '_syncWorkoutPlan has no restore: '
+              '_restoreScheduleWeeksReported went missing');
 
       // Final sanity check: the streaks pair MUST be present in both
       // sets — otherwise our scaffold target moved and the wrapper

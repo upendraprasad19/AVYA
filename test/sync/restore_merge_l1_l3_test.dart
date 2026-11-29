@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/plan_integrity_reconciler.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/sched_week_restore_fixture.dart';
 
 void main() {
   late Directory tempDir;
@@ -41,15 +42,9 @@ void main() {
   Future<void> put(String date, Map<String, dynamic> r) =>
       HiveService.instance.workoutBox.put('schedule_$date', r);
 
+  // OI-530 Landing C: the plan restore is the week-row restore (the bundle path is gone).
   Future<void> restorePlan(Map<String, dynamic> schedules) =>
-      SyncService.instance.restoreWorkoutPlanForTest(
-        kTestUserId,
-        preFetched: [
-          {
-            'plan_json': {'schedules': schedules}
-          }
-        ],
-      );
+      restorePlanFromBundle(kTestUserId, {'schedules': schedules});
 
   group('snapshotArrangementWinsKeys (pure)', () {
     test('a strictly-newer snapshot week wins on its stamped dates', () {

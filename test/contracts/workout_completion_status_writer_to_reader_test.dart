@@ -86,11 +86,13 @@ void main() {
               '"completed" is write-once per date per sot_registry.class_constraints');
     });
 
-    test('SyncService._restoreWorkoutPlan exists (ordering guard for APK #12.9)', () {
-      expect(syncSvcSrc.contains('_restoreWorkoutPlan'), isTrue,
-          reason:
-              'sync_service must define _restoreWorkoutPlan which must run BEFORE '
-              '_restoreScheduledWorkouts to preserve cloud-authoritative status=completed');
+    test('SyncService runs the plan restore as the workout_plan op (ordering guard for APK #12.9)', () {
+      // OI-530 Landing C: the plan restore is _restoreScheduleWeeksReported (the bundle's _restoreWorkoutPlan is
+      // deleted); it must run BEFORE _restoreScheduledWorkouts to preserve cloud-authoritative status=completed.
+      expect(syncSvcSrc.contains("_restoreScheduleWeeksReported(userId, full: true)"), isTrue,
+          reason: 'sync_service must run the full week-row plan restore as its workout_plan op');
+      expect(RegExp(r'Future<void> _restoreWorkoutPlan\(').hasMatch(syncSvcSrc), isFalse,
+          reason: 'the plan-bundle restore is gone');
     });
 
     test('SyncService._restoreScheduledWorkouts exists', () {

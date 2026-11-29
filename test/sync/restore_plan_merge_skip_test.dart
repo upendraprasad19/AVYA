@@ -1,8 +1,12 @@
 // test/sync/restore_plan_merge_skip_test.dart
 //
 // Day-swapper + sync-load Task 22 -- spec 2026-09-26-day-swapper-design.md
-// sec 5.7 L2 ("merge only what is new"). Mechanics only (the I1-I8 invariant
-// suite that L2 must not break is in restore_merge_invariants_test.dart):
+// sec 5.7 L2 ("merge only what is new"). OI-530 Landing C: the whole-bundle
+// skip is now the PER-WEEK skip of the week-row restore (the plan bundle path
+// is gone); every case below runs on it, with the fingerprint of the one IST
+// week the fixtures use (Mon 2026-09-21: Fri 25 and Sat 26) in the schedWeek
+// slot. Mechanics only (the I1-I8 invariant suite that L2 must not break is in
+// restore_merge_invariants_test.dart):
 //   - a downloaded bundle whose fingerprint (excluding synced_at) equals the
 //     stored plan_bundle_cloud_fingerprint skips the merge ENTIRELY, even
 //     when the bundle's content differs from what is in Hive right now --
@@ -10,7 +14,7 @@
 //     (Task 22 review finding: a locally-deleted row must still be put back);
 //   - a mismatched fingerprint runs the merge normally;
 //   - after a successful merge, the downloaded bundle's fingerprint is
-//     recorded via SyncSkipIndex.recordConfirmed under kPlanBundleRowKey, in
+//     recorded via SyncSkipIndex.recordConfirmed (since Landing C: per week, schedWeek), in
 //     the SAME slot Task 20's push-side confirm writes;
 //   - kill switch disable_plan_merge_skip_when_known reverts BOTH L2
 //     optimizations (the whole-merge skip AND the per-row write-only-if-
@@ -31,6 +35,7 @@ import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/sched_week_restore_fixture.dart';
 
 void main() {
   late Directory tempDir;
@@ -65,23 +70,26 @@ void main() {
         if (syncedAt != null) 'synced_at': syncedAt,
       };
 
-  String fingerprintOf(Map<String, dynamic> bundle) {
-    final input = Map<String, dynamic>.from(bundle)..remove('synced_at');
-    return SyncFingerprint.of(input);
-  }
+  // The one IST week every fixture below uses (Fri 2026-09-25, Sat 2026-09-26).
+  const week = '2026-09-21';
 
-  Future<void> restorePlan(Map<String, dynamic> bundle) =>
-      SyncService.instance.restoreWorkoutPlanForTest(
-        kTestUserId,
-        preFetched: [
-          {'plan_json': bundle}
-        ],
-      );
+  // The per-week fingerprint the week-row restore compares: SyncFingerprint.of
+  // the week's days, exactly as the push records it.
+  String fingerprintOf(Map<String, dynamic> bundle) =>
+      SyncFingerprint.of(Map<String, dynamic>.from(bundle['schedules'] as Map));
+
+  Future<void> restorePlan(Map<String, dynamic> bundle,
+          {Set<String>? deletedTemplateIds}) =>
+      restorePlanFromBundle(kTestUserId, bundle,
+          deletedTemplateIds: deletedTemplateIds);
 
   Future<void> recordStoredFingerprint(String fp) => SyncSkipIndex.recordConfirmed(
-      HiveService.instance.workoutBox, SyncSkipDomain.plan, kPlanBundleRowKey, fp);
+      HiveService.instance.workoutBox, SyncSkipDomain.schedWeek, week, fp);
 
-  group('whole-bundle skip on a matching fingerprint', () {
+  String? storedFingerprint() => SyncSkipIndex.readIndex(
+      HiveService.instance.workoutBox, SyncSkipDomain.schedWeek.indexKey)[week];
+
+  group('per-week skip on a matching fingerprint (the whole-bundle skip before OI-530 Landing C)', () {
     test(
         'a bundle whose fingerprint equals the stored one is never merged, '
         'even though its content clearly differs from what is in Hive '
@@ -181,11 +189,7 @@ void main() {
       final bundle = bundleWithGhost();
       await recordStoredFingerprint(fingerprintOf(bundle));
 
-      await SyncService.instance.restoreWorkoutPlanForTest(kTestUserId,
-          preFetched: [
-            {'plan_json': bundle}
-          ],
-          preFetchedDeletedTemplateIds: {deletedTemplateUuid});
+      await restorePlan(bundle, deletedTemplateIds: {deletedTemplateUuid});
 
       expect(row('2026-09-25')!['workout_name'], 'Old',
           reason: 'the ghost day is never written, so counting it as missing '
@@ -206,11 +210,7 @@ void main() {
       final bundle = bundleWithGhost();
       await recordStoredFingerprint(fingerprintOf(bundle));
 
-      await SyncService.instance.restoreWorkoutPlanForTest(kTestUserId,
-          preFetched: [
-            {'plan_json': bundle}
-          ],
-          preFetchedDeletedTemplateIds: <String>{});
+      await restorePlan(bundle, deletedTemplateIds: <String>{});
 
       expect(row('2026-09-26'), isNotNull,
           reason: 'template present locally, so the row was deleted locally '
@@ -290,26 +290,20 @@ void main() {
       // fri is a REST row locally, so L1 protects it regardless -- the
       // point of this test is only that the merge RAN (verified by the
       // recorded-fingerprint assertion below), not what it decided.
-      expect(
-          SyncSkipIndex.readIndex(
-                  HiveService.instance.workoutBox, SyncSkipDomain.plan.indexKey)[
-              kPlanBundleRowKey],
-          fingerprintOf(newBundle),
+      expect(storedFingerprint(), fingerprintOf(newBundle),
           reason: 'a mismatched fingerprint must run the merge, which then '
               'records the NEW bundle\'s fingerprint');
     });
 
     test(
-        'after a successful merge, the downloaded bundle\'s fingerprint is '
-        'recorded under kPlanBundleRowKey -- the exact slot Task 20\'s '
-        'confirmed push writes', () async {
+        'after a successful merge, the downloaded week\'s fingerprint is '
+        'recorded under its week_start in the schedWeek slot -- the exact slot '
+        'the confirmed week push writes', () async {
       final bundle = bundleOf({
         'schedule_2026-09-25': {'type': 'rest', 'status': 'rest', 'exercises': []},
       });
       await restorePlan(bundle);
-      final index = SyncSkipIndex.readIndex(
-          HiveService.instance.workoutBox, SyncSkipDomain.plan.indexKey);
-      expect(index[kPlanBundleRowKey], fingerprintOf(bundle));
+      expect(storedFingerprint(), fingerprintOf(bundle));
     });
 
     test(
@@ -345,11 +339,7 @@ void main() {
       // the kill switch on, which is exactly how a caller not currently
       // debugging L2 tells the merge ran: the recorded-fingerprint
       // assertion below is what actually distinguishes "ran" from "skipped".
-      expect(
-          SyncSkipIndex.readIndex(
-                  HiveService.instance.workoutBox, SyncSkipDomain.plan.indexKey)[
-              kPlanBundleRowKey],
-          fingerprintOf(bundle),
+      expect(storedFingerprint(), fingerprintOf(bundle),
           reason: 'the merge ran (and therefore recorded), proving the kill '
               'switch defeated the fingerprint-match skip');
       await HiveService.instance.configBox

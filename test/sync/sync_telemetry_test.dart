@@ -298,11 +298,12 @@ void main() {
         // flagged from the start); 77 with the new-mode _restoreNutritionLogs
         // catch (B-pass seat B P3, flagged from the start); 78 with OI-530
         // Landing B's _restoreScheduleWeeksReported catch (a NEW pair,
-        // flagged from the start).
+        // flagged from the start); 77 after OI-530 Landing C deleted the
+        // bundle restore _restoreWorkoutPlan with its sync_service_if_17 pair.
         expect(
           pairedSiteCount,
-          equals(78),
-          reason: 'expected exactly 78 caller-level H-42 telemetry-pair '
+          equals(77),
+          reason: 'expected exactly 77 caller-level H-42 telemetry-pair '
               'sites across sync_service.dart + lib/core/services/sync/ '
               '(verified live 2026-09-28) — if this count changes, a new '
               'pair was added (it needs skipServerPost:true from the '

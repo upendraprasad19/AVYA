@@ -55,8 +55,8 @@ import 'workout_schedule_read_service.dart';
 /// [deletedTemplateCloudIds] (cloud ids). A frozen `plan_json` snapshot can
 /// carry a day scheduled against a template deleted since the snapshot was
 /// taken — reapplying it during a restore/heal would resurrect exactly the
-/// reference the delete removed. Shared by `_restoreWorkoutPlan`
-/// (`sync/sync_workout.dart`) and [PlanIntegrityReconciler.reconcile] so the
+/// reference the delete removed. Shared by `_restoreScheduleWeeks`
+/// (`sync/sync_sched_weeks.dart`) and [PlanIntegrityReconciler.reconcile] so the
 /// two ghost-day filters can't drift, the same reasoning as
 /// [PlanIntegrityReconciler.mergeScheduleEntry] being shared with the
 /// restore path.
@@ -233,7 +233,7 @@ class PlanIntegrityReconciler {
   /// Spec sec 5.7 (L1 + L3 combined write path). Applies EVERY entry of
   /// [schedules] (a `plan_json.schedules`-shaped map, key `schedule_<date>`)
   /// against the CURRENT `workoutBox` rows and writes the merged result
-  /// directly to Hive. SHARED by `_restoreWorkoutPlan` (sync_workout.dart)
+  /// directly to Hive. SHARED by `_restoreScheduleWeeks` (sync_sched_weeks.dart)
   /// and [reconcile] (this file) so the two consumers of the SAME cloud
   /// snapshot can never apply different merge semantics — two copies of
   /// this loop is exactly how the a7d3f1 / d9b2c5 recurrence class starts
@@ -296,7 +296,7 @@ class PlanIntegrityReconciler {
       // jsonb round-trip's key reordering never forces a write. Kill switch
       // disable_plan_merge_skip_when_known reverts to an unconditional put
       // every pass (CLAUDE.md sec 4.6) -- the SAME flag also gates the
-      // whole-bundle skip in _restoreWorkoutPlan (one flag, both L2
+      // unchanged-week skip in _restoreScheduleWeeks (one flag, both L2
       // optimizations).
       final unchanged = existingMap != null &&
           SyncFlags.planMergeSkipWhenKnownEnabled &&
@@ -519,37 +519,18 @@ class PlanIntegrityReconciler {
         return PlanReconcileOutcome.skipped('healthy');
       }
 
-      // Symptom present → pull the authoritative plan_json snapshot from cloud.
+      // Symptom present → pull the authoritative cloud snapshot.
       final userId = SupabaseService.instance.client.auth.currentUser?.id;
       if (userId == null) {
         return PlanReconcileOutcome.skipped('no_user');
       }
 
-      // OI-530 Landing B (plan 5.4, "same source switch"): with
-      // enable_sched_week_restore the snapshot is the plan row plus every week
-      // its manifest lists, in the same bundle shape; the rest is unchanged.
-      final Map<String, dynamic> bundle;
-      if (SyncFlags.schedWeekRestoreEnabled) {
-        final fromWeeks =
-            await SyncService.instance.scheduleWeeksBundle(userId);
-        if (fromWeeks == null) {
-          return PlanReconcileOutcome.skipped('no_cloud_row');
-        }
-        bundle = fromWeeks;
-      } else {
-        final rows = await SupabaseService.instance.client
-            .from('user_progress')
-            .select('plan_json')
-            .eq('user_id', userId)
-            .limit(1);
-        if (rows.isEmpty) {
-          return PlanReconcileOutcome.skipped('no_cloud_row');
-        }
-        final planJson = rows.first['plan_json'];
-        if (planJson is! Map) {
-          return PlanReconcileOutcome.skipped('no_plan_json');
-        }
-        bundle = Map<String, dynamic>.from(planJson);
+      // OI-530 (plan 5.4, Landing C): the snapshot is the plan row plus every
+      // week its manifest lists, in the bundle shape the rest of this method
+      // reads; the user_progress.plan_json read is gone.
+      final bundle = await SyncService.instance.scheduleWeeksBundle(userId);
+      if (bundle == null) {
+        return PlanReconcileOutcome.skipped('no_cloud_row');
       }
 
       // Re-anchor plan_start / plan_end from the snapshot, MONOTONICALLY +
@@ -595,7 +576,7 @@ class PlanIntegrityReconciler {
       var unvettedSkipped = 0;
       if (schedules is Map) {
         // OI-252 (merged from main) — same ghost-day filter as
-        // `_restoreWorkoutPlan`: this frozen `plan_json` snapshot can carry a
+        // `_restoreScheduleWeeks`: this frozen cloud snapshot can carry a
         // day scheduled against a template deleted since the snapshot was
         // taken. Healing it back in would resurrect exactly the reference the
         // delete removed. Filtered out BEFORE the L1/L3 bundle merge — see
