@@ -2,6 +2,9 @@
 //
 // Pins for the progress-photo PRO INSERT rule (migration 154; unit B1 of the 2026-10-06
 // progress-photos batch; plan docs/plans/progress-photos-pro-server-rule.md; diagnose d8f2a6).
+// SUPERSEDED LIVE by migration 193 (OI-348 Landing 3c, 2026-11-29: free users may hold one photo per
+// IST week). These pins keep 154's file frozen and keep the tripwire over every later migration; the
+// live rule is pinned by progress_photos_free_weekly_cap_rule_test.dart.
 //
 // WHAT THIS IS, honestly (CLAUDE.md §4.4 rule 21): a SOURCE-LEVEL test over SQL. It proves the
 // migration TEXT is the frozen text, and that no other migration can silently weaken it. It cannot
@@ -626,7 +629,27 @@ const Map<String, TripwireAllow> _tripwireAllow = <String, TripwireAllow>{
         'policy of this kind grants no write on the progress-photos bucket and does not reopen the second door.',
     contentHash: 'f9719947ff20e05f',
   ),
+  // OI-348 Landing 3c (diagnose f3c9a1), applied live 2026-11-29. This one DOES change the rule, on purpose: founder call
+  // 2026-11-26 replaced PRO-only with PRO-or-one-free-photo-per-IST-week. Its own text is pinned whole by
+  // progress_photos_free_weekly_cap_rule_test.dart.
+  '193_progress_photos_free_weekly_cap.sql': TripwireAllow(
+    reason: 'SUPERSEDES the PRO-only rule by founder call. Re-verified 2026-11-29 on the live project after the apply: the PRO '
+        'branch keeps the predicate (status active and end_date > now()) at both doors; trg_progress_photo_pro is still BEFORE INSERT on '
+        'public.progress_photos; progress_photos_insert_own on storage.objects is the own-folder test only, with the cap in the new '
+        'BEFORE INSERT trigger on the bucket, which fires whatever policy admits a row; the three storage policies naming progress-photos, '
+        'the four public.progress_photos policies and the single subscriptions_select_own policy keep their names, commands and roles; '
+        'nothing on public.subscriptions changed; the live verify of this migration read ok on all 25 lines.',
+    contentHash: '4fecffda0b058008',
+  ),
 };
+
+/// Migrations that deliberately re-state the rule's Storage INSERT policy (`file -> ruleSqlHash`).
+/// 193 (OI-348 Landing 3c) puts it back to own-folder only; the PRO test lives in its trigger.
+const String _successorFile = '193_progress_photos_free_weekly_cap.sql';
+const Map<String, String> _ruleSuccessors = <String, String>{_successorFile: '4fecffda0b058008'};
+
+List<String> _secondDoor(Map<String, String> files, String b1Path) =>
+    secondDoorViolations(files, b1Path: b1Path, successors: _ruleSuccessors);
 
 Map<String, String> _filesWith(Map<String, String> base, Map<String, String> extra) => <String, String>{...base, ...extra};
 
@@ -960,56 +983,56 @@ CREATE POLICY "other" ON storage.objects FOR INSERT WITH CHECK (zzz);
     });
 
     test('E5 no second door: on the real tree every INSERT/ALL policy on storage.objects names a bucket and only the rule names progress-photos', () {
-      expect(secondDoorViolations(files, b1Path: b1Path), isEmpty);
+      expect(_secondDoor(files, b1Path), isEmpty);
     });
 
     test('E5 mutants: an unscoped INSERT policy, a default-ALL policy and a second progress-photos door are refused', () {
       final unscoped = _filesWith(files, <String, String>{'supabase/migrations/155_x.sql': 'CREATE POLICY u ON storage.objects FOR INSERT TO authenticated WITH CHECK (auth.uid() IS NOT NULL);'});
-      expect(secondDoorViolations(unscoped, b1Path: b1Path), isNotEmpty);
+      expect(_secondDoor(unscoped, b1Path), isNotEmpty);
       final unqualified = _filesWith(files, <String, String>{'supabase/migrations/155_x.sql': 'SET search_path = storage; CREATE POLICY u ON objects FOR INSERT TO authenticated WITH CHECK (auth.uid() IS NOT NULL);'});
-      expect(secondDoorViolations(unqualified, b1Path: b1Path), isNotEmpty, reason: 'B-pass: an unqualified objects after SET search_path is still storage.objects');
+      expect(_secondDoor(unqualified, b1Path), isNotEmpty, reason: 'B-pass: an unqualified objects after SET search_path is still storage.objects');
       final defaultAll = _filesWith(files, <String, String>{'supabase/migrations/155_x.sql': 'CREATE POLICY u ON storage.objects TO authenticated WITH CHECK (true);'});
-      expect(secondDoorViolations(defaultAll, b1Path: b1Path), isNotEmpty);
+      expect(_secondDoor(defaultAll, b1Path), isNotEmpty);
       final second = _filesWith(files, <String, String>{
         'supabase/migrations/155_x.sql': "CREATE POLICY u ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'progress-photos');",
       });
-      expect(secondDoorViolations(second, b1Path: b1Path), isNotEmpty);
+      expect(_secondDoor(second, b1Path), isNotEmpty);
       final scopedElsewhere = _filesWith(files, <String, String>{
         'supabase/migrations/155_x.sql': "CREATE POLICY u ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'some-other-bucket');",
       });
-      expect(secondDoorViolations(scopedElsewhere, b1Path: b1Path), isEmpty);
+      expect(_secondDoor(scopedElsewhere, b1Path), isEmpty);
       final selectOnly = _filesWith(files, <String, String>{'supabase/migrations/155_x.sql': 'CREATE POLICY u ON storage.objects FOR SELECT USING (true);'});
-      expect(secondDoorViolations(selectOnly, b1Path: b1Path), isEmpty);
+      expect(_secondDoor(selectOnly, b1Path), isEmpty);
     });
 
     test('E5 spaced and quoted names (how the dashboard and `supabase db diff` write them) are read, not skipped', () {
       final unscoped = _filesWith(files, <String, String>{
         'supabase/migrations/155_x.sql': 'CREATE POLICY "Allow all inserts" ON storage.objects FOR INSERT TO authenticated WITH CHECK (true);'
       });
-      expect(secondDoorViolations(unscoped, b1Path: b1Path).join(), contains('Allow all inserts'));
+      expect(_secondDoor(unscoped, b1Path).join(), contains('Allow all inserts'));
       final quoted = _filesWith(files, <String, String>{
         'supabase/migrations/155_x.sql': 'create policy "allow_all" on "storage"."objects" for insert to authenticated with check (true);'
       });
-      expect(secondDoorViolations(quoted, b1Path: b1Path), isNotEmpty);
+      expect(_secondDoor(quoted, b1Path), isNotEmpty);
       final doorByName = _filesWith(files, <String, String>{
         'supabase/migrations/155_x.sql': 'CREATE POLICY "Let anyone upload progress photos" ON storage.objects FOR INSERT WITH CHECK (bucket_id = \'progress-photos\');'
       });
-      expect(secondDoorViolations(doorByName, b1Path: b1Path).join(), contains('second door'));
+      expect(_secondDoor(doorByName, b1Path).join(), contains('second door'));
       final scoped = _filesWith(files, <String, String>{
         'supabase/migrations/155_x.sql': 'CREATE POLICY "Allow uploads to avatars" ON storage.objects FOR INSERT WITH CHECK (bucket_id = \'avatars\');'
       });
-      expect(secondDoorViolations(scoped, b1Path: b1Path), isEmpty);
+      expect(_secondDoor(scoped, b1Path), isEmpty);
     });
 
     test('E5/E6 readers do not skip a final statement with no semicolon, a "" name, or a statement with a semicolon in a string', () {
       final noSemi = _filesWith(files, <String, String>{'supabase/migrations/155_x.sql': 'CREATE POLICY u ON storage.objects FOR INSERT TO authenticated WITH CHECK (true)'});
-      expect(secondDoorViolations(noSemi, b1Path: b1Path), isNotEmpty, reason: 'a last statement without a semicolon is still a statement');
+      expect(_secondDoor(noSemi, b1Path), isNotEmpty, reason: 'a last statement without a semicolon is still a statement');
       final quoteName = _filesWith(files, <String, String>{'supabase/migrations/155_x.sql': 'CREATE POLICY "x""y" ON storage.objects FOR INSERT TO authenticated WITH CHECK (true);'});
-      expect(secondDoorViolations(quoteName, b1Path: b1Path), isNotEmpty);
+      expect(_secondDoor(quoteName, b1Path), isNotEmpty);
       final semiInString = _filesWith(files, <String, String>{
         'supabase/migrations/155_x.sql': "CREATE POLICY u ON storage.objects FOR INSERT TO authenticated WITH CHECK (note <> ';' AND bucket_id = 'progress-photos');",
       });
-      expect(secondDoorViolations(semiInString, b1Path: b1Path).join(), contains('second door'));
+      expect(_secondDoor(semiInString, b1Path).join(), contains('second door'));
       expect(subscriptionsEffectivePolicies(<String, String>{'155_a.sql': 'CREATE POLICY "x""y" ON public.subscriptions FOR ALL TO authenticated USING (true)'}).values, ['ALL']);
     });
 
@@ -1024,14 +1047,31 @@ CREATE POLICY "other" ON storage.objects FOR INSERT WITH CHECK (zzz);
       final sets = _filesWith(files, <String, String>{
         'supabase/migrations/155_x.sql': 'CREATE POLICY "progress_photos_insert_own" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = \'progress-photos\');',
       });
-      expect(secondDoorViolations(sets, b1Path: b1Path), isNotEmpty);
+      expect(_secondDoor(sets, b1Path), isNotEmpty);
+    });
+
+    test('E5 successor: 193 passes only through its acknowledgement; an edit, a copy or another policy name is a door again', () {
+      final path = files.keys.singleWhere((p) => baseName(p) == _successorFile);
+      final sql193 = files[path]!;
+      expect(secondDoorViolations(files, b1Path: b1Path).join(), contains(_successorFile),
+          reason: 'without the acknowledgement the pin still sees 193');
+      final edited = <String, String>{...files, path: '$sql193\n-- edited\n'};
+      expect(_secondDoor(edited, b1Path).join(), contains('second door'));
+      final copied = _filesWith(files, <String, String>{'supabase/migrations/194_copy.sql': sql193});
+      expect(_secondDoor(copied, b1Path).join(), contains('194_copy.sql'));
+      const other = '''CREATE POLICY "another_door" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'progress-photos');''';
+      final renamed = <String, String>{...files, path: '$sql193\n$other\n'};
+      expect(
+          secondDoorViolations(renamed, b1Path: b1Path, successors: <String, String>{_successorFile: ruleSqlHash(renamed[path]!)}).join(),
+          contains('another_door'),
+          reason: "even an acknowledged successor may only re-state the rule's own policy name");
     });
 
     test('E5 D6: an UNNUMBERED file (the never-applied combined dump) is not read by the second-door pin', () {
       final sets = _filesWith(files, <String, String>{
         'supabase/migrations/zz_unapplied.sql': 'CREATE POLICY u ON storage.objects FOR INSERT TO authenticated WITH CHECK (true);',
       });
-      expect(secondDoorViolations(sets, b1Path: b1Path), isEmpty);
+      expect(_secondDoor(sets, b1Path), isEmpty);
     });
 
     test('E6: public.subscriptions has exactly ONE policy, SELECT, after every migration plus the rule (no client write path)', () {
