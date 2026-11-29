@@ -159,15 +159,37 @@ class Dev {
     await settle();
   }
 
-  Future<void> settle() async {
-    for (var i = 0; i < 200; i++) {
+  /// Waits until the section is idle: no body running or waiting, and none
+  /// started by a release. It never returns while busy: after [limit] of real
+  /// time it throws, so giving up cannot read as "the work finished" (it once
+  /// did: CI run 46235550014).
+  ///
+  /// The limit is a backstop for a stall with no timeout of its own (Hive file
+  /// I/O). A hung server call, a held page included, is also bounded by the
+  /// engine's timeouts, after which the body fails and the section reads idle.
+  /// Idle does not mean succeeded: [failures] says whether a body failed.
+  Future<void> settle({Duration limit = const Duration(seconds: 20)}) async {
+    final waited = Stopwatch()..start();
+    for (var turn = 0;; turn++) {
       await Future<void>.delayed(Duration.zero);
       if (!section.busy) {
         await Future<void>.delayed(Duration.zero);
         if (!section.busy) return;
       }
+      if (waited.elapsed >= limit) {
+        throw StateError(
+            '$name: nutrition section still busy after $limit. $state');
+      }
+      // Past the quick turns it is waiting on real file I/O: give it real time.
+      if (turn >= 200) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
     }
   }
+
+  /// What a failed wait or a failed convergence check reports.
+  String get state => 'busy=${section.busy} meta=$meta failures=$failures '
+      'lastLows=${lows.reversed.take(4).toList()}';
 
   // ---- views -------------------------------------------------------------
 

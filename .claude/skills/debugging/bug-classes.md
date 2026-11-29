@@ -312,6 +312,12 @@ tuning archive, or any document written before 2026-10-25) may mean either class
 - **Ask, on the second fix and every one after:** *what does this code already emit that means what
   I am trying to infer?* Same shape as "reach for the behavioural test FIRST".
 - **Tracked as:** diagnose `a3e9b7`; supersedes `f3c7d2` (flipped `fixed` → `partial`).
+- **The silent give-up form (2026-11-29, diagnose `d4f7a2`):** `Dev.settle()` in
+  `test/sync/nutrition_slot_harness.dart` ran 200 zero-delay turns and then RETURNED while
+  `section.busy` was still true; `main` went red on a tree that had passed its PR. A bounded wait
+  must THROW when its bound passes and report the state, never return. Prove it by holding the work
+  and releasing it after more turns than the old wait allows (counted in turns, not time); a repeat
+  run of the random case proves little. Test: `test/sync/nutrition_slot_harness_settle_test.dart`.
 
 ### 2.54 A mutation test that passes in BOTH arms proved nothing (NEW 2026-08-27)
 

@@ -181,7 +181,9 @@ Future<String?> _runSeed(int seed, Directory dir) async {
     }
     final cloud = await _cloudContent(server);
     for (final d in devs) {
-      if (d.meta['rebaselined'] != true) return 'seed $seed: ${d.name} not re-baselined';
+      if (d.meta['rebaselined'] != true) {
+        return 'seed $seed: ${d.name} not re-baselined | ${d.state}';
+      }
       final c = d.content();
       if (c.join('\n') != cloud.join('\n')) {
         return 'seed $seed: ${d.name} differs from cloud\n'
