@@ -376,7 +376,7 @@ void main() {
       expect(dayNames(date), ['Row', 'Old Own Move']);
       final stored =
           HiveService.instance.workoutBox.get('schedule_$date') as Map;
-      expect((stored['exercises'] as List)[1]['exercise_id'],
+      expect(((stored['exercises'] as List)[1] as Map)['exercise_id'],
           'custom_exercise_1');
     });
 
@@ -391,7 +391,7 @@ void main() {
           date: date, fromExerciseId: 'Z8', toExerciseId: 'Old Own Move');
       final stored =
           HiveService.instance.workoutBox.get('schedule_$date') as Map;
-      expect((stored['exercises'] as List)[1]['exercise_id'],
+      expect(((stored['exercises'] as List)[1] as Map)['exercise_id'],
           'custom_exercise_1');
     });
 
