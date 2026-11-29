@@ -247,9 +247,10 @@ BEGIN
 
   ----- 11. user_progress (user_id) --------------------------------------
   BEGIN
-    INSERT INTO public.user_progress (user_id, plan_json)
-      VALUES (v_user, '{}'::jsonb)
-      ON CONFLICT (user_id) DO UPDATE SET plan_json = EXCLUDED.plan_json;
+    -- OI-530 Landing D: repointed from plan_json (nulled, then dropped) to current_phase; only the arbiter matters.
+    INSERT INTO public.user_progress (user_id, current_phase)
+      VALUES (v_user, 1)
+      ON CONFLICT (user_id) DO UPDATE SET current_phase = EXCLUDED.current_phase;
     INSERT INTO _v_results VALUES ('user_progress:user_id', 'ok', NULL, NULL);
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO _v_results VALUES ('user_progress:user_id', 'fail', SQLSTATE, SQLERRM);

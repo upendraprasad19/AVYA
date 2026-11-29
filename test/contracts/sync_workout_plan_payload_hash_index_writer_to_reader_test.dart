@@ -2,13 +2,14 @@
 // sync-load Task 20; RETIRED by OI-530 Landing C, docs/plans/oi530-landing-c-flip.md 3.3).
 //
 // Until Landing C, _syncWorkoutPlan stored the fingerprint of the whole
-// `user_progress.plan_json` bundle under kPlanBundleRowKey ('bundle') in
-// SyncSkipDomain.plan, and the bundle restore read it back (spec §5.7 L2).
-// Landing C deleted both: the plan goes out as week rows + the plan row
-// (their own skip domains, sync_schedule_week_payload_hash_index and
-// sync_plan_row_payload_hash_index). The slot itself stays in
-// SyncSkipDomain until Landing D so SyncSkipIndex.clearAll still removes a
-// value an older build left behind.
+// `user_progress.plan_json` bundle under row 'bundle' of the `plan` skip
+// domain (workoutBox `sync_plan_payload_hash_index`), and the bundle restore
+// read it back (spec §5.7 L2). Landing C deleted both: the plan goes out as
+// week rows + the plan row (their own skip domains,
+// sync_schedule_week_payload_hash_index and sync_plan_row_payload_hash_index).
+// Landing D (docs/plans/oi530-landing-d-cleanup.md 3.2) retired the domain:
+// the key lives on only in kRetiredSkipIndexKeys, so SyncSkipIndex.clearAll
+// still removes a value an older build left behind.
 //
 // Behavioural (real push against the stub server, real Hive index), reusing
 // the Task 5 harness.
@@ -48,9 +49,9 @@ void main() {
     expect(h.server.requests.where((r) => r.table == 'user_progress'), isEmpty,
         reason: 'the plan_json bundle is never written again');
     expect(
-        SyncSkipIndex.readIndex(
-            HiveService.instance.workoutBox, SyncSkipDomain.plan.indexKey),
-        isEmpty,
+        HiveService.instance.workoutBox
+            .containsKey('sync_plan_payload_hash_index'),
+        isFalse,
         reason: 'no writer of the bundle fingerprint remains');
     expect(tablesWritten(), contains('user_schedule_weeks'));
     expect(tablesWritten(), contains('user_workout_plan'));
@@ -58,13 +59,10 @@ void main() {
 
   test(
       'a bundle fingerprint an older build left behind is still removed by '
-      'SyncSkipIndex.clearAll (the slot is kept until Landing D)', () async {
-    await SyncSkipIndex.recordConfirmed(HiveService.instance.workoutBox,
-        SyncSkipDomain.plan, kPlanBundleRowKey, 'stale-fingerprint');
-    expect(
-        HiveService.instance.workoutBox
-            .containsKey(SyncSkipDomain.plan.indexKey),
-        isTrue);
+      'SyncSkipIndex.clearAll (kRetiredSkipIndexKeys, Landing D)', () async {
+    expect(kRetiredSkipIndexKeys, contains('sync_plan_payload_hash_index'));
+    await HiveService.instance.workoutBox.put(
+        'sync_plan_payload_hash_index', {'bundle': 'stale-fingerprint'});
     final result = await SyncSkipIndex.clearAll((box) => switch (box) {
           SyncSkipBox.workout => HiveService.instance.workoutBox,
           SyncSkipBox.nutrition => HiveService.instance.nutritionBox,
@@ -74,7 +72,7 @@ void main() {
     expect(result.allSucceeded, isTrue);
     expect(
         HiveService.instance.workoutBox
-            .containsKey(SyncSkipDomain.plan.indexKey),
+            .containsKey('sync_plan_payload_hash_index'),
         isFalse);
   });
 }

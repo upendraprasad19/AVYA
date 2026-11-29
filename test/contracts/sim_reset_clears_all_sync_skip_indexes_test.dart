@@ -1,5 +1,5 @@
 // Day-swapper + sync-load Task 20 (coordinator addendum) — resetJourney used
-// to clear only 3 (of what are now 17) sync-skip-index domains by string
+// to clear only 3 (of what are now SyncSkipDomain.values.length) sync-skip-index domains by string
 // literal. SyncSkipIndex.clearAll replaces those 3 literal/symbolic deletes
 // and walks every SyncSkipDomain, so a sim reset never leaves a stale
 // fingerprint behind to mis-skip a re-drive push. Behavioural — the
@@ -33,8 +33,8 @@ void main() {
   setUp(() async => tempDir = await setUpHiveForTests());
   tearDown(() => tearDownHiveForTests(tempDir));
 
-  test('clearJourneyLocalState clears all 17 SyncSkipDomain indexes, across '
-      'all 4 boxes', () async {
+  test('clearJourneyLocalState clears every SyncSkipDomain index, across '
+      'all 4 boxes, and the retired keys (OI-530 Landing D)', () async {
     Box<dynamic> boxFor(SyncSkipBox b) => switch (b) {
           SyncSkipBox.workout => HiveService.instance.workoutBox,
           SyncSkipBox.nutrition => HiveService.instance.nutritionBox,
@@ -43,6 +43,9 @@ void main() {
         };
     for (final d in SyncSkipDomain.values) {
       await boxFor(d.box).put(d.indexKey, {'seed-key': 'seed-fp'});
+    }
+    for (final k in kRetiredSkipIndexKeys) {
+      await HiveService.instance.workoutBox.put(k, {'bundle': 'seed-fp'});
     }
     for (final d in SyncSkipDomain.values) {
       expect(boxFor(d.box).containsKey(d.indexKey), isTrue,
@@ -55,6 +58,10 @@ void main() {
       expect(boxFor(d.box).containsKey(d.indexKey), isFalse,
           reason: '${d.name} survived clearJourneyLocalState — stale '
               'fingerprint will mis-skip the next re-drive push');
+    }
+    for (final k in kRetiredSkipIndexKeys) {
+      expect(HiveService.instance.workoutBox.containsKey(k), isFalse,
+          reason: '$k (a retired index) survived clearJourneyLocalState');
     }
   });
 }
