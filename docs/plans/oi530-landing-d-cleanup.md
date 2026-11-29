@@ -447,7 +447,8 @@ COMMIT and is asserted (R6, RL), each guard clause of the top-up, A, the recipe 
 R4/R5, B3/B4) and mutant, A10 checks RLS, and the top-up locks the plan-row table. Drafts A and B are unchanged.
 A fresh delta seat on the folds (`cda0fd0e`, CI green): 0 P0 / 0 P1 / 0 P2, 4 P3, all folded (the report scoped to
 this run, the top-up also locks `user_progress` (T7), a second late user tells the report's columns apart, a header
-note for a report error after the commit).
+note for a report error after the commit). A final narrow seat on those folds: 1 P3, folded (the marker's DROP
+before `BEGIN`, so an aborted run cannot restore an earlier run's marker; case R7).
 
 **Converged after round 3** (rounds 1 and 2 full, round 3 narrow on the text they changed; no P0/P1 in any round).
 Execution: inline, worktree `oi530-plan-json-measure`.

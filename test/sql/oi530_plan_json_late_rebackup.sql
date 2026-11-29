@@ -13,6 +13,11 @@
 -- cleanup gate's g1 / g2 / g3 / g4 questions against the week rows and the plan row. No repair: the late value stays in the backup and the founder decides per user (a stale tab's edit also sits in that
 -- browser's local Hive and reaches the week rows when the tab reloads into the new build).
 -- Rehearsed by test/sql/oi530_plan_json_cleanup_local.sh.
+-- An earlier run's marker is dropped BEFORE the transaction, in its own autocommit statement (final seat F1): a DROP
+-- inside the transaction would be rolled back with an aborted run and restore the earlier marker, so a report sent
+-- after the abort would print the earlier run's rows. Dropped here, an aborted run leaves no marker and its report
+-- errors instead. Send the WHOLE file in one execute_sql request; never run the report on its own.
+DROP TABLE IF EXISTS pg_temp.oi530_recipe_run;
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
@@ -31,7 +36,6 @@ $guard$;
 
 -- This run's timestamp, kept for the report after the COMMIT (a session temp table survives the commit; delta seat
 -- F1: a run that backs up nothing must report nothing, never an earlier run's rows).
-DROP TABLE IF EXISTS pg_temp.oi530_recipe_run;
 CREATE TEMP TABLE oi530_recipe_run AS SELECT now() AS ts;
 
 INSERT INTO private.oi530_plan_json_backup (user_id, plan_json, progress_updated_at, backed_up_at)

@@ -5,7 +5,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/oi530-landing-d-bpass.md
 ---
 
 # Plan Review — OI-530 Landing D (retire the plan bundle: back up, null, drop `user_progress.plan_json`)
@@ -21,7 +22,13 @@ bpass: pending
 - **Plan rounds:** 3 context-blind Sonnet rounds: round 1 full (0 P0/P1, 7 P2, 3 P3), round 2 full on the revised plan
   (0 P0/P1, 4 P2, 5 P3), round 3 narrow on the text rounds 1-2 changed (converged: 3 P2 on test design, 4 P3, all
   folded). Dispositions in the plan, section 7.
-- **B-pass:** pending (before the merge).
+- **B-pass:** ACCEPTED (`docs/reviews/oi530-landing-d-bpass.md`): two context-blind seats on the CI-green head
+  `e44c7ec0`, then a fresh delta seat on the folds (`cda0fd0e`), then a final narrow seat on the delta folds
+  (`80d38d49`); no P0/P1 in any; 13 findings (2 P2, 11 P3), all terminal in
+  `docs/audit/oi530-landing-d-bpass.closure.yaml`. The P2s were rehearsal gaps (gate clauses without a damage case;
+  the recipe's report unasserted): every gate and guard clause now has its own case and mutant (39/39 killed).
+  Migration drafts A and B and the gate never changed. The last fold (E1, one DROP moved before `BEGIN`) is
+  mutation-proven (R7, `R_marker_drop_in_tx`) and not re-reviewed.
 
 ## Ground truth verified (this session, SELECT only, 2026-11-29)
 - 25 non-null `plan_json` rows (all qualifying), 1811 kB; 150 week rows and 25 plan rows, every one at

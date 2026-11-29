@@ -5,8 +5,8 @@
 batch: oi530-landing-d-bpass
 plan_review_record: docs/plan-reviews/oi530-plan-json-measure.md
 review_brief: "two fresh Sonnet seats (A Edge Function + client, B cleanup SQL + drafts + rehearsal), brief = docs/agent_brief_preamble.md + lenses 1-8; diff origin/main...e44c7ec0; then a fresh delta seat on the folds e44c7ec0..cda0fd0e (test/sql)"
-total_findings: 12
-closed_count: 12
+total_findings: 13
+closed_count: 13
 
 findings:
   - id: A1-NAMING-READS-ROW-STALE
@@ -68,3 +68,8 @@ findings:
     terminal_state: closed_in_commit
     commit: "oi530-plan-json-measure@landing-d-bpass-delta-folds"
     notes: "header note in test/sql/oi530_plan_json_late_rebackup.sql: the backup and null are committed; read the backup table before running anything again"
+  - id: E1-MARKER-DROP-ROLLED-BACK
+    title: "the recipe marker's DROP inside the transaction restored an earlier run's marker after an abort"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-final-folds"
+    verification: "DROP TABLE IF EXISTS pg_temp.oi530_recipe_run runs before BEGIN; case R7 (good run then aborted run in one session: one report row, the second report errors); mutant R_marker_drop_in_tx killed"

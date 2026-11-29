@@ -434,6 +434,17 @@ PY2
   v=$(one oi530_r2 "SELECT count(*) || '/' || (SELECT count(*) FROM public.user_progress WHERE plan_json IS NOT NULL) FROM private.oi530_plan_json_backup WHERE user_id = '$U1'")
   [ "$v" = "2/0" ] || { echo "R2 FAIL: [$v]"; return; }
 
+  # R7 (final seat F1): ONE session runs the recipe (it backs up a late U1 value and reports it), then a recipe run that
+  # aborts in its guard (no user_progress LOCK), whose report is still sent (ON_ERROR_STOP off). The aborted run must
+  # leave no marker, so its report errors and prints no row: exactly one report row in the whole session.
+  one oi530_r2 "UPDATE public.user_progress SET plan_json = '{\"r7\": 1}' WHERE user_id = '$U1'" >/dev/null || { echo "STEP FAIL at the R7 late write"; exit 1; }
+  drop_line "$fr" "$WORK/r7.abort.sql" "LOCK TABLE public.user_progress IN SHARE ROW EXCLUSIVE MODE;" || { echo "SETUP FAIL"; return; }
+  cat "$fr" "$WORK/r7.abort.sql" > "$WORK/r7.sql"
+  psql_db oi530_r2 -v ON_ERROR_STOP=0 < "$WORK/r7.sql" > "$WORK/r7.out" 2>&1 || true
+  grep -q 'recipe: lock or timeout not in force' "$WORK/r7.out" || { echo "STEP FAIL: R7's second run did not abort in its guard"; exit 1; }
+  [ "$(grep -cE "^$U1\|" "$WORK/r7.out")" = 1 ] || { echo "R7 FAIL: an aborted run reported an earlier run's rows [$(tr '\n' ' ' < "$WORK/r7.out")]"; return; }
+  grep -q 'oi530_recipe_run" does not exist' "$WORK/r7.out" || { echo "R7 FAIL: the aborted run's report did not error [$(tr '\n' ' ' < "$WORK/r7.out")]"; return; }
+
   # B3 B without its LOCK statement; B4 B without its lock_timeout (B-pass seat B, F3): the guard raises, nothing
   # dropped.
   replica oi530_b3
@@ -546,6 +557,9 @@ mut R_report_no_weeks RECIPE "       pr.user_id IS NOT NULL
          AND pr.weeks IS DISTINCT FROM"
 mut R_report_scope_min RECIPE "  WHERE b.backed_up_at = (SELECT ts FROM pg_temp.oi530_recipe_run)" "  WHERE b.backed_up_at = (SELECT min(backed_up_at) FROM private.oi530_plan_json_backup)"
 mut R_report_scope_max RECIPE "  WHERE b.backed_up_at = (SELECT ts FROM pg_temp.oi530_recipe_run)" "  WHERE b.backed_up_at = (SELECT max(backed_up_at) FROM private.oi530_plan_json_backup)"
+mut R_marker_drop_in_tx RECIPE "DROP TABLE IF EXISTS pg_temp.oi530_recipe_run;
+BEGIN;" "BEGIN;
+DROP TABLE IF EXISTS pg_temp.oi530_recipe_run;"
 mut R_report_no_start RECIPE "         AND (pr.plan_start_date IS DISTINCT FROM
                 (CASE WHEN jsonb_typeof(run.v -> 'plan_start_date') = 'string' THEN run.v ->> 'plan_start_date' END)
               OR pr.plan_end_date" "         AND (pr.plan_end_date"
