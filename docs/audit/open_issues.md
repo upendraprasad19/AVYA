@@ -6970,6 +6970,15 @@ Found in OI-532's plan review round 2 (R2-7, `docs/plans/oi532-sched-restore-unp
 
 (1) Two uploads by one free user at the same moment (two tabs, two devices) should end with exactly one object: the second waits on the lock and then sees the first. Not measured by a test; the founder's two-tab web check after the apply (plan `docs/plans/oi348-landing3c.md` section 6) is the only check. (2) A device clock several hours behind across Monday 00:00 IST makes `ensureFreeSlotOpen` count last week's photo as this week's and show "This week's free photo is in"; the server would accept. There is no server time on the client to correct it with. (3) The live verify inserts as `authenticated`, `service_role` and postgres, never as Storage's own role on a signed upload (B-pass F5): the real upload path is checked only by the founder's web upload after the apply (first photo in, second refused with the weekly-used snackbar). Done when (1) is measured by a two-connection test, (2) is either accepted by the founder or the pre-check asks the server for the week start, and (3) the founder's web upload has refused a second free photo.
 
+## OI-537 — Nutrition slot restore that gives up waiting can strand the sync it owes until another nutrition sync runs (P3, read from code)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's call on whether to change the app code (the batch that found it was approved as tests only)
+- **Verified**: 2026-11-29, read from the code only; not reproduced
+- **Identified**: 2026-11-29 · filed via mint_oi.sh from branch `nslot-settle-flake`
+
+`NslotSection.restoreBody` (new mode), `lib/core/services/sync/nutrition_slot_section.dart` ~298-305: when the wait for the section ticket passes `kNslotRestoreTicketWait` (15 s), it releases the abandoned ticket with `ticket.release()` when its turn comes, not through `_release`. Preconditions: body A holds the slot and is not this user's running re-baseline (that case returns the run's result without queueing), and A holds it for more than 15 s after the restore queues. When A finishes, `_release` fires what A owes (its own `pullAfter`, or a pull another caller owed); `_owedPull` still sees the abandoned ticket as the tail, so it only sets "owed" again; the abandoned ticket then releases and nothing fires. The owed work waits until another section body finishes. An owed push is read through the same `_release`; whether it strands too depends on the app's `schedulePush` going through an await before it reaches the section (read, not proven). The legacy abandon path (~371-376) is not this case. Found by plan review of diagnose d4f7a2 (`docs/plans/2026-11-29-nslot-settle-flake.md`). Done when a test holds the slot past the restore's wait and shows the owed pull running, or the founder accepts the delay.
+
 ## OI-535 — Drop private.oi530_plan_json_backup (the last user_progress.plan_json values) on the founder's go after the OI-530 Landing D column drop has soaked
 
 - **Status**: OPEN
