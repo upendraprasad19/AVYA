@@ -1,15 +1,51 @@
 ---
 branch: oi530-plan-json-measure
-plan: docs/plans/oi530-landing-c-flip.md
+plan: docs/plans/oi530-landing-d-cleanup.md
 blast_radius: platform
-review_rounds: 4
+review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: accepted
-bpass_review: docs/reviews/oi530-landing-c-bpass.md
+bpass: pending
 ---
 
-# Plan Review — OI-530 Landing C (backfill, switch on, plan bundle removed)
+# Plan Review — OI-530 Landing D (retire the plan bundle: back up, null, drop `user_progress.plan_json`)
+
+- **Scope of this merge:** the CODE half of `docs/plans/oi530-landing-d-cleanup.md`: `restore-user-snapshot`
+  never reads `plan_json` (static `workout_plan: []` slot, the Landing A switch removed), `SyncSkipDomain.plan`
+  retired (`kRetiredSkipIndexKeys`), the reviewed operator SQL (top-up, cleanup gate, late-write recipe), the two
+  migration DRAFTS and their local rehearsal, docs and records. No live change: every live step (L0-L6) follows the
+  founder's APK and C3 check, each with its own go.
+- **Founder decisions (2026-11-29 ~09:45 IST):** D code first, then one APK, no APK after it; keep orphan week rows;
+  back up privately, then null and drop; the reminder loader deployed after a fresh review (done 09:54 IST).
+- **Blast radius:** `platform` (sync, Edge Function, schema drafts).
+- **Plan rounds:** 3 context-blind Sonnet rounds: round 1 full (0 P0/P1, 7 P2, 3 P3), round 2 full on the revised plan
+  (0 P0/P1, 4 P2, 5 P3), round 3 narrow on the text rounds 1-2 changed (converged: 3 P2 on test design, 4 P3, all
+  folded). Dispositions in the plan, section 7.
+- **B-pass:** pending (before the merge).
+
+## Ground truth verified (this session, SELECT only, 2026-11-29)
+- 25 non-null `plan_json` rows (all qualifying), 1811 kB; 150 week rows and 25 plan rows, every one at
+  `updated_at = 2026-11-29 03:49:19.856113+00` (T0); 0 rows pushed since the merge.
+- The Landing C check re-run at 10:07 IST: c1-c4 all 0; bundle-set hash H = `d7d7dc6348f249f49cd79b3f7123c8f4`
+  (same at 10:07:17 and 10:07:28 IST).
+- `user_progress`: `user_id` unique, FK `users(id) ON DELETE CASCADE`; `users.id` FK `auth.users(id) ON DELETE
+  CASCADE`; no trigger, no publication; `plan_json` is `jsonb`, no `pg_depend` row, policy or index on it.
+- Schema `private`: no tables, no USAGE for anon / authenticated / service_role; no default ACL for it, none global.
+- No Edge Function secret `RESTORE_SINGLE_PLAN_READ_OFF` / `PARTIAL_DAY_WEEK_ROWS`.
+- Live functions: restore-user-snapshot v18, workout-window-closing v25, streak-guardian v36.
+
+## History: Landing C (merged as PR #367, main `1cafb25f`; record as it stood at that merge)
+
+Front matter then: `plan: docs/plans/oi530-landing-c-flip.md`, `review_rounds: 4`, `verdict: converged`,
+`bpass: accepted`, `bpass_review: docs/reviews/oi530-landing-c-bpass.md`.
+
+**Landing C apply (recorded here per that plan's section 5 step 3b):** 2026-11-29 ~09:18 IST via `execute_sql` on the
+founder's go; sent text sha256 `0c69e7cf987687b56009e7b76ad7f3ea83cd87c3415bf32f57b080110f8d1ac4` =
+`test/sql/oi530_week_rows_backfill.sql`; check sha256 `b94cf46673794c6f3860ee9592a52e6f2c12a13bcace2104b3c9ad8ba9d4b683`
+= `test/sql/oi530_week_rows_backfill_check.sql`, c1-c4 all 0; 25 bundles, 1034 entries, 150 week rows, 25 plan rows.
+Reminder loader deployed 09:54 IST (workout-window-closing v25, streak-guardian v36) after a fresh delta review.
+
+### Plan Review — OI-530 Landing C (backfill, switch on, plan bundle removed)
 
 - **Scope of this merge:** Landing C of `docs/plans/oi530-landing-c-flip.md`: the reviewed backfill SQL
   (`test/sql/oi530_week_rows_backfill.sql`, applied by `execute_sql` on the founder's go right before the merge),
@@ -26,7 +62,7 @@ bpass_review: docs/reviews/oi530-landing-c-bpass.md
   are fixed with mutants: the reminder loader now honours the plan row's manifest, and the rehearsal protects every
   check clause. The backfill also copies a window date only when it is a JSON string.
 
-## Ground truth verified (this session, SELECT only)
+#### Ground truth verified for Landing C (that session, SELECT only)
 - Postgres 17.6 (`server_version_num` 170006), `pg_input_is_valid` present.
 - 25 `user_progress` rows with a non-null `plan_json`; `user_schedule_weeks` and `user_workout_plan` empty.
 - No SQL function, view or cron job reads `plan_json`.
