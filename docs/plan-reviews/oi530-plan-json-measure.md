@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 4
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/oi530-landing-c-bpass.md
 ---
 
@@ -21,7 +21,10 @@ bpass_review: docs/reviews/oi530-landing-c-bpass.md
 - **Plan rounds:** 4 context-blind Sonnet rounds, each on the revised plan (round 1: 3 P1; round 2: 1 P1, then the
   §4.12.1 split of C4/C5 into Landing D; round 3: 1 P1; round 4 narrow: converged). Dispositions in the plan,
   section 9. This landing flips ship-dark switches, so it carries the full ×2 (not the ship-dark single round).
-- **B-pass:** PENDING.
+- **B-pass:** ACCEPTED (`docs/reviews/oi530-landing-c-bpass.md`, two context-blind seats on the CI-green head
+  `94eb3a0a`): no P0/P1; 7 findings (2 P2, 5 P3), all terminal in `docs/audit/oi530-landing-c-bpass.closure.yaml`. The P2s
+  are fixed with mutants: the reminder loader now honours the plan row's manifest, and the rehearsal protects every
+  check clause. The backfill also copies a window date only when it is a JSON string.
 
 ## Ground truth verified (this session, SELECT only)
 - Postgres 17.6 (`server_version_num` 170006), `pg_input_is_valid` present.

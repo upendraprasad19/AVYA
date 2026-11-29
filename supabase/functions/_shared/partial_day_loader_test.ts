@@ -24,12 +24,27 @@ interface Recorded {
  * Loader-local RECORDING fake: records, per query, the select string and every
  * filter argument, AND applies eq / in / is / gte / lte to its seeded rows (so
  * a removed filter changes the output as well as the recording). `throwOn`
- * makes a table's reads throw.
+ * makes a table's reads throw. Unless a test seeds `user_workout_plan` itself, each user with a seeded week row gets a
+ * plan row whose `weeks` lists exactly the weeks seeded for that user (the state the push leaves), so a test about
+ * something else is not also a test of the manifest.
  */
 function recordingFake(
   tables: Record<string, any[]>,
   opts: { throwOn?: string } = {},
 ) {
+  if (tables.user_workout_plan === undefined) {
+    const weeksByUser = new Map<string, string[]>();
+    for (const r of tables.user_schedule_weeks ?? []) {
+      if (typeof r.user_id !== "string" || typeof r.week_start !== "string") continue;
+      const w = weeksByUser.get(r.user_id) ?? [];
+      if (!w.includes(r.week_start)) w.push(r.week_start);
+      weeksByUser.set(r.user_id, w);
+    }
+    tables = {
+      ...tables,
+      user_workout_plan: [...weeksByUser].map(([user_id, weeks]) => ({ user_id, weeks: weeks.sort() })),
+    };
+  }
   const queries: Recorded[] = [];
   const client = {
     from(table: string) {
@@ -139,7 +154,10 @@ Deno.test("loader: one week-row read and one wle read per chunk, both user-scope
   assertEquals(out.get("u1"), { planned: 3, logged: 1, left: 2, workoutName: "Push Day" });
   // fetchAllPages reads until an EMPTY page, so each logical read is 2 requests:
   // what matters is that every request is for the ONE chunk (no second chunk).
-  assertEquals(new Set(queries.map((q) => q.table)), new Set(["user_schedule_weeks", "workout_log_exercises"]));
+  assertEquals(
+    new Set(queries.map((q) => q.table)),
+    new Set(["user_schedule_weeks", "user_workout_plan", "workout_log_exercises"]),
+  );
   assertEquals(
     new Set(queries.map((q) => JSON.stringify(q.filters.find((f) => f[0] === "in")![2]))).size,
     1,
@@ -313,7 +331,7 @@ Deno.test("loader: an injected computeUser that throws for ONE user leaves the o
 });
 
 Deno.test("loader: a throwing read returns an empty map (no throw) and logs once without row data (M29)", async () => {
-  for (const throwOn of ["user_schedule_weeks", "workout_log_exercises"]) {
+  for (const throwOn of ["user_schedule_weeks", "user_workout_plan", "workout_log_exercises"]) {
     const { sb } = recordingFake({
       user_schedule_weeks: [{ week_start: MONDAY, user_id: "u1", today_row: plan() }],
       workout_log_exercises: [await wle("u1", "Bench Press", 10)],
@@ -346,7 +364,8 @@ Deno.test("loader: a throw from workoutLogIdForDate and from the grouping step a
     },
     today_row: plan(),
   };
-  const { sb: sb2 } = recordingFake({ user_schedule_weeks: [poisoned], workout_log_exercises: [] });
+  // (user_workout_plan seeded empty so the fake's own plan-row synthesis never touches the poisoned getter)
+  const { sb: sb2 } = recordingFake({ user_schedule_weeks: [poisoned], user_workout_plan: [], workout_log_exercises: [] });
   const { out: out2 } = await captureConsole(() => loadPartialDays(sb2, ["u1"], TODAY));
   assertEquals(out2.size, 0);
 });
@@ -414,7 +433,7 @@ Deno.test("week rows: this week's row counts; no row for today, another week's r
   const weekQ = queries.find((q) => q.table === "user_schedule_weeks")!;
   assertEquals(weekQ.filters.find((f) => f[0] === "eq"), ["eq", "week_start", MONDAY]);
   assertEquals(weekQ.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u1", "u2", "u3", "u4"]]);
-  assertEquals(logs[0], "[partial-day] week-rows users=1");
+  assertEquals(logs[0], "[partial-day] week-rows users=1 unlisted=0");
   assert(logs.includes("[partial-day] users=4 counted=1 null=3"), logs.join("|"));
 });
 
@@ -461,4 +480,52 @@ Deno.test("week rows: a failed week read degrades to the empty map for everyone,
   assertEquals(errors.length, 1);
   assert(errors[0].startsWith("[partial-day] read failed:"), errors[0]);
   assert(!errors[0].includes("u1"));
+});
+
+Deno.test("manifest (B-pass seat B finding 1): a week row counts only when the user's plan row lists its Monday", async () => {
+  const { sb, queries } = recordingFake({
+    user_schedule_weeks: [
+      { user_id: "u1", week_start: MONDAY, today_row: plan({ workout_name: "Listed" }) },
+      { user_id: "u2", week_start: MONDAY, today_row: plan({ workout_name: "Left the manifest" }) },
+      { user_id: "u3", week_start: MONDAY, today_row: plan({ workout_name: "No plan row" }) },
+      { user_id: "u4", week_start: MONDAY, today_row: plan({ workout_name: "Malformed weeks" }) },
+    ],
+    user_workout_plan: [
+      { user_id: "u1", weeks: ["2026-11-02", MONDAY] },
+      { user_id: "u2", weeks: ["2026-11-02"] },
+      { user_id: "u4", weeks: MONDAY },
+    ],
+    workout_log_exercises: [
+      await wle("u1", "Bench Press", 10),
+      await wle("u2", "Bench Press", 11),
+      await wle("u3", "Bench Press", 12),
+      await wle("u4", "Bench Press", 13),
+    ],
+  });
+  const { out, logs } = await captureConsole(() => loadPartialDays(sb, ["u1", "u2", "u3", "u4"], TODAY));
+  assertEquals([...out.keys()], ["u1"]);
+  assertEquals(out.get("u1")?.workoutName, "Listed");
+  assertEquals(logs[0], "[partial-day] week-rows users=1 unlisted=3");
+  const planQ = queries.find((q) => q.table === "user_workout_plan")!;
+  assertEquals(planQ.select, "user_id, weeks");
+  assertEquals(planQ.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u1", "u2", "u3", "u4"]]);
+});
+
+Deno.test("manifest: the plan-row read asks only for users whose week row has a today row, and is skipped when none has", async () => {
+  const one = recordingFake({
+    user_schedule_weeks: [
+      { user_id: "u1", week_start: MONDAY, today_row: plan() },
+      { user_id: "u2", week_start: MONDAY, today_row: null },
+    ],
+    workout_log_exercises: [await wle("u1", "Bench Press", 10)],
+  });
+  const { out } = await captureConsole(() => loadPartialDays(one.sb, ["u1", "u2", "u3"], TODAY));
+  assertEquals([...out.keys()], ["u1"]);
+  const planQs = one.queries.filter((q) => q.table === "user_workout_plan");
+  assert(planQs.length >= 1);
+  for (const q of planQs) assertEquals(q.filters.find((f) => f[0] === "in")?.slice(1), ["user_id", ["u1"]]);
+
+  const none = recordingFake({ user_schedule_weeks: [], workout_log_exercises: [] });
+  await captureConsole(() => loadPartialDays(none.sb, ["u1"], TODAY));
+  assert(!none.queries.some((q) => q.table === "user_workout_plan"));
 });

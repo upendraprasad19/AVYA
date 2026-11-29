@@ -663,7 +663,8 @@ targeted method —
 `SyncService.pushWorkoutPlanForSyncDomain()` (`sync/sync_workout.dart`) — that
 is **not** one of `syncWorkoutData()`'s fan-out targets above. A caller that
 only fires `syncWorkoutData()`/`syncWorkoutDataNow()` after touching the plan
-window does NOT push `plan_json`; `weeklyFullSync()` is the only other caller.
+window does NOT push the plan (the week rows + plan row; `plan_json` before Landing C); `weeklyFullSync()` is the only
+other caller.
 
 **Invariant established by OI-189 (diagnose `b9e4d1`):** every writer that
 SWEEPS non-completed rows past `plan_end` or MOVES the window

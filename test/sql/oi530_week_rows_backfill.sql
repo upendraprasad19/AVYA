@@ -39,9 +39,13 @@ WHERE jsonb_typeof(p.plan_json -> 'schedules') = 'object'
 GROUP BY p.user_id, substr(e.key, 10)::date - (extract(isodow FROM substr(e.key, 10)::date)::int - 1)
 ON CONFLICT (user_id, week_start) DO NOTHING;
 
--- user_workout_plan: one row per bundle; weeks = its sorted, distinct week starts as 'YYYY-MM-DD' strings.
+-- user_workout_plan: one row per bundle; weeks = its sorted, distinct week starts as 'YYYY-MM-DD' strings. The window
+-- dates are copied only when they are JSON strings (the push reads them as String, anything else as null; B-pass seat B
+-- finding 3: `->>` would turn a number or an object into text).
 INSERT INTO public.user_workout_plan (user_id, plan, plan_start_date, plan_end_date, weeks)
-SELECT p.user_id, p.plan_json -> 'plan', p.plan_json ->> 'plan_start_date', p.plan_json ->> 'plan_end_date',
+SELECT p.user_id, p.plan_json -> 'plan',
+       CASE WHEN jsonb_typeof(p.plan_json -> 'plan_start_date') = 'string' THEN p.plan_json ->> 'plan_start_date' END,
+       CASE WHEN jsonb_typeof(p.plan_json -> 'plan_end_date') = 'string' THEN p.plan_json ->> 'plan_end_date' END,
        COALESCE((SELECT jsonb_agg(w ORDER BY w) FROM (
          SELECT DISTINCT to_char(substr(k, 10)::date - (extract(isodow FROM substr(k, 10)::date)::int - 1),
                                  'YYYY-MM-DD') AS w

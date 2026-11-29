@@ -1,12 +1,16 @@
 // supabase/functions/_shared/partial_day_loader.ts
 //
 // IO half of the partial-day reminder count (coach workout parity 2, OI-492).
-// One `user_schedule_weeks` read (this IST week's row, today's key only) and one
-// `workout_log_exercises` read per user chunk, both bounded through
-// fetchAllByIds and both scoped with `.in("user_id", chunk)`; the pure rule lives
-// in partial_day_count.ts. OI-530 Landing C: the week rows are the schedule's
-// only cloud copy (the `user_progress.plan_json` read and its env switch are
-// gone).
+// One `user_schedule_weeks` read (this IST week's row, today's key only), one
+// `user_workout_plan` read (the manifest, only for users whose week row has a
+// today row) and one `workout_log_exercises` read per user chunk, all bounded
+// through fetchAllByIds and scoped with `.in("user_id", chunk)`; the pure rule
+// lives in partial_day_count.ts. OI-530 Landing C: the week rows are the
+// schedule's only cloud copy (the `user_progress.plan_json` read and its env
+// switch are gone), and a week row counts only when the plan row's `weeks`
+// manifest lists its Monday, as in every client reader (B-pass seat B finding 1:
+// a week that lost all its local keys is not pushed again, it only leaves the
+// manifest, so its old row stays in the table).
 //
 // This is ENRICHMENT of a push message, not an exclusion set: any failure is
 // caught INSIDE the loader and degrades to an empty map (every caller then
@@ -95,7 +99,25 @@ export async function loadPartialDays(
       if (typeof uid !== "string" || todayRowByUser.has(uid)) continue;
       if (r.today_row !== undefined && r.today_row !== null) todayRowByUser.set(uid, r.today_row);
     }
-    console.log(`[partial-day] week-rows users=${todayRowByUser.size}`);
+
+    // The manifest: a week row the user's plan row does not list is not live (the push removes a week from readers by
+    // leaving it out of `weeks`, never by deleting the row). No plan row = nothing listed.
+    const withToday = [...todayRowByUser.keys()];
+    const listed = new Set<string>();
+    if (withToday.length > 0) {
+      const planRows = await fetchAllByIds<Record<string, unknown>>(
+        (chunk) => supabase.from("user_workout_plan").select("user_id, weeks").in("user_id", chunk),
+        withToday,
+        { orderBy: "user_id", label: "partial-day plan row" },
+      );
+      for (const r of planRows) {
+        if (typeof r.user_id === "string" && Array.isArray(r.weeks) && r.weeks.includes(monday)) listed.add(r.user_id);
+      }
+    }
+    for (const uid of withToday) {
+      if (!listed.has(uid)) todayRowByUser.delete(uid);
+    }
+    console.log(`[partial-day] week-rows users=${todayRowByUser.size} unlisted=${withToday.length - todayRowByUser.size}`);
 
     const wleRows = await fetchAllByIds<Record<string, unknown>>(
       (chunk) =>

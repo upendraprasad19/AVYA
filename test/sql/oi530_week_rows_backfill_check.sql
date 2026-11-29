@@ -7,8 +7,8 @@
 --   c2_weeks_to_bundle  week-row keys that are not valid non-null keys of that user's qualifying bundle, plus week rows
 --                       with no keys at all
 --   c3_plan_rows        plan rows whose plan / plan_start_date / plan_end_date (IS DISTINCT FROM: the dates can be
---                       NULL) or weeks differ from the bundle's, plan rows of a user with no qualifying bundle, and
---                       qualifying bundles with no plan row
+--                       NULL; a non-string bundle date is expected as NULL) or weeks differ from the bundle's, plan
+--                       rows of a user with no qualifying bundle, and qualifying bundles with no plan row
 --   c4_week_shape       week rows whose week_start is not a Monday, or that hold a valid key of another week
 -- plus the row counts (qualifying bundles, valid bundle entries, week rows, plan rows).
 -- Date casts happen only inside a CASE that has already validated the key, so no evaluation order can cast a bad key.
@@ -53,8 +53,10 @@ SELECT
      JOIN expected_manifest em ON em.user_id = q.user_id
      WHERE pr.user_id IS NULL
         OR pr.plan IS DISTINCT FROM q.b -> 'plan'
-        OR pr.plan_start_date IS DISTINCT FROM q.b ->> 'plan_start_date'
-        OR pr.plan_end_date IS DISTINCT FROM q.b ->> 'plan_end_date'
+        OR pr.plan_start_date IS DISTINCT FROM
+             (CASE WHEN jsonb_typeof(q.b -> 'plan_start_date') = 'string' THEN q.b ->> 'plan_start_date' END)
+        OR pr.plan_end_date IS DISTINCT FROM
+             (CASE WHEN jsonb_typeof(q.b -> 'plan_end_date') = 'string' THEN q.b ->> 'plan_end_date' END)
         OR pr.weeks IS DISTINCT FROM em.weeks)
   + (SELECT count(*) FROM public.user_workout_plan pr
        WHERE NOT EXISTS (SELECT 1 FROM q WHERE q.user_id = pr.user_id)) AS c3_plan_rows,

@@ -193,14 +193,14 @@ resolved:
     build_commit: f9880f8d
     build_date: 2026-11-28
     flip_reviewed: true
-    flip_commit: null  # stamped with the Landing C code commit
+    flip_commit: a1b02a54
     flip_review_record: docs/plan-reviews/oi530-plan-json-measure.md
   - flag: enable_sched_week_restore
     branch: oi530-plan-json-measure
     build_commit: 7d13062d
     build_date: 2026-11-28
     flip_reviewed: true
-    flip_commit: null  # stamped with the Landing C code commit
+    flip_commit: a1b02a54
     flip_review_record: docs/plan-reviews/oi530-plan-json-measure.md
     note: >
       Its precondition (no user_workout_plan row restores no schedule) is met by the backfill before the merge and
@@ -210,7 +210,7 @@ resolved:
     build_commit: 298fff3e
     build_date: 2026-11-28
     flip_reviewed: true
-    flip_commit: null  # stamped with the Landing C code commit
+    flip_commit: a1b02a54
     flip_review_record: docs/plan-reviews/oi530-plan-json-measure.md
     note: >
       Its precondition (ON only once the bundle push is removed) is the same merge. The loader change reaches the

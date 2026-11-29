@@ -42,15 +42,16 @@ void main() {
     final byWeek = SchedWeekRows.groupByWeek(collected).byWeek;
     return {
       'plan': bundle['plan'],
-      'plan_start_date': bundle['plan_start_date'],
-      'plan_end_date': bundle['plan_end_date'],
+      // The push reads the window with MigratedKey.read<String>: a non-String value goes out as null.
+      'plan_start_date': bundle['plan_start_date'] is String ? bundle['plan_start_date'] : null,
+      'plan_end_date': bundle['plan_end_date'] is String ? bundle['plan_end_date'] : null,
       'weeks': SchedWeekRows.manifestOf(byWeek.keys),
       'days_by_week': byWeek,
     };
   }
 
   test('the fixture set covers every case the plan names', () {
-    expect(bundles.length, 11);
+    expect(bundles.length, 12);
     expect(golden.keys.toSet(), {
       'a0000000-0000-0000-0000-000000000001',
       'a0000000-0000-0000-0000-000000000002',
@@ -58,6 +59,7 @@ void main() {
       'a0000000-0000-0000-0000-000000000006',
       'a0000000-0000-0000-0000-000000000007',
       'a0000000-0000-0000-0000-000000000009',
+      'a0000000-0000-0000-0000-000000000012',
     });
   });
 

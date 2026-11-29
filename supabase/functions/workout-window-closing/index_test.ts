@@ -350,6 +350,7 @@ const tables = () => ({
   coach_memory: [] as any[],
   user_progress: [] as any[],
   user_schedule_weeks: [] as any[],
+  user_workout_plan: [] as any[],
   workout_log_exercises: [] as any[],
 });
 
@@ -443,6 +444,8 @@ async function realLoaderTables() {
       exercises: [{ exercise_name: "Bench Press" }, { exercise_name: "Row" }, { exercise_name: "Fly" }],
     },
   }];
+  // The plan row's manifest lists this week (a week row counts only when listed, B-pass seat B finding 1).
+  t.user_workout_plan = [{ id: 1, user_id: "u1", weeks: [istMondayDateStr(new Date(`${TODAY}T12:00:00+05:30`))] }];
   t.workout_log_exercises = [{
     id: 1,
     user_id: "u1",
@@ -468,7 +471,8 @@ Deno.test("handler over the REAL loader, kill switch ON: today's bytes (message 
   assertEquals(a.title, "Workout window closing");
   assertEquals(
     fake.queries.filter((q) =>
-      q.table === "user_schedule_weeks" || q.table === "user_progress" || q.table === "workout_log_exercises"
+      q.table === "user_schedule_weeks" || q.table === "user_workout_plan" || q.table === "user_progress" ||
+      q.table === "workout_log_exercises"
     ).length,
     0,
     "the kill switch must not read",

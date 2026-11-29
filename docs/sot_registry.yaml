@@ -17428,7 +17428,7 @@ concepts:
         fields_read: [week_start, days, updated_at]
       - file: supabase/functions/_shared/partial_day_loader.ts
         line_range: 1-9999
-        method: "loadPartialDays (days->schedule_<todayIST> of this IST week's row, the only read since Landing C; no plan_json fallback)"
+        method: "loadPartialDays (days->schedule_<todayIST> of this IST week's row, the only read since Landing C; no plan_json fallback; counted only when the plan row's weeks lists that Monday)"
         semantic: latest
         fields_read: [user_id, week_start, days]
     regression_test: test/sync/sched_week_restore_test.dart
@@ -17472,6 +17472,11 @@ concepts:
         method: "READS tuple user_workout_plan (only with the request flag week_rows), consumed by _attemptSingleCallRestore as preFetchedPlanRows"
         semantic: latest
         fields_read: [plan, plan_start_date, plan_end_date, weeks, updated_at]
+      - file: supabase/functions/_shared/partial_day_loader.ts
+        line_range: 1-9999
+        method: "loadPartialDays (user_id, weeks of the users whose week row has a today row; a week row counts only when weeks lists its Monday)"
+        semantic: flag-check
+        fields_read: [user_id, weeks]
     regression_test: test/sync/sched_week_restore_test.dart
     behavioral_test_path: test/sync/sched_week_restore_test.dart
     cloud:
@@ -18654,9 +18659,9 @@ concepts:
         method: countPartialDay
         notes: The pure count (matched / planned, swapped_from tolerant, stale-plan guard); partialDayWorkoutName at 113-122, partialDayKillSwitchOn at 125-127.
       - file: supabase/functions/_shared/partial_day_loader.ts
-        line_range: 62-156
+        line_range: 66-178
         method: loadPartialDays
-        notes: Kill switch at 73; the week-row read (the only schedule read since OI-530 Landing C) 80-98; wle read 100-110; never throws (read-level catch at 152).
+        notes: Kill switch at 77; the week-row read (the only schedule read since OI-530 Landing C) 88-101; the plan-row manifest read and filter (a week row counts only when its Monday is listed, B-pass seat B finding 1) 103-120; wle read 122-132; never throws (read-level catch at 174).
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
@@ -18679,6 +18684,7 @@ concepts:
     cloud:
       table: user_schedule_weeks
       columns: [user_id, week_start, days]
+      also_reads: "user_workout_plan (user_id, weeks): the manifest gate"
     sync_methods: []
     restore_methods: []
     class_constraints: |

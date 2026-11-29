@@ -6,7 +6,9 @@
 // (`SchedWeekRows.groupByWeek` / `manifestOf`), builds the plan row whose `weeks` lists those weeks, and runs the REAL
 // full restore through `restoreScheduleWeeksForTest`. Without the plan row the restore returns before the merge, so the
 // helper asserts the plan row was applied (the stored manifest equals the one it built): an assertion of the old test
-// can then never pass because nothing ran.
+// can then never pass because nothing ran. The stored manifest is deleted before the call (B-pass seat A finding 2), so
+// that proof can only come from THIS call: a second call with the same bundle, or an empty one (`[]`), cannot pass on a
+// manifest an earlier call left behind.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -52,6 +54,7 @@ Future<void> restorePlanFromBundle(
   final rows = schedWeekRowsFromBundle(bundle);
   // The week-row restore re-checks the live owner at every write (the deleted bundle path did not); a test with no
   // Supabase session resolves no owner, so the owner is [userId] for the call unless the test already set one.
+  await HiveService.instance.workoutBox.delete(SchedWeekRows.manifestKey);
   final previous = HiveUserSession.debugCurrentUidResolverForTests;
   HiveUserSession.debugCurrentUidResolverForTests = previous ?? () => userId;
   try {

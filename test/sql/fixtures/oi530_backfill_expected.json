@@ -74,5 +74,16 @@
     "plan_end_date": "2026-11-29",
     "weeks": [],
     "days_by_week": {}
+  },
+  "a0000000-0000-0000-0000-000000000012": {
+    "plan": {"phase": 1},
+    "plan_start_date": null,
+    "plan_end_date": null,
+    "weeks": ["2026-11-09"],
+    "days_by_week": {
+      "2026-11-09": {
+        "schedule_2026-11-10": {"date": "2026-11-10", "type": "workout"}
+      }
+    }
   }
 }

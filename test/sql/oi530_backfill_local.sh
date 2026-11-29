@@ -13,11 +13,13 @@
 # test/sync/oi530_backfill_parity_test.dart, reads the same file); the SQL output must equal
 # test/sql/fixtures/oi530_backfill_expected.json.
 #   G1  the file applies; its output equals the golden; no week row without a plan row
-#   G2  the check query: every c* = 0, counts 6 bundles / 12 entries / 8 week rows / 6 plan rows
+#   G2  the check query: every c* = 0, counts 7 bundles / 13 entries / 9 week rows / 7 plan rows
 #   G3  a second run aborts on the precondition and changes nothing
 #   V1  (precondition stripped) an existing week row and an existing plan row stay byte-identical (ON CONFLICT DO NOTHING)
 #   V2  (precondition stripped) a plan row of a user with no qualifying bundle: the postcondition aborts, nothing written
-#   D1-D7  the check query sees each damage (in BEGIN ... ROLLBACK on the G1 database)
+#   D1-D12 the check query sees each damage (in BEGIN ... ROLLBACK on the G1 database); every clause of the check has a
+#          damage only it sees and a check mutant that removes it (C1-C7; c4's isodow term is redundant with its key
+#          term, since a non-Monday row either holds a key of another week or no valid key, so it has no own mutant)
 # Then the mutants: each is a copy with ONE change (cmp must differ) and must fail a case.
 set -eu
 
@@ -113,12 +115,12 @@ suite() {  # suite <backfill-file> -> "ALL CASES PASSED" or the first failing ca
   if ! psql_db oi530_bf < "$f" > "$WORK/g1.out" 2>&1; then echo "G1 FAIL: apply aborted: $(grep -m1 -E 'ERROR' "$WORK/g1.out")"; return; fi
   dump oi530_bf > "$WORK/g1.json"
   r=$(matches_golden "$WORK/g1.json"); [ "$r" = ok ] || { echo "G1 FAIL: $r"; return; }
-  c=$(check_row oi530_bf); [ "$c" = "0 0 0 0 6 12 8 6" ] || { echo "G2 FAIL: check row [$c]"; return; }
+  c=$(check_row oi530_bf); [ "$c" = "0 0 0 0 7 13 9 7" ] || { echo "G2 FAIL: check row [$c]"; return; }
   if psql_db oi530_bf < "$f" > "$WORK/g3.out" 2>&1; then echo "G3 FAIL: a second run did not abort"; return; fi
   grep -q 'is not empty' "$WORK/g3.out" || { echo "G3 FAIL: aborted for another reason: $(grep -m1 ERROR "$WORK/g3.out")"; return; }
   dump oi530_bf > "$WORK/g3.json"; cmp -s "$WORK/g1.json" "$WORK/g3.json" || { echo "G3 FAIL: rows changed"; return; }
 
-  for d in D1 D2 D3 D4 D5 D6 D7; do
+  for d in D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12; do
     case $d in
       D1) dmg="UPDATE public.user_schedule_weeks SET days = jsonb_set(days, '{schedule_2026-11-04,type}', '\"workout\"') WHERE user_id = 'a0000000-0000-0000-0000-000000000001' AND week_start = '2026-11-02';"; col=1 ;;
       D2) dmg="UPDATE public.user_schedule_weeks SET days = days || '{\"schedule_2026-11-05\": {\"x\": 1}}' WHERE user_id = 'a0000000-0000-0000-0000-000000000001' AND week_start = '2026-11-02';"; col=2 ;;
@@ -127,12 +129,17 @@ suite() {  # suite <backfill-file> -> "ALL CASES PASSED" or the first failing ca
       D5) dmg="DELETE FROM public.user_workout_plan WHERE user_id = 'a0000000-0000-0000-0000-000000000006';"; col=3 ;;
       D6) dmg="UPDATE public.user_workout_plan SET plan_end_date = '2026-03-01' WHERE user_id = 'a0000000-0000-0000-0000-000000000002';"; col=3 ;;
       D7) dmg="DELETE FROM public.user_schedule_weeks WHERE user_id = 'a0000000-0000-0000-0000-000000000001' AND week_start = '2026-11-09';"; col=1 ;;
+      D8) dmg="INSERT INTO public.user_schedule_weeks (user_id, week_start, days) VALUES ('a0000000-0000-0000-0000-000000000001', '2026-11-16', '{}');"; col=2 ;;
+      D9) dmg="INSERT INTO public.user_workout_plan (user_id, plan) VALUES ('a0000000-0000-0000-0000-000000000004', '{\"phase\": 1}');"; col=3 ;;
+      D10) dmg="UPDATE public.user_workout_plan SET weeks = '[\"2026-11-02\"]' WHERE user_id = 'a0000000-0000-0000-0000-000000000001';"; col=3 ;;
+      D11) dmg="UPDATE public.user_workout_plan SET plan = '{\"phase\": 9}' WHERE user_id = 'a0000000-0000-0000-0000-000000000001';"; col=3 ;;
+      D12) dmg="UPDATE public.user_schedule_weeks SET days = days || '{\"schedule_2026-11-09\": {\"date\": \"2026-11-09\", \"type\": \"workout\", \"status\": \"planned\", \"exercises\": [{\"id\": \"e1\", \"sets\": 3}]}}' WHERE user_id = 'a0000000-0000-0000-0000-000000000001' AND week_start = '2026-11-02';"; col=4 ;;
     esac
     { echo "BEGIN;"; echo "$dmg"; cat "$CHECK"; echo "ROLLBACK;"; } > "$WORK/$d.sql"
     v=$(psql_db oi530_bf < "$WORK/$d.sql" | grep -E '^[0-9]+(\|[0-9]+){7}$' | tail -1 | cut -d'|' -f"$col")
     [ "${v:-0}" -gt 0 ] 2>/dev/null || { echo "$d FAIL: check column $col did not see the damage (got [$v])"; return; }
   done
-  c=$(check_row oi530_bf); [ "$c" = "0 0 0 0 6 12 8 6" ] || { echo "D FAIL: a damage case was not rolled back [$c]"; return; }
+  c=$(check_row oi530_bf); [ "$c" = "0 0 0 0 7 13 9 7" ] || { echo "D FAIL: a damage case was not rolled back [$c]"; return; }
 
   strip_pre "$f" "$WORK/variant.sql"
   replica oi530_v1
@@ -146,7 +153,7 @@ suite() {  # suite <backfill-file> -> "ALL CASES PASSED" or the first failing ca
   v=$(psql_db oi530_v1 -c "SELECT plan::text || '|' || plan_start_date || '|' || coalesce(plan_end_date, 'NULL') || '|' || weeks::text FROM public.user_workout_plan WHERE user_id = 'a0000000-0000-0000-0000-000000000003'")
   [ "$v" = '{"phase": 99}|2026-01-05|NULL|["2026-11-09"]' ] || { echo "V1 FAIL: the existing plan row changed: $v"; return; }
   v=$(psql_db oi530_v1 -c "SELECT count(*) FROM public.user_workout_plan")
-  [ "$v" = 6 ] || { echo "V1 FAIL: $v plan rows"; return; }
+  [ "$v" = 7 ] || { echo "V1 FAIL: $v plan rows"; return; }
 
   replica oi530_v2
   psql_db oi530_v2 -c "INSERT INTO public.user_workout_plan (user_id, plan) VALUES ('a0000000-0000-0000-0000-000000000004', '{\"phase\": 1}');" >/dev/null
@@ -179,6 +186,7 @@ mutant M6_no_precondition     '/^DO \$pre\$/,/^\$pre\$;/d'
 mutant M7_no_postcondition    "s/  IF n_plan_rows <> n_bundles THEN/  IF false THEN/"
 mutant M8_plan_rows_for_null_plan "/^INSERT INTO public.user_workout_plan/,/^ON CONFLICT (user_id)/{/^  AND p.plan_json -> 'plan' IS NOT NULL AND p.plan_json -> 'plan' <> 'null'::jsonb$/d}"
 mutant M9_manifest_keeps_null "s/^           AND v <> 'null'::jsonb) x), '\[\]'::jsonb)$/           ) x), '[]'::jsonb)/"
+mutant M10_start_date_any_json "s/^       CASE WHEN jsonb_typeof(p.plan_json -> 'plan_start_date') = 'string' THEN p.plan_json ->> 'plan_start_date' END,$/       p.plan_json ->> 'plan_start_date',/"
 
 # Mutants of the check query: each must leave a damage case unseen (or break G2).
 check_mutant() {  # check_mutant <name> <sed-expression>
@@ -191,6 +199,11 @@ check_mutant() {  # check_mutant <name> <sed-expression>
   if [ "$R" = "ALL CASES PASSED" ]; then echo "[mutant] $name: SURVIVED"; exit 1; fi
   echo "[mutant] $name: KILLED ($R)"
 }
-check_mutant C1_start_date_neq "s/OR pr.plan_start_date IS DISTINCT FROM q.b ->> 'plan_start_date'/OR pr.plan_start_date <> q.b ->> 'plan_start_date'/"
+check_mutant C1_start_date_neq "s/^        OR pr.plan_start_date IS DISTINCT FROM$/        OR pr.plan_start_date <>/"
 check_mutant C2_missing_week_row_unseen "s/WHERE w.user_id IS NULL OR (w.days -> ve.key) IS DISTINCT FROM ve.value/WHERE (w.days -> ve.key) <> ve.value/"
+check_mutant C3_no_empty_days_term "/^  + (SELECT count(\*) FROM public.user_schedule_weeks w WHERE w.days = '{}'::jsonb) AS c2_weeks_to_bundle,$/s/.*/  AS c2_weeks_to_bundle,/"
+check_mutant C4_no_orphan_plan_term "s/       WHERE NOT EXISTS (SELECT 1 FROM q WHERE q.user_id = pr.user_id)) AS c3_plan_rows,/       WHERE false) AS c3_plan_rows,/"
+check_mutant C5_no_plan_clause "/^        OR pr.plan IS DISTINCT FROM q.b -> 'plan'$/d"
+check_mutant C6_no_weeks_clause "s/^        OR pr.weeks IS DISTINCT FROM em.weeks)$/        )/"
+check_mutant C7_no_other_week_key_term "s/       WHERE wk.d IS NOT NULL AND wk.d - (extract(isodow FROM wk.d)::int - 1) <> wk.week_start) AS c4_week_shape,/       WHERE false) AS c4_week_shape,/"
 echo "PASS: cases green on the backfill; every mutant killed"
