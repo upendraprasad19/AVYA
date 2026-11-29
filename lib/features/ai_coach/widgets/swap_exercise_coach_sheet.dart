@@ -310,7 +310,8 @@ class _CoachSwapSheetState extends ConsumerState<CoachSwapSheet> {
                               o.searchKeys.any((k) => k.contains(query)))
                           .toList();
                   // OI-358: the service refuses these; say so before the tap.
-                  final taken = exerciseNameKeysOf(_today.map((t) => t.name));
+                  final isTakenName = PickerRows.takenMatcher(
+                      exerciseNameKeysOf(_today.map((t) => t.name)));
                   if (options.isEmpty) {
                     return Text(
                       all.isNotEmpty
@@ -325,8 +326,7 @@ class _CoachSwapSheetState extends ConsumerState<CoachSwapSheet> {
                     itemCount: options.length,
                     separatorBuilder: (ctx2, i2) => const SizedBox(height: 6),
                     itemBuilder: (ctx, i) {
-                      final isTaken =
-                          PickerRows.isTaken(options[i].name, taken);
+                      final isTaken = isTakenName(options[i].name);
                       return _tile(
                         label: options[i].name +
                             (options[i].isCustom ? '  ·CUSTOM' : '') +

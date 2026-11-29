@@ -361,6 +361,54 @@ void main() {
       await swap();
       expect(dayNames(date), ['Row', 'Library Move']);
     });
+
+    // The first create sheet stored no `id` value: the Hive key is the id the
+    // pickers hand the swap (getCustomExercises injects it).
+    test('an own custom saved with no id value swaps in by its Hive key',
+        () async {
+      await HiveService.instance.customBox.put('custom_exercise_1', {
+        'type': 'exercise',
+        'name': 'Old Own Move',
+        'equipment_needed': <String>[],
+      });
+      await engine.swapExerciseInDay(
+          date: date, fromExerciseId: 'Z8', toExerciseId: 'custom_exercise_1');
+      expect(dayNames(date), ['Row', 'Old Own Move']);
+      final stored =
+          HiveService.instance.workoutBox.get('schedule_$date') as Map;
+      expect((stored['exercises'] as List)[1]['exercise_id'],
+          'custom_exercise_1');
+    });
+
+    // A target given by NAME must still store the row's id, never the name.
+    test('the same row named by its name is stored under its Hive key',
+        () async {
+      await HiveService.instance.customBox.put('custom_exercise_1', {
+        'type': 'exercise',
+        'name': 'Old Own Move',
+      });
+      await engine.swapExerciseInDay(
+          date: date, fromExerciseId: 'Z8', toExerciseId: 'Old Own Move');
+      final stored =
+          HiveService.instance.workoutBox.get('schedule_$date') as Map;
+      expect((stored['exercises'] as List)[1]['exercise_id'],
+          'custom_exercise_1');
+    });
+
+    test('mirror: another key is still not found', () async {
+      await HiveService.instance.customBox.put('custom_exercise_1', {
+        'type': 'exercise',
+        'name': 'Old Own Move',
+      });
+      await expectLater(
+          engine.swapExerciseInDay(
+              date: date,
+              fromExerciseId: 'Z8',
+              toExerciseId: 'custom_exercise_2'),
+          throwsA(isA<SwapExerciseException>()
+              .having((e) => e.code, 'code', 'exercise_not_found')));
+      expect(dayNames(date), ['Row', 'Curl']);
+    });
   });
 
   // The planner reads the planned exercise's muscles, which its author can edit;

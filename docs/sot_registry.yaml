@@ -642,7 +642,7 @@ concepts:
         semantic: pass-through
         fields_read: [via service.getScheduleForDate(day)]
       - file: lib/core/services/swap_service.dart
-        line_range: 178-181
+        line_range: 196-199
         method: SwapService._row(date) (weekStates / preview / swapDays)
         semantic: pass-through
         fields_read: [raw workoutBox schedule_<date> row]
@@ -9546,7 +9546,7 @@ concepts:
           so each option keeps isCustom. Every exercise is offered. Test
           test/contracts/coach_swap_picker_equipment_behavioral_test.dart.
       - file: lib/features/train/screens/template_builder_screen.dart
-        line_range: 563-602
+        line_range: 567-606
         method: _refresh
         semantic: display
         fields_read: [name, category, equipment_needed]
@@ -9555,6 +9555,27 @@ concepts:
           name-or-alias search, so which row stands for a name never depends on
           the query. Untyped: 30 library rows plus all own; a search is not
           capped. Test test/features/train/template_builder_unique_names_test.dart.
+      - file: lib/shared/repositories/picker_rows.dart
+        line_range: 56-148
+        method: PickerRows.arrange
+        semantic: display
+        fields_read: [id, name, category, name_aliases, equipment_needed]
+        notes: |
+          Orders getCustomExercises() rows for the four hand-pick lists; an own
+          row stands for a same-named or same-id community row. Test
+          test/contracts/picker_rows_behavioral_test.dart.
+      - file: lib/core/services/swap_service.dart
+        line_range: 128-155
+        method: SwapService.ownCustomRow / targetRow
+        semantic: filter
+        fields_read: [id, name, equipment_needed]
+        notes: |
+          A customBox reader shared by the swap write, InjurySwapPlanner's
+          equipment check and the coach's two swap cards. Matches by id, Hive
+          key or name, and returns a row stored with no id value with its key
+          as the id (the first create sheet, cloud restores). Test
+          test/contracts/exercise_name_unique_in_day_behavioral_test.dart and
+          test/ai_coach/coach_swap_card_target_name_test.dart.
     hive_key_prefix: custom_exercise_
     hive_key_formula: "'custom_exercise_${cloudRow.id}'"
     sync_methods: [_syncCustomItems]

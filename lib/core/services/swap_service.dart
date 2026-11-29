@@ -120,9 +120,11 @@ class SwapService {
 
   final HiveService _hive = HiveService.instance;
 
-  /// The user's own custom exercise with this id or name, or null. The swap
-  /// write resolves its target through it, and InjurySwapPlanner judges its
-  /// candidates on the same row.
+  /// The user's own custom exercise with this id, Hive key or name, or null.
+  /// The swap write resolves its target through it, and InjurySwapPlanner judges
+  /// its candidates on the same row. A row stored with no `id` value (the first
+  /// create sheet, and cloud restores) is returned with its key as the id, which
+  /// is the id the pickers hand over (`getCustomExercises`).
   static Map<String, dynamic>? ownCustomRow(HiveService hive, String idOrName) {
     for (final key in hive.customBox.keys) {
       if (key is! String || !key.startsWith('custom_exercise_')) continue;
@@ -131,9 +133,25 @@ class SwapService {
       final row = Map<String, dynamic>.from(candidate);
       final id = (row['id'] as String?) ?? '';
       final name = (row['name'] as String?) ?? '';
-      if (id == idOrName || name == idOrName) return row;
+      if (id == idOrName || key == idOrName || name == idOrName) {
+        if (id.isEmpty) row['id'] = key;
+        return row;
+      }
     }
     return null;
+  }
+
+  /// The row a swap onto [idOrName] writes, or null. A built-in wins; otherwise
+  /// the user's own row wins over a community row. The coach's swap cards name
+  /// their target through this, so the card the user approves matches the write.
+  static Map<String, dynamic>? targetRow(HiveService hive, String idOrName) {
+    final raw = hive.exerciseBox.get(idOrName);
+    final library = raw is Map ? Map<String, dynamic>.from(raw) : null;
+    if (library != null && isLibraryRow(library)) return library;
+    // An approved community row is stored under its cloud id, which for its
+    // author is the id of their own custom. The own custom is what the pickers
+    // offered, so it wins over a community row (never over a library row).
+    return ownCustomRow(hive, idOrName) ?? library;
   }
 
   void _registerLifecycle() {
@@ -687,15 +705,7 @@ class SwapService {
       );
     }
 
-    Map<String, dynamic>? newLib;
-    final libRaw = _hive.exerciseBox.get(toExerciseId);
-    if (libRaw is Map) newLib = Map<String, dynamic>.from(libRaw);
-    // An approved community row is stored under its cloud id, which for its
-    // author is the id of their own custom. The own custom is what the pickers
-    // offered, so it wins over a community row (never over a library row).
-    if (newLib == null || !isLibraryRow(newLib)) {
-      newLib = ownCustomRow(_hive, toExerciseId) ?? newLib;
-    }
+    final newLib = targetRow(_hive, toExerciseId);
     if (newLib == null) {
       throw SwapExerciseException(
         'exercise_not_found',

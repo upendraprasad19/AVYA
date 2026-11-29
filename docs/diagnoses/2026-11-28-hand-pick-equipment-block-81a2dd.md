@@ -17,12 +17,13 @@ symptom: |
 concept: equipment_capability_floor
 sot_registry_entry: equipment_capability_floor
 writers:
-  - { file: lib/core/services/swap_service.dart, method_or_widget: "swapExerciseInDay: writes the schedule row, equipment refusal removed", line: 723 }
+  - { file: lib/core/services/swap_service.dart, method_or_widget: "swapExerciseInDay: writes the schedule row, equipment refusal removed", line: 733 }
   - { file: lib/features/ai_coach/services/injury_swap_planner.dart, method_or_widget: "_findSubstitute: now filters by equipment; plan() returns InjuryPlan with unplaced", line: 260 }
 readers:
   - { file: lib/shared/repositories/picker_rows.dart, method_or_widget: "PickerRows.arrange: the four hand-pick lists, ordered, nothing hidden", line: 56 }
   - { file: lib/features/ai_coach/widgets/diff_preview/injury_modify_diff.dart, method_or_widget: "the preview names every unplaced exercise", line: 96 }
-  - { file: lib/features/ai_coach/widgets/tool_confirm_card.dart, method_or_widget: "executedMessageFor: No workouts changed for an empty swap list", line: 487 }
+  - { file: lib/features/ai_coach/widgets/tool_confirm_card.dart, method_or_widget: "executedMessageFor: No workouts changed for an empty swap list", line: 488 }
+  - { file: lib/core/services/swap_service.dart, method_or_widget: "targetRow / ownCustomRow: the write and the two swap cards resolve the target the same way", line: 147 }
 hive_key_prefix: none
 hive_key_formula: "unchanged: schedule_<date>, exerciseBox[<id>], customBox['custom_exercise_<n>']"
 sync_methods: []
@@ -86,9 +87,11 @@ touched_layers_checked:
   - { tier: 11, name: "External services", status: not_applicable, evidence: "Not involved." }
   - { tier: 12, name: "Client -> server contract", status: verified, evidence: "The coach swap tool and its payload are unchanged; the client now accepts a swap it used to refuse, after the same confirm card." }
 recurrence: |
-  Not a recurrence of a defect: a founder rule change that reverses the hand-pick half of b6f4d1,
-  plus one older planner gap (noted on OI-403 on 2026-11-28).
-related_bugs: [b6f4d1, e7b2d4, a6f3d9, f2a6c8, e7c4a1]
+  The rule change is not a recurrence: it reverses the hand-pick half of b6f4d1, plus one older
+  planner gap (noted on OI-403 on 2026-11-28). The B-pass id-less finding IS one, of the "Hive key
+  not injected as id" class (f4c9e1): the pickers read own rows through getCustomExercises, which
+  injects the key as id, while the swap write's lookup read the raw row. Fixed the known way.
+related_bugs: [b6f4d1, e7b2d4, a6f3d9, f2a6c8, e7c4a1, f4c9e1]
 ---
 
 # 81a2dd - A user could not hand-pick an exercise their listed equipment did not cover
@@ -110,3 +113,25 @@ that whoever adds an exercise themselves is able to do it.
 `plan()` returned only the swaps, so an affected exercise with no substitute vanished and the
 preview could say nothing hit the body part. The new filter makes that likely (a bodyweight
 shoulder plan has very few `push` substitutes), so `plan()` now returns the unplaced ones too.
+
+## B-pass folds (2026-11-29, docs/reviews/hand-pick-any-exercise-bpass.md)
+
+- An own exercise stored with no `id` value (the first create sheet) could not be swapped onto
+  (`exercise_not_found`). The failure is older than this branch, but with one row per name that own
+  row now hides its working built-in twin. `ownCustomRow` also matches the Hive key and returns the
+  key as the id.
+- The two coach swap cards named the target by their own lookup. They now use
+  `SwapService.targetRow`, the write's lookup, so APPLY approves the row that is written.
+- The mid-workout picker's category chip narrowed a typed search, so "search its name" could come up
+  empty. A typed search now reads every category, as in the swap sheet.
+- Greying re-normalised every taken name for every row: about 29 ms per redraw on the build PC for
+  872 rows and 8 taken names (old lookup 0.9 ms). `PickerRows.takenMatcher` prepares the names once
+  (4.2 ms). The template search arranges the list once per sheet instead of once per keystroke
+  (22 ms on the same PC). Desktop test timings, not phone timings.
+- Three missing list tests added (the swap sheet's outgoing row, and the template search over both
+  non-matching buckets). Mutations: 14 protections, each broken once, all RED. One first-written
+  break was equivalent through the swap write and stayed green; removing the id line outright is
+  RED after the added name-lookup test. The template own-rows test first seeded its row after the
+  sheet had opened, so once the list was read once per sheet its first half proved nothing; the
+  67+1-file run caught it, the row is now stored before the sheet opens, and its break is RED again.
+

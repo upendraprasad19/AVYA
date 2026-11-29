@@ -554,6 +554,10 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
     super.dispose();
   }
 
+  /// The arranged list, read once for the sheet: arranging the whole library is
+  /// too slow to repeat on every keystroke. Cleared after the create sheet.
+  PickerRows? _arranged;
+
   /// Lists EVERY exercise (founder 2026-11-28): the ones the user's equipment
   /// covers first, their own ahead of the library rows beside them, one row per
   /// name. The whole list is arranged BEFORE the search, so which row stands for
@@ -562,7 +566,7 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
   /// reachable.
   void _refresh(String query) {
     final repo = ExerciseRepository.instance;
-    final rows = PickerRows.arrange(
+    final rows = _arranged ??= PickerRows.arrange(
       library: repo.getAll(),
       custom: repo.getCustomExercises(),
       capability: TrainingHistoryAnalyzer.resolveCapabilityFromProfile(),
@@ -621,11 +625,15 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
     );
     // Refresh so the new custom exercise is visible in the list even if
     // the user dismisses without the create sheet's auto-add firing.
-    if (mounted) _refresh(_searchController.text);
+    if (mounted) {
+      _arranged = null;
+      _refresh(_searchController.text);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isTakenName = PickerRows.takenMatcher(widget.takenNames);
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       decoration: BoxDecoration(
@@ -727,8 +735,7 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
                     itemCount: _results.length,
                     itemBuilder: (context, index) {
                       final ex = _results[index];
-                      final taken = PickerRows.isTaken(
-                          ex['name'] as String? ?? '', widget.takenNames);
+                      final taken = isTakenName(ex['name'] as String? ?? '');
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         enabled: !taken,

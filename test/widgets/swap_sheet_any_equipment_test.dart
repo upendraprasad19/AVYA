@@ -52,6 +52,7 @@ Future<void> _pump(
   List<Map<String, dynamic>> custom = const [],
   Set<String> taken = const {},
   String? category,
+  String current = _current,
   List<SwapExerciseData>? picked,
 }) async {
   await ensureHive(tester);
@@ -81,7 +82,7 @@ Future<void> _pump(
     home: Scaffold(
       body: ExerciseSwapSheet(
         key: UniqueKey(),
-        currentExerciseName: _current,
+        currentExerciseName: current,
         category: category,
         capability: EquipmentVocab.effectiveItems(tier, const [], const []),
         takenNames: taken,
@@ -205,7 +206,20 @@ void main() {
     expect(find.text(_barbell), findsNothing);
   });
 
-  testWidgets('the outgoing exercise is removed whatever its apostrophe',
+  testWidgets(
+      'an outgoing exercise outside the equipment is not listed under the rest',
+      (tester) async {
+    await _pump(tester, tier: 'bodyweight', library: [
+      ..._library,
+      _lib('A1', 'Cable Fly Test', ['cable']),
+    ], current: _barbell);
+    expect(find.text(_barbell), findsOneWidget,
+        reason: 'the header only, never a row');
+    expect(_top(tester, _header), lessThan(_top(tester, 'Cable Fly Test')),
+        reason: 'mirror: the rest of that section is still listed');
+  });
+
+  testWidgets('the outgoing exercise is removed whatever its case and spacing',
       (tester) async {
     await _pump(tester, tier: 'bodyweight', library: [
       ..._library.where((r) => r['name'] != _current),

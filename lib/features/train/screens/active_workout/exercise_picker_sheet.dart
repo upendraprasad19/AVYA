@@ -54,8 +54,10 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     final query = typed.isEmpty ? '' : exerciseDuplicateKey(typed);
     setState(() {
       _filtered = _allExercises.where((e) {
-        // Category filter
-        if (_selectedCategory != 'All' &&
+        // Category filter. A typed search ignores the chip, as in the swap
+        // sheet, so a name the create guard calls taken is always found.
+        if (query.isEmpty &&
+            _selectedCategory != 'All' &&
             !PickerRows.inCategory(e, _selectedCategory)) {
           return false;
         }
@@ -80,6 +82,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isTakenName = PickerRows.takenMatcher(widget.takenNames);
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.75,
@@ -242,8 +245,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                           (ex['primary_muscles'] as List?)?.join(', ') ?? '';
                       final loggingType =
                           ex['logging_type'] as String? ?? 'weight_reps';
-                      final taken =
-                          PickerRows.isTaken(name, widget.takenNames);
+                      final taken = isTakenName(name);
 
                       return InkWell(
                         onTap: taken ? null : () => widget.onSelect(ex),

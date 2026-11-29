@@ -230,18 +230,27 @@ void main() {
     });
   });
 
-  group('isTaken', () {
+  group('takenMatcher', () {
     test('case, spaces and curly apostrophes do not hide a taken name', () {
-      final taken = {"child's pose"};
-      expect(PickerRows.isTaken('Child’s  Pose', taken), isTrue);
-      expect(PickerRows.isTaken("CHILD'S POSE", taken), isTrue);
+      final isTaken = PickerRows.takenMatcher({"child's pose"});
+      expect(isTaken('Child’s  Pose'), isTrue);
+      expect(isTaken("CHILD'S POSE"), isTrue);
     });
 
     test('mirror: another name, or no name, is not taken', () {
-      final taken = {"child's pose"};
-      expect(PickerRows.isTaken('Pose', taken), isFalse);
-      expect(PickerRows.isTaken('', taken), isFalse);
-      expect(PickerRows.isTaken('', {''}), isFalse);
+      final isTaken = PickerRows.takenMatcher({"child's pose"});
+      expect(isTaken('Pose'), isFalse);
+      expect(isTaken(''), isFalse);
+      expect(PickerRows.takenMatcher({''})(''), isFalse);
+      expect(PickerRows.takenMatcher({})('Pose'), isFalse);
+    });
+
+    test('the taken names are prepared once, when the matcher is built', () {
+      final names = <String>{"child's pose"};
+      final isTaken = PickerRows.takenMatcher(names);
+      names.add('pose');
+      expect(isTaken('Pose'), isFalse);
+      expect(isTaken("Child's Pose"), isTrue);
     });
   });
 }

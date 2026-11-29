@@ -5,7 +5,8 @@ import '../../../core/services/day_swap/day_swap_result.dart';
 import '../../../core/services/day_swap/day_swap_rules.dart';
 import '../../../core/services/hive_service.dart';
 import '../../../core/services/nutrition_write_service.dart';
-import '../../../core/services/swap_service.dart' show ShortenDayResult;
+import '../../../core/services/swap_service.dart'
+    show ShortenDayResult, SwapService;
 import '../../../core/utils/injury_vocab.dart';
 import '../../../core/theme/colors.dart';
 import '../models/tool_intent.dart';
@@ -309,7 +310,11 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
       final fromId = intent.payload['exerciseId']?.toString() ?? '';
       final toId = intent.payload['newExerciseId']?.toString() ?? '';
       final fromName = _resolveExerciseName(fromId) ?? fromId;
-      final toName = _resolveExerciseName(toId) ?? toId;
+      // The row the swap writes, so APPLY approves what lands in the workout.
+      final toName =
+          SwapService.targetRow(HiveService.instance, toId)?['name']?.toString() ??
+              _resolveExerciseName(toId) ??
+              toId;
       final reason = intent.payload['reason']?.toString();
       final base = '$fromName \u2192 $toName';
       return reason != null && reason.isNotEmpty ? '$base\n$reason' : base;

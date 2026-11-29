@@ -346,11 +346,17 @@ void main() {
       // Filed Flexibility, replacing a Core built-in: the Core chip still finds it.
       await tester.tap(_inSheet(find.text('CORE')).first);
       await _settle(tester);
-      await tester.enterText(_inSheet(find.byType(TextField)).first, 'twin');
-      await _settle(tester);
       expect(_inSheet(find.text('Own Muscle')), findsOneWidget);
       expect(_inSheet(find.text('Floor Press Test')), findsNothing,
-          reason: 'mirror: the chip and search still narrow');
+          reason: 'mirror: with nothing typed the chip still narrows');
+
+      // A typed name is found whatever chip is selected: the duplicate-name refusal
+      // tells the user to search it (81a2dd).
+      await tester.enterText(_inSheet(find.byType(TextField)).first, 'floor');
+      await _settle(tester);
+      expect(_inSheet(find.text('Floor Press Test')), findsOneWidget);
+      expect(_inSheet(find.text('Twin Test')), findsNothing,
+          reason: 'mirror: the search still narrows');
 
       await tester.tap(_inSheet(find.text('ALL')).first);
       await tester.enterText(_inSheet(find.byType(TextField)).first, '');

@@ -73,8 +73,10 @@ Map<String, dynamic> _gear(String id, String name, List<String> equipment,
     };
 
 /// A bodyweight user, one own exercise ('Twin Test'), and the search sheet open.
+/// The sheet reads the list when it opens, so [moreCustom] is stored first.
 Future<void> _openAsBodyweight(
-    WidgetTester tester, List<Map<String, dynamic>> library) async {
+    WidgetTester tester, List<Map<String, dynamic>> library,
+    {List<Map<String, dynamic>> moreCustom = const []}) async {
   await _pump(tester, const [], library: library);
   await tester.runAsync(() async {
     await HiveService.instance.userBox
@@ -88,6 +90,9 @@ Future<void> _openAsBodyweight(
       'logging_type': 'weight_reps',
       'equipment_needed': <String>[],
     });
+    for (final row in moreCustom) {
+      await HiveService.instance.customBox.put(row['id'], row);
+    }
   });
   await _openSearch(tester);
 }
@@ -183,6 +188,35 @@ void main() {
       await _settle(tester);
       expect(_inSheet(find.text('Twin Test')), findsOneWidget);
       expect(_inSheet(find.text('Floor Press Test')), findsNothing);
+      expect(_inSheet(find.text('Barbell Row Test')), findsNothing,
+          reason: 'mirror: the search narrows the rows outside the equipment too');
+    });
+
+    testWidgets('the search narrows own exercises outside the equipment too',
+        (tester) async {
+      await _openAsBodyweight(tester, [
+        _gear('L1', 'Floor Press Test', ['bodyweight'])
+      ], moreCustom: [
+        <String, dynamic>{
+          'id': 'custom_exercise_bar',
+          'name': 'Own Bar Test',
+          'type': 'exercise',
+          'logging_type': 'weight_reps',
+          'equipment_needed': <String>['barbell'],
+        },
+      ]);
+      expect(_inSheet(find.text('Own Bar Test')), findsOneWidget,
+          reason: 'listed before anything is typed');
+      final search = _inSheet(find.byType(TextField)).first;
+      await tester.enterText(search, 'floor');
+      await _settle(tester);
+      expect(_inSheet(find.text('Floor Press Test')), findsOneWidget);
+      expect(_inSheet(find.text('Own Bar Test')), findsNothing);
+
+      await tester.enterText(search, 'own bar');
+      await _settle(tester);
+      expect(_inSheet(find.text('Own Bar Test')), findsOneWidget,
+          reason: 'mirror: its own name finds it');
     });
 
     testWidgets('a typed name is reachable behind 30 matching rows',

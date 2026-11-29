@@ -103,8 +103,11 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
     _customExercises = rows.custom;
   }
 
+  /// Rebuilt at the top of every [build]: every row asks it.
+  late bool Function(String name) _takenName;
+
   bool _isTaken(Map<String, dynamic> ex) =>
-      PickerRows.isTaken(ex['name'] as String? ?? '', widget.takenNames);
+      _takenName(ex['name'] as String? ?? '');
 
   /// A search reads every category. With no search the chip narrows the
   /// library rows.
@@ -134,6 +137,7 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
 
   @override
   Widget build(BuildContext context) {
+    _takenName = PickerRows.takenMatcher(widget.takenNames);
     final matching = _filtered(_matchingLibrary);
     final other = _filtered(_otherLibrary);
     final filtered = [...matching, ...other];

@@ -2,7 +2,7 @@ import '../../core/services/auto_appended_custom.dart' show isLibraryRow;
 import '../../core/utils/exercise_name_identity.dart';
 import 'plan_engine/equipment_capability.dart';
 
-typedef _Row = Map<String, dynamic>;
+typedef PickerRow = Map<String, dynamic>;
 
 /// The rows a hand-pick exercise list shows (founder 2026-11-28): a user adding
 /// or swapping by hand can pick ANY exercise, so equipment only ORDERS the list
@@ -20,20 +20,20 @@ class PickerRows {
   );
 
   /// Built-in and community rows the user's equipment covers.
-  final List<_Row> matchingLibrary;
+  final List<PickerRow> matchingLibrary;
 
   /// The user's own rows their equipment covers.
-  final List<_Row> matchingCustom;
+  final List<PickerRow> matchingCustom;
 
   /// The remaining built-in and community rows.
-  final List<_Row> otherLibrary;
+  final List<PickerRow> otherLibrary;
 
   /// The user's remaining own rows.
-  final List<_Row> otherCustom;
+  final List<PickerRow> otherCustom;
 
-  List<_Row> get custom => [...matchingCustom, ...otherCustom];
+  List<PickerRow> get custom => [...matchingCustom, ...otherCustom];
 
-  List<_Row> get merged => [
+  List<PickerRow> get merged => [
         ...matchingLibrary,
         ...matchingCustom,
         ...otherLibrary,
@@ -54,14 +54,14 @@ class PickerRows {
   /// [capability] is `resolveCapabilityFromProfile()`; null means every row
   /// matches. Input maps are not changed.
   static PickerRows arrange({
-    required List<_Row> library,
-    required List<_Row> custom,
+    required List<PickerRow> library,
+    required List<PickerRow> custom,
     required Set<String>? capability,
   }) {
-    bool libraryMatches(_Row row) =>
+    bool libraryMatches(PickerRow row) =>
         capability == null ||
         EquipmentCapability.canPerform(row['equipment_needed'], capability);
-    bool customMatches(_Row row) =>
+    bool customMatches(PickerRow row) =>
         capability == null ||
         EquipmentCapability.canOfferInPicker(
             row['equipment_needed'], capability,
@@ -76,8 +76,8 @@ class PickerRows {
       if (id != null) customById.putIfAbsent(id, () => i);
     }
 
-    final replacedByCustom = <int, List<_Row>>{};
-    final replacedByLibrary = <int, List<_Row>>{};
+    final replacedByCustom = <int, List<PickerRow>>{};
+    final replacedByLibrary = <int, List<PickerRow>>{};
     final kept = <int>{};
 
     // 1. Rows an own exercise stands for.
@@ -130,15 +130,15 @@ class PickerRows {
       }
     }
 
-    final matchingLibrary = <_Row>[];
-    final otherLibrary = <_Row>[];
+    final matchingLibrary = <PickerRow>[];
+    final otherLibrary = <PickerRow>[];
     for (var i = 0; i < library.length; i++) {
       if (!kept.contains(i)) continue;
       (libraryMatches(library[i]) ? matchingLibrary : otherLibrary)
           .add(_standingFor(library[i], replacedByLibrary[i]));
     }
-    final matchingCustom = <_Row>[];
-    final otherCustom = <_Row>[];
+    final matchingCustom = <PickerRow>[];
+    final otherCustom = <PickerRow>[];
     for (var i = 0; i < custom.length; i++) {
       (customMatches(custom[i]) ? matchingCustom : otherCustom)
           .add(_standingFor(custom[i], replacedByCustom[i]));
@@ -156,20 +156,24 @@ class PickerRows {
     return matches(row['category']) || (others is List && others.any(matches));
   }
 
-  /// Whether [name] is already among [takenNames], so its row is greyed. Wider
-  /// than the day's own rule (`exerciseNameKey`): a curly apostrophe or a
-  /// double space does not make a second tappable row. The writers are
-  /// unchanged.
-  static bool isTaken(String name, Set<String> takenNames) {
-    final key = exerciseDuplicateKey(name);
-    return key.isNotEmpty &&
-        takenNames.any((taken) => exerciseDuplicateKey(taken) == key);
+  /// A check for whether a row's name is already among [takenNames], so the row
+  /// is greyed. Wider than the day's own rule (`exerciseNameKey`): a curly
+  /// apostrophe or a double space does not make a second tappable row. The
+  /// writers are unchanged.
+  ///
+  /// The taken names are prepared once, here: a list asks about every row on
+  /// every redraw, so build the matcher once per redraw, never once per row.
+  static bool Function(String name) takenMatcher(Set<String> takenNames) {
+    final keys = {for (final taken in takenNames) exerciseDuplicateKey(taken)}
+      ..remove('');
+    return (name) =>
+        keys.isNotEmpty && keys.contains(exerciseDuplicateKey(name));
   }
 
   /// [row], or a copy that is also found by the names and categories of the
   /// rows it replaced. `category` itself is never changed: a picker writes it
   /// into the workout.
-  static _Row _standingFor(_Row row, List<_Row>? replaced) {
+  static PickerRow _standingFor(PickerRow row, List<PickerRow>? replaced) {
     if (replaced == null) return row;
     final names = <String>{..._aliases(row)};
     final categories = <String>{};
@@ -195,17 +199,17 @@ class PickerRows {
     };
   }
 
-  static List<String> _aliases(_Row row) {
+  static List<String> _aliases(PickerRow row) {
     final aliases = row['name_aliases'];
     return aliases is List ? [for (final a in aliases) a.toString()] : const [];
   }
 
-  static String? _nameKey(_Row row) {
+  static String? _nameKey(PickerRow row) {
     final key = exerciseDuplicateKey(row['name']?.toString() ?? '');
     return key.isEmpty ? null : key;
   }
 
-  static String? _id(_Row row) {
+  static String? _id(PickerRow row) {
     final id = row['id']?.toString() ?? '';
     return id.isEmpty ? null : id;
   }
