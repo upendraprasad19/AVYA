@@ -10,18 +10,23 @@
 -- ON CONFLICT DO NOTHING. No "tables empty" precondition (they are not). Postcondition: every qualifying bundle has a
 -- plan row. One transaction; any failure rolls the whole file back. Rehearsed by test/sql/oi530_plan_json_cleanup_local.sh.
 --
--- The plan-row table is locked first (B-pass seat B, F5): under READ COMMITTED each NOT EXISTS below sees its own
--- statement's snapshot, so without the lock a new build could commit a user's plan row between the two inserts and the
--- top-up would still write that user's week rows. SHARE ROW EXCLUSIVE blocks plan-row writes (a client's push waits at
--- most this file's few milliseconds, or the 5 s lock_timeout aborts it with nothing changed) and still allows reads.
+-- Both tables the inserts read are locked first: under READ COMMITTED each statement below sees its own snapshot, so
+-- without the locks a new build could commit a user's plan row between the two inserts (B-pass seat B, F5: that user
+-- would still get bundle week rows), or an old build could rewrite a bundle between them (delta seat F2: week rows from
+-- one version, the plan row from another). SHARE ROW EXCLUSIVE blocks writes to user_progress and user_workout_plan (a
+-- client's push waits at most this file's few milliseconds, or the 5 s lock_timeout aborts it with nothing changed)
+-- and still allows reads. Order user_progress then user_workout_plan; a deadlock is bounded the same way.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
+LOCK TABLE public.user_progress IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE public.user_workout_plan IN SHARE ROW EXCLUSIVE MODE;
 
 DO $guard$
 BEGIN
   IF current_setting('lock_timeout') <> '5s'
+     OR NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
+                    AND relation = 'public.user_progress'::regclass AND mode = 'ShareRowExclusiveLock')
      OR NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
                     AND relation = 'public.user_workout_plan'::regclass AND mode = 'ShareRowExclusiveLock') THEN
     RAISE EXCEPTION 'oi530 top-up: lock or timeout not in force; nothing changed';
@@ -30,7 +35,7 @@ END
 $guard$;
 
 -- user_schedule_weeks: one row per (user, IST Monday) of each qualifying bundle WITHOUT a plan row. Runs before the
--- plan-row insert below, so its NOT EXISTS sees the plan-row table as it was when the file took its lock.
+-- plan-row insert below, so its NOT EXISTS sees the plan-row table as it was when the file took its locks.
 INSERT INTO public.user_schedule_weeks (user_id, week_start, days)
 SELECT p.user_id, substr(e.key, 10)::date - (extract(isodow FROM substr(e.key, 10)::date)::int - 1),
        jsonb_object_agg(e.key, e.value)

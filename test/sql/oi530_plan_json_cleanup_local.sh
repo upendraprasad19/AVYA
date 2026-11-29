@@ -204,11 +204,13 @@ gate_suite() {  # gate_suite <topup-file> <gate-file>
   psql_db oi530_g4 < "$tf" > "$WORK/t4.out" 2>&1 || { echo "T4 FAIL: top-up aborted"; return; }
   r=$(gate_row oi530_g4 "$gf" | cut -d' ' -f2); [ "$r" -gt 0 ] 2>/dev/null || { echo "T4 FAIL: the top-up invented a week row for a user with a plan row (g1 [$r])"; return; }
 
-  # T5 / T6 (B-pass seat B, F5): the top-up without its plan-row LOCK, or without its lock_timeout, must raise in its
-  # guard and change nothing (a new bundle without a plan row is seeded so a run that is not stopped would write).
-  for c in T5 T6; do
+  # T5 / T6 / T7 (B-pass seat B F5, delta seat F2): the top-up without its plan-row LOCK, without its lock_timeout, or
+  # without its user_progress LOCK, must raise in its guard and change nothing (a new bundle without a plan row is seeded
+  # so a run that is not stopped would write).
+  for c in T5 T6 T7; do
     case $c in
       T5) drop_line "$tf" "$WORK/$c.sql" "LOCK TABLE public.user_workout_plan IN SHARE ROW EXCLUSIVE MODE;" || { echo "SETUP FAIL"; return; } ;;
+      T7) drop_line "$tf" "$WORK/$c.sql" "LOCK TABLE public.user_progress IN SHARE ROW EXCLUSIVE MODE;" || { echo "SETUP FAIL"; return; } ;;
       T6) drop_line "$tf" "$WORK/$c.sql" "SET LOCAL lock_timeout = '5s';" || { echo "SETUP FAIL"; return; } ;;
     esac
     fresh oi530_t5
@@ -396,14 +398,20 @@ PY2
     cmp -s "$WORK/r4.before" "$WORK/$c.after" || { echo "$c FAIL: rows changed"; return; }
   done
 
+  # A second late writer AFTER A (delta seat F3: tell the report's columns apart): U1 rewrites its own backed-up bundle
+  # with ONLY the start date changed (2026-11-02 -> 2026-11-03): its week rows and plan, end date and manifest match.
+  one oi530_a4 "UPDATE public.user_progress SET plan_json = jsonb_set((SELECT plan_json FROM private.oi530_plan_json_backup WHERE user_id = '$U1'), '{plan_start_date}', '\"2026-11-03\"') WHERE user_id = '$U1'" >/dev/null || { echo "STEP FAIL at the U1 late write"; exit 1; }
   psql_db oi530_a4 < "$fr" > "$WORK/r1.out" 2>&1 || { echo "R1 FAIL: the recipe aborted: $(grep -m1 ERROR "$WORK/r1.out")"; return; }
   v=$(one oi530_a4 "SELECT count(*) || '/' || (SELECT count(*) FROM public.user_progress WHERE plan_json IS NOT NULL) FROM private.oi530_plan_json_backup WHERE user_id = '$U3'")
   [ "$v" = "2/0" ] || { echo "R1 FAIL: U3 backup rows / values left [$v]"; return; }
-  # R6 (B-pass seat B, F2): the report row of the late value. 3 entries; 2 whose week row is missing (2026-11-30);
-  # 1 whose week row lacks the key (2026-11-09); a plan row exists; plan, window (end date) and weeks all differ.
+  # R6 (B-pass seat B F2, delta seat F3): the report rows of the two late values. U3: 3 entries; 2 whose week row is
+  # missing (2026-11-30); 1 whose week row lacks the key (2026-11-09); a plan row; plan, window (END date only) and
+  # weeks differ. U1: its 4 entries all held; only the window (START date only) differs.
   rep=$(grep -E "^$U3\|" "$WORK/r1.out" | cut -d'|' -f1-8)
-  [ "$rep" = "$U3|3|2|1|f|t|t|t" ] || { echo "R6 FAIL: the report row [$rep] (output: $(tr '\n' ' ' < "$WORK/r1.out"))"; return; }
-  [ "$(grep -cE "^[0-9a-f-]{36}\|" "$WORK/r1.out")" = 1 ] || { echo "R6 FAIL: the report lists another user"; return; }
+  [ "$rep" = "$U3|3|2|1|f|t|t|t" ] || { echo "R6 FAIL: the U3 report row [$rep] (output: $(tr '\n' ' ' < "$WORK/r1.out"))"; return; }
+  rep=$(grep -E "^$U1\|" "$WORK/r1.out" | cut -d'|' -f1-8)
+  [ "$rep" = "$U1|4|0|0|f|f|t|f" ] || { echo "R6 FAIL: the U1 report row [$rep] (output: $(tr '\n' ' ' < "$WORK/r1.out"))"; return; }
+  [ "$(grep -cE "^[0-9a-f-]{36}\|" "$WORK/r1.out")" = 2 ] || { echo "R6 FAIL: the report lists another user"; return; }
 
   psql_db oi530_a4 --single-transaction < "$fb" > "$WORK/b2.out" 2>&1 || { echo "B2 FAIL: $(grep -m1 ERROR "$WORK/b2.out")"; return; }
   v=$(one oi530_a4 "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'user_progress' AND column_name = 'plan_json'")
@@ -419,6 +427,8 @@ PY2
   copy_a oi530_r2 "$WORK/r2.a.sql" || { echo "SETUP FAIL"; return; }
   psql_db oi530_r2 --single-transaction < "$WORK/r2.a.sql" >/dev/null || { echo "STEP FAIL at the R2 apply of A"; exit 1; }
   psql_db oi530_r2 < "$fr" > "$WORK/r3.out" 2>&1 || { echo "R3 FAIL: recipe on a nulled table: $(grep -m1 ERROR "$WORK/r3.out")"; return; }
+  # delta seat F1: a run that backed up nothing reports nothing (never A's rows).
+  [ "$(grep -cE "^[0-9a-f-]{36}\|" "$WORK/r3.out")" = 0 ] || { echo "R3 FAIL: a 0-row run reported rows [$(tr '\n' ' ' < "$WORK/r3.out")]"; return; }
   one oi530_r2 "UPDATE public.user_progress p SET plan_json = b.plan_json FROM private.oi530_plan_json_backup b WHERE b.user_id = p.user_id AND p.user_id = '$U1'" >/dev/null || { echo "STEP FAIL at the R2 restore"; exit 1; }
   psql_db oi530_r2 < "$fr" > "$WORK/r2.out" 2>&1 || { echo "R2 FAIL: $(grep -m1 ERROR "$WORK/r2.out")"; return; }
   v=$(one oi530_r2 "SELECT count(*) || '/' || (SELECT count(*) FROM public.user_progress WHERE plan_json IS NOT NULL) FROM private.oi530_plan_json_backup WHERE user_id = '$U1'")
@@ -498,13 +508,16 @@ mut G4_no_weeks GATE "
             OR pr.weeks IS DISTINCT FROM em.weeks)) AS g4_plan_row_at_t0_differs," ")) AS g4_plan_row_at_t0_differs,"
 mut G1_no_planrow_exists GATE "     WHERE EXISTS (SELECT 1 FROM public.user_workout_plan pr WHERE pr.user_id = ve.user_id)
        AND NOT EXISTS (SELECT 1 FROM public.user_schedule_weeks w" "     WHERE NOT EXISTS (SELECT 1 FROM public.user_schedule_weeks w"
-mut T_guard_no_lock TOPUP "  IF current_setting('lock_timeout') <> '5s'
+mut T_guard_no_lock TOPUP "
      OR NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
-                    AND relation = 'public.user_workout_plan'::regclass AND mode = 'ShareRowExclusiveLock') THEN" "  IF current_setting('lock_timeout') <> '5s' THEN"
+                    AND relation = 'public.user_workout_plan'::regclass AND mode = 'ShareRowExclusiveLock') THEN" " THEN"
+mut T_guard_no_progress_lock TOPUP "
+     OR NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
+                    AND relation = 'public.user_progress'::regclass AND mode = 'ShareRowExclusiveLock')" ""
 mut T_guard_no_timeout TOPUP "  IF current_setting('lock_timeout') <> '5s'
      OR NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
-                    AND relation = 'public.user_workout_plan'::regclass" "  IF NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
-                    AND relation = 'public.user_workout_plan'::regclass"
+                    AND relation = 'public.user_progress'::regclass" "  IF NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
+                    AND relation = 'public.user_progress'::regclass"
 mut A_no_lock_clause A "     OR NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
                     AND relation = 'public.user_progress'::regclass AND mode = 'ShareRowExclusiveLock')
      OR (SELECT md5" "     OR (SELECT md5"
@@ -531,7 +544,14 @@ mut R_report_no_window RECIPE "       pr.user_id IS NOT NULL
 mut R_report_no_weeks RECIPE "       pr.user_id IS NOT NULL
          AND pr.weeks IS DISTINCT FROM" "       false
          AND pr.weeks IS DISTINCT FROM"
-mut R_report_scope_min RECIPE "  WHERE b.backed_up_at = (SELECT max(backed_up_at) FROM private.oi530_plan_json_backup)" "  WHERE b.backed_up_at = (SELECT min(backed_up_at) FROM private.oi530_plan_json_backup)"
+mut R_report_scope_min RECIPE "  WHERE b.backed_up_at = (SELECT ts FROM pg_temp.oi530_recipe_run)" "  WHERE b.backed_up_at = (SELECT min(backed_up_at) FROM private.oi530_plan_json_backup)"
+mut R_report_scope_max RECIPE "  WHERE b.backed_up_at = (SELECT ts FROM pg_temp.oi530_recipe_run)" "  WHERE b.backed_up_at = (SELECT max(backed_up_at) FROM private.oi530_plan_json_backup)"
+mut R_report_no_start RECIPE "         AND (pr.plan_start_date IS DISTINCT FROM
+                (CASE WHEN jsonb_typeof(run.v -> 'plan_start_date') = 'string' THEN run.v ->> 'plan_start_date' END)
+              OR pr.plan_end_date" "         AND (pr.plan_end_date"
+mut R_report_no_end RECIPE "
+              OR pr.plan_end_date IS DISTINCT FROM
+                (CASE WHEN jsonb_typeof(run.v -> 'plan_end_date') = 'string' THEN run.v ->> 'plan_end_date' END))" ")"
 mut B_no_lock_clause B "  IF current_setting('lock_timeout') <> '5s'
      OR NOT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() AND granted
                     AND relation = 'public.user_progress'::regclass AND mode = 'AccessExclusiveLock') THEN" "  IF current_setting('lock_timeout') <> '5s' THEN"

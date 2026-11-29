@@ -29,6 +29,11 @@ BEGIN
 END
 $guard$;
 
+-- This run's timestamp, kept for the report after the COMMIT (a session temp table survives the commit; delta seat
+-- F1: a run that backs up nothing must report nothing, never an earlier run's rows).
+DROP TABLE IF EXISTS pg_temp.oi530_recipe_run;
+CREATE TEMP TABLE oi530_recipe_run AS SELECT now() AS ts;
+
 INSERT INTO private.oi530_plan_json_backup (user_id, plan_json, progress_updated_at, backed_up_at)
 SELECT user_id, plan_json, updated_at, now() FROM public.user_progress WHERE plan_json IS NOT NULL;
 
@@ -51,8 +56,9 @@ $null$;
 COMMIT;
 
 -- Report (read-only, AFTER the commit so it is the file's last statement and its rows are what execute_sql returns;
--- B-pass seat B, F2). Scope: the LATEST run (max backed_up_at, printed per row), which is this run whenever it backed
--- up anything; the recipe only runs when the drop's pre-check found a value, so it always backs up at least one row.
+-- B-pass seat B, F2). Scope: THIS run's rows only (backed_up_at = the run's now(), kept in pg_temp.oi530_recipe_run
+-- across the COMMIT), so a run that backed up nothing prints no row. If the report itself errors, the backup and the
+-- null ARE committed: read private.oi530_plan_json_backup before running anything again.
 -- Per late value, the g1 / g2 / g4 questions of the cleanup gate (test/sql/oi530_cleanup_gate.sql):
 --   late_entries      its valid non-null schedule entries
 --   week_row_missing  entries whose IST-Monday week row is absent (g1)
@@ -64,7 +70,7 @@ COMMIT;
 WITH run AS (
   SELECT b.user_id, b.plan_json AS v, b.backed_up_at
   FROM private.oi530_plan_json_backup b
-  WHERE b.backed_up_at = (SELECT max(backed_up_at) FROM private.oi530_plan_json_backup)
+  WHERE b.backed_up_at = (SELECT ts FROM pg_temp.oi530_recipe_run)
 ),
 raw AS (
   SELECT run.user_id, e.key, e.value,

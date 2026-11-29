@@ -6,9 +6,9 @@ staged_against: e44c7ec0
 blast_radius: platform
 reviewer: claude-sonnet-via-agent (two fresh context-blind seats on origin/main...e44c7ec0, CI-green head)
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror, missing_input, asserted_fixture_value]
-findings_count: 8
+findings_count: 12
 verdict: pending
-verdict_note: no P0/P1; two P2 test gaps in the SQL rehearsal and six P3, all folded; drafts A and B unchanged
+verdict_note: no P0/P1; two P2 test gaps in the SQL rehearsal and six P3 (seats A and B), four P3 (delta seat on the folds), all folded; drafts A and B unchanged
 ---
 
 # B-pass review - OI-530 Landing D (restore never reads plan_json; plan skip domain retired; cleanup SQL drafted)
@@ -25,7 +25,8 @@ null and drop) and the recorded design choices (strippers kept, `workout_plan` k
 `test/sql/`, the equivalent top-up mutants), with an exhaustive command list (no scripts, no network, no remote
 database; seat B on the local container only).
 
-Verdict: no P0/P1. Eight findings, every one terminal in `docs/audit/oi530-landing-d-bpass.closure.yaml`.
+Verdict: no P0/P1. Twelve findings (eight from seats A and B, four from a fresh delta seat on the folds), every one
+terminal in `docs/audit/oi530-landing-d-bpass.closure.yaml`.
 
 ## Findings + disposition
 
@@ -40,6 +41,17 @@ Verdict: no P0/P1. Eight findings, every one terminal in `docs/audit/oi530-landi
 | B4 | B | P3 | A3 asserted only that the run failed; unguarded dumps inside `$( )` could compare two empty files | yes | FIXED: A3 greps `LOCK TABLE can only be used in transaction blocks`; every dump is `|| dumpfail` (STEP FAIL); the gate reader and the damage loop fail closed (`GATE SQL ERROR`, counted as an INVALID kill) |
 | B5 | B | P3 | The top-up took no lock: a plan row committed between its statements' snapshots would still get bundle week rows | yes (READ COMMITTED, per-statement NOT EXISTS) | FIXED: `LOCK user_workout_plan IN SHARE ROW EXCLUSIVE` first, a guard asserting the lock and the timeout; cases T5/T6 and mutants `T_guard_no_lock`, `T_guard_no_timeout`. Also the header's stale rehearsal path |
 
+## Delta seat (fresh, context-blind Sonnet on the folds `cda0fd0e`, CI green): 0 P0 / P1 / P2, 4 P3
+
+It ran the harness on the unmodified tree (every case green, 34/34 killed) and recomputed the R6 row from the fixture.
+
+| # | Sev | Finding | Verified | Disposition |
+|---|---|---|---|---|
+| D1 | P3 | The report scoped to `max(backed_up_at)` would print an EARLIER run's rows (A's, every user) when this run backed up nothing | yes (`R_report_scope_min` output) | FIXED: the run's `now()` is kept in a session temp table (`pg_temp.oi530_recipe_run`) across the COMMIT and the report reads only that run; R3 asserts a 0-row run reports nothing; mutant `R_report_scope_max` (the old scope) |
+| D2 | P3 | The top-up locked `user_workout_plan` but not `user_progress`, so an old build's bundle rewrite between its two inserts gives week rows from one version and the plan row from another | yes (one LOCK line) | FIXED: `LOCK user_progress` then `user_workout_plan`, the guard asserts both; case T7, mutant `T_guard_no_progress_lock` |
+| D3 | P3 | One late user with `plan`, `window` and `weeks` all true cannot tell the start-date clause from the end-date clause, or two columns apart | yes (LATE's start date equals the plan row's) | FIXED: a second late writer after A (U1, ONLY its start date changed: `4/0/0/f/f/t/f`), U3 differs in its END date only; mutants `R_report_no_start`, `R_report_no_end` |
+| D4 | P3 | A report error after the COMMIT reads as "recipe failed" although the backup committed | by reading (no reachable error found) | FIXED: header note: read `private.oi530_plan_json_backup` before running anything again |
+
 ## My own measurements while folding
 
 - The first R6 run failed on MY fixture assumption, not the report: U3's 2026-11-11 and 2026-11-17 bundle entries are
@@ -47,7 +59,8 @@ Verdict: no P0/P1. Eight findings, every one terminal in `docs/audit/oi530-landi
 - `R_report_missing_inverted` then SURVIVED: the late value had one entry in each kind of week, so `EXISTS` and
   `NOT EXISTS` printed the same 1 (the constant-coincidence sub-check). The late value now has 2 entries in a missing
   week and 1 in an existing one.
-- Final local docker run (2026-11-29, finished 11:46 IST): every case green, 34 of 34 mutants KILLED, each by the case
+- Local docker run on the seat folds (2026-11-29, finished 11:46 IST): every case green, 34 of 34 mutants KILLED; on the
+  delta folds (finished 12:19 IST): every case green, 38 of 38 KILLED, each by the case
   written for it (the runner rejects a kill by setup, a SUBST, a STEP FAIL or a GATE SQL ERROR as INVALID).
 - The RL check was proven by hand: the real recipe passes it, a copy with the COMMIT moved to the end fails it, and
   the checked code is byte-identical to the harness's.
