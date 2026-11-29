@@ -171,41 +171,6 @@ pending:
 #   4. The edit-after-LOG test (validated capture on every keystroke) green.
 #   5. Founder's explicit go on the flip.
 
-  # ── OI-530 Landing B: schedule sync by week row (plan docs/plans/oi530-per-day-schedule-sync.md) ──
-  # Both client switches default OFF (== true gated, SyncFlags.schedWeekPushEnabled / schedWeekRestoreEnabled);
-  # OFF sends no new request and writes no new Hive key (test/sync/sched_week_push_test.dart, switch OFF case).
-  # Flip-on is Landing C: backfill FIRST (founder go), then the flip with full x2 + B-pass, device check on phone
-  # and web, then the old bundle path removed in the same batch (CLAUDE.md 4.6 step 4).
-  # The restore-user-snapshot request flag `week_rows` is NOT a separate switch: the client sends it only with
-  # enable_sched_week_restore on (restore_reads_test.ts pins the flag-off bundle byte-identical to Landing A's).
-  - flag: enable_sched_week_push
-    branch: oi530-plan-json-measure
-    build_commit: f9880f8d  # the push; Landing B also carries the restore (7d13062d) and the Edge Function half
-    build_date: 2026-11-28
-    flip_reviewed: false
-    flip_commit: null
-    flip_review_record: null
-  - flag: enable_sched_week_restore
-    branch: oi530-plan-json-measure
-    build_commit: 7d13062d  # restore + launch pull; the single-call week_rows request is in the Edge Function commit
-    # PRECONDITION (plan 5.4, build review P2-5): ON with no user_workout_plan row restores NO schedule (no bundle
-    # fallback by design), so this flips only after the Landing C backfill and its key-set check.
-    build_date: 2026-11-28
-    flip_reviewed: false
-    flip_commit: null
-    flip_review_record: null
-  # Edge Function env (partial_day_loader.ts), exactly "true" turns it on; unset = today's plan_json read.
-  # PRECONDITION (B-pass 1): ON only with Landing C step 3 (the bundle push removed). While both are pushed, a week
-  # upsert that failed after the bundle push leaves a week row older than the bundle, and a row that still has
-  # today's key is read as is (a row WITHOUT today's key, and a failed week read, fall back to the bundle).
-  - flag: PARTIAL_DAY_WEEK_ROWS
-    branch: oi530-plan-json-measure
-    build_commit: 298fff3e  # the Landing B Edge Function commit
-    build_date: 2026-11-28
-    flip_reviewed: false
-    flip_commit: null
-    flip_review_record: null
-
 # ── HARD PRECONDITIONS for flipping enable_hold_weeks ─────────────────────
 # Not a wish-list. The flip-on commit already requires the full ×2 + bpass
 # (§4.12.4); this is the checklist that review must show closed. Every item was
@@ -215,6 +180,43 @@ pending:
 # one (FOB-4's deploy is blocked_on_user; it does not block the flip).
 
 resolved:
+  # ── OI-530 Landing C: schedule sync by week row FLIPPED by deletion (plan docs/plans/oi530-landing-c-flip.md) ──
+  # The two client switches and the Edge Function env are deleted, not flipped: the week rows + plan row are the only
+  # schedule sync path, the user_progress.plan_json bundle push and restore are removed in the same batch (CLAUDE.md
+  # 4.6 step 4), and the loader reads week rows only. Record: docs/plan-reviews/oi530-plan-json-measure.md
+  # (review_rounds 4 on the Landing C plan, converged; bpass before the merge). The backfill of the week tables from
+  # the bundles is a reviewed operator SQL step before the merge (plan section 2, its own founder go). flip_commit is
+  # the Landing C code commit. Residue kept until Landing D (plan section 4): the EF's flag-less workout_plan key,
+  # SyncSkipDomain.plan / kPlanBundleRowKey, and the user_progress.plan_json column itself.
+  - flag: enable_sched_week_push
+    branch: oi530-plan-json-measure
+    build_commit: f9880f8d
+    build_date: 2026-11-28
+    flip_reviewed: true
+    flip_commit: a1b02a54
+    flip_review_record: docs/plan-reviews/oi530-plan-json-measure.md
+  - flag: enable_sched_week_restore
+    branch: oi530-plan-json-measure
+    build_commit: 7d13062d
+    build_date: 2026-11-28
+    flip_reviewed: true
+    flip_commit: a1b02a54
+    flip_review_record: docs/plan-reviews/oi530-plan-json-measure.md
+    note: >
+      Its precondition (no user_workout_plan row restores no schedule) is met by the backfill before the merge and
+      its key-set check (test/sql/oi530_week_rows_backfill_check.sql, every class 0).
+  - flag: PARTIAL_DAY_WEEK_ROWS
+    branch: oi530-plan-json-measure
+    build_commit: 298fff3e
+    build_date: 2026-11-28
+    flip_reviewed: true
+    flip_commit: a1b02a54
+    flip_review_record: docs/plan-reviews/oi530-plan-json-measure.md
+    note: >
+      Its precondition (ON only once the bundle push is removed) is the same merge. The loader change reaches the
+      9 pm / 8 pm pushes only with the workout-window-closing and streak-guardian deploys AFTER the APK check
+      (plan live order step 6, its own founder go); until then the deployed v18-era loader keeps the env-gated read.
+
   # ── enable_volume_titration + enable_plateau_escalation: FLIPPED (generator step 4, OI-53, founder d82, 2026-11-16) ──
   # Both keys retired for kill switches (disable_volume_titration, disable_plateau_escalation, default ON, dev-panel
   # toggles). The readiness gap the titration row warned about is closed in code (step 4 T4: _recovered() checks

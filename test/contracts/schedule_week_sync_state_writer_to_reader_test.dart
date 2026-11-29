@@ -36,9 +36,10 @@ void main() {
       ..writeFailers.clear()
       ..pagedTables.clear()
       ..pagedErrors.clear();
+    // The Landing B switches are gone (OI-530 Landing C); a stored value is inert, so both are stored false here.
     final cb = HiveService.instance.configBox;
-    await cb.delete('enable_sched_week_push');
-    await cb.put('enable_sched_week_restore', true);
+    await cb.put('enable_sched_week_push', false);
+    await cb.put('enable_sched_week_restore', false);
   });
   tearDown(h.tearDown);
 
@@ -92,7 +93,6 @@ void main() {
   });
 
   test('the push writes the manifest and keys index the restore reads; clearAll deletes all four keys', () async {
-    await HiveService.instance.configBox.put('enable_sched_week_push', true);
     await wb().put('current_plan', {'phase': 1});
     await wb().put('schedule_2026-11-17', _day('2026-11-17'));
     await SyncService.instance.pushWorkoutPlanForSyncDomain();

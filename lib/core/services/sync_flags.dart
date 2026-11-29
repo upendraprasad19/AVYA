@@ -161,8 +161,8 @@ class SyncFlags {
   /// Kill switch for spec sec 5.7 L2 (day-swapper-sync-load): "merge only
   /// what is new". Opt-OUT polarity, same shape as [restRowRefillGuardEnabled]
   /// / [swapArrangementMergeEnabled]. `true` disables BOTH L2 optimizations
-  /// TOGETHER (one flag): the whole-bundle-unchanged skip in
-  /// `SyncService._restoreWorkoutPlan`, and the per-row write-only-if-differs
+  /// TOGETHER (one flag): the unchanged-week skip in `_restoreScheduleWeeks`
+  /// (the whole-bundle skip before OI-530 Landing C), and the per-row write-only-if-differs
   /// check inside `PlanIntegrityReconciler.mergeScheduleBundleIntoHive`.
   /// Reverts both to Task 21's own verbatim behaviour: the merge always
   /// runs, and every processed row is unconditionally put.
@@ -173,34 +173,6 @@ class SyncFlags {
           true;
     } catch (_) {
       return true;
-    }
-  }
-
-  /// OI-530 Landing B (docs/plans/oi530-per-day-schedule-sync.md 5.3): push the
-  /// schedule as week rows (`user_schedule_weeks`) plus the plan row and manifest
-  /// (`user_workout_plan`), from inside `_syncWorkoutPlan` only, next to the
-  /// verbatim bundle write (dual write while dark). Opt-IN, default OFF:
-  /// `configBox['enable_sched_week_push'] = true`. OFF sends no new request and
-  /// writes no new Hive key.
-  static bool get schedWeekPushEnabled {
-    try {
-      return HiveService.instance.configBox.get('enable_sched_week_push') ==
-          true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// OI-530 Landing B (plan 5.4/5.5): restore and launch-pull the schedule from
-  /// week rows instead of `user_progress.plan_json`. Opt-IN, default OFF:
-  /// `configBox['enable_sched_week_restore'] = true`. Turned on only after the
-  /// Landing C backfill. OFF = today's bundle path verbatim.
-  static bool get schedWeekRestoreEnabled {
-    try {
-      return HiveService.instance.configBox.get('enable_sched_week_restore') ==
-          true;
-    } catch (_) {
-      return false;
     }
   }
 

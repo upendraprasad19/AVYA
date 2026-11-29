@@ -2,9 +2,10 @@
 //
 // OI-530 Landing B: schedule sync by week row (docs/plans/oi530-per-day-schedule-sync.md sections 5.1-5.5).
 //
-// Pure helpers shared by the push (`_syncWorkoutPlan`, switch enable_sched_week_push) and the restore / launch pull
-// (switch enable_sched_week_restore). The unit of transfer is one IST Mon-Sun week: `user_schedule_weeks.days` holds that
-// week's local `schedule_<date>` rows exactly as `user_progress.plan_json.schedules` carries them today, and
+// Pure helpers shared by the push (`_syncWorkoutPlan`) and the restore / launch pull (`_restoreScheduleWeeks`); since
+// Landing C (docs/plans/oi530-landing-c-flip.md) the only schedule sync path, with no switch. The unit of transfer is one
+// IST Mon-Sun week: `user_schedule_weeks.days` holds that week's local `schedule_<date>` rows exactly as the retired
+// `user_progress.plan_json.schedules` bundle carried them, and
 // `user_workout_plan.weeks` (the manifest) lists the weeks the pushing device holds. A swap never crosses a week
 // (DaySwapRules.pairRefusal), so a week row moves a swap atomically and the shared merge keeps seeing whole weeks.
 library;
@@ -83,6 +84,23 @@ class SchedWeekRows {
     } catch (_) {
       return null;
     }
+  }
+
+  /// The schedule the plan push sends (OI-530 Landing C, extracted verbatim from `_syncWorkoutPlan`'s loop so the
+  /// backfill parity test runs the same rule): every String key starting with `schedule_` whose value is not null; a
+  /// Map value is copied shallowly into a `Map<String, dynamic>`, any other value is kept as is. [entryOf] reads one
+  /// key's value (`workoutBox.get`).
+  static Map<String, dynamic> collectSchedules(Iterable<dynamic> keys, Object? Function(dynamic key) entryOf) {
+    final schedules = <String, dynamic>{};
+    for (final key in keys) {
+      if (key is String && key.startsWith(_prefix)) {
+        final val = entryOf(key);
+        if (val != null) {
+          schedules[key] = val is Map ? Map<String, dynamic>.from(val) : val;
+        }
+      }
+    }
+    return schedules;
   }
 
   /// Groups `schedule_*` rows by IST Monday. Keys whose date does not round-trip are left out and counted in

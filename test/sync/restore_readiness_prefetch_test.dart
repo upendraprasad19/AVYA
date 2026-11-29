@@ -200,7 +200,8 @@ void main() {
     test('the prefetch starts BEFORE the restore-user-snapshot call, reading '
         'through the shared readiness read and the configBox', () {
       final s = body.indexOf('RestoreReadinessPrefetch.start(');
-      final call = body.indexOf("callFunction('restore-user-snapshot')");
+      // OI-530 Landing C: the one call sends the week-rows body (the no-body call was the switch-off branch).
+      final call = body.indexOf("callFunction('restore-user-snapshot', body: kSingleCallRestoreBody)");
       expect(s, greaterThan(0));
       expect(call, greaterThan(s));
       final startCall = body.substring(s, call);

@@ -6,8 +6,8 @@ part of '../sync_service.dart';
 /// Cloud tables touched: workout_logs (sessions), workout_log_exercises
 /// (per-exercise summaries), workout_log_sets (per-set rows),
 /// workout_schedule_completions, scheduled_workouts, workout_templates
-/// (+ template_exercises), streaks, user_progress.plan_json
-/// (workout-plan blob).
+/// (+ template_exercises), streaks, user_schedule_weeks + user_workout_plan
+/// (the workout plan by week row; OI-530, user_progress.plan_json before Landing C).
 ///
 /// `syncWorkoutData()` is the SoT fan-out entry point pinned by
 /// `test/contracts/sync_fanout_contract_test.dart` (docs/architecture/sync.md) — it
@@ -1444,20 +1444,12 @@ extension SyncServiceWorkout on SyncService {
     await _restoreStreaks(userId);
   }
 
-  /// Pushes the current workout plan (plan JSON + schedule entries + dates)
-  /// to Supabase user_progress.plan_json so it can be restored on new device.
-  ///
-  /// Day-swapper + sync-load Task 20 (spec §5.9 plan row): wrapped in
-  /// SyncSkipIndex so an unchanged bundle stops re-uploading every pass. The
-  /// stored fingerprint under kPlanBundleRowKey ('bundle') in the SAME
-  /// user-scoped workoutBox IS `plan_bundle_cloud_fingerprint` (spec §5.7 L2,
-  /// read by Task 22's restore-merge skip via
-  /// `SyncSkipIndex.readIndex(HiveService.instance.workoutBox,
-  /// SyncSkipDomain.plan.indexKey)[kPlanBundleRowKey]`). `synced_at` is a
-  /// sent-at stamp (spec §5.9's fingerprint table) and is EXCLUDED from the
-  /// fingerprint input so a re-push driven only by the clock never happens;
-  /// it is still sent on the wire (not a past timestamp — §5.12 does not
-  /// apply to it).
+  /// Pushes the current workout plan (plan + window + every `schedule_<date>`
+  /// row) as week rows + the plan row, so it can be restored on another device
+  /// (OI-530: `user_schedule_weeks` / `user_workout_plan`; before Landing C, one
+  /// `user_progress.plan_json` bundle, which nothing writes any more). Called at
+  /// exactly today's plan-push moments; nothing is added to the
+  /// syncWorkoutData fan-out (OI-189, b9e4d1).
   Future<void> _syncWorkoutPlan(String userId) async {
     try {
       final workoutBox = _hive.workoutBox;
@@ -1467,63 +1459,13 @@ extension SyncServiceWorkout on SyncService {
 
       final planStart = MigratedKey.read<String>('plan_start_date');
       final planEnd = MigratedKey.read<String>('plan_end_date');
-
-      // Collect schedule entries (schedule_YYYY-MM-DD)
-      final schedules = <String, dynamic>{};
-      for (final key in workoutBox.keys) {
-        if (key is String && key.startsWith('schedule_')) {
-          final val = workoutBox.get(key);
-          if (val != null) {
-            schedules[key] = val is Map ? Map<String, dynamic>.from(val) : val;
-          }
-        }
-      }
-
+      final schedules = SchedWeekRows.collectSchedules(workoutBox.keys, workoutBox.get);
       final planCopy = plan is Map ? Map<String, dynamic>.from(plan) : plan;
-      final planBundle = {
-        'plan': planCopy,
-        'plan_start_date': planStart,
-        'plan_end_date': planEnd,
-        'schedules': schedules,
-        'synced_at': DateTime.now().toIso8601String(),
-      };
-
-      final index = SyncSkipIndex(
-        box: workoutBox,
-        domain: SyncSkipDomain.plan,
-        disabled: _hashSkipKillSwitchOn(SyncSkipDomain.plan),
-        ownerChangedNow: () => ownerChangedSince(userId),
-        reportFailure: (op, e, st) =>
-            unawaited(_reportSyncFailure(opType: op, error: e)),
-      );
-      await index.pushIfChanged(
-        kPlanBundleRowKey,
-        () => SyncFingerprint.of({
-          'plan': planCopy,
-          'plan_start_date': planStart,
-          'plan_end_date': planEnd,
-          'schedules': schedules,
-        }),
-        () async {
-          await _supabase.client.from('user_progress').upsert({
-            'user_id': userId,
-            'plan_json': planBundle,
-          }, onConflict: 'user_id');
-          return true;
-        },
-      );
-      await index.commit(liveKeys: {kPlanBundleRowKey});
-      // OI-530 Landing B (plan 5.3): the week rows and the plan row are sent
-      // from HERE only, i.e. at exactly today's plan-push moments; nothing is
-      // added to the syncWorkoutData fan-out (OI-189, b9e4d1). Dual write while
-      // dark: the bundle above is still written verbatim.
-      if (SyncFlags.schedWeekPushEnabled) {
-        await _pushScheduleWeeks(userId,
-            plan: planCopy,
-            planStart: planStart,
-            planEnd: planEnd,
-            schedules: schedules);
-      }
+      await _pushScheduleWeeks(userId,
+          plan: planCopy,
+          planStart: planStart,
+          planEnd: planEnd,
+          schedules: schedules);
     } catch (e, st) {
       debugPrint('[SyncService._syncWorkoutPlan] $e');
       // audit-2026-05-11 H-42 — telemetry pair.
@@ -1537,13 +1479,17 @@ extension SyncServiceWorkout on SyncService {
 
   /// OI-530 Landing B (docs/plans/oi530-per-day-schedule-sync.md 5.3): sends
   /// each CHANGED week of [schedules] as one `user_schedule_weeks` row (the
-  /// device's full local copy of that week replaces the cloud week, as the
-  /// bundle replaces the whole history today), then, only when every changed
-  /// week of this pass confirmed, the plan row with the manifest of weeks this
-  /// device holds. A week failure skips the plan row, so the manifest never
-  /// lists a week the cloud does not hold in its new form; the next pass
-  /// retries both. A week that lost all its local keys is not pushed: it
-  /// leaves the manifest, which is what removes it for readers.
+  /// device's full local copy of that week replaces the cloud week), then the
+  /// plan row (plan, window, manifest). Landing C plan 3.1 (build review P2-1):
+  /// the plan row goes on every pass, whatever the week results, so one week
+  /// that keeps failing cannot hold plan and window edits back; its manifest
+  /// lists a local week only when the cloud holds a row for it: confirmed in
+  /// this pass, or in the stored manifest (the cloud listed it). With NO stored
+  /// manifest (first launch of this build, after clearAll or sign-out) the
+  /// device cannot tell which weeks the cloud lists, so it keeps the old rule:
+  /// the plan row only when every changed week confirmed. A week that lost all
+  /// its local keys is not pushed: it leaves the manifest, which is what
+  /// removes it for readers.
   Future<void> _pushScheduleWeeks(
     String userId, {
     required Object? plan,
@@ -1593,9 +1539,12 @@ extension SyncServiceWorkout on SyncService {
     await weekIndex.commit(liveKeys: weeks.toSet());
     if (weekIndex.aborted || ownerChangedSince(userId)) return;
 
-    final manifest = SchedWeekRows.manifestOf(weeks);
+    final storedManifest = SchedWeekRows.readManifest(workoutBox);
+    final cloudListed = storedManifest?.toSet() ?? const <String>{};
+    final manifest = SchedWeekRows.manifestOf(
+        weeks.where((w) => confirmedKeys.containsKey(w) || cloudListed.contains(w)));
     var manifestConfirmed = false;
-    if (allConfirmed) {
+    if (storedManifest != null || allConfirmed) {
       final body = <String, dynamic>{
         'plan': plan,
         'plan_start_date': planStart,
@@ -1635,10 +1584,9 @@ extension SyncServiceWorkout on SyncService {
 
   /// Seeds `current_plan` when missing (never clobbering a local one) and
   /// re-anchors plan_start / plan_end from a cloud copy (PlanWindowReanchor:
-  /// monotonic, phase-gated). Shared verbatim by the bundle restore
-  /// ([_restoreWorkoutPlan]) and the week-row restore (OI-530 Landing B,
-  /// plan 5.4: "today's current_plan seed / PlanWindowReanchor code runs on
-  /// it").
+  /// monotonic, phase-gated). Called by the week-row restore (OI-530 plan 5.4:
+  /// "today's current_plan seed / PlanWindowReanchor code runs on it"); the
+  /// bundle restore that shared it was deleted in Landing C.
   ///
   /// Returns false when a phase advance pinned the local window at any check
   /// (the cloud window was not considered); the week-row launch pull then keeps
@@ -1688,155 +1636,6 @@ extension SyncServiceWorkout on SyncService {
       settled = false;
     }
     return settled;
-  }
-
-  /// Restores the workout plan from Supabase `plan_json` on a new device.
-  ///
-  /// Restore-skip bug (closes-diagnose: 2026-06-06-restore-plan-json-skip):
-  /// this used to early-return when a local `current_plan` already existed. But
-  /// on a reinstall a plan can be locally (re)generated before/around restore,
-  /// so the exercise-rich `plan_json.schedules` snapshot (and the correct
-  /// `plan_start_date`) was NEVER applied — every not-yet-completed day then
-  /// rendered "REST DAY / No exercises scheduled" (the cloud `scheduled_workouts`
-  /// table has no exercises/name column to rehydrate from) and the week number
-  /// was computed off a stale plan_start. We now ALWAYS apply the snapshot's
-  /// plan_start_date / plan_end_date / schedules (completed-day-preserving
-  /// merge); only the `current_plan` object is left untouched when a local one
-  /// already exists.
-  /// [preFetched] (C3 single-call): injected `workout_plan` limit-1 array (the
-  /// `user_progress` row carrying `plan_json`); legacy callers omit it → network
-  /// read. Plan §4.
-  Future<void> _restoreWorkoutPlan(String userId,
-      {Object? preFetched = _kNoInject,
-      Set<String>? preFetchedDeletedTemplateIds}) async {
-    try {
-      // OI-530 Landing B (plan 5.4): a FULL restore from week rows with
-      // enable_sched_week_restore; no fallback to the bundle when ON.
-      if (SyncFlags.schedWeekRestoreEnabled) {
-        await _restoreScheduleWeeks(userId,
-            full: true,
-            preFetchedDeletedTemplateIds: preFetchedDeletedTemplateIds);
-        return;
-      }
-      final rows = identical(preFetched, _kNoInject)
-          ? await _supabase.client
-              .from('user_progress')
-              .select('plan_json')
-              .eq('user_id', userId)
-              .limit(1)
-          : (preFetched as List? ?? const []);
-
-      if (rows.isEmpty) return;
-      final planJson = (rows.first as Map)['plan_json'];
-      if (planJson == null) return;
-
-      final bundle = Map<String, dynamic>.from(planJson as Map);
-      final plan = bundle['plan'];
-      final planStart = bundle['plan_start_date'];
-      final planEnd = bundle['plan_end_date'];
-      final schedules = bundle['schedules'];
-
-      await _applyCloudPlanAndWindow(plan, planStart, planEnd);
-      // Day-swapper + sync-load Task 22 (spec sec 5.7 L2): skip the WHOLE
-      // merge when this device already knows the cloud holds exactly this
-      // bundle -- either because THIS device just confirmed a push of it
-      // (Task 20's _syncWorkoutPlan), or because a prior restore/reconcile
-      // already merged it. The stored value lives at the SAME Hive slot
-      // Task 20's confirmed push writes: SyncSkipIndex.readIndex(workoutBox,
-      // SyncSkipDomain.plan.indexKey)[kPlanBundleRowKey]. Fingerprinted over
-      // the SAME 4-key shape the push side uses ({plan, plan_start_date,
-      // plan_end_date, schedules} -- synced_at excluded, spec sec 5.9's
-      // fingerprint table) so a round-tripped, unchanged bundle always
-      // matches regardless of which device produced it last. Scoped to ONLY
-      // the schedule-merge call -- the plan-seed ('current_plan') and
-      // plan-window-reanchor writes just above are cheap (at most 3 keys)
-      // and independent of whether the SCHEDULE bundle changed, so they are
-      // deliberately left to run every pass.
-      final planFingerprintInput = Map<String, dynamic>.from(bundle)
-        ..remove('synced_at');
-      final downloadedPlanFingerprint = SyncFingerprint.of(planFingerprintInput);
-      final storedPlanFingerprint = SyncSkipIndex.readIndex(
-          _hive.workoutBox, SyncSkipDomain.plan.indexKey)[kPlanBundleRowKey];
-      // A matching fingerprint says the CLOUD bundle is unchanged, not that
-      // the LOCAL rows still hold it. Before Task 22 every launch re-merged,
-      // which incidentally put back a schedule_<date> row deleted locally;
-      // reconcile()'s needsHeal cannot, because getWeek() omits absent keys.
-      // So the skip also requires every bundled key to still exist locally
-      // (in-memory containsKey, no I/O); one absent key runs the full merge.
-      // Merge review F3 (OI-252 ghost days): a ghost day is filtered out of
-      // every merge below and so is never written, which would leave it
-      // "absent" forever and defeat this skip on every launch for any
-      // account that has one. A ghost day's template key is gone from this
-      // phone's Hive (the delete removed it, and a deleted template is never
-      // restored), so an absent row whose `tmpl_<uuid>` key is also absent
-      // locally counts as accounted for. Local-only, no deleted-template
-      // query. Residual: a real row deleted locally whose template is ALSO
-      // missing locally is not put back until the bundle changes.
-      bool bundledRowAccountedFor(Object? key, Object? value) {
-        if (_hive.workoutBox.containsKey(key)) return true;
-        if (value is! Map) return false;
-        final tmplKey = value['template_id'];
-        return tmplKey is String &&
-            cloudIdFromKey(tmplKey) != null &&
-            !_hive.workoutBox.containsKey(tmplKey);
-      }
-
-      final allBundledRowsPresent = schedules is Map &&
-          schedules.entries
-              .every((e) => bundledRowAccountedFor(e.key, e.value));
-      final skipPlanMerge = SyncFlags.planMergeSkipWhenKnownEnabled &&
-          storedPlanFingerprint != null &&
-          storedPlanFingerprint == downloadedPlanFingerprint &&
-          allBundledRowsPresent;
-      if (schedules is Map && !skipPlanMerge) {
-        // OI-252 (merged from main) — the `plan_json` snapshot is a frozen
-        // bundle of whatever `schedule_*` rows looked like at push time, so a
-        // day scheduled against a template that has since been deleted is a
-        // GHOST day: applying it would resurrect exactly the reference the
-        // delete was meant to remove, via a separate restore path from
-        // `_restoreScheduledWorkouts`. Filtered out BEFORE the L1/L3 bundle
-        // merge. The deleted-template set is resolved once, lazily (unless
-        // injected for a test), and only if an entry carries a template_id,
-        // so a bundle with no template days costs no extra query. Shared
-        // predicate with `PlanIntegrityReconciler`'s own ghost-day filter —
-        // `isGhostScheduleEntry` — so the two paths cannot drift.
-        Set<String>? deletedTemplateIdsCache = preFetchedDeletedTemplateIds;
-        Future<Set<String>> deletedTemplateIds() async =>
-            deletedTemplateIdsCache ??= await _deletedTemplateCloudIds(userId);
-        final live = <String, dynamic>{};
-        for (final entry in schedules.entries) {
-          final incoming = entry.value;
-          if (incoming is Map &&
-              incoming['template_id'] != null &&
-              isGhostScheduleEntry(Map<String, dynamic>.from(incoming),
-                  await deletedTemplateIds())) {
-            continue;
-          }
-          live[entry.key.toString()] = incoming;
-        }
-        final result =
-            await PlanIntegrityReconciler.mergeScheduleBundleIntoHive(live);
-        if (result.discardedLocalArrangement) {
-          unawaited(ErrorTelemetry.logEvent('swap_merge_conflict',
-              message: 'source=restoreWorkoutPlan'));
-        }
-        // "It is set ... after a successful merge of a downloaded bundle"
-        // (spec sec 5.7 L2) -- only reached when mergeScheduleBundleIntoHive
-        // returns without throwing; a throw propagates to this method's own
-        // try/catch below, so this line is unreached on failure and no
-        // fingerprint is recorded for a merge that did not actually finish.
-        await SyncSkipIndex.recordConfirmed(_hive.workoutBox,
-            SyncSkipDomain.plan, kPlanBundleRowKey, downloadedPlanFingerprint);
-      }
-    } catch (e, st) {
-      debugPrint('[SyncService._restoreWorkoutPlan] $e');
-      // audit-2026-05-11 H-42 — telemetry pair.
-      unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'sync_service_if_17', skipServerPost: true));
-      try {
-        await _reportSyncFailure(opType: 'restore_workout_plan', error: e);
-      } catch (_) {}
-    }
   }
 
   /// OI-252 (stable ID rework) — drains `PendingTemplateDeletes` by
@@ -2132,7 +1931,7 @@ extension SyncServiceWorkout on SyncService {
   /// Pass [preFetchedTemplateRows] when the caller already fetched the
   /// FULL `workout_templates` set (live + deleted, e.g. `_restoreWorkoutTemplates`
   /// itself, or the C3 single-call bundle's `workout_templates` key) — no
-  /// extra query. Every other caller (`_restoreWorkoutPlan`,
+  /// extra query. Every other caller (the week-row plan restore,
   /// `_restoreScheduledWorkouts`, and both `*ForSyncDomain` entry points,
   /// none of which receive templates rows) runs one light indexed query.
   Future<Set<String>> _deletedTemplateCloudIds(
@@ -2192,7 +1991,7 @@ extension SyncServiceWorkout on SyncService {
   /// Public forwarder for [_deletedTemplateCloudIdsOrNull] — the
   /// [PlanIntegrityReconciler] (boot, foreground restore and background heal)
   /// lives in a separate file/library (it is not `part of` this one) and needs
-  /// the same deleted-templates set for its own `plan_json.schedules` ghost-day
+  /// the same deleted-templates set for its own week-row schedule ghost-day
   /// filter, so it cannot reach the private method directly. Returns `null`
   /// when the lookup could not answer (b4e7a1 B-pass): the reconciler then
   /// skips every template-bearing entry instead of treating "unknown" as "none
@@ -3153,7 +2952,7 @@ extension SyncServiceWorkout on SyncService {
   Future<void> restoreWorkoutPlanForSyncDomain() async {
     final userId = await _ensureSessionOpen();
     if (userId == null) return;
-    await _restoreWorkoutPlan(userId);
+    await _restoreScheduleWeeksReported(userId, full: true);
   }
 
   Future<void> pushWorkoutTemplatesForSyncDomain() async {
@@ -3197,23 +2996,6 @@ extension SyncServiceWorkout on SyncService {
           // OI-532: a test's injected rows are "fetched" now unless it says
           // otherwise (T9 passes the mark it took before its swap).
           fetchMark: fetchMark ?? SchedUnpushedSwaps.fetchMark());
-
-  /// Test seam: runs `_restoreWorkoutPlan` with INJECTED
-  /// `user_progress` rows AND (optionally) a pre-resolved deleted-template-id
-  /// set, so the L1/L2/L3 restore-merge (spec sec 5.7, day-swapper) and the
-  /// OI-252 ghost-day filter are behaviorally testable without a live
-  /// Supabase call for either query the real path would otherwise make.
-  @visibleForTesting
-  Future<void> restoreWorkoutPlanForTest(
-    String userId, {
-    Object? preFetched,
-    Set<String>? preFetchedDeletedTemplateIds,
-  }) =>
-      _restoreWorkoutPlan(
-        userId,
-        preFetched: preFetched,
-        preFetchedDeletedTemplateIds: preFetchedDeletedTemplateIds,
-      );
 
   /// OI-252 B-pass finding 2 — test seam: runs `_restoreWorkoutTemplates`
   /// with INJECTED cloud rows (no Supabase query for the row read itself),

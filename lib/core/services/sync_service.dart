@@ -1721,18 +1721,6 @@ class SyncService {
     await LegacyGoalHealer.run(userId, liveUid: () => _liveUserId);
   }
 
-  /// day-swapper + sync-load Task 20 kill switch: `true` reverts
-  /// [restoreLightweightAlways] to today's verbatim two-fetch path (each of
-  /// _restoreUserProgress / _restoreWorkoutPlan does its own network
-  /// `user_progress` read) — CLAUDE.md §4.6, old path reachable. OI-530
-  /// Landing A (docs/plans/oi530-landing-a-one-plan-read.md): the same switch,
-  /// with the same meaning, also reverts the two legacy full-restore paths
-  /// ([restoreFromCloud], [restoreFromCloudForUser] step A); each reads it once
-  /// per call.
-  @visibleForTesting
-  static const String kDisableRestoreSinglePlanFetchKey =
-      'disable_restore_single_plan_fetch';
-
   /// day-swapper + sync-load Task 20 (spec §5.10 rule 3): the last cloud
   /// `user_progress.sync_epoch` value this device has acted on. Lives in the
   /// per-user workoutBox, beside the skip indexes it clears: the epoch is a
@@ -1742,14 +1730,6 @@ class SyncService {
   @visibleForTesting
   static const String kSyncEpochSeenKey = 'sync_epoch_seen';
 
-  bool get _restoreSinglePlanFetchDisabled {
-    try {
-      return _hive.configBox.get(kDisableRestoreSinglePlanFetchKey) == true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   /// F6 · Lightweight restore that fires on every sign-in regardless of
   /// whether Hive has workout history. Pulls the small, frequently-drifting
   /// datasets: profile, progress, subscription-adjacent state, customs,
@@ -1757,41 +1737,11 @@ class SyncService {
   /// empty-Hive so we don't re-download GBs every launch.
   ///
   /// Day-swapper + sync-load Task 20 (spec §5.11 / OI-237): runs ONE
-  /// `user_progress` select and hands the same row to BOTH
-  /// _restoreUserProgress and _restoreWorkoutPlan via their existing
-  /// `preFetched` injection params (the same pattern the C3 single-call
-  /// restore already uses at `_attemptSingleCallRestore`) — this used to be
-  /// two separate network reads of the same row on every returning-user
-  /// launch.
+  /// `user_progress` select, shared by _restoreUserProgress and the
+  /// sync_epoch lever. The plan comes from the week rows (OI-530 Landing C:
+  /// the incremental pull), not from that row.
   Future<void> restoreLightweightAlways(String userId) async {
     try {
-      if (_restoreSinglePlanFetchDisabled) {
-        await Future.wait(
-          [
-            _safeRestoreOp('user_profile', _restoreUserProfile(userId)),
-            _safeRestoreOp('user_progress', _restoreUserProgress(userId)),
-            _safeRestoreOp('custom_exercises', _restoreCustomExercises(userId)),
-            _safeRestoreOp('custom_foods', _restoreCustomFoods(userId)),
-            _safeRestoreOp('workout_templates', _restoreWorkoutTemplates(userId)),
-            _safeRestoreOp('user_preferences', _restoreUserPreferences(userId)),
-            // F38 (2026-06-07): re-anchor the workout plan on every
-            // returning-user launch. A plan_start_date that advanced on
-            // another device was never re-applied on a normal (non-empty-
-            // Hive) launch, leaving this device's week number / day labels
-            // stale. _restoreWorkoutPlan is idempotent — it applies the
-            // cloud plan_json via the completed-day-preserving
-            // PlanIntegrityReconciler merge (diagnose a7d3f1).
-            _safeRestoreOp('workout_plan', _launchPlanRestore(userId)),
-          ],
-          eagerError: false,
-        );
-        // The sync_epoch lever is independent of this switch (plan-review
-        // round 1, slice D2 F1): one narrow select, on this path only.
-        await _applySyncEpochFromRestoreRow(
-            await _fetchSyncEpochRowForRestore(userId));
-        return;
-      }
-
       final progressRows = await _fetchUserProgressRowForRestore(userId);
       await Future.wait(
         [
@@ -1802,10 +1752,12 @@ class SyncService {
           _safeRestoreOp('custom_foods', _restoreCustomFoods(userId)),
           _safeRestoreOp('workout_templates', _restoreWorkoutTemplates(userId)),
           _safeRestoreOp('user_preferences', _restoreUserPreferences(userId)),
-          // F38 (2026-06-07) — see rationale above; unchanged.
-          // OI-530 Landing B: the week-row pull with enable_sched_week_restore.
-          _safeRestoreOp('workout_plan',
-              _launchPlanRestore(userId, preFetched: progressRows)),
+          // F38 (2026-06-07): re-anchor the workout plan on every
+          // returning-user launch (a plan_start_date that advanced on another
+          // device was never re-applied on a normal launch; diagnose a7d3f1).
+          // OI-530 Landing C: the incremental week-row pull; the plan no
+          // longer reads the user_progress row.
+          _safeRestoreOp('workout_plan', _launchPlanRestore(userId)),
         ],
         eagerError: false,
       );
@@ -1824,47 +1776,8 @@ class SyncService {
     }
   }
 
-  /// OI-530 Landing A (docs/plans/oi530-landing-a-one-plan-read.md): the
-  /// `workout_plan` and `user_progress` restore ops of the two LEGACY full
-  /// restores ([restoreFromCloud], [restoreFromCloudForUser] step A), as thunks
-  /// the caller hands to [_safeRestoreOp] at the same points as before. They
-  /// share ONE `user_progress` read (the row carries the whole `plan_json`
-  /// bundle, often 0.3-1 MB), started by whichever thunk runs first. Unlike
-  /// [_fetchUserProgressRowForRestore] the read is STRICT: a failure fails BOTH
-  /// ops through [_safeRestoreOp] (`restore_workout_plan` +
-  /// `restore_user_progress`, both streak-critical), so the restore-settled
-  /// marker stays closed exactly as when each op's own read failed. With
-  /// [kDisableRestoreSinglePlanFetchKey] (read once per call) each thunk runs
-  /// today's own-read op verbatim.
-  ({Future<void> Function() plan, Future<void> Function() progress})
-      _legacyPlanAndProgressRestores(String userId) {
-    if (_restoreSinglePlanFetchDisabled) {
-      return (
-        plan: () => _restoreWorkoutPlan(userId),
-        progress: () => _restoreUserProgress(userId),
-      );
-    }
-    // A PostgREST builder sends a NEW request every time it is awaited or
-    // `.then`-ed, so the builder itself must never be cached: the async
-    // closure turns it into one real Future, awaited by both thunks.
-    Future<List>? shared;
-    Future<List> rows() => shared ??= () async {
-          return await _supabase.client
-              .from('user_progress')
-              .select()
-              .eq('user_id', userId)
-              .limit(1);
-        }();
-    return (
-      plan: () =>
-          rows().then((r) => _restoreWorkoutPlan(userId, preFetched: r)),
-      progress: () =>
-          rows().then((r) => _restoreUserProgress(userId, preFetched: r)),
-    );
-  }
-
   /// The ONE `user_progress` select [restoreLightweightAlways] shares
-  /// between _restoreUserProgress and _restoreWorkoutPlan. A fetch failure
+  /// between _restoreUserProgress and the sync_epoch lever. A fetch failure
   /// degrades to an empty list — exactly the shape both consumers already
   /// treat as "no row yet" via their own `if (rows.isEmpty) return;` guard —
   /// so a transient failure simply no-ops this pass and retries on the next
@@ -1884,40 +1797,6 @@ class SyncService {
         await _reportSyncFailure(
             opType: 'restore_user_progress_fetch', error: e);
       } catch (_) {}
-      return const [];
-    }
-  }
-
-  /// Kill-switch path only: the old two-fetch restore reads user_progress
-  /// inside each step, so the epoch needs its own extra read. That is one
-  /// extra request per launch, paid only while the switch is on (the
-  /// default single-fetch path adds nothing). A failure degrades to `[]`
-  /// (no epoch action this launch), like the shared fetch.
-  ///
-  /// Deliberately a BARE `.select()`, not `.select('sync_epoch')`: the
-  /// `sync_epoch` column ships in migration 149 (Task 7/U1), which had not
-  /// landed at the time this task executed (`check_schema_column_refs.dart`
-  /// FAILs a literal reference to a column absent from
-  /// `backups/live_schema_columns.json`, and this repo's own convention is
-  /// to regenerate that snapshot in the SAME commit as the migration —
-  /// something this task cannot do without applying a live migration,
-  /// forbidden by its own brief). A bare select is exempt from that gate by
-  /// design (any column set is valid) and is forward-compatible: before
-  /// migration 149, `row['sync_epoch']` below reads null exactly like today;
-  /// after it, the same row simply carries a real value. The batch's
-  /// live-apply task (Task 34) narrows this to `.select('sync_epoch')` in the
-  /// same commit that applies 148 and regenerates the snapshot (a
-  /// network-cost saving, not a correctness fix).
-  Future<List> _fetchSyncEpochRowForRestore(String userId) async {
-    try {
-      return await _supabase.client
-          .from('user_progress')
-          .select()
-          .eq('user_id', userId)
-          .limit(1);
-    } catch (e, st) {
-      unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'sync_service_restore_sync_epoch_fetch'));
       return const [];
     }
   }
@@ -1986,13 +1865,14 @@ class SyncService {
       // and storage per user is negligible (~1-2MB/year).
       const since = '2020-01-01T00:00:00Z';
 
-      // APK Test #12.9 — _restoreWorkoutPlan must complete BEFORE
+      // APK Test #12.9 — the plan restore must complete BEFORE
       // _restoreScheduledWorkouts so cloud-authoritative status='completed'
       // is the LAST writer to schedule_<date> keys. See
       // restoreFromCloudForUser for the full rationale.
-      // OI-530 Landing A: workout_plan and user_progress share one read.
-      final planAndProgress = _legacyPlanAndProgressRestores(userId);
-      await _safeRestoreOp('workout_plan', planAndProgress.plan());
+      // OI-530 Landing C: the plan comes from the week rows (a full restore);
+      // user_progress reads its own row (the plan no longer shares it).
+      await _safeRestoreOp('workout_plan',
+          _restoreScheduleWeeksReported(userId, full: true));
 
       await Future.wait(
         [
@@ -2007,7 +1887,7 @@ class SyncService {
               ceiling: _nutritionRestoreCeiling),
           _safeRestoreOp('measurements', _restoreMeasurements(userId, since)),
           _safeRestoreOp('user_profile', _restoreUserProfile(userId)),
-          _safeRestoreOp('user_progress', planAndProgress.progress()),
+          _safeRestoreOp('user_progress', _restoreUserProgress(userId)),
           _safeRestoreOp('water_logs', _restoreWaterLogs(userId, since)),
           _safeRestoreOp('sleep_logs', _restoreSleepLogs(userId, since)),
           _safeRestoreOp('readiness_daily', _restoreReadiness(userId, since)), // ⑥ 6-C
@@ -2289,26 +2169,27 @@ class SyncService {
       if (restoreAbortedFor(userId)) return RestoreResult.cancelled();
       restoreProgressLabel.value = 'Loading profile & plan';
       final swA = Stopwatch()..start();
-      // OI-530 Landing A: workout_plan and user_progress share one read.
-      final planAndProgress = _legacyPlanAndProgressRestores(userId);
+      // OI-530 Landing C: the plan comes from the week rows (a full restore);
+      // user_progress reads its own row (the plan no longer shares it).
       await Future.wait(
         [
           _safeRestoreOp('user_profile', _restoreUserProfile(userId)),
-          _safeRestoreOp('user_progress', planAndProgress.progress()),
+          _safeRestoreOp('user_progress', _restoreUserProgress(userId)),
           _safeRestoreOp('custom_exercises', _restoreCustomExercises(userId)),
           _safeRestoreOp('custom_foods', _restoreCustomFoods(userId)),
           _safeRestoreOp('workout_templates', _restoreWorkoutTemplates(userId)),
           _safeRestoreOp('user_preferences', _restoreUserPreferences(userId)),
-          // APK Test #12.9 — moved from step B. _restoreWorkoutPlan
-          // writes `schedule_*` keys from a frozen `plan_json.schedules`
-          // snapshot (status='planned' for all days). _restoreScheduledWorkouts
+          // APK Test #12.9 — moved from step B. The plan restore writes
+          // `schedule_*` keys from the week rows (planned snapshots; before
+          // OI-530 Landing C, a frozen `plan_json.schedules` bundle). _restoreScheduledWorkouts
           // (step B) overlays cloud-authoritative status='completed' from
           // the live `scheduled_workouts` table. Pre-12.9 both ran in
-          // parallel via Future.wait; if `_restoreWorkoutPlan` won the
+          // parallel via Future.wait; if the plan restore won the
           // race it clobbered the completed status with stale 'planned'.
           // Sequential ordering (A before B) guarantees the live table
           // is the LAST writer and therefore wins.
-          _safeRestoreOp('workout_plan', planAndProgress.plan()),
+          _safeRestoreOp(
+              'workout_plan', _restoreScheduleWeeksReported(userId, full: true)),
         ],
         eagerError: false,
       );
@@ -2460,25 +2341,18 @@ class SyncService {
       // bundle is in flight (or while steps A/B run) still guards its date.
       final schedFetchMark = SchedUnpushedSwaps.fetchMark();
 
-      // OI-530 Landing B (plan 5.6): with enable_sched_week_restore the
-      // request asks for the week rows (`week_rows: true`) and the plan is
-      // restored from them; read ONCE here, so the request, the validation
-      // and the apply step below all agree even if the switch moves mid-call.
-      // OFF = no body, exactly as before.
-      final weekRows = SyncFlags.schedWeekRestoreEnabled;
-
       // ── Fetch (one round-trip; e8a1c3 auth via callFunction/fresh token) ──
-      final FunctionResponse resp = weekRows
-          ? await _supabase.callFunction('restore-user-snapshot',
-              body: const {'week_rows': true})
-          : await _supabase.callFunction('restore-user-snapshot');
+      // OI-530 (plan 5.6, Landing C): the request always asks for the week
+      // rows; the plan is restored from them.
+      final FunctionResponse resp = await _supabase
+          .callFunction('restore-user-snapshot', body: kSingleCallRestoreBody);
 
       // ── FAIL-CLOSED validation (H-1/H-2) — extracted to the pure
       // `validatedSnapshotTables` helper so the partial-200 / missing-key /
       // bad-schema fault contract is BEHAVIORALLY pinned
       // (test/sync/restore_single_call_bundle_validation_test.dart). ─────────
       final Map? tables =
-          validatedSnapshotTables(resp.status, resp.data, weekRows: weekRows);
+          validatedSnapshotTables(resp.status, resp.data);
       if (tables == null) {
         debugPrint('[SyncService._attemptSingleCallRestore] '
             'bundle validation failed (status=${resp.status}) → legacy fallback');
@@ -2524,12 +2398,10 @@ class SyncService {
           _restoreUserPreferences(userId, preFetched: row('user_preferences')));
       await _safeRestoreOp(
           'workout_plan',
-          weekRows
-              ? _restoreScheduleWeeksReported(userId,
-                  full: true,
-                  preFetchedPlanRows: row('user_workout_plan') as List?,
-                  preFetchedWeekRows: row('user_schedule_weeks') as List?)
-              : _restoreWorkoutPlan(userId, preFetched: row('workout_plan')));
+          _restoreScheduleWeeksReported(userId,
+              full: true,
+              preFetchedPlanRows: row('user_workout_plan') as List?,
+              preFetchedWeekRows: row('user_schedule_weeks') as List?));
       swA.stop();
       unawaited(ErrorTelemetry.logEvent('restore_step_done',
           message: 'step=A ms=${swA.elapsedMilliseconds} path=singlecall'));
@@ -2686,12 +2558,11 @@ class SyncService {
   /// a behavioral test rather than a source-grep (feedback_source_grep_false_confidence).
   @visibleForTesting
   ///
-  /// [weekRows] (OI-530 Landing B): the request asked for the week rows, so
-  /// the two week-row keys must ALSO be present AND be lists (an Edge Function
-  /// that predates the flag omits them: the legacy restore runs, which reads
-  /// the week rows itself).
-  static Map? validatedSnapshotTables(int status, Object? data,
-      {bool weekRows = false}) {
+  /// OI-530: the request always asks for the week rows ([kSingleCallRestoreBody]),
+  /// so the two week-row keys must ALSO be present AND be lists (an Edge
+  /// Function that predates the flag omits them: the legacy restore runs,
+  /// which reads the week rows itself).
+  static Map? validatedSnapshotTables(int status, Object? data) {
     if (status != 200) return null;
     if (data is! Map) return null;
     if (data['schema_version'] != 1) return null;
@@ -2700,16 +2571,19 @@ class SyncService {
     for (final key in _kSingleCallBundleKeys) {
       if (!tables.containsKey(key)) return null; // ABSENT key = partial = fault
     }
-    if (weekRows) {
-      for (final key in singleCallWeekRowKeys) {
-        if (tables[key] is! List) return null;
-      }
+    for (final key in singleCallWeekRowKeys) {
+      if (tables[key] is! List) return null;
     }
     return tables;
   }
 
+  /// The single-call request body (OI-530): asks `restore-user-snapshot` for
+  /// the week rows.
+  @visibleForTesting
+  static const Map<String, Object> kSingleCallRestoreBody = {'week_rows': true};
+
   /// The bundle keys `restore-user-snapshot` adds for `week_rows: true`
-  /// (restore_reads.ts WEEK_ROW_READS), required only when the request sent it.
+  /// (restore_reads.ts WEEK_ROW_READS), required on every response.
   static const List<String> singleCallWeekRowKeys = <String>[
     'user_schedule_weeks',
     'user_workout_plan',

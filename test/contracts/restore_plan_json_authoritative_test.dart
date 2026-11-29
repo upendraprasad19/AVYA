@@ -196,6 +196,9 @@ void main() {
             .readAsStringSync());
     final restoreSrc = _strip(
         File('lib/core/services/sync/sync_workout.dart').readAsStringSync());
+    // OI-530 Landing C: the plan restore is the week-row restore.
+    final schedWeeksSrc = _strip(
+        File('lib/core/services/sync/sync_sched_weeks.dart').readAsStringSync());
     final bootSrc = _strip(
         readRestoringScreenSource());
 
@@ -207,9 +210,9 @@ void main() {
     });
 
     test(
-        '_restoreWorkoutPlan no longer skips on existing current_plan + uses '
-        'the shared merge', () {
-      final slice = _methodSlice(restoreSrc, '_restoreWorkoutPlan');
+        'the plan restore (_restoreScheduleWeeks since OI-530 Landing C) never '
+        'skips on an existing current_plan + uses the shared merge', () {
+      final slice = _methodSlice(schedWeeksSrc, '_restoreScheduleWeeks');
       expect(slice, isNotNull);
       // The pre-fix blanket early-return is gone: there must be NO bare
       // `return;` guarded only by a current_plan presence check at the top.
@@ -228,9 +231,9 @@ void main() {
       expect(slice.contains('PlanIntegrityReconciler.mergeScheduleBundleIntoHive'),
           isTrue,
           reason: 'restore must apply plan_json via the shared L1+L3 bundle helper');
-      // OI-530 Landing B moved the seed + re-anchor into one helper shared by
-      // the bundle and the week-row restore: the chain is _restoreWorkoutPlan
-      // -> _applyCloudPlanAndWindow -> MigratedKey.write('plan_start_date'.
+      // OI-530 Landing B moved the seed + re-anchor into one helper; since
+      // Landing C the chain is _restoreScheduleWeeks -> _applyCloudPlanAndWindow
+      // -> MigratedKey.write('plan_start_date'.
       expect(slice.contains('_applyCloudPlanAndWindow('), isTrue,
           reason: 'restore must run the shared seed + re-anchor helper');
       final helper = _methodSlice(restoreSrc, '_applyCloudPlanAndWindow');

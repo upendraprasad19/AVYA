@@ -1,8 +1,9 @@
 // lib/core/services/plan_window_reanchor.dart
 //
 // Free-tier "Hold the Line" durability #1 — the monotonic, phase-gated
-// plan-window re-anchor shared by BOTH restore writers (`_restoreWorkoutPlan`
-// in sync/sync_workout.dart and `PlanIntegrityReconciler.reconcile`).
+// plan-window re-anchor shared by BOTH restore writers (`_applyCloudPlanAndWindow`
+// in sync/sync_workout.dart, the week-row restore's plan row since OI-530
+// Landing C, and `PlanIntegrityReconciler.reconcile`).
 //
 // The bug it fixes: a free-tier hold extends `plan_end` LOCALLY (holdWeek), but
 // a stale cloud `plan_json` snapshot (pushed before the hold) would, on

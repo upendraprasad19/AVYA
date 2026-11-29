@@ -639,7 +639,7 @@ void debugEmitEnsureEvent(String uid, String site, String outcome) =>
 /// when the restored state is complete enough to advance from, else a reason.
 ///
 /// Why it exists: restore ops return quietly on an EMPTY answer
-/// (`_restoreUserProgress`, `_restoreWorkoutPlan`, `_restoreUserProfile`), so a
+/// (`_restoreUserProgress`, `_restoreScheduleWeeks`, `_restoreUserProfile`), so a
 /// settled marker can coexist with nothing restored; and `refillIfNewWeek` can
 /// MINT a default progress map `{current_phase: 1, …}` before this runs
 /// (`updateProgress`). An advance from that state would build "Phase 2" for a

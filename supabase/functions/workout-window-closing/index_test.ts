@@ -76,7 +76,7 @@ Deno.test("excludeDeletedTemplateRows: an unrelated deleted id does not affect a
 import { assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { sendPushNotification } from "../_shared/send_notification.ts";
-import { istDateStr } from "../_shared/ist_date.ts";
+import { istDateStr, istMondayDateStr } from "../_shared/ist_date.ts";
 import { workoutLogIdForDate } from "../_shared/uuid_v5.ts";
 import { loadPartialDays } from "../_shared/partial_day_loader.ts";
 import type { PartialDayInfo } from "../_shared/partial_day_count.ts";
@@ -349,6 +349,8 @@ const tables = () => ({
   user_daily_snapshots: [] as any[],
   coach_memory: [] as any[],
   user_progress: [] as any[],
+  user_schedule_weeks: [] as any[],
+  user_workout_plan: [] as any[],
   workout_log_exercises: [] as any[],
 });
 
@@ -425,13 +427,16 @@ Deno.test("handler: a loadPartialDays that THROWS still sends today's lines and 
 });
 
 // ── over the REAL loader (B3-F6, B4-F8) ─────────────────────────────────────
+// OI-530 Landing C: the loader reads today's row from this IST week's `user_schedule_weeks` row only (the
+// user_progress.plan_json read is gone), so the seed is a week row; `today_row` is the alias the loader selects.
 
 async function realLoaderTables() {
   const t = tables();
   const todayId = await workoutLogIdForDate(TODAY);
-  t.user_progress = [{
+  t.user_schedule_weeks = [{
     id: 1,
     user_id: "u1",
+    week_start: istMondayDateStr(new Date(`${TODAY}T12:00:00+05:30`)),
     today_row: {
       workout_name: "Push Day",
       type: "strength",
@@ -439,6 +444,8 @@ async function realLoaderTables() {
       exercises: [{ exercise_name: "Bench Press" }, { exercise_name: "Row" }, { exercise_name: "Fly" }],
     },
   }];
+  // The plan row's manifest lists this week (a week row counts only when listed, B-pass seat B finding 1).
+  t.user_workout_plan = [{ id: 1, user_id: "u1", weeks: [istMondayDateStr(new Date(`${TODAY}T12:00:00+05:30`))] }];
   t.workout_log_exercises = [{
     id: 1,
     user_id: "u1",
@@ -463,7 +470,10 @@ Deno.test("handler over the REAL loader, kill switch ON: today's bytes (message 
   assertEquals(a.screen, "/ai_coach");
   assertEquals(a.title, "Workout window closing");
   assertEquals(
-    fake.queries.filter((q) => q.table === "user_progress" || q.table === "workout_log_exercises").length,
+    fake.queries.filter((q) =>
+      q.table === "user_schedule_weeks" || q.table === "user_workout_plan" || q.table === "user_progress" ||
+      q.table === "workout_log_exercises"
+    ).length,
     0,
     "the kill switch must not read",
   );
@@ -480,6 +490,6 @@ Deno.test("handler over the REAL loader, kill switch UNSET (mirror): the partial
   const a = byUser(sent, "u1");
   assertEquals(a.message, "Asha — 2 exercises left in Push Day. Finish up and tap Complete.");
   assertEquals(a.screen, "/train");
-  // u2 has no plan row -> today's line.
+  // u2 has no week row -> today's line.
   assertEquals(byUser(sent, "u2").screen, "/ai_coach");
 });

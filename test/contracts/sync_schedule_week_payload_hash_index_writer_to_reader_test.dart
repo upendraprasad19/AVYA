@@ -1,7 +1,7 @@
 // Gate 9 contract: sync_schedule_week_payload_hash_index (OI-530 Landing B,
 // docs/plans/oi530-per-day-schedule-sync.md 5.3 and section 8).
 //
-// `_pushScheduleWeeks` (inside `_syncWorkoutPlan`, switch enable_sched_week_push) records a fingerprint per IST week
+// `_pushScheduleWeeks` (inside `_syncWorkoutPlan`; no switch since OI-530 Landing C) records a fingerprint per IST week
 // under SyncSkipDomain.schedWeek (row key = the week's Monday). The plan row has its own file
 // (sync_plan_row_payload_hash_index_writer_to_reader_test.dart). Behavioural (write -> push -> read index) through the shared skip-contract harness.
 @Timeout(Duration(minutes: 3))
@@ -21,7 +21,8 @@ void main() {
     h.server
       ..clear()
       ..writeFailers.clear();
-    await HiveService.instance.configBox.put('enable_sched_week_push', true);
+    // The Landing B switch is gone; a stored value is inert (Landing C), so it is stored false here.
+    await HiveService.instance.configBox.put('enable_sched_week_push', false);
   });
   tearDown(h.tearDown);
 

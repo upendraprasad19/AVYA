@@ -1,5 +1,6 @@
-// OI-530 Landing B — restore and launch pull from week rows (docs/plans/oi530-per-day-schedule-sync.md 5.4, 5.5 and
-// section 7). Drives the REAL `_restoreScheduleWeeks` / `_restoreWorkoutPlan` / `_pushScheduleWeeks` against the stub
+// OI-530 — restore and launch pull from week rows (docs/plans/oi530-per-day-schedule-sync.md 5.4, 5.5 and section 7;
+// Landing C, docs/plans/oi530-landing-c-flip.md: the week rows are the only path, the switches and the plan bundle are
+// gone). Drives the REAL `_restoreScheduleWeeks` / the sync-domain restore / `_pushScheduleWeeks` against the stub
 // PostgREST server, whose `pagedTables` answer with real filter, order and range semantics.
 @Timeout(Duration(minutes: 4))
 library;
@@ -65,7 +66,10 @@ void main() {
       ..writeFailers.clear()
       ..pagedTables.clear()
       ..pagedErrors.clear();
-    await HiveService.instance.configBox.put('enable_sched_week_restore', true);
+    // Landing C (plan 7, round 4 P2-7): the Landing B switches are gone. A test device may still hold them; every
+    // test in this file runs with both stored as `false`, so each one also shows they are inert.
+    await HiveService.instance.configBox.put('enable_sched_week_restore', false);
+    await HiveService.instance.configBox.put('enable_sched_week_push', false);
   });
   tearDown(h.tearDown);
 
@@ -134,10 +138,23 @@ void main() {
   Future<void> fullRestore() => SyncService.instance
       .restoreScheduleWeeksForTest(kTestUserId, full: true, preFetchedDeletedTemplateIds: _deleted);
 
-  test('parity: a two-year fixture restored from week rows equals the bundle path on the same input, from an empty '
-      'device AND over a mixed local state (completed, rest, a newer swap, a ghost day)', () async {
+  // Landing B's parity test compared this path with the plan-bundle restore on the same input (green on CI at main
+  // 273b5f06); Landing C deleted the bundle path, so the same fixture now pins the merge rules it checked, explicitly.
+  test('two-year fixture: from an empty device every cloud day except the ghost day lands verbatim; over a mixed local '
+      'state the completed, rest-guard, newer-arrangement and ghost rules hold', () async {
     final cloud = _fixture('2024-12-02', 105);
-    final local = <String, dynamic>{
+    seedCloud(cloud);
+    await resetLocal(const {});
+    await fullRestore();
+    expect(h.server.pagedErrors, isEmpty);
+    final expected = Map<String, dynamic>.from(cloud)..remove('schedule_2024-12-25');
+    expect(SyncFingerprint.canonicalJson(localSchedule()), SyncFingerprint.canonicalJson(expected),
+        reason: 'every listed week arrives whole; the ghost day stays out');
+    expect([MigratedKey.read<String>('plan_start_date'), MigratedKey.read<String>('plan_end_date')],
+        ['2026-11-02', '2026-11-29']);
+    expect(wb().get('current_plan'), _plan);
+
+    await resetLocal({
       // a local completion of a day the cloud still has planned (completed preserve)
       'schedule_2026-11-24': _day('2026-11-24', status: 'completed', name: 'Pull'),
       // a local rest row the cloud has as a workout (L1 rest guard)
@@ -145,65 +162,47 @@ void main() {
       // a NEWER local arrangement of one week (L3: local wins the week)
       'schedule_2026-11-17': _day('2026-11-17', name: 'Legs', arrangedAt: 9000),
       'schedule_2026-11-19': _day('2026-11-19', name: 'Push', arrangedAt: 9000),
-    };
-    for (final startLocal in [<String, dynamic>{}, local]) {
-      // Bundle path (switch OFF).
-      await HiveService.instance.configBox.delete('enable_sched_week_restore');
-      await resetLocal(startLocal);
-      await SyncService.instance.restoreWorkoutPlanForTest(kTestUserId, preFetched: [
-        {
-          'plan_json': {
-            'plan': _plan,
-            'plan_start_date': '2026-11-02',
-            'plan_end_date': '2026-11-29',
-            'schedules': cloud,
-            'synced_at': '2026-11-28T10:00:00Z',
-          }
-        }
-      ], preFetchedDeletedTemplateIds: _deleted);
-      final viaBundle = SyncFingerprint.canonicalJson(localSchedule());
-      final windowBundle = [MigratedKey.read<String>('plan_start_date'), MigratedKey.read<String>('plan_end_date')];
-
-      // Week path (switch ON), same cloud content as rows.
-      await HiveService.instance.configBox.put('enable_sched_week_restore', true);
-      await resetLocal(startLocal);
-      seedCloud(cloud);
-      await fullRestore();
-      expect(h.server.pagedErrors, isEmpty);
-      expect(SyncFingerprint.canonicalJson(localSchedule()), viaBundle,
-          reason: 'every schedule_* key must equal the bundle path result (local start: ${startLocal.length} rows)');
-      expect([MigratedKey.read<String>('plan_start_date'), MigratedKey.read<String>('plan_end_date')], windowBundle);
-      expect(wb().get('current_plan'), _plan);
-      expect(localSchedule().containsKey('schedule_2024-12-25'), isFalse, reason: 'the ghost day stays out');
-    }
+    });
+    await fullRestore();
+    expect((wb().get('schedule_2026-11-24') as Map)['status'], 'completed');
+    expect((wb().get('schedule_2026-11-26') as Map)['type'], 'rest');
+    expect((wb().get('schedule_2026-11-17') as Map)['workout_name'], 'Legs');
+    expect((wb().get('schedule_2026-11-19') as Map)['workout_name'], 'Push');
+    expect(localSchedule().containsKey('schedule_2024-12-25'), isFalse, reason: 'the ghost day stays out');
+    expect(wb().get('schedule_2026-11-25'), cloud['schedule_2026-11-25'], reason: 'an untouched day lands verbatim');
   });
 
-  test('switch ON: _restoreWorkoutPlan ignores the bundle and restores from week rows (no fallback)', () async {
+  test('sync-domain restore (round 1 P1-2): a FULL week-row restore that never reads the plan bundle', () async {
     seedCloud(_fixture('2026-11-02', 2));
-    await SyncService.instance.restoreWorkoutPlanForTest(kTestUserId, preFetched: [
-      {
-        'plan_json': {
-          'plan': {'phase': 9},
-          'schedules': {'schedule_2026-01-05': _day('2026-01-05')},
-        }
-      }
-    ], preFetchedDeletedTemplateIds: _deleted);
+    h.server.getResponders['user_progress'] = (_) => [
+          {
+            'user_id': kTestUserId,
+            'plan_json': {
+              'plan': {'phase': 9},
+              'schedules': {'schedule_2026-01-05': _day('2026-01-05')},
+            },
+          }
+        ];
+    // A stale watermark that an incremental pull would honour.
+    await wb().put(SchedWeekRows.weeksWatermarkKey, DateTime.utc(2030).toIso8601String());
+    await wb().put(SchedWeekRows.planWatermarkKey, DateTime.utc(2030).toIso8601String());
+    h.server.clear();
+    await SyncService.instance.restoreWorkoutPlanForSyncDomain();
     expect(localSchedule().keys.toSet(), _fixture('2026-11-02', 2).keys.toSet());
     expect(wb().get('current_plan'), _plan);
+    expect(h.server.requests.where((r) => r.table == 'user_progress'), isEmpty, reason: 'the bundle is never read');
+    expect(weekReads(), isNotEmpty);
+    expect(weekReads().every((r) => !r.hasKey('updated_at')), isTrue, reason: 'full: no watermark bound');
   });
 
-  test('switch OFF: the bundle restore sends no request to the new tables and writes no new Hive key', () async {
-    await HiveService.instance.configBox.delete('enable_sched_week_restore');
-    seedCloud(_fixture('2026-11-02', 2));
-    await SyncService.instance.restoreWorkoutPlanForTest(kTestUserId, preFetched: [
-      {
-        'plan_json': {'plan': _plan, 'schedules': _fixture('2026-11-02', 1)}
-      }
-    ], preFetchedDeletedTemplateIds: _deleted);
-    expect(h.server.requests.where((r) => r.table == 'user_schedule_weeks' || r.table == 'user_workout_plan'), isEmpty);
-    for (final k in [...SchedWeekRows.resetKeys, SyncSkipDomain.schedWeek.indexKey, SyncSkipDomain.planRow.indexKey]) {
-      expect(wb().containsKey(k), isFalse, reason: k);
-    }
+  test('failure scope (round 4 P2-3): a failed plan-row read reports restore_workout_plan, never throws', () async {
+    h.server.readReplies['user_workout_plan'] = const StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
+    addTearDown(h.server.readReplies.clear);
+    final failures = <String>{};
+    await RestoreFailureCollector.run(failures, () => SyncService.instance.restoreWorkoutPlanForSyncDomain());
+    expect(failures, contains('restore_workout_plan'));
+    expect(kStreakCriticalRestoreOpTypes, contains('restore_workout_plan'),
+        reason: 'so the restore marker stays closed on this failure');
   });
 
   test('a swap inside one week arrives atomically: both days change together on the other device', () async {
@@ -343,7 +342,6 @@ void main() {
   test('echo: a pure restore makes the next week push send nothing; a merge that kept a local completion pushes that '
       'week', () async {
     seedCloud(_fixture('2026-11-02', 2));
-    await HiveService.instance.configBox.put('enable_sched_week_push', true);
     await fullRestore();
     h.server.clear();
     await SyncService.instance.pushWorkoutPlanForSyncDomain();
@@ -377,8 +375,8 @@ void main() {
     expect(SyncSkipIndex.readIndex(wb(), SyncSkipDomain.schedWeek.indexKey), isEmpty);
   });
 
-  test('launch wiring: restoreLightweightAlways (switch ON) runs the week pull and ignores the bundle in the '
-      'user_progress row it still downloads', () async {
+  test('launch wiring: restoreLightweightAlways runs the week pull and ignores the bundle in the user_progress row it '
+      'still downloads', () async {
     seedCloud(_fixture('2026-11-02', 1));
     h.server.getResponders['user_progress'] = (_) => [
           {
@@ -390,7 +388,7 @@ void main() {
           }
         ];
     await SyncService.instance.restoreLightweightAlways(kTestUserId);
-    expect(wb().containsKey('schedule_2026-01-05'), isFalse, reason: 'the bundle is not merged with the switch on');
+    expect(wb().containsKey('schedule_2026-01-05'), isFalse, reason: 'the bundle is never merged (Landing C)');
     expect(localSchedule().keys.toSet(), _fixture('2026-11-02', 1).keys.toSet());
     expect(wb().containsKey(SchedWeekRows.weeksWatermarkKey), isTrue);
     // The launch path is the INCREMENTAL pull (a full restore would ignore the watermark).
@@ -400,7 +398,7 @@ void main() {
     expect(weekReads().single.has('updated_at', 'gte.'), isTrue);
   });
 
-  test('boot heal source (switch ON): scheduleWeeksBundle returns the plan row and only the listed weeks in the bundle '
+  test('boot heal source: scheduleWeeksBundle returns the plan row and only the listed weeks in the bundle '
       'shape, writes nothing; null without a plan row', () async {
     seedCloud(_fixture('2026-11-02', 3), manifest: ['2026-11-02', '2026-11-16'], start: '2026-11-02', end: '2026-11-29');
     final keysBefore = wb().keys.toSet();
@@ -419,14 +417,14 @@ void main() {
     expect(await SyncService.instance.scheduleWeeksBundle(kTestUserId), isNull);
   });
 
-  test('boot heal wiring: reconcile takes the week source under enable_sched_week_restore and the plan_json read '
-      'otherwise (source pin; the bundle-shape behaviour is the test above)', () {
+  test('boot heal wiring: reconcile takes its snapshot from scheduleWeeksBundle and never reads plan_json (source pin; '
+      'the bundle-shape behaviour is the test above)', () {
     final src = File('lib/core/services/plan_integrity_reconciler.dart').readAsStringSync();
-    final i = src.indexOf('if (SyncFlags.schedWeekRestoreEnabled) {');
+    final i = src.indexOf('final bundle = await SyncService.instance.scheduleWeeksBundle(userId);');
     expect(i, greaterThan(0));
-    final branch = src.substring(i, src.indexOf("bundle = Map<String, dynamic>.from(planJson);", i));
-    expect(branch.contains('SyncService.instance.scheduleWeeksBundle(userId)'), isTrue);
-    expect(branch.indexOf('scheduleWeeksBundle'), lessThan(branch.indexOf("select('plan_json')")));
+    expect(src.contains("select('plan_json')"), isFalse);
+    expect(src.contains("'no_plan_json'"), isFalse);
+    expect(src.contains('SyncFlags.schedWeekRestoreEnabled'), isFalse);
   });
 
   test('a sync_epoch reset (SyncSkipIndex.clearAll) clears the watermarks, manifest and keys index, so the next launch '
@@ -517,27 +515,24 @@ void main() {
     expect(SchedWeekRows.readManifest(wb()), manifestNetwork);
   });
 
-  test('single-call wiring: week_rows is sent, required and applied only under the switch, read ONCE per restore', () {
+  test('single-call wiring: week_rows is always sent, required and applied; the bundle key is never consumed', () {
     final src = File('lib/core/services/sync_service.dart').readAsStringSync();
     final start = src.indexOf('Future<RestoreResult?> _attemptSingleCallRestore(');
     final end = src.indexOf('static Map? validatedSnapshotTables(');
     expect(start, greaterThan(0));
     final body = src.substring(start, end);
-    expect(RegExp(r'SyncFlags\.schedWeekRestoreEnabled').allMatches(body), hasLength(1),
-        reason: 'one read of the switch, so the request and the apply step agree');
-    expect(body, contains("final weekRows = SyncFlags.schedWeekRestoreEnabled;"));
-    expect(body, contains("weekRows\n          ? await _supabase.callFunction('restore-user-snapshot',\n"
-        "              body: const {'week_rows': true})\n          : await _supabase.callFunction('restore-user-snapshot');"));
-    expect(body, contains('validatedSnapshotTables(resp.status, resp.data, weekRows: weekRows)'));
+    expect(SyncService.kSingleCallRestoreBody, {'week_rows': true}, reason: 'round 3 P2-8: the body is exactly the flag');
+    expect(body, contains("callFunction('restore-user-snapshot', body: kSingleCallRestoreBody)"));
+    expect(RegExp(r"callFunction\('restore-user-snapshot'").allMatches(body), hasLength(1), reason: 'one call, always with the body');
+    expect(body, contains('validatedSnapshotTables(resp.status, resp.data)'));
+    expect(body.contains('SyncFlags.schedWeekRestoreEnabled'), isFalse);
     final apply = body.indexOf("'workout_plan',");
     expect(apply, greaterThan(0));
     final applyBlock = body.substring(apply, body.indexOf('swA.stop();', apply));
-    expect(applyBlock, contains('weekRows'));
     expect(applyBlock, contains('_restoreScheduleWeeksReported(userId,'));
     expect(applyBlock, contains("preFetchedPlanRows: row('user_workout_plan') as List?"));
     expect(applyBlock, contains("preFetchedWeekRows: row('user_schedule_weeks') as List?"));
-    expect(applyBlock, contains("_restoreWorkoutPlan(userId, preFetched: row('workout_plan'))"),
-        reason: 'switch off: the bundle path, verbatim');
+    expect(applyBlock.contains("row('workout_plan')"), isFalse, reason: 'the bundle key is never consumed');
   });
 }
 

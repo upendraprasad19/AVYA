@@ -6,11 +6,16 @@
 // params (the C3 single-call restore's own pattern,
 // `_attemptSingleCallRestore` in sync_service.dart).
 //
+// OI-530 Landing C: the plan no longer reads that row at all (it comes from the
+// week rows through the incremental launch pull), so the one select feeds
+// _restoreUserProgress and the sync_epoch lever, and the kill switch
+// disable_restore_single_plan_fetch is gone with its subject (a stored value is
+// inert).
+//
 // Also pins: (a) `plan_json` no longer lands in userBox['progress'] (spec
 // §5.11 — it used to, via mergeCloudProgress's cloud-non-null-wins loop over
-// every key the SELECT returned); (b) the sync_epoch resync lever (spec
-// §5.10 rule 3); (c) the disable_restore_single_plan_fetch kill switch
-// reverting to today's verbatim two-fetch behaviour (CLAUDE.md §4.6).
+// every key the SELECT returned), and its plan is NOT applied; (b) the
+// sync_epoch resync lever (spec §5.10 rule 3).
 @Timeout(Duration(minutes: 2))
 library;
 
@@ -43,8 +48,8 @@ void main() {
         if (syncEpoch != null) 'sync_epoch': syncEpoch,
       };
 
-  test('ONE user_progress select feeds both _restoreUserProgress and '
-      '_restoreWorkoutPlan', () async {
+  test('ONE user_progress select feeds _restoreUserProgress (the plan reads '
+      'the week rows, Landing C)', () async {
     // h.server.requests accumulates across every test() in this file (the
     // harness's SyncStubServer instance is shared, per SyncHarness — only
     // clear() resets it, start()/stop() do not); this test asserts a
@@ -68,9 +73,33 @@ void main() {
   });
 
   test(
-      'plan_json does NOT land in userBox["progress"], but its content still '
-      'lands via _restoreWorkoutPlan (spec §5.11)', () async {
-    h.server.getResponders['user_progress'] = (_) => [progressRow()];
+      'plan_json does NOT land in userBox["progress"], and its plan is NOT '
+      'applied: the plan comes from the plan row (spec §5.11, OI-530 Landing C)',
+      () async {
+    h.server.getResponders['user_progress'] = (_) => [
+          {
+            ...progressRow(),
+            'plan_json': {
+              'plan': {'phase': 7},
+              'plan_start_date': '2026-01-01',
+              'plan_end_date': '2026-01-28',
+              'schedules': <String, dynamic>{},
+            },
+          }
+        ];
+    h.server.getResponders['user_workout_plan'] = (_) => [
+          {
+            'plan': {'phase': 2},
+            'plan_start_date': '2026-08-01',
+            'plan_end_date': '2026-08-28',
+            'weeks': <String>[],
+            'updated_at': '2026-08-01T00:00:00.000Z',
+          }
+        ];
+    h.server.getResponders['user_schedule_weeks'] = (_) => [];
+    addTearDown(() => h.server.getResponders
+      ..remove('user_workout_plan')
+      ..remove('user_schedule_weeks'));
     h.server.getResponders['user_profile'] = (_) => [];
     h.server.getResponders['user_custom_exercises'] = (_) => [];
     h.server.getResponders['user_custom_foods'] = (_) => [];
@@ -81,22 +110,24 @@ void main() {
 
     final progress = HiveService.instance.userBox.get('progress') as Map;
     expect(progress.containsKey('plan_json'), isFalse);
-    // The plan content itself still lands via _restoreWorkoutPlan (fed by
-    // the SAME preFetched row), just not duplicated into the progress map.
+    // The plan and its window come from the plan row (phase 2), never from
+    // the bundle in the progress row (phase 7).
     expect(HiveService.instance.workoutBox.get('current_plan'),
         containsPair('phase', 2));
     // MigratedKey.read<String> (lib/core/services/migrated_key.dart:32-56)
     // tries userBox first when a session is open, else falls back to
-    // configBox — _restoreWorkoutPlan's own MigratedKey.write (via
+    // configBox — the restore's own MigratedKey.write (via
     // PlanWindowReanchor.resolve) uses the identical fallback, so whichever
     // box the write landed in is exactly where this read finds it.
     expect(MigratedKey.read<String>('plan_start_date'), '2026-08-01');
   });
 
-  test('the restore kill switch does NOT switch off the sync_epoch lever '
-      '(round-1 review D2 F1)', () async {
+  test('a stored disable_restore_single_plan_fetch (the removed kill switch) is '
+      'inert: the sync_epoch lever still runs off the one shared read', () async {
     await HiveService.instance.configBox
-        .put(SyncService.kDisableRestoreSinglePlanFetchKey, true);
+        .put('disable_restore_single_plan_fetch', true);
+    addTearDown(() => HiveService.instance.configBox
+        .delete('disable_restore_single_plan_fetch'));
     await HiveService.instance.workoutBox.put('sync_epoch_seen', 1);
     await HiveService.instance.workoutBox
         .put(SyncSkipDomain.sched.indexKey, {'2026-08-01': 'fp-stale'});
@@ -317,13 +348,15 @@ void main() {
     });
   });
 
-  test('disable_restore_single_plan_fetch reverts to the verbatim two-fetch '
-      'path (CLAUDE.md §4.6)', () async {
+  test('a stored disable_restore_single_plan_fetch (removed with its subject, '
+      'OI-530 Landing C) still makes exactly ONE user_progress select', () async {
     // See the "ONE user_progress select" test above — requests accumulate
     // across the whole file, and this test asserts a count.
     h.server.clear();
     await HiveService.instance.configBox
         .put('disable_restore_single_plan_fetch', true);
+    addTearDown(() => HiveService.instance.configBox
+        .delete('disable_restore_single_plan_fetch'));
     h.server.getResponders['user_progress'] = (_) => [progressRow()];
     h.server.getResponders['user_profile'] = (_) => [];
     h.server.getResponders['user_custom_exercises'] = (_) => [];
@@ -335,17 +368,8 @@ void main() {
 
     final selects = h.server.requests.where((r) =>
         r.method == 'GET' && r.path == '/rest/v1/user_progress');
-    // Round-2 review D2 F1: the kill-switch path also makes one extra read
-    // so the epoch lever keeps working (round-1 D2 F1). `_fetchSyncEpochRowForRestore`
-    // is a BARE `.select()`, not `.select('sync_epoch')` (schema-column-refs
-    // gate: `sync_epoch` ships in migration 149, Task 7/U1, which had not
-    // landed when this task executed — see that method's own doc comment),
-    // so it is no longer distinguishable from the other two by query shape;
-    // this asserts the TOTAL count instead (2 old per-writer + 1 epoch).
-    expect(selects, hasLength(3),
-        reason: 'the kill switch keeps the OLD per-writer double-fetch '
-            '(2) plus exactly one extra epoch read, on this path only');
-    await HiveService.instance.configBox
-        .delete('disable_restore_single_plan_fetch');
+    expect(selects, hasLength(1),
+        reason: 'the old kill-switch path made 3 (two per-writer reads + one '
+            'epoch read); it no longer exists');
   });
 }

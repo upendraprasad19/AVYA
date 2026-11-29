@@ -49,6 +49,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart' show StubReadReply;
 import '../sync/sync_domain_skip_harness.dart';
+import '../helpers/sched_week_restore_fixture.dart';
 
 const _otherUser = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';
 
@@ -390,10 +391,13 @@ void main() {
       expect(sink, contains('restore_scheduled_workouts'));
     });
 
-    test('restore_workout_plan (a malformed rows payload)', () async {
-      final sink = await failuresOf(() => SyncService.instance
-          .restoreWorkoutPlanForTest(kTestUserId, preFetched: 'malformed'));
+    test('restore_workout_plan (a failed plan-row read; the week-row restore since OI-530 Landing C)', () async {
+      h.server.readReplies['user_workout_plan'] =
+          const StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
+      final sink = await failuresOf(
+          () => SyncService.instance.restoreWorkoutPlanForSyncDomain());
       expect(sink, contains('restore_workout_plan'));
+      expect(restoreSettlesStreak(sink), isFalse);
     });
 
     test('restore_deleted_template_ids: a lookup that cannot ANSWER tells the '
@@ -446,10 +450,7 @@ void main() {
       const cloudId = '11111111-2222-3333-4444-555555555555';
       h.server.readReplies['workout_templates'] =
           const StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
-      final sink = await failuresOf(() => SyncService.instance
-              .restoreWorkoutPlanForTest(kTestUserId, preFetched: [
-            {
-              'plan_json': {
+      final sink = await failuresOf(() => restorePlanFromBundle(kTestUserId, {
                 'plan': null,
                 'plan_start_date': null,
                 'plan_end_date': null,
@@ -462,9 +463,7 @@ void main() {
                     'status': 'planned',
                   },
                 },
-              },
-            },
-          ]));
+              }));
       expect(sink, contains('restore_deleted_template_ids'));
       expect(HiveService.instance.workoutBox.get('schedule_$date'), isNotNull,
           reason: 'fail-empty on the RESTORE side is by design; the collector '

@@ -405,8 +405,9 @@ const _alwaysOk = <String>{
   // generateV4 caller to pass tier down from. NOT an
   // exlog_*/schedule_* field; same heuristic mis-attribution as the two above.
   'equipment_access',
-  // plan_json cloud-bundle fields — read by _restoreWorkoutPlan +
-  // PlanIntegrityReconciler from `user_progress.plan_json`, NOT from a
+  // plan-row / bundle-shape fields — read by the week-row restore
+  // (`_restoreScheduleWeeks`, OI-530; `user_progress.plan_json` until Landing C)
+  // and PlanIntegrityReconciler (`scheduleWeeksBundle`), NOT from a
   // `schedule_*` entry. The prefix heuristic mis-attributes them because both
   // files also read `schedule_*` keys (diagnose a7d3f1).
   'plan_start_date', 'plan_end_date', 'plan_json', 'schedules',

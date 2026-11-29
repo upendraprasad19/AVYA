@@ -28,7 +28,7 @@ void main() {
     source = file.readAsStringSync();
   });
 
-  group('restore ordering — _restoreWorkoutPlan before _restoreScheduledWorkouts', () {
+  group('restore ordering — the plan restore before _restoreScheduledWorkouts', () {
     test('restoreFromCloudForUser: workout_plan in step A, scheduled_workouts in step B', () {
       // Step A is the FIRST `Future.wait([...])`, step B is the SECOND.
       final stepAStart = source.indexOf("// Step A");
@@ -43,14 +43,14 @@ void main() {
 
       // workout_plan token must be inside step A (between A start and B start).
       expect(planIdx, lessThan(stepBStart),
-          reason: '_restoreWorkoutPlan must run in step A so it cannot '
+          reason: 'the plan restore must run in step A so it cannot '
               'race with _restoreScheduledWorkouts and clobber completed status');
       // scheduled_workouts must be after step B start.
       expect(schedIdx, greaterThan(stepBStart));
     });
 
     test('restoreFromCloud: workout_plan called serially BEFORE the parallel batch', () {
-      // The legacy entry point should run _restoreWorkoutPlan as a
+      // The legacy entry point should run the plan restore as a
       // pre-step (await _safeRestoreOp) before the Future.wait.
       final method = _extractMethod(source, 'restoreFromCloud');
       expect(method, contains("await _safeRestoreOp('workout_plan'"));
@@ -63,8 +63,9 @@ void main() {
           reason: 'workout_plan must not appear inside Future.wait — would re-introduce race');
     });
 
-    test('_restoreWorkoutPlan defends against clobbering local completed status', () {
-      final method = _extractMethod(source, '_restoreWorkoutPlan');
+    test('the plan restore (_restoreScheduleWeeks since OI-530 Landing C) defends against clobbering local completed '
+        'status', () {
+      final method = _extractMethod(source, '_restoreScheduleWeeks');
       // The completed-day-preserving merge was extracted to the shared
       // PlanIntegrityReconciler.mergeScheduleEntry (diagnose a7d3f1) so the
       // restore path + the boot heal can't drift. Behavioral preservation

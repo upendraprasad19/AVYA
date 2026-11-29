@@ -1,14 +1,17 @@
 // Gate 9 contract: sync_workout_plan_payload_hash_index (day-swapper +
-// sync-load Task 20, spec §5.9 plan row / §8 registry list).
+// sync-load Task 20; RETIRED by OI-530 Landing C, docs/plans/oi530-landing-c-flip.md 3.3).
 //
-// _syncWorkoutPlan's stored fingerprint under kPlanBundleRowKey ('bundle') IN
-// HiveService.instance.workoutBox IS `plan_bundle_cloud_fingerprint` (spec
-// §5.7 L2) — the exact value Task 22's restore-merge skip reads via
-// SyncSkipIndex.readIndex(HiveService.instance.workoutBox,
-// SyncSkipDomain.plan.indexKey)[kPlanBundleRowKey].
+// Until Landing C, _syncWorkoutPlan stored the fingerprint of the whole
+// `user_progress.plan_json` bundle under kPlanBundleRowKey ('bundle') in
+// SyncSkipDomain.plan, and the bundle restore read it back (spec §5.7 L2).
+// Landing C deleted both: the plan goes out as week rows + the plan row
+// (their own skip domains, sync_schedule_week_payload_hash_index and
+// sync_plan_row_payload_hash_index). The slot itself stays in
+// SyncSkipDomain until Landing D so SyncSkipIndex.clearAll still removes a
+// value an older build left behind.
 //
-// Behavioural (write -> push -> read index), reusing the Task 5 harness —
-// source-grep tests only prove PRESENCE (feedback_source_grep_false_confidence).
+// Behavioural (real push against the stub server, real Hive index), reusing
+// the Task 5 harness.
 @Timeout(Duration(minutes: 2))
 library;
 
@@ -31,31 +34,47 @@ void main() {
         .put('schedule_2026-09-28', {'type': 'workout', 'status': 'planned'});
   }
 
+  Iterable<String?> tablesWritten() => h.server.requests
+      .where((r) => r.method != 'GET')
+      .map((r) => r.table);
+
   test(
-      'an unchanged plan bundle sends nothing on the second pass; an edited '
-      'one re-sends exactly once; the kill switch restores the sweep',
+      'Landing C: a plan push sends no user_progress request and writes no '
+      'bundle fingerprint; the week row and the plan row carry the plan',
       () async {
-    await expectSkipContract(
-      h: h,
-      domain: SyncSkipDomain.plan,
-      table: 'user_progress',
-      seed: seedPlan,
-      runPass: () => SyncService.instance.pushWorkoutPlanForSyncDomain(),
-      editOne: (generation) => HiveService.instance.workoutBox.put(
-          'schedule_2026-09-28',
-          {'type': 'workout', 'status': 'planned', 'workout_name': 'Push $generation'}),
-    );
+    await seedPlan();
+    h.server.clear();
+    await SyncService.instance.pushWorkoutPlanForSyncDomain();
+    expect(h.server.requests.where((r) => r.table == 'user_progress'), isEmpty,
+        reason: 'the plan_json bundle is never written again');
+    expect(
+        SyncSkipIndex.readIndex(
+            HiveService.instance.workoutBox, SyncSkipDomain.plan.indexKey),
+        isEmpty,
+        reason: 'no writer of the bundle fingerprint remains');
+    expect(tablesWritten(), contains('user_schedule_weeks'));
+    expect(tablesWritten(), contains('user_workout_plan'));
   });
 
   test(
-      'the stored index row IS the plan_bundle_cloud_fingerprint Task 22 '
-      'reads (spec §5.7 L2)', () async {
-    await seedPlan();
-    await SyncService.instance.pushWorkoutPlanForSyncDomain();
-    final index = SyncSkipIndex.readIndex(
-        HiveService.instance.workoutBox, SyncSkipDomain.plan.indexKey);
-    expect(index[kPlanBundleRowKey], isNotNull,
-        reason: 'this exact read is what Task 22 performs before merging a '
-            'downloaded bundle');
+      'a bundle fingerprint an older build left behind is still removed by '
+      'SyncSkipIndex.clearAll (the slot is kept until Landing D)', () async {
+    await SyncSkipIndex.recordConfirmed(HiveService.instance.workoutBox,
+        SyncSkipDomain.plan, kPlanBundleRowKey, 'stale-fingerprint');
+    expect(
+        HiveService.instance.workoutBox
+            .containsKey(SyncSkipDomain.plan.indexKey),
+        isTrue);
+    final result = await SyncSkipIndex.clearAll((box) => switch (box) {
+          SyncSkipBox.workout => HiveService.instance.workoutBox,
+          SyncSkipBox.nutrition => HiveService.instance.nutritionBox,
+          SyncSkipBox.health => HiveService.instance.healthBox,
+          SyncSkipBox.custom => HiveService.instance.customBox,
+        });
+    expect(result.allSucceeded, isTrue);
+    expect(
+        HiveService.instance.workoutBox
+            .containsKey(SyncSkipDomain.plan.indexKey),
+        isFalse);
   });
 }

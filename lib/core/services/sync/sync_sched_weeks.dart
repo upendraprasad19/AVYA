@@ -1,11 +1,11 @@
 part of '../sync_service.dart';
 
-// OI-530 Landing B: restore and launch pull of the schedule from week rows (docs/plans/oi530-per-day-schedule-sync.md
-// 5.4 and 5.5), behind configBox['enable_sched_week_restore'] (default OFF; turned on only after the Landing C
-// backfill). The push half is `_pushScheduleWeeks` in sync_workout.dart.
+// OI-530: restore and launch pull of the schedule from week rows (docs/plans/oi530-per-day-schedule-sync.md 5.4 and
+// 5.5), the schedule's only cloud copy since Landing C (docs/plans/oi530-landing-c-flip.md: the switch and the plan
+// bundle read are gone). The push half is `_pushScheduleWeeks` in sync_workout.dart.
 //
 // Same behaviour as today, smaller unit (plan 5.0): the weeks the plan row's manifest lists are flattened into the
-// SAME merge the bundle uses (ghost filter -> PlanIntegrityReconciler.mergeScheduleBundleIntoHive: L1 rest guard, L3
+// SAME merge the retired bundle used (ghost filter -> PlanIntegrityReconciler.mergeScheduleBundleIntoHive: L1 rest guard, L3
 // arrangement, completed preserve), always as whole weeks; merge only, never delete. Today's whole-bundle L2 skip and
 // echo record become per week (SyncSkipDomain.schedWeek). A week the manifest does not list is ignored, exactly as a
 // key absent from today's bundle is never seen.
@@ -33,7 +33,6 @@ extension SyncServiceSchedWeeks on SyncService {
     assert(full || (preFetchedPlanRows == null && preFetchedWeekRows == null),
         'pre-fetched week rows are a full restore');
     final wb = _hive.workoutBox;
-    final client = _supabase.client;
     final rawPlanWm = wb.get(SchedWeekRows.planWatermarkKey);
     final rawWeeksWm = wb.get(SchedWeekRows.weeksWatermarkKey);
     final storedPlanWm = full || rawPlanWm is! String ? null : rawPlanWm;
@@ -45,12 +44,12 @@ extension SyncServiceSchedWeeks on SyncService {
     final planRows = full && preFetchedPlanRows != null
         ? preFetchedPlanRows
         : planLower == null
-        ? await client
+        ? await _supabase.client
             .from('user_workout_plan')
             .select(_kPlanRowColumns)
             .eq('user_id', userId)
             .limit(1)
-        : await client
+        : await _supabase.client
             .from('user_workout_plan')
             .select(_kPlanRowColumns)
             .eq('user_id', userId)
@@ -107,7 +106,7 @@ extension SyncServiceSchedWeeks on SyncService {
     final weeksLower = SchedWeekRows.lowerBound(storedWeeksWm);
     var fullPull = weeksLower == null;
     if (!fullPull) {
-      final rows = await client
+      final rows = await _supabase.client
           .from('user_schedule_weeks')
           .select(_kSchedWeekColumns)
           .eq('user_id', userId)
@@ -149,7 +148,7 @@ extension SyncServiceSchedWeeks on SyncService {
       for (var i = 0; i < wanted.length; i += _kSchedWeekInChunk) {
         final chunk = wanted.sublist(i, i + _kSchedWeekInChunk > wanted.length ? wanted.length : i + _kSchedWeekInChunk);
         take(
-            await client
+            await _supabase.client
                 .from('user_schedule_weeks')
                 .select(_kSchedWeekColumns)
                 .eq('user_id', userId)
@@ -186,7 +185,7 @@ extension SyncServiceSchedWeeks on SyncService {
         entries[ws] = [for (final k in days.keys) if (wb.containsKey(k)) k];
         continue;
       }
-      // OI-252 ghost-day filter, the same loop as `_restoreWorkoutPlan` (shared predicate isGhostScheduleEntry);
+      // OI-252 ghost-day filter, the same loop the bundle restore ran before Landing C (shared predicate isGhostScheduleEntry);
       // the deleted-template set is resolved once, lazily, only when a day carries a template_id.
       final live = <String, dynamic>{};
       for (final e in days.entries) {
@@ -234,12 +233,19 @@ extension SyncServiceSchedWeeks on SyncService {
   }
 
   /// [_restoreScheduleWeeks] with today's error contract for the plan op: a failure is recorded and reported as
-  /// `restore_workout_plan`, never thrown.
+  /// `restore_workout_plan` (in `kStreakCriticalRestoreOpTypes`), never thrown. Every plan restore goes through here
+  /// (Landing C: `_restoreWorkoutPlan` and its bundle branch are deleted).
   Future<void> _restoreScheduleWeeksReported(String userId,
-      {required bool full, List<dynamic>? preFetchedPlanRows, List<dynamic>? preFetchedWeekRows}) async {
+      {required bool full,
+      Set<String>? preFetchedDeletedTemplateIds,
+      List<dynamic>? preFetchedPlanRows,
+      List<dynamic>? preFetchedWeekRows}) async {
     try {
       await _restoreScheduleWeeks(userId,
-          full: full, preFetchedPlanRows: preFetchedPlanRows, preFetchedWeekRows: preFetchedWeekRows);
+          full: full,
+          preFetchedDeletedTemplateIds: preFetchedDeletedTemplateIds,
+          preFetchedPlanRows: preFetchedPlanRows,
+          preFetchedWeekRows: preFetchedWeekRows);
     } catch (e, st) {
       debugPrint('[SyncService._restoreScheduleWeeks] $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'sync_service_restore_schedule_weeks', skipServerPost: true));
@@ -249,13 +255,10 @@ extension SyncServiceSchedWeeks on SyncService {
     }
   }
 
-  /// The per-launch plan restore: the week-row pull with the restore switch on, else today's bundle restore verbatim.
-  Future<void> _launchPlanRestore(String userId, {Object? preFetched = _kNoInject}) =>
-      SyncFlags.schedWeekRestoreEnabled
-          ? _restoreScheduleWeeksReported(userId, full: false)
-          : _restoreWorkoutPlan(userId, preFetched: preFetched);
+  /// The per-launch plan restore: the incremental week-row pull (watermarks, manifest catch-up, per-week self-heal).
+  Future<void> _launchPlanRestore(String userId) => _restoreScheduleWeeksReported(userId, full: false);
 
-  /// For [PlanIntegrityReconciler.reconcile] with the restore switch on (plan 5.4: "same source switch"): the plan row
+  /// For [PlanIntegrityReconciler.reconcile] (its only cloud source since Landing C): the plan row
   /// and every week its manifest lists, in today's bundle shape `{plan, plan_start_date, plan_end_date, schedules}`.
   /// Null when the user has no plan row. Reads only; writes nothing (the reconciler merges as today).
   Future<Map<String, dynamic>?> scheduleWeeksBundle(String userId) async {

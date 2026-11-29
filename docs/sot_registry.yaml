@@ -587,7 +587,7 @@ concepts:
       Hive-key form (`WorkoutWriteService.newTemplateKey()`'s shape), never
       the raw cloud uuid; `_syncScheduledWorkouts`'s `payload()` always sends
       `template_id` (including explicit null) as the raw cloud id, and
-      `_restoreScheduledWorkouts` / `_restoreWorkoutPlan` convert both
+      `_restoreScheduledWorkouts` / `_restoreScheduleWeeks` (the bundle restore before OI-530 Landing C) convert both
       directions via `templateKeyFor`/`cloudIdFromKey`
       (`lib/core/services/template_identity.dart`). A row whose template is a
       tombstone (`workout_templates.deleted_at != null` — via the
@@ -3631,7 +3631,7 @@ concepts:
         line_range: 1070-1117
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 2811-2859
+        line_range: 2685-2733
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -3807,7 +3807,7 @@ concepts:
           coach_memory 10-col projection. ANY query error → non-200 (no partial 200).
       - file: supabase/functions/restore-user-snapshot/restore_reads.ts
         line_range: 53-156
-        method: READS (the 29 bundle reads, in key order, plus OI-530 Landing B's two week-row reads appended last and read only with the request flag week_rows (WEEK_ROW_READS; without it no request and no key), each scoped to v_uid; run by assembleTables with at most RESTORE_READ_CONCURRENCY in flight, tables built by input index; OI-348 B10, a0d5f7). OI-530 Landing A — with singlePlanRead (index.ts, unless RESTORE_SINGLE_PLAN_READ_OFF is exactly "true") the workout_plan slot issues NO request and deriveWorkoutPlan fills it from the user_progress row (whose plan_json it drops, on a copy), so the plan bundle crosses the wire once
+        method: READS (the 29 bundle reads, in key order, plus OI-530 Landing B's two week-row reads appended last and read only with the request flag week_rows (WEEK_ROW_READS; without it no request and no key; the client sends the flag on every call since Landing C, kSingleCallRestoreBody), each scoped to v_uid; run by assembleTables with at most RESTORE_READ_CONCURRENCY in flight, tables built by input index; OI-348 B10, a0d5f7). OI-530 Landing A — with singlePlanRead (index.ts, unless RESTORE_SINGLE_PLAN_READ_OFF is exactly "true") the workout_plan slot issues NO request and deriveWorkoutPlan fills it from the user_progress row (whose plan_json it drops, on a copy), so the plan bundle crosses the wire once
       - file: lib/core/services/sync_service.dart
         line_range: 1-9999
         method: _attemptSingleCallRestore + validatedSnapshotTables
@@ -3888,7 +3888,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2419-2676
+        line_range: 2300-2548
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -3908,7 +3908,7 @@ concepts:
           Pure. Behavioural test test/sync/restore_readiness_prefetch_test.dart (also
           pins the call site's order and the shared _fetchReadinessRows read).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2451-2822
+        line_range: 2250-2621
         method: _restoreScheduledWorkouts
         semantic: pass-through
         fields_read: [template]
@@ -3918,7 +3918,7 @@ concepts:
     additional_tests:
       - test/contracts/restore_user_snapshot_paged_reads_wiring_test.dart  # presence-only: every READS tuple (restore_reads.ts) routes its key through readPaged with vUid; index.ts makes the one per-request budget
       - supabase/functions/restore-user-snapshot/restore_reads_test.ts  # OI-348 B10 a0d5f7: golden parity with the e28cdab8 serial code at limit 1 and 3, runLimited, budget under concurrency, clamp table; OI-530 Landing A: singlePlanRead = the golden with exactly two changes and one fewer request chain, deriveWorkoutPlan live shapes
-      - test/sync/restore_legacy_single_plan_fetch_test.dart  # OI-530 Landing A: the legacy restoreFromCloudForUser reads user_progress once (twice with disable_restore_single_plan_fetch); a failed shared read withholds the marker naming both ops
+      - test/sync/restore_legacy_single_plan_fetch_test.dart  # OI-530 Landing C: the legacy restoreFromCloudForUser reads user_progress once (its own op) and never select=plan_json; the plan from the week rows; a failed read withholds the marker naming its own op only
       - test/sync/restore_readiness_prefetch_test.dart  # OI-348 B10 a0d5f7: the client readiness prefetch
       - test/sync/restore_single_call_bundle_validation_test.dart  # fail-closed bundle contract, unchanged
     cloud:
@@ -3966,7 +3966,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3360-3431
+        line_range: 3234-3305
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -4003,7 +4003,7 @@ concepts:
           never be refetched, because the pull stamps last_community_sync. A pull that
           fills its 10 x 500-row cap emits restore_row_ceiling_hit (community_pull:<table>).
       - file: lib/core/services/sync_flags.dart
-        line_range: 340-360
+        line_range: 312-332
         method: restorePagingFixEnabled
         notes: Opt-out polarity; with the box not open the fix stays ON.
     reader_manifest_complete: false
@@ -4263,8 +4263,9 @@ concepts:
           snapshot (plan_start_date + date-keyed schedules WITH exercises)
           when a fresh-install restore left a planned workout day without its
           exercises (the cloud scheduled_workouts table has no exercises/name
-          column). Shares mergeScheduleEntry with _restoreWorkoutPlan
-          (sync_workout.dart) so restore + heal can't drift. Symptom-gated +
+          column). Shares mergeScheduleEntry with _restoreScheduleWeeks
+          (sync_sched_weeks.dart; the bundle restore before OI-530 Landing C,
+          whose snapshot is now scheduleWeeksBundle) so restore + heal can't drift. Symptom-gated +
           kill-switchable (configBox 'disable_plan_integrity_reconciler');
           wired beside PhaseProgressReconciler in restoring_screen (fg + bg).
     reader_manifest_complete: true
@@ -4285,7 +4286,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2032-2247
+        line_range: 1912-2127
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -4304,7 +4305,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 1972-1978
+        line_range: 1851-1857
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -4314,7 +4315,7 @@ concepts:
     regression_test: test/contracts/restore_completeness_writes_test.dart
     behavioral_test_path: test/contracts/restore_plan_json_authoritative_test.dart
     restore_methods:
-      - _restoreWorkoutPlan  # plan_json snapshot (plan_start + schedules WITH exercises); applies authoritatively, diagnose a7d3f1
+      - _restoreScheduleWeeks  # week rows + plan row (plan_start + schedules WITH exercises; the plan_json bundle before OI-530 Landing C); applies authoritatively, diagnose a7d3f1
       - _restoreFreezes
       - _restoreNotificationsInbox
       - _restoreSavedDietPlan
@@ -4900,7 +4901,7 @@ concepts:
           — see SyncService._restoreScheduledWorkouts below, whose guard
           assumed that field would be present.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2379-2750
+        line_range: 2178-2549
         method: _restoreScheduledWorkouts
         notes: |
           Timestamp-aware MERGE writer (deliberate design, not redundant with
@@ -4931,9 +4932,12 @@ concepts:
           heal rows already corrupted before it landed).
       - file: lib/core/services/sync_service.dart
         line_range: 1-9999
-        method: _restoreWorkoutPlan
+        method: _restoreScheduleWeeksReported
         notes: |
-          APK Test #12.9 — _restoreWorkoutPlan now runs BEFORE
+          OI-530 Landing C: the plan restore is the FULL week-row restore
+          (_restoreScheduleWeeksReported(userId, full: true)), awaited in the
+          same slot the bundle restore held.
+          APK Test #12.9 — the plan restore (then _restoreWorkoutPlan) now runs BEFORE
           _restoreScheduledWorkouts so cloud-authoritative status='completed'
           rows survive the schedule overwrite window. This ordering guard
           protects the "cloud already completed" direction; it does nothing
@@ -5083,7 +5087,7 @@ concepts:
       columns: [user_id, scheduled_date, status]
       unique_constraint: "(user_id, scheduled_date)"
     sync_methods: [_syncScheduleCompletions]
-    restore_methods: [_restoreWorkoutPlan, _restoreScheduledWorkouts, _restoreScheduleCompletions]
+    restore_methods: [_restoreScheduleWeeks, _restoreScheduledWorkouts, _restoreScheduleCompletions]
     provider_invalidation_set: [currentPlanProvider, calendarWeekProvider, todayWorkoutProvider, streakProvider]
     ist_sites:
       - { file: lib/core/services/workout_schedule_read_service.dart, line: 382, fn: generateAndScheduleFromDate }
@@ -5092,7 +5096,7 @@ concepts:
     class_constraints: |
       "completed" is write-once per date. Any method that sets status
       MUST check existing status and skip if already 'completed'.
-      _restoreWorkoutPlan must complete before _restoreScheduledWorkouts.
+      The plan restore (_restoreScheduleWeeks since OI-530 Landing C) must complete before _restoreScheduledWorkouts.
 
   - concept: workout_completion_bookkeeping
     domain: workout
@@ -5208,7 +5212,7 @@ concepts:
           circular-dependency avoidance; that stays the caller's
           responsibility (`TemplatesNotifier.deleteTemplate`).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1842-1893
+        line_range: 1641-1692
         method: _drainPendingTemplateDeletes
         notes: |
           OI-252 — drains the queue by UPSERTing a tombstone per id
@@ -5251,7 +5255,7 @@ concepts:
           (templates are identified by type field per the writer
           contract — saveTemplate / createMultiDayTemplate stamp it).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1895-2119
+        line_range: 1694-1918
         method: _syncWorkoutTemplates (cloud projection)
         semantic: pass-through
         fields_read: [all tmpl_* fields]
@@ -5260,7 +5264,7 @@ concepts:
           (legacy-key rekey gate, scoped to this function only — never
           `_restoreIfNeeded` as a whole) then `_drainPendingTemplateDeletes`.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2079-2236
+        line_range: 1878-2035
         method: _restoreWorkoutTemplates
         semantic: pass-through
         fields_read: [id, name, workout_type, deleted_at, template_exercises]
@@ -5274,26 +5278,26 @@ concepts:
           old canonicalKeys/deleteAll stale-key SWEEP is gone entirely —
           positive-evidence-only removal replaces it (a legacy sweep would
           delete every not-yet-pushed local template on a first restore).
-      - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1693-1840
-        method: _restoreWorkoutPlan
+      - file: lib/core/services/sync/sync_sched_weeks.dart
+        line_range: 26-233
+        method: _restoreScheduleWeeks
         semantic: cross-concept ghost-day filter
         fields_read: [template_id, template.deleted_at (embed)]
         notes: |
-          OI-252 — a `plan_json.schedules` entry referencing a deleted
-          template is treated as gone, not as an ordinary missing/orphaned
+          OI-252 — a week row's `days` entry (a `plan_json.schedules` entry
+          before OI-530 Landing C) referencing a deleted template is treated as gone, not as an ordinary missing/orphaned
           reference: the schedule day is skipped rather than hydrated with
           the tombstone's mangled name. See `scheduled_workouts_mutations`
           below for the full writer/reader pair; cited here because it is
           this concept's delete semantics leaking into a sibling concept's
           restore path.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2356-2761
+        line_range: 2155-2560
         method: _restoreScheduledWorkouts
         semantic: cross-concept ghost-day filter
         fields_read: [template_id, template.deleted_at (embed)]
         notes: |
-          OI-252 — same ghost-day treatment as `_restoreWorkoutPlan` above,
+          OI-252 — same ghost-day treatment as `_restoreScheduleWeeks` above,
           applied to the live `scheduled_workouts` embed instead of the
           frozen `plan_json` snapshot.
     reader_allow_files:
@@ -6285,14 +6289,14 @@ concepts:
       before the legacy fan-out re-runs the ops.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2127-2145
+        line_range: 2007-2025
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2158-2176
+        line_range: 2038-2056
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
@@ -6316,7 +6320,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3189-3262
+        line_range: 3063-3136
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -6343,7 +6347,7 @@ concepts:
           lookup could not answer" (null) as "none deleted": it skips every
           `tmpl_<uuid>` day then (B-pass reviewer B F1).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2199-2200
+        line_range: 1998-1999
         method: deletedTemplateCloudIdsForUser
         notes: |
           Public forwarder of `_deletedTemplateCloudIdsOrNull`: `null` = could not
@@ -6416,7 +6420,7 @@ concepts:
         method: phaseStartAfterGap
         notes: the ONE start-date rule; pure.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2327-2366
+        line_range: 2328-2367
         method: nextPhaseStartDate
         notes: delegates to phaseStartAfterGap (gapStart false = the original rule, used by the graduation unlock).
       - file: lib/shared/services/pro_phase_advance.dart
@@ -8325,7 +8329,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3189-3262
+        line_range: 3063-3136
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -10694,7 +10698,7 @@ concepts:
       getCurrentPlanMap, hasPlan, getCurrentCalendarWeek.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 135-2452
+        line_range: 135-2453
         method: WorkoutScheduleReadService
     reader_manifest_complete: false  # progressive caller migration; @Deprecated lint surfaces remaining
     readers:
@@ -10775,7 +10779,7 @@ concepts:
       surfaces render their pre-batch strings.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1264-1288
+        line_range: 1265-1289
         method: activeHoldWeeks / activeHoldOrdinalFor / weekIdentity — the seam (no gate since Unit 3D-b; the covered rule lives in _holdDatesByOrdinal / holdOrdinalForDate)
       - file: lib/core/services/workout_schedule_write_service.dart
         line_range: 211-508
@@ -10954,7 +10958,7 @@ concepts:
         method: holdWeek → stamps is_hold (bool) + hold_ordinal (int, gap-proof max+1)
     readers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1130-1375
+        line_range: 1131-1376
         method: isDeloadHold / _holdDatesByOrdinal / holdOrdinalForDate / holdWeeks / holdWeekSessionProgress
         semantic: latest
         fields_read: [schedule_<date>.is_hold, schedule_<date>.hold_ordinal, schedule_<date>.status, schedule_<date>.type]
@@ -11306,8 +11310,8 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/sync_workout.dart
-        method: _restoreWorkoutPlan
-        semantic: passes local/cloud phases and the flag
+        method: _applyCloudPlanAndWindow
+        semantic: passes local/cloud phases and the flag (the week-row restore's plan row, OI-530 Landing C)
       - file: lib/core/services/plan_integrity_reconciler.dart
         method: reconcile
         semantic: passes local/cloud phases and the flag
@@ -11937,7 +11941,7 @@ concepts:
       that says LESS the more the user has logged, while still looking present.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1290-1346
+        line_range: 1291-1347
         method: holdSnapshotBlock
         notes: |
           Returns null off a hold day. Reads activeHoldOrdinalFor/activeHoldWeeks
@@ -14301,7 +14305,7 @@ concepts:
           "don't touch" via the RPC's own COALESCE), same value + same
           projection helper, only the transport changed.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1703-1715
+        line_range: 1704-1716
         method: currentWeekColumnProjection
         notes: pure helper deciding frozen-passthrough (disabled) vs program week (enabled); behaviorally tested.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
@@ -14383,7 +14387,7 @@ concepts:
       read gives no hold and today's text. Stated limits: a stale current_phase is read as it is; rows of a failed or
       crash-partial hold that already synced can name a hold the app does not show until the next generation's sweep.
     writers:
-      - { file: lib/core/services/sync/sync_workout.dart, line: 2497, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
+      - { file: lib/core/services/sync/sync_workout.dart, line: 2296, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
     reader_manifest_complete: true
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
@@ -14765,15 +14769,15 @@ concepts:
       That shared walk is the drift guard.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1932-1953
+        line_range: 1933-1954
         method: _scheduleRowsBefore
         semantic: shared-row-walk
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1922-1930
+        line_range: 1923-1931
         method: pastPhaseBlocks
         semantic: strict-set
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1955-2016
+        line_range: 1956-2017
         method: pastPhaseBlocksForDisplay
         semantic: display-recovery
         notes: |
@@ -14837,16 +14841,16 @@ concepts:
       4 chips and the strict-index label verbatim.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2094-2196
+        line_range: 2095-2197
         method: bucketPastRowsForDisplay (+ _sameMonSunWeek)
         semantic: display-buckets
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1955-2016
+        line_range: 1956-2017
         method: pastPhaseBlocksForDisplay
         semantic: display-buckets
         notes: both branches (strict non-empty, and the c9e4b7 recovery) bucket through bucketPastRowsForDisplay while the switch is on.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2198-2210
+        line_range: 2199-2211
         method: pastPhaseDisplayRunsEnabled (kill switch, unreadable box = on)
         semantic: flag-check
     reader_manifest_complete: true
@@ -14857,7 +14861,7 @@ concepts:
         semantic: render
         notes: chip loop `for (var w = 1; w <= past.weekCount; w++)`; extendWeeks read once per build.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2212-2295
+        line_range: 2213-2296
         method: phaseForDate -> phaseForDateDisplay
         semantic: display-only
         notes: the current-window short-circuit runs BEFORE any block walk (test T11); the chip slice is implemented independently of _toPastPhases and pinned equal by the Hive agreement test.
@@ -14927,7 +14931,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3033-3033
+        line_range: 2907-2907
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -14938,7 +14942,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3056-3060
+        line_range: 2930-2934
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -14948,7 +14952,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3072-3074
+        line_range: 2946-2948
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -14963,7 +14967,7 @@ concepts:
         method: _authRedirect
         semantic: delegates-to-pure-fn
       - file: lib/core/services/sync_service.dart
-        line_range: 3055-3098
+        line_range: 2929-2972
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -17015,7 +17019,7 @@ concepts:
         semantic: flag-check
         fields_read: [type]
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1463-1523
+        line_range: 1464-1524
         method: currentPhaseCompletionRate
         semantic: flag-check
         fields_read: [type]
@@ -17252,68 +17256,33 @@ concepts:
 
   - concept: sync_workout_plan_payload_hash_index
     domain: workout
+    status: retired
     description: |
-      Day-swapper + sync-load Task 20 (spec §5.9, §5.11, §5.10 rule 3):
-      SyncSkipIndex for SyncSkipDomain.plan, gating _syncWorkoutPlan's
-      re-upload of the whole plan bundle. Row key is the single reserved
-      constant kPlanBundleRowKey = 'bundle' (confirmed sync_workout.dart:1229,
-      :1244). Fingerprint excludes synced_at.
-
-      ALIAS NOTE (spec §8 also names this same stored value
-      `plan_bundle_cloud_fingerprint` — Task 20/22's own comments in
-      sync_workout.dart use that name at :1181-1185, :1325, :1338): this is
-      the SAME Hive slot as this concept, NOT a second concept. It is the
-      value found at `SyncSkipIndex.readIndex(HiveService.instance.workoutBox,
-      SyncSkipDomain.plan.indexKey)[kPlanBundleRowKey]` — i.e. this concept's
-      own stored fingerprint, read by a SECOND caller (Task 22's restore-merge
-      L2, `PlanIntegrityReconciler.mergeScheduleBundleIntoHive` /
-      `sync_workout.dart`'s `_restoreWorkoutPlan` at :1352, :1364) to skip an
-      unchanged incoming bundle merge entirely, in addition to this concept's
-      own writer/reader skipping the unchanged OUTGOING push. One store, two
-      directions of skip decision, one registry entry. No second Gate-9 file
-      for `plan_bundle_cloud_fingerprint` — it is already covered here.
+      RETIRED by OI-530 Landing C (docs/plans/oi530-landing-c-flip.md 3.3). Until then: SyncSkipIndex for
+      SyncSkipDomain.plan (row key kPlanBundleRowKey = 'bundle', aka plan_bundle_cloud_fingerprint, spec 5.7 L2),
+      gating _syncWorkoutPlan's re-upload of the whole user_progress.plan_json bundle, and read back by the bundle
+      restore (_restoreWorkoutPlan) to skip an unchanged incoming bundle. Landing C deleted both: the plan goes out as
+      week rows + the plan row (sync_schedule_week_payload_hash_index, sync_plan_row_payload_hash_index) and the
+      unchanged-incoming skip is per week. No code writes or reads this slot any more; it stays in SyncSkipDomain
+      (with kPlanBundleRowKey) until Landing D only so SyncSkipIndex.clearAll still deletes a value an older build
+      left behind. The behavioural test pins exactly that: a plan push writes no user_progress request and no plan
+      index row, and clearAll removes a stale one.
     writers:
-      - file: lib/core/services/sync/sync_workout.dart
+      - file: lib/core/services/sync/sync_skip_index.dart
         line_range: 1-9999
-        method: "_syncWorkoutPlan (confirmed at :1190; SyncSkipIndex for SyncSkipDomain.plan, row key kPlanBundleRowKey)"
-      - file: lib/core/services/sync_service.dart
-        line_range: 1-9999
-        method: "_hashSkipKillSwitchOn(SyncSkipDomain.plan) — the GENERIC kill-switch reader (sync_service.dart:334, called from sync_workout.dart:1223); disable_plan_hash_skip via domain.killSwitchKey, NOT a bespoke _planHashSkipDisabled getter"
+        method: "SyncSkipIndex.clearAll (deletes SyncSkipDomain.plan.indexKey, the slot's only remaining toucher)"
     reader_manifest_complete: true
-    readers:
-      - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1-9999
-        method: _syncWorkoutPlan (outgoing-push skip decision reads index[kPlanBundleRowKey])
-        semantic: latest
-        fields_read: [sync_plan_payload_hash_index.bundle]
-      - file: lib/core/services/plan_integrity_reconciler.dart
-        line_range: 242-312
-        method: "mergeScheduleBundleIntoHive (Task 22) -- reads the SAME stored fingerprint (aka plan_bundle_cloud_fingerprint), passed in by its caller in sync_workout.dart, to decide the per-row write-only-if-differs L2 optimization (SyncFingerprint.canonicalJson comparison, not a raw index read inside this method itself)"
-        semantic: flag-check
-        fields_read: [sync_plan_payload_hash_index.bundle]
-      - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1-9999
-        method: "_restoreWorkoutPlan (Task 22) -- reads index[kPlanBundleRowKey] directly at :1338 to decide the whole-bundle L2 skip before ever calling mergeScheduleBundleIntoHive"
-        semantic: flag-check
-        fields_read: [sync_plan_payload_hash_index.bundle]
+    readers: []
     regression_test: test/contracts/sync_workout_plan_payload_hash_index_writer_to_reader_test.dart
     behavioral_test_path: test/contracts/sync_workout_plan_payload_hash_index_writer_to_reader_test.dart
     hive:
       box: workoutBox
       key_prefix: "sync_plan_payload_hash_index"
-      key_formula: "reserved single key -> Map{'bundle' (kPlanBundleRowKey): SyncFingerprint.of(planBundle)}"
-    cloud:
-      table: user_progress
-      columns: [user_id, plan_json, sync_epoch]
-      unique_constraint: "(user_id)"
-    sync_methods: [_syncWorkoutPlan]
-    restore_methods: [_restoreWorkoutPlan]
+      key_formula: "reserved single key -> Map{'bundle' (kPlanBundleRowKey): fingerprint}; no writer since Landing C"
+    sync_methods: []
+    restore_methods: []
     class_constraints: |
-      One row per user (no per-date map). L2 (Task 22) is a SEPARATE kill
-      switch from this concept's own outgoing-push skip (CLAUDE.md §4.6 —
-      spec §5.7 names exactly one kill switch for L2, disable_plan_merge_skip_when_known;
-      this concept's own disable_plan_hash_skip is a second, independent one
-      for the push side).
+      Do not write this slot again. Landing D removes SyncSkipDomain.plan, kPlanBundleRowKey and this entry together.
 
   - concept: sync_schedule_week_payload_hash_index
     domain: workout
@@ -17321,8 +17290,8 @@ concepts:
       OI-530 Landing B (docs/plans/oi530-per-day-schedule-sync.md 5.3): SyncSkipIndex for SyncSkipDomain.schedWeek,
       gating _pushScheduleWeeks' upload of one user_schedule_weeks row per IST Mon-Sun week. Row key = the week's
       Monday (YYYY-MM-DD, DaySwapRules.mondayOf). Fingerprint = SyncFingerprint.of(days), exactly the map sent.
-      Written only with configBox['enable_sched_week_push'] on (default OFF). The restore half (plan 5.4) records
-      download-confirmed fingerprints under the same key.
+      Written by every plan push since Landing C (the switch enable_sched_week_push is gone). The restore half (plan
+      5.4) records download-confirmed fingerprints under the same key.
     writers:
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
@@ -17332,7 +17301,7 @@ concepts:
         method: "_hashSkipKillSwitchOn(SyncSkipDomain.schedWeek) -- the GENERIC kill-switch reader; disable_sched_week_hash_skip via domain.killSwitchKey"
       - file: lib/core/services/sync/sync_sched_weeks.dart
         line_range: 1-9999
-        method: "_restoreScheduleWeeks (SyncSkipIndex.recordConfirmedAll for SyncSkipDomain.schedWeek of every week it applied, fingerprint of the cloud days; switch enable_sched_week_restore)"
+        method: "_restoreScheduleWeeks (SyncSkipIndex.recordConfirmedAll for SyncSkipDomain.schedWeek of every week it applied, fingerprint of the cloud days)"
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/sync_workout.dart
@@ -17362,8 +17331,9 @@ concepts:
     domain: workout
     description: |
       OI-530 Landing B (plan 5.2-5.3): SyncSkipIndex for SyncSkipDomain.planRow, gating the user_workout_plan upsert
-      ({plan, plan_start_date, plan_end_date, weeks}) that _pushScheduleWeeks sends only when every changed week of
-      the pass confirmed. Row key SchedWeekRows.planRowKey ('row'). Fingerprint over exactly those four keys (no
+      ({plan, plan_start_date, plan_end_date, weeks}) that _pushScheduleWeeks sends on every non-aborted pass since
+      Landing C (plan 3.1: the manifest lists a local week only when this pass confirmed it or the stored manifest
+      lists it; with no stored manifest, only when every changed week confirmed). Row key SchedWeekRows.planRowKey ('row'). Fingerprint over exactly those four keys (no
       sent-at field). After a confirmed push the device stores the manifest it sent (workoutBox
       'sched_week_manifest').
     writers:
@@ -17405,7 +17375,7 @@ concepts:
       only against the stored manifest), sched_week_pull_wm and plan_row_pull_wm (raw updated_at strings of the newest
       row read; the next launch pull asks for updated_at >= watermark - 2 min). The watermarks are written only after
       the owner check. SyncSkipIndex.clearAll deletes all four (SchedWeekRows.resetKeys), so a sync_epoch bump re-pulls
-      every week. Written only with enable_sched_week_push / enable_sched_week_restore on (both default OFF).
+      every week. Written on every plan push and restore since Landing C (the switches are gone).
     writers:
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
@@ -17425,7 +17395,7 @@ concepts:
         fields_read: [sched_week_pull_wm, plan_row_pull_wm, sched_week_manifest, sched_week_keys_index]
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
-        method: "_pushScheduleWeeks (re-reads the stored manifest to prune the keys index; the plan-row skip itself is the planRow fingerprint)"
+        method: "_pushScheduleWeeks (reads the stored manifest: the plan-row rule 3.1 lists a stored week that did not confirm this pass, and no stored manifest keeps the all-confirmed gate; also prunes the keys index)"
         semantic: latest
         fields_read: [sched_week_manifest]
     regression_test: test/contracts/schedule_week_sync_state_writer_to_reader_test.dart
@@ -17446,10 +17416,11 @@ concepts:
     description: |
       OI-530 Landing B (migration 192, docs/plans/oi530-per-day-schedule-sync.md 5.1): the CLOUD week row, one per
       (user, IST Monday) in user_schedule_weeks; days = {schedule_<date>: the full local row} for that week, the same
-      per-key content user_progress.plan_json.schedules carries. Written whole (plain upsert) by the device; the touch
+      per-key content the retired user_progress.plan_json.schedules bundle carried; since Landing C the schedule's only
+      cloud copy. Written whole (plain upsert) by the device; the touch
       trigger suppresses a no-op update and stamps updated_at (the launch pull's watermark column). Every reader ignores
       a week the plan row's manifest (workout_plan_row) does not list, except the partial-day loader (this IST week
-      only). Built dark: enable_sched_week_push / enable_sched_week_restore, env PARTIAL_DAY_WEEK_ROWS, all OFF.
+      only). Built dark in Landing B; the switches and the env PARTIAL_DAY_WEEK_ROWS are deleted in Landing C.
     writers:
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
@@ -17466,7 +17437,7 @@ concepts:
         fields_read: [week_start, days, updated_at]
       - file: lib/core/services/sync/sync_sched_weeks.dart
         line_range: 1-9999
-        method: "scheduleWeeksBundle (the boot heal's source under enable_sched_week_restore: listed weeks flattened into the bundle shape)"
+        method: "scheduleWeeksBundle (the boot heal's only source since Landing C: listed weeks flattened into the bundle shape)"
         semantic: aggregated
         fields_read: [week_start, days]
       - file: supabase/functions/restore-user-snapshot/restore_reads.ts
@@ -17476,7 +17447,7 @@ concepts:
         fields_read: [week_start, days, updated_at]
       - file: supabase/functions/_shared/partial_day_loader.ts
         line_range: 1-9999
-        method: "loadPartialDays (env PARTIAL_DAY_WEEK_ROWS: days->schedule_<todayIST> of this IST week's row; per-user fallback to plan_json when that row has no row for today or is absent)"
+        method: "loadPartialDays (days->schedule_<todayIST> of this IST week's row, the only read since Landing C; no plan_json fallback; counted only when the plan row's weeks lists that Monday)"
         semantic: latest
         fields_read: [user_id, week_start, days]
     regression_test: test/sync/sched_week_restore_test.dart
@@ -17493,9 +17464,9 @@ concepts:
     description: |
       OI-530 Landing B (migration 192, plan 5.2): one row per user in user_workout_plan holding the plan object, the
       phase window (plan_start_date / plan_end_date) and weeks = the manifest (sorted IST week starts the pushing device
-      holds). Pushed only when every changed week of the pass confirmed, so the manifest never lists a week the cloud
-      lacks. The restore applies plan + window through _applyCloudPlanAndWindow (current_plan seed, PlanWindowReanchor)
-      and stores the manifest locally (schedule_week_sync_state). Built dark like schedule_week_rows.
+      holds). Pushed on every non-aborted pass (Landing C plan 3.1); the manifest lists a week only when this pass
+      confirmed it or the stored manifest lists it, so it never lists a week the cloud lacks. The restore applies plan + window through _applyCloudPlanAndWindow (current_plan seed, PlanWindowReanchor)
+      and stores the manifest locally (schedule_week_sync_state). The only plan copy since Landing C.
     writers:
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
@@ -17520,6 +17491,11 @@ concepts:
         method: "READS tuple user_workout_plan (only with the request flag week_rows), consumed by _attemptSingleCallRestore as preFetchedPlanRows"
         semantic: latest
         fields_read: [plan, plan_start_date, plan_end_date, weeks, updated_at]
+      - file: supabase/functions/_shared/partial_day_loader.ts
+        line_range: 1-9999
+        method: "loadPartialDays (user_id, weeks of the users whose week row has a today row; a week row counts only when weeks lists its Monday)"
+        semantic: flag-check
+        fields_read: [user_id, weeks]
     regression_test: test/sync/sched_week_restore_test.dart
     behavioral_test_path: test/sync/sched_week_restore_test.dart
     cloud:
@@ -18216,9 +18192,9 @@ concepts:
         semantic: max
         fields_read: [schedule_<date>.arranged_at_ms]
         notes: "Task 22 L2 -- calls mergeScheduleEntry per date and additionally decides discardedLocalArrangement for the once-per-call swap_merge_conflict telemetry"
-      - file: lib/core/services/sync/sync_workout.dart
+      - file: lib/core/services/sync/sync_sched_weeks.dart
         line_range: 1-9999
-        method: "_restoreWorkoutPlan's schedule loop (Task 21/22 L2/L3, calls mergeScheduleBundleIntoHive at :1352)"
+        method: "_restoreScheduleWeeks' week merge (Task 21/22 L2/L3 per week since OI-530 Landing C, calls mergeScheduleBundleIntoHive)"
         semantic: max
         fields_read: [schedule_<date>.arranged_at_ms]
     regression_test: test/sync/restore_merge_l1_l3_test.dart
@@ -18683,13 +18659,13 @@ concepts:
       On a day with SOME but not all planned exercises logged through the coach (no completed
       workout_logs row yet) the 9 pm push (workout-window-closing) and the 8 pm push (streak-guardian)
       said the user had not trained. ONE server helper now counts the left-over exercises:
-      countPartialDay(planRow, loggedNames) over TODAY'S plan row (user_progress.plan_json ->
-      schedules -> schedule_<IST today>) and the user's live workout_log_exercises rows for today's
+      countPartialDay(planRow, loggedNames) over TODAY'S plan row (user_schedule_weeks.days ->
+      schedule_<IST today> of this IST week's row since OI-530 Landing C; user_progress.plan_json before) and the user's live workout_log_exercises rows for today's
       workout_log_id (UUID v5 of workout_<IST date>, tombstones excluded). A planned exercise counts
       as logged by exercise_name OR swapped_from (lower-cased, trimmed). It returns null ("cannot count":
       no plan row, rest / moved / dropped / completed row, nothing logged, all logged, stale plan, read
-      failure) and the caller keeps today's line. loadPartialDays batches the reads (chunks <= 100 users;
-      the fallback plan read chunks of PLAN_FALLBACK_CHUNK_SIZE) and NEVER throws; each cron also wraps
+      failure) and the caller keeps today's line. loadPartialDays batches the reads (chunks <= 100 users)
+      and NEVER throws; each cron also wraps
       it in a call-site safeLoad. Kill switch: env DISABLE_PARTIAL_DAY_REMINDER, exactly lowercase "true"
       (read once per run in the loader). The partial 9 pm push opens /train (the screen where the
       partial line is shown), every other push keeps /ai_coach. The 8 pm and 9 pm pushes can both
@@ -18702,9 +18678,9 @@ concepts:
         method: countPartialDay
         notes: The pure count (matched / planned, swapped_from tolerant, stale-plan guard); partialDayWorkoutName at 113-122, partialDayKillSwitchOn at 125-127.
       - file: supabase/functions/_shared/partial_day_loader.ts
-        line_range: 91-237
+        line_range: 66-178
         method: loadPartialDays
-        notes: Kill switch at 99; OI-530 week-row read (env PARTIAL_DAY_WEEK_ROWS) 110-130, the users with no row for today in this week's row (or no week row) fall back to the plan read 136-153; wle read 155-165; never throws (read-level catch at 221).
+        notes: Kill switch at 77; the week-row read (the only schedule read since OI-530 Landing C) 88-101; the plan-row manifest read and filter (a week row counts only when its Monday is listed, B-pass seat B finding 1) 103-120; wle read 122-132; never throws (read-level catch at 174).
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
@@ -18725,8 +18701,9 @@ concepts:
       key: null
       shape: "Not applicable: service-role Deno crons with no Hive access."
     cloud:
-      table: user_progress
-      columns: [plan_json]
+      table: user_schedule_weeks
+      columns: [user_id, week_start, days]
+      also_reads: "user_workout_plan (user_id, weeks): the manifest gate"
     sync_methods: []
     restore_methods: []
     class_constraints: |
