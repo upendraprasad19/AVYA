@@ -18361,7 +18361,7 @@ concepts:
         fields_read: [capabilities set threaded from ai-proxy/index.ts]
       - file: supabase/functions/_shared/tools/registry.ts
         line_range: 1-9999
-        method: "allTools (confirmed :83)"
+        method: "allTools"
         semantic: flag-check
         fields_read: [isPro, capabilities -> filters ToolDefinition.requiresCapability]
       - file: supabase/functions/_shared/day_swap_routing.ts

@@ -86,6 +86,31 @@ void main() {
       expect(WorkoutRepository.instance.currentStreak(), 1);
     });
 
+    // B-pass seat A2 (2026-11-30): the deleted paused-day test also ran the
+    // freeze-CONSUMING walk over a skipped day. Kept here for the rows that
+    // stay invisible: no freeze is spent on a moved or a dropped day.
+    test('the consuming walk spends no freeze on a moved or a dropped day',
+        () async {
+      await seedAnchor(20);
+      await put(0, {'type': 'PUSH', 'status': 'completed'});
+      await put(1, {
+        'type': 'PUSH',
+        'status': 'moved',
+        'moved_to': istDateStr(nowWall()),
+      });
+      await put(2, {'type': 'PUSH', 'status': 'dropped', 'moved_via': 'ai_coach'});
+      await put(3, {'type': 'PUSH', 'status': 'completed'});
+      await seedFreezes(2);
+
+      WorkoutRepository.instance.consumeMissedDayIfFreezeAvailable();
+
+      final progress = UserRepository.instance.getProgress()!;
+      expect(progress['streak_freezes_available'], 2,
+          reason: 'a moved / dropped day is not a miss: nothing to cover');
+      expect(progress['streak_freeze_used_dates'], isEmpty);
+      expect(WorkoutRepository.instance.currentStreak(), 2);
+    });
+
     test('the two status sets hold the same two values', () {
       expect(WorkoutScheduleReadService.invisibleScheduleStatuses,
           equals({'moved', 'dropped'}));

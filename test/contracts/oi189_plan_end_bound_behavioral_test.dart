@@ -530,6 +530,63 @@ void main() {
       expect(row['workout_name'], 'LATE_DONE_DAY');
     });
 
+    // Same guard, the switch-goal apply loop (B-pass seat A3, 2026-11-30:
+    // neutering its `completed` check reddened nothing). The planner run for
+    // the new goal queues the day while it is still planned; the user
+    // finishes it before confirming; the goal change must not overwrite it.
+    test('a day completed after the preview survives the switch-goal commit',
+        () async {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final planStart = today.subtract(const Duration(days: 14));
+      await seedWindow(planStart, endOffset: 24); // plan_end = today+10
+      await HiveService.instance.userBox.put('profile', {
+        'primary_goal': 'general_fitness',
+        'days_per_week': 4,
+        'fitness_experience': 'intermediate',
+      });
+      final lateDoneDate = today.add(const Duration(days: 3));
+      await seedRow(lateDoneDate, name: 'LATE_DONE_DAY');
+
+      final result = await RegeneratePlanPlanner.instance.plan(
+        weeks: 1,
+        goal: 'build_muscle',
+        equipment: 'full_gym',
+        daysPerWeek: 4,
+        startDate: svc.dateKey(lateDoneDate),
+      );
+      expect(
+        result.rawSchedules.any((s) => s['date'] == svc.dateKey(lateDoneDate)),
+        isTrue,
+        reason: 'precondition: the day is queued for write (planned at '
+            'preview time)',
+      );
+      await seedRow(lateDoneDate, name: 'LATE_DONE_DAY', status: 'completed');
+
+      const intentId = 'intent_c3_late_done_switch';
+      RegeneratePlanPlanner.instance.cache(
+        intentId,
+        result.plan,
+        result.rawSchedules,
+        result.phase,
+        result.regenStartWeek,
+      );
+      final res = await ToolDispatcher.instance.execute(
+        makeContainer().read(_refProvider),
+        intentFor(intentId, 'switch_goal', const {'new_goal': 'build_muscle'}),
+      );
+      expect(res.success, isTrue);
+      final profile = HiveService.instance.userBox.get('profile') as Map;
+      expect(profile['primary_goal'], 'build_muscle',
+          reason: 'the goal change itself went through');
+      final row = scheduleRow(lateDoneDate);
+      expect(row, isNotNull);
+      expect(row!['status'], 'completed',
+          reason: 'without the guard the commit overwrites the finished day '
+              "with a fresh status:'planned' row");
+      expect(row['workout_name'], 'LATE_DONE_DAY');
+    });
+
     test(
       'block FITS the phase but rows exist past plan_end: clearsPastPhaseEnd '
       'reports them (D2: the preview must say what the commit sweeps)',

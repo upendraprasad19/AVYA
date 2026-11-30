@@ -178,6 +178,64 @@ void main() {
     });
   });
 
+  // B-pass seat A2 (2026-11-30). The rescue lock of a PAST day: completed
+  // keeps its own label, a missed day (planned, no logs, not in progress) is
+  // movable, every other past day stays PAST. ADR-0023 removed the pause
+  // arm here too, so a leftover row with a removed status word is an unknown
+  // status: not `planned`, so not missed, so PAST (never movable, never a
+  // refusal of its own).
+  group('rescueLockOf', () {
+    DaySwapRefusal? rescue(Map<String, dynamic>? row,
+            {String date = mon, bool logs = false, String? inProgress}) =>
+        DaySwapRules.rescueLockOf(
+            date: date,
+            row: row,
+            today: thu,
+            hasLogs: logs,
+            inProgressDate: inProgress);
+
+    test('a missed planned day is movable', () {
+      expect(rescue(workout(mon, 'Push')), isNull);
+    });
+
+    test('a completed day keeps its own label', () {
+      expect(rescue(workout(mon, 'Push', status: 'completed')),
+          DaySwapRefusal.completed);
+    });
+
+    test('a past day with logs, or in progress, stays past', () {
+      expect(rescue(workout(mon, 'Push'), logs: true), DaySwapRefusal.past);
+      expect(rescue(workout(mon, 'Push'), inProgress: mon),
+          DaySwapRefusal.past);
+    });
+
+    test('a leftover row with a removed status is past, not missed', () {
+      for (final removed in const ['paused', 'travel']) {
+        final row = workout(mon, 'Push', status: removed);
+        expect(rescue(row), DaySwapRefusal.past, reason: removed);
+        expect(
+          DaySwapRules.isMissed(
+              date: mon,
+              row: row,
+              today: thu,
+              hasLogs: false,
+              inProgressDate: null),
+          isFalse,
+          reason: removed,
+        );
+      }
+    });
+
+    test('moved / dropped / skipped / rest past days stay past', () {
+      for (final st in const ['moved', 'dropped', 'skipped']) {
+        expect(rescue(workout(mon, 'Push', status: st)), DaySwapRefusal.past,
+            reason: st);
+      }
+      expect(rescue(rest(mon)), DaySwapRefusal.past);
+      expect(rescue(null), DaySwapRefusal.past);
+    });
+  });
+
   group('field partition (spec §5.4)', () {
     test('every content key moves and every identity key stays', () {
       final a = {

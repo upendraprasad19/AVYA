@@ -8,7 +8,8 @@ deciders: Upendra
 
 # ADR-0023: The pause feature and Travel Mode are removed; streak freezes are the only protection for a missed day
 
-Supersedes the "Paused days × streak" rule of the 2026-09-18 spec
+Amends ADR-0012 (its list of five plan-edit tools: `pausePlan` is gone, four remain) and supersedes the
+"Paused days × streak" rule of the 2026-09-18 spec
 (`docs/superpowers/specs/2026-09-18-ai-coach-ux-tool-integrity-design.md`, C1 and C3). Recorded on the board as
 OI-538, rulings (a), (b) and (d). Plan: `docs/plans/2026-11-30-coach-parity-l1-removals.md`.
 
@@ -48,8 +49,10 @@ OI-538, rulings (a), (b) and (d). Plan: `docs/plans/2026-11-30-coach-parity-l1-r
    twin (`_shared/rank_engine.ts`, `_shared/workout_statuses.ts`) matches.
 5. **A leftover row is an unknown status, not a special case.** No migration rewrites old rows (there are none on
    the server). A local row that still says `paused` or `travel` is read by each reader as any status it does not
-   know: a due, not-done day for the streak and the rank rate; a pending day on Train; not movable by day swap
-   (`noRow`); not offered by the coach's log and swap sheets. Marking it complete works as for any planned day.
+   know: a due, not-done day for the streak and the rank rate; a pending day on Train; on the Home week strip a
+   past one shows as missed (as the streak counts it) and a current or future one shows no mark, and the weekly
+   planned counter does not count it; not movable by day swap (`noRow` today or later, `past` behind today, never
+   rescuable); not offered by the coach's log and swap sheets. Marking it complete works as for any planned day.
 6. **A card from an older server is refused in plain words.** The dispatcher's default arm answers "That action is
    not available any more." and logs `tool_dispatch_unknown_type` with the type. This covers the minutes between a
    client release and the server deploy, and any replayed intent.

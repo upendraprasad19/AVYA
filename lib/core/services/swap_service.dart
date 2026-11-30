@@ -102,7 +102,7 @@ class ShortenDayException implements Exception {
   String toString() => 'ShortenDayException($code): $message';
 }
 
-/// Swap + travel-mode portion of the former WorkoutScheduleService.
+/// Swap portion of the former WorkoutScheduleService.
 class SwapService {
   SwapService._() {
     _registerLifecycle();

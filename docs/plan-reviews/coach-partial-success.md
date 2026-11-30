@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/coach-parity-l1-bpass.md
 ---
 
 # Plan Review — Coach/app one rule, Landing 1: remove pause, Travel Mode and copy week (OI-538, ADR-0023)
@@ -22,7 +24,8 @@ verdict: converged
 - **Founder decisions (2026-11-30, recorded under OI-538):** remove pause ("we have streaks and streak freezes, and
   that should be fine"); remove Travel Mode with it; delete the unused copy-week code and correct the free feature
   list; proceed autonomously, with pushes, merges and deploys for this work authorised.
-- **Blast radius:** `platform` (measured with `scripts/blast_radius_from_diff.dart` over the 82 changed paths).
+- **Blast radius:** `platform` (measured with `scripts/blast_radius_from_diff.dart` over the 82 paths changed at that
+  point: product code, tests and docs; this record, the closure ledger and later review files came after it).
 - **Execution mode (decided at batch start):** inline, one worktree, one writer.
 - **Plan rounds:** 3 context-blind Sonnet rounds. Round 1 full: NOT converged, 3 P1 (the status-set alias would
   break the Deno parser of the Dart literal; a Dart test pinning `"paused"` in `workout_statuses.ts`; "a leftover
@@ -63,5 +66,9 @@ verdict: converged
 
 ## B-pass
 
-Pending at the time of the first commit: it runs on the CI-green head (`/code-review`), and this record gains
-`bpass: accepted` with the review path once every finding is terminal.
+ACCEPTED (`docs/reviews/coach-parity-l1-bpass.md`): four fresh context-blind Sonnet seats on the CI-green head
+`7a0ad911` (one whole-diff app seat that came back thin and was not relied on, then server + records, streak / rank /
+day swap, dispatcher / sheets / snapshot). No P0/P1 and no behaviour change found for any surviving status. Sixteen
+findings (6 P2, all test gaps; 10 P3), all terminal in `docs/audit/coach-parity-l1-bpass.closure.yaml`: seven new
+tests or test groups, each proven by a mutant of the guard it pins (16 of 16 red), five comments, four record
+corrections. The folds change no executing statement, so no delta seat was run; CI on the folded head is the check.

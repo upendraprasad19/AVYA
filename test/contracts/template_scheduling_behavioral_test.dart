@@ -21,6 +21,7 @@
 //   - unscheduleTemplateFromDate stops restoring from displaced_ before deleting.
 //   - WorkoutWriteService.upsertScheduled key formula changes.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +30,11 @@ import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/template_service.dart'
-    show AssignTemplateOk, TemplateService;
+    show
+        AssignTemplateOk,
+        AssignTemplateRejected,
+        AssignTemplateRejectionReason,
+        TemplateService;
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
@@ -129,6 +134,56 @@ void main() {
       source: WriteSource.schedSwap,
     );
   }
+
+  // ── Refusals (B-pass seat A3, 2026-11-30) ───────────────────────────────
+  // The completed-day refusal had source pins only: neutering the guard in
+  // `assignTemplateToDate` reddened no test. A finished day is never replaced
+  // by a template, and a template that no longer exists schedules nothing.
+  test('assignTemplateToDate refuses a completed day and leaves it as it is',
+      () async {
+    await _seedTemplate();
+    final key = WorkoutWriteService.scheduleKey(_testDate);
+    await HiveService.instance.workoutBox.put(key, {
+      'type': 'workout',
+      'date': formatDateKey(_testDate),
+      'workout_name': _originalWorkoutName,
+      'status': 'completed',
+      'completed_at': '${formatDateKey(_testDate)}T07:00:00.000',
+      'exercises': [
+        {'exercise_id': 'bench_press', 'exercise_name': 'Bench Press', 'sets': 4},
+      ],
+    });
+    final before = jsonEncode(HiveService.instance.workoutBox.get(key));
+
+    final result = await TemplateService.instance
+        .assignTemplateToDate(_templateId, _testDate);
+
+    expect(result, isA<AssignTemplateRejected>());
+    expect((result as AssignTemplateRejected).reason,
+        AssignTemplateRejectionReason.alreadyCompleted);
+    expect(jsonEncode(HiveService.instance.workoutBox.get(key)), before,
+        reason: 'the finished day must be byte-identical');
+    expect(
+      HiveService.instance.workoutBox.keys
+          .where((k) => k.toString().startsWith('displaced_')),
+      isEmpty,
+      reason: 'a refused assignment must not write a displaced backup',
+    );
+  });
+
+  test('assignTemplateToDate refuses a template that does not exist', () async {
+    await _seedOriginalSchedule();
+    final key = WorkoutWriteService.scheduleKey(_testDate);
+    final before = jsonEncode(HiveService.instance.workoutBox.get(key));
+
+    final result = await TemplateService.instance
+        .assignTemplateToDate('template_that_was_deleted', _testDate);
+
+    expect(result, isA<AssignTemplateRejected>());
+    expect((result as AssignTemplateRejected).reason,
+        AssignTemplateRejectionReason.templateMissing);
+    expect(jsonEncode(HiveService.instance.workoutBox.get(key)), before);
+  });
 
   // ── Test 1a: assignTemplateToDate writes schedule_<date> ────────────────
   test(

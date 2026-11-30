@@ -44,8 +44,8 @@ export 'template_service.dart'
 ///
 /// Use the split services directly:
 ///   - [WorkoutScheduleReadService] (plan + reads)
-///   - [WorkoutScheduleWriteService] (mark / pause / copy)
-///   - [SwapService] (swap + travel)
+///   - [WorkoutScheduleWriteService] (mark / skip / hold week)
+///   - [SwapService] (exercise swap / shorten / day swap)
 ///   - [TemplateService] (templates)
 ///
 /// Every method on this class is a thin pass-through to the

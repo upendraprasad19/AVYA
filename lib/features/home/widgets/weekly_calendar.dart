@@ -19,7 +19,6 @@ import '../providers/home_provider.dart';
 ///   - completed: accent tint bg + gold tick
 ///   - planned: sharp outline, small dumbbell
 ///   - rest: muted, em-dash
-///   - travel: gold tint, suitcase glyph
 ///   - missed: bad-tinted, minus glyph
 class WeeklyCalendar extends ConsumerWidget {
   final void Function(DateTime date, Map<String, dynamic>? schedule)? onDayTap;
