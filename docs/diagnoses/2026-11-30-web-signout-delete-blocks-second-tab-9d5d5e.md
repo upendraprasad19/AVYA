@@ -75,7 +75,7 @@ proposed_fix: >
   migrationBox['disable_web_wipe_without_delete'] restores both old behaviours
   (OI-541 removes it).
 regression_test_planned: >
-  test/contracts/hive_web_signout_wipe_behavioral_test.dart (new, 22 tests, real
+  test/contracts/hive_web_signout_wipe_behavioral_test.dart (new, 24 tests, real
   Hive in the VM, fake time for the reload). MUTATIONS: 26, each applied to one source file (the match count was checked
   to be exactly 1), the file run, then the original bytes restored. All 26
   reddened at least one test and none was a compile error. Wipe path: no
@@ -113,16 +113,29 @@ regression_test_planned: >
   fabricated saved sign-in, and a second page posting the library's SIGNED_OUT
   message: the app page reloaded once, 0.6 s later, and not again in 25 s; the
   same message to a page with no saved sign-in caused no reload.
+  (5) CODE REVIEW, same day: the first version reloaded the tab at its own
+  address. On the built app a tab at #/restoring then landed on #/sign-in with
+  no splash, so Supabase was never started (a reload keeps the address and
+  go_router takes it over the splash). Fixed by reloading the bare pathname
+  (reload_url.dart; #/confirm keeps its address). Re-run on the rebuilt app:
+  signed out, the splash ran and ended on sign-in; with a sign-in saved again
+  150 ms after the message, the reloaded tab read it and went to #/restoring; a
+  tab on the confirmation link kept its address. Tests added: the listener with
+  isWeb false, and T13 for the address rule (24 tests in the file now). Four
+  mutations on it, each reddening one test: the listener ignoring isWeb, the
+  address never changed, the confirm exception dropped, the web file skipping
+  the address change.
   NOT yet shown: a real sign-out between two really signed-in tabs on the
   deployed fix, and iOS Safari.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "hive_user_session.dart, supabase_service.dart, cross_tab_sign_out.dart, page_reload_stub.dart, page_reload_web.dart; flutter analyze lib/ had 0 warnings and 0 errors." }
-  - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "T1, T2, T3a, T3b assert every box file still exists and its row count after the web path; T4 and T5 assert the files are deleted off web and with the switch on." }
+  - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "After the web path T1 and T3b assert all seven box files still exist with their row counts, T2 and T3a the one box each is about; T4 and T5 assert the files are deleted off web and with the switch on." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "No database, Edge Function or policy change." }
   - { tier: 11, name: external_services, status: verified, evidence: "Auth server log 2026-11-30 12:28:07.998Z: the logout request arrived only after tab 2 was closed." }
   - { tier: 12, name: client_to_server_contract, status: not_applicable, evidence: "No request shape changed; auth.signOut is now reached without waiting for other tabs." }
 impact_analysis: >
-  Sign-out, account deletion and the ownership-exception handler on web. Android
+  Sign-out and the ownership-exception handler on web (account deletion calls
+  neither: it runs clearAllData and a global signOut, unchanged). Android
   and iOS take the old branch. What gets worse or stays imperfect is listed in
   section 5 of docs/plans/oi526-teardown-gap.md: empty databases stay; writes by
   a second tab before it reloads can survive; a box whose two wipes fail keeps

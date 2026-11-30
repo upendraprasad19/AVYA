@@ -505,8 +505,8 @@ class HiveUserSession {
     // APK Test #15.4 / B1 Layer B — mirror cleared state.
     currentOwnerListenable.value = null;
 
-    // Tech-debt audit 2026-05-20 / A7 — full delete is a user change
-    // (DPDP delete-account or factory-reset path); reset every
+    // Tech-debt audit 2026-05-20 / A7 — this teardown is a user change
+    // (sign-out, or the ownership handler in main.dart); reset every
     // registered singleton's in-memory cache too.
     SingletonLifecycleRegistry.notifyUserChanged();
   }

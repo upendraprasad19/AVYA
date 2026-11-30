@@ -22,6 +22,7 @@ import 'package:icanbefitter/core/services/cross_tab_sign_out.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/reload_url.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -310,6 +311,7 @@ void main() {
           int Function() reloads,
         ) body, {
         bool initiallyHeld = false,
+        bool isWeb = true,
         bool Function()? disabled,
         bool Function()? ownSignOutRunning,
         void Function()? onReload,
@@ -322,7 +324,7 @@ void main() {
             attachCrossTabSignOutReload(
               auth.stream,
               initiallyHeld: initiallyHeld,
-              isWeb: true,
+              isWeb: isWeb,
               disabled: disabled ?? () => false,
               ownSignOutRunning: ownSignOutRunning ?? () => false,
               reload: () {
@@ -376,6 +378,14 @@ void main() {
           async.elapse(const Duration(seconds: 1));
           expect(reloads(), 1);
         }, initiallyHeld: true);
+      });
+
+      test('off the web the listener never reloads', () {
+        run((async, auth, reloads) {
+          emit(async, auth, fromOtherTab);
+          async.elapse(const Duration(seconds: 5));
+          expect(reloads(), 0);
+        }, initiallyHeld: true, isWeb: false);
       });
 
       test('a later event with no session does not forget the held one', () {
@@ -441,6 +451,27 @@ void main() {
       });
     });
 
+    test('T13 the reload is a fresh start, except on the confirmation link',
+        () {
+      for (final hash in [
+        '#/home',
+        '#/restoring',
+        '#/reset',
+        '#/sign-in',
+        '#/onboarding/goal',
+        '#/admin',
+        '#/splash',
+        '#/',
+        '',
+      ]) {
+        expect(reloadUrlFor(pathname: '/', hash: hash), '/', reason: hash);
+      }
+      expect(reloadUrlFor(pathname: '/app/', hash: '#/train'), '/app/');
+      for (final hash in ['#/confirm', '#/confirm?token_hash=abc']) {
+        expect(reloadUrlFor(pathname: '/', hash: hash), isNull, reason: hash);
+      }
+    });
+
     test('T12 presence: wired once, after Supabase.initialize, never fatal',
         () {
       final src = stripDartComments(
@@ -480,7 +511,13 @@ void main() {
       final web = stripDartComments(
           File('lib/core/services/page_reload_web.dart').readAsStringSync());
       expect(web, contains("@JS('window.location')"));
-      expect(web, contains('void reloadPage() => _location.reload();'));
+      // The address is set first, from the pure rule, and only then reloaded.
+      expect(
+          web.replaceAll(RegExp(r'\s+'), ' '),
+          contains('void reloadPage() { final url = reloadUrlFor('
+              'pathname: _location.pathname, hash: _location.hash); '
+              "if (url != null) _history.replaceState(null, '', url); "
+              '_location.reload(); }'));
     });
   });
 }
