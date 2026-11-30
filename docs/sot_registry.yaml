@@ -8105,7 +8105,7 @@ concepts:
         method: offerTileIfPartial
         notes: The decision and the reshow write (owner captured first, re-checked before the write); every non-shown outcome logs completion_tile_not_shown and writes nothing.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 593-618
+        line_range: 600-625
         method: _executeRequestCompletionTile
         notes: Computes hasPendingLogSet from pendingIntents (else the provider) and returns success for every CompletionTileOutcome. The post-step early branch skips invalidation, sync and pushSnapshot, refreshes the chat and stamps the marker.
       - file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart
@@ -9552,7 +9552,7 @@ concepts:
           so each option keeps isCustom. Every exercise is offered. Test
           test/contracts/coach_swap_picker_equipment_behavioral_test.dart.
       - file: lib/features/train/screens/template_builder_screen.dart
-        line_range: 593-632
+        line_range: 575-614
         method: _refresh
         semantic: display
         fields_read: [name, category, equipment_needed]
@@ -11593,7 +11593,7 @@ concepts:
         method: attach (_moveInjuries + _moveIsContra)
         notes: U3 (d3f8a1) drop-not-substitute warmup/cooldown injury filter + non-empty floor; main-selectable moves defer to library tags; kill-switch warmupInjuryFilterEnabled. Threaded from plan_generator generateV4 + template_service. Behavioral test warmup_injury_filter_behavioral_test.dart.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 736-760
+        line_range: 756-780
         method: _saveCoachInjuryToProfile (via InjuryVocab.coachPartToken + coachInjuryProfilePatch)
         notes: Unit 3C (d77 / d78, diagnose f3c9a6) - a confirmed coach modifyWorkoutForInjury adds its canonical token to profile['injuries'] (quad -> knee, calf -> ankle, chest / upper_back -> shoulder), drops 'none', never twice, under ProfileWriteService.patchProfileWith with an owner re-check; then locks 'injuries'. Behavioral test coach_injury_profile_write_behavioral_test.dart.
     reader_manifest_complete: true
@@ -18536,7 +18536,7 @@ concepts:
           Locks only fields that ACTUALLY changed this save (diet_preference /
           lifestyle_activity / injuries), never a field re-saved unchanged.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 736-760
+        line_range: 756-780
         method: _saveCoachInjuryToProfile (ToolDispatcher.lockFields(['injuries']), 4 s timeout)
         notes: |
           Unit 3C (d77, diagnose f3c9a6): after a confirmed coach injury

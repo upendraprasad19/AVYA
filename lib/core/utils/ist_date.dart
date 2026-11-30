@@ -104,7 +104,8 @@ String istDateStr(DateTime t) {
 /// result is [dateStr] on a device in any time zone. `DateTime.parse(dateStr)`
 /// is device-local midnight, which is the PREVIOUS IST day on a device east of
 /// IST (diagnoses `e8f4a3` finding 10, `7c2e91`). Null when [dateStr] is not
-/// three integer parts.
+/// three integer parts, or is not a real calendar day (`2026-13-45`,
+/// `2026-02-30`: `DateTime.utc` would roll those over to ANOTHER day).
 DateTime? utcDateOfIstDateStr(String dateStr) {
   final parts = dateStr.split('-');
   if (parts.length != 3) return null;
@@ -112,7 +113,11 @@ DateTime? utcDateOfIstDateStr(String dateStr) {
   final m = int.tryParse(parts[1]);
   final d = int.tryParse(parts[2]);
   if (y == null || m == null || d == null) return null;
-  return DateTime.utc(y, m, d);
+  final day = DateTime.utc(y, m, d);
+  // Month catches a month out of range (13 -> January), day a day out of
+  // range (30 Feb -> 2 Mar, day 366 -> 1 Jan of the next year).
+  if (day.month != m || day.day != d) return null;
+  return day;
 }
 
 /// IST midnight (00:00:00) of the date containing [t].

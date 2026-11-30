@@ -45,6 +45,14 @@ enum ToolIntentStatus {
 /// (`supabase/functions/_shared/completion_tile_routing.ts`).
 const Set<String> kAutoRunIntentTypes = {'request_completion_tile'};
 
+/// How long an executed pill that carries an outcome note stays in the chat
+/// (a plain "Applied" pill goes after 2 minutes; see
+/// `AiCoachScreen.filterVisibleIntents`).
+const Duration kPartialPillVisibleFor = Duration(minutes: 30);
+
+/// How long after [ToolIntent.createdAt] an intent can still be applied.
+const Duration kToolIntentTtl = Duration(hours: 1);
+
 /// A typed write intent emitted by the server-side AI coach tool registry.
 /// The client confirms with the user, then [ToolDispatcher.execute]s it
 /// against the right Hive repository.
@@ -151,7 +159,7 @@ class ToolIntent {
 
   /// True if [createdAt] is more than 1 hour old.
   bool get isExpired =>
-      DateTime.now().difference(createdAt) > const Duration(hours: 1);
+      DateTime.now().difference(createdAt) > kToolIntentTtl;
 
   /// True if user can still act on this intent (not executed/rejected/expired).
   bool get isActionable {

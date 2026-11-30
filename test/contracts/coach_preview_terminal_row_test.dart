@@ -144,6 +144,11 @@ void main() {
             'another day');
     expect(on(droppedDay).willReplace, isFalse);
     expect(on(droppedDay).currentWorkoutName, isNull);
+    // B-pass C2: not replaced is NOT skipped. The day is still written
+    // (d6b9c7), so the preview must not badge it SKIP (DONE).
+    expect(on(movedDay).willSkip, isFalse);
+    expect(on(droppedDay).willSkip, isFalse);
+    expect(on(plannedDay).willSkip, isFalse);
     expect(on(plannedDay).willReplace, isTrue);
     expect(on(plannedDay).currentWorkoutName, 'Pull Day');
     expect(on(emptyDay).willReplace, isFalse);

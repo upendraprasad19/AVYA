@@ -126,6 +126,17 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
           i.status == ToolIntentStatus.failed) {
         return true; // keep active
       }
+      // b3d5f8: a partly applied action's amber pill is the only standing
+      // record of what was left out; the screen's filter decides when it
+      // goes (`kPartialPillVisibleFor` after the apply), not this sweep's
+      // 5 minutes. Bounded all the same (B-pass delta F3): an intent can be
+      // applied until `kToolIntentTtl` after it was created, so past that
+      // plus the pill's own lifetime the filter no longer shows it and it
+      // need not stay in state.
+      if (i.outcomeNote != null) {
+        return now.difference(i.createdAt) <
+            kToolIntentTtl + kPartialPillVisibleFor;
+      }
       // settled — keep if recent
       return now.difference(i.createdAt) < const Duration(minutes: 5);
     }).toList();

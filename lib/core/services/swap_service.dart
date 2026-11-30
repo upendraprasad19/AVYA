@@ -672,7 +672,7 @@ class SwapService {
         scheduleMap['status'] as String?)) {
       throw SwapExerciseException(
         'workout_moved',
-        'The workout on $date was moved to another day',
+        'The workout on $date was moved or dropped',
       );
     }
 
@@ -850,7 +850,7 @@ class SwapService {
         scheduleMap['status'] as String?)) {
       throw ShortenDayException(
         'workout_moved',
-        'The workout on $date was moved to another day',
+        'The workout on $date was moved or dropped',
       );
     }
 

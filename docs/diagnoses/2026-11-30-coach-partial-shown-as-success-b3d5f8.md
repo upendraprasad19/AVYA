@@ -25,14 +25,14 @@ sot_registry_entry: >
   through it, the confirm sheet, PendingToolIntentsNotifier.confirm, the
   applied pill and the visible-intent filter.
 writers:
-  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_gap — records one offered change that was not made: developer text in partial_errors, {date, reason, to?} in not_applied", line: 1966 }
-  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_settle — attaches not_applied to a success that changed something", line: 2029 }
+  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_gap — records one offered change that was not made: developer text in partial_errors, {date, reason, to?} in not_applied", line: 2029 }
+  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_settle — attaches not_applied to a success that changed something", line: 2092 }
   - { file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart, method: "confirm — stores outcomeLabel / outcomeNote with status executed in one state write", line: 88 }
 readers:
-  - { file: lib/features/ai_coach/services/tool_outcome.dart, method: "toolOutcomeOf / toolOutcomeNote / partialLine / partialPillLabel — the one reader of not_applied and the one place its words live", line: 104 }
+  - { file: lib/features/ai_coach/services/tool_outcome.dart, method: "toolOutcomeOf / toolOutcomeNote / partialLine / partialPillLabel — the one reader of not_applied and the one place its words live", line: 106 }
   - { file: lib/features/ai_coach/widgets/tool_confirm_sheet.dart, method: "_confirm + announcesResult — one snackbar, with the days left out on a second line", line: 66 }
   - { file: lib/features/ai_coach/widgets/tool_confirm_card.dart, method: "executedMessageFor — '<base> in part · N of M changes had a problem'", line: 489 }
-  - { file: lib/features/ai_coach/widgets/intent_terminal_pill.dart, method: "IntentTerminalPill — 'Applied in part: <days>' in the warning colour, two lines (new; replaces the private _buildIntentTerminalPill in destructive_intent.dart)", line: 21 }
+  - { file: lib/features/ai_coach/widgets/intent_terminal_pill.dart, method: "IntentTerminalPill — 'Applied in part: <days>' in the warning colour, two lines (new; replaces the private _buildIntentTerminalPill in destructive_intent.dart)", line: 20 }
   - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method: "AiCoachScreen.filterVisibleIntents — an executed pill with an outcome note stays kPartialPillVisibleFor (30 min) where a plain one goes after 2", line: 120 }
   - { file: lib/features/ai_coach/services/regenerate_plan_planner.dart, method: "plan — replacing (was :316 at acb0a297)", line: 319 }
   - { file: lib/features/ai_coach/services/hotel_workout_planner.dart, method: "plan — replacing (was :154 at acb0a297)", line: 157 }
@@ -162,3 +162,17 @@ error, every one red). The ones for this doc:
 m42 and m43 are the two directions of the lifetime rule. The one-state-write claim (no frame with a green `Applied`
 before the note) is pinned by a provider listener in `pending_intent_outcome_note_test.dart`, not by a mutant: a
 second-write version was not built to mutate, so that claim rests on the listener assertion alone.
+
+## B-pass fold (2026-11-30, review `docs/reviews/coach-parity-l2a-bpass.md`)
+
+Three things on this half: the 30-minute rule's key (`outcomeNote`, not the label) is now pinned by a test;
+`PendingToolIntentsNotifier.prune()` keeps a partly applied intent, so that sweep cannot end the amber pill
+before the screen's filter does; the template preview test asserts that a moved or dropped day is not badged
+as skipped (it is still written, decision `d6b9c7`). The fold's mutants are listed in diagnose `7c2e91`
+(n27, n28, n29 are this half's).
+
+The delta seat on the folds pointed out that the sweep then kept a noted intent for ever. It is bounded now:
+kept until `kToolIntentTtl + kPartialPillVisibleFor` after the intent was created (an intent can be applied
+until the first, and its pill shows for the second after that), which is the last moment the filter can still
+show it. Both constants live in `models/tool_intent.dart`; `intent_terminal_pill.dart` re-exports the pill's
+(mutants n36, n37).

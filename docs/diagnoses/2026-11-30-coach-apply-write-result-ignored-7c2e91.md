@@ -27,17 +27,17 @@ sot_registry_entry: >
   result key; readers: `tool_outcome.dart` and its call sites). Line ranges
   of the touched registered files recomputed in the same commit.
 writers:
-  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_putCoachRow — the one schedule write hotel / regenerate / switch goal share; each counts a day only on success (the three dropped writes were at :1094, :1230, :1479 at acb0a297)", line: 1984 }
-  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeRescheduleWeek — destination write (:944; was :924 at acb0a297), moved stamp (:976), dropped stamp (:1030)", line: 944 }
-  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeScheduleTemplate — the AssignTemplateResult (was :1688 at acb0a297)", line: 1733 }
-  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_settle — the one place a list-applying handler decides success / failure", line: 2029 }
+  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_putCoachRow — the one schedule write hotel / regenerate / switch goal share; each counts a day only on success (the three dropped writes were at :1094, :1230, :1479 at acb0a297)", line: 2047 }
+  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeRescheduleWeek — destination write (:981; was :924 at acb0a297), moved stamp (:1014), dropped stamp (:1085)", line: 981 }
+  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeScheduleTemplate — the AssignTemplateResult (was :1688 at acb0a297)", line: 1800 }
+  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_settle — the one place a list-applying handler decides success / failure", line: 2092 }
   - { file: lib/core/services/template_service.dart, method: "assignTemplateToDate (schedule write :220; was :211 at acb0a297) and unscheduleTemplateFromDate (restore write :270; was :246)", line: 220 }
   - { file: lib/core/services/swap_service.dart, method: "swapExerciseInDay (write :807; was :795 at acb0a297) and shortenDay (write :941; was :913)", line: 807 }
 readers:
   - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "execute — returns before invalidation, sync and stamp on a failure result", line: 227 }
-  - { file: lib/features/train/screens/train/schedule_template.dart, method: "_scheduleTemplate — collects every rejection (handled alreadyCompleted only at acb0a297)", line: 183 }
-  - { file: lib/features/train/screens/template_builder_screen.dart, method: "save — tallies each rejection and shows TemplateAssignCopy.builderSummary (counted AssignTemplateOk only at acb0a297)", line: 469 }
-  - { file: lib/features/ai_coach/services/tool_outcome.dart, method: "toolOutcomeOf — the one reader of not_applied (new)", line: 104 }
+  - { file: lib/features/train/screens/train/schedule_template.dart, method: "_scheduleTemplate — hands each day's own answer to TemplateAssignCopy.scheduleMessages (handled alreadyCompleted only at acb0a297)", line: 179 }
+  - { file: lib/features/train/screens/template_builder_screen.dart, method: "save — tallies each rejection and shows TemplateAssignCopy.builderLine (counted AssignTemplateOk only at acb0a297)", line: 470 }
+  - { file: lib/features/ai_coach/services/tool_outcome.dart, method: "toolOutcomeOf — the one reader of not_applied (new)", line: 106 }
 hive_key_prefix: schedule_
 hive_key_formula: "schedule_<YYYY-MM-DD IST> and displaced_<YYYY-MM-DD IST> in the workout box; tmpl_<uuid> for a template's last_used_at."
 sync_methods: none changed. upsertScheduled still fires syncWorkoutData and pushSnapshot itself after a successful put.
@@ -216,3 +216,81 @@ the dispatched stamp after a copied-not-cleared move.
 Not covered by a behavioral test, stated plainly: the two Train screens' own code (the loop that collects rejections
 and shows the lines) is pinned by presence only, in `template_assign_write_result_test.dart`; the wording function
 they call is behaviorally tested. A widget test of those two screens needs the whole Train screen tree.
+
+## B-pass fold (2026-11-30, review `docs/reviews/coach-parity-l2a-bpass.md`)
+
+One finding was a defect in this fix, the rest were tests that could not catch a named regression.
+
+- **A throw after a reschedule's rows were written.** `moveExerciseLogs` and `CompletionPromptStore.resolve` ran
+  inside the handler's outer `try`, after both rows of a move (or the `dropped` stamp of a drop) had been
+  written. A throw there was recorded as an `error` gap and the move was not counted; when every move in the
+  list hit it, `_settle` returned a failure for workouts that had moved, and `execute()` skipped its refresh,
+  sync and stamp. Fixed: those steps run in their own `try`; the move or drop is counted and the error goes to
+  `ErrorTelemetry.recordNonFatal` (`reschedule_week_after_move` / `reschedule_week_after_drop`); the flag
+  handed to `_settle` is `wroteRows`, set as soon as the destination row is written.
+- **`utcDateOfIstDateStr`** returns null for a day that does not exist (`DateTime.utc` rolled `2026-13-45` over
+  to another day, which a write would then have been keyed on). `dayLabel` reads through it.
+- **Train SCHEDULE and Template Builder** hand each day's own answer to `TemplateAssignCopy.scheduleMessages` /
+  `builderLine` and keep no tally or text of their own. Before the fold their decisions were pinned only by
+  strings in the source: deleting the screen's list of refused days announced them as scheduled with every
+  test green.
+- `prune()` keeps a partly applied intent; a `dropped` day is answered "That workout is no longer on that day.";
+  the unreachable guard in `_executeScheduleTemplate` is gone.
+
+A fifth seat then read these folds (the delta seat) and found a consequence of the date-helper change:
+
+- **An impossible date fell back to "now".** Four dispatcher callers of the helper kept a fallback
+  (`?? DateTime.now()` in log set, in the reschedule destination and in the drop stamp; `?? destDate` in the
+  moved stamp). With the helper returning null for `2026-02-30` (the server's pattern admits it), a reshuffle
+  onto that date would have written the moved workout under TODAY's key, over today's row; before the fold the
+  same input rolled over to 2 March. Fixed: reschedule resolves both days before any write and lists the move
+  or drop as `invalid_date`; log set refuses the date. `SwapService`'s two `?? DateTime.parse(date)` stay: each
+  runs only after the row was read from `schedule_<that string>`, and every schedule key is written through
+  `istDateStr`.
+- `prune()` is bounded: a noted intent stays until `kToolIntentTtl + kPartialPillVisibleFor` after it was
+  created, the last moment the screen's filter can still show its pill.
+- The swap mapper's `workout_moved` case is reached only when the row changes between the handler's own
+  terminal-row guard and the service's read; the sentence is one constant for both mappers, the mapper is
+  pinned directly, and two tests pin what the guard answers on a moved and a dropped day.
+
+Fold mutants (each applied once, marker count 1, none a compile error, the file restored after each):
+
+| # | Mutated | Tests red |
+|---|---|---|
+| n01 | the catch after a move's rows rethrows | 1 |
+| n02 | the catch after a drop's stamp rethrows | 1 |
+| n03 | `wroteRows` not set after the destination write | 1 |
+| n04 | regenerate keyed on `swept.workouts` | 1 |
+| n05 | `cleared` from `swept.removed` | 1 |
+| n06 to n11 | a thrown error listed as `write_failed`, one per handler (injury, reschedule, template, hotel, regenerate, switch goal) | 1 each |
+| n12 | `_settle`'s failed event only on a failure result | 2 |
+| n13 | `_settle`'s partial event removed | 5 |
+| n14 | the failed event without its detail | 2 |
+| n15 | swap: only `moved` is terminal | 1 |
+| n16 | shorten: `DateTime.parse(date)` | 1 |
+| n17 | the moved wording for a dropped day (the one constant) | 3 |
+| n18 | the date helper accepts more than three parts | 1 |
+| n19 | the date helper's rollover check removed | 2 |
+| n20 | the rollover check without its day clause | 1 |
+| n31 | the rollover check without its month clause | 1 |
+| n21 | Train SCHEDULE: a refused day counted as written | 2 |
+| n22 | Train SCHEDULE: refusals not tallied | 2 |
+| n23 | Builder: the phase-end line wins over a refusal | 1 |
+| n24 | Builder: the phase-end line without a picked day | 1 |
+| n25 | the Train screen hands every day over as Ok | 1 (a presence pin on the call site) |
+| n26 | unschedule: a completed day reports false | 1 |
+| n27 | the pill filter keyed on the label | 1 |
+| n28 | the template preview badges a terminal row as skipped | 1 |
+| n29 | `prune` sweeps a partly applied intent | 1 |
+| n30 | the developer text of a terminal destination changed | 1 |
+| n32 | reschedule: an impossible destination falls back to now | 1 |
+| n33 | reschedule: an impossible source day falls back to now | 1 |
+| n34 | reschedule: an impossible dropped day falls back to now | 1 |
+| n35 | log set: an impossible date falls back to now | 1 |
+| n36 | `prune` keeps a noted intent for ever | 1 |
+| n37 | the `prune` bound without the pill's lifetime | 1 |
+| n38 | the swap mapper's `workout_moved` case returns the developer text | 1 |
+| n39 | the swap handler's terminal-row guard removed | 2 |
+
+The first fold run had n20 as a year / month / day check whose day clause could be dropped with nothing red:
+a redundant clause. The check is now month and day, and each has a mutant.

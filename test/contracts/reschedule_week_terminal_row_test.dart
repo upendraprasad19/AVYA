@@ -24,6 +24,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
@@ -42,15 +43,24 @@ final _refProvider = Provider<Ref>((ref) => ref);
 
 void main() {
   late Directory tempDir;
+  // B-pass D4: the developer text of a refusal goes to telemetry; read it.
+  late List<String> failedEventMessages;
 
   setUp(() async {
     tempDir = await setUpHiveForTests();
     // Keep the dispatch hermetic: execute()'s fire-and-forget
     // syncWorkoutData()/pushSnapshot() short-circuit under this flag.
     SyncService.pausedForSimulation = true;
+    failedEventMessages = <String>[];
+    ErrorTelemetry.debugOnLogEventForTests = (op, {message}) {
+      if (op == 'tool_dispatch_reschedule_week_failed') {
+        failedEventMessages.add(message ?? '');
+      }
+    };
   });
 
   tearDown(() async {
+    ErrorTelemetry.debugOnLogEventForTests = null;
     SyncService.pausedForSimulation = false;
     await tearDownHiveForTests(tempDir);
   });
@@ -550,6 +560,9 @@ void main() {
         'Could not move any workouts. ${dayLabel(fromDate)} to '
         '${dayLabel(toDate)} (that day was changed by an earlier reschedule)',
       );
+      expect(failedEventMessages.single,
+          contains('destination was rescheduled elsewhere'),
+          reason: 'the developer string still reaches telemetry');
       final dest = scheduleRow(toDate);
       expect(dest!['status'], 'moved',
           reason: 'the terminal destination must be untouched');
@@ -595,6 +608,8 @@ void main() {
         'Could not move any workouts. ${dayLabel(fromDate)} to '
         '${dayLabel(toDate)} (already completed)',
       );
+      expect(failedEventMessages.single,
+          contains('destination not empty (completed)'));
       final dest = scheduleRow(toDate)!;
       expect(dest['status'], 'completed');
       expect(dest['workout_name'], 'Legs B',

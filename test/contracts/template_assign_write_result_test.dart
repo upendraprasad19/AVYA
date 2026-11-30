@@ -139,6 +139,22 @@ void main() {
       expect((box(scheduleKey)! as Map)['type'], 'custom_template');
     });
 
+    // B-pass B5: the answer for a day that is left alone on purpose.
+    test('a completed template day is left alone and reports true', () async {
+      await seedTemplateOverBackup();
+      await HiveService.instance.workoutBox.put(scheduleKey, {
+        ...(box(scheduleKey)! as Map),
+        'status': 'completed',
+      });
+      final before = jsonEncode(box(scheduleKey));
+
+      final ok =
+          await TemplateService.instance.unscheduleTemplateFromDate(_date);
+
+      expect(ok, isTrue, reason: 'nothing was owed, so nothing failed');
+      expect(jsonEncode(box(scheduleKey)), before);
+    });
+
     test('a clean restore puts the workout back and removes the backup',
         () async {
       await seedTemplateOverBackup();
@@ -220,36 +236,135 @@ void main() {
     });
   });
 
+  // B-pass B4: the two screens' decisions are pure functions, tested here.
+  // Before, only the presence of some strings in the screens was pinned, and
+  // removing the screen's own "skipped" tally announced a refused day as
+  // scheduled with every test green.
+  group('Train SCHEDULE messages', () {
+    const ok = AssignTemplateOk();
+    const done =
+        AssignTemplateRejected(AssignTemplateRejectionReason.alreadyCompleted);
+    const failed =
+        AssignTemplateRejected(AssignTemplateRejectionReason.writeFailed);
+    const gone =
+        AssignTemplateRejected(AssignTemplateRejectionReason.templateMissing);
+    final d1 = DateTime(2026, 7, 15);
+    final d2 = DateTime(2026, 7, 16);
+    final d3 = DateTime(2026, 12, 3);
+
+    ({String? skipped, String? scheduled}) say(
+            List<({DateTime date, AssignTemplateResult result})> results) =>
+        TemplateAssignCopy.scheduleMessages(name: 'Push', results: results);
+
+    test('every day scheduled: one line, nothing skipped', () {
+      final one = say([(date: d1, result: ok)]);
+      expect(one.skipped, isNull);
+      expect(one.scheduled, 'Scheduled "Push" for Jul 15');
+      final three = say([
+        (date: d1, result: ok),
+        (date: d2, result: ok),
+        (date: d3, result: ok),
+      ]);
+      expect(three.skipped, isNull);
+      expect(three.scheduled, 'Scheduled "Push" for 3 days');
+    });
+
+    test('a refused day is never in the scheduled line', () {
+      final m = say([
+        (date: d1, result: done),
+        (date: d3, result: ok),
+        (date: d2, result: failed),
+      ]);
+      expect(m.skipped,
+          "1 day already completed — can't reschedule a logged workout. "
+          '1 day could not be saved. Try again.');
+      expect(m.scheduled, 'Scheduled "Push" for Dec 3',
+          reason: 'pre-fix a deleted template or a failed write was announced '
+              'as scheduled; a dropped tally would say "3 days" here');
+    });
+
+    test('every day refused: no scheduled line at all', () {
+      final m = say([(date: d1, result: gone), (date: d2, result: gone)]);
+      expect(m.skipped,
+          'This template no longer exists, so it was not scheduled.');
+      expect(m.scheduled, isNull);
+    });
+
+    test('nothing tried: nothing to say', () {
+      final m = say(const []);
+      expect(m.skipped, isNull);
+      expect(m.scheduled, isNull);
+    });
+  });
+
+  group('Template Builder line', () {
+    const completed = AssignTemplateRejectionReason.alreadyCompleted;
+
+    test('no day picked: nothing', () {
+      expect(
+          TemplateAssignCopy.builderLine(
+              daysPicked: false, scheduled: 0, rejected: const {}),
+          isNull);
+    });
+
+    test('days picked and all scheduled: nothing', () {
+      expect(
+          TemplateAssignCopy.builderLine(
+              daysPicked: true, scheduled: 4, rejected: const {}),
+          isNull);
+    });
+
+    test('days picked, none could be tried: the phase-end line', () {
+      expect(
+          TemplateAssignCopy.builderLine(
+              daysPicked: true, scheduled: 0, rejected: const {}),
+          TemplateAssignCopy.builderPhaseEndLine);
+      expect(TemplateAssignCopy.builderPhaseEndLine,
+          startsWith('Template saved. No days could be scheduled'));
+    });
+
+    test('a tried day was refused: its reason, and NEVER the phase-end line',
+        () {
+      final zero = TemplateAssignCopy.builderLine(
+          daysPicked: true, scheduled: 0, rejected: const {completed: 2});
+      expect(zero, startsWith('Template saved, but no day was scheduled. '));
+      expect(zero, isNot(contains('Phase ends soon')),
+          reason: 'pre-fix a zero result always blamed the phase end');
+      final some = TemplateAssignCopy.builderLine(
+          daysPicked: true, scheduled: 3, rejected: const {completed: 1});
+      expect(some, startsWith('Template saved and scheduled on 3 days. '));
+    });
+  });
+
   group('both Train routes use the one wording (presence only)', () {
     final train = File('lib/features/train/screens/train/schedule_template.dart')
         .readAsStringSync();
     final builder = File('lib/features/train/screens/template_builder_screen.dart')
         .readAsStringSync();
 
-    test('Train SCHEDULE collects every rejection, not only completed days',
+    test('Train SCHEDULE hands every day\'s own answer to scheduleMessages',
         () {
-      expect(train.contains('TemplateAssignCopy.count(rejected, result.reason)'),
+      expect(train.contains('results.add((date: date, result: result));'),
           isTrue);
-      expect(train.contains('TemplateAssignCopy.skippedLines(rejected)'), isTrue);
       expect(
-        train.contains(
-            'result.reason == AssignTemplateRejectionReason.alreadyCompleted'),
-        isFalse,
-        reason: 'the single-reason branch announced a deleted template as '
-            'scheduled',
-      );
-      expect(train.contains('already completed'), isFalse,
+          train.contains(
+              'TemplateAssignCopy.scheduleMessages(name: name, results: results)'),
+          isTrue);
+      expect(train.contains('skipped.add('), isFalse,
+          reason: 'no screen-side tally of refused days');
+      expect(train.contains("'Scheduled \""), isFalse,
           reason: 'the screen must not build its own text again');
+      expect(train.contains('already completed'), isFalse);
     });
 
-    test('Template Builder reports a refused day by its reason', () {
+    test('Template Builder asks builderLine, and holds no text of its own', () {
       expect(
           builder.contains('TemplateAssignCopy.count(rejected, result.reason)'),
           isTrue);
-      expect(builder.contains('TemplateAssignCopy.builderSummary('), isTrue);
-      expect(builder.contains('refusedSummary == null'), isTrue,
-          reason: 'the phase-end line is only for a save where no day was '
-              'attempted');
+      expect(builder.contains('TemplateAssignCopy.builderLine('), isTrue);
+      expect(builder.contains('daysPicked: _selectedDays.isNotEmpty'), isTrue);
+      expect(builder.contains('No days could be scheduled'), isFalse,
+          reason: 'the phase-end line lives in TemplateAssignCopy');
     });
   });
 }

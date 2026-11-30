@@ -5,6 +5,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/coach-parity-l2a-bpass.md
 ---
 
 # Plan Review — Coach/app one rule, Landing 2a: a coach action never reports more than it did (OI-538, OI-536)
@@ -76,3 +78,17 @@ verdict: converged
 Plan section 9: a reshuffle with one target day completed before APPLY (message + amber pill naming the day); Train
 SCHEDULE on a completed day and a free day together (one line each); a hotel workout over a day the coach had moved
 earlier (no "replaces").
+
+## B-pass
+ACCEPTED (`docs/reviews/coach-parity-l2a-bpass.md`): four fresh context-blind Sonnet seats on the CI-green head
+`d33fa266` (three mutating seats one after another on disjoint file lists, one read-only seat on the repointed
+tests), then one delta seat on the folds, because the folds change product code. No P0/P1. Twenty findings
+from the four seats (9 P2, 11 P3): eighteen fixed, two closed as verified with the reason. One of the P2s was a
+real edge case (a throw after a reschedule's rows were written was reported as "nothing moved"); the rest were
+tests that could not catch a named regression. The delta seat raised five more (2 P2, 3 P3): three fixed, one
+false alarm (the test it reported missing exists in the other behavioural file), one equivalent mutant. The one
+that mattered was a consequence of the first fold: the date helper now returns null for a day that does not
+exist, and four dispatcher callers fell back to "now", so a reshuffle onto `2026-02-30` would have written under
+today's key; reschedule now lists that move as not made before any write, and log set refuses the date. All 25
+are terminal in `docs/audit/coach-parity-l2a-bpass.closure.yaml`. 39 fold mutants, all red. The delta folds
+narrow a fallback, bound a sweep and pin a sentence; they add no writer and no reader, so no second delta seat.

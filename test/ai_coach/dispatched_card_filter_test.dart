@@ -145,6 +145,21 @@ void main() {
       expect(AiCoachScreen.filterVisibleIntents([partial('amber')]).length, 1);
     });
 
+    // B-pass C1: the 30-minute rule keys on the NOTE (what was left out),
+    // not on the label. The notifier always stores both; these two pin which
+    // one the filter reads.
+    test('a note without a label is kept; a label without a note is not',
+        () async {
+      await settledAgo('note_only', const Duration(minutes: 3));
+      await settledAgo('label_only', const Duration(minutes: 3));
+      final visible = AiCoachScreen.filterVisibleIntents([
+        _executed('note_only')
+            .copyWith(outcomeNote: 'Tue 1 Dec (could not be saved)'),
+        _executed('label_only').copyWith(outcomeLabel: 'Applied in part'),
+      ]);
+      expect(visible.map((i) => i.id).toList(), ['note_only']);
+    });
+
     test('a kept amber pill and a NEW pending intent are both visible',
         () async {
       await settledAgo('amber', const Duration(minutes: 5));

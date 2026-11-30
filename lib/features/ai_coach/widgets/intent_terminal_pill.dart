@@ -4,10 +4,9 @@ import 'package:icanbefitter/core/theme/typography.dart';
 
 import '../models/tool_intent.dart';
 
-/// How long an executed pill that carries an outcome note stays in the chat
-/// (a plain "Applied" pill goes after 2 minutes; see
-/// `AiCoachScreen.filterVisibleIntents`).
-const Duration kPartialPillVisibleFor = Duration(minutes: 30);
+// The pill's lifetime lives with the intent model (the provider's sweep reads
+// it too); re-exported so the widget's importers keep one import.
+export '../models/tool_intent.dart' show kPartialPillVisibleFor;
 
 /// The small pill a destructive coach intent collapses to once it is settled:
 /// `Applied: <preview>`, `Dismissed: <preview>`, `Expired: <preview>`.

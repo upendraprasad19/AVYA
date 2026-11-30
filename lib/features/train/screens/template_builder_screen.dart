@@ -465,39 +465,21 @@ class _TemplateBuilderScreenState
 
       // 7c2e91: a day that was attempted and refused is explained by its own
       // reason (before, a zero result always blamed the phase end and a
-      // partial one said nothing).
-      final refusedSummary = TemplateAssignCopy.builderSummary(
-          scheduled: writtenCount, rejected: rejected);
-      if (refusedSummary != null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(refusedSummary, style: AppTypography.bodySm),
-              backgroundColor: AppColors.card,
-              duration: const Duration(seconds: 6),
-            ),
-          );
-        }
-      }
-
-      // Zero-writable-days guard: if the user picked days but none could
-      // land inside the current Phase (no day was even attempted), tell them
-      // so they know why their template didn't appear on the calendar.
-      if (_selectedDays.isNotEmpty &&
-          writtenCount == 0 &&
-          refusedSummary == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Template saved. No days could be scheduled — your current Phase ends soon. Schedule it manually after your next Phase commences.',
-                style: AppTypography.bodySm,
-              ),
-              backgroundColor: AppColors.card,
-              duration: const Duration(seconds: 6),
-            ),
-          );
-        }
+      // partial one said nothing). The phase-end line is only for a save
+      // whose picked days could not even be tried; `builderLine` decides.
+      final saveLine = TemplateAssignCopy.builderLine(
+        daysPicked: _selectedDays.isNotEmpty,
+        scheduled: writtenCount,
+        rejected: rejected,
+      );
+      if (saveLine != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(saveLine, style: AppTypography.bodySm),
+            backgroundColor: AppColors.card,
+            duration: const Duration(seconds: 6),
+          ),
+        );
       }
 
       // Invalidate every consumer of scheduled-workout state so the

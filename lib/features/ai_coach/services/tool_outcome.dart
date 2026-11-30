@@ -9,6 +9,8 @@
 /// read it through the functions below. Pure: no clock, no locale, no Hive.
 library;
 
+import 'package:icanbefitter/core/utils/ist_date.dart' show utcDateOfIstDateStr;
+
 /// Why an offered change was not made. A closed set: the dispatcher writes
 /// only these, and an unknown code still reads as a sentence ([reasonText]).
 abstract final class NotAppliedReason {
@@ -151,16 +153,10 @@ const List<String> _months = <String>[
 /// the same on every device. A string that is not a real date is returned
 /// unchanged (the user still sees which entry it was).
 String dayLabel(String istDate) {
-  final parts = istDate.split('-');
-  if (parts.length != 3) return istDate;
-  final y = int.tryParse(parts[0]);
-  final m = int.tryParse(parts[1]);
-  final d = int.tryParse(parts[2]);
-  if (y == null || m == null || d == null) return istDate;
-  if (m < 1 || m > 12 || d < 1 || d > 31) return istDate;
-  final day = DateTime.utc(y, m, d);
-  if (day.month != m || day.day != d) return istDate;
-  return '${_weekdays[day.weekday - 1]} $d ${_months[m - 1]}';
+  // The one IST-day parser (null for anything that is not a real day).
+  final day = utcDateOfIstDateStr(istDate);
+  if (day == null) return istDate;
+  return '${_weekdays[day.weekday - 1]} ${day.day} ${_months[day.month - 1]}';
 }
 
 /// `Tue 1 Dec (already completed)`, or for a move

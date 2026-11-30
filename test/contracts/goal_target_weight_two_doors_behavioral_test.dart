@@ -313,7 +313,7 @@ void main() {
       );
       expect(stored()['primary_goal'], 'build_muscle', reason: 'the profile write is not rolled back');
       expect(c.read(userProfileProvider)['primary_goal'], 'build_muscle',
-          reason: 'only the new every-outcome invalidation can refresh this on a failed apply');
+          reason: 'only the every-outcome invalidation refreshes this on a switch whose plan was not rebuilt');
     });
 
     test('the result tells the coach what else was written', () async {

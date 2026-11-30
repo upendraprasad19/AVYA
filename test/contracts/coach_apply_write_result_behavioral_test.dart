@@ -33,6 +33,7 @@ import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/features/ai_coach/services/hotel_workout_planner.dart';
 import 'package:icanbefitter/features/ai_coach/services/regenerate_plan_planner.dart';
 import 'package:icanbefitter/features/ai_coach/services/reschedule_week_planner.dart';
@@ -49,14 +50,32 @@ final _refProvider = Provider<Ref>((ref) => ref);
 void main() {
   late Directory tempDir;
   late List<DateTime> writesSeen;
+  // B-pass A5 / D4: the events and non-fatals the dispatcher really logged.
+  late List<({String op, String? message})> events;
+  late List<String> nonFatals;
+
+  List<String> ops(String type) => [
+        for (final e in events)
+          if (e.op.startsWith('tool_dispatch_$type')) e.op,
+      ];
 
   setUp(() async {
     tempDir = await setUpHiveForTests();
     SyncService.pausedForSimulation = true;
     writesSeen = <DateTime>[];
+    events = <({String op, String? message})>[];
+    nonFatals = <String>[];
+    ErrorTelemetry.debugOnLogEventForTests =
+        (op, {message}) => events.add((op: op, message: message));
+    ErrorTelemetry.debugOnRecordNonFatalForTests =
+        (error, stack, {required reason, extra}) => nonFatals.add(reason);
   });
 
   tearDown(() async {
+    ErrorTelemetry.debugOnLogEventForTests = null;
+    ErrorTelemetry.debugOnRecordNonFatalForTests = null;
+    ToolDispatcher.debugAfterRescheduleRowsWrittenForTests = null;
+    ToolDispatcher.debugBeforeApplyDayForTests = null;
     WorkoutWriteService.debugUpsertScheduledResultForTests = null;
     SyncService.pausedForSimulation = false;
     await tearDownHiveForTests(tempDir);
@@ -109,6 +128,13 @@ void main() {
     });
   }
 
+  /// B-pass A3: makes ONE day of a handler's loop throw (inside its `try`).
+  void throwOn(String type, String date) {
+    ToolDispatcher.debugBeforeApplyDayForTests = (t, d) {
+      if (t == type && d == date) throw StateError('forced throw on $d');
+    };
+  }
+
   List<Map> gaps(ToolExecutionResult r) =>
       ((r.data! as Map)['not_applied'] as List).cast<Map>();
 
@@ -136,6 +162,8 @@ void main() {
       expect((r.data! as Map).keys.toSet(), {'schedules'});
       expect(((r.data! as Map)['schedules'] as List).length, 2);
       expect(row(day(1))!['workout_name'], 'Hotel ${day(1)}');
+      expect(ops('generate_hotel_workout'), isEmpty,
+          reason: 'a full success logs neither event');
     });
 
     test('one write fails: that day is not done, is listed, and is untouched',
@@ -158,6 +186,10 @@ void main() {
       expect(row(day(2))!['workout_name'], 'Still Here');
       expect(row(day(1))!['workout_name'], 'Hotel ${day(1)}');
       expect(stamped('h_one'), isTrue);
+      expect(ops('generate_hotel_workout'),
+          ['tool_dispatch_generate_hotel_workout_partial']);
+      expect(events.last.message, contains(day(2)),
+          reason: 'the developer text of the gap goes to telemetry');
       expect(
         executedMessageFor(intent('h_one', 'generate_hotel_workout'), data),
         'Hotel plan generated in part · 1 of 3 changes had a problem',
@@ -195,6 +227,27 @@ void main() {
       );
       expect(row(day(1)), isNull);
       expect(stamped('h_all'), isFalse);
+      expect(ops('generate_hotel_workout'),
+          ['tool_dispatch_generate_hotel_workout_failed']);
+    });
+
+    test('a day that THROWS is listed as an error; the other days are done',
+        () async {
+      cache('h_throw', [day(1), day(2), day(3)]);
+      throwOn('generate_hotel_workout', day(2));
+
+      final r = await dispatch(intent('h_throw', 'generate_hotel_workout'));
+
+      expect(r.success, isTrue);
+      final data = r.data! as Map;
+      expect([for (final s in data['schedules'] as List) (s as Map)['date']],
+          [day(1), day(3)]);
+      expect(gaps(r), [
+        {'date': day(2), 'reason': NotAppliedReason.error},
+      ]);
+      expect(row(day(2)), isNull);
+      expect(toolOutcomeNote(toolOutcomeOf('generate_hotel_workout', data)),
+          '${dayLabel(day(2))} (could not be changed)');
     });
 
     test('a day completed since the preview is left alone AND listed',
@@ -400,10 +453,196 @@ void main() {
       expect(row(from)!['status'], 'moved');
       expect(HiveService.instance.workoutBox.get(exlogTo), isNotNull);
       expect(promptResolvedAt(), isNotNull);
+      expect(nonFatals, isEmpty);
+    });
+
+    // B-pass A1: a throw AFTER both rows were written used to list the move
+    // as "not applied"; with every move hit, the action was a FAILURE
+    // ("Could not move any workouts") for a workout that had moved, and
+    // execute() skipped the Train refresh, the sync and the stamp.
+    test('a throw after the rows moved: still a move, recorded, tail runs',
+        () async {
+      await seedSourceWithLogAndPrompt();
+      cacheMove('r_after');
+      ToolDispatcher.debugAfterRescheduleRowsWrittenForTests =
+          (d) async => throw StateError('logs box gone');
+
+      final r = await dispatch(intent('r_after', 'reschedule_week'));
+
+      expect(r.success, isTrue, reason: '${r.errorMessage}');
+      final data = r.data! as Map;
+      expect(data.keys.toSet(), {'moves'},
+          reason: 'the move happened: it is not a gap');
+      expect((data['moves'] as List).single,
+          {'from': from, 'to': to, 'workout': 'Push A'});
+      expect(row(from)!['status'], 'moved');
+      expect(row(to)!['workout_name'], 'Push A');
+      expect(nonFatals, ['reschedule_week_after_move']);
+      expect(stamped('r_after'), isTrue);
+    });
+
+    test('a throw after a drop was stamped: still a drop, recorded', () async {
+      await seedSourceWithLogAndPrompt();
+      RescheduleWeekPlanner.instance.cache('r_drop_after', [
+        RescheduleMove(
+          fromDate: from,
+          action: RescheduleAction.drop,
+          workoutName: 'Push A',
+        ),
+      ]);
+      ToolDispatcher.debugAfterRescheduleRowsWrittenForTests =
+          (d) async => throw StateError('coach box gone');
+
+      final r = await dispatch(intent('r_drop_after', 'reschedule_week'));
+
+      expect(r.success, isTrue, reason: '${r.errorMessage}');
+      final data = r.data! as Map;
+      expect(data.keys.toSet(), {'moves'});
+      expect((data['moves'] as List).single,
+          {'from': from, 'dropped': 'Push A'});
+      expect(row(from)!['status'], 'dropped');
+      expect(nonFatals, ['reschedule_week_after_drop']);
+    });
+
+    // B-pass delta F4: a day that is not a real day (the server's pattern
+    // admits 2026-02-30) is refused BEFORE any write. The fallback to "now"
+    // wrote the moved workout over TODAY's row.
+    test('a move onto an impossible date writes nothing, today included',
+        () async {
+      await seedRow(day(0), name: 'Today Day');
+      await seedRow(day(2), name: 'Push A');
+      final todayBefore = jsonEncode(row(day(0)));
+      RescheduleWeekPlanner.instance.cache('r_bad_to', [
+        RescheduleMove(
+          fromDate: day(2),
+          toDate: '2026-02-30',
+          action: RescheduleAction.move,
+          workoutName: 'Push A',
+        ),
+      ]);
+
+      final r = await dispatch(intent('r_bad_to', 'reschedule_week'));
+
+      expect(r.success, isFalse, reason: 'nothing changed');
+      expect(r.errorMessage,
+          'Could not move any workouts. ${dayLabel(day(2))} to 2026-02-30 (could not be changed)');
+      expect(jsonEncode(row(day(0))), todayBefore,
+          reason: 'pre-fold the workout was written under today\'s key');
+      expect(row(day(2))!['status'], 'planned');
+      expect(writesSeen, isEmpty);
+      expect(stamped('r_bad_to'), isFalse);
+    });
+
+    test('a move FROM a row stored under an impossible date writes nothing',
+        () async {
+      await seedRow('2026-02-30', name: 'Corrupt');
+      RescheduleWeekPlanner.instance.cache('r_bad_from', [
+        RescheduleMove(
+          fromDate: '2026-02-30',
+          toDate: day(1),
+          action: RescheduleAction.move,
+          workoutName: 'Corrupt',
+        ),
+      ]);
+
+      final r = await dispatch(intent('r_bad_from', 'reschedule_week'));
+
+      expect(r.success, isFalse);
+      expect(row(day(1)), isNull,
+          reason: 'pre-fold the moved stamp fell back to the destination '
+              'instant and overwrote the row just written there');
+      expect(row('2026-02-30')!['status'], 'planned');
+      expect(writesSeen, isEmpty);
+    });
+
+    test('a drop of a row stored under an impossible date writes nothing',
+        () async {
+      await seedRow(day(0), name: 'Today Day');
+      await seedRow('2026-02-30', name: 'Corrupt');
+      final todayBefore = jsonEncode(row(day(0)));
+      RescheduleWeekPlanner.instance.cache('r_bad_drop', [
+        RescheduleMove(
+          fromDate: '2026-02-30',
+          action: RescheduleAction.drop,
+          workoutName: 'Corrupt',
+        ),
+      ]);
+
+      final r = await dispatch(intent('r_bad_drop', 'reschedule_week'));
+
+      expect(r.success, isFalse);
+      expect(jsonEncode(row(day(0))), todayBefore,
+          reason: 'pre-fold the dropped row was written under today\'s key');
+      expect(row('2026-02-30')!['status'], 'planned');
+      expect(writesSeen, isEmpty);
+    });
+
+    test('a move that THROWS before anything is written: a failure that says so',
+        () async {
+      await seedSourceWithLogAndPrompt();
+      cacheMove('r_throw');
+      throwOn('reschedule_week', from);
+
+      final r = await dispatch(intent('r_throw', 'reschedule_week'));
+
+      expect(r.success, isFalse);
+      expect(
+        r.errorMessage,
+        'Could not move any workouts. ${dayLabel(from)} to ${dayLabel(to)} '
+        '(could not be changed)',
+      );
+      expect(row(from)!['status'], 'planned');
+      expect(row(to), isNull);
+      expect(stamped('r_throw'), isFalse);
+      expect(ops('reschedule_week'), ['tool_dispatch_reschedule_week_failed']);
     });
   });
 
   // ── schedule template ───────────────────────────────────────────────────
+  // B-pass delta F4: the log is keyed by the day string and written at the
+  // instant; an impossible date used to fall back to "now" for the instant
+  // only, so the two disagreed.
+  group('log_set', () {
+    test('an impossible date is refused and nothing is logged', () async {
+      final i = intent('ls_bad', 'log_set', const {
+        'exerciseId': 'Bench Press',
+        'weightKg': 60,
+        'reps': 8,
+        'sets': 3,
+        'date': '2026-02-30',
+      });
+
+      final r = await dispatch(i);
+
+      expect(r.success, isFalse);
+      expect(r.errorMessage,
+          "That date isn't a real day, so nothing was logged.");
+      expect(
+        HiveService.instance.workoutBox.keys
+            .where((k) => k.toString().startsWith('exlog_')),
+        isEmpty,
+      );
+    });
+
+    test('a real date still logs (the refusal is not the whole handler)',
+        () async {
+      final r = await dispatch(intent('ls_ok', 'log_set', {
+        'exerciseId': 'Bench Press',
+        'weightKg': 60,
+        'reps': 8,
+        'sets': 3,
+        'date': day(0),
+      }));
+
+      expect(r.success, isTrue, reason: '${r.errorMessage}');
+      expect(
+        HiveService.instance.workoutBox.keys
+            .where((k) => k.toString().startsWith('exlog_')),
+        hasLength(1),
+      );
+    });
+  });
+
   group('schedule_template', () {
     Future<void> seedTemplate(String id) =>
         HiveService.instance.workoutBox.put(id, {
@@ -441,6 +680,27 @@ void main() {
       expect(data['count'], 1);
       expect(gaps(r), [
         {'date': day(1), 'reason': NotAppliedReason.templateMissing},
+      ]);
+      expect(row(day(1)), isNull);
+    });
+
+    test('a day that THROWS is listed as an error; the other day is scheduled',
+        () async {
+      await seedTemplate('tmpl_ok');
+      cache('t_throw', [
+        (date: day(1), templateId: 'tmpl_ok'),
+        (date: day(2), templateId: 'tmpl_ok'),
+      ]);
+      throwOn('schedule_template', day(1));
+
+      final r = await dispatch(intent('t_throw', 'schedule_template'));
+
+      expect(r.success, isTrue);
+      final data = r.data! as Map;
+      expect([for (final s in data['scheduled'] as List) (s as Map)['date']],
+          [day(2)]);
+      expect(gaps(r), [
+        {'date': day(1), 'reason': NotAppliedReason.error},
       ]);
       expect(row(day(1)), isNull);
     });
@@ -601,12 +861,69 @@ void main() {
       expect(stamped('g_swept'), isTrue,
           reason: 'the dispatched stamp is written only by execute()\'s tail');
       expect(
+        ops('regenerate_plan_block'),
+        [
+          'tool_dispatch_regenerate_plan_block_failed',
+          'tool_dispatch_regenerate_plan_block_partial',
+        ],
+        reason: 'the whole list went wrong, so the handler\'s own failed '
+            'event is logged ALSO when the result is a success',
+      );
+      expect(
         executedMessageFor(
             intent('g_swept', 'regenerate_plan_block'), data),
         'Old plan days cleared, no new days saved',
       );
       expect(partialPillLabel(toolOutcomeOf('regenerate_plan_block', data)),
           'Changed, not finished');
+    });
+
+    // B-pass A2: the result is keyed on `removed` (every key the sweep
+    // deleted), the `cleared` number on `workouts` (what the preview showed).
+    // With only REST rows swept the two differ: rows still changed, so it is
+    // a success, and it cleared 0 workouts.
+    test('regenerate, only REST rows swept and every write fails: a success '
+        'with cleared 0', () async {
+      await seedWindow();
+      for (final d in [day(12), day(13)]) {
+        await HiveService.instance.workoutBox.put('schedule_$d', {
+          'date': d,
+          'type': 'rest',
+          'workout_name': 'Rest',
+          'status': 'planned',
+        });
+      }
+      final raw = await planAndCache('g_rest');
+      failWritesOn({for (final s in raw) s['date'] as String});
+
+      final r = await dispatch(intent('g_rest', 'regenerate_plan_block',
+          const {'goal': 'general_fitness'}));
+
+      expect(row(day(12)), isNull, reason: 'the fixture must really sweep');
+      expect(r.success, isTrue,
+          reason: 'two rows were removed: Hive changed, the calendar must '
+              're-read');
+      final data = r.data! as Map;
+      expect(data['cleared'], 0,
+          reason: 'no WORKOUT was cleared; the preview promised none');
+      expect(data['count'], 0);
+      expect(stamped('g_rest'), isTrue);
+    });
+
+    test('regenerate, a day that THROWS is listed as an error', () async {
+      await seedWindow();
+      final raw = await planAndCache('g_throw');
+      final bad = raw.first['date'] as String;
+      throwOn('regenerate_plan_block', bad);
+
+      final r = await dispatch(intent('g_throw', 'regenerate_plan_block',
+          const {'goal': 'general_fitness'}));
+
+      expect(r.success, isTrue);
+      expect(((r.data! as Map)['schedules'] as List).length, raw.length - 1);
+      expect(gaps(r), [
+        {'date': bad, 'reason': NotAppliedReason.error},
+      ]);
     });
 
     test(
@@ -635,6 +952,10 @@ void main() {
           (HiveService.instance.userBox.get('profile') as Map)['primary_goal'],
           'build_muscle');
       expect(stamped('s_all'), isTrue);
+      expect(ops('switch_goal'), [
+        'tool_dispatch_switch_goal_failed',
+        'tool_dispatch_switch_goal_partial',
+      ]);
       expect(
         executedMessageFor(intent('s_all', 'switch_goal'), data),
         'Goal switched, plan not rebuilt',
@@ -665,6 +986,28 @@ void main() {
         executedMessageFor(intent('s_one', 'switch_goal'), data),
         'Goal switched in part · 1 of ${raw.length} changes had a problem',
       );
+      expect(ops('switch_goal'), ['tool_dispatch_switch_goal_partial']);
+    });
+
+    test('switch goal, a day that THROWS is listed as an error', () async {
+      await seedWindow();
+      await HiveService.instance.userBox.put('profile', {
+        'primary_goal': 'general_fitness',
+        'days_per_week': 4,
+        'fitness_experience': 'intermediate',
+      });
+      final raw = await planAndCache('s_throw', goal: 'build_muscle');
+      final bad = raw.last['date'] as String;
+      throwOn('switch_goal', bad);
+
+      final r = await dispatch(intent(
+          's_throw', 'switch_goal', const {'new_goal': 'build_muscle'}));
+
+      expect(r.success, isTrue);
+      expect(((r.data! as Map)['schedules'] as List).length, raw.length - 1);
+      expect(gaps(r), [
+        {'date': bad, 'reason': NotAppliedReason.error},
+      ]);
     });
   });
 

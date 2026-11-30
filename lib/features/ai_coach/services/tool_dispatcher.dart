@@ -363,7 +363,7 @@ class ToolDispatcher {
     } on SwapExerciseException catch (e) {
       unawaited(ErrorTelemetry.logEvent('tool_dispatch_swap_exercise_failed',
           message: '${e.code}: ${e.message}'));
-      return ToolExecutionResult.failure(_swapExerciseErrorMessage(e));
+      return ToolExecutionResult.failure(swapExerciseErrorMessage(e));
     }
   }
 
@@ -407,7 +407,14 @@ class ToolDispatcher {
     final dateRaw = intent.payload['date'] as String?;
     final schedDateStr =
         (dateRaw == null || dateRaw.isEmpty) ? _todayDateString() : dateRaw;
-    final date = _utcDateFromIstDateStr(schedDateStr) ?? DateTime.now();
+    // B-pass delta F4: a date that is not a real day is refused. Falling back
+    // to "now" would write the log under TODAY while `schedDateStr` (the key
+    // the completion read uses) says something else.
+    final date = _utcDateFromIstDateStr(schedDateStr);
+    if (date == null) {
+      return const ToolExecutionResult.failure(
+          "That date isn't a real day, so nothing was logged.");
+    }
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final exerciseSets = List<ExerciseSet>.generate(
       sets,
@@ -706,6 +713,19 @@ class ToolDispatcher {
   @visibleForTesting
   static Future<void> Function()? debugBeforeSwitchGoalProfileWrite;
 
+  /// B-pass A1 test seam: awaited in `_executeRescheduleWeek` after a move's
+  /// (or a drop's) rows are written and before its logs / completion prompt
+  /// follow. Null in production.
+  @visibleForTesting
+  static Future<void> Function(String fromDate)?
+      debugAfterRescheduleRowsWrittenForTests;
+
+  /// B-pass A3 test seam: called at the top of each day of a list-applying
+  /// handler's loop (inside its `try`) with the intent type and the day, so a
+  /// test can make ONE day throw. Null in production.
+  @visibleForTesting
+  static void Function(String type, String date)? debugBeforeApplyDayForTests;
+
   /// OI-191: the prediction half of a goal or target change, shared with Edit
   /// Profile through `PredictionService.refreshAfterProfileChange`. Never throws;
   /// invalidates `predictionProvider` when it settles (the `ref` can be disposed
@@ -777,6 +797,7 @@ class ToolDispatcher {
 
     for (final swap in swaps) {
       try {
+        debugBeforeApplyDayForTests?.call('modify_workout_for_injury', swap.date);
         await WorkoutScheduleService.instance.swapExerciseInDay(
           date: swap.date,
           fromExerciseId: swap.fromId,
@@ -878,10 +899,14 @@ class ToolDispatcher {
 
     // 7c2e91: true once a move wrote its new day and then could not stamp the
     // old one. Rows changed, so the action is not a failure (see _settle).
-    var copiedWithoutClearing = false;
+    // 7c2e91 / B-pass A1: true once ANY row of this action was written. A
+    // failure result means nothing changed, so `_settle` must hear about
+    // every write, also one whose move is then listed as a gap.
+    var wroteRows = false;
 
     for (final move in moves) {
       try {
+        debugBeforeApplyDayForTests?.call('reschedule_week', move.fromDate);
         switch (move.action) {
           case RescheduleAction.keep:
             // No-op — entry already lives on the right date.
@@ -930,8 +955,20 @@ class ToolDispatcher {
             // NOT `DateTime.parse` (device-local midnight — the Test #11.1
             // double-shift trap). Same convention the moved-out stamp 30
             // lines below already follows.
-            final destDate =
-                _utcDateFromIstDateStr(move.toDate!) ?? DateTime.now();
+            // B-pass delta F4: both days must be real days BEFORE anything
+            // is written. The old `?? DateTime.now()` wrote the moved workout
+            // under TODAY's key for a date like 2026-02-30 (the server's
+            // pattern admits it), over whatever today held.
+            final destDate = _utcDateFromIstDateStr(move.toDate!);
+            final fromInstant = _utcDateFromIstDateStr(move.fromDate);
+            if (destDate == null || fromInstant == null) {
+              _gap(errors, notApplied,
+                  date: move.fromDate,
+                  to: move.toDate,
+                  reason: NotAppliedReason.invalidDate,
+                  detail: '${move.fromDate} -> ${move.toDate}: not a real day');
+              continue;
+            }
             // Re-stamp date + day_of_week on the moved entry.
             final updated = Map<String, dynamic>.from(from);
             updated['date'] = move.toDate;
@@ -958,6 +995,7 @@ class ToolDispatcher {
                       '${destRes.errorMessage}');
               continue;
             }
+            wroteRows = true;
             // Only stamp the source terminal row if it isn't the same date
             // (defensive — shouldn't happen but a no-op move would dupe).
             if (move.fromDate != move.toDate) {
@@ -975,7 +1013,7 @@ class ToolDispatcher {
                 ..['moved_at'] = DateTime.now().toIso8601String();
               final movedRes = await WorkoutWriteService.instance
                   .upsertScheduled(
-                date: _utcDateFromIstDateStr(move.fromDate) ?? destDate,
+                date: fromInstant,
                 entry: movedOut,
                 source: WriteSource.aiCoach,
               );
@@ -983,7 +1021,6 @@ class ToolDispatcher {
               // and its completion prompt stay with it, and the move is not
               // counted (it is listed, with both days, instead).
               if (!movedRes.success) {
-                copiedWithoutClearing = true;
                 _gap(errors, notApplied,
                     date: move.fromDate,
                     to: move.toDate,
@@ -992,16 +1029,26 @@ class ToolDispatcher {
                         '${movedRes.errorMessage}');
                 continue;
               }
-              // Partial logs travel with the day (re-key lives in the
-              // canonical WriteService — the dispatcher is a router).
-              await WorkoutWriteService.instance
-                  .moveExerciseLogs(fromDate: move.fromDate, toDate: move.toDate!);
-              // Review round 1 (e8f4a3) finding 7 — the moved day no longer
-              // has partial logs here; resolve its stale
-              // `completion_prompt_<fromDate>` card (same resolve semantics
-              // as the auto-complete backstop — stamp resolved_at, LOCAL-ONLY
-              // kind-tagged row) so the two-button tile stops rendering.
-              await CompletionPromptStore.instance.resolve(move.fromDate);
+              // B-pass A1: both rows are written, so the move HAPPENED. What
+              // follows travels with it; a throw here is recorded and does
+              // not turn a move that happened into "not applied".
+              try {
+                await debugAfterRescheduleRowsWrittenForTests?.call(move.fromDate);
+                // Partial logs travel with the day (re-key lives in the
+                // canonical WriteService — the dispatcher is a router).
+                await WorkoutWriteService.instance.moveExerciseLogs(
+                    fromDate: move.fromDate, toDate: move.toDate!);
+                // Review round 1 (e8f4a3) finding 7 — the moved day no longer
+                // has partial logs here; resolve its stale
+                // `completion_prompt_<fromDate>` card (same resolve semantics
+                // as the auto-complete backstop — stamp resolved_at,
+                // LOCAL-ONLY kind-tagged row) so the two-button tile stops
+                // rendering.
+                await CompletionPromptStore.instance.resolve(move.fromDate);
+              } catch (e, st) {
+                unawaited(ErrorTelemetry.recordNonFatal(e, st,
+                    reason: 'reschedule_week_after_move'));
+              }
             }
             results.add({
               'from': move.fromDate,
@@ -1023,13 +1070,21 @@ class ToolDispatcher {
                   detail: '${move.fromDate}: source schedule missing');
               continue;
             }
+            final dropInstant = _utcDateFromIstDateStr(move.fromDate);
+            if (dropInstant == null) {
+              _gap(errors, notApplied,
+                  date: move.fromDate,
+                  reason: NotAppliedReason.invalidDate,
+                  detail: '${move.fromDate}: not a real day');
+              continue;
+            }
             final droppedOut = Map<String, dynamic>.from(dropped)
               ..['status'] = 'dropped'
               ..['dropped_via'] = 'ai_coach'
               ..['dropped_at'] = DateTime.now().toIso8601String();
             final dropRes = await WorkoutWriteService.instance
                 .upsertScheduled(
-              date: _utcDateFromIstDateStr(move.fromDate) ?? DateTime.now(),
+              date: dropInstant,
               entry: droppedOut,
               source: WriteSource.aiCoach,
             );
@@ -1042,8 +1097,15 @@ class ToolDispatcher {
               continue;
             }
             // Review round 1 (e8f4a3) finding 7 — same stale-prompt
-            // resolve as the move path (see there).
-            await CompletionPromptStore.instance.resolve(move.fromDate);
+            // resolve as the move path (see there). B-pass A1: the drop
+            // happened; a throw here is recorded, not listed as a gap.
+            try {
+              await debugAfterRescheduleRowsWrittenForTests?.call(move.fromDate);
+              await CompletionPromptStore.instance.resolve(move.fromDate);
+            } catch (e, st) {
+              unawaited(ErrorTelemetry.recordNonFatal(e, st,
+                  reason: 'reschedule_week_after_drop'));
+            }
             results.add({
               'from': move.fromDate,
               'dropped': move.workoutName,
@@ -1067,7 +1129,7 @@ class ToolDispatcher {
       errors: errors,
       notApplied: notApplied,
       failedEvent: 'tool_dispatch_reschedule_week_failed',
-      changedOtherState: copiedWithoutClearing,
+      changedOtherState: wroteRows,
     );
   }
 
@@ -1121,6 +1183,7 @@ class ToolDispatcher {
     for (final schedule in rawSchedules) {
       final date = schedule['date'] as String;
       try {
+        debugBeforeApplyDayForTests?.call('generate_hotel_workout', date);
         // Defensive: re-check terminal status (concurrent-edit guard).
         // The planner already filters completed days out of the raw
         // schedule list, but a workout completed between sheet-open and
@@ -1255,6 +1318,7 @@ class ToolDispatcher {
     for (final schedule in rawSchedules) {
       final date = schedule['date'] as String;
       try {
+        debugBeforeApplyDayForTests?.call('regenerate_plan_block', date);
         final existing = box.get('schedule_$date');
         if (existing is Map && existing['status'] == 'completed') {
           // Concurrent-edit safety net: left alone, and listed (b3d5f8).
@@ -1500,6 +1564,7 @@ class ToolDispatcher {
     for (final schedule in rawSchedules) {
       final date = schedule['date'] as String;
       try {
+        debugBeforeApplyDayForTests?.call('switch_goal', date);
         final existing = wbox.get('schedule_$date');
         if (existing is Map && existing['status'] == 'completed') {
           // Concurrent-edit safety net — completed days stay sacred. Left
@@ -1726,6 +1791,7 @@ class ToolDispatcher {
       }
 
       try {
+        debugBeforeApplyDayForTests?.call('schedule_template', a.date);
         // 7c2e91: the result decides whether the day counts. Before, a
         // rejected day (template deleted, day completed) was reported as
         // scheduled.
@@ -1752,9 +1818,6 @@ class ToolDispatcher {
 
     ScheduleTemplatePlanner.instance.clearCache(intent.id);
 
-    if (scheduled.isEmpty && notApplied.isEmpty) {
-      return const ToolExecutionResult.failure('No dates were scheduled.');
-    }
     return _settle(
       type: 'schedule_template',
       done: scheduled,
@@ -2117,7 +2180,16 @@ class ToolDispatcher {
     return null;
   }
 
-  String _swapExerciseErrorMessage(SwapExerciseException e) {
+  /// One sentence for a moved AND a dropped day, for both mappers below.
+  static const String _noLongerOnThatDay =
+      'That workout is no longer on that day.';
+
+  /// The user's words for a refused swap. Public for its test: the handler's
+  /// own terminal-row guard (a `ConcurrentEditException`) runs before the
+  /// service, so `workout_moved` reaches this only when the row changes
+  /// between that guard and the service's read (B-pass delta F2).
+  @visibleForTesting
+  static String swapExerciseErrorMessage(SwapExerciseException e) {
     switch (e.code) {
       case 'no_schedule':
         return 'No workout scheduled for today.';
@@ -2130,7 +2202,7 @@ class ToolDispatcher {
       case 'exercise_already_in_workout':
         return "That exercise is already in today's workout. Pick a different one.";
       case 'workout_moved':
-        return 'That workout was moved to another day.';
+        return _noLongerOnThatDay;
       case 'write_failed':
         return "Couldn't save that change. Try again.";
       default:
@@ -2147,7 +2219,7 @@ class ToolDispatcher {
       case 'target_too_low':
         return 'Target time is too short — even basic compound work needs more time.';
       case 'workout_moved':
-        return 'That workout was moved to another day.';
+        return _noLongerOnThatDay;
       case 'write_failed':
         return "Couldn't save that change. Try again.";
       default:

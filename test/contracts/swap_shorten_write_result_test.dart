@@ -54,6 +54,7 @@ void main() {
       'workout_name': 'Push A',
       'status': status,
       if (status == 'moved') 'moved_to': day(6),
+      if (status == 'dropped') 'dropped_via': 'ai_coach',
       'exercises': [
         for (var i = 0; i < exercises; i++) ex('ex_$i', names[i]),
       ],
@@ -131,26 +132,37 @@ void main() {
       expect(stored(day(1)), before);
     });
 
-    test('a moved row throws workout_moved and is byte-identical', () async {
-      await seedDay(day(1), status: 'moved');
-      final before = stored(day(1));
-      final e = await swap(day(1));
-      expect(e, isA<SwapExerciseException>(),
-          reason: 'pre-fix the audit row was edited');
-      expect((e! as SwapExerciseException).code, 'workout_moved');
-      expect(stored(day(1)), before);
-    });
+    // B-pass B1: BOTH terminal statuses, each on its own row.
+    for (final status in ['moved', 'dropped']) {
+      test('a $status row throws workout_moved and is byte-identical',
+          () async {
+        await seedDay(day(1), status: status);
+        final before = stored(day(1));
+        final e = await swap(day(1));
+        expect(e, isA<SwapExerciseException>(),
+            reason: 'pre-fix the audit row was edited');
+        expect((e! as SwapExerciseException).code, 'workout_moved');
+        expect(stored(day(1)), before);
+      });
+    }
   });
 
   group('shortenDay', () {
     Future<Object?> shorten(String date) => thrownBy(() =>
         SwapService.instance.shortenDay(date: date, targetMinutes: 30));
 
-    test('the fixture really shortens (control)', () async {
+    test('the fixture really shortens, and writes at UTC midnight of the day',
+        () async {
       await seedDay(day(1), exercises: 6);
+      failWritesOn(const <String>{});
       final r = await SwapService.instance
           .shortenDay(date: day(1), targetMinutes: 30);
       expect(r.trimmedExerciseCount, lessThan(r.originalExerciseCount));
+      // B-pass B2: the IST-safe instant (the swap test pinned only its own).
+      expect(writesSeen.single.isUtc, isTrue,
+          reason: 'DateTime.parse is device-local midnight');
+      expect(istDateStr(writesSeen.single), day(1));
+      expect(writesSeen.single.hour, 0);
     });
 
     test('a failed write throws write_failed; the row is unchanged', () async {
@@ -165,14 +177,17 @@ void main() {
       expect(stored(day(1)), before);
     });
 
-    test('a moved row throws workout_moved and is byte-identical', () async {
-      await seedDay(day(1), status: 'moved', exercises: 6);
-      final before = stored(day(1));
-      final e = await shorten(day(1));
-      expect(e, isA<ShortenDayException>());
-      expect((e! as ShortenDayException).code, 'workout_moved');
-      expect(stored(day(1)), before);
-    });
+    for (final status in ['moved', 'dropped']) {
+      test('a $status row throws workout_moved and is byte-identical',
+          () async {
+        await seedDay(day(1), status: status, exercises: 6);
+        final before = stored(day(1));
+        final e = await shorten(day(1));
+        expect(e, isA<ShortenDayException>());
+        expect((e! as ShortenDayException).code, 'workout_moved');
+        expect(stored(day(1)), before);
+      });
+    }
   });
 
   group('the coach handlers say it in a sentence', () {
@@ -191,13 +206,41 @@ void main() {
       return ToolDispatcher.instance.execute(container.read(_refProvider), i);
     }
 
-    test('shorten on a moved day', () async {
-      await seedDay(day(1), status: 'moved', exercises: 6);
-      final r = await dispatch(
-          intent('shorten_workout', {'minutes': 30, 'date': day(1)}));
-      expect(r.success, isFalse);
-      expect(r.errorMessage, 'That workout was moved to another day.');
+    // B-pass B6: one sentence that is true for a moved AND a dropped day.
+    for (final status in ['moved', 'dropped']) {
+      test('shorten on a $status day', () async {
+        await seedDay(day(1), status: status, exercises: 6);
+        final r = await dispatch(
+            intent('shorten_workout', {'minutes': 30, 'date': day(1)}));
+        expect(r.success, isFalse);
+        expect(r.errorMessage, 'That workout is no longer on that day.');
+      });
+    }
+
+    // B-pass delta F2: the swap handler's own terminal-row guard answers a
+    // moved / dropped day before the service runs, so `workout_moved` reaches
+    // the swap mapper only when the row changes between the two reads. The
+    // mapper is pinned directly: the same sentence the shorten path shows.
+    test('swap exercise: workout_moved maps to the same sentence', () {
+      expect(
+        ToolDispatcher.swapExerciseErrorMessage(const SwapExerciseException(
+            'workout_moved', 'The workout on 2026-12-01 was moved or dropped')),
+        'That workout is no longer on that day.',
+      );
     });
+
+    for (final status in ['moved', 'dropped']) {
+      test('swap exercise on a $status day changes nothing and says so',
+          () async {
+        await seedDay(day(0), status: status);
+        final before = stored(day(0));
+        final r = await dispatch(intent('swap_exercise',
+            {'exerciseId': 'ex_0', 'newExerciseId': 'ex_new'}));
+        expect(r.success, isFalse);
+        expect(r.errorMessage, contains('rescheduled'));
+        expect(stored(day(0)), before);
+      });
+    }
 
     test('shorten whose write fails', () async {
       await seedDay(day(1), exercises: 6);
@@ -249,6 +292,41 @@ void main() {
       ], reason: 'pre-fix: the failed write was listed as a swap, and the '
           'moved audit row was edited');
       expect((data['partial_errors'] as List).length, 2);
+    });
+
+    // B-pass A3: a swap that throws something that is not a
+    // SwapExerciseException is still listed, as an error.
+    test('injury: a day that THROWS is listed as an error', () async {
+      await seedDay(day(1));
+      await seedDay(day(2));
+      ToolDispatcher.debugBeforeApplyDayForTests = (type, date) {
+        if (type == 'modify_workout_for_injury' && date == day(2)) {
+          throw StateError('forced throw');
+        }
+      };
+      addTearDown(() => ToolDispatcher.debugBeforeApplyDayForTests = null);
+      final i = intent(
+          'modify_workout_for_injury', {'bodyPart': 'knee', 'severity': 'mild'});
+      InjurySwapPlanner.instance.cacheSwaps(i.id, [
+        for (final d in [day(1), day(2)])
+          InjurySwap(
+            date: d,
+            fromId: 'ex_0',
+            fromName: 'Alpha Press',
+            toId: 'ex_new',
+            toName: 'Beta Row',
+          ),
+      ]);
+
+      final r = await dispatch(i);
+
+      expect(r.success, isTrue, reason: '${r.errorMessage}');
+      final data = r.data! as Map;
+      expect([for (final s in data['swaps'] as List) (s as Map)['date']],
+          [day(1)]);
+      expect(data['not_applied'], [
+        {'date': day(2), 'reason': NotAppliedReason.error},
+      ]);
     });
   });
 }

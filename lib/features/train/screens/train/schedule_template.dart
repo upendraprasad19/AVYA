@@ -168,20 +168,15 @@ extension _ScheduleTemplate on _TrainScreenState {
 
     final sortedDates = selected.toList()..sort();
 
-    // APK Test #15.3 / Bug 4b (closes-diagnose: 8f3d22): collect
-    // rejections so we can show the user which days were skipped.
-    // 7c2e91: EVERY rejection is collected, by reason. Before, only
-    // `alreadyCompleted` was, so a deleted template (or a failed write) was
-    // announced as "Scheduled".
-    final List<DateTime> skipped = [];
-    final rejected = <AssignTemplateRejectionReason, int>{};
+    // APK Test #15.3 / Bug 4b (closes-diagnose: 8f3d22) + 7c2e91: every
+    // day's own answer is kept and `TemplateAssignCopy.scheduleMessages`
+    // words them (a refused day, by its reason, first; then the days really
+    // written). The screen keeps no tally of its own.
+    final results = <({DateTime date, AssignTemplateResult result})>[];
     for (final date in sortedDates) {
       final result = await WorkoutScheduleService.instance
           .assignTemplateToDate(templateId, date);
-      if (result is AssignTemplateRejected) {
-        skipped.add(date);
-        TemplateAssignCopy.count(rejected, result.reason);
-      }
+      results.add((date: date, result: result));
     }
     ref.invalidate(calendarWeekProvider);
     ref.invalidate(currentPlanProvider);
@@ -189,51 +184,17 @@ extension _ScheduleTemplate on _TrainScreenState {
 
     if (!context.mounted) return;
 
-    // Show what was skipped first (if anything), in the one wording both
-    // Train routes share, then the success snackbar for the dates that were
-    // actually written.
-    final skippedLines = TemplateAssignCopy.skippedLines(rejected);
-    if (skippedLines.isNotEmpty) {
+    final messages =
+        TemplateAssignCopy.scheduleMessages(name: name, results: results);
+    for (final message in [messages.skipped, messages.scheduled]) {
+      if (message == null) continue;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            skippedLines.join(' '),
-            style: AppTypography.bodySm,
-          ),
+          content: Text(message, style: AppTypography.bodySm),
           backgroundColor: AppColors.card,
           behavior: SnackBarBehavior.floating,
         ),
       );
     }
-
-    final scheduledDates =
-        sortedDates.where((d) => !skipped.contains(d)).toList();
-
-    if (scheduledDates.isEmpty) return; // all rejected — no success toast
-
-    const monthNames = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-
-    final String dateStr;
-    if (scheduledDates.length == 1) {
-      dateStr =
-          '${monthNames[scheduledDates.first.month - 1]} ${scheduledDates.first.day}';
-    } else {
-      dateStr = '${scheduledDates.length} days';
-    }
-
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Scheduled "$name" for $dateStr',
-          style: AppTypography.bodySm,
-        ),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 }
