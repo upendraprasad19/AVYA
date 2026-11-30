@@ -158,40 +158,39 @@ void main() {
       );
     });
 
-    test('5: _executeSwitchGoal all-schedule-writes-failed branch logs '
-        'telemetry before returning', () {
-      final branchStart = src.indexOf(
-          'Profile already changed but plan regen totally failed');
-      expect(branchStart, greaterThanOrEqualTo(0),
-          reason: '_executeSwitchGoal\'s all-writes-failed comment not '
-              'found — has it been restructured?');
-      final returnStart = src.indexOf(
-          "'Goal updated but plan regenerate failed:", branchStart);
-      expect(returnStart, greaterThan(branchStart),
-          reason: 'the failure return that should follow this branch was '
-              'not found — has _executeSwitchGoal been restructured?');
-      final telemetryCall =
-          src.indexOf('ErrorTelemetry.logEvent(', branchStart);
-      final opType =
-          src.indexOf("'tool_dispatch_switch_goal_failed'", branchStart);
+    test('5: _executeSwitchGoal all-schedule-writes-failed outcome logs '
+        'telemetry', () {
+      // Landing 2a (7c2e91): the six list-applying handlers settle through
+      // ONE helper, `_settle`, which logs the handler's own `_failed` event
+      // whenever the whole list went wrong. For switch goal that outcome is
+      // now a success with gaps (the goal IS written), and the event is
+      // still logged. Behaviour: coach_apply_write_result_behavioral_test.
+      final a = src.indexOf('Future<ToolExecutionResult> _executeSwitchGoal(');
+      final b = src.indexOf(
+          'Future<ToolExecutionResult> _executeCreateCustomTemplate(');
+      expect(a, greaterThanOrEqualTo(0));
+      expect(b, greaterThan(a));
+      final body = src.substring(a, b);
+      expect(body.contains('return _settle('), isTrue,
+          reason: '_executeSwitchGoal must settle through _settle');
       expect(
-        telemetryCall >= 0 && telemetryCall < returnStart,
+        body.contains("failedEvent: 'tool_dispatch_switch_goal_failed'"),
         isTrue,
-        reason: '_executeSwitchGoal\'s all-per-date-writes-failed branch '
-            'must call ErrorTelemetry.logEvent before returning failure — '
-            'mirrors the aggregated-loop-failure pattern used by '
-            '_executeRegeneratePlanBlock, _executeRescheduleWeek, '
-            '_executeGenerateHotelWorkout and _executeScheduleTemplate. '
-            'This site is worse than those siblings when it fires: the '
-            'profile goal has already been changed, so a silent failure '
-            'here also hides a partially-applied state.',
+        reason: 'the switch-goal handler must hand _settle its own event name',
       );
-      expect(
-        opType >= 0 && opType < returnStart,
-        isTrue,
-        reason: 'expected op_type tool_dispatch_switch_goal_failed inside '
-            'the all-writes-failed branch, before the failure return.',
-      );
+
+      final s = src.indexOf('ToolExecutionResult _settle({');
+      final e = src.indexOf('String _templateRejectionReason(');
+      expect(s, greaterThanOrEqualTo(0));
+      expect(e, greaterThan(s));
+      final settle = src.substring(s, e);
+      final guard = settle.indexOf('if (done.isEmpty) {');
+      final log = settle.indexOf('ErrorTelemetry.logEvent(failedEvent', guard);
+      final firstReturnAfter = settle.indexOf('return ', guard);
+      expect(guard, greaterThanOrEqualTo(0));
+      expect(log > guard && log < firstReturnAfter, isTrue,
+          reason: '_settle must log the failed event for an all-failed list '
+              'BEFORE it decides between failure and success-with-gaps');
     });
 
     test('6: on CreateTemplateException catch (_executeCreateCustomTemplate) '

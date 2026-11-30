@@ -251,7 +251,7 @@ class WorkoutScheduleService {
           String templateId, DateTime date) =>
       tmpl.TemplateService.instance.assignTemplateToDate(templateId, date);
 
-  Future<void> unscheduleTemplateFromDate(DateTime date) =>
+  Future<bool> unscheduleTemplateFromDate(DateTime date) =>
       tmpl.TemplateService.instance.unscheduleTemplateFromDate(date);
 
   Future<void> cleanSyncTemplateSchedule(String templateId) =>

@@ -34,6 +34,7 @@ import '../../providers/ai_coach_provider.dart';
 import '../../repositories/ai_coach_repository.dart';
 import '../../repositories/coach_media_repository.dart';
 import '../../widgets/chat_bubble.dart';
+import '../../widgets/intent_terminal_pill.dart';
 import '../../widgets/completion_prompt_card.dart';
 import '../../widgets/prompt_chip.dart';
 import '../../widgets/log_confirm_card.dart';
@@ -112,7 +113,14 @@ class AiCoachScreen extends ConsumerStatefulWidget {
         final raw = coachBox.get('intent_${i.id}_dispatched_at');
         final settledAt = raw is String ? DateTime.tryParse(raw) : null;
         if (settledAt == null) return true;
-        return DateTime.now().difference(settledAt) < const Duration(minutes: 2);
+        // b3d5f8: an amber "Applied in part" pill is the only standing record
+        // of what the action left out, so it stays longer than the green tick
+        // (whose 2-minute cut keeps it from reading as a later attempt's
+        // success). Bounded, so it does not sit in the thread all session.
+        final visibleFor = i.outcomeNote != null
+            ? kPartialPillVisibleFor
+            : const Duration(minutes: 2);
+        return DateTime.now().difference(settledAt) < visibleFor;
       }
       return i.status == ToolIntentStatus.rejected ||
           i.status == ToolIntentStatus.expired;

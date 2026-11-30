@@ -666,6 +666,16 @@ class SwapService {
     }
     final scheduleMap = Map<String, dynamic>.from(raw);
 
+    // 7c2e91: a moved / dropped row is an audit record of a workout that now
+    // lives on another day (or nowhere); there is nothing here to edit.
+    if (WorkoutRepository.isTerminalScheduleRow(
+        scheduleMap['status'] as String?)) {
+      throw SwapExerciseException(
+        'workout_moved',
+        'The workout on $date was moved or dropped',
+      );
+    }
+
     if (scheduleMap['status'] == 'completed') {
       throw SwapExerciseException(
         'workout_completed',
@@ -792,11 +802,19 @@ class SwapService {
 
     exercises[matchIndex] = replacement;
     scheduleMap['exercises'] = exercises;
-    await WorkoutWriteService.instance.upsertScheduled(
-      date: DateTime.parse(date),
+    // 7c2e91: the result decides the answer (a failed write was reported as a
+    // swap), and the instant is IST-safe (see utcDateOfIstDateStr).
+    final written = await WorkoutWriteService.instance.upsertScheduled(
+      date: utcDateOfIstDateStr(date) ?? DateTime.parse(date),
       entry: scheduleMap,
       source: WriteSource.schedSwap,
     );
+    if (!written.success) {
+      throw SwapExerciseException(
+        'write_failed',
+        'Could not save the swap on $date: ${written.errorMessage}',
+      );
+    }
 
     return SwapExerciseResult(
       date: date,
@@ -826,6 +844,15 @@ class SwapService {
       );
     }
     final scheduleMap = Map<String, dynamic>.from(raw);
+
+    // 7c2e91: same rule as swapExerciseInDay, a terminal row is not a workout.
+    if (WorkoutRepository.isTerminalScheduleRow(
+        scheduleMap['status'] as String?)) {
+      throw ShortenDayException(
+        'workout_moved',
+        'The workout on $date was moved or dropped',
+      );
+    }
 
     if (scheduleMap['status'] == 'completed') {
       throw ShortenDayException(
@@ -910,11 +937,18 @@ class SwapService {
     scheduleMap.remove('finisher');
     scheduleMap['shortened_via'] = 'ai_coach';
     scheduleMap['shortened_at'] = DateTime.now().toIso8601String();
-    await WorkoutWriteService.instance.upsertScheduled(
-      date: DateTime.parse(date),
+    // 7c2e91: as in swapExerciseInDay, a failed write is not a shortened day.
+    final written = await WorkoutWriteService.instance.upsertScheduled(
+      date: utcDateOfIstDateStr(date) ?? DateTime.parse(date),
       entry: scheduleMap,
       source: WriteSource.schedSwap,
     );
+    if (!written.success) {
+      throw ShortenDayException(
+        'write_failed',
+        'Could not save the shortened workout on $date: ${written.errorMessage}',
+      );
+    }
 
     return ShortenDayResult(
       date: date,

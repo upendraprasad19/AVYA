@@ -503,9 +503,13 @@ void main() {
         createdAt: DateTime.now(),
       );
       final res = await ToolDispatcher.instance.execute(ref, intent);
-      expect(res.success, isTrue,
-          reason: 'every row skipped via the completed-guard is not an '
-              'error — a partial/empty regen still reports success');
+      // Landing 2a (7c2e91 / b3d5f8): "failure means nothing changed". Every
+      // offered day was completed since the preview and no row was swept, so
+      // nothing changed, and the result says why (before: a success with an
+      // empty list, shown as "Applied").
+      expect(res.success, isFalse);
+      expect(res.errorMessage, startsWith('Could not regenerate plan. '));
+      expect(res.errorMessage, contains('(already completed)'));
 
       final after = HiveService.instance.workoutBox.get('current_plan');
       expect(jsonEncode(after), jsonEncode(staleBlob),

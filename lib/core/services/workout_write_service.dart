@@ -725,6 +725,11 @@ class WorkoutWriteService {
     final dateStr = istDateStr(date);
     final c = await _acquireLock(dateStr);
     try {
+      // 7c2e91 test seam: a forced result, returned before anything is read
+      // or written. Null in production.
+      final forced = debugUpsertScheduledResultForTests?.call(date, source);
+      if (forced != null) return forced;
+
       final box = HiveService.instance.workoutBox;
       final key = scheduleKey(date);
 
@@ -831,6 +836,15 @@ class WorkoutWriteService {
   static const String rowChangedMessage = 'schedule row changed since read';
 
   static const String _displacedPrefix = 'displaced_';
+
+  /// 7c2e91 test seam: when set, [upsertScheduled] calls it inside the
+  /// per-date lock with the caller's raw `date` and `source`; a non-null
+  /// return is returned as the write's result and nothing is written. It lets
+  /// a test make ONE write of a multi-write action fail, and read the instant
+  /// a caller handed in. Null in production.
+  @visibleForTesting
+  static WriteResult? Function(DateTime date, WriteSource source)?
+      debugUpsertScheduledResultForTests;
 
   /// OI-532 test seam: awaited inside [swapScheduledDays] after the dates are
   /// marked unpushed and before the first row is written. Null in production.

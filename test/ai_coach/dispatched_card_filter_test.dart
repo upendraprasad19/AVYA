@@ -110,4 +110,62 @@ void main() {
     final visible = AiCoachScreen.filterVisibleIntents([_executed('nomarker')]);
     expect(visible.map((i) => i.id).toList(), ['nomarker']);
   });
+
+  // Landing 2a (b3d5f8): an executed intent that left part of its offer undone
+  // carries an outcome note, and its amber "Applied in part" pill is the only
+  // standing record of what was left out. It stays 30 minutes, where the green
+  // tick goes after 2.
+  group('an executed pill with an outcome note', () {
+    ToolIntent partial(String id) => _executed(id).copyWith(
+          outcomeLabel: 'Applied in part',
+          outcomeNote: 'Tue 1 Dec (could not be saved)',
+        );
+
+    Future<void> settledAgo(String id, Duration ago) =>
+        HiveService.instance.coachBox.put('intent_${id}_dispatched_at',
+            DateTime.now().subtract(ago).toIso8601String());
+
+    test('3 minutes after it settled: kept, where a plain one is dropped',
+        () async {
+      await settledAgo('plain', const Duration(minutes: 3));
+      await settledAgo('amber', const Duration(minutes: 3));
+      final visible = AiCoachScreen
+          .filterVisibleIntents([_executed('plain'), partial('amber')]);
+      expect(visible.map((i) => i.id).toList(), ['amber']);
+    });
+
+    test('31 minutes after it settled: dropped (bounded, not all session)',
+        () async {
+      await settledAgo('amber', const Duration(minutes: 31));
+      expect(AiCoachScreen.filterVisibleIntents([partial('amber')]), isEmpty);
+    });
+
+    test('29 minutes after it settled: still there', () async {
+      await settledAgo('amber', const Duration(minutes: 29));
+      expect(AiCoachScreen.filterVisibleIntents([partial('amber')]).length, 1);
+    });
+
+    // B-pass C1: the 30-minute rule keys on the NOTE (what was left out),
+    // not on the label. The notifier always stores both; these two pin which
+    // one the filter reads.
+    test('a note without a label is kept; a label without a note is not',
+        () async {
+      await settledAgo('note_only', const Duration(minutes: 3));
+      await settledAgo('label_only', const Duration(minutes: 3));
+      final visible = AiCoachScreen.filterVisibleIntents([
+        _executed('note_only')
+            .copyWith(outcomeNote: 'Tue 1 Dec (could not be saved)'),
+        _executed('label_only').copyWith(outcomeLabel: 'Applied in part'),
+      ]);
+      expect(visible.map((i) => i.id).toList(), ['note_only']);
+    });
+
+    test('a kept amber pill and a NEW pending intent are both visible',
+        () async {
+      await settledAgo('amber', const Duration(minutes: 5));
+      final visible = AiCoachScreen.filterVisibleIntents(
+          [partial('amber'), _make('fresh', ToolIntentStatus.pending)]);
+      expect(visible.map((i) => i.id).toList(), ['amber', 'fresh']);
+    });
+  });
 }
