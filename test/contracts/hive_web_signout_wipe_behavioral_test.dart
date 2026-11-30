@@ -207,6 +207,7 @@ void main() {
       await Hive.box(HiveService.migrationBoxName).close();
       HiveUserSession.debugIsWebForTests = true;
       expect(HiveUserSession.isWebWipeKillSwitchOn, isFalse);
+      expect(reported, ['hive_user_session_web_wipe_switch_unreadable']);
 
       await HiveUserSession.deleteAllFilesForCurrentUser();
 

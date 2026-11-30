@@ -63,8 +63,10 @@ class HiveUserSession {
     try {
       return HiveService.instance.migrationBox.get(webWipeKillSwitchKey) ==
           true;
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('[HiveUserSession] web wipe kill switch unreadable: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'hive_user_session_web_wipe_switch_unreadable'));
       return false;
     }
   }
@@ -538,12 +540,12 @@ class HiveUserSession {
         }
         return;
       } catch (e, st) {
-        debugPrint(
-            '[HiveUserSession] wipe attempt $attempt of $boxName failed: $e');
+        // Reported once, below, and only when both attempts failed.
         lastError = e;
         lastStack = st;
       }
     }
+    debugPrint('[HiveUserSession] could not wipe $boxName: $lastError');
     unawaited(ErrorTelemetry.recordNonFatal(lastError!, lastStack,
         reason: 'hive_user_session_web_wipe_box'));
   }

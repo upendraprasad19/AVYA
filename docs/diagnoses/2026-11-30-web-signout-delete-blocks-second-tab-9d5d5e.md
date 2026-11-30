@@ -24,12 +24,12 @@ concept: >
 sot_registry_entry: >
   hive_deletion_and_session_helpers (writer note and line range updated).
 writers:
-  - { file: lib/core/services/hive_user_session.dart, method: "_deleteAllFilesForCurrentUserLocked — per box close() then Hive.deleteBoxFromDisk; nulls the owner only after the loop; runs under _sessionLock", line: 479 }
+  - { file: lib/core/services/hive_user_session.dart, method: "_deleteAllFilesForCurrentUserLocked — per box close() then Hive.deleteBoxFromDisk; nulls the owner only after the loop; runs under _sessionLock", line: 481 }
   - { file: lib/features/auth/providers/auth_provider.dart, method: "AuthNotifier._teardown — caller, after clearAllData and before auth.signOut", line: 1162 }
   - { file: lib/main.dart, method: "ownership-exception handler — the second caller", line: 176 }
 readers:
   - { file: lib/core/services/guarded_box.dart, method: "wrapUserScopedBox — owner still set while the box is closed, so Hive.box(name) throws 'Box not found'", line: 341 }
-  - { file: lib/core/services/hive_user_session.dart, method: "openForUser — queues on _sessionLock behind the stuck delete", line: 179 }
+  - { file: lib/core/services/hive_user_session.dart, method: "openForUser — queues on _sessionLock behind the stuck delete", line: 181 }
 hive_key_prefix: "<root>_<8 hex of the user id>, the seven per-user boxes"
 hive_key_formula: "HiveUserSession.namespacedBoxName(root, userId)"
 sync_methods: none changed.
@@ -55,7 +55,8 @@ cross_account_guard: >
 provider_invalidations: none added.
 telemetry_op_types: >
   New recordNonFatal reasons: hive_user_session_web_wipe_box,
-  cross_tab_sign_out_reload, cross_tab_sign_out_attach.
+  hive_user_session_web_wipe_switch_unreadable, cross_tab_sign_out_reload,
+  cross_tab_sign_out_attach.
 forbidden_patterns_checked: >
   No timeout around the delete (the pending delete would stay queued and the next
   open would wait behind it). No deleteBoxFromDisk on the web path, also after a
@@ -87,6 +88,12 @@ regression_test_planned: >
   ignored 4, held flag reset by a later event 6, second reload allowed 1, no
   delay 1, no onError 1, a throwing reload not caught 1. Wiring (source pins
   only): seed forced false 1, not attached 1, own sign-out flag ignored 1.
+  AFTER FIRST PUSH: the pre-push contract sweep failed
+  no_silent_debugprint_in_services_test.dart (H-42): two new catch blocks only
+  called debugPrint. Both now report. Four mutations were then run against the
+  new code, each reddening at least one test: per-box catch removed 2,
+  unreadable switch counted as on 1, unreadable switch not reported 1, failed
+  wipe not reported 1.
   A VM cannot show IndexedDB blocking, a second tab's in-memory boxes, the
   BroadcastChannel or a real reload. Evidence for those, all 2026-11-30:
   (1) the live two-tab run in the symptom above (the old build);
