@@ -40,6 +40,35 @@ class HiveUserSession {
   @visibleForTesting
   static String? Function()? debugCurrentUidResolverForTests;
 
+  /// Test-only: pretend to run on web (or not). Production leaves this null.
+  @visibleForTesting
+  static bool? debugIsWebForTests;
+
+  /// Test-only: runs inside each web wipe attempt, before the box is
+  /// cleared, so a test can make an attempt fail. Production leaves it null.
+  @visibleForTesting
+  static Future<void> Function(String root)? debugBeforeWebWipeClear;
+
+  static bool get _isWeb => debugIsWebForTests ?? kIsWeb;
+
+  /// Kill switch (CLAUDE.md §4.6) for the OI-526 web change: `true` restores
+  /// the delete on sign-out and stops the cross-tab reload
+  /// (`cross_tab_sign_out.dart`). Kept in `migrationBox`, not `configBox`:
+  /// sign-out clears `configBox` (`UserRepository.clearAllData`) before the
+  /// wipe reads this.
+  static const String webWipeKillSwitchKey = 'disable_web_wipe_without_delete';
+
+  /// Read at call time. Unreadable counts as OFF, so the fix stays on.
+  static bool get isWebWipeKillSwitchOn {
+    try {
+      return HiveService.instance.migrationBox.get(webWipeKillSwitchKey) ==
+          true;
+    } catch (e) {
+      debugPrint('[HiveUserSession] web wipe kill switch unreadable: $e');
+      return false;
+    }
+  }
+
   /// APK Test #15.4 / B1 Layer B — observable mirror of
   /// [_currentOwnerFullId]. Flutter `ValueNotifier` so Riverpod's
   /// `hiveSessionOwnerProvider` can watch it without polling.
@@ -438,6 +467,8 @@ class HiveUserSession {
 
   /// Delete every user-scoped box file for the **current** user.
   /// Used by signOut so leftover bytes can't surface on next sign-in.
+  /// Android and iOS delete the box files. Web empties each box and keeps its
+  /// (empty) database: see [_wipeBoxWithoutDelete].
   ///
   /// APK Test #15.1 / Bug C — public API serializes via [_sessionLock].
   static Future<void> deleteAllFilesForCurrentUser() async {
@@ -448,8 +479,13 @@ class HiveUserSession {
   static Future<void> _deleteAllFilesForCurrentUserLocked() async {
     if (_currentOwnerFullId == null) return;
     final id = _currentOwnerFullId!;
+    final wipeInPlace = _isWeb && !isWebWipeKillSwitchOn;
     for (final root in userScopedBoxRoots) {
       final boxName = namespacedBoxName(root, id);
+      if (wipeInPlace) {
+        await _wipeBoxWithoutDelete(root, boxName);
+        continue;
+      }
       try {
         if (Hive.isBoxOpen(boxName)) {
           await Hive.box(boxName).close();
@@ -471,5 +507,44 @@ class HiveUserSession {
     // (DPDP delete-account or factory-reset path); reset every
     // registered singleton's in-memory cache too.
     SingletonLifecycleRegistry.notifyUserChanged();
+  }
+
+  /// Empties [boxName] and closes it, WITHOUT deleting its database.
+  ///
+  /// Web only. There `Hive.deleteBoxFromDisk` is IndexedDB `deleteDatabase`,
+  /// which waits until every other connection to that database closes. A second
+  /// tab of the app therefore held sign-out until it was closed, and the
+  /// pending delete also stalled `openBox` in reloaded or new tabs (OI-526,
+  /// reproduced on the live web app 2026-11-30). A clear is an ordinary
+  /// transaction and does not wait for other connections.
+  ///
+  /// A box that is not open is opened first, so it is emptied too. The second
+  /// attempt runs only when the first threw; it reopens the box, so it gets a
+  /// new database connection. When both throw, that box KEEPS its data and the
+  /// caller carries on. A delete is never the fallback: it is what blocks.
+  static Future<void> _wipeBoxWithoutDelete(String root, String boxName) async {
+    Object? lastError;
+    StackTrace? lastStack;
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      try {
+        final box = Hive.isBoxOpen(boxName)
+            ? Hive.box(boxName)
+            : await Hive.openBox(boxName);
+        try {
+          await debugBeforeWebWipeClear?.call(root);
+          await box.clear();
+        } finally {
+          await box.close();
+        }
+        return;
+      } catch (e, st) {
+        debugPrint(
+            '[HiveUserSession] wipe attempt $attempt of $boxName failed: $e');
+        lastError = e;
+        lastStack = st;
+      }
+    }
+    unawaited(ErrorTelemetry.recordNonFatal(lastError!, lastStack,
+        reason: 'hive_user_session_web_wipe_box'));
   }
 }
