@@ -188,8 +188,10 @@ void main() {
     );
 
     test(
-      'C1-regression pin: a PAUSED row reads PRESENT through '
-      'getScheduleForDate (phase progression counts paused as pending)',
+      // ADR-0023 (2026-11-30): the pause feature is removed. The pin stays
+      // for a leftover row: an unknown status is never read as absent.
+      'C1-regression pin: a row with the removed pause status reads PRESENT '
+      'through getScheduleForDate (phase progression counts it as pending)',
       () async {
         await HiveService.instance.workoutBox.put('schedule_$todayStr', {
           'date': todayStr,

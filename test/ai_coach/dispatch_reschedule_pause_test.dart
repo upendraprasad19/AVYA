@@ -1,4 +1,7 @@
-// C-7 — Coverage for rescheduleWeek + pausePlan dispatch contract.
+// C-7 — Coverage for the destructive plan-edit dispatch contract.
+//
+// The file name predates the removal of the pause feature (ADR-0023,
+// 2026-11-30); every case now uses the reschedule intent.
 //
 // Implementation note: the production dispatcher path goes through
 // `HiveService.instance.coachBox` / `workoutBox` which are wrapped by
@@ -25,7 +28,6 @@
 //
 // What we DEFER to manual smoke (C-11) and integration tests with real
 // Supabase auth:
-//   - End-to-end pause_plan dispatch → schedule status='paused' write.
 //   - End-to-end reschedule_week dispatch → schedule rebuild.
 //   - Hive marker stamping after a successful execute.
 
@@ -55,15 +57,15 @@ void main() {
     );
   }
 
-  group('C-7: rescheduleWeek + pausePlan dispatch contract', () {
+  group('C-7: destructive plan-edit dispatch contract', () {
     test(
-      'pause_plan intent: 1h-old createdAt → isExpired + non-actionable',
+      'reschedule_week intent: 1h-old createdAt → isExpired + non-actionable',
       () {
         // Dispatcher refuses expired intents (tool_dispatcher.dart:80-85).
         // The render path also drops them (status==expired filter).
         final stale = buildIntent(
           id: 'p_old_1',
-          type: 'pause_plan',
+          type: 'reschedule_week',
           createdAt: DateTime.now().subtract(const Duration(hours: 1, minutes: 1)),
         );
         expect(stale.isExpired, isTrue);
@@ -71,7 +73,7 @@ void main() {
 
         final fresh = buildIntent(
           id: 'p_fresh_1',
-          type: 'pause_plan',
+          type: 'reschedule_week',
         );
         expect(fresh.isExpired, isFalse);
         expect(fresh.isActionable, isTrue);
@@ -83,7 +85,7 @@ void main() {
       () async {
         final intent = buildIntent(
           id: 'd_dismiss_1',
-          type: 'pause_plan',
+          type: 'reschedule_week',
         );
 
         final container = ProviderContainer();

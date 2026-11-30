@@ -21,6 +21,7 @@
 //   - unscheduleTemplateFromDate stops restoring from displaced_ before deleting.
 //   - WorkoutWriteService.upsertScheduled key formula changes.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -133,6 +134,56 @@ void main() {
       source: WriteSource.schedSwap,
     );
   }
+
+  // ── Refusals (B-pass seat A3, 2026-11-30) ───────────────────────────────
+  // The completed-day refusal had source pins only: neutering the guard in
+  // `assignTemplateToDate` reddened no test. A finished day is never replaced
+  // by a template, and a template that no longer exists schedules nothing.
+  test('assignTemplateToDate refuses a completed day and leaves it as it is',
+      () async {
+    await _seedTemplate();
+    final key = WorkoutWriteService.scheduleKey(_testDate);
+    await HiveService.instance.workoutBox.put(key, {
+      'type': 'workout',
+      'date': formatDateKey(_testDate),
+      'workout_name': _originalWorkoutName,
+      'status': 'completed',
+      'completed_at': '${formatDateKey(_testDate)}T07:00:00.000',
+      'exercises': [
+        {'exercise_id': 'bench_press', 'exercise_name': 'Bench Press', 'sets': 4},
+      ],
+    });
+    final before = jsonEncode(HiveService.instance.workoutBox.get(key));
+
+    final result = await TemplateService.instance
+        .assignTemplateToDate(_templateId, _testDate);
+
+    expect(result, isA<AssignTemplateRejected>());
+    expect((result as AssignTemplateRejected).reason,
+        AssignTemplateRejectionReason.alreadyCompleted);
+    expect(jsonEncode(HiveService.instance.workoutBox.get(key)), before,
+        reason: 'the finished day must be byte-identical');
+    expect(
+      HiveService.instance.workoutBox.keys
+          .where((k) => k.toString().startsWith('displaced_')),
+      isEmpty,
+      reason: 'a refused assignment must not write a displaced backup',
+    );
+  });
+
+  test('assignTemplateToDate refuses a template that does not exist', () async {
+    await _seedOriginalSchedule();
+    final key = WorkoutWriteService.scheduleKey(_testDate);
+    final before = jsonEncode(HiveService.instance.workoutBox.get(key));
+
+    final result = await TemplateService.instance
+        .assignTemplateToDate('template_that_was_deleted', _testDate);
+
+    expect(result, isA<AssignTemplateRejected>());
+    expect((result as AssignTemplateRejected).reason,
+        AssignTemplateRejectionReason.templateMissing);
+    expect(jsonEncode(HiveService.instance.workoutBox.get(key)), before);
+  });
 
   // ── Test 1a: assignTemplateToDate writes schedule_<date> ────────────────
   test(
@@ -338,72 +389,6 @@ void main() {
             'When no displaced_ backup exists, unscheduleTemplateFromDate must '
             'delete schedule_<date> entirely. Non-null result means the '
             '_hive.workoutBox.delete(scheduleKey) branch is broken.',
-      );
-    },
-  );
-
-  // ── Test 4: paused day is rejected with alreadyPaused (C3) ──────────────
-  // C3 (ai-coach-ux-tool-integrity spec 2026-09-18): a paused day is a
-  // deliberate user state (invisible to the streak walk). assignTemplateToDate
-  // must reject it instead of overwriting the row with a status:'planned'
-  // custom_template entry — silently un-pausing the user's pause. Symmetric
-  // with the alreadyCompleted guard above.
-  test(
-    'assignTemplateToDate rejects a paused day with alreadyPaused — the '
-    'paused row is untouched and no displaced backup is written',
-    () async {
-      await _seedTemplate();
-      final dateKey = formatDateKey(_testDate);
-      await HiveService.instance.workoutBox.put('schedule_$dateKey', {
-        'date': dateKey,
-        'type': 'workout',
-        'workout_name': _originalWorkoutName,
-        'status': 'paused',
-        'paused_via': 'ai_coach',
-        'paused_at': DateTime(2026, 7, 14, 10).toIso8601String(),
-        'exercises': [
-          {
-            'exercise_id': 'bench_press',
-            'exercise_name': 'Bench Press',
-            'sets': 4,
-          }
-        ],
-      });
-
-      final result = await TemplateService.instance.assignTemplateToDate(
-        _templateId,
-        _testDate,
-      );
-
-      expect(
-        result,
-        isA<AssignTemplateRejected>(),
-        reason:
-            "pre-fix assignTemplateToDate overwrote the paused row with a "
-            "status:'planned' custom_template entry — silently un-pausing "
-            'the user pause. Post-fix it must reject.',
-      );
-      expect(
-        (result as AssignTemplateRejected).reason,
-        AssignTemplateRejectionReason.alreadyPaused,
-        reason:
-            'the rejection reason must be the new alreadyPaused value so '
-            'callers can show a pause-specific message (distinct from '
-            'alreadyCompleted).',
-      );
-
-      final row =
-          HiveService.instance.workoutBox.get('schedule_$dateKey') as Map?;
-      expect(row, isNotNull, reason: 'the paused row must survive untouched');
-      expect(row!['status'], 'paused');
-      expect(row['workout_name'], _originalWorkoutName);
-      expect(row['type'], 'workout',
-          reason: 'the paused row must not be re-typed custom_template');
-      expect(
-        HiveService.instance.workoutBox.get('displaced_$dateKey'),
-        isNull,
-        reason: 'a rejected assign must not back up the paused row either — '
-            'the service returns BEFORE the displaced-write branch.',
       );
     },
   );

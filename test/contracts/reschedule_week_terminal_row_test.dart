@@ -507,7 +507,8 @@ void main() {
   });
 
   group('C2 review round 1 — destination terminal guard + stale prompt (e8f4a3)', () {
-    // FINDING 6 (LOW): the destination guard refused completed/paused but
+    // FINDING 6 (LOW): the destination guard refused completed (and, until
+    // the pause feature was removed 2026-11-30, paused) rows but
     // not terminal rows — moving onto a day that was itself moved/dropped
     // elsewhere clobbered the terminal stamp.
     test('move onto a TERMINAL destination is refused', () async {
@@ -544,6 +545,48 @@ void main() {
       final dest = scheduleRow(toDate);
       expect(dest!['status'], 'moved',
           reason: 'the terminal destination must be untouched');
+      expect(scheduleRow(fromDate)!['status'], 'planned',
+          reason: 'the source must stay planned when the move is refused');
+    });
+
+    // B-pass seat A3 (2026-11-30, the pause removal): the COMPLETED half of
+    // the destination guard had no test (neutering it reddened nothing). A
+    // day finished between the preview and the confirm is never overwritten.
+    test('move onto a COMPLETED destination is refused', () async {
+      await HiveService.instance.workoutBox.put('schedule_$fromDate', {
+        'date': fromDate,
+        'workout_name': 'Push A',
+        'status': 'planned',
+        'type': 'custom_template',
+        'exercises': [],
+      });
+      final done = {
+        'date': toDate,
+        'workout_name': 'Legs B',
+        'status': 'completed',
+        'type': 'custom_template',
+        'completed_at': '${toDate}T07:00:00.000',
+        'exercises': [],
+      };
+      await HiveService.instance.workoutBox.put('schedule_$toDate', done);
+
+      RescheduleWeekPlanner.instance.cache('mv_done_1', [
+        RescheduleMove(
+          fromDate: fromDate,
+          toDate: toDate,
+          action: RescheduleAction.move,
+          workoutName: 'Push A',
+        ),
+      ]);
+
+      final result = await dispatch('mv_done_1');
+      expect(result.success, isFalse);
+      expect(result.errorMessage, contains('destination not empty (completed)'));
+      final dest = scheduleRow(toDate)!;
+      expect(dest['status'], 'completed');
+      expect(dest['workout_name'], 'Legs B',
+          reason: 'the finished day must be untouched');
+      expect(dest['completed_at'], done['completed_at']);
       expect(scheduleRow(fromDate)!['status'], 'planned',
           reason: 'the source must stay planned when the move is refused');
     });

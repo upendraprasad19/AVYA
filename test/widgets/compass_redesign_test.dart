@@ -128,7 +128,7 @@ void main() {
         (tester) async {
       // Representative prefill commands from each family (the placeholder
       // class is static data — these rows cover the shape).
-      final cases = ['Shorten today', 'Travel workout', 'Pause plan',
+      final cases = ['Shorten today', 'Travel workout',
         'Meal idea', 'Regenerate plan', 'Progress summary'];
       for (final label in cases) {
         var captured = '';
@@ -410,105 +410,73 @@ void main() {
       await tester.runAsync(tearDownHive);
     });
 
-    // FINDING B2 (LOW-MED, review round 2): the round-1 guard refused ANY
-    // status != 'planned', but the dispatcher explicitly keeps PAUSED days
-    // swappable (paused = pending, not terminal — tool_dispatcher.dart
-    // _executeSwapExercise guards TERMINAL rows + completed only). Fix:
-    // `paused` passes the guard and renders the picker; the submitted swap
-    // executes normally through the dispatcher's own guards.
-    testWidgets('paused day renders the picker and submits normally',
-        (tester) async {
-      await tester.runAsync(setUpHive);
-      final todayKey = istDateStr(nowWall());
-      await tester.runAsync(() => HiveService.instance.workoutBox.put(
-        'schedule_$todayKey',
-        {
-          'type': 'workout',
-          'status': 'paused',
-          'exercises': <Map<String, dynamic>>[
-            {
-              'exercise_id': 'ex_bench',
-              'exercise_name': 'Bench Press',
-              'sets': 4,
-              'reps': 8,
-            },
-          ],
-        },
-      ));
-      await tester.runAsync(() => HiveService.instance.exerciseBox.put(
-        'ex_pushup',
-        {
-          'id': 'ex_pushup',
-          'name': 'Push Up',
-          'equipment_needed': 'bodyweight',
-        },
-      ));
+    // ADR-0023 (2026-11-30): the pause feature and Travel Mode are removed,
+    // so `planned` is the only status either sheet opens a picker for. A
+    // leftover row that still carries one of the removed status words is a
+    // status this build does not know: both sheets show their honest empty
+    // state and submit nothing (the day stays doable from the Train screen).
+    for (final removed in const ['paused', 'travel']) {
+      testWidgets('a "$removed" row gets the swap sheet\'s empty state',
+          (tester) async {
+        await tester.runAsync(setUpHive);
+        final todayKey = istDateStr(nowWall());
+        await tester.runAsync(() => HiveService.instance.workoutBox.put(
+          'schedule_$todayKey',
+          {
+            'type': 'workout',
+            'status': removed,
+            'exercises': <Map<String, dynamic>>[
+              {'exercise_id': 'ex_bench', 'exercise_name': 'Bench Press'},
+            ],
+          },
+        ));
 
-      await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: Scaffold(body: CoachSwapSheet())),
-      ));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: CoachSwapSheet())),
+        ));
+        await tester.pumpAndSettle();
 
-      // Pre-fix the guard blocked paused → dead-end empty state.
-      expect(find.text('SWAP WHICH EXERCISE?'), findsOneWidget,
-          reason: 'a paused day is PENDING, not terminal — the picker must '
-              'render exactly as it does for a planned day');
-      expect(find.text('Bench Press'), findsOneWidget);
-      expect(container.read(pendingToolIntentsProvider), isEmpty);
+        expect(find.text('SWAP WHICH EXERCISE?'), findsNothing);
+        expect(find.textContaining('No swappable workout scheduled today'),
+            findsOneWidget);
+        expect(container.read(pendingToolIntentsProvider), isEmpty);
+        await tester.runAsync(tearDownHive);
+      });
 
-      // Full flow still submits one reviewable intent.
-      await tester.tap(find.text('Bench Press'));
-      await tester.pumpAndSettle();
-      final options = find.byType(InkWell);
-      expect(options, findsWidgets);
-      await tester.tap(options.first, warnIfMissed: false);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('SWAP'));
-      await tester.pumpAndSettle();
+      testWidgets('a "$removed" row gets the log sheet\'s empty state',
+          (tester) async {
+        await tester.runAsync(setUpHive);
+        final todayKey = istDateStr(nowWall());
+        await tester.runAsync(() => HiveService.instance.workoutBox.put(
+          'schedule_$todayKey',
+          {
+            'type': 'workout',
+            'status': removed,
+            'exercises': <Map<String, dynamic>>[
+              {
+                'exercise_id': 'ex_bench',
+                'exercise_name': 'Bench Press',
+                'sets': 4,
+                'reps': 8,
+                'suggested_weight': 60.0,
+              },
+            ],
+          },
+        ));
 
-      final intents = container.read(pendingToolIntentsProvider);
-      expect(intents.length, 1);
-      expect(intents.first.type, 'swap_exercise');
-      expect(intents.first.payload['exerciseId'], 'ex_bench');
-      await tester.runAsync(tearDownHive);
-    });
+        await tester.pumpWidget(UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: LogWorkoutSheet())),
+        ));
+        await tester.pump(const Duration(milliseconds: 300));
 
-    testWidgets('paused day renders the LOG sheet picker too (R2-B2 '
-        'consistency — log sheet honors the same paused=pending contract)',
-        (tester) async {
-      await tester.runAsync(setUpHive);
-      final todayKey = istDateStr(nowWall());
-      await tester.runAsync(() => HiveService.instance.workoutBox.put(
-        'schedule_$todayKey',
-        {
-          'type': 'workout',
-          'status': 'paused',
-          'exercises': <Map<String, dynamic>>[
-            {
-              'exercise_id': 'ex_bench',
-              'exercise_name': 'Bench Press',
-              'sets': 4,
-              'reps': 8,
-              'suggested_weight': 60.0,
-            },
-          ],
-        },
-      ));
-
-      await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: Scaffold(body: LogWorkoutSheet())),
-      ));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('Bench Press'), findsOneWidget,
-          reason: 'paused = pending: the log sheet must render the paused '
-              'day exactly like a planned day (same contract the dispatcher '
-              'and swap sheet honor)');
-      expect(container.read(pendingToolIntentsProvider), isEmpty);
-      await tester.runAsync(tearDownHive);
-    });
+        expect(find.text('Bench Press'), findsNothing);
+        expect(find.text('NO WORKOUT SCHEDULED TODAY'), findsOneWidget);
+        expect(container.read(pendingToolIntentsProvider), isEmpty);
+        await tester.runAsync(tearDownHive);
+      });
+    }
   });
 
   group('B4 review — scheduleForm TOMORROW labels the actual date', () {

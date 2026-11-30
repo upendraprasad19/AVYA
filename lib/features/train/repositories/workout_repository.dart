@@ -144,9 +144,7 @@ class WorkoutRepository {
   /// statuses INVISIBLE to streak + completion-rate math. DELEGATES to
   /// `WorkoutScheduleReadService.invisibleScheduleStatuses` (the canonical
   /// home, next to the display read path that now enforces it — C2 review,
-  /// diagnose e8f4a3). Semantics unchanged:
-  /// `paused` is the user CHOOSING not to train (founder rule: never breaks,
-  /// never burns a freeze). `moved`/`dropped` are terminal rows left by
+  /// diagnose e8f4a3). `moved`/`dropped` are terminal rows left by
   /// rescheduleWeek in place of the old raw delete — the day's workout lives
   /// elsewhere now, so the row must never fall through to the missed arm (the
   /// raw-delete HOLE class: an absent row broke the walk unconditionally,
@@ -157,11 +155,10 @@ class WorkoutRepository {
   static bool isInvisibleToStreak(String? status) =>
       core_read.WorkoutScheduleReadService.isInvisibleToStreak(status);
 
-  /// TERMINAL rows only (`moved`/`dropped`) — NOT `paused`. Display, tool
-  /// guards and the reschedule planner skip terminal rows (the day's workout
-  /// lives elsewhere), while a PAUSED row stays pending everywhere outside
-  /// the streak walk and the rank completion-rate gate — the C1 regression
-  /// fix (phase_adherence_rate contract): see
+  /// TERMINAL rows (`moved`/`dropped`). Display, tool guards and the
+  /// reschedule planner skip terminal rows (the day's workout lives
+  /// elsewhere). Same content as [invisibleScheduleStatuses] since the pause
+  /// feature was removed (2026-11-30, ADR-0023): see
   /// `WorkoutScheduleReadService.terminalScheduleStatuses`.
   static bool isTerminalScheduleRow(String? status) =>
       core_read.WorkoutScheduleReadService.isTerminalScheduleRow(status);
@@ -534,10 +531,9 @@ class WorkoutRepository {
       final type = schedule['type']?.toString() ?? '';
       final status = schedule['status']?.toString() ?? '';
 
-      // Rest days and travel days are invisible — skip them entirely
+      // Rest days are invisible — skip them entirely
       if (type == 'rest' || type == 'off') continue;
-      if (status == 'travel') continue;
-      // C1 — paused/moved/dropped are invisible (see isInvisibleToStreak).
+      // Terminal moved/dropped rows are invisible (see isInvisibleToStreak).
       if (isInvisibleToStreak(status)) continue;
 
       // Workout day
@@ -924,16 +920,6 @@ class WorkoutRepository {
     }
     return total;
   }
-
-  // ── Travel Mode ───────────────────────────────────────────────
-
-  /// Activate travel mode for a date range (PRO only, max 7 days).
-  Future<String?> activateTravelMode(DateTime start, DateTime end) {
-    return _schedule.activateTravelMode(start, end);
-  }
-
-  /// Check if a date is in travel mode.
-  bool isTravelDay(DateTime date) => _schedule.isTravelDay(date);
 
   // ── PRs ──────────────────────────────────────────────────────
 

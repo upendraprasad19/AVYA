@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// OI-226 follow-up (spawn_task task_f581ec43) — 6 dispatcher failure paths
 /// in tool_dispatcher.dart returned a user-visible ToolExecutionResult.failure
 /// with NO ErrorTelemetry call, while every structurally-identical sibling in
-/// the same file called it. The file's own comment near _executePausePlan
+/// the same file called it. The file's own comment near the pause handler
+/// (removed with the pause feature 2026-11-30, ADR-0023)
 /// ("every dispatcher failure path logs ErrorTelemetry") was false for these
 /// 6 sites. Originally found during the OI-226 exhaustive sweep (diagnose
 /// f7a2c9, 2026-09-21) and deliberately deferred as a separate follow-up
@@ -84,8 +85,7 @@ void main() {
         isTrue,
         reason: 'on SwapExerciseException catch (e) in _executeSwapExercise '
             'must call ErrorTelemetry.logEvent before returning failure — '
-            'mirrors _executePausePlan\'s on PausePlanException catch, the '
-            "file's own established pattern for a typed-exception failure "
+            "the file's own established pattern for a typed-exception failure "
             'path.',
       );
       expect(
@@ -117,8 +117,7 @@ void main() {
         isTrue,
         reason: 'on CreateCustomExerciseException catch (e) in '
             '_executeCreateCustomExercise must call ErrorTelemetry.logEvent '
-            'before returning failure — mirrors the PausePlanException '
-            'pattern.',
+            "before returning failure — the file's typed-exception pattern.",
       );
       expect(
         opType >= 0 && opType < methodEnd,
@@ -149,7 +148,7 @@ void main() {
         isTrue,
         reason: 'on ShortenDayException catch (e) in _executeShortenWorkout '
             'must call ErrorTelemetry.logEvent before returning failure — '
-            'mirrors the PausePlanException pattern.',
+            "the file's typed-exception pattern.",
       );
       expect(
         opType >= 0 && opType < methodEnd,

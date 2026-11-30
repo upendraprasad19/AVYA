@@ -14,8 +14,6 @@ enum DaySwapRefusal {
   noRow,
   completed,
   started,
-  paused,
-  travel,
   rescheduled,
   skipped,
   allowanceSpent;
@@ -24,9 +22,7 @@ enum DaySwapRefusal {
   String? get label => switch (this) {
         DaySwapRefusal.completed => 'DONE',
         DaySwapRefusal.started => 'STARTED',
-        DaySwapRefusal.paused => 'PAUSED',
         DaySwapRefusal.past => 'PAST',
-        DaySwapRefusal.travel => 'TRAVEL',
         DaySwapRefusal.rescheduled => 'RESCHEDULED',
         DaySwapRefusal.skipped => 'SKIPPED',
         DaySwapRefusal.sameDay ||
@@ -45,8 +41,6 @@ enum DaySwapRefusal {
         DaySwapRefusal.noRow => 'no_row',
         DaySwapRefusal.completed => 'completed',
         DaySwapRefusal.started => 'started',
-        DaySwapRefusal.paused => 'paused',
-        DaySwapRefusal.travel => 'travel',
         DaySwapRefusal.rescheduled => 'rescheduled',
         DaySwapRefusal.skipped => 'skipped',
         DaySwapRefusal.allowanceSpent => 'allowance_spent',

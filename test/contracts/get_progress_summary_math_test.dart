@@ -50,9 +50,12 @@ void main() {
           reason: 'Rest days must NOT count as planned workouts.');
       final statuses = File('supabase/functions/_shared/workout_statuses.ts')
           .readAsStringSync();
-      for (final s in ['"paused"', '"skipped"', '"rest"', '"moved"', '"dropped"']) {
+      for (final s in ['"skipped"', '"rest"', '"moved"', '"dropped"']) {
         expect(statuses, contains(s));
       }
+      // ADR-0023 (2026-11-30): the pause feature is removed; its status word
+      // is no longer a status the server knows.
+      expect(statuses, isNot(contains('"paused"')));
     });
   });
 }

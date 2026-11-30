@@ -31,7 +31,6 @@ const PRO_TODAY = [
   "getPromotionStatus",
   "getPRTimeline",
   "regeneratePlanBlock",
-  "pausePlan",
   "switchGoal",
   "createCustomTemplate",
   "scheduleTemplate",
@@ -52,30 +51,41 @@ const FREE_TODAY = [
 const names = (isPro: boolean, caps?: string[]) =>
   allTools(isPro, caps ? new Set(caps) : undefined).map((t) => t.name);
 
-Deno.test("no capabilities: today's lists, unchanged (20 PRO / 9 free)", () => {
+Deno.test("no capabilities: today's lists, unchanged (19 PRO / 9 free)", () => {
   assertEquals(names(true), PRO_TODAY);
   assertEquals(names(false), FREE_TODAY);
   assertEquals(names(true, []), PRO_TODAY);
 });
 
-Deno.test("swap_workout_days only: today's 21 PRO list", () => {
+Deno.test("swap_workout_days only: today's 20 PRO list", () => {
   const n = names(true, ["swap_workout_days"]);
-  assertEquals(n.length, 21);
+  assertEquals(n.length, 20);
   assert(n.includes("swapWorkoutDays"));
   assert(!n.includes("requestCompletionTile"));
 });
 
-Deno.test("request_completion_tile: the tool appears for PRO (21) and free (10)", () => {
+Deno.test("request_completion_tile: the tool appears for PRO (20) and free (10)", () => {
   const pro = names(true, ["request_completion_tile"]);
   const free = names(false, ["request_completion_tile"]);
-  assertEquals(pro.length, 21);
+  assertEquals(pro.length, 20);
   assertEquals(free.length, 10);
   assert(pro.includes("requestCompletionTile"));
   assert(free.includes("requestCompletionTile"));
 });
 
-Deno.test("both capabilities: PRO sees 22", () => {
-  assertEquals(names(true, ["swap_workout_days", "request_completion_tile"]).length, 22);
+Deno.test("both capabilities: PRO sees 21", () => {
+  assertEquals(names(true, ["swap_workout_days", "request_completion_tile"]).length, 21);
+});
+
+Deno.test("the pause tool is gone for every tier and capability set (ADR-0023)", () => {
+  const everything = [
+    ...names(true, ["swap_workout_days", "request_completion_tile"]),
+    ...names(false, ["swap_workout_days", "request_completion_tile"]),
+    ...names(true),
+    ...names(false),
+  ];
+  assert(!everything.includes("pausePlan"));
+  assert(!everything.some((n) => /pause/i.test(n)));
 });
 
 Deno.test("no other tool carries queuedStatus or queuedNote", () => {

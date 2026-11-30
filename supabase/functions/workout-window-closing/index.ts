@@ -121,7 +121,7 @@ export const handler = async (
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const todayIST = getTodayIST();
 
-    // 1. Find all scheduled workouts today that are NOT completed/paused/
+    // 1. Find all scheduled workouts today that are NOT completed/
     //    skipped/rest. (In prod today only 'planned' and 'rest' exist;
     //    we explicitly exclude the terminal/non-actionable ones to stay
     //    forward-compatible with new statuses.)
@@ -134,7 +134,7 @@ export const handler = async (
           .from("scheduled_workouts")
           .select("user_id, template_id, scheduled_date, status")
           .eq("scheduled_date", todayIST)
-          .not("status", "in", "(completed,paused,skipped,rest)"),
+          .not("status", "in", "(completed,skipped,rest)"),
       { orderBy: "id", label: "workout-window-closing scheduled" },
     );
 

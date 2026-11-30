@@ -180,11 +180,11 @@ class DaySwapCopy {
 
   // ── Picker ──────────────────────────────────────────────────────
   static const pickerTodayTag = 'today';
-  static const pickerFooter = 'DONE, STARTED, PAUSED AND PAST DAYS STAY PUT';
+  static const pickerFooter = 'DONE, STARTED AND PAST DAYS STAY PUT';
 
   /// NEW (OI-348 P3): the footer while the missed-day rescue is on.
   static const pickerFooterRescue =
-      "DONE, STARTED, PAUSED AND PAST DAYS STAY PUT · A MISSED DAY CAN TAKE TODAY'S REST DAY";
+      "DONE, STARTED AND PAST DAYS STAY PUT · A MISSED DAY CAN TAKE TODAY'S REST DAY";
 
   /// NEW (OI-348 P3): appended to the swap toast when a rescue gave the
   /// streak freeze back.
@@ -245,9 +245,7 @@ class DaySwapCopy {
     return switch (reason) {
       DaySwapRefusal.completed => 'is already done',
       DaySwapRefusal.started => 'is already started',
-      DaySwapRefusal.paused => 'is paused',
       DaySwapRefusal.past => 'has already passed',
-      DaySwapRefusal.travel => 'is a travel day',
       DaySwapRefusal.rescheduled => 'was rescheduled',
       DaySwapRefusal.skipped => 'was skipped',
       DaySwapRefusal.noRow => 'has no workout planned',

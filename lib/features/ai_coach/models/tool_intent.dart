@@ -9,7 +9,7 @@ enum ConfirmationClass {
   reviewable,
 
   /// Bottom sheet modal with full diff preview. For destructive/wide-impact
-  /// actions like regeneratePlanBlock, pausePlan, switchGoal.
+  /// actions like regeneratePlanBlock, switchGoal.
   destructive,
 }
 

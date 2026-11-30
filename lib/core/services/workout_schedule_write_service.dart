@@ -4,9 +4,7 @@
 //
 // Owns scheduled-workout mutations that aren't swap/template specific:
 //   - markCompleted, markSkipped
-//   - pauseRange
 //   - holdWeek (free-tier "Keep training Phase 1")
-//   - copyWeek
 //
 // Note: the canonical `upsertScheduled` writer lives on
 // [WorkoutWriteService] (per APK Test #16.2). This service is the
@@ -50,15 +48,6 @@ enum HoldWeekOutcome {
 
   /// A row write did not succeed: the loop stopped and `plan_end` did not move.
   failed,
-}
-
-/// Typed failure modes for [WorkoutScheduleWriteService.pauseRange].
-class PausePlanException implements Exception {
-  final String code;
-  final String message;
-  const PausePlanException(this.code, this.message);
-  @override
-  String toString() => 'PausePlanException($code): $message';
 }
 
 /// Schedule-write orchestrator portion of the former WorkoutScheduleService.
@@ -121,89 +110,6 @@ class WorkoutScheduleWriteService {
       entry: map,
       source: WriteSource.schedSwap,
     );
-  }
-
-  // ── Pause range (Phase D.4) ─────────────────────────────────────
-
-  /// Pauses scheduled workouts for [days] consecutive dates starting at
-  /// [startDate]. See original docstring on WorkoutScheduleService.
-  Future<List<String>> pauseRange({
-    required DateTime startDate,
-    required int days,
-    String? reason,
-  }) async {
-    final now = DateTime.now();
-    final todayMidnight = DateTime(now.year, now.month, now.day);
-    final startMidnight =
-        DateTime(startDate.year, startDate.month, startDate.day);
-    if (startMidnight.isBefore(
-        todayMidnight.subtract(const Duration(days: 1)))) {
-      throw PausePlanException(
-        'past_date',
-        'Cannot pause dates older than yesterday (got ${formatDateKey(startDate)})',
-      );
-    }
-
-    final box = _hive.workoutBox;
-    final pausedAt = DateTime.now().toIso8601String();
-    final pausedDates = <String>[];
-
-    for (var i = 0; i < days; i++) {
-      final d = startMidnight.add(Duration(days: i));
-      final dateStr = formatDateKey(d);
-      final key = '$_schedulePrefix$dateStr';
-      final raw = box.get(key);
-      if (raw is! Map) continue;
-
-      final map = Map<String, dynamic>.from(raw);
-      if (map['status'] == 'completed') continue;
-      // e8f4a3 B-pass P2a — terminal rows are NEVER "paused": a 'moved' row's
-      // workout lives on another date (moved_to is the audit pointer) and a
-      // 'dropped' row is gone, so stamping 'paused' over them would destroy
-      // the terminal trail. Terminal rows legitimately exist on FUTURE dates
-      // (a within-week move of Friday's workout leaves Friday 'moved' while
-      // today is Wednesday), so this range can absolutely contain one.
-      // Same immutability invariant the swap guard, auto-complete guard and
-      // both planners enforce (C3). Pinned by
-      // pause_range_routes_through_write_service_test.dart.
-      if (WorkoutScheduleReadService.isTerminalScheduleRow(
-          map['status'] as String?)) {
-        continue;
-      }
-
-      map['status'] = 'paused';
-      map['paused_via'] = 'ai_coach';
-      map['paused_at'] = pausedAt;
-      if (reason != null && reason.trim().isNotEmpty) {
-        map['pause_reason'] = reason.trim();
-      }
-      // audit-fixwave 2026-07-02 / F3 — route through the canonical writer
-      // (like markCompleted / markSkipped) instead of a bare `box.put`. Pre-fix
-      // a coach "pause my plan" wrote local Hive only: no cloud fan-out that
-      // tick, no calendar/today/plan provider invalidation, no per-date mutex —
-      // the Train UI stayed stale until a later rebuild and the pause was lost
-      // on reinstall-before-next-sync. upsertScheduled fans out
-      // `syncWorkoutData`, invalidates the readers, and takes the mutex.
-      // `status='paused'` reaches cloud (scheduled_workouts has NO status CHECK,
-      // verified live); `paused_via/paused_at/pause_reason` are local-only
-      // annotations (no cloud columns, never synced by any path) and survive in
-      // Hive via upsertScheduled's `...entry` spread.
-      await WorkoutWriteService.instance.upsertScheduled(
-        date: d,
-        entry: map,
-        source: WriteSource.schedSwap,
-      );
-      pausedDates.add(dateStr);
-    }
-
-    if (pausedDates.isEmpty) {
-      throw PausePlanException(
-        'no_schedules_in_range',
-        'No scheduled workouts to pause in that date range',
-      );
-    }
-
-    return pausedDates;
   }
 
   // ── Free-tier "Hold the Line" (holdWeek; Unit 3D-b deleted redoWeek4, d57) ──
@@ -506,43 +412,4 @@ class WorkoutScheduleWriteService {
   /// ([WorkoutScheduleReadService.maxCoveredHoldOrdinalBefore]).
   int _nextHoldOrdinal(DateTime rollStart) =>
       WorkoutScheduleReadService.instance.maxCoveredHoldOrdinalBefore(rollStart) + 1;
-
-  // ── Week-Copy ────────────────────────────────────────────────────
-
-  /// Copy all schedule entries from [sourceWeek] to [targetWeek].
-  Future<void> copyWeek({
-    required int sourceWeek,
-    required int targetWeek,
-    required String planStartDateIso,
-  }) async {
-    if (sourceWeek == targetWeek) return;
-    final planStart = DateTime.tryParse(planStartDateIso) ?? DateTime.now();
-    final sourceWeekStart = planStart.add(Duration(days: (sourceWeek - 1) * 7));
-    final targetWeekStart = planStart.add(Duration(days: (targetWeek - 1) * 7));
-    final workoutBox = _hive.workoutBox;
-
-    for (int day = 0; day < 7; day++) {
-      final sourceDate = sourceWeekStart.add(Duration(days: day));
-      final targetDate = targetWeekStart.add(Duration(days: day));
-      final sourceDateKey = formatDateKey(sourceDate);
-      final targetDateKey = formatDateKey(targetDate);
-
-      final sourceEntry = workoutBox.get('$_schedulePrefix$sourceDateKey');
-      if (sourceEntry == null) continue;
-
-      final newEntry = Map<String, dynamic>.from(sourceEntry as Map)
-        ..['date'] = targetDateKey
-        ..['week'] = targetWeek
-        ..['status'] = (sourceEntry['type'] == 'rest') ? 'rest' : 'planned'
-        ..['completed_at'] = null
-        ..['is_swapped'] = false
-        ..['original_date'] = null;
-
-      await WorkoutWriteService.instance.upsertScheduled(
-        date: targetDate,
-        entry: newEntry,
-        source: WriteSource.schedSwap,
-      );
-    }
-  }
 }

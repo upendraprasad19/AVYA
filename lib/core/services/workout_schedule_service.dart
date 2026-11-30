@@ -6,9 +6,8 @@
 // operation. A2 split it into 4 services:
 //
 //   - WorkoutScheduleReadService — plan generation orchestration + reads.
-//   - WorkoutScheduleWriteService — markCompleted / markSkipped / pause /
-//     holdWeek / copyWeek.
-//   - SwapService — swap days, swap exercises, shorten, travel mode.
+//   - WorkoutScheduleWriteService — markCompleted / markSkipped / holdWeek.
+//   - SwapService — swap days, swap exercises, shorten.
 //   - TemplateService — assign / unschedule / cleanSync templates.
 //
 // This file is now a [@Deprecated] re-export shim so existing callers
@@ -33,7 +32,6 @@ export 'swap_service.dart'
         SwapExerciseException,
         ShortenDayResult,
         ShortenDayException;
-export 'workout_schedule_write_service.dart' show PausePlanException;
 export 'template_service.dart'
     show
         AssignTemplateResult,
@@ -46,8 +44,8 @@ export 'template_service.dart'
 ///
 /// Use the split services directly:
 ///   - [WorkoutScheduleReadService] (plan + reads)
-///   - [WorkoutScheduleWriteService] (mark / pause / copy)
-///   - [SwapService] (swap + travel)
+///   - [WorkoutScheduleWriteService] (mark / skip / hold week)
+///   - [SwapService] (exercise swap / shorten / day swap)
 ///   - [TemplateService] (templates)
 ///
 /// Every method on this class is a thin pass-through to the
@@ -227,28 +225,6 @@ class WorkoutScheduleService {
   Future<void> markSkipped(DateTime date) =>
       write.WorkoutScheduleWriteService.instance.markSkipped(date);
 
-  Future<List<String>> pauseRange({
-    required DateTime startDate,
-    required int days,
-    String? reason,
-  }) =>
-      write.WorkoutScheduleWriteService.instance.pauseRange(
-        startDate: startDate,
-        days: days,
-        reason: reason,
-      );
-
-  Future<void> copyWeek({
-    required int sourceWeek,
-    required int targetWeek,
-    required String planStartDateIso,
-  }) =>
-      write.WorkoutScheduleWriteService.instance.copyWeek(
-        sourceWeek: sourceWeek,
-        targetWeek: targetWeek,
-        planStartDateIso: planStartDateIso,
-      );
-
   // ── Swap pass-throughs ───────────────────────────────────────────
 
   Future<swap.SwapExerciseResult> swapExerciseInDay({
@@ -268,12 +244,6 @@ class WorkoutScheduleService {
   }) =>
       swap.SwapService.instance
           .shortenDay(date: date, targetMinutes: targetMinutes);
-
-  Future<String?> activateTravelMode(DateTime start, DateTime end) =>
-      swap.SwapService.instance.activateTravelMode(start, end);
-
-  bool isTravelDay(DateTime date) =>
-      swap.SwapService.instance.isTravelDay(date);
 
   // ── Template pass-throughs ───────────────────────────────────────
 

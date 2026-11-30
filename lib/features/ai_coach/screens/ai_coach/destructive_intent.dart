@@ -160,9 +160,6 @@ extension _DestructiveIntent on _AiCoachScreenState {
       case 'regenerate_plan_block':
         diffPreview = RegeneratePlanDiff(intent: intent);
         break;
-      case 'pause_plan':
-        diffPreview = PausePlanDiff(intent: intent);
-        break;
       case 'switch_goal':
         diffPreview = SwitchGoalDiff(intent: intent);
         break;

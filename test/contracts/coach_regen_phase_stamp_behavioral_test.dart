@@ -141,73 +141,78 @@ void main() {
     }
   });
 
-  // C3 (ai-coach-ux-tool-integrity spec 2026-09-18) — the hotel commit must
-  // not silently un-pause a paused day. The planner filters only 'completed'
-  // out of the raw-schedule queue, so a paused day IS queued for write; the
-  // dispatcher's concurrent-edit guard is the only protection between
-  // sheet-open and confirm.
-  test('hotel: a paused day survives the commit overwrite (C3)', () async {
+  // C3 (ai-coach-ux-tool-integrity spec 2026-09-18, re-pointed 2026-11-30
+  // when the pause feature was removed, ADR-0023) — the hotel commit must not
+  // overwrite a day the user completed between sheet-open and confirm. The
+  // planner filters 'completed' at PLAN time only, so a day finished after
+  // the preview IS still queued for write; the dispatcher's concurrent-edit
+  // guard is the only protection.
+  test('hotel: a day completed after the preview survives the commit (C3)',
+      () async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final pausedDate = today.add(const Duration(days: 2));
-    final pausedDateStr = istDateStr(pausedDate);
-    await HiveService.instance.workoutBox.put('schedule_$pausedDateStr', {
-      'date': pausedDateStr,
-      'type': 'workout',
-      'workout_name': 'Push A',
-      'status': 'paused',
-      'paused_via': 'ai_coach',
-      'paused_at': now.toIso8601String(),
-      'exercises': [
-        {'exercise_name': 'Bench Press'},
-      ],
-    });
+    final lateDoneDate = today.add(const Duration(days: 2));
+    final lateDoneDateStr = istDateStr(lateDoneDate);
+    Map<String, dynamic> rowWith(String status) => {
+          'date': lateDoneDateStr,
+          'type': 'workout',
+          'workout_name': 'Push A',
+          'status': status,
+          'exercises': [
+            {'exercise_name': 'Bench Press'},
+          ],
+        };
+    await HiveService.instance.workoutBox
+        .put('schedule_$lateDoneDateStr', rowWith('planned'));
 
     final out = await HotelWorkoutPlanner.instance.plan(
       days: 3,
-      startDate: pausedDateStr,
+      startDate: lateDoneDateStr,
     );
     expect(
-      out.rawSchedules.any((r) => r['date'] == pausedDateStr),
+      out.rawSchedules.any((r) => r['date'] == lateDoneDateStr),
       isTrue,
-      reason: 'precondition: the hotel planner queues the paused day for '
-          "write (it filters only 'completed') — the dispatcher's guard is "
-          'the only protection',
+      reason: 'precondition: the hotel planner queues the day for write '
+          "(planned at preview time) — the dispatcher's guard is the only "
+          'protection',
     );
+    // The concurrent edit: the user finishes the day before confirming.
+    await HiveService.instance.workoutBox
+        .put('schedule_$lateDoneDateStr', rowWith('completed'));
 
-    HotelWorkoutPlanner.instance.cache('hotel_pause_1', out.days, out.rawSchedules);
+    HotelWorkoutPlanner.instance
+        .cache('hotel_late_done_1', out.days, out.rawSchedules);
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final res = await ToolDispatcher.instance.execute(
       container.read(_refProvider),
       ToolIntent(
-        id: 'hotel_pause_1',
+        id: 'hotel_late_done_1',
         type: 'generate_hotel_workout',
         payload: const <String, dynamic>{},
         confirmationClass: ConfirmationClass.reviewable,
-        previewSummary: '3-day hotel plan over a paused day',
+        previewSummary: '3-day hotel plan over a day finished meanwhile',
         createdAt: DateTime.now(),
       ),
     );
 
     expect(res.success, isTrue, reason: 'dispatch must succeed');
-    final schedules = (res.data as Map<String, dynamic>?)?['schedules'] as List? ?? const <dynamic>[];
+    final schedules = (res.data as Map<String, dynamic>?)?['schedules']
+            as List? ??
+        const <dynamic>[];
     expect(
-      schedules.whereType<Map>().where((m) => m['date'] == pausedDateStr),
+      schedules.whereType<Map>().where((m) => m['date'] == lateDoneDateStr),
       isEmpty,
-      reason: 'the paused date must be skipped, not reported as scheduled',
+      reason: 'the completed date must be skipped, not reported as scheduled',
     );
 
-    final row =
-        HiveService.instance.workoutBox.get('schedule_$pausedDateStr') as Map?;
+    final row = HiveService.instance.workoutBox
+        .get('schedule_$lateDoneDateStr') as Map?;
     expect(row, isNotNull,
-        reason: 'the paused row must survive untouched');
-    expect(row!['status'], 'paused',
-        reason: 'pre-fix the hotel commit overwrote the paused row with a '
-            "fresh status:'planned' row — silently un-pausing the user's "
-            'pause');
+        reason: 'the completed row must survive untouched');
+    expect(row!['status'], 'completed',
+        reason: 'without the guard the hotel commit overwrites the finished '
+            "day with a fresh status:'planned' row");
     expect(row['workout_name'], 'Push A');
-    expect(row['paused_via'], 'ai_coach');
-    expect(row['paused_at'], isNotNull);
   });
 }

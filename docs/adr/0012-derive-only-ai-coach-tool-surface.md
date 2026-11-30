@@ -59,7 +59,8 @@ log into the future.** Concretely:
   the fix is removing the tools that could override them.
 - **Final surface = 20 tools (FREE 9 / PRO 11)**, down from 24.
 - **Keep all 5 plan-edit tools** (`switchGoal`, `regeneratePlanBlock`,
-  `rescheduleWeek`, `pausePlan`, `modifyWorkoutForInjury`) — they serve real
+  `rescheduleWeek`, `pausePlan`, `modifyWorkoutForInjury`; amended 2026-11-30 by
+  ADR-0023: `pausePlan` was removed with the pause feature, four remain) — they serve real
   life-event needs, are all destructive-confirmed via a diff sheet, and edit plan
   *intent* (not derived results). Each is verified end-to-end for cross-surface SoT
   correctness.

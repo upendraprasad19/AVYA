@@ -56,7 +56,7 @@ enum CoachDayDecision {
 /// Order after [CoachDayDecision.future] is the backstop's own (completed,
 /// terminal, rest, all-logged). `rest` is `type == 'rest'` (the backstop's
 /// rule); Train's `isRest` is wider, and its button also requires `!isRest`.
-/// A `paused` / `skipped` / `travel` row can complete, as through the
+/// A `skipped` row (or any other non-terminal status) can complete, as through the
 /// backstop and Active Workout.
 CoachDayDecision decideCoachDay({
   required Map? rawRow,

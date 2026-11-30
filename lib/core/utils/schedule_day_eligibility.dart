@@ -10,7 +10,7 @@ import 'phase_completion.dart';
 
 /// How a `schedule_<date>` row counts toward "due and done".
 enum ScheduleDayKind {
-  /// Not due: no row, a rest/off day, travel, paused, moved, dropped,
+  /// Not due: no row, a rest/off day, moved, dropped,
   /// pre-onboarding, or an ad-hoc `logged` row that was never completed.
   excluded,
 
@@ -21,7 +21,7 @@ enum ScheduleDayKind {
   completed,
 }
 
-const _excludedStatuses = {'rest', 'travel', 'paused', 'moved', 'dropped'};
+const _excludedStatuses = {'rest', 'moved', 'dropped'};
 
 /// Classifies one schedule row. Pure and total.
 ///
@@ -29,7 +29,7 @@ const _excludedStatuses = {'rest', 'travel', 'paused', 'moved', 'dropped'};
 /// |---|---|
 /// | null | excluded |
 /// | type `rest`/`off`, or status `rest` | excluded |
-/// | status `travel` / `paused` / `moved` / `dropped` | excluded |
+/// | status `moved` / `dropped` | excluded |
 /// | `reason == 'pre_onboarding'` | excluded |
 /// | status `completed`, any type | completed |
 /// | type `logged`, not completed | excluded |
