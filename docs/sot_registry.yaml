@@ -8524,8 +8524,9 @@ concepts:
         semantic: pass-through
         fields_read: []
         notes: |
-          UI entry to deleteAllFilesForCurrentUser. After Edge Function
-          succeeds, wipes Hive, signs out, and routes to /sign-in.
+          Account deletion. It does NOT call deleteAllFilesForCurrentUser.
+          After the Edge Function succeeds it runs clearAllData, a global
+          signOut and releaseDeviceSessionIdentity, then routes to /sign-in.
       - file: lib/features/auth/providers/auth_provider.dart
         line_range: 114-583
         method: signOut + _ensureLocalUser lifecycle
@@ -10450,7 +10451,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - { file: lib/core/services/hive_user_session.dart, line: 335, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
-      - { file: lib/core/services/hive_user_session.dart, line: 467, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out path." }
+      - { file: lib/core/services/hive_user_session.dart, line: 467, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
       - { file: lib/core/services/hive_user_session.dart, line: 511, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
     hive:
       box: in_memory_only
@@ -15466,6 +15467,10 @@ concepts:
         method: "main() — kIsWeb capture block"
         semantic: captures-Uri.base-before-GoRouter-boots
     readers:
+      - file: lib/core/services/reload_url.dart
+        line_range: 18-23
+        method: reloadUrlFor
+        semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
         line_range: 138-158
         method: "/confirm GoRoute pageBuilder"

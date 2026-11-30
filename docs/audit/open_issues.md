@@ -7080,3 +7080,16 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 
 **Seen 2026-11-30** in a local run of the built web app (branch `oi526-teardown-gap`) with every Supabase host blocked, tab never signed in: `[Splash] deferred init exceeded 12s — navigating anyway` at 15.8 s, then `[Splash] deferred init error: Bad state: Using "ref" when a widget is about to or has been unmounted is unsafe.` at 18.6 s. The same run with a saved sign-in did not print the error line. Cause read from the code, not isolated further: `_initAndNavigate` (`lib/features/auth/screens/splash_screen.dart`) navigates when `_runDeferredInit` passes the 12 s limit, but the future keeps running and its next `ref.read` (the seed step, sync, `evaluateEntitlementAtBoot`, the subscription refresh) throws on the unmounted widget, and `catchError` swallows it. Not established: which of those reads threw in this run, and whether a real slow network skips first-launch seeding. Same class as diagnose `c4b8d2` (capture the provider container before the first await). **Done when:** a test holds init past the limit and every later init step still runs.
 
+
+## OI-545 — Web: refreshing on an inner screen skips the splash, so Supabase never starts and a saved sign-in lands on the sign-in screen
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-11-30 · local release build of the web app, backend unreachable, fabricated saved sign-in
+- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap` (suspected by the second code review of PR #371, then reproduced)
+
+**What happens (measured):** with a saved sign-in, loading `/#/home` landed on `#/sign-in` and the start screen never appeared; the same saved sign-in loaded at `/` went on to `#/restoring`. A cross-tab sign-out message then caused no reload on the `/#/home` tab, while it did on tabs loaded at `/`: the listener is attached when the Supabase client starts, so by this signal the client never started.
+
+**Cause (read from the code):** go_router takes a non-root address over `initialLocation: '/splash'` (`lib/core/router/app_router.dart`), and only the splash (`splash_screen.dart:122`) and `AuthNotifier.ensureSupabaseReady` (`auth_provider.dart:164`) start the client. PR #371 does not change the router, `main.dart` or the splash; its own cross-tab reload goes to the bare pathname, so it does not hit this.
+
+**Not established:** what the live site does with a real saved sign-in (not tried), and whether any user report, including the 28 November iPhone hang, came from this. **Done when:** a web load or refresh on any route starts the client before the router decides on sign-in, shown on the built app with a saved sign-in; the confirmation and password-recovery links keep working.

@@ -560,8 +560,8 @@ class SubscriptionService {
     // guard slightly earlier than the inline path would have. There is no
     // configuration in which enforcing here is worse.
     //
-    // Session guard (round-1 P3-8): _onUserChanged also fires on sign-out and
-    // account deletion, AFTER the per-user boxes close. MigratedKey then falls
+    // Session guard (round-1 P3-8): _onUserChanged also fires on sign-out,
+    // AFTER the per-user boxes close. MigratedKey then falls
     // back to the SHARED configBox, so enforcing with no owner could delete
     // shared-box keys — the same box whose cross-account leakage was a P0 on
     // 2026-06-06. With no session there is no entitlement to evaluate anyway.
@@ -586,7 +586,7 @@ class SubscriptionService {
   ///
   /// Kept separate from [evaluateEntitlement] rather than folded into it: the
   /// account-swap caller (`_onUserChanged`) must NOT re-open boxes, because it
-  /// also fires on sign-out and account deletion while those boxes are being
+  /// also fires on sign-out, when those boxes have just been
   /// torn down.
   Future<void> evaluateEntitlementAtBoot() async {
     try {

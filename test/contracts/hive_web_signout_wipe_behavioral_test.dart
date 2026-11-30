@@ -451,24 +451,41 @@ void main() {
       });
     });
 
-    test('T13 the reload is a fresh start, except on the confirmation link',
+    test('T13 the reload is a fresh start, except on a live confirmation link',
         () {
-      for (final hash in [
-        '#/home',
-        '#/restoring',
-        '#/reset',
-        '#/sign-in',
-        '#/onboarding/goal',
-        '#/admin',
-        '#/splash',
-        '#/',
-        '',
+      String? urlFor(String address, {String pathname = '/'}) => reloadUrlFor(
+          href: 'https://app.example.test$address', pathname: pathname);
+
+      for (final address in [
+        '/',
+        '/#/',
+        '/#/home',
+        '/#/restoring',
+        '/#/restoring?next=%2Fconfirm',
+        '/#/reset',
+        '/#/sign-in',
+        '/#/onboarding/goal',
+        '/#/admin',
+        '/#/splash',
+        '/?code=abc#/home',
+        '/#access_token=abc&type=recovery',
+        // The query of a confirmation link stays on later screens.
+        '/?token_hash=abc#/home',
+        '/?token_hash=abc#/restoring?next=%2Fconfirm',
+        '/#/home?token_hash=abc',
+        // Without a token the confirmation screen starts nothing.
+        '/#/confirm',
+        '/?type=signup#/confirm',
+        '/?token_hash=#/confirm',
       ]) {
-        expect(reloadUrlFor(pathname: '/', hash: hash), '/', reason: hash);
+        expect(urlFor(address), '/', reason: address);
       }
-      expect(reloadUrlFor(pathname: '/app/', hash: '#/train'), '/app/');
-      for (final hash in ['#/confirm', '#/confirm?token_hash=abc']) {
-        expect(reloadUrlFor(pathname: '/', hash: hash), isNull, reason: hash);
+      expect(urlFor('/app/#/train', pathname: '/app/'), '/app/');
+      for (final address in [
+        '/?token_hash=abc&type=signup#/confirm',
+        '/#/confirm?token_hash=abc',
+      ]) {
+        expect(urlFor(address), isNull, reason: address);
       }
     });
 
@@ -508,16 +525,27 @@ void main() {
               "if (dart.library.js_interop) 'page_reload_web.dart';"));
       expect(seam, contains('void reloadCurrentPage() => reloadPage();'));
 
+      // CI never compiles the web file, so all of it is pinned: a wrong
+      // binding name would only show in a browser.
       final web = stripDartComments(
           File('lib/core/services/page_reload_web.dart').readAsStringSync());
-      expect(web, contains("@JS('window.location')"));
-      // The address is set first, from the pure rule, and only then reloaded.
       expect(
-          web.replaceAll(RegExp(r'\s+'), ' '),
-          contains('void reloadPage() { final url = reloadUrlFor('
-              'pathname: _location.pathname, hash: _location.hash); '
-              "if (url != null) _history.replaceState(null, '', url); "
-              '_location.reload(); }'));
+          web.replaceAll(RegExp(r'\s+'), ' ').trim(),
+          "import 'dart:js_interop'; "
+          "import 'reload_url.dart'; "
+          "@JS('window.location') external _Location get _location; "
+          "@JS('window.history') external _History get _history; "
+          'extension type _Location(JSObject _) implements JSObject { '
+          'external String get href; external String get pathname; '
+          'external void reload(); } '
+          'extension type _History(JSObject _) implements JSObject { '
+          'external void replaceState(JSAny? data, String unused, String url); } '
+          // The address is set first, from the pure rule, and the reload runs
+          // even if that step throws.
+          'void reloadPage() { try { final url = reloadUrlFor('
+          'href: _location.href, pathname: _location.pathname); '
+          "if (url != null) _history.replaceState(null, '', url); "
+          '} finally { _location.reload(); } }');
     });
   });
 }

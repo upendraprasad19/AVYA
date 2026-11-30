@@ -9,8 +9,8 @@ external _Location get _location;
 external _History get _history;
 
 extension type _Location(JSObject _) implements JSObject {
+  external String get href;
   external String get pathname;
-  external String get hash;
   external void reload();
 }
 
@@ -19,9 +19,15 @@ extension type _History(JSObject _) implements JSObject {
 }
 
 /// Reloads the browser page as a fresh start (see [reloadUrlFor]).
-/// `replaceState` changes the address without telling the running app.
+/// `replaceState` changes the address without telling the running app. The
+/// reload matters more than the address (the tab holds stale data), so it runs
+/// even if setting the address throws.
 void reloadPage() {
-  final url = reloadUrlFor(pathname: _location.pathname, hash: _location.hash);
-  if (url != null) _history.replaceState(null, '', url);
-  _location.reload();
+  try {
+    final url =
+        reloadUrlFor(href: _location.href, pathname: _location.pathname);
+    if (url != null) _history.replaceState(null, '', url);
+  } finally {
+    _location.reload();
+  }
 }

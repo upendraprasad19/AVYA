@@ -117,7 +117,7 @@ regression_test_planned: >
   address. On the built app a tab at #/restoring then landed on #/sign-in with
   no splash, so Supabase was never started (a reload keeps the address and
   go_router takes it over the splash). Fixed by reloading the bare pathname
-  (reload_url.dart; #/confirm keeps its address). Re-run on the rebuilt app:
+  (reload_url.dart; at that point any #/confirm address was kept). Re-run:
   signed out, the splash ran and ended on sign-in; with a sign-in saved again
   150 ms after the message, the reloaded tab read it and went to #/restoring; a
   tab on the confirmation link kept its address. Tests added: the listener with
@@ -125,6 +125,18 @@ regression_test_planned: >
   mutations on it, each reddening one test: the listener ignoring isWeb, the
   address never changed, the confirm exception dropped, the web file skipping
   the address change.
+  (6) SECOND REVIEW, same day, of that address fix only (no P0/P1). Fixed: a
+  failed replaceState would have cancelled the reload (now try/finally); the
+  test pinned only part of the web file, which CI never compiles (now all of
+  it); #/confirm with no token kept its address although its screen then starts
+  no client (the address is now kept only when ConfirmLinkDetector finds a
+  token on that route). Nine mutations on the final code, each reddening one of
+  the 24 tests, none by compile error. Rebuilt app, screens recorded after the
+  other tab's message: inner screen -> #/splash -> #/sign-in; sign-in saved
+  again 150 ms later -> #/splash -> #/restoring; confirmation link with a token
+  kept its address; a running tab moved to #/confirm with no token -> #/splash
+  -> #/sign-in. The review also suspected that a plain refresh on an inner
+  screen has the same fault without this change: reproduced, filed as OI-545.
   NOT yet shown: a real sign-out between two really signed-in tabs on the
   deployed fix, and iOS Safari.
 touched_layers_checked:
