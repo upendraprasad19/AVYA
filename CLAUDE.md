@@ -94,7 +94,7 @@ Secrets set in the dashboard, never committed: `ONESIGNAL_REST_API_KEY`, `GEMINI
 | Tab | Screen | Key Features |
 |-----|--------|-------------|
 | 🏠 Home | Dashboard | Streak, weekly calendar, today's workout, nutrition snapshot, weight sparkline, PRs |
-| 🏋️ Train | Workouts | Phase plan, active workout mode, exercise swap, templates, copy week |
+| 🏋️ Train | Workouts | Phase plan, active workout mode, exercise swap, templates, hold week |
 | 🥗 Nutrition | Food Logging | BMR/TDEE, Log Food (AI + Scan), food search, saved meals, water, diet plan + PDF |
 | 💬 AI Coach | Chat | Chat, media upload (PRO) |
 | 👤 Profile | Settings | Bio stats, goal, health sync, reports, subscription |

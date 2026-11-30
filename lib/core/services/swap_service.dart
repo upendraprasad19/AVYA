@@ -2,13 +2,12 @@
 //
 // Tech-debt audit 2026-05-20 / A2 (final closure batch B5 D13-D17).
 //
-// Owns swap-related schedule mutations + travel mode:
+// Owns swap-related schedule mutations:
 //   - swapDays: the ONE day-swap engine for Train drag / ⇅, Home and the
 //     coach (spec 2026-09-26-day-swapper-design §5; rules in day_swap/)
 //   - weekStates / preview: what the picker and the confirm sheet show
 //   - swapExerciseInDay (single-exercise swap with library lookup)
 //   - shortenDay (trim accessory work to a target duration)
-//   - activateTravelMode / isTravelDay
 //
 // closes-diagnose: 2026-05-22-a2-workout-schedule-4way-split-<6char>
 
@@ -26,16 +25,13 @@ import 'day_swap/day_swap_rules.dart';
 import 'day_swap/missed_day_rescue_flag.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
-import 'migrated_key.dart';
 import 'singleton_lifecycle_registry.dart';
 import 'streak_progress_service.dart';
 import 'sync_service.dart';
 import 'template_service.dart' show LoggingTypeResolver;
 import 'workout_read_service.dart';
-import 'workout_schedule_read_service.dart';
 import 'workout_write_service.dart';
 import 'write_result.dart';
-import '../utils/date_utils.dart';
 import '../utils/exercise_name_identity.dart';
 import '../utils/ist_date.dart';
 import '../../shared/repositories/plan_engine/finisher_safety.dart';
@@ -169,8 +165,6 @@ class SwapService {
   }
 
   static const String _schedulePrefix = 'schedule_';
-  static const String _travelStartKey = 'travel_start';
-  static const String _travelEndKey = 'travel_end';
 
   // ── Day swap (spec §5) ──────────────────────────────────────────
 
@@ -931,41 +925,6 @@ class SwapService {
       droppedExerciseNames: droppedNames,
       finisherDropped: finisherDropped,
     );
-  }
-
-  // ── Travel mode ─────────────────────────────────────────────────
-
-  /// Activate travel mode for a date range (max 7 days). PRO only.
-  Future<String?> activateTravelMode(DateTime start, DateTime end) async {
-    final days = end.difference(start).inDays + 1;
-    if (days > 7) return 'Travel mode is limited to 7 days';
-    if (days < 1) return 'Invalid date range';
-
-    await MigratedKey.write(_travelStartKey, formatDateKey(start));
-    await MigratedKey.write(_travelEndKey, formatDateKey(end));
-
-    for (int i = 0; i < days; i++) {
-      final date = start.add(Duration(days: i));
-      final key = '$_schedulePrefix${formatDateKey(date)}';
-      final data = _hive.workoutBox.get(key);
-      if (data != null) {
-        final map = Map<String, dynamic>.from(data as Map);
-        map['status'] = 'travel';
-        await WorkoutWriteService.instance.upsertScheduled(
-          date: date,
-          entry: map,
-          source: WriteSource.schedSwap,
-        );
-      }
-    }
-
-    return null;
-  }
-
-  /// True if a date is in travel mode.
-  bool isTravelDay(DateTime date) {
-    final schedule = WorkoutScheduleReadService.instance.getScheduleForDate(date);
-    return schedule?['status'] == 'travel';
   }
 
   // ── Helpers ─────────────────────────────────────────────────────

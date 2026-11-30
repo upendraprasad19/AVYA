@@ -126,7 +126,7 @@ export function ranksUpTo(code: string): RankLadderEntry[] {
 
 /// SQL-backed completion-rate computation used by the cron caller —
 /// scans `scheduled_workouts` rows for the user / window. Rest days,
-/// PAUSED/MOVED/DROPPED rows (the client's
+/// MOVED/DROPPED rows (the client's
 /// `invisibleScheduleStatuses` parity — see the loop below) and
 /// pre-onboarding rows are excluded from both numerator and
 /// denominator so the rate matches the client's
@@ -245,16 +245,17 @@ export async function completionRateOverWindow(
     }
     // e8f4a3 B-pass P1 — mirror the client's canonical
     // `WorkoutScheduleReadService.invisibleScheduleStatuses` set
-    // (lib/core/services/workout_schedule_read_service.dart:889 =
-    // {paused, moved, dropped}; the streak walk + client
-    // completionRateOverWindow both skip it). This batch made terminal
+    // (lib/core/services/workout_schedule_read_service.dart =
+    // {moved, dropped}; the streak walk + client
+    // completionRateOverWindow both skip it; the pause feature that used to
+    // be a third member was removed 2026-11-30, ADR-0023). e8f4a3 made terminal
     // moved/dropped rows PERSIST and PUSH to cloud (pre-batch they were
     // raw-deleted and never reached cloud), so without this skip every
     // reschedule move/drop permanently deflates the server-side rate behind
     // the completionRateMinimum promotion gate while the client rank UI
     // excludes them. Pinned by rank_engine_terminal_status_test.ts.
     if (
-      row.status === 'rest' || row.status === 'paused' ||
+      row.status === 'rest' ||
       row.status === 'moved' || row.status === 'dropped'
     ) continue;
     // Cloud `scheduled_workouts` has NO `reason` column — it only ever existed

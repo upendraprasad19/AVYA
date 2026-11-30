@@ -52,7 +52,6 @@ import 'coach_injury_profile.dart';
 import 'coach_meal_log.dart';
 import 'hotel_workout_planner.dart';
 import 'injury_swap_planner.dart';
-import 'pause_plan_planner.dart';
 import 'regenerate_plan_planner.dart';
 import 'reschedule_week_planner.dart';
 import 'schedule_template_planner.dart';
@@ -170,9 +169,6 @@ class ToolDispatcher {
         case 'regenerate_plan_block':
           result = await _executeRegeneratePlanBlock(intent);
           break;
-        case 'pause_plan':
-          result = await _executePausePlan(intent);
-          break;
         case 'switch_goal':
           result = await _executeSwitchGoal(intent, ref);
           break;
@@ -190,8 +186,14 @@ class ToolDispatcher {
               pendingIntents: pendingIntents);
           break;
         default:
+          // A type this build does not handle: a tool removed from the app
+          // (the pause tool, 2026-11-30) whose card was offered by an older
+          // server, or a replayed intent. The user gets a plain sentence;
+          // the type goes to telemetry so it stays visible to us.
+          unawaited(ErrorTelemetry.logEvent('tool_dispatch_unknown_type',
+              message: 'type=${intent.type}'));
           return ToolExecutionResult.failure(
-            'Unknown tool intent type: ${intent.type}',
+            'That action is not available any more.',
           );
       }
 
@@ -330,9 +332,6 @@ class ToolDispatcher {
     }
     // C2 review-fix (e8f4a3): never edit a terminal row — a rescheduled-away
     // day's schedule_<date> is an audit placeholder, not a live plan.
-    // C1-regression fix (f7a3b1 family): TERMINAL rows only — a paused day
-    // stays swappable exactly as before this batch (paused = pending, not
-    // absent, outside the streak/rank math).
     if (WorkoutRepository.isTerminalScheduleRow(raw['status'] as String?)) {
       throw const ConcurrentEditException(
           "today's workout has been rescheduled — re-ask the coach");
@@ -885,13 +884,13 @@ class ToolDispatcher {
               errors.add('${move.fromDate}: source schedule missing');
               continue;
             }
-            // Defensive: refuse to clobber a completed/paused destination.
+            // Defensive: refuse to clobber a completed destination.
             // The planner already protects these, but a concurrent edit
             // between sheet-open and confirm could land here.
             final destExisting = box.get('schedule_${move.toDate}');
             if (destExisting is Map) {
               final destStatus = destExisting['status']?.toString();
-              if (destStatus == 'completed' || destStatus == 'paused') {
+              if (destStatus == 'completed') {
                 errors.add(
                     '${move.toDate}: destination not empty ($destStatus)');
                 continue;
@@ -1081,14 +1080,9 @@ class ToolDispatcher {
         // Defensive: re-check terminal status (concurrent-edit guard).
         // The planner already filters completed days out of the raw
         // schedule list, but a workout completed between sheet-open and
-        // confirm could land here. C3 — 'paused' joins 'completed': a pause
-        // is a deliberate user state (invisible to the streak walk);
-        // overwriting the row with a fresh planned entry would silently
-        // un-pause the day.
+        // confirm could land here.
         final existing = box.get('schedule_$date');
-        if (existing is Map &&
-            (existing['status'] == 'completed' ||
-                existing['status'] == 'paused')) {
+        if (existing is Map && existing['status'] == 'completed') {
           continue;
         }
         // Plan A A-12: route through WorkoutWriteService.
@@ -1223,12 +1217,8 @@ class ToolDispatcher {
       final date = schedule['date'] as String;
       try {
         final existing = box.get('schedule_$date');
-        if (existing is Map &&
-            (existing['status'] == 'completed' ||
-                existing['status'] == 'paused')) {
-          // Concurrent-edit safety net. C3 — 'paused' joins 'completed': a
-          // pause is a deliberate user state (invisible to the streak walk);
-          // a fresh planned row over it would silently un-pause the day.
+        if (existing is Map && existing['status'] == 'completed') {
+          // Concurrent-edit safety net.
           continue;
         }
         // Plan A A-12: route through WorkoutWriteService.
@@ -1338,51 +1328,6 @@ class ToolDispatcher {
         'cleared': swept.workouts,
         'partial_errors': errors,
       });
-    }
-  }
-
-  /// D.4 pausePlan — pauses scheduled workouts for a date range.
-  ///
-  /// Reads the original payload (start_date + days + reason) and delegates
-  /// to [WorkoutScheduleService.pauseRange]. The planner cache is
-  /// informational only — the dispatcher doesn't need it to perform the
-  /// write (the service walks the date range itself and skips completed
-  /// entries).
-  Future<ToolExecutionResult> _executePausePlan(ToolIntent intent) async {
-    final p = intent.payload;
-    final startDateRaw = p['start_date'] as String?;
-    final days = (p['days'] as num?)?.toInt();
-    final reason = p['reason'] as String?;
-
-    if (startDateRaw == null || days == null) {
-      return const ToolExecutionResult.failure(
-          'Invalid pause_plan payload.');
-    }
-
-    final startDate = DateTime.tryParse(startDateRaw);
-    if (startDate == null) {
-      return const ToolExecutionResult.failure(
-          'Invalid start_date format.');
-    }
-
-    try {
-      final pausedDates =
-          await WorkoutScheduleService.instance.pauseRange(
-        startDate: startDate,
-        days: days,
-        reason: reason,
-      );
-      PausePlanPlanner.instance.clearCache(intent.id);
-      return ToolExecutionResult.success(data: {
-        'paused_dates': pausedDates,
-        'paused_count': pausedDates.length,
-      });
-    } on PausePlanException catch (e) {
-      // C5 — mirror the reschedule/modify-for-injury failure paths: every
-      // dispatcher failure path logs ErrorTelemetry.
-      unawaited(ErrorTelemetry.logEvent('tool_dispatch_pause_plan_failed',
-          message: '${e.code}: ${e.message}'));
-      return ToolExecutionResult.failure(_pausePlanErrorMessage(e));
     }
   }
 
@@ -1624,17 +1569,6 @@ class ToolDispatcher {
     }
   }
 
-  String _pausePlanErrorMessage(PausePlanException e) {
-    switch (e.code) {
-      case 'past_date':
-        return 'Cannot pause dates that are too far in the past.';
-      case 'no_schedules_in_range':
-        return 'No scheduled workouts in that date range to pause.';
-      default:
-        return e.message;
-    }
-  }
-
   /// D.6 createCustomTemplate — saves a multi-day custom template to the
   /// user's library by writing one Hive `tmpl_*` row per day (matching the
   /// existing single-day Template Builder shape so `templatesProvider`,
@@ -1750,18 +1684,8 @@ class ToolDispatcher {
       }
 
       try {
-        final assignResult = await WorkoutScheduleService.instance
+        await WorkoutScheduleService.instance
             .assignTemplateToDate(a.templateId, date);
-        // C3 — map the service's paused-day rejection to a user-facing
-        // failure so the coach tells the user why the day was skipped
-        // (instead of counting it as scheduled).
-        if (assignResult is AssignTemplateRejected &&
-            assignResult.reason ==
-                AssignTemplateRejectionReason.alreadyPaused) {
-          errors.add('${a.date}: That day is paused — lift the pause first '
-              'or pick another day.');
-          continue;
-        }
         scheduled.add({'date': a.date, 'template_id': a.templateId});
       } catch (e, stack) {
         debugPrint(

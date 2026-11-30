@@ -66,7 +66,6 @@ class WeeklyCalendar extends ConsumerWidget {
         // predicate across two booleans instead of one joined expression.
         final isTrainingDay = !PlanEngineFlags.isRestDayConsideringLogged(type);
         final isRest = type == 'rest';
-        final isTravel = status == 'travel';
         final isPlanned = isTrainingDay && status == 'planned';
         final isMissed = isPast && !isCompleted && isTrainingDay;
         // APK Test #6 obs #7 — pre-onboarding days (joined later in
@@ -91,11 +90,6 @@ class WeeklyCalendar extends ConsumerWidget {
           bgColor = AppColors.accentSoft;
           borderColor = AppColors.accent.withValues(alpha: 0.33);
           labelColor = AppColors.accent.withValues(alpha: 0.8);
-          dateColor = AppColors.textPrimary;
-        } else if (isTravel) {
-          bgColor = AppColors.proGoldTint;
-          borderColor = AppColors.proGold.withValues(alpha: 0.33);
-          labelColor = AppColors.proGold;
           dateColor = AppColors.textPrimary;
         } else if (isPlanned) {
           bgColor = Colors.transparent;
@@ -168,7 +162,6 @@ class WeeklyCalendar extends ConsumerWidget {
                       isCompleted: isCompleted,
                       isPlanned: isPlanned,
                       isRest: isRest,
-                      isTravel: isTravel,
                       isSwapped: isSwapped,
                       isMissed: isMissed,
                       isPreOnboarding: isPreOnboarding,
@@ -188,7 +181,6 @@ class WeeklyCalendar extends ConsumerWidget {
     required bool isCompleted,
     required bool isPlanned,
     required bool isRest,
-    required bool isTravel,
     required bool isSwapped,
     required bool isMissed,
     required bool isPreOnboarding,
@@ -208,9 +200,6 @@ class WeeklyCalendar extends ConsumerWidget {
     // isCompleted branches, so DONE always wins over the 🔄 marker.
     if (isSwapped) {
       return const Text('\u{1F504}', style: TextStyle(fontSize: 8));
-    }
-    if (isTravel) {
-      return const Text('\u{1F9F3}', style: TextStyle(fontSize: 8));
     }
     if (isToday && isPlanned) {
       return const Icon(

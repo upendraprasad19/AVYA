@@ -49,9 +49,6 @@ enum CalendarDayStatus {
   /// Past day with a planned workout that was not completed.
   missed,
 
-  /// Day is marked as travel mode.
-  travel,
-
   /// No plan data for this date (outside plan range).
   none,
 }
@@ -79,7 +76,7 @@ class CalendarDayData {
 ///
 /// Queries Hive workoutBox via [WorkoutScheduleService] for the current
 /// week (Mon-Sun) and returns a [CalendarDayData] per day with the
-/// correct status: planned, completed, rest, missed, travel, or none.
+/// correct status: planned, completed, rest, missed, or none.
 class CalendarWeekNotifier extends Notifier<List<CalendarDayData>> {
   static const _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -111,8 +108,6 @@ class CalendarWeekNotifier extends Notifier<List<CalendarDayData>> {
       CalendarDayStatus status;
       if (statusStr == 'completed') {
         status = CalendarDayStatus.completed;
-      } else if (statusStr == 'travel') {
-        status = CalendarDayStatus.travel;
       } else if (!PlanEngineFlags.isRestDayConsideringLogged(type) && statusStr == 'planned') {
         // Past day with planned workout that wasn't done = missed
         status = isPast && !isToday

@@ -464,42 +464,40 @@ void main() {
       expect(scheduleRow(planEnd), isNotNull);
     });
 
-    // C3 (ai-coach-ux-tool-integrity spec 2026-09-18) — the regen commit must
-    // not silently un-pause a paused day. The planner filters only
-    // 'completed' out of the raw-schedule queue, so a paused day IS queued
-    // for write; the dispatcher's concurrent-edit guard is the only
-    // protection between preview and confirm.
-    test('paused day in-window survives the regen commit (C3): row untouched, '
-        'date absent from results', () async {
+    // C3 (ai-coach-ux-tool-integrity spec 2026-09-18, re-pointed 2026-11-30
+    // when the pause feature was removed, ADR-0023) — the regen commit must
+    // not overwrite a day the user completed between preview and confirm.
+    // The planner filters 'completed' at PLAN time only, so a day finished
+    // after the preview IS still queued for write; the dispatcher's
+    // concurrent-edit guard is the only protection.
+    test('a day completed after the preview survives the regen commit (C3): '
+        'row untouched, date absent from results', () async {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final planStart = today.subtract(const Duration(days: 14));
       await seedWindow(planStart, endOffset: 24); // plan_end = today+10
-      final pausedDate = today.add(const Duration(days: 3));
-      await seedRow(
-        pausedDate,
-        name: 'PAUSED_DAY',
-        status: 'paused',
-      );
+      final lateDoneDate = today.add(const Duration(days: 3));
+      await seedRow(lateDoneDate, name: 'LATE_DONE_DAY');
 
       final result = await RegeneratePlanPlanner.instance.plan(
         weeks: 1,
         goal: 'general_fitness',
         equipment: 'full_gym',
         daysPerWeek: 4,
-        startDate: svc.dateKey(pausedDate),
+        startDate: svc.dateKey(lateDoneDate),
       );
-      // Precondition: the planner queues the paused day for write — it
-      // filters only 'completed'.
+      // Precondition: the planner queued the day for write (it was still
+      // planned when the preview was built).
       expect(
-        result.rawSchedules.any((s) => s['date'] == svc.dateKey(pausedDate)),
+        result.rawSchedules.any((s) => s['date'] == svc.dateKey(lateDoneDate)),
         isTrue,
-        reason: "precondition: RegeneratePlanPlanner queues the paused day "
-            "(it filters only 'completed') — the dispatcher's guard is the "
-            'only protection',
+        reason: 'precondition: RegeneratePlanPlanner queues the day (planned '
+            "at preview time) — the dispatcher's guard is the only protection",
       );
+      // The concurrent edit: the user finishes the day before confirming.
+      await seedRow(lateDoneDate, name: 'LATE_DONE_DAY', status: 'completed');
 
-      const intentId = 'intent_c3_paused_regen';
+      const intentId = 'intent_c3_late_done_regen';
       RegeneratePlanPlanner.instance.cache(
         intentId,
         result.plan,
@@ -518,17 +516,18 @@ void main() {
       expect(
         schedules
             .whereType<Map>()
-            .where((m) => m['date'] == svc.dateKey(pausedDate)),
+            .where((m) => m['date'] == svc.dateKey(lateDoneDate)),
         isEmpty,
-        reason: 'the paused date must be skipped, not reported as scheduled',
+        reason: 'the completed date must be skipped, not reported as '
+            'scheduled',
       );
-      final row = scheduleRow(pausedDate);
-      expect(row, isNotNull, reason: 'the paused row must survive untouched');
-      expect(row!['status'], 'paused',
-          reason: 'pre-fix the regen commit overwrote the paused row with a '
-              "fresh status:'planned' row — silently un-pausing the user's "
-              'pause');
-      expect(row['workout_name'], 'PAUSED_DAY');
+      final row = scheduleRow(lateDoneDate);
+      expect(row, isNotNull,
+          reason: 'the completed row must survive untouched');
+      expect(row!['status'], 'completed',
+          reason: 'without the guard the regen commit overwrites the '
+              "finished day with a fresh status:'planned' row");
+      expect(row['workout_name'], 'LATE_DONE_DAY');
     });
 
     test(
@@ -887,16 +886,13 @@ void main() {
     final regenStart = dispSrc.indexOf(
       'Future<ToolExecutionResult> _executeRegeneratePlanBlock(',
     );
-    final pauseStart = dispSrc.indexOf(
-      'Future<ToolExecutionResult> _executePausePlan(',
-    );
     final switchStart = dispSrc.indexOf(
       'Future<ToolExecutionResult> _executeSwitchGoal(',
     );
     final templateStart = dispSrc.indexOf(
       'Future<ToolExecutionResult> _executeCreateCustomTemplate(',
     );
-    final regenBody = dispSrc.substring(regenStart, pauseStart);
+    final regenBody = dispSrc.substring(regenStart, switchStart);
     final switchBody = dispSrc.substring(switchStart, templateStart);
     const splice = "box.put('current_plan', splicedBlob)";
     const wSplice = "wbox.put('current_plan', splicedBlob)";

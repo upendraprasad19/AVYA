@@ -796,12 +796,8 @@ class AiSnapshotBuilder {
       // service.dart:160 via upsertScheduled) stamps `type:'workout'` on each
       // scheduled workout day (the split — PUSH/PULL — lives in `workout_name`)
       // and `type:'rest'` on rest days, with the date in `log['date']`. So the
-      // `type=='workout'` count is correct (planned was NOT always 0). The ONLY
-      // refinement (B-pass): EXCLUDE travel days — swap_service.activateTravelMode
-      // marks status:'travel' but keeps the type, and the user is away, so it
-      // isn't a planned gym workout for the coach's "this week" motivation.
-      if (log['type'] == 'workout' &&
-          (log['status'] as String?)?.toLowerCase() != 'travel') {
+      // `type=='workout'` count is correct (planned was NOT always 0).
+      if (log['type'] == 'workout') {
         final date = log['date'] as String? ?? '';
         if (date.compareTo(weekStartStr) >= 0 &&
             date.compareTo(weekEndStr) <= 0) {

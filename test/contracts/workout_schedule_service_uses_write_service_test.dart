@@ -82,9 +82,10 @@ void main() {
       // `unawaited(SyncService.instance...)` fan-out at the callsite.
       // audit-fixwave 2026-07-02 / F4 — broaden the direct-put detector to
       // catch ALIASED workoutBox puts. The old regex only matched
-      // `workoutBox.put(` / `_hive.workoutBox.put(`, so `pauseRange`'s
-      // `final box = _hive.workoutBox; ... box.put(key, map)` (an alias named
-      // `box`) slipped past the ==4 bound — the schedule-bypass P1. Now we
+      // `workoutBox.put(` / `_hive.workoutBox.put(`, so the (since removed)
+      // pause writer's `final box = _hive.workoutBox; ... box.put(key, map)`
+      // (an alias named `box`) slipped past the ==4 bound — the
+      // schedule-bypass P1. Now we
       // also resolve every local alias assigned from `_hive.workoutBox` and
       // count `<alias>.put(` for each.
       var putCount =
@@ -115,9 +116,8 @@ void main() {
       // Post-A2 split — upsertScheduled callsites redistributed across
       // read/write/swap/template services. The contract is on the
       // aggregate: ≥9 callsites collectively (markCompleted,
-      // markSkipped, activateTravelMode × N, swapExerciseInDay,
-      // shortenDay, copyWeek source+dest × 2, assignTemplateToDate,
-      // unscheduleTemplateFromDate).
+      // markSkipped, holdWeek, swapExerciseInDay, shortenDay,
+      // assignTemplateToDate, unscheduleTemplateFromDate, ...).
       final upsertCalls =
           RegExp(r'WorkoutWriteService\.instance\.upsertScheduled\(')
               .allMatches(src);

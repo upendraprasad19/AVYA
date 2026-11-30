@@ -114,9 +114,18 @@ void main() {
           DaySwapRefusal.completed);
     });
 
-    test('paused wins over past', () {
+    // ADR-0023 (2026-11-30): the pause feature and Travel Mode are gone, so
+    // a leftover row carrying one of the two old status words gets what any
+    // unknown status gets: PAST when it is behind today, otherwise noRow
+    // (movableStatuses is {planned, rest}). Before the removal these returned
+    // their own refusals.
+    test('a row with a removed status follows the ordinary rules', () {
       expect(lock(mon, workout(mon, 'Push', status: 'paused')),
-          DaySwapRefusal.paused);
+          DaySwapRefusal.past);
+      expect(lock(fri, workout(fri, 'X', status: 'paused')),
+          DaySwapRefusal.noRow);
+      expect(lock(fri, workout(fri, 'X', status: 'travel')),
+          DaySwapRefusal.noRow);
     });
 
     test('past', () {
@@ -138,9 +147,7 @@ void main() {
           DaySwapRefusal.started);
     });
 
-    test('travel / moved / dropped / skipped', () {
-      expect(lock(fri, workout(fri, 'X', status: 'travel')),
-          DaySwapRefusal.travel);
+    test('moved / dropped / skipped', () {
       expect(lock(fri, workout(fri, 'X', status: 'moved')),
           DaySwapRefusal.rescheduled);
       expect(lock(fri, workout(fri, 'X', status: 'dropped')),
@@ -160,9 +167,7 @@ void main() {
     test('labels and codes', () {
       expect(DaySwapRefusal.completed.label, 'DONE');
       expect(DaySwapRefusal.started.label, 'STARTED');
-      expect(DaySwapRefusal.paused.label, 'PAUSED');
       expect(DaySwapRefusal.past.label, 'PAST');
-      expect(DaySwapRefusal.travel.label, 'TRAVEL');
       expect(DaySwapRefusal.rescheduled.label, 'RESCHEDULED');
       expect(DaySwapRefusal.skipped.label, 'SKIPPED');
       expect(DaySwapRefusal.noRow.label, isNull);

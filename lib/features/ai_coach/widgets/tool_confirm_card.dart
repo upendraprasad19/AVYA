@@ -432,8 +432,6 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
         return 'HOTEL WORKOUT';
       case 'regenerate_plan_block':
         return 'NEW PLAN';
-      case 'pause_plan':
-        return 'PAUSE PLAN';
       case 'switch_goal':
         return 'SWITCH GOAL';
       case 'create_custom_template':
@@ -467,8 +465,6 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
         return Icons.luggage;
       case 'regenerate_plan_block':
         return Icons.refresh;
-      case 'pause_plan':
-        return Icons.pause_circle;
       case 'switch_goal':
         return Icons.flag;
       case 'create_custom_template':
@@ -523,8 +519,6 @@ String _executedMessage(ToolIntent intent) {
       return 'Hotel plan generated';
     case 'regenerate_plan_block':
       return 'Plan regenerated';
-    case 'pause_plan':
-      return 'Plan paused';
     case 'switch_goal':
       return 'Goal switched';
     case 'create_custom_template':

@@ -9,7 +9,7 @@ enum RescheduleAction { keep, move, drop }
 /// One planned move in a `reschedule_week` intent.
 ///
 /// `keep` — workout stays on its current date (already on an available day,
-///   or was completed/paused and must not be touched).
+///   or was completed and must not be touched).
 /// `move` — workout is relocated from `fromDate` to `toDate`.
 /// `drop` — workout is removed entirely (no available day had space).
 class RescheduleMove {
@@ -19,7 +19,7 @@ class RescheduleMove {
   final String workoutName;
 
   /// Original `status` field from the schedule entry, if any. Used by the
-  /// planner so the diff can call out "(completed)" / "(paused)" entries.
+  /// planner so the diff can call out "(completed)" entries.
   final String? completedStatus;
 
   const RescheduleMove({
@@ -47,7 +47,7 @@ class RescheduleMove {
 ///     day (`move`).
 ///   - If no unused available day has space → `drop` (no merging — too
 ///     risky to combine workouts without coach review).
-///   - Completed / paused entries are protected — always kept on their
+///   - Completed entries are protected — always kept on their
 ///     current date regardless of whether that day is in `daysAvailable`.
 class RescheduleWeekPlanner {
   RescheduleWeekPlanner._();
@@ -91,7 +91,7 @@ class RescheduleWeekPlanner {
       return type != 'rest' && type != 'none';
     }
 
-    // First pass: protect completed/paused entries + keep workouts already
+    // First pass: protect completed entries + keep workouts already
     // on an available day.
     for (final entry in scheduled.entries) {
       final weekday = entry.key;
@@ -103,10 +103,8 @@ class RescheduleWeekPlanner {
 
       // C2 review-fix (e8f4a3): terminal rows (moved/dropped) are audit
       // placeholders — the workout lives elsewhere now. Never re-plan them
-      // (pre-fix only completed/paused were protected, so a SECOND reschedule
+      // (pre-fix only completed rows were protected, so a SECOND reschedule
       // of the same week re-planned the terminal rows C2 had just written).
-      // TERMINAL rows only — paused is protected by its original keep arm
-      // directly below (paused = pending, not absent).
       // MUTATION-PROVEN: commenting out BOTH this skip and the second-pass
       // skip reddens both tests in group 'C2 review — planner never re-plans
       // terminal rows'.
@@ -122,8 +120,8 @@ class RescheduleWeekPlanner {
         continue;
       }
 
-      if (status == 'completed' || status == 'paused') {
-        // Don't touch completed or paused entries — they're sacred.
+      if (status == 'completed') {
+        // Don't touch completed entries — they're sacred.
         moves.add(RescheduleMove(
           fromDate: dateStrs[weekday - 1],
           action: RescheduleAction.keep,
@@ -152,9 +150,8 @@ class RescheduleWeekPlanner {
 
       final status = s['status']?.toString();
       // C2 review-fix (e8f4a3): terminal rows are never re-planned (see the
-      // first pass). completed/paused stay protected exactly as before.
+      // first pass). completed stays protected exactly as before.
       if (status == 'completed' ||
-          status == 'paused' ||
           WorkoutRepository.isTerminalScheduleRow(status)) {
         continue;
       }

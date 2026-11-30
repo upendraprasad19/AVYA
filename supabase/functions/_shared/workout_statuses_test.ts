@@ -23,7 +23,7 @@ function clientInvisibleSet(src: string): Set<string> {
 Deno.test("parity: tool set ⊇ rank_engine skip set ⊇ client invisibleScheduleStatuses", async () => {
   const rank = rankEngineSkipSet(await read("./rank_engine.ts"));
   const client = clientInvisibleSet(await read("../../../lib/core/services/workout_schedule_read_service.dart"));
-  assert(client.size >= 3, "client set parsed empty");
+  assert(client.size >= 2, "client set parsed empty");
   for (const s of client) assert(rank.has(s), `rank_engine must skip client-invisible status '${s}'`);
   for (const s of rank) assert(NON_WORKOUT_STATUSES.has(s), `tool set must exclude rank_engine-skipped status '${s}'`);
 });

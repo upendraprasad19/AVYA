@@ -56,7 +56,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
         .eq("user_id", userId)
         .in("workout_log_id", ids)
         .is("deleted_at", null), dates, { maxPages: 10, label: "getProgressSummary:wle" }),
-    // 2. Workouts planned: scheduled dates up to today that were not paused/skipped/rest/...
+    // 2. Workouts planned: scheduled dates up to today that were not skipped/rest/moved/dropped
     fetchPagesBounded<{ scheduled_date: string; status: string | null }>(
       (withCount) =>
         sb

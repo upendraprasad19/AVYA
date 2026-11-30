@@ -90,7 +90,7 @@ void main() {
         'Pull + Core · 0 of 1 swaps left this week');
     expect(DaySwapCopy.pickerButton(sat, fri), 'Swap Fri and Sat');
     expect(DaySwapCopy.pickerFooter,
-        'DONE, STARTED, PAUSED AND PAST DAYS STAY PUT');
+        'DONE, STARTED AND PAST DAYS STAY PUT');
     expect(DaySwapCopy.pickerTodayTag, 'today');
     expect(DaySwapCopy.dayShort(sat), 'Sat 26');
     expect(DaySwapCopy.spentTitleFree, "This week's swap is spent.");

@@ -42,9 +42,7 @@ void main() {
       expect(src.contains('class WorkoutScheduleWriteService'), isTrue);
       expect(src.contains('markCompleted'), isTrue);
       expect(src.contains('markSkipped'), isTrue);
-      expect(src.contains('pauseRange'), isTrue);
       expect(src.contains('holdWeek'), isTrue);
-      expect(src.contains('copyWeek'), isTrue);
     });
 
     test('SwapService file exists with class declaration', () {
@@ -55,7 +53,6 @@ void main() {
       expect(src.contains('swapDays'), isTrue);
       expect(src.contains('swapExerciseInDay'), isTrue);
       expect(src.contains('shortenDay'), isTrue);
-      expect(src.contains('activateTravelMode'), isTrue);
     });
 
     test('TemplateService file exists with class declaration', () {

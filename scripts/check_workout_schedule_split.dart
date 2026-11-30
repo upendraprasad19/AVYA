@@ -9,9 +9,8 @@
 // 4 services in A2:
 //
 //   - WorkoutScheduleReadService — plan generation + reads.
-//   - WorkoutScheduleWriteService — markCompleted / markSkipped / pause /
-//     holdWeek / copyWeek.
-//   - SwapService — swap days / swap exercise / shorten / travel mode.
+//   - WorkoutScheduleWriteService — markCompleted / markSkipped / holdWeek.
+//   - SwapService — swap days / swap exercise / shorten.
 //   - TemplateService — assignTemplateToDate / unschedule / cleanSync.
 //
 // This gate locks the split in place:

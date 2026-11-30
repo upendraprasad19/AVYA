@@ -54,7 +54,6 @@ import '../../widgets/swap_exercise_coach_sheet.dart';
 import '../../widgets/compass_form_sheet.dart';
 import '../../widgets/diff_preview/injury_modify_diff.dart';
 import '../../widgets/diff_preview/hotel_workout_diff.dart';
-import '../../widgets/diff_preview/pause_plan_diff.dart';
 import '../../widgets/diff_preview/regenerate_plan_diff.dart';
 import '../../widgets/diff_preview/reschedule_week_diff.dart';
 import '../../widgets/diff_preview/custom_template_diff.dart';

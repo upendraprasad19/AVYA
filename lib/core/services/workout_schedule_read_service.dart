@@ -1008,8 +1008,6 @@ class WorkoutScheduleReadService {
   /// C1/C2 (ai-coach-ux-tool-integrity, spec 2026-09-18) — schedule-row
   /// statuses INVISIBLE to streak + completion-rate math AND to the DISPLAY
   /// read path. CANONICAL home of the predicate:
-  ///   - `paused` — the user CHOSE not to train (founder rule: never breaks,
-  ///     never burns a freeze).
   ///   - `moved` / `dropped` — TERMINAL rows left by rescheduleWeek in place
   ///     of the old raw delete (writer:
   ///     `tool_dispatcher._executeRescheduleWeek` →
@@ -1020,8 +1018,13 @@ class WorkoutScheduleReadService {
   ///     DELEGATES here.
   /// Raw-row readers (sync restore, audit) use [getScheduleRowForDate] and
   /// must NOT filter — they need every row.
+  ///
+  /// The pause feature (a third member of this set) was removed on
+  /// 2026-11-30 (ADR-0023): a missed day is covered by a streak freeze or it
+  /// ends the chain. This set and [terminalScheduleStatuses] now hold the
+  /// same two values; both stay LITERAL (a Deno parity test parses this one
+  /// out of the source) and a contract test pins them equal.
   static const Set<String> invisibleScheduleStatuses = {
-    'paused',
     'moved',
     'dropped',
   };
@@ -1029,20 +1032,13 @@ class WorkoutScheduleReadService {
   static bool isInvisibleToStreak(String? status) =>
       status != null && invisibleScheduleStatuses.contains(status);
 
-  /// TERMINAL rows — `moved`/`dropped` only, NOT `paused`.
+  /// TERMINAL rows — `moved`/`dropped`.
   ///
-  /// C1 regression fix (2026-09-18): the display filter below originally used
-  /// the full [invisibleScheduleStatuses] set, which silently removed PAUSED
-  /// days from `currentPhaseCompletionRate`'s denominator — paused would
-  /// count as ABSENT instead of scheduled-not-done, letting a paused week
-  /// read 100% complete and falsely unlock the next phase
-  /// (test/contracts/phase_adherence_rate_test.dart pins paused = counts to
-  /// total, not done). The correct split:
-  ///   - streak walk + rank completion-rate: skip {paused, moved, dropped}
-  ///     (the founder "paused = invisible" rule — C1);
-  ///   - phase-progress / display / tool-guard reads: skip TERMINAL rows only
-  ///     — a paused day is a day the user intends to resume, so it stays
-  ///     pending everywhere else, exactly as before this batch.
+  /// The display read path, the tool guards and the phase-progress maths
+  /// skip exactly these. A row with any other non-completed status (a status
+  /// this build does not know included) stays a scheduled, not-done day:
+  /// it counts to the phase total and never to done
+  /// (test/contracts/phase_adherence_rate_test.dart).
   static const Set<String> terminalScheduleStatuses = {
     'moved',
     'dropped',
@@ -1058,9 +1054,8 @@ class WorkoutScheduleReadService {
   /// Start CTA (todayWorkoutProvider → Home Today card) and a 'dropped' row
   /// in the current week never renders as a planned workout (week strip,
   /// train week renderer, hold rows, swap sheet — all route through here).
-  /// A PAUSED row deliberately remains VISIBLE here (counts as pending for
-  /// phase progression — see [terminalScheduleStatuses]). Audit/restore
-  /// callers that must see every row use [getScheduleRowForDate].
+  /// Audit/restore callers that must see every row use
+  /// [getScheduleRowForDate].
   Map<String, dynamic>? getScheduleForDate(DateTime date) {
     final map = getScheduleRowForDate(date);
     if (map == null) return null;
@@ -1081,7 +1076,7 @@ class WorkoutScheduleReadService {
 
   /// RAW row read for [date] — NO invisible-status filtering.
   ///
-  /// Sees terminal `moved`/`dropped` rows (and `paused`). For sync restore,
+  /// Sees terminal `moved`/`dropped` rows. For sync restore,
   /// audit and streak-walk callers that need every row. The
   /// completed-in-the-future → planned demotion still applies (that guard is
   /// about `completed_at`, not visibility); [rawScheduleRow] skips it.
@@ -2370,8 +2365,8 @@ class WorkoutScheduleReadService {
   /// `blankGapBeforePlan` = rowless days between the last row BEFORE
   /// `plan_start_date` and the plan start (0 = the phases are back to back or
   /// there is no earlier row); `missedInPhase` = past (before today) workout
-  /// days of the current window that are not completed (rest, travel, paused,
-  /// moved, dropped and pre-onboarding placeholders excluded).
+  /// days of the current window that are not completed (rest, moved, dropped
+  /// and pre-onboarding placeholders excluded).
   ({int blankGapBeforePlan, int missedInPhase}) lapseFacts() {
     final start = getPlanStartDate();
     if (start == null) return (blankGapBeforePlan: 0, missedInPhase: 0);
@@ -2404,7 +2399,7 @@ class WorkoutScheduleReadService {
       final type = raw['type']?.toString();
       final status = raw['status']?.toString();
       if (type == 'rest' || type == 'off' || status == 'rest') continue;
-      if (status == 'travel' || status == 'completed') continue;
+      if (status == 'completed') continue;
       if (isInvisibleToStreak(status)) continue;
       if (raw['reason']?.toString() == 'pre_onboarding') continue;
       missed++;

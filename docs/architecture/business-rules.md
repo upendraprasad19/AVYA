@@ -11,7 +11,7 @@ status: scaffold
 
 ## FREE Forever
 - Phase 1 workout plan (4 weeks, auto-generated locally — workout + nutrition split)
-- Workout template builder + copy week to week
+- Workout template builder; after week 4, one more week of Phase 1 at a time (hold week)
 - Food database logging (5,000 items, standard portions)
 - Adjustable food portions
 - AI food text analysis — 10 text logs/day
@@ -51,15 +51,24 @@ canUnlock = completionRate >= 0.8 AND weeksElapsed >= 4
 ## Calorie Calculation
 Hybrid BMR: Katch-McArdle when body fat % available (`370 + 21.6 × lean_mass_kg`), Mifflin-St Jeor fallback. Both apply -50 BMR offset and -100 TDEE offset. Activity level derived from lifestyle + training days → TDEE.
 
-## Paused days × streak (spec 2026-09-18, founder decision)
+## Streak: what protects a missed day (pause and Travel Mode removed 2026-11-30)
 
-A scheduled day with `status='paused'` (coach pausePlan / future manual pause)
-is INVISIBLE to the streak walk-back and to `completionRateOverWindow`: it
-never breaks the streak, never consumes a freeze, and never counts against
-rank completion-rate gates. Same for `moved`/`dropped` terminal rows left by
-rescheduleWeek. Rationale: pausing is a legitimate choice, not a miss; the
-alternative (scored as missed) guaranteed a dead streak after every vacation.
-Writer: `WorkoutScheduleService.pauseRange`; readers: `WorkoutRepository
-._calculateStreak` / `.completionRateOverWindow` via the shared
-`isInvisibleToStreak` set. Verify: `test/contracts/streak_paused_day_not_missed_test.dart`
+The pause feature (coach `pausePlan`, the `paused` status, the "paused days ×
+streak" rule of 2026-09-18) and Travel Mode (the `travel` status) were removed
+on 2026-11-30 by founder ruling (ADR-0023, OI-538). A pause made any number of
+days invisible to the streak and to the rank completion rate, so a streak could
+be kept without training. **Streak freezes are the only protection for a missed
+day.** A scheduled workout day that was not trained breaks the streak unless a
+freeze covers it, and it counts as scheduled-not-done in
+`completionRateOverWindow`.
+
+What stays invisible to both: the terminal `moved` / `dropped` rows that the
+coach's rescheduleWeek leaves (the workout lives on another date, or the user
+dropped it in a confirmed reshuffle). `WorkoutScheduleReadService
+.invisibleScheduleStatuses` is exactly `{moved, dropped}`; readers:
+`WorkoutRepository._calculateStreak` / `.completionRateOverWindow` and
+`lapseFacts` through `isInvisibleToStreak`; server twin `_shared/rank_engine.ts`.
+A leftover row that still carries one of the removed status words is a status
+the app no longer knows and is read as an ordinary due day (live count on
+2026-11-30: zero rows). Verify: `test/contracts/streak_terminal_rows_invisible_test.dart`
 (rule index: `HOME-04A` in `docs/architecture/functionality-flow.md`).

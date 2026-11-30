@@ -227,8 +227,8 @@ void main() {
     expect(stats().byIsoWeekday[1]!.eligible, 7);
   });
 
-  test('T5 travel / paused / moved Mondays are not misses', () async {
-    final statuses = ['travel', 'travel', 'paused', 'moved'];
+  test('T5 moved / dropped Mondays are not misses', () async {
+    final statuses = ['moved', 'moved', 'dropped', 'moved'];
     await seed(weeks({1, 3, 5}, rowFor: (w, iso) {
       if (iso != 1) return _done;
       if (w < 4) return {'type': 'workout', 'status': statuses[w]};
@@ -356,8 +356,10 @@ void main() {
       {'type': 'rest', 'status': 'planned'}: ex,
       {'type': 'off', 'status': 'planned'}: ex,
       {'type': 'workout', 'status': 'rest'}: ex,
-      {'type': 'workout', 'status': 'travel'}: ex,
-      {'type': 'workout', 'status': 'paused'}: ex,
+      // ADR-0023 (2026-11-30): the pause feature and Travel Mode are gone;
+      // a leftover row with one of those status words is an ordinary due day.
+      {'type': 'workout', 'status': 'travel'}: pe,
+      {'type': 'workout', 'status': 'paused'}: pe,
       {'type': 'workout', 'status': 'moved'}: ex,
       {'type': 'workout', 'status': 'dropped'}: ex,
       {'type': 'workout', 'status': 'planned', 'reason': 'pre_onboarding'}: ex,
@@ -392,10 +394,10 @@ void main() {
 
     await HiveService.instance.userBox.delete('profile');
     await seed(weeks({1, 2, 3, 4, 5, 6, 7},
-        rowFor: (_, _) => {'type': 'workout', 'status': 'travel'}));
-    final travel = WorkoutRepository.instance.getWorkoutAdherence(days: 56);
-    expect(travel['planned'], 0);
-    expect(travel.containsKey('rate_percent'), isFalse);
+        rowFor: (_, _) => {'type': 'workout', 'status': 'moved'}));
+    final moved = WorkoutRepository.instance.getWorkoutAdherence(days: 56);
+    expect(moved['planned'], 0);
+    expect(moved.containsKey('rate_percent'), isFalse);
   });
 
   test('T14c today counts once completed, not while planned', () async {
