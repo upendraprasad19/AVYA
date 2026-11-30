@@ -10,29 +10,10 @@ extension _DestructiveIntent on _AiCoachScreenState {
     // C-6: Terminal states collapse to a small pill so the chat thread
     // doesn't pile up with stale "Review" cards. Mirrors
     // ToolConfirmCard._buildExecutedState / _buildRejectedState.
-    if (intent.status == ToolIntentStatus.executed) {
-      return _buildIntentTerminalPill(
-        intent: intent,
-        label: 'Applied',
-        color: AppColors.ok,
-        icon: Icons.check_circle,
-      );
-    }
-    if (intent.status == ToolIntentStatus.rejected) {
-      return _buildIntentTerminalPill(
-        intent: intent,
-        label: 'Dismissed',
-        color: AppColors.textDim,
-        icon: Icons.cancel_outlined,
-      );
-    }
-    if (intent.status == ToolIntentStatus.expired) {
-      return _buildIntentTerminalPill(
-        intent: intent,
-        label: 'Expired',
-        color: AppColors.textDim,
-        icon: Icons.schedule,
-      );
+    // b3d5f8: the pill is a public widget (IntentTerminalPill) so its states,
+    // including "Applied in part", are widget-tested.
+    if (IntentTerminalPill.shows(intent.status)) {
+      return IntentTerminalPill(intent: intent);
     }
 
     final isExecuting = intent.status == ToolIntentStatus.executing;
@@ -105,37 +86,6 @@ extension _DestructiveIntent on _AiCoachScreenState {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIntentTerminalPill({
-    required ToolIntent intent,
-    required String label,
-    required Color color,
-    required IconData icon,
-  }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 16),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '$label: ${intent.previewSummary}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-            ),
           ),
         ],
       ),

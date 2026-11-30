@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/template_assign_copy.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
@@ -427,6 +428,8 @@ class _TemplateBuilderScreenState
       await scheduleService.cleanSyncTemplateSchedule(templateId);
 
       int writtenCount = 0;
+      // 7c2e91: why each attempted day was not written, by reason.
+      final rejected = <AssignTemplateRejectionReason, int>{};
       if (_selectedDays.isNotEmpty) {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
@@ -451,15 +454,38 @@ class _TemplateBuilderScreenState
             // success — completed days return AssignTemplateRejected.
             final result = await scheduleService.assignTemplateToDate(
                 templateId, targetDate);
-            if (result is AssignTemplateOk) writtenCount++;
+            if (result is AssignTemplateOk) {
+              writtenCount++;
+            } else if (result is AssignTemplateRejected) {
+              TemplateAssignCopy.count(rejected, result.reason);
+            }
           }
         }
       }
 
+      // 7c2e91: a day that was attempted and refused is explained by its own
+      // reason (before, a zero result always blamed the phase end and a
+      // partial one said nothing).
+      final refusedSummary = TemplateAssignCopy.builderSummary(
+          scheduled: writtenCount, rejected: rejected);
+      if (refusedSummary != null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(refusedSummary, style: AppTypography.bodySm),
+              backgroundColor: AppColors.card,
+              duration: const Duration(seconds: 6),
+            ),
+          );
+        }
+      }
+
       // Zero-writable-days guard: if the user picked days but none could
-      // land inside the current Phase, tell them so they know why their
-      // template didn't appear on the calendar.
-      if (_selectedDays.isNotEmpty && writtenCount == 0) {
+      // land inside the current Phase (no day was even attempted), tell them
+      // so they know why their template didn't appear on the calendar.
+      if (_selectedDays.isNotEmpty &&
+          writtenCount == 0 &&
+          refusedSummary == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(

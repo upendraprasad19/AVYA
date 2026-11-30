@@ -26,6 +26,8 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/services/regenerate_plan_planner.dart';
 import 'package:icanbefitter/features/ai_coach/services/tool_dispatcher.dart';
+import 'package:icanbefitter/features/ai_coach/widgets/tool_confirm_card.dart'
+    show executedMessageFor;
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -285,6 +287,10 @@ void main() {
         daysPerWeek: 4,
       );
       // One schedule with an unparseable date: the regeneration fails as a whole.
+      // Landing 2a (7c2e91): the goal is already written, so the result is a
+      // SUCCESS that says the plan was not rebuilt ("failure means nothing
+      // changed"); before, it was a failure and execute() skipped the Train
+      // refresh and the dispatched stamp.
       RegeneratePlanPlanner.instance.cache(
         id,
         result.plan,
@@ -296,8 +302,15 @@ void main() {
       );
       final res = await ToolDispatcher.instance
           .execute(c.read(_refProvider), intentFor(id, 'build_muscle'));
-      expect(res.success, isFalse);
-      expect(res.errorMessage ?? '', contains('Goal updated but plan regenerate failed'));
+      expect(res.success, isTrue);
+      final data = res.data! as Map;
+      expect(data['schedules'], isEmpty);
+      expect((data['not_applied'] as List).single,
+          {'date': 'not-a-date', 'reason': 'invalid_date'});
+      expect(
+        executedMessageFor(intentFor(id, 'build_muscle'), data),
+        'Goal switched, plan not rebuilt',
+      );
       expect(stored()['primary_goal'], 'build_muscle', reason: 'the profile write is not rolled back');
       expect(c.read(userProfileProvider)['primary_goal'], 'build_muscle',
           reason: 'only the new every-outcome invalidation can refresh this on a failed apply');

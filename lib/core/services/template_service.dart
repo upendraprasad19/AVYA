@@ -50,6 +50,9 @@ class AssignTemplateRejected extends AssignTemplateResult {
 enum AssignTemplateRejectionReason {
   alreadyCompleted,
   templateMissing,
+
+  /// 7c2e91: the schedule write itself failed; nothing changed on that day.
+  writeFailed,
 }
 
 /// Template-scheduling portion of the former WorkoutScheduleService.
@@ -92,6 +95,9 @@ class TemplateService {
     final scheduleKey = '$_schedulePrefix$dateKey';
     final displacedKey = '$_displacedPrefix$dateKey';
 
+    // 7c2e91: true only when THIS call wrote `displaced_<date>`; a failed
+    // schedule write below removes exactly that backup, never an older one.
+    var wroteBackup = false;
     final existing = _hive.workoutBox.get(scheduleKey);
     if (existing is Map) {
       final existingMap = Map<String, dynamic>.from(existing);
@@ -108,6 +114,7 @@ class TemplateService {
       final alreadyBackedUp = _hive.workoutBox.containsKey(displacedKey);
       if (!isAlreadyTemplate && !alreadyBackedUp) {
         await _hive.workoutBox.put(displacedKey, existingMap);
+        wroteBackup = true;
       }
     }
 
@@ -208,11 +215,26 @@ class TemplateService {
       }
     }
 
-    await WorkoutWriteService.instance.upsertScheduled(
+    // 7c2e91: the write's result decides the answer. Before, a failed write
+    // returned AssignTemplateOk and all three routes announced the day.
+    final written = await WorkoutWriteService.instance.upsertScheduled(
       date: date,
       entry: templateEntry,
       source: WriteSource.schedSwap,
     );
+    if (!written.success) {
+      if (wroteBackup) {
+        try {
+          await _hive.workoutBox.delete(displacedKey);
+        } catch (_) {/* the row it backs up is unchanged; nothing to restore */}
+      }
+      unawaited(ErrorTelemetry.logEvent(
+        'template_assign_write_failed',
+        message: 'date=$dateKey templateId=$templateId',
+      ));
+      return const AssignTemplateRejected(
+          AssignTemplateRejectionReason.writeFailed);
+    }
 
     try {
       final updatedTmpl = Map<String, dynamic>.from(tmplMap);
@@ -224,8 +246,10 @@ class TemplateService {
     return const AssignTemplateOk();
   }
 
-  /// Restore on remove — pulls displaced backup if present.
-  Future<void> unscheduleTemplateFromDate(DateTime date) async {
+  /// Restore on remove — pulls displaced backup if present. Returns false
+  /// when the displaced workout could not be written back: the backup is then
+  /// KEPT (7c2e91: it used to be deleted regardless, losing that workout).
+  Future<bool> unscheduleTemplateFromDate(DateTime date) async {
     final dateKey = formatDateKey(date);
     final scheduleKey = '$_schedulePrefix$dateKey';
     final displacedKey = '$_displacedPrefix$dateKey';
@@ -237,21 +261,29 @@ class TemplateService {
         if (_hive.workoutBox.containsKey(displacedKey)) {
           await _hive.workoutBox.delete(displacedKey);
         }
-        return;
+        return true;
       }
     }
 
     final backup = _hive.workoutBox.get(displacedKey);
     if (backup is Map) {
-      await WorkoutWriteService.instance.upsertScheduled(
+      final restored = await WorkoutWriteService.instance.upsertScheduled(
         date: date,
         entry: Map<String, dynamic>.from(backup),
         source: WriteSource.schedSwap,
       );
+      if (!restored.success) {
+        unawaited(ErrorTelemetry.logEvent(
+          'template_unschedule_restore_failed',
+          message: 'date=$dateKey',
+        ));
+        return false;
+      }
       await _hive.workoutBox.delete(displacedKey);
     } else {
       await _hive.workoutBox.delete(scheduleKey);
     }
+    return true;
   }
 
   /// Wipe all future non-completed schedule entries for a template.

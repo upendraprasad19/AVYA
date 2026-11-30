@@ -7,6 +7,7 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 
 import '../models/tool_intent.dart';
 import '../services/tool_dispatcher.dart';
+import '../services/tool_outcome.dart';
 
 /// Holds the list of queued AI coach tool intents awaiting user confirmation
 /// or in-flight / completed.
@@ -81,7 +82,20 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
     final result = await ToolDispatcher.instance.execute(ref, intent);
 
     if (result.success) {
-      _updateStatus(intentId, ToolIntentStatus.executed);
+      // b3d5f8: a success that left part of the offer undone is stored WITH
+      // what it left out, in the same state write as `executed` (a second
+      // write would show a green "Applied" for a frame).
+      final outcome = toolOutcomeOf(intent.type, result.data);
+      state = state
+          .map((i) => i.id == intentId
+              ? i.copyWith(
+                  status: ToolIntentStatus.executed,
+                  outcomeLabel:
+                      outcome.hasGaps ? partialPillLabel(outcome) : null,
+                  outcomeNote: toolOutcomeNote(outcome),
+                )
+              : i)
+          .toList();
     } else {
       _updateStatusWithError(
         intentId,

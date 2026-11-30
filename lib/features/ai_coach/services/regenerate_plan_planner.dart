@@ -313,7 +313,13 @@ class RegeneratePlanPlanner {
         final existing = box.get(scheduleKey);
         final isCompleted =
             existing is Map && existing['status'] == 'completed';
-        final replacing = existing is Map && !isCompleted;
+        // b3d5f8: a moved / dropped row is an audit record; its workout lives
+        // on another day (or was dropped), so writing here replaces nothing
+        // the user still has. The day previews as a new day.
+        final replacing = existing is Map &&
+            !isCompleted &&
+            !WorkoutScheduleReadService.isTerminalScheduleRow(
+                existing['status'] as String?);
 
         final isWorkoutDay = dayPattern.contains(dayOfWeek) &&
             workoutDayIndex < weekPlan.workoutDays.length;

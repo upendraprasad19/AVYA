@@ -77,6 +77,16 @@ class ToolIntent {
   /// Set when status == failed. Human-readable error for retry button.
   final String? errorMessage;
 
+  /// b3d5f8: set together with `status == executed` when the action changed
+  /// something but left part of what it offered undone. [outcomeLabel] is the
+  /// applied pill's label (`Applied in part`), [outcomeNote] names what was
+  /// left out (`Tue 1 Dec (already completed)`). Both null for a full
+  /// success. Only a success sets them, and an executed intent is never
+  /// retried, so they never outlive the result they describe. Provider state
+  /// only (like [status]): gone on app restart.
+  final String? outcomeLabel;
+  final String? outcomeNote;
+
   const ToolIntent({
     required this.id,
     required this.type,
@@ -86,6 +96,8 @@ class ToolIntent {
     required this.createdAt,
     this.status = ToolIntentStatus.pending,
     this.errorMessage,
+    this.outcomeLabel,
+    this.outcomeNote,
   });
 
   /// Parse from the server's JSON shape returned by ai-proxy.
@@ -120,6 +132,8 @@ class ToolIntent {
     String? errorMessage,
     Map<String, dynamic>? payload,
     String? previewSummary,
+    String? outcomeLabel,
+    String? outcomeNote,
   }) {
     return ToolIntent(
       id: id,
@@ -130,6 +144,8 @@ class ToolIntent {
       createdAt: createdAt,
       status: status ?? this.status,
       errorMessage: errorMessage ?? this.errorMessage,
+      outcomeLabel: outcomeLabel ?? this.outcomeLabel,
+      outcomeNote: outcomeNote ?? this.outcomeNote,
     );
   }
 

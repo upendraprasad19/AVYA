@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/colors.dart';
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
-import '../services/tool_dispatcher.dart' show profileInjuryAdded;
+import '../services/tool_dispatcher.dart'
+    show ToolExecutionResult, profileInjuryAdded;
+import '../services/tool_outcome.dart';
 import 'tool_confirm_card.dart' show executedMessageFor;
 import 'package:icanbefitter/core/theme/typography.dart';
 
@@ -41,6 +43,23 @@ class ToolConfirmSheet extends ConsumerStatefulWidget {
   ConsumerState<ToolConfirmSheet> createState() => _ToolConfirmSheetState();
 }
 
+/// How long the sheet's snackbar stays for a result with gaps (it carries a
+/// second line naming the days left out).
+const Duration kPartialResultSnackBarDuration = Duration(seconds: 6);
+
+/// Whether a SUCCESSFUL [result] is announced after the sheet closes: a saved
+/// injury, an injury change that swapped nothing, or (b3d5f8) any result that
+/// left part of its offer undone. A plain full success says nothing, as before.
+bool announcesResult(ToolIntent intent, ToolExecutionResult result) {
+  if (profileInjuryAdded(result) != null) return true;
+  final data = result.data;
+  if (intent.type == 'modify_workout_for_injury' && data is Map) {
+    final swaps = data['swaps'];
+    if (swaps is List && swaps.isEmpty) return true;
+  }
+  return toolOutcomeOf(intent.type, data).hasGaps;
+}
+
 class _ToolConfirmSheetState extends ConsumerState<ToolConfirmSheet> {
   bool _executing = false;
 
@@ -57,23 +76,28 @@ class _ToolConfirmSheetState extends ConsumerState<ToolConfirmSheet> {
       messenger.showSnackBar(
         SnackBar(content: Text(result.errorMessage ?? 'Failed')),
       );
-    } else if (profileInjuryAdded(result) != null ||
-        _changedNoWorkout(result.data)) {
+    } else if (announcesResult(widget.intent, result)) {
       // Unit 3C (d77, B-pass seat B F1): a destructive intent is confirmed here, not on the chat card, so the
       // injury the coach saved to the profile is announced here: `Workouts updated · Knee added to your injuries`.
       // An injury change that swapped nothing says so, or the tap looks like it did something.
+      //
+      // b3d5f8: a result that left part of its offer undone is announced here
+      // too, with the days it left out on a second line. The six list-applying
+      // tools are all destructive, so this sheet (and the pill it leaves
+      // behind) is the only place their result shows. ONE condition, ONE
+      // snackbar: an injury result with gaps AND a saved token says both.
+      final note = toolOutcomeNote(
+          toolOutcomeOf(widget.intent.type, result.data));
+      final line = executedMessageFor(widget.intent, result.data);
       messenger.showSnackBar(
-        SnackBar(content: Text(executedMessageFor(widget.intent, result.data))),
+        SnackBar(
+          content: Text(note == null ? line : '$line\n$note'),
+          duration: note == null
+              ? const Duration(seconds: 4)
+              : kPartialResultSnackBarDuration,
+        ),
       );
     }
-  }
-
-  bool _changedNoWorkout(Object? data) {
-    if (widget.intent.type != 'modify_workout_for_injury' || data is! Map) {
-      return false;
-    }
-    final swaps = data['swaps'];
-    return swaps is List && swaps.isEmpty;
   }
 
   void _cancel() {

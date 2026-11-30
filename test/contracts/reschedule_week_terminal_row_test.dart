@@ -32,6 +32,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/services/reschedule_week_planner.dart';
 import 'package:icanbefitter/features/ai_coach/services/tool_dispatcher.dart';
+import 'package:icanbefitter/features/ai_coach/services/tool_outcome.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -541,7 +542,14 @@ void main() {
       expect(result.success, isFalse,
           reason: 'moving onto a day that was rescheduled elsewhere must be '
               'refused — pre-fix only completed/paused were guarded');
-      expect(result.errorMessage, contains('destination was rescheduled'));
+      // Landing 2a (b3d5f8): the failure speaks in the user's words (the
+      // developer string `destination was rescheduled elsewhere` now goes to
+      // telemetry only).
+      expect(
+        result.errorMessage,
+        'Could not move any workouts. ${dayLabel(fromDate)} to '
+        '${dayLabel(toDate)} (that day was changed by an earlier reschedule)',
+      );
       final dest = scheduleRow(toDate);
       expect(dest!['status'], 'moved',
           reason: 'the terminal destination must be untouched');
@@ -581,7 +589,12 @@ void main() {
 
       final result = await dispatch('mv_done_1');
       expect(result.success, isFalse);
-      expect(result.errorMessage, contains('destination not empty (completed)'));
+      // Landing 2a (b3d5f8): the user's words, as above.
+      expect(
+        result.errorMessage,
+        'Could not move any workouts. ${dayLabel(fromDate)} to '
+        '${dayLabel(toDate)} (already completed)',
+      );
       final dest = scheduleRow(toDate)!;
       expect(dest['status'], 'completed');
       expect(dest['workout_name'], 'Legs B',

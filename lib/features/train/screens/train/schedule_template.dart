@@ -170,13 +170,17 @@ extension _ScheduleTemplate on _TrainScreenState {
 
     // APK Test #15.3 / Bug 4b (closes-diagnose: 8f3d22): collect
     // rejections so we can show the user which days were skipped.
-    final List<DateTime> skippedCompleted = [];
+    // 7c2e91: EVERY rejection is collected, by reason. Before, only
+    // `alreadyCompleted` was, so a deleted template (or a failed write) was
+    // announced as "Scheduled".
+    final List<DateTime> skipped = [];
+    final rejected = <AssignTemplateRejectionReason, int>{};
     for (final date in sortedDates) {
       final result = await WorkoutScheduleService.instance
           .assignTemplateToDate(templateId, date);
-      if (result is AssignTemplateRejected &&
-          result.reason == AssignTemplateRejectionReason.alreadyCompleted) {
-        skippedCompleted.add(date);
+      if (result is AssignTemplateRejected) {
+        skipped.add(date);
+        TemplateAssignCopy.count(rejected, result.reason);
       }
     }
     ref.invalidate(calendarWeekProvider);
@@ -185,15 +189,15 @@ extension _ScheduleTemplate on _TrainScreenState {
 
     if (!context.mounted) return;
 
-    // Show the "already completed" warning first (if any), then the
-    // success snackbar for the dates that were actually written.
-    if (skippedCompleted.isNotEmpty) {
+    // Show what was skipped first (if anything), in the one wording both
+    // Train routes share, then the success snackbar for the dates that were
+    // actually written.
+    final skippedLines = TemplateAssignCopy.skippedLines(rejected);
+    if (skippedLines.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${skippedCompleted.length} '
-            '${skippedCompleted.length == 1 ? 'day' : 'days'} already completed'
-            ' — can\'t reschedule a logged workout.',
+            skippedLines.join(' '),
             style: AppTypography.bodySm,
           ),
           backgroundColor: AppColors.card,
@@ -202,9 +206,8 @@ extension _ScheduleTemplate on _TrainScreenState {
       );
     }
 
-    final scheduledDates = sortedDates
-        .where((d) => !skippedCompleted.contains(d))
-        .toList();
+    final scheduledDates =
+        sortedDates.where((d) => !skipped.contains(d)).toList();
 
     if (scheduledDates.isEmpty) return; // all rejected — no success toast
 

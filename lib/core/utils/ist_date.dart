@@ -99,6 +99,22 @@ String istDateStr(DateTime t) {
   return '$y-$m-$d';
 }
 
+/// The instant to hand an IST-keyed writer for the IST day [dateStr]
+/// (`YYYY-MM-DD`): UTC midnight of that calendar day, so [istDateStr] of the
+/// result is [dateStr] on a device in any time zone. `DateTime.parse(dateStr)`
+/// is device-local midnight, which is the PREVIOUS IST day on a device east of
+/// IST (diagnoses `e8f4a3` finding 10, `7c2e91`). Null when [dateStr] is not
+/// three integer parts.
+DateTime? utcDateOfIstDateStr(String dateStr) {
+  final parts = dateStr.split('-');
+  if (parts.length != 3) return null;
+  final y = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  final d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null) return null;
+  return DateTime.utc(y, m, d);
+}
+
 /// IST midnight (00:00:00) of the date containing [t].
 DateTime istMidnight(DateTime t) {
   final ist = istDateOf(t);
