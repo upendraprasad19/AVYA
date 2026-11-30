@@ -114,9 +114,18 @@ void main() {
           DaySwapRefusal.completed);
     });
 
-    test('paused wins over past', () {
+    // ADR-0023 (2026-11-30): the pause feature and Travel Mode are gone, so
+    // a leftover row carrying one of the two old status words gets what any
+    // unknown status gets: PAST when it is behind today, otherwise noRow
+    // (movableStatuses is {planned, rest}). Before the removal these returned
+    // their own refusals.
+    test('a row with a removed status follows the ordinary rules', () {
       expect(lock(mon, workout(mon, 'Push', status: 'paused')),
-          DaySwapRefusal.paused);
+          DaySwapRefusal.past);
+      expect(lock(fri, workout(fri, 'X', status: 'paused')),
+          DaySwapRefusal.noRow);
+      expect(lock(fri, workout(fri, 'X', status: 'travel')),
+          DaySwapRefusal.noRow);
     });
 
     test('past', () {
@@ -138,9 +147,7 @@ void main() {
           DaySwapRefusal.started);
     });
 
-    test('travel / moved / dropped / skipped', () {
-      expect(lock(fri, workout(fri, 'X', status: 'travel')),
-          DaySwapRefusal.travel);
+    test('moved / dropped / skipped', () {
       expect(lock(fri, workout(fri, 'X', status: 'moved')),
           DaySwapRefusal.rescheduled);
       expect(lock(fri, workout(fri, 'X', status: 'dropped')),
@@ -160,9 +167,7 @@ void main() {
     test('labels and codes', () {
       expect(DaySwapRefusal.completed.label, 'DONE');
       expect(DaySwapRefusal.started.label, 'STARTED');
-      expect(DaySwapRefusal.paused.label, 'PAUSED');
       expect(DaySwapRefusal.past.label, 'PAST');
-      expect(DaySwapRefusal.travel.label, 'TRAVEL');
       expect(DaySwapRefusal.rescheduled.label, 'RESCHEDULED');
       expect(DaySwapRefusal.skipped.label, 'SKIPPED');
       expect(DaySwapRefusal.noRow.label, isNull);
@@ -170,6 +175,64 @@ void main() {
       expect(DaySwapRefusal.noRow.code, 'no_row');
       expect(DaySwapRefusal.allowanceSpent.code, 'allowance_spent');
       expect(DaySwapRefusal.completed.code, 'completed');
+    });
+  });
+
+  // B-pass seat A2 (2026-11-30). The rescue lock of a PAST day: completed
+  // keeps its own label, a missed day (planned, no logs, not in progress) is
+  // movable, every other past day stays PAST. ADR-0023 removed the pause
+  // arm here too, so a leftover row with a removed status word is an unknown
+  // status: not `planned`, so not missed, so PAST (never movable, never a
+  // refusal of its own).
+  group('rescueLockOf', () {
+    DaySwapRefusal? rescue(Map<String, dynamic>? row,
+            {String date = mon, bool logs = false, String? inProgress}) =>
+        DaySwapRules.rescueLockOf(
+            date: date,
+            row: row,
+            today: thu,
+            hasLogs: logs,
+            inProgressDate: inProgress);
+
+    test('a missed planned day is movable', () {
+      expect(rescue(workout(mon, 'Push')), isNull);
+    });
+
+    test('a completed day keeps its own label', () {
+      expect(rescue(workout(mon, 'Push', status: 'completed')),
+          DaySwapRefusal.completed);
+    });
+
+    test('a past day with logs, or in progress, stays past', () {
+      expect(rescue(workout(mon, 'Push'), logs: true), DaySwapRefusal.past);
+      expect(rescue(workout(mon, 'Push'), inProgress: mon),
+          DaySwapRefusal.past);
+    });
+
+    test('a leftover row with a removed status is past, not missed', () {
+      for (final removed in const ['paused', 'travel']) {
+        final row = workout(mon, 'Push', status: removed);
+        expect(rescue(row), DaySwapRefusal.past, reason: removed);
+        expect(
+          DaySwapRules.isMissed(
+              date: mon,
+              row: row,
+              today: thu,
+              hasLogs: false,
+              inProgressDate: null),
+          isFalse,
+          reason: removed,
+        );
+      }
+    });
+
+    test('moved / dropped / skipped / rest past days stay past', () {
+      for (final st in const ['moved', 'dropped', 'skipped']) {
+        expect(rescue(workout(mon, 'Push', status: st)), DaySwapRefusal.past,
+            reason: st);
+      }
+      expect(rescue(rest(mon)), DaySwapRefusal.past);
+      expect(rescue(null), DaySwapRefusal.past);
     });
   });
 

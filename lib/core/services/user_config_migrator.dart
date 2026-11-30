@@ -81,8 +81,8 @@ class UserConfigMigrator {
     // lets a sign-out → sign-up cycle reset the daily caps).
     'ai_text_log_count_today', 'scan_meal_count_today',
     'cart_auditor_count_today', 'last_daily_reset',
-    // Workout plan + travel + swap state (per-user plan window, swap
-    // budget, travel suspension)
+    // Workout plan + swap state (per-user plan window). The last four keys
+    // have no reader or writer any more; kept so an old value still moves.
     'plan_start_date', 'plan_end_date', 'preferred_training_days',
     'last_phase_profile', // ⑧ 2-int (W2.5) repeat-content G5 baseline (per-user)
     'phase_repeat_nudge_pending', // ⑧ 3-a2 (W2.5) local-only low-adherence nudge (per-user)

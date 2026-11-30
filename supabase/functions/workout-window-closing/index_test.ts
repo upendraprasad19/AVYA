@@ -404,6 +404,32 @@ Deno.test("handler: the partial user gets the partial line + /train, the null us
   assertEquals(body.notifications_sent, 2);
 });
 
+// ADR-0023 (2026-11-30): the pause feature is removed, so the due-today filter is `(completed,skipped,rest)`.
+// One row per status the filter names, plus a leftover row that still carries the removed pause word: that
+// row is a status the server no longer knows and is nudged like any day that is still due.
+Deno.test("handler: only days still due are nudged: planned and a leftover removed-status row, never completed / skipped / rest", async () => {
+  const t = tables();
+  t.scheduled_workouts = [
+    { id: 1, user_id: "u1", template_id: "t1", scheduled_date: TODAY, status: "planned" },
+    { id: 2, user_id: "u2", template_id: "t1", scheduled_date: TODAY, status: "completed" },
+    { id: 3, user_id: "u3", template_id: "t1", scheduled_date: TODAY, status: "skipped" },
+    { id: 4, user_id: "u4", template_id: "t1", scheduled_date: TODAY, status: "rest" },
+    { id: 5, user_id: "u5", template_id: "t1", scheduled_date: TODAY, status: "paused" },
+  ];
+  t.users = [
+    { id: "u1", full_name: "Asha Rao" },
+    { id: "u2", full_name: "Ben Lee" },
+    { id: "u3", full_name: "Chitra Nair" },
+    { id: "u4", full_name: "Dev Shah" },
+    { id: "u5", full_name: "Esha Iyer" },
+  ];
+  const fake = makeFake(t);
+  const { deps, sent } = mkDeps(fake);
+  const { status } = await run(deps);
+  assertEquals(status, 200);
+  assertEquals(sent.map((p) => p.userId).sort(), ["u1", "u5"]);
+});
+
 Deno.test("handler: a loader that returns an empty map (a failed read) still sends today's lines", async () => {
   const fake = makeFake(tables());
   const { deps, sent } = mkDeps(fake, async () => new Map());

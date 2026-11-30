@@ -99,11 +99,7 @@ class _CoachSwapSheetState extends ConsumerState<CoachSwapSheet> {
       // date (picking one submits a swap against a day that no longer
       // holds them); a completed day is done. Give an HONEST message
       // instead of a dead-end picker.
-      // Review round 2 (e8f4a3 B2): `paused` PASSES — the dispatcher
-      // explicitly keeps paused days swappable (paused = pending, not
-      // terminal; tool_dispatcher.dart _executeSwapExercise guards
-      // TERMINAL rows + completed only, and paused days execute fine).
-      if (status != null && status != 'planned' && status != 'paused') {
+      if (status != null && status != 'planned') {
         unswappable = status == 'completed'
             ? 'Today\'s workout is already done — edit it from the '
                 'Train screen.'

@@ -97,7 +97,7 @@ enum WriteSource {
 
   /// The day-swap engine (SwapService.swapDays → WorkoutWriteService
   /// .swapScheduledDays): two dated schedule rows exchanged their content.
-  /// Distinct from [schedSwap] (exercise swap / shorten / travel), so the
+  /// Distinct from [schedSwap] (exercise swap / shorten), so the
   /// carry-forward rule and telemetry can tell them apart.
   daySwap,
 }

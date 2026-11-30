@@ -1,5 +1,4 @@
-// C5 (ai-coach-ux-tool-integrity) — coach_memory injury-append mutex +
-// pausePlan failure telemetry.
+// C5 (ai-coach-ux-tool-integrity) — coach_memory injury-append mutex.
 //
 // FINDING 1: `_appendInjuryToCoachMemory` (tool_dispatcher.dart) does a
 // read-modify-write of coachBox 'coach_memory' with NO mutex. Two intent
@@ -9,10 +8,8 @@
 // one injury append is lost. Fix: a chained-future mutex
 // (`_coachMemoryLock` + `await prev` under a Completer).
 //
-// FINDING 2: `_executePausePlan`'s `on PausePlanException` catch returned a
-// failure WITHOUT ErrorTelemetry, while every sibling failure path
-// (reschedule :805, modify-for-injury :643) logs. Fix: fire
-// `tool_dispatch_pause_plan_failed` before the failure return.
+// (FINDING 2 was the pause tool's failure telemetry; the tool was removed
+// on 2026-11-30, ADR-0023, and its source pin went with it.)
 //
 // Honest note on the behavioral leg (recorded per the C5 brief): the RMW's
 // get→build→add section contains no `await`, so within a single isolate the
@@ -133,20 +130,5 @@ void main() {
     expect(src.contains('await prev;'), isTrue,
         reason: 'each RMW must wait for the previous holder '
             '(_coachMemoryLock await-prev pattern)');
-  });
-
-  test('source pin: PausePlanException catch logs tool_dispatch_pause_plan_failed',
-      () {
-    final src = File('lib/features/ai_coach/services/tool_dispatcher.dart')
-        .readAsStringSync();
-    final catchIdx = src.indexOf('} on PausePlanException catch (e) {');
-    expect(catchIdx, greaterThan(-1),
-        reason: 'the PausePlanException catch must exist');
-    final window = src.substring(
-        catchIdx,
-        (catchIdx + 400).clamp(0, src.length));
-    expect(window.contains('tool_dispatch_pause_plan_failed'), isTrue,
-        reason: 'the pause_plan failure path must log ErrorTelemetry like '
-            'its reschedule/modify-for-injury siblings');
   });
 }

@@ -1071,28 +1071,6 @@ class CurrentPlanNotifier extends Notifier<CurrentPlanData> {
   void refresh() {
     ref.invalidateSelf();
   }
-
-  /// Copy one week's scheduled workouts to another week in Hive workoutBox.
-  ///
-  /// Delegates to [WorkoutScheduleService.copyWeek] so that WorkoutScheduleService
-  /// remains the sole schedule writer (T2.3 naming-drift fix 2026-05-10).
-  Future<void> copyWeek(int sourceWeek, int targetWeek) async {
-    if (sourceWeek == targetWeek) return;
-    if (sourceWeek < 1 || sourceWeek > 4) return;
-    if (targetWeek < 1 || targetWeek > 4) return;
-
-    final startStr = MigratedKey.read<String>('plan_start_date');
-    if (startStr == null) return;
-
-    await WorkoutScheduleService.instance.copyWeek(
-      sourceWeek: sourceWeek,
-      targetWeek: targetWeek,
-      planStartDateIso: startStr,
-    );
-
-    // Refresh the plan so the UI reflects the copied week
-    ref.invalidateSelf();
-  }
 }
 
 final currentPlanProvider =

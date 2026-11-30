@@ -136,7 +136,10 @@ void main() {
       expect(rate(), closeTo(2 / 3, 1e-9));
     });
 
-    test('paused workout counts to total but is not done', () async {
+    // ADR-0023 (2026-11-30): the pause feature is removed; a leftover row
+    // with the old status word is an ordinary not-done workout day.
+    test('a row with an unknown status (the removed pause word) counts to '
+        'total but is not done', () async {
       await seedDay(1, 0,
           type: 'workout',
           status: 'completed',

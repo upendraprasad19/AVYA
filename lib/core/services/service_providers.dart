@@ -118,7 +118,7 @@ final workoutScheduleReadServiceProvider =
 });
 
 /// Provider for [WorkoutScheduleWriteService] — markCompleted /
-/// markSkipped / pauseRange / holdWeek / copyWeek.
+/// markSkipped / holdWeek.
 final workoutScheduleWriteServiceProvider =
     Provider<WorkoutScheduleWriteService>((ref) {
   _wireResetHook(ref, 'WorkoutScheduleWriteService');
@@ -126,7 +126,7 @@ final workoutScheduleWriteServiceProvider =
 });
 
 /// Provider for [SwapService] — swap days / swap exercise / shorten /
-/// travel mode + swap counters.
+/// swap counters.
 final swapServiceProvider = Provider<SwapService>((ref) {
   _wireResetHook(ref, 'SwapService');
   return SwapService.instance;

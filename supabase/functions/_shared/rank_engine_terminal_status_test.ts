@@ -1,14 +1,18 @@
-// e8f4a3 B-pass P1 — completionRateOverWindow must skip TERMINAL/PAUSED
+// e8f4a3 B-pass P1 — completionRateOverWindow must skip TERMINAL
 // schedule rows exactly like the client does.
 //
 // Writer: tool_dispatcher._executeRescheduleWeek persists terminal
-//         `moved`/`dropped` rows (and pauseRange persists `paused`) to cloud
-//         `scheduled_workouts` — pre-batch moved/dropped were raw-deleted and
-//         never reached cloud, so the server denominator never saw them.
+//         `moved`/`dropped` rows to cloud `scheduled_workouts` — pre-batch
+//         they were raw-deleted and never reached cloud, so the server
+//         denominator never saw them.
 // Reader: `WorkoutScheduleReadService.invisibleScheduleStatuses`
-//         (lib/core/services/workout_schedule_read_service.dart:889) = the
-//         client's canonical {paused, moved, dropped} set, skipped by
+//         (lib/core/services/workout_schedule_read_service.dart) = the
+//         client's canonical {moved, dropped} set, skipped by
 //         WorkoutRepository.completionRateOverWindow (the rank UI's rate).
+//
+// The pause feature was removed on 2026-11-30 (ADR-0023). A leftover row
+// whose status is still the old pause value is an ordinary scheduled,
+// not-completed day: it counts in the denominator (last case below).
 //
 // Without the server-side mirror, every reschedule move/drop permanently
 // deflates the SERVER-side rate consumed by the evaluate-rank-promotions cron
@@ -38,7 +42,7 @@ function fakeClient(
 }
 
 Deno.test(
-  "completionRateOverWindow — paused/moved/dropped rows are excluded from BOTH numerator and denominator (client invisibleScheduleStatuses parity)",
+  "completionRateOverWindow — moved/dropped rows are excluded from BOTH numerator and denominator (client invisibleScheduleStatuses parity)",
   async () => {
     const rows = [
       { status: "planned", scheduled_date: "2026-08-01" },
@@ -46,13 +50,12 @@ Deno.test(
       { status: "completed", scheduled_date: "2026-08-03" },
       { status: "completed", scheduled_date: "2026-08-04" },
       { status: "completed", scheduled_date: "2026-08-05" },
-      { status: "paused", scheduled_date: "2026-08-06" },
       { status: "moved", scheduled_date: "2026-08-07" },
       { status: "dropped", scheduled_date: "2026-08-08" },
     ];
     const rate = await completionRateOverWindow(fakeClient(rows), "u1", 4);
-    // Denominator = planned + completed ONLY (5). The paused/moved/dropped
-    // rows must not count as scheduled-not-completed (pre-fix: 3/8 = 0.375),
+    // Denominator = planned + completed ONLY (5). The moved/dropped
+    // rows must not count as scheduled-not-completed (pre-fix: 3/7),
     // and `rest` was already excluded before this fix.
     assertEquals(rate, 3 / 5);
   },
@@ -65,7 +68,6 @@ Deno.test(
       { status: "completed", scheduled_date: "2026-08-01" },
       { status: "moved", scheduled_date: "2026-08-02" },
       { status: "dropped", scheduled_date: "2026-08-03" },
-      { status: "paused", scheduled_date: "2026-08-04" },
       { status: "rest", scheduled_date: "2026-08-05" },
     ];
     const rate = await completionRateOverWindow(fakeClient(rows), "u1", 4);
@@ -77,11 +79,23 @@ Deno.test(
   "completionRateOverWindow — an all-terminal window reads 0.0 (empty denominator), not a division artifact",
   async () => {
     const rows = [
-      { status: "paused", scheduled_date: "2026-08-01" },
       { status: "moved", scheduled_date: "2026-08-02" },
       { status: "dropped", scheduled_date: "2026-08-03" },
     ];
     const rate = await completionRateOverWindow(fakeClient(rows), "u1", 4);
     assertEquals(rate, 0.0);
+  },
+);
+
+Deno.test(
+  "completionRateOverWindow — a leftover row with the removed pause status is a scheduled, not-completed day (ADR-0023)",
+  async () => {
+    const rows = [
+      { status: "completed", scheduled_date: "2026-08-01" },
+      { status: "paused", scheduled_date: "2026-08-02" },
+    ];
+    const rate = await completionRateOverWindow(fakeClient(rows), "u1", 4);
+    // Before the removal the row was skipped and the rate read 1.0.
+    assertEquals(rate, 0.5);
   },
 );

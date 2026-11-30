@@ -30,8 +30,10 @@ void main() {
   const nutritionRepoPath =
       'lib/features/nutrition/repositories/nutrition_repository.dart';
 
-  const removedTools = ['logPRTool', 'adjustCaloricTargetTool', 'prelogTool', 'markWorkoutCompleteTool'];
-  const removedIntentTypes = ['log_pr', 'adjust_caloric_target', 'prelog', 'mark_workout_complete'];
+  // `pausePlanTool` / `pause_plan`: removed 2026-11-30 with the pause feature
+  // (ADR-0023).
+  const removedTools = ['logPRTool', 'adjustCaloricTargetTool', 'prelogTool', 'markWorkoutCompleteTool', 'pausePlanTool'];
+  const removedIntentTypes = ['log_pr', 'adjust_caloric_target', 'prelog', 'mark_workout_complete', 'pause_plan'];
   const keptTools = [
     'logSetTool',
     'logMealByTextTool',
@@ -48,7 +50,6 @@ void main() {
     // never completes (the slice group below).
     'requestCompletionTileTool',
     'regeneratePlanBlockTool',
-    'pausePlanTool',
     'switchGoalTool',
     'getProgressSummaryTool',
     'getNutritionHistoryTool',
@@ -76,7 +77,7 @@ void main() {
       });
     }
 
-    test('exactly 22 tools registered (FREE 10 / PRO 12)', () {
+    test('exactly 21 tools registered (FREE 10 / PRO 11)', () {
       // Count the ALL_TOOLS array entries: `  <name>Tool,` lines that are NOT
       // inside an import block. Import lines also end in `Tool,`, so scope to
       // the array body between `ALL_TOOLS` and its closing `];`.
@@ -88,8 +89,8 @@ void main() {
       final body = _stripComments(raw.substring(start, end));
       final entries =
           RegExp(r'\b\w+Tool\b').allMatches(body).map((m) => m.group(0)).toSet();
-      expect(entries.length, 22,
-          reason: 'Expected 22 distinct kept tools; found ${entries.length}: $entries');
+      expect(entries.length, 21,
+          reason: 'Expected 21 distinct kept tools; found ${entries.length}: $entries');
     });
   });
 

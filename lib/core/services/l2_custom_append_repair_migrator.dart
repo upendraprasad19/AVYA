@@ -9,8 +9,8 @@
 // ## What it touches
 //
 // A `schedule_<date>` row dated AFTER today (string compare of the key's date
-// with `istTodayStr()`) with `type: workout`, `status` planned or paused (a
-// paused day is pending, not terminal) and no template. Its exercises go
+// with `istTodayStr()`) with `type: workout`, `status` planned and no
+// template. Its exercises go
 // through `stripRow` (auto_appended_custom.dart, the ONE predicate, shared
 // with the repeat-pin read): a custom name that the library does not also hold
 // and that carries no provenance stamp is removed. Completed, past, rest and
@@ -70,7 +70,7 @@ class L2CustomAppendRepairMigrator {
   static const String _flagKey = 'l2_custom_repair_v1_done';
   static const String _schedulePrefix = 'schedule_';
   static final RegExp _dateShape = RegExp(r'^\d{4}-\d{2}-\d{2}$');
-  static const Set<String> _strippableStatuses = {'planned', 'paused'};
+  static const Set<String> _strippableStatuses = {'planned'};
 
   static Future<int>? _inFlight;
 

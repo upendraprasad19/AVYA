@@ -65,7 +65,6 @@ const List<_Family> _families = [
   _Family('ORDERS · PLAN', [
     _Cmd('/SHUFFLE', 'Regenerate plan', 'Regenerate this week\'s plan'),
     _Cmd('/SCHEDULE', 'Reschedule day', '', action: CompassAction.scheduleForm),
-    _Cmd('/PAUSE', 'Pause plan', 'Pause my plan for '),
     _Cmd('/SWITCH', 'Change goal', '', action: CompassAction.switchForm),
   ]),
   _Family('INTEL · PROGRESS', [

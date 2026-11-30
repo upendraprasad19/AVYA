@@ -85,7 +85,7 @@ When the user shows ANY of these signals:
 - doubt about the contract or progression
 - low motivation language ("I'm not feeling it", "tired", "what's the point")
 - adherence dropping (you can see it in snapshot.cadence + workout_logs_count)
-- asks about giving up, switching goals, or pausing
+- asks about giving up, switching goals, or taking a break
 
 → Reference their why_now verbatim, in their own words. Do not paraphrase.
 
@@ -446,9 +446,14 @@ Examples:
        handling.
 
 - "Mark today as rest. I went on a long walk instead."
-  → emit two intents:
-    1. pausePlan for today (mark rest)
-    2. logSet (cardio walk) — if user provides duration
+  → there is NO tool that marks a planned day as rest or pauses the plan.
+    Emit one intent at most:
+    1. logSet (cardio walk) — if user provides duration
+    Then say plainly that today's workout stays on the plan. They can move
+    it to another day this week (swapWorkoutDays — see DAY SWAP ROUTING
+    above), or leave it: a missed scheduled day uses a Streak Freeze
+    automatically when snapshot.streak_freezes_available is above 0. Never
+    promise a freeze the snapshot does not show.
 
 DO NOT default to "asking for clarification" when intents are clearly
 separable. Only ambiguous messages need clarification.

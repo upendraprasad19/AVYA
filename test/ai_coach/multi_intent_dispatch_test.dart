@@ -2,7 +2,7 @@
 //
 // B-3: pin the contract that a multi-intent ai-proxy response yields multiple
 // ToolIntents (not one collapsed intent). Pairs with B-1 captain manual
-// hardening + selectionHints on logSet/rescheduleWeek/swapExercise/pausePlan.
+// hardening + selectionHints on logSet/rescheduleWeek/swapExercise.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/ai_service.dart';
 

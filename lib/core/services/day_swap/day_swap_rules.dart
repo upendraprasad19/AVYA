@@ -84,7 +84,7 @@ class DaySwapRules {
   }
 
   /// Why [date] cannot move, or null when it can (spec §5.2). Precedence:
-  /// completed → paused → past → started → travel → rescheduled → skipped →
+  /// completed → past → started → rescheduled → skipped →
   /// noRow (plan Task 10).
   static DaySwapRefusal? lockOf({
     required String date,
@@ -95,10 +95,8 @@ class DaySwapRules {
   }) {
     final status = row?['status'];
     if (status == 'completed') return DaySwapRefusal.completed;
-    if (status == 'paused') return DaySwapRefusal.paused;
     if (date.compareTo(today) < 0) return DaySwapRefusal.past;
     if (hasLoggedSets || inProgressDate == date) return DaySwapRefusal.started;
-    if (status == 'travel') return DaySwapRefusal.travel;
     if (status == 'moved' || status == 'dropped') {
       return DaySwapRefusal.rescheduled;
     }
@@ -139,7 +137,7 @@ class DaySwapRules {
       inProgressDate != date;
 
   /// The lock of a PAST [date] in a week whose today hosts a rescue. Same
-  /// labels as [lockOf] for completed / paused; a missed day is movable; any
+  /// label as [lockOf] for completed; a missed day is movable; any
   /// other past day stays `past`.
   static DaySwapRefusal? rescueLockOf({
     required String date,
@@ -150,7 +148,6 @@ class DaySwapRules {
   }) {
     final status = row?['status'];
     if (status == 'completed') return DaySwapRefusal.completed;
-    if (status == 'paused') return DaySwapRefusal.paused;
     if (isMissed(
         date: date,
         row: row,

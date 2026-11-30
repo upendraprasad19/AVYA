@@ -13,7 +13,7 @@ status: active
 
 ## What lives here
 
-`lib/features/ai_coach/` owns the AI Coach tab: a single server-side agent (`ai-proxy` → Gemini 3.1 Flash Lite) with **tool access** to log raw workouts / meals, do confirmed plan edits, swap exercises, and read the user's activity snapshot. The surface is **derive-only** (ADR-0012): the AI logs raw input only — PRs, completion and calorie targets are *computed* by the app. **22 tools (FREE 10 / PRO 12)**; a client that omits `client_capabilities` sees exactly the 20 legacy tools (`allTools` requires the capability string to be present, not merely PRO). See `coach_swap_workout_days` and `coach_completion_tile_request` below.
+`lib/features/ai_coach/` owns the AI Coach tab: a single server-side agent (`ai-proxy` → Gemini 3.1 Flash Lite) with **tool access** to log raw workouts / meals, do confirmed plan edits, swap exercises, and read the user's activity snapshot. The surface is **derive-only** (ADR-0012): the AI logs raw input only — PRs, completion and calorie targets are *computed* by the app. **21 tools (FREE 10 / PRO 11)** (`pausePlan` left with the pause feature, 2026-11-30, ADR-0023); a client that omits `client_capabilities` sees exactly the 19 legacy tools (`allTools` requires the capability string to be present, not merely PRO). See `coach_swap_workout_days` and `coach_completion_tile_request` below.
 
 Pieces:
 
@@ -59,9 +59,11 @@ When the agent emits a `tool_call`, the dispatcher MUST:
    `createCustomExercise`, `createCustomTemplate`, `scheduleTemplate`,
    `swapExercise`, `shortenWorkout`, `generateHotelWorkout`, `swapWorkoutDays`
    (day-swapper + sync-load batch — PRO + capability-gated, see
-   `coach_swap_workout_days` above), plus the 5 plan-edit
-   tools `switchGoal` / `regeneratePlanBlock` / `rescheduleWeek` / `pausePlan` /
-   `modifyWorkoutForInjury`, plus the read tools). A confirmed `modifyWorkoutForInjury` also adds the body part's
+   `coach_swap_workout_days` above), plus the 4 plan-edit
+   tools `switchGoal` / `regeneratePlanBlock` / `rescheduleWeek` /
+   `modifyWorkoutForInjury`, plus the read tools). A type the dispatcher does not know (a removed tool's card from an
+   older server, a replayed intent) is refused with "That action is not available any more." and logged as
+   `tool_dispatch_unknown_type` (the pause tool was removed 2026-11-30, ADR-0023). A confirmed `modifyWorkoutForInjury` also adds the body part's
    canonical token to `profile['injuries']` (Unit 3C, d77 / d78, f3c9a6: `InjuryVocab.coachPartToken`, nearest joint for
    quad / calf / chest / upper_back; `ProfileWriteService.patchProfileWith` with the owner captured at handler start, then
    the `injuries` lock with a 4 s timeout; also when every swap failed), so the cardio finisher rule and later plans see
@@ -99,7 +101,7 @@ When the agent emits a `tool_call`, the dispatcher MUST:
 - `test/contracts/coach_extraction_locked_fields_writer_to_reader_test.dart` (source-structure wiring pins) + `supabase/functions/daily-snapshot/index_test.ts` (behavioral) + `test/profile/edit_profile_coach_extraction_lock_test.dart` + `test/shared/user_repository_coach_extraction_lock_test.dart` + `test/ai_coach/coach_memory_model_test.dart`.
 - Writer/reader contracts: `test/contracts/coach_interactions_writer_to_reader_test.dart`, `coach_replies_test.dart`, `coach_notes_upward_sync_test.dart`, `coaching_notes_writer_to_reader_test.dart`, `ai_snapshot_builder_only_test.dart`, `ai_snapshot_building_writer_to_reader_test.dart`, `ai_proxy_placeholder_resolution_test.dart`, `ai_proxy_day_injection_test.dart`, `conversational_log_handler_uses_write_service_test.dart`, `zero_set_completion_behavioral_test.dart` (OI-361: `submitWorkoutDraft` and `WorkoutLogConfirmCard` share `draftHasLoggableSet`; a no-set chat draft never runs `markCompleted`), `chat_media_signed_url_test.dart`, `ai_media_proxy_*_test.dart` (SSRF allowlist, status classification, telemetry, user scope).
 - `test/contracts/coach_chat_history_replay_writer_to_reader_test.dart` (behavioral) + Deno `supabase/functions/_shared/tool-loop.test.ts` + `tool-loop_hard_failure_flag_test.ts` + `test/ai_coach/ai_service_had_hard_failure_parse_test.dart` + `test/contracts/hard_failure_apology_texts_parity_test.dart` (TS/Dart apology + sentinel parity, `isRestoredHardFailureRow`, `_restoreCoachInteractions` wiring pin).
-- `test/contracts/derive_only_tool_surface_test.dart` (registry = 22 tools, 4 removed absent, dispatcher has no removed cases, completion-derivation wired; the tile tool's dispatch and `offerTileIfPartial` hold no completion writer; exactly two callers of `_maybeCompleteScheduledDay`).
+- `test/contracts/derive_only_tool_surface_test.dart` (registry = 21 tools, 5 removed absent, dispatcher has no removed cases, completion-derivation wired; the tile tool's dispatch and `offerTileIfPartial` hold no completion writer; exactly two callers of `_maybeCompleteScheduledDay`).
 - `test/contracts/coach_completion_tile_tool_behavioral_test.dart` (S3 tile: part-logged day shows the tile and completes nothing, every non-partial shape writes nothing, `pendingWrites`, reshow + UTC `created_at`, owner change, replay, the auto-run chain; run under two host zones).
 - `test/contracts/coach_derived_pr_and_completion_test.dart` (behavioral — PR derives from `logSet` via `loadAllExercisePRs`; coach `logSet` on a scheduled day → `completed`).
 - `test/contracts/coach_completion_prompt_test.dart` (behavioral — partial stays planned + prompt row; all-logged auto; tap complete; swap counts; one prompt per date).

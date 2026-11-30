@@ -23,7 +23,6 @@ import {
 } from "./nutrition/index.ts";
 import {
   createCustomTemplateTool,
-  pausePlanTool,
   regeneratePlanBlockTool,
   scheduleTemplateTool,
   switchGoalTool,
@@ -62,7 +61,6 @@ const ALL_TOOLS: ToolDefinition<any, any>[] = [
   // ── Phase D.3: plan family ────────────────────────────────────────
   // First plan-family tool. Append future plan tools below this marker.
   regeneratePlanBlockTool, // plan / write / destructive / PRO  (D.3)
-  pausePlanTool, // plan / write / destructive / PRO  (D.4)
   switchGoalTool, // plan / write / destructive / PRO  (D.5)
   createCustomTemplateTool, // plan / write / destructive / PRO  (D.6)
   scheduleTemplateTool, // plan / write / destructive / PRO  (D.7)

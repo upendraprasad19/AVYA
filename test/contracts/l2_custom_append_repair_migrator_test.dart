@@ -239,14 +239,17 @@ void main() {
     expect(wb.get(_flagKey), isTrue);
   });
 
-  test('a paused future day is stripped (pending, not terminal)', () async {
-    await wb.put('schedule_2026-10-22',
-        {..._founderRow('2026-10-22'), 'status': 'paused'});
+  // ADR-0023 (2026-11-30): the pause feature is gone, so `planned` is the
+  // only status the repair strips. A leftover row carrying the old status
+  // word is not a status this build writes; the repair leaves it alone.
+  test('a row with the removed pause status is left as it is', () async {
+    final before = {..._founderRow('2026-10-22'), 'status': 'paused'};
+    await wb.put('schedule_2026-10-22', before);
 
     await L2CustomAppendRepairMigrator.runIfNeeded();
 
     final row = wb.get('schedule_2026-10-22') as Map;
-    expect(_names(row), _founderLibrary);
+    expect(_names(row), _names(before));
     expect(row['status'], 'paused');
   });
 

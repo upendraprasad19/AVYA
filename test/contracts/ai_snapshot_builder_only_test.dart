@@ -234,7 +234,7 @@ void main() {
           reason: 'must read the real current_streak_days (4), not weeks*7 (21)');
     });
 
-    test('planned_this_week counts type==workout days, excluding rest + travel',
+    test('planned_this_week counts every type==workout day, excluding rest',
         () async {
       await HiveService.instance.userBox.put('profile', {'id': 'u4'});
       // OI-494 (diagnose 4f9b2e): this oracle used to build the week from
@@ -250,7 +250,7 @@ void main() {
       String dk(int offset) => week[offset];
       // REAL schedule-row shape (workout_schedule_read_service.dart:160): a
       // workout day is type:'workout' (split lives in workout_name) with a date
-      // field; rest days are type:'rest'. 3 workout + 1 rest + 1 travel → 3.
+      // field; rest days are type:'rest'. 4 workout + 1 rest → 4.
       await HiveService.instance.workoutBox.put('schedule_${dk(0)}',
           {'type': 'workout', 'workout_name': 'PUSH', 'date': dk(0), 'status': 'pending'});
       await HiveService.instance.workoutBox.put('schedule_${dk(1)}',
@@ -259,15 +259,15 @@ void main() {
           .put('schedule_${dk(2)}', {'type': 'rest', 'date': dk(2)});
       await HiveService.instance.workoutBox.put('schedule_${dk(3)}',
           {'type': 'workout', 'workout_name': 'LEGS', 'date': dk(3), 'status': 'pending'});
-      // Travel day keeps type:'workout' but status:'travel' — the user is away,
-      // so it is NOT a planned gym workout (B-pass): must be excluded.
+      // ADR-0023 (2026-11-30): Travel Mode is removed. A leftover row with
+      // the old status word is an ordinary planned workout day and counts.
       await HiveService.instance.workoutBox.put('schedule_${dk(4)}',
           {'type': 'workout', 'workout_name': 'PUSH', 'date': dk(4), 'status': 'travel'});
 
       final ctx = AiSnapshotBuilder.instance.buildAiContext();
       final tw = ctx['this_week_workouts'] as Map<String, dynamic>;
-      expect(tw['planned_this_week'], 3,
-          reason: '3 type==workout days; rest AND travel excluded.');
+      expect(tw['planned_this_week'], 4,
+          reason: '4 type==workout days; only the rest day is excluded.');
     });
 
     test('current_streak_days FALLS BACK to weeks*7 only when the real field is '
