@@ -32,6 +32,10 @@ class _Rig {
   String? live = _a;
   bool liveThrows = false;
   bool breakBox = false;
+
+  /// Short, so a post that never answers ends quickly. A test that wipes the
+  /// real box inside a seam raises it: Hive's clear() writes the file first.
+  Duration sendLimit = const Duration(milliseconds: 80);
   final List<Map<String, dynamic>> sent = [];
   int prepared = 0;
   Future<void> Function()? onPrepare;
@@ -57,7 +61,7 @@ class _Rig {
     },
     currentClientVersion: () => version(),
     platform: () => 'web',
-    sendLimit: const Duration(milliseconds: 80),
+    sendLimit: sendLimit,
     clock: () => clock(),
   );
 
@@ -336,6 +340,7 @@ void main() {
 
     test('data wiped during the token refresh: nothing is sent or restored',
         () async {
+      rig.sendLimit = const Duration(seconds: 10);
       await rig.add('wiped');
       rig.onPrepare = () => rig.box.clear();
 
@@ -347,6 +352,7 @@ void main() {
 
     test('data wiped during a post stays wiped, with no further post',
         () async {
+      rig.sendLimit = const Duration(seconds: 10);
       await rig.add('first');
       await rig.add('second');
       rig.onSend = (_) async {
@@ -586,7 +592,7 @@ void main() {
   });
 
   group('field bounds', () {
-    test('the retry count: 0 and 1000 are kept, 1001 and below 0 are not',
+    test('the retry count: 1000 is kept, 1001 and below 0 are sent as 0',
         () async {
       await rig.box.put(_key, [
         {..._old('r_neg'), 'retry_count': -1},
