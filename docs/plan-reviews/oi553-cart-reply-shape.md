@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/oi553-cart-reply-shape-bpass.md
 ---
 
@@ -37,4 +37,7 @@ bpass_review: docs/reviews/oi553-cart-reply-shape-bpass.md
 - **Build-time evidence:** `_shared/cart_reply_test.ts` 14 green; the widget test 4 green; the forcing test 20 green;
   the whole Deno tree 2068 green apart from 2 `AddrInUse` (port 8000 held on this VPS, folders not touched); analyze 0
   warnings; 16 mutants, all red (diagnose `e5e737`).
-- **B-pass:** pending (seats on the CI-green head, then a delta seat after any fold).
+- **B-pass:** accepted. Two seats on the CI-green head `387447ff` (no P0/P1; four P2 surviving mutants, four P3s),
+  folded in `2e31d7a7`; a delta seat on the fold (no P0/P1; two P2 test gaps, three P3s), folded and mutated red in the
+  delta-fold commit. Review `docs/reviews/oi553-cart-reply-shape-bpass.md`, closure
+  `docs/audit/oi553-cart-reply-shape-bpass.closure.yaml`.

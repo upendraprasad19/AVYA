@@ -183,3 +183,13 @@ Fold mutants (one exact replacement each, `cart_reply_test.ts`, baseline 15 gree
 
 The widget test (4) and the forcing test (20) are green after the folds; the fixture re-captured byte-identical.
 
+## Delta seat
+
+A fresh seat on `2e31d7a7`: no P0/P1. Two P2 test gaps, folded: the ai-proxy branch pin now counts every mention of
+`parsed` between the parse and the success stamp (exactly its declaration, `cartBodyFor(cartShapeOn, parsed)` and
+`cartItemCount(parsed)`; before, only the spellings `parsed.items` / `parsed?.items` were banned), and a text score that
+overflows to Infinity ("9" x 400) gives no score. Added cases: "65 %", "-5%", "+65" and "1e2" refused, and a bare
+string item beside objects in the invariant table. Delta mutants (`cart_reply_test.ts`, baseline 15 green): `parsed["items"]`
+read after the count 1 red; the finite guard dropped 1 red; no space before the suffix 1 red; `parsed?.["items"]` in the
+log line 1 red. 4 of 4.
+

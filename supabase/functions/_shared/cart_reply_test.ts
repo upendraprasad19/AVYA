@@ -125,7 +125,12 @@ Deno.test("health_score: number or numeric text, rounded and clamped; none -> no
   assertEquals(norm({ health_score: "65%" }).health_score, 65);
   assertEquals(norm({ health_score: " 72 / 100 " }).health_score, 72);
   assertEquals(norm({ summary: { health_score: "48.6%" } }).health_score, 49);
-  for (const bad of ["65/10", "65 points", "%", "/100", "6 5", "65%%"]) {
+  assertEquals(norm({ health_score: "65 %" }).health_score, 65);
+  assertEquals(norm({ health_score: "-5%" }).health_score, 0);
+  // Delta seat F2: text that overflows to Infinity is not a score (the ring hides).
+  assert(!("health_score" in norm({ health_score: "9".repeat(400) })));
+  assert(!("health_score" in norm({ summary: { health_score: "9".repeat(400) + "%" } })));
+  for (const bad of ["65/10", "65 points", "%", "/100", "6 5", "65%%", "+65", "1e2"]) {
     assert(!("health_score" in norm({ health_score: bad })), bad);
   }
 });
@@ -175,6 +180,8 @@ Deno.test("output invariant over adversarial replies (what the screen casts)", (
     { items: [{ name: "a", verdict: ["good"] }], health_score: "1e3", summary: { health_score: Infinity } },
     { items: Array.from({ length: 100 }, () => ({ name: 1 })), swap_suggestions: Array(20).fill({ from: "a", to: "b" }) },
     { summary: { health_score: "77.5" } },
+    // Delta seat (noted): bare string items beside objects.
+    { items: ["Maggi", "  ", { name: "Dal" }, '{"name":"x"}'], health_score: "9".repeat(400) },
   ];
   for (const c of cases) {
     const out = norm(c);
@@ -238,6 +245,16 @@ Deno.test("ai-proxy's cart branch reads the switch once and passes it to the pro
   // B-pass seat A, F1: the log count goes through the never-throwing helper.
   assertStringIncludes(branch, "const cartItems = cartItemCount(parsed);");
   assert(!branch.includes("parsed.items") && !branch.includes("parsed?.items"));
+  // Delta seat F1: between the parse and the success stamp, `parsed` is named
+  // ONLY by its declaration and the two never-throwing helpers (any other
+  // dereference, `parsed["items"]` included, could throw on a null reply).
+  const from = branch.indexOf("const parsed = JSON.parse(");
+  const to = branch.indexOf('"success", tokensUsed');
+  assert(from >= 0 && to > from);
+  const uses = branch.slice(from, to).match(/\bparsed\b[^\n]{0,1}/g) ?? [];
+  assertEquals(uses.length, 3, uses.join(" | "));
+  assertEquals(branch.slice(from, to).split("cartBodyFor(cartShapeOn, parsed)").length - 1, 1);
+  assertEquals(branch.slice(from, to).split("cartItemCount(parsed)").length - 1, 1);
   // The body is built before the success stamp.
   assert(branch.indexOf("cartBodyFor(") < branch.indexOf('"success", tokensUsed'));
 });
