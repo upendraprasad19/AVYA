@@ -104,6 +104,19 @@ const Map<String, String> kToolDoneListKey = <String, String>{
   'modify_workout_for_injury': 'swaps',
 };
 
+/// The success-data key the dispatcher sets (`ToolDispatcher._settle`, OI-538
+/// Landing 3c) when a list action changed NOTHING: no day written, no other
+/// state changed, nothing left out. Absent on every other result, so those
+/// keep today's exact data.
+const String kNothingChangedKey = 'nothing_changed';
+
+/// The card's executed line, and what the coach is told, for such a result.
+const String kNothingChangedText = 'No changes were made';
+
+/// True when [data] carries the dispatcher's [kNothingChangedKey] flag.
+bool isNothingChanged(Object? data) =>
+    data is Map && data[kNothingChangedKey] == true;
+
 /// Reads [data] (a `ToolExecutionResult.data`) of a successful [type] action.
 /// A tool with no done list, or data that is not a map, has no gaps.
 ToolOutcome toolOutcomeOf(String type, Object? data) {

@@ -63,7 +63,7 @@ And one hides a change: `ToolDispatcher.execute` returns at `tool_dispatcher.dar
 
 | # | Reader | file:line | What it shows |
 |---|---|---|---|
-| R1 | `executedMessageFor` / `_executedMessage` | `lib/features/ai_coach/widgets/tool_confirm_card.dart:484-533` | fixed text per tool; reads the result only for injury and shorten. For the six tools its only caller is the sheet (R3) |
+| R1 | `executedMessageFor` / `_executedMessage` | `lib/features/ai_coach/widgets/tool_confirm_card.dart:484-533` (moved to `lib/features/ai_coach/services/executed_message.dart` by Landing 3c; the card re-exports it) | fixed text per tool; reads the result only for injury and shorten. For the six tools its only caller is the sheet (R3) |
 | R2 | destructive tile pill | `lib/features/ai_coach/screens/ai_coach/destructive_intent.dart:13-20`, `114-143` | `Applied: <previewSummary>`, one line, ellipsis; reads no result |
 | R3 | `ToolConfirmSheet._confirm` | `lib/features/ai_coach/widgets/tool_confirm_sheet.dart:47-68` | a snackbar on failure, and on success only for the two injury cases |
 | R4 | `PendingToolIntentsNotifier.confirm` | `lib/features/ai_coach/providers/pending_tool_intents_provider.dart:66-93` | stores `executed` or `failed`; `ToolIntent` (`models/tool_intent.dart:51-89`) has no field for an outcome |
