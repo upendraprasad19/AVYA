@@ -33,7 +33,8 @@ writers:
   - { file: supabase/functions/_shared/tools/plan/createCustomTemplate.ts, method: "createCustomTemplateTool.description (one confirming question; tool-text pair createCustomTemplate.askOnce)", line: 88 }
 readers:
   - { file: supabase/functions/_shared/ai_proxy_prompt_parts.ts, method: "chatPromptHead(off)", line: 21 }
-  - { file: supabase/functions/ai-proxy/index.ts, method: "promptParts[0] = chatPromptHead(chatSuffixOff || !isChatChannel); icbfLogInstructions(..., workoutAsk: !chatSuffixOff)", line: 1111 }
+  - { file: supabase/functions/_shared/ai_proxy_prompt_parts.ts, method: "chatLeadParts({chatSuffixOff, isChatChannel, writeClaimRule, mealItems}): [chatPromptHead(chatSuffixOff || !isChatChannel), icbfLogInstructions(writeClaimRule, {mealItems, workoutAsk: !chatSuffixOff})] (B-pass A1)", line: 36 }
+  - { file: supabase/functions/ai-proxy/index.ts, method: "const promptParts = chatLeadParts({...}); only .push( after it and one .join( (pinned)", line: 1117 }
   - { file: supabase/functions/ai-media-proxy/index.ts, method: "the authored prompt's first text mediaReplyLead(!mediaSuffixOff); mediaIcbfLogInstructions(..., workoutAsk: !mediaSuffixOff)", line: 751 }
 hive_key_prefix: "none: server texts only"
 hive_key_formula: "none"
@@ -83,7 +84,8 @@ proposed_fix: >
   lead for photo and video replies in ai-media-proxy; createCustomTemplate
   asks one confirming question instead of the (a)..(d) list.
 regression_test_planned: >
-  supabase/functions/_shared/chat_suffix_test.ts (new, 14: the four cells
+  supabase/functions/_shared/chat_suffix_test.ts (new, 14 at build, 15 after the
+  B-pass folds: the four cells
   against the golden and an exact ON literal, the ON suffix sentences, the
   assembled chat prompt for a FREE, an OLD_APP and a PRO caller with the tile
   capability (every quoted line of the blocks below still present, no
@@ -196,3 +198,55 @@ Each mutant one exact-substring replacement (anchor count 1), the five Deno file
 | 22 | one OFF suffix line edited | 1 |
 
 22 of 22 red.
+
+## B-pass folds
+
+Two context-blind Sonnet seats on `31a0f53f` (review `docs/reviews/coach-parity-l3d-v-bpass.md`, closure
+`docs/audit/coach-parity-l3d-v-bpass.closure.yaml`): no P0/P1; seven P2 and two P3, all folded.
+
+- A1: the first two prompt parts come from `chatLeadParts` (`_shared/ai_proxy_prompt_parts.ts`), which ai-proxy and the
+  tests both call; every mention of `promptParts` in ai-proxy's code is pinned to the declaration, a `.push(` or the one
+  `.join(` (an allow-list, so an index write, a `splice` or a reassignment reddens).
+- A2: ai-media-proxy reads the switch before the prompt, and only `+` sits between the lead and the image bullets.
+- A3: `chatPromptHead`'s doc names both reads of the text switch (ai-proxy's `parityTextOn` and the one inside
+  `captainManual()` / `captainPrompt()`; same env per request).
+- B1: the `createCustomTemplate` question names the equipment and days per week the snapshot shows and asks the session
+  length and focus if the user has not said them (the snapshot carries no session length: `ai_snapshot_builder.dart`
+  137-142 equipment, 264 `plan_target`, 1449 `days_per_week`; `session_duration_minutes` is profile-only). B6: all four
+  given = no question.
+- B2: the REPLY LENGTH rules say a block below that gives an exact reply line or an order (what goes first, what to
+  say) wins, so the write-claim block's "queued line(s) FIRST" beats "Numbers first"; one short opener naming the move
+  is allowed (the manual's "Name the move you are making").
+- B3: the assembled-prompt test names the lines that must win (six queued lines, "Put the queued line(s) FIRST", both
+  day-swap lines, the five tile lines) and asserts each BELOW the suffix; it assembles the recent-actions addendum too.
+  The earlier check grepped its lines from the prompt it then searched.
+- B4: `WORKOUT_ASK_NEW` and `MEDIA_REPLY_LEAD_NEW` pinned as literals.
+- B5: the /SWAP clause applies to a swap whose exercise is not named; a substitute request for a named exercise gets a
+  proposal; without the tool (a FREE caller has no swapExercise) the suffix points to /LOG or /SWAP.
+- The ON golden `parity_texts_on_3d_iii.json` re-captured after the reviewed template wording: one line changed.
+
+Fold mutants (one exact replacement each, the five Deno files, baseline 70 green, restored by copy):
+
+| # | Mutant | Red |
+|---|---|---|
+| 1 | ai-proxy strips the suffix from `promptParts[0]` before the prompt | 1 |
+| 2 | ai-proxy injects the suffix header into the OFF ICBF part | 1 |
+| 3 | ai-proxy rebuilds `promptParts` with `splice` | 1 (survived the first index-only pin; the allow-list pin kills it) |
+| 4 | ai-media-proxy without its switch read before the prompt | 1 |
+| 5 | the "detailed analysis" demand re-added after the media lead | 1 |
+| 6 | the workout ask reworded into a checklist | 1 |
+| 7 | the media lead asks for a full breakdown | 1 |
+| 8 | "queued line(s) FIRST" -> "LAST" (both copies) | 3 |
+| 9 | the deference line moved back into ASKING FOR DATA | 2 |
+| 10 | the substitute clause dropped | 2 |
+| 11 | the no-tool pointer dropped | 2 |
+| 12 | the opener allowance dropped | 2 |
+| 13 | the template guesses "about an hour" again | 5 |
+| 14 | the template asks even when all four are given | 5 |
+| 15 | `chatLeadParts`' ask follows the channel too | 1 |
+| 16 | `chatLeadParts`' head ignores the channel | 2 |
+| 17 | `chatLeadParts` ignores the write-claim rule | 1 |
+
+17 of 17 red. The Dart pins (`coach_write_claim_wiring_test.dart`, `server_text_snapshot_paths_test.dart`,
+`ai_proxy_day_injection_test.dart`) are green after the folds.
+

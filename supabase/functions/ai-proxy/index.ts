@@ -61,7 +61,7 @@ import {
   sanitizeJsonForPrompt,
 } from "../_shared/sanitize_for_prompt.ts";
 import type { ToolContext } from "../_shared/tools/index.ts";
-import { antiFabricationRule, chatPromptHead } from "../_shared/ai_proxy_prompt_parts.ts";
+import { antiFabricationRule, chatLeadParts } from "../_shared/ai_proxy_prompt_parts.ts";
 import { isChatSuffixDisabled, isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import { parseClientCapabilities } from "../_shared/client_capabilities.ts";
 import { daySwapRoutingBlock } from "../_shared/day_swap_routing.ts";
@@ -72,7 +72,6 @@ import {
   memoryIntentSummary,
 } from "../_shared/completion_tile_routing.ts";
 import {
-  icbfLogInstructions,
   isCoachMealItemsRuleDisabled,
   isWriteClaimRuleDisabled,
   recentActionsAddendumFor,
@@ -1111,13 +1110,16 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     //                             over 10000 chars)
     //   retrievalBlock            ≤ ~1.2 KB (5 × 200 chars + header)
     // Total ceiling ≈ 35 KB, far under Gemini 3.1 Flash Lite's context limit.
-    // Unit 2b: captainManual() (inside chatPromptHead) serves the pre-2b food
-    // rules when DISABLE_FOOD_TYPE_MANUAL_RULES is exactly "true". OI-538
-    // Landing 3d-v: chatPromptHead appends the chat suffix on a chat turn.
-    const promptParts: string[] = [
-      chatPromptHead(chatSuffixOff || !isChatChannel),
-      icbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !chatSuffixOff }),
-    ];
+    // Unit 2b: captainManual() (inside chatLeadParts' head) serves the pre-2b
+    // food rules when DISABLE_FOOD_TYPE_MANUAL_RULES is exactly "true". OI-538
+    // Landing 3d-v: the head appends the chat suffix on a chat turn and the
+    // ICBF workout ask follows the same switch (_shared/ai_proxy_prompt_parts.ts).
+    const promptParts: string[] = chatLeadParts({
+      chatSuffixOff,
+      isChatChannel,
+      writeClaimRule: ruleOn,
+      mealItems: mealOn,
+    });
     if (isChatChannel) {
       // Unit 3 (day-swapper-sync-load) — deterministic per-request routing
       // block, chosen server-side from isProUser + the parsed client

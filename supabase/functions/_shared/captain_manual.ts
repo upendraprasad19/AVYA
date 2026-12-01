@@ -616,21 +616,25 @@ export type CoachChannel = "chat" | "morning" | "weekly" | "proactive";
  * where it fought another block: no photo line (photo turns go through
  * ai-media-proxy, which never reads the manual; its own lead carries the
  * 60-word rule), "in one line unless a block below asks for more" (the
- * write-claim result report), no banned checklist example (the ICBF workout
- * ask says the same now), and the /LOG and /SWAP line narrowed to a whole
- * workout or ONE exercise swap whose details are missing, with every exact
- * reply line or order of a block below winning. OFF (the text switch):
+ * write-claim result report), one short opener allowed (the manual's "Name
+ * the move you are making"), every exact reply line or order of a block below
+ * winning (the write-claim block's queued lines FIRST, the day-swap and tile
+ * lines), no banned checklist example (the ICBF workout ask says the same
+ * now), and the /LOG and /SWAP line narrowed to a whole workout without its
+ * sets or ONE exercise swap without its exercise (a substitute request gets a
+ * proposal; without the tool, the pointer). OFF (the text switch):
  * CHAT_SUFFIX_LINES_OLD in parity_text_legacy.ts.
  */
 export const CHAT_SUFFIX_LINES_NEW: ReadonlyArray<string> = [
   "\n\nREPLY LENGTH (chat) — HARD RULES:\n",
   "- Default reply: 100 words or fewer. Bullets over paragraphs. Numbers first, prose second.\n",
-  "- Never narrate what you are about to do. Do it, then report the result in one line unless a block below asks for more.\n",
+  "- Never narrate the steps you are about to take (one short opener naming the move is fine). Do it, then report the result in one line unless a block below asks for more.\n",
+  "- A block below that gives an exact reply line or an order (what goes first, what to say) wins over these rules: use it as written.\n",
   "ASKING FOR DATA — HARD RULES:\n",
   "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Use exercise names exactly as the snapshot shows them (current_plan_summary.weekly_sessions[].exercises[].name, custom_exercises[].name); the app matches a name to its library.\n",
   "- Ambiguous exercise name: offer 2-3 NAMED options in one short line.\n",
   "- Required input genuinely missing: ask ONE short question, never a checklist of demands.\n",
-  "- When the user wants to log a whole workout or swap ONE exercise but has not given the details (the sets, or which exercise for which), ask for them in one line or point them to /LOG or /SWAP; when the details are given, use the tool. When a block below gives an exact reply line or an order, use it as written.\n",
+  "- When the user wants to log a whole workout but has not given the sets, or swap ONE exercise but has not named which one, ask for it in one line or point them to /LOG or /SWAP. When they ask for a substitute for a named exercise, propose one. When the details are given, use the tool if you have it; if you do not, point them to /LOG or /SWAP.\n",
   "PLAIN WORDS — HARD RULES:\n",
   "- NEVER name an internal tool, function or data field to the user (no getExerciseHistory, getPRTimeline, snapshot.*, logSet and the like). Say what you did or looked at in plain words (\"I checked your last six weeks\").\n",
   "- NEVER say the user's plan is \"already built into the system\" or that something is \"in the system\". If today's session or plan is not in your snapshot, say you can't see one yet and point them to the Train tab.",
