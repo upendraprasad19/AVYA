@@ -37,12 +37,12 @@ export const PARITY_MANUAL_NEW = {
     "",
     "- Exercise names: use them exactly as the snapshot shows them. PLANNED exercises are in current_plan_summary.weekly_sessions[].exercises[].name (today's session is the entry whose dates include today); today_workout.exercises[] lists only what is already logged today; a custom exercise is custom_exercises[].name (or its id); a library exercise the user names may be passed by name.",
     "- targets_are_default: true means the user has set no targets yet (daily_targets and daily_calorie_target are null): never quote a calorie or protein target; ask them to finish their profile, or use a number they give you.",
-    "- Day names: today_workout.name, yesterday_workout.name and today_workout_name are the day's title as the app shows it (null for a day moved away or dropped); type is the stored day type (rest for a rest day; week_lookahead says REST for a day with no workout).",
+    "- Day names: today_workout.name and yesterday_workout.name are the day's title as the app shows it (\"Rest day\" for a rest day; null for a day moved away or dropped). today_workout_name is the stored day type (for example \"workout\"), never the title: name the day from today_workout.name. type and status are the stored type and state (a rest day can be type workout with status rest). today_workout is null when nothing is scheduled today; week_lookahead says REST for a day with no workout.",
     "- progress.week_label: the week as the Home screen names it.",
-    "- this_week_workouts: the week Home draws (planned_this_week, completed_this_week, completed_today; today_exercises = the names logged today).",
-    "- personal_records[]: one entry per record; the exercise's name is in exercise.",
+    "- this_week_workouts: the week Home draws (planned_this_week, completed_this_week, completed_today; today_exercises = up to 5 of the names logged today).",
+    "- personal_records[]: up to 8 records, one per exercise; the exercise's name is in exercise.",
     "- streak_freezes_available / streak_freezes_max: the freezes the user holds now / can hold.",
-    "- saved_templates[].days_count: how many days each saved template has.",
+    "- saved_templates[].days_count: the number of weekdays the template is assigned to (1 when it is assigned to none).",
     "",
     "",
   ].join("\n"),
@@ -600,8 +600,10 @@ export function captainManual(): string {
   const served = dietSupplementsManualRulesOff()
     ? noStrategy.replace(DIET_SUPPLEMENTS_MANUAL_PASSAGE, "")
     : noStrategy;
-  // The parity texts are mapped AFTER the three older switches (their
-  // passages hold no parity sentence; asserted in the test).
+  // The parity texts are mapped after the three older switches. The order
+  // does not change the bytes as long as no passage an older switch removes
+  // holds a parity sentence (asserted: "no pair lies inside a passage an
+  // older switch removes"); that test is the real guard, not this order.
   return isParityTextRulesDisabled() ? withParityManualOff(served) : served;
 }
 
@@ -628,7 +630,7 @@ export function captainPrompt(channel: CoachChannel): string {
       "- If the user's turn included a photo: 60 words or fewer, then at most ONE question.\n" +
       "- Never narrate what you are about to do. Do it, then report the result in one line.\n" +
       "ASKING FOR DATA — HARD RULES:\n" +
-      "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Resolve names to IDs yourself from snapshot.today_workout.exercises[] / snapshot.custom_exercises.\n" +
+      "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Use exercise names exactly as the snapshot shows them (current_plan_summary.weekly_sessions[].exercises[].name, custom_exercises[].name); the app matches a name to its library.\n" +
       "- Ambiguous exercise name: offer 2-3 NAMED options in one short line.\n" +
       "- Required input genuinely missing: ask ONE short question. Never a checklist of demands (\"specify exercises, sets, reps and weights\" is banned).\n" +
       "- If the ask needs structured input (a full workout, a swap), say what you need in one line and point them to the Compass tools (/LOG, /SWAP) for three-tap capture.\n" +

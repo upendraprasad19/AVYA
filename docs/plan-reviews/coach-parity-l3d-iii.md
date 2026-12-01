@@ -14,7 +14,8 @@ bpass_review: docs/reviews/coach-parity-l3d-iii-bpass.md
 - **Scope of this merge:** the server texts that named snapshot keys the app never sends (D1), facts the app does not
   state (D2: a fixed price in every build, "Voice notes to coach" as a PRO unlock) and the 3a/3b keys the texts were
   silent on (D3) are rewritten at their source: the captain manual (`PARITY_MANUAL_NEW`), the ai-proxy
-  anti-fabrication rule (first moved unchanged into `_shared/ai_proxy_prompt_parts.ts`, commit 1) and 12 tool texts.
+  anti-fabrication rule (first moved unchanged into `_shared/ai_proxy_prompt_parts.ts`, commit 1) and 13 tool texts (12 at build, the
+  `getExerciseHistory` description added by the B-pass).
   Switch `DISABLE_COACH_PARITY_TEXT_RULES` (exactly `"true"`) maps each back to its pre-3d-iii bytes (goldens captured
   at the base `db5ca20c`). A forcing test (`test/contracts/server_text_snapshot_paths_test.dart`) resolves every snapshot
   path and snake_case word in the texts against a snapshot built through the app's writers. Diagnose `e2b7d4`.

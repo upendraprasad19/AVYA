@@ -40,11 +40,13 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
   { id: "createCustomTemplate.description", tool: "createCustomTemplate", path: "description", new:
     "Name each exercise exactly as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name` or its id) or as the user named a library exercise — never invent one." },
   { id: "createCustomExercise.description", tool: "createCustomExercise", path: "description", new:
-    "Use after the user mentions an exercise that is neither a built-in library exercise nor in custom_exercises" },
+    "Use when the user wants an exercise that is not in custom_exercises and that the app does not have (a swap or log by that name was refused as not in the exercise library, or the user says the app lacks it)" },
   { id: "suggestMeal.remainingKcal", tool: "suggestMeal", path: "remainingKcal", new:
-    "Calorie budget for this meal (50-3000 kcal): snapshot.daily_targets.calories minus snapshot.today_nutrition.calories_logged. When snapshot.targets_are_default is true there is no target: ask, or use the user's own number." },
+    "Calorie budget for this meal (50-3000 kcal): snapshot.daily_targets.calories minus snapshot.today_nutrition.calories_logged. When snapshot.targets_are_default is true there is no target: ask, or use the user's own number. If the result is under 50, the user has reached the target: say so instead of calling this tool." },
   { id: "getExerciseHistory.exerciseId", tool: "getExerciseHistory", path: "exerciseId", new:
     "Exercise name (e.g. 'Bench Press', 'Squat'). Use the EXACT name as the snapshot shows it: planned exercises in current_plan_summary.weekly_sessions[].exercises[].name, logged today in today_workout.exercises[].name, or personal_records[].exercise." },
+  { id: "getExerciseHistory.description", tool: "getExerciseHistory", path: "description", new:
+    "The user's snapshot lists up to 8 PRs, one value each" },
   { id: "getNutritionHistory.description", tool: "getNutritionHistory", path: "description", new:
     "today's data is in your snapshot under meals_today and today_nutrition (calories_logged, protein_g, carbs_g, fat_g)." },
   { id: "getNutritionHistory.selectionHints", tool: "getNutritionHistory", path: "description", new:

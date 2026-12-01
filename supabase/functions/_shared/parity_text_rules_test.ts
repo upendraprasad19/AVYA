@@ -21,6 +21,7 @@ const {
   DIET_SUPPLEMENTS_MANUAL_PASSAGE,
   FOOD_TYPE_MANUAL_RULES_LEGACY,
   FOOD_TYPE_MANUAL_RULES_NEW,
+  PARITY_MANUAL_NEW,
   PARITY_MANUAL_PAIRS,
   withParityManualOff,
 } = manualMod;
@@ -137,6 +138,23 @@ Deno.test("ON names the keys the app sends, never the old ones", () => {
 
 // ── the anti-fabrication rule ──────────────────────────────────────────────
 
+// B-pass seats A and C: the ON texts are pinned whole. A meaning change that
+// keeps every path valid ("lists today's whole plan", the price labels
+// swapped, "coach_notices" dropped) reddens here; the golden is re-captured
+// only after a reviewed wording change (testdata/capture_on_3d_iii_golden.ts).
+const goldenOn = JSON.parse(
+  await Deno.readTextFile(new URL("./testdata/parity_texts_on_3d_iii.json", import.meta.url)),
+);
+
+Deno.test("the ON texts equal the reviewed ON golden (manual pieces, anti-fabrication rule, tool texts)", () => {
+  assertEquals({ ...PARITY_MANUAL_NEW }, goldenOn.manual_new);
+  assertEquals(antiFabricationRule(true), goldenOn.anti_fabrication_on);
+  assertEquals(
+    Object.fromEntries(PARITY_TOOL_TEXTS.map((r) => [r.id, r.new])),
+    goldenOn.tool_texts,
+  );
+});
+
 Deno.test("antiFabricationRule(false) equals the pre-3d-iii literal byte for byte", () => {
   assertEquals(antiFabricationRule(false), golden.anti_fabrication.text);
 });
@@ -202,7 +220,7 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 }
 
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
-  assertEquals(PARITY_TOOL_TEXTS.length, 12);
+  assertEquals(PARITY_TOOL_TEXTS.length, 13);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);
@@ -235,21 +253,26 @@ Deno.test("the offered tool lists are unchanged", () => {
   }
 });
 
-function ctx(): ToolContext {
+function ctx(isPro = true): ToolContext {
   // deno-lint-ignore no-explicit-any
-  return { userId: "u", isPro: true, sb: null as any, requestId: "r" };
+  return { userId: "u", isPro, sb: null as any, requestId: "r" };
 }
 
-async function sentDeclarations(parityTextRules: boolean | undefined) {
+async function sentDeclarations(
+  parityTextRules: boolean | undefined,
+  other: { writeClaimRule?: boolean; mealItemsRule?: boolean; isPro?: boolean } = {},
+) {
   const { calls, restore } = installFakeFetch([okText("ok")]);
   try {
     await runToolLoop({
       systemPrompt: "you are The Captain",
       userMessage: "hi",
-      ctx: ctx(),
+      ctx: ctx(other.isPro ?? true),
       capabilities: ALL_CAPS,
       model: "gemini-3.1-flash-lite",
       ...(parityTextRules === undefined ? {} : { parityTextRules }),
+      ...(other.writeClaimRule === undefined ? {} : { writeClaimRule: other.writeClaimRule }),
+      ...(other.mealItemsRule === undefined ? {} : { mealItemsRule: other.mealItemsRule }),
     });
     // deno-lint-ignore no-explicit-any
     return (calls[0].body as any).tools[0].functionDeclarations as GeminiFunctionDeclaration[];
@@ -265,6 +288,23 @@ Deno.test("runToolLoop: parityTextRules false sends the golden declarations; tru
   assertEquals(on, declsFor(true, false));
   assertNotEquals(on, golden0);
   assertEquals(await sentDeclarations(undefined), on);
+});
+
+// B-pass seat A (A3): the switch reaches the loop's declarations alone, not
+// coupled to the write-claim / meal-items switches, and for a free user too.
+Deno.test("runToolLoop: parityTextRules false is the golden with write-claim OFF and meal items ON, and for a free user", async () => {
+  assertEquals(
+    await sentDeclarations(false, { writeClaimRule: false, mealItemsRule: true }),
+    golden.declarations["write_claim_false_meal_items_true"],
+  );
+  const free = await sentDeclarations(false, { isPro: false });
+  const offered = new Set<string>(golden.offered["pro_false_caps_all"]);
+  assertEquals(
+    free,
+    (golden.declarations["write_claim_true_meal_items_false"] as GeminiFunctionDeclaration[])
+      .filter((d) => offered.has(d.name)),
+  );
+  assertNotEquals(await sentDeclarations(true, { isPro: false }), free);
 });
 
 // ── the switch and its importers ───────────────────────────────────────────

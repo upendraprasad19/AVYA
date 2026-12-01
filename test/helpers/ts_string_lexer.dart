@@ -93,14 +93,26 @@ _Read _readString(String src, int start) {
 }
 
 /// Skips a `${...}` expression body starting just after `${`; returns the
-/// index just past its closing `}`. Nested strings, templates and braces are
-/// honoured.
+/// index just past its closing `}`. Nested strings, templates, braces and
+/// comments are honoured (a `//` comment inside `${...}` holding an
+/// apostrophe once opened a 4,000-character runaway literal in
+/// weekly-report/index.ts: Landing 3d-iii B-pass seat B).
 int _skipExpression(String src, int start) {
   var depth = 1;
   var i = start;
   final n = src.length;
   while (i < n && depth > 0) {
     final c = src[i];
+    if (src.startsWith('//', i)) {
+      final j = src.indexOf('\n', i);
+      i = j < 0 ? n : j;
+      continue;
+    }
+    if (src.startsWith('/*', i)) {
+      final j = src.indexOf('*/', i + 2);
+      i = j < 0 ? n : j + 2;
+      continue;
+    }
     if (c == '"' || c == "'" || c == '`') {
       i = _readString(src, i).end;
       continue;
@@ -137,8 +149,39 @@ int _skipRegex(String src, int start) {
   return i;
 }
 
-List<TsLiteral> tsStringLiterals(String src) {
+List<TsLiteral> tsStringLiterals(String src) => _lex(src).literals;
+
+/// [src] with every string literal's body replaced by `""` and every comment
+/// by one space: the code alone, so a word found here is a key, a field or an
+/// identifier, never prose (B-pass seat B: a `tool_field` entry used to pass
+/// on a word that appeared only in a comment).
+String tsCodeOnly(String src) {
+  final lexed = _lex(src);
+  final cuts = <(int, int, String)>[
+    for (final l in lexed.literals) (l.offset, l.end, '""'),
+    for (final c in lexed.comments) (c.$1, c.$2, ' '),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  final b = StringBuffer();
+  var last = 0;
+  for (final (from, to, put) in cuts) {
+    if (from < last) continue;
+    b.write(src.substring(last, from));
+    b.write(put);
+    last = to;
+  }
+  b.write(src.substring(last));
+  return b.toString();
+}
+
+class _Lexed {
+  _Lexed(this.literals, this.comments);
+  final List<TsLiteral> literals;
+  final List<(int, int)> comments;
+}
+
+_Lexed _lex(String src) {
   final out = <TsLiteral>[];
+  final comments = <(int, int)>[];
   final n = src.length;
   var i = 0;
   var prevSig = ''; // last significant (non-space) char outside literals
@@ -148,12 +191,16 @@ List<TsLiteral> tsStringLiterals(String src) {
     final c = src[i];
     if (src.startsWith('//', i)) {
       final j = src.indexOf('\n', i);
-      i = j < 0 ? n : j;
+      final e = j < 0 ? n : j;
+      comments.add((i, e));
+      i = e;
       continue;
     }
     if (src.startsWith('/*', i)) {
       final j = src.indexOf('*/', i + 2);
-      i = j < 0 ? n : j + 2;
+      final e = j < 0 ? n : j + 2;
+      comments.add((i, e));
+      i = e;
       continue;
     }
     if (c == '"' || c == "'" || c == '`') {
@@ -190,5 +237,5 @@ List<TsLiteral> tsStringLiterals(String src) {
     }
     i++;
   }
-  return out;
+  return _Lexed(out, comments);
 }

@@ -69,6 +69,8 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "Calorie budget for this meal (50-3000 kcal). Get this from the user's snapshot.today_nutrition.remaining_calories or similar.",
   "getExerciseHistory.exerciseId":
     "Exercise name (e.g. 'Bench Press', 'Squat'). Use the EXACT name from snapshot.today_workout.exercises[].name or snapshot.personal_records keys.",
+  "getExerciseHistory.description":
+    "The user's snapshot has top-5 PRs only",
   "getNutritionHistory.description":
     "today's data is in your snapshot under meals_today / calories_consumed_today / protein_today.",
   "getNutritionHistory.selectionHints":

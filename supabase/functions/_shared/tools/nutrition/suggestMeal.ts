@@ -5,7 +5,7 @@ import { type DietStrategyKey, normalizeDietStrategy } from "../../diet_strategi
 
 const schemaFor = (isVegDescription: string) => z.object({
   remainingKcal: z.number().int().min(50).max(3000).describe(
-    "Calorie budget for this meal (50-3000 kcal): snapshot.daily_targets.calories minus snapshot.today_nutrition.calories_logged. When snapshot.targets_are_default is true there is no target: ask, or use the user's own number.",
+    "Calorie budget for this meal (50-3000 kcal): snapshot.daily_targets.calories minus snapshot.today_nutrition.calories_logged. When snapshot.targets_are_default is true there is no target: ask, or use the user's own number. If the result is under 50, the user has reached the target: say so instead of calling this tool.",
   ),
   remainingProteinG: z.number().int().min(0).max(150).optional().describe(
     "Optional protein target for this meal in grams. The tool prioritizes options that hit this minimum.",

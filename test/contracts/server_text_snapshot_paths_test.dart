@@ -61,6 +61,9 @@ const _sharedFiles = [
   '$_fn/_shared/write_claim_prompt.ts',
   '$_fn/_shared/day_swap_routing.ts',
   '$_fn/_shared/ai_proxy_prompt_parts.ts',
+  // B-pass seat B (B5): the tool-text table and the weekly-report diet line.
+  '$_fn/_shared/parity_declarations.ts',
+  '$_fn/_shared/diet_strategies.ts',
 ];
 const _promptFunctions = [
   '$_fn/ai-proxy/index.ts',
@@ -117,16 +120,26 @@ final _barePathRe = RegExp(
 /// Keys a single fixture cannot reach: top-level key -> the file that builds
 /// it (its `'<key>'` literal, and each nested segment's, must be there) and
 /// why the fixture does not drive it.
-const Map<String, ({String file, String reason})> _declared = {
+/// A declared key must be BUILT in [keyFile] (the literal `'<key>'` in its
+/// code, comments and other strings stripped), and every nested segment a
+/// text names must be a key literal inside the body of [block] in
+/// [blockFile] (B-pass seat B: `'hold'` used to pass on a doc comment, and a
+/// nested key anywhere in the file).
+const Map<String,
+    ({String keyFile, String blockFile, String block, String reason})> _declared = {
   'hold': (
-    file: 'lib/core/services/workout_schedule_read_service.dart',
+    keyFile: 'lib/features/ai_coach/services/ai_snapshot_builder.dart',
+    blockFile: 'lib/core/services/workout_schedule_read_service.dart',
+    block: 'Map<String, dynamic>? holdSnapshotBlock() {',
     reason: 'built only inside a covered free-tier hold week (holdWeek() after '
         'Phase I ends); a hold fixture needs a June clock and a 28-day plan, '
         'which contradicts this fixture\'s week (the hold path is pinned by '
         'coach_snapshot_schedule_as_shown_behavioral_test.dart)',
   ),
   'plan_status': (
-    file: 'lib/features/ai_coach/services/ai_snapshot_builder.dart',
+    keyFile: 'lib/features/ai_coach/services/ai_snapshot_builder.dart',
+    blockFile: 'lib/features/ai_coach/services/ai_snapshot_builder.dart',
+    block: 'Map<String, dynamic>? _getPlanStatus() {',
     reason: 'emitted only with the lapse-gap policy on and a 14+ day idle gap; '
         'this fixture trains today',
   ),
@@ -322,13 +335,7 @@ String? _resolve(Map<String, dynamic> snap, String path) {
     final isList = segs[i].endsWith('[]');
     final name = isList ? segs[i].substring(0, segs[i].length - 2) : segs[i];
     if (i == 0 && _declared.containsKey(name)) {
-      final d = _declared[name]!;
-      final src = File(d.file).readAsStringSync();
-      for (final s in segs) {
-        final n = s.replaceAll('[]', '');
-        if (!src.contains("'$n'")) return "declared '$name' but '$n' is not in ${d.file}";
-      }
-      return null;
+      return _checkDeclared(name, segs.skip(1).map((x) => x.replaceAll('[]', '')));
     }
     if (node is! Map) return "'${segs.sublist(0, i).join('.')}' is not an object";
     if (!node.containsKey(name)) return "no key '$name' under '${segs.sublist(0, i).join('.')}'";
@@ -346,6 +353,26 @@ String? _resolve(Map<String, dynamic> snap, String path) {
   return null;
 }
 
+/// null = the declared key is built and every nested segment is a key of its
+/// builder block; else why not.
+String? _checkDeclared(String name, Iterable<String> nested) {
+  final d = _declared[name]!;
+  final keySrc = File(d.keyFile).readAsStringSync();
+  if (!tsStringLiterals(keySrc).any((l) => l.text == name)) {
+    return "declared '$name' is not a key literal in ${d.keyFile}";
+  }
+  final blockSrc = File(d.blockFile).readAsStringSync();
+  final at = blockSrc.indexOf(d.block);
+  if (at < 0) return "declared '$name': block '${d.block}' not in ${d.blockFile}";
+  final end = blockSrc.indexOf('\n  }\n', at);
+  final body = blockSrc.substring(at, end < 0 ? blockSrc.length : end);
+  final keys = tsStringLiterals(body).map((l) => l.text).toSet();
+  for (final n in nested) {
+    if (!keys.contains(n)) return "declared '$name' but '$n' is not a key in ${d.block}";
+  }
+  return null;
+}
+
 void _collectKeys(Object? v, Set<String> out) {
   if (v is Map) {
     for (final e in v.entries) {
@@ -359,20 +386,6 @@ void _collectKeys(Object? v, Set<String> out) {
   }
 }
 
-/// The source with every string literal's body removed (quotes kept), so a
-/// word that appears only inside a string is not found.
-String _stripLiterals(String src) {
-  final b = StringBuffer();
-  var last = 0;
-  for (final l in tsStringLiterals(src)) {
-    b.write(src.substring(last, l.offset));
-    b.write('""');
-    last = l.end;
-  }
-  b.write(src.substring(last));
-  return b.toString();
-}
-
 final _dbArgRe = RegExp(
     r'''\.(?:from|select|eq|neq|gt|gte|lt|lte|in|is|ilike|like|order|not|or|filter|contains|match|update|upsert|insert|rpc)\(\s*["'`]([^"'`]*)["'`]''');
 
@@ -384,7 +397,7 @@ String? _checkWordEntry(String word, Map entry, Set<String> dbWords) {
   switch (cat) {
     case 'tool_field':
       if (file == null) return 'tool_field needs a file';
-      final code = _stripLiterals(File(file).readAsStringSync());
+      final code = tsCodeOnly(File(file).readAsStringSync());
       return RegExp('\\b$word\\b').hasMatch(code)
           ? null
           : "tool_field '$word' is not a key or field in $file's code (strings stripped)";
@@ -450,13 +463,48 @@ void main() {
       final l = tsStringLiterals('const a = "\\u2014"; const b = "p\\\nq";');
       expect(l.map((e) => e.text), ['—', 'pq']);
     });
+    test('a regex after return is skipped; a comment inside \${} is not text', () {
+      expect(tsStringLiterals(r'function f(x) { return /"/.test(x); } const s = "after";')
+          .map((e) => e.text), ['after']);
+      // An apostrophe in a comment inside \${} must not open a string (the
+      // weekly-report template, B-pass seat B).
+      final l = tsStringLiterals("const t = `a \${x /* it's } */} b`; const u = \"c\";");
+      expect(l.map((e) => e.text), ['a $kTsPlaceholder b', 'c']);
+      final m = tsStringLiterals("const t = `a \${x // it's\n} b`; const u = \"c\";");
+      expect(m.map((e) => e.text), ['a $kTsPlaceholder b', 'c']);
+    });
+    test('tsCodeOnly blanks literal bodies and comments, keeps code', () {
+      final c = tsCodeOnly('const a = { k_one: "w_two" }; // w_three\n/* w_four */ x.k_five;');
+      expect(c, contains('k_one'));
+      expect(c, contains('k_five'));
+      expect(c, isNot(contains('w_two')));
+      expect(c, isNot(contains('w_three')));
+      expect(c, isNot(contains('w_four')));
+    });
     test('the real input files lex to many literals and no stray giant one', () {
       final lits = _inputLiterals();
       expect(lits.keys, containsAll(_sharedFiles));
+      // B-pass seat B (B5): the tool-text table and the weekly-report diet line.
+      expect(lits.keys, containsAll(
+          ['$_fn/_shared/parity_declarations.ts', '$_fn/_shared/diet_strategies.ts']));
       expect(lits['$_fn/_shared/captain_manual.ts']!.join().contains('THE CAPTAIN'), isTrue);
       for (final e in lits.entries) {
+        // The manual is one long template on purpose; anything else over 8000
+        // chars is a quote the lexer lost (B-pass seat B: the cap was 40000).
+        if (e.key.endsWith('/captain_manual.ts')) continue;
         for (final s in e.value) {
-          expect(s.length, lessThan(40000), reason: '${e.key}: a runaway literal');
+          expect(s.length, lessThan(8000), reason: '${e.key}: a runaway literal');
+        }
+      }
+      // Canary: TS forbids a raw newline inside a "..." or '...' literal, so
+      // one means the lexer started a string where none was.
+      for (final f in lits.keys) {
+        final src = File(f).readAsStringSync();
+        for (final l in tsStringLiterals(src)) {
+          final q = src[l.offset];
+          if (q != '"' && q != "'") continue;
+          final raw = src.substring(l.offset, l.end).replaceAll('\\\n', '');
+          expect(raw.contains('\n'), isFalse, reason: '$f@${l.offset}: newline inside $q...$q');
         }
       }
     });
@@ -553,12 +601,16 @@ void main() {
       expect(unknown.keys.toList()..sort(), isEmpty,
           reason: unknown.entries.map((e) => '${e.key}: ${e.value.join(', ')}').join('\n'));
       final bad = <String>[];
+      var visited = 0;
       for (final e in allow.entries) {
+        visited++;
         final why = _checkWordEntry(e.key, e.value as Map, dbWords);
         if (why != null) bad.add('${e.key}: $why');
         if (!seen.contains(e.key)) bad.add('${e.key}: stale (no input literal uses it)');
         if (keys.contains(e.key)) bad.add('${e.key}: is a snapshot key, needs no entry');
       }
+      expect(visited, allow.length);
+      expect(visited, greaterThan(50), reason: 'the allow-list did not load');
       expect(bad, isEmpty);
     });
   });
@@ -572,6 +624,27 @@ void main() {
       expect(_checkWordEntry('only_in_string', {'category': 'tool_field', 'file': f.path}, {}),
           isNotNull);
       dir.deleteSync(recursive: true);
+    });
+    test('a value word must be a whole literal; a db word must be in a query argument', () {
+      final dir = Directory.systemTemp.createTempSync('stw');
+      final f = File('${dir.path}/t.ts')
+        ..writeAsStringSync('const a = "whole_word"; const b = "in whole_part text"; // "in_comment"');
+      expect(_checkWordEntry('whole_word', {'category': 'value', 'file': f.path}, {}), isNull);
+      expect(_checkWordEntry('whole_part', {'category': 'value', 'file': f.path}, {}), isNotNull);
+      expect(_checkWordEntry('in_comment', {'category': 'value', 'file': f.path}, {}), isNotNull);
+      expect(_checkWordEntry('a_table', {'category': 'db'}, {'a_table'}), isNull);
+      expect(_checkWordEntry('a_table', {'category': 'db'}, {'other'}), isNotNull);
+      dir.deleteSync(recursive: true);
+    });
+    test('a declared key: built in code, nested keys inside the builder block only', () {
+      expect(_resolve(<String, dynamic>{}, 'hold.is_deload'), isNull);
+      expect(_resolve(<String, dynamic>{}, 'hold.sessions_completed'), isNull);
+      expect(_resolve(<String, dynamic>{}, 'hold.no_such_key'), isNotNull);
+      // A key literal of the same file but outside holdSnapshotBlock.
+      final src = File(_declared['hold']!.blockFile).readAsStringSync();
+      expect(src.contains("'current_phase'"), isTrue);
+      expect(_resolve(<String, dynamic>{}, 'hold.current_phase'), isNotNull);
+      expect(_resolve(<String, dynamic>{}, 'plan_status.no_such_key'), isNotNull);
     });
     test('an other-category entry without a reason is refused', () {
       expect(_checkWordEntry('x_y', {'category': 'enum'}, {}), isNotNull);
