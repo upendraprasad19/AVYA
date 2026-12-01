@@ -326,6 +326,10 @@
   "category": "value",
   "file": "lib/features/ai_coach/services/coach_action_log.dart"
  },
+ "null_as_absent": {
+  "category": "log_tag",
+  "reason": "the prefix of the one console.warn line in _shared/tools/null_as_absent.ts (Landing 3d-iv, merged from main); a server log tag, never sent to the model"
+ },
  "nutrition_log_items": {
   "category": "db"
  },

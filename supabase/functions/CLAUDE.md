@@ -71,6 +71,14 @@ Shared helpers live under `_shared/`:
   `invalid_args` (built by `tool-loop.ts` `invalidArgsDetails`) instead of the client rolling `2026-02-30` over to March 2.
   A new tool date field uses it (pin: `_shared/tools/__tests__/date_fields_real_day_test.ts`). A WEEK-START field also takes
   `isMondayIfRealDate` / `MONDAY_MESSAGE` (`rescheduleWeek.weekStart`; the app reads seven days from it as the Monday).
+  **A `null` the declaration allows is "not sent" (Landing 3d-iv, c8e1f4):** `zodToGemini` declares every `.optional()`
+  field `nullable: true`, so `runToolLoop` validates `nullAsAbsent(tool.schema, call.args)` (`_shared/tools/null_as_absent.ts`):
+  a `null` on an optional or defaulted, NON-nullable field is left out (a default then applies), recursively through
+  objects, arrays and the Optional/Nullable/Default/Effects wrappers; a `.nullish()` field keeps its `null`, a required
+  one is still refused; a key not in the shape is kept, and only the shape's OWN keys are fields (`Object.hasOwn`: a model
+  key `constructor` must not read `Object.prototype`). A new object (the `invalid_args` log keeps `call.args` as sent);
+  any throw = the args as sent.
+  So a new optional field needs no `.nullish()`. Pin: `_shared/tools/__tests__/null_as_absent_test.ts`.
 
 ## Deploy protocol
 

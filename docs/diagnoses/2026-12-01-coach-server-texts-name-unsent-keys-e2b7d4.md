@@ -34,7 +34,7 @@ readers:
   - { file: supabase/functions/_shared/captain_manual.ts, method: "PARITY_MANUAL_NEW (price, voice, usage, Make-the-call, cap note, protein, inferFrom, today's nutrition, WHAT THE APP SENDS) interpolated into CAPTAIN_MANUAL; captainManual() maps back under the switch after the three older switches", line: 19 }
   - { file: supabase/functions/_shared/ai_proxy_prompt_parts.ts, method: "antiFabricationRule(parityTextRules): recent_logs -> today_workout / yesterday_workout / this_week_workouts", line: 16 }
   - { file: supabase/functions/_shared/parity_declarations.ts, method: "PARITY_TOOL_TEXTS (12 entries over logSet, swapExercise, createCustomTemplate, createCustomExercise, suggestMeal, getExerciseHistory, getNutritionHistory) / applyParityDeclarations", line: 27 }
-  - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop: applyParityDeclarations(..., opts.parityTextRules !== false) on the declarations", line: 369 }
+  - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop: applyParityDeclarations(..., opts.parityTextRules !== false) on the declarations", line: 370 }
   - { file: supabase/functions/ai-proxy/index.ts, method: "parityTextOn read once per request, logged parity_text_rules=, passed to antiFabricationRule and runToolLoop", line: 855 }
 hive_key_prefix: "none: server texts only"
 hive_key_formula: "none"
@@ -124,6 +124,9 @@ Plan: `docs/plans/2026-12-01-coach-parity-l3d.md` (section 3d-iii, rounds 1-9); 
   separate defect (the screen reads `verdict`, top-level `health_score` and `swap_suggestions`, none of which the prompt
   asks for), filed as OI-553 and fixed in its own piece; its words are entries of category `model_output_unread`
   until then.
+- The first sync with `main` brought Landing 3d-iv's `_shared/tools/null_as_absent.ts`, and the word check failed on
+  its log tag `[null_as_absent]` at once (the test doing its job on code it had not seen); it is entry 153, category
+  `log_tag` with a reason.
 - The pre-commit gate `check_reader_manifest_complete.dart` failed the manual's new usage line ("... they log\n"): its
   forbidden pattern `log\\['best_single_set_reps'\\]` is read from the YAML without unescaping, so it compiles to
   `log\` plus one character class and matches the source text `log\n`, while it can never match the reader bug it was
