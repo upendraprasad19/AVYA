@@ -131,8 +131,10 @@ void main() {
     await seedRow(plannedDay, 'planned', 'Pull Day');
 
     final result = await ScheduleTemplatePlanner.instance.plan(
-      templateId: 'tmpl_preview',
-      dates: [movedDay, droppedDay, plannedDay, emptyDay],
+      pairs: [
+        for (final d in [movedDay, droppedDay, plannedDay, emptyDay])
+          (date: d, templateId: 'tmpl_preview'),
+      ],
     );
     ScheduleTemplateAssignment on(String d) =>
         result.plan.assignments.singleWhere((x) => x.date == d);

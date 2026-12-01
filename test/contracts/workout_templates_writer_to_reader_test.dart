@@ -14,7 +14,10 @@ import '_sync_service_source.dart';
 ///          sync_service._syncWorkoutTemplates
 ///
 /// Cloud UNIQUE(user_id, name) via migration 050.
-/// Multi-day templates have group_id + group_day_index + group_total_days.
+/// A template is ONE day. The `group_*` fields a coach split once carried
+/// (local-only, gone at the next restore) were removed in Landing 2b; their
+/// absence is pinned by `template_group_fields_removed_test.dart`, and the
+/// behaviour by `coach_template_one_rule_behavioral_test.dart`.
 void main() {
   late String workoutRepoSrc;
   late String trainProvSrc;
@@ -54,16 +57,17 @@ void main() {
               'sot_registry.hive.key_formula');
     });
 
-    test('multi-day template fields: group_id + group_day_index + group_total_days', () {
-      // At least two of the three group fields must be present in writer
-      final hasGroupId = workoutRepoSrc.contains('group_id');
-      final hasGroupDay = workoutRepoSrc.contains('group_day_index');
-      final hasGroupTotal = workoutRepoSrc.contains('group_total_days');
-      final count = [hasGroupId, hasGroupDay, hasGroupTotal].where((b) => b).length;
-      expect(count, greaterThanOrEqualTo(2),
-          reason:
-              'workout_repository multi-day template writer must include '
-              'group_id + group_day_index + group_total_days fields');
+    test('the coach create writes through upsertTemplate, as saveTemplate does',
+        () {
+      // Landing 2b: no raw box put for a template in the repository.
+      final start = workoutRepoSrc.indexOf('Future<List<({String id, String name})>> createTemplate(');
+      expect(start, greaterThanOrEqualTo(0),
+          reason: 'createTemplate returns the created (id, name) list');
+      final body = workoutRepoSrc.substring(
+          start, workoutRepoSrc.indexOf('// ── Helpers', start));
+      expect(body.contains('WorkoutWriteService.instance.upsertTemplate('),
+          isTrue);
+      expect(body.contains('box.put('), isFalse);
     });
 
     test('reader TemplatesNotifier exists in train_provider', () {

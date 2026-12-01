@@ -7617,3 +7617,34 @@ string; an IANA name like `Asia/Kolkata` is not one, and the process silently ru
   (unchanged). The test asked for above is met in two halves: `contract_sweep_e2e_test.dart` records the `TZ` the
   sweep's real spawn hands `flutter` (none on Windows), and `regression_catalog_lib_test.dart` shows a real Dart
   child under that rule reading the machine's offset. No named IST contract is run through the sweep.
+
+## OI-270 — PendingTemplateDeletes shares PendingExlogDeletes' fixed const-list mutation crash
+
+- **Status**: CLOSED · 2026-12-01 · diagnose `9d4e1b` · the commit carrying `closes-oi: OI-270`
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-09-29 · filed via mint_oi.sh from branch `oi-245-246-restore-fixes`
+
+From the `oi-245-246-restore-fixes` batch (OI-246). `PendingExlogDeletes.add`/`.remove`
+(`lib/core/services/pending_exlog_deletes.dart`, new this batch) initially called `.add()` /
+`.removeWhere()` directly on `read()`'s return value, which is the `const []` literal
+(immutable) on a fresh box — the very first exercise-log delete for any user would have thrown
+`UnsupportedError` and failed the whole `deleteLog` call. Caught by this batch's own new test
+on its first run, fixed by copying to a growable list first
+(`List<Map<String, dynamic>>.of(read())`) before mutating.
+
+The pre-existing sibling `PendingTemplateDeletes` (`lib/core/services/pending_template_deletes.dart`)
+shares the IDENTICAL `return const []` shape in its own `read()`, and its `add`/`remove` still
+mutate that return value directly — the same latent crash, unfixed, deliberately left out of
+this batch's approved OI-245/OI-246 scope. Confirmed still present as of this filing (round-2
+review re-checked and confirmed unchanged).
+
+**Reopen when:** picked up as a dedicated fix — the repair is a one-line copy-to-growable-list
+change, identical to `pending_exlog_deletes.dart`'s own fix, in each of `add`/`remove`.
+
+- **Outcome**: the three mutators (`add`, `remove`, `removeByName`) copy the queue to a growable list first
+  (`_growable()`), as `PendingExlogDeletes` does. Measured before the fix, in a temporary test on a fresh box: the
+  first `deleteTemplate` returned `Unsupported operation: Cannot add to an unmodifiable list` AFTER its local delete
+  and left the queue empty, so no cloud tombstone was ever sent for a device's first deleted template. Found again
+  while building Landing 2b, whose rollback of a failed multi-day create deletes through this queue. Test
+  `test/sync/pending_template_deletes_fresh_box_test.dart`; mutant b26 (the copy removed) turns it red.

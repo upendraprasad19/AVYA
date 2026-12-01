@@ -24,7 +24,7 @@ const exerciseSchema = z.object({
 
 const daySchema = z.object({
   dayName: z.string().min(1).max(40).describe(
-    "Day name shown in the user's templates list (e.g. 'Push Day', 'Lower Body A', 'Pull Day'). Each day becomes its own template entry the user can schedule independently.",
+    "Day name (e.g. 'Push Day', 'Lower Body A', 'Pull Day'). Each day is saved as its own template, named '<name> - <dayName>', which the user (or scheduleTemplate) schedules by its own id. Give each day a different name.",
   ),
   exercises: z.array(exerciseSchema).min(1).max(15).describe(
     "Exercises for this day (1-15). Order matters — first exercise is performed first.",
@@ -33,13 +33,42 @@ const daySchema = z.object({
 
 const schema = z.object({
   name: z.string().min(3).max(60).describe(
-    "Template group name shown in the user's saved templates list (each day is suffixed, e.g. 'Hypertrophy Split - Push Day').",
+    "Name of the split. Each day is saved under it with the day name added, e.g. 'Hypertrophy Split - Push Day' (a one-day request is saved under this name alone). A name already in the user's library is refused.",
   ),
   description: z.string().max(200).optional().describe(
     "Optional one-line description of the template's focus.",
   ),
-  days: z.array(daySchema).min(1).max(7).describe(
-    "Per-day structure (1-7 days). Each day is a complete workout. The template is saved to the library but NOT auto-scheduled — use scheduleTemplate (Phase D.7) to put days on the calendar.",
+  days: z.array(daySchema).min(1).max(7)
+    .superRefine((list, ctx) => {
+      // Each day becomes its own template named '<name> - <dayName>', and a
+      // name is taken once (the app's name rule, TemplateNames): a repeated
+      // day name is refused here so the model can fix it before the user
+      // ever sees a card (B-pass seat C finding 4).
+      // The key is the app's: a blank day name is saved as "Day N"
+      // (`WorkoutRepository.templateDayName`), and two names are the same when
+      // `exerciseDuplicateKey` says so (curly apostrophes read straight, every
+      // run of spaces one space, trimmed, any case;
+      // lib/core/utils/exercise_name_identity.dart). Delta seat finding 1.
+      const seen = new Set<string>();
+      list.forEach((d, i) => {
+        const shown = d.dayName.trim() || `Day ${i + 1}`;
+        const key = shown
+          .replace(/[‘’ʼ]/g, "'")
+          .replace(/\s+/g, " ")
+          .toLowerCase()
+          .trim();
+        if (seen.has(key)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `day name "${shown}" is used twice; give each day its own name`,
+            path: [i, "dayName"],
+          });
+        }
+        seen.add(key);
+      });
+    })
+    .describe(
+    "Per-day structure (1-7 days). Each day is a complete workout and is saved as its own template. Nothing is put on the calendar — use scheduleTemplate, naming each day's own template for its date.",
   ),
   assignedDays: z.array(z.number().int().min(1).max(7)).max(7).optional()
     .describe(
@@ -56,7 +85,7 @@ export const createCustomTemplateTool: ToolDefinition<Args> = {
   confirmationClass: "destructive",
   tier: "pro",
   description:
-    "Create a custom multi-day workout template in the user's library. Use AFTER gathering requirements through multi-turn dialog — ALWAYS ask the user about (a) equipment available, (b) preferred session length, (c) target muscle groups or focus, and (d) how many days per week BEFORE calling this tool. The template is saved to the user's library but NOT auto-scheduled (use scheduleTemplate next to put it on the calendar). Each day is a complete workout with ordered exercises. Reference existing exercise IDs from `snapshot.today_workout.exercises[].exercise_id` or `snapshot.custom_exercises[].id` — never invent IDs.",
+    "Create custom workout templates in the user's library, one per day of a split. Use AFTER gathering requirements through multi-turn dialog — ALWAYS ask the user about (a) equipment available, (b) preferred session length, (c) target muscles or focus, and (d) how many days per week BEFORE calling this tool. Each day is saved as its own template ('<name> - <dayName>') and nothing is put on the calendar (use scheduleTemplate next, naming each day's template for its date). Each day is a complete workout with ordered exercises. Reference existing exercise IDs from `snapshot.today_workout.exercises[].exercise_id` or `snapshot.custom_exercises[].id` — never invent IDs.",
   schema,
   intentBuilder: (args) => {
     const dayCount = args.days.length;
@@ -73,9 +102,13 @@ export const createCustomTemplateTool: ToolDefinition<Args> = {
         assigned_days: args.assignedDays ?? [],
       },
       confirmationClass: "destructive",
-      previewSummary: `Create template: ${args.name} (${dayCount} day${
-        dayCount === 1 ? "" : "s"
-      }, ${exerciseCount} exercises total)`,
+      // A split is saved as one template per day (Landing 2b), so the card
+      // says how many templates it makes (B-pass seat C finding 4).
+      previewSummary: dayCount === 1
+        ? `Create template: ${args.name} (${exerciseCount} exercise${
+          exerciseCount === 1 ? "" : "s"
+        })`
+        : `Create ${dayCount} templates: ${args.name} (one per day, ${exerciseCount} exercises total)`,
     };
   },
 };
