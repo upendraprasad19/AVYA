@@ -603,6 +603,26 @@ void main() {
       expect(_stored(), isNull);
     });
 
+    // Delta seat: a card already marked expired, or one mid-apply, is not a
+    // decline either (only an actionable card is).
+    for (final status in [
+      ToolIntentStatus.expired,
+      ToolIntentStatus.confirming,
+      ToolIntentStatus.executing,
+    ]) {
+      test('g: dismissing a card in status ${status.name} records nothing',
+          () async {
+        final c = makeContainer();
+        final n = c.read(pendingToolIntentsProvider.notifier);
+        final i = _intent('reschedule_week').copyWith(status: status);
+        n.addIntents([i]);
+        expect(c.read(pendingToolIntentsProvider).single.status, status);
+        n.reject(i.id);
+        await _settle();
+        expect(_stored(), isNull);
+      });
+    }
+
     test('g: dismissing an executed card records nothing', () async {
       final c = makeContainer();
       final i = _intent('generate_hotel_workout');

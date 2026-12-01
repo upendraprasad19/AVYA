@@ -6,9 +6,9 @@ staged_against: 698b97be
 blast_radius: platform
 reviewer: claude-sonnet-via-agent (three fresh context-blind seats on main...698b97be, the CI-green head of PR #377; one delta seat on the fold commit)
 lens_set: [writer_reader_drift, test_passes_for_wrong_reason, guard_without_its_mirror, ist_date_handling, prompt_contract, kill_switch_wiring, record]
-findings_count: 15
-verdict: pending
-verdict_note: three seats returned 15 findings (no P0/P1); all folded or verified clean on the fold commit; the delta seat runs on the fold commit before the verdict
+findings_count: 17
+verdict: accepted
+verdict_note: no P0/P1; 15 findings from three seats and 2 from the delta seat on fa5647e1, each closed or verified clean; the delta seat's surviving mutant is red after a test-only fold
 ---
 
 # B-pass review - coach/app one rule, Landing 3c (the coach is told what its last plan changes really did)
@@ -62,7 +62,16 @@ All on the fold commit, each applied once (count checked), the file restored aft
 
 ## Delta seat
 
-Pending (runs on the fold commit).
+One fresh context-blind seat on the fold commit `fa5647e1` (worktree `bpass-l3c-d`): no P0/P1/P2.
+
+| # | Sev | Finding | Outcome |
+|---|---|---|---|
+| D1 | P3 | `reject`'s tests covered only the unswept expired card; a rule widened to every status but executed / rejected (expiry kept) went red on one test only | FIXED (test only): cases for `expired`, `confirming` and `executing` cards record nothing; that mutant re-run is red (3) |
+| D2 | P3 | the exact log pin is string-brittle (`present && true`, equivalent, goes red) | VERIFIED: kept on purpose (seat C's hard-coded-log mutant needs the exact pin) |
+
+Checked clean by the seat: the switch is read once per request inside the helper in both proxies, never at module
+load; no other `recent_actions` use in either proxy; ai-proxy's size log follows the call on every chat turn; the three
+`reject` callers are DISMISS taps; the budget and newest-first tests see what they claim.
 
 ## Tuning entry
 - **2026-12-01** - blast-radius platform - 15 findings; 0 false_alarm; tuning: a handler wiring pinned by the ORDER of
