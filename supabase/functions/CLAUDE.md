@@ -64,6 +64,9 @@ Shared helpers live under `_shared/`:
   `logMealByText` refuses a `date` other than today's IST date (`.refine`, the message reaches the model as
   `invalid_args`; the client logs on the intent's `createdAt` day and ignores the field) and `food_parser.ts`
   `normaliseParsedItems` gives every item a finite `fiber_g` >= 0 (OI-493 Landing A).
+  `_shared/tools/iso_date.ts` (`ISO_DATE`, `isRealCalendarDate`, `REAL_DATE_MESSAGE`) is the ONE real-calendar-date
+  rule for a tool date field (`swapWorkoutDays`, `scheduleTemplate`; Landing 2b B-pass): shape AND a real day, via
+  `.refine`, so the model gets `invalid_args` instead of the client dropping the entry.
 
 ## Deploy protocol
 

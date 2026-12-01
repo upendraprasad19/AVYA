@@ -1650,6 +1650,11 @@ class WorkoutWriteService {
   }) async {
     final c = await _acquireLock('template::$templateId');
     try {
+      // Test seam (the `debugUpsertScheduledResultForTests` pattern): a forced
+      // result, returned before anything is written. Null in production.
+      final forced = debugUpsertTemplateResultForTests?.call(templateId, source);
+      if (forced != null) return forced;
+
       final box = HiveService.instance.workoutBox;
       final stamped = <String, dynamic>{
         ...template,
@@ -1687,6 +1692,14 @@ class WorkoutWriteService {
       _releaseLock('template::$templateId', c);
     }
   }
+
+  /// Test seam: when set, [upsertTemplate] calls it inside the per-template
+  /// lock; a non-null return is returned as the write's result and nothing is
+  /// written. It lets a test make ONE write of a multi-template create fail.
+  /// Null in production.
+  @visibleForTesting
+  static WriteResult? Function(String templateId, WriteSource source)?
+      debugUpsertTemplateResultForTests;
 
   /// OI-252 (stable ID rework) — the ONE writer for a template delete.
   /// Local Hive delete + queue a cloud tombstone (drained on the next

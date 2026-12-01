@@ -9,15 +9,17 @@ import 'package:icanbefitter/core/theme/typography.dart';
 
 /// Diff preview for a `schedule_template` intent (Phase D.7).
 ///
-/// Computes the per-date assignment in [initState] (calls
-/// [ScheduleTemplatePlanner.plan]), then caches both the display rows AND
-/// the resolved (date, templateId) pairs the dispatcher needs to perform
-/// the writes — atomic via the planner's record-return contract.
+/// Reads the request's (date, template) pairs through
+/// [scheduleTemplatePairsOf], plans them in [initState]
+/// ([ScheduleTemplatePlanner.plan]) and caches both the display rows AND the
+/// pairs the dispatcher will write. It caches in EVERY case, also when no
+/// date will be written, so APPLY answers with the plan's own
+/// `nothingToScheduleText`.
 ///
-/// Renders a gold header card with template name + group day count + how
-/// many of N dates will be scheduled, followed by a per-date list. Each
-/// row shows the weekday + day name + REPLACES / ASSIGN / SKIP (DONE)
-/// badge and the existing workout name when one is being displaced.
+/// Renders a gold header card (the template's name, or `N templates`, and
+/// how many of the dates will be scheduled), then one row per date: weekday,
+/// that date's template, and a badge. A row that will not be written says
+/// why: SKIP (DONE), NOT FOUND or PAST.
 class ScheduleTemplateDiff extends StatefulWidget {
   final ToolIntent intent;
   const ScheduleTemplateDiff({super.key, required this.intent});
@@ -38,13 +40,16 @@ class _ScheduleTemplateDiffState extends State<ScheduleTemplateDiff> {
 
   Future<void> _compute() async {
     try {
-      final p = widget.intent.payload;
-      final templateId = p['template_id'] as String;
-      final dates = (p['dates'] as List).cast<String>();
+      final read = scheduleTemplatePairsOf(widget.intent.payload);
+      if (read.dropped > 0) {
+        unawaited(ErrorTelemetry.logEvent('schedule_template_pairs_dropped',
+            message: '${read.dropped} of '
+                '${read.dropped + read.pairs.length} entries left out'));
+      }
 
       final result = await ScheduleTemplatePlanner.instance.plan(
-        templateId: templateId,
-        dates: dates,
+        pairs: read.pairs,
+        droppedCount: read.dropped,
       );
 
       ScheduleTemplatePlanner.instance.cache(
@@ -83,6 +88,23 @@ class _ScheduleTemplateDiffState extends State<ScheduleTemplateDiff> {
     }
 
     final p = _plan!;
+    if (p.assignments.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          kScheduleTemplateUnreadable,
+          style: AppTypography.bodyM.copyWith(color: AppColors.red),
+        ),
+      );
+    }
+    String days(int n) => n == 1 ? '1 day' : '$n days';
+    Widget note(String text) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            text,
+            style: AppTypography.body.copyWith(fontSize: 11, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
+          ),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -101,22 +123,24 @@ class _ScheduleTemplateDiffState extends State<ScheduleTemplateDiff> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                p.groupName,
+                p.title,
                 style: AppTypography.body.copyWith(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
               ),
               const SizedBox(height: 4),
               Text(
-                '${p.totalDaysInGroup}-day template \u2022 '
-                '${p.willScheduleCount} of ${p.assignments.length} dates will be scheduled',
+                '${p.willScheduleCount} of ${p.assignments.length} '
+                'date${p.assignments.length == 1 ? '' : 's'} will be scheduled',
                 style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.proGold),
               ),
-              if (p.skipCompletedCount > 0) ...[
-                const SizedBox(height: 4),
-                Text(
-                  '${p.skipCompletedCount} completed day${p.skipCompletedCount == 1 ? '' : 's'} skipped',
-                  style: AppTypography.body.copyWith(fontSize: 11, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
-                ),
-              ],
+              if (p.skipCompletedCount > 0)
+                note('${p.skipCompletedCount} completed day${p.skipCompletedCount == 1 ? '' : 's'} skipped'),
+              if (p.skipMissingCount > 0)
+                note('${days(p.skipMissingCount)} left out: the template is no longer in your library'),
+              if (p.skipPastCount > 0)
+                note('${days(p.skipPastCount)} left out: already passed'),
+              if (p.droppedCount > 0)
+                note('${p.droppedCount} ${p.droppedCount == 1 ? 'entry was' : 'entries were'} left out '
+                    '(not readable, or a date listed twice)'),
             ],
           ),
         ),
@@ -129,9 +153,24 @@ class _ScheduleTemplateDiffState extends State<ScheduleTemplateDiff> {
   Widget _buildAssignmentRow(ScheduleTemplateAssignment a) {
     Color color;
     String badge;
+    // The badge and the line under the name follow the row's OWN reason: a
+    // template that is gone or a day that has passed is not "done".
+    String? subtitle;
     if (a.willSkip) {
       color = AppColors.textSecondary;
-      badge = 'SKIP (DONE)';
+      switch (a.skipReason) {
+        case ScheduleTemplateSkip.templateMissing:
+          badge = 'NOT FOUND';
+          subtitle = 'this template is no longer in your library';
+        case ScheduleTemplateSkip.past:
+          badge = 'PAST';
+          subtitle = 'this day has passed';
+        default:
+          badge = 'SKIP (DONE)';
+          subtitle = a.currentWorkoutName == null
+              ? null
+              : 'completed: ${a.currentWorkoutName}';
+      }
     } else if (a.willReplace) {
       color = AppColors.proGold;
       badge = 'REPLACES';
@@ -164,7 +203,7 @@ class _ScheduleTemplateDiffState extends State<ScheduleTemplateDiff> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  a.dayName,
+                  a.templateName.isEmpty ? 'Template not found' : a.templateName,
                   style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
                 if (a.currentWorkoutName != null && a.willReplace)
@@ -172,9 +211,9 @@ class _ScheduleTemplateDiffState extends State<ScheduleTemplateDiff> {
                     'was: ${a.currentWorkoutName}',
                     style: AppTypography.body.copyWith(fontSize: 10, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
                   )
-                else if (a.currentWorkoutName != null && a.willSkip)
+                else if (subtitle != null)
                   Text(
-                    'completed: ${a.currentWorkoutName}',
+                    subtitle,
                     style: AppTypography.body.copyWith(fontSize: 10, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
                   ),
               ],
@@ -197,7 +236,10 @@ class _ScheduleTemplateDiffState extends State<ScheduleTemplateDiff> {
   }
 
   String _dayLabel(String date) {
-    final d = DateTime.parse(date);
+    // Every row's date came through scheduleTemplatePairsOf, so it parses;
+    // the fallback only keeps a future caller from crashing the preview.
+    final d = DateTime.tryParse(date);
+    if (d == null) return date;
     const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return '${names[d.weekday - 1]} ${d.day}';
   }
