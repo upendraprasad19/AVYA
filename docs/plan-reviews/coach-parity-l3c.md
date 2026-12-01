@@ -25,6 +25,7 @@ bpass_review: docs/reviews/coach-parity-l3c-bpass.md
   deploys authorised) and ruling (c), coach and app follow one rule.
 - **Blast radius:** `platform` (`scripts/blast_radius_from_diff.dart` over the changed paths; see the commit). Edge
   Function deploys of `ai-proxy` and `ai-media-proxy` follow the merge (rollback payloads first, boot check after).
+  Deployed 2026-12-01 13:48 IST: `ai-proxy` v118, `ai-media-proxy` v40 (live versions read back from the project).
 - **Execution mode (decided at batch start):** inline, one worktree, one writer.
 - **Plan rounds:** 6 context-blind Sonnet rounds, each on the plan after the previous round's folds (fold tables in
   plan section 9).

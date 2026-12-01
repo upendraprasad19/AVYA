@@ -164,7 +164,7 @@ No P0/P1. Folded:
 | D4 a null on an unknown key dropped | 2 |
 | D5 the `invalid_args` log records the walked args (`tool-loop.ts`) | 1 |
 | D6 the shape lookup without `Object.hasOwn` | 1 |
-| D7 `Object.defineProperty` vs `out[k] =` | 0: EQUIVALENT (Deno has no `__proto__` setter, so the assignment already makes an own key; the inherited-key test pins the behaviour), so the plain assignment stays |
+| D7 `Object.defineProperty` vs `out[k] =` | 0: EQUIVALENT on Deno CLI (the delta seat measured that `Object.prototype` DOES have a `__proto__` accessor with a setter, yet a plain assignment on Deno CLI still made an own key; my first reason, "no setter", was wrong). The edge runtime was not measured, so the write is now `Object.defineProperty` (an own data key on any runtime); the inherited-key test pins the result |
 
 Equivalent, recorded: the array check in `isPlainObject` (the prototype check rejects arrays), `v == null` (JSON has no
 `undefined`), iterating the shape (zod strips unknown keys; now pinned by the unknown-key test anyway). Final run: the

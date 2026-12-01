@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/coach-parity-l3d-iv-bpass.md
 ---
 
@@ -46,4 +46,6 @@ bpass_review: docs/reviews/coach-parity-l3d-iv-bpass.md
   (diagnose `c8e1f4`).
 - **B-pass:** three seats on `ba97558e` (CI green): no P0/P1; five findings folded (the log of the args as sent, wrapper
   depth / Default / nested-object recursion, an unknown key kept, inherited key names, a record reference), three
-  equivalent mutants recorded. Delta seat on the fold commit: pending. Review `docs/reviews/coach-parity-l3d-iv-bpass.md`.
+  equivalent mutants recorded. Delta seat on the fold `19181f20` (head `f454b478`, CI green): 7 mutants, all killed; one P3
+  (the `__proto__` comment was wrong; the copy is now written with `Object.defineProperty`), folded. Verdict accepted.
+  Review `docs/reviews/coach-parity-l3d-iv-bpass.md`.

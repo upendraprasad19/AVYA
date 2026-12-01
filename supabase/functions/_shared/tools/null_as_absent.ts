@@ -59,9 +59,17 @@ function walk(schema: AnySchema, value: unknown): unknown {
         continue;
       }
       // A key not in the shape is kept as sent (zod strips it, or refuses it
-      // under .strict()). A "__proto__" key stays an own key: Deno has no
-      // __proto__ setter (pinned by the inherited-key test).
-      out[k] = field ? walk(field, v) : v;
+      // under .strict()). Written with defineProperty so a "__proto__" key is
+      // always an own data key and never reaches the Object.prototype
+      // __proto__ setter, whatever the runtime does with a plain assignment
+      // (Deno CLI makes an own key either way; the edge runtime is not
+      // measured here). Pinned by the inherited-key test (delta seat P3).
+      Object.defineProperty(out, k, {
+        value: field ? walk(field, v) : v,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     return out;
   }

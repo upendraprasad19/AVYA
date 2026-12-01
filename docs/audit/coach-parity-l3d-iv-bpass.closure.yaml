@@ -4,34 +4,34 @@
 
 batch: coach-parity-l3d-iv-bpass
 plan_review_record: docs/plan-reviews/coach-parity-l3d-iv.md
-total_findings: 8
-closed_count: 8
+total_findings: 9
+closed_count: 9
 
 findings:
   - id: F1-LOG-AS-SENT
     title: "the invalid_args log recording call.args as sent was unpinned"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-iv (B-pass fold commit; SHA filled at the delta-seat commit)"
+    commit: "19181f20"
     verification: "runToolLoop test 'a refused call logs the args AS SENT, nulls included'; mutant D5 red"
   - id: F2-WRAPPER-DEPTH-DEFAULT-NESTED
     title: "unwrap depth, ZodDefault in the unwrap set and recursion into a nested object were unpinned"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-iv (B-pass fold commit; SHA filled at the delta-seat commit)"
+    commit: "19181f20"
     verification: "three ad-hoc schema tests; mutants D1, D2, D3 red"
   - id: F3-UNKNOWN-KEY-KEPT
     title: "a null on a key not in the shape must be kept"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-iv (B-pass fold commit; SHA filled at the delta-seat commit)"
+    commit: "19181f20"
     verification: "test 'a key not in the schema is kept as sent, null included'; mutant D4 red"
   - id: F4-INHERITED-KEY-NAMES
     title: "shape[k] read inherited names (constructor, toString, __proto__)"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-iv (B-pass fold commit; SHA filled at the delta-seat commit)"
-    verification: "Object.hasOwn(shape, k); inherited-key test; mutant D6 red; defineProperty vs assignment equivalent in Deno (D7)"
+    commit: "19181f20"
+    verification: "Object.hasOwn(shape, k); inherited-key test; mutant D6 red; the write became defineProperty at the delta seat (F6)"
   - id: F5-DIAGNOSE-SCRIPT-REF
     title: "the diagnose cited a scratchpad script"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-iv (B-pass fold commit; SHA filled at the delta-seat commit)"
+    commit: "19181f20"
     verification: "the mutation table describes each mutant by its change"
   - id: E1-ISPLAINOBJECT-ARRAY
     title: "isPlainObject without its array check survives"
@@ -45,3 +45,8 @@ findings:
     title: "iterating the shape instead of the args survives"
     terminal_state: verified_clean
     evidence: "equivalent for today's schemas (zod strips unknown keys; no .strict()/.passthrough() in any tool); F3's test now pins it"
+  - id: F6-DELTA-PROTO-WRITE
+    title: "delta seat P3: the comment 'Deno has no __proto__ setter' is wrong (the accessor exists; Deno CLI still makes an own key); the edge runtime was not measured"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-iv delta-seat fold (the commit that adds this entry)"
+    verification: "the copy is written with Object.defineProperty (own data key on any runtime); comment corrected; null_as_absent_test.ts + tool-loop_test.ts + tool-loop_capability_gate_test.ts 21 passed; the inherited-key test still pins own key + unchanged prototype"
