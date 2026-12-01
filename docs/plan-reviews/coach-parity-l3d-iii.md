@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 9
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/coach-parity-l3d-iii-bpass.md
 ---
 
@@ -38,4 +38,6 @@ bpass_review: docs/reviews/coach-parity-l3d-iii-bpass.md
 - **Build-time evidence:** commit 1 a pure move proven byte for byte; commit 2 OFF equal to every golden (manual x8,
   anti-fabrication, declarations x4, offered lists); the whole `_shared/` Deno tree 1100+ green apart from the planned
   3d-i golden repoint; mutants M1-M11 and P1-P9 all red (diagnose `e2b7d4`).
-- **B-pass:** pending (three seats on the CI-green head, then a delta seat after any fold).
+- **B-pass:** accepted. Three seats on the CI-green head `8cba5d44` (1 P1, 10 P2, 7 P3), all folded in
+  `befd868f`; a delta seat on the fold (no P0/P1; 1 P2, 3 P3), folded and mutated red. Review
+  `docs/reviews/coach-parity-l3d-iii-bpass.md`, closure `docs/audit/coach-parity-l3d-iii-bpass.closure.yaml`.

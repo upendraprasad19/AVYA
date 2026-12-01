@@ -228,3 +228,28 @@ Mutants after the folds (each one exact-substring replacement, anchor count 1, r
 
 The first B1 test (a `/* "}" */` comment) did NOT redden under B1: the lexer reads that comment the same way with or
 without the skip. The test now uses an apostrophe in each comment kind, which is what broke weekly-report.
+
+## Delta seat (on the fold `befd868f`)
+
+No P0/P1; every new manual sentence checked true against the builder (cited in the review). Folded:
+- **D1 (P2):** the "declared key must be a key literal in its builder file" check had no test (`any((l) => true)`
+  survived). `_checkDeclared` takes an optional declaration; a unit test on temp files refuses a key named only in a
+  comment while other key literals exist. My first fixture had no other literals, so the mutant still passed
+  (`any` over an empty list is false); the fixture now holds other keys.
+- **D2 (P3):** the canary is a function (`_quoteRunaways`) with a unit test that fires on a lost quote and not on a
+  template or a line continuation; the cap exempts only the manual's one template (the one holding THE CAPTAIN),
+  not the whole file.
+- **D3 (P3):** the block end is the brace that closes the block's own `{`, counted outside literals and comments
+  (`tsMatchingBrace` in the lexer, unit-tested), not a fixed-indent search.
+- **D4 (P3):** a regex literal holding `//` inside `${...}` would read as a comment. No scanned file has one; the cap and
+  the canary catch the runaway it would cause. Verified, no change.
+
+| # | Mutant | Red |
+|---|---|---|
+| D1 | the key-literal check always true | 1 |
+| D2 | the canary needs a blank line | 1 |
+| D2b | the cap exempts the whole manual file | 0: EQUIVALENT on today's tree (no other manual literal over 8000) |
+| D3 | the brace count ignores literals | 1 |
+| D3b | the brace count ignores comments | 1 |
+
+Forcing test: 20 green.

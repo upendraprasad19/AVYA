@@ -6,9 +6,9 @@ staged_against: 8cba5d44
 blast_radius: platform
 reviewer: claude-sonnet-via-agent (three fresh context-blind seats on origin/main...8cba5d44, the CI-green head of PR #381; one delta seat on the fold commit)
 lens_set: [test_passes_for_wrong_reason, guard_without_its_mirror, writer_reader_drift, record]
-findings_count: 18
-verdict: pending
-verdict_note: three seats, 1 P1 (a text called today_workout_name the day's title) and 10 P2; all 18 folded; delta seat pending
+findings_count: 22
+verdict: accepted
+verdict_note: three seats, 1 P1 (a text called today_workout_name the day's title) and 10 P2, all folded; the delta seat found no P0/P1, one test gap (the declared-key check) and three P3s, folded and mutated red (two equivalents recorded)
 ---
 
 # B-pass review - coach/app one rule, Landing 3d-iii (the coach's server texts name only what the app sends)
@@ -51,11 +51,28 @@ Noted by the seats, checked clean: no overlap between the four switches' substri
 and golden files; the switch is exactly `"true"`; importers pinned; `targets_are_default` and `daily_targets` null
 together; `purchase_mode` and `list_price_inr` only for razorpay; logSet and swap by name on main.
 
+## Delta seat (fresh Sonnet, detached worktree at `befd868f`)
+
+14 mutants: 11 killed, 3 survived. Report saved on arrival (`l3d_iii/bpass_d/report.md`). It checked every new manual
+sentence against `ai_snapshot_builder.dart` (today_workout_name 1083-1089, name / null 1121-1173, rest hybrid
+`day_swap_rules.dart` 188-203, days_count 742-748, PRs `take(8)` 948, today_exercises `take(5)` 802): all true. The ON
+golden is generated from the code, not a hand copy; the 13th OFF string equals `db5ca20c` byte for byte.
+
+| # | Sev | Finding | Outcome |
+|---|---|---|---|
+| D1 | P2 | the declared key's "key literal in the builder file" check survived `any((l) => true)` | FIXED: `_checkDeclared` takes a declaration; temp-file test (a key named only in a comment, other keys present); mutant red |
+| D2 | P3 | the canary and the cap were never shown to fire; the cap exempted the whole manual file | FIXED: `_quoteRunaways` with a unit test; the cap exempts only the manual's one template; the cap itself stays equivalent on today's tree |
+| D3 | P3 | the block end was a fixed-indent search | FIXED: `tsMatchingBrace` (outside literals and comments), unit-tested; mutants red |
+| D4 | P3 | a regex holding `//` inside `${...}` would read as a comment | VERIFIED: none in any scanned file; the cap and canary catch the runaway |
+
 ## Mutants after the folds
 
 See the diagnose `e2b7d4`, section "B-pass folds".
 
 ## Tuning entry
+- **2026-12-01 (delta)** - a guard test whose fixture holds NO candidates cannot see an always-true predicate
+  (`any` over an empty list is false either way); a fixture for a "must contain X" check needs other entries that are
+  not X.
 - **2026-12-01** - blast-radius platform - 18 findings; 0 false_alarm; tuning: the forcing test was a new checker with
   its own lexer, and the author mutated the TEXTS it guards but not the CHECKER (seat B's survivors were all in
   `_checkWordEntry`, `_declared` and the lexer). A new test that is itself a parser owes mutants on its own clauses,

@@ -353,10 +353,21 @@ String? _resolve(Map<String, dynamic> snap, String path) {
   return null;
 }
 
+/// Literals of [src] that hold a raw newline inside "..." or '...' (TS forbids
+/// it, so one means the lexer started a string where none was), as
+/// "offset: quote".
+List<String> _quoteRunaways(String src) => [
+      for (final l in tsStringLiterals(src))
+        if ((src[l.offset] == '"' || src[l.offset] == "'") &&
+            src.substring(l.offset, l.end).replaceAll('\\\n', '').contains('\n'))
+          '${l.offset}: ${src[l.offset]}',
+    ];
+
 /// null = the declared key is built and every nested segment is a key of its
 /// builder block; else why not.
-String? _checkDeclared(String name, Iterable<String> nested) {
-  final d = _declared[name]!;
+String? _checkDeclared(String name, Iterable<String> nested,
+    [({String keyFile, String blockFile, String block, String reason})? decl]) {
+  final d = decl ?? _declared[name]!;
   final keySrc = File(d.keyFile).readAsStringSync();
   if (!tsStringLiterals(keySrc).any((l) => l.text == name)) {
     return "declared '$name' is not a key literal in ${d.keyFile}";
@@ -364,8 +375,11 @@ String? _checkDeclared(String name, Iterable<String> nested) {
   final blockSrc = File(d.blockFile).readAsStringSync();
   final at = blockSrc.indexOf(d.block);
   if (at < 0) return "declared '$name': block '${d.block}' not in ${d.blockFile}";
-  final end = blockSrc.indexOf('\n  }\n', at);
-  final body = blockSrc.substring(at, end < 0 ? blockSrc.length : end);
+  // The body ends at the brace that closes the block's own `{` (delta D3).
+  final open = at + d.block.lastIndexOf('{');
+  final end = tsMatchingBrace(blockSrc, open);
+  if (end < 0) return "declared '$name': block '${d.block}' never closes";
+  final body = blockSrc.substring(at, end + 1);
   final keys = tsStringLiterals(body).map((l) => l.text).toSet();
   for (final n in nested) {
     if (!keys.contains(n)) return "declared '$name' but '$n' is not a key in ${d.block}";
@@ -473,6 +487,17 @@ void main() {
       final m = tsStringLiterals("const t = `a \${x // it's\n} b`; const u = \"c\";");
       expect(m.map((e) => e.text), ['a $kTsPlaceholder b', 'c']);
     });
+    test('the newline canary fires on a lost quote, not on a template or a continuation', () {
+      expect(_quoteRunaways('const a = "x;\nconst b = "y";'), isNotEmpty);
+      expect(_quoteRunaways("const a = 'x;\nconst b = 'y';"), isNotEmpty);
+      expect(_quoteRunaways('const t = `a\nb`; const s = "p\\\nq";'), isEmpty);
+    });
+    test('tsMatchingBrace skips braces in strings and comments', () {
+      const src = 'f() { a("}"); /* } */ if (x) { y; } // }\n} tail }';
+      final open = src.indexOf('{');
+      expect(tsMatchingBrace(src, open), src.indexOf('} tail'));
+      expect(tsMatchingBrace('g() { {', 4), -1);
+    });
     test('tsCodeOnly blanks literal bodies and comments, keeps code', () {
       final c = tsCodeOnly('const a = { k_one: "w_two" }; // w_three\n/* w_four */ x.k_five;');
       expect(c, contains('k_one'));
@@ -489,23 +514,18 @@ void main() {
           ['$_fn/_shared/parity_declarations.ts', '$_fn/_shared/diet_strategies.ts']));
       expect(lits['$_fn/_shared/captain_manual.ts']!.join().contains('THE CAPTAIN'), isTrue);
       for (final e in lits.entries) {
-        // The manual is one long template on purpose; anything else over 8000
-        // chars is a quote the lexer lost (B-pass seat B: the cap was 40000).
-        if (e.key.endsWith('/captain_manual.ts')) continue;
+        // The manual's one long template is exempt on purpose (it holds THE
+        // CAPTAIN header); any other literal over 8000 chars, the manual's
+        // others included, is a quote the lexer lost (cap was 40000).
         for (final s in e.value) {
+          if (e.key.endsWith('/captain_manual.ts') && s.contains('THE CAPTAIN')) continue;
           expect(s.length, lessThan(8000), reason: '${e.key}: a runaway literal');
         }
       }
       // Canary: TS forbids a raw newline inside a "..." or '...' literal, so
       // one means the lexer started a string where none was.
       for (final f in lits.keys) {
-        final src = File(f).readAsStringSync();
-        for (final l in tsStringLiterals(src)) {
-          final q = src[l.offset];
-          if (q != '"' && q != "'") continue;
-          final raw = src.substring(l.offset, l.end).replaceAll('\\\n', '');
-          expect(raw.contains('\n'), isFalse, reason: '$f@${l.offset}: newline inside $q...$q');
-        }
+        expect(_quoteRunaways(File(f).readAsStringSync()), isEmpty, reason: f);
       }
     });
   });
@@ -645,6 +665,28 @@ void main() {
       expect(src.contains("'current_phase'"), isTrue);
       expect(_resolve(<String, dynamic>{}, 'hold.current_phase'), isNotNull);
       expect(_resolve(<String, dynamic>{}, 'plan_status.no_such_key'), isNotNull);
+    });
+    test('a declared key named only in a comment is refused (delta D1)', () {
+      final dir = Directory.systemTemp.createTempSync('decl');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      File('${dir.path}/block.dart').writeAsStringSync(
+          "  Map<String, dynamic>? blk() {\n    return {'inner': 1};\n  }\n  void other() { final m = {'outer': 2}; }\n");
+      ({String keyFile, String blockFile, String block, String reason}) decl(String keySrc) {
+        File('${dir.path}/key.dart').writeAsStringSync(keySrc);
+        return (
+          keyFile: '${dir.path}/key.dart',
+          blockFile: '${dir.path}/block.dart',
+          block: 'Map<String, dynamic>? blk() {',
+          reason: 'test',
+        );
+      }
+      expect(_checkDeclared('k', ['inner'], decl("final m = {'k': blk()};")), isNull);
+      // Other key literals are present, so only the name test can refuse.
+      expect(_checkDeclared('k', ['inner'], decl("/// 'k' is built elsewhere\nfinal m = {'other': 1};")),
+          isNotNull);
+      expect(_checkDeclared('k', ['inner'], decl("// k\nfinal m = {'kk': 1};")), isNotNull);
+      // A key of the same file outside the block is refused.
+      expect(_checkDeclared('k', ['outer'], decl("final m = {'k': blk()};")), isNotNull);
     });
     test('an other-category entry without a reason is refused', () {
       expect(_checkWordEntry('x_y', {'category': 'enum'}, {}), isNotNull);

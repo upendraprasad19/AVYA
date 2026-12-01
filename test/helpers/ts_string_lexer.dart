@@ -155,6 +155,35 @@ List<TsLiteral> tsStringLiterals(String src) => _lex(src).literals;
 /// by one space: the code alone, so a word found here is a key, a field or an
 /// identifier, never prose (B-pass seat B: a `tool_field` entry used to pass
 /// on a word that appeared only in a comment).
+/// The index of the `}` that closes the `{` at [open] in [src], counting
+/// braces outside string literals and comments; -1 when it never closes
+/// (3d-iii delta seat D3: a fixed-indent search could end early or late).
+int tsMatchingBrace(String src, int open) {
+  final lexed = _lex(src);
+  final skips = <(int, int)>[
+    for (final l in lexed.literals) (l.offset, l.end),
+    ...lexed.comments,
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  var depth = 0;
+  var k = 0;
+  for (var i = open; i < src.length; i++) {
+    while (k < skips.length && skips[k].$2 <= i) {
+      k++;
+    }
+    if (k < skips.length && skips[k].$1 <= i) {
+      i = skips[k].$2 - 1;
+      continue;
+    }
+    final c = src[i];
+    if (c == '{') depth++;
+    if (c == '}') {
+      depth--;
+      if (depth == 0) return i;
+    }
+  }
+  return -1;
+}
+
 String tsCodeOnly(String src) {
   final lexed = _lex(src);
   final cuts = <(int, int, String)>[
