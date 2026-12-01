@@ -10,6 +10,7 @@ import {
   isCoachMealItemsRuleDisabled,
   isWriteClaimRuleDisabled,
   mediaIcbfLogInstructions,
+  recentActionsAddendumFor,
   writeClaimSuffix,
 } from "../_shared/write_claim_prompt.ts";
 import { logWriteClaimDetection } from "../_shared/write_claim_detector.ts";
@@ -753,7 +754,10 @@ export async function handleRequest(req: Request): Promise<Response> {
       "\n- If it's a nutrition label: parse the label and assess if it fits the user's goals." +
       "\n- For any other photo: relate your analysis to the user's fitness journey." +
       mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn }) +
-      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }));
+      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }) +
+      // OI-538 Landing 3c: the switch DISABLE_COACH_RECENT_ACTIONS_RULE is
+      // read ONCE per request, inside this call.
+      recentActionsAddendumFor(ruleOn, snapshot_json).text);
 
     if (snapshot_json) {
       // OI-47. `ai-proxy` hardened exactly this concatenation under FC7

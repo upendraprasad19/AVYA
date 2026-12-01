@@ -99,6 +99,16 @@ String istDateStr(DateTime t) {
   return '$y-$m-$d';
 }
 
+/// The IST date and time of [t] as `YYYY-MM-DD HH:mm` (24 h), built from the
+/// same shift as [istDateStr]. For text a reader is shown (the coach's
+/// `recent_actions[].at_ist`, OI-538 Landing 3c), never a key.
+String istDateTimeStr(DateTime t) {
+  final ist = istDateOf(t);
+  final h = ist.hour.toString().padLeft(2, '0');
+  final min = ist.minute.toString().padLeft(2, '0');
+  return '${istDateStr(t)} $h:$min';
+}
+
 /// The instant to hand an IST-keyed writer for the IST day [dateStr]
 /// (`YYYY-MM-DD`): UTC midnight of that calendar day, so [istDateStr] of the
 /// result is [dateStr] on a device in any time zone. `DateTime.parse(dateStr)`
