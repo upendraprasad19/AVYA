@@ -100,7 +100,10 @@ regression_test_planned: >
   written, input unchanged). test/ai_coach/coach_swap_card_target_name_test.dart:
   three new card cases. Fixtures seeded (assertions unedited) in
   coach_template_one_rule_behavioral_test.dart,
-  exercise_name_unique_in_day_behavioral_test.dart, templates_order_test.dart.
+  exercise_name_unique_in_day_behavioral_test.dart, templates_order_test.dart,
+  and coach_recent_actions_writer_to_reader_test.dart (a Landing 3c test that
+  arrived with the main merge; red on CI run 46609234260 with
+  unknown_exercise "Solo Press", seeded).
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "the lookup, createTemplate and the two cards; flutter analyze 0 warnings/errors; every test file reaching the changed paths run (list in the mutation section)" }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "tmpl_* rows written by createTemplate carry the resolved exercise_id / exercise_name (real-Hive tests); schedule rows written by swapExerciseInDay likewise" }
@@ -136,7 +139,8 @@ Plan: `docs/plans/2026-12-01-coach-parity-l3d.md` (section 3d-ii, plan rounds 1-
 - `ownCustomRow` reads a missing id as `''` and compares `id == idOrName`, so `targetRow(hive, '')` returned an id-less
   custom (the test asserts the fixture state).
 - The 27 existing tests that used ids not in Hive (three files) went red under the refusal, as the plan predicted; their
-  fixtures were seeded, no assertion changed. `coach_template_one_rule_behavioral_test.dart`'s two-call test got its
+  fixtures were seeded, no assertion changed. A fourth file, `coach_recent_actions_writer_to_reader_test.dart`
+  (Landing 3c, merged into this branch from main), went red on CI for the same reason and was seeded the same way. `coach_template_one_rule_behavioral_test.dart`'s two-call test got its
   own ids for its second call (E3 "Row", E4 "row") because its first call needs E2 = "Curl".
 
 ## Mutations (rule 21)
