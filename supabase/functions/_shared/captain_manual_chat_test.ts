@@ -29,7 +29,8 @@ Deno.test("chat channel carries anti-interrogation rules", () => {
   const p = captainPrompt("chat");
   assertStringIncludes(p, "NEVER ask the user for exercise IDs");
   assertStringIncludes(p, "ONE short question");
-  assertStringIncludes(p, "Resolve names to IDs yourself");
+  // OI-538 3d-iii B-pass (A4): names, not ids (the snapshot carries no library ids).
+  assertStringIncludes(p, "Use exercise names exactly as the snapshot shows them");
 });
 
 Deno.test("other channels keep their own caps (no regression)", () => {

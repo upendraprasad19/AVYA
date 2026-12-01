@@ -1060,7 +1060,8 @@ class WorkoutWriteService {
 
   /// C2 (e8f4a3) — re-keys partial `exlog_<fromDate>_*` rows onto `<toDate>`
   /// so a moved day keeps its logged exercises (the all-logged completion
-  /// backstop and the AI snapshot's recent_logs both read these keys by date).
+  /// backstop and the AI snapshot's today_workout / yesterday_workout both read
+  /// these keys by date; there is no `recent_logs` snapshot key).
   ///
   /// Keys are NEVER hand-built: destination keys go through the canonical
   /// [exlogKey] (UUID-v5 name hash, H-16); source rows are matched on their

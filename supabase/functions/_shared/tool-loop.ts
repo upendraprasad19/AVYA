@@ -57,6 +57,7 @@
 
 import { allTools, byName } from "./tools/registry.ts";
 import { toolToFunctionDeclaration } from "./tools/zodToGemini.ts";
+import { applyParityDeclarations } from "./parity_declarations.ts";
 import { nullAsAbsent } from "./tools/null_as_absent.ts";
 import {
   applyWriteClaimDescriptions,
@@ -174,6 +175,13 @@ export interface ToolLoopOptions {
    * then stops promising a 5-second auto-confirm.
    */
   mealItemsRule?: boolean;
+  /**
+   * OI-538 Landing 3d-iii: the parity text rules (DISABLE_COACH_PARITY_TEXT_RULES,
+   * read once per request by the handler). `undefined` = true: the tool texts
+   * as the tool files hold them. Only an explicit `false` maps the texts that
+   * name snapshot keys back to their pre-3d-iii bytes (applyParityDeclarations).
+   */
+  parityTextRules?: boolean;
 }
 
 export interface ToolLoopResult {
@@ -357,11 +365,16 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   // (registry is small; conversion is cheap; doing it once avoids
   // re-walking the Zod schemas every round).
   const writeClaimRule = opts.writeClaimRule ?? true;
-  const visibleTools = applyWriteClaimDescriptions(
-    allTools(opts.ctx.isPro, opts.capabilities),
-    writeClaimRule,
-    { mealItems: opts.mealItemsRule === true },
-  ).map(toolToFunctionDeclaration);
+  // OI-538 Landing 3d-iii: the parity texts are mapped back only on an
+  // explicit `parityTextRules: false` (the tool files hold the ON text).
+  const visibleTools = applyParityDeclarations(
+    applyWriteClaimDescriptions(
+      allTools(opts.ctx.isPro, opts.capabilities),
+      writeClaimRule,
+      { mealItems: opts.mealItemsRule === true },
+    ).map(toolToFunctionDeclaration),
+    opts.parityTextRules !== false,
+  );
 
   for (let round = 0; round < maxRounds; round++) {
     roundsExecuted = round + 1;

@@ -5,7 +5,8 @@
 // Nothing the coach proposes is saved when it replies: a tool proposal waits
 // for APPLY, a workout tag for CONFIRM, a water/weight/food/sleep/measurement
 // tag for a 5-second countdown. This module holds every prompt piece that
-// teaches that, kept OUT of CAPTAIN_MANUAL (weekly-report imports it too).
+// teaches that, kept OUT of CAPTAIN_MANUAL (which weekly-report imports; this
+// module is imported by ai-proxy and ai-media-proxy only).
 //
 // Kill switch DISABLE_WRITE_CLAIM_RULE (exactly "true" disables): every
 // builder then returns today's bytes (golden-pinned against origin/main by

@@ -7,7 +7,7 @@
 // Consumers covered:
 //   - WorkoutReceiptData.fromExerciseLogs  (workout_receipt_card.dart)
 //   - WorkoutRepository.getExerciseLogsForDate
-//   - AiCoachRepository / AI snapshot recent_logs path
+//   - AI snapshot today_workout / yesterday_workout path (AiSnapshotBuilder)
 //   - WorkoutWriteService internal PR rescan
 //   - SyncService cloud projection (verified via raw Hive map shape)
 //
