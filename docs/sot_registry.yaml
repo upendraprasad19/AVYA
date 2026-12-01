@@ -8587,7 +8587,7 @@ concepts:
           _reportSyncFailure(opType, error). Never call
           ErrorTelemetry.recordNonFatal directly from sync methods.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 83-253
+        line_range: 181-552
         method: HiveUserSession lifecycle events (open/close/delete)
         semantic: pass-through
         fields_read: []
@@ -8717,7 +8717,7 @@ concepts:
     description: |
       Deletion and session-lifecycle helper methods across the three
       core service layers: GuardedBox (batch key deletion wrapper),
-      HiveUserSession (full account wipe on hard-delete / logout),
+      HiveUserSession (per-user box teardown at sign-out),
       WorkoutWriteService (exercise log deletion, schedule upsert),
       NutritionWriteService (nutrition log deletion).
     writers:
@@ -8726,9 +8726,19 @@ concepts:
         method: deleteAll
         notes: delegates to Hive box.deleteAll; wrapped for auto-open guard
       - file: lib/core/services/hive_user_session.dart
-        line_range: 425-456
+        line_range: 470-552
         method: deleteAllFilesForCurrentUser
-        notes: hard-wipes all Hive boxes for current user on account deletion
+        notes: |
+          Removes the current user's per-user box data at sign-out and from the
+          ownership handler in main.dart. Account deletion does NOT call it
+          (delete_account_screen.dart runs clearAllData and a global signOut).
+          Android / iOS delete the box files. Web (OI-526, 9d5d5e)
+          clears and closes each box and NEVER calls deleteBoxFromDisk
+          (_wipeBoxWithoutDelete): a web database delete waits for every other
+          tab. Kill switch migrationBox['disable_web_wipe_without_delete'].
+          A web tab that loses its sign-in to another tab reloads
+          (cross_tab_sign_out.dart, wired in SupabaseService._doInitialize).
+          Test: test/contracts/hive_web_signout_wipe_behavioral_test.dart.
       - file: lib/core/services/workout_write_service.dart
         line_range: 629-720
         method: upsertScheduled
@@ -8754,8 +8764,9 @@ concepts:
         semantic: pass-through
         fields_read: []
         notes: |
-          UI entry to deleteAllFilesForCurrentUser. After Edge Function
-          succeeds, wipes Hive, signs out, and routes to /sign-in.
+          Account deletion. It does NOT call deleteAllFilesForCurrentUser.
+          After the Edge Function succeeds it runs clearAllData, a global
+          signOut and releaseDeviceSessionIdentity, then routes to /sign-in.
       - file: lib/features/auth/providers/auth_provider.dart
         line_range: 114-583
         method: signOut + _ensureLocalUser lifecycle
@@ -8766,7 +8777,7 @@ concepts:
           on auth transitions. Logout sets logout_in_progress flag in
           shared configBox before tearing down.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 83-253
+        line_range: 181-552
         method: openForUser / closeAll lifecycle
         semantic: pass-through
         fields_read: []
@@ -10687,9 +10698,9 @@ concepts:
       - { file: lib/core/services/prediction_service.dart, line: 1, method: "PredictionService._() constructor → SingletonLifecycleRegistry.register", notes: "Added 2026-09-26 (B-pass round 2, single-owner-a): PredictionService was the one singleton in this family never registered, so a device-level account switch never cleared PredictionAttemptGate's in-flight Future — the new account's own tap could join the old account's stale request via PredictionAttemptGate.run's `if (running != null) return running;`. Reset hook (`_onUserChanged`) calls `_gate.clearInFlightForAccountChange()`, which nulls `_inFlight` so the next call starts fresh rather than joining." }
     reader_manifest_complete: true
     readers:
-      - { file: lib/core/services/hive_user_session.dart, line: 286, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
-      - { file: lib/core/services/hive_user_session.dart, line: 418, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out path." }
-      - { file: lib/core/services/hive_user_session.dart, line: 455, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "DPDP delete-account / factory-reset path." }
+      - { file: lib/core/services/hive_user_session.dart, line: 335, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
+      - { file: lib/core/services/hive_user_session.dart, line: 467, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
+      - { file: lib/core/services/hive_user_session.dart, line: 511, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
     hive:
       box: in_memory_only
       key_prefix: ""
@@ -15410,24 +15421,24 @@ concepts:
       Precedent it mirrors: AuthNotifier._inFlightSignOut and SyncCoalescer.
     writers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 215
+        line_range: 239
         method: _inFlightRefresh
         semantic: the-shared-in-flight-future
       - file: lib/core/services/supabase_service.dart
-        line_range: 254
+        line_range: 278
         method: coalescedRefresh
         semantic: join-never-race-injectable-test-seam
       - file: lib/core/services/supabase_service.dart
-        line_range: 335
+        line_range: 359
         method: ensureFreshToken
         semantic: expiry-branch-delegates-to-the-join
       - file: lib/core/services/supabase_service.dart
-        line_range: 363
+        line_range: 387
         method: _refreshToken
         semantic: the-refresh-itself-single-call-site
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 259
+        line_range: 283
         method: disableRefreshJoin
         semantic: kill-switch-read
     hive:
@@ -15704,6 +15715,10 @@ concepts:
         method: "main() — kIsWeb capture block"
         semantic: captures-Uri.base-before-GoRouter-boots
     readers:
+      - file: lib/core/services/reload_url.dart
+        line_range: 18-23
+        method: reloadUrlFor
+        semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
         line_range: 138-158
         method: "/confirm GoRoute pageBuilder"
@@ -19561,12 +19576,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 16-26
+        line_range: 19-29
         method: parseIssuedReferralCode (the RPC's List of {out_code, out_expires_at}; anything else is null)
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/core/services/supabase_service.dart
-        line_range: 126-191
+        line_range: 150-215
         method: getOrCreateReferralCode + regenerateReferralCode -> _issueReferralCode -> issueReferralCodeVia (signed out -> no call; token refresh, then one RPC with a 15 s timeout; every failure reported as supabase_service_issue_referral_code; an unusable answer as referral_code_issue_empty)
         semantic: decision
         fields_read: [out_code, out_expires_at]
