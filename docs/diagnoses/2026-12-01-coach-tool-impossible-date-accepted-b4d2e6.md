@@ -139,7 +139,8 @@ regex, so a malformed string gets two issues (shape, then real day). `invalidArg
 Plan review round 4: the Gemini declaration marks every optional field nullable (`zodToGemini.ts:30-34`), but
 the tool loop validates the model's args as sent (`tool-loop.ts:536`) and `.optional()` refuses `null`, so a
 `null` for any optional field of any tool is an `invalid_args` refusal. Not a date defect and not introduced
-here; it is 3d-iii's (the piece that rewrites the declaration output), recorded in the plan.
+here; it is 3d-iii's (the piece that rewrites the declaration output), recorded in the plan. (Plan round 5 split it
+into its own piece, 3d-iv, fixed by a pre-parse in the tool loop: diagnose `c8e1f4`.)
 
 ## B-pass (three context-blind seats on `f9583a87`)
 
