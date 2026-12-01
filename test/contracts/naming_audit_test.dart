@@ -2,8 +2,9 @@
 //
 // Lightweight mirror of /build-apk Gate 8 (check_naming_audit.dart).
 //
-// Rather than spawning a subprocess, re-implements the core forbidden-pattern
-// scan inline. Same logic as the gate script but without Dart compilation overhead.
+// Rather than spawning a subprocess, runs the gate's own scan function
+// (scanForbiddenPatterns in scripts/forbidden_patterns_lib.dart) over lib/.
+// The script's exit codes are pinned by test/scripts/check_naming_audit_spawn_test.dart.
 //
 // Gate 8 (the CLI script) remains the authoritative hard-fail gate in /build-apk.
 // This test is a fast pre-commit belt-and-suspenders that runs under flutter test.
@@ -13,24 +14,10 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
-// Files/directories that are allowed to contain forbidden patterns
-// (mirrors _allowedPathFragments in check_naming_audit.dart).
-const _allowedPathFragments = [
-  'scripts/check_naming_audit.dart',
-  'docs/sot_registry.yaml',
-  'docs/diagnoses/',
-  'CLAUDE.md',
-  'MEMORY.md',
-  'lib/features/nutrition/screens/nutrition_screen.dart',
-  'test/contracts/naming_audit_test.dart',
-];
+import '../../scripts/forbidden_patterns_lib.dart';
 
-bool _isAllowed(String relPath) {
-  for (final fragment in _allowedPathFragments) {
-    if (relPath.contains(fragment)) return true;
-  }
-  return false;
-}
+// The path allow-list is Gate 8's own (gate8PathAllowed in the lib): one
+// list for the script and this test (delta seat F2).
 
 void main() {
   late String projectRoot;
@@ -45,67 +32,30 @@ void main() {
   });
 
   test('[Gate 8 mirror] no forbidden legacy patterns present in lib/', () {
-    // Extract forbidden patterns from registry (same regex as gate script).
-    final patternLineRegex = RegExp(
-      r'\{\s*pattern:\s*"([^"]+)"\s*,\s*reason:\s*"([^"]+)"\s*\}',
-      multiLine: true,
-    );
-
-    final patterns = <(String, String)>[];
-    for (final m in patternLineRegex.allMatches(registryContent)) {
-      patterns.add((m.group(1)!, m.group(2)!));
-    }
-
-    if (patterns.isEmpty) {
-      // No patterns defined — trivially passes.
-      return;
-    }
+    // Read the patterns through the gate's own lib (decoded, with each
+    // entry's allow_files; a value or regex that does not compile throws and
+    // fails this test: diagnose c4e9a1).
+    final patterns = extractForbiddenPatterns(registryContent);
+    expect(patterns, isNotEmpty);
 
     // Only scan lib/ (same as Gate 8 — production code only).
     final libDir = Directory('$projectRoot/lib');
     expect(libDir.existsSync(), isTrue);
 
-    final filesToScan = libDir
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .toList();
-
-    final violations = <String>[];
-
-    for (final (patternStr, reason) in patterns) {
-      RegExp regex;
-      try {
-        regex = RegExp(patternStr, multiLine: true);
-      } catch (_) {
-        continue; // invalid regex — skip (gate script warns and continues too)
-      }
-
-      for (final file in filesToScan) {
-        final relPath = file.path
-            .replaceAll(r'\', '/')
-            .replaceFirst('$projectRoot/', '');
-        if (_isAllowed(relPath)) continue;
-
-        final content = file.readAsStringSync();
-        final matches = regex.allMatches(content);
-        if (matches.isEmpty) continue;
-
-        final lines = content.split('\n');
-        for (final match in matches) {
-          final lineNo = content.substring(0, match.start).split('\n').length;
-          final lineContent =
-              lineNo <= lines.length ? lines[lineNo - 1].trim() : '';
-          // Skip comment-only lines.
-          if (lineContent.startsWith('//') ||
-              lineContent.startsWith('/*') ||
-              lineContent.startsWith('*')) {
-            continue;
-          }
-          violations.add('$relPath:$lineNo — pattern: $patternStr ($reason)');
-        }
-      }
-    }
+    // The gate's own scan (B-pass F1): this test and check_naming_audit.dart
+    // call one function, so the two cannot drift.
+    final filesToScan = [
+      for (final f in libDir.listSync(recursive: true).whereType<File>())
+        if (f.path.endsWith('.dart'))
+          (
+            relPath: f.path.replaceAll(r'\', '/').replaceFirst('$projectRoot/', ''),
+            content: f.readAsStringSync(),
+          ),
+    ];
+    final violations = [
+      for (final h in scanForbiddenPatterns(patterns, filesToScan, isAllowed: gate8PathAllowed))
+        '${h.file}:${h.line} — pattern: ${h.pattern} (${h.reason})',
+    ];
 
     expect(violations, isEmpty,
         reason: 'Forbidden legacy patterns found in lib/:\n'

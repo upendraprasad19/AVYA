@@ -7201,6 +7201,15 @@ CLAUDE.md 4.6 step 4: OI-538 Landing 3d-iii (diagnose e2b7d4) shipped the server
 
 **The defect (writer/reader drift).** Writer: `supabase/functions/ai-proxy/index.ts` `cartPrompt` (the `cart_auditor` branch) asks the model for `{"items":[{name, category, quantity, calories_per_serving, protein_per_serving, carbs_per_serving, fat_per_serving, is_healthy, concern}], "summary":{total_items, healthy_count, unhealthy_count, total_estimated_calories, total_estimated_protein, health_score, top_suggestion}}` and returns the parsed JSON unchanged. Reader: `CartAuditorNotifier.analyseCart` (`lib/features/nutrition/providers/nutrition_provider.dart`) stores it as `result`; `lib/features/nutrition/widgets/cart_auditor_section.dart` reads `result['items']` (`item['name']`, `item['verdict']`), `result['health_score']` (top level) and `result['swap_suggestions']` (`from` / `to` / `reason`). So the PRO screen shows item names only: no score (nested under `summary`), an empty verdict per item (never asked for) and no swaps (never asked for). Not on the board before (only OI-428, the re-send quota). Fixed in its own piece of this run (OI-538 board).
 
+## OI-554 — Move the remaining WorkoutScheduleService shim callers to the split services and delete the shim
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-01 - by reading: the decoded Gate 50 pattern lists the callers below; the shim forwards each call unchanged (plan review checked the named-parameter defaults of `generateAndSchedule*`).
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `gate50-pattern-decode`
+
+`lib/core/services/workout_schedule_service.dart` is a `@Deprecated` re-export shim over the A2 split (read / write / swap / template services); its header leaves the caller migration and the shim deletion to later work, with no tracker until now. Callers (from the decoded Gate 50 patterns, diagnose c4e9a1): `onboarding_provider.dart`, `home_screen.dart`, `edit_profile_screen.dart`, `ai_snapshot_builder.dart`, `train/screens/train/screen.dart`, `train_provider.dart`, `workout_completion_bookkeeping.dart`, `auth_session_bootstrapper.dart` (read methods) and `tool_dispatcher.dart` (`swapExerciseInDay`, `shortenDay`). Those files are `allow_files` of the two `WorkoutScheduleService\.instance\.` patterns in `docs/sot_registry.yaml` until this OI moves them, so a NEW caller inside one of them is not caught (a new file is). **Done when:** no `WorkoutScheduleService.instance` call is left in `lib/`, the two `allow_files` lists are removed, and the shim is deleted (Gate 47's shim check updated).
+
 ## OI-556 — Remove the DISABLE_COACH_CHAT_SUFFIX switch once the Landing 3d-v device checks pass (OI-538)
 
 - **Status**: OPEN
