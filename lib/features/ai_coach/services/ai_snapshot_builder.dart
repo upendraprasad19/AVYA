@@ -1543,8 +1543,11 @@ class AiSnapshotBuilder {
     // exercise's name is the writers' key `exercise_name`
     // (`PlannedExercise.toMap`, `TemplateService._normalizeExercises`), read as
     // the template service reads it; it read `name` before and was always null.
-    // Each session's date list is held by name, so a repeat day appends to
-    // the same list the entry carries.
+    // One session per distinct day: the same title AND the same exercise
+    // list (B-pass 3a: two days titled alike with different exercises, e.g.
+    // two templates both named "Upper", are two sessions, so neither day's
+    // list is lost). Each session's date list is held by that key, so a
+    // repeat day appends to the same list the entry carries.
     final weeklySessionsMap = <String, Map<String, dynamic>>{};
     final sessionDates = <String, List<String>>{};
     for (int i = 0; i < 7; i++) {
@@ -1554,22 +1557,26 @@ class AiSnapshotBuilder {
       if (row == null || !isStripTrainingDay(status)) continue;
       final dateStr = istDateStr(date);
       final name = DaySwapCopy.titleOf(row);
-      final seenDates = sessionDates[name];
-      if (seenDates != null) {
-        seenDates.add(dateStr);
-        continue;
-      }
       final exercises = ((row['exercises'] as List?) ?? const [])
           .whereType<Map>()
           .map((ex) => <String, dynamic>{
+                // Both schedule writers and the restore store
+                // `exercise_name`; `name` is read only for a legacy row, as
+                // the template service reads it.
                 'name': ex['exercise_name'] ?? ex['name'],
                 'sets': ex['sets'],
                 'reps': ex['reps'],
               })
           .toList();
-      weeklySessionsMap[name] = <String, dynamic>{
+      final key = jsonEncode([name, exercises]);
+      final seenDates = sessionDates[key];
+      if (seenDates != null) {
+        seenDates.add(dateStr);
+        continue;
+      }
+      weeklySessionsMap[key] = <String, dynamic>{
         'name': name,
-        'dates': sessionDates[name] = <String>[dateStr],
+        'dates': sessionDates[key] = <String>[dateStr],
         'exercises': exercises,
       };
     }

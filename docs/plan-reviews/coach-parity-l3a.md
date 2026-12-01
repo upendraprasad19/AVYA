@@ -14,7 +14,8 @@ bpass_review: docs/reviews/coach-parity-l3a-bpass.md
 - **Scope of this merge:** the coach snapshot's schedule keys use the app's own rules. Today's / yesterday's /
   lookahead day carries the day's title (`DaySwapCopy.titleOf`), and none for a moved or dropped day. This week's
   plan (`current_plan_summary.weekly_sessions`) is the next 7 days that Home's week strip draws as training days,
-  grouped by title, with the real exercise names (`exercise_name`, the key both schedule writers store). The
+  one entry per distinct day (title and exercise list; the B-pass split two same-titled days with different
+  exercises), with the real exercise names (`exercise_name`, the key both schedule writers store). The
   snapshot gains `progress.week_label`, Home's header text (`homeWeekSegment` over `weekIdentity()`, including
   `HOLDING · Hn`). The strip's day-status chain moves out of `home_provider.dart` into one pure function,
   `calendarDayStatusOf` (`lib/core/utils/calendar_day_status.dart`), which the strip and the snapshot both call.
@@ -28,7 +29,7 @@ bpass_review: docs/reviews/coach-parity-l3a-bpass.md
   per-logging-type PR list), OI-549 (Home's Today card reads a rest hybrid as a workout), OI-550 (above).
 - **Founder decisions:** the standing instruction of 2026-11-30 (run the board autonomously; pushes, merges and
   deploys for this work authorised) and ruling (c), coach and app follow one rule.
-- **Blast radius:** `account`, measured with `scripts/blast_radius_from_diff.dart` over the 17 changed paths. The
+- **Blast radius:** `account`, measured with `scripts/blast_radius_from_diff.dart` over the 23 changed paths (plus the B-pass review file). The
   B-pass is run regardless (section 4.3).
 - **Execution mode (decided at batch start):** inline, one worktree, one writer.
 - **Plan rounds:** 5 context-blind Sonnet rounds, each on the plan after the previous round's folds.
@@ -68,8 +69,8 @@ bpass_review: docs/reviews/coach-parity-l3a-bpass.md
 ## Build-time evidence
 
 - `flutter analyze --no-fatal-infos` (whole project): 0 errors, 0 warnings.
-- New tests: `test/core/calendar_day_status_test.dart` (26 hand-written rows),
-  `test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart` (10 tests on real Hive, including a hold
+- New tests: `test/core/calendar_day_status_test.dart` (31 hand-written rows),
+  `test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart` (15 tests on real Hive: 10 at the build, 5 added by the B-pass; including a hold
   week through the test clock), `test/contracts/home_strip_day_status_behavioral_test.dart` (the strip itself).
   Repointed, not loosened: `snapshot_keys_test.dart`, `anti_fabrication_regression_test.dart` (the fixture now has
   the generator's real shape), `training_day_predicate_wiring_test.dart` (the moved chain added to its sites).

@@ -354,7 +354,8 @@ keys:
     notes: |
       {phase, week, days_per_week, weekly_sessions[]}. APK Test #4 / A5.
       Since OI-538 Landing 3a (5b8e3d): weekly_sessions[] = one entry per
-      distinct day title over the next 7 IST days the Home strip draws as
+      distinct day (the same title AND the same exercise list, so two days
+      titled alike with different exercises are two entries) over the next 7 IST days the Home strip draws as
       training (calendarDayStatusOf), {name, dates[], exercises[{name, sets,
       reps}]}; the exercise name comes from the writers' `exercise_name` (it
       read `name` before and was always null).

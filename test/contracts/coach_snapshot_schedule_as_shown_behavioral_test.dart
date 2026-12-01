@@ -198,6 +198,77 @@ void main() {
     expect(tw['type'], 'workout');
   });
 
+  // B-pass 3a (seat A, M5): the today / yesterday null-name rule covers BOTH
+  // terminal statuses, on both days.
+  for (final status in ['moved', 'dropped']) {
+    test('S1: a $status day has no name, today and yesterday', () async {
+      await _write(_day(0), _genRow(_day(0), 'Push Day', status: status));
+      await _write(_day(-1), _genRow(_day(-1), 'Pull Day', status: status));
+      final ctx = _ctx();
+      expect((ctx['today_workout'] as Map)['name'], isNull);
+      expect((ctx['today_workout'] as Map)['status'], status);
+      expect((ctx['yesterday_workout'] as Map)['name'], isNull);
+      expect((ctx['yesterday_workout'] as Map)['status'], status);
+    });
+  }
+
+  test('S2: the week follows the app clock, not the device clock', () async {
+    // B-pass 3a (seat A, M11): a fixed IST day the real clock is not.
+    setTestClockTo(DateTime.utc(2026, 6, 10, 4, 30)); // Wed 10 Jun, 10:00 IST
+    await _write(_day(0), _genRow(_day(0), 'Push Day'));
+    await _write(_day(2), _genRow(_day(2), 'Legs Day'));
+    final sessions = ((_ctx()['current_plan_summary'] as Map)['weekly_sessions']
+            as List)
+        .cast<Map>();
+    expect(sessions.map((s) => s['name']).toList(), ['Push Day', 'Legs Day']);
+    expect(sessions[0]['dates'], ['2026-06-10']);
+    expect(sessions[1]['dates'], ['2026-06-12']);
+  });
+
+  test('S2: two days with one title but different exercises are two sessions',
+      () async {
+    // B-pass 3a (seat A, finding 4): grouping by title alone kept the first
+    // day's list and dropped the second's.
+    await _write(_day(0),
+        _genRow(_day(0), 'Upper', exercises: ['Bench Press', 'Barbell Row']));
+    await _write(_day(2),
+        _genRow(_day(2), 'Upper', exercises: ['Overhead Press', 'Pull Up']));
+    await _write(_day(4),
+        _genRow(_day(4), 'Upper', exercises: ['Bench Press', 'Barbell Row']));
+    final sessions = ((_ctx()['current_plan_summary'] as Map)['weekly_sessions']
+            as List)
+        .cast<Map>();
+    expect(sessions, hasLength(2));
+    expect(sessions.map((s) => s['name']).toSet(), {'Upper'});
+    expect(sessions[0]['dates'], [istDateStr(_day(0)), istDateStr(_day(4))]);
+    expect(sessions[1]['dates'], [istDateStr(_day(2))]);
+    expect(
+        (sessions[1]['exercises'] as List).map((e) => (e as Map)['name']),
+        ['Overhead Press', 'Pull Up']);
+  });
+
+  test('S2: a legacy exercise row with only `name` still names the exercise',
+      () async {
+    // B-pass 3a (seat A, M1): no current writer stores `name` alone (the
+    // generator, the template service and the restore all store
+    // `exercise_name`); an older row may. Hand-built on purpose.
+    await HiveService.instance.workoutBox.put(
+        'schedule_${formatDateKey(_day(1))}', {
+      'date': formatDateKey(_day(1)),
+      'type': 'workout',
+      'status': 'planned',
+      'workout_name': 'Old Day',
+      'exercises': [
+        {'name': 'Goblet Squat', 'sets': 3, 'reps': '10'},
+      ],
+    });
+    final sessions = ((_ctx()['current_plan_summary'] as Map)['weekly_sessions']
+            as List)
+        .cast<Map>();
+    expect((sessions.single['exercises'] as List).single,
+        {'name': 'Goblet Squat', 'sets': 3, 'reps': '10'});
+  });
+
   test('S1/S2: a day completed early keeps its raw status and its name',
       () async {
     // Today's row, completed yesterday: the read path demotes it to planned

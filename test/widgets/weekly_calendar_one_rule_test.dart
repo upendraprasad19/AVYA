@@ -125,13 +125,83 @@ void main() {
       expect(inCell(2, missed), findsOneWidget);
       // Thursday: completed.
       expect(inCell(3, done), findsOneWidget);
-      // Friday (today): planned, not missed.
+      // Friday (today): planned, not missed: the gold dumbbell (B-pass 3a,
+      // seat B, M3).
       expect(inCell(4, missed), findsNothing);
+      expect(inCell(4, find.byIcon(Icons.fitness_center)), findsOneWidget);
       // Saturday: a future rest hybrid is REST (was blank).
       expect(inCell(5, rest), findsOneWidget);
       // Sunday: no row, nothing.
       expect(inCell(6, missed), findsNothing);
       expect(inCell(6, rest), findsNothing);
+    });
+
+    // B-pass 3a (seat B, M1 / M3 / M9): the joined-later mark, a future
+    // planned day, and the row a tap hands to the day sheet.
+    testWidgets('joined-later dot, future planned dumbbell, tap passes the row',
+        (tester) async {
+      setTestClockTo(DateTime(2026, 12, 4, 10));
+      final mon = DateTime(2026, 11, 30);
+      DateTime d(int i) => mon.add(Duration(days: i));
+      await tester.runAsync(() async {
+        // The pre-onboarding writer's row (workout_schedule_read_service.dart,
+        // the "Joined later" fill): type rest, status rest, reason.
+        final r = await WorkoutWriteService.instance.upsertScheduled(
+          date: d(0),
+          entry: {
+            'date': formatDateKey(d(0)),
+            'phase': 1,
+            'week': 1,
+            'day_of_week': 0,
+            'type': 'rest',
+            'workout_name': 'Joined later',
+            'workout_focus': 'You joined AVYA mid-week',
+            'exercises': <Map<String, dynamic>>[],
+            'week_character': '',
+            'status': 'rest',
+            'reason': 'pre_onboarding',
+            'completed_at': null,
+            'is_swapped': false,
+            'original_date': null,
+          },
+          source: WriteSource.planGenerator,
+        );
+        expect(r.success, isTrue);
+        await _write(d(1), 'workout', 'rest', exercises: false); // plain rest
+        await _write(d(5), 'workout', 'planned'); // future planned
+      });
+
+      DateTime? tappedDate;
+      Map<String, dynamic>? tappedRow;
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: WeeklyCalendar(onDayTap: (date, row) {
+              tappedDate = date;
+              tappedRow = row;
+            }),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      Finder inCell(int i, Finder f) =>
+          find.descendant(of: find.byType(Expanded).at(i), matching: f);
+      // Monday: the joined-later dot, not the rest dash.
+      expect(inCell(0, find.byIcon(Icons.circle)), findsOneWidget);
+      expect(inCell(0, find.text('—')), findsNothing);
+      // Tuesday: a plain rest day keeps the dash and has no dot.
+      expect(inCell(1, find.text('—')), findsOneWidget);
+      expect(inCell(1, find.byIcon(Icons.circle)), findsNothing);
+      // Saturday: a future planned day draws the dumbbell.
+      expect(inCell(5, find.byIcon(Icons.fitness_center)), findsOneWidget);
+
+      await tester.tap(find.byType(Expanded).at(5));
+      await tester.pumpAndSettle();
+      expect(tappedDate, isNotNull);
+      expect(formatDateKey(tappedDate!), formatDateKey(d(5)));
+      expect(tappedRow?['workout_name'], 'Day 5');
+      expect(tappedRow?['status'], 'planned');
     });
 
     // Round 6 finding 2: a past swapped day that was not done takes the missed

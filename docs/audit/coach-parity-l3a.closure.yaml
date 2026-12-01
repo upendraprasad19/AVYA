@@ -12,14 +12,14 @@ findings:
     title: "Home's week-strip day status is one pure function (calendarDayStatusOf); the strip and the snapshot both call it"
     terminal_state: closed_in_commit
     commit: "815f3708"
-    verification: "test/core/calendar_day_status_test.dart (26 rows), test/contracts/home_strip_day_status_behavioral_test.dart; mutants c10-c16 red"
+    verification: "test/core/calendar_day_status_test.dart (31 rows), test/contracts/home_strip_day_status_behavioral_test.dart; mutants c10-c16 red"
   - id: L3A-S1-DAY-TITLE
     title: "today / yesterday workout carry the day's title (DaySwapCopy.titleOf), none for a moved or dropped day"
     terminal_state: closed_in_commit
     commit: "815f3708"
     verification: "test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart; mutants c01-c02 red"
   - id: L3A-S2-WEEKLY-SESSIONS
-    title: "current_plan_summary.weekly_sessions = the next 7 days the strip draws as training days, grouped by title, with every date"
+    title: "current_plan_summary.weekly_sessions = the next 7 days the strip draws as training days, one entry per distinct day (title and exercise list), with every date"
     terminal_state: closed_in_commit
     commit: "815f3708"
     verification: "same behavioural file; mutants c04-c06 red"
@@ -41,7 +41,7 @@ findings:
   - id: L3A-S5-VISIBLE-STRIP
     title: "The visible Home strip (WeeklyCalendar) re-derived each day with its own chain (planned before missed): a past undone workout was never drawn missed, a rest hybrid was; it now draws calendarWeekProvider's status (the one rule)"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3a@l3a-amendment"
+    commit: "c3a366cd"
     verification: "test/widgets/weekly_calendar_one_rule_test.dart (red on the old widget); three source pins repointed; mutants w1-w4 red"
   - id: L3A-OOS-REPORTS-WEEK
     title: "Reports This Week (sliding 7 days) vs Home's strip (Monday-Sunday)"

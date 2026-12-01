@@ -1,0 +1,83 @@
+# Closure ledger - coach/app one rule, Landing 3a B-pass (three context-blind Sonnet seats + one delta seat), PR 375.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 225199c2 (CI-green); review file
+# docs/reviews/coach-parity-l3a-bpass.md.
+
+batch: coach-parity-l3a-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l3a.md
+total_findings: 15
+closed_count: 15
+
+findings:
+  - id: A1-TERMINAL-NAME-BOTH-DAYS
+    title: "The null-name rule for a moved / dropped day was tested only for moved, today"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "coach_snapshot_schedule_as_shown_behavioral_test.dart, one case per terminal status, today and yesterday; mutant A-M5 red"
+  - id: A2-WEEK-ON-APP-CLOCK
+    title: "weekly_sessions' 7-day loop on nowWall() was untested under a test clock"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "a case on a fixed IST day; mutant A-M11 red"
+  - id: A3-LEGACY-NAME-FALLBACK
+    title: "The legacy `name` fallback of an exercise row was never exercised"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "no writer stores name alone (generator, _normalizeExercises, restore sync_workout.dart:2098-2099,2711-2712); a legacy row pins the fallback; mutant A-M1 red"
+  - id: A4-SAME-TITLE-DIFFERENT-EXERCISES
+    title: "Two days with one title but different exercises collapsed into one session carrying the first day's list"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "one session per distinct day (title AND exercise list); test; mutant A-F4 red; delta seat on the fold"
+  - id: A5-ISTODAY-EQUIVALENT
+    title: "isToday: i == 0 is an equivalent mutant when isPast is false"
+    terminal_state: verified_clean
+    evidence: "calendarDayStatusOf with isPast false never reads isToday for a training day (the missed branch needs isPast); the argument states the day to the rule"
+  - id: B1-PRE-ONBOARDING-DOT
+    title: "The strip's joined-later dot had no widget test"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "weekly_calendar_one_rule_test.dart: the real pre-onboarding row shape, dot present, dash absent; mutant B-M1 red"
+  - id: B2-PLANNED-DUMBBELL
+    title: "Today's planned dumbbell and a future planned day were untested"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "both asserted; mutant B-M3 red"
+  - id: B3-TAP-PAYLOAD
+    title: "No test tapped a cell; the row handed to the day sheet was unpinned"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "a tap asserts the date and the row's workout_name / status; mutant B-M9 red"
+  - id: B4-STRIP-REFRESH-AFTER-RESTORE
+    title: "The strip refreshes only when calendarWeekProvider is invalidated"
+    terminal_state: verified_clean
+    evidence: "invalidateOnBackgroundRestore -> invalidateOnRetry invalidates calendarWeekProvider (home_screen.dart:168); day_detail_sheet.dart:339 is a comment, not a write"
+  - id: C1-DIAGNOSE-READER-CITES
+    title: "Four reader cites in diagnose 5b8e3d were stale"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "1523 / 1256 / 1377 / 199 re-read at the method signatures; the fifth (home_provider.dart:95) was already right"
+  - id: C2-OI548-CITES
+    title: "OI-548 cited stale builder and repository lines"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "1371,1774 and workout_repository.dart:947 re-read"
+  - id: C3-ROW-COUNT
+    title: "The table test was described as 26 rows"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "grep -c '(label:' test/core/calendar_day_status_test.dart = 31"
+  - id: C4-CLOSURE-PLACEHOLDER
+    title: "The 3a closure cited a placeholder commit for the amendment"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "c3a366cd"
+  - id: C5-REVIEW-FILE
+    title: "The record cited the B-pass review before it existed"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "docs/reviews/coach-parity-l3a-bpass.md"
+  - id: C6-PATH-COUNT
+    title: "The record said 17 changed paths"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-bpass-folds"
+    verification: "23 paths, blast radius re-measured: account"

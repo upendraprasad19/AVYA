@@ -36,10 +36,10 @@ writers:
   - { file: lib/core/services/template_service.dart, method: "_normalizeExercises — a template day's exercise carries 'exercise_name'", line: 361 }
   - { file: lib/core/services/workout_schedule_read_service.dart, method: "getScheduleForDate — the display read: null for a moved / dropped row, an early-completed row demoted to planned", line: 1059 }
 readers:
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_getCurrentPlanSummary — weekly_sessions (was: keyed by type, DateTime.now() days, ex['name'])", line: 1510 }
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_buildWorkoutSnapshotForDate — today_workout / yesterday_workout gain name", line: 1246 }
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_getWeekLookahead — no name for a moved / dropped day", line: 1364 }
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "buildAiContext progress.week_label via _homeWeekLabel", line: 198 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_getCurrentPlanSummary — weekly_sessions (was: keyed by type, DateTime.now() days, ex['name'])", line: 1523 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_buildWorkoutSnapshotForDate — today_workout / yesterday_workout gain name", line: 1256 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_getWeekLookahead — no name for a moved / dropped day", line: 1377 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "buildAiContext progress.week_label via _homeWeekLabel", line: 199 }
   - { file: lib/core/utils/calendar_day_status.dart, method: "calendarDayStatusOf / isStripTrainingDay — the strip rule, moved here from home_provider.dart:107-119 at dde913c7", line: 42 }
   - { file: lib/features/home/providers/home_provider.dart, method: "CalendarWeekNotifier.build — calls calendarDayStatusOf (behaviour unchanged)", line: 95 }
   - { file: lib/features/home/widgets/weekly_calendar.dart, method: "WeeklyCalendar.build — the VISIBLE strip; re-derived each day itself (planned checked before missed); now draws calendarWeekProvider's status (amendment)", line: 30 }
@@ -254,3 +254,12 @@ status -> missed, today pending -> none, past rest hybrid -> rest, past logged w
 Each applied once (marker count 1), the file restored byte-identical (`cmp`). r1 and r2 run against the table test and the widget test. 286 tests across the 13 files that
 touch the strip, its provider or the Home screen pass.
 
+
+## B-pass (PR #375, review `docs/reviews/coach-parity-l3a-bpass.md`)
+
+Three context-blind seats, no P0 / P1. One product change: `weekly_sessions` grouped by title alone, so two days
+titled alike with different exercises (two templates both named "Upper") became one session carrying the first
+day's list. A session is now one distinct day: the same title AND the same exercise list. Seven survivors of the
+seats' mutants were closed with tests (a dropped day today and yesterday; the week on a fixed app clock; the legacy
+`name` fallback; the same-title split; the strip's joined-later dot, today's and a future planned dumbbell, and the
+row a tap hands to the day sheet). Each mutant re-run after the folds: all seven red.
