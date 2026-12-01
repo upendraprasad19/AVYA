@@ -25,12 +25,32 @@ void main() {
           'timezone and inject it into the system prompt. Bug C.',
     );
 
-    // Anti-fabrication rule must be present
+    // Anti-fabrication rule must be present. OI-538 Landing 3d-iii moved
+    // the text unchanged into _shared/ai_proxy_prompt_parts.ts; ai-proxy
+    // imports it and calls it exactly once, in the system prompt line.
+    final parts = File(
+      'supabase/functions/_shared/ai_proxy_prompt_parts.ts',
+    ).readAsStringSync();
     expect(
-      source.contains('NEVER cite percentages') ||
-          source.contains('never cite percentages') ||
-          source.contains('do not invent statistics') ||
-          source.contains('Do NOT invent statistics'),
+      source.contains(
+        'import { antiFabricationRule } from "../_shared/ai_proxy_prompt_parts.ts";',
+      ),
+      isTrue,
+      reason: 'ai-proxy must import the anti-fabrication rule. Bug C.',
+    );
+    expect(
+      'antiFabricationRule('.allMatches(source).length,
+      1,
+      reason: 'ai-proxy must call antiFabricationRule() exactly once.',
+    );
+    expect(
+      source.contains('systemPrompt + "\\n\\n" + antiFabricationRule() +'),
+      isTrue,
+      reason: 'the rule is appended to the system prompt. Bug C.',
+    );
+    expect(
+      parts.contains('NEVER cite percentages') &&
+          parts.contains('Do NOT invent statistics'),
       isTrue,
       reason: 'ai-proxy system prompt must include an anti-fabrication '
           'rule warning Gemini not to cite percentages/trends without '

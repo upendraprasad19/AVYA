@@ -62,6 +62,7 @@ import {
 } from "../_shared/sanitize_for_prompt.ts";
 import type { ToolContext } from "../_shared/tools/index.ts";
 import { captainManual } from "../_shared/captain_manual.ts";
+import { antiFabricationRule } from "../_shared/ai_proxy_prompt_parts.ts";
 import { parseClientCapabilities } from "../_shared/client_capabilities.ts";
 import { daySwapRoutingBlock } from "../_shared/day_swap_routing.ts";
 import {
@@ -1196,18 +1197,7 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
 
     const dayInjection = `Today is ${todayName}, ${todayIso} (IST). When the user asks about "today", use this exact date and weekday.\n\n`;
 
-    const antiFabricationRule = `
-IMPORTANT — Anti-fabrication rule:
-Do NOT invent statistics. NEVER cite percentages, averages, frequencies,
-or trends about the user's missed workouts, skipped days, attendance
-patterns, or behavior unless the snapshot's "recent_logs",
-"coach_notices", "nutrition_trend_7d", or "meals_today" actually contains
-data supporting that claim. If asked about behavior with insufficient
-data, say so honestly: "I don't have enough data on your Monday pattern
-yet" — never make up a number.
-`;
-
-    systemPrompt = dayInjection + systemPrompt + "\n\n" + antiFabricationRule + writeClaimSuffix(ruleOn, { mealItems: mealOn });
+    systemPrompt = dayInjection + systemPrompt + "\n\n" + antiFabricationRule() + writeClaimSuffix(ruleOn, { mealItems: mealOn });
     // Coach workout parity S3: the tile addendum comes AFTER the write-claim
     // rule, so it is the last text the model reads ("" without the
     // capability or with the rule off).
