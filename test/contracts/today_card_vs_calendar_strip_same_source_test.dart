@@ -39,16 +39,26 @@ void main() {
 
   // ── Contract 1: both files derive completion from status == 'completed' ───
 
-  test('weekly_calendar.dart derives isCompleted from status == "completed"',
+  // OI-538 Landing 3a (amendment): the strip no longer re-derives a day; it
+  // draws calendarWeekProvider's status, classified by the one rule in
+  // lib/core/utils/calendar_day_status.dart. The sentinel moved there; the
+  // widget reads the classified status. Both halves are pinned.
+  test('the strip derives isCompleted from status == "completed" (via the one rule)',
       () {
-    // The calendar must use the same string as the today-card.
+    final ruleSource =
+        File('lib/core/utils/calendar_day_status.dart').readAsStringSync();
     expect(
-      calendarSource.contains("status == 'completed'"),
+      ruleSource.contains("statusStr == 'completed'"),
       isTrue,
-      reason:
-          'WeeklyCalendar must derive isCompleted from `status == "completed"` '
-          '(same field read by todayWorkoutProvider). '
-          'If you changed the completion sentinel, update BOTH readers.',
+      reason: 'calendarDayStatusOf must derive completed from '
+          '`status == "completed"` (same field read by todayWorkoutProvider).',
+    );
+    expect(
+      calendarSource.contains('ref.watch(calendarWeekProvider)') &&
+          calendarSource.contains('cell.status == CalendarDayStatus.completed'),
+      isTrue,
+      reason: 'WeeklyCalendar must draw the provider\'s classified status, '
+          'not re-derive completion from the row.',
     );
   });
 

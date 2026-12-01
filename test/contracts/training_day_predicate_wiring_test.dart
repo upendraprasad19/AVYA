@@ -41,8 +41,22 @@ void main() {
       'lib/core/services/plan_integrity_reconciler.dart',
       'lib/features/home/providers/home_provider.dart',
       'lib/features/home/widgets/day_detail_sheet.dart',
-      'lib/features/home/widgets/weekly_calendar.dart',
+      // weekly_calendar.dart left this list in OI-538 Landing 3a (amendment):
+      // it no longer classifies a day itself; it draws calendarWeekProvider's
+      // status (pinned by the test below).
+      // OI-538 Landing 3a: the week strip's rule moved here from
+      // home_provider.dart (which still calls the wrapper elsewhere).
+      'lib/core/utils/calendar_day_status.dart',
     ];
+
+    test('the Home week strip has no training-day predicate of its own', () {
+      final src = File('lib/features/home/widgets/weekly_calendar.dart')
+          .readAsStringSync();
+      expect(src.contains('ref.watch(calendarWeekProvider)'), isTrue);
+      expect(src.contains('PlanEngineFlags'), isFalse,
+          reason: 'the strip draws calendarDayStatusOf\'s result; a second '
+              'predicate here is the drift OI-538 Landing 3a removed');
+    });
 
     test('every touched file contains at least one call to isRestDayConsideringLogged', () {
       for (final path in sites) {
