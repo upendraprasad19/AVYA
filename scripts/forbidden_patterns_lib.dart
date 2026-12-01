@@ -228,3 +228,25 @@ List<ForbiddenHit> scanForbiddenPatterns(
   }
   return out;
 }
+
+/// Gate 8's path allow-list: files that may name a forbidden pattern because
+/// they are the gate, the registry, the audit docs, or the one canonical
+/// caller. ONE list for the script and its mirror test (delta seat F2).
+/// tests/, integration_test/ and supabase/functions/ are outside Gate 8's
+/// scan entirely (it scans lib/ only).
+const List<String> gate8AllowedPathFragments = [
+  'scripts/check_naming_audit.dart',
+  'docs/sot_registry.yaml',
+  'docs/diagnoses/',
+  'CLAUDE.md',
+  'MEMORY.md',
+  // nutrition_screen.dart is the CANONICAL surface for food-log delete.
+  // Its single call to .deleteFoodLog inside _confirmAndDeleteFoodLog IS
+  // the pattern the registry wants — not a bypass of it.
+  'lib/features/nutrition/screens/nutrition_screen.dart',
+];
+
+/// Whether Gate 8 skips [relPath] (a fragment of [gate8AllowedPathFragments]
+/// occurs in it).
+bool gate8PathAllowed(String relPath) =>
+    gate8AllowedPathFragments.any(relPath.contains);

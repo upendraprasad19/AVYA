@@ -18,23 +18,6 @@ import 'dart:io';
 
 import 'forbidden_patterns_lib.dart';
 
-// Files/directories that are allowed to contain forbidden patterns
-// because they are the tests / audit docs that reference them as data.
-// NOTE: tests/, integration_test/, and supabase/functions/ are excluded
-// from the scan entirely (see scanDirs below) — forbidden patterns only
-// apply to production lib/ code.
-const _allowedPathFragments = [
-  'scripts/check_naming_audit.dart',
-  'docs/sot_registry.yaml',
-  'docs/diagnoses/',
-  'CLAUDE.md',
-  'MEMORY.md',
-  // nutrition_screen.dart is the CANONICAL surface for food-log delete.
-  // Its single call to .deleteFoodLog inside _confirmAndDeleteFoodLog IS
-  // the pattern the registry wants — not a bypass of it.
-  'lib/features/nutrition/screens/nutrition_screen.dart',
-];
-
 void main(List<String> args) async {
   final projectRoot = Directory.current.path;
   final registryFile = File('$projectRoot/docs/sot_registry.yaml');
@@ -100,7 +83,7 @@ void main(List<String> args) async {
   // scanForbiddenPatterns, which the mirror test runs too.
 
   final violations =
-      scanForbiddenPatterns(patterns, filesToScan, isAllowed: _isAllowed);
+      scanForbiddenPatterns(patterns, filesToScan, isAllowed: gate8PathAllowed);
 
   // ── 4. Report ────────────────────────────────────────────────────────────
 
@@ -128,13 +111,6 @@ void main(List<String> args) async {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-bool _isAllowed(String relPath) {
-  for (final fragment in _allowedPathFragments) {
-    if (relPath.contains(fragment)) return true;
-  }
-  return false;
-}
 
 String _extension(String path) {
   final idx = path.lastIndexOf('.');

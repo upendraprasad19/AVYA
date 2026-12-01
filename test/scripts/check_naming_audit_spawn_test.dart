@@ -56,6 +56,8 @@ void main() {
     addTearDown(() => pass.deleteSync(recursive: true));
     final r1 = await _runGate(pass);
     expect(r1.exitCode, 0, reason: '${r1.stdout}${r1.stderr}');
+    // The PASS line's counts (delta seat F1).
+    expect('${r1.stdout}', contains('(1 patterns checked across 2 files)'));
 
     final fail = _root(entry, {
       'lib/ok.dart': 'legacyBox.delete(k);',
@@ -66,6 +68,18 @@ void main() {
     expect(r2.exitCode, 1, reason: '${r2.stdout}${r2.stderr}');
     expect('${r2.stderr}', contains('lib/bad.dart'));
     expect('${r2.stderr}', isNot(contains('lib/ok.dart')));
+  });
+
+  test('the report lists 20 hits, then "... and N more."', () async {
+    final many = _root(entry, {
+      for (var i = 0; i < 21; i++) 'lib/f$i.dart': 'legacyBox.delete(k);',
+    });
+    addTearDown(() => many.deleteSync(recursive: true));
+    final r = await _runGate(many);
+    expect(r.exitCode, 1, reason: '${r.stdout}${r.stderr}');
+    expect('${r.stderr}', contains('FAIL — 21 forbidden-pattern violations'));
+    expect(RegExp(r'— pattern: ').allMatches('${r.stderr}').length, 20);
+    expect('${r.stderr}', contains('... and 1 more.'));
   });
 
   test('a value that does not decode fails the gate, naming the line', () async {

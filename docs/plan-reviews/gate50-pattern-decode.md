@@ -5,7 +5,7 @@ blast_radius: feature
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/gate50-pattern-decode-bpass.md
 ---
 
@@ -25,4 +25,6 @@ bpass_review: docs/reviews/gate50-pattern-decode-bpass.md
   escape inventory recounted on the file.
 - **Build-time evidence:** both gates and the mirror report exactly the planned hits before the registry changes and
   none after; 29 tests across five files green; 11 mutants, 10 red, 1 equivalent (removed).
-- **B-pass:** one seat (gate infrastructure), pending.
+- **B-pass:** accepted. One seat on the CI-green head `c6bb145e` (3 P2, 1 P3), folded in `af456ea0`; a delta seat on the
+  fold (converged; 1 P2, 2 P3), folded and mutated red. Review `docs/reviews/gate50-pattern-decode-bpass.md`, closure
+  `docs/audit/gate50-pattern-decode-bpass.closure.yaml`.

@@ -160,3 +160,23 @@ One context-blind seat on `c6bb145e` (review `docs/reviews/gate50-pattern-decode
 | F3 | the `<anon>` branch of `waterTargetProvider` removed | 1 |
 
 Baseline of the four files: 27 green.
+
+## Delta seat (on the fold `af456ea0`)
+
+Converged: no P0/P1; `scanForbiddenPatterns` is the replaced loop (order, skips, line numbers, report, exit codes);
+the new throw cannot trip on the 33 entries; the spawn test uses the sibling's layout (`runSpawnAsync`). Folded:
+- **DF1 (P2):** the report format was unpinned (the PASS line's file count and the 20-hit cap could change with every
+  test green). The spawn test now asserts `(1 patterns checked across 2 files)` and, with 21 hits, 20 listed and
+  `... and 1 more.`.
+- **DF2 (P3):** the path allow-list was still two hand lists; it is now `gate8AllowedPathFragments` /
+  `gate8PathAllowed` in the lib, used by the script and the mirror.
+- **DF3 (P3):** stated here: Gate 50 keeps its own phase-1 loop on purpose. It strips comments (block comments too),
+  compiles single-line, scans `supabase/functions` as well as `lib`, has no path list and reports one hit per file.
+  Only `allow_files` is shared with Gate 8. Moving it onto the shared scan would change what it blocks; none of the
+  differences is a defect today (the one pattern with `$` escapes it).
+
+| # | Mutant | Red |
+|---|---|---|
+| M14 | the PASS line's file count printed as 0 | 1 (spawn) |
+| M15 | the report lists 1 hit, not 20 | 1 (spawn) |
+| DF2 | the shared path allow-list empty | 1 |

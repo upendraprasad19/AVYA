@@ -4,27 +4,41 @@
 
 batch: gate50-pattern-decode-bpass
 plan_review_record: docs/plan-reviews/gate50-pattern-decode.md
-total_findings: 4
-closed_count: 4
+total_findings: 7
+closed_count: 7
 
 findings:
   - id: F1-GATE8-MIRROR-ONLY
     title: "Gate 8's allow_files skip and FormatException exit had no test; the mirror was a hand copy"
     terminal_state: closed_in_commit
-    commit: "gate50-pattern-decode (B-pass fold commit)"
+    commit: "af456ea0"
     verification: "scanForbiddenPatterns shared by the script and the mirror; check_naming_audit_spawn_test.dart; mutants F1a-F1d red"
   - id: F2-LINE-READER-BRANCHES
     title: "escape skip, '' and an entry with no quoted pattern (skipped silently) untested"
     terminal_state: closed_in_commit
-    commit: "gate50-pattern-decode (B-pass fold commit)"
+    commit: "af456ea0"
     verification: "no quoted pattern now throws; tests per branch; exact real-registry count; mutants F2a-F2e red"
   - id: F3-ANON-WATER
     title: "the signed-out water test passed without its <anon> branch"
     terminal_state: closed_in_commit
-    commit: "gate50-pattern-decode (B-pass fold commit)"
+    commit: "af456ea0"
     verification: "3500 ml override seeded first; mutant F3 red"
   - id: F4-LINE-NUMBERS
     title: "registry line numbers 4765/4766 were pre-change"
     terminal_state: closed_in_commit
-    commit: "gate50-pattern-decode (B-pass fold commit)"
+    commit: "af456ea0"
     notes: "stated as pre-change (4779/4780 after) in diagnose c4e9a1 and the closure"
+  - id: DF1-REPORT-FORMAT
+    title: "the PASS counts and the 20-hit cap of Gate 8's report were unpinned"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (delta fold commit)"
+    verification: "spawn test asserts the PASS counts and a 21-hit report; mutants M14, M15 red"
+  - id: DF2-TWO-PATH-LISTS
+    title: "Gate 8's path allow-list was two hand lists"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (delta fold commit)"
+    verification: "gate8AllowedPathFragments / gate8PathAllowed in the lib; mutant DF2 red"
+  - id: DF3-GATE50-OWN-LOOP
+    title: "Gate 50 keeps its own phase-1 loop with different rules"
+    terminal_state: verified_clean
+    evidence: "pre-existing and deliberate (stated in diagnose c4e9a1, Delta seat); only allow_files is shared; the one pattern with $ escapes it; both gates pass on the tree"

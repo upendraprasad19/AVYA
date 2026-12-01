@@ -16,24 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../scripts/forbidden_patterns_lib.dart';
 
-// Files/directories that are allowed to contain forbidden patterns
-// (mirrors _allowedPathFragments in check_naming_audit.dart).
-const _allowedPathFragments = [
-  'scripts/check_naming_audit.dart',
-  'docs/sot_registry.yaml',
-  'docs/diagnoses/',
-  'CLAUDE.md',
-  'MEMORY.md',
-  'lib/features/nutrition/screens/nutrition_screen.dart',
-  'test/contracts/naming_audit_test.dart',
-];
-
-bool _isAllowed(String relPath) {
-  for (final fragment in _allowedPathFragments) {
-    if (relPath.contains(fragment)) return true;
-  }
-  return false;
-}
+// The path allow-list is Gate 8's own (gate8PathAllowed in the lib): one
+// list for the script and this test (delta seat F2).
 
 void main() {
   late String projectRoot;
@@ -69,7 +53,7 @@ void main() {
           ),
     ];
     final violations = [
-      for (final h in scanForbiddenPatterns(patterns, filesToScan, isAllowed: _isAllowed))
+      for (final h in scanForbiddenPatterns(patterns, filesToScan, isAllowed: gate8PathAllowed))
         '${h.file}:${h.line} — pattern: ${h.pattern} (${h.reason})',
     ];
 
