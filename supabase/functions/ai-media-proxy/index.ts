@@ -7,9 +7,12 @@ import { COACH_REPLIES } from "../_shared/coach_replies.ts";
 import { sanitizeClientKey } from "../_shared/client_key.ts";
 import { istDayStartIso } from "../_shared/ist_date.ts";
 import {
+  hasRecentActions,
   isCoachMealItemsRuleDisabled,
+  isCoachRecentActionsRuleDisabled,
   isWriteClaimRuleDisabled,
   mediaIcbfLogInstructions,
+  recentActionsAddendum,
   writeClaimSuffix,
 } from "../_shared/write_claim_prompt.ts";
 import { logWriteClaimDetection } from "../_shared/write_claim_detector.ts";
@@ -737,6 +740,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     // (DISABLE_COACH_MEAL_ITEMS_RULE exactly "true" disables). The food tag
     // carries items[] and waits for CONFIRM in the app.
     const mealOn = !isCoachMealItemsRuleDisabled();
+    // OI-538 Landing 3c: the recent-actions rule, read ONCE per request
+    // (DISABLE_COACH_RECENT_ACTIONS_RULE exactly "true" disables).
+    const recentActionsOff = isCoachRecentActionsRuleDisabled();
 
     // Build system prompt (same as ai-proxy-pro + image analysis instructions)
     let systemPrompt = asAuthoredPrompt(
@@ -753,7 +759,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       "\n- If it's a nutrition label: parse the label and assess if it fits the user's goals." +
       "\n- For any other photo: relate your analysis to the user's fitness journey." +
       mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn }) +
-      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }));
+      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }) +
+      recentActionsAddendum(
+        ruleOn,
+        recentActionsOff,
+        hasRecentActions(snapshot_json),
+      ));
 
     if (snapshot_json) {
       // OI-47. `ai-proxy` hardened exactly this concatenation under FC7

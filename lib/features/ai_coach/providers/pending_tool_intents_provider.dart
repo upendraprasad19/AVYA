@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 
 import '../models/tool_intent.dart';
+import '../services/coach_action_log.dart';
 import '../services/tool_dispatcher.dart';
 import '../services/tool_outcome.dart';
 
@@ -79,6 +81,13 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
 
     _updateStatus(intentId, ToolIntentStatus.executing);
 
+    // OI-538 Landing 3c: the owner and the replay marker are read BEFORE the
+    // action runs. A replay (the dispatcher returns a bare success for an
+    // intent it already ran) records nothing; an owner change while it ran
+    // is refused by the record.
+    final owner = HiveUserSession.currentOwnerFullId;
+    final replay = CoachActionLog.wasDispatched(intent.id);
+
     final result = await ToolDispatcher.instance.execute(ref, intent);
 
     if (result.success) {
@@ -103,12 +112,31 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
         result.errorMessage ?? 'Failed.',
       );
     }
+    if (!replay) {
+      await CoachActionLog.record(intent,
+          expectedOwner: owner,
+          success: result.success,
+          data: result.data,
+          errorMessage: result.errorMessage);
+    }
     return result;
   }
 
   /// User explicitly rejected an intent.
+  ///
+  /// OI-538 Landing 3c: a real decline (an intent found, still `pending` or
+  /// `failed`) is recorded for the coach after the state write; the state
+  /// write stays synchronous and first.
   void reject(String intentId) {
+    final intent = _findById(intentId);
+    final declines = intent != null &&
+        (intent.status == ToolIntentStatus.pending ||
+            intent.status == ToolIntentStatus.failed);
     _updateStatus(intentId, ToolIntentStatus.rejected);
+    if (declines) {
+      unawaited(CoachActionLog.record(intent,
+          expectedOwner: HiveUserSession.currentOwnerFullId, declined: true));
+    }
   }
 
   /// Retry a failed intent.

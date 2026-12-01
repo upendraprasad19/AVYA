@@ -17,7 +17,9 @@ import {
   AI_FOOD_TOOL_RULE,
   applyWriteClaimDescriptions,
   icbfLogInstructions,
+  hasRecentActions,
   isCoachMealItemsRuleDisabled,
+  isCoachRecentActionsRuleDisabled,
   isWriteClaimRuleDisabled,
   MEAL_NEW_CARD,
   MEAL_OLD_CARD,
@@ -28,6 +30,8 @@ import {
   MEDIA_WRITE_CLAIM_RULE,
   mediaIcbfLogInstructions,
   ONE_TAG_LINE,
+  RECENT_ACTIONS_ADDENDUM,
+  recentActionsAddendum,
   SUFFIX_CONFIRM_KINDS_NEW,
   SUFFIX_CONFIRM_KINDS_OLD,
   SUFFIX_FOOD_COUNTDOWN_NEW,
@@ -338,4 +342,123 @@ Deno.test("3b B-pass F4: write-claim OFF + meal rule ON drops only the 5-second 
     applyWriteClaimDescriptions(tools, true, { mealItems: true }).map((t) => t.description),
     applyWriteClaimDescriptions(tools, true).map((t) => t.description),
   );
+});
+
+// ── OI-538 Landing 3c: the recent-actions addendum (plan 2.6 / 3.2) ──
+
+Deno.test("3c kill-switch reader: only exactly \"true\" disables", () => {
+  const env = (v: string | undefined) => (n: string) =>
+    n === "DISABLE_COACH_RECENT_ACTIONS_RULE" ? v : undefined;
+  assertEquals(isCoachRecentActionsRuleDisabled(env("true")), true);
+  for (const v of [undefined, "TRUE", "1", "false", " true", "yes"]) {
+    assertEquals(isCoachRecentActionsRuleDisabled(env(v)), false, `value ${v}`);
+  }
+});
+
+Deno.test("3c hasRecentActions: true only for an object with a non-empty recent_actions array", () => {
+  const entry = { result: "applied", summary: "Reshuffle", at_ist: "2026-12-01 10:00", minutes_ago: 3 };
+  assertEquals(hasRecentActions({ recent_actions: [entry] }), true);
+  assertEquals(hasRecentActions({ recent_actions: [entry, entry] }), true);
+  for (
+    const [label, v] of [
+      ["empty list", { recent_actions: [] }],
+      ["absent", { today_workout: {} }],
+      ["null value", { recent_actions: null }],
+      ["string value", { recent_actions: "applied" }],
+      ["object value", { recent_actions: { 0: entry } }],
+      ["number value", { recent_actions: 1 }],
+      ["snapshot is a string", JSON.stringify({ recent_actions: [entry] })],
+      ["snapshot is an array", [{ recent_actions: [entry] }]],
+      ["snapshot is null", null],
+      ["snapshot is undefined", undefined],
+      ["snapshot is a number", 7],
+    ] as const
+  ) {
+    assertEquals(hasRecentActions(v), false, label);
+  }
+});
+
+Deno.test("3c addendum: emitted only with the write-claim rule on, the switch off and entries present", () => {
+  assertStrictEquals(recentActionsAddendum(true, false, true), "\n\n" + RECENT_ACTIONS_ADDENDUM);
+  for (
+    const [ruleOn, off, present] of [
+      [false, false, true],
+      [true, true, true],
+      [true, false, false],
+      [false, true, false],
+      [false, false, false],
+      [true, true, false],
+      [false, true, true],
+    ] as const
+  ) {
+    assertStrictEquals(recentActionsAddendum(ruleOn, off, present), "", `${ruleOn}/${off}/${present}`);
+  }
+});
+
+Deno.test("3c addendum text: no word 'tool', the six results, and it names the line it overrides", () => {
+  assert(!/tool/i.test(RECENT_ACTIONS_ADDENDUM), "the media proxy offers no tools");
+  for (
+    const r of [
+      "applied",
+      "applied_in_part",
+      "changed_not_finished",
+      "nothing_changed",
+      "failed",
+      "declined",
+    ]
+  ) {
+    assertStringIncludes(RECENT_ACTIONS_ADDENDUM, `${r} (`);
+  }
+  for (const k of ["shown", "not_applied", "error", "24 hours"]) {
+    assertStringIncludes(RECENT_ACTIONS_ADDENDUM, k);
+  }
+  assertStringIncludes(RECENT_ACTIONS_ADDENDUM, 'instead of "Not in my data yet"');
+  assertStringIncludes(RECENT_ACTIONS_ADDENDUM, 'any earlier "Queued. Tap APPLY" line');
+  assertStringIncludes(RECENT_ACTIONS_ADDENDUM, "may still have been applied");
+  // The sentence it overrides is in BOTH write-claim rules, exactly once.
+  for (const rule of [WRITE_CLAIM_RULE, MEDIA_WRITE_CLAIM_RULE]) {
+    assertEquals(rule.split('say: "Not in my data yet.').length - 1, 1);
+  }
+});
+
+// The app's six results (lib/features/ai_coach/services/coach_action_log.dart
+// CoachActionResult) and the addendum must name the same set.
+Deno.test("3c addendum results match the app's CoachActionResult constants", async () => {
+  const dart = await Deno.readTextFile(
+    new URL("../../../lib/features/ai_coach/services/coach_action_log.dart", import.meta.url),
+  );
+  const block = dart.slice(
+    dart.indexOf("abstract final class CoachActionResult"),
+    dart.indexOf("class CoachActionLog"),
+  );
+  const appValues = [...block.matchAll(/static const \w+ = '([a-z_]+)';/g)].map((m) => m[1]).sort();
+  assertEquals(appValues.length, 6);
+  const listed = [...RECENT_ACTIONS_ADDENDUM.matchAll(/\b([a-z_]+) \(/g)]
+    .map((m) => m[1])
+    .filter((w) => appValues.includes(w));
+  assertEquals([...new Set(listed)].sort(), appValues);
+});
+
+Deno.test("3c assembly: ai-proxy appends the addendum after the tile addendum, before the size log", async () => {
+  const src = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
+  assertEquals(src.split("isCoachRecentActionsRuleDisabled()").length - 1, 1, "read once per request");
+  const tile = src.indexOf("systemPrompt += completionTileWriteClaimAddendum(capabilities, ruleOn);");
+  const present = src.indexOf("const recentActionsPresent = hasRecentActions(snapshot_json);");
+  const add = src.indexOf(
+    "systemPrompt += recentActionsAddendum(ruleOn, recentActionsOff, recentActionsPresent);",
+  );
+  const log = src.indexOf("recent_actions_rule=${!recentActionsOff}");
+  assert(tile > 0 && present > tile && add > present && log > add, `${tile} ${present} ${add} ${log}`);
+  assertEquals(src.split("recentActionsAddendum(").length - 1, 1);
+});
+
+Deno.test("3c assembly: ai-media-proxy appends the addendum to the suffix, before the snapshot", async () => {
+  const src = await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url));
+  assertEquals(src.split("isCoachRecentActionsRuleDisabled()").length - 1, 1, "read once per request");
+  const suffix = src.indexOf("writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }) +");
+  const add = src.indexOf("recentActionsAddendum(", suffix);
+  const has = src.indexOf("hasRecentActions(snapshot_json)", add);
+  const snap = src.indexOf("if (snapshot_json) {", suffix);
+  assert(suffix > 0 && add > suffix && has > add && snap > has, `${suffix} ${add} ${has} ${snap}`);
+  assertEquals(src.split("recentActionsAddendum(").length - 1, 1);
 });

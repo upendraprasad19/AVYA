@@ -1,0 +1,70 @@
+# Closure ledger - coach/app one rule, Landing 3c ("the coach is told what its last plan changes really did").
+# Gate 40. One terminal_state per unit; no `deferred:` key. Plan docs/plans/2026-12-01-coach-parity-l3c-recent-actions.md;
+# diagnose a7e3c9.
+
+batch: coach-parity-l3c
+plan_review_record: docs/plan-reviews/coach-parity-l3c.md
+total_findings: 12
+closed_count: 12
+
+findings:
+  - id: L3C-1-RECORD
+    title: "CoachActionLog records the six list-applying types from confirm and reject (owner and replay stamp read before execute)"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "cases a, b, d, d2, e, f, g, h, i, j; mutants M01, M02, M07, M08, M21, M22, M29, M30 red"
+  - id: L3C-2-RESULT-TABLE
+    title: "Six results read with the card's own rules; shown = executedMessageFor, not_applied = the pill's words, error = the user-facing message"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "cases a, b, c, d, d3, e; mutants M03, M04, M05, M27, M28 red"
+  - id: L3C-3-EXECUTED-MESSAGE-MOVE
+    title: "executedMessageFor moved to services/executed_message.dart, re-exported by the card; registry row and l2a plan repointed"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "the four test imports compile unchanged; tool_outcome_test and coach_apply_write_result_behavioral_test green"
+  - id: L3C-4-NOTHING-CHANGED
+    title: "An empty, gap-free success that changed nothing reads 'No changes were made' on the card and nothing_changed in the record"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "case d3 (reschedule and hotel, real handlers); mutants M18, M19, M20 red"
+  - id: L3C-5-STORE-BOUNDS
+    title: "At most 3 entries and 1,200 chars, same id replaces, 24 h on write and read, Clear instant honoured, one injectable clock"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "cases k, l, i, f; mutants M09, M10, M11, M12, M23, M24, M25, M26 red"
+  - id: L3C-6-OWNER
+    title: "No session = no-op; another owner = refused; written through coachBoxGuarded fetched at record time"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "cases m, n (three), o; mutants M13, M21 red; M14 equivalent (coachBox is coachBoxGuarded.rawBox), recorded"
+  - id: L3C-7-IST-TIME
+    title: "at_ist from istDateTimeStr, the same IST shift as istDateStr"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "three instants incl. one across IST midnight, case l; mutant M06 red; suite green under Asia/Kolkata, UTC and Asia/Tokyo"
+  - id: L3C-8-SNAPSHOT
+    title: "recent_actions sent (absent when empty), never trimmed or compacted away, removed from the daily push"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "cases p, q, r, s; mutants M15, M16 (after the fixture fix), M17 red; check_snapshot_contract OK on the real tree"
+  - id: L3C-9-SERVER-ADDENDUM
+    title: "recentActionsAddendum in both proxies, only with the write-claim rule on, the switch off and entries present; no word 'tool'; names the sentence it overrides"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "seven Deno cases; mutants D1-D4, D6-D10 red; D5 equivalent, its redundant clause removed"
+  - id: L3C-10-MARKER-KEY
+    title: "dispatchedMarkerKey is the one formula for the replay stamp (dispatcher, screen)"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "case h; mutant M22 red"
+  - id: L3C-11-REGISTRATION
+    title: "SoT concept coach_recent_actions; nested CLAUDE.md rows; naming conventions; OI-536 note; switch removal filed"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3c@l3c-build"
+    verification: "gate loop green (SoT registry gates); OI-551 filed by mint_oi.sh"
+  - id: L3C-12-DEPLOY
+    title: "Deploy ai-proxy and ai-media-proxy after the merge (rollback payloads first, boot check)"
+    terminal_state: upstream_blocked
+    blocker: "Runs after this branch merges to main (a deploy from a branch behind main rolls back main's live code)."
+    reopen_when: "the merge of coach-parity-l3c to main"
