@@ -7182,3 +7182,21 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 **Cause (read from the code):** go_router takes a non-root address over `initialLocation: '/splash'` (`lib/core/router/app_router.dart`), and only the splash (`splash_screen.dart:122`) and `AuthNotifier.ensureSupabaseReady` (`auth_provider.dart:164`) start the client. PR #371 does not change the router, `main.dart` or the splash; its own cross-tab reload goes to the bare pathname, so it does not hit this.
 
 **Not established:** what the live site does with a real saved sign-in (not tried), and whether any user report, including the 28 November iPhone hang, came from this. **Done when:** a web load or refresh on any route starts the client before the router decides on sign-in, shown on the built app with a saved sign-in; the confirmation and password-recovery links keep working.
+
+## OI-552 — Remove the DISABLE_COACH_PARITY_TEXT_RULES switch once the Landing 3d-iii device checks pass (OI-538)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's device checks 3-5 and 7 of Landing 3d (plan `docs/plans/2026-12-01-coach-parity-l3d.md`) on the next APK, after the ai-proxy / weekly-report deploys (upstream_blocked; reopen_when: those checks pass). Pre-launch, testers only.
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3d-iii`
+
+CLAUDE.md 4.6 step 4: OI-538 Landing 3d-iii (diagnose e2b7d4) shipped the server texts that name what the app sends ON, with a server kill switch that maps every edited text back to its pre-3d-iii bytes. Remove, in one batch: `_shared/parity_text_legacy.ts` (the OFF strings and `isParityTextRulesDisabled`), `PARITY_MANUAL_OLD` / `withParityManualOff` and the switch read in `captainManual()`, `_shared/parity_declarations.ts` and the `parityTextRules` option of `runToolLoop`, the `antiFabricationRule(parityTextRules)` parameter, the `parityTextOn` read and the `parity_text_rules=` log field in `ai-proxy/index.ts`, the OFF goldens' use in `parity_text_rules_test.ts` and `date_fields_real_day_test.ts` (3d-v reads `isParityTextRulesDisabled()` too: remove its use in the same batch), and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`.
+
+## OI-553 — Cart Auditor shows no score, no verdicts and no swaps: the ai-proxy cart prompt's reply shape is not the shape the screen reads
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-01 - by reading (found by the 3d-iii forcing test's word check, `test/contracts/server_text_snapshot_paths_test.dart`): not observed on a device.
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3d-iii`
+
+**The defect (writer/reader drift).** Writer: `supabase/functions/ai-proxy/index.ts` `cartPrompt` (the `cart_auditor` branch) asks the model for `{"items":[{name, category, quantity, calories_per_serving, protein_per_serving, carbs_per_serving, fat_per_serving, is_healthy, concern}], "summary":{total_items, healthy_count, unhealthy_count, total_estimated_calories, total_estimated_protein, health_score, top_suggestion}}` and returns the parsed JSON unchanged. Reader: `CartAuditorNotifier.analyseCart` (`lib/features/nutrition/providers/nutrition_provider.dart`) stores it as `result`; `lib/features/nutrition/widgets/cart_auditor_section.dart` reads `result['items']` (`item['name']`, `item['verdict']`), `result['health_score']` (top level) and `result['swap_suggestions']` (`from` / `to` / `reason`). So the PRO screen shows item names only: no score (nested under `summary`), an empty verdict per item (never asked for) and no swaps (never asked for). Not on the board before (only OI-428, the re-send quota). Fixed in its own piece of this run (OI-538 board).

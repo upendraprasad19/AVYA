@@ -2,7 +2,7 @@
 //
 // B-7: nutrition family READ tool that exposes nutrition_logs +
 // nutrition_log_items for past date ranges. Today's data is never queried
-// here — that lives on the snapshot under meals_today / *_today fields
+// here — that lives on the snapshot under meals_today / today_nutrition
 // (per Captain Manual "Today's nutrition" section). For past dates the
 // coach calls this tool with a YYYY-MM-DD inclusive range.
 import { z } from "npm:zod@3.25.76";
@@ -111,9 +111,9 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
   kind: "read",
   tier: "free",
   description:
-    "Returns aggregated nutrition data for a PAST date range. Use this when the user asks about food on past dates (e.g. 'what did I eat last Tuesday', 'protein average last week', 'compare yesterday vs day before'). Do NOT use for today — today's data is in your snapshot under meals_today / calories_consumed_today / protein_today.",
+    "Returns aggregated nutrition data for a PAST date range. Use this when the user asks about food on past dates (e.g. 'what did I eat last Tuesday', 'protein average last week', 'compare yesterday vs day before'). Do NOT use for today — today's data is in your snapshot under meals_today and today_nutrition (calories_logged, protein_g, carbs_g, fat_g).",
   selectionHints:
-    "Use ONLY for past dates. For today, read meals_today / calories_consumed_today / protein_today directly from snapshot.",
+    "Use ONLY for past dates. For today, read meals_today and today_nutrition directly from the snapshot.",
   schema,
   maxLatencyMs: 3000,
   handler: async (ctx: ToolContext, args: Args): Promise<Result> => {

@@ -1,0 +1,118 @@
+# Closure ledger - coach/app one rule, Landing 3d-iii B-pass (three context-blind Sonnet seats + one delta seat), PR 381.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 8cba5d44 (CI-green); review file
+# docs/reviews/coach-parity-l3d-iii-bpass.md; mutants in diagnose e2b7d4, section "B-pass folds".
+
+batch: coach-parity-l3d-iii-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l3d-iii.md
+total_findings: 22
+closed_count: 22
+
+findings:
+  - id: A1-ON-MANUAL-SUBSTRING
+    title: "the ON manual was only substring-checked (play_billing may name a figure survived)"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "ON golden parity_texts_on_3d_iii.json; mutants A1, A1b red"
+  - id: A2-COACH-NOTICES
+    title: "dropping coach_notices from the ON anti-fabrication rule survived"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "ON golden; mutant A2 red"
+  - id: A3-LOOP-HANDOFF
+    title: "runToolLoop hand-off tested only with write-claim ON, meal items OFF, PRO"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "test 'parityTextRules false is the golden with write-claim OFF and meal items ON, and for a free user'; mutant A3 red"
+  - id: A4-CHAT-SUFFIX-IDS
+    title: "the chat suffix told the model to resolve names to ids"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "suffix reworded; captain_manual_chat_test.ts repointed; mutant A4 red"
+  - id: A5-ORDER-COMMENT
+    title: "a comment claimed the switch order is asserted in a test"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "comment reworded (equivalent mutant; the no-overlap test is the guard)"
+  - id: B1-LEXER-COMMENT-IN-TEMPLATE
+    title: "the lexer did not skip comments inside ${...}; six entries seen through the bug; runaway cap too loose"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "lexer skips // and /* */; unit tests; six entries removed; cap 8000 + newline canary; mutants B1, B1b red, B6 (cap) equivalent"
+  - id: B2-TOOL-FIELD-COMMENTS
+    title: "the tool_field check passed on comments (five words)"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "tsCodeOnly; entries moved to value / icbf_action; mutants B2, B2b red"
+  - id: B3-DECLARED-HOLD
+    title: "the declared hold key passed on a doc comment; nested keys anywhere in the file"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "key literal in the builder file, nested keys inside the builder method; unit test; mutants B3a, B3b red"
+  - id: B4-CHECKER-UNTESTED
+    title: "the word-entry checks had no tests of their own"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "value/db unit tests; every entry visited; mutant B4 red"
+  - id: B5-UNSCANNED-FILES
+    title: "parity_declarations.ts and diet_strategies.ts were not scanned"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "added and pinned by name; mutants B5, B5b red"
+  - id: B6-RETURN-REGEX
+    title: "the regex-after-return lexer branch was untested"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "unit test return /"/.test(x); mutant B6b red"
+  - id: C1-TODAY-WORKOUT-NAME
+    title: "the manual called today_workout_name the day title (it is the stored type)"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "text fixed, builder unchanged (morning-alert reads it); ON golden; mutant C1 red"
+  - id: C2-DAYS-COUNT
+    title: "saved_templates[].days_count described wrongly"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "text fixed; mutant C2 red"
+  - id: C3-MERGE-ORDER
+    title: "the reviewed head lacked the 3d-ii app side"
+    terminal_state: verified_clean
+    evidence: "git merge-base --is-ancestor b9afcdc4 HEAD is true after the sync 434a688f; deploy from main after the merge"
+  - id: C4-PR-CAP
+    title: "personal_records cap is 8, today_exercises up to 5"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "manual and getExerciseHistory description fixed (13th parity tool text); mutant C4 red"
+  - id: C5-REST-AND-NULL
+    title: "rest-day type/status and a null today_workout unstated"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "day-names line states both; ON golden"
+  - id: C6-LIBRARY-AND-UNDER-50
+    title: "createCustomExercise named a library the model cannot see; suggestMeal had no under-50 instruction"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "both texts fixed; mutant C6 red"
+  - id: C7-SEMANTIC-MUTANTS
+    title: "semantic text mutants with valid paths survived"
+    terminal_state: closed_in_commit
+    commit: "befd868f"
+    verification: "ON golden; mutant C7 red"
+  - id: D1-DECLARED-KEY-CHECK-UNTESTED
+    title: "the declared key's key-literal check survived any((l) => true)"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-iii (delta fold commit)"
+    verification: "_checkDeclared takes a declaration; temp-file test with other key literals present; mutant D1 red"
+  - id: D2-CANARY-AND-CAP
+    title: "the canary and the cap were never shown to fire; the cap exempted the whole manual file"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-iii (delta fold commit)"
+    verification: "_quoteRunaways unit test (mutant D2 red); the cap exempts only the manual template (D2b equivalent on today's tree, recorded)"
+  - id: D3-BLOCK-END
+    title: "the builder block ended at a fixed-indent search"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-iii (delta fold commit)"
+    verification: "tsMatchingBrace outside literals and comments, unit-tested; mutants D3, D3b red"
+  - id: D4-REGEX-IN-TEMPLATE
+    title: "a regex holding // inside ${...} would read as a comment"
+    terminal_state: verified_clean
+    evidence: "no scanned file has a regex inside a template expression (delta seat grep); the 8000 cap and the quote canary catch the runaway such a regex would cause"
