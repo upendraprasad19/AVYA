@@ -149,6 +149,78 @@ Deno.test("a schema whose refinement throws falls back to the args as given", ()
   assert(lines[0].startsWith("[null_as_absent] walk failed (Error)"));
 });
 
+// ── B-pass folds (three seats): wrapper depth, Default, nested objects,
+// unknown and inherited keys ──
+
+Deno.test("nulls under a chain of wrappers are left out (Optional over Nullable over Effects over an array)", () => {
+  const schema = z.object({
+    a: z.array(z.object({ b: z.number().optional(), c: z.string() }))
+      .superRefine(() => {})
+      .nullable()
+      .optional(),
+  });
+  const out = nullAsAbsent(schema, { a: [{ b: null, c: "x" }] }) as {
+    a: Record<string, unknown>[];
+  };
+  assert(!("b" in out.a[0]), "b must be omitted through three wrappers");
+  assertEquals(out.a[0].c, "x");
+  assert(schema.safeParse(out).success);
+});
+
+Deno.test("a null inside a DEFAULTED object field is left out", () => {
+  const schema = z.object({
+    a: z.object({ b: z.string().optional() }).default({}),
+  });
+  const out = nullAsAbsent(schema, { a: { b: null } }) as {
+    a: Record<string, unknown>;
+  };
+  assert(!("b" in out.a));
+  assert(schema.safeParse(out).success);
+});
+
+Deno.test("a null inside a directly nested object field is left out", () => {
+  const schema = z.object({
+    a: z.object({ b: z.string().optional(), c: z.string() }),
+  });
+  const out = nullAsAbsent(schema, { a: { b: null, c: "x" } }) as {
+    a: Record<string, unknown>;
+  };
+  assertEquals(out.a, { c: "x" });
+});
+
+Deno.test("a key not in the schema is kept as sent, null included", () => {
+  const out = nullAsAbsent(logMealByTextTool.schema, {
+    description: "dal chawal",
+    extra: null,
+  }) as Record<string, unknown>;
+  assert("extra" in out);
+  assertStrictEquals(out.extra, null);
+});
+
+Deno.test("inherited key names are not schema fields; __proto__ stays an own key", () => {
+  const args = JSON.parse(
+    '{"description":"dal chawal","mealType":null,"constructor":null,"toString":null,"__proto__":{"x":1}}',
+  );
+  const lines: string[] = [];
+  const warn = console.warn;
+  console.warn = (m: string) => lines.push(m);
+  let out: Record<string, unknown>;
+  try {
+    out = nullAsAbsent(logMealByTextTool.schema, args) as Record<
+      string,
+      unknown
+    >;
+  } finally {
+    console.warn = warn;
+  }
+  assertEquals(lines, [], "the walk must not throw on an inherited name");
+  assert(!("mealType" in out!), "the real optional null is still left out");
+  assertStrictEquals(out!.constructor, null);
+  assertStrictEquals(Object.getPrototypeOf(out!), Object.prototype);
+  assert(Object.hasOwn(out!, "__proto__"));
+  assert(logMealByTextTool.schema.safeParse(out!).success);
+});
+
 // ── Loop level: runToolLoop reads the null as absent BEFORE safeParse ──
 
 function fcResponse(name: string, args: Record<string, unknown>): Response {
@@ -176,6 +248,47 @@ function textResponse(text: string): Response {
       }),
   } as unknown as Response;
 }
+
+Deno.test("runToolLoop: a refused call logs the args AS SENT, nulls included", async () => {
+  const sent = { ...template(null), name: null };
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (() => {
+    calls++;
+    return Promise.resolve(
+      calls === 1
+        ? fcResponse("createCustomTemplate", sent)
+        : textResponse("done"),
+    );
+  }) as typeof fetch;
+  try {
+    const result = await runToolLoop({
+      systemPrompt: "you are The Captain",
+      userMessage: "make me a push day",
+      ctx: {
+        userId: "test-user",
+        isPro: true,
+        // deno-lint-ignore no-explicit-any
+        sb: null as any,
+        requestId: "test-req-null-as-absent-log",
+      },
+      model: "gemini-3.1-flash-lite",
+    });
+    const log = result.toolCallsLog.find((c) =>
+      c.name === "createCustomTemplate"
+    );
+    assertEquals(log?.status, "invalid_args");
+    assertEquals(log?.args, sent);
+    assertStrictEquals(
+      ((log?.args as { days: { exercises: Record<string, unknown>[] }[] })
+        .days[0].exercises[0]).restSeconds,
+      null,
+    );
+    assertEquals(result.intents.length, 0);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
 
 Deno.test("runToolLoop: createCustomTemplate with restSeconds null queues the card, key absent", async () => {
   const sent = template(null);

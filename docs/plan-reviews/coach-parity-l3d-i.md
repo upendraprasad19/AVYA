@@ -52,3 +52,6 @@ bpass_review: docs/reviews/coach-parity-l3d-i-bpass.md
 - **B-pass:** three seats on `f9583a87` (CI green): no P0/P1; P2s and P3s folded, including one real defect
   (`rescheduleWeek.weekStart` not checked to be a Monday). Delta seat on the fold commit `48231be7`: two P3s, one
   test-only fold. Verdict ACCEPTED. Review `docs/reviews/coach-parity-l3d-i-bpass.md`.
+- **Deploy (2026-12-01 13:48 IST):** `ai-proxy` v118 from main `db5ca20c` (3c and 3d-i together; the previous live
+  payload, from `cc8100aa`, is the rollback), `verify_jwt` false as before; boot-verified with an anon Bearer (the
+  module's own 401 "Invalid or expired token", not a 503). Recorded on the 3d-iv branch.

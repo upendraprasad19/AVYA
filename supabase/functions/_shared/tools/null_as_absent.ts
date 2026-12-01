@@ -50,12 +50,17 @@ function walk(schema: AnySchema, value: unknown): unknown {
     const shape = c._def.shape();
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
-      const field = shape[k];
+      // Own keys of the shape only: a model key such as "constructor" or
+      // "__proto__" must not read Object.prototype (B-pass seats A, B, C).
+      const field = Object.hasOwn(shape, k) ? shape[k] : undefined;
       if (
         field && v === null && field.isOptional() && !field.isNullable()
       ) {
         continue;
       }
+      // A key not in the shape is kept as sent (zod strips it, or refuses it
+      // under .strict()). A "__proto__" key stays an own key: Deno has no
+      // __proto__ setter (pinned by the inherited-key test).
       out[k] = field ? walk(field, v) : v;
     }
     return out;

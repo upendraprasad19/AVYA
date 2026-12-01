@@ -31,7 +31,7 @@ writers:
   - { file: supabase/functions/_shared/tools/zodToGemini.ts, method: "zodToGeminiSchema: ZodDefault unwrapped (not required)", line: 38 }
 readers:
   - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop: tool.schema.safeParse(nullAsAbsent(tool.schema, call.args)) (was safeParse(call.args))", line: 540 }
-  - { file: supabase/functions/_shared/tools/null_as_absent.ts, method: "nullAsAbsent (new): drops a null on an optional/defaulted, non-nullable field; recurses objects, arrays and the Optional/Nullable/Default/Effects wrappers; new object; falls back to the args on a throw", line: 74 }
+  - { file: supabase/functions/_shared/tools/null_as_absent.ts, method: "nullAsAbsent (new): drops a null on an optional/defaulted, non-nullable field; recurses objects, arrays and the Optional/Nullable/Default/Effects wrappers; own shape keys only; new object; falls back to the args on a throw", line: 79 }
 hive_key_prefix: none changed
 hive_key_formula: none changed
 sync_methods: none changed
@@ -73,7 +73,7 @@ proposed_fix: >
   `call.args`.
 regression_test_planned: >
   supabase/functions/_shared/tools/__tests__/null_as_absent_test.ts (new, 9
-  tests): a null optional field omitted (logMealByText.mealType), a null
+  tests; 15 after the B-pass folds below): a null optional field omitted (logMealByText.mealType), a null
   .nullish() field kept as null (logMealByText.date), a null defaulted field
   gives the default (getNutritionHistory.aggregation -> per_day), a null
   required field still refused with the same invalid_args details, a null
@@ -128,8 +128,8 @@ allowed. The loop logs `call.args` as sent on `invalid_args`, unchanged.
 
 ## Mutations (rule 21)
 
-Script `scratchpad/l3d_iv/mutants.py`; each mutant applied (anchor count 1 checked), the new test file run, the
-source restored (`git status` and `git diff --stat` after: only the intended change).
+Each mutant was applied as one exact-substring replacement (anchor count 1 checked), the new test file run, the source
+restored (`git status` and `git diff --stat` after: only the intended change).
 
 | # | Mutant | Tests red |
 |---|---|---|
@@ -141,6 +141,33 @@ source restored (`git status` and `git diff --stat` after: only the intended cha
 | M6 | defaulted fields not treated as optional (`typeName === "ZodOptional"`) | 2 (default case; the throwing-schema case too, because the mutant never calls `isOptional()`) |
 | M7 | `undefined` set instead of the key omitted | 4 |
 
-Final run: all seven red, the clean file 9/9. Whole `supabase/functions/` tree: 2016 passed, 2 failed, both the
+Final run: all seven red, the clean file 9/9 (at `ba97558e`).
+
+## B-pass folds (three context-blind seats on `ba97558e`)
+
+Review `docs/reviews/coach-parity-l3d-iv-bpass.md`, closure `docs/audit/coach-parity-l3d-iv-bpass.closure.yaml`.
+No P0/P1. Folded:
+- The `invalid_args` log of the args AS SENT was unpinned (seats A, B): a loop test now sends an invalid call that also
+  carries an optional null and asserts the logged args.
+- The unwrap depth, `ZodDefault` in the unwrap set and recursion into a nested object were claimed but pinned only through
+  the one shape today's tools use (seats A, B, C): three ad-hoc schema tests.
+- A null on a key not in the shape must be kept (seat A): a test.
+- `shape[k]` read inherited names (seats A, B, C; seat B measured it): a model key `constructor` with null made
+  `field.isOptional` undefined, the walk threw, and the call's real optional nulls were refused again. Now
+  `Object.hasOwn(shape, k)`; a test with `constructor`, `toString` and `__proto__` keys.
+
+| Mutant | Tests red |
+|---|---|
+| D1 `ZodDefault` removed from the unwrap set | 1 |
+| D2 unwrap loop bound 32 -> 1 | 1 |
+| D3 no recursion into a directly nested object | 2 |
+| D4 a null on an unknown key dropped | 2 |
+| D5 the `invalid_args` log records the walked args (`tool-loop.ts`) | 1 |
+| D6 the shape lookup without `Object.hasOwn` | 1 |
+| D7 `Object.defineProperty` vs `out[k] =` | 0: EQUIVALENT (Deno has no `__proto__` setter, so the assignment already makes an own key; the inherited-key test pins the behaviour), so the plain assignment stays |
+
+Equivalent, recorded: the array check in `isPlainObject` (the prototype check rejects arrays), `v == null` (JSON has no
+`undefined`), iterating the shape (zod strips unknown keys; now pinned by the unknown-key test anyway). Final run: the
+clean file 15/15; M1-M7 still red. Whole `supabase/functions/` tree: 2016 passed, 2 failed, both the
 known `AddrInUse` on port 8000 of this VPS (`future-prediction`, `re-engagement`; module-scope `serve()`, not in
 this diff).

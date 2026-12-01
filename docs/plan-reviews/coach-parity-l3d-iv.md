@@ -44,4 +44,6 @@ bpass_review: docs/reviews/coach-parity-l3d-iv-bpass.md
   `supabase/functions/` tree 2016 passed, 2 failed, both the known `AddrInUse` on port 8000 of this VPS
   (`future-prediction`, `re-engagement`: module-scope `serve()`, not in this diff); seven mutants, all red
   (diagnose `c8e1f4`).
-- **B-pass:** pending (three seats on the CI-green head, then a delta seat after any fold).
+- **B-pass:** three seats on `ba97558e` (CI green): no P0/P1; five findings folded (the log of the args as sent, wrapper
+  depth / Default / nested-object recursion, an unknown key kept, inherited key names, a record reference), three
+  equivalent mutants recorded. Delta seat on the fold commit: pending. Review `docs/reviews/coach-parity-l3d-iv-bpass.md`.

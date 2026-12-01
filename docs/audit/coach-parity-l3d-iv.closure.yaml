@@ -11,12 +11,12 @@ findings:
   - id: L3DIV-NULL-OPTIONAL
     title: "A null on an optional or defaulted, non-nullable field of any coach tool is read as absent (a default then applies), recursively through objects and arrays; a .nullish() field keeps its null; a required field is still refused with the same text"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-iv (this commit; SHA filled at the B-pass commit)"
+    commit: "ba97558e"
     verification: "supabase/functions/_shared/tools/__tests__/null_as_absent_test.ts (unit cases + runToolLoop end to end); mutants M1, M2, M3, M6, M7 red"
   - id: L3DIV-INPUT-AND-FALLBACK
     title: "The model's args are never mutated (they are what the invalid_args log records), non-object args pass through, and a schema that throws falls back to the args as sent with one log line"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-iv (this commit; SHA filled at the B-pass commit)"
+    commit: "ba97558e"
     verification: "the same file; mutants M4 (mutate in place), M5 (no fallback) red"
   - id: L3DIV-DECLARATIONS
     title: "The Gemini declarations are unchanged"
