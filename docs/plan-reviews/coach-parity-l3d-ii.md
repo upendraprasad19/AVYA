@@ -5,7 +5,7 @@ blast_radius: account
 review_rounds: 8
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/coach-parity-l3d-ii-bpass.md
 ---
 
@@ -45,4 +45,5 @@ bpass_review: docs/reviews/coach-parity-l3d-ii-bpass.md
   new lookup file 28/28; 22 mutants, 21 red, 1 equivalent (diagnose `d7a3e9`).
 - **B-pass:** three seats on `87746978` (CI green): no P0/P1; 13 findings (six test gaps, one disclosure gap, a clip of
   the refusal text, one label for both cards, record fixes) folded, two recorded as decisions; nine mutants red. Delta
-  seat on the fold commit: pending. Review `docs/reviews/coach-parity-l3d-ii-bpass.md`.
+  seat on the fold (at `93d10307`): 3 findings (the refusal clip's three clauses unpinned; the footer's "by name"; a
+  blank name quoted as `""`), folded, six mutants red. Verdict accepted. Review `docs/reviews/coach-parity-l3d-ii-bpass.md`.

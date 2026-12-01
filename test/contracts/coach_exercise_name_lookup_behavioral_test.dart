@@ -434,6 +434,39 @@ void main() {
       expect(templateExercises(), isEmpty);
     });
 
+    // B-pass delta seat F1: the 60 bound, the run collapse and the trim are
+    // each pinned; F3: a whitespace-only name quotes the typed id.
+    Future<void> expectRefusalQuotes(String id, String typed, String quoted) =>
+        expectLater(
+          create([toolDay('Push', [toolRow(id, typed)])]),
+          throwsA(isA<CreateTemplateException>().having(
+              (e) => e.message,
+              'message',
+              '"$quoted" is not in your exercise library. Create it first, '
+                  'then ask again.')),
+        );
+
+    test('the refusal keeps a name of exactly 60 characters whole', () async {
+      final sixty = List.filled(60, 'q').join();
+      await expectRefusalQuotes('Zottman', sixty, sixty);
+    });
+
+    test('the refusal clips a name of 61 characters to 60 and an ellipsis',
+        () async {
+      await expectRefusalQuotes('Zottman', List.filled(61, 'q').join(),
+          '${List.filled(60, 'q').join()}\u2026');
+    });
+
+    test('the refusal collapses a whitespace run to one space and trims the ends',
+        () async {
+      await expectRefusalQuotes('Zottman', '  Zottman   \n\t Curl  ', 'Zottman Curl');
+    });
+
+    test('a whitespace-only name: the refusal quotes the typed id', () async {
+      await expectRefusalQuotes('Zottman  Curl', '   ', 'Zottman Curl');
+      expect(templateExercises(), isEmpty);
+    });
+
     test('the input days are not changed', () async {
       final days = [
         toolDay('Push', [toolRow('x', 'overhead press')]),

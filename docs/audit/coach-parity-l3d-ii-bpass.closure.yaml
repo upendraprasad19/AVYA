@@ -4,19 +4,19 @@
 
 batch: coach-parity-l3d-ii-bpass
 plan_review_record: docs/plan-reviews/coach-parity-l3d-ii.md
-total_findings: 13
-closed_count: 13
+total_findings: 16
+closed_count: 16
 
 findings:
   - id: A1-RESTORED-CUSTOM
     title: "the name step for a restored own custom (no type, key prefix only) was unpinned"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "test 'a restored own custom (no type, no id) resolves by name, key as id'; mutant F1 red"
   - id: A2-ID-FIXUP-WITH-ID
     title: "firstExactNameWhere's box-key fix-up on a row with an id survived"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "test 'a library row whose id differs from its box key keeps its own id'; mutant F2 red"
   - id: A3-ALIAS-VS-COMMUNITY-NAME
     title: "a built-in alias X beats a community row named X; same-tier rows tie by box order"
@@ -29,17 +29,17 @@ findings:
   - id: B1-THIRD-STEP
     title: "the third template step (exerciseId read as a name) could be removed with nothing red"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "test 'exerciseName names nothing, exerciseId is a library name'; mutant F3 red"
   - id: B2-DISPATCHER-REFUSAL
     title: "the dispatcher path of unknown_exercise was untested"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "dispatcher test in coach_template_one_rule_behavioral_test.dart; mutant F4 red"
   - id: B3-REFUSAL-CLIP
     title: "the refusal quoted the model's name unbounded"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "_refusalName (one line, at most 60 characters); test with an 88-character two-line name; mutant F7 red"
   - id: B4-FIXTURE-PURPOSE
     title: "did a seeded fixture change any test's purpose?"
@@ -48,25 +48,40 @@ findings:
   - id: C1-CARD-LOOKUP-INPUT
     title: "the cards' lookup input was unpinned (trim / lowercase survived)"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "test 'the cards look the target up exactly as typed'; mutants F5a, F5b red"
   - id: C2-NAMELESS-ROW
     title: "the found-but-nameless branch was untested"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "test 'a nameless target row shows the typed value on both cards'; mutant F6 red"
   - id: C3-TEMPLATE-CARD-DISCLOSURE
     title: "the template card shows typed names while the write stores the matched exercise"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "footer line on CustomTemplateDiff (D-B kept); test; mutant F8 red"
   - id: C4-RECORDS
     title: "mutation count and two cites in the diagnose"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "diagnose d7a3e9: 22 rows (21 red, 1 equivalent), tool_confirm_card.dart:319, tool_dispatcher.dart:1681"
   - id: C5-ONE-LABEL
     title: "the two cards worded the refusal differently; the FROM side stays exact"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    commit: "e143cd9e"
     verification: "swap_target_label.dart used by both cards; the card test expects one wording; the FROM side stays exact by decision (the snapshot's own name; a refusal reaches the model)"
+  - id: D1-REFUSAL-CLIP-PINS
+    title: "delta seat: _refusalName's 60 bound (<= vs <), the whitespace-run collapse and the trim each survived"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii delta fold (the commit that sets bpass: accepted)"
+    verification: "tests: exactly 60 kept whole, 61 clipped to 60 + ellipsis, runs collapsed and ends trimmed; mutants D1-D3 red"
+  - id: D2-FOOTER-WORDING
+    title: "delta seat: the footer said 'by name', but an exerciseId that is an id is matched by id first"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii delta fold (the commit that sets bpass: accepted)"
+    verification: "footer now 'Each exercise is matched to your library when it is saved.'; the card test expects it; mutant D6 red"
+  - id: D3-BLANK-NAME-REFUSAL
+    title: "delta seat: a whitespace-only exerciseName passed the isEmpty guard and the refusal quoted an empty name"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii delta fold (the commit that sets bpass: accepted)"
+    verification: "_refusalName falls back to the typed exerciseId; test 'a whitespace-only name: the refusal quotes the typed id'; mutants D4, D5 red"

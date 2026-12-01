@@ -1713,9 +1713,11 @@ class WorkoutRepository {
   }
 
   /// The model's typed name as the refusal quotes it: one line, at most 60
-  /// characters (the schema sets no maximum; B-pass seat B).
-  static String _refusalName(String typed) {
-    final flat = typed.replaceAll(RegExp(r'\s+'), ' ').trim();
+  /// characters (the schema sets no maximum; B-pass seat B). A name that is
+  /// only whitespace quotes the typed id instead (B-pass delta seat F3).
+  static String _refusalName(String typed, String fallback) {
+    var flat = typed.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (flat.isEmpty) flat = fallback.replaceAll(RegExp(r'\s+'), ' ').trim();
     final runes = flat.runes.toList();
     return runes.length <= 60
         ? flat
@@ -1738,7 +1740,7 @@ class WorkoutRepository {
     if (row == null) {
       throw CreateTemplateException(
         'unknown_exercise',
-        '"${_refusalName(exerciseName)}" is not in your exercise library. '
+        '"${_refusalName(exerciseName, exerciseId)}" is not in your exercise library. '
             'Create it first, then ask again.',
       );
     }

@@ -205,3 +205,18 @@ only for a null id: no picker behaviour moves in this landing.
 
 Test files run: `coach_exercise_name_lookup_behavioral_test.dart` (32), `coach_template_one_rule_behavioral_test.dart`,
 `coach_swap_card_target_name_test.dart` (9).
+
+## Delta seat folds (on `93d10307`)
+
+The refusal clip's three clauses were unpinned (D1); the footer now says "matched to your library when it is saved" (an id
+is matched by id first, D2); a whitespace-only `exerciseName` makes the refusal quote the typed `exerciseId` (D3).
+Lookup test file now 36 tests (three files 72).
+
+| # | Mutant | Tests red |
+|---|---|---|
+| D1 | `runes.length <= 60` -> `< 60` | 1 |
+| D2 | the run collapse `\s+` -> `\s` | 1 |
+| D3 | `.trim()` dropped | 2 |
+| D4 | the id fallback dropped | 1 |
+| D5 | the fallback reads the name again | 1 |
+| D6 | the footer says "by name" again | 1 |

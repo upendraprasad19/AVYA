@@ -234,7 +234,7 @@ void main() {
         )));
     expect(
         find.textContaining(
-            'Each exercise is matched to your library by name when it is saved.'),
+            'Each exercise is matched to your library when it is saved.'),
         findsOneWidget);
     await tester.runAsync(() => tearDownHiveForTests(dir));
   });

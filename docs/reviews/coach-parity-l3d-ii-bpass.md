@@ -6,9 +6,9 @@ staged_against: 87746978
 blast_radius: account
 reviewer: claude-sonnet-via-agent (three fresh context-blind seats on origin/main...87746978, the CI-green head of PR #380; one delta seat on the fold commit)
 lens_set: [test_passes_for_wrong_reason, guard_without_its_mirror, writer_reader_drift, record]
-findings_count: 13
-verdict: pending
-verdict_note: no P0/P1 from the three seats; six test gaps, one disclosure gap, a clip and record fixes folded; delta seat pending
+findings_count: 16
+verdict: accepted
+verdict_note: no P0/P1 from the three seats or the delta seat; 13 seat findings folded in e143cd9e; the delta seat found one test gap (the refusal clip) and two P3s, folded and mutated red
 ---
 
 # B-pass review - coach/app one rule, Landing 3d-ii (the app accepts exercise names from the coach)
@@ -45,11 +45,28 @@ Noted by the seats, checked clean: `targetRow`'s only callers are the swap write
 uses `ownCustomRow`, unchanged; `createTemplate` has one production caller; the registry ranges are right at `87746978`;
 the cached key cannot go stale (a pure function cached per call).
 
+## Delta seat (fresh Sonnet, detached worktree at `93d10307`, the fold `e143cd9e` merged with main)
+
+8 mutants: 4 killed, 3 survived, 1 not run (restored). Report saved on arrival (`l3d_ii/bpass_d/report.md`). The seat
+used `python3` once to apply a mutant (outside its allow-list); the file was restored from its copy, sha256 matched, tree clean.
+
+| # | Sev | Finding | Outcome |
+|---|---|---|---|
+| D1 | P2 | `_refusalName`: `<= 60` -> `< 60`, `\s+` -> `\s` and the dropped `.trim()` each survived (the one clip test had 88 runes, one whitespace character, no edge spaces) | FIXED: tests for exactly 60, 61, a whitespace run with edge spaces; mutants D1-D3 red |
+| D2 | P3 | the footer said "by name"; an `exerciseId` that is an id is matched by id first | FIXED: "Each exercise is matched to your library when it is saved."; mutant D6 red |
+| D3 | P3 | a whitespace-only `exerciseName` passes the `isEmpty` guard; the refusal quoted `""` | FIXED: the refusal quotes the typed id instead; test; mutants D4, D5 red |
+
+Checked clean by the seat: no caller builds the target label itself; the old confirm-card wording survives only as
+prose in `lib/features/ai_coach/CLAUDE.md`; the rune clip cannot split a surrogate pair (it can cut a combining or ZWJ
+sequence: cosmetic, accepted).
+
 ## Mutants after the folds
 
 See the diagnose `d7a3e9`, section "B-pass folds": each survivor above re-applied and red.
 
 ## Tuning entry
+- **2026-12-01 (delta)** - the fold's own new helper (`_refusalName`) had one test, written to show it works, not to pin
+  its three clauses; a fold that adds a helper owes each clause a boundary test in the same commit.
 - **2026-12-01** - blast-radius account - 13 findings; 0 false_alarm; tuning: every survivor was a SECOND path the
   author's table did not name (the restored-row clause, the fix-up on a row with an id, the third resolution step, the
   dispatcher's mapping, the card's input), so a brief should list each `??` / `||` alternative of the changed code and
