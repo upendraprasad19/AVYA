@@ -1761,7 +1761,10 @@ final deleteNutritionLogProvider =
 //
 // Single source of truth for the user's daily water target.
 // Reads the user override (if set) or computes from profile via
-// [WaterTargetService]. All 4 hardcoded 3000-ml sites watch this.
+// [WaterTargetService]. Every water-target comparison watches this, through
+// [waterGoalMetProvider] when it only needs "done" (2026-12-01, d2f7b8: the
+// Profile daily-goals dot still compared against a hard-coded 3000 ml; the
+// 11bcfb fix listed four sites and missed it).
 // Call `ref.invalidate(waterTargetProvider)` after any
 // [WaterTargetService.setUserOverride] call to propagate the change.
 final waterTargetProvider = Provider<int>((ref) {
@@ -1772,3 +1775,8 @@ final waterTargetProvider = Provider<int>((ref) {
   if (token == '<anon>') return WaterTargetService.floorMl;
   return WaterTargetService.instance.currentTargetMl();
 });
+
+/// Whether today's water meets the user's own target: the ONE rule the Home
+/// quick action and the Profile daily-goals dot both show (d2f7b8).
+final waterGoalMetProvider = Provider<bool>(
+    (ref) => ref.watch(waterIntakeProvider) >= ref.watch(waterTargetProvider));

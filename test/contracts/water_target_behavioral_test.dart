@@ -23,6 +23,8 @@ import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -187,4 +189,49 @@ void main() {
               'which reads directly from Hive on every call');
     },
   );
+
+  // -------------------------------------------------------------------------
+  // d2f7b8 — waterGoalMetProvider: the ONE "water done" rule Home and the
+  // Profile daily-goals dot both show (Profile compared against 3000 ml).
+  // Real Hive: the target from WaterTargetService, the intake from healthBox.
+  // -------------------------------------------------------------------------
+
+  Future<bool> goalMet({required int drunkMl}) async {
+    await HiveService.instance.healthBox
+        .put('water_ml_${istDateStr(DateTime.now())}', drunkMl);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    return container.read(waterGoalMetProvider);
+  }
+
+  test('a 3500 ml target with 3000 ml drunk is NOT done (Profile said done)',
+      () async {
+    await WaterTargetService.instance.setUserOverride(3500);
+    expect(await goalMet(drunkMl: 3000), isFalse);
+  });
+
+  test('a 2500 ml target with 2600 ml drunk IS done (Profile said not done)',
+      () async {
+    await WaterTargetService.instance.setUserOverride(2500);
+    expect(await goalMet(drunkMl: 2600), isTrue);
+  });
+
+  test('exactly the target is done (>=, as Home always showed)', () async {
+    await WaterTargetService.instance.setUserOverride(3200);
+    expect(await goalMet(drunkMl: 3200), isTrue);
+    expect(await goalMet(drunkMl: 3199), isFalse);
+  });
+
+  test('signed out (<anon>): the 2500 ml floor and no intake, never a throw',
+      () async {
+    // A signed-in override that must NOT leak into the signed-out read
+    // (B-pass F3: without it the floor came from the service either way).
+    await WaterTargetService.instance.setUserOverride(3500);
+    final container = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWithValue('<anon>'),
+    ]);
+    addTearDown(container.dispose);
+    expect(container.read(waterTargetProvider), WaterTargetService.floorMl);
+    expect(container.read(waterGoalMetProvider), isFalse);
+  });
 }

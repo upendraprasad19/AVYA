@@ -7192,6 +7192,15 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 
 CLAUDE.md 4.6 step 4: OI-538 Landing 3d-iii (diagnose e2b7d4) shipped the server texts that name what the app sends ON, with a server kill switch that maps every edited text back to its pre-3d-iii bytes. Remove, in one batch: `_shared/parity_text_legacy.ts` (the OFF strings and `isParityTextRulesDisabled`), `PARITY_MANUAL_OLD` / `withParityManualOff` and the switch read in `captainManual()`, `_shared/parity_declarations.ts` and the `parityTextRules` option of `runToolLoop`, the `antiFabricationRule(parityTextRules)` parameter, the `parityTextOn` read and the `parity_text_rules=` log field in `ai-proxy/index.ts`, the OFF goldens' use in `parity_text_rules_test.ts` and `date_fields_real_day_test.ts` (3d-v reads `isParityTextRulesDisabled()` too: remove its use in the same batch), and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`.
 
+## OI-554 — Move the remaining WorkoutScheduleService shim callers to the split services and delete the shim
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-01 - by reading: the decoded Gate 50 pattern lists the callers below; the shim forwards each call unchanged (plan review checked the named-parameter defaults of `generateAndSchedule*`).
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `gate50-pattern-decode`
+
+`lib/core/services/workout_schedule_service.dart` is a `@Deprecated` re-export shim over the A2 split (read / write / swap / template services); its header leaves the caller migration and the shim deletion to later work, with no tracker until now. Callers (from the decoded Gate 50 patterns, diagnose c4e9a1): `onboarding_provider.dart`, `home_screen.dart`, `edit_profile_screen.dart`, `ai_snapshot_builder.dart`, `train/screens/train/screen.dart`, `train_provider.dart`, `workout_completion_bookkeeping.dart`, `auth_session_bootstrapper.dart` (read methods) and `tool_dispatcher.dart` (`swapExerciseInDay`, `shortenDay`). Those files are `allow_files` of the two `WorkoutScheduleService\.instance\.` patterns in `docs/sot_registry.yaml` until this OI moves them, so a NEW caller inside one of them is not caught (a new file is). **Done when:** no `WorkoutScheduleService.instance` call is left in `lib/`, the two `allow_files` lists are removed, and the shim is deleted (Gate 47's shim check updated).
+
 ## OI-555 — Remove the Cart Auditor reply-shape switch DISABLE_CART_REPLY_SHAPE_RULE and cart_reply_legacy.ts once the new reply is device-verified
 
 - **Status**: OPEN

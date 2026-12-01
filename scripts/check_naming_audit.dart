@@ -16,22 +16,7 @@
 
 import 'dart:io';
 
-// Files/directories that are allowed to contain forbidden patterns
-// because they are the tests / audit docs that reference them as data.
-// NOTE: tests/, integration_test/, and supabase/functions/ are excluded
-// from the scan entirely (see scanDirs below) — forbidden patterns only
-// apply to production lib/ code.
-const _allowedPathFragments = [
-  'scripts/check_naming_audit.dart',
-  'docs/sot_registry.yaml',
-  'docs/diagnoses/',
-  'CLAUDE.md',
-  'MEMORY.md',
-  // nutrition_screen.dart is the CANONICAL surface for food-log delete.
-  // Its single call to .deleteFoodLog inside _confirmAndDeleteFoodLog IS
-  // the pattern the registry wants — not a bypass of it.
-  'lib/features/nutrition/screens/nutrition_screen.dart',
-];
+import 'forbidden_patterns_lib.dart';
 
 void main(List<String> args) async {
   final projectRoot = Directory.current.path;
@@ -45,17 +30,19 @@ void main(List<String> args) async {
   final registryContent = registryFile.readAsStringSync();
 
   // ── 1. Extract forbidden_legacy_patterns ────────────────────────────────
-  // Format in YAML:
-  //   forbidden_legacy_patterns:
-  //     - { pattern: "someRegex", reason: "why" }
-
-  final patterns = <_ForbiddenPattern>[];
-  final patternLineRegex = RegExp(
-    r'\{\s*pattern:\s*"([^"]+)"\s*,\s*reason:\s*"([^"]+)"\s*\}',
-    multiLine: true,
-  );
-  for (final m in patternLineRegex.allMatches(registryContent)) {
-    patterns.add(_ForbiddenPattern(m.group(1)!, m.group(2)!));
+  // Through the shared lib (diagnose c4e9a1): every entry, decoded, with its
+  // allow_files; a value that does not decode or a regex that does not
+  // compile FAILS the gate (it used to be skipped with a warning, and an
+  // entry carrying allow_files was never read at all).
+  final List<ForbiddenPatternEntry> patterns;
+  try {
+    patterns = extractForbiddenPatterns(registryContent);
+    for (final e in patterns) {
+      e.compile(multiLine: true);
+    }
+  } on FormatException catch (e) {
+    stderr.writeln('[Gate 8] FAIL — ${e.message}');
+    exit(1);
   }
 
   if (patterns.isEmpty) {
@@ -73,7 +60,7 @@ void main(List<String> args) async {
   final scanDirs = ['lib'];
   final scanExtensions = {'.dart', '.ts'};
 
-  final filesToScan = <File>[];
+  final filesToScan = <({String relPath, String content})>[];
   for (final dirName in scanDirs) {
     final dir = Directory('$projectRoot/$dirName');
     if (!dir.existsSync()) continue;
@@ -81,58 +68,22 @@ void main(List<String> args) async {
       if (entity is! File) continue;
       final ext = _extension(entity.path);
       if (!scanExtensions.contains(ext)) continue;
-      filesToScan.add(entity);
+      filesToScan.add((
+        relPath: entity.path
+            .replaceAll('\\', '/')
+            .replaceFirst('$projectRoot/', ''),
+        content: entity.readAsStringSync(),
+      ));
     }
   }
 
   // ── 3. Run each pattern against all files ────────────────────────────────
+  // Through the lib's one scan (B-pass F1): the path skip list here, each
+  // entry's own allow_files and the comment-line skip live in
+  // scanForbiddenPatterns, which the mirror test runs too.
 
-  final violations = <_Violation>[];
-
-  for (final pattern in patterns) {
-    RegExp? regex;
-    try {
-      regex = RegExp(pattern.regex, multiLine: true);
-    } catch (e) {
-      stderr.writeln('[Gate 8] WARN — invalid regex in registry: "${pattern.regex}" — $e');
-      continue;
-    }
-
-    for (final file in filesToScan) {
-      final relPath = file.path
-          .replaceAll('\\', '/')
-          .replaceFirst('$projectRoot/', '');
-
-      // Skip allowed paths (e.g. the test files that reference patterns as data)
-      if (_isAllowed(relPath)) continue;
-
-      final content = file.readAsStringSync();
-      final matches = regex.allMatches(content);
-      if (matches.isEmpty) continue;
-
-      // Find line numbers for each match
-      final lines = content.split('\n');
-      for (final match in matches) {
-        // Count newlines before match start to find line number
-        final lineNo =
-            content.substring(0, match.start).split('\n').length;
-        final lineContent =
-            lineNo <= lines.length ? lines[lineNo - 1].trim() : '';
-        // Skip comment-only lines (Dart // or /* or TS //).
-        // Pattern appears in a comment explaining why NOT to use it — not a violation.
-        if (lineContent.startsWith('//') || lineContent.startsWith('/*') || lineContent.startsWith('*')) {
-          continue;
-        }
-        violations.add(_Violation(
-          file: relPath,
-          line: lineNo,
-          pattern: pattern.regex,
-          reason: pattern.reason,
-          lineContent: lineContent,
-        ));
-      }
-    }
-  }
+  final violations =
+      scanForbiddenPatterns(patterns, filesToScan, isAllowed: gate8PathAllowed);
 
   // ── 4. Report ────────────────────────────────────────────────────────────
 
@@ -161,36 +112,8 @@ void main(List<String> args) async {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-bool _isAllowed(String relPath) {
-  for (final fragment in _allowedPathFragments) {
-    if (relPath.contains(fragment)) return true;
-  }
-  return false;
-}
-
 String _extension(String path) {
   final idx = path.lastIndexOf('.');
   if (idx == -1) return '';
   return path.substring(idx);
-}
-
-class _ForbiddenPattern {
-  final String regex;
-  final String reason;
-  const _ForbiddenPattern(this.regex, this.reason);
-}
-
-class _Violation {
-  final String file;
-  final int line;
-  final String pattern;
-  final String reason;
-  final String lineContent;
-  const _Violation({
-    required this.file,
-    required this.line,
-    required this.pattern,
-    required this.reason,
-    required this.lineContent,
-  });
 }

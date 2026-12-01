@@ -675,7 +675,7 @@ concepts:
     ist_sites:
       - { file: lib/core/services/workout_write_service.dart, line: 1856, fn: scheduleKey }
     forbidden_legacy_patterns:
-      - { pattern: "workoutBox\.put\('schedule_", reason: "Never write schedule keys directly from a widget — use WorkoutScheduleService" }
+      - { pattern: "workoutBox\\.put\\('schedule_", reason: "Never write schedule keys directly from a widget — use WorkoutScheduleService" }
     class_constraints: |
       Never write schedule_YYYY-MM-DD keys directly from a widget or
       repository. Every reschedule on days/week change MUST preserve
@@ -979,7 +979,7 @@ concepts:
       key_prefix: "nlog_"
     forbidden_legacy_patterns:
       - { pattern: "\\.deleteFoodLog\\b", allow_files: "lib/features/nutrition/screens/nutrition_screen.dart,lib/features/nutrition/providers/nutrition_provider.dart", reason: "Direct deleteFoodLog call without stash is forbidden; only _confirmAndDeleteFoodLog in nutrition_screen.dart is allowed" }
-      - { pattern: "nutritionBox\\.delete\\(", allow_files: "lib/features/nutrition/providers/nutrition_provider.dart,lib/core/services/nutrition_write_service.dart,lib/features/nutrition/repositories/nutrition_repository.dart", reason: "Direct Hive delete of nlog_* must route through FoodLogNotifier.deleteFoodLog or NutritionWriteService.deleteLog so the audit row + UNDO snackbar contract is honoured" }
+      - { pattern: "nutritionBox\\.delete\\(", allow_files: "lib/features/nutrition/providers/nutrition_provider.dart,lib/core/services/nutrition_write_service.dart,lib/features/nutrition/repositories/nutrition_repository.dart,lib/core/services/sync/sync_nutrition.dart", reason: "Direct Hive delete of nlog_* must route through FoodLogNotifier.deleteFoodLog or NutritionWriteService.deleteLog so the audit row + UNDO snackbar contract is honoured (2026-12-01, c4e9a1: sync_nutrition.dart is allowed: its slot-sync merge replaces a slot's old keys with the one merged row that holds their union; a sync merge is not a user delete and must not write an audit row or an UNDO)" }
     class_constraints: |
       Delete must surface a snackbar with UNDO. UNDO calls
       restoreFoodLog with the original payload at the original key.
@@ -1086,7 +1086,7 @@ concepts:
     telemetry:
       failure_op_types: [push_snapshot, mirror_coach_memory_from_snapshot]
     forbidden_legacy_patterns:
-      - { pattern: "istDateStr\(istNow\(\)\)", reason: "Double-shifts +5:30; pass DateTime.now() to istDateStr() directly" }
+      - { pattern: "istDateStr\\(istNow\\(\\)\\)", reason: "Double-shifts +5:30; pass DateTime.now() to istDateStr() directly" }
     class_constraints: |
       Target <9500 bytes for JSON overhead buffer (server limit 10K).
       Every nutrition + workout mutation must call pushSnapshot()
@@ -1376,7 +1376,7 @@ concepts:
       failure_op_types: [subscription_refresh_grace_skip, subscription_refresh_expired_state, subscription_refresh_no_active_row]
     forbidden_legacy_patterns:
       - { pattern: "configBox\\.get\\('isPro'\\)", reason: "Never read isPro directly from configBox; use SubscriptionService.isPro()" }
-      - { pattern: "SubscriptionService\\.instance\\.isPro\\(\\)\\s*\\?\\s|isPro\\s*==\\s*true\\b", reason: "Inline isPro check in widget build method is forbidden; use ref.watch(subscriptionInfoProvider).isPro or subscription.gate()" }
+      - { pattern: "SubscriptionService\\.instance\\.isPro\\(\\)\\s*\\?\\s|isPro\\s*==\\s*true\\b", allow_files: "lib/core/services/streak_freeze_clamp_migrator.dart", reason: "Inline isPro check in widget build method is forbidden; use ref.watch(subscriptionInfoProvider).isPro or subscription.gate() (2026-12-01, c4e9a1: streak_freeze_clamp_migrator.dart is allowed: a one-shot service migrator, not a widget build)" }
     class_constraints: |
       High-value set: phases_2_to_12, ai_coach_unlimited,
       progress_photos. Payment grace window (paymentInFlightOrder;
@@ -1458,13 +1458,27 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1767-1774
+        line_range: 1770-1777
         method: waterTargetProvider (Provider<int>)
         semantic: pass-through
         fields_read: [via WaterTargetService.instance.currentTargetMl()]
         notes: |
           Canonical Riverpod entry. Rebuilds on authUserIdTokenProvider
           change (c4055a cross-account guard).
+      - file: lib/features/nutrition/providers/nutrition_provider.dart
+        line_range: 1779-1782
+        method: waterGoalMetProvider (Provider<bool>)
+        semantic: derived
+        fields_read: [waterIntakeProvider, waterTargetProvider]
+        notes: |
+          The ONE "water done" rule (intake >= target) that the Home water
+          quick action and the Profile daily-goals dot both show (d2f7b8:
+          the Profile dot compared against a hard-coded 3000 ml).
+      - file: lib/features/profile/screens/profile/daily_completion.dart
+        line_range: 1-9999
+        method: _buildDailyCompletionInner (Profile daily-goals Water dot)
+        semantic: display-only
+        fields_read: [waterGoalMetProvider]
       - file: lib/features/nutrition/widgets/hydration_card.dart
         line_range: 52-54
         method: HydrationCard.build (water progress + ratio)
@@ -1479,7 +1493,7 @@ concepts:
         line_range: 1-9999
         method: _buildQuickActions (Water quick-action state machine)
         semantic: display-only
-        fields_read: [waterTargetProvider]
+        fields_read: [waterTargetProvider, waterGoalMetProvider]
         notes: |
           Drives the Done/Idle state of the home Water QuickActionButton.
       - file: lib/features/home/widgets/water_quick_sheet.dart
@@ -2524,8 +2538,8 @@ concepts:
     sync_methods: [_syncExerciseLogs, _drainPendingExlogDeletes]
     restore_methods: [_restoreExerciseLogs]
     forbidden_legacy_patterns:
-      - { pattern: "\\[.sets_completed.\\]\\s*=", reason: "Writing old field name sets_completed; correct field is set_number — read-fallbacks are allowed but new writes must use set_number" }
-      - { pattern: "\\[.sets_detail.\\]\\s*=", reason: "Writing old field name sets_detail; correct field is sets[] — read-fallbacks are allowed but new writes must use sets[]" }
+      - { pattern: "\\[.sets_completed.\\]\\s*=", allow_files: "lib/features/train/widgets/edit_workout_log_sheet.dart", reason: "Writing old field name sets_completed; correct field is set_number — read-fallbacks are allowed but new writes must use set_number (2026-12-01, c4e9a1: edit_workout_log_sheet.dart is allowed: its update map goes only to WorkoutWriteService.editLog, which writes set_number from it and recomputes from sets[]; workout_repository.dart saveWorkoutLog writes sets_completed into wlog_* rows in a map literal this regex does not match)" }
+      - { pattern: "\\[.sets_detail.\\]\\s*=", allow_files: "lib/features/train/widgets/edit_workout_log_sheet.dart,lib/core/services/logging_type_repair_migrator.dart", reason: "Writing old field name sets_detail; correct field is sets[] — read-fallbacks are allowed but new writes must use sets[] (2026-12-01, c4e9a1: the edit sheet is allowed: WorkoutWriteService.editLog translates sets_detail into sets[]; logging_type_repair_migrator.dart repairs an existing sets_detail in step with sets[], never creates one)" }
     class_constraints: |
       exlog_* row fields: exercise_name, date, sets[], set_number,
       reps_completed, weight_kg, volume_kg, logging_type, is_pr,
@@ -4762,8 +4776,8 @@ concepts:
       box: userBox
       key_prefix: "<per-key — see UserConfigMigrator.userScopedKeys>"
     forbidden_legacy_patterns:
-      - { pattern: "configBox\.put\('is_pro|configBox\.put\('expires_at|configBox\.put\('onboarding", reason: "User-specific keys (is_pro, expires_at, onboarding_*) must go through MigratedKey, not direct configBox.put" }
-      - { pattern: "configBox\.get\('isPro", reason: "Never read isPro directly from configBox; use SubscriptionService.isPro()" }
+      - { pattern: "configBox\\.put\\('is_pro|configBox\\.put\\('expires_at|configBox\\.put\\('onboarding", reason: "User-specific keys (is_pro, expires_at, onboarding_*) must go through MigratedKey, not direct configBox.put" }
+      - { pattern: "configBox\\.get\\('isPro", reason: "Never read isPro directly from configBox; use SubscriptionService.isPro()" }
     class_constraints: |
       Default to MigratedKey.write/read for any user-specific Hive
       key. Bumping UserConfigMigrator._flagKey re-triggers migration.
@@ -5467,8 +5481,8 @@ concepts:
     provider_invalidation_set: [allExercisePRsProvider, currentPlanProvider]
     forbidden_legacy_patterns:
       - { pattern: "is_pr.*>=", reason: "PR comparison must be strict >; >= creates false PRs on repeat-best sets" }
-      - { pattern: "log\\['best_single_set_reps'\\]", reason: "Writer never produces this field — pre-2026-05-16 reader bug" }
-      - { pattern: "log\\['best_single_set_duration'\\]", reason: "Writer never produces this field — pre-2026-05-16 reader bug" }
+      # 2026-12-01 (c4e9a1): the pattern log\\['best_single_set_reps'\\] was retired: its premise ("Writer never produces this field") is stale; the edit sheet writes it from the same set rows, and train_provider.dart reads it only as a fallback after WorkoutReadService.bestPerSetReps.
+      - { pattern: "log\\['best_single_set_duration'\\]", reason: "Read the per-set helper (WorkoutReadService.bestPerSetDuration), never this summary field: only the edit sheet writes it (2026-12-01, c4e9a1; it used to say the writer never produces this field, stale since the edit sheet writes it)" }
     class_constraints: |
       Strict > comparison for PR (not >=). allExercisePRsProvider is
       the ONLY read path for UI PR display. EditWorkoutLogSheet MUST
@@ -10978,7 +10992,7 @@ concepts:
         semantic: latest
         fields_read: [computed week-1-to-4 from plan_start_date]
     forbidden_legacy_patterns:
-      - { pattern: "WorkoutScheduleService\\.instance\\.(generate|getSchedule|getWeek|getPlan|hasPlan|isPhaseExpired)", reason: "Use workoutScheduleReadServiceProvider after A2 split — @Deprecated lint surfaces remaining callers." }
+      - { pattern: "WorkoutScheduleService\\.instance\\.(generate|getSchedule|getWeek|getPlan|hasPlan|isPhaseExpired)", allow_files: "lib/features/onboarding/providers/onboarding_provider.dart,lib/features/home/screens/home_screen.dart,lib/features/profile/screens/edit_profile_screen.dart,lib/features/ai_coach/services/ai_snapshot_builder.dart,lib/features/train/screens/train/screen.dart,lib/features/train/providers/train_provider.dart,lib/features/train/services/workout_completion_bookkeeping.dart,lib/core/services/auth_session_bootstrapper.dart", reason: "Use workoutScheduleReadServiceProvider after A2 split — @Deprecated lint surfaces remaining callers. (2026-12-01, c4e9a1: the files listed are the callers of the @Deprecated shim, which forwards each call unchanged; they are allowed until OI-554 moves them and deletes the shim; a NEW caller inside a listed file is not caught, a new file is)" }
     class_constraints: |
       Read-only with respect to Hive (plan generation writes via
       WorkoutWriteService.upsertScheduled — those writes are sequenced
@@ -11755,7 +11769,7 @@ concepts:
         semantic: pass-through
         fields_read: [via SwapService]
     forbidden_legacy_patterns:
-      - { pattern: "WorkoutScheduleService\\.instance\\.(swapExerciseInDay|shortenDay)", reason: "Use swapServiceProvider after A2 split. (swapDays' own forbidden-legacy check MOVED to the day_swap_engine concept, which retires the day-swap half of this pattern; this concept keeps only the two still-live methods.)" }
+      - { pattern: "WorkoutScheduleService\\.instance\\.(swapExerciseInDay|shortenDay)", allow_files: "lib/features/ai_coach/services/tool_dispatcher.dart", reason: "Use swapServiceProvider after A2 split. (swapDays' own forbidden-legacy check MOVED to the day_swap_engine concept, which retires the day-swap half of this pattern; this concept keeps only the two still-live methods.) (2026-12-01, c4e9a1: the files listed are the callers of the @Deprecated shim, which forwards each call unchanged; they are allowed until OI-554 moves them and deletes the shim; a NEW caller inside a listed file is not caught, a new file is)" }
     class_constraints: |
       DO NOT re-add swapDays/counter readers or writers here -- new work in
       that area belongs to day_swap_engine / day_swap_allowance. This entry
