@@ -4,10 +4,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'coach_call_budget.dart';
+import 'cross_tab_sign_out.dart';
 import 'error_telemetry.dart';
+import 'hive_user_session.dart';
 
 /// Reads the `issue_referral_code` RPC answer (migration 186): a `List` with
 /// one row `{out_code, out_expires_at}`. Anything else (null, an empty list, a
@@ -68,6 +71,27 @@ class SupabaseService {
       anonKey: AppConstants.supabaseAnonKey,
     );
     _initialized = true;
+    _attachCrossTabSignOutReload();
+  }
+
+  /// OI-526, web: a tab that loses its sign-in to another tab reloads itself
+  /// (`cross_tab_sign_out.dart`). Never fails initialisation.
+  void _attachCrossTabSignOutReload() {
+    try {
+      final auth = Supabase.instance.client.auth;
+      attachCrossTabSignOutReload(
+        auth.onAuthStateChange,
+        initiallyHeld: auth.currentSession != null,
+        isWeb: kIsWeb,
+        disabled: () => HiveUserSession.isWebWipeKillSwitchOn,
+        ownSignOutRunning: () => AuthNotifier.signOutInProgress,
+        reload: reloadCurrentPage,
+      );
+    } catch (e, st) {
+      debugPrint('[SupabaseService] cross-tab sign-out attach failed: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'cross_tab_sign_out_attach'));
+    }
   }
 
   /// The global Supabase client instance.
