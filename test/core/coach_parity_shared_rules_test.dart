@@ -136,6 +136,13 @@ void main() {
       expect(todayStepLogOf(rows, '2026-12-01'), 5000);
       expect(todayStepsOf(rows, '2026-12-02'), 0);
       expect(todayStepLogOf(rows, '2026-12-02'), isNull);
+      // Delta seat F1: today's row with a non-number count is "no data" on
+      // Profile and 0 on Home, never a parsed String.
+      final bad = [
+        {'type': 'step_log', 'date': '2026-12-01', 'steps': '5000'},
+      ];
+      expect(todayStepLogOf(bad, '2026-12-01'), isNull);
+      expect(todayStepsOf(bad, '2026-12-01'), 0);
     });
 
     test(

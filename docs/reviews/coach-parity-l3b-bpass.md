@@ -6,9 +6,9 @@ staged_against: 12f1c6e9
 blast_radius: platform
 reviewer: claude-sonnet-via-agent (three fresh context-blind seats on main...12f1c6e9, the CI-green head of PR #376; one delta seat on the fold commit)
 lens_set: [writer_reader_drift, guard_without_its_mirror, asserted_fixture_value, test_passes_for_wrong_reason, ist_date_handling, registry_range, record]
-findings_count: 17
-verdict: pending
-verdict_note: set after the delta seat
+findings_count: 21
+verdict: accepted
+verdict_note: no P0/P1; 17 findings from three seats and 4 from the delta seat on a52c8cbd, every one closed or verified clean; the delta seat's two surviving mutants are red after the test-only fold
 ---
 
 # B-pass review - coach/app one rule, Landing 3b (the coach is told the numbers the app shows)
@@ -64,7 +64,20 @@ except F19 (equivalent, explained above).
 
 ## Delta seat
 
-Pending: a fresh Sonnet seat on the fold commit.
+A fresh Sonnet seat reviewed the fold commit a52c8cbd (`git diff 12f1c6e9..a52c8cbd -- lib test`) in a detached
+worktree (`bpass-l3b-d`). Baseline 51/51 green in its tree. No P0 or P1. Its report is kept at
+`scratchpad/l3b/bpass_d_report.md` for this session. Its mutants (marker count 1, sha256 restored each time): the
+provider mapping `snack` to dinner (1 red), the strip's `isToday` inverted (4), `todayStepLogOf` 0 for no row (2), the
+same-day tie-break reversed (2), `.toLowerCase()` removed from the slot rule (2); two survived (D1, D2).
+
+| # | Sev | Lens | Finding | Outcome |
+|---|---|---|---|---|
+| D1 | P2 | test_passes_for_wrong_reason | today's step row with a non-number count reading as 0 instead of "no data" survived | fixed: a String count pins `todayStepLogOf` null and `todayStepsOf` 0; mutant D01 red |
+| D2 | P2 | guard_without_its_mirror | the weight sheet's profile fallback (`current_weight_kg` only when there is no weigh-in) untested: a profile weight overriding the latest weigh-in survived | fixed: a weigh-in beside a profile weight wins; no weigh-in shows the profile weight with no date; mutant D02 red |
+| D3 | P3 | writer_reader_drift | the streak walk (`workout_repository.dart` `_calculateStreak`) and `StreakFreezeClampMigrator` read the stock with `?? 0` while the shown rule defaults to 1 | verified clean: they are the stock's consumer and repairer, not display readers, and every stock writer counts "nothing stored" as 0 (diagnose b3d8f9). "Nothing stored" lasts only until the first weekly credit, which fires once the restore settles (`streak_freezes_last_refill` null is due); before that the walk spends nothing (decay waits for the settled restore, and settle-then-credit holds this week's misses for the credit while earlier ones are unfundable). The stock column is an integer, so the casts never meet a decimal |
+| D4 | P3 | record | the Diet chart's fiber read rounds where it truncated (27.5 -> 28, was 27) | verified clean: nothing writes `fiber_grams` (every profile reads 30); noted in the diagnose doc |
+
+The D1 / D2 fold is tests only, so no second delta seat.
 
 ## Tuning entry
 - **2026-12-01** - blast-radius platform - 17 findings; 0 false_alarm; tuning: the seat on the shared rules found the

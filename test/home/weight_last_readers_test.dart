@@ -134,6 +134,27 @@ void main() {
       expect(await lastLine(tester), 'LAST: 74.5 KG · NOV 25');
     });
 
+    Future<void> profileWeight(double kg) =>
+        HiveService.instance.userBox.put('profile', {'current_weight_kg': kg});
+
+    testWidgets(
+      'sheet: a weigh-in wins over the profile weight (delta seat F2)',
+      (tester) async {
+        await tester.runAsync(() async {
+          await profileWeight(90);
+          await seed({'weight_2026-11-25': _row('2026-11-25', 74)});
+        });
+        expect(await lastLine(tester), 'LAST: 74.0 KG \u00B7 NOV 25');
+      },
+    );
+
+    testWidgets('sheet: with no weigh-in, the profile weight and no date', (
+      tester,
+    ) async {
+      await tester.runAsync(() => profileWeight(90));
+      expect(await lastLine(tester), 'LAST: 90.0 KG');
+    });
+
     testWidgets(
       'stat snapshot: a weight back-dated to an earlier day is not the latest',
       (tester) async {

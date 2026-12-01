@@ -4,19 +4,19 @@
 
 batch: coach-parity-l3b-bpass
 plan_review_record: docs/plan-reviews/coach-parity-l3b.md
-total_findings: 17
-closed_count: 17
+total_findings: 21
+closed_count: 21
 
 findings:
   - id: A1-PR-DATE-PADDED
     title: "A single-digit PR month and day was never asserted"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "a PR on 2026-01-01 expects 2026-01-01; mutant F18 red"
   - id: A2-TRIM-KEEPS-DEFAULT-FLAG
     title: "targets_are_default in the trim keep set had no test"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "an over-budget snapshot keeps the flag; F19 equivalent (a bool is under the trim's 60-char floor), keep entry pinned as presence, re-run red"
   - id: A3-SUPPLEMENTS-PRO-INPUT
     title: "Is the supplements rule's PRO input pinned?"
@@ -25,7 +25,7 @@ findings:
   - id: A4-SLOT-READS-STORED-TYPE
     title: "mealCardSlotOf read meal_type_label first; no writer stores it"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "the rule reads meal_type alone; mutant F01 red"
   - id: A5-MERGE-NOTE
     title: "A note on how the server merges a dropped key"
@@ -34,60 +34,78 @@ findings:
   - id: B1-SLOT-EDGES
     title: "The slot rule's edges were unpinned"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "test/core/coach_parity_shared_rules_test.dart; F01 red"
   - id: B2-STRIP-WEEK-BOUNDARY
     title: "stripWeek across Sunday 23:59 / Monday 00:00 IST and a month end"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "two cases; F16 and F17 red"
   - id: B3-WEIGHT-ZERO-NO-DATE
     title: "A weight of 0 and a row with no date were never seeded"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "both seeded; F08, F09 red"
   - id: B4-NUMBER-GUARDS
     title: "Decimal values dropped or a String thrown by casts in four shared rules"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "is-num guards; F03, F06, F07, F10, F11 red"
   - id: B5-PROFILE-STEPS
     title: "The Profile biometric tile kept its own step loop, a legacy-key fallback and the device clock"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "todayStepLogOf on nowWall(); snapshot test N8; F04, F05 red"
   - id: B6-DIET-CHART-FIBER
     title: "The Diet chart kept two copies of the fiber default"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "fiberTargetOf; nothing writes fiber_grams (measured), presence pin; F12 red"
   - id: B7-PROVIDER-MEAL-GROUPS
     title: "The Nutrition provider grouped meals by its own rule"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "the provider calls mealCardSlotOf; parity test; F02 red"
   - id: C1-WEIGHT-READERS-BEHAVIOURAL
     title: "The sheet's LAST: line and the stat snapshot's weight_kg had source pins only"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "test/home/weight_last_readers_test.dart; F13, F14, F15 red"
   - id: C2-NOWWALL-WORDING
     title: "ai_coach CLAUDE.md said every day comes from nowWall()"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "names the day-keyed numbers that do"
   - id: C3-SNAPSHOT-CONTRACT-WRITER-LINES
     title: "snapshot_contract.yaml writer_line values wrong"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "all 55 recomputed from the builder (no gate reads them); header says so"
   - id: C4-HOME-WEIGHT-WORDING
     title: "home CLAUDE.md weight_logs wording"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "which rows count and which snapshot writers read it"
   - id: C5-WEIGHT-ENTRIES-TEST-PATH
     title: "weight_entries behavioral_test_path was a weaker test"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-bpass-folds"
+    commit: "a52c8cbd"
     verification: "test/home/weight_last_readers_test.dart; stat snapshot added as a reader"
+  - id: D1-STEP-ROW-NON-NUMBER
+    title: "Today's step row with a non-number count reading as 0 instead of no data survived (delta seat)"
+    terminal_state: closed_in_commit
+    commit: "the commit right after a52c8cbd on coach-parity-l3b (delta-seat fold, PR 376)"
+    verification: "a String count pins todayStepLogOf null and todayStepsOf 0; mutant D01 red"
+  - id: D2-SHEET-PROFILE-FALLBACK
+    title: "The weight sheet's profile fallback was untested (delta seat)"
+    terminal_state: closed_in_commit
+    commit: "the commit right after a52c8cbd on coach-parity-l3b (delta-seat fold, PR 376)"
+    verification: "weigh-in beside a profile weight wins; no weigh-in shows the profile weight; mutant D02 red"
+  - id: D3-FREEZE-STOCK-CONSUMERS
+    title: "The streak walk and the clamp migrator read the stock with ?? 0 while the shown rule defaults to 1"
+    terminal_state: verified_clean
+    evidence: "consumer/repairer, not display; writers count nothing stored as 0 (b3d8f9); first refill fires once the restore settles (last_refill null is due); the walk spends nothing before that (settled-restore gate, settle-then-credit cutoff and horizon); integer column"
+  - id: D4-DIET-CHART-FIBER-ROUNDING
+    title: "The Diet chart's fiber read rounds where it truncated"
+    terminal_state: verified_clean
+    evidence: "nothing writes fiber_grams, every profile reads 30; noted in diagnose c7d4e2"

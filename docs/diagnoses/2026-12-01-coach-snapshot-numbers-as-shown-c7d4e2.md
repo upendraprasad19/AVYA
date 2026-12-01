@@ -335,6 +335,19 @@ Asia/Kolkata, the file restored):
 | F19 `targets_are_default` out of the keep set | 0 on the first run: EQUIVALENT. The trim removes the biggest field and stops once that is under 60 characters, so a bool is never cut. The keep entry stays as a guard against a change to that floor and is pinned as presence (re-run: 1 red) |
 | A: the supplements rule given `pro: true` (seat A's question) | 1 (`diet_supplements_writer_to_reader_test.dart`, "every missing clause omits the key", the not-PRO row): verified clean, no change |
 
+Delta seat on the fold commit (a52c8cbd): two more survivors, both closed by tests:
+
+| Mutant | Tests red |
+|---|---|
+| D01 today's step row with a String count read as 0 (Profile shows "0", not "no data") | 0 on the seat's run; 1 after the test (`coach_parity_shared_rules_test.dart`) |
+| D02 the weight sheet's profile weight overriding the latest weigh-in | 0 on the seat's run; 1 after the test (`weight_last_readers_test.dart`) |
+
+Also checked by the delta seat and recorded: the streak walk and the clamp migrator read the freeze stock with `?? 0`
+(the stock's own writers' default, b3d8f9) while the shown rule says 1; "nothing stored" lasts only until the first
+weekly credit, which fires once the restore settles, and the walk spends nothing before it, so the two defaults never
+meet a decision. The Diet chart's fiber read rounds (27.5 -> 28) where it truncated; unreachable today because nothing
+writes `fiber_grams`.
+
 The meal-groups test first failed on the provider side for a test reason: the Nutrition tab
 shows the SELECTED day (`selectedDateProvider`, real now by default) and the test clock is
 another day; the test selects the test day as the date pager would.
