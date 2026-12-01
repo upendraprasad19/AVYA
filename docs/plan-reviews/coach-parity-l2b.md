@@ -5,7 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/coach-parity-l2b-bpass.md
 ---
 
 # Plan Review — Coach/app one rule, Landing 2b: a template is one day, for the coach and for Train (OI-538 item 6)
@@ -90,3 +91,17 @@ Ask the coach for a 3-day split, apply, relaunch, ask it to schedule the split o
 each date, in the preview and in Train. MY TEMPLATES lists the split's days together in the coach's order. Ask for
 the same split again: "already exists". Save a template in the Template Builder under a name already in the
 library: "already exists".
+
+## B-pass
+
+ACCEPTED (`docs/reviews/coach-parity-l2b-bpass.md`): three fresh context-blind Sonnet seats on the CI-green head
+`72ed8add` (the third in its own detached worktree), then one delta seat on the fold commit `e851c1bd`, because the
+folds change product code. No P0/P1. Seventeen findings from the three seats (eight P2, nine P3): fourteen fixed,
+three closed as verified, one of them a false alarm checked against the live database (the tombstone trigger renames
+on insert since migration 146). The real defect among them: a template row whose write landed before it reported a
+failure stayed behind and blocked the retry; the rollback now removes it. The delta seat raised four more (two P2,
+two P3), all fixed: the server's repeated-day-name check now uses the app's name key (a double space, a curly
+apostrophe or a blank day beside a literal "Day 1" were refused only at APPLY), the rollback's own row probe can no
+longer throw past `write_failed`, and the rollback telemetry and two tool sentences are pinned. 31 fold mutants in
+all, every one red. All 21 are terminal in `docs/audit/coach-parity-l2b-bpass.closure.yaml`.
+

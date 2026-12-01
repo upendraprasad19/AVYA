@@ -44,13 +44,23 @@ const schema = z.object({
       // name is taken once (the app's name rule, TemplateNames): a repeated
       // day name is refused here so the model can fix it before the user
       // ever sees a card (B-pass seat C finding 4).
+      // The key is the app's: a blank day name is saved as "Day N"
+      // (`WorkoutRepository.templateDayName`), and two names are the same when
+      // `exerciseDuplicateKey` says so (curly apostrophes read straight, every
+      // run of spaces one space, trimmed, any case;
+      // lib/core/utils/exercise_name_identity.dart). Delta seat finding 1.
       const seen = new Set<string>();
       list.forEach((d, i) => {
-        const key = d.dayName.trim().toLowerCase();
-        if (key.length > 0 && seen.has(key)) {
+        const shown = d.dayName.trim() || `Day ${i + 1}`;
+        const key = shown
+          .replace(/[‘’ʼ]/g, "'")
+          .replace(/\s+/g, " ")
+          .toLowerCase()
+          .trim();
+        if (seen.has(key)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `day name "${d.dayName.trim()}" is used twice; give each day its own name`,
+            message: `day name "${shown}" is used twice; give each day its own name`,
             path: [i, "dayName"],
           });
         }

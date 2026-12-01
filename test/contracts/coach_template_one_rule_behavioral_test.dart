@@ -16,6 +16,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/pending_template_deletes.dart';
@@ -542,6 +544,57 @@ void main() {
       expect(PendingTemplateDeletes.read().map((e) => e['name']).toSet(),
           {'PPL - Push', 'PPL - Pull'});
       WorkoutWriteService.debugUpsertTemplateResultForTests = null;
+    });
+
+    // Delta seat finding 2: a rollback whose deletes all succeed reports
+    // nothing; one whose deletes fail reports how many rows stayed.
+    test('a clean rollback logs no rollback-delete event', () async {
+      final events = <String>[];
+      ErrorTelemetry.debugOnLogEventForTests =
+          (op, {message}) => events.add(op);
+      addTearDown(() => ErrorTelemetry.debugOnLogEventForTests = null);
+      var calls = 0;
+      WorkoutWriteService.debugUpsertTemplateResultForTests = (id, source) {
+        calls++;
+        return calls == 2 ? WriteResult.fail('forced write failure') : null;
+      };
+      await thrownBy(createPpl);
+      WorkoutWriteService.debugUpsertTemplateResultForTests = null;
+      expect(events, isNot(contains('create_template_rollback_delete_failed')));
+    });
+
+    // Delta seat findings 2 + 3: the box becomes unreadable at the failing
+    // write. The probe of this call's row must not throw past the rollback
+    // (the caller still gets write_failed), the deletes fail and say so.
+    test('an unreadable box during the rollback: write_failed, and the '
+        'failed deletes are reported', () async {
+      final events = <(String, String?)>[];
+      ErrorTelemetry.debugOnLogEventForTests =
+          (op, {message}) => events.add((op, message));
+      ErrorTelemetry.debugOnRecordNonFatalForTests =
+          (e, st, {required reason, extra}) {};
+      addTearDown(() {
+        ErrorTelemetry.debugOnLogEventForTests = null;
+        ErrorTelemetry.debugOnRecordNonFatalForTests = null;
+        GuardedBox.testBypassOwnership = true;
+      });
+      var calls = 0;
+      WorkoutWriteService.debugUpsertTemplateResultForTests = (id, source) {
+        calls++;
+        if (calls != 2) return null;
+        // From here every read of the user's box throws (no session).
+        GuardedBox.testBypassOwnership = false;
+        return WriteResult.fail('box went away');
+      };
+      final e = await thrownBy(createPpl);
+      GuardedBox.testBypassOwnership = true;
+      WorkoutWriteService.debugUpsertTemplateResultForTests = null;
+      expect(e, isA<CreateTemplateException>());
+      expect((e! as CreateTemplateException).code, 'write_failed');
+      expect(
+          events.where((ev) => ev.$1 == 'create_template_rollback_delete_failed'),
+          [('create_template_rollback_delete_failed', '2 of 2 rows')],
+          reason: 'day 1 and (unknown, so tried) day 2 could not be deleted');
     });
 
     // B-pass seat B finding 1: a write that lands and THEN reports a failure

@@ -1821,9 +1821,19 @@ class WorkoutRepository {
         // includes THIS row when its put landed before the write reported a
         // failure (the write service's catch-all runs after the put; B-pass
         // seat B finding 1).
+        // The probe reads the box, which throws when it is unavailable (an
+        // ownership mismatch, the empty stub). Unknown is treated as landed:
+        // the delete is tried and reports its own failure, so the caller
+        // still gets `write_failed` (delta seat finding 3).
+        bool thisRowLanded;
+        try {
+          thisRowLanded = HiveService.instance.workoutBox.get(id) != null;
+        } catch (_) {
+          thisRowLanded = true;
+        }
         final toRemove = [
           for (final done in written) done.id,
-          if (HiveService.instance.workoutBox.get(id) != null) id,
+          if (thisRowLanded) id,
         ];
         final notRemoved = <String>[];
         for (final rowId in toRemove) {

@@ -170,7 +170,12 @@ Deno.test("scheduleTemplate — the tool text says each date names its own templ
   assertEquals(scheduleTemplateTool.description.includes("Each date names its own template"), true);
   assertEquals(field.includes("give each date the id of the day that belongs on it"), true);
   assertEquals(
-    scheduleTemplateTool.description.includes("read its id from `snapshot.saved_templates[]` on a later turn"),
+    scheduleTemplateTool.description.includes("read its id from `snapshot.saved_templates[]` on a later turn, never guess it"),
+    true,
+  );
+  // Delta seat finding 4: why the id is not there yet.
+  assertEquals(
+    scheduleTemplateTool.description.includes("has no id until the user APPLIES that card"),
     true,
   );
   for (const banned of [/any one id/i, /whole split/i, /every day of the split/i, /split's id/i]) {

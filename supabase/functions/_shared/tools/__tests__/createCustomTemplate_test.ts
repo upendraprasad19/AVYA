@@ -186,6 +186,37 @@ Deno.test("createCustomTemplate — schema refuses a day name used twice, and sa
   }
 });
 
+// Delta seat finding 1: the same key the app uses (exerciseDuplicateKey over
+// the saved name, a blank day saved as "Day N"), so the server refuses exactly
+// what the app's create would refuse at APPLY.
+function dayNameIssue(names: string[]) {
+  const r = createCustomTemplateTool.schema.safeParse({
+    name: "PPL",
+    days: names.map((dayName) => ({ dayName, exercises: [validExercise] })),
+  });
+  return r.success ? null : r.error.issues[0];
+}
+
+Deno.test("createCustomTemplate — an inner double space is the same day name", () => {
+  const issue = dayNameIssue(["Push Day", "Push  Day"]);
+  assertEquals(issue?.path, ["days", 1, "dayName"]);
+  assertEquals(issue?.message, 'day name "Push  Day" is used twice; give each day its own name');
+});
+
+Deno.test("createCustomTemplate — a curly apostrophe is the same day name", () => {
+  assertEquals(dayNameIssue(["Child's Day", "Child\u2019s Day"])?.path, ["days", 1, "dayName"]);
+});
+
+Deno.test("createCustomTemplate — a blank day is Day N, and collides with a literal Day N", () => {
+  const issue = dayNameIssue([" ", "Day 1"]);
+  assertEquals(issue?.path, ["days", 1, "dayName"]);
+  assertEquals(issue?.message, 'day name "Day 1" is used twice; give each day its own name');
+});
+
+Deno.test("createCustomTemplate — two blank days are Day 1 and Day 2, accepted", () => {
+  assertEquals(dayNameIssue([" ", "  "]), null);
+});
+
 Deno.test("createCustomTemplate — schema accepts different day names", () => {
   const result = createCustomTemplateTool.schema.safeParse({
     name: "PPL",
