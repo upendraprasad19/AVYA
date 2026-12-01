@@ -21706,6 +21706,48 @@ concepts:
     sync_methods: []
     regression_test: test/contracts/coach_recent_actions_writer_to_reader_test.dart
 
+  - concept: coach_server_text_snapshot_paths
+    domain: cross_domain
+    behavioral_test_path: test/contracts/server_text_snapshot_paths_test.dart
+    behavioral_test_path_server: supabase/functions/_shared/parity_text_rules_test.ts
+    description: |
+      OI-538 Landing 3d-iii (diagnose e2b7d4). The coach's server texts (the
+      captain manual, the ai-proxy anti-fabrication rule, the write-claim,
+      day-swap and completion-tile blocks, every tool's declaration text and
+      the prose of the three prompt-building functions) name only snapshot
+      paths and keys the app really builds. The forcing test builds the
+      snapshot on real Hive through the app's writers (buildAiContext plus
+      every enrichContextForQuery branch, the branch list derived from the
+      builder's own `context['<key>'] =` literals) and resolves every
+      `snapshot.<path>` and bare path segment by segment; every snake_case
+      word is a key of that snapshot or an entry of
+      _shared/testdata/server_text_words.json whose tool_field / db / value
+      categories are verified mechanically. Server switch
+      DISABLE_COACH_PARITY_TEXT_RULES (exactly "true") maps every edited text
+      back to its pre-3d-iii bytes (_shared/parity_text_legacy.ts; removal
+      OI-552).
+    writers:
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
+        line_range: 1-9999
+        method: "buildAiContext / enrichContextForQuery (the snapshot the texts describe)"
+        semantic: pass-through
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/captain_manual.ts
+        line_range: 1-9999
+        method: "CAPTAIN_MANUAL with PARITY_MANUAL_NEW interpolated; captainManual() maps it back under the switch"
+        semantic: pass-through
+        fields_read: [subscription, today_nutrition, nutrition_trend_7d, daily_targets, targets_are_default, current_plan_summary, today_workout, custom_exercises, personal_records, latest_weight]
+      - file: supabase/functions/_shared/ai_proxy_prompt_parts.ts
+        line_range: 1-9999
+        method: "antiFabricationRule(parityTextRules)"
+        semantic: pass-through
+        fields_read: [today_workout, yesterday_workout, this_week_workouts, coach_notices, nutrition_trend_7d, meals_today]
+      - file: supabase/functions/_shared/parity_declarations.ts
+        line_range: 1-9999
+        method: "PARITY_TOOL_TEXTS / applyParityDeclarations (the tool texts, mapped back under the switch in runToolLoop)"
+        semantic: pass-through
+        fields_read: [current_plan_summary, custom_exercises, personal_records, daily_targets, today_nutrition, targets_are_default]
   - concept: coach_schedule_template_pairs
     domain: cross_domain
     behavioral_test_path: test/contracts/coach_template_one_rule_behavioral_test.dart

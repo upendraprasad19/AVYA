@@ -3,10 +3,10 @@ import type { ToolDefinition } from "../types.ts";
 
 const exerciseSchema = z.object({
   exerciseId: z.string().min(1).describe(
-    "Exercise ID. Use the exact `exercise_id` from `snapshot.today_workout.exercises[]` OR `snapshot.custom_exercises[]` for user-created customs. Never invent IDs.",
+    "The exercise: its exact name as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name`) or a library exercise the user named, or a custom exercise's id. Never invent one.",
   ),
   exerciseName: z.string().min(1).describe(
-    "Display name (must match the exerciseId's actual name in the user's library).",
+    "Display name: the exercise's exact name.",
   ),
   sets: z.number().int().min(1).max(10).describe(
     "Number of sets (1-10).",
@@ -85,7 +85,7 @@ export const createCustomTemplateTool: ToolDefinition<Args> = {
   confirmationClass: "destructive",
   tier: "pro",
   description:
-    "Create custom workout templates in the user's library, one per day of a split. Use AFTER gathering requirements through multi-turn dialog — ALWAYS ask the user about (a) equipment available, (b) preferred session length, (c) target muscles or focus, and (d) how many days per week BEFORE calling this tool. Each day is saved as its own template ('<name> - <dayName>') and nothing is put on the calendar (use scheduleTemplate next, naming each day's template for its date). Each day is a complete workout with ordered exercises. Reference existing exercise IDs from `snapshot.today_workout.exercises[].exercise_id` or `snapshot.custom_exercises[].id` — never invent IDs.",
+    "Create custom workout templates in the user's library, one per day of a split. Use AFTER gathering requirements through multi-turn dialog — ALWAYS ask the user about (a) equipment available, (b) preferred session length, (c) target muscles or focus, and (d) how many days per week BEFORE calling this tool. Each day is saved as its own template ('<name> - <dayName>') and nothing is put on the calendar (use scheduleTemplate next, naming each day's template for its date). Each day is a complete workout with ordered exercises. Name each exercise exactly as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name` or its id) or as the user named a library exercise — never invent one.",
   schema,
   intentBuilder: (args) => {
     const dayCount = args.days.length;

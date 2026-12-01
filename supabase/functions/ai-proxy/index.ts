@@ -63,6 +63,7 @@ import {
 import type { ToolContext } from "../_shared/tools/index.ts";
 import { captainManual } from "../_shared/captain_manual.ts";
 import { antiFabricationRule } from "../_shared/ai_proxy_prompt_parts.ts";
+import { isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import { parseClientCapabilities } from "../_shared/client_capabilities.ts";
 import { daySwapRoutingBlock } from "../_shared/day_swap_routing.ts";
 import {
@@ -848,6 +849,10 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
     // (DISABLE_COACH_MEAL_ITEMS_RULE exactly "true" disables; OFF = the bytes
     // before 3b). Food goes to logMealByText; no food tag example.
     const mealOn = !isCoachMealItemsRuleDisabled();
+    // OI-538 Landing 3d-iii: the parity text rules, read ONCE per request
+    // (DISABLE_COACH_PARITY_TEXT_RULES exactly "true" disables; OFF = the
+    // manual, the anti-fabrication rule and the tool texts as before 3d-iii).
+    const parityTextOn = !isParityTextRulesDisabled();
     // ── OI-505 fix 4: a Retry of a finished turn reuses it ──
     // Only with `client_retry === true` and a valid `client_key`: the row of the
     // SAME turn is replayed (no reservation, no unit), or a still-working first
@@ -1197,7 +1202,7 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
 
     const dayInjection = `Today is ${todayName}, ${todayIso} (IST). When the user asks about "today", use this exact date and weekday.\n\n`;
 
-    systemPrompt = dayInjection + systemPrompt + "\n\n" + antiFabricationRule() + writeClaimSuffix(ruleOn, { mealItems: mealOn });
+    systemPrompt = dayInjection + systemPrompt + "\n\n" + antiFabricationRule(parityTextOn) + writeClaimSuffix(ruleOn, { mealItems: mealOn });
     // Coach workout parity S3: the tile addendum comes AFTER the write-claim
     // rule, so it is the last text the model reads ("" without the
     // capability or with the rule off).
@@ -1209,7 +1214,7 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
     systemPrompt += recentActions.text;
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
-    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present}`);
+    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn}`);
 
     // ── Multi-round tool-calling loop (Phase A, 2026-04-19) ────────
     // Replaces the previous single-shot geminiChat() with a 3-round
@@ -1257,6 +1262,7 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
         model: MODEL_FLASH,
         writeClaimRule: ruleOn,
         mealItemsRule: mealOn,
+        parityTextRules: parityTextOn,
       });
     } catch (loopErr) {
       console.error(

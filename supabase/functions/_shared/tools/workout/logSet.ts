@@ -3,7 +3,7 @@ import type { ToolDefinition } from "../types.ts";
 
 const schema = z.object({
   exerciseId: z.string().min(1).describe(
-    "ID of the exercise being logged. From snapshot.today_workout.exercises[].id or snapshot.custom_exercises[].id.",
+    "The exercise being logged: its exact name as the snapshot shows it (a planned exercise: current_plan_summary.weekly_sessions[].exercises[].name; a custom exercise: custom_exercises[].name), or a custom exercise's id.",
   ),
   weightKg: z.number().nonnegative().max(500).describe(
     "Weight lifted in kilograms. 0 for bodyweight exercises. Cap 500kg.",

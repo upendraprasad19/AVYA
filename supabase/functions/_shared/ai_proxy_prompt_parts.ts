@@ -1,19 +1,29 @@
 // The fixed prompt parts ai-proxy appends after the coach's system prompt.
-// OI-538 Landing 3d-iii commit 1: moved here unchanged from ai-proxy/index.ts
-// (Bug C, APK Test #3, 2026-04-26) so a test can read the text without
-// booting the function; _shared/testdata/parity_texts_pre_3d_iii.json holds
-// the text as it was, and ai_proxy_prompt_parts_test.ts compares byte for byte.
+// OI-538 Landing 3d-iii commit 1 moved the anti-fabrication rule here
+// unchanged from ai-proxy/index.ts (Bug C, APK Test #3, 2026-04-26), so a test
+// reads the text without booting the function. Commit 2: the rule names the
+// snapshot keys the app really sends ("recent_logs" was never built); the
+// pre-3d-iii text is ANTI_FABRICATION_RULE_OLD in parity_text_legacy.ts,
+// served when DISABLE_COACH_PARITY_TEXT_RULES is exactly "true"
+// (testdata/parity_texts_pre_3d_iii.json holds it as captured at the base).
 
-/** The anti-fabrication rule (Bug C: "100% skip Monday workouts"). */
-export function antiFabricationRule(): string {
+import { ANTI_FABRICATION_RULE_OLD } from "./parity_text_legacy.ts";
+
+/**
+ * The anti-fabrication rule (Bug C: "100% skip Monday workouts").
+ * `parityTextRules` false = the pre-3d-iii text byte for byte.
+ */
+export function antiFabricationRule(parityTextRules: boolean): string {
+  if (!parityTextRules) return ANTI_FABRICATION_RULE_OLD;
   return `
 IMPORTANT — Anti-fabrication rule:
 Do NOT invent statistics. NEVER cite percentages, averages, frequencies,
 or trends about the user's missed workouts, skipped days, attendance
-patterns, or behavior unless the snapshot's "recent_logs",
-"coach_notices", "nutrition_trend_7d", or "meals_today" actually contains
-data supporting that claim. If asked about behavior with insufficient
-data, say so honestly: "I don't have enough data on your Monday pattern
-yet" — never make up a number.
+patterns, or behavior unless the snapshot's "today_workout",
+"yesterday_workout", "this_week_workouts", "coach_notices",
+"nutrition_trend_7d", or "meals_today" actually contains data supporting
+that claim. If asked about behavior with insufficient data, say so
+honestly: "I don't have enough data on your Monday pattern yet" — never
+make up a number.
 `;
 }

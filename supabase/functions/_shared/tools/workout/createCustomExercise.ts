@@ -58,7 +58,7 @@ export const createCustomExerciseTool: ToolDefinition<Args> = {
   confirmationClass: "reviewable",
   tier: "free",
   description:
-    "Create a new custom exercise in the user's personal library. Use after the user mentions an exercise that's NOT in their snapshot's exercise list or custom_exercises list — e.g. they ask 'add hammer curl with water bottle' or describe a homemade movement. Ask follow-up questions to gather the required fields (category, equipment tier, logging type) before calling. After confirmation, the exercise becomes available immediately for swapExercise and other tools on the next turn.",
+    "Create a new custom exercise in the user's personal library. Use after the user mentions an exercise that is neither a built-in library exercise nor in custom_exercises — e.g. they ask 'add hammer curl with water bottle' or describe a homemade movement. Ask follow-up questions to gather the required fields (category, equipment tier, logging type) before calling. After confirmation, the exercise becomes available immediately for swapExercise and other tools on the next turn.",
   schema,
   intentBuilder: (args) => ({
     type: "create_custom_exercise",

@@ -1,0 +1,91 @@
+// OI-538 Landing 3d-iii: the tool texts that name what the app sends.
+// The tool files hold the ON text (the declarations the coach sees today);
+// with DISABLE_COACH_PARITY_TEXT_RULES=true, runToolLoop calls
+// applyParityDeclarations(decls, false), which maps each entry below back to
+// its pre-3d-iii text (PARITY_TOOL_OLD in parity_text_legacy.ts, same ids)
+// on the OUTPUT of toolToFunctionDeclaration. Every entry matches exactly
+// once in both states (parity_text_rules_test.ts). No entry names
+// logMealByText or scheduleTemplate (applyWriteClaimDescriptions rewrites
+// those two before the declarations are built).
+
+import type { GeminiFunctionDeclaration, GeminiSchema } from "./tools/zodToGemini.ts";
+import { PARITY_TOOL_OLD } from "./parity_text_legacy.ts";
+
+/**
+ * `path` is `description` (the declaration's description, the
+ * "WHEN TO USE" hint included) or a dotted property path; an array hop is
+ * implicit (`days.exercises.exerciseId` = parameters.properties.days.items
+ * .properties.exercises.items.properties.exerciseId.description).
+ */
+export interface ParityToolText {
+  id: string;
+  tool: string;
+  path: string;
+  new: string;
+}
+
+export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
+  { id: "logSet.exerciseId", tool: "logSet", path: "exerciseId", new:
+    "The exercise being logged: its exact name as the snapshot shows it (a planned exercise: current_plan_summary.weekly_sessions[].exercises[].name; a custom exercise: custom_exercises[].name), or a custom exercise's id." },
+  { id: "swapExercise.exerciseId", tool: "swapExercise", path: "exerciseId", new:
+    "The exercise in today's workout to replace: its exact name as the snapshot shows it (today's planned exercises are current_plan_summary.weekly_sessions[].exercises[].name, in the session whose dates include today)." },
+  { id: "swapExercise.newExerciseId", tool: "swapExercise", path: "newExerciseId", new:
+    "The replacement exercise: its exact name (a library exercise the user names, or custom_exercises[].name), or a custom exercise's id. It must exist in the user's exercise library (built-in or custom)." },
+  { id: "swapExercise.description", tool: "swapExercise", path: "description", new:
+    "Name each exercise exactly as the snapshot shows it, or as the user named a library exercise — never invent one." },
+  { id: "createCustomTemplate.exerciseId", tool: "createCustomTemplate", path: "days.exercises.exerciseId", new:
+    "The exercise: its exact name as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name`) or a library exercise the user named, or a custom exercise's id. Never invent one." },
+  { id: "createCustomTemplate.exerciseName", tool: "createCustomTemplate", path: "days.exercises.exerciseName", new:
+    "Display name: the exercise's exact name." },
+  { id: "createCustomTemplate.description", tool: "createCustomTemplate", path: "description", new:
+    "Name each exercise exactly as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name` or its id) or as the user named a library exercise — never invent one." },
+  { id: "createCustomExercise.description", tool: "createCustomExercise", path: "description", new:
+    "Use after the user mentions an exercise that is neither a built-in library exercise nor in custom_exercises" },
+  { id: "suggestMeal.remainingKcal", tool: "suggestMeal", path: "remainingKcal", new:
+    "Calorie budget for this meal (50-3000 kcal): snapshot.daily_targets.calories minus snapshot.today_nutrition.calories_logged. When snapshot.targets_are_default is true there is no target: ask, or use the user's own number." },
+  { id: "getExerciseHistory.exerciseId", tool: "getExerciseHistory", path: "exerciseId", new:
+    "Exercise name (e.g. 'Bench Press', 'Squat'). Use the EXACT name as the snapshot shows it: planned exercises in current_plan_summary.weekly_sessions[].exercises[].name, logged today in today_workout.exercises[].name, or personal_records[].exercise." },
+  { id: "getNutritionHistory.description", tool: "getNutritionHistory", path: "description", new:
+    "today's data is in your snapshot under meals_today and today_nutrition (calories_logged, protein_g, carbs_g, fat_g)." },
+  { id: "getNutritionHistory.selectionHints", tool: "getNutritionHistory", path: "description", new:
+    "For today, read meals_today and today_nutrition directly from the snapshot." },
+];
+
+/** The schema node a dotted property path names (null when absent). */
+export function parityPathNode(decl: GeminiFunctionDeclaration, path: string): GeminiSchema | null {
+  let node: GeminiSchema | undefined = decl.parameters;
+  for (const seg of path.split(".")) {
+    if (node?.type === "ARRAY") node = node.items;
+    node = node?.properties?.[seg];
+    if (!node) return null;
+  }
+  return node ?? null;
+}
+
+/**
+ * The declarations with the parity texts ON (unchanged: the tool files hold
+ * the ON text) or OFF (each entry's text mapped back, on a copy). An entry
+ * whose text is not found is left alone; the test asserts every entry
+ * matches exactly once.
+ */
+export function applyParityDeclarations(
+  decls: GeminiFunctionDeclaration[],
+  on: boolean,
+): GeminiFunctionDeclaration[] {
+  if (on) return decls;
+  return decls.map((d) => {
+    const rows = PARITY_TOOL_TEXTS.filter((r) => r.tool === d.name);
+    if (rows.length === 0) return d;
+    const copy = structuredClone(d);
+    for (const r of rows) {
+      const old = PARITY_TOOL_OLD[r.id];
+      if (r.path === "description") {
+        copy.description = copy.description.split(r.new).join(old);
+      } else {
+        const node = parityPathNode(copy, r.path);
+        if (node?.description) node.description = node.description.split(r.new).join(old);
+      }
+    }
+    return copy;
+  });
+}

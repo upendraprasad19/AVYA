@@ -41,10 +41,12 @@ void main() {
     expect(
       'antiFabricationRule('.allMatches(source).length,
       1,
-      reason: 'ai-proxy must call antiFabricationRule() exactly once.',
+      reason: 'ai-proxy must call antiFabricationRule(...) exactly once.',
     );
     expect(
-      source.contains('systemPrompt + "\\n\\n" + antiFabricationRule() +'),
+      source.contains(
+        'systemPrompt + "\\n\\n" + antiFabricationRule(parityTextOn) +',
+      ),
       isTrue,
       reason: 'the rule is appended to the system prompt. Bug C.',
     );

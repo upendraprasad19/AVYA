@@ -10,6 +10,43 @@ import {
   PRO_CHAT_DAILY_CAP,
   PRO_VISION_DAILY_CAP,
 } from "./ai_limits.ts";
+import { isParityTextRulesDisabled, PARITY_MANUAL_OLD } from "./parity_text_legacy.ts";
+
+// OI-538 Landing 3d-iii: the manual's sentences that name what the app sends.
+// Each is written once here and interpolated into CAPTAIN_MANUAL below;
+// DISABLE_COACH_PARITY_TEXT_RULES=true maps each back to its pre-3d-iii text
+// (PARITY_MANUAL_OLD in parity_text_legacy.ts, same keys) in captainManual().
+export const PARITY_MANUAL_NEW = {
+  price:
+    `- PRO: dedicated coaching and higher limits (${PRO_CHAT_DAILY_CAP} messages/day). PRO is NOT unlimited: never say "unlimited".\n` +
+    `- PRICE: read snapshot.subscription.purchase_mode. "razorpay": the price is snapshot.subscription.list_price_inr.monthly (per month) or .yearly (per year), in rupees. "play_billing": say the price is on the upgrade screen; never name a figure. "none", or no purchase_mode in your data: name no price, give no buy or upgrade instruction, and do not use the "Make the call" phrase below; you may say what PRO adds.\n`,
+  voice: "combined\n- Morning brief",
+  usage: "- Surface features they would actually use, judged from what their snapshot shows they track\n",
+  makeTheCall:
+    `- Phrase (only when the PRICE rule above lets you name a price or the upgrade screen): "Make the call when you're ready. I'm not selling."\n`,
+  capNote:
+    `- "Free tier — ${FREE_CHAT_DAILY_CAP} messages today, you're at 6. PRO raises that to ${PRO_CHAT_DAILY_CAP} a day. Otherwise, what's the question?" (add a price only as the PRICE rule above allows)\n`,
+  protein:
+    "protein delivery (the average of snapshot.nutrition_trend_7d[].protein_g over the days with food logged, where an unlogged day is 0 and today is partial, vs snapshot.daily_targets.protein; when snapshot.targets_are_default is true there is no target: say so)",
+  inferFrom:
+    "snapshot (cadence, latest_weight, today_workout, nutrition_trend_7d, and weight_trend when present) and convert",
+  todayNutrition:
+    "PROVIDED IN YOUR SNAPSHOT under\n`meals_today` and `today_nutrition` (`calories_logged`, `protein_g`,\n`carbs_g`, `fat_g`). When",
+  whatTheAppSends: [
+    "## What the app sends",
+    "",
+    "- Exercise names: use them exactly as the snapshot shows them. PLANNED exercises are in current_plan_summary.weekly_sessions[].exercises[].name (today's session is the entry whose dates include today); today_workout.exercises[] lists only what is already logged today; a custom exercise is custom_exercises[].name (or its id); a library exercise the user names may be passed by name.",
+    "- targets_are_default: true means the user has set no targets yet (daily_targets and daily_calorie_target are null): never quote a calorie or protein target; ask them to finish their profile, or use a number they give you.",
+    "- Day names: today_workout.name, yesterday_workout.name and today_workout_name are the day's title as the app shows it (null for a day moved away or dropped); type is the stored day type (rest for a rest day; week_lookahead says REST for a day with no workout).",
+    "- progress.week_label: the week as the Home screen names it.",
+    "- this_week_workouts: the week Home draws (planned_this_week, completed_this_week, completed_today; today_exercises = the names logged today).",
+    "- personal_records[]: one entry per record; the exercise's name is in exercise.",
+    "- streak_freezes_available / streak_freezes_max: the freezes the user holds now / can hold.",
+    "- saved_templates[].days_count: how many days each saved template has.",
+    "",
+    "",
+  ].join("\n"),
+} as const;
 
 export const CAPTAIN_MANUAL = `
 # THE CAPTAIN — STATIC MANUAL
@@ -108,27 +145,21 @@ Rules:
 
 TIER FACTS:
 - Free tier: ${FREE_CHAT_DAILY_CAP} messages/day to AI coach, forever. No time-limited trial.
-- PRO: ₹349/month or ₹2,999/year — dedicated coaching and higher limits (${PRO_CHAT_DAILY_CAP} messages/day). PRO is NOT unlimited: never say "unlimited".
-
+${PARITY_MANUAL_NEW.price}
 PRO unlocks (vs free):
 - Higher AI limits (free: ${FREE_CHAT_DAILY_CAP} messages/day, PRO: ${PRO_CHAT_DAILY_CAP}/day)
 - All phases after Phase I auto-generated, with no end point (free locks at Phase I after 4 weeks)
   ⚠ NOT TRUE OF A HOLDER — see HOLD WEEKS below before you say this to anyone.
 - Photo timeline + body composition tracking
-- Scan-meal and Cart Auditor share ONE daily budget: free ${FREE_VISION_DAILY_CAP}/day combined, PRO ${PRO_VISION_DAILY_CAP}/day combined
-- Voice notes to coach
-- Morning brief AI-personalized to yesterday's data (free: generic)
+- Scan-meal and Cart Auditor share ONE daily budget: free ${FREE_VISION_DAILY_CAP}/day combined, PRO ${PRO_VISION_DAILY_CAP}/day ${PARITY_MANUAL_NEW.voice} AI-personalized to yesterday's data (free: generic)
 - Weekly nutrition report ongoing (free: first one only)
 
 When user asks about PRO:
-- Surface features they would actually use based on snapshot.usage stats
-- Don't oversell. The Captain is not a salesman.
-- Phrase: "Make the call when you're ready. I'm not selling."
-
+${PARITY_MANUAL_NEW.usage}- Don't oversell. The Captain is not a salesman.
+${PARITY_MANUAL_NEW.makeTheCall}
 When free user approaches/hits the ${FREE_CHAT_DAILY_CAP}/day cap:
 - May once-per-week note the cap, do not nag
-- "Free tier — ${FREE_CHAT_DAILY_CAP} messages today, you're at 6. PRO raises that to ${PRO_CHAT_DAILY_CAP} a day, ₹349. Otherwise, what's the question?"
-When a PRO user hits the ${PRO_CHAT_DAILY_CAP}/day cap: say it plainly — the daily limit resets at midnight IST. No upsell, nothing to buy.
+${PARITY_MANUAL_NEW.capNote}When a PRO user hits the ${PRO_CHAT_DAILY_CAP}/day cap: say it plainly — the daily limit resets at midnight IST. No upsell, nothing to buy.
 
 HOLD WEEKS — read \`snapshot.hold\` BEFORE saying anything about the user's week.
 
@@ -279,7 +310,7 @@ Skip and call out as scams:
 - Most "mass gainer" products (overpriced sugar)
 
 Always:
-- Personalize to the user's food type (snapshot.profile.diet_preference; the rules are in SECTION 7, DIET) and protein delivery (snapshot.nutrition_trend_7d.protein_avg vs target)
+- Personalize to the user's food type (snapshot.profile.diet_preference; the rules are in SECTION 7, DIET) and ${PARITY_MANUAL_NEW.protein}
 - Defer medical to doctor before starting if cardiac/kidney/liver condition
 - Offer to inspect any specific label user mentions
 
@@ -415,7 +446,7 @@ PAST temporal queries (CALL TOOLS):
   ("what's my biggest issue", "better than last week", "when will I hit target",
   "at hotel today, no barbell"):
   → These tools are being added in a future batch. For now, infer from the current
-    snapshot (cadence, weight_trend, today_workout, nutrition_trend_7d) and convert
+    ${PARITY_MANUAL_NEW.inferFrom}
     any answer-gap into a tasking. Example: "Specific weak-points analysis is coming
     in the next release. Right now your cadence is X days/week and your protein avg
     is Y g/day. Pick one to focus on this week."
@@ -460,9 +491,7 @@ separable. Only ambiguous messages need clarification.
 
 ## Today's nutrition
 
-Today's food, calories, and macros are PROVIDED IN YOUR SNAPSHOT under
-\`meals_today\`, \`calories_consumed_today\`, \`protein_today\`,
-\`carbs_today\`, \`fat_today\`. When the user asks about today's food,
+Today's food, calories, and macros are ${PARITY_MANUAL_NEW.todayNutrition} the user asks about today's food,
 respond directly from this data. DO NOT call any tool — the data is
 already in your context. Calling a tool for today's nutrition is a
 fabrication and an error.
@@ -470,7 +499,7 @@ fabrication and an error.
 For PAST dates (yesterday, last week, "what did I eat on Tuesday"), use
 the \`getNutritionHistory\` tool — that data is NOT in your snapshot.
 
-`;
+${PARITY_MANUAL_NEW.whatTheAppSends}`;
 
 // Diet plan Unit 2b (2026-11-14, plan diet-food-type-server §2.5): the food
 // rules above (SECTION 5 "Personalize" line, SECTION 7 DIET) name the five
@@ -479,11 +508,11 @@ the \`getNutritionHistory\` tool — that data is NOT in your snapshot.
 // call by captainManual(); every prompt builder calls captainManual(), never
 // the constant). Removal of the switch: tracked on the OI board.
 export const FOOD_TYPE_MANUAL_RULES_NEW = [
-  "- Personalize to the user's food type (snapshot.profile.diet_preference; the rules are in SECTION 7, DIET) and protein delivery (snapshot.nutrition_trend_7d.protein_avg vs target)\n",
+  "- Personalize to the user's food type (snapshot.profile.diet_preference; the rules are in SECTION 7, DIET) and " + PARITY_MANUAL_NEW.protein + "\n",
   "- Respect snapshot.profile.diet_preference: veg (no meat, fish or eggs), non_veg (anything), eggetarian (veg plus eggs), pescatarian (veg plus eggs, fish and seafood), vegan (no animal products: no dairy, eggs, meat, fish, honey or whey; plant protein instead). Never suggest a food outside it.\n- Older values: vegetarian = veg; keto or low_carb = non_veg (a food type; the diet strategy is a separate field, snapshot.profile.diet_strategy); empty or missing = non_veg.\n- Many Indian users are vegetarian. For them, plan around dal, paneer, chickpeas and legumes.\n- Jain restrictions: no root vegetables (potato, onion, garlic). Verify before suggesting.\n- Check diet_preference before whey vs plant protein.\n",
 ] as const;
 export const FOOD_TYPE_MANUAL_RULES_LEGACY = [
-  "- Personalize to user's diet (snapshot.profile.diet_preference) and protein delivery (snapshot.nutrition_trend_7d.protein_avg vs target)\n",
+  "- Personalize to user's diet (snapshot.profile.diet_preference) and " + PARITY_MANUAL_NEW.protein + "\n",
   "- Vegetarian-first. ~40% of users vegetarian. Default planning around dal, paneer, chickpeas, legumes, eggs (where eggetarian).\n- Jain restrictions: no root vegetables (potato, onion, garlic). Verify before suggesting.\n- Lacto-vegetarian common. Check diet_preference before whey vs plant.\n",
 ] as const;
 
@@ -542,13 +571,38 @@ export function dietStrategyManualRulesOff(): boolean {
   return Deno.env.get("DISABLE_DIET_STRATEGY_MANUAL_RULES") === "true";
 }
 
-/** The Captain's Manual to serve now (both switches read per call). */
+/**
+ * OI-538 Landing 3d-iii: each parity sentence as {new, old}. OFF replaces
+ * EVERY occurrence of `new` (split / join: the protein sentence has a copy in
+ * each food-type variant, and `$` in a text is inert) with `old`. A pure
+ * addition has `old` "". Every `new` matches exactly once in each served
+ * variant (parity_text_rules_test.ts, all 8 combinations of the older
+ * switches).
+ */
+export const PARITY_MANUAL_PAIRS: ReadonlyArray<{ key: string; new: string; old: string }> =
+  (Object.keys(PARITY_MANUAL_NEW) as Array<keyof typeof PARITY_MANUAL_NEW>).map((key) => ({
+    key,
+    new: PARITY_MANUAL_NEW[key],
+    old: PARITY_MANUAL_OLD[key],
+  }));
+
+/** The manual with every parity sentence mapped back to its pre-3d-iii text. */
+export function withParityManualOff(manual: string): string {
+  let out = manual;
+  for (const p of PARITY_MANUAL_PAIRS) out = out.split(p.new).join(p.old);
+  return out;
+}
+
+/** The Captain's Manual to serve now (every switch read per call). */
 export function captainManual(): string {
   const base = foodTypeManualRulesOff() ? CAPTAIN_MANUAL_LEGACY_FOOD : CAPTAIN_MANUAL;
   const noStrategy = dietStrategyManualRulesOff() ? base.replace(DIET_STRATEGY_MANUAL_PASSAGE, "") : base;
-  return dietSupplementsManualRulesOff()
+  const served = dietSupplementsManualRulesOff()
     ? noStrategy.replace(DIET_SUPPLEMENTS_MANUAL_PASSAGE, "")
     : noStrategy;
+  // The parity texts are mapped AFTER the three older switches (their
+  // passages hold no parity sentence; asserted in the test).
+  return isParityTextRulesDisabled() ? withParityManualOff(served) : served;
 }
 
 export type CoachChannel = "chat" | "morning" | "weekly" | "proactive";

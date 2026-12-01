@@ -7,7 +7,7 @@ import { escapeLike } from "../../like_escape.ts";
 
 const schema = z.object({
   exerciseId: z.string().min(1).describe(
-    "Exercise name (e.g. 'Bench Press', 'Squat'). Use the EXACT name from snapshot.today_workout.exercises[].name or snapshot.personal_records keys.",
+    "Exercise name (e.g. 'Bench Press', 'Squat'). Use the EXACT name as the snapshot shows it: planned exercises in current_plan_summary.weekly_sessions[].exercises[].name, logged today in today_workout.exercises[].name, or personal_records[].exercise.",
   ),
   weeks: z.number().int().min(1).max(52).describe(
     "How many weeks back to fetch (1-52). Use 4 for monthly progression, 12 for quarterly, 52 for yearly.",
@@ -86,7 +86,7 @@ async function handler(
       weight_change_kg: null,
       history: [],
       notes: [
-        `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against snapshot.today_workout or snapshot.personal_records.`,
+        `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
       ],
     };
   }

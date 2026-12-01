@@ -112,7 +112,7 @@ async function handler(
       truncated: false,
       prs: [],
       notes: [
-        `No PR records found for "${name}"${args.from || args.to ? " in the specified date range" : ""}. Check the exercise name against snapshot.personal_records or try getExerciseHistory to see all logged sets.`,
+        `No PR records found for "${name}"${args.from || args.to ? " in the specified date range" : ""}. Check the exercise name against snapshot.personal_records[].exercise or try getExerciseHistory to see all logged sets.`,
       ],
     };
   }
