@@ -745,6 +745,16 @@ void main() {
   group('createTemplate (coach)', () {
     final repo = WorkoutRepository.instance;
 
+    // OI-538 3d-ii: createTemplate resolves every exercise to a real row, so
+    // the ids exist; E3 and E4 are two exercises both named "row".
+    setUp(() async {
+      final box = HiveService.instance.exerciseBox;
+      await box.put('E1', {'id': 'E1', 'name': 'Bench'});
+      await box.put('E2', {'id': 'E2', 'name': 'Press'});
+      await box.put('E3', {'id': 'E3', 'name': 'row'});
+      await box.put('E4', {'id': 'E4', 'name': 'row'});
+    });
+
     test('a repeat on day 2 of 2 writes NO day at all', () async {
       await expectLater(
         repo.createTemplate(name: 'Split', days: [

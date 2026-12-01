@@ -5205,7 +5205,7 @@ concepts:
         method: createCustomTemplate tool
       - file: lib/features/train/repositories/workout_repository.dart
         line_range: 1-9999
-        method: "createTemplate / plannedTemplateRows -- one upsertTemplate (WriteSource.aiCoach) per planned day, the name check before the first write, created_at one millisecond apart per day, a failed write deletes the rows the call had written (deleteTemplate)"
+        method: "createTemplate / resolveTemplateExercises / plannedTemplateRows -- every exercise resolved to a real row first (SwapService.coachExerciseById, then coachExerciseByName on exerciseName, then on exerciseId; unknown_exercise refuses before any write; OI-538 3d-ii), one upsertTemplate (WriteSource.aiCoach) per planned day storing the resolved exercise_id and exercise_name, the name check before the first write, created_at one millisecond apart per day, a failed write deletes the rows the call had written (deleteTemplate)"
       - file: lib/core/services/workout_write_service.dart
         line_range: 1407-1462
         method: newTemplateKey / upsertTemplate
@@ -9749,7 +9749,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 498-521
+        line_range: 553-573
         method: isNameTaken
         semantic: filter
         fields_read: [name, name_aliases, type]
@@ -9761,7 +9761,7 @@ concepts:
           found by search (founder 2026-11-28; the 2026-11-26 exception for a
           row no list could show is gone).
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 474-497
+        line_range: 530-551
         method: getCustomExercises
         semantic: filter
         fields_read: [name, category, logging_type, type]
@@ -9822,15 +9822,23 @@ concepts:
           row stands for a same-named or same-id community row. Test
           test/contracts/picker_rows_behavioral_test.dart.
       - file: lib/core/services/swap_service.dart
-        line_range: 124-151
-        method: SwapService.ownCustomRow / targetRow
+        line_range: 125-209
+        method: SwapService.ownCustomRow / targetRow / resolveCoachExercise / coachExerciseById / coachExerciseByName
         semantic: filter
-        fields_read: [id, name, equipment_needed]
+        fields_read: [id, type, name, name_aliases, source, equipment_needed]
         notes: |
           A customBox reader shared by the swap write, InjurySwapPlanner's
           equipment check and the coach's two swap cards. Matches by id, Hive
           key or name, and returns a row stored with no id value with its key
-          as the id (the first create sheet, cloud restores). Test
+          as the id (the first create sheet, cloud restores). Since OI-538
+          Landing 3d-ii (d7a3e9) targetRow is resolveCoachExercise: the three
+          id steps unchanged (blank input is null: an id-less custom used to
+          match ''), then NAME steps through exerciseDuplicateKey in the
+          pickers' order (own custom by name over the getCustomExercises rows,
+          ExerciseRepository.isCustomExerciseRow; a built-in by name then alias;
+          a community row by name then alias, ExerciseRepository.firstExactNameWhere).
+          createTemplate resolves every coach exercise through it before any
+          write. Tests test/contracts/coach_exercise_name_lookup_behavioral_test.dart,
           test/contracts/exercise_name_unique_in_day_behavioral_test.dart and
           test/ai_coach/coach_swap_card_target_name_test.dart.
     hive_key_prefix: custom_exercise_
@@ -21219,7 +21227,7 @@ concepts:
         semantic: count
         fields_read: [via countBeatenPrs]
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1876-1883
+        line_range: 1957-1964
         method: getAllExerciseLogKeysForLifetimeSum
         semantic: aggregated
         fields_read: [volume_kg]
