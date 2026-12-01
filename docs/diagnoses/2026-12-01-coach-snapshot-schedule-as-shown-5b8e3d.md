@@ -40,8 +40,9 @@ readers:
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_buildWorkoutSnapshotForDate — today_workout / yesterday_workout gain name", line: 1246 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_getWeekLookahead — no name for a moved / dropped day", line: 1364 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "buildAiContext progress.week_label via _homeWeekLabel", line: 198 }
-  - { file: lib/core/utils/calendar_day_status.dart, method: "calendarDayStatusOf / isStripTrainingDay — the strip rule, moved here from home_provider.dart:107-119 at dde913c7", line: 38 }
+  - { file: lib/core/utils/calendar_day_status.dart, method: "calendarDayStatusOf / isStripTrainingDay — the strip rule, moved here from home_provider.dart:107-119 at dde913c7", line: 42 }
   - { file: lib/features/home/providers/home_provider.dart, method: "CalendarWeekNotifier.build — calls calendarDayStatusOf (behaviour unchanged)", line: 95 }
+  - { file: lib/features/home/widgets/weekly_calendar.dart, method: "WeeklyCalendar.build — the VISIBLE strip; re-derived each day itself (planned checked before missed); now draws calendarWeekProvider's status (amendment)", line: 30 }
 hive_key_prefix: schedule_
 hive_key_formula: "schedule_<YYYY-MM-DD> (formatDateKey / istDateStr of the IST day), unchanged."
 sync_methods: none changed (the pushed daily snapshot spreads buildAiContext and so carries the new keys; no server job reads them).
@@ -198,3 +199,58 @@ Size, measured on the plan's heavy week (6 training days, 6 distinct sessions, 8
 full lookahead): the never-trimmed keys were 3,376 chars before (one "workout" entry with null names) and are
 7,308 after; `weekly_sessions` alone is 4,405. The plan's rule (above 7,500 the exercises go to the first two
 sessions) is not reached; the trim budget is 8,500 and the server cap 10,000.
+
+## Amendment: the strip the user sees (found by the Landing 3b plan review, round 1)
+
+The first build of this landing said "Home's week strip draws each day through `calendarDayStatusOf`". That was
+true of `calendarWeekProvider`, which feeds only the streak-warning banner (`home_screen.dart`, the banner block).
+The strip the user sees is `WeeklyCalendar` (`lib/features/home/widgets/weekly_calendar.dart`). It watched the
+provider only to rebuild and derived each day again with its own chain: `isPlanned = training && status ==
+'planned'` was checked BEFORE `isMissed = past && !completed && training`. Live rows carry only `planned`,
+`completed` and `rest`, and a past workout that was never done keeps `planned`, so the strip's red "missed" mark
+(the APK Test #6 design, still described in the widget's own comments) could never appear for a real plan. A past
+rest hybrid (workout type, status `rest`) was drawn as missed, and a future one with no mark at all. The registry
+already said so (concept for `isRestDayConsideringLogged`: "it does NOT render the visible calendar strip; that is
+weekly_calendar.dart"); five plan rounds and the build missed it.
+
+The coach's own output was not affected: its window starts today, and for today and later days the two chains agree
+(a missed day needs a past date). The defect was the app's: two rules for one strip.
+
+Fix: the widget draws the provider's seven `CalendarDayData` (status, today, swapped) and reads the row only for the
+tap callbacks and the pre-onboarding mark. Review round 6 (amendment plus diff) showed the old widget drew ANY past,
+not-done workout as missed whatever its status (`paused`, `pending`, `skipped`), as Train's week list does
+(`week_rows.dart`: past, not done, not rest = missed), and that Landing 1 relied on it for leftover `paused` rows;
+the shared rule drew those as none. The rule now follows Train: completed; else a past (not today) non-rest type
+whose status is not `rest` is missed, whatever the status; else non-rest `planned` is planned; else rest; else
+none. Visible changes on the strip, each now what the shared rule says: (1) a past workout not done shows missed
+(also on a swapped day: the missed tint, the swap glyph still wins the indicator); (2) a past rest hybrid shows the
+rest dash (was missed); (3) a future rest hybrid shows the rest dash (was blank). Nothing else changes (round 6 cell
+table). The banner (the provider's other reader) now also counts a past `pending` / `skipped` day as not done, as
+the strip draws it. Two behaviour notes, stated not changed: the strip now reads the provider's cached state, so it
+refreshes when `calendarWeekProvider` is invalidated (18 call sites, including the day rollover) rather than on any
+parent rebuild, the same exposure the Today card has to ref-less writers (OI-294 / OI-295); and in the sign-out
+window (`<anon>` token) the provider returns no days, so the strip draws no cells instead of throwing on a raw box
+read.
+
+Test `test/widgets/weekly_calendar_one_rule_test.dart` pumps the real widget over rows written by
+`upsertScheduled` with the test clock on a Friday, one assertion per cell, plus a past swapped day (background
+colour and glyph). Run against the widget as it was (`git show HEAD:`): red at the Monday "missed" assertion and at
+the swapped day's tint; the past `paused` cell is a control (missed in both). Repointed, not loosened (each now pins
+both halves: the sentinel in the rule and the widget reading the classified status):
+`today_card_vs_calendar_strip_same_source_test` contract 1, `logout_login_round_trip_test` T4, and
+`training_day_predicate_wiring_test` (the widget left the call-site list; a new test pins that it has no predicate of
+its own and watches the provider). The rule's table test gained seven rows (past skipped / pending / paused / no
+status -> missed, today pending -> none, past rest hybrid -> rest, past logged with the flag off -> none).
+
+| # | Mutant (widget) | Tests red |
+|---|---|---|
+| w1 | missed never drawn | 1 |
+| w2 | rest read from the row's type again | 1 |
+| w3 | missed drawn as planned | 1 |
+| w4 | completed never drawn | 1 |
+| r1 | rule: missed only for `planned` (the first build's rule) | 5 |
+| r2 | rule: a past rest hybrid counted missed | 2 |
+
+Each applied once (marker count 1), the file restored byte-identical (`cmp`). r1 and r2 run against the table test and the widget test. 286 tests across the 13 files that
+touch the strip, its provider or the Home screen pass.
+

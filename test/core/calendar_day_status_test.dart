@@ -55,7 +55,15 @@ final List<_Case> _table = [
   (label: 'rest rest', row: _row('rest', 'rest'), isPast: true, isToday: false, loggedFlag: false, expected: _r),
   (label: 'rest with no status', row: _row('rest', null), isPast: false, isToday: false, loggedFlag: false, expected: _r),
   (label: 'workout pending', row: _row('workout', 'pending'), isPast: false, isToday: false, loggedFlag: false, expected: _n),
-  (label: 'workout skipped', row: _row('workout', 'skipped'), isPast: true, isToday: false, loggedFlag: false, expected: _n),
+  // Round 6: a past, not-done training day is missed whatever its status
+  // (Train's week list); today or later it stays none.
+  (label: 'workout skipped, past', row: _row('workout', 'skipped'), isPast: true, isToday: false, loggedFlag: false, expected: _m),
+  (label: 'workout pending, past', row: _row('workout', 'pending'), isPast: true, isToday: false, loggedFlag: false, expected: _m),
+  (label: 'workout paused, past', row: _row('workout', 'paused'), isPast: true, isToday: false, loggedFlag: false, expected: _m),
+  (label: 'workout pending, today', row: _row('workout', 'pending'), isPast: false, isToday: true, loggedFlag: false, expected: _n),
+  (label: 'workout with no status, past', row: _row('workout', null), isPast: true, isToday: false, loggedFlag: false, expected: _m),
+  (label: 'rest hybrid, past', row: _row('workout', 'rest'), isPast: true, isToday: false, loggedFlag: false, expected: _r),
+  (label: 'logged planned, past, flag off', row: _row('logged', 'planned'), isPast: true, isToday: false, loggedFlag: false, expected: _n),
   (label: 'workout with no status', row: _row('workout', null), isPast: false, isToday: false, loggedFlag: false, expected: _n),
   (label: 'no type, planned', row: _row(null, 'planned'), isPast: false, isToday: false, loggedFlag: false, expected: _n),
   (label: 'no type, planned, flag on', row: _row(null, 'planned'), isPast: false, isToday: false, loggedFlag: true, expected: _n),

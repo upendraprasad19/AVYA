@@ -30,11 +30,15 @@ enum CalendarDayStatus {
 /// early for a later date comes back demoted to `planned`.
 ///
 /// - status `completed` -> completed;
-/// - else a non-rest type (`PlanEngineFlags.isRestDayConsideringLogged`) with
-///   status `planned` -> missed (a past day that is not today) or planned;
+/// - else a non-rest type (`PlanEngineFlags.isRestDayConsideringLogged`) whose
+///   status is not `rest`, on a past day that is not today -> missed, whatever
+///   the status (`planned`, `pending`, `skipped`, a leftover `paused`): Train's
+///   week list draws every past, not-done, non-rest day as missed
+///   (`week_rows.dart`), and Landing 1 relied on that for leftover rows;
+/// - else a non-rest type with status `planned` -> planned;
 /// - else type `rest` OR status `rest` -> rest (a rest hybrid, type `workout`
 ///   with status `rest`, lands here);
-/// - else -> none (no row, or a status such as `pending` / `skipped`).
+/// - else -> none (no row, or a future / today `pending` / `skipped` row).
 CalendarDayStatus calendarDayStatusOf(
   Map<String, dynamic>? row, {
   required bool isPast,
@@ -43,13 +47,12 @@ CalendarDayStatus calendarDayStatusOf(
   final type = row?['type'] as String? ?? 'none';
   final statusStr = row?['status'] as String? ?? 'none';
   if (statusStr == 'completed') return CalendarDayStatus.completed;
-  if (!PlanEngineFlags.isRestDayConsideringLogged(type) &&
-      statusStr == 'planned') {
-    // Past day with planned workout that wasn't done = missed
-    return isPast && !isToday
-        ? CalendarDayStatus.missed
-        : CalendarDayStatus.planned;
+  final isTrainingType = !PlanEngineFlags.isRestDayConsideringLogged(type);
+  // A past training day that was not done = missed (any status but rest).
+  if (isTrainingType && statusStr != 'rest' && isPast && !isToday) {
+    return CalendarDayStatus.missed;
   }
+  if (isTrainingType && statusStr == 'planned') return CalendarDayStatus.planned;
   if (type == 'rest' || statusStr == 'rest') return CalendarDayStatus.rest;
   return CalendarDayStatus.none;
 }

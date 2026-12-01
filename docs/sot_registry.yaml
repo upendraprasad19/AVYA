@@ -7972,7 +7972,7 @@ concepts:
 
   - concept: strip_training_day
     domain: workout
-    behavioral_test_path: test/contracts/home_strip_day_status_behavioral_test.dart
+    behavioral_test_path: test/widgets/weekly_calendar_one_rule_test.dart
     description: |
       OI-538 Landing 3a (diagnose 5b8e3d; plan
       docs/plans/2026-12-01-coach-parity-l3a-schedule-as-shown.md). ONE rule
@@ -7980,17 +7980,21 @@ concepts:
       isToday:) over the row getScheduleForDate returns (null for no row and
       for a moved / dropped row; an early-completed row demoted to planned):
       completed -> completed; a non-rest type (isRestDayConsideringLogged)
-      with status planned -> missed (past, not today) or planned; type rest
-      or status rest -> rest; else none. isStripTrainingDay = completed,
+      whose status is not rest, on a past day that is not today -> missed
+      (any status, as Train's week list); a non-rest type with status
+      planned -> planned; type rest or status rest -> rest; else none. isStripTrainingDay = completed,
       planned or missed. The rule moved out of CalendarWeekNotifier.build so
       the coach snapshot's current_plan_summary.weekly_sessions keeps exactly
-      the days the strip draws as training. No data writer: a rule over the
-      schedule rows. Table test test/core/calendar_day_status_test.dart
+      the days the strip draws as training. The VISIBLE strip
+      (WeeklyCalendar) draws the provider's result (3a amendment; it had its
+      own chain before, with planned checked before missed). No data writer:
+      a rule over the schedule rows. Provider behaviour
+      test/contracts/home_strip_day_status_behavioral_test.dart. Table test test/core/calendar_day_status_test.dart
       (hand-written expectations); snapshot behaviour
       test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart.
     writers:
       - file: lib/core/utils/calendar_day_status.dart
-        line_range: 38-62
+        line_range: 42-65
         method: calendarDayStatusOf / isStripTrainingDay
         notes: The rule itself (no stored value). CalendarDayStatus lives here, re-exported by home_provider.dart.
     reader_manifest_complete: true
@@ -8000,6 +8004,11 @@ concepts:
         method: CalendarWeekNotifier.build
         semantic: pass-through
         fields_read: [calendarDayStatusOf(getScheduleForDate(date), isPast, isToday)]
+      - file: lib/features/home/widgets/weekly_calendar.dart
+        line_range: 30-161
+        method: WeeklyCalendar.build (the visible strip)
+        semantic: pass-through
+        fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
         line_range: 1513-1573
         method: _getCurrentPlanSummary (weekly_sessions)
@@ -17073,7 +17082,7 @@ concepts:
         method: "calendar week status classifier feeding streak-banner remaining-count / StreakWarningEligibility / AI-insight quick-text (3 sites)"
         semantic: flag-check
         fields_read: [type]
-        notes: line 104's classifier feeds the streak-warning banner's remaining-workouts count only — it does NOT render the visible calendar strip; that is weekly_calendar.dart below
+        notes: "since OI-538 Landing 3a the week classifier is calendarDayStatusOf (lib/core/utils/calendar_day_status.dart, concept strip_training_day); its result feeds the streak-warning banner AND, since the 3a amendment, the visible calendar strip (weekly_calendar.dart draws it; it re-derived each day itself before)"
       - file: lib/features/home/widgets/day_detail_sheet.dart
         line_range: 45-105
         method: "build / _buildHeader (2 sites)"
@@ -17081,10 +17090,10 @@ concepts:
         fields_read: [type]
       - file: lib/features/home/widgets/weekly_calendar.dart
         line_range: 1-9999
-        method: "calendar strip day-status (isPlanned, isMissed)"
-        semantic: flag-check
-        fields_read: [type]
-        notes: the 12th call site, missed by every per-task review and found only in the whole-branch review — this is the site that renders the VISIBLE 7-day calendar dots on the Home dashboard
+        method: "calendar strip day-status: draws calendarWeekProvider's CalendarDayStatus"
+        semantic: pass-through
+        fields_read: [status (calendarDayStatusOf)]
+        notes: "the 12th call site, missed by every per-task review and found only in the whole-branch review — this is the site that renders the VISIBLE 7-day calendar dots on the Home dashboard. OI-538 Landing 3a amendment: it no longer calls the predicate itself (its own chain checked planned before missed, so a past undone workout was never drawn missed); it draws the provider's status, pinned by test/widgets/weekly_calendar_one_rule_test.dart and the 'no training-day predicate of its own' test in training_day_predicate_wiring_test.dart"
 
   - concept: sync_skip_index
     domain: sync_infra

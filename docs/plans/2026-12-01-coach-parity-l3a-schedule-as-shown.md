@@ -209,3 +209,21 @@ Will break and be repointed, never loosened:
 
 The build re-runs, and expects green: `ai_snapshot_builder_only_test.dart`, `ist_now_double_shift_behavioral_test.dart`,
 `ai_snapshot_week_lookahead_day_swap_writer_to_reader_test.dart`, every test importing `home_provider.dart`.
+
+## 6. Amendment after the build (Landing 3b plan review round 1, finding 2)
+
+The strip the user SEES is `WeeklyCalendar` (`lib/features/home/widgets/weekly_calendar.dart`), not
+`calendarWeekProvider`: the widget watched the provider only to rebuild and classified each day with its own chain,
+`planned` checked before `missed`. So the S0 claim "the strip and the snapshot call one rule" was false for the
+visible strip (true for the streak banner, the provider's only other reader). The coach's window starts today, where
+the two chains agree, so the snapshot items stand.
+
+Change (S5): `WeeklyCalendar` draws the provider's seven days (status, today, swapped); the row is read only for the
+tap callbacks and the pre-onboarding mark. Round 6 (on this amendment plus its diff) found the old widget drew every
+past not-done workout as missed whatever its status, as Train's week list does, and Landing 1 relied on it; the rule
+now follows Train (a past, not-today, non-rest type whose status is not `rest` is missed). Visible changes: a past
+workout not done shows missed, swapped or not (the APK Test #6 design the widget's own comments describe, unreachable
+before); a rest hybrid shows the rest dash (past: was missed; future: was blank). Tests: a widget test cell by cell
+(red on the old widget) and a swapped-day tint test; three source pins repointed to the rule plus the widget's read;
+a pin that the widget has no predicate of its own; seven new table rows. The strip now refreshes on the provider's
+invalidation (18 sites, including the rollover), like the Today card.

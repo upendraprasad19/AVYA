@@ -4,15 +4,14 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
-import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import '../providers/home_provider.dart';
 
 /// Horizontal 7-day calendar strip synced with workout plan from Hive.
 ///
-/// Reads scheduled_workouts via [WorkoutScheduleService] so Dashboard
-/// and Workout screen always show the same data. Uses [calendarWeekProvider]
-/// to rebuild automatically when schedule data changes.
+/// Draws [calendarWeekProvider]'s days: each day's state comes from the one
+/// strip rule `calendarDayStatusOf` (shared with the coach snapshot, OI-538
+/// Landing 3a). The schedule row is read only for the tap callbacks and the
+/// pre-onboarding mark.
 ///
 /// States (Wardroom):
 ///   - today: sharp 2-px gold outline, accent day initial
@@ -29,44 +28,30 @@ class WeeklyCalendar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Watch the calendar provider so this widget rebuilds when schedule changes.
-    ref.watch(calendarWeekProvider);
-
-    // APK Test #6 spec §3.1 — calendar boundaries derive from IST.
-    // istMidnight strips time-of-day; mondayOfIst yields the IST Monday.
-    final now = DateTime.now();
-    final todayDate = istMidnight(now);
-    final weekStart = mondayOfIst(now);
-    final days = List.generate(7, (i) => weekStart.add(Duration(days: i)));
-    final labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
+    // OI-538 Landing 3a: the strip DRAWS the provider's seven days, each
+    // already classified by the ONE rule `calendarDayStatusOf`
+    // (lib/core/utils/calendar_day_status.dart), which the coach snapshot
+    // calls too. Before this the widget re-derived each day and checked
+    // "planned" before "missed", so a past workout that was never done (its
+    // row keeps status `planned`) was never drawn as missed, and a past rest
+    // hybrid (workout type, status `rest`) was. The row is still read for the
+    // tap callbacks and the pre-onboarding mark.
+    final week = ref.watch(calendarWeekProvider);
     final service = ref.read(workoutScheduleReadServiceProvider);
-    final schedules = <Map<String, dynamic>?>[];
-    for (final day in days) {
-      schedules.add(service.getScheduleForDate(day));
-    }
 
     return Row(
-      children: List.generate(7, (index) {
-        final day = days[index];
-        final schedule = schedules[index];
-        final isToday = day == todayDate;
-        final isPast = day.isBefore(todayDate);
-
-        final type = schedule?['type'] as String? ?? 'none';
-        final status = schedule?['status'] as String? ?? 'none';
+      children: List.generate(week.length, (index) {
+        final cell = week[index];
+        final day = cell.date;
+        final schedule = service.getScheduleForDate(day);
+        final isToday = cell.isToday;
         final reason = schedule?['reason'] as String? ?? '';
-        final isSwapped = schedule?['is_swapped'] as bool? ?? false;
+        final isSwapped = cell.isSwapped;
 
-        final isCompleted = status == 'completed';
-        // OI-126: delegate to the shared wrapper instead of re-inlining
-        // `type == 'workout' || type == 'custom_template'` — this call site
-        // was the 12th, missed by every earlier grep because it split the
-        // predicate across two booleans instead of one joined expression.
-        final isTrainingDay = !PlanEngineFlags.isRestDayConsideringLogged(type);
-        final isRest = type == 'rest';
-        final isPlanned = isTrainingDay && status == 'planned';
-        final isMissed = isPast && !isCompleted && isTrainingDay;
+        final isCompleted = cell.status == CalendarDayStatus.completed;
+        final isPlanned = cell.status == CalendarDayStatus.planned;
+        final isMissed = cell.status == CalendarDayStatus.missed;
+        final isRest = cell.status == CalendarDayStatus.rest;
         // APK Test #6 obs #7 — pre-onboarding days (joined later in
         // the calendar week) render distinctly: light-grey 'Joined later'
         // glyph, NOT the standard rest em-dash. Distinct from isMissed
@@ -138,7 +123,7 @@ class WeeklyCalendar extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    labels[index],
+                    cell.dayName,
                     style: AppTypography.monoXs.copyWith(
                       color: labelColor,
                       letterSpacing: 1.5,

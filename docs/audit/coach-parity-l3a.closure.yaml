@@ -4,40 +4,45 @@
 
 batch: coach-parity-l3a
 plan_review_record: docs/plan-reviews/coach-parity-l3a.md
-total_findings: 10
-closed_count: 10
+total_findings: 11
+closed_count: 11
 
 findings:
   - id: L3A-S0-ONE-STRIP-RULE
     title: "Home's week-strip day status is one pure function (calendarDayStatusOf); the strip and the snapshot both call it"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3a@l3a-build"
+    commit: "815f3708"
     verification: "test/core/calendar_day_status_test.dart (26 rows), test/contracts/home_strip_day_status_behavioral_test.dart; mutants c10-c16 red"
   - id: L3A-S1-DAY-TITLE
     title: "today / yesterday workout carry the day's title (DaySwapCopy.titleOf), none for a moved or dropped day"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3a@l3a-build"
+    commit: "815f3708"
     verification: "test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart; mutants c01-c02 red"
   - id: L3A-S2-WEEKLY-SESSIONS
     title: "current_plan_summary.weekly_sessions = the next 7 days the strip draws as training days, grouped by title, with every date"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3a@l3a-build"
+    commit: "815f3708"
     verification: "same behavioural file; mutants c04-c06 red"
   - id: L3A-S2-EXERCISE-NAME
     title: "weekly_sessions exercise names read exercise_name (the key both schedule writers store); every name was null on a real plan"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3a@l3a-build"
+    commit: "815f3708"
     verification: "same behavioural file and the repointed anti_fabrication_regression_test.dart (generator-shaped fixture); mutant c03 red"
   - id: L3A-S3-LOOKAHEAD
     title: "The 7-day lookahead names no workout on a moved or dropped day"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3a@l3a-build"
+    commit: "815f3708"
     verification: "same behavioural file; mutant c07 red"
   - id: L3A-S4-WEEK-LABEL
     title: "progress.week_label = Home's header text, HOLDING in a hold week; kept from the trim"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3a@l3a-build"
+    commit: "815f3708"
     verification: "same behavioural file (hold week via the test clock), snapshot_keys_test.dart; mutants c08-c09 red; size measured 7,308 of 8,500"
+  - id: L3A-S5-VISIBLE-STRIP
+    title: "The visible Home strip (WeeklyCalendar) re-derived each day with its own chain (planned before missed): a past undone workout was never drawn missed, a rest hybrid was; it now draws calendarWeekProvider's status (the one rule)"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3a@l3a-amendment"
+    verification: "test/widgets/weekly_calendar_one_rule_test.dart (red on the old widget); three source pins repointed; mutants w1-w4 red"
   - id: L3A-OOS-REPORTS-WEEK
     title: "Reports This Week (sliding 7 days) vs Home's strip (Monday-Sunday)"
     terminal_state: upstream_blocked

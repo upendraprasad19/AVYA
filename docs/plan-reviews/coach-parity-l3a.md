@@ -2,7 +2,7 @@
 branch: coach-parity-l3a
 plan: docs/plans/2026-12-01-coach-parity-l3a-schedule-as-shown.md
 blast_radius: account
-review_rounds: 5
+review_rounds: 6
 ground_truth_verified: true
 verdict: converged
 bpass: pending
@@ -43,6 +43,15 @@ bpass_review: docs/reviews/coach-parity-l3a-bpass.md
     reader read `name`, both writers store `exercise_name`; verified at `models.dart:222-224`,
     `lib/core/services/template_service.dart:361`). Folded, plus two test repoints and the registry remap.
   - Round 5 (v5): CONVERGED. 0 P0 / P1 / P2, one P3 (a writer line citation), folded.
+  - Amendment after the build (found by Landing 3b's plan review round 1): the strip the user SEES,
+    `WeeklyCalendar`, had its own chain (planned checked before missed), so the "one rule for the strip and the
+    coach" claim held only for the streak banner. The widget now draws the provider's status (plan section 6).
+  - Round 6 (the amendment plus its staged diff, a context-blind Sonnet reviewer with a cell-by-cell brief): no
+    P0 / P1; 2 P2, 4 P3. Folded: the old widget drew every past not-done workout as missed whatever its status, as
+    Train's week list does, and Landing 1 relied on it, so the shared rule now follows Train (one fewer visible
+    change); a swapped past day and a leftover `paused` day are tested; the provider-cache refresh and the
+    sign-out window are stated. The fold moves the rule toward the old visible behaviour and adds no writer or
+    reader, so no seventh round; the B-pass reviews the code.
 - **Commit type:** `fix`, diagnose doc `5b8e3d` (cited by `closes-diagnose:`).
 
 ## Ground truth verified (this session, 2026-12-01)
@@ -64,7 +73,7 @@ bpass_review: docs/reviews/coach-parity-l3a-bpass.md
   week through the test clock), `test/contracts/home_strip_day_status_behavioral_test.dart` (the strip itself).
   Repointed, not loosened: `snapshot_keys_test.dart`, `anti_fabrication_regression_test.dart` (the fixture now has
   the generator's real shape), `training_day_predicate_wiring_test.dart` (the moved chain added to its sites).
-- **Mutations (rule 21):** 17 mutants, each confirmed applied, every one red (table in diagnose `5b8e3d`). Two
+- **Mutations (rule 21):** 23 mutants (17 + w1-w4, r1, r2 for the amendment), each confirmed applied, every one red (table in diagnose `5b8e3d`). Two
   (the strip passing no row, the strip never "past") first survived; the strip test was written for them and both
   went red.
 - **Size:** on a heavy week (6 sessions, 8 exercises each, long names) the never-trimmed keys grow from 3,376 to
@@ -74,7 +83,9 @@ bpass_review: docs/reviews/coach-parity-l3a-bpass.md
 
 Ask the coach "what's my workout today?" and "what's my plan this week?" on a plan with a swapped day: the coach
 names the day as Train and Home title it, lists the moved day on its new date only, and names the exercises. In a
-hold week, ask "which week am I in?": the coach can say `HOLDING`.
+hold week, ask "which week am I in?": the coach can say `HOLDING`. On Home's week strip: a past day whose
+workout was not done now shows the red missed mark (it showed a grey dumbbell), and a rest-hybrid day shows the rest
+dash; the same days in Train's week list read the same.
 
 ## B-pass
 
