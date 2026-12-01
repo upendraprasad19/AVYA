@@ -34,3 +34,19 @@ Deno.test("Saturday gate calls readDeepStreak and keeps no row-count gate on log
   const headCountOnLoggedAt = /head:\s*true[\s\S]{0,200}?\.gte\("logged_at", since/.test(slice);
   assertEquals(headCountOnLoggedAt, false, "no head: true row count gated on logged_at");
 });
+
+// OI-538 Landing 4a (A4): the Saturday callout's copy names its own gate (>= 14 distinct training days among the
+// last 28 IST dates, streak_gate.ts), never a streak. Source pin: index.ts serves at module scope.
+Deno.test("saturday_in_streak: the exact copy, used as the moment's text, and the old streak claim is gone", async () => {
+  assert(
+    src.includes(
+      '"Saturday session, 14+ training days in the last four weeks. The discipline is holding, Sailor. Carry on."',
+    ),
+    "the exact copy",
+  );
+  const fn = src.slice(src.indexOf("async function checkFirstInStreakSaturday"));
+  assert(fn.includes("text: SATURDAY_IN_STREAK_TEXT,"), "the moment carries the constant");
+  assertEquals(/"[^"\n]*two weeks of consistent work[^"\n]*"/.test(src), false, "no string promises a streak");
+  const gate = await Deno.readTextFile(new URL("./streak_gate.ts", import.meta.url));
+  assert(/export const DEEP_STREAK_MIN_DAYS = 14;/.test(gate), "the copy's 14 is the gate's 14");
+});

@@ -2,7 +2,13 @@
  * streak-guardian — Daily 20:00 IST (8 PM, 14:30 UTC) cron.
  *
  * Finds users with streak > 2 weeks who have NOT logged a workout today.
- * Sends a push notification via OneSignal to nudge them.
+ * Sends a push notification via OneSignal to nudge them, only when the app agrees (OI-538 Landing 4a, diagnose
+ * 85e99f): today is a `planned` day on Home's week strip (`_shared/strip_day.ts`) and the stored streak is still the
+ * value the app's walk returns today (`_shared/streak_fresh.ts`), both read from the app's schedule
+ * (`_shared/schedule_rows.ts`). A failed schedule read sends nobody.
+ *
+ * Body `{"dry_run": true}` (cron auth still required): computes and returns the counters, sends nothing and marks
+ * nothing; its `cron_call_log` row carries `error_summary` `dry_run`.
  *
  * Respects the user's streak_alerts setting, read via
  * _shared/notification_prefs.ts from user_preferences.notification_preferences
@@ -21,6 +27,9 @@ import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
+import { addDaysToKey, loadScheduleDays } from "../_shared/schedule_rows.ts";
+import { stripDayStatusOf } from "../_shared/strip_day.ts";
+import { STREAK_FRESH_MAX_SPAN_DAYS, streakIsCurrent } from "../_shared/streak_fresh.ts";
 import { selectStreakMessage } from "./message.ts";
 
 const corsHeaders = {
@@ -51,7 +60,29 @@ function getTodayIST(): string {
 export interface StreakGuardianDeps {
   createClient: typeof createClient;
   loadPartialDays: typeof loadPartialDays;
+  loadScheduleDays: typeof loadScheduleDays;
   sendPushNotification: typeof sendPushNotification;
+}
+
+/** `{"dry_run": true}` in the body; anything else (absent, unparseable, another value) is a real run. */
+async function readDryRun(req: Request): Promise<boolean> {
+  try {
+    const text = await req.text();
+    if (!text) return false;
+    const body = JSON.parse(text);
+    return body !== null && typeof body === "object" && body.dry_run === true;
+  } catch {
+    return false;
+  }
+}
+
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The stored `last_workout_date` as a date key, or null. */
+function lastWorkoutKey(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const k = v.slice(0, 10);
+  return DATE_KEY.test(k) ? k : null;
 }
 
 /**
@@ -96,6 +127,7 @@ export const handler = async (
     );
   }
 
+  const dryRun = await readDryRun(req);
   const logId = await logCronStart("streak-guardian");
 
   try {
@@ -129,14 +161,14 @@ export const handler = async (
           // from THIS row, so they cannot disagree, and `>= 1` means a user whose
           // live streak is already 0 is never told they have one to protect.
           // Diagnose e3b9d7.
-          .select("user_id, current_streak_weeks, current_streak_days")
+          .select("user_id, current_streak_weeks, current_streak_days, last_workout_date")
           .gte("current_streak_weeks", 2)
           .gte("current_streak_days", 1),
       { orderBy: "id", label: "streak-guardian streak-users" },
     );
 
     if (streakUsers.length === 0) {
-      await logCronEnd(logId, "success", { httpStatus: 200 });
+      await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
@@ -183,7 +215,7 @@ export const handler = async (
     );
 
     if (atRiskUsers.length === 0) {
-      await logCronEnd(logId, "success", { httpStatus: 200 });
+      await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
@@ -195,6 +227,42 @@ export const handler = async (
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         },
       );
+    }
+
+    // 3b. The app's day rules (OI-538 Landing 4a). A user whose `last_workout_date` is null, malformed, after
+    //     today (migration 156 allows IST today + 1) or more than 56 days back is not fresh: no read, no send. The
+    //     rest are read once over [max(earliest last_workout_date, today - 56) .. today] (at most 57 days).
+    const floorKey = addDaysToKey(todayIST, -STREAK_FRESH_MAX_SPAN_DAYS);
+    const readable = atRiskUsers.filter((u) => {
+      const k = lastWorkoutKey(u.last_workout_date);
+      return k !== null && k >= floorKey && k <= todayIST;
+    });
+    let fromKey = todayIST;
+    for (const u of readable) {
+      const k = lastWorkoutKey(u.last_workout_date)!;
+      if (k < fromKey) fromKey = k;
+    }
+    const schedule = readable.length === 0
+      ? { days: new Map(), failed: false }
+      : await deps.loadScheduleDays(supabase, readable.map((u) => u.user_id as string), fromKey, todayIST);
+    let rowsRead = 0;
+    for (const m of schedule.days.values()) rowsRead += m.size;
+    let todayPlanned = 0;
+    let freshCount = 0;
+    const candidates = schedule.failed ? [] : readable.filter((u) => {
+      const days = schedule.days.get(u.user_id as string);
+      if (stripDayStatusOf(days?.get(todayIST), todayIST, todayIST) !== "planned") return false;
+      todayPlanned++;
+      if (!streakIsCurrent(lastWorkoutKey(u.last_workout_date), todayIST, days ?? null)) return false;
+      freshCount++;
+      return true;
+    });
+    const scheduleRowsEmpty = !schedule.failed && readable.length > 0 && rowsRead === 0;
+    if (schedule.failed) {
+      console.error("[streak-guardian] schedule_read_failed: no user is sent the streak push this run");
+    }
+    if (scheduleRowsEmpty) {
+      console.error(`[streak-guardian] schedule_rows_empty: ${readable.length} users read, 0 rows`);
     }
 
     // 4. Check notification preferences.
@@ -214,7 +282,7 @@ export const handler = async (
     const { prefs: notifPrefs, degraded: prefsDegraded } =
       await fetchNotificationPrefsDetailed(
         supabase,
-        atRiskUsers.map((u) => u.user_id as string),
+        candidates.map((u) => u.user_id as string),
       );
     if (prefsDegraded) {
       console.error(
@@ -227,15 +295,16 @@ export const handler = async (
     // ONLY users that survive the preference gate (same pure predicate as the
     // per-user check in the loop; nothing new is read). Users blocked only by
     // the dedup gate are still loaded: that gate is a per-user DB read.
-    const eligible = prefsDegraded ? [] : atRiskUsers
+    const eligible = prefsDegraded ? [] : candidates
       .filter((u) => isNotificationEnabled(notifPrefs, u.user_id as string, "streak_alerts"))
       .map((u) => u.user_id as string);
     const partial = await safeLoad(deps, supabase, eligible, todayIST);
 
     let sent = 0;
+    let wouldSend = 0;
     let skipped = 0;
 
-    for (const user of atRiskUsers) {
+    for (const user of candidates) {
       const userId = user.user_id as string;
       const streakWeeks = user.current_streak_weeks as number;
 
@@ -324,6 +393,11 @@ export const handler = async (
         partialDay: partial.get(userId) ?? null,
       });
 
+      if (dryRun) {
+        wouldSend++;
+        continue;
+      }
+
       const ok = await deps.sendPushNotification({
         userId,
         title,
@@ -337,14 +411,29 @@ export const handler = async (
       }
     }
 
-    await logCronEnd(logId, "success", { httpStatus: 200 });
+    const summary = [
+      ...(dryRun ? ["dry_run"] : []),
+      ...(schedule.failed ? ["schedule_read_failed"] : []),
+      ...(scheduleRowsEmpty ? ["schedule_rows_empty"] : []),
+    ].join("; ");
+    console.log(
+      `[streak-guardian] at_risk=${atRiskUsers.length} rows_read=${rowsRead} today_planned=${todayPlanned} ` +
+        `fresh=${freshCount} sent=${sent} dry_run=${dryRun}`,
+    );
+    await logCronEnd(logId, "success", { httpStatus: 200, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
         status: "success",
         users_checked: streakUsers.length,
         at_risk: atRiskUsers.length,
+        rows_read: rowsRead,
+        today_planned: todayPlanned,
+        fresh: freshCount,
         notifications_sent: sent,
         skipped_by_preference: skipped,
+        ...(dryRun ? { dry_run: true, would_send: wouldSend } : {}),
+        ...(schedule.failed ? { schedule_read_failed: true } : {}),
+        ...(scheduleRowsEmpty ? { schedule_rows_empty: true } : {}),
       }),
       {
         status: 200,
@@ -372,7 +461,7 @@ export const handler = async (
 
 /** The production wiring: the real functions themselves (no call text here). */
 export function realDeps(): StreakGuardianDeps {
-  return { createClient, loadPartialDays, sendPushNotification };
+  return { createClient, loadPartialDays, loadScheduleDays, sendPushNotification };
 }
 
 if (import.meta.main) {

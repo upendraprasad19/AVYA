@@ -323,6 +323,10 @@ async function checkPreDawnWorkout(
   };
 }
 
+/** The Saturday callout's text: it names its own gate (`hasDeepStreak`, streak_gate.ts). */
+export const SATURDAY_IN_STREAK_TEXT =
+  "Saturday session, 14+ training days in the last four weeks. The discipline is holding, Sailor. Carry on.";
+
 async function checkFirstInStreakSaturday(
   supabase: SupabaseClient,
   userId: string,
@@ -332,7 +336,7 @@ async function checkFirstInStreakSaturday(
   if (istNow.getUTCDay() !== 6) return null;  // 6 = Saturday
 
   // Deep streak = at least 14 DISTINCT completed IST days among the last 28
-  // IST dates (the callout promises "two weeks of consistent work"; the gate
+  // IST dates (the copy says exactly that since OI-538 Landing 4a; the gate
   // used to count rows). See streak_gate.ts.
   if (!(await readDeepStreak(supabase, userId))) return null;
 
@@ -353,6 +357,8 @@ async function checkFirstInStreakSaturday(
 
   return {
     type: "saturday_in_streak",
-    text: "Saturday session, two weeks of consistent work behind you. The discipline is holding, Sailor. Carry on.",
+    // OI-538 Landing 4a (A4): the copy states its own gate (>= 14 distinct training days among the last 28 IST
+    // dates), not a streak the app's walk need not support. Pinned in index_test.ts.
+    text: SATURDAY_IN_STREAK_TEXT,
   };
 }

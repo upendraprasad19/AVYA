@@ -14960,13 +14960,13 @@ concepts:
         fields_read: [weekly_recap.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 262-265
+        line_range: 331-334
         method: inline snapshot read
         semantic: flag-check
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 328-331
+        line_range: 351-354
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -15295,7 +15295,7 @@ concepts:
       raw page. Fails SAFE: an empty set sends to nobody, never to everybody.
     writers:
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 132-134
+        line_range: 164-166
         method: eligibility select + gte
         semantic: one-row-gates-and-supplies
       - file: supabase/functions/weekly-recap-ready/index.ts
@@ -15312,7 +15312,7 @@ concepts:
         semantic: canonical-pro-predicate
     readers:
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 308
+        line_range: 377
         method: streakDays
         semantic: reads-the-selected-row
         # Corrected 2026-09-16 (was 214) -- B-pass on cron-ai-removal
@@ -18923,6 +18923,95 @@ concepts:
         semantic: aggregated
         fields_read: [workout_log_id, exercise_id, set_number, is_pr, weight_kg, completed_at]
 
+  - concept: server_push_day_rules
+    domain: ai_coach
+    behavioral_test_path: test/contracts/server_push_day_rules_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/strip_day_test.ts
+      - supabase/functions/_shared/streak_fresh_test.ts
+      - supabase/functions/_shared/schedule_rows_test.ts
+      - supabase/functions/streak-guardian/index_test.ts
+      - supabase/functions/workout-window-closing/index_test.ts
+      - supabase/functions/i-see-you-callout/index_test.ts
+      - test/contracts/schedule_day_rows_migration_test.dart
+    description: |
+      OI-538 Landing 4a (diagnose 85e99f; plan docs/plans/2026-12-01-coach-parity-l4.md 4a). The evening pushes
+      decide a day with the APP's rules, read from the app's own schedule in the cloud (OI-530 week rows), never
+      from the push-only scheduled_workouts copy. ONE reader: public.schedule_day_rows (migration 194; listed weeks
+      only, date keys only, a key read from its own week row, ORDER BY user_id, day, pages of at most 1000, at most
+      100 users and 70 IST days per call, service_role only) through _shared/schedule_rows.ts loadScheduleDays
+      (chunks, slices, pages; any error fails the whole read). Two ports with ONE fixture each that a Deno test and a
+      Dart test (the app's own code) both run: _shared/strip_day.ts (getScheduleRowForDate's completed-early
+      demotion with a hand port of Dart DateTime.tryParse, getScheduleForDate's terminal filter, calendarDayStatusOf
+      with the shipped training types workout / custom_template) and _shared/streak_fresh.ts (the stored
+      current_streak_days is the walk's value today only when every day after last_workout_date is one the walk
+      skips with no decision; at most 56 days; quieter than the app, never louder). streak-guardian (20:00) sends
+      only when today is strip-planned AND the streak is fresh; workout-window-closing (21:00) nudges only a
+      strip-planned today, named from the row; a failed read sends nobody (schedule_read_failed); a read with
+      candidates and zero rows raises schedule_rows_empty; both take a tested {"dry_run": true} body. The SQL body is
+      proven by the local docker rehearsal test/sql/schedule_day_rows_local.sh (self-attested); CI pins its text
+      only (presence, schedule_day_rows_migration_test.dart). Stated divergences: an offset-less completed_at is
+      device-local in the app and IST here (equal on an IST device); the 8 pm push keeps its own weeks >= 2
+      eligibility and has no personal-hour gate.
+    writers:
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 718-718
+        method: upsertScheduled
+        notes: Every schedule_<date> row the app writes; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
+      - file: lib/features/train/services/workout_completion_bookkeeping.dart
+        line_range: 244-245
+        method: afterCompletion (step 4)
+        notes: current_streak_days (only once the restore settled) and last_workout_date (later-wins), the two values the freshness guard compares.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/schedule_rows.ts
+        line_range: 65-118
+        method: loadScheduleDays
+        semantic: aggregated
+        fields_read: [type, status, completed_at, reason, workout_name]
+        notes: The one server reader; rpc chain carries literal p_offset / p_limit (check_unbounded_cron_reads.dart).
+      - file: supabase/functions/_shared/strip_day.ts
+        line_range: 135-144
+        method: stripDayStatusOf (rowAsShown 101, dartTryParseIstDate 62, calendarDayStatusOf)
+        semantic: flag-check
+        fields_read: [type, status, completed_at]
+        notes: Port of calendar_day_status.dart 43 + workout_schedule_read_service.dart getScheduleRowForDate 1083.
+      - file: supabase/functions/_shared/streak_fresh.ts
+        line_range: 54-75
+        method: streakIsCurrent
+        semantic: flag-check
+        fields_read: [type, status]
+        notes: Strict subset of the walk's no-decision skips (workout_repository.dart _calculateStreak 430).
+      - file: supabase/functions/streak-guardian/index.ts
+        line_range: 252-259
+        method: handler (candidates)
+        semantic: flag-check
+        fields_read: [type, status, completed_at]
+        notes: Today strip-planned AND fresh; the read spans [max(earliest last_workout_date, today - 56) .. today].
+      - file: supabase/functions/workout-window-closing/index.ts
+        line_range: 175-189
+        method: handler (listed users, today's planned rows)
+        semantic: flag-check
+        fields_read: [type, status, completed_at, workout_name]
+        notes: Users whose plan lists this Monday (listUsersWithWeek); name from partialDayWorkoutName of today's row (383).
+    regression_test: test/contracts/server_push_day_rules_parity_test.dart
+    hive:
+      box: null
+      key: null
+      shape: "Not applicable on the server; the Dart parity test reads schedule_<date> rows in workoutBox through the app's readers."
+    cloud:
+      table: user_schedule_weeks
+      columns: [user_id, week_start, days]
+      also_reads: "user_workout_plan (user_id, weeks): the manifest gate; user_progress (current_streak_days, last_workout_date)"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. A server job that needs a schedule day reads it through loadScheduleDays (schedule_day_rows), never
+         scheduled_workouts, and draws it with stripDayStatusOf; it never re-derives the strip rule.
+      2. A change to calendarDayStatusOf, getScheduleRowForDate's demotion, the walk's skip set or the training types
+         changes strip_day_fixture.json / streak_fresh_fixture.json, and both sides must stay green.
+      3. A failed schedule read sends nobody.
+
   - concept: partial_day_reminder_count
     domain: ai_coach
     behavioral_test_path: supabase/functions/_shared/partial_day_loader_test.ts
@@ -18960,14 +19049,14 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 296-296
-        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 365 and windowClosingScreen at 372)
+        line_range: 318-318
+        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 386 and windowClosingScreen at 398)
         semantic: aggregated
         fields_read: [left, workoutName]
         notes: The 9 pm push; the screen is /train for a partial user, /ai_coach otherwise.
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 233-233
-        method: handler (safeLoad call; partialDay passed to selectStreakMessage at 319)
+        line_range: 301-301
+        method: handler (safeLoad call; partialDay passed to selectStreakMessage at 388)
         semantic: aggregated
         fields_read: [left, workoutName]
         notes: The 8 pm push; the title stays the streak family's, only the body changes.

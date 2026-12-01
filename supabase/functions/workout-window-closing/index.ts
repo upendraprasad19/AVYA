@@ -4,9 +4,13 @@
  * Cron: 30 15 * * * (UTC) = 21:00 IST = 9pm IST daily.
  * Cron registration deferred to T6 (batched migration).
  *
- * Scans all users who had a non-completed scheduled workout today
- * but no workout_logs row for today, and pushes a single-line
- * "still happening?" nudge via OneSignal.
+ * Scans all users whose day today is `planned` on the app's week strip (OI-538 Landing 4a, diagnose 85e99f: the
+ * app's schedule through `_shared/schedule_rows.ts`, drawn by `_shared/strip_day.ts`; never `scheduled_workouts`,
+ * a push-only copy with no cloud delete) and who have no workout_logs row for today, and pushes a single-line
+ * "still happening?" nudge via OneSignal, named after today's row. A failed schedule read nudges nobody.
+ *
+ * Body `{"dry_run": true}` (cron auth still required): computes and returns the counters, sends nothing and marks
+ * nothing; its `cron_call_log` row carries `error_summary` `dry_run`.
  *
  * Tier: both free + PRO (this is operational nudging, not a PRO feature).
  *
@@ -37,11 +41,10 @@ import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
+import { partialDayWorkoutName } from "../_shared/partial_day_count.ts";
+import { addDaysToKey, loadScheduleDays, type ScheduleDayRow } from "../_shared/schedule_rows.ts";
+import { stripDayStatusOf } from "../_shared/strip_day.ts";
 import { selectWindowClosingMessage, windowClosingScreen } from "./message.ts";
-import {
-  deletedTemplateIds,
-  excludeDeletedTemplateRows,
-} from "./deleted_template_filter.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -69,7 +72,51 @@ function getTodayIST(): string {
 export interface WindowClosingDeps {
   createClient: typeof createClient;
   loadPartialDays: typeof loadPartialDays;
+  loadScheduleDays: typeof loadScheduleDays;
+  listUsersWithWeek: typeof listUsersWithWeek;
   sendPushNotification: typeof sendPushNotification;
+}
+
+/**
+ * The users whose `user_workout_plan.weeks` manifest lists the IST Monday `monday` (the week rows the app reads).
+ * Paged; a failed read is `failed`, never an empty list.
+ */
+export async function listUsersWithWeek(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  monday: string,
+): Promise<{ userIds: string[]; failed: boolean }> {
+  try {
+    const rows = await fetchAllPages<Record<string, unknown>>(
+      () => supabase.from("user_workout_plan").select("user_id").contains("weeks", [monday]),
+      { orderBy: "user_id", label: "workout-window-closing plan rows" },
+    );
+    return {
+      userIds: [...new Set(rows.map((r) => r.user_id).filter((u): u is string => typeof u === "string"))],
+      failed: false,
+    };
+  } catch (e) {
+    console.error(`[workout-window-closing] plan-row read failed: ${e instanceof Error ? e.name : "unknown"}`);
+    return { userIds: [], failed: true };
+  }
+}
+
+/** The IST Monday (`YYYY-MM-DD`) of the date key `day`. */
+export function mondayOfKey(day: string): string {
+  const dow = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  return addDaysToKey(day, -((dow + 6) % 7));
+}
+
+/** `{"dry_run": true}` in the body; anything else (absent, unparseable, another value) is a real run. */
+async function readDryRun(req: Request): Promise<boolean> {
+  try {
+    const text = await req.text();
+    if (!text) return false;
+    const body = JSON.parse(text);
+    return body !== null && typeof body === "object" && body.dry_run === true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -114,6 +161,7 @@ export const handler = async (
     );
   }
 
+  const dryRun = await readDryRun(req);
   const requestId = crypto.randomUUID().split("-")[0];
   const logId = await logCronStart("workout-window-closing");
 
@@ -121,33 +169,60 @@ export const handler = async (
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const todayIST = getTodayIST();
 
-    // 1. Find all scheduled workouts today that are NOT completed/
-    //    skipped/rest. (In prod today only 'planned' and 'rest' exist;
-    //    we explicitly exclude the terminal/non-actionable ones to stay
-    //    forward-compatible with new statuses.)
-    // OI-79: paged. `scheduled_workouts` is already the largest per-user table
-    // on the project (565 rows at 18 users), so this scan is the closest in the
-    // fleet to the 1000-row ceiling.
-    const scheduled = await fetchAllPages<Record<string, unknown>>(
-      () =>
-        supabase
-          .from("scheduled_workouts")
-          .select("user_id, template_id, scheduled_date, status")
-          .eq("scheduled_date", todayIST)
-          .not("status", "in", "(completed,skipped,rest)"),
-      { orderBy: "id", label: "workout-window-closing scheduled" },
-    );
-
-    if (!scheduled || scheduled.length === 0) {
-      console.log(
-        `[workout-window-closing] request_id=${requestId} no actionable scheduled workouts for ${todayIST}`,
+    // 1. Today's row of every user with a listed week this Monday, drawn as Home's strip draws it. Only a
+    //    `planned` day is nudged (a moved / dropped / rest / completed / leftover row, or a week the plan no
+    //    longer lists, is not).
+    const listed = await deps.listUsersWithWeek(supabase, mondayOfKey(todayIST));
+    const schedule = listed.failed
+      ? { days: new Map<string, Map<string, ScheduleDayRow>>(), failed: true }
+      : listed.userIds.length === 0
+      ? { days: new Map<string, Map<string, ScheduleDayRow>>(), failed: false }
+      : await deps.loadScheduleDays(supabase, listed.userIds, todayIST, todayIST);
+    let rowsRead = 0;
+    for (const m of schedule.days.values()) rowsRead += m.size;
+    const todayRowByUser = new Map<string, ScheduleDayRow>();
+    if (!schedule.failed) {
+      for (const [uid, days] of schedule.days) {
+        const row = days.get(todayIST);
+        if (row && stripDayStatusOf(row, todayIST, todayIST) === "planned") todayRowByUser.set(uid, row);
+      }
+    }
+    const todayPlanned = todayRowByUser.size;
+    const scheduleRowsEmpty = !schedule.failed && listed.userIds.length > 0 && rowsRead === 0;
+    if (schedule.failed) {
+      console.error(`[workout-window-closing] request_id=${requestId} schedule_read_failed: nobody is nudged this run`);
+    }
+    if (scheduleRowsEmpty) {
+      console.error(
+        `[workout-window-closing] request_id=${requestId} schedule_rows_empty: ${listed.userIds.length} users, 0 rows`,
       );
-      await logCronEnd(logId, "success", { httpStatus: 200, requestId });
+    }
+    const summaryOf = () =>
+      [
+        ...(dryRun ? ["dry_run"] : []),
+        ...(schedule.failed ? ["schedule_read_failed"] : []),
+        ...(scheduleRowsEmpty ? ["schedule_rows_empty"] : []),
+      ].join("; ");
+    const scheduleFlags = () => ({
+      rows_read: rowsRead,
+      today_planned: todayPlanned,
+      ...(dryRun ? { dry_run: true } : {}),
+      ...(schedule.failed ? { schedule_read_failed: true } : {}),
+      ...(scheduleRowsEmpty ? { schedule_rows_empty: true } : {}),
+    });
+
+    if (todayRowByUser.size === 0) {
+      console.log(
+        `[workout-window-closing] request_id=${requestId} no planned day for ${todayIST} rows_read=${rowsRead}`,
+      );
+      const summary = summaryOf();
+      await logCronEnd(logId, "success", { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
           message: "No actionable scheduled workouts today",
           users_checked: 0,
+          ...scheduleFlags(),
         }),
         {
           status: 200,
@@ -157,11 +232,7 @@ export const handler = async (
     }
 
     // 2. Of those users, find which have ALREADY logged a workout today.
-    const userIds = [
-      ...new Set(
-        scheduled.map((s: Record<string, unknown>) => s.user_id as string),
-      ),
-    ];
+    const userIds = [...todayRowByUser.keys()];
     // OI-79 — Class 1 (silently WRONG, not merely incomplete). This set is used
     // to EXCLUDE users who already trained. A truncated read drops users who
     // DID log, so they fall through to the at-risk branch and get pushed
@@ -182,25 +253,24 @@ export const handler = async (
       (todayLogs ?? []).map((l: Record<string, unknown>) => l.user_id as string),
     );
 
-    // 3. At-risk = scheduled but not logged. Dedupe by user_id (a user
-    //    can only get one nudge even if multiple scheduled rows exist).
-    const atRiskByUser = new Map<string, Record<string, unknown>>();
-    for (const sched of scheduled) {
-      const uid = sched.user_id as string;
-      if (loggedUserIds.has(uid)) continue;
-      if (!atRiskByUser.has(uid)) atRiskByUser.set(uid, sched);
+    // 3. At-risk = planned today but not logged.
+    const atRiskByUser = new Map<string, ScheduleDayRow>();
+    for (const [uid, row] of todayRowByUser) {
+      if (!loggedUserIds.has(uid)) atRiskByUser.set(uid, row);
     }
 
     if (atRiskByUser.size === 0) {
       console.log(
-        `[workout-window-closing] request_id=${requestId} all ${scheduled.length} scheduled users have logged`,
+        `[workout-window-closing] request_id=${requestId} all ${todayRowByUser.size} planned users have logged`,
       );
-      await logCronEnd(logId, "success", { httpStatus: 200, requestId });
+      const summary = summaryOf();
+      await logCronEnd(logId, "success", { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
           message: "All scheduled users have logged today",
-          users_checked: scheduled.length,
+          users_checked: todayRowByUser.size,
+          ...scheduleFlags(),
         }),
         {
           status: 200,
@@ -209,38 +279,16 @@ export const handler = async (
       );
     }
 
-    // 4. Pull workout names (template.name) and user names in batch.
+    // 4. User names in batch. The workout name is today's row's own (the week row IS the day: no template read,
+    //    and a deleted template's day is gone from the week row the app pushed).
     const atRiskUserIds = [...atRiskByUser.keys()];
-    const templateIds = [
-      ...new Set(
-        [...atRiskByUser.values()]
-          .map((s) => s.template_id as string | null)
-          .filter((t): t is string => !!t),
-      ),
-    ];
-
     // OI-79 — paged + chunked. Same Unit C (§2.24) contract as before: a failed
-    // batch read must surface rather than coerce to an empty Map (which
-    // silently drops every user's name/template personalization).
-    // `fetchAllByIds` throws on a page error, so the outer try/catch still
-    // closes cron telemetry as "failed". The explicit empty-`templateIds`
-    // branch is gone because `fetchAllByIds` already short-circuits to [].
-    const [users, templates] = await Promise.all([
-      fetchAllByIds<Record<string, unknown>>(
-        (chunk) => supabase.from("users").select("id, full_name").in("id", chunk),
-        atRiskUserIds,
-        { orderBy: "id", label: "workout-window-closing users" },
-      ),
-      fetchAllByIds<Record<string, unknown>>(
-        (chunk) =>
-          supabase.from("workout_templates").select("id, name, deleted_at").in(
-            "id",
-            chunk,
-          ),
-        templateIds,
-        { orderBy: "id", label: "workout-window-closing templates" },
-      ),
-    ]);
+    // batch read must surface rather than coerce to an empty Map.
+    const users = await fetchAllByIds<Record<string, unknown>>(
+      (chunk) => supabase.from("users").select("id, full_name").in("id", chunk),
+      atRiskUserIds,
+      { orderBy: "id", label: "workout-window-closing users" },
+    );
 
     const userById = new Map(
       (users ?? []).map((u: Record<string, unknown>) => [
@@ -248,32 +296,6 @@ export const handler = async (
         u.full_name as string | null,
       ]),
     );
-    const templateNameById = new Map(
-      (templates ?? []).map((t: Record<string, unknown>) => [
-        t.id as string,
-        t.name as string,
-      ]),
-    );
-    // OI-252 (stable ID rework): a "window closing" nudge for a day whose
-    // template was deleted elsewhere is a stale reminder -- unscheduling is
-    // local-only today, so the cloud `scheduled_workouts` row can outlive
-    // the deleted template until the next push. Filtered in APP CODE
-    // against the templates fetch already above, not via a join -- an
-    // `!inner` embed join would drop rows whose `template_id` is null
-    // (a plain, non-template workout day) along with the ones we actually
-    // want excluded, which round-2 plan review flagged as the wrong shape.
-    // Logic extracted to deleted_template_filter.ts (pure, deno-tested).
-    const deletedIds = deletedTemplateIds(
-      (templates ?? []) as { id: string; deleted_at: string | null }[],
-    );
-    const filteredAtRisk = excludeDeletedTemplateRows(
-      atRiskByUser as Map<string, { template_id: string | null }>,
-      deletedIds,
-    );
-    atRiskByUser.clear();
-    for (const [userId, row] of filteredAtRisk) {
-      atRiskByUser.set(userId, row as Record<string, unknown>);
-    }
 
     // OI-98 / e4a1b7 — ONE batched preference lookup instead of a per-user
     // query inside the loop, reading `user_preferences.notification_preferences`
@@ -296,13 +318,14 @@ export const handler = async (
     const partial = await safeLoad(deps, supabase, [...atRiskByUser.keys()], todayIST);
 
     let sent = 0;
+    let wouldSend = 0;
     let dedupSkipped = 0;
     let prefSkipped = 0;
     let errors = 0;
     let partialSent = 0;
     let partialFallback = 0;
 
-    for (const [userId, sched] of atRiskByUser) {
+    for (const [userId, todayRow] of atRiskByUser) {
       // 4a. Notification preference check.
       //
       // Unit C (§2.24) — on a GENUINE inability to read preferences, skip (do
@@ -357,12 +380,15 @@ export const handler = async (
           ? sanitizeIdentifier(preferredName.split(" ")[0], { maxLen: 32 })
           : null;
 
-      const templateId = sched.template_id as string | null;
-      const workoutName = (templateId && templateNameById.get(templateId)) ||
-        "your workout";
+      const workoutName = partialDayWorkoutName({ workout_name: todayRow.workout_name });
 
       const pd = partial.get(userId) ?? null;
       const message = selectWindowClosingMessage(pd, firstName, workoutName);
+
+      if (dryRun) {
+        wouldSend++;
+        continue;
+      }
 
       try {
         const ok = await deps.sendPushNotification({
@@ -389,10 +415,11 @@ export const handler = async (
     }
 
     console.log(
-      `[workout-window-closing] request_id=${requestId} checked=${atRiskByUser.size} sent=${sent} dedup_skipped=${dedupSkipped} pref_skipped=${prefSkipped} errors=${errors} partial_sent=${partialSent} partial_fallback=${partialFallback}`,
+      `[workout-window-closing] request_id=${requestId} rows_read=${rowsRead} today_planned=${todayPlanned} checked=${atRiskByUser.size} sent=${sent} dedup_skipped=${dedupSkipped} pref_skipped=${prefSkipped} errors=${errors} partial_sent=${partialSent} partial_fallback=${partialFallback} dry_run=${dryRun}`,
     );
 
-    await logCronEnd(logId, "success", { httpStatus: 200, requestId });
+    const summary = summaryOf();
+    await logCronEnd(logId, "success", { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
         status: "success",
@@ -403,6 +430,8 @@ export const handler = async (
         errors,
         partial_sent: partialSent,
         partial_fallback: partialFallback,
+        ...scheduleFlags(),
+        ...(dryRun ? { would_send: wouldSend } : {}),
       }),
       {
         status: 200,
@@ -429,7 +458,7 @@ export const handler = async (
 
 /** The production wiring: the real functions themselves (no call text here). */
 export function realDeps(): WindowClosingDeps {
-  return { createClient, loadPartialDays, sendPushNotification };
+  return { createClient, loadPartialDays, loadScheduleDays, listUsersWithWeek, sendPushNotification };
 }
 
 if (import.meta.main) {

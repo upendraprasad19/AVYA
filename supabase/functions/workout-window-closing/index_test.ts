@@ -1,9 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { buildWindowClosingMessage } from "./message.ts";
-import {
-  deletedTemplateIds,
-  excludeDeletedTemplateRows,
-} from "./deleted_template_filter.ts";
 
 Deno.test("buildWindowClosingMessage: with a name and workout name", () => {
   assertEquals(
@@ -26,48 +22,9 @@ Deno.test("workout-window-closing no longer calls Gemini", async () => {
   }
 });
 
-// OI-252 (stable ID rework) -- deleted_template_filter.ts.
-
-Deno.test("deletedTemplateIds: collects only rows with a non-null deleted_at", () => {
-  const ids = deletedTemplateIds([
-    { id: "live-1", deleted_at: null },
-    { id: "dead-1", deleted_at: "2026-09-26T00:00:00Z" },
-    { id: "dead-2", deleted_at: "2026-09-25T00:00:00Z" },
-  ]);
-  assertEquals([...ids].sort(), ["dead-1", "dead-2"]);
-});
-
-Deno.test("deletedTemplateIds: empty input yields an empty set", () => {
-  assertEquals(deletedTemplateIds([]).size, 0);
-});
-
-Deno.test("excludeDeletedTemplateRows: drops a user whose scheduled template is deleted", () => {
-  const byUser = new Map([
-    ["user-a", { template_id: "dead-1" }],
-    ["user-b", { template_id: "live-1" }],
-  ]);
-  const kept = excludeDeletedTemplateRows(byUser, new Set(["dead-1"]));
-  assertEquals([...kept.keys()], ["user-b"]);
-});
-
-Deno.test("excludeDeletedTemplateRows: a null template_id is NEVER excluded", () => {
-  // This is exactly the case a `!inner` embed join would have wrongly
-  // dropped (round-2 plan review) -- a plain, non-template workout day
-  // must survive the filter regardless of what is deleted.
-  const byUser = new Map([
-    ["user-a", { template_id: null }],
-  ]);
-  const kept = excludeDeletedTemplateRows(byUser, new Set(["dead-1"]));
-  assertEquals([...kept.keys()], ["user-a"]);
-});
-
-Deno.test("excludeDeletedTemplateRows: an unrelated deleted id does not affect a live row", () => {
-  const byUser = new Map([
-    ["user-a", { template_id: "live-1" }],
-  ]);
-  const kept = excludeDeletedTemplateRows(byUser, new Set(["dead-1"]));
-  assertEquals([...kept.keys()], ["user-a"]);
-});
+// OI-538 Landing 4a: deleted_template_filter.ts and its five tests are gone. The 9 pm push reads today's day from the
+// app's week rows (`schedule_day_rows`), where a deleted template's day no longer exists, so there is no template
+// read to filter.
 
 // ════════════════════════════════════════════════════════════════════════════
 // Coach workout parity 2 (OI-492): the 9 pm partial-day line, behavioural.
@@ -80,7 +37,8 @@ import { istDateStr, istMondayDateStr } from "../_shared/ist_date.ts";
 import { workoutLogIdForDate } from "../_shared/uuid_v5.ts";
 import { loadPartialDays } from "../_shared/partial_day_loader.ts";
 import type { PartialDayInfo } from "../_shared/partial_day_count.ts";
-import { handler, realDeps } from "./index.ts";
+import { handler, listUsersWithWeek, mondayOfKey, realDeps } from "./index.ts";
+import { loadScheduleDays, type ScheduleDayRow, type ScheduleDays } from "../_shared/schedule_rows.ts";
 import { selectWindowClosingMessage, windowClosingScreen } from "./message.ts";
 
 // ── handler-local test kit (coach workout parity 2) ─────────────────────────
@@ -321,6 +279,8 @@ Deno.test("S0: realDeps() members are the imported originals (M51)", () => {
   assert(d.createClient === createClient);
   assert(d.sendPushNotification === sendPushNotification);
   assert(d.loadPartialDays === loadPartialDays);
+  assert(d.loadScheduleDays === loadScheduleDays);
+  assert(d.listUsersWithWeek === listUsersWithWeek);
 });
 
 Deno.test("S0 default path: OPTIONS -> 200, POST without a bearer -> 401, no request goes out", async () => {
@@ -337,14 +297,12 @@ Deno.test("S0 default path: OPTIONS -> 200, POST without a bearer -> 401, no req
 
 // ── end-to-end handler(req, fakeDeps) ───────────────────────────────────────
 
+// OI-538 Landing 4a: today's day comes from the injected week-row reads (`listUsersWithWeek` + `loadScheduleDays`),
+// not from `scheduled_workouts` / `workout_templates`; the name is the row's own `workout_name` ("Leg Day" here,
+// "Template Push" from the template table before).
 const tables = () => ({
-  scheduled_workouts: [
-    { id: 1, user_id: "u1", template_id: "t1", scheduled_date: TODAY, status: "planned" },
-    { id: 2, user_id: "u2", template_id: "t1", scheduled_date: TODAY, status: "planned" },
-  ],
   workout_logs: [] as any[],
   users: [{ id: "u1", full_name: "Asha Rao" }, { id: "u2", full_name: "Ben Lee" }],
-  workout_templates: [{ id: "t1", name: "Template Push", deleted_at: null }],
   user_preferences: [] as any[],
   user_daily_snapshots: [] as any[],
   coach_memory: [] as any[],
@@ -354,27 +312,64 @@ const tables = () => ({
   workout_log_exercises: [] as any[],
 });
 
-function mkDeps(fake: ReturnType<typeof makeFake>, load?: (...a: any[]) => Promise<Map<string, PartialDayInfo>>) {
+const dayRow = (status: string, type = "workout", workout_name: string | null = "Leg Day"): ScheduleDayRow => ({
+  type,
+  status,
+  completed_at: null,
+  reason: null,
+  workout_name,
+});
+
+interface WeekFakes {
+  listed?: { userIds: string[]; failed: boolean };
+  rows?: Record<string, ScheduleDayRow>;
+  schedule?: (ids: string[], from: string, to: string) => Promise<ScheduleDays>;
+}
+
+function mkDeps(
+  fake: ReturnType<typeof makeFake>,
+  load?: (...a: any[]) => Promise<Map<string, PartialDayInfo>>,
+  week: WeekFakes = {},
+) {
   const sent: any[] = [];
   const loaderCalls: string[][] = [];
+  const listCalls: string[] = [];
+  const scheduleCalls: Array<{ ids: string[]; from: string; to: string }> = [];
+  const rows = week.rows ?? { u1: dayRow("planned"), u2: dayRow("planned") };
   const deps = {
     createClient: (() => fake.sb) as any,
     loadPartialDays: (async (sb: any, ids: string[], today: string) => {
       loaderCalls.push(ids);
       return load ? await load(sb, ids, today) : new Map<string, PartialDayInfo>();
     }) as any,
+    listUsersWithWeek: (async (_sb: any, monday: string) => {
+      listCalls.push(monday);
+      return week.listed ?? { userIds: Object.keys(rows), failed: false };
+    }) as any,
+    loadScheduleDays: (async (_sb: any, ids: string[], from: string, to: string) => {
+      scheduleCalls.push({ ids: [...ids].sort(), from, to });
+      if (week.schedule) return await week.schedule(ids, from, to);
+      const days = new Map<string, Map<string, ScheduleDayRow>>();
+      for (const id of ids) if (rows[id]) days.set(id, new Map([[TODAY, rows[id]]]));
+      return { days, failed: false };
+    }) as any,
     sendPushNotification: (async (p: any) => {
       sent.push(p);
       return true;
     }) as any,
   };
-  return { deps, sent, loaderCalls };
+  return { deps, sent, loaderCalls, listCalls, scheduleCalls };
 }
 
-async function run(deps: any) {
+async function run(deps: any, reqBody?: string) {
   return await withFetchStub((urls) =>
     withCronSecret(async () => {
-      const { out } = await quiet(() => handler(authedPost(), deps));
+      const req = reqBody === undefined ? authedPost() : new Request("https://example.test/fn", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TEST_CRON_SECRET}` },
+        body: reqBody,
+      });
+      const { out } = await quiet(() => handler(req, deps));
       const body = await out.json();
       assertNoStrayRequests(urls);
       return { status: out.status, body };
@@ -397,37 +392,182 @@ Deno.test("handler: the partial user gets the partial line + /train, the null us
   assertEquals(a.screen, "/train");
   const b = byUser(sent, "u2");
   assertEquals(b.title, "Workout window closing");
-  assertEquals(b.message, buildWindowClosingMessage("Ben", "Template Push"));
+  assertEquals(b.message, buildWindowClosingMessage("Ben", "Leg Day"));
   assertEquals(b.screen, "/ai_coach");
   assertEquals(body.partial_sent, 1);
   assertEquals(body.partial_fallback, 1);
   assertEquals(body.notifications_sent, 2);
 });
 
-// ADR-0023 (2026-11-30): the pause feature is removed, so the due-today filter is `(completed,skipped,rest)`.
-// One row per status the filter names, plus a leftover row that still carries the removed pause word: that
-// row is a status the server no longer knows and is nudged like any day that is still due.
-Deno.test("handler: only days still due are nudged: planned and a leftover removed-status row, never completed / skipped / rest", async () => {
+// OI-538 Landing 4a: only a day the app's strip draws as `planned` is nudged. Before 4a the filter was the
+// `scheduled_workouts` status `not in (completed, skipped, rest)`, so a moved / dropped / leftover `paused` row was
+// nudged; now none of them is (Home draws them as nothing).
+Deno.test("handler: only a strip-planned day is nudged; moved / dropped / paused / pending / skipped / rest / completed / logged / unlisted are not", async () => {
   const t = tables();
-  t.scheduled_workouts = [
-    { id: 1, user_id: "u1", template_id: "t1", scheduled_date: TODAY, status: "planned" },
-    { id: 2, user_id: "u2", template_id: "t1", scheduled_date: TODAY, status: "completed" },
-    { id: 3, user_id: "u3", template_id: "t1", scheduled_date: TODAY, status: "skipped" },
-    { id: 4, user_id: "u4", template_id: "t1", scheduled_date: TODAY, status: "rest" },
-    { id: 5, user_id: "u5", template_id: "t1", scheduled_date: TODAY, status: "paused" },
-  ];
-  t.users = [
-    { id: "u1", full_name: "Asha Rao" },
-    { id: "u2", full_name: "Ben Lee" },
-    { id: "u3", full_name: "Chitra Nair" },
-    { id: "u4", full_name: "Dev Shah" },
-    { id: "u5", full_name: "Esha Iyer" },
-  ];
+  const names = ["u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8", "u9", "u10", "u11"];
+  t.users = names.map((id) => ({ id, full_name: `Name ${id}` }));
+  const rows: Record<string, ScheduleDayRow> = {
+    u1: dayRow("planned"),
+    u2: dayRow("moved"),
+    u3: dayRow("dropped"),
+    u4: dayRow("paused"),
+    u5: dayRow("pending"),
+    u6: dayRow("skipped"),
+    u7: dayRow("rest", "rest"),
+    u8: dayRow("completed"),
+    u9: dayRow("planned", "logged"),
+    u10: dayRow("rest"),
+    u11: dayRow("planned", "custom_template"),
+  };
   const fake = makeFake(t);
-  const { deps, sent } = mkDeps(fake);
-  const { status } = await run(deps);
+  const { deps, sent } = mkDeps(fake, undefined, {
+    rows,
+    listed: { userIds: [...names, "u12"], failed: false }, // u12: listed, no row today
+  });
+  const { status, body } = await run(deps);
   assertEquals(status, 200);
-  assertEquals(sent.map((p) => p.userId).sort(), ["u1", "u5"]);
+  assertEquals(sent.map((p) => p.userId).sort(), ["u1", "u11"]);
+  assertEquals(body.today_planned, 2);
+  assertEquals(body.rows_read, 11);
+});
+
+Deno.test("handler: only users whose plan lists this Monday are read; today is the only day read", async () => {
+  const fake = makeFake(tables());
+  const { deps, listCalls, scheduleCalls } = mkDeps(fake, undefined, {
+    listed: { userIds: ["u1"], failed: false },
+  });
+  const { body } = await run(deps);
+  assertEquals(listCalls, [mondayOfKey(TODAY)]);
+  assertEquals(scheduleCalls, [{ ids: ["u1"], from: TODAY, to: TODAY }]);
+  assertEquals(body.notifications_sent, 1);
+});
+
+Deno.test("handler: the name is today's row's own; a blank or placeholder name says 'your workout'", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent } = mkDeps(fake, undefined, {
+    rows: { u1: dayRow("planned", "workout", "  "), u2: dayRow("planned", "workout", null) },
+  });
+  await run(deps);
+  assertEquals(byUser(sent, "u1").message, buildWindowClosingMessage("Asha", "your workout"));
+  assertEquals(byUser(sent, "u2").message, buildWindowClosingMessage("Ben", "your workout"));
+});
+
+for (const [name, week] of [
+  ["the plan-row read fails", { listed: { userIds: [], failed: true } }],
+  ["the schedule read fails", { schedule: async () => ({ days: new Map(), failed: true }) }],
+  // A reader that fails after some rows: whatever it holds is not trusted.
+  ["the schedule read fails holding rows", {
+    schedule: async () => ({ days: new Map([["u1", new Map([[TODAY, dayRow("planned")]])]]), failed: true }),
+  }],
+] as const) {
+  Deno.test(`handler: ${name} -> nobody is nudged and the response says schedule_read_failed`, async () => {
+    const fake = makeFake(tables());
+    const { deps, sent } = mkDeps(fake, undefined, week as WeekFakes);
+    const { status, body } = await run(deps);
+    assertEquals(status, 200);
+    assertEquals(sent.length, 0);
+    assertEquals(body.schedule_read_failed, true);
+  });
+}
+
+Deno.test("handler: listed users and zero rows -> schedule_rows_empty", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent } = mkDeps(fake, undefined, {
+    listed: { userIds: ["u1", "u2"], failed: false },
+    schedule: async () => ({ days: new Map(), failed: false }),
+  });
+  const { body } = await run(deps);
+  assertEquals(sent.length, 0);
+  assertEquals(body.schedule_rows_empty, true);
+});
+
+Deno.test("handler: nobody listed -> no schedule read, no alarm", async () => {
+  const fake = makeFake(tables());
+  const { deps, scheduleCalls } = mkDeps(fake, undefined, { listed: { userIds: [], failed: false } });
+  const { body } = await run(deps);
+  assertEquals(scheduleCalls.length, 0);
+  assertEquals(body.schedule_rows_empty, undefined);
+});
+
+Deno.test("handler: dry_run sends nothing, writes nothing, and counts who would be nudged", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent } = mkDeps(fake);
+  const { body } = await run(deps, JSON.stringify({ dry_run: true }));
+  assertEquals(sent.length, 0);
+  assertEquals(fake.writes.length, 0);
+  assertEquals(body.dry_run, true);
+  assertEquals(body.would_send, 2);
+  assertEquals(body.today_planned, 2);
+});
+
+Deno.test("handler: an unparseable or non-true dry_run body is a real run", async () => {
+  for (const b of ["nope", "{}", JSON.stringify({ dry_run: "yes" })]) {
+    const fake = makeFake(tables());
+    const { deps, sent } = mkDeps(fake);
+    const { body } = await run(deps, b);
+    assertEquals(sent.length, 2, b);
+    assertEquals(body.dry_run, undefined, b);
+  }
+});
+
+Deno.test("mondayOfKey: the IST Monday of a date key", () => {
+  assertEquals(mondayOfKey("2026-12-01"), "2026-11-30"); // Tuesday
+  assertEquals(mondayOfKey("2026-11-30"), "2026-11-30"); // Monday
+  assertEquals(mondayOfKey("2026-12-06"), "2026-11-30"); // Sunday
+  assertEquals(mondayOfKey(TODAY), istMondayDateStr(new Date(`${TODAY}T12:00:00+05:30`)));
+});
+
+/** A minimal PostgREST stand-in for the plan-row read: `contains` + `order` + `range`, 1000-row pages. */
+function planRowsFake(rows: Array<{ user_id: string; weeks: string[] }>, fail = false) {
+  const seen: Array<{ contains: unknown; from: number; to: number }> = [];
+  const sb = {
+    from(table: string) {
+      assertEquals(table, "user_workout_plan");
+      let contains: unknown = null;
+      let from = 0;
+      let to = 999;
+      const b: any = {
+        select: () => b,
+        contains: (col: string, v: unknown) => {
+          assertEquals(col, "weeks");
+          contains = v;
+          return b;
+        },
+        order: () => b,
+        range: (f: number, t: number) => {
+          from = f;
+          to = t;
+          return b;
+        },
+        then: (res: (r: unknown) => void) => {
+          seen.push({ contains, from, to });
+          if (fail) return Promise.resolve({ data: null, error: { message: "x" } }).then(res);
+          const hit = rows.filter((r) => (contains as string[]).every((w) => r.weeks.includes(w)))
+            .sort((a, z) => (a.user_id < z.user_id ? -1 : 1));
+          return Promise.resolve({ data: hit.slice(from, Math.min(to + 1, from + 1000)), error: null }).then(res);
+        },
+      };
+      return b;
+    },
+  };
+  return { sb, seen };
+}
+
+Deno.test("listUsersWithWeek: pages past 1000 rows, filters on the Monday, fails as failed", async () => {
+  const rows = Array.from({ length: 1500 }, (_, i) => ({
+    user_id: `u${String(i).padStart(5, "0")}`,
+    weeks: i % 3 === 0 ? ["2026-11-23"] : ["2026-11-23", "2026-11-30"],
+  }));
+  const { sb, seen } = planRowsFake(rows);
+  const out = await quiet(() => listUsersWithWeek(sb, "2026-11-30"));
+  assertEquals(out.out.failed, false);
+  assertEquals(out.out.userIds.length, 1000);
+  assertEquals(seen.every((q) => JSON.stringify(q.contains) === JSON.stringify(["2026-11-30"])), true);
+  const all = Array.from({ length: 1500 }, (_, i) => ({ user_id: `v${String(i).padStart(5, "0")}`, weeks: ["2026-11-30"] }));
+  const big = await quiet(() => listUsersWithWeek(planRowsFake(all).sb, "2026-11-30"));
+  assertEquals(big.out.userIds.length, 1500);
+  const bad = await quiet(() => listUsersWithWeek(planRowsFake(rows, true).sb, "2026-11-30"));
+  assertEquals(bad.out, { userIds: [], failed: true });
 });
 
 Deno.test("handler: a loader that returns an empty map (a failed read) still sends today's lines", async () => {
@@ -448,7 +588,7 @@ Deno.test("handler: a loadPartialDays that THROWS still sends today's lines and 
   const { status } = await run(deps);
   assertEquals(status, 200);
   assertEquals(sent.length, 2);
-  assertEquals(byUser(sent, "u1").message, buildWindowClosingMessage("Asha", "Template Push"));
+  assertEquals(byUser(sent, "u1").message, buildWindowClosingMessage("Asha", "Leg Day"));
   for (const p of sent) assertEquals(p.screen, "/ai_coach");
 });
 
@@ -492,7 +632,7 @@ Deno.test("handler over the REAL loader, kill switch ON: today's bytes (message 
     return { sent };
   });
   const a = byUser(sent, "u1");
-  assertEquals(a.message, buildWindowClosingMessage("Asha", "Template Push"));
+  assertEquals(a.message, buildWindowClosingMessage("Asha", "Leg Day"));
   assertEquals(a.screen, "/ai_coach");
   assertEquals(a.title, "Workout window closing");
   assertEquals(
