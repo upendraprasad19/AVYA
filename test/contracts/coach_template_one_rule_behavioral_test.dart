@@ -44,6 +44,21 @@ void main() {
     tempDir = await setUpHiveForTests();
     SyncService.pausedForSimulation = true;
     HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    // OI-538 3d-ii: createTemplate resolves every exercise to a real row and
+    // refuses one that names nothing, so the fixtures' exercises exist. E3 and
+    // E4 are two exercises named "Row" and "row", so they are still a repeat.
+    final box = HiveService.instance.exerciseBox;
+    for (final name in [
+      'Push', 'Pull', 'Legs', 'A', 'B', 'Anything', 'Rest', 'Solo', 'Upper',
+      'upper ', 'x', '  ',
+      for (var i = 0; i < 14; i++) 'D$i',
+    ]) {
+      await box.put('E_$name', {'id': 'E_$name', 'name': '$name Press'});
+    }
+    await box.put('E1', {'id': 'E1', 'name': 'Row'});
+    await box.put('E2', {'id': 'E2', 'name': 'Curl'});
+    await box.put('E3', {'id': 'E3', 'name': 'Row'});
+    await box.put('E4', {'id': 'E4', 'name': 'row'});
   });
 
   tearDown(() async {
@@ -657,8 +672,8 @@ void main() {
               {
                 'dayName': '   ',
                 'exercises': [
-                  {'exerciseId': 'E1', 'exerciseName': 'Row', 'sets': 3, 'reps': '8'},
-                  {'exerciseId': 'E2', 'exerciseName': 'row', 'sets': 3, 'reps': '8'},
+                  {'exerciseId': 'E3', 'exerciseName': 'Row', 'sets': 3, 'reps': '8'},
+                  {'exerciseId': 'E4', 'exerciseName': 'row', 'sets': 3, 'reps': '8'},
                 ],
               },
             ],

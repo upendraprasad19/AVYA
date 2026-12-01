@@ -311,11 +311,13 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
       final fromId = intent.payload['exerciseId']?.toString() ?? '';
       final toId = intent.payload['newExerciseId']?.toString() ?? '';
       final fromName = _resolveExerciseName(fromId) ?? fromId;
-      // The row the swap writes, so APPLY approves what lands in the workout.
-      final toName =
-          SwapService.targetRow(HiveService.instance, toId)?['name']?.toString() ??
-              _resolveExerciseName(toId) ??
-              toId;
+      // The row the swap writes, so APPLY approves what lands in the workout;
+      // when the write would refuse, the card says so before APPLY (OI-538
+      // 3d-ii: the coach sends names, and an unknown one is not swapped).
+      final target = SwapService.targetRow(HiveService.instance, toId);
+      final toName = target == null
+          ? '$toId (not in your exercise library)'
+          : target['name']?.toString() ?? toId;
       final reason = intent.payload['reason']?.toString();
       final base = '$fromName \u2192 $toName';
       return reason != null && reason.isNotEmpty ? '$base\n$reason' : base;

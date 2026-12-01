@@ -40,6 +40,7 @@ import '../../shared/repositories/plan_engine/session_budget.dart' show SessionB
 import '../../shared/repositories/plan_engine/session_estimate.dart' show budgetedDaySeconds, fallbackExerciseListSeconds;
 import '../../shared/repositories/plan_engine/training_history_analyzer.dart';
 import '../../features/train/repositories/workout_repository.dart';
+import '../../shared/repositories/exercise_repository.dart';
 
 /// Result returned by [SwapService.swapExerciseInDay].
 class SwapExerciseResult {
@@ -137,10 +138,31 @@ class SwapService {
     return null;
   }
 
-  /// The row a swap onto [idOrName] writes, or null. A built-in wins; otherwise
-  /// the user's own row wins over a community row. The coach's swap cards name
-  /// their target through this, so the card the user approves matches the write.
-  static Map<String, dynamic>? targetRow(HiveService hive, String idOrName) {
+  /// The row a swap onto [idOrName] writes, or null: [resolveCoachExercise].
+  /// The coach's swap cards name their target through this, so the card the
+  /// user approves matches the write.
+  static Map<String, dynamic>? targetRow(HiveService hive, String idOrName) =>
+      resolveCoachExercise(hive, idOrName);
+
+  /// The exercise the coach means by [idOrName], an id OR a name, or null
+  /// (OI-538 Landing 3d-ii: the coach has no library ids, so it sends names).
+  /// [coachExerciseById] first, unchanged from the old `targetRow`, so every
+  /// id resolves as before; then [coachExerciseByName].
+  static Map<String, dynamic>? resolveCoachExercise(
+    HiveService hive,
+    String idOrName, {
+    String Function(String)? keyOf,
+  }) =>
+      coachExerciseById(hive, idOrName) ??
+      coachExerciseByName(hive, idOrName, keyOf: keyOf);
+
+  /// The id steps: 1. a built-in by key; 2. [ownCustomRow] (id, key or exact
+  /// name); 3. a community row by key. A built-in wins; otherwise the user's
+  /// own row wins over a community row. Null for an empty or blank input: an
+  /// id-less custom reads its id as '' in [ownCustomRow], so '' used to hit it.
+  static Map<String, dynamic>? coachExerciseById(
+      HiveService hive, String idOrName) {
+    if (exerciseDuplicateKey(idOrName).isEmpty) return null;
     final raw = hive.exerciseBox.get(idOrName);
     final library = raw is Map ? Map<String, dynamic>.from(raw) : null;
     if (library != null && isLibraryRow(library)) return library;
@@ -148,6 +170,42 @@ class SwapService {
     // author is the id of their own custom. The own custom is what the pickers
     // offered, so it wins over a community row (never over a library row).
     return ownCustomRow(hive, idOrName) ?? library;
+  }
+
+  /// The name steps, in the pickers' same-name order (`PickerRows.arrange`:
+  /// own, built-in, community), every name compared through
+  /// [exerciseDuplicateKey]: 4. the user's own exercise by name (the rows
+  /// `getCustomExercises` returns); 5. a built-in by name, then by alias;
+  /// 6. a community row by name, then by alias. A row with no `id` gets its
+  /// box key as the id, so the write never stores the typed name as an id.
+  /// [keyOf] caches the keys for a caller with many names; it must return
+  /// [exerciseDuplicateKey] of its input.
+  static Map<String, dynamic>? coachExerciseByName(
+    HiveService hive,
+    String name, {
+    String Function(String)? keyOf,
+  }) {
+    final key = keyOf ?? exerciseDuplicateKey;
+    final typed = key(name);
+    if (typed.isEmpty) return null;
+    for (final boxKey in hive.customBox.keys) {
+      final raw = hive.customBox.get(boxKey);
+      if (raw is! Map ||
+          !ExerciseRepository.isCustomExerciseRow(boxKey, raw) ||
+          key(raw['name']?.toString() ?? '') != typed) {
+        continue;
+      }
+      final row = Map<String, dynamic>.from(raw);
+      final id = row['id']?.toString() ?? '';
+      if (id.isEmpty) row['id'] = boxKey.toString();
+      return row;
+    }
+    return ExerciseRepository.firstExactNameWhere(
+            hive.exerciseBox, typed, isLibraryRow,
+            keyOf: key) ??
+        ExerciseRepository.firstExactNameWhere(
+            hive.exerciseBox, typed, (row) => !isLibraryRow(row),
+            keyOf: key);
   }
 
   void _registerLifecycle() {

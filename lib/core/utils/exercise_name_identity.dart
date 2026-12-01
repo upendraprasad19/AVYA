@@ -23,6 +23,14 @@ String exerciseDuplicateKey(String name) => exerciseNameKey(name
     .replaceAll(RegExp('[‘’ʼ]'), "'")
     .replaceAll(RegExp(r'\s+'), ' '));
 
+/// [exerciseDuplicateKey], remembering each answer: for a caller that
+/// compares many names against the same rows (the coach's template lookup
+/// walks the exercise list once per exercise; OI-538 3d-ii).
+String Function(String) cachedExerciseDuplicateKey() {
+  final cache = <String, String>{};
+  return (name) => cache.putIfAbsent(name, () => exerciseDuplicateKey(name));
+}
+
 /// The name on a stored row. Both shapes exist: `exercise_name` on schedule
 /// rows and `createTemplate` rows, `name` on library rows and in the template
 /// builder, both on restored templates. Null when the row has neither, which

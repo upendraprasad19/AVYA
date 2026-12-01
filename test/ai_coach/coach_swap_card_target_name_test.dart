@@ -82,6 +82,66 @@ void main() {
     await tester.runAsync(() => tearDownHiveForTests(dir));
   });
 
+  // OI-538 Landing 3d-ii: the coach sends exercise NAMES. A name the swap can
+  // resolve is named on both cards; one it cannot is shown as refused BEFORE
+  // APPLY (the card used to fall back to the typed text, or to a custom-box row
+  // the write never finds).
+  testWidgets('a built-in named by NAME is named on both cards', (tester) async {
+    final dir = (await tester.runAsync(() async {
+      final d = await _seed();
+      await HiveService.instance.exerciseBox.put('L_goblet',
+          <String, dynamic>{'id': 'L_goblet', 'name': 'Goblet Squat'});
+      return d;
+    }))!;
+
+    await _pump(tester, SwapExerciseDiff(intent: _intent('goblet squat')));
+    expect(find.text('Goblet Squat'), findsOneWidget);
+
+    await _pump(tester, ToolConfirmCard(intent: _intent('goblet squat')));
+    expect(find.textContaining('\u2192 Goblet Squat'), findsOneWidget);
+
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
+  testWidgets('an unknown name is shown as not in the library on both cards',
+      (tester) async {
+    final dir = (await tester.runAsync(_seed))!;
+
+    await _pump(tester, SwapExerciseDiff(intent: _intent('Zottman Curl')));
+    expect(find.text('Not in your exercise library: Zottman Curl'),
+        findsOneWidget);
+
+    await _pump(tester, ToolConfirmCard(intent: _intent('Zottman Curl')));
+    expect(
+        find.textContaining(
+            '\u2192 Zottman Curl (not in your exercise library)'),
+        findsOneWidget);
+
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
+  testWidgets('a custom under a key the write never reads is refused, not named',
+      (tester) async {
+    final dir = (await tester.runAsync(() async {
+      final d = await _seed();
+      // Not a custom_exercise_ key, no type: the old card fallback
+      // (customBox.get(id)) named it, but the swap write refuses it.
+      await HiveService.instance.customBox
+          .put('loose_row_9', {'name': 'Loose Row'});
+      return d;
+    }))!;
+
+    await _pump(tester, SwapExerciseDiff(intent: _intent('loose_row_9')));
+    expect(find.text('Not in your exercise library: loose_row_9'),
+        findsOneWidget);
+    expect(find.text('Loose Row'), findsNothing);
+
+    await _pump(tester, ToolConfirmCard(intent: _intent('loose_row_9')));
+    expect(find.textContaining('Loose Row'), findsNothing);
+
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
   testWidgets('mirror: a built-in with that id keeps its own name on both cards',
       (tester) async {
     final dir =

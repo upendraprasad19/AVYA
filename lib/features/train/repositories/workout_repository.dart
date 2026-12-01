@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/swap_service.dart' show SwapService;
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
@@ -1679,6 +1680,67 @@ class WorkoutRepository {
     return rows;
   }
 
+  /// [days] with every exercise resolved to the row it names (OI-538 Landing
+  /// 3d-ii), as NEW maps (the input is not changed): `exerciseId` and
+  /// `exerciseName` become the resolved row's id and name. The coach sends
+  /// names, so `exerciseId` is tried as an id first
+  /// (`SwapService.coachExerciseById`: a real id always wins), then
+  /// `exerciseName` as a name, then `exerciseId` as a name
+  /// (`SwapService.coachExerciseByName`): the typed name wins over a library
+  /// name put in the id field. An exercise [plannedTemplateRows] would skip
+  /// (an empty id or name) is left as it is. Throws
+  /// [CreateTemplateException] `unknown_exercise` for the first that resolves
+  /// to nothing. The name keys are computed once per call.
+  @visibleForTesting
+  static List<Map<String, dynamic>> resolveTemplateExercises(
+      HiveService hive, List<Map<String, dynamic>> days) {
+    final keyOf = cachedExerciseDuplicateKey();
+    return [
+      for (final day in days)
+        {
+          ...day,
+          if (day['exercises'] is List)
+            'exercises': [
+              for (final raw in day['exercises'] as List)
+                if (raw is! Map)
+                  raw
+                else
+                  _resolveTemplateExercise(
+                      hive, Map<String, dynamic>.from(raw), keyOf),
+            ],
+        },
+    ];
+  }
+
+  static Map<String, dynamic> _resolveTemplateExercise(HiveService hive,
+      Map<String, dynamic> ex, String Function(String) keyOf) {
+    final exerciseId = ex['exerciseId']?.toString();
+    final exerciseName = ex['exerciseName']?.toString();
+    if (exerciseId == null ||
+        exerciseId.isEmpty ||
+        exerciseName == null ||
+        exerciseName.isEmpty) {
+      return ex;
+    }
+    final row = SwapService.coachExerciseById(hive, exerciseId) ??
+        SwapService.coachExerciseByName(hive, exerciseName, keyOf: keyOf) ??
+        SwapService.coachExerciseByName(hive, exerciseId, keyOf: keyOf);
+    if (row == null) {
+      throw CreateTemplateException(
+        'unknown_exercise',
+        '"$exerciseName" is not in your exercise library. Create it first, '
+            'then ask again.',
+      );
+    }
+    final id = row['id']?.toString() ?? '';
+    final name = row['name']?.toString() ?? '';
+    return {
+      ...ex,
+      'exerciseId': id.isEmpty ? exerciseId : id,
+      'exerciseName': name.trim().isEmpty ? exerciseName : name,
+    };
+  }
+
   /// Creates one or more custom workout templates in the user's library
   /// (Phase D.6 — `createCustomTemplate` AI coach tool).
   ///
@@ -1708,7 +1770,8 @@ class WorkoutRepository {
   /// templates at once.
   ///
   /// Returns the created templates (`id`, `name`) in day order. Throws
-  /// [CreateTemplateException]: `invalid_input`, `duplicate_name`,
+  /// [CreateTemplateException]: `invalid_input`, `unknown_exercise` (an
+  /// exercise that names no row, before any write), `duplicate_name`,
   /// `duplicate_exercise`, or `write_failed` (the rows this call had already
   /// written are deleted again, so a failure leaves nothing behind).
   Future<List<({String id, String name})>> createTemplate({
@@ -1737,8 +1800,14 @@ class WorkoutRepository {
       );
     }
 
+    // OI-538 Landing 3d-ii: the coach sends exercise NAMES (no snapshot key
+    // carries a library id). Every exercise is resolved to a real row BEFORE
+    // anything is written; the rows store the resolved id and name, and every
+    // check below walks this one resolved list.
+    final resolvedDays = resolveTemplateExercises(_hive, days);
+
     final planned = plannedTemplateRows(
-        name: trimmed, days: days, assignedDays: assignedDays);
+        name: trimmed, days: resolvedDays, assignedDays: assignedDays);
     if (planned.isEmpty) {
       throw const CreateTemplateException(
         'invalid_input',
@@ -1768,10 +1837,12 @@ class WorkoutRepository {
 
     // OI-358: one name per day, checked BEFORE the first put so a refusal leaves
     // no partial multi-day template. Same skip rule as the write loop below: a
-    // row it would drop cannot refuse.
-    for (int i = 0; i < days.length; i++) {
+    // row it would drop cannot refuse. On the RESOLVED names (3d-ii), so two
+    // names of one exercise are one name; the day name is indexed on the
+    // input days, as the write's.
+    for (int i = 0; i < resolvedDays.length; i++) {
       final seen = <String>{};
-      for (final raw in (days[i]['exercises'] as List?) ?? const []) {
+      for (final raw in (resolvedDays[i]['exercises'] as List?) ?? const []) {
         if (raw is! Map) continue;
         final exerciseId = raw['exerciseId']?.toString();
         final exerciseName = raw['exerciseName']?.toString();
@@ -1782,7 +1853,7 @@ class WorkoutRepository {
           continue;
         }
         if (!seen.add(exerciseNameKey(exerciseName))) {
-          final dayName = templateDayName(days, i);
+          final dayName = templateDayName(resolvedDays, i);
           throw CreateTemplateException(
             'duplicate_exercise',
             '"$exerciseName" is listed twice in $dayName.',

@@ -1,3 +1,4 @@
+import 'package:hive/hive.dart' show Box;
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
@@ -80,6 +81,61 @@ class ExerciseRepository {
       if (raw is Map && _hasAlias(raw, target) && test(raw)) return true;
     }
     return false;
+  }
+
+  /// Whether the custom-box row stored under [key] is one of the user's own
+  /// exercises: the rows [getCustomExercises] returns, which the pickers and
+  /// the coach snapshot show. The coach's name lookup
+  /// (`SwapService.coachExerciseByName`) walks the same rows (OI-538 3d-ii).
+  static bool isCustomExerciseRow(Object? key, Map row) =>
+      row['type'] == 'exercise' ||
+      (key is String && key.startsWith('custom_exercise_'));
+
+  /// The first row of [box] named [typedKey] that passes [test], else the
+  /// first that lists it in `name_aliases`, or null. TWO passes, as
+  /// [getByExactName] orders them: an earlier row's alias never beats a later
+  /// row's name. Names and aliases are compared through
+  /// [exerciseDuplicateKey] (as [search] and `PickerRows` do), [typedKey]
+  /// already being one; an empty [typedKey] finds nothing. Every row is
+  /// walked, not just the first of a name: a community row and a bundled row
+  /// can share one (c3e9a4). A row with no `id` gets its box key as the id.
+  /// [keyOf] caches the keys for a caller that looks up many names
+  /// (`createTemplate`); it must return [exerciseDuplicateKey] of its input.
+  ///
+  /// A static over the box it is given, so a test can hand it a second box.
+  /// The coach's library and community name steps (OI-538 3d-ii).
+  static Map<String, dynamic>? firstExactNameWhere(
+    Box box,
+    String typedKey,
+    bool Function(Map row) test, {
+    String Function(String)? keyOf,
+  }) {
+    if (typedKey.isEmpty) return null;
+    final key = keyOf ?? exerciseDuplicateKey;
+    Map<String, dynamic>? found(Object? boxKey, Map raw) {
+      final row = Map<String, dynamic>.from(raw);
+      final id = row['id']?.toString() ?? '';
+      if (id.isEmpty) row['id'] = boxKey.toString();
+      return row;
+    }
+
+    for (final boxKey in box.keys) {
+      final raw = box.get(boxKey);
+      if (raw is! Map || !test(raw)) continue;
+      if (key(raw['name']?.toString() ?? '') == typedKey) {
+        return found(boxKey, raw);
+      }
+    }
+    for (final boxKey in box.keys) {
+      final raw = box.get(boxKey);
+      if (raw is! Map || !test(raw)) continue;
+      final aliases = raw['name_aliases'];
+      if (aliases is List &&
+          aliases.any((a) => key(a.toString()) == typedKey)) {
+        return found(boxKey, raw);
+      }
+    }
+    return null;
   }
 
   /// [target] is already trimmed and lower-cased.
@@ -478,9 +534,7 @@ class ExerciseRepository {
       final raw = customBox.get(key);
       if (raw is! Map) continue;
       final ex = Map<String, dynamic>.from(raw);
-      final isExercise = ex['type'] == 'exercise' ||
-          (key is String && key.startsWith('custom_exercise_'));
-      if (isExercise) {
+      if (isCustomExerciseRow(key, ex)) {
         // Inject Hive key as `id` per Gate 16 / feedback_id_must_be_injected_on_get.md.
         // Restored entries from sync_community._restoreCustomExercises do not
         // carry an `id` value field — the deterministic v5 UUID lives in the
