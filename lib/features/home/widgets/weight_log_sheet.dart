@@ -1,4 +1,5 @@
 import 'package:icanbefitter/core/copy/target_impact_copy.dart';
+import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,22 +49,11 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
   /// Read last weight from Hive — sets _weight, _lastWeight, _lastDate
   /// but does NOT touch _controller (not yet initialized).
   void _loadLastWeightData() {
-    final healthBox = HiveService.instance.healthBox;
-    String latestDate = '';
-    double? latestWeight;
-
-    for (final raw in healthBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['type'] == 'weight_log' || log['weight_kg'] != null) {
-        final date = log['date'] as String? ?? '';
-        final w = (log['weight_kg'] as num?)?.toDouble();
-        if (w != null && date.compareTo(latestDate) > 0) {
-          latestDate = date;
-          latestWeight = w;
-        }
-      }
-    }
+    // OI-538 Landing 3b: the latest entry of the ONE weigh-in list, so the
+    // sheet, Home's chart and the coach name the same last weight.
+    final entries = weightEntriesOf(HiveService.instance.healthBox.toMap());
+    String latestDate = entries.isEmpty ? '' : entries.last.date;
+    double? latestWeight = entries.isEmpty ? null : entries.last.weight;
 
     final userBox = HiveService.instance.userBox;
     final profile = userBox.get('profile');

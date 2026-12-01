@@ -63,3 +63,33 @@ Deno.test("mergeSnapshotJson round-trips the exact reported symptom: morning_ale
   assertEquals(afterClientPush.morning_alert, "Free tier brief.");
   assertEquals(afterClientPush.today_workout, { status: "completed" });
 });
+
+// OI-538 Landing 3b: the client sends `daily_targets` / `daily_calorie_target`
+// as an explicit null (and `targets_are_default: true`) when the app shows
+// only placeholder targets. The merge must let that null REPLACE an earlier
+// push's real targets, and a later real push replace the null: both shapes
+// below are the literal shapes the client pushes.
+Deno.test("mergeSnapshotJson: a placeholder-target push replaces earlier real targets, and the reverse", () => {
+  const real = {
+    daily_targets: { calories: 2413, protein: 150, carbs: 271, fat: 80 },
+    daily_calorie_target: 2413,
+    targets_are_default: false,
+  };
+  const placeholder = {
+    daily_targets: null,
+    daily_calorie_target: null,
+    targets_are_default: true,
+  };
+  const afterPlaceholder = mergeSnapshotJson(real, placeholder);
+  assertEquals(afterPlaceholder.daily_targets, null);
+  assertEquals(afterPlaceholder.daily_calorie_target, null);
+  assertEquals(afterPlaceholder.targets_are_default, true);
+  // A server reader treats null as no target (protein-gap-alert checks
+  // `typeof === "number"`, morning-alert a falsy value).
+  assertEquals(typeof afterPlaceholder.daily_calorie_target === "number", false);
+
+  const afterReal = mergeSnapshotJson(placeholder, real);
+  assertEquals(afterReal.daily_targets, real.daily_targets);
+  assertEquals(afterReal.daily_calorie_target, 2413);
+  assertEquals(afterReal.targets_are_default, false);
+});

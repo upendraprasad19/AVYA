@@ -331,6 +331,17 @@ void main() {
       expect(m['protein'], 150.4);
       expect(m['carbs'], 279.5);
       expect(m['fat'], 79.7);
+      // OI-538 Landing 3b: the coach gets the same pack, rounded as every
+      // screen rounds it (2399.6 -> 2400, 279.5 -> 280).
+      final ctx = AiSnapshotBuilder.instance.buildAiContext();
+      expect(ctx['daily_targets'], {
+        'calories': m['calories']!.round(),
+        'protein': m['protein']!.round(),
+        'carbs': m['carbs']!.round(),
+        'fat': m['fat']!.round(),
+      });
+      expect(ctx['daily_calorie_target'], 2400);
+      expect(ctx['targets_are_default'], isFalse);
     });
 
     test('no new watches: a PRO flip or a restore tick rebuilds nothing',
@@ -493,9 +504,15 @@ void main() {
       // 250 default).
       expect(h.carbTarget, 280, reason: 'the shared Balanced default');
       expect(h.calorieTarget, m['calories']);
-      final dt = AiSnapshotBuilder.instance.buildAiContext()['daily_targets']
-          as Map;
-      expect(dt['carbs'], 0, reason: "the snapshot's own 0 default");
+      // OI-538 Landing 3b: the snapshot uses the same resolver; on its
+      // hard-coded last resort it sends NO target (the screens show a
+      // placeholder) and says so, never the placeholder and never a 0.
+      final ctx = AiSnapshotBuilder.instance.buildAiContext();
+      expect(ctx['daily_targets'], isNull);
+      expect(ctx['daily_calorie_target'], isNull);
+      expect(ctx['targets_are_default'], isTrue);
+      expect((ctx['profile'] as Map)['diet_strategy'], 'balanced',
+          reason: 'the strategy the shown (placeholder) numbers were made for');
     });
 
     test('9: a stored carb value of 0 never caps keto carbs at 0', () async {

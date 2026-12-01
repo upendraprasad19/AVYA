@@ -1,0 +1,17 @@
+// OI-538 Landing 3b (N8): the ONE rule for "today's steps". Home's step card
+// (`TodayStepsNotifier`) and the coach snapshot (`today_steps`) both call it.
+
+/// The steps of the `step_log` row dated [todayStr] (an IST day key), else 0.
+///
+/// The legacy `steps_today` / `steps_date` keys are NOT read: the health sync
+/// writes them in the same write as the `step_log` row, so they never hold a
+/// different number for today.
+int todayStepsOf(Iterable<dynamic> healthValues, String todayStr) {
+  for (final raw in healthValues) {
+    if (raw is! Map) continue;
+    if (raw['type'] == 'step_log' && raw['date'] == todayStr) {
+      return (raw['steps'] as num?)?.toInt() ?? 0;
+    }
+  }
+  return 0;
+}

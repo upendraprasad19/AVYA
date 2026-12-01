@@ -109,8 +109,15 @@ void main() {
       setTestClockTo(_ist(2026, 11, 15, 22, 30));
       final wb = HiveService.instance.workoutBox;
       // Monday and Sunday of this week, plus the next Monday (outside).
+      // OI-538 Landing 3b: the counts are Home's strip, so a done day is a
+      // completed schedule row (the strip draws the row), not a bare wlog_.
       for (final d in ['2026-11-09', '2026-11-15', '2026-11-16']) {
-        wb.put('wlog_$d', {'type': 'workout_log', 'date': d});
+        wb.put('schedule_$d', {
+          'type': 'workout',
+          'status': 'completed',
+          'date': d,
+          'workout_name': 'Push Day',
+        });
       }
       wb.put('exlog_2026-11-15_aaaa0001',
           {'date': '2026-11-15', 'exercise_name': 'Squat'});
@@ -150,7 +157,12 @@ void main() {
     setTestClockTo(_ist(2026, 11, 16, 3, 0));
     final wb = HiveService.instance.workoutBox;
     for (final d in ['2026-11-15', '2026-11-16']) {
-      wb.put('wlog_$d', {'type': 'workout_log', 'date': d});
+      wb.put('schedule_$d', {
+        'type': 'workout',
+        'status': 'completed',
+        'date': d,
+        'workout_name': 'Push Day',
+      });
     }
     final week = AiSnapshotBuilder.instance.buildAiContext()['this_week_workouts']
         as Map;

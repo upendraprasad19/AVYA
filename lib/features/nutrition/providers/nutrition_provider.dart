@@ -327,7 +327,7 @@ class DailyNutritionNotifier extends Notifier<DailyNutritionData> {
     final proteinTarget = targets['protein_grams']!;
     final carbTarget = targets['carb_grams']!;
     final fatTarget = targets['fat_grams']!;
-    final fiberTarget = (profile?['fiber_grams'] as num?)?.toDouble() ?? 30;
+    final fiberTarget = fiberTargetOf(profile);
 
     return DailyNutritionData(
       calories: calories,

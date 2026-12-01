@@ -102,7 +102,13 @@ void main() {
     });
 
     test('reader filters by type==weight_log', () {
-      expect(homeProvSrc.contains("'weight_log'"), isTrue,
+      // OI-538 Landing 3b: the filter lives in the ONE weigh-in list,
+      // weightEntriesOf, which the provider (and the coach) call.
+      expect(homeProvSrc.contains('weightEntriesOf('), isTrue,
+          reason: 'weightHistoryProvider must build from weightEntriesOf');
+      final listSrc = _stripComments(
+          File('lib/core/utils/weight_entries.dart').readAsStringSync());
+      expect(listSrc.contains("'weight_log'"), isTrue,
           reason:
               'home_provider weightHistoryProvider must filter by '
               'type==weight_log to avoid mixing sleep/step entries into the '

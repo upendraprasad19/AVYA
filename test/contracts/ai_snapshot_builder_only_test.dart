@@ -87,7 +87,10 @@ void main() {
         'height_cm': 175,
         'current_weight_kg': 80,
         'target_weight_kg': 75,
-        'primary_goal': 'muscle_gain',
+        // OI-538 Landing 3b: a goal token the app has. The snapshot now
+        // resolves targets through the app's resolver, which asserts on an
+        // unknown goal in a debug build, exactly as Home does.
+        'primary_goal': 'build_muscle',
         'fitness_experience': 'intermediate',
         'days_per_week': 4,
         'tdee': 2400,
@@ -146,7 +149,7 @@ void main() {
         'height_cm': 162,
         'current_weight_kg': 60,
         'target_weight_kg': 55,
-        'primary_goal': 'fat_loss',
+        'primary_goal': 'lose_fat',
         'fitness_experience': 'beginner',
         'tdee': 1900,
         'bmr': 1400,
@@ -157,7 +160,7 @@ void main() {
       expect(profile['name'], 'A');
       expect(profile['gender'], 'female');
       expect(profile['height_cm'], 162);
-      expect(profile['primary_goal'], 'fat_loss');
+      expect(profile['primary_goal'], 'lose_fat');
       expect(profile['bmr'], 1400);
       expect(profile['tdee'], 1900);
     });
@@ -192,15 +195,15 @@ void main() {
     // AI-snapshot drift fix (2026-06-26) — the coach reasoned from a WRONG
     // calorie goal (tdee, not goal-adjusted daily_calories) + a ZERO protein
     // goal (phantom protein_g_target keys) + a weeks*7 streak, on EVERY turn.
-    // Pin that every target field now reads the canonical (BmrCalculator.toMap
-    // emit set + the real current_streak_days).
+    // OI-538 Landing 3b: the targets are the app resolver's (the stored pack
+    // here), rounded; the streak is Home's walk, not a stored copy.
     test('targets read the CANONICAL fields, not tdee / phantom keys / weeks*7',
         () async {
       await HiveService.instance.userBox.put('profile', {
         'id': 'user-3',
         'full_name': 'B',
         'gender': 'male',
-        'primary_goal': 'fat_loss',
+        'primary_goal': 'lose_fat',
         // tdee (maintenance) DELIBERATELY != daily_calories (goal-adjusted).
         'tdee': 2400,
         'daily_calories': 1900,
@@ -229,12 +232,19 @@ void main() {
       expect(dt['carbs'], 180.0);
       expect(dt['fat'], 60.0);
 
-      // #3 — current_streak_days = the REAL field, not current_streak_weeks*7.
-      expect(ctx['current_streak_days'], 4,
-          reason: 'must read the real current_streak_days (4), not weeks*7 (21)');
+      expect(ctx['targets_are_default'], isFalse);
+
+      // #3 — current_streak_days = Home's streak (the walk over the schedule,
+      // 0 here: no row), not the stored copy (4) and not weeks*7 (21).
+      expect(ctx['current_streak_days'], 0,
+          reason: "Home's streak walk (OI-538 Landing 3b), not the stored 4");
     });
 
-    test('planned_this_week counts every type==workout day, excluding rest',
+    // OI-538 Landing 3b: planned_this_week = the days Home's strip draws as
+    // training days. Here every past pending workout is drawn missed, so the
+    // count is still the 4 workout days; an empty week is 0 (the new behavioural
+    // test, coach_snapshot_numbers_behavioral_test.dart).
+    test('planned_this_week counts every day the strip draws as training',
         () async {
       await HiveService.instance.userBox.put('profile', {'id': 'u4'});
       // OI-494 (diagnose 4f9b2e): this oracle used to build the week from
@@ -270,29 +280,33 @@ void main() {
           reason: '4 type==workout days; only the rest day is excluded.');
     });
 
-    test('current_streak_days FALLS BACK to weeks*7 only when the real field is '
-        'absent (legacy snapshots)', () async {
+    test('current_streak_days has NO weeks*7 fallback (OI-538 Landing 3b)',
+        () async {
       await HiveService.instance.userBox.put('profile', {'id': 'u5'});
       await HiveService.instance.userBox.put('progress', {
         'current_phase': 1,
         'current_streak_weeks': 3,
-        // no current_streak_days → fallback to weeks*7 = 21
+        // no current_streak_days: the old fallback said 21
       });
       final ctx = AiSnapshotBuilder.instance.buildAiContext();
-      expect(ctx['current_streak_days'], 21,
-          reason: 'absent real field → weeks*7 fallback preserves cron behaviour');
+      expect(ctx['current_streak_days'], 0,
+          reason: "Home's streak walk; weeks*7 (21) is gone");
     });
 
-    test('daily_calorie_target FALLS BACK to tdee only when daily_calories is '
-        'absent (pre-toMap profile)', () async {
+    test('a tdee-only profile sends NO target, and says so (OI-538 Landing 3b)',
+        () async {
       await HiveService.instance.userBox.put('profile', {
         'id': 'u6',
         'tdee': 2400,
-        // no daily_calories → fallback to tdee
+        // no target pack and no BMR inputs: the screens show a placeholder
       });
       final ctx = AiSnapshotBuilder.instance.buildAiContext();
-      expect(ctx['daily_calorie_target'], 2400,
-          reason: 'absent canonical → tdee fallback (a pre-canonical profile)');
+      expect(ctx.containsKey('daily_calorie_target'), isTrue);
+      expect(ctx['daily_calorie_target'], isNull,
+          reason: 'never tdee (maintenance) and never the placeholder');
+      expect(ctx.containsKey('daily_targets'), isTrue);
+      expect(ctx['daily_targets'], isNull);
+      expect(ctx['targets_are_default'], isTrue);
     });
   });
 }

@@ -135,6 +135,9 @@ const _engine = <String>[
   // OI-348 Landing 2 B9 (e9a6c1): the unit-preference push rule and its kill switch.
   'lib/core/utils/unit_prefs_rule.dart',
   '${_services}unit_pref_flags.dart',
+  // OI-538 Landing 3b: the streak-freeze cap the freeze writer and the
+  // restore freeze merge clamp to (streak_progress_service.dart).
+  'lib/core/utils/streak_freezes.dart',
 ];
 
 /// lib/ files an engine file reaches that stay BELOW platform — the engine only

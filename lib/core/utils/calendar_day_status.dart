@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 
 /// Status of a single day in Home's weekly calendar strip.
@@ -63,3 +64,41 @@ bool isStripTrainingDay(CalendarDayStatus status) =>
     status == CalendarDayStatus.completed ||
     status == CalendarDayStatus.planned ||
     status == CalendarDayStatus.missed;
+
+/// One day of Home's week strip: the IST day, the row it was drawn from and
+/// its status.
+typedef StripDay = ({
+  DateTime date,
+  Map<String, dynamic>? row,
+  CalendarDayStatus status,
+  bool isToday,
+});
+
+/// The seven days Home's strip draws, Monday to Sunday of [now]'s IST week
+/// (OI-538 Landing 3b, N6). [rowFor] is the schedule read
+/// (`WorkoutScheduleService.getScheduleForDate`); it is an argument so this
+/// file imports no service. `CalendarWeekNotifier` maps these days to its
+/// cells and the coach snapshot counts `this_week_workouts` from them, so the
+/// two can never disagree on a day.
+List<StripDay> stripWeek(
+  Map<String, dynamic>? Function(DateTime date) rowFor,
+  DateTime now,
+) {
+  final todayDate = istMidnight(now);
+  final weekStart = mondayOfIst(now);
+  return [
+    for (int i = 0; i < 7; i++)
+      () {
+        final date = weekStart.add(Duration(days: i));
+        final row = rowFor(date);
+        final isToday = date == todayDate;
+        return (
+          date: date,
+          row: row,
+          status: calendarDayStatusOf(row,
+              isPast: date.isBefore(todayDate), isToday: isToday),
+          isToday: isToday,
+        );
+      }(),
+  ];
+}

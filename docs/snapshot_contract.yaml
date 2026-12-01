@@ -119,6 +119,19 @@ keys:
       `total_workouts_done` (morning-alert lines 112, 115). Same drift
       class as profile.* readers.
 
+  - key: targets_are_default
+    type: scalar
+    writer_line: 73
+    readers: []
+    prompt_passthrough: true
+    notes: |
+      OI-538 Landing 3b (N3): true when the nutrition-target resolver fell to
+      its hard-coded last resort (no stored pack and no BMR inputs); then
+      daily_targets and daily_calorie_target are an explicit null. ALWAYS
+      emitted (true or false): the server merges a day's pushes key by key
+      (`{...existing, ...incoming}`), so an omitted flag would keep an older
+      push's value. In trimSnapshotToBudget's keep set for the same reason.
+
   - key: this_week_workouts
     type: map
     writer_line: 74
@@ -127,6 +140,10 @@ keys:
     notes: |
       {completed_this_week, planned_this_week, completed_today,
       today_exercises[]}. Consumed only via prompt_passthrough.
+      OI-538 Landing 3b (N6): the three counts are Home's strip (`stripWeek`
+      in lib/core/utils/calendar_day_status.dart: the days drawn done, the
+      days drawn as training days, today drawn done); no invented 4 for an
+      empty week. today_exercises stays a raw fact.
 
   - key: today_nutrition
     type: map
@@ -136,6 +153,10 @@ keys:
     notes: |
       {calories_logged, protein_g, carbs_g, fat_g, fiber_g,
       fiber_target_g, water_ml, urine_status?}. prompt_passthrough only.
+      OI-538 Landing 3b (N4): the totals are `totalMacrosForDate` (the
+      Nutrition screens' sum, saved meals skipped), each rounded; the fiber
+      target is the Nutrition tab's `fiberTargetOf`. urine_status is a raw
+      fact.
 
   - key: today_steps
     type: scalar
@@ -146,6 +167,9 @@ keys:
       Verified: morning-alert reads `snap.today_steps` as int. The
       reader is in `generateDataDrivenAlert` for the "yesterday: N steps"
       template. Direct top-level field — matches writer.
+      OI-538 Landing 3b (N8): Home's step card rule `todayStepsOf`
+      (lib/core/utils/today_steps.dart); the legacy steps_today key is not
+      read.
 
   - key: step_history_7d
     type: list
@@ -165,15 +189,23 @@ keys:
     readers: []
     prompt_passthrough: true
     notes: |
-      {current_kg, previous_kg, date}.
+      {current_kg, previous_kg, date}. OI-538 Landing 3b (N9): the last two
+      entries of Home's weigh-in list `weightEntriesOf`
+      (lib/core/utils/weight_entries.dart; a same-day pair ordered by
+      updated_at_ms, created_at, then key).
 
   - key: personal_records
-    type: map
+    type: list
     writer_line: 79
     readers: []
     prompt_passthrough: true
     notes: |
-      Map<exercise_name, max_weight>. Dropped in _compactContext step 6.
+      OI-538 Landing 3b (N5): a LIST of up to 8 {exercise, value, date?}
+      from Home's PR list `loadAllExercisePRs` (newest day first); value is
+      the card's `formattedValue` ("82.5 kg", "15 reps", "5.2 km"); date
+      (YYYY-MM-DD) omitted for a PR with no resolvable day. Was a
+      Map<exercise_name, max_weight> of top-5 weights. Dropped in
+      _compactContext step 6.
 
   - key: coaching_notes
     type: list
@@ -245,9 +277,10 @@ keys:
     readers: []
     prompt_passthrough: true
     notes: |
-      Per-slot {slot, items[], total_kcal, total_protein_g}. Drift fix
-      APK Test #8 / Theme D — reads nlog_* by key prefix. Kept across
-      _compactContext (only per-turn meal log).
+      Per-slot {slot, items[], total_kcal, total_protein_g}. Kept across
+      _compactContext (only per-turn meal log). OI-538 Landing 3b (N4): the
+      rows TODAY'S MEALS shows (the `totalMacrosForDate` rows), each under
+      the card's slot `mealCardSlotOf` (no type = snacks), values rounded.
 
   - key: nutrition_trend_7d
     type: list
@@ -256,7 +289,8 @@ keys:
     prompt_passthrough: true
     notes: |
       7-element daily totals, newest-first. Dropped in _compactContext
-      step 4.
+      step 4. OI-538 Landing 3b (N4): each day is `totalMacrosForDate`
+      rounded once, so today's element equals today_nutrition.
 
   - key: data_window_days
     type: scalar
@@ -386,6 +420,18 @@ keys:
     writer_line: 134
     readers: []
     prompt_passthrough: true
+    notes: |
+      OI-538 Landing 3b (N2): Home's badge, `shownStreakFreezes` (stored
+      stock, 1 when nothing is stored, clamped to [0, cap]).
+
+  - key: streak_freezes_max
+    type: scalar
+    writer_line: 134
+    readers: []
+    prompt_passthrough: true
+    notes: |
+      OI-538 Landing 3b (N2): the cap the badge is shown against,
+      `streakFreezeCap` (PRO 3, free 1).
 
   - key: streak_freezes_refill_date
     type: scalar
@@ -399,8 +445,13 @@ keys:
     readers: []
     prompt_passthrough: true
     notes: |
-      {tier, expires_at, plan, auto_renew}. Identity-bearing — excluded
-      from _compactContext trim path.
+      {tier, expires_at, plan, auto_renew, purchase_mode, list_price_inr?}.
+      Identity-bearing — excluded from _compactContext trim path.
+      OI-538 Landing 3b (N7): purchase_mode = this build's
+      `PurchaseMode.current.wireName` (`none` = no purchase UI);
+      list_price_inr {monthly, yearly} only in `razorpay` mode (the
+      paywall's prices before a promo code). tier uses the build's ONE
+      `isPro()` read.
 
   - key: current_rank
     type: map
@@ -760,8 +811,9 @@ orphan_readers:
 
   - key: current_streak_days
     expected_shape: int (top-level)
-    actual_writer_path: buildAiContext top-level — real progress.current_streak_days
-      (reliably stamped, e9d4b7), fallback streak_weeks*7 for legacy snapshots
+    actual_writer_path: buildAiContext top-level — Home's streak,
+      WorkoutRepository.currentStreak() (OI-538 Landing 3b, N1; the stored
+      copy and the weeks*7 fallback are gone)
     readers:
       - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 113 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 150 }
@@ -828,16 +880,19 @@ orphan_readers:
     drift_class: missing_writer
 
   - key: daily_calorie_target
-    expected_shape: int (top-level)
-    actual_writer_path: buildAiContext top-level — goal-adjusted profile.daily_calories
-      (canonical BmrCalculator.toMap), fallback profile.tdee
+    expected_shape: int or null (top-level)
+    actual_writer_path: buildAiContext top-level — the shown calorie target,
+      resolveNutritionTargets(...).calories rounded (OI-538 Landing 3b, N3);
+      null when the resolver is on its hard-coded last resort
+      (targets_are_default true), never tdee
     readers:
       - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 121 }
     drift_class: resolved
     resolved_by: "f3c8d1 (2026-06-26) — was tdee (maintenance); now daily_calories"
 
   - key: daily_targets.protein
-    expected_shape: num (nested map)
+    expected_shape: int (nested map; the whole map is null when
+      targets_are_default is true)
     actual_writer_path: buildAiContext daily_targets.protein — canonical
       profile.protein_grams (calories/carbs/fat also added alongside; since
       diet plan Unit 3a/3b-3 carbs and fat are the strategy's when

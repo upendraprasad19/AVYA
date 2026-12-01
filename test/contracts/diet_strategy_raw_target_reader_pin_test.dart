@@ -32,8 +32,8 @@ const _allowed = <String, String>{
       'resolveBaseMacroTargets / resolveNutritionTargets (the helper runs here)',
   'lib/features/nutrition/providers/nutrition_provider.dart':
       'reads the RESOLVED map only (resolveBaseMacroPack, the targets map)',
-  'lib/features/ai_coach/services/ai_snapshot_builder.dart':
-      'daily_targets (the helper via _dietStrategyTargets)',
+  // (OI-538 Landing 3b: the coach snapshot's own read, _dietStrategyTargets,
+  // is gone; the snapshot calls resolveNutritionTargets like Home.)
   // Writers, sync and restore: they move the stored Balanced pack, never show it.
   'lib/core/services/sync/sync_profile.dart': 'profile push',
   'lib/core/services/sync_service.dart': 'onboarding replay push',
