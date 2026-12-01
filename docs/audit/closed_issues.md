@@ -7648,3 +7648,21 @@ change, identical to `pending_exlog_deletes.dart`'s own fix, in each of `add`/`r
   and left the queue empty, so no cloud tombstone was ever sent for a device's first deleted template. Found again
   while building Landing 2b, whose rollback of a failed multi-day create deletes through this queue. Test
   `test/sync/pending_template_deletes_fresh_box_test.dart`; mutant b26 (the copy removed) turns it red.
+
+## OI-553 — Cart Auditor shows no score, no verdicts and no swaps: the ai-proxy cart prompt's reply shape is not the shape the screen reads
+
+- **Status**: CLOSED · 2026-12-01 · diagnose `e5e737` · the commit carrying `closes-oi: OI-553`
+- **Blocked on**: none
+- **Verified**: 2026-12-01 - by reading (found by the 3d-iii forcing test's word check, `test/contracts/server_text_snapshot_paths_test.dart`): not observed on a device.
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3d-iii`
+
+**The defect (writer/reader drift).** Writer: `supabase/functions/ai-proxy/index.ts` `cartPrompt` (the `cart_auditor` branch) asks the model for `{"items":[{name, category, quantity, calories_per_serving, protein_per_serving, carbs_per_serving, fat_per_serving, is_healthy, concern}], "summary":{total_items, healthy_count, unhealthy_count, total_estimated_calories, total_estimated_protein, health_score, top_suggestion}}` and returns the parsed JSON unchanged. Reader: `CartAuditorNotifier.analyseCart` (`lib/features/nutrition/providers/nutrition_provider.dart`) stores it as `result`; `lib/features/nutrition/widgets/cart_auditor_section.dart` reads `result['items']` (`item['name']`, `item['verdict']`), `result['health_score']` (top level) and `result['swap_suggestions']` (`from` / `to` / `reason`). So the PRO screen shows item names only: no score (nested under `summary`), an empty verdict per item (never asked for) and no swaps (never asked for). Not on the board before (only OI-428, the re-send quota). Fixed in its own piece of this run (OI-538 board).
+
+- **Outcome**: fixed on the server (no app build needed; the screen is unchanged). The cart prompt asks for exactly the
+  screen's shape (`_shared/cart_reply.ts` `CART_PROMPT_NEW`) and `normalizeCartReply` maps any reply into it (an
+  old-shape reply too: `is_healthy` to `verdict`, `summary.health_score` to the top level). Writer and reader are pinned
+  against one fixture, `_shared/testdata/cart_reply_fixture.json` (`_shared/cart_reply_test.ts`,
+  `test/widgets/cart_auditor_reply_shape_test.dart`). Kill switch `DISABLE_CART_REPLY_SHAPE_RULE` (exactly `"true"`:
+  the old prompt and reply byte for byte); its removal is OI-555. Diagnose `e5e737`. Device check (founder): a PRO
+  Cart Auditor run shows a score ring, green / amber icons and swap lines.
+

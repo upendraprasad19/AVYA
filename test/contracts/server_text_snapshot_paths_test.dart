@@ -64,6 +64,9 @@ const _sharedFiles = [
   // B-pass seat B (B5): the tool-text table and the weekly-report diet line.
   '$_fn/_shared/parity_declarations.ts',
   '$_fn/_shared/diet_strategies.ts',
+  // OI-553: the Cart Auditor prompt (the old one sits in the unscanned
+  // cart_reply_legacy.ts, like parity_text_legacy.ts).
+  '$_fn/_shared/cart_reply.ts',
 ];
 const _promptFunctions = [
   '$_fn/ai-proxy/index.ts',
