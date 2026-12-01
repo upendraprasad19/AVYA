@@ -6,9 +6,9 @@ staged_against: 225199c2
 blast_radius: account
 reviewer: claude-sonnet-via-agent (three fresh context-blind seats on origin/main...225199c2, the CI-green head; one delta seat on the fold commit)
 lens_set: [writer_reader_drift, guard_without_its_mirror, asserted_fixture_value, test_passes_for_wrong_reason, ist_date_handling, provider_lifecycle, registry_range]
-findings_count: 15
-verdict: pending
-verdict_note: delta seat pending
+findings_count: 16
+verdict: accepted
+verdict_note: no P0/P1; 16 findings (15 from three seats, 1 from the delta seat), every one closed or verified clean; the delta seat's P2 is closed by a test with its mutant red
 ---
 
 # B-pass review - coach/app one rule, Landing 3a (the coach is told the schedule as the app shows it)
@@ -70,7 +70,21 @@ Each applied once (marker count 1), run against its test file, the file restored
 
 ## Delta seat
 
-Pending: the A4 fold changes product code, so a fresh seat reviews the fold commit.
+A fresh Sonnet seat reviewed the fold commit 6dad1086 (CI-green; diff `225199c2..6dad1086 -- lib test`) in a detached
+worktree. Baseline 19/19 green in its tree. No P0 or P1. Its mutants, all applied (marker count 1) and restored (sha256
+equal): key by title only (1 red), key by title and exercise COUNT (1 red), the legacy `name` fallback removed (1 red),
+the strip's joined-later dot off (1 red), the tap payload nulled (1 red). Readers of `weekly_sessions`: none in `lib/` or
+`supabase/functions/` (prompt pass-through only); at most 7 entries, as before; `current_plan_summary` is never trimmed.
+
+- **D1 (P2, test gap) - closed.** Nothing pinned that sets and reps are part of the key: a key of title and exercise
+  NAMES would pass. New case "same title and exercises with a different prescription are two sessions" (a heavy and a
+  light Legs day of one lift). Mutant: the key built from title and exercise names only -> 1 red (that case); restored,
+  sha256 equal. 16 tests green under Asia/Kolkata.
+- Two nits, no change: the int-versus-double split of an identical prescription (`3` vs `3.0`) only adds an entry, no
+  writer produces both; the first-seen order assertion depends on `_day(i)` being `nowWall() + i`, which it is
+  (`_day` in the test file).
+
+The D1 fold is a test only, so no second delta seat.
 
 ## Tuning entry
 - **2026-12-01** - blast-radius account - 15 findings; 1 false_alarm (a line cite called blank that is the cited call; ask seats to quote the line's text with every "stale" cite); tuning: the seats again found every survivor outside the author's mutant list, so listing it stays; new: a seat that mutates a WIDGET should be asked which of its states (each branch of the indicator, a tap's payload) no test can see, because the author's widget test asserted only the cells the change was about.

@@ -263,3 +263,7 @@ day's list. A session is now one distinct day: the same title AND the same exerc
 seats' mutants were closed with tests (a dropped day today and yesterday; the week on a fixed app clock; the legacy
 `name` fallback; the same-title split; the strip's joined-later dot, today's and a future planned dumbbell, and the
 row a tap hands to the day sheet). Each mutant re-run after the folds: all seven red.
+
+Delta seat on the fold commit 6dad1086: no P0 / P1; five mutants of its own (title-only key, title-and-count key, the
+`name` fallback, the joined-later dot, the tap payload) all red. One P2 closed with a test: the same title and lift
+with a different prescription stays two sessions (a key of title and exercise names only reddens it).

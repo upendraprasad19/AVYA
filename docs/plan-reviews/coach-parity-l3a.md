@@ -5,7 +5,7 @@ blast_radius: account
 review_rounds: 6
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/coach-parity-l3a-bpass.md
 ---
 
@@ -70,7 +70,7 @@ bpass_review: docs/reviews/coach-parity-l3a-bpass.md
 
 - `flutter analyze --no-fatal-infos` (whole project): 0 errors, 0 warnings.
 - New tests: `test/core/calendar_day_status_test.dart` (31 hand-written rows),
-  `test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart` (15 tests on real Hive: 10 at the build, 5 added by the B-pass; including a hold
+  `test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart` (16 tests on real Hive: 10 at the build, 6 added by the B-pass and its delta seat; including a hold
   week through the test clock), `test/contracts/home_strip_day_status_behavioral_test.dart` (the strip itself).
   Repointed, not loosened: `snapshot_keys_test.dart`, `anti_fabrication_regression_test.dart` (the fixture now has
   the generator's real shape), `training_day_predicate_wiring_test.dart` (the moved chain added to its sites).
@@ -90,4 +90,7 @@ dash; the same days in Train's week list read the same.
 
 ## B-pass
 
-Pending (run on the CI-green head before the merge).
+Accepted: `docs/reviews/coach-parity-l3a-bpass.md`. Three context-blind Sonnet seats on the CI-green head 225199c2
+(15 findings, no P0/P1; one real defect: two days with one title but different exercises merged into one coach
+session, fixed in 6dad1086 by keying a session on the title and the exercise list), then a delta seat on 6dad1086
+(1 P2 test gap, closed by a test with its mutant red). Closure: `docs/audit/coach-parity-l3a-bpass.closure.yaml`.

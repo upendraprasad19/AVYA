@@ -247,6 +247,38 @@ void main() {
         ['Overhead Press', 'Pull Up']);
   });
 
+  test(
+      'S2: same title and exercises with a different prescription are two '
+      'sessions', () async {
+    // Delta seat on the B-pass fold (P2): the key is the whole exercise list,
+    // sets and reps included, so a heavy day and a light day of the same
+    // lifts each keep their own numbers.
+    List<Map<String, dynamic>> prescribed(int sets, String reps) => [
+          PlannedExercise(
+            exerciseId: 'E100',
+            exerciseName: 'Back Squat',
+            loggingType: 'weight_reps',
+            sets: sets,
+            reps: reps,
+            restSeconds: 90,
+          ).toMap(),
+        ];
+    await _write(_day(0),
+        _genRow(_day(0), 'Legs', extra: {'exercises': prescribed(5, '5')}));
+    await _write(_day(3),
+        _genRow(_day(3), 'Legs', extra: {'exercises': prescribed(3, '12')}));
+    final sessions = ((_ctx()['current_plan_summary'] as Map)['weekly_sessions']
+            as List)
+        .cast<Map>();
+    expect(sessions, hasLength(2));
+    expect(sessions[0]['dates'], [istDateStr(_day(0))]);
+    expect((sessions[0]['exercises'] as List).single,
+        {'name': 'Back Squat', 'sets': 5, 'reps': '5'});
+    expect(sessions[1]['dates'], [istDateStr(_day(3))]);
+    expect((sessions[1]['exercises'] as List).single,
+        {'name': 'Back Squat', 'sets': 3, 'reps': '12'});
+  });
+
   test('S2: a legacy exercise row with only `name` still names the exercise',
       () async {
     // B-pass 3a (seat A, M1): no current writer stores `name` alone (the
