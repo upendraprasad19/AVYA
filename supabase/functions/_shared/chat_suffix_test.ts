@@ -1,0 +1,288 @@
+// OI-538 Landing 3d-v: the chat suffix reaches the model (diagnose c5e3a9,
+// plan docs/plans/2026-12-01-coach-parity-l3d.md "3d-v").
+// Run: deno test --no-check --allow-all --node-modules-dir=none \
+//   supabase/functions/_shared/chat_suffix_test.ts
+//
+// Pins:
+//   - the four cells (text switch x suffix switch) of ai-proxy's first prompt
+//     part, the OFF cells against the golden captured at the base (704c3cfe);
+//   - the assembled chat prompt: no suffix sentence fights a block below it,
+//     every exact reply line of those blocks is still there;
+//   - the ICBF workout ask (both builders) and the media reply lead, ON / OFF;
+//   - the wiring in ai-proxy and ai-media-proxy (source, once each).
+
+import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/testing/asserts.ts";
+import { captainManual, captainPrompt, CHAT_SUFFIX_LINES_NEW, chatSuffixLines } from "./captain_manual.ts";
+import { chatPromptHead, antiFabricationRule } from "./ai_proxy_prompt_parts.ts";
+import { CHAT_SUFFIX_LINES_OLD, isChatSuffixDisabled, MEDIA_REPLY_LEAD_OLD } from "./parity_text_legacy.ts";
+import { MEDIA_REPLY_LEAD_NEW, mediaReplyLead } from "./media_reply_lead.ts";
+import {
+  icbfLogInstructions,
+  mediaIcbfLogInstructions,
+  WORKOUT_ASK_NEW,
+  WORKOUT_ASK_OLD,
+  writeClaimSuffix,
+} from "./write_claim_prompt.ts";
+import { CAPABILITY_SWAP_WORKOUT_DAYS, DAY_SWAP_FREE_FALLBACK_LINE, DAY_SWAP_OLD_APP_LINE, daySwapRoutingBlock } from "./day_swap_routing.ts";
+import {
+  CAPABILITY_REQUEST_COMPLETION_TILE,
+  completionTileRoutingBlock,
+  completionTileWriteClaimAddendum,
+  TILE_NOT_PARTIAL_NOTHING_LOGGED_LINE,
+} from "./completion_tile_routing.ts";
+import { createCustomTemplateTool } from "./tools/plan/createCustomTemplate.ts";
+
+const golden = JSON.parse(
+  await Deno.readTextFile(new URL("./testdata/captain_prompt_chat_pre_3d_v.json", import.meta.url)),
+);
+
+const TEXT = "DISABLE_COACH_PARITY_TEXT_RULES";
+const OLDER = [
+  "DISABLE_FOOD_TYPE_MANUAL_RULES",
+  "DISABLE_DIET_STRATEGY_MANUAL_RULES",
+  "DISABLE_DIET_SUPPLEMENTS_MANUAL_RULES",
+];
+
+function withEnv<T>(vars: Record<string, string | undefined>, fn: () => T): T {
+  const saved: Record<string, string | undefined> = {};
+  for (const k of [...Object.keys(vars), ...OLDER]) saved[k] = Deno.env.get(k);
+  try {
+    for (const k of OLDER) Deno.env.delete(k);
+    for (const [k, v] of Object.entries(vars)) {
+      if (v === undefined) Deno.env.delete(k);
+      else Deno.env.set(k, v);
+    }
+    return fn();
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) Deno.env.delete(k);
+      else Deno.env.set(k, v);
+    }
+  }
+}
+
+function count(hay: string, needle: string): number {
+  return needle === "" ? 0 : hay.split(needle).length - 1;
+}
+
+// The suffix the coach reads with both switches ON, pinned whole: a change of
+// meaning (a sentence widened, a condition dropped) reddens here.
+const SUFFIX_ON =
+  "\n\nREPLY LENGTH (chat) — HARD RULES:\n" +
+  "- Default reply: 100 words or fewer. Bullets over paragraphs. Numbers first, prose second.\n" +
+  "- Never narrate what you are about to do. Do it, then report the result in one line unless a block below asks for more.\n" +
+  "ASKING FOR DATA — HARD RULES:\n" +
+  "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Use exercise names exactly as the snapshot shows them (current_plan_summary.weekly_sessions[].exercises[].name, custom_exercises[].name); the app matches a name to its library.\n" +
+  "- Ambiguous exercise name: offer 2-3 NAMED options in one short line.\n" +
+  "- Required input genuinely missing: ask ONE short question, never a checklist of demands.\n" +
+  "- When the user wants to log a whole workout or swap ONE exercise but has not given the details (the sets, or which exercise for which), ask for them in one line or point them to /LOG or /SWAP; when the details are given, use the tool. When a block below gives an exact reply line or an order, use it as written.\n" +
+  "PLAIN WORDS — HARD RULES:\n" +
+  "- NEVER name an internal tool, function or data field to the user (no getExerciseHistory, getPRTimeline, snapshot.*, logSet and the like). Say what you did or looked at in plain words (\"I checked your last six weeks\").\n" +
+  "- NEVER say the user's plan is \"already built into the system\" or that something is \"in the system\". If today's session or plan is not in your snapshot, say you can't see one yet and point them to the Train tab.";
+
+// ── the four cells ──
+
+Deno.test("cell (text ON, suffix ON): the manual plus the 3d-v suffix, pinned whole", () => {
+  withEnv({ [TEXT]: undefined }, () => {
+    assertEquals(chatPromptHead(false), captainManual() + SUFFIX_ON);
+    assertEquals(CHAT_SUFFIX_LINES_NEW.join(""), SUFFIX_ON);
+  });
+});
+
+Deno.test("cell (text ON, suffix OFF): the manual alone, no suffix", () => {
+  withEnv({ [TEXT]: undefined }, () => {
+    assertEquals(chatPromptHead(true), captainManual());
+    assert(!chatPromptHead(true).includes("REPLY LENGTH (chat)"));
+  });
+});
+
+Deno.test("cell (text OFF, suffix ON): today's manual and today's chat suffix, byte for byte (golden)", () => {
+  withEnv({ [TEXT]: "true" }, () => {
+    assertEquals(chatPromptHead(false), golden.captain_prompt_chat_text_off);
+    assertEquals(captainPrompt("chat").slice(captainManual().length), golden.chat_suffix_old);
+    assertEquals(CHAT_SUFFIX_LINES_OLD.join(""), golden.chat_suffix_old);
+  });
+});
+
+Deno.test("cell (text OFF, suffix OFF): today's bytes (the manual alone, as served before 3d-v)", () => {
+  withEnv({ [TEXT]: "true" }, () => {
+    const g: string = golden.captain_prompt_chat_text_off;
+    assertEquals(chatPromptHead(true), g.slice(0, g.length - golden.chat_suffix_old.length));
+  });
+});
+
+Deno.test("chatSuffixLines picks by its argument only", () => {
+  assertEquals(chatSuffixLines(true), CHAT_SUFFIX_LINES_NEW);
+  assertEquals(chatSuffixLines(false), CHAT_SUFFIX_LINES_OLD);
+});
+
+Deno.test("isChatSuffixDisabled: exactly \"true\" only", () => {
+  const FLAG = "DISABLE_COACH_CHAT_SUFFIX";
+  const saved = Deno.env.get(FLAG);
+  try {
+    for (const [v, want] of [["true", true], ["TRUE", false], ["1", false], ["", false]] as const) {
+      Deno.env.set(FLAG, v);
+      assertEquals(isChatSuffixDisabled(), want, `value ${JSON.stringify(v)}`);
+    }
+    Deno.env.delete(FLAG);
+    assertEquals(isChatSuffixDisabled(), false);
+  } finally {
+    if (saved === undefined) Deno.env.delete(FLAG);
+    else Deno.env.set(FLAG, saved);
+  }
+});
+
+// ── the suffix itself (ON), sentence by sentence ──
+
+Deno.test("ON suffix: no photo line, the narrow /LOG and /SWAP line, no banned checklist example", () => {
+  const s = SUFFIX_ON;
+  assert(!s.includes("60 words or fewer"), "photo turns never reach this suffix");
+  assertStringIncludes(s, "swap ONE exercise");
+  assertStringIncludes(s, "has not given the details");
+  assertStringIncludes(s, "when the details are given, use the tool");
+  assert(!s.includes("(a full workout, a swap)"), "today's generic swap condition is gone");
+  assert(!s.includes("Compass tools"));
+  assert(!s.includes("is banned"), "no banned example phrase");
+  assertStringIncludes(s, "unless a block below asks for more");
+});
+
+// ── the assembled chat prompt (ai-proxy's order) ──
+
+function assembledChat(isPro: boolean, caps: Set<string>): { prompt: string; blocks: string } {
+  const head = chatPromptHead(false);
+  const icbf = icbfLogInstructions(true, { mealItems: true, workoutAsk: true });
+  const parts = [head, icbf, daySwapRoutingBlock(isPro, caps, true)];
+  const tile = completionTileRoutingBlock(caps);
+  if (tile) parts.push(tile);
+  const tail = antiFabricationRule(true) + writeClaimSuffix(true, { mealItems: true }) +
+    completionTileWriteClaimAddendum(caps, true);
+  const prompt = parts.join("\n\n") + "\n\n" + tail;
+  // Every text after the head: the blocks whose exact lines must win.
+  return { prompt, blocks: parts.slice(1).join("\n\n") + tail };
+}
+
+const CALLERS: Array<[string, boolean, Set<string>]> = [
+  ["FREE", false, new Set()],
+  ["OLD_APP", true, new Set()],
+  ["PRO, tile capability", true, new Set([CAPABILITY_SWAP_WORKOUT_DAYS, CAPABILITY_REQUEST_COMPLETION_TILE])],
+];
+
+Deno.test("assembled chat prompt: every exact reply line of the blocks below is still there", () => {
+  withEnv({ [TEXT]: undefined }, () => {
+    for (const [name, isPro, caps] of CALLERS) {
+      const { prompt, blocks } = assembledChat(isPro, caps);
+      // The quoted lines, grepped from the blocks as built (not a hand list).
+      const lines = [...blocks.matchAll(/"([A-Z][^"\n]{12,})"/g)].map((m) => m[1]);
+      assert(lines.length >= 5, `${name}: ${lines.length} quoted lines found`);
+      for (const l of lines) assertStringIncludes(prompt, l, `${name}: ${l}`);
+      assertStringIncludes(prompt, "Queued. Tap APPLY to log it.");
+      if (name === "FREE") assertStringIncludes(prompt, DAY_SWAP_FREE_FALLBACK_LINE);
+      if (name === "OLD_APP") assertStringIncludes(prompt, DAY_SWAP_OLD_APP_LINE);
+      if (name.startsWith("PRO")) {
+        assertStringIncludes(prompt, "Tap APPLY below to swap them.");
+        assertStringIncludes(prompt, TILE_NOT_PARTIAL_NOTHING_LOGGED_LINE);
+      }
+      // The suffix defers to them in words.
+      assertStringIncludes(prompt, "When a block below gives an exact reply line or an order, use it as written.");
+    }
+  });
+});
+
+Deno.test("assembled chat prompt: no checklist ask is left anywhere (suffix and ICBF agree)", () => {
+  withEnv({ [TEXT]: undefined }, () => {
+    for (const [name, isPro, caps] of CALLERS) {
+      const { prompt } = assembledChat(isPro, caps);
+      assertEquals(count(prompt, WORKOUT_ASK_NEW), 1, name);
+      assertEquals(count(prompt, WORKOUT_ASK_OLD), 0, name);
+      assert(!prompt.includes("describe exercises, sets, reps, weights"), name);
+      assert(!prompt.includes("specify exercises, sets, reps and weights"), name);
+      assertEquals(count(prompt, "ask ONE short question, never a checklist of demands."), 1, name);
+    }
+  });
+});
+
+// ── the ICBF workout ask ──
+
+Deno.test("ICBF builders: workoutAsk true swaps the sentence once; absent or false keeps today's bytes", () => {
+  for (const enabled of [true, false]) {
+    for (const mealItems of [true, false]) {
+      for (const [name, build] of [
+        ["ai-proxy", icbfLogInstructions],
+        ["media", mediaIcbfLogInstructions],
+      ] as const) {
+        const base = build(enabled, { mealItems });
+        assertEquals(build(enabled, { mealItems, workoutAsk: false }), base, `${name} false`);
+        assertEquals(count(base, WORKOUT_ASK_OLD), 1, `${name} old present once`);
+        const on = build(enabled, { mealItems, workoutAsk: true });
+        assertEquals(count(on, WORKOUT_ASK_NEW), 1, `${name} new`);
+        assertEquals(count(on, WORKOUT_ASK_OLD), 0, `${name} old gone`);
+        assertEquals(on, base.replace(WORKOUT_ASK_OLD, WORKOUT_ASK_NEW), `${name} only that sentence`);
+      }
+    }
+  }
+});
+
+// ── the media reply lead ──
+
+Deno.test("mediaReplyLead: ON is the 60-word lead with no 'detailed analysis' demand; OFF is today's bytes (golden)", () => {
+  assertEquals(mediaReplyLead(false), golden.media_reply_lead_old);
+  assertEquals(MEDIA_REPLY_LEAD_OLD, golden.media_reply_lead_old);
+  const on = mediaReplyLead(true);
+  assertEquals(on, MEDIA_REPLY_LEAD_NEW);
+  assertStringIncludes(on, "Reply in 60 words or fewer, then at most ONE question");
+  assertStringIncludes(on, "photo or video");
+  for (const gone of ["detailed analysis", "Be thorough", "deep, personalised"]) {
+    assert(!on.includes(gone), gone);
+  }
+});
+
+// ── createCustomTemplate: one confirming question ──
+
+Deno.test("createCustomTemplate's description asks one confirming question, never the (a)..(d) list", () => {
+  const d = createCustomTemplateTool.description;
+  assertStringIncludes(d, "in ONE short question that states what the snapshot shows");
+  assertStringIncludes(d, "never a list of separate questions");
+  assert(!d.includes("ALWAYS ask the user about (a)"));
+  assert(!d.includes("multi-turn dialog"));
+});
+
+// ── wiring (source, comments stripped) ──
+
+const strip = (s: string) => s.replace(/^\s*\/\/.*$/gm, "");
+const proxy = strip(await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url)));
+const media = strip(await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url)));
+
+Deno.test("ai-proxy: the switch is read once, logged, and feeds the head and the ICBF ask", () => {
+  assertEquals(count(proxy, "isChatSuffixDisabled()"), 1);
+  assertEquals(count(proxy, "const chatSuffixOff = isChatSuffixDisabled();"), 1);
+  assertEquals(count(proxy, "chatPromptHead("), 1);
+  assertEquals(count(proxy, "chatPromptHead(chatSuffixOff || !isChatChannel)"), 1);
+  assertEquals(count(proxy, "icbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !chatSuffixOff })"), 1);
+  assertEquals(count(proxy, "chat_suffix=${!chatSuffixOff}"), 1);
+  assert(!/\bcaptainManual\b/.test(proxy), "ai-proxy reads the manual only through chatPromptHead");
+  assert(!proxy.includes("captainPrompt("));
+  // The head is the first prompt part, built after the channel is known.
+  const head = proxy.indexOf("chatPromptHead(");
+  assert(proxy.indexOf("const isChatChannel") < head);
+  assert(proxy.indexOf("const chatSuffixOff") < head);
+  assert(head < proxy.indexOf("let systemPrompt"));
+  // No new prompt site: the counts measured at 704c3cfe.
+  assertEquals(count(proxy, "let systemPrompt"), 1);
+  assertEquals(count(proxy, "asAuthoredPrompt("), 4);
+});
+
+Deno.test("ai-media-proxy: the switch is read once, logged, and feeds the lead and the ICBF ask", () => {
+  assertEquals(count(media, "isChatSuffixDisabled()"), 1);
+  assertEquals(count(media, "const mediaSuffixOff = isChatSuffixDisabled();"), 1);
+  assertEquals(count(media, "mediaReplyLead("), 1);
+  assertEquals(count(media, "mediaReplyLead(!mediaSuffixOff)"), 1);
+  assertEquals(count(media, "workoutAsk: !mediaSuffixOff"), 1);
+  assertEquals(count(media, "chat_suffix=${!mediaSuffixOff}"), 1);
+  assert(!media.includes("Be thorough and insightful"), "the old lead lives only in parity_text_legacy.ts");
+  // The lead is the first text of the authored prompt, before the image bullets.
+  const authored = media.indexOf("let systemPrompt = asAuthoredPrompt(");
+  const lead = media.indexOf("mediaReplyLead(!mediaSuffixOff)");
+  const bullets = media.indexOf("IMAGE ANALYSIS INSTRUCTIONS:");
+  assert(authored >= 0 && authored < lead && lead < bullets);
+  assertEquals(media.slice(authored, lead).replace(/\s/g, ""), "letsystemPrompt=asAuthoredPrompt(");
+});

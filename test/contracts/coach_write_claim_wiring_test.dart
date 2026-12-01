@@ -42,7 +42,13 @@ void main() {
               // Diet plan Unit 2b: the manual comes from captainManual()
               // (DISABLE_FOOD_TYPE_MANUAL_RULES), never the bare constant.
               // OI-348 Landing 3b: plus the meal-items rule.
-              'const promptParts: string[] = [captainManual(), icbfLogInstructions(ruleOn, { mealItems: mealOn })];'),
+              // OI-538 Landing 3d-v: the head is chatPromptHead (the
+              // manual plus the chat suffix), the ICBF ask follows the suffix
+              // switch.
+              'const promptParts: string[] = [\n'
+              '      chatPromptHead(chatSuffixOff || !isChatChannel),\n'
+              '      icbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !chatSuffixOff }),\n'
+              '    ];'),
           1);
       expect(count(proxy, 'writeClaimSuffix(ruleOn, { mealItems: mealOn })'), 1);
       expect(count(proxy, 'writeClaimSuffix('), 1);
@@ -119,7 +125,7 @@ void main() {
       expect(count(media, 'const mealOn = !isCoachMealItemsRuleDisabled()'), 1);
       final authored = media.indexOf('asAuthoredPrompt(');
       final tail = media.indexOf(
-          'mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn }) +\n      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn })');
+          'mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff }) +\n      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn })');
       final fence = media.indexOf('if (snapshot_json)');
       expect(authored, isNot(-1));
       expect(tail, greaterThan(authored));

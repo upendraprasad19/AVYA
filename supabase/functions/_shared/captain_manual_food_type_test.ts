@@ -74,8 +74,13 @@ Deno.test("PRESENCE: ai-proxy and weekly-report call captainManual(), never the 
   const strip = (s: string) => s.replace(/\/\/.*$/gm, "");
   const proxy = strip(await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url)));
   const report = strip(await Deno.readTextFile(new URL("../weekly-report/index.ts", import.meta.url)));
-  for (const [name, src] of [["ai-proxy", proxy], ["weekly-report", report]]) {
-    assert(src.includes("captainManual()"), name);
+  const parts = strip(await Deno.readTextFile(new URL("./ai_proxy_prompt_parts.ts", import.meta.url)));
+  // OI-538 Landing 3d-v: ai-proxy reads the manual through chatPromptHead,
+  // which calls captainManual() (or captainPrompt("chat"), which does).
+  assert(proxy.includes("chatPromptHead("), "ai-proxy");
+  assert(parts.includes("captainManual()"), "ai_proxy_prompt_parts.ts");
+  assert(report.includes("captainManual()"), "weekly-report");
+  for (const [name, src] of [["ai-proxy", proxy], ["weekly-report", report], ["ai_proxy_prompt_parts.ts", parts]]) {
     assert(!/\bCAPTAIN_MANUAL\b/.test(src), `${name} must not read the constant`);
   }
   // weekly-report's diet line: the closed label set, the legacy line only

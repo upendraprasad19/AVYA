@@ -61,9 +61,8 @@ import {
   sanitizeJsonForPrompt,
 } from "../_shared/sanitize_for_prompt.ts";
 import type { ToolContext } from "../_shared/tools/index.ts";
-import { captainManual } from "../_shared/captain_manual.ts";
-import { antiFabricationRule } from "../_shared/ai_proxy_prompt_parts.ts";
-import { isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
+import { antiFabricationRule, chatPromptHead } from "../_shared/ai_proxy_prompt_parts.ts";
+import { isChatSuffixDisabled, isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import { parseClientCapabilities } from "../_shared/client_capabilities.ts";
 import { daySwapRoutingBlock } from "../_shared/day_swap_routing.ts";
 import {
@@ -853,6 +852,11 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
     // (DISABLE_COACH_PARITY_TEXT_RULES exactly "true" disables; OFF = the
     // manual, the anti-fabrication rule and the tool texts as before 3d-iii).
     const parityTextOn = !isParityTextRulesDisabled();
+    // OI-538 Landing 3d-v: the chat suffix (captainPrompt("chat")'s reply
+    // rules and the two ICBF workout-ask sentences), read ONCE per request
+    // (DISABLE_COACH_CHAT_SUFFIX exactly "true" disables; OFF = the bytes
+    // before 3d-v).
+    const chatSuffixOff = isChatSuffixDisabled();
     // ── OI-505 fix 4: a Retry of a finished turn reuses it ──
     // Only with `client_retry === true` and a valid `client_key`: the row of the
     // SAME turn is replayed (no reservation, no unit), or a still-working first
@@ -1100,9 +1104,13 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
     //                             over 10000 chars)
     //   retrievalBlock            ≤ ~1.2 KB (5 × 200 chars + header)
     // Total ceiling ≈ 35 KB, far under Gemini 3.1 Flash Lite's context limit.
-    // Unit 2b: captainManual() serves the pre-2b food rules when
-    // DISABLE_FOOD_TYPE_MANUAL_RULES is exactly "true".
-    const promptParts: string[] = [captainManual(), icbfLogInstructions(ruleOn, { mealItems: mealOn })];
+    // Unit 2b: captainManual() (inside chatPromptHead) serves the pre-2b food
+    // rules when DISABLE_FOOD_TYPE_MANUAL_RULES is exactly "true". OI-538
+    // Landing 3d-v: chatPromptHead appends the chat suffix on a chat turn.
+    const promptParts: string[] = [
+      chatPromptHead(chatSuffixOff || !isChatChannel),
+      icbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !chatSuffixOff }),
+    ];
     if (isChatChannel) {
       // Unit 3 (day-swapper-sync-load) — deterministic per-request routing
       // block, chosen server-side from isProUser + the parsed client
@@ -1214,7 +1222,7 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
     systemPrompt += recentActions.text;
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
-    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn}`);
+    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff}`);
 
     // ── Multi-round tool-calling loop (Phase A, 2026-04-19) ────────
     // Replaces the previous single-shot geminiChat() with a 3-round

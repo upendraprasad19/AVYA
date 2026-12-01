@@ -16,27 +16,41 @@ import {
   assert,
   assertStringIncludes,
 } from "https://deno.land/std@0.224.0/testing/asserts.ts";
-import { captainPrompt } from "./captain_manual.ts";
+import { captainManual, captainPrompt, type CoachChannel } from "./captain_manual.ts";
 
-Deno.test("chat channel carries hard reply-length rules", () => {
-  const p = captainPrompt("chat");
-  assertStringIncludes(p, "100 words or fewer");
-  assertStringIncludes(p, "60 words or fewer");
-  assertStringIncludes(p, "Bullets over paragraphs");
+// OI-538 Landing 3d-v: every assertion reads the SUFFIX only. The manual
+// itself carries an exercise-name rule, so a whole-prompt check is blind to
+// the suffix's own line. (Run with DISABLE_COACH_PARITY_TEXT_RULES unset.)
+const suffix = (c: CoachChannel) => captainPrompt(c).slice(captainManual().length);
+
+Deno.test("chat channel carries hard reply-length rules; the photo line is gone (3d-v)", () => {
+  const s = suffix("chat");
+  assertStringIncludes(s, "100 words or fewer");
+  assertStringIncludes(s, "Bullets over paragraphs");
+  // Photo turns go through ai-media-proxy, which never reads the manual; the
+  // 60-word rule lives in its lead (media_reply_lead.ts).
+  assert(!s.includes("60 words or fewer"), "the photo line could never apply here");
+  assert(!s.includes("photo"));
 });
 
 Deno.test("chat channel carries anti-interrogation rules", () => {
-  const p = captainPrompt("chat");
-  assertStringIncludes(p, "NEVER ask the user for exercise IDs");
-  assertStringIncludes(p, "ONE short question");
-  // OI-538 3d-iii B-pass (A4): names, not ids (the snapshot carries no library ids).
-  assertStringIncludes(p, "Use exercise names exactly as the snapshot shows them");
+  const s = suffix("chat");
+  assertStringIncludes(s, "NEVER ask the user for exercise IDs");
+  assertStringIncludes(s, "ONE short question");
+  // OI-538 3d-iii B-pass (A4): names, not ids. The suffix's own wording (the
+  // manual says "Exercise names: use them exactly ..."), a suffix-only marker.
+  assertStringIncludes(s, "Use exercise names exactly as the snapshot shows them");
+  assert(!captainManual().includes("Use exercise names exactly as the snapshot shows them"),
+    "the marker must be the suffix's own, or this test is blind");
 });
 
 Deno.test("other channels keep their own caps (no regression)", () => {
   assertStringIncludes(captainPrompt("morning"), "under 80 words");
   assertStringIncludes(captainPrompt("proactive"), "under 60 words");
   assertStringIncludes(captainPrompt("weekly"), "3 wins, 1 friction");
-  assert(!captainPrompt("morning").includes("NEVER ask the user for exercise IDs"),
-    "chat-specific rules must not leak into other channels");
+  for (const c of ["morning", "weekly", "proactive"] as const) {
+    assert(!suffix(c).includes("NEVER ask the user for exercise IDs"),
+      "chat-specific rules must not leak into other channels");
+    assert(!suffix(c).includes("Use exercise names exactly as the snapshot shows them"), c);
+  }
 });

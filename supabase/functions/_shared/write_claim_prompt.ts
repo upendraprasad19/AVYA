@@ -70,6 +70,16 @@ export const SUFFIX_SKIP_KINDS_OLD =
   "(a water, weight, food, sleep or measurement tag)";
 export const SUFFIX_SKIP_KINDS_NEW = "(a water, weight, sleep or measurement tag)";
 
+// OI-538 Landing 3d-v: the workout ask both ICBF blocks make, before and
+// after. The old one IS the checklist the chat suffix bans (founder
+// observation 1); with `workoutAsk` true (DISABLE_COACH_CHAT_SUFFIX not
+// "true") both blocks ask once or point to /LOG. Absent or false = the old
+// sentence, so every golden of these builders is unchanged.
+export const WORKOUT_ASK_OLD =
+  "If user says they finished a workout WITHOUT exercise details, ask them to describe exercises, sets, reps, weights. No tag yet.";
+export const WORKOUT_ASK_NEW =
+  "If user says they finished a workout WITHOUT exercise details, ask in one short question what they did, or point them to /LOG. No tag yet.";
+
 /** One literal replacement (a function replacer, so no `$` pattern applies). */
 function swap(text: string, from: string, to: string): string {
   return text.replace(from, () => to);
@@ -94,16 +104,20 @@ function header(enabled: boolean): string {
  * ai-proxy/index.ts. Only the header line depends on [enabled]. With
  * [opts.mealItems] (Landing 3b) food leaves the tag protocol: the example
  * line goes, "I ate" leaves the tag rule, and food goes to logMealByText.
+ * With [opts.workoutAsk] (OI-538 Landing 3d-v) the workout ask is
+ * WORKOUT_ASK_NEW.
  */
 export function icbfLogInstructions(
   enabled: boolean,
-  opts: { mealItems?: boolean } = {},
+  opts: { mealItems?: boolean; workoutAsk?: boolean } = {},
 ): string {
-  const base = icbfBlock(enabled);
-  if (opts.mealItems !== true) return base;
-  let out = swap(base, AI_FOOD_TAG_LINE, "");
-  out = swap(out, TAG_RULES_WITH_ATE, TAG_RULES_WITHOUT_ATE);
-  return swap(out, ONE_TAG_LINE, ONE_TAG_LINE + AI_FOOD_TOOL_RULE);
+  let out = icbfBlock(enabled);
+  if (opts.mealItems === true) {
+    out = swap(out, AI_FOOD_TAG_LINE, "");
+    out = swap(out, TAG_RULES_WITH_ATE, TAG_RULES_WITHOUT_ATE);
+    out = swap(out, ONE_TAG_LINE, ONE_TAG_LINE + AI_FOOD_TOOL_RULE);
+  }
+  return opts.workoutAsk === true ? swap(out, WORKOUT_ASK_OLD, WORKOUT_ASK_NEW) : out;
 }
 
 function icbfBlock(enabled: boolean): string {
@@ -136,16 +150,19 @@ Parse "5x8 at 80kg" as 5 sets of 8 reps at 80kg. logging_type: weight_reps (weig
  * line depends on [enabled]. With [opts.mealItems] (Landing 3b) the food
  * example carries items[] and the rules ask for one entry per food; the tag
  * stays the photo path's only meal door (this proxy offers no tools), so
- * "I ate" stays in the tag rule.
+ * "I ate" stays in the tag rule. With [opts.workoutAsk] (OI-538 Landing
+ * 3d-v) the workout ask is WORKOUT_ASK_NEW.
  */
 export function mediaIcbfLogInstructions(
   enabled: boolean,
-  opts: { mealItems?: boolean } = {},
+  opts: { mealItems?: boolean; workoutAsk?: boolean } = {},
 ): string {
-  const base = mediaIcbfBlock(enabled);
-  if (opts.mealItems !== true) return base;
-  const out = swap(base, MEDIA_FOOD_TAG_LINE, MEDIA_FOOD_ITEMS_TAG_LINE);
-  return swap(out, ONE_TAG_LINE, ONE_TAG_LINE + MEDIA_FOOD_ITEMS_RULES);
+  let out = mediaIcbfBlock(enabled);
+  if (opts.mealItems === true) {
+    out = swap(out, MEDIA_FOOD_TAG_LINE, MEDIA_FOOD_ITEMS_TAG_LINE);
+    out = swap(out, ONE_TAG_LINE, ONE_TAG_LINE + MEDIA_FOOD_ITEMS_RULES);
+  }
+  return opts.workoutAsk === true ? swap(out, WORKOUT_ASK_OLD, WORKOUT_ASK_NEW) : out;
 }
 
 function mediaIcbfBlock(enabled: boolean): string {
