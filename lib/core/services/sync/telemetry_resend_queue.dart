@@ -57,8 +57,8 @@ class TelemetryResendQueue {
   final int maxEntries;
   final String? Function() liveUserId;
 
-  /// Runs before each send (a token refresh). A failure here is not about the
-  /// entry: the pass stops and keeps it.
+  /// Runs before each send (a token refresh), bounded by [sendLimit]. A
+  /// failure here is not about the entry: the pass stops and keeps it.
   final Future<void> Function() prepare;
 
   /// Posts one report and returns the response data.
@@ -160,11 +160,17 @@ class TelemetryResendQueue {
   Future<void> enqueue(
       String opType, Object error, TelemetryFailureOrigin origin) async {
     try {
+      String text;
+      try {
+        text = error.toString();
+      } catch (_) {
+        text = error.runtimeType.toString();
+      }
       final entry = <String, dynamic>{
         'id': _uuid.v4(),
         'op_type': opType,
         // `error` is the key the pre-fix drain reads (kill switch).
-        'error': _cut(cleanText(error.toString()), _messageCap),
+        'error': _cut(cleanText(text), _messageCap),
         'queued_at': origin.queuedAt,
         'error_code': error.runtimeType.toString(),
         'uid': origin.uid,
@@ -214,7 +220,7 @@ class TelemetryResendQueue {
         }
 
         try {
-          await prepare();
+          await prepare().timeout(sendLimit);
         } catch (_) {
           return;
         }
@@ -280,9 +286,12 @@ class TelemetryResendQueue {
     return parsed.isUtc ? '${seconds}Z' : '$seconds device time';
   }
 
-  /// A growable copy of what is stored.
-  List<dynamic> _read() =>
-      List<dynamic>.from(box().get(storageKey) as List? ?? const []);
+  /// A growable copy of what is stored. Anything that is not a list reads as
+  /// empty, so the next write replaces it instead of every call failing on it.
+  List<dynamic> _read() {
+    final raw = box().get(storageKey);
+    return raw is List ? List<dynamic>.from(raw) : <dynamic>[];
+  }
 
   /// Removes what can never be sent, gives older entries an id, and returns the
   /// ids oldest first.

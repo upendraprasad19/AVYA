@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync/telemetry_resend_queue.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
@@ -29,6 +30,8 @@ class _Rig {
 
   final Box<dynamic> box;
   String? live = _a;
+  bool liveThrows = false;
+  bool breakBox = false;
   final List<Map<String, dynamic>> sent = [];
   int prepared = 0;
   Future<void> Function()? onPrepare;
@@ -37,10 +40,13 @@ class _Rig {
   DateTime Function() clock = () => DateTime.utc(2026, 12, 1, 8, 30, 15, 250);
 
   late final TelemetryResendQueue queue = TelemetryResendQueue(
-    box: () => box,
+    box: () => breakBox ? throw StateError('box closed') : box,
     storageKey: _key,
     maxEntries: 50,
-    liveUserId: () => live,
+    liveUserId: () {
+      if (liveThrows) throw StateError('no session');
+      return live;
+    },
     prepare: () async {
       prepared++;
       await onPrepare?.call();
@@ -80,14 +86,19 @@ Map<String, dynamic> _old(String op, {Object? error = 'old text', Object? at}) =
 void main() {
   late Directory dir;
   late _Rig rig;
+  late List<String> reasons;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('resend_queue_');
     Hive.init(dir.path);
     rig = _Rig(await Hive.openBox<dynamic>('queueBox'));
+    reasons = [];
+    ErrorTelemetry.debugOnRecordNonFatalForTests =
+        (error, stack, {required reason, extra}) => reasons.add(reason);
   });
 
   tearDown(() async {
+    ErrorTelemetry.debugOnRecordNonFatalForTests = null;
     try {
       await Hive.close();
     } catch (_) {}
@@ -253,6 +264,8 @@ void main() {
 
       expect(rig.sentOps, ['of_a']);
       expect(rig.storedOps, ['of_b']);
+      expect(rig.prepared, 1,
+          reason: 'no token refresh is spent on another account\'s report');
 
       rig.live = _b;
       await rig.queue.drain();
@@ -452,6 +465,7 @@ void main() {
 
       expect(rig.sentOps, ['good']);
       expect(rig.storedOps, ['no_stored_version']);
+      expect(reasons, ['telemetry_resend_entry']);
     });
 
     test('three reports that cannot be prepared end the pass', () async {
@@ -520,6 +534,84 @@ void main() {
     });
   });
 
+  group('a queue that cannot be read or written', () {
+    test('enqueue and drain complete, and the pass reports', () async {
+      await rig.add('before');
+      rig.breakBox = true;
+
+      await rig.add('after');
+      await rig.queue.drain();
+
+      expect(reasons, ['telemetry_resend_pass']);
+      rig.breakBox = false;
+      expect(rig.storedOps, ['before']);
+    });
+
+    test('a stored value that is not a list is replaced, not fatal', () async {
+      await rig.box.put(_key, 'garbage');
+
+      await rig.queue.drain();
+      expect(rig.sent, isEmpty);
+      expect(reasons, isEmpty);
+
+      await rig.add('first');
+      expect(rig.storedOps, ['first']);
+      await rig.queue.drain();
+      expect(rig.sentOps, ['first']);
+    });
+
+    test('an error whose text cannot be built is still queued', () async {
+      await rig.queue.enqueue('op', _BadToString(), rig.queue.captureOrigin(retryCount: 0));
+
+      final entry = rig.stored.single as Map;
+      expect(entry['error'], '_BadToString');
+      expect(entry['error_code'], '_BadToString');
+    });
+
+    test('a token refresh that never answers ends at the time limit',
+        () async {
+      await rig.add('waiting');
+      rig.onPrepare = () => Completer<void>().future;
+
+      await rig.queue.drain().timeout(const Duration(seconds: 5));
+
+      expect(rig.sent, isEmpty);
+      expect(rig.storedOps, ['waiting']);
+
+      rig.onPrepare = null;
+      await rig.queue.drain();
+
+      expect(rig.sentOps, ['waiting']);
+    });
+  });
+
+  group('field bounds', () {
+    test('the retry count: 0 and 1000 are kept, 1001 and below 0 are not',
+        () async {
+      await rig.box.put(_key, [
+        {..._old('r_neg'), 'retry_count': -1},
+        {..._old('r_1001'), 'retry_count': 1001},
+        {..._old('r_1000'), 'retry_count': 1000},
+        {..._old('r_0'), 'retry_count': 0},
+      ]);
+
+      await rig.queue.drain();
+
+      final byOp = {for (final b in rig.sent) b['op_type']: b['retry_count']};
+      expect(byOp, {'r_0': 0, 'r_1000': 1000, 'r_1001': 0, 'r_neg': 0});
+    });
+
+    test('an empty owner is the same as no owner', () async {
+      await rig.box.put(_key, [
+        {..._old('empty_owner'), 'uid': ''},
+      ]);
+
+      await rig.queue.drain();
+
+      expect(rig.sentOps, ['empty_owner']);
+    });
+  });
+
   group('origin', () {
     test('takes the live user, then remembers the last one', () {
       final owner = ValueNotifier<String?>(_a);
@@ -554,10 +646,24 @@ void main() {
       expect([origin.queuedAt, origin.clientVersion], [null, null]);
     });
 
+    test('an unreadable session is not "signed out"', () {
+      rig.queue.attach(ValueNotifier<String?>(_b));
+      rig.liveThrows = true;
+
+      final origin = rig.queue.captureOrigin(retryCount: 0);
+
+      expect([origin.uid, origin.signedOut], [_b, false]);
+    });
+
     test('a local clock is stored as UTC', () {
       rig.clock = () => DateTime(2026, 12, 1, 14, 0);
 
       expect(rig.queue.captureOrigin(retryCount: 0).queuedAt, endsWith('Z'));
     });
   });
+}
+
+class _BadToString {
+  @override
+  String toString() => throw StateError('no text');
 }

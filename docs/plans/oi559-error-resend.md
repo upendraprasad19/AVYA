@@ -139,6 +139,11 @@ while another is signed in. Recorded on the OI entry as a decision.
 - A permanently refused entry stays until the cap or a wipe; each pass spends at most 3 requests on
   refusals. Moved to index 0, it counts as the newest, so the cap trims really newer entries first;
   during a server database outage (it answers 500) each pass moves up to 3 old entries that way.
+- With 4 or more refused reports older than good ones, the good ones go out after about one
+  launch per 3 refused (each refused one moves to the front; progress is certain).
+- A failure report arriving while sign-out clears `syncBox` can come back after a restart (Hive's
+  clear and a put racing; the old code had the same race). A pass that joins another account's
+  still-running pass can leave the new account's reports to the next launch.
 - An answer outside 400/413/500 that always hit one particular entry (none observed) would hold the
   front until the cap or a wipe.
 - Low-priority `rate_limited` posts, live ones here and `recordNonFatal` / `logEvent` ones, are dropped

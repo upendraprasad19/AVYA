@@ -44,8 +44,9 @@ cloud_columns: [error_code, error_message, op_type, retry_count, client_version,
 contract_test_path: test/sync/telemetry_resend_queue_behavioral_test.dart
 related_bugs: [9d12af, f7b2c9, e8c3a1, b6e4f2]
 recurrence: >
-  Same class as 9d12af (telemetry reports silently lost; its fix was this very
-  queue, which itself lost reports). f7b2c9 is the sibling rule (one writer of
+  Same class as 9d12af (telemetry reports silently lost, there through the
+  server's rate limit and the client cooldown). The queue itself came with the
+  closeout maintenance batch (32b1201d) and had this fault from the start. f7b2c9 is the sibling rule (one writer of
   client_errors per failure): the second subscription post here was the kind of
   second sink it forbids, and was dead on top. e8c3a1 (every sink redacts) is
   kept: stored text is redacted at enqueue AND again at send, because entries
@@ -95,16 +96,22 @@ proposed_fix: >
   .telemetryResendFixEnabled, unreadable = ON) runs the old enqueue and drain
   bodies; a field rollback is a revert (OI-95). Removal filed on the board.
 regression_test_planned: >
-  test/sync/telemetry_resend_queue_behavioral_test.dart (45 tests, real Hive
+  test/sync/telemetry_resend_queue_behavioral_test.dart (52 tests, real Hive
   box, fake token refresh and post) and
   test/sync/telemetry_resend_sync_service_behavioral_test.dart (11 tests, the
   real SyncService against a stub log-client-error; test/helpers/
   sync_stub_server.dart gained functionResponders). The first test of the
   second file was written and run on the UNCHANGED code before any fix and
   failed as predicted: after one drain whose re-send failed the queue was empty
-  (Actual: []). MUTATIONS: 47, each one edit to one source file (the match
+  (Actual: []). After the B-pass (two seats, no P0/P1, one P2) tests were
+  added for a box that throws (enqueue and drain complete, the pass reports
+  telemetry_resend_pass, an entry that cannot be prepared reports
+  telemetry_resend_entry), a stored value that is not a list, an error whose
+  toString throws, a token refresh that never answers, the retry-count bounds,
+  an empty owner, a liveUserId that throws and the extra token refresh a skipped
+  entry must not cause. MUTATIONS: 47 before the B-pass and 12 after it (59), each one edit to one source file (the match
   count was checked to be exactly 1), the two files run, the original bytes
-  restored. All 47 reddened at least one test; for the 31 that reddened exactly
+  restored. All 59 reddened at least one test; for the 43 that reddened exactly
   one, the failing test's name was read to rule out a compile error. Examples:
   time not sent 4, a failed post removing the entry 3, every reply counted as
   inserted 4, no cap 1, the owner rule off 2, owner not re-checked after the
@@ -133,7 +140,13 @@ impact_analysis: >
   towards the migration 147 alert (the suffix tells them apart); web tabs hold
   separate copies of syncBox; an operation of account A that fails after B
   signed in is stamped B; a server rate limit ends the pass until the next
-  launch; a report the server always refuses stays until the cap or a wipe.
+  launch; a report the server always refuses is moved to the front on every
+  pass, so in practice it stays until a wipe (only 50 newer entries between two
+  passes would trim it) and costs up to 3 requests per launch; with 4 or more
+  such reports ahead of good ones, the good ones wait about one launch per 3;
+  a failure report arriving while sign-out clears syncBox can come back after a
+  restart (the old code had the same race); a pass that joins another account's
+  still-running pass can leave the new account's reports to the next launch.
 ---
 
 # Re-sent error reports lost their time and type, and a failed re-send was lost
