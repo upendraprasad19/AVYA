@@ -6,9 +6,9 @@ staged_against: f9583a87
 blast_radius: platform
 reviewer: claude-sonnet-via-agent (three fresh context-blind seats on main...f9583a87, the CI-green head of PR #378; one delta seat on the fold commit)
 lens_set: [test_passes_for_wrong_reason, guard_without_its_mirror, writer_reader_drift, prompt_contract, record]
-findings_count: 9
-verdict: pending
-verdict_note: no P0/P1; 9 findings (one real defect: a week start not checked to be a Monday) folded or verified clean; the delta seat runs on the fold commit before the verdict
+findings_count: 11
+verdict: accepted
+verdict_note: no P0/P1; 9 findings from three seats (one real defect: a week start not checked to be a Monday) and 2 from the delta seat on 48231be7, each closed or verified clean; the delta seat's one surviving non-equivalent mutant is red after a test-only fold
 ---
 
 # B-pass review - coach/app one rule, Landing 3d-i (every coach tool date is a real day)
@@ -47,7 +47,16 @@ N1-N6 red; N7, N8 equivalent (see the diagnose). The original six author mutants
 
 ## Delta seat
 
-Pending (runs on the fold commit).
+One fresh context-blind seat on the fold commit `48231be7` (worktree `bpass-l3di-d`): no P0/P1/P2.
+
+| # | Sev | Finding | Outcome |
+|---|---|---|---|
+| D1 | P3 | `MONDAY_MESSAGE` text unpinned (`MONDAY_MESSAGE = REAL_DATE_MESSAGE` survived: the model would be told the wrong reason) | FIXED (test only): the literal text asserted; the same mutant re-run is red (1) |
+| D2 | P3 | `getUTCDay` vs `getDay` survives | VERIFIED: equivalent on a UTC host (the Edge runtime and this VPS); the weekday of a written date is the same in Dart and `Date.UTC` |
+
+Also equivalent, recorded: the two refines' order swapped (they never both fire: decision D1). Checked clean by the seat:
+no other tool, prompt or snapshot key gives the model a non-Monday week start (`week_start` in the snapshot is
+`DaySwapRules.mondayOf`).
 
 ## Tuning entry
 - **2026-12-01** - blast-radius platform - 9 findings; 0 false_alarm; tuning: two seats independently reported a

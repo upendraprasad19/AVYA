@@ -115,6 +115,8 @@ Deno.test("rescheduleWeek.weekStart: a real day that is not a Monday is refused"
     ], notMonday);
   }
   assertEquals(details(rescheduleWeekTool, { daysAvailable: [1], weekStart: "2026-04-20" }), null);
+  // Delta seat: the words the model reads, not only the constant's identity.
+  assertEquals(MONDAY_MESSAGE, "must be a Monday (the app's weeks start on Monday)");
 });
 
 Deno.test("isRealCalendarDate refuses trailing text and a non-leap Feb 29", () => {

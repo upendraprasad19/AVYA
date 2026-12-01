@@ -166,6 +166,7 @@ No P0/P1. Found and fixed here:
 | N6 the Monday check without the real-date skip (an impossible day gets two issues) | 2 |
 | N7 the month clause of `isRealCalendarDate` dropped | 0: EQUIVALENT (with a two-digit month and day, an overflow always changes the year or the day too) |
 | N8 the day clause dropped | 0: EQUIVALENT (an overflow always changes the month or the year); both clauses dropped is red (seat A's M12) |
+| D-M `MONDAY_MESSAGE = REAL_DATE_MESSAGE` (delta seat) | 1, after the test-only fold pinning the literal text |
 
 ## Mutations (rule 21)
 

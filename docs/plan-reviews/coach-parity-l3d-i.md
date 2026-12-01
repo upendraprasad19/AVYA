@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 4
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/coach-parity-l3d-i-bpass.md
 ---
 
@@ -50,5 +50,5 @@ bpass_review: docs/reviews/coach-parity-l3d-i-bpass.md
   of this VPS (`future-prediction`, `re-engagement`: module-scope `serve()`, not in this diff); six mutants, all
   red (diagnose `b4d2e6`).
 - **B-pass:** three seats on `f9583a87` (CI green): no P0/P1; P2s and P3s folded, including one real defect
-  (`rescheduleWeek.weekStart` not checked to be a Monday). Review `docs/reviews/coach-parity-l3d-i-bpass.md`. A delta
-  seat runs on the fold commit (it changes product code) before the verdict.
+  (`rescheduleWeek.weekStart` not checked to be a Monday). Delta seat on the fold commit `48231be7`: two P3s, one
+  test-only fold. Verdict ACCEPTED. Review `docs/reviews/coach-parity-l3d-i-bpass.md`.
