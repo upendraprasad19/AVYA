@@ -129,7 +129,7 @@ class ToolDispatcher {
     // The Hive marker is written AFTER successful execution below; if it's
     // already there, this intent has been applied. Returning success keeps
     // the UI calm — no error toast, no second handler run.
-    final markerKey = 'intent_${intent.id}_dispatched_at';
+    final markerKey = dispatchedMarkerKey(intent.id);
     try {
       final existing = HiveService.instance.coachBox.get(markerKey);
       if (existing != null) {
@@ -577,7 +577,7 @@ class ToolDispatcher {
   Future<void> _stampDispatched(ToolIntent intent) async {
     try {
       await HiveService.instance.coachBox.put(
-        'intent_${intent.id}_dispatched_at',
+        dispatchedMarkerKey(intent.id),
         DateTime.now().toIso8601String(),
       );
     } catch (_) {/* never block on telemetry */}
@@ -864,6 +864,9 @@ class ToolDispatcher {
       notApplied: notApplied,
       failedEvent: 'tool_dispatch_modify_workout_for_injury_failed',
       extra: {'profile_injury_added': ?added},
+      // OI-538 Landing 3c: a saved injury is a change even when no workout
+      // was swapped (the all-failed case with a token returns above).
+      changedOtherState: added != null,
     );
   }
 
@@ -2120,7 +2123,16 @@ class ToolDispatcher {
   }) {
     final doneKey = kToolDoneListKey[type]!;
     if (notApplied.isEmpty) {
-      return ToolExecutionResult.success(data: {doneKey: done, ...extra});
+      // OI-538 Landing 3c: an empty, gap-free success changed nothing at all
+      // (an empty or all-`keep` reshuffle, an empty hotel plan). The flag is
+      // the ONE rule the card's executed line and the coach's record read
+      // (`executedMessageFor`, `CoachActionLog`); every other result keeps
+      // today's exact data.
+      return ToolExecutionResult.success(data: {
+        doneKey: done,
+        ...extra,
+        if (done.isEmpty && !changedOtherState) kNothingChangedKey: true,
+      });
     }
     final aggregated = errors.join('; ');
     final clipped =

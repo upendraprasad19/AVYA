@@ -197,6 +197,76 @@ export function writeClaimSuffix(
   return "\n\n" + (opts.mealItems === true ? mealItemsSuffix(rule) : rule);
 }
 
+/**
+ * True only when DISABLE_COACH_RECENT_ACTIONS_RULE is exactly "true". Read once
+ * per request (OI-538 Landing 3c). It silences the guidance below; the
+ * snapshot key itself is still sent by the app.
+ */
+export function isCoachRecentActionsRuleDisabled(
+  get: (name: string) => string | undefined = (n) => Deno.env.get(n),
+): boolean {
+  return get("DISABLE_COACH_RECENT_ACTIONS_RULE") === "true";
+}
+
+/**
+ * True only for an object snapshot whose `recent_actions` is an array holding
+ * at least one entry that is an object with a string `result` (what the app's
+ * CoachActionLog writes). Any other shape (a string, an array, null, a
+ * non-array value, an empty list, a list of junk) is false (an array has no
+ * `recent_actions`). Never throws.
+ */
+export function hasRecentActions(snapshot: unknown): boolean {
+  if (snapshot === null || typeof snapshot !== "object") return false;
+  const list = (snapshot as Record<string, unknown>).recent_actions;
+  return Array.isArray(list) &&
+    list.some((e) =>
+      e !== null && typeof e === "object" && !Array.isArray(e) &&
+      typeof (e as Record<string, unknown>).result === "string"
+    );
+}
+
+/**
+ * What the app records about the user's last plan changes (OI-538 Landing 3c,
+ * app `CoachActionLog`). No word "tool": the media proxy offers none.
+ */
+export const RECENT_ACTIONS_ADDENDUM = `RECENT ACTIONS — WHAT THE USER'S LAST PLAN CHANGES DID:
+- snapshot.recent_actions lists the plan changes the user applied or dismissed in the last 24 hours, newest first. Each entry's result is one of: applied (done; shown is the line the app showed), applied_in_part (some changes were made; not_applied names the days left out and why), changed_not_finished (something changed but none of the offered days were made; not_applied says why), nothing_changed (the user applied it and nothing changed), failed (nothing changed; error says why), declined (the user dismissed it; nothing changed).
+- When the user asks about a change an entry lists, say what its result says, in plain words. For applied_in_part and changed_not_finished, name the days left out and the reason from not_applied. For failed, give the error. Never claim more than the entry says. An entry is in the snapshot, so for the change it lists it is the data the write-claims rule above asks for: say what it says instead of "Not in my data yet", and it replaces any earlier "Queued. Tap APPLY" line about that change in this conversation.
+- recent_actions lists only plan changes (reschedules, hotel plans, plan rebuilds, goal switches, scheduled templates, injury changes) from the last 24 hours. A change it does not list may still have been applied: for an unlisted change the write-claims rule above applies.`;
+
+/**
+ * Appended unconditionally by each proxy after the write-claim suffix: "" unless
+ * the write-claim rule is on, this rule's switch is off and the snapshot
+ * carries a non-empty `recent_actions`, so every other prompt is byte-identical.
+ */
+export function recentActionsAddendum(
+  writeClaimRuleOn: boolean,
+  recentActionsRuleDisabled: boolean,
+  present: boolean,
+): string {
+  if (!writeClaimRuleOn || recentActionsRuleDisabled || !present) return "";
+  return "\n\n" + RECENT_ACTIONS_ADDENDUM;
+}
+
+/**
+ * The ONE call each proxy makes per request (B-pass seat C): reads the switch
+ * once, checks the snapshot, and returns the text plus both flags for the
+ * size log. Behaviourally tested; each proxy's call text is pinned.
+ */
+export function recentActionsAddendumFor(
+  writeClaimRuleOn: boolean,
+  snapshot: unknown,
+  get: (name: string) => string | undefined = (n) => Deno.env.get(n),
+): { text: string; ruleDisabled: boolean; present: boolean } {
+  const ruleDisabled = isCoachRecentActionsRuleDisabled(get);
+  const present = hasRecentActions(snapshot);
+  return {
+    text: recentActionsAddendum(writeClaimRuleOn, ruleDisabled, present),
+    ruleDisabled,
+    present,
+  };
+}
+
 /** The note on a queued tool's functionResponse (L1, plan §2.1). */
 export const QUEUED_NOTE =
   "NOT saved yet. The user must tap APPLY on the card. Do not say it is logged, saved or done; say it is queued.";
