@@ -1883,7 +1883,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 472-552
+        line_range: 504-608
         method: captainManual (the prompt rule naming the five food types; DISABLE_FOOD_TYPE_MANUAL_RULES serves CAPTAIN_MANUAL_LEGACY_FOOD; the "Older values" line says keto / low_carb are old food-type spellings, the strategy is its own field)
         semantic: pass-through
         fields_read: [snapshot.profile.diet_preference]
@@ -1997,7 +1997,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 498-552
+        line_range: 527-608
         method: "DIET_STRATEGY_MANUAL_PASSAGE + captainManual (Unit 3b-2: SECTION 7 tells the model to plan to snapshot.daily_targets carbs/fat for low_carb / keto, never to change the strategy in chat, and the Keto medical note; inert without snapshot.profile.diet_strategy, which the app's buildAiContext adds with its flag on; the chat snapshot and the daily snapshot push carry it, but no prompt builder reads a stored snapshot (ai-proxy gets the live chat snapshot, weekly-report none); DISABLE_DIET_STRATEGY_MANUAL_RULES removes the passage, composed after the food-type switch)"
         semantic: pass-through
         fields_read: [snapshot.profile.diet_strategy, snapshot.daily_targets.carbs, snapshot.daily_targets.fat]
@@ -21827,6 +21827,50 @@ concepts:
       columns: []
     sync_methods: []
     regression_test: test/widgets/cart_auditor_reply_shape_test.dart
+  - concept: coach_chat_reply_rules
+    domain: cross_domain
+    behavioral_test_path: supabase/functions/_shared/chat_suffix_test.ts
+    description: |
+      OI-538 Landing 3d-v (diagnose c5e3a9). The reply rules of founder
+      observation 1 (2026-09-18) reach the model: ai-proxy's first two prompt
+      parts come from chatLeadParts (_shared/ai_proxy_prompt_parts.ts): the
+      head chatPromptHead(chatSuffixOff || !isChatChannel), the manual plus
+      captainPrompt("chat")'s suffix (built from CHAT_SUFFIX_LINES_NEW; the
+      text switch DISABLE_COACH_PARITY_TEXT_RULES serves CHAT_SUFFIX_LINES_OLD).
+      Both ICBF blocks ask once or point to /LOG (workoutAsk); ai-media-proxy's
+      first text is mediaReplyLead (60 words, one question); createCustomTemplate
+      asks one confirming question (tool-text pair createCustomTemplate.askOnce,
+      text switch). Switch DISABLE_COACH_CHAT_SUFFIX (exactly "true", read once
+      per request in each proxy, logged chat_suffix=): OFF = no suffix, the old
+      ICBF ask and the old persona lead (golden
+      _shared/testdata/captain_prompt_chat_pre_3d_v.json). Removal: OI-556.
+    writers:
+      - file: supabase/functions/_shared/captain_manual.ts
+        line_range: 1-9999
+        method: "CHAT_SUFFIX_LINES_NEW / chatSuffixLines(parityTextOn) / captainPrompt('chat')"
+        semantic: pass-through
+      - file: supabase/functions/_shared/media_reply_lead.ts
+        line_range: 1-9999
+        method: "MEDIA_REPLY_LEAD_NEW / mediaReplyLead(on)"
+        semantic: pass-through
+      - file: supabase/functions/_shared/write_claim_prompt.ts
+        line_range: 1-9999
+        method: "WORKOUT_ASK_NEW via the workoutAsk option of icbfLogInstructions / mediaIcbfLogInstructions"
+        semantic: pass-through
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/ai_proxy_prompt_parts.ts
+        line_range: 1-9999
+        method: "chatPromptHead(off)"
+        semantic: pass-through
+      - file: supabase/functions/ai-proxy/index.ts
+        line_range: 1-9999
+        method: "promptParts = chatLeadParts({chatSuffixOff, isChatChannel, writeClaimRule, mealItems}) (head chatPromptHead(chatSuffixOff || !isChatChannel), ICBF workoutAsk: !chatSuffixOff); size log chat_suffix="
+        semantic: pass-through
+      - file: supabase/functions/ai-media-proxy/index.ts
+        line_range: 1-9999
+        method: "mediaReplyLead(!mediaSuffixOff) as the authored prompt's first text; mediaIcbfLogInstructions(..., workoutAsk: !mediaSuffixOff)"
+        semantic: pass-through
   - concept: coach_schedule_template_pairs
     domain: cross_domain
     behavioral_test_path: test/contracts/coach_template_one_rule_behavioral_test.dart

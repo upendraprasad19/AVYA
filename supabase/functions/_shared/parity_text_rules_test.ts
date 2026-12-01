@@ -220,7 +220,8 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 }
 
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
-  assertEquals(PARITY_TOOL_TEXTS.length, 13);
+  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce.
+  assertEquals(PARITY_TOOL_TEXTS.length, 14);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);
@@ -342,7 +343,9 @@ Deno.test("parity_text_legacy.ts (the OFF strings) is imported only by the modul
   assertEquals(importers.sort(), [
     "_shared/ai_proxy_prompt_parts.ts",
     "_shared/captain_manual.ts",
+    "_shared/media_reply_lead.ts",
     "_shared/parity_declarations.ts",
+    "ai-media-proxy/index.ts",
     "ai-proxy/index.ts",
   ]);
 });

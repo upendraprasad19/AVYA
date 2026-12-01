@@ -10,7 +10,7 @@ import {
   PRO_CHAT_DAILY_CAP,
   PRO_VISION_DAILY_CAP,
 } from "./ai_limits.ts";
-import { isParityTextRulesDisabled, PARITY_MANUAL_OLD } from "./parity_text_legacy.ts";
+import { CHAT_SUFFIX_LINES_OLD, isParityTextRulesDisabled, PARITY_MANUAL_OLD } from "./parity_text_legacy.ts";
 
 // OI-538 Landing 3d-iii: the manual's sentences that name what the app sends.
 // Each is written once here and interpolated into CAPTAIN_MANUAL below;
@@ -610,33 +610,55 @@ export function captainManual(): string {
 export type CoachChannel = "chat" | "morning" | "weekly" | "proactive";
 
 /**
+ * OI-538 Landing 3d-v: captainPrompt("chat")'s suffix, line by line, with the
+ * parity text rules ON (A-batch, spec 2026-09-18, founder observation 1:
+ * short replies, no checklists, no tool names). Edited from the A-batch text
+ * where it fought another block: no photo line (photo turns go through
+ * ai-media-proxy, which never reads the manual; its own lead carries the
+ * 60-word rule), "in one line unless a block below asks for more" (the
+ * write-claim result report), one short opener allowed (the manual's "Name
+ * the move you are making"), every exact reply line or order of a block below
+ * winning (the write-claim block's queued lines FIRST, the day-swap and tile
+ * lines), no banned checklist example (the ICBF workout ask says the same
+ * now), and the /LOG and /SWAP line narrowed to a whole workout without its
+ * sets or ONE exercise swap without its exercise (a substitute request gets a
+ * proposal; without the tool, the pointer). OFF (the text switch):
+ * CHAT_SUFFIX_LINES_OLD in parity_text_legacy.ts.
+ */
+export const CHAT_SUFFIX_LINES_NEW: ReadonlyArray<string> = [
+  "\n\nREPLY LENGTH (chat) — HARD RULES:\n",
+  "- Default reply: 100 words or fewer. Bullets over paragraphs. Numbers first, prose second.\n",
+  "- Never narrate the steps you are about to take (one short opener naming the move is fine, after anything a block below puts first). Do it, then report the result in one line unless a block below asks for more.\n",
+  "- A block below that gives an exact reply line or an order (what goes first, what to say) wins over these rules: use it as written.\n",
+  "ASKING FOR DATA — HARD RULES:\n",
+  "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Use exercise names exactly as the snapshot shows them (current_plan_summary.weekly_sessions[].exercises[].name, custom_exercises[].name); the app matches a name to its library.\n",
+  "- Ambiguous exercise name: offer 2-3 NAMED options in one short line.\n",
+  "- Required input genuinely missing: ask ONE short question, never a checklist of demands.\n",
+  "- When the user wants to log a whole workout but has not given the sets, or swap ONE exercise but has not named which one, ask for it in one line or point them to /LOG or /SWAP. When they ask for a substitute for a named exercise, propose one. When the details are given, use the tool if you have it; if you do not, point them to /LOG or /SWAP.\n",
+  "PLAIN WORDS — HARD RULES:\n",
+  "- NEVER name an internal tool, function or data field to the user (no getExerciseHistory, getPRTimeline, snapshot.*, logSet and the like). Say what you did or looked at in plain words (\"I checked your last six weeks\").\n",
+  "- NEVER say the user's plan is \"already built into the system\" or that something is \"in the system\". If today's session or plan is not in your snapshot, say you can't see one yet and point them to the Train tab.",
+];
+
+/** The chat suffix lines to serve: ON = the 3d-v lines, OFF = the lines before 3d-v. */
+export function chatSuffixLines(parityTextOn: boolean): ReadonlyArray<string> {
+  return parityTextOn ? CHAT_SUFFIX_LINES_NEW : CHAT_SUFFIX_LINES_OLD;
+}
+
+/**
  * Returns the Captain's Manual (captainManual()) with a channel-specific suffix.
  *
- * - chat: no suffix (full persona, conversational)
+ * - chat: the reply-length, asking and plain-words rules
+ *   (chatSuffixLines; ai-proxy appends them to every chat turn through
+ *   chatPromptHead in ai_proxy_prompt_parts.ts unless
+ *   DISABLE_COACH_CHAT_SUFFIX is exactly "true")
  * - morning: 80-word morning briefing with one concrete data point
  * - weekly: Sunday debrief structure (3 wins / 1 friction / 1 next-step)
  * - proactive: single push notification, ≤60 words, no greetings/signoffs/emoji
  */
 export function captainPrompt(channel: CoachChannel): string {
   const suffix: Record<CoachChannel, string> = {
-    chat:
-      // A-batch (spec 2026-09-18, founder obs 1): the chat channel had NO
-      // length constraint while morning/weekly/proactive all carry caps —
-      // replies ran long, especially after a photo upload. Also fixes the
-      // "I need the specific exercise IDs" interrogation failure: the model
-      // must resolve names to IDs from its own snapshot, never demand them.
-      "\n\nREPLY LENGTH (chat) — HARD RULES:\n" +
-      "- Default reply: 100 words or fewer. Bullets over paragraphs. Numbers first, prose second.\n" +
-      "- If the user's turn included a photo: 60 words or fewer, then at most ONE question.\n" +
-      "- Never narrate what you are about to do. Do it, then report the result in one line.\n" +
-      "ASKING FOR DATA — HARD RULES:\n" +
-      "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Use exercise names exactly as the snapshot shows them (current_plan_summary.weekly_sessions[].exercises[].name, custom_exercises[].name); the app matches a name to its library.\n" +
-      "- Ambiguous exercise name: offer 2-3 NAMED options in one short line.\n" +
-      "- Required input genuinely missing: ask ONE short question. Never a checklist of demands (\"specify exercises, sets, reps and weights\" is banned).\n" +
-      "- If the ask needs structured input (a full workout, a swap), say what you need in one line and point them to the Compass tools (/LOG, /SWAP) for three-tap capture.\n" +
-      "PLAIN WORDS — HARD RULES:\n" +
-      "- NEVER name an internal tool, function or data field to the user (no getExerciseHistory, getPRTimeline, snapshot.*, logSet and the like). Say what you did or looked at in plain words (\"I checked your last six weeks\").\n" +
-      "- NEVER say the user's plan is \"already built into the system\" or that something is \"in the system\". If today's session or plan is not in your snapshot, say you can't see one yet and point them to the Train tab.",
+    chat: chatSuffixLines(!isParityTextRulesDisabled()).join(""),
     morning:
       "\n\nThis is a morning briefing. Keep it under 80 words. Reference at least one " +
       "concrete data point from the user state. Lead with their name + the data.",

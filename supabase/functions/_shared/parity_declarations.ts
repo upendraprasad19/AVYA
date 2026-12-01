@@ -37,6 +37,10 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
     "The exercise: its exact name as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name`) or a library exercise the user named, or a custom exercise's id. Never invent one." },
   { id: "createCustomTemplate.exerciseName", tool: "createCustomTemplate", path: "days.exercises.exerciseName", new:
     "Display name: the exercise's exact name." },
+  // OI-538 Landing 3d-v: one confirming question, never the (a)..(d) checklist
+  // (the chat suffix bans a checklist; the manual bans asking what the app knows).
+  { id: "createCustomTemplate.askOnce", tool: "createCustomTemplate", path: "description", new:
+    "Before calling, confirm in ONE short question what you will build: the equipment and days per week the snapshot shows, plus the session length and focus if the user has not said them (for example 'Gym, 4 days a week; how long per session?'). If the user has said, or the snapshot shows, all four, call it without asking. Never a list of separate questions." },
   { id: "createCustomTemplate.description", tool: "createCustomTemplate", path: "description", new:
     "Name each exercise exactly as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name` or its id) or as the user named a library exercise — never invent one." },
   { id: "createCustomExercise.description", tool: "createCustomExercise", path: "description", new:

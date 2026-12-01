@@ -7190,7 +7190,7 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 - **Verified**: never
 - **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3d-iii`
 
-CLAUDE.md 4.6 step 4: OI-538 Landing 3d-iii (diagnose e2b7d4) shipped the server texts that name what the app sends ON, with a server kill switch that maps every edited text back to its pre-3d-iii bytes. Remove, in one batch: `_shared/parity_text_legacy.ts` (the OFF strings and `isParityTextRulesDisabled`), `PARITY_MANUAL_OLD` / `withParityManualOff` and the switch read in `captainManual()`, `_shared/parity_declarations.ts` and the `parityTextRules` option of `runToolLoop`, the `antiFabricationRule(parityTextRules)` parameter, the `parityTextOn` read and the `parity_text_rules=` log field in `ai-proxy/index.ts`, the OFF goldens' use in `parity_text_rules_test.ts` and `date_fields_real_day_test.ts` (3d-v reads `isParityTextRulesDisabled()` too: remove its use in the same batch), and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`.
+CLAUDE.md 4.6 step 4: OI-538 Landing 3d-iii (diagnose e2b7d4) shipped the server texts that name what the app sends ON, with a server kill switch that maps every edited text back to its pre-3d-iii bytes. Remove, in one batch: `_shared/parity_text_legacy.ts` (the OFF strings and `isParityTextRulesDisabled`), `PARITY_MANUAL_OLD` / `withParityManualOff` and the switch read in `captainManual()`, `_shared/parity_declarations.ts` and the `parityTextRules` option of `runToolLoop`, the `antiFabricationRule(parityTextRules)` parameter, the `parityTextOn` read and the `parity_text_rules=` log field in `ai-proxy/index.ts`, the OFF goldens' use in `parity_text_rules_test.ts` and `date_fields_real_day_test.ts` (3d-v reads `isParityTextRulesDisabled()` too, in `captainPrompt("chat")` through `chatSuffixLines`, and added `CHAT_SUFFIX_LINES_OLD` and the `createCustomTemplate.askOnce` pair: remove them in the same batch), and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`.
 
 ## OI-554 — Move the remaining WorkoutScheduleService shim callers to the split services and delete the shim
 
@@ -7212,3 +7212,12 @@ CLAUDE.md 4.6 step 4: OI-538 Landing 3d-iii (diagnose e2b7d4) shipped the server
 and its golden `_shared/testdata/cart_prompt_pre_oi553.json`, the OFF tests in `_shared/cart_reply_test.ts`, the
 naming row and the `supabase/functions/CLAUDE.md` / SoT mentions. Keep `normalizeCartReply` (it guards every model
 reply, not only the old shape).
+
+## OI-556 — Remove the DISABLE_COACH_CHAT_SUFFIX switch once the Landing 3d-v device checks pass (OI-538)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's device checks 6, 8, 9 and 10 of Landing 3d (plan `docs/plans/2026-12-01-coach-parity-l3d.md`) on the next APK, after the ai-proxy / ai-media-proxy deploys (upstream_blocked; reopen_when: those checks pass). Pre-launch, testers only.
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3d-v`
+
+CLAUDE.md 4.6 step 4: OI-538 Landing 3d-v (diagnose c5e3a9) wired `captainPrompt("chat")`'s reply rules into every ai-proxy chat turn, made both ICBF workout asks one short question, and gave ai-media-proxy a 60-word lead, ON, with a server kill switch `DISABLE_COACH_CHAT_SUFFIX` (exactly `"true"`) that restores the bytes before 3d-v. Remove, in one batch: `isChatSuffixDisabled` and `MEDIA_REPLY_LEAD_OLD` in `_shared/parity_text_legacy.ts`, the `off` argument of `chatPromptHead` (`_shared/ai_proxy_prompt_parts.ts`; ai-proxy then calls `captainPrompt("chat")` for a chat turn), the `workoutAsk` option of `icbfLogInstructions` / `mediaIcbfLogInstructions` and `WORKOUT_ASK_OLD` (`_shared/write_claim_prompt.ts`; the new sentence becomes the block's own text, and the two `icbf_blocks_pre_*.json` goldens are re-captured or retired with OI-529 / the write-claim switch), `mediaReplyLead`'s `on` argument (`_shared/media_reply_lead.ts`), the `chatSuffixOff` / `mediaSuffixOff` reads and both `chat_suffix=` log fields, the OFF cells of `_shared/chat_suffix_test.ts`, and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`. The suffix LINES' own OFF copy (`CHAT_SUFFIX_LINES_OLD`) and the `createCustomTemplate.askOnce` pair follow the text switch and go with OI-552.

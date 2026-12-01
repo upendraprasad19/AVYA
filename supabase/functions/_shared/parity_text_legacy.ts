@@ -61,6 +61,9 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "Exercise ID. Use the exact `exercise_id` from `snapshot.today_workout.exercises[]` OR `snapshot.custom_exercises[]` for user-created customs. Never invent IDs.",
   "createCustomTemplate.exerciseName":
     "Display name (must match the exerciseId's actual name in the user's library).",
+  // OI-538 Landing 3d-v: the "ask (a)..(d)" sentence pair, before 3d-v.
+  "createCustomTemplate.askOnce":
+    "Use AFTER gathering requirements through multi-turn dialog — ALWAYS ask the user about (a) equipment available, (b) preferred session length, (c) target muscles or focus, and (d) how many days per week BEFORE calling this tool.",
   "createCustomTemplate.description":
     "Reference existing exercise IDs from `snapshot.today_workout.exercises[].exercise_id` or `snapshot.custom_exercises[].id` — never invent IDs.",
   "createCustomExercise.description":
@@ -76,3 +79,42 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
   "getNutritionHistory.selectionHints":
     "For today, read meals_today / calories_consumed_today / protein_today directly from snapshot.",
 };
+
+// ── OI-538 Landing 3d-v: the chat suffix and the media reply lead ──
+
+/**
+ * The ONE reader of the chat-suffix switch: exactly "true" stops ai-proxy
+ * appending captainPrompt("chat")'s suffix and turns off the two ICBF
+ * workout-ask sentences and ai-media-proxy's 60-word lead. Read once per
+ * request in each proxy.
+ */
+export function isChatSuffixDisabled(): boolean {
+  return Deno.env.get("DISABLE_COACH_CHAT_SUFFIX") === "true";
+}
+
+/**
+ * captainPrompt("chat")'s suffix lines before 3d-v, byte for byte (joined
+ * they equal testdata/captain_prompt_chat_pre_3d_v.json chat_suffix_old),
+ * served when DISABLE_COACH_PARITY_TEXT_RULES is exactly "true".
+ */
+export const CHAT_SUFFIX_LINES_OLD: ReadonlyArray<string> = [
+  "\n\nREPLY LENGTH (chat) — HARD RULES:\n",
+  "- Default reply: 100 words or fewer. Bullets over paragraphs. Numbers first, prose second.\n",
+  "- If the user's turn included a photo: 60 words or fewer, then at most ONE question.\n",
+  "- Never narrate what you are about to do. Do it, then report the result in one line.\n",
+  "ASKING FOR DATA — HARD RULES:\n",
+  "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Use exercise names exactly as the snapshot shows them (current_plan_summary.weekly_sessions[].exercises[].name, custom_exercises[].name); the app matches a name to its library.\n",
+  "- Ambiguous exercise name: offer 2-3 NAMED options in one short line.\n",
+  "- Required input genuinely missing: ask ONE short question. Never a checklist of demands (\"specify exercises, sets, reps and weights\" is banned).\n",
+  "- If the ask needs structured input (a full workout, a swap), say what you need in one line and point them to the Compass tools (/LOG, /SWAP) for three-tap capture.\n",
+  "PLAIN WORDS — HARD RULES:\n",
+  "- NEVER name an internal tool, function or data field to the user (no getExerciseHistory, getPRTimeline, snapshot.*, logSet and the like). Say what you did or looked at in plain words (\"I checked your last six weeks\").\n",
+  "- NEVER say the user's plan is \"already built into the system\" or that something is \"in the system\". If today's session or plan is not in your snapshot, say you can't see one yet and point them to the Train tab.",
+];
+
+/** ai-media-proxy's persona sentence pair before 3d-v, byte for byte. */
+export const MEDIA_REPLY_LEAD_OLD =
+  "You are ICANBEFITTER PRO AI Coach, an elite fitness and nutrition coach " +
+  "for young professionals in India. Provide deep, personalised coaching with " +
+  "detailed analysis. Use metric units (kg, cm). Reference Indian foods and " +
+  "cultural context when relevant. Be thorough and insightful.";
