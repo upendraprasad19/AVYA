@@ -1,0 +1,47 @@
+# Closure ledger - OI-553 B-pass (two context-blind Sonnet seats + one delta seat), PR 383.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 387447ff (CI-green); review file
+# docs/reviews/oi553-cart-reply-shape-bpass.md; mutants in diagnose e5e737, section "B-pass folds".
+
+batch: oi553-cart-reply-shape-bpass
+plan_review_record: docs/plan-reviews/oi553-cart-reply-shape.md
+total_findings: 8
+closed_count: 8
+
+findings:
+  - id: A1-NULL-REPLY-LOG-LINE
+    title: "only `?.` kept a null reply from throwing in the cart log line (mutant parsed.items survived)"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit"
+    verification: "cartItemCount(parsed) tested with null / primitives / arrays; branch pin; fold mutant 10 red"
+  - id: A2-ZERO-SCORE-DELETED
+    title: "`score === null` -> `!score` survived; a real 0 would hide the ring"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit"
+    verification: "0, \"0\", summary 0 tests; fold mutant 1 red"
+  - id: A3-FILTER-BEFORE-CAP
+    title: "slice-then-filter survived (the cap test held only valid objects)"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit"
+    verification: "junk-first test, 60 items, first and last named; fold mutant 3 red"
+  - id: A4-STRING-ITEMS-PERCENT-SCORE
+    title: "bare string items dropped; 65% / 65/100 hid the ring"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit"
+    verification: "string item -> name + swap; % and /100 accepted, other text refused (6 cases); fold mutants 4-8 red"
+  - id: B1-TOP-LEVEL-ZERO-FALLTHROUGH
+    title: "score fallback ?? -> || survived; a top-level 0 fell through to the summary"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit"
+    verification: "{health_score: 0, summary: {health_score: 90}} -> 0; fold mutant 2 red"
+  - id: B2-WIDGET-TEST-BYPASSES-PROVIDER-CAST
+    title: "the widget test injects the fixture into CartAuditorState, not through analyseCart's cast"
+    terminal_state: verified_clean
+    evidence: "nutrition_provider.dart 1534-1536 holds response.data / jsonDecode as Map<String, dynamic>, the same int / List<dynamic> shape the fixture decodes to; the reader is unchanged (D-4); stated in diagnose e5e737"
+  - id: B3-OTHER-CATEGORY-UNCHECKED
+    title: "an other-category word's category label is not checked mechanically"
+    terminal_state: verified_clean
+    evidence: "the forcing test's existing rule (tool_field / db / value checked; others need a reason); is_healthy's reason names its reader itemVerdict"
+  - id: B4-REMOVED-WORDS-ONLY-IN-LEGACY
+    title: "the ten removed words occur only in the unscanned cart_reply_legacy.ts"
+    terminal_state: verified_clean
+    evidence: "by design: OFF strings live outside the forcing test's input (as parity_text_legacy.ts); seat B's git grep per word"

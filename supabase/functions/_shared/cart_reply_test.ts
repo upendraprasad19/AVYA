@@ -12,6 +12,7 @@ import {
   CART_MAX_SWAPS,
   CART_PROMPT_NEW,
   cartBodyFor,
+  cartItemCount,
   cartPromptFor,
   isCartReplyShapeRuleDisabled,
   normalizeCartReply,
@@ -80,12 +81,24 @@ Deno.test("names: trimmed text, a number as its text, else Unknown", () => {
   assertEquals(out.items.map((i: { name: string }) => i.name), ["Ghee", "7", "Unknown", "Unknown", "Unknown"]);
 });
 
-Deno.test("items: non-objects dropped, non-array -> [], capped", () => {
-  assertEquals(norm({ items: [1, "x", null, [], { name: "ok" }] }).items.length, 1);
+Deno.test("items: non-objects dropped (a bare string is a name), non-array -> [], capped", () => {
+  // B-pass seat A, F4: a bare non-blank string is an item named by it, verdict swap.
+  assertEquals(norm({ items: [1, "x", null, [], " ", { name: "ok" }] }).items, [
+    { name: "x", verdict: "swap" },
+    { name: "ok", verdict: "swap" },
+  ]);
+  assertEquals(norm({ items: ["  Maggi ", "Milk"] }).items.map((i: { name: string }) => i.name), ["Maggi", "Milk"]);
+  // Only the top-level items key is read (the prompt names it).
+  assertEquals(norm({ cart: { items: [{ name: "a" }] } }).items, []);
   assertEquals(norm({ items: "nope" }).items, []);
   assertEquals(norm({}).items, []);
   const many = Array.from({ length: 100 }, (_, i) => ({ name: `i${i}` }));
   assertEquals(norm({ items: many }).items.length, CART_MAX_ITEMS);
+  // B-pass seat A, F3: junk is filtered BEFORE the cap, so it never takes a place.
+  const junkFirst = norm({ items: [null, 1, [], null, false, " ", ...many] }).items;
+  assertEquals(junkFirst.length, CART_MAX_ITEMS);
+  assertEquals(junkFirst[0].name, "i0");
+  assertEquals(junkFirst[CART_MAX_ITEMS - 1].name, `i${CART_MAX_ITEMS - 1}`);
 });
 
 Deno.test("health_score: number or numeric text, rounded and clamped; none -> no key", () => {
@@ -102,6 +115,27 @@ Deno.test("health_score: number or numeric text, rounded and clamped; none -> no
   assert(!("health_score" in norm({ summary: [80] })));
   assertEquals(norm({ health_score: "x", summary: { health_score: "55" } }).health_score, 55);
   assertEquals(norm({ health_score: 30, summary: { health_score: 90 } }).health_score, 30);
+  // B-pass seats A F2 and B F1: a real 0 is a score (not "no score"), and a
+  // top-level 0 wins over the summary.
+  assertEquals(norm({ health_score: 0 }).health_score, 0);
+  assertEquals(norm({ health_score: "0" }).health_score, 0);
+  assertEquals(norm({ summary: { health_score: 0 } }).health_score, 0);
+  assertEquals(norm({ health_score: 0, summary: { health_score: 90 } }).health_score, 0);
+  // B-pass seat A, F4: "65%" and "65/100" are 65; other text is not a score.
+  assertEquals(norm({ health_score: "65%" }).health_score, 65);
+  assertEquals(norm({ health_score: " 72 / 100 " }).health_score, 72);
+  assertEquals(norm({ summary: { health_score: "48.6%" } }).health_score, 49);
+  for (const bad of ["65/10", "65 points", "%", "/100", "6 5", "65%%"]) {
+    assert(!("health_score" in norm({ health_score: bad })), bad);
+  }
+});
+
+Deno.test("cartItemCount: the raw items length, 0 for anything else, never throws (B-pass seat A, F1)", () => {
+  assertEquals(cartItemCount({ items: [1, 2, 3] }), 3);
+  assertEquals(cartItemCount({ items: [] }), 0);
+  for (const v of [null, 3, "x", [], [1, 2], { items: "x" }, { items: null }, {}, true]) {
+    assertEquals(cartItemCount(v), 0, JSON.stringify(v));
+  }
 });
 
 Deno.test("swap_suggestions: from and to non-blank, reason text or empty, exact keys, at most 5", () => {
@@ -201,6 +235,9 @@ Deno.test("ai-proxy's cart branch reads the switch once and passes it to the pro
   assertStringIncludes(branch, "cartPromptFor(cartShapeOn)");
   assertStringIncludes(branch, "cartBodyFor(cartShapeOn, parsed)");
   assertStringIncludes(branch, "return new Response(cartBody, {");
+  // B-pass seat A, F1: the log count goes through the never-throwing helper.
+  assertStringIncludes(branch, "const cartItems = cartItemCount(parsed);");
+  assert(!branch.includes("parsed.items") && !branch.includes("parsed?.items"));
   // The body is built before the success stamp.
   assert(branch.indexOf("cartBodyFor(") < branch.indexOf('"success", tokensUsed'));
 });

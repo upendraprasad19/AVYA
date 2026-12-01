@@ -34,6 +34,15 @@ export function cartPromptFor(on: boolean): string {
   return on ? CART_PROMPT_NEW : CART_PROMPT_OLD;
 }
 
+/**
+ * The item count for ai-proxy's log line (the raw reply's `items` length, 0
+ * when there is no array). Never throws: JSON.parse can return null or a
+ * primitive (B-pass seat A, F1).
+ */
+export function cartItemCount(parsed: unknown): number {
+  return isPlainObject(parsed) && Array.isArray(parsed["items"]) ? parsed["items"].length : 0;
+}
+
 /** The response body for a parsed model reply. */
 export function cartBodyFor(on: boolean, parsed: unknown): string {
   return JSON.stringify(on ? normalizeCartReply(parsed) : parsed);
@@ -43,13 +52,17 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-const NUMERIC_TEXT = /^\s*-?\d+(\.\d+)?\s*$/;
+// A number written as text, optionally "65%" or "65/100" (B-pass seat A, F4:
+// a score the model wrote that way would otherwise hide the ring).
+const NUMERIC_TEXT = /^\s*(-?\d+(?:\.\d+)?)\s*(?:%|\/\s*100)?\s*$/;
 
 /** A finite number, or a string holding one; else null. */
 function usableNumber(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (typeof v === "string" && NUMERIC_TEXT.test(v)) {
-    const n = Number(v);
+  if (typeof v === "string") {
+    const m = NUMERIC_TEXT.exec(v);
+    if (m === null) return null;
+    const n = Number(m[1]);
     return Number.isFinite(n) ? n : null;
   }
   return null;
@@ -89,8 +102,14 @@ export function normalizeCartReply(parsed: unknown): unknown {
   const out: Record<string, unknown> = { ...parsed };
 
   const rawItems = Array.isArray(parsed["items"]) ? parsed["items"] : [];
+  // A plain object is an item; a bare non-blank string is an item's name
+  // (B-pass seat A, F4: verdict "swap", the screen's default look). Filtered
+  // BEFORE the cap, so junk entries never take a place among the 60.
   out["items"] = rawItems
-    .filter(isPlainObject)
+    .map((el): Record<string, unknown> | null =>
+      isPlainObject(el) ? el : nonBlank(el) !== null ? { name: el } : null
+    )
+    .filter((el): el is Record<string, unknown> => el !== null)
     .slice(0, CART_MAX_ITEMS)
     .map((el) => ({ ...el, name: itemName(el["name"]), verdict: itemVerdict(el) }));
 

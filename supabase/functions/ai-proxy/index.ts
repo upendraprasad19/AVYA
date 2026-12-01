@@ -92,7 +92,7 @@ import {
   resolveKeyedReplay,
 } from "../_shared/chat_dedup.ts";
 import { sanitizeClientKey } from "../_shared/client_key.ts";
-import { cartBodyFor, cartPromptFor, isCartReplyShapeRuleDisabled } from "../_shared/cart_reply.ts";
+import { cartBodyFor, cartItemCount, cartPromptFor, isCartReplyShapeRuleDisabled } from "../_shared/cart_reply.ts";
 import {
   type AiTier,
   chatCapFor,
@@ -797,7 +797,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         // Built BEFORE the success stamp, so nothing after it can throw into
         // the failed_parse catch below (normalizeCartReply never throws).
         const cartBody = cartBodyFor(cartShapeOn, parsed);
-        const cartItems = Array.isArray(parsed?.items) ? parsed.items.length : 0;
+        const cartItems = cartItemCount(parsed);
         console.log(`[ai-proxy] cart_auditor cart_reply_shape=${cartShapeOn} items=${cartItems}`);
         await resolveVisionPlaceholder(labelForModel(modelUsed), "success", tokensUsed);
         return new Response(cartBody, {
