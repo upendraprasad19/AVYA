@@ -65,8 +65,11 @@ Shared helpers live under `_shared/`:
   `invalid_args`; the client logs on the intent's `createdAt` day and ignores the field) and `food_parser.ts`
   `normaliseParsedItems` gives every item a finite `fiber_g` >= 0 (OI-493 Landing A).
   `_shared/tools/iso_date.ts` (`ISO_DATE`, `isRealCalendarDate`, `REAL_DATE_MESSAGE`) is the ONE real-calendar-date
-  rule for a tool date field (`swapWorkoutDays`, `scheduleTemplate`; Landing 2b B-pass): shape AND a real day, via
-  `.refine`, so the model gets `invalid_args` instead of the client dropping the entry.
+  rule for a tool date field (`swapWorkoutDays`, `scheduleTemplate`; Landing 2b B-pass; since Landing 3d-i, b4d2e6, every
+  other date field too: `getPRTimeline`, `getNutritionHistory`, `shortenWorkout`, `rescheduleWeek`, `generateHotelWorkout`,
+  `switchGoal`, `regeneratePlanBlock`): shape AND a real day, via `.refine` placed BEFORE `.optional()`, so the model gets
+  `invalid_args` (built by `tool-loop.ts` `invalidArgsDetails`) instead of the client rolling `2026-02-30` over to March 2.
+  A new tool date field uses it (pin: `_shared/tools/__tests__/date_fields_real_day_test.ts`).
 
 ## Deploy protocol
 

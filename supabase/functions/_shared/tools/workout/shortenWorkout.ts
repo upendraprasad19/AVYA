@@ -1,11 +1,13 @@
 import { z } from "npm:zod@3.25.76";
+import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolDefinition } from "../types.ts";
 
 const schema = z.object({
   minutes: z.number().int().min(10).max(120).describe(
     "Target session duration in minutes (10-120). The system drops accessory work and keeps compound movements to fit the budget.",
   ),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe(
+  date: z.string().regex(ISO_DATE, "must be YYYY-MM-DD")
+    .refine(isRealCalendarDate, { message: REAL_DATE_MESSAGE }).optional().describe(
     "Date in YYYY-MM-DD format. Defaults to today.",
   ),
 });
