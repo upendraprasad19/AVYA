@@ -75,7 +75,7 @@ function count(hay: string, needle: string): number {
 const SUFFIX_ON =
   "\n\nREPLY LENGTH (chat) — HARD RULES:\n" +
   "- Default reply: 100 words or fewer. Bullets over paragraphs. Numbers first, prose second.\n" +
-  "- Never narrate the steps you are about to take (one short opener naming the move is fine). Do it, then report the result in one line unless a block below asks for more.\n" +
+  "- Never narrate the steps you are about to take (one short opener naming the move is fine, after anything a block below puts first). Do it, then report the result in one line unless a block below asks for more.\n" +
   "- A block below that gives an exact reply line or an order (what goes first, what to say) wins over these rules: use it as written.\n" +
   "ASKING FOR DATA — HARD RULES:\n" +
   "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Use exercise names exactly as the snapshot shows them (current_plan_summary.weekly_sessions[].exercises[].name, custom_exercises[].name); the app matches a name to its library.\n" +
@@ -175,7 +175,7 @@ Deno.test("ON suffix: no photo line, the narrow /LOG and /SWAP line, no banned c
   const defer = s.indexOf("wins over these rules: use it as written.");
   assert(defer > s.indexOf("Numbers first") && defer < s.indexOf("ASKING FOR DATA"));
   assertStringIncludes(s, "(what goes first, what to say)");
-  assertStringIncludes(s, "one short opener naming the move is fine");
+  assertStringIncludes(s, "one short opener naming the move is fine, after anything a block below puts first");
   assert(!s.includes("(a full workout, a swap)"), "today's generic swap condition is gone");
   assert(!s.includes("Compass tools"));
   assert(!s.includes("is banned"), "no banned example phrase");
@@ -306,7 +306,7 @@ Deno.test("createCustomTemplate's description asks one confirming question, neve
   assertStringIncludes(d, "how long per session?");
   assert(!d.includes("about an hour"));
   // B6: all four given = no question.
-  assertStringIncludes(d, "If the user already gave all four, call it without asking.");
+  assertStringIncludes(d, "If the user has said, or the snapshot shows, all four, call it without asking.");
   assertStringIncludes(d, "Never a list of separate questions.");
   assert(!d.includes("ALWAYS ask the user about (a)"));
   assert(!d.includes("multi-turn dialog"));
@@ -330,9 +330,14 @@ Deno.test("ai-proxy: the switch is read once, logged, and feeds the head and the
   );
   // Every mention of promptParts in code is the declaration, a .push( or the
   // one .join( (an allow-list: an index write, a splice, a reassignment or a
-  // pass-by-reference all redden).
-  const code = proxy.replace(/\/\/[^\n]*/g, "");
-  const mentions = code.match(/\bpromptParts\b[\s\S]{0,40}/g) ?? [];
+  // pass-by-reference all redden). Each mention is checked on its own (delta
+  // seat F1: a window match swallowed `promptParts.push(promptParts[0] = ...`).
+  // `proxy` has whole-line // comments stripped; /* */ blocks go here. A
+  // trailing // comment naming promptParts would redden (the safe direction);
+  // a NEW legitimate use (.length, .map) must be added to this list on purpose.
+  const code = proxy.replace(/\/\*[\s\S]*?\*\//g, "");
+  const mentions = [...code.matchAll(/\bpromptParts\b/g)].map((m) => code.slice(m.index!, m.index! + 40));
+  assert(mentions.length >= 3, `${mentions.length} mentions`);
   for (const m of mentions) {
     assert(
       m.startsWith("promptParts: string[] = chatLeadParts(") || m.startsWith("promptParts.push(") ||

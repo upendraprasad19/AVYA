@@ -250,3 +250,14 @@ Fold mutants (one exact replacement each, the five Deno files, baseline 70 green
 17 of 17 red. The Dart pins (`coach_write_claim_wiring_test.dart`, `server_text_snapshot_paths_test.dart`,
 `ai_proxy_day_injection_test.dart`) are green after the folds.
 
+## Delta seat
+
+A fresh seat on `4aa62e38`: no P0/P1. One P2: the allow-list pin matched `promptParts` plus a 40-character window
+with a global regex, so a second mention inside the window (`promptParts.push(promptParts[0] = "x", ...)`) was never
+checked; now every mention is found with `matchAll` and checked from its own index, and `/* */` blocks are stripped.
+P3s folded: the opener comes "after anything a block below puts first"; the template calls without asking when "the
+user has said, or the snapshot shows, all four". Delta mutants (the five Deno files, baseline 70 green): the index
+write inside a `.push(` 1 red; a spread copy 1 red; the opener allowance without its order clause 2 red; the
+all-four rule back to the user's words only 5 red; an index write inside a block comment stays green (equivalent, by
+design). The ON golden re-captured (one line).
+

@@ -40,7 +40,7 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
   // OI-538 Landing 3d-v: one confirming question, never the (a)..(d) checklist
   // (the chat suffix bans a checklist; the manual bans asking what the app knows).
   { id: "createCustomTemplate.askOnce", tool: "createCustomTemplate", path: "description", new:
-    "Before calling, confirm in ONE short question what you will build: the equipment and days per week the snapshot shows, plus the session length and focus if the user has not said them (for example 'Gym, 4 days a week; how long per session?'). If the user already gave all four, call it without asking. Never a list of separate questions." },
+    "Before calling, confirm in ONE short question what you will build: the equipment and days per week the snapshot shows, plus the session length and focus if the user has not said them (for example 'Gym, 4 days a week; how long per session?'). If the user has said, or the snapshot shows, all four, call it without asking. Never a list of separate questions." },
   { id: "createCustomTemplate.description", tool: "createCustomTemplate", path: "description", new:
     "Name each exercise exactly as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name` or its id) or as the user named a library exercise — never invent one." },
   { id: "createCustomExercise.description", tool: "createCustomExercise", path: "description", new:

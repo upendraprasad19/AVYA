@@ -628,7 +628,7 @@ export type CoachChannel = "chat" | "morning" | "weekly" | "proactive";
 export const CHAT_SUFFIX_LINES_NEW: ReadonlyArray<string> = [
   "\n\nREPLY LENGTH (chat) — HARD RULES:\n",
   "- Default reply: 100 words or fewer. Bullets over paragraphs. Numbers first, prose second.\n",
-  "- Never narrate the steps you are about to take (one short opener naming the move is fine). Do it, then report the result in one line unless a block below asks for more.\n",
+  "- Never narrate the steps you are about to take (one short opener naming the move is fine, after anything a block below puts first). Do it, then report the result in one line unless a block below asks for more.\n",
   "- A block below that gives an exact reply line or an order (what goes first, what to say) wins over these rules: use it as written.\n",
   "ASKING FOR DATA — HARD RULES:\n",
   "- NEVER ask the user for exercise IDs, slot IDs, or any identifier the snapshot already carries. Use exercise names exactly as the snapshot shows them (current_plan_summary.weekly_sessions[].exercises[].name, custom_exercises[].name); the app matches a name to its library.\n",

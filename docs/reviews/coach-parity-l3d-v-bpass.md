@@ -6,9 +6,9 @@ staged_against: 31a0f53f
 blast_radius: platform
 reviewer: claude-sonnet-via-agent (two fresh context-blind seats on 7092704b..31a0f53f, the CI-green head of PR #384; one delta seat on the fold commit)
 lens_set: [test_passes_for_wrong_reason, guard_without_its_mirror, writer_reader_drift, record]
-findings_count: 9
-verdict: pending
-verdict_note: two seats, no P0/P1; seven P2 (five test gaps, two wording defects: a template question that named data the snapshot does not carry, and a swap clause that redirected a substitute request) and two P3, folded; delta seat pending
+findings_count: 14
+verdict: accepted
+verdict_note: two seats, no P0/P1; seven P2 (five test gaps, two wording defects: a template question that named data the snapshot does not carry, and a swap clause that redirected a substitute request) and two P3, folded in 4aa62e38; the delta seat found no P0/P1, one P2 (the allow-list pin could be fooled by a second mention in its window) and four P3, folded and mutated red
 ---
 
 # B-pass review - coach/app one rule, Landing 3d-v (the chat reply rules reach the model)
@@ -32,7 +32,7 @@ preamble, the author's 22 mutants and an exhaustive command list). Reports saved
 
 | # | Seat | Sev | Finding | Outcome |
 |---|---|---|---|---|
-| A1 | A | P2 | no test ran ai-proxy's real assembly: stripping the suffix from `promptParts[0]`, or injecting it under OFF, after the parts were built survived | FIXED: `chatLeadParts({chatSuffixOff, isChatChannel, writeClaimRule, mealItems})` in `_shared/ai_proxy_prompt_parts.ts` builds the head and the ICBF part; ai-proxy calls it once and the tests assemble with it; an allow-list pin: every mention of `promptParts` in ai-proxy's code is the declaration, a `.push(` or the one `.join(`; mutants (index write, OFF injection, `splice`) red |
+| A1 | A | P2 | no test ran ai-proxy's real assembly: stripping the suffix from `promptParts[0]`, or injecting it under OFF, after the parts were built survived | FIXED: `chatLeadParts({chatSuffixOff, isChatChannel, writeClaimRule, mealItems})` in `_shared/ai_proxy_prompt_parts.ts` builds the head and the ICBF part; ai-proxy calls it once and the tests assemble with it; an allow-list pin: every mention of `promptParts` in ai-proxy's code is the declaration, a `.push(` or the one `.join(`, each mention checked on its own (delta D1); mutants (index write, OFF injection, `splice`, an index write inside a `.push(`, a spread copy) red |
 | A2 | A | P2 | ai-media-proxy: reading the switch after the prompt (a TDZ throw on every photo turn) and re-adding the "detailed analysis" demand after the lead survived | FIXED: the read precedes `let systemPrompt`; only `+` and whitespace sit between `mediaReplyLead(!mediaSuffixOff)` and the image bullets; mutants red |
 | A3 | A | P3 | the text switch is read inside `captainManual()` / `captainPrompt()` as well as by ai-proxy's `parityTextOn`; "read once" holds for the new switch only | FIXED (comment): `chatPromptHead`'s doc says so (same env per request, cannot disagree) |
 | B1 | B | P2 | the `createCustomTemplate` description told the model to "state what the snapshot shows" with the example "about an hour", but the snapshot carries no session length (equipment `equipment_access` / `equipment_effective` and days `cadence.plan_target` / `current_plan_summary.days_per_week` only): the model would guess | FIXED: "the equipment and days per week the snapshot shows, plus the session length and focus if the user has not said them (for example 'Gym, 4 days a week; how long per session?')"; pinned, "about an hour" absent; mutant red |
@@ -42,13 +42,22 @@ preamble, the author's 22 mutants and an exhaustive command list). Reports saved
 | B5 | B | P2 | the /SWAP clause would make the model ask or redirect on "give me a substitute for bench press" (a swapExercise use case), and told a FREE caller (no swapExercise, tier pro) to "use the tool" | FIXED: "swap ONE exercise but has not named which one"; "When they ask for a substitute for a named exercise, propose one."; "use the tool if you have it; if you do not, point them to /LOG or /SWAP"; mutants red |
 | B6 | B | P3 | the template description still asked when the user had given all four; the media bullets list macros beside the 60-word cap | FIXED: "If the user already gave all four, call it without asking."; the bullets stay as the list of what to look at (recorded decision D-2) |
 
-## Delta seat
+## Delta seat (fresh Sonnet, detached worktree at `4aa62e38`)
 
-Pending (fresh Sonnet, detached worktree at the fold commit).
+7 mutants: 6 killed, 1 survived. Report saved on arrival (`l3d_v/bpass/report_d.md`). It confirmed `chatLeadParts` is
+byte-identical to the pre-fold inline array for every input and a non-chat type keeps the same ICBF ask.
+
+| # | Sev | Finding | Outcome |
+|---|---|---|---|
+| D1 | P2 | the allow-list pin matched a 40-character window per match, so `promptParts.push(promptParts[0] = "x", ...)` hid the index write inside an allowed `.push(` | FIXED: every mention is found with `matchAll` and checked on its own; `/* */` blocks stripped; mutants (that one, a spread copy) red; an index write inside a block comment stays green (equivalent, by design) |
+| D2 | P3 | the pin is brittle: a mention in a string passes, a legitimate new use (`.length`) reddens | VERIFIED: an allow-list is meant to fail closed; the test comment says a new use is added to the list on purpose; no string in ai-proxy names `promptParts` (grep) |
+| D3 | P3 | "one short opener naming the move is fine" could put the opener before the write-claim block's queued line | FIXED: "... is fine, after anything a block below puts first"; pinned; mutant red |
+| D4 | P3 | "If the user already gave all four": two of the four come from the snapshot | FIXED: "If the user has said, or the snapshot shows, all four, call it without asking."; pinned; mutant red |
+| D5 | P3 | the review's A1 row overclaimed the pin | FIXED: the row names the per-mention check and the mutants it kills |
 
 ## Mutants after the folds
 
-See the diagnose `c5e3a9`, section "B-pass folds" (17 of 17 red).
+See the diagnose `c5e3a9`, section "B-pass folds" (17 of 17 red) and "Delta seat" (4 of 4 red, one equivalent kept green).
 
 ## Tuning entry
 - **2026-12-01** - blast-radius platform - 9 findings; 0 false_alarm; tuning: a prompt-wiring change pinned by source
@@ -59,3 +68,6 @@ See the diagnose `c5e3a9`, section "B-pass folds" (17 of 17 red).
   reviewed ON sentence as a literal. Seat B's wording findings (a question naming data the snapshot does not carry, a
   swap clause that redirected a substitute request) came from reading the new text against the snapshot builder and
   the tool descriptions: a prompt text change needs that read as a seat task, not only mutants.
+- **2026-12-01 (delta)** - a source pin that matches "name + N following characters" with a global regex checks only
+  the FIRST mention in each window: a second mention inside the window (`push(promptParts[0] = ...)`) is never
+  inspected. Find every mention (`matchAll`) and check each one from its own index.

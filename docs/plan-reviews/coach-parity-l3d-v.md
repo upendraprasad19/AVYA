@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 8
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/coach-parity-l3d-v-bpass.md
 ---
 
@@ -40,4 +40,6 @@ bpass_review: docs/reviews/coach-parity-l3d-v-bpass.md
 - **Build-time evidence:** the four cells against the golden and an exact ON literal; the assembled chat prompt for a
   FREE, an OLD_APP and a PRO caller with the tile capability; 22 mutants, all red (diagnose `c5e3a9`); the near Deno
   tree and the two Dart contract files green.
-- **B-pass:** pending (seats on the CI-green head).
+- **B-pass:** accepted. Two seats on the CI-green head `31a0f53f` (no P0/P1; seven P2, two P3), folded in `4aa62e38`;
+  a delta seat on the fold (no P0/P1; one P2, four P3), folded and mutated red in the delta-fold commit. Review
+  `docs/reviews/coach-parity-l3d-v-bpass.md`, closure `docs/audit/coach-parity-l3d-v-bpass.closure.yaml`.
