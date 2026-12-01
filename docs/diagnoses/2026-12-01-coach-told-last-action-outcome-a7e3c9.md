@@ -232,3 +232,4 @@ could still apply (`isActionable`: a pending card past its hour is not a decline
 | C7 helper ignores `present` | 1 |
 | C8 `hasRecentActions` length only | 1 |
 | C9 helper reads the real env, not the injected one | 1 |
+| D-R `reject` widened to every status but executed / rejected, expiry kept (delta seat) | 3, after the test-only fold |

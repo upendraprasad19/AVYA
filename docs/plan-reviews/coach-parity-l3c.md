@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 6
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/coach-parity-l3c-bpass.md
 ---
 
@@ -73,4 +73,5 @@ bpass_review: docs/reviews/coach-parity-l3c-bpass.md
 ## B-pass
 
 Three seats on `698b97be`: 15 findings (no P0/P1), all folded or verified clean (`docs/reviews/coach-parity-l3c-bpass.md`,
-closure `docs/audit/coach-parity-l3c-bpass.closure.yaml`, mutants in diagnose `a7e3c9`). Delta seat on the fold commit: pending.
+closure `docs/audit/coach-parity-l3c-bpass.closure.yaml`, mutants in diagnose `a7e3c9`). Delta seat on the fold commit `fa5647e1`:
+two P3s, one test-only fold (`5574b32a`). Verdict ACCEPTED.
