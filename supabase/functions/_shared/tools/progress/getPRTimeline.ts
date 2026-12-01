@@ -6,6 +6,7 @@
 // Source: APK Test #4 Plan C / C7.
 
 import { z } from "npm:zod@3.25.76";
+import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { buildDayMap, resolveDay } from "../../exercise_day.ts";
 import { istDateStr } from "../../ist_date.ts";
@@ -22,14 +23,16 @@ const schema = z.object({
   ),
   from: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .regex(ISO_DATE, "must be YYYY-MM-DD")
+    .refine(isRealCalendarDate, { message: REAL_DATE_MESSAGE })
     .optional()
     .describe(
       "Optional IST date (YYYY-MM-DD). Earliest workout DAY to include. Default: beginning of time (all history).",
     ),
   to: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .regex(ISO_DATE, "must be YYYY-MM-DD")
+    .refine(isRealCalendarDate, { message: REAL_DATE_MESSAGE })
     .optional()
     .describe(
       "Optional IST date (YYYY-MM-DD). Latest workout DAY to include. Default: today.",
