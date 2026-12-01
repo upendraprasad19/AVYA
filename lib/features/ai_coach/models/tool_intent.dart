@@ -53,6 +53,12 @@ const Duration kPartialPillVisibleFor = Duration(minutes: 30);
 /// How long after [ToolIntent.createdAt] an intent can still be applied.
 const Duration kToolIntentTtl = Duration(hours: 1);
 
+/// The coachBox key [ToolDispatcher] stamps once an intent's action ran
+/// (`intent_<id>_dispatched_at`, an ISO instant). ONE formula for every
+/// reader: the dispatcher's replay guard, the chat screen's card filter and
+/// `PendingToolIntentsNotifier.confirm`'s replay check (OI-538 Landing 3c).
+String dispatchedMarkerKey(String intentId) => 'intent_${intentId}_dispatched_at';
+
 /// A typed write intent emitted by the server-side AI coach tool registry.
 /// The client confirms with the user, then [ToolDispatcher.execute]s it
 /// against the right Hive repository.

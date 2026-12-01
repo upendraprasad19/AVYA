@@ -63,6 +63,7 @@ import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_supplements_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/training_history_analyzer.dart';
+import 'coach_action_log.dart';
 
 /// Builder for the AI Coach user_daily_snapshot context map.
 ///
@@ -294,6 +295,12 @@ class AiSnapshotBuilder {
       'onboarding_completed_at': _getOnboardingCompletedAt(),
       'phase_transitions': _getPhaseTransitions(),
       'recent_meal_deletes': _getRecentMealDeletes(),
+
+      // OI-538 Landing 3c: what the coach's last plan changes did (applied,
+      // in part with the days left out, failed, declined). Null-aware like
+      // `hold`: absent when nothing is recorded, so those snapshots stay
+      // byte-identical. Never pushed (compileDailySnapshot strips it).
+      'recent_actions': ?_getRecentActions(),
     };
     _proactiveTrimLowSignalSeries(snapshot);
     return trimSnapshotToBudget(snapshot);
@@ -351,6 +358,10 @@ class AiSnapshotBuilder {
     // trimmed (omitted) flag would leave an older push's value beside this
     // push's targets. Tiny; never trimmed.
     'targets_are_default',
+    // OI-538 Landing 3c: what the coach's last plan changes did. Capped at
+    // write time (CoachActionLog.maxChars); trimming it would let the coach
+    // claim a change it was told had failed.
+    'recent_actions',
   };
 
   /// Caps the serialized snapshot under the server's 10K-char limit
@@ -752,6 +763,13 @@ class AiSnapshotBuilder {
       age--;
     }
     return age;
+  }
+
+  /// OI-538 Landing 3c: `recent_actions` = [CoachActionLog.entriesForSnapshot]
+  /// (newest first), or null when it is empty (the key is then omitted).
+  List<Map<String, dynamic>>? _getRecentActions() {
+    final entries = CoachActionLog.entriesForSnapshot();
+    return entries.isEmpty ? null : entries;
   }
 
   /// OI-538 Landing 3b (N6): the week Home's strip draws (`stripWeek`, the

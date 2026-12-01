@@ -4,6 +4,12 @@
 # `AiCoachRepository.buildAiContext()` method and every Edge Function that
 # reads each key off the JSON snapshot.
 #
+# Not listed: keys the chat snapshot carries that the daily push NEVER sends
+# (`compileDailySnapshot` strips them), so no stored-snapshot reader can see
+# them: `recent_actions` (OI-538 Landing 3c, `CoachActionLog`, read only by the
+# proxies' recent-actions addendum through `hasRecentActions`). The
+# null-aware keys `hold` and `plan_status` are likewise not listed.
+#
 # Two distinct consumption paths exist; both feed off the SAME JSON blob:
 #   (A) Direct request-body path — client passes the snapshot inline to
 #       `ai-proxy` / `ai-media-proxy` as `snapshot_json`. Both functions
@@ -55,7 +61,7 @@ prompt_passthrough_consumers:
 keys:
   - key: is_first_ever_message
     type: scalar
-    writer_line: 125
+    writer_line: 126
     readers: []
     prompt_passthrough: true
     notes: |
@@ -65,7 +71,7 @@ keys:
 
   - key: profile
     type: map
-    writer_line: 126
+    writer_line: 127
     shape:
       - name: string
       - age: int (calculated from date_of_birth)
@@ -110,7 +116,7 @@ keys:
 
   - key: progress
     type: map
-    writer_line: 168
+    writer_line: 169
     shape:
       - current_phase: int
       - current_week: int
@@ -127,7 +133,7 @@ keys:
 
   - key: targets_are_default
     type: scalar
-    writer_line: 218
+    writer_line: 219
     readers: []
     prompt_passthrough: true
     notes: |
@@ -140,7 +146,7 @@ keys:
 
   - key: this_week_workouts
     type: map
-    writer_line: 219
+    writer_line: 220
     readers: []
     prompt_passthrough: true
     notes: |
@@ -153,7 +159,7 @@ keys:
 
   - key: today_nutrition
     type: map
-    writer_line: 220
+    writer_line: 221
     readers: []
     prompt_passthrough: true
     notes: |
@@ -166,7 +172,7 @@ keys:
 
   - key: today_steps
     type: scalar
-    writer_line: 222
+    writer_line: 223
     readers:
       - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 91 }
     notes: |
@@ -179,7 +185,7 @@ keys:
 
   - key: step_history_7d
     type: list
-    writer_line: 223
+    writer_line: 224
     readers: []
     prompt_passthrough: true
     notes: |
@@ -191,7 +197,7 @@ keys:
 
   - key: latest_weight
     type: map
-    writer_line: 224
+    writer_line: 225
     readers: []
     prompt_passthrough: true
     notes: |
@@ -202,7 +208,7 @@ keys:
 
   - key: personal_records
     type: list
-    writer_line: 225
+    writer_line: 226
     readers: []
     prompt_passthrough: true
     notes: |
@@ -215,7 +221,7 @@ keys:
 
   - key: coaching_notes
     type: list
-    writer_line: 226
+    writer_line: 227
     readers: []
     prompt_passthrough: true
     notes: |
@@ -225,7 +231,7 @@ keys:
 
   - key: coach_memory
     type: map
-    writer_line: 227
+    writer_line: 228
     readers: []
     prompt_passthrough: true
     notes: |
@@ -233,7 +239,7 @@ keys:
 
   - key: fitness_summary
     type: scalar
-    writer_line: 229
+    writer_line: 230
     readers: []
     prompt_passthrough: true
     notes: |
@@ -245,7 +251,7 @@ keys:
 
   - key: motivational_style
     type: scalar
-    writer_line: 230
+    writer_line: 231
     readers: []
     prompt_passthrough: true
     notes: |
@@ -253,7 +259,7 @@ keys:
 
   - key: coach_notices
     type: list
-    writer_line: 231
+    writer_line: 232
     readers: []
     prompt_passthrough: true
     notes: |
@@ -261,7 +267,7 @@ keys:
 
   - key: custom_exercises
     type: list
-    writer_line: 233
+    writer_line: 234
     readers: []
     prompt_passthrough: true
     notes: |
@@ -270,7 +276,7 @@ keys:
 
   - key: saved_templates
     type: list
-    writer_line: 234
+    writer_line: 235
     readers: []
     prompt_passthrough: true
     notes: |
@@ -279,7 +285,7 @@ keys:
 
   - key: meals_today
     type: list
-    writer_line: 236
+    writer_line: 237
     readers: []
     prompt_passthrough: true
     notes: |
@@ -290,7 +296,7 @@ keys:
 
   - key: nutrition_trend_7d
     type: list
-    writer_line: 237
+    writer_line: 238
     readers: []
     prompt_passthrough: true
     notes: |
@@ -300,7 +306,7 @@ keys:
 
   - key: data_window_days
     type: scalar
-    writer_line: 990
+    writer_line: 1008
     readers: []
     prompt_passthrough: true
     notes: |
@@ -310,7 +316,7 @@ keys:
 
   - key: first_workout_date
     type: scalar
-    writer_line: 991
+    writer_line: 1009
     readers: []
     prompt_passthrough: true
     notes: |
@@ -318,7 +324,7 @@ keys:
 
   - key: workout_logs_count
     type: scalar
-    writer_line: 992
+    writer_line: 1010
     readers: []
     prompt_passthrough: true
     notes: |
@@ -326,19 +332,19 @@ keys:
 
   - key: nutrition_logs_count_7d
     type: scalar
-    writer_line: 240
+    writer_line: 241
     readers: []
     prompt_passthrough: true
 
   - key: sleep_logs_count_7d
     type: scalar
-    writer_line: 241
+    writer_line: 242
     readers: []
     prompt_passthrough: true
 
   - key: today_workout
     type: map
-    writer_line: 243
+    writer_line: 244
     readers: []
     prompt_passthrough: true
     notes: |
@@ -356,7 +362,7 @@ keys:
 
   - key: yesterday_workout
     type: map
-    writer_line: 244
+    writer_line: 245
     readers: []
     prompt_passthrough: true
     notes: |
@@ -364,7 +370,7 @@ keys:
 
   - key: week_lookahead
     type: list
-    writer_line: 245
+    writer_line: 246
     readers: []
     prompt_passthrough: true
     notes: |
@@ -376,7 +382,7 @@ keys:
 
   - key: swaps_left
     type: map
-    writer_line: 246
+    writer_line: 247
     readers: []
     prompt_passthrough: true
     notes: |
@@ -388,7 +394,7 @@ keys:
 
   - key: current_plan_summary
     type: map
-    writer_line: 248
+    writer_line: 249
     readers: []
     prompt_passthrough: true
     notes: |
@@ -402,7 +408,7 @@ keys:
 
   - key: sleep_7d
     type: list
-    writer_line: 250
+    writer_line: 251
     readers: []
     prompt_passthrough: true
     notes: |
@@ -412,7 +418,7 @@ keys:
 
   - key: water_7d
     type: list
-    writer_line: 251
+    writer_line: 252
     readers: []
     prompt_passthrough: true
     notes: |
@@ -423,7 +429,7 @@ keys:
 
   - key: streak_freezes_available
     type: scalar
-    writer_line: 254
+    writer_line: 255
     readers: []
     prompt_passthrough: true
     notes: |
@@ -432,7 +438,7 @@ keys:
 
   - key: streak_freezes_max
     type: scalar
-    writer_line: 255
+    writer_line: 256
     readers: []
     prompt_passthrough: true
     notes: |
@@ -441,13 +447,13 @@ keys:
 
   - key: streak_freezes_refill_date
     type: scalar
-    writer_line: 256
+    writer_line: 257
     readers: []
     prompt_passthrough: true
 
   - key: subscription
     type: map
-    writer_line: 257
+    writer_line: 258
     readers: []
     prompt_passthrough: true
     notes: |
@@ -461,7 +467,7 @@ keys:
 
   - key: current_rank
     type: map
-    writer_line: 258
+    writer_line: 259
     readers: []
     prompt_passthrough: true
     notes: |
@@ -470,7 +476,7 @@ keys:
 
   - key: next_rank
     type: map
-    writer_line: 259
+    writer_line: 260
     readers: []
     prompt_passthrough: true
     notes: |
@@ -479,7 +485,7 @@ keys:
 
   - key: eta_next_promotion
     type: map
-    writer_line: 260
+    writer_line: 261
     readers: []
     prompt_passthrough: true
     notes: |
@@ -487,7 +493,7 @@ keys:
 
   - key: cadence
     type: map
-    writer_line: 261
+    writer_line: 262
     readers: []
     prompt_passthrough: true
     notes: |
@@ -495,7 +501,7 @@ keys:
 
   - key: active_workout
     type: map
-    writer_line: 266
+    writer_line: 267
     readers: []
     prompt_passthrough: true
     notes: |
@@ -504,7 +510,7 @@ keys:
 
   - key: committed_at
     type: scalar
-    writer_line: 643
+    writer_line: 654
     readers: []
     prompt_passthrough: true
     notes: |
@@ -513,19 +519,19 @@ keys:
 
   - key: committed_to_lt_cdr
     type: scalar
-    writer_line: 644
+    writer_line: 655
     readers: []
     prompt_passthrough: true
 
   - key: days_since_commitment
     type: scalar
-    writer_line: 645
+    writer_line: 656
     readers: []
     prompt_passthrough: true
 
   - key: why_now
     type: scalar
-    writer_line: 646
+    writer_line: 657
     readers: []
     prompt_passthrough: true
     notes: |
@@ -535,7 +541,7 @@ keys:
 
   - key: definition_of_winning
     type: scalar
-    writer_line: 647
+    writer_line: 658
     readers: []
     prompt_passthrough: true
     notes: |
@@ -544,7 +550,7 @@ keys:
 
   - key: known_injuries
     type: list
-    writer_line: 648
+    writer_line: 659
     readers: []
     prompt_passthrough: true
     notes: |
@@ -559,7 +565,7 @@ keys:
 
   - key: typical_wake_time
     type: scalar
-    writer_line: 650
+    writer_line: 661
     readers: []
     prompt_passthrough: true
     notes: |
@@ -571,7 +577,7 @@ keys:
 
   - key: preferred_workout_time
     type: scalar
-    writer_line: 651
+    writer_line: 662
     readers: []
     prompt_passthrough: true
     notes: |
@@ -581,7 +587,7 @@ keys:
 
   - key: body_part_priorities
     type: list
-    writer_line: 652
+    writer_line: 663
     readers: []
     prompt_passthrough: true
     notes: |
@@ -594,7 +600,7 @@ keys:
 
   - key: pr_timeline_summary
     type: map
-    writer_line: 291
+    writer_line: 292
     readers: []
     prompt_passthrough: true
     notes: |
@@ -602,7 +608,7 @@ keys:
 
   - key: goal_changed_at
     type: scalar
-    writer_line: 292
+    writer_line: 293
     readers: []
     prompt_passthrough: true
     notes: |
@@ -610,7 +616,7 @@ keys:
 
   - key: body_measurements
     type: map
-    writer_line: 293
+    writer_line: 294
     readers: []
     prompt_passthrough: true
     notes: |
@@ -623,7 +629,7 @@ keys:
 
   - key: onboarding_completed_at
     type: scalar
-    writer_line: 294
+    writer_line: 295
     readers: []
     prompt_passthrough: true
     notes: |
@@ -631,7 +637,7 @@ keys:
 
   - key: phase_transitions
     type: list
-    writer_line: 295
+    writer_line: 296
     readers: []
     prompt_passthrough: true
     notes: |
@@ -640,7 +646,7 @@ keys:
 
   - key: recent_meal_deletes
     type: list
-    writer_line: 296
+    writer_line: 297
     readers: []
     prompt_passthrough: true
     notes: |

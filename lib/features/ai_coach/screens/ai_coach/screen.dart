@@ -94,7 +94,7 @@ class AiCoachScreen extends ConsumerStatefulWidget {
           i.status == ToolIntentStatus.executing ||
           i.status == ToolIntentStatus.failed) {
         // Defensive: drop if Hive marker says we already dispatched.
-        if (coachBox.get('intent_${i.id}_dispatched_at') != null) return false;
+        if (coachBox.get(dispatchedMarkerKey(i.id)) != null) return false;
         // Drop dismissals — terminal pill renders elsewhere if needed.
         if (coachBox.get('intent_${i.id}_dismissed_at') != null) return false;
         return true;
@@ -110,7 +110,7 @@ class AiCoachScreen extends ConsumerStatefulWidget {
       // / expired are explicit terminal pills (never false success) and always
       // render until prune() drops them from STATE (5 min).
       if (i.status == ToolIntentStatus.executed) {
-        final raw = coachBox.get('intent_${i.id}_dispatched_at');
+        final raw = coachBox.get(dispatchedMarkerKey(i.id));
         final settledAt = raw is String ? DateTime.tryParse(raw) : null;
         if (settledAt == null) return true;
         // b3d5f8: an amber "Applied in part" pill is the only standing record

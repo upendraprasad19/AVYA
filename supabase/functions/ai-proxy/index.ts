@@ -74,6 +74,7 @@ import {
   icbfLogInstructions,
   isCoachMealItemsRuleDisabled,
   isWriteClaimRuleDisabled,
+  recentActionsAddendumFor,
   writeClaimSuffix,
 } from "../_shared/write_claim_prompt.ts";
 import {
@@ -846,7 +847,6 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
     // (DISABLE_COACH_MEAL_ITEMS_RULE exactly "true" disables; OFF = the bytes
     // before 3b). Food goes to logMealByText; no food tag example.
     const mealOn = !isCoachMealItemsRuleDisabled();
-
     // ── OI-505 fix 4: a Retry of a finished turn reuses it ──
     // Only with `client_retry === true` and a valid `client_key`: the row of the
     // SAME turn is replayed (no reservation, no unit), or a still-working first
@@ -1212,9 +1212,14 @@ yet" — never make up a number.
     // rule, so it is the last text the model reads ("" without the
     // capability or with the rule off).
     systemPrompt += completionTileWriteClaimAddendum(capabilities, ruleOn);
+    // OI-538 Landing 3c: what the user's last plan changes really did ("" with
+    // the write-claim rule off, DISABLE_COACH_RECENT_ACTIONS_RULE exactly
+    // "true", or no recent_actions). The switch is read ONCE per request, here.
+    const recentActions = recentActionsAddendumFor(ruleOn, snapshot_json);
+    systemPrompt += recentActions.text;
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
-    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn}`);
+    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present}`);
 
     // ── Multi-round tool-calling loop (Phase A, 2026-04-19) ────────
     // Replaces the previous single-shot geminiChat() with a 3-round

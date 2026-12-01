@@ -1262,6 +1262,10 @@ class SyncService {
     // from the PUSH payload only; buildAiContext()'s direct chat-context use
     // is untouched.
     snapshot.remove('fitness_summary');
+    // OI-538 Landing 3c: `recent_actions` (what the coach's last plan changes
+    // did) is this device's chat aid, read by no server job. It is never
+    // pushed, and the merge never writes an absent key.
+    snapshot.remove('recent_actions');
 
     return snapshot;
   }
