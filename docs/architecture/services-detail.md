@@ -288,7 +288,7 @@ _Moved verbatim from `lib/core/services/CLAUDE.md` (original lines 112-112, cont
 | Pitfall | How to avoid | Source |
 |---|---|---|
 
-| An error's text reaches telemetry with the user's row data in it | Postgres echoes the rejected row into its error (`Failing row contains (...)`, `Key (cols)=(values)`, `invalid input syntax ... "value"`), and `PostgrestException.toString()` carries it. Every sink that ships error text off the device calls `ErrorTelemetry.redactRowValues` first: both `recordNonFatal` legs, `_reportSyncFailure`, the retry queue, the dead-letter post and `_logRefreshFailure`. A NEW direct `log-client-error` post owes the same call. Diagnose `e8c3a1`. | `test/core/error_telemetry_redact_row_values_test.dart`, `test/sync/sync_error_row_values_redacted_test.dart` |
+| An error's text reaches telemetry with the user's row data in it | Postgres echoes the rejected row into its error (`Failing row contains (...)`, `Key (cols)=(values)`, `invalid input syntax ... "value"`), and `PostgrestException.toString()` carries it. Every sink that ships error text off the device calls `ErrorTelemetry.redactRowValues` first: both `recordNonFatal` legs, `_reportSyncFailure`, the re-send queue, the retry queue and the dead-letter post. A NEW direct `log-client-error` post owes the same call. Diagnose `e8c3a1`. | `test/core/error_telemetry_redact_row_values_test.dart`, `test/sync/sync_error_row_values_redacted_test.dart` |
 
 
 ## Pitfall: caller-level `recordNonFatal` + `_reportSyncFailure` double-post (full)

@@ -1003,15 +1003,10 @@ class SubscriptionService {
       // Offline or error — keep cached state, do not throw.
       debugPrint('[SubscriptionService.refreshFromSupabase] $e');
 
-      // APK Test #12.5 / Class 3 — surface silent failures to
-      // server-side telemetry so we can see when sync breaks for a
-      // user (was previously ONLY a debugPrint — invisible in prod).
-      // Fire-and-forget; never let logging fail block recovery.
-      unawaited(_logRefreshFailure(e));
-
-      // audit-2026-05-11 H-42 — direct Crashlytics path alongside the
-      // log-client-error funnel above (defense-in-depth — if Edge
-      // Functions are down, Crashlytics still gets the signal).
+      // APK Test #12.5 / Class 3 + audit-2026-05-11 H-42 — the one report of
+      // a failed refresh: Crashlytics and a redacted `client_errors` row, so a
+      // broken sync is visible. Fire-and-forget; logging never blocks recovery.
+      // (A second post here was refused by the server every time: OI-559.)
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'subscription_refresh_from_supabase'));
 
@@ -1025,29 +1020,6 @@ class SubscriptionService {
           await MigratedKey.delete('localActivationAt');
         }
       }
-    }
-  }
-
-  /// APK Test #12.5 / Class 3 — fire-and-forget telemetry hook for
-  /// `refreshFromSupabase` failures. Posts to `log-client-error`
-  /// Edge Function with a short type tag so we can audit sync gaps
-  /// without needing the user's debug log.
-  Future<void> _logRefreshFailure(Object err) async {
-    try {
-      final supabase = SupabaseService.instance;
-      // Skip if we don't even have a session — the failure is
-      // probably "user logged out", not interesting.
-      if (supabase.currentUser == null) return;
-      await supabase.callFunction(
-        'log-client-error',
-        body: {
-          'type': 'subscription_refresh_failure',
-          // h6F2 (diagnose e8c3a1): same row-value redaction as every sink.
-          'message': ErrorTelemetry.redactRowValues(err.toString()),
-        },
-      );
-    } catch (_) {
-      // Swallow — don't escalate logging-of-logging-failures.
     }
   }
 

@@ -45,6 +45,7 @@ import 'package:icanbefitter/core/services/sync/exlog_restore_rules.dart';
 import 'package:icanbefitter/core/services/sync/first_sweep_decision.dart';
 import 'package:icanbefitter/core/services/sync/restore_readiness_prefetch.dart';
 import 'package:icanbefitter/core/services/sync/measurement_push_rules.dart';
+import 'package:icanbefitter/core/services/sync/telemetry_resend_queue.dart';
 import 'package:icanbefitter/core/services/sync_error.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
@@ -164,6 +165,9 @@ class SyncService {
 
   SyncService._() {
     _registerLifecycle();
+    // OI-559: listen from the start, so the last signed-in user is known when a
+    // failure arrives after sign-out.
+    _resendQueue.attach(HiveUserSession.currentOwnerListenable);
     // H1a (Unit H, 2026-06-27) — flush owed trailing sync passes when the app
     // backgrounds (best-effort; the next login's full sweep is the backstop).
     _hive.onAppPaused = flushPendingSyncs;
@@ -3013,9 +3017,26 @@ class SyncService {
   static const String _telemetryQueueKey = 'pending_telemetry_failures';
   static const int _telemetryQueueMax = 50;
 
+  late final TelemetryResendQueue _resendQueue = TelemetryResendQueue(
+    box: () => _hive.syncBox,
+    storageKey: _telemetryQueueKey,
+    maxEntries: _telemetryQueueMax,
+    liveUserId: () => _liveUserId,
+    prepare: () => _supabase.ensureFreshToken(),
+    send: _sendQueuedReport,
+    currentClientVersion: _currentClientVersion,
+    platform: _currentPlatform,
+  );
+
   /// Enqueues a failed telemetry report so it can be retried on next launch.
   /// Last-resort — all exceptions are swallowed to prevent infinite recursion.
-  Future<void> _enqueueTelemetryFailure(String opType, Object error) async {
+  Future<void> _enqueueTelemetryFailure(
+      String opType, Object error, TelemetryFailureOrigin origin) async {
+    if (SyncFlags.telemetryResendFixEnabled) {
+      await _resendQueue.enqueue(opType, error, origin);
+      return;
+    }
+    // Kill switch engaged: the pre-OI-559 body.
     try {
       final queue =
           (_hive.syncBox.get(_telemetryQueueKey) as List?)?.cast<Map>().toList() ??
@@ -3038,12 +3059,25 @@ class SyncService {
     }
   }
 
-  /// Drains the telemetry failure queue, retrying each entry via
-  /// [_reportSyncFailure]. Entries that succeed are removed; those that still
-  /// fail are re-enqueued for the following launch.
+  /// One queued report, posted directly: it must not go back through
+  /// [_reportSyncFailure], which would queue a second copy of it.
+  Future<Object?> _sendQueuedReport(Map<String, dynamic> body) async {
+    await _supabase.ensureFreshToken();
+    final response = await _supabase.client.functions
+        .invoke('log-client-error', body: body);
+    return response.data;
+  }
+
+  /// Sends the queued reports again, oldest first (OI-559,
+  /// [TelemetryResendQueue]). An entry is removed once the server inserted it.
   ///
   /// Called fire-and-forget from [checkAndSync] on every app launch.
   Future<void> drainTelemetryQueue() async {
+    if (SyncFlags.telemetryResendFixEnabled) {
+      await _resendQueue.drain();
+      return;
+    }
+    // Kill switch engaged: the pre-OI-559 body.
     final queue =
         (_hive.syncBox.get(_telemetryQueueKey) as List?)?.cast<Map>().toList() ??
             [];
@@ -3081,6 +3115,8 @@ class SyncService {
     // b4e7a1 — FIRST, before any await: the restore failure collector (a no-op
     // outside a `restoreFromCloudForUser` zone; total, never throws).
     RestoreFailureCollector.note(opType);
+    // OI-559: who and when, read before any await.
+    final origin = _resendQueue.captureOrigin(retryCount: retryCount);
     // closes-diagnose e5b2a9 — single funnel for every push AND restore
     // failure. Tell the retry controller, which accepts only outage-shaped
     // PUSH failures.
@@ -3135,7 +3171,7 @@ class SyncService {
     } catch (_) {
       // Telemetry call itself failed — enqueue for next-launch retry so no
       // failure is silently dropped. _enqueueTelemetryFailure is truly silent.
-      await _enqueueTelemetryFailure(opType, error);
+      await _enqueueTelemetryFailure(opType, error, origin);
     }
   }
 

@@ -1,0 +1,50 @@
+# Programme: sign-out and food-logging follow-ups (approved 2026-12-01)
+
+Approved by the founder on 2026-12-01 ("go with your recommendations"). This file is the order, the
+decisions and the rules of the run. Each step has its own plan, reviewed twice before it is built.
+
+**Execution mode (fixed at the start, CLAUDE.md 4.12.7): inline, one step at a time.** Reviewers are
+fresh Sonnet agents.
+
+## Order
+Steps 1, 2, 8 and 9 first. Steps 3 to 7 start after the current task board (the coach/app/server
+one-rule work) is finished.
+
+| Step | Work | Closes | Tier by main paths |
+|---|---|---|---|
+| 1 | Re-sent error reports keep their time and type and are not lost | OI-559 | platform |
+| 2 | Web start on any address; a slow start no longer skips steps. Also investigate the iPhone report below | OI-545, OI-542 | account |
+| 3 | Food search reads the signed-in user's own foods; no other account's | OI-557, OI-212 | platform |
+| 4 | View, edit and delete a custom food (a delete must reach the cloud; no delete path exists today) | part of OI-558 | platform |
+| 5 | Meal picker on food search; a Move action on a logged row | part of OI-558 | feature |
+| 6 | Unknown nutrition values; g or ml; values entered per serving | part of OI-558 | platform |
+| 7 | AI food log and Coach use the user's saved food values | OI-558 | platform |
+| 8 | Remove the web sign-out kill switch and its web route | OI-541 | platform |
+| 9 | The three sign-out gaps, the sign-out console errors, and check whether a load still running at sign-out hits closed storage | OI-526, OI-208, OI-540 | platform |
+
+Not in this programme: OI-539 and the slow server reads of 2026-12-01 (cause unknown, no code fix yet).
+
+## Founder decisions (2026-12-01)
+1. Unknown nutrition: an "Estimate with AI" fill, editable, counted as one AI text log. A blank value is
+   shown as unknown, never as zero.
+2. A food or drink is measured in g or ml, and its nutrition is entered for one serving.
+3. When a typed name matches a saved food, the AI food log and the Coach use the saved values and say so.
+4. Editing or deleting a food leaves past logged meals unchanged. A community-approved food is locked
+   (it is the same `user_custom_foods` row other users read).
+5. A Move action on a logged row, including moving one food out of a combined entry.
+6. OI-208, OI-212, OI-540 and OI-542 are part of the programme.
+7. Merge: a step may be merged once its required checks and reviews pass, with a short report after.
+   A live database change or a server function deploy still needs its own approval. A merge of app
+   changes can update the live web app.
+
+## Report for step 2
+2026-12-01, a friend of the founder on iOS: opening the app again and again led to the sign-in page.
+Not reproduced. It may be OI-545 (a reload on an inner address) or something else (how the app was
+opened, browser storage). Step 2 investigates; it does not assume the cause.
+
+## Each step
+Bug history and writer/reader by file:line, plan, two independent reviews (the second on the revised
+plan), build in its own worktree, diagnose document per bug, a test that fails without the fix and is
+mutated, full local analyze and gates, CI green, code review where the tier requires it, merge with
+`scripts/land_pr.sh`, `main` green, device check where the change needs one, close the OI entries.
+A closure ledger is written once every item has a final state.

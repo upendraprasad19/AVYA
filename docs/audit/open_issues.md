@@ -7255,15 +7255,11 @@ CLAUDE.md 4.6 step 4: OI-538 Landing 3d-v (diagnose c5e3a9) wired `captainPrompt
 - **Related**: OI-212 (food search and custom foods), OI-557 (the shared food box copy).
 - **Done when**: each of (1) to (6) is fixed or closed by a founder decision.
 
-## OI-559 — Re-sent client error reports lose their original time and error type, and a report that fails again on re-send is dropped
+## OI-560 — Remove the telemetry re-send kill switch disable_telemetry_resend_fix and the old queue and drain bodies
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's device check of OI-559 (queue a failure offline, reopen online, read the `client_errors` row: original type, `[re-sent; queued ...]` suffix, queue time) and one week of production telemetry without a `telemetry_resend_pass` / `telemetry_resend_entry` row. Status stays OPEN.
 - **Verified**: never
-- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `food-logging-observations`
-- **Path** (`lib/core/services/sync_service.dart`, code read 2026-12-01 at `2c881b4d`): when the `log-client-error` post fails, `_reportSyncFailure` calls `_enqueueTelemetryFailure`, which keeps `op_type`, the error TEXT and `queued_at` in `syncBox['pending_telemetry_failures']`. `drainTelemetryQueue` (from `checkAndSync`) sends each text back through `_reportSyncFailure`.
-- **(1) Time and type are lost.** `queued_at` is not sent, so `client_errors.created_at` is the send time. `error_code` is `error.runtimeType`, so a re-sent row reads `String` instead of the original type.
-- **(2) A report that fails again is dropped (from the code, not reproduced).** `_reportSyncFailure` does not throw when its post fails; it queues the entry again. `drainTelemetryQueue` then writes its own `remaining` list (empty, because nothing threw) over the queue.
-- **(3) Also from the code.** `UserRepository.clearAllData` clears `syncBox`, so reports still queued at sign-out are deleted. A re-sent entry also goes through `RestoreFailureCollector.note` and `SyncRetryController.noteFailure` as if the failure had just happened.
-- **Seen 2026-12-01:** `restore_water_logs` and `restore_nutrition_logs` rows (`HiveUserSession not opened`, `error_code` `String`) were saved at 19:40:15 and 19:40:52 IST and first read as failures after a new sign-in. For these two call sites a `String` code can only come from the re-send. Inferred, not reproduced: the loads were still running during the sign-out at about 19:38 IST.
-- **Done when:** a re-sent report carries its original time and error type (or is marked as re-sent with the queued time), a report that fails again stays queued, and a test proves both.
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `oi559-error-resend`
+- **What**: OI-559 shipped its fix behind `configBox['disable_telemetry_resend_fix']` (`SyncFlags.telemetryResendFixEnabled`, opt-out polarity). The switch can only be set from a debug build (OI-95), so it is not a field lever; the field rollback is a revert of the merge. Remove the switch, `SyncService._enqueueTelemetryFailure`'s and `drainTelemetryQueue`'s old bodies (the code after the "Kill switch engaged" comments), the two old-shape tests in `test/sync/telemetry_resend_sync_service_behavioral_test.dart` ('kill switch' group), its row in `docs/naming_conventions.md`, and the pins in `closeout_maintenance_test.dart` that name the old constants only if they are left unused.
+- **Done when**: the switch and the old bodies are gone and the full suite is green. Record the ×2 review for the removal (CLAUDE.md 4.12.4 does not apply here, the fix was not shipped dark; 4.6 step 4 does).
