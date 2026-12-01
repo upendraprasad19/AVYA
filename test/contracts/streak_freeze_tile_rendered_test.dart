@@ -110,6 +110,30 @@ void main() {
       expect(find.text('IN RESERVE'), findsOneWidget);
     });
 
+    // OI-538 Landing 3b: the tile reads Home's rule (shownStreakFreezes):
+    // a stock above the cap shows the cap (it showed 8 / 1), and nothing
+    // stored shows 1, as Home's badge (it showed 0).
+    testWidgets('a restored 8 on a free account reads "1 / 1", as Home',
+        (tester) async {
+      await seed(tester, available: 8, pro: false);
+      await pumpSheet(tester);
+      expect(find.text('1 / 1'), findsOneWidget);
+      expect(find.text('8 / 1'), findsNothing);
+    });
+
+    testWidgets('nothing stored reads "1 / 1", as Home', (tester) async {
+      await tester.runAsync(() async {
+        await HiveService.instance.userBox.put('progress', <String, dynamic>{
+          'current_phase': 2,
+          'total_workouts_done': 31,
+        });
+        await HiveService.instance.userBox.put('isPro', false);
+      });
+      await pumpSheet(tester);
+      expect(find.text('1 / 1'), findsOneWidget);
+      expect(find.text('0 / 1'), findsNothing);
+    });
+
     testWidgets('the weekly-allowance unit line is gone from the whole sheet',
         (tester) async {
       await seed(tester, available: 1, pro: false);

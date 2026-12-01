@@ -21,6 +21,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/today_steps.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -683,7 +684,7 @@ class BiometricNotifier extends Notifier<BiometricData> {
     int? stepsToday;
     double? sleepHours;
 
-    final now = DateTime.now();
+    final now = nowWall();
     // Obs 5 cleanup (2026-06-05): match the health writer's IST date key
     // (HealthWriteService uses istDateStr) — was device-local y/m/d, which
     // drifts vs the written `date`/`sleep_log_<istDate>` keys at IST 00:00–05:30.
@@ -696,10 +697,6 @@ class BiometricNotifier extends Notifier<BiometricData> {
       if (date != todayStr) continue;
       final type = entry['type'] as String?;
 
-      // Only match typed entries to avoid cross-contamination
-      if (type == 'step_log' && entry['steps'] != null) {
-        stepsToday = (entry['steps'] as num).toInt();
-      }
       if (type == 'sleep_log' && entry['sleep_hours'] != null) {
         sleepHours = (entry['sleep_hours'] as num).toDouble();
       }
@@ -726,15 +723,10 @@ class BiometricNotifier extends Notifier<BiometricData> {
       }
     }
 
-    // Legacy steps_today key has NO date field — only use it if
-    // stepsToday wasn't already found AND steps_date matches today.
-    if (stepsToday == null) {
-      final stepsDate = healthBox.get('steps_date') as String?;
-      if (stepsDate == todayStr) {
-        final stepsVal = healthBox.get('steps_today');
-        if (stepsVal is int && stepsVal > 0) stepsToday = stepsVal;
-      }
-    }
+    // OI-538 Landing 3b B-pass: the ONE steps rule (Home's card and the coach
+    // read the same row); the legacy steps_today / steps_date keys are written
+    // in the same health-sync write and are not read.
+    stepsToday = todayStepLogOf(healthBox.values, todayStr);
 
     return BiometricData(
       stepsToday: stepsToday,

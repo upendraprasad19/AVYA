@@ -96,6 +96,23 @@ class NutritionReadService {
   //  Macro summation primitives
   // ─────────────────────────────────────────────────────────────
 
+  /// The rows a day's totals count: every map dated the IST day of [date]
+  /// that is not a saved meal. [totalMacrosForDate] sums exactly these, and
+  /// the coach snapshot's `meals_today` groups exactly these (OI-538 Landing
+  /// 3b), so a meal is in the day's total if and only if it is in the list.
+  List<Map<String, dynamic>> loggedRowsForDate(DateTime date) {
+    final dateStr = istDateStr(date);
+    final rows = <Map<String, dynamic>>[];
+    for (final raw in HiveService.instance.nutritionBox.values) {
+      if (raw is! Map) continue;
+      final log = Map<String, dynamic>.from(raw);
+      if (log['date'] != dateStr) continue;
+      if (log['is_saved_meal'] == true) continue;
+      rows.add(log);
+    }
+    return rows;
+  }
+
   /// Sums every `nlog_*` row whose stamped `date` matches the IST
   /// calendar date of [date]. Excludes `is_saved_meal: true` rows
   /// (those are templates, not actual logs).
@@ -110,19 +127,13 @@ class NutritionReadService {
   /// (The prior device-local `${date.year}-…` formula silently missed
   /// the row for any device whose local date differed from IST.)
   Map<String, num> totalMacrosForDate(DateTime date) {
-    final dateStr = istDateStr(date);
     num calories = 0;
     num protein = 0;
     num carbs = 0;
     num fat = 0;
     num fiber = 0;
 
-    for (final raw in HiveService.instance.nutritionBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['date'] != dateStr) continue;
-      if (log['is_saved_meal'] == true) continue;
-
+    for (final log in loggedRowsForDate(date)) {
       calories += (log['total_calories'] as num?) ?? 0;
       protein += (log['total_protein'] as num?) ?? 0;
       carbs += (log['total_carbs'] as num?) ?? 0;

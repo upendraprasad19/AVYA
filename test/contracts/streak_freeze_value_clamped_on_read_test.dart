@@ -47,42 +47,31 @@ void main() {
         .map((l) => l.replaceFirst(RegExp(r'//.*$'), ''))
         .join('\n');
 
+    // OI-538 Landing 3b (N2): the clamp and the cap moved into the ONE freeze
+    // rule (lib/core/utils/streak_freezes.dart), shared with the Profile
+    // record and the coach snapshot. Pinned in two halves: the notifier
+    // calls the rule with the live tier, and the rule clamps against the
+    // tier cap. Behaviour: test/core/streak_freezes_test.dart.
     expect(
-      stripped.contains(RegExp(r'\.clamp\s*\(\s*0\s*,')),
+      RegExp(r'shownStreakFreezes\(\s*progress\s*,\s*isPro:\s*ref\.watch\(\s*subscriptionInfoProvider\s*\)\.isPro\s*\)')
+          .hasMatch(stripped),
       isTrue,
-      reason:
-          'StreakFreezeNotifier.build must clamp the stored value against [0, cap]. '
-          'Without this, a corrupted Hive value (e.g. legacy unclamped 8) renders as '
-          '"8/3" on the streak badge.',
+      reason: 'StreakFreezeNotifier.build must return shownStreakFreezes(progress, '
+          'isPro: ref.watch(subscriptionInfoProvider).isPro): the live tier '
+          '(the cap flips 1 to 3 on a mid-session PRO grant) through the one rule.',
     );
-    // Tech-debt audit 2026-05-20 / A7 (B5 D9-D10) migrated
-    // SubscriptionService from a singleton accessor to a Riverpod
-    // provider. StreakFreezeNotifier.build now reads via
-    // `ref.read(subscriptionServiceProvider).isPro() ? 3 : 1` instead
-    // of `SubscriptionService.instance.isPro() ? 3 : 1`. Accept either
-    // form — both express "tier-derived cap, 3 for PRO else 1".
-    // Phase 2 (discipline-overhaul, 2026-06-18) — upgraded to
-    // ref.watch(subscriptionInfoProvider).isPro so a mid-session PRO
-    // grant immediately rebuilds this notifier and flips the cap 1→3
-    // without requiring an auth change or app relaunch. Accept all three
-    // canonical forms.
-    final singletonForm = RegExp(
-        r'SubscriptionService\.instance\.isPro\(\)\s*\?\s*3\s*:\s*1');
-    final providerReadForm = RegExp(
-        r'ref\.read\(\s*subscriptionServiceProvider\s*\)\.isPro\(\)\s*\?\s*3\s*:\s*1');
-    final providerWatchForm = RegExp(
-        r'ref\.watch\(\s*subscriptionInfoProvider\s*\)\.isPro\s*\?\s*3\s*:\s*1');
+    final rule = File('lib/core/utils/streak_freezes.dart')
+        .readAsStringSync()
+        .split('\n')
+        .map((l) => l.replaceFirst(RegExp(r'//.*$'), ''))
+        .join('\n');
     expect(
-      singletonForm.hasMatch(stripped) ||
-          providerReadForm.hasMatch(stripped) ||
-          providerWatchForm.hasMatch(stripped),
+      RegExp(r'\.clamp\s*\(\s*0\s*,\s*streakFreezeCap\(').hasMatch(rule),
       isTrue,
-      reason:
-          'StreakFreezeNotifier.build must compute the cap from the live tier — '
-          '3 for PRO, 1 for free. Accepts: `SubscriptionService.instance` '
-          '(legacy singleton), `ref.read(subscriptionServiceProvider)` '
-          '(post-A7 canonical provider), or `ref.watch(subscriptionInfoProvider)` '
-          '(Phase 2 reactive — cap flips 1→3 on mid-session PRO grant).',
+      reason: 'the rule must clamp the stored value against [0, cap]; without it '
+          'a corrupted Hive value (a legacy unclamped 8) renders as "8/3".',
     );
+    expect(RegExp(r'isPro\s*\?\s*3\s*:\s*1').hasMatch(rule), isTrue,
+        reason: 'the cap is 3 for PRO, 1 for free');
   });
 }

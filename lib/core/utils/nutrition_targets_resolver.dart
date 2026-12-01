@@ -155,3 +155,11 @@ ResolvedTargets resolveNutritionTargets(
     isFallback: false,
   );
 }
+
+/// The daily fiber target the Nutrition tab shows: the profile's
+/// `fiber_grams`, else 30 g. The coach snapshot's
+/// `today_nutrition.fiber_target_g` reads the same rule (OI-538 Landing 3b).
+double fiberTargetOf(Map<dynamic, dynamic>? profile) =>
+    profile?['fiber_grams'] is num
+        ? (profile!['fiber_grams'] as num).toDouble()
+        : 30;

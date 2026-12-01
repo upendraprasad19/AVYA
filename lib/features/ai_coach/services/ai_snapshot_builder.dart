@@ -52,9 +52,14 @@ import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import '../models/coach_memory.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
-import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
-import 'package:icanbefitter/core/utils/effective_macro_targets.dart';
+import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/constants/purchase_mode.dart';
+import 'package:icanbefitter/core/utils/meal_card_slot.dart';
+import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
+import 'package:icanbefitter/core/utils/streak_freezes.dart';
+import 'package:icanbefitter/core/utils/today_steps.dart';
+import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_supplements_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/training_history_analyzer.dart';
@@ -71,42 +76,6 @@ class AiSnapshotBuilder {
   static AiSnapshotBuilder get instance => _instance;
 
   final HiveService _hive = HiveService.instance;
-
-  /// Diet plan Unit 3a: null when [DietStrategyFlags.enabled] is false (no
-  /// new key, raw `daily_targets`). With the flag on: the strategy the shown
-  /// targets were made for, plus the carb/fat to send, which are the
-  /// strategy's only when the stored pack is complete and the user is PRO
-  /// (otherwise the raw stored values, carried unchanged, and Balanced).
-  ({DietStrategy strategy, double? carbs, double? fat})? _dietStrategyTargets(
-    Map<dynamic, dynamic> profile,
-  ) {
-    if (!DietStrategyFlags.enabled) return null;
-    const balanced = (strategy: DietStrategy.balanced, carbs: null, fat: null);
-    final calories = profile['daily_calories'] as num?;
-    final protein = profile['protein_grams'] as num?;
-    final carbs = (profile['carb_grams'] ?? profile['carbs_grams']) as num?;
-    final fat = profile['fat_grams'] as num?;
-    if (calories == null || protein == null || carbs == null || fat == null) {
-      return balanced;
-    }
-    final effective = effectiveMacroTargets(
-      (
-        calories: calories.toDouble(),
-        protein: protein.toDouble(),
-        carbs: carbs.toDouble(),
-        fat: fat.toDouble(),
-      ),
-      profile['diet_strategy'],
-      pro: SubscriptionService.instance.proStateSnapshot(),
-      enabled: true,
-    )!;
-    if (effective.strategy == DietStrategy.balanced) return balanced;
-    return (
-      strategy: effective.strategy,
-      carbs: effective.carbs,
-      fat: effective.fat,
-    );
-  }
 
   /// Builds the full AI context map from all Hive boxes.
   /// This is the user_daily_snapshot that gets sent with every AI message.
@@ -132,11 +101,25 @@ class AiSnapshotBuilder {
     final effectiveEquipment =
         TrainingHistoryAnalyzer.effectiveEquipmentForSnapshot(profile);
 
-    // Diet plan Unit 3a (docs/plans/diet-strategy.md §3.3/§3.9): the coach
-    // sees the SHOWN carb/fat targets and the strategy they were made for.
-    // null with the flag off: `daily_targets` keeps its raw reads and the new
-    // keys are omitted, so the snapshot is byte-identical to before 3a.
-    final dietStrategyTargets = _dietStrategyTargets(profile);
+    // OI-538 Landing 3b (plan docs/plans/coach-parity-l3b.md section 1): PRO
+    // is read ONCE. `isPro()` runs the entitlement checks once, then returns
+    // the value `subscriptionInfoProvider.isPro` shows; every key below that
+    // depends on PRO (tier, freezes, swaps left, targets, supplements) gets
+    // this one value, so no two keys can disagree mid-build.
+    final isPro = SubscriptionService.instance.isPro();
+
+    // N1: Home's streak (`StreakNotifier` -> `currentStreak()`, a pure walk),
+    // walked once and reused by the rank block.
+    final streakDays = WorkoutRepository.instance.currentStreak();
+
+    // N3: the targets every screen shows, from the ONE resolver (stored pack,
+    // else the recompute from the profile's inputs, then the diet strategy).
+    // On its hard-coded last resort the snapshot sends NO target (null) and
+    // `targets_are_default: true`: the screen shows a placeholder there, and
+    // the coach and the server jobs must not treat it as the user's target.
+    final targets = resolveNutritionTargets(profile,
+        strategyEnabled: DietStrategyFlags.enabled,
+        pro: DietStrategyFlags.enabled && isPro);
 
     final snapshot = <String, dynamic>{
       'is_first_ever_message': isFirstEverMessage,
@@ -161,9 +144,9 @@ class AiSnapshotBuilder {
         // spelling or ''), plus its label for the coach.
         'diet_preference': foodTypeOfProfile(profile).storageKey,
         'diet_preference_label': foodTypeOfProfile(profile).label,
-        if (dietStrategyTargets != null) ...{
-          'diet_strategy': dietStrategyTargets.strategy.storageKey,
-          'diet_strategy_label': dietStrategyTargets.strategy.label,
+        if (DietStrategyFlags.enabled) ...{
+          'diet_strategy': targets.strategy.storageKey,
+          'diet_strategy_label': targets.strategy.label,
         },
         // Diet plan Unit 4a: present (true) only while Supplements are ACTIVE
         // (flag, PRO, switch on, adult), so the coach manual's SECTION 5
@@ -171,7 +154,7 @@ class AiSnapshotBuilder {
         // who did not opt in.
         if (dietSupplementsActive(
           profile: profile,
-          pro: SubscriptionService.instance.proStateSnapshot(),
+          pro: isPro,
           enabled: DietSupplementsFlags.enabled,
           now: DateTime.now(),
         ))
@@ -206,12 +189,9 @@ class AiSnapshotBuilder {
       // Top-level aliases for cron Edge Function readers.
       // audit-2026-05-17 OI-07-FOLLOWUP — closes-diagnose: 2026-05-17-orphan-reader-aliases-7faa3b
       'current_streak_weeks': progress['current_streak_weeks'] ?? 0,
-      // OBS-8b: read the REAL schedule-aware daily streak (now reliably stamped
-      // by the reckon + train_provider, e9d4b7). The old `weeks*7` approximation
-      // was wrong on any partial week (10-day streak → 7 or 14). Fall back to it
-      // only if the real field is absent (legacy snapshots).
-      'current_streak_days': (progress['current_streak_days'] as num?)?.toInt() ??
-          (((progress['current_streak_weeks'] as num?)?.toInt() ?? 0) * 7),
+      // OI-538 Landing 3b (N1): the streak Home shows, never a stored copy or
+      // a `weeks * 7` guess.
+      'current_streak_days': streakDays,
       'total_workouts_done': progress['total_workouts_done'] ?? 0,
       'current_weight_kg': profile['current_weight_kg'] ?? 0,
       'target_weight_kg': profile['target_weight_kg'] ?? 0,
@@ -219,31 +199,27 @@ class AiSnapshotBuilder {
       'recent_pr_exercise': _topLevelRecentPrField('exercise_name'),
       'recent_pr_weight': _topLevelRecentPrField('weight_kg'),
       'yesterday_calories': _topLevelYesterdayCalories(),
-      // Goal-adjusted target = canonical `daily_calories` (BmrCalculator.toMap /
-      // onboarding / recalculateTargets), NOT `tdee` (maintenance). A fat-loss
-      // user's target is tdee MINUS the deficit; sending tdee made the coach
-      // advise hundreds of kcal too high. (morning-alert reads this field too.)
-      'daily_calorie_target': (profile['daily_calories'] as num?)?.toInt() ??
-          (profile['tdee'] as num?)?.toInt() ??
-          0,
-      // Canonical macro targets (BmrCalculator.toMap emit set). The legacy
-      // `protein_g_target` / `protein_target_g` keys were NEVER written by any
-      // writer → the coach saw a 0 g protein goal on every turn. Carbs/fat/calories
-      // added so the coach can compute REMAINING macros vs `today_nutrition`.
-      'daily_targets': {
-        'calories': (profile['daily_calories'] as num?)?.toDouble() ?? 0,
-        'protein': (profile['protein_grams'] as num?)?.toDouble() ?? 0,
-        'carbs': dietStrategyTargets?.carbs ??
-            ((profile['carb_grams'] ?? profile['carbs_grams']) as num?)
-                ?.toDouble() ??
-            0,
-        'fat': dietStrategyTargets?.fat ??
-            (profile['fat_grams'] as num?)?.toDouble() ??
-            0,
-      },
+      // OI-538 Landing 3b (N3): the targets the screens show, rounded as
+      // every screen rounds them (goal-adjusted, never `tdee`; morning-alert
+      // and protein-gap-alert read these two keys). On the resolver's last
+      // resort both are an explicit null (never omitted: the server merges
+      // the day's pushes key by key, so an omitted key would keep an earlier
+      // push's real target), and `targets_are_default` says why.
+      'daily_calorie_target':
+          targets.isFallback ? null : targets.calories.round(),
+      'daily_targets': targets.isFallback
+          ? null
+          : {
+              'calories': targets.calories.round(),
+              'protein': targets.protein.round(),
+              'carbs': targets.carbs.round(),
+              'fat': targets.fat.round(),
+            },
+      'targets_are_default': targets.isFallback,
       'this_week_workouts': _getThisWeekWorkouts(),
-      'today_nutrition': _getTodayNutrition(),
-      'today_steps': _getTodaySteps(),
+      'today_nutrition': _getTodayNutrition(profile),
+      // N8: Home's step card rule.
+      'today_steps': todayStepsOf(_hive.healthBox.values, istTodayStr()),
       'step_history_7d': _getStepHistory(days: 7),
       'latest_weight': _getLatestWeight(),
       'personal_records': _getPersonalRecords(),
@@ -267,18 +243,21 @@ class AiSnapshotBuilder {
       'today_workout': _getTodayWorkout(),
       'yesterday_workout': _getYesterdayWorkout(),
       'week_lookahead': _getWeekLookahead(),
-      'swaps_left': _getSwapsLeftForLookahead(),
+      'swaps_left': _getSwapsLeftForLookahead(isPro),
 
       'current_plan_summary': _getCurrentPlanSummary(),
 
       'sleep_7d': _getSleep7d(),
       'water_7d': _getWater7d(),
-      'streak_freezes_available': _getStreakFreezesAvailable(),
+      // N2: Home's freeze badge (stored stock, 1 when none is stored, clamped
+      // to the cap) and the cap it is shown against.
+      'streak_freezes_available': shownStreakFreezes(progress, isPro: isPro),
+      'streak_freezes_max': streakFreezeCap(isPro: isPro),
       'streak_freezes_refill_date': _getStreakFreezesRefillDate(),
-      'subscription': _getSubscriptionState(),
+      'subscription': _getSubscriptionState(isPro),
       'current_rank': _getCurrentRankFromLadder(),
-      'next_rank': _getNextRankFromLadder(),
-      'eta_next_promotion': _getEtaNextPromotion(),
+      'next_rank': _getNextRankFromLadder(streakDays),
+      'eta_next_promotion': _getEtaNextPromotion(streakDays),
       'cadence': {
         'workouts_per_week_4w': _computeWorkoutsPerWeekLast4Weeks(),
         'plan_target': ((_hive.userBox.get('profile') as Map?)?['days_per_week'] as int?) ?? 4,
@@ -368,6 +347,10 @@ class AiSnapshotBuilder {
     // personal_records, and 'swaps_left' is tiny (~2 entries) but useless
     // without the lookahead it annotates.
     'week_lookahead', 'swaps_left',
+    // OI-538 Landing 3b: the server merges a day's pushes key by key, so a
+    // trimmed (omitted) flag would leave an older push's value beside this
+    // push's targets. Tiny; never trimmed.
+    'targets_are_default',
   };
 
   /// Caps the serialized snapshot under the server's 10K-char limit
@@ -771,65 +754,33 @@ class AiSnapshotBuilder {
     return age;
   }
 
+  /// OI-538 Landing 3b (N6): the week Home's strip draws (`stripWeek`, the
+  /// same rows and the same rule): `planned_this_week` = the days drawn as
+  /// training days (done, planned or missed), `completed_this_week` = the days
+  /// drawn done, `completed_today` = today drawn done. No invented 4 for an
+  /// empty week. `today_exercises` stays a raw fact (today's logged names).
   Map<String, dynamic> _getThisWeekWorkouts() {
-    final workoutBox = _hive.workoutBox;
-    // OI-494 (diagnose 4f9b2e): day arithmetic on the WALL instant, the IST
-    // weekday from istDateOf, and istDateStr applied once. Feeding istNow()
-    // into istDateStr shifted twice: from 18:30 IST "today" was tomorrow.
-    final wall = nowWall();
-    final istWeekday = istDateOf(wall).weekday;
-    final weekStart = wall.subtract(Duration(days: istWeekday - 1));
-    final weekEnd = weekStart.add(const Duration(days: 6));
-    final weekStartStr = istDateStr(weekStart);
-    final weekEndStr = istDateStr(weekEnd);
-    final todayStr = istDateStr(wall);
+    final week = stripWeek(
+        WorkoutScheduleService.instance.getScheduleForDate, nowWall());
+    final todayStr = istTodayStr();
 
-    int completed = 0;
-    int planned = 0;
-    bool completedToday = false;
     final exerciseNames = <String>[];
-
-    // Drift fix · APK Test #8 / Theme D — WorkoutWriteService.logExercise writes
-    // entries keyed exlog_* WITHOUT a 'type' field. Read Hive entry key directly
-    // so all exlog_* rows are captured regardless of which writer produced them.
-    final entries = workoutBox.toMap();
-    for (final entry in entries.entries) {
-      final keyStr = entry.key.toString();
+    for (final entry in _hive.workoutBox.toMap().entries) {
+      if (!entry.key.toString().startsWith('exlog_')) continue;
       final raw = entry.value;
       if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-
-      if (log['type'] == 'workout_log') {
-        final date = log['date'] as String? ?? '';
-        if (date.compareTo(weekStartStr) >= 0 && date.compareTo(weekEndStr) <= 0) {
-          completed++;
-          if (date == todayStr) completedToday = true;
-        }
-      }
-      if (keyStr.startsWith('exlog_')) {
-        final date = log['date'] as String? ?? '';
-        if (date == todayStr) {
-          exerciseNames.add(log['exercise_name'] as String? ?? '');
-        }
-      }
-      // Planned workout days this week. The plan writer (workout_schedule_read_
-      // service.dart:160 via upsertScheduled) stamps `type:'workout'` on each
-      // scheduled workout day (the split — PUSH/PULL — lives in `workout_name`)
-      // and `type:'rest'` on rest days, with the date in `log['date']`. So the
-      // `type=='workout'` count is correct (planned was NOT always 0).
-      if (log['type'] == 'workout') {
-        final date = log['date'] as String? ?? '';
-        if (date.compareTo(weekStartStr) >= 0 &&
-            date.compareTo(weekEndStr) <= 0) {
-          planned++;
-        }
+      if (raw['date'] == todayStr) {
+        exerciseNames.add(raw['exercise_name'] as String? ?? '');
       }
     }
 
     return {
-      'completed_this_week': completed,
-      'planned_this_week': planned > 0 ? planned : 4,
-      'completed_today': completedToday,
+      'completed_this_week':
+          week.where((d) => d.status == CalendarDayStatus.completed).length,
+      'planned_this_week':
+          week.where((d) => isStripTrainingDay(d.status)).length,
+      'completed_today': week.any(
+          (d) => d.isToday && d.status == CalendarDayStatus.completed),
       'today_exercises': exerciseNames.take(5).toList(),
     };
   }
@@ -857,44 +808,12 @@ class AiSnapshotBuilder {
     return result;
   }
 
-  int _getTodaySteps() {
-    final healthBox = _hive.healthBox;
-    final todayStr = istDateStr(DateTime.now());
-
-    for (final raw in healthBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['type'] == 'step_log' && log['date'] == todayStr) {
-        return (log['steps'] as num?)?.toInt() ?? 0;
-      }
-    }
-
-    final stepsDate = healthBox.get('steps_date') as String?;
-    if (stepsDate == todayStr) {
-      return (healthBox.get('steps_today') as num?)?.toInt() ?? 0;
-    }
-
-    return 0;
-  }
-
-  Map<String, dynamic> _getTodayNutrition() {
-    final nutritionBox = _hive.nutritionBox;
+  /// OI-538 Landing 3b (N4): today's totals as the Nutrition screens sum them
+  /// (`totalMacrosForDate`: every row dated today but a saved meal), each
+  /// rounded; the fiber target is the Nutrition tab's rule.
+  Map<String, dynamic> _getTodayNutrition(Map<dynamic, dynamic> profile) {
     final todayStr = istTodayStr();
-
-    double calories = 0, protein = 0, carbs = 0, fat = 0, fiber = 0;
-
-    for (final raw in nutritionBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      final date = log['date'] as String? ?? '';
-      if (date == todayStr) {
-        calories += (log['total_calories'] as num?)?.toDouble() ?? 0;
-        protein += (log['total_protein'] as num?)?.toDouble() ?? 0;
-        carbs += (log['total_carbs'] as num?)?.toDouble() ?? 0;
-        fat += (log['total_fat'] as num?)?.toDouble() ?? 0;
-        fiber += (log['total_fiber'] as num?)?.toDouble() ?? 0;
-      }
-    }
+    final totals = NutritionReadService.instance.totalMacrosForDate(nowWall());
 
     final healthBox = _hive.healthBox;
     final waterData = healthBox.get('water_ml_$todayStr');
@@ -904,6 +823,7 @@ class AiSnapshotBuilder {
             ? ((waterData['total_ml'] as num?)?.toInt() ?? 0)
             : 0;
 
+    // A raw fact: the label of today's urine-colour log, as stored.
     final urineData = healthBox.get('urine_color_$todayStr');
     String? urineStatus;
     if (urineData is Map) {
@@ -911,47 +831,36 @@ class AiSnapshotBuilder {
     }
 
     return {
-      'calories_logged': calories.round(),
-      'protein_g': protein.round(),
-      'carbs_g': carbs.round(),
-      'fat_g': fat.round(),
-      'fiber_g': fiber.round(),
-      'fiber_target_g': 30,
+      'calories_logged': totals['calories']!.round(),
+      'protein_g': totals['protein']!.round(),
+      'carbs_g': totals['carbs']!.round(),
+      'fat_g': totals['fat']!.round(),
+      'fiber_g': totals['fiber']!.round(),
+      'fiber_target_g': fiberTargetOf(profile).round(),
       'water_ml': waterMl,
       'urine_status': ?urineStatus,
     };
   }
 
-  /// Reads today's nlog_* rows from nutritionBox, groups by meal_type,
-  /// and returns a list of {slot, items, total_kcal, total_protein_g}
-  /// maps. Up to 4 slots (breakfast/lunch/dinner/snacks).
+  /// OI-538 Landing 3b (N4): TODAY'S MEALS as the card shows them: the rows
+  /// `totalMacrosForDate` counts (dated today, not a saved meal), each under
+  /// the card's slot (`mealCardSlotOf`; a meal with no type is a snack, as on
+  /// the card), each value rounded as the card rounds it. Slot `snack` is
+  /// sent as `snacks`, the key's existing word.
   List<Map<String, dynamic>> _getMealsToday() {
-    final nutritionBox = _hive.nutritionBox;
-    final todayStr = istDateStr(DateTime.now());
-
-    const slotOrder = ['breakfast', 'lunch', 'dinner', 'snacks'];
+    const slotOrder = ['breakfast', 'lunch', 'dinner', 'snack'];
     final bySlot = <String, List<Map<String, dynamic>>>{};
 
-    final entries = nutritionBox.toMap();
-    for (final entry in entries.entries) {
-      final keyStr = entry.key.toString();
-      if (!keyStr.startsWith('nlog_')) continue;
-      final raw = entry.value;
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['date'] != todayStr) continue;
-      final mealType = (log['meal_type'] as String?)?.toLowerCase();
-      if (mealType == null || mealType.isEmpty) continue;
-      final slot = _canonicalSlot(mealType);
-
-      bySlot.putIfAbsent(slot, () => []).add({
+    for (final log
+        in NutritionReadService.instance.loggedRowsForDate(nowWall())) {
+      bySlot.putIfAbsent(mealCardSlotOf(log), () => []).add({
         // OI-493: the writer keeps names in items[] (never a top-level
         // food_name), so this read every meal as "Unknown".
         'name': NutritionReadService.shortMealDisplayName(log),
-        'kcal': (log['total_calories'] as num?)?.toInt() ?? 0,
-        'protein_g': (log['total_protein'] as num?)?.toInt() ?? 0,
-        'carbs_g': (log['total_carbs'] as num?)?.toInt() ?? 0,
-        'fat_g': (log['total_fat'] as num?)?.toInt() ?? 0,
+        'kcal': (log['total_calories'] as num?)?.round() ?? 0,
+        'protein_g': (log['total_protein'] as num?)?.round() ?? 0,
+        'carbs_g': (log['total_carbs'] as num?)?.round() ?? 0,
+        'fat_g': (log['total_fat'] as num?)?.round() ?? 0,
       });
     }
 
@@ -966,7 +875,7 @@ class AiSnapshotBuilder {
         totalP += (r['protein_g'] as int);
       }
       result.add({
-        'slot': slot,
+        'slot': slot == 'snack' ? 'snacks' : slot,
         'items': rows,
         'total_kcal': totalK,
         'total_protein_g': totalP,
@@ -975,116 +884,58 @@ class AiSnapshotBuilder {
     return result;
   }
 
-  String _canonicalSlot(String raw) {
-    final s = raw.toLowerCase();
-    if (s == 'snack' || s == 'snacks' || s == 'mid_morning' ||
-        s == 'evening' || s == 'mid-morning' || s == 'evening_snack') {
-      return 'snacks';
-    }
-    if (s == 'breakfast') return 'breakfast';
-    if (s == 'lunch') return 'lunch';
-    if (s == 'dinner') return 'dinner';
-    return 'snacks';
-  }
-
+  /// OI-538 Landing 3b (N4): each of the last 7 IST days as the Nutrition
+  /// screens total it (`totalMacrosForDate`), rounded once; today's bucket
+  /// therefore equals `today_nutrition`.
   List<Map<String, dynamic>> _getNutritionTrend7d() {
-    final nutritionBox = _hive.nutritionBox;
     final now = nowWall();
-
-    final windowDates = <String>[
-      for (var i = 0; i < 7; i++) istDateStr(now.subtract(Duration(days: i))),
-    ];
-    final windowSet = windowDates.toSet();
-
-    final byDate = <String, Map<String, int>>{};
-    final entries = nutritionBox.toMap();
-    for (final entry in entries.entries) {
-      final keyStr = entry.key.toString();
-      if (!keyStr.startsWith('nlog_')) continue;
-      final raw = entry.value;
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      final dateStr = log['date'] as String?;
-      if (dateStr == null || !windowSet.contains(dateStr)) continue;
-
-      final bucket = byDate.putIfAbsent(
-        dateStr,
-        () => {'calories': 0, 'protein_g': 0, 'carbs_g': 0, 'fat_g': 0, 'fiber_g': 0},
-      );
-      bucket['calories'] = bucket['calories']! + ((log['total_calories'] as num?)?.toInt() ?? 0);
-      bucket['protein_g'] = bucket['protein_g']! + ((log['total_protein'] as num?)?.toInt() ?? 0);
-      bucket['carbs_g'] = bucket['carbs_g']! + ((log['total_carbs'] as num?)?.toInt() ?? 0);
-      bucket['fat_g'] = bucket['fat_g']! + ((log['total_fat'] as num?)?.toInt() ?? 0);
-      bucket['fiber_g'] = bucket['fiber_g']! + ((log['total_fiber'] as num?)?.toInt() ?? 0);
-    }
-
     return [
-      for (final dateStr in windowDates)
-        {
-          'date': dateStr,
-          'calories': byDate[dateStr]?['calories'] ?? 0,
-          'protein_g': byDate[dateStr]?['protein_g'] ?? 0,
-          'carbs_g': byDate[dateStr]?['carbs_g'] ?? 0,
-          'fat_g': byDate[dateStr]?['fat_g'] ?? 0,
-          'fiber_g': byDate[dateStr]?['fiber_g'] ?? 0,
-        },
+      for (var i = 0; i < 7; i++)
+        () {
+          final day = now.subtract(Duration(days: i));
+          final t = NutritionReadService.instance.totalMacrosForDate(day);
+          return <String, dynamic>{
+            'date': istDateStr(day),
+            'calories': t['calories']!.round(),
+            'protein_g': t['protein']!.round(),
+            'carbs_g': t['carbs']!.round(),
+            'fat_g': t['fat']!.round(),
+            'fiber_g': t['fiber']!.round(),
+          };
+        }(),
     ];
   }
 
+  /// OI-538 Landing 3b (N9): the last two entries of the ONE weigh-in list
+  /// Home's chart draws (`weightEntriesOf`): `current_kg` is the chart's
+  /// latest point, `previous_kg` the one before it.
   Map<String, dynamic> _getLatestWeight() {
-    final healthBox = _hive.healthBox;
-    String? latestDate;
-    double? latestWeight;
-    double? previousWeight;
-
-    for (final raw in healthBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['type'] != 'weight_log') continue;
-      final date = log['date'] as String? ?? '';
-      final weight = (log['weight_kg'] as num?)?.toDouble();
-      if (weight == null) continue;
-
-      if (latestDate == null || date.compareTo(latestDate) > 0) {
-        previousWeight = latestWeight;
-        latestWeight = weight;
-        latestDate = date;
-      }
-    }
-
+    final entries = weightEntriesOf(_hive.healthBox.toMap());
+    final n = entries.length;
     return {
-      'current_kg': latestWeight ?? 0,
-      'previous_kg': previousWeight ?? 0,
-      'date': latestDate ?? '',
+      'current_kg': n > 0 ? entries[n - 1].weight : 0,
+      'previous_kg': n > 1 ? entries[n - 2].weight : 0,
+      'date': n > 0 ? entries[n - 1].date : '',
     };
   }
 
-  Map<String, dynamic> _getPersonalRecords() {
-    final workoutBox = _hive.workoutBox;
-    final prs = <String, double>{};
-
-    final entries = workoutBox.toMap();
-    for (final entry in entries.entries) {
-      final keyStr = entry.key.toString();
-      if (!keyStr.startsWith('exlog_')) continue;
-      final raw = entry.value;
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      final name = log['exercise_name'] as String? ?? '';
-      final weight = (log['weight_kg'] as num?)?.toDouble() ?? 0;
-      if (name.isNotEmpty && weight > 0) {
-        final best = prs[name] ?? 0;
-        if (weight > best) prs[name] = weight;
-      }
-    }
-
-    final sorted = prs.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final top = <String, double>{};
-    for (final entry in sorted.take(5)) {
-      top[entry.key] = entry.value;
-    }
-    return top;
+  /// OI-538 Landing 3b (N5): the PR list Home and Train show
+  /// (`loadAllExercisePRs`, newest day first), up to 8, each with the value
+  /// as the card prints it (`formattedValue`: kg, reps, time or km) and the
+  /// day it was set. `date` is omitted for a PR with no resolvable day (the
+  /// reader's `DateTime(2020)` stand-in).
+  List<Map<String, dynamic>> _getPersonalRecords() {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return [
+      for (final pr in WorkoutRepository.instance.loadAllExercisePRs().take(8))
+        {
+          'exercise': pr.exerciseName,
+          'value': pr.formattedValue,
+          if (pr.date != DateTime(2020))
+            'date':
+                '${pr.date.year}-${two(pr.date.month)}-${two(pr.date.day)}',
+        },
+    ];
   }
 
   List<String> _getCoachNotices() {
@@ -1206,7 +1057,8 @@ class AiSnapshotBuilder {
   // ── Workout schedule snapshot helpers ────────────────────────────────────
 
   Map<String, dynamic>? _getTodayWorkout() {
-    final today = istDateStr(DateTime.now());
+    // OI-538 Landing 3b (N10): the wall-clock seam, as Home and the strip.
+    final today = istDateStr(nowWall());
     return _buildWorkoutSnapshotForDate(today);
   }
 
@@ -1233,23 +1085,16 @@ class AiSnapshotBuilder {
     return first[field];
   }
 
-  int _topLevelYesterdayCalories() {
-    final yesterdayStr =
-        istDateStr(DateTime.now().subtract(const Duration(days: 1)));
-    double total = 0;
-    for (final raw in _hive.nutritionBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['date'] == yesterdayStr) {
-        total += (log['total_calories'] as num?)?.toDouble() ?? 0;
-      }
-    }
-    return total.round();
-  }
+  /// OI-538 Landing 3b (N4): yesterday's total as the Nutrition screens sum
+  /// it (`totalMacrosForDate`, which skips a saved meal), rounded.
+  int _topLevelYesterdayCalories() =>
+      NutritionReadService.instance
+          .totalMacrosForDate(nowWall().subtract(const Duration(days: 1)))['calories']!
+          .round();
 
   Map<String, dynamic>? _getYesterdayWorkout() {
     final yesterday =
-        istDateStr(DateTime.now().subtract(const Duration(days: 1)));
+        istDateStr(nowWall().subtract(const Duration(days: 1)));
     return _buildWorkoutSnapshotForDate(yesterday);
   }
 
@@ -1452,8 +1297,7 @@ class AiSnapshotBuilder {
   /// corrected 2026-09-27). Recomputes the date range independently rather
   /// than threading `_getWeekLookahead`'s own output through the snapshot
   /// literal (design decision 4).
-  Map<String, int> _getSwapsLeftForLookahead() {
-    final isPro = SubscriptionService.instance.isPro();
+  Map<String, int> _getSwapsLeftForLookahead(bool isPro) {
     final weekStarts = <String>{};
     for (int i = 0; i < 7; i++) {
       weekStarts.add(
@@ -1629,19 +1473,14 @@ class AiSnapshotBuilder {
     return results;
   }
 
-  int _getStreakFreezesAvailable() {
-    final progress = _hive.userBox.get('progress') as Map?;
-    return (progress?['streak_freezes_available'] as int?) ?? 0;
-  }
-
   String? _getStreakFreezesRefillDate() {
     final progress = _hive.userBox.get('progress') as Map?;
     return progress?['streak_freezes_last_refill'] as String?;
   }
 
-  Map<String, dynamic> _getSubscriptionState() {
+  Map<String, dynamic> _getSubscriptionState(bool isPro) {
     final sub = SubscriptionService.instance;
-    final isPro = sub.isPro();
+    final mode = PurchaseMode.current;
     // OI-519 (hermes seat 1): all three fields through the service's
     // MigratedKey readers (the per-user box first). The raw configBox read of
     // `expiresAt` / `plan` came back null once a session was open, next to a
@@ -1653,6 +1492,16 @@ class AiSnapshotBuilder {
       // OI-519: the old read of config key `auto_renew` had no writer (always
       // false). The real value is the Play row's auto-renew flag.
       'auto_renew': SubscriptionService.instance.proAutoRenews,
+      // OI-538 Landing 3b (N7): what this build sells (`none` = no purchase
+      // UI at all), and, where it sells through Razorpay, the list prices the
+      // paywall starts from (before any promo code). Nested here: the server
+      // replaces `subscription` whole, so an absent price never lingers.
+      'purchase_mode': mode.wireName,
+      if (mode == PurchaseMode.razorpay)
+        'list_price_inr': {
+          'monthly': AppConstants.monthlyPriceInr,
+          'yearly': AppConstants.yearlyPriceInr,
+        },
     };
   }
 
@@ -1675,7 +1524,7 @@ class AiSnapshotBuilder {
     };
   }
 
-  Map<String, dynamic>? _getNextRankFromLadder() {
+  Map<String, dynamic>? _getNextRankFromLadder(int currentStreak) {
     final currentCode = RankService.instance.getCurrentRank().entry.code;
     final currentIdx = kRankLadder.indexWhere((r) => r.code == currentCode);
     if (currentIdx == -1 || currentIdx >= kRankLadder.length - 1) return null;
@@ -1688,7 +1537,6 @@ class AiSnapshotBuilder {
         .length;
     final grounding = _computeDataWindowGrounding();
     final weeksElapsed = ((grounding['data_window_days'] as int) / 7).floor();
-    final currentStreak = WorkoutRepository.instance.currentStreak();
 
     final reqs = <String, int>{};
     if ((gate?.totalWorkoutsAtLeast ?? 0) > 0) {
@@ -1865,8 +1713,8 @@ class AiSnapshotBuilder {
   /// computed `binding_constraint` could be hiding a real, unmodeled
   /// blocker, so this returns an honest "cannot estimate" instead of a
   /// confident-looking but possibly-wrong number.
-  Map<String, dynamic>? _getEtaNextPromotion() {
-    final next = _getNextRankFromLadder();
+  Map<String, dynamic>? _getEtaNextPromotion(int currentStreak) {
+    final next = _getNextRankFromLadder(currentStreak);
     if (next == null) return null;
 
     final nextGate = kRankGates[next['code']];

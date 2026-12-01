@@ -15,6 +15,7 @@
 //
 // Source: docs/superpowers/specs/2026-05-02-apk-test-8-design.md §4.
 
+import 'package:icanbefitter/core/utils/streak_freezes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -201,14 +202,15 @@ class RankServiceRecordSheet extends ConsumerWidget {
     // C-14 (audit-2026-05-11) — display surface; pure READ.
     final streakDays = WorkoutRepository.instance.currentStreak();
     final progress = UserRepository.instance.getProgress() ?? {};
-    final freezesAvailable =
-        (progress['streak_freezes_available'] as int?) ?? 0;
+    // OI-538 Landing 3b (N2): Home's freeze rule (stored ?? 1, clamped to
+    // the cap); this tile used ?? 0 and no clamp.
+    final isPro = SubscriptionService.instance.proStateSnapshot();
+    final freezesAvailable = shownStreakFreezes(progress, isPro: isPro);
     // Freezes are a kept stock (+1 each Monday): PRO keeps up to 3, FREE 1.
     // The tile shows the stock against its cap, so the user reads
     // "X / Y IN RESERVE".
     // OI-44 Unit 6 — PURE read: _statusTilesRow runs during build.
-    final isPro = SubscriptionService.instance.proStateSnapshot();
-    final maxFreezes = isPro ? 3 : 1;
+    final maxFreezes = streakFreezeCap(isPro: isPro);
 
     return Row(
       children: [

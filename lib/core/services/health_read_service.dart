@@ -1,4 +1,5 @@
 import '../constants/body_measurement_sites.dart';
+import 'package:icanbefitter/core/utils/weight_entries.dart';
 import '../constants/body_measurement_specs.dart';
 import '../utils/ist_date.dart';
 import '../utils/readiness.dart';
@@ -25,34 +26,12 @@ class HealthReadService {
   HealthReadService._();
   static final HealthReadService instance = HealthReadService._();
 
-  /// Returns the most recent logged bodyweight (kg) across every
-  /// `weight_<istDate>` entry in healthBox. Sorted by stamped `date`
-  /// (lexical `YYYY-MM-DD` ordering); returns null when no weight has
-  /// ever been logged.
-  ///
-  /// Used by: home weight tile, AI snapshot weight_kg, profile completeness.
+  /// Returns the most recent logged bodyweight (kg): the last entry of the ONE
+  /// weigh-in list (`weightEntriesOf`, OI-538 Landing 3b), so it equals the
+  /// latest point of Home's weight chart; null when no weight was logged.
   double? latestWeightKg() {
-    final box = HiveService.instance.healthBox;
-    String? bestDate;
-    double? bestWeight;
-    for (final entry in box.toMap().entries) {
-      final keyStr = entry.key.toString();
-      if (!keyStr.startsWith('weight_')) continue;
-      // Exclude `weight_log_*` legacy multi-entry shape if it ever lands —
-      // we only want the per-day overwrite key.
-      if (keyStr.startsWith('weight_log_')) continue;
-      final raw = entry.value;
-      if (raw is! Map) continue;
-      final map = Map<String, dynamic>.from(raw);
-      final w = (map['weight_kg'] as num?)?.toDouble();
-      final d = map['date'] as String?;
-      if (w == null || w <= 0 || d == null || d.isEmpty) continue;
-      if (bestDate == null || d.compareTo(bestDate) > 0) {
-        bestDate = d;
-        bestWeight = w;
-      }
-    }
-    return bestWeight;
+    final entries = weightEntriesOf(HiveService.instance.healthBox.toMap());
+    return entries.isEmpty ? null : entries.last.weight;
   }
 
   /// Returns logged sleep hours for the IST date containing [date], or

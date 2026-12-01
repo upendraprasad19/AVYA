@@ -33,7 +33,11 @@ import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.d
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
+import 'package:icanbefitter/core/utils/today_steps.dart';
+import 'package:icanbefitter/core/utils/weight_entries.dart';
+import 'package:icanbefitter/core/utils/streak_freezes.dart';
 export 'package:icanbefitter/core/utils/calendar_day_status.dart';
+export 'package:icanbefitter/core/utils/weight_entries.dart' show WeightEntryData;
 
 // ── Calendar Day Data ───────────────────────────────────────────
 
@@ -74,36 +78,23 @@ class CalendarWeekNotifier extends Notifier<List<CalendarDayData>> {
     // A raw box read throws there; serve the empty value, and the token
     // flipping back re-runs this with the real data.
     if (token == '<anon>') return const <CalendarDayData>[];
-    final now = nowWall();
-    final todayDate = istMidnight(now);
-    final weekStart = mondayOfIst(now);
     // A7 / B5 D9-D10 — canonical provider path.
     final service = ref.read(workoutScheduleServiceProvider);
 
-    final result = <CalendarDayData>[];
-    for (int i = 0; i < 7; i++) {
-      final date = weekStart.add(Duration(days: i));
-      final schedule = service.getScheduleForDate(date);
-      final isToday = date == todayDate;
-      final isPast = date.isBefore(todayDate);
-
-      final isSwapped = schedule?['is_swapped'] as bool? ?? false;
-      final workoutName = schedule?['workout_name'] as String?;
-
-      // OI-538 Landing 3a: the ONE strip rule, shared with the coach snapshot.
-      final status =
-          calendarDayStatusOf(schedule, isPast: isPast, isToday: isToday);
-
-      result.add(CalendarDayData(
-        date: date,
-        dayName: _dayLabels[i],
-        status: status,
-        isToday: isToday,
-        isSwapped: isSwapped,
-        workoutName: workoutName,
-      ));
-    }
-    return result;
+    // OI-538 Landings 3a / 3b: the ONE week (days, rows and the strip rule),
+    // shared with the coach snapshot's `this_week_workouts`.
+    final week = stripWeek(service.getScheduleForDate, nowWall());
+    return [
+      for (int i = 0; i < week.length; i++)
+        CalendarDayData(
+          date: week[i].date,
+          dayName: _dayLabels[i],
+          status: week[i].status,
+          isToday: week[i].isToday,
+          isSwapped: week[i].row?['is_swapped'] as bool? ?? false,
+          workoutName: week[i].row?['workout_name'] as String?,
+        ),
+    ];
   }
 
   /// Force refresh when workout status changes (e.g. after completing a workout).
@@ -301,7 +292,6 @@ class StreakFreezeNotifier extends Notifier<int> {
     if (token == '<anon>') return 0;
     ref.watch(restoreCompletedTickProvider); // freeze-refill-sync: restore tick
     final progress = UserRepository.instance.getProgress();
-    final stored = (progress?['streak_freezes_available'] as int?) ?? 1;
     // Bug f8c1a5 (APK Test #16.2) — clamp on read defends against
     // corrupted Hive state (cloud-restored unclamped value from a legacy
     // path, or any future write that bypasses StreakProgressService).
@@ -320,8 +310,10 @@ class StreakFreezeNotifier extends Notifier<int> {
     // (onStateChanged → invalidate subscriptionInfoProvider) immediately
     // rebuilds this notifier and flips the cap 1→3 without requiring
     // an auth change or app relaunch. Pattern from profile_provider.dart:308.
-    final cap = ref.watch(subscriptionInfoProvider).isPro ? 3 : 1;
-    return stored.clamp(0, cap);
+    // OI-538 Landing 3b (N2): the ONE freeze rule (stored ?? 1, clamped to
+    // the tier's cap), shared with the Profile record and the coach snapshot.
+    return shownStreakFreezes(progress,
+        isPro: ref.watch(subscriptionInfoProvider).isPro);
   }
 }
 
@@ -339,7 +331,7 @@ final streakFreezeMaxProvider = Provider<int>((ref) {
   // flips the denominator 1→3 immediately (no relaunch). Pattern from
   // profile_provider.dart:308 (H-1 audit-2026-05-11). Behavioral test:
   // test/contracts/reactive_subscription_three_sites_test.dart H-3.
-  return ref.watch(subscriptionInfoProvider).isPro ? 3 : 1;
+  return streakFreezeCap(isPro: ref.watch(subscriptionInfoProvider).isPro);
 });
 
 // ── Streak Warning Eligibility (Bug #12) ─────────────────────────
@@ -655,31 +647,10 @@ class WeightHistoryNotifier extends Notifier<List<WeightEntryData>> {
     // A raw box read throws there; serve the empty value, and the token
     // flipping back re-runs this with the real data.
     if (token == '<anon>') return <WeightEntryData>[];
-    final hive = HiveService.instance;
-    final healthBox = hive.healthBox;
-
-    final entries = <WeightEntryData>[];
-    for (final raw in healthBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['type'] == 'weight_log' || log['weight_kg'] != null) {
-        final date = log['date'] as String? ?? '';
-        final weight = (log['weight_kg'] as num?)?.toDouble();
-        if (weight != null && date.isNotEmpty) {
-          entries.add(WeightEntryData(date: date, weight: weight));
-        }
-      }
-    }
-
-    entries.sort((a, b) => a.date.compareTo(b.date));
-    return entries;
+    // OI-538 Landing 3b: the ONE weigh-in list (filter and a defined order
+    // for a same-day pair), shared with the weight sheet and the coach.
+    return weightEntriesOf(HiveService.instance.healthBox.toMap());
   }
-}
-
-class WeightEntryData {
-  final String date;
-  final double weight;
-  const WeightEntryData({required this.date, required this.weight});
 }
 
 final weightHistoryProvider =
@@ -866,18 +837,8 @@ class TodayStepsNotifier extends Notifier<int> {
     // A raw box read throws there; serve the empty value, and the token
     // flipping back re-runs this with the real data.
     if (token == '<anon>') return 0;
-    final hive = HiveService.instance;
-    final healthBox = hive.healthBox;
-    final todayStr = istTodayStr();
-
-    for (final raw in healthBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['type'] == 'step_log' && log['date'] == todayStr) {
-        return (log['steps'] as num?)?.toInt() ?? 0;
-      }
-    }
-    return 0;
+    // OI-538 Landing 3b: the ONE steps rule, shared with the coach snapshot.
+    return todayStepsOf(HiveService.instance.healthBox.values, istTodayStr());
   }
 }
 

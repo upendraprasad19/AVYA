@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/utils/meal_card_slot.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -78,18 +79,8 @@ class TodaysMealsCard extends StatelessWidget {
       for (final k in _slotOrder) k: <Map<String, dynamic>>[],
     };
     for (final meal in meals) {
-      final raw = (meal['meal_type_label'] as String? ??
-              meal['meal_type'] as String? ??
-              '')
-          .toLowerCase();
-      final key = switch (raw) {
-        'breakfast' => 'breakfast',
-        'lunch' => 'lunch',
-        'dinner' => 'dinner',
-        'snack' || 'snacks' => 'snack',
-        _ => 'snack',
-      };
-      grouped[key]!.add(meal);
+      // OI-538 Landing 3b: the ONE slot rule, shared with the coach snapshot.
+      grouped[mealCardSlotOf(meal)]!.add(meal);
     }
 
     return Column(

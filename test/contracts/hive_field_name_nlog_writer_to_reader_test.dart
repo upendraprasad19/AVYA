@@ -84,13 +84,19 @@ void main() {
     });
 
     test('AI repo reads meal_type from nlog rows', () {
-      expect(
-        aiRepoSource,
-        contains('meal_type'),
-        reason:
-            'AiCoachRepository._getMealsToday must read meal_type to group meals. '
-            'Must use nlog_ key prefix, not filter by missing "type" field.',
-      );
+      // OI-538 Landing 3b: the snapshot's `meals_today` groups through the
+      // card's ONE slot rule, `mealCardSlotOf`, which reads `meal_type`
+      // (after `meal_type_label`). It reads the rows `totalMacrosForDate`
+      // reads (by date, never a missing "type" field).
+      expect(aiRepoSource, contains('mealCardSlotOf('),
+          reason: 'AiSnapshotBuilder._getMealsToday must group with the '
+              "card's slot rule");
+      final slotRule =
+          File('lib/core/utils/meal_card_slot.dart').readAsStringSync();
+      expect(slotRule, contains("meal['meal_type']"),
+          reason: 'the slot rule must read meal_type to group meals');
+      expect(slotRule.contains("['type']"), isFalse,
+          reason: 'nlog rows carry no "type" field');
     });
 
     test('sync iterates nlog_ key prefix (not box.values with type filter)', () {

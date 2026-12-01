@@ -27,6 +27,7 @@
 // fan-out fire-and-forget (matches the existing docs/architecture/sync.md
 // fire-and-forget pattern).
 
+import 'package:icanbefitter/core/utils/streak_freezes.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -171,7 +172,7 @@ class StreakProgressService {
 
     final rawAvail = progress['streak_freezes_available'];
     final before = rawAvail is num ? rawAvail.toInt() : 0;
-    final cap = isPro ? 3 : 1;
+    final cap = streakFreezeCap(isPro: isPro);
     var after = before + owed.length;
     if (after > cap) after = before > cap ? before : cap;
     final given = after - before;
@@ -353,7 +354,7 @@ class StreakProgressService {
     }
 
     final isPro = SubscriptionService.instance.isPro();
-    final maxFreezes = isPro ? 3 : 1;
+    final maxFreezes = streakFreezeCap(isPro: isPro);
     final newAvailable =
         commitRefill(maxFreezes: maxFreezes, thisMondayStr: thisMondayStr);
 

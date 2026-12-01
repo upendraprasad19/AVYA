@@ -11,9 +11,12 @@
 // A6 keys:
 //   sleep_7d                  — List of {date, hours} ascending, last 7 days
 //   water_7d                  — List of {date, ml} ascending, last 7 days
-//   streak_freezes_available  — int, default 0
+//   streak_freezes_available  — int: Home's badge (OI-538 Landing 3b: stored
+//                               stock, 1 when none is stored, clamped to the cap)
+//   streak_freezes_max        — int: the cap (free 1, PRO 3)
 //   streak_freezes_refill_date — string ISO or null
-//   subscription              — {tier, expires_at, plan, auto_renew}
+//   subscription              — {tier, expires_at, plan, auto_renew, purchase_mode,
+//                               list_price_inr? (razorpay only)}
 //   current_rank              — {code, display, earned_at, total_workouts}
 //   next_rank                 — {code, display, requirements, remaining, binding_constraint} or null
 //   eta_next_promotion        — {at_current_cadence, at_plan_cadence} or null
@@ -376,21 +379,25 @@ void main() {
         'streak_freezes_last_refill': '2026-04-21',
       });
       final ctx = AiCoachRepository.instance.buildAiContext();
-      expect(ctx['streak_freezes_available'], 2);
+      // OI-538 Landing 3b: Home's badge. A free user holds at most 1, so a
+      // stored 2 is shown (and sent) as 1, against a cap of 1.
+      expect(ctx['streak_freezes_available'], 1);
+      expect(ctx['streak_freezes_max'], 1);
       expect(ctx['streak_freezes_refill_date'], '2026-04-21');
     });
 
-    test('defaults to 0 / null when progress missing', () async {
+    test('defaults to 1 / null when progress missing (a fresh install holds one)',
+        () async {
       await HiveService.instance.userBox.delete('progress');
       final ctx = AiCoachRepository.instance.buildAiContext();
-      expect(ctx['streak_freezes_available'], 0);
+      expect(ctx['streak_freezes_available'], 1);
       expect(ctx['streak_freezes_refill_date'], isNull);
     });
 
-    test('defaults to 0 when streak_freezes_available key absent', () async {
+    test('defaults to 1 when streak_freezes_available key absent', () async {
       await HiveService.instance.userBox.put('progress', <String, dynamic>{});
       final ctx = AiCoachRepository.instance.buildAiContext();
-      expect(ctx['streak_freezes_available'], 0);
+      expect(ctx['streak_freezes_available'], 1);
     });
   });
 

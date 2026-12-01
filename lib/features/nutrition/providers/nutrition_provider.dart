@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/meal_card_slot.dart';
 import 'package:icanbefitter/core/utils/effective_macro_targets.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
@@ -312,10 +313,9 @@ class DailyNutritionNotifier extends Notifier<DailyNutritionData> {
       final log = Map<String, dynamic>.from(raw);
       if (log['date'] != dateStr) continue;
       if (log['is_saved_meal'] == true) continue;
-      final mealType =
-          (log['meal_type'] as String?)?.toLowerCase() ?? 'snacks';
-      final key = meals.containsKey(mealType) ? mealType : 'snacks';
-      meals[key]!.add(log);
+      // OI-538 Landing 3b B-pass: the ONE slot rule (card, coach, here).
+      final slot = mealCardSlotOf(log);
+      meals[slot == 'snack' ? 'snacks' : slot]!.add(log);
     }
 
     final profile = UserRepository.instance.getProfile();
@@ -327,7 +327,7 @@ class DailyNutritionNotifier extends Notifier<DailyNutritionData> {
     final proteinTarget = targets['protein_grams']!;
     final carbTarget = targets['carb_grams']!;
     final fatTarget = targets['fat_grams']!;
-    final fiberTarget = (profile?['fiber_grams'] as num?)?.toDouble() ?? 30;
+    final fiberTarget = fiberTargetOf(profile);
 
     return DailyNutritionData(
       calories: calories,
