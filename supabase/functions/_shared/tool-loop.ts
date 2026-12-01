@@ -111,6 +111,20 @@ export const HARD_FAILURE_APOLOGY_GEMINI_CALL_FAILED =
 export const HARD_FAILURE_APOLOGY_ROUNDS_EXHAUSTED =
   "Recruit — I had trouble pinning that down. Try asking again with a bit more specificity. If you want today's workout or your current plan, ask plainly: \"what's my workout today\" or \"what's my plan\" — I'll read the manifest directly.";
 
+/**
+ * What the model is told about a tool call whose arguments failed the zod
+ * schema: the first three issues as {path, message}. Exported so the tool
+ * tests pin the text the model actually sees (OI-538 Landing 3d-i).
+ */
+export function invalidArgsDetails(
+  issues: ReadonlyArray<{ path: ReadonlyArray<string | number>; message: string }>,
+): { path: string; message: string }[] {
+  return issues.slice(0, 3).map((i) => ({
+    path: i.path.join("."),
+    message: i.message,
+  }));
+}
+
 export interface ToolLoopOptions {
   /** System prompt — already assembled by caller (7-block layout incl. coach_memory). */
   systemPrompt: string;
@@ -533,10 +547,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
               error: "invalid_args",
               // Trim to first 3 issues — keep the response payload small
               // so the model isn't biased toward fixating on validation.
-              details: parsed.error.issues.slice(0, 3).map((i) => ({
-                path: i.path.join("."),
-                message: i.message,
-              })),
+              details: invalidArgsDetails(parsed.error.issues),
             },
           },
         });

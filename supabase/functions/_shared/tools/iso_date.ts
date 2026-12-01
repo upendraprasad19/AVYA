@@ -27,3 +27,15 @@ export function isRealCalendarDate(value: string): boolean {
 
 export const REAL_DATE_MESSAGE =
   "must be a real calendar date (YYYY-MM-DD), not just the right shape";
+
+// A week-start field (OI-538 Landing 3d-i B-pass): the app's weeks start on
+// Monday (its planners read seven days FROM the given date), so a real day that
+// is not a Monday is refused. A value that is not a real date passes this check
+// (the real-date refine already reports it), so it never adds a second issue.
+export function isMondayIfRealDate(value: string): boolean {
+  if (!isRealCalendarDate(value)) return true;
+  const [y, m, d] = value.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 1;
+}
+
+export const MONDAY_MESSAGE = "must be a Monday (the app's weeks start on Monday)";

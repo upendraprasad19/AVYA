@@ -6,6 +6,7 @@
 // (per Captain Manual "Today's nutrition" section). For past dates the
 // coach calls this tool with a YYYY-MM-DD inclusive range.
 import { z } from "npm:zod@3.25.76";
+import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { chunkIds } from "../../exercise_day.ts";
 import { fetchPagesBounded } from "../../paged_fetch_bounded.ts";
@@ -21,13 +22,15 @@ function rangeDays(from: string, to: string): number {
 const schema = z.object({
   date_from: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "date_from must be YYYY-MM-DD")
+    .regex(ISO_DATE, "date_from must be YYYY-MM-DD")
+    .refine(isRealCalendarDate, { message: REAL_DATE_MESSAGE })
     .describe(
       "Start date (inclusive) in YYYY-MM-DD format, IST. Must be in the past — today's data is in the snapshot, not this tool.",
     ),
   date_to: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "date_to must be YYYY-MM-DD")
+    .regex(ISO_DATE, "date_to must be YYYY-MM-DD")
+    .refine(isRealCalendarDate, { message: REAL_DATE_MESSAGE })
     .describe(
       "End date (inclusive) in YYYY-MM-DD format, IST. Same value as date_from for a single day.",
     ),

@@ -1,4 +1,5 @@
 import { z } from "npm:zod@3.25.76";
+import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolDefinition } from "../types.ts";
 import { goalLabel } from "./goalLabels.ts";
 
@@ -13,7 +14,8 @@ const schema = z.object({
   weeks: z.number().int().min(1).max(12).optional().describe(
     "Optional: weeks of new plan to generate (defaults to 4). Same semantics as regeneratePlanBlock.",
   ),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe(
+  startDate: z.string().regex(ISO_DATE, "must be YYYY-MM-DD")
+    .refine(isRealCalendarDate, { message: REAL_DATE_MESSAGE }).optional().describe(
     "Optional start date for the regenerated plan (defaults to today).",
   ),
 });
