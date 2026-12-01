@@ -6888,6 +6888,8 @@ CLAUDE.md 4.6 step 4 tracks an old path kept behind a kill switch on the board. 
 
 **Still open under this entry.** (1) The original gap: both teardown methods null the owner only after the close loop. With piece 1 the loop no longer waits on other tabs, so the gap is short again, but a read inside it still throws. "Serve empty" does not hold: production getters use `GuardedBox.rawBox`, which throws on the empty stub; and nulling the owner early lets the router's session gate (`app_router.dart`, before the sign-out guard) and `openForUser` callers reopen the session during sign-out. (2) A sign-out that hits its 20 s ceiling for any other reason still clears the sign-out guard while the user is still signed in (OI-208 stays open). (3) `openForUser`'s same-owner no-op does not check that the boxes are open.
 
+**Device checks of piece 1, 2026-12-01 (live web 1.0.0+51 with `d59cecaf` deployed; founder-run, two tabs each).** Passed as far as the founder checked. **Laptop:** tab 1 sign-out was quick; tab 2 reached sign-in without a refresh; tab 1's console, which was recording during the sign-out, showed no `Delete` line (tab 2's console was not open); no `Box not found` after signing back in; the founder said the rest of the data was correct "I think" (the one oddity is OI-558 item 1). **iPhone Safari:** both tabs reached sign-in without much delay; signing in again reached Home with no stuck splash, but slowly; later, signed in to a second test account on the same iPhone, the founder confirmed its data (water and meals) correct. **Slowness, cause not established:** `restore_completed status=success total_ms=61564`; the token request took under 1 s; several single-table reads took about 6 s at the server; no 4xx or 5xx in the edge logs 19:39:45-19:41:20 IST; for about 30 s no request reached the server, while the founder had switched to another app (the likely reason for that gap, not proven). A web restore of 119 s on 2026-11-30, before the merge, shows slow restores are not new; the second account's restore took 6 s. Two `HiveUserSession not opened` rows from that session were re-sent reports (OI-559); the code that clears the session owner after the box loop is the same before and after piece 1.
+
 ## OI-529 — Remove DISABLE_COACH_MEAL_ITEMS_RULE + disable_coach_meal_items_card and their OFF paths (OI-348 Landing 3b)
 
 - **Status**: OPEN
@@ -7159,6 +7161,8 @@ Auth `GET /user` ended in `context deadline exceeded` / `unable to fetch records
 
 CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-teardown-gap.md`) shipped one kill switch, `migrationBox['disable_web_wipe_without_delete']`, default OFF (fix ON). Remove in one batch, after the founder's two-tab check on the live fix and an iPhone Safari sign-out / sign-in pass: `HiveUserSession.webWipeKillSwitchKey` and `isWebWipeKillSwitchOn`, the `!isWebWipeKillSwitchOn` half of `wipeInPlace`, the `disabled` parameter of `shouldReloadForSignOut` / `attachCrossTabSignOutReload` and its wiring in `SupabaseService._attachCrossTabSignOutReload`, the OFF tests (T5, T6, T9 and the switch clauses of T10-T12) in `test/contracts/hive_web_signout_wipe_behavioral_test.dart`, and the key's row in `docs/naming_conventions.md`.
 
+**Preconditions, 2026-12-01:** both founder checks passed as far as the founder checked (details under OI-526, "Device checks of piece 1"). The removal itself is not started.
+
 
 ## OI-542 — A splash start slower than 12 s makes the rest of deferred init fail with 'Using ref when a widget has been unmounted', so seeding, first sync and the boot entitlement check are skipped
 
@@ -7221,3 +7225,45 @@ reply, not only the old shape).
 - **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3d-v`
 
 CLAUDE.md 4.6 step 4: OI-538 Landing 3d-v (diagnose c5e3a9) wired `captainPrompt("chat")`'s reply rules into every ai-proxy chat turn, made both ICBF workout asks one short question, and gave ai-media-proxy a 60-word lead, ON, with a server kill switch `DISABLE_COACH_CHAT_SUFFIX` (exactly `"true"`) that restores the bytes before 3d-v. Remove, in one batch: `isChatSuffixDisabled` and `MEDIA_REPLY_LEAD_OLD` in `_shared/parity_text_legacy.ts`, the `off` argument of `chatPromptHead` (`_shared/ai_proxy_prompt_parts.ts`; ai-proxy then calls `captainPrompt("chat")` for a chat turn), the `workoutAsk` option of `icbfLogInstructions` / `mediaIcbfLogInstructions` and `WORKOUT_ASK_OLD` (`_shared/write_claim_prompt.ts`; the new sentence becomes the block's own text, and the two `icbf_blocks_pre_*.json` goldens are re-captured or retired with OI-529 / the write-claim switch), `mediaReplyLead`'s `on` argument (`_shared/media_reply_lead.ts`), the `chatSuffixOff` / `mediaSuffixOff` reads and both `chat_suffix=` log fields, the OFF cells of `_shared/chat_suffix_test.ts`, and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`. The suffix LINES' own OFF copy (`CHAT_SUFFIX_LINES_OLD`) and the `createCustomTemplate.askOnce` pair follow the text switch and go with OI-552.
+
+## OI-557 — Custom food added on a device stays searchable by other accounts on that device (shared foodBox copy), and a restored custom food is missing from food search
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `food-logging-observations`
+- **Severity**: user-entered data visible to another account on the same device. All accounts are testing accounts today (CLAUDE.md section 1), so fix before the store launch.
+- **Evidence**: code read 2026-12-01 at `2c881b4d`; NOT reproduced with two accounts. `CustomFoodNotifier.addCustomFood` (`lib/features/nutrition/providers/nutrition_provider.dart:1349`) writes every custom food, shared or not, into `foodBox` as well as `customBox`. `foodBox` is not in `HiveUserSession.userScopedBoxRoots`, and `UserRepository.clearAllData` lists it as never cleared. `FoodRepository.search` reads all of `foodBox` with no owner filter. `_restoreCustomFoods` (`lib/core/services/sync/sync_community.dart`) writes only `customBox`.
+- **Effect**: (1) after account A signs out, account B on the same phone or browser should find A's custom food in food search. (2) On a new device or after a reinstall, a restored custom food has no `foodBox` copy, so food search does not find it (this is the case OI-212 describes; on the device where the food was created it IS searchable through the copy).
+- **Not caused by OI-526**: `foodBox` was never part of the sign-out wipe.
+- **Done when**: food search shows the signed-in user's own custom foods (restored ones included) and never another account's; copies already in `foodBox` are removed; a test switches accounts and proves both.
+
+## OI-558 — Founder observations 2026-12-01: custom foods cannot be viewed or edited, unknown macros save as zero, grams only, AI log ignores custom foods, no meal picker on food search, moving a logged meal is hard to find
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `food-logging-observations`
+- **Sequencing**: founder 2026-12-01: file now, work on it after the present task board's work is done.
+- **Evidence**: founder observations on web 2026-12-01; code read at `2c881b4d`. Item 1 matches the founder's report; items 2 to 6 are from the code, not run. The founder's screenshot of item 1 is still to come.
+- **(1) Bug: a custom food cannot be viewed or edited.** Tapping a chip under YOUR FOODS calls `showCustomFoodSheet(context)` without the food (`lib/features/nutrition/widgets/your_foods_section.dart`, `_CustomFoodChip`), and the sheet has no edit mode, so a blank "Add Custom Food" form opens (defaults `1 serving`, `100` g, share off). That reads as lost data. Saving from it adds a second entry. The widget's doc comment promises edit, submit and delete; none is reachable from this chip.
+- **(2) Unknown macros save as zero.** Only name and calories are required; blank protein, carbs, fat and fiber are stored as 0 and logged as 0 (`custom_food_sheet.dart` `_save`, `FoodLogNotifier.logFood`), so day totals under-count and nothing says "unknown". The form asks for values per 100 g, which is easy to read as per serving. Founder question: how should someone who does not know the macros add a food? Proposal, needs a founder decision: an "estimate with AI" fill from name plus serving, editable before saving (decide whether it spends an AI text-log unit); show unknown as unknown.
+- **(3) Serving weight is grams only** (`custom_food_sheet.dart`, fixed `g` suffix and "NUTRITION PER 100g"). A drink such as coffee needs ml. Likely needs a stored unit (local row plus a cloud column).
+- **(4) AI text log ignores custom foods.** The client sends only the typed text (`AiBreakdownNotifier.analyse`), and the `food_text_analysis` branch of `supabase/functions/ai-proxy/index.ts` reads no user food: the model estimates from general knowledge. No `user_custom_foods` read in `ai-proxy` or `_shared`. Wanted: a typed custom food uses the user's saved values.
+- **(5) No meal picker on food search.** SEARCH tab, "All" and "Recent" lists (`log_food_modes/search_mode_body.dart`) log to `mealTypeProvider` with no control: the slot comes from the slot's own + LOG, or from the time of day when opened by LOG FOOD (`log_food_sheet.dart` `initState`). AI, scan and barcode have a picker; saved meals ask.
+- **(6) Moving a logged food is hard to find.** It exists: tap the row in today's meals, then EDIT MACROS > MEAL SLOT > SAVE (`moveMealLog`). It moves one whole logged entry, so foods logged together move together. Wanted: an obvious move action, and moving one food out of a combined entry.
+- **Related**: OI-212 (food search and custom foods), OI-557 (the shared food box copy).
+- **Done when**: each of (1) to (6) is fixed or closed by a founder decision.
+
+## OI-559 — Re-sent client error reports lose their original time and error type, and a report that fails again on re-send is dropped
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `food-logging-observations`
+- **Path** (`lib/core/services/sync_service.dart`, code read 2026-12-01 at `2c881b4d`): when the `log-client-error` post fails, `_reportSyncFailure` calls `_enqueueTelemetryFailure`, which keeps `op_type`, the error TEXT and `queued_at` in `syncBox['pending_telemetry_failures']`. `drainTelemetryQueue` (from `checkAndSync`) sends each text back through `_reportSyncFailure`.
+- **(1) Time and type are lost.** `queued_at` is not sent, so `client_errors.created_at` is the send time. `error_code` is `error.runtimeType`, so a re-sent row reads `String` instead of the original type.
+- **(2) A report that fails again is dropped (from the code, not reproduced).** `_reportSyncFailure` does not throw when its post fails; it queues the entry again. `drainTelemetryQueue` then writes its own `remaining` list (empty, because nothing threw) over the queue.
+- **(3) Also from the code.** `UserRepository.clearAllData` clears `syncBox`, so reports still queued at sign-out are deleted. A re-sent entry also goes through `RestoreFailureCollector.note` and `SyncRetryController.noteFailure` as if the failure had just happened.
+- **Seen 2026-12-01:** `restore_water_logs` and `restore_nutrition_logs` rows (`HiveUserSession not opened`, `error_code` `String`) were saved at 19:40:15 and 19:40:52 IST and first read as failures after a new sign-in. For these two call sites a `String` code can only come from the re-send. Inferred, not reproduced: the loads were still running during the sign-out at about 19:38 IST.
+- **Done when:** a re-sent report carries its original time and error type (or is marked as re-sent with the queued time), a report that fails again stays queued, and a test proves both.
