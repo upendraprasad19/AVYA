@@ -4562,30 +4562,6 @@ name that a suffixed row can't match): `getPRTimeline.ts`, `getExerciseHistory.t
 **Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of a deleted
 exercise log still influencing a PR alert, prediction, or the weekly AI report.
 
-## OI-270 — PendingTemplateDeletes shares PendingExlogDeletes' fixed const-list mutation crash
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-09-29 · filed via mint_oi.sh from branch `oi-245-246-restore-fixes`
-
-From the `oi-245-246-restore-fixes` batch (OI-246). `PendingExlogDeletes.add`/`.remove`
-(`lib/core/services/pending_exlog_deletes.dart`, new this batch) initially called `.add()` /
-`.removeWhere()` directly on `read()`'s return value, which is the `const []` literal
-(immutable) on a fresh box — the very first exercise-log delete for any user would have thrown
-`UnsupportedError` and failed the whole `deleteLog` call. Caught by this batch's own new test
-on its first run, fixed by copying to a growable list first
-(`List<Map<String, dynamic>>.of(read())`) before mutating.
-
-The pre-existing sibling `PendingTemplateDeletes` (`lib/core/services/pending_template_deletes.dart`)
-shares the IDENTICAL `return const []` shape in its own `read()`, and its `add`/`remove` still
-mutate that return value directly — the same latent crash, unfixed, deliberately left out of
-this batch's approved OI-245/OI-246 scope. Confirmed still present as of this filing (round-2
-review re-checked and confirmed unchanged).
-
-**Reopen when:** picked up as a dedicated fix — the repair is a one-line copy-to-growable-list
-change, identical to `pending_exlog_deletes.dart`'s own fix, in each of `add`/`remove`.
-
 ## OI-271 — Edit Profile: emptying the Body fat % box does not clear the stored value (P3)
 
 - **Status**: OPEN
@@ -7030,6 +7006,7 @@ Found in OI-532's plan review round 2 (R2-7, `docs/plans/oi532-sched-restore-unp
 **Landing 1 of 4, removals (built 2026-11-30 19:00 IST on branch `coach-partial-success`).** Rulings (a), (b), (d): the pause tool and `paused` status, Travel Mode and the `travel` status, and the uncalled copy-week code are removed from the app and the server; streak freezes are the only protection for a missed day; `moved` / `dropped` stay invisible to the streak and the rank rate. Plan `docs/plans/2026-11-30-coach-parity-l1-removals.md` (three review rounds), decision record ADR-0023, tests `test/contracts/pause_travel_copy_week_removed_test.dart` and `test/contracts/streak_terminal_rows_invisible_test.dart`. Still open on this entry: landings 2 (schedule changes and honest messages), 3 (coach matches the app) and 4 (server jobs).
 **Landing 1 merged and deployed 2026-11-30.** PR #370 merged 20:44 IST (main `cdf6ab95`; CI green on `f64577ce`, sweeps run; B-pass `docs/reviews/coach-parity-l1-bpass.md`, four seats, no P0/P1, 16 findings folded). Six Edge Functions deployed 20:45-20:47 IST from the merged source, each with its live `verify_jwt` flag stated and a rollback payload rebuilt from `13bf45fe` beforehand: `ai-proxy` v115 -> v116, `weekly-report` v45 -> v46, `evaluate-rank-promotions` v29 -> v30, `future-prediction` v25 -> v26, `proactive-coach-promotion` v23 -> v24, `workout-window-closing` v25 -> v26. Boot check: every module answered with its own 401 (the two gateway-protected ones with the public key), no BOOT_ERROR. Live bundle check: the deployed `ai-proxy` body holds 21 tool definitions and the strings `pausePlan` / `pause_plan` zero times. NOT done by me (needs a signed-in test account, which only the founder opens): one real chat turn asking the coach to pause the plan; it is on the founder's check list for the close of this work.
 **Landing 2a of 4 (built 2026-11-30 22:43 IST on branch `coach-parity-l2`).** Schedule writers (4), (5) and the honest-result half of (1), (2): a coach action never reports more than it did (diagnoses `7c2e91`, `b3d5f8`; OI-536 has the detail). `assignTemplateToDate` reports a failed write and both Train routes show every refusal in one wording (`TemplateAssignCopy`); `swapExerciseInDay` / `shortenDay` refuse a moved or dropped row at the service; the three coach previews no longer say "replaces" for a workout that had moved. NOT changed, by the recorded decision in `d6b9c7`: a rebuild, hotel workout or template still replaces a `moved` row. Found on the way and filed: OI-543, OI-544. Item (6) is Landing 2b.
+**Landing 2b of 4 (built 2026-12-01 00:40 IST on branch `coach-parity-l2b`).** Item (6): a template is ONE day for the coach as for Train (diagnose `9d4e1b`). Measured first: the "group" of a coach split lived in five Hive-local fields that only `createTemplate` wrote and the next template restore dropped, so after a relaunch the coach put ONE day on every date and the same split could be created twice. `scheduleTemplate` now names a template for each date, the group fields are gone, `createTemplate` writes through `upsertTemplate` with one name rule shared with the Template Builder (`TemplateNames`), and Train and the coach's snapshot list templates in one order. Also fixed: OI-270 (a device's first template delete queued no cloud delete). Filed: OI-546 (a Builder save unschedules a template's days put there by SCHEDULE or the coach). Template sets as one card in Train: not built, recorded in the plan for the founder.
 **Not this.** OI-536 (partial success shown as full success), OI-403.
 **Done when.** The founder rules which jobs must behave identically on both routes and which coach-only abilities get a manual route; each ruled item is fixed with a behavioral test, or closed by that ruling.
 
@@ -7059,3 +7036,35 @@ Found in OI-532's plan review round 2 (R2-7, `docs/plans/oi532-sched-restore-unp
 **Why a UTC-midnight instant is not the fix by itself.** The method computes its week number as `date.difference(planStart).inDays ~/ 7 + 1` against a local-midnight `planStart` (`template_service.dart`, `WorkoutScheduleReadService.rawWeekNumberFor`), so a UTC instant shifts the week on a device west of UTC (Landing 2a plan review round 2, finding 1). The date and the week arithmetic have to move together, for all three routes.
 **Same class, fixed where it was a one-line change.** Landing 2a (diagnose `7c2e91`) fixed the coach's hotel / regenerate / switch-goal writes and `swapExerciseInDay` / `shortenDay`, which hold an IST date string and do no week arithmetic (`utcDateOfIstDateStr` in `lib/core/utils/ist_date.dart`). The reschedule path was fixed earlier (`e8f4a3` finding 10).
 **Done when.** `assignTemplateToDate` takes the IST day (or derives key and week from one IST date string) for all three routes, with a test that runs under a zone east of IST and one west of UTC.
+
+## OI-546 — Template Builder save removes a template's days put there by SCHEDULE or the coach, and re-applies only the weekday pattern (lost at restore)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `coach-parity-l2b`
+
+**What.** Read from the code on 2026-12-01 (Landing 2b build), not run on a device.
+1. Every Template Builder save (`template_builder_screen.dart` `_saveTemplate`) first calls
+   `cleanSyncTemplateSchedule(templateId)` (`template_service.dart`): from today to `plan_end` it unschedules EVERY
+   day that holds this template (completed and `moved` rows are left), whoever put it there, and then re-applies only
+   the weekday pattern in the Builder's own `assigned_days` for four weeks. A day the user put on the calendar with
+   Train's SCHEDULE, or that the coach's `scheduleTemplate` wrote, is removed by any later edit of the template,
+   including a rename or a change of one exercise.
+2. `assigned_days` is not a cloud column (the push sends `id, user_id, name, workout_type, source, is_active,
+   created_at, last_used_at`), so the restore drops it: after the next launch an edit-and-save unschedules the
+   template's days and re-applies nothing.
+3. `WorkoutRepository.createTemplate` (the coach's create) stamps `assigned_days: [weekday]` on a day when the model
+   sent `assignedDays`, without scheduling anything. Opening such a template in the Builder and saving it then
+   schedules four weeks of that weekday, which the user never asked for.
+4. The one-name rule added by Landing 2b (`TemplateNames.takenBy`) reads this device's library. A template with the
+   same name made on another device and not yet restored here is not seen; the cloud's `UNIQUE (user_id, name)` then
+   refuses the second one's push on every pass (the behaviour that existed before the rule for every duplicate).
+
+**Why not fixed in Landing 2b.** Points 1 to 3 are the same for templates from either route, so they are not a
+coach/app difference, and the fix is a product decision (is the Builder's weekday pattern a schedule the template
+owns, or a one-time convenience?). Point 4 needs a server-side answer at push time.
+
+**Done when.** A save changes only the days the Builder's pattern itself put on the calendar (or the pattern is
+removed in favour of SCHEDULE), `assigned_days` either survives a restore or is no longer read after one, the coach's
+create no longer stamps a pattern it does not apply, and a name refused by the cloud is shown to the user.

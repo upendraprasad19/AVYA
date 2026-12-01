@@ -26,6 +26,7 @@ import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
+import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/utils/diet_supplements_rule.dart';
@@ -710,17 +711,26 @@ class AiSnapshotBuilder {
 
   List<Map<String, dynamic>> _readSavedTemplates() {
     final box = _hive.workoutBox;
-    final result = <Map<String, dynamic>>[];
 
+    // The library's one order (Train's MY TEMPLATES uses the same function):
+    // a coach split's days sit together, in the order they were created. The
+    // box itself is keyed by UUID, so its own order is random.
+    final rows = <Map<String, dynamic>>[];
     for (final key in box.keys) {
       final v = box.get(key);
       if (v is! Map) continue;
       if (v['type'] != 'template') continue;
+      rows.add(<String, dynamic>{
+        ...Map<String, dynamic>.from(v),
+        'id': (v['id'] ?? key).toString(),
+      });
+    }
 
+    final result = <Map<String, dynamic>>[];
+    for (final v in templatesInLibraryOrder(rows)) {
       final name = v['name'] as String?;
       if (name == null || name.isEmpty) continue;
 
-      final id = (v['id'] ?? key).toString();
       final exercises = v['exercises'] as List? ?? const [];
       final assignedDays = v['assigned_days'] as List? ?? const [];
       final daysCount = assignedDays.isNotEmpty
@@ -729,7 +739,7 @@ class AiSnapshotBuilder {
       final exerciseCount = (v['exercise_count'] as int?) ?? exercises.length;
 
       result.add({
-        'id': id,
+        'id': v['id'],
         'name': name,
         'days_count': daysCount,
         'exercise_count': exerciseCount,

@@ -13,6 +13,7 @@ import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/template_assign_copy.dart';
+import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
@@ -40,6 +41,9 @@ class _TemplateBuilderScreenState
   bool _isSaving = false;
   String? _editingTemplateId;
 
+  /// The name the template had when this screen opened (an edit), else null.
+  String? _originalName;
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +53,7 @@ class _TemplateBuilderScreenState
       final tmpl = data['templateData'] as Map?;
       if (tmpl != null) {
         _nameController.text = (tmpl['name'] as String?) ?? '';
+        _originalName = tmpl['name'] as String?;
         final exercises = tmpl['exercises'] as List?;
         if (exercises != null) {
           // OI-358: a name restored twice must not be saved back from here.
@@ -386,6 +391,17 @@ class _TemplateBuilderScreenState
           backgroundColor: AppColors.bad,
         ),
       );
+      return;
+    }
+
+    // One name once in the library, as for the coach's create. Before
+    // `_isSaving`, so a refusal leaves SAVE usable.
+    final refused = TemplateNames.saveRefusal(
+        name: name, editingId: _editingTemplateId, originalName: _originalName);
+    if (refused != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(refused, style: AppTypography.bodySm),
+          backgroundColor: AppColors.bad));
       return;
     }
 

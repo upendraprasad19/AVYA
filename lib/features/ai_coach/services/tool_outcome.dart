@@ -37,6 +37,9 @@ abstract final class NotAppliedReason {
   /// The date did not parse.
   static const invalidDate = 'invalid_date';
 
+  /// The day is before IST today (a template is scheduled today or later).
+  static const past = 'past';
+
   /// Injury: the exercise swap was refused for any other reason.
   static const swapFailed = 'swap_failed';
 
@@ -136,6 +139,8 @@ String reasonText(String code) {
       return 'could not be saved';
     case NotAppliedReason.templateMissing:
       return 'the template no longer exists';
+    case NotAppliedReason.past:
+      return 'that day has passed';
     default:
       return 'could not be changed';
   }

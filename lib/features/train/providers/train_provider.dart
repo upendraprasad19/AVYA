@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/services/seed_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
+import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -2841,7 +2842,9 @@ class TemplatesNotifier extends Notifier<List<Map<String, dynamic>>> {
       }
     }
 
-    return templates;
+    // The library's one order (also what the coach reads): the box itself is
+    // keyed by UUID, so its own order is random.
+    return templatesInLibraryOrder(templates);
   }
 
   Future<void> saveTemplate(Map<String, dynamic> template) async {
