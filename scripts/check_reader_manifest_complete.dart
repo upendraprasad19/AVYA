@@ -32,6 +32,8 @@
 
 import 'dart:io';
 
+import 'forbidden_patterns_lib.dart';
+
 void main(List<String> args) async {
   final repoRoot = Directory.current.path;
   final registryPath = '$repoRoot/docs/sot_registry.yaml';
@@ -43,8 +45,20 @@ void main(List<String> args) async {
 
   final content = registry.readAsStringSync();
 
-  // PHASE 1 — forbidden patterns.
-  final patternEntries = _extractForbiddenPatterns(content);
+  // PHASE 1 — forbidden patterns, read through the shared lib (decoded; a
+  // value that does not decode or a regex that does not compile is a gate
+  // failure naming the registry line, never a silent pass: diagnose c4e9a1).
+  final List<ForbiddenPatternEntry> patternEntries;
+  final compiled = <RegExp>[];
+  try {
+    patternEntries = extractForbiddenPatterns(content);
+    for (final e in patternEntries) {
+      compiled.add(e.compile());
+    }
+  } on FormatException catch (e) {
+    stderr.writeln('FAIL ${e.message}');
+    exit(1);
+  }
 
   // PHASE 2 — concept manifests with key_prefix.
   final concepts = _extractConcepts(content);
@@ -81,15 +95,11 @@ void main(List<String> args) async {
   var failures = 0;
 
   // --- Phase 1 ---
-  for (final entry in patternEntries) {
+  for (var ix = 0; ix < patternEntries.length; ix++) {
+    final entry = patternEntries[ix];
     final pattern = entry.pattern;
     final reason = entry.reason;
-    RegExp re;
-    try {
-      re = RegExp(pattern);
-    } catch (_) {
-      re = RegExp(RegExp.escape(pattern));
-    }
+    final re = compiled[ix];
     final hits = <String>[];
     for (final f in fileSources.entries) {
       if (re.hasMatch(f.value)) {
@@ -213,45 +223,8 @@ void main(List<String> args) async {
 // Phase 1 — forbidden_legacy_patterns extraction.
 // ---------------------------------------------------------------------------
 
-class _PatternEntry {
-  final String pattern;
-  final String reason;
-  final List<String> allowFiles;
-  _PatternEntry(this.pattern, this.reason, this.allowFiles);
-}
-
-List<_PatternEntry> _extractForbiddenPatterns(String yaml) {
-  final result = <_PatternEntry>[];
-  final lines = yaml.split('\n');
-  var inBlock = false;
-  for (final line in lines) {
-    if (line.trim().startsWith('#')) continue;
-    if (RegExp(r'^\s{4}forbidden_legacy_patterns:\s*$').hasMatch(line)) {
-      inBlock = true;
-      continue;
-    }
-    if (inBlock) {
-      if (RegExp(r'^\s{6}-\s*\{').hasMatch(line)) {
-        final pat = _readQuoted(line, 'pattern:');
-        final rsn = _readQuoted(line, 'reason:');
-        final allowRaw = _readQuoted(line, 'allow_files:');
-        final allow = allowRaw == null
-            ? const <String>[]
-            : allowRaw
-                .split(',')
-                .map((s) => s.trim())
-                .where((s) => s.isNotEmpty)
-                .toList();
-        if (pat != null) result.add(_PatternEntry(pat, rsn ?? '', allow));
-        continue;
-      }
-      if (RegExp(r'^\s{0,4}\S').hasMatch(line)) {
-        inBlock = false;
-      }
-    }
-  }
-  return result;
-}
+// The extraction lives in scripts/forbidden_patterns_lib.dart (shared with
+// Gate 8 and its mirror test).
 
 // ---------------------------------------------------------------------------
 // Phase 2 — concept manifest extraction.
@@ -337,7 +310,7 @@ List<_Concept> _extractConcepts(String yaml) {
     // or kv pairs.
     if (sub == 'hive') {
       // `      key_prefix: "..."` at 6-space indent.
-      final kp = _readQuoted(line, 'key_prefix:');
+      final kp = readYamlQuotedValue(line, 'key_prefix:');
       if (kp != null) {
         cur!.keyPrefix = kp;
         continue;
@@ -444,24 +417,3 @@ String _stripComments(String src) {
   return out.toString();
 }
 
-String? _readQuoted(String line, String key) {
-  final ix = line.indexOf(key);
-  if (ix < 0) return null;
-  final after = line.substring(ix + key.length).trim();
-  if (after.isEmpty) return null;
-  final quote = after[0];
-  if (quote != '"' && quote != "'") return null;
-  var i = 1;
-  while (i < after.length) {
-    final c = after[i];
-    if (c == r'\' && i + 1 < after.length) {
-      i += 2;
-      continue;
-    }
-    if (c == quote) {
-      return after.substring(1, i);
-    }
-    i++;
-  }
-  return null;
-}

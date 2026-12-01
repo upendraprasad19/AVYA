@@ -75,7 +75,7 @@ Total gates: **112** (47 numbered, 65 by filename only).
 | — | `check_migration_number_reserved.dart` | (A new gate takes no number — the filename is the identity, CLAUDE.md §4.4 rule 24.) | mutation_proven |
 | 14 | `check_migrations_applied.dart` | Local migrations match the prod state snapshot. | grandfathered |
 | — | `check_mutation_invalidation_set.dart` | Mutation methods must invalidate the canonical provider set per | grandfathered |
-| 8 | `check_naming_audit.dart` | Forbidden legacy patterns absent. | grandfathered |
+| 8 | `check_naming_audit.dart` | Forbidden legacy patterns absent. | mutation_proven |
 | — | `check_naming_conventions.dart` | Enforce naming conventions documented in docs/naming_conventions.md. | grandfathered |
 | 44 | `check_nested_claude_md_content.dart` | Nested CLAUDE.md content quality | grandfathered |
 | 53 | `check_nlog_key_canonical.dart` | Drift-fix batch 2026-05-24 / F2 nutrition — source-grep gate. Pins | grandfathered |
@@ -90,7 +90,7 @@ Total gates: **112** (47 numbered, 65 by filename only).
 | 35 | `check_profile_write_service_only.dart` | assert that no production code outside `ProfileWriteService` writes to userBox under | grandfathered |
 | — | `check_raw_hex_in_features.dart` | Ban raw `Color(0x......)` hex literals under lib/features/**. Palette colours | grandfathered |
 | 24 | `check_razorpay_key_flavor.dart` | assert that Razorpay key prefixes match the build flavor. `rzp_live_*` MUST appear only in | grandfathered |
-| 50 | `check_reader_manifest_complete.dart` | enforces the reader-side manifest in | grandfathered |
+| 50 | `check_reader_manifest_complete.dart` | enforces the reader-side manifest in | mutation_proven |
 | — | `check_regression_catalog.dart` | Pre-merge gate: walks docs/diagnoses/INDEX.md, verifies every bug | grandfathered |
 | 21 | `check_restore_round_trip_coverage.dart` | every `syncX()` method in `lib/core/services/sync/` must | grandfathered |
 | — | `check_safe_wrapper_not_piped.dart` | Blocks a STAGED ADDED line piping `safe_push.sh`/`safe_commit.sh` through | mutation_proven |

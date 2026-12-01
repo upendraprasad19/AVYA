@@ -19,8 +19,8 @@ extension _DailyCompletion on _ProfileScreenState {
     final hasMeals = nutritionToday.calories >= nutritionToday.calorieTarget &&
         nutritionToday.protein >= nutritionToday.proteinTarget;
 
-    final waterMl = ref.watch(waterIntakeProvider);
-    final waterDone = waterMl >= 3000;
+    // d2f7b8: the user's own water target, the rule Home shows (it was a fixed 3 L).
+    final waterDone = ref.watch(waterGoalMetProvider);
 
     final weightDone = hive.healthBox.get('weight_$todayStr') != null;
 
