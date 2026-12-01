@@ -7059,3 +7059,44 @@ Found in OI-532's plan review round 2 (R2-7, `docs/plans/oi532-sched-restore-unp
 **Why a UTC-midnight instant is not the fix by itself.** The method computes its week number as `date.difference(planStart).inDays ~/ 7 + 1` against a local-midnight `planStart` (`template_service.dart`, `WorkoutScheduleReadService.rawWeekNumberFor`), so a UTC instant shifts the week on a device west of UTC (Landing 2a plan review round 2, finding 1). The date and the week arithmetic have to move together, for all three routes.
 **Same class, fixed where it was a one-line change.** Landing 2a (diagnose `7c2e91`) fixed the coach's hotel / regenerate / switch-goal writes and `swapExerciseInDay` / `shortenDay`, which hold an IST date string and do no week arithmetic (`utcDateOfIstDateStr` in `lib/core/utils/ist_date.dart`). The reschedule path was fixed earlier (`e8f4a3` finding 10).
 **Done when.** `assignTemplateToDate` takes the IST day (or derives key and week from one IST date string) for all three routes, with a test that runs under a zone east of IST and one west of UTC.
+
+## OI-547 — Reports This Week counts a sliding 7 days while Home's week strip is Monday to Sunday
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3a`
+
+**What.** Reports' "This Week" tile and the 4-week bars count completed workouts in sliding 7-day windows (`workout_repository.dart:1036-1066`, `daysAgo < 7` = this week), while Home's week strip and header are the Monday-to-Sunday week (`home_provider.dart`, `calendarWeekProvider`). On a Wednesday, a Saturday workout counts in Reports' "This Week" but sits in last week's strip. App-vs-app, so outside the coach/app initiative's defect class (OI-538 Landing 3a plan section 1); Landing 3b's `this_week_workouts` snapshot key names which of the two it follows.
+**Done when.** One week definition backs both screens, with a test that writes a workout on the previous Saturday and reads both counts on a Wednesday.
+
+## OI-548 — The stored is_pr flag is weight-only while the PR list ranks each logging type in its own unit
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3a`
+
+**What.** The stored `is_pr` flag on a workout log is decided by weight alone: `_rescanPrFor` (`workout_write_service.dart:479-500`, called at line 301) compares `weight_kg` strictly (`maxWeight > bestBefore`). The PR list ranks each logging type in its own unit (`WorkoutRepository.loadAllExercisePRs`, `workout_repository.dart:945`). So a bodyweight-reps or time PR never sets the flag, and a weight increase on a reps-type log can set it. Readers of the flag: the receipt card (`workout_receipt_card.dart:428`), the expanded exercises and the exercise preview (`expanded_exercises.dart:44,114`, `exercise_preview_sheet.dart:44,259`), sync (`sync_workout.dart:456`) and the coach snapshot (`ai_snapshot_builder.dart:1361,1754`).
+**Done when.** The flag is decided by the same per-logging-type rule as the PR list, with a test per logging type (weight, reps, time).
+
+## OI-549 — Home's Today card reads a rest hybrid as a workout while the week strip and the day title read it as rest
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3a`
+
+**What.** A rest hybrid (status `rest`, a workout type, no exercises; `DaySwapRules.isRestHybrid`) is drawn as rest by the week strip (`calendarDayStatusOf`, `lib/core/utils/calendar_day_status.dart`) and titled as rest by `DaySwapCopy.titleOf`, but Home's Today card tests the type only (`home_screen.dart:832`, `PlanEngineFlags.isRestDayConsideringLogged(type)`), so it shows the hybrid as a workout day. App-vs-app (OI-538 Landing 3a plan section 1); the coach snapshot follows the strip.
+**Done when.** The Today card reads rest by the same rule as the strip, with a widget or provider test on a hybrid row.
+
+## OI-550 — morning-alert names yesterday's workout as today's: it reads yesterday's pushed snapshot
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3a`
+
+**What.** `morning-alert` reads the user's YESTERDAY pushed daily snapshot (`supabase/functions/morning-alert/index.ts:236-244`) and prints "<today_workout_name> is scheduled today." (`message.ts:19,73-74`). The name is yesterday's day. Today the value is only the type word ("workout" / "rest"), so the line is vague rather than wrong; any change that puts a real name in `today_workout_name` makes it a confident wrong-day claim. Landing 3a deliberately left the key byte-identical for that reason.
+**Assigned.** OI-538 Landing 4 (server jobs).
+**Done when.** The alert names today's planned day from a source dated today (or drops the line), with a Deno test on a snapshot dated yesterday.

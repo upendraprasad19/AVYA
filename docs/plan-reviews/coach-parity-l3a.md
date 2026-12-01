@@ -1,0 +1,81 @@
+---
+branch: coach-parity-l3a
+plan: docs/plans/2026-12-01-coach-parity-l3a-schedule-as-shown.md
+blast_radius: account
+review_rounds: 5
+ground_truth_verified: true
+verdict: converged
+bpass: pending
+bpass_review: docs/reviews/coach-parity-l3a-bpass.md
+---
+
+# Plan Review — Coach/app one rule, Landing 3a: the coach is told the schedule as the app shows it (OI-538, OI-536)
+
+- **Scope of this merge:** the coach snapshot's schedule keys use the app's own rules. Today's / yesterday's /
+  lookahead day carries the day's title (`DaySwapCopy.titleOf`), and none for a moved or dropped day. This week's
+  plan (`current_plan_summary.weekly_sessions`) is the next 7 days that Home's week strip draws as training days,
+  grouped by title, with the real exercise names (`exercise_name`, the key both schedule writers store). The
+  snapshot gains `progress.week_label`, Home's header text (`homeWeekSegment` over `weekIdentity()`, including
+  `HOLDING · Hn`). The strip's day-status chain moves out of `home_provider.dart` into one pure function,
+  `calendarDayStatusOf` (`lib/core/utils/calendar_day_status.dart`), which the strip and the snapshot both call.
+  Client only: no Edge Function, no migration, no deploy.
+- **Not in this merge:** Landing 3b (the numbers, including `this_week_workouts`), 3c (what the coach just did), 3d
+  (the server manual and tool descriptions), Landing 4 (rank block, server jobs). The pushed `today_workout_name`
+  stays byte-identical on purpose: its only reader, `morning-alert`, reads YESTERDAY's snapshot (filed OI-550,
+  assigned to Landing 4).
+- **Found and filed (app-vs-app disagreements, outside this initiative's defect class, plan section 1):** OI-547
+  (Reports' sliding-7-day "This Week" vs Home's Monday-Sunday strip), OI-548 (the weight-only `is_pr` flag vs the
+  per-logging-type PR list), OI-549 (Home's Today card reads a rest hybrid as a workout), OI-550 (above).
+- **Founder decisions:** the standing instruction of 2026-11-30 (run the board autonomously; pushes, merges and
+  deploys for this work authorised) and ruling (c), coach and app follow one rule.
+- **Blast radius:** `account`, measured with `scripts/blast_radius_from_diff.dart` over the 17 changed paths. The
+  B-pass is run regardless (section 4.3).
+- **Execution mode (decided at batch start):** inline, one worktree, one writer.
+- **Plan rounds:** 5 context-blind Sonnet rounds, each on the plan after the previous round's folds.
+  - Round 1 (v1, ten items): NOT converged, 7 P1. The plan was too large; it was split into 3a / 3b / 3c / 3d and
+    rank progress moved to Landing 4.
+  - Round 2 (v2): NOT converged, 2 P1. `morning-alert` reads yesterday's pushed snapshot, so a real name in
+    `today_workout_name` would be the wrong day's name (the key was frozen, OI-550); "Home's expression" was not one
+    function the snapshot could call.
+  - Round 3 (v3): NOT converged, 1 P1. Home's strip is a status-driven chain, not "a row with a non-rest type"; a
+    rest hybrid and a `pending` row differ. Folded by extracting the chain into `calendarDayStatusOf`.
+  - Round 4 (v4): NOT converged, 1 P1. Every `weekly_sessions[].exercises[].name` was null on a real plan (the
+    reader read `name`, both writers store `exercise_name`; verified at `models.dart:222-224`,
+    `lib/core/services/template_service.dart:361`). Folded, plus two test repoints and the registry remap.
+  - Round 5 (v5): CONVERGED. 0 P0 / P1 / P2, one P3 (a writer line citation), folded.
+- **Commit type:** `fix`, diagnose doc `5b8e3d` (cited by `closes-diagnose:`).
+
+## Ground truth verified (this session, 2026-12-01)
+
+- `morning-alert/index.ts:236-244` reads the snapshot dated yesterday; `message.ts:19,73-74` prints the name as
+  today's.
+- Both schedule-row writers store `exercise_name` (`PlannedExercise.toMap`, `_normalizeExercises`); no writer of a
+  schedule row stores `name`.
+- Home's strip chain (`home_provider.dart`) was read line by line before the move; the moved function is the same
+  chain, and the strip's output on seven hand-built rows is pinned by a new behavioural test.
+- No server code parses `weekly_sessions` or `week_label` (`grep -rn` over `supabase/functions/`); the coach manual
+  (`_shared/captain_manual.ts:147,394`) names `current_plan_summary` and its `.week`, both kept.
+
+## Build-time evidence
+
+- `flutter analyze --no-fatal-infos` (whole project): 0 errors, 0 warnings.
+- New tests: `test/core/calendar_day_status_test.dart` (26 hand-written rows),
+  `test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart` (10 tests on real Hive, including a hold
+  week through the test clock), `test/contracts/home_strip_day_status_behavioral_test.dart` (the strip itself).
+  Repointed, not loosened: `snapshot_keys_test.dart`, `anti_fabrication_regression_test.dart` (the fixture now has
+  the generator's real shape), `training_day_predicate_wiring_test.dart` (the moved chain added to its sites).
+- **Mutations (rule 21):** 17 mutants, each confirmed applied, every one red (table in diagnose `5b8e3d`). Two
+  (the strip passing no row, the strip never "past") first survived; the strip test was written for them and both
+  went red.
+- **Size:** on a heavy week (6 sessions, 8 exercises each, long names) the never-trimmed keys grow from 3,376 to
+  7,308 characters; the trim budget is 8,500 and the server cap 10,000.
+
+## What the founder checks on a device (after the next APK)
+
+Ask the coach "what's my workout today?" and "what's my plan this week?" on a plan with a swapped day: the coach
+names the day as Train and Home title it, lists the moved day on its new date only, and names the exercises. In a
+hold week, ask "which week am I in?": the coach can say `HOLDING`.
+
+## B-pass
+
+Pending (run on the CI-green head before the merge).

@@ -42,6 +42,9 @@ void main() {
       'lib/features/home/providers/home_provider.dart',
       'lib/features/home/widgets/day_detail_sheet.dart',
       'lib/features/home/widgets/weekly_calendar.dart',
+      // OI-538 Landing 3a: the week strip's rule moved here from
+      // home_provider.dart (which still calls the wrapper elsewhere).
+      'lib/core/utils/calendar_day_status.dart',
     ];
 
     test('every touched file contains at least one call to isRestDayConsideringLogged', () {

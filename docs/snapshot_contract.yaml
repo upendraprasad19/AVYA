@@ -108,6 +108,7 @@ keys:
     shape:
       - current_phase: int
       - current_week: int
+      - week_label: string
       - total_workouts_done: int
       - current_streak_weeks: int
       - detected_experience: string
@@ -301,7 +302,11 @@ keys:
     readers: []
     prompt_passthrough: true
     notes: |
-      {type, status, exercises[], today_workout_completion}. Bug a13a01 fix —
+      {type, status, name, exercises[], today_workout_completion}. `name`
+      (OI-538 Landing 3a, 5b8e3d) is the app's day title DaySwapCopy.titleOf
+      ('Rest day' for a rest row), null for a moved / dropped row; `type` and
+      `status` are the stored row's, unchanged (server prompts read `type`).
+      Bug a13a01 fix —
       reads LOGGED rows from exlog_*, not the planned schedule entry. Unit 1
       (280c4d, 2026-07-06) added the nested
       today_workout_completion:{total_planned,total_logged,all_logged} so the
@@ -315,7 +320,7 @@ keys:
     readers: []
     prompt_passthrough: true
     notes: |
-      Symmetric to today_workout. Same Bug a13a01 contract.
+      Symmetric to today_workout (including `name`). Same Bug a13a01 contract.
 
   - key: week_lookahead
     type: list
@@ -326,6 +331,8 @@ keys:
       7-day forecast — REST entries for days without schedule. Since
       day-swapper-sync-load (2026-09-27): each entry also carries `name`,
       `can_swap`, `swap_block` (only when not swappable) and `week_start`.
+      Since OI-538 Landing 3a (5b8e3d): `name` is null for a moved / dropped
+      day (the app reads it as empty); every other key unchanged.
 
   - key: swaps_left
     type: map
@@ -346,6 +353,11 @@ keys:
     prompt_passthrough: true
     notes: |
       {phase, week, days_per_week, weekly_sessions[]}. APK Test #4 / A5.
+      Since OI-538 Landing 3a (5b8e3d): weekly_sessions[] = one entry per
+      distinct day title over the next 7 IST days the Home strip draws as
+      training (calendarDayStatusOf), {name, dates[], exercises[{name, sets,
+      reps}]}; the exercise name comes from the writers' `exercise_name` (it
+      read `name` before and was always null).
 
   - key: sleep_7d
     type: list
@@ -757,10 +769,14 @@ orphan_readers:
 
   - key: today_workout_name
     expected_shape: string (top-level)
-    actual_writer_path: snapshot.today_workout.type (nested)
+    actual_writer_path: buildAiContext top-level _topLevelTodayWorkoutName (falls back to today_workout.type)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 114 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 19 }
     drift_class: nesting_mismatch
+    notes: |
+      morning-alert reads it from YESTERDAY's pushed snapshot
+      (morning-alert/index.ts:236-244), so it names the day before. Kept
+      byte-identical by OI-538 Landing 3a; the job's day is Landing 4's.
 
   - key: total_workouts_done
     expected_shape: int (top-level)
