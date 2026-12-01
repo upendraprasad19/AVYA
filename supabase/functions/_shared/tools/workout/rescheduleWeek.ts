@@ -1,5 +1,11 @@
 import { z } from "npm:zod@3.25.76";
-import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
+import {
+  ISO_DATE,
+  isMondayIfRealDate,
+  isRealCalendarDate,
+  MONDAY_MESSAGE,
+  REAL_DATE_MESSAGE,
+} from "../iso_date.ts";
 import type { ToolDefinition } from "../types.ts";
 
 const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -9,7 +15,8 @@ const schema = z.object({
     "Weekdays the user is available to train. 1=Monday, 7=Sunday. E.g. [1,3,5] for Mon/Wed/Fri.",
   ),
   weekStart: z.string().regex(ISO_DATE, "must be YYYY-MM-DD")
-    .refine(isRealCalendarDate, { message: REAL_DATE_MESSAGE }).optional().describe(
+    .refine(isRealCalendarDate, { message: REAL_DATE_MESSAGE })
+    .refine(isMondayIfRealDate, { message: MONDAY_MESSAGE }).optional().describe(
     "Optional start of week to reshuffle (YYYY-MM-DD, must be a Monday). Defaults to current week's Monday.",
   ),
 });

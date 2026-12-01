@@ -3,7 +3,7 @@
 // swapWorkoutDays). Before, nine fields checked the shape only, so "2026-02-30"
 // passed the schema and the client dropped or mis-read it. Diagnose b4d2e6.
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { REAL_DATE_MESSAGE } from "../iso_date.ts";
+import { isRealCalendarDate, MONDAY_MESSAGE, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import { invalidArgsDetails } from "../../tool-loop.ts";
 import { toolToFunctionDeclaration } from "../zodToGemini.ts";
 import { getPRTimelineTool } from "../progress/getPRTimeline.ts";
@@ -19,7 +19,14 @@ type AnyTool = { name: string; schema: any };
 
 // Each date field with the smallest valid args of its tool. `optional` = the
 // field may be left out.
-const FIELDS: { tool: AnyTool; field: string; base: Record<string, unknown>; optional: boolean }[] = [
+// `realDays`: two real days the field accepts (a week start must be a Monday).
+const FIELDS: {
+  tool: AnyTool;
+  field: string;
+  base: Record<string, unknown>;
+  optional: boolean;
+  realDays?: [string, string];
+}[] = [
   { tool: getPRTimelineTool, field: "from", base: { exerciseId: "Squat" }, optional: true },
   { tool: getPRTimelineTool, field: "to", base: { exerciseId: "Squat" }, optional: true },
   {
@@ -35,7 +42,13 @@ const FIELDS: { tool: AnyTool; field: string; base: Record<string, unknown>; opt
     optional: false,
   },
   { tool: shortenWorkoutTool, field: "date", base: { minutes: 30 }, optional: true },
-  { tool: rescheduleWeekTool, field: "weekStart", base: { daysAvailable: [1, 3, 5] }, optional: true },
+  {
+    tool: rescheduleWeekTool,
+    field: "weekStart",
+    base: { daysAvailable: [1, 3, 5] },
+    optional: true,
+    realDays: ["2026-11-30", "2028-02-28"], // both Mondays
+  },
   { tool: generateHotelWorkoutTool, field: "startDate", base: { days: 2 }, optional: true },
   { tool: switchGoalTool, field: "startDate", base: { newGoal: "lose_fat" }, optional: true },
   { tool: regeneratePlanBlockTool, field: "startDate", base: { weeks: 4 }, optional: true },
@@ -57,7 +70,8 @@ for (const f of FIELDS) {
   const label = `${f.tool.name}.${f.field}`;
 
   Deno.test(`${label}: an impossible day is refused with the real-date message`, () => {
-    for (const bad of ["2026-02-30", "2026-13-01", "2026-04-31"]) {
+    // B-pass seat A: a non-leap Feb 29 in both directions of the leap rule.
+    for (const bad of ["2026-02-30", "2026-13-01", "2026-04-31", "2026-02-29", "2027-02-29"]) {
       assertEquals(
         details(f.tool, { ...f.base, [f.field]: bad }),
         [{ path: f.field, message: REAL_DATE_MESSAGE }],
@@ -67,15 +81,20 @@ for (const f of FIELDS) {
   });
 
   Deno.test(`${label}: a malformed string gets the shape message, then the real-date one`, () => {
-    assertEquals(details(f.tool, { ...f.base, [f.field]: "30-02-2026" }), [
-      { path: f.field, message: shapeMessage(f.field) },
-      { path: f.field, message: REAL_DATE_MESSAGE },
-    ]);
+    // B-pass seat A: trailing text pins the regex's anchors (a real day
+    // followed by a time or a space is not a date).
+    for (const bad of ["30-02-2026", "2026-02-03T10:00", "2026-02-03 ", " 2026-02-03"]) {
+      assertEquals(details(f.tool, { ...f.base, [f.field]: bad }), [
+        { path: f.field, message: shapeMessage(f.field) },
+        { path: f.field, message: REAL_DATE_MESSAGE },
+      ], JSON.stringify(bad));
+    }
   });
 
   Deno.test(`${label}: a real day is accepted, a leap day included`, () => {
-    assertEquals(details(f.tool, { ...f.base, [f.field]: "2026-11-30" }), null);
-    assertEquals(details(f.tool, { ...f.base, [f.field]: "2028-02-29" }), null);
+    const [a, b] = f.realDays ?? ["2026-11-30", "2028-02-29"];
+    assertEquals(details(f.tool, { ...f.base, [f.field]: a }), null);
+    assertEquals(details(f.tool, { ...f.base, [f.field]: b }), null);
   });
 
   if (f.optional) {
@@ -86,6 +105,44 @@ for (const f of FIELDS) {
     });
   }
 }
+
+// B-pass (seats A and C of 3d-i): a week start that is a real day but not a
+// Monday would make the app read a week that spans two weeks.
+Deno.test("rescheduleWeek.weekStart: a real day that is not a Monday is refused", () => {
+  for (const notMonday of ["2026-12-01", "2026-12-06", "2028-02-29"]) {
+    assertEquals(details(rescheduleWeekTool, { daysAvailable: [1], weekStart: notMonday }), [
+      { path: "weekStart", message: MONDAY_MESSAGE },
+    ], notMonday);
+  }
+  assertEquals(details(rescheduleWeekTool, { daysAvailable: [1], weekStart: "2026-04-20" }), null);
+});
+
+Deno.test("isRealCalendarDate refuses trailing text and a non-leap Feb 29", () => {
+  for (const v of ["2026-02-03x", "2026-02-03T10:00", "x2026-02-03", "2026-02-29", "2100-02-29"]) {
+    assertEquals(isRealCalendarDate(v), false, v);
+  }
+  for (const v of ["2026-02-03", "2028-02-29", "2000-02-29"]) assertEquals(isRealCalendarDate(v), true, v);
+});
+
+// B-pass seat B: the path join and the cap, on hand-built issues (the old
+// inline output: dotted path, numbers stringified, "" for an object-level
+// issue, the first three in order).
+Deno.test("invalidArgsDetails: dotted paths, an empty path, the first three issues", () => {
+  assertEquals(
+    invalidArgsDetails([
+      { path: ["days", 0, "exercises"], message: "m1" },
+      { path: [], message: "m2" },
+      { path: ["a"], message: "m3" },
+      { path: ["b"], message: "m4" },
+      { path: ["c"], message: "m5" },
+    ]),
+    [
+      { path: "days.0.exercises", message: "m1" },
+      { path: "", message: "m2" },
+      { path: "a", message: "m3" },
+    ],
+  );
+});
 
 Deno.test("both range fields bad: four issues, the model is told the first three in order", () => {
   const both = { exerciseId: "Squat", from: "x", to: "y" };

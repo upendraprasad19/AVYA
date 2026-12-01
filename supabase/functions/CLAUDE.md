@@ -69,7 +69,8 @@ Shared helpers live under `_shared/`:
   other date field too: `getPRTimeline`, `getNutritionHistory`, `shortenWorkout`, `rescheduleWeek`, `generateHotelWorkout`,
   `switchGoal`, `regeneratePlanBlock`): shape AND a real day, via `.refine` placed BEFORE `.optional()`, so the model gets
   `invalid_args` (built by `tool-loop.ts` `invalidArgsDetails`) instead of the client rolling `2026-02-30` over to March 2.
-  A new tool date field uses it (pin: `_shared/tools/__tests__/date_fields_real_day_test.ts`).
+  A new tool date field uses it (pin: `_shared/tools/__tests__/date_fields_real_day_test.ts`). A WEEK-START field also takes
+  `isMondayIfRealDate` / `MONDAY_MESSAGE` (`rescheduleWeek.weekStart`; the app reads seven days from it as the Monday).
 
 ## Deploy protocol
 

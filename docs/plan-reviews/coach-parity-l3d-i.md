@@ -49,4 +49,6 @@ bpass_review: docs/reviews/coach-parity-l3d-i-bpass.md
   file 36/36; the whole `supabase/functions/` tree 2004 passed, 2 failed, both the known `AddrInUse` on port 8000
   of this VPS (`future-prediction`, `re-engagement`: module-scope `serve()`, not in this diff); six mutants, all
   red (diagnose `b4d2e6`).
-- **B-pass:** pending (run after CI is green on the PR, before the merge).
+- **B-pass:** three seats on `f9583a87` (CI green): no P0/P1; P2s and P3s folded, including one real defect
+  (`rescheduleWeek.weekStart` not checked to be a Monday). Review `docs/reviews/coach-parity-l3d-i-bpass.md`. A delta
+  seat runs on the fold commit (it changes product code) before the verdict.

@@ -27,21 +27,22 @@ sot_registry_entry: >
   pair. Its users are listed in supabase/functions/CLAUDE.md (the
   `_shared/tools/` paragraph), updated in this commit.
 writers:
-  - { file: supabase/functions/_shared/tools/progress/getPRTimeline.ts, method: "schema from / to (read tool; the args are its own reader)", line: 11 }
+  - { file: supabase/functions/_shared/tools/progress/getPRTimeline.ts, method: "schema from (24) / to (32) (read tool; the args are its own reader)", line: 24 }
   - { file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts, method: "schema date_from / date_to (read tool; keeps its own regex messages)", line: 25 }
   - { file: supabase/functions/_shared/tools/workout/shortenWorkout.ts, method: "schema date -> intent payload.date", line: 9 }
-  - { file: supabase/functions/_shared/tools/workout/rescheduleWeek.ts, method: "schema weekStart -> intent payload.weekStart", line: 11 }
+  - { file: supabase/functions/_shared/tools/workout/rescheduleWeek.ts, method: "schema weekStart -> intent payload.weekStart; since the B-pass also a Monday (isMondayIfRealDate)", line: 17 }
   - { file: supabase/functions/_shared/tools/workout/generateHotelWorkout.ts, method: "schema startDate -> intent payload.startDate", line: 11 }
-  - { file: supabase/functions/_shared/tools/plan/switchGoal.ts, method: "schema startDate -> intent payload.start_date", line: 12 }
-  - { file: supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts, method: "schema startDate -> intent payload.start_date", line: 12 }
+  - { file: supabase/functions/_shared/tools/plan/switchGoal.ts, method: "schema startDate -> intent payload.start_date", line: 17 }
+  - { file: supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts, method: "schema startDate -> intent payload.start_date", line: 28 }
+  - { file: supabase/functions/_shared/tools/iso_date.ts, method: "isMondayIfRealDate / MONDAY_MESSAGE (B-pass: a week start is a Monday; a value that is not a real date passes it, so no second issue)", line: 35 }
   - { file: supabase/functions/_shared/tool-loop.ts, method: "invalidArgsDetails — the invalid_args details the model reads (first three {path, message} issues; extracted, unchanged)", line: 119 }
 readers:
   - { file: supabase/functions/_shared/tools/progress/getPRTimeline.ts, method: "string compare x.day >= from / <= to", line: 95 }
   - { file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts, method: ".gte/.lte on the date column; rangeDays", line: 131 }
   - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeShortenWorkout — payload date -> schedule_<date> key", line: 673 }
-  - { file: lib/features/ai_coach/services/reschedule_week_planner.dart, method: "plan — DateTime.parse(weekStart) (rolls over)", line: 63 }
+  - { file: lib/features/ai_coach/services/reschedule_week_planner.dart, method: "plan — DateTime.parse(weekStart) (rolls over) and reads seven days FROM it as the Monday", line: 63 }
   - { file: lib/features/ai_coach/services/hotel_workout_planner.dart, method: "plan — DateTime.parse(startDate) (rolls over)", line: 83 }
-  - { file: lib/features/ai_coach/services/regenerate_plan_planner.dart, method: "plan — DateTime.parse(startDate) (rolls over; switch_goal_diff.dart:94 reuses it)", line: 172 }
+  - { file: lib/features/ai_coach/services/regenerate_plan_planner.dart, method: "plan — DateTime.parse(startDate) (rolls over; lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart:94 reuses it)", line: 172 }
 hive_key_prefix: none changed
 hive_key_formula: "none changed (shorten reads schedule_<YYYY-MM-DD>)"
 sync_methods: none changed
@@ -139,6 +140,32 @@ Plan review round 4: the Gemini declaration marks every optional field nullable 
 the tool loop validates the model's args as sent (`tool-loop.ts:536`) and `.optional()` refuses `null`, so a
 `null` for any optional field of any tool is an `invalid_args` refusal. Not a date defect and not introduced
 here; it is 3d-iii's (the piece that rewrites the declaration output), recorded in the plan.
+
+## B-pass (three context-blind seats on `f9583a87`)
+
+Review `docs/reviews/coach-parity-l3d-i-bpass.md`, closure `docs/audit/coach-parity-l3d-i-bpass.closure.yaml`.
+No P0/P1. Found and fixed here:
+- **`rescheduleWeek.weekStart` must be a Monday** (seats A and C, measured): the description said so, nothing checked
+  it, and `RescheduleWeekPlanner.plan` reads seven days FROM `weekStart` as the Monday
+  (`reschedule_week_planner.dart:61-63`), so a Wednesday made a "week" across two weeks. `iso_date.ts`
+  `isMondayIfRealDate` + `MONDAY_MESSAGE`, a second refine on the field; an impossible day still gets one issue.
+- Tests: the regex anchors (trailing time / space, leading space), a non-leap Feb 29 both ways, `invalidArgsDetails`
+  on hand-built issues (dotted path with an index, empty path, five issues cut to three).
+- Records: the writer lines above corrected; the shape message of five fields changed from zod's default "Invalid" to
+  "must be YYYY-MM-DD" (intended; the declarations are unchanged). The placement pin for a refine moved after
+  `.optional()` with an `undefined` guard is the declarations golden (the omitted-field tests cannot tell the two
+  apart), stated.
+
+| Mutant | Tests red |
+|---|---|
+| N1 `ISO_DATE` unanchored | 9 |
+| N2 `shortenWorkout`'s field regex unanchored | 1 |
+| N3 `invalidArgsDetails` joins with "/" | 1 |
+| N4 the Monday refine dropped | 1 |
+| N5 Sunday instead of Monday | 3 |
+| N6 the Monday check without the real-date skip (an impossible day gets two issues) | 2 |
+| N7 the month clause of `isRealCalendarDate` dropped | 0: EQUIVALENT (with a two-digit month and day, an overflow always changes the year or the day too) |
+| N8 the day clause dropped | 0: EQUIVALENT (an overflow always changes the month or the year); both clauses dropped is red (seat A's M12) |
 
 ## Mutations (rule 21)
 
