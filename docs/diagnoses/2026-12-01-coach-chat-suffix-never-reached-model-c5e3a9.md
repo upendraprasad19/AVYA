@@ -145,6 +145,13 @@ Plan: `docs/plans/2026-12-01-coach-parity-l3d.md` (section 3d-v, rounds 3-10); r
   `createCustomTemplate.askOnce` entry): `git diff --stat` 1 insertion.
 - The whole `_shared/`, `ai-proxy/`, `ai-media-proxy/` and `weekly-report/` Deno tests and the two Dart contract files
   are green on the build.
+- CI's first run on `de6d2564` was red on one test: `test/contracts/ai_proxy_day_injection_test.dart` pinned ai-proxy's
+  exact line `import { antiFabricationRule } from "../_shared/ai_proxy_prompt_parts.ts";`, which this piece widened to
+  bring `chatPromptHead` too. The pre-push sweep of `test/` grepped the changed call texts but not the import lines
+  (CLAUDE.md 4.9, "extracting or moving code breaks source-grep contracts"). Repointed to the import's name list (a
+  regex on the braces); a mutant renaming the imported name reddens it. A sweep of `test/` for every other changed
+  line (imports, the `promptParts` line, both ICBF calls, the size log, the media persona, the template description,
+  the builders' signatures) found no other pin.
 
 ## Recorded decisions
 

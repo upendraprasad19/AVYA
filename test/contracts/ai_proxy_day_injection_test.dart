@@ -31,10 +31,11 @@ void main() {
     final parts = File(
       'supabase/functions/_shared/ai_proxy_prompt_parts.ts',
     ).readAsStringSync();
+    // OI-538 Landing 3d-v: the same import also brings chatPromptHead, so the
+    // pin reads the import's name list, not one exact line.
     expect(
-      source.contains(
-        'import { antiFabricationRule } from "../_shared/ai_proxy_prompt_parts.ts";',
-      ),
+      RegExp(r'import \{[^}]*\bantiFabricationRule\b[^}]*\} from "\.\./_shared/ai_proxy_prompt_parts\.ts";')
+          .hasMatch(source),
       isTrue,
       reason: 'ai-proxy must import the anti-fabrication rule. Bug C.',
     );
