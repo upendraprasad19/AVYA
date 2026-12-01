@@ -160,4 +160,6 @@ ResolvedTargets resolveNutritionTargets(
 /// `fiber_grams`, else 30 g. The coach snapshot's
 /// `today_nutrition.fiber_target_g` reads the same rule (OI-538 Landing 3b).
 double fiberTargetOf(Map<dynamic, dynamic>? profile) =>
-    (profile?['fiber_grams'] as num?)?.toDouble() ?? 30;
+    profile?['fiber_grams'] is num
+        ? (profile!['fiber_grams'] as num).toDouble()
+        : 30;

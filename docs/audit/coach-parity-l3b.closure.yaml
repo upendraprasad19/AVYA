@@ -10,67 +10,67 @@ findings:
   - id: L3B-S1-ONE-PRO-READ
     title: "PRO is read once per build and passed to every PRO-dependent key"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "source pin in coach_snapshot_numbers_behavioral_test.dart; mutant S1 red"
   - id: L3B-S2-MERGE-SAFE-KEYS
     title: "Every key this landing may blank is always emitted (the server merges a day's pushes key by key)"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "the merge case (Dart mirror, both orders) and supabase/functions/_shared/snapshot_merge_test.ts; mutants N3 flag-omitted and fallback-0 red"
   - id: L3B-N1-STREAK
     title: "current_streak_days = Home's streak walk, never the stored copy or weeks * 7"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "N1 case; mutant N1 red"
   - id: L3B-N2-FREEZES
     title: "Freezes shown = Home's badge (stored ?? 1, clamped to the cap), plus streak_freezes_max; one function for Home, the Profile record, the freeze writer and the coach"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "five N2 cases, test/core/streak_freezes_test.dart, the record tile rendered; mutants N2 (4) and R1 red"
   - id: L3B-N3-TARGETS
     title: "Targets = the one resolver, rounded; null plus targets_are_default where the screens show a placeholder"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "eight N3 cases incl. keto PRO / free / flag off; mutants N3 (5) red"
   - id: L3B-N4-TOTALS
     title: "Today, yesterday and the 7-day trend = totalMacrosForDate rounded once; meals by the card's slot rule; the fiber target is the Nutrition tab's"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "five N4 cases; mutants N4 (7) red after the fixture fix"
   - id: L3B-N5-PRS
     title: "personal_records = Home's PR list, up to 8, with the card's text and the day"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "two N5 cases; mutants N5 (3) red"
   - id: L3B-N6-WEEK
     title: "this_week_workouts = Home's strip (stripWeek); no invented 4"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "three N6 cases; mutants N6 (3) red"
   - id: L3B-N7-PURCHASE-MODE
     title: "subscription.purchase_mode, and list_price_inr in razorpay mode"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "three N7 cases; mutants N7 (2) red; classified in section 5.2 of the billing plan"
   - id: L3B-N8-STEPS
     title: "today_steps = Home's step rule (todayStepsOf); the legacy keys are not read"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "two N8 cases; mutants N8 (2) red"
   - id: L3B-N9-WEIGHT
     title: "latest_weight = the last two entries of Home's weigh-in list (weightEntriesOf)"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "two N9 cases; mutants N9 (3) red"
   - id: L3B-N10-CLOCK
     title: "today_workout / yesterday_workout read on the wall clock"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "N10 case on a day the real clock is not; mutants N10 (2) red"
   - id: L3B-F1-LATEST-WEIGHT-COPIES
     title: "The weight sheet, the promotion stat snapshot (latest by created_at) and HealthReadService.latestWeightKg each had their own latest-weight rule"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3b@l3b-build"
+    commit: "6f65452b"
     verification: "health_read_service_test.dart (back-dated row, legacy row, source pin); mutants W1-W4 red"
   - id: L3B-OI548-NOTE
     title: "recent_pr_* / pr_timeline_summary still follow the weight-only is_pr flag beside the new PR list"

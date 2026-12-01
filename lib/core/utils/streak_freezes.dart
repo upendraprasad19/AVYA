@@ -12,6 +12,8 @@ int streakFreezeCap({required bool isPro}) => isPro ? 3 : 1;
 /// shows as more than the user can hold (bug f8c1a5).
 int shownStreakFreezes(Map<dynamic, dynamic>? progress,
     {required bool isPro}) {
-  final stored = (progress?['streak_freezes_available'] as int?) ?? 1;
+  final raw = progress?['streak_freezes_available'];
+  // A non-number (never written by the app) reads as nothing stored.
+  final stored = raw is num ? raw.toInt() : 1;
   return stored.clamp(0, streakFreezeCap(isPro: isPro));
 }

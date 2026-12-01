@@ -1,0 +1,93 @@
+# Closure ledger - coach/app one rule, Landing 3b B-pass (three context-blind Sonnet seats + one delta seat), PR 376.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 12f1c6e9 (CI-green); review file
+# docs/reviews/coach-parity-l3b-bpass.md; mutants in diagnose c7d4e2, section "B-pass folds".
+
+batch: coach-parity-l3b-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l3b.md
+total_findings: 17
+closed_count: 17
+
+findings:
+  - id: A1-PR-DATE-PADDED
+    title: "A single-digit PR month and day was never asserted"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "a PR on 2026-01-01 expects 2026-01-01; mutant F18 red"
+  - id: A2-TRIM-KEEPS-DEFAULT-FLAG
+    title: "targets_are_default in the trim keep set had no test"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "an over-budget snapshot keeps the flag; F19 equivalent (a bool is under the trim's 60-char floor), keep entry pinned as presence, re-run red"
+  - id: A3-SUPPLEMENTS-PRO-INPUT
+    title: "Is the supplements rule's PRO input pinned?"
+    terminal_state: verified_clean
+    evidence: "pro: true -> diet_supplements_writer_to_reader_test.dart 'every missing clause omits the key' (not-PRO row) red"
+  - id: A4-SLOT-READS-STORED-TYPE
+    title: "mealCardSlotOf read meal_type_label first; no writer stores it"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "the rule reads meal_type alone; mutant F01 red"
+  - id: A5-MERGE-NOTE
+    title: "A note on how the server merges a dropped key"
+    terminal_state: verified_clean
+    evidence: "the keep-set comment already says it; no change"
+  - id: B1-SLOT-EDGES
+    title: "The slot rule's edges were unpinned"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "test/core/coach_parity_shared_rules_test.dart; F01 red"
+  - id: B2-STRIP-WEEK-BOUNDARY
+    title: "stripWeek across Sunday 23:59 / Monday 00:00 IST and a month end"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "two cases; F16 and F17 red"
+  - id: B3-WEIGHT-ZERO-NO-DATE
+    title: "A weight of 0 and a row with no date were never seeded"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "both seeded; F08, F09 red"
+  - id: B4-NUMBER-GUARDS
+    title: "Decimal values dropped or a String thrown by casts in four shared rules"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "is-num guards; F03, F06, F07, F10, F11 red"
+  - id: B5-PROFILE-STEPS
+    title: "The Profile biometric tile kept its own step loop, a legacy-key fallback and the device clock"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "todayStepLogOf on nowWall(); snapshot test N8; F04, F05 red"
+  - id: B6-DIET-CHART-FIBER
+    title: "The Diet chart kept two copies of the fiber default"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "fiberTargetOf; nothing writes fiber_grams (measured), presence pin; F12 red"
+  - id: B7-PROVIDER-MEAL-GROUPS
+    title: "The Nutrition provider grouped meals by its own rule"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "the provider calls mealCardSlotOf; parity test; F02 red"
+  - id: C1-WEIGHT-READERS-BEHAVIOURAL
+    title: "The sheet's LAST: line and the stat snapshot's weight_kg had source pins only"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "test/home/weight_last_readers_test.dart; F13, F14, F15 red"
+  - id: C2-NOWWALL-WORDING
+    title: "ai_coach CLAUDE.md said every day comes from nowWall()"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "names the day-keyed numbers that do"
+  - id: C3-SNAPSHOT-CONTRACT-WRITER-LINES
+    title: "snapshot_contract.yaml writer_line values wrong"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "all 55 recomputed from the builder (no gate reads them); header says so"
+  - id: C4-HOME-WEIGHT-WORDING
+    title: "home CLAUDE.md weight_logs wording"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "which rows count and which snapshot writers read it"
+  - id: C5-WEIGHT-ENTRIES-TEST-PATH
+    title: "weight_entries behavioral_test_path was a weaker test"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3b@l3b-bpass-folds"
+    verification: "test/home/weight_last_readers_test.dart; stat snapshot added as a reader"
