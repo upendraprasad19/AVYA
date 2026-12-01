@@ -3095,6 +3095,10 @@ Unit 2's blocked question — what a regeneration does when the plan window is E
   12-line diagnose-doc-driven fix.
 - **Identified**: 2026-09-16 · filed via mint_oi.sh from branch
   `email-confirm-ux`, during the B-pass on diagnose `d4a8f6`.
+- **Note 2026-11-30**: the timeout was seen live on web with two tabs open
+  (diagnose `9d5d5e`, OI-526 piece 1, which removes that one cause: the web
+  Hive delete waiting for the other tab). Any other cause of the 20 s ceiling
+  still returns normally to every caller, so this entry is unchanged.
 
 ## OI-210 — future-prediction Edge Function has no live caller anywhere in the shipped app -- decide: wire it up to replace ai-proxy's predict path, or delete it
 
@@ -6867,16 +6871,22 @@ CLAUDE.md 4.6 step 4 tracks an old path kept behind a kill switch on the board. 
 
 CLAUDE.md 4.6 step 4 tracks an old path kept behind a kill switch on the board. Landing 2 (diagnoses e9a6c1, a0d5f7) kept two: `configBox['disable_unit_pref_sync']` (the profile push without `units_system` / `measurement_unit`, byte-identical to the pre-B9 payload) and `configBox['disable_restore_overlap']` (the readiness read serial in step B again). Remove, in one batch after the re-check passes: `UnitPrefFlags` (and the `enabled:` parameter of `unitPrefsPushEntries`), `RestoreReadinessPrefetch.disabled` / `killSwitchKey` and the `readConfig` parameter of `start`, their naming rows, and the switch tests (`unit_preference_push_restore_test.dart` switch cases, the switch cases in `restore_readiness_prefetch_test.dart`). `RESTORE_READ_CONCURRENCY` STAYS: it is the Edge Function's tuning knob, not a rollback switch. The legacy device-key fallbacks of B9 (`configBox['units_metric']`, `body_measurement_sheet_unit`) are NOT part of this: they serve devices where the adopter has not run yet.
 
-## OI-526 — HiveUserSession._closeAllLocked clears the owner and listenable only after every box close, so a provider rebuild in that gap reads a closed box (HiveError: Box not found)
+## OI-526 — Per-user box teardown clears the session owner only after every box close, so a provider rebuild in that gap reads a closed box (HiveError: Box not found); the web second-tab sign-out hang is fixed separately (9d5d5e)
 
 - **Status**: OPEN
 - **Blocked on**: none
 - **Verified**: never
 - **Identified**: 2026-11-24 · filed via mint_oi.sh from branch `biometric-anon-guard`
 
-`HiveUserSession._closeAllLocked` (`lib/core/services/hive_user_session.dart:412-425`) awaits each user box's `close()` BEFORE it nulls `_currentOwnerFullId` and sets `currentOwnerListenable.value = null`. A provider that watches `authUserIdTokenProvider` can rebuild inside that gap: the token still reads the old owner, so the a2d9f4 `'<anon>'` guard does not fire, and the build reads a box that is already closed (`HiveError: Box not found`). Seen as a flaky userStats window-B `HiveError` while writing `test/contracts/signed_out_provider_rebuild_behavioral_test.dart` (diagnose a2d9f4); that test clears errors after the sign-out switch and so does not cover the gap. Writer: `_closeAllLocked` (clears owner last). Readers: every guarded provider's raw box read. Fix direction: clear the owner and the listenable (or flip a "closing" state the token provider reads) BEFORE the first `close()`, with a behavioral test that rebuilds a provider between two box closes. Platform tier (session teardown), so full plan review applies. Separate from a2d9f4, which guards the post-teardown windows only.
+`HiveUserSession._closeAllLocked` (`lib/core/services/hive_user_session.dart:443-468`) awaits each user box's `close()` BEFORE it nulls `_currentOwnerFullId` and sets `currentOwnerListenable.value = null`. A provider that watches `authUserIdTokenProvider` can rebuild inside that gap: the token still reads the old owner, so the a2d9f4 `'<anon>'` guard does not fire, and the build reads a box that is already closed (`HiveError: Box not found`). Seen as a flaky userStats window-B `HiveError` while writing `test/contracts/signed_out_provider_rebuild_behavioral_test.dart` (diagnose a2d9f4); that test clears errors after the sign-out switch and so does not cover the gap. Writer: `_closeAllLocked` (clears owner last). Readers: every guarded provider's raw box read. Fix direction: clear the owner and the listenable (or flip a "closing" state the token provider reads) BEFORE the first `close()`, with a behavioral test that rebuilds a provider between two box closes. Platform tier (session teardown), so full plan review applies. Separate from a2d9f4, which guards the post-teardown windows only.
 
 **Seen live 2026-11-28 (web, iPhone Safari, build 1.0.0+51, founder's account):** a sign-out then a Google sign-in, then `HiveError: Box not found` from about 30 restore writers and providers (`restore_workout_templates`, `restore_user_profile`, `restore_user_progress`, `migrated_key_read_user_box` x31, `profile_screen_build_failed`), `streak_reckon_withheld failed=[restore_freezes, restore_user_profile, restore_user_progress]`; the restore itself completed (`restore_completed status=success`) but the app stayed on the splash ("This is taking a while"). A fresh tab loaded Home. So the gap is reachable on a real sign-in on web, not only in a test; telemetry rows in `client_errors` 16:48-16:49 UTC.
+
+**Correction 2026-11-30.** This entry named the wrong method for sign-out. Sign-out never calls `closeAll`: it calls `HiveUserSession.deleteAllFilesForCurrentUser` (`AuthNotifier._teardown`; also the ownership-exception handler in `main.dart`). Account deletion calls neither (`delete_account_screen.dart` runs `clearAllData`, a global `signOut` and the device-identity release), so it empties the boxes and leaves them open with the owner set. `closeAll` has the same owner-cleared-last order, which is what the a2d9f4 test saw.
+
+**Piece 1 (2026-11-30, branch `oi526-teardown-gap`, diagnose `9d5d5e`, plan `docs/plans/oi526-teardown-gap.md`).** Reproduced on the live web app 1.0.0+51 with two tabs (17:53 IST): sign-out stopped after `Delete userbox_735fedd3`, then `Box not found`, then the 20 s sign-out ceiling, and tab 1 showed onboarding while still signed in; closing tab 2 released the other six deletes within 90 ms. Cause: on web a Hive delete is IndexedDB `deleteDatabase`, which waits for every other tab. Fix: web sign-out clears and closes each box and never deletes; a tab that loses its sign-in to another tab (or its own expired session) reloads. NOT established: that the 28 November iPhone hang above had this trigger (same `Box not found` family, but no timeout event, and `restore_workout_templates`, which reads only `workoutBox`, also failed).
+
+**Still open under this entry.** (1) The original gap: both teardown methods null the owner only after the close loop. With piece 1 the loop no longer waits on other tabs, so the gap is short again, but a read inside it still throws. "Serve empty" does not hold: production getters use `GuardedBox.rawBox`, which throws on the empty stub; and nulling the owner early lets the router's session gate (`app_router.dart`, before the sign-out guard) and `openForUser` callers reopen the session during sign-out. (2) A sign-out that hits its 20 s ceiling for any other reason still clears the sign-out guard while the user is still signed in (OI-208 stays open). (3) `openForUser`'s same-owner no-op does not check that the boxes are open.
 
 ## OI-529 — Remove DISABLE_COACH_MEAL_ITEMS_RULE + disable_coach_meal_items_card and their OFF paths (OI-348 Landing 3b)
 
@@ -7119,3 +7129,56 @@ create no longer stamps a pattern it does not apply, and a name refused by the c
 - **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3c`
 
 CLAUDE.md 4.6 step 4: OI-538 Landing 3c (plan `docs/plans/2026-12-01-coach-parity-l3c-recent-actions.md`, diagnose a7e3c9) shipped the recent-actions prompt addendum ON with a server kill switch. Remove, in one batch: `isCoachRecentActionsRuleDisabled` and the `recentActionsRuleDisabled` parameter of `recentActionsAddendum` in `supabase/functions/_shared/write_claim_prompt.ts`, the `recentActionsOff` reads and the `recent_actions_rule=` log field in `ai-proxy/index.ts` and `ai-media-proxy/index.ts`, the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`, and the switch cases in `write_claim_prompt_test.ts`. The app side has no switch (plan 2.5).
+
+## OI-539 — Supabase auth and database timed out for about 4 minutes on 2026-11-30 (17:44-17:49 IST): restore ops hit the 45 s ceiling, 5xx and 401s; cause not established
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-11-30, from the auth, Postgres and edge logs of that window and the founder's console log.
+- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap`
+
+Auth `GET /user` ended in `context deadline exceeded` / `unable to fetch records` after 10-34 s, repeatedly (about 12:12-12:19 UTC); Postgres logged `canceling statement due to statement timeout` and one `cron job 31 job startup timeout`; edge logs show 5xx at 12:14-12:16 UTC. In the app: restore ops hit the 45 s ceiling, `user_saved_meals` returned 504, `restore-user-snapshot` 500, `daily-snapshot` 546 `WORKER_RESOURCE_LIMIT`, and `log-client-error` answered 401 for a signed-in user (most likely its own `getUser` timing out: inferred, not traced). At 12:20 UTC: 33 of 60 connections, no lock waits. **Not established:** why it slowed. Same family as diagnose e8b4a1 (capacity) by symptom only.
+**Done when.** The cause is established from the compute / IO graphs of that window, or it recurs with those graphs captured.
+
+## OI-540 — Web sign-out leaves two console errors: day rollover runs while signed out (HiveUserSession not opened) and the Crashlytics identity clear throws a TypeError on web
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-11-30, console log of a clean one-tab sign-out on web 1.0.0+51.
+- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap`
+
+(1) After sign-out the day rollover ran with no session and logged `refillIfNewWeek failed` and `streak reckon failed`: `HiveUserSession not opened - cannot wrap user-scoped box` (`userBox`, `workoutBox`). Non-fatal. (2) `releaseDeviceSessionIdentity` (`lib/features/auth/providers/auth_provider.dart`) calls `FirebaseCrashlytics.instance.setUserIdentifier('')` guarded by `!kDebugMode` only, so on web it throws a TypeError (`[auth/releaseIdentity] Crashlytics clear failed`); OneSignal and RevenueCat beside it are guarded by `!kIsWeb`.
+**Done when.** A web sign-out leaves neither line in the console.
+
+## OI-541 — Remove the web sign-out kill switch disable_web_wipe_without_delete and its OFF path (OI-526 piece 1)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap`
+
+CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-teardown-gap.md`) shipped one kill switch, `migrationBox['disable_web_wipe_without_delete']`, default OFF (fix ON). Remove in one batch, after the founder's two-tab check on the live fix and an iPhone Safari sign-out / sign-in pass: `HiveUserSession.webWipeKillSwitchKey` and `isWebWipeKillSwitchOn`, the `!isWebWipeKillSwitchOn` half of `wipeInPlace`, the `disabled` parameter of `shouldReloadForSignOut` / `attachCrossTabSignOutReload` and its wiring in `SupabaseService._attachCrossTabSignOutReload`, the OFF tests (T5, T6, T9 and the switch clauses of T10-T12) in `test/contracts/hive_web_signout_wipe_behavioral_test.dart`, and the key's row in `docs/naming_conventions.md`.
+
+
+## OI-542 — A splash start slower than 12 s makes the rest of deferred init fail with 'Using ref when a widget has been unmounted', so seeding, first sync and the boot entitlement check are skipped
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap`
+
+**Seen 2026-11-30** in a local run of the built web app (branch `oi526-teardown-gap`) with every Supabase host blocked, tab never signed in: `[Splash] deferred init exceeded 12s — navigating anyway` at 15.8 s, then `[Splash] deferred init error: Bad state: Using "ref" when a widget is about to or has been unmounted is unsafe.` at 18.6 s. The same run with a saved sign-in did not print the error line. Cause read from the code, not isolated further: `_initAndNavigate` (`lib/features/auth/screens/splash_screen.dart`) navigates when `_runDeferredInit` passes the 12 s limit, but the future keeps running and its next `ref.read` (the seed step, sync, `evaluateEntitlementAtBoot`, the subscription refresh) throws on the unmounted widget, and `catchError` swallows it. Not established: which of those reads threw in this run, and whether a real slow network skips first-launch seeding. Same class as diagnose `c4b8d2` (capture the provider container before the first await). **Done when:** a test holds init past the limit and every later init step still runs.
+
+
+## OI-545 — Web: refreshing on an inner screen skips the splash, so Supabase never starts and a saved sign-in lands on the sign-in screen
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-11-30 · local release build of the web app, backend unreachable, fabricated saved sign-in
+- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap` (suspected by the second code review of PR #371, then reproduced)
+
+**What happens (measured):** with a saved sign-in, loading `/#/home` landed on `#/sign-in` and the start screen never appeared; the same saved sign-in loaded at `/` went on to `#/restoring`. A cross-tab sign-out message then caused no reload on the `/#/home` tab, while it did on tabs loaded at `/`: the listener is attached when the Supabase client starts, so by this signal the client never started.
+
+**Cause (read from the code):** go_router takes a non-root address over `initialLocation: '/splash'` (`lib/core/router/app_router.dart`), and only the splash (`splash_screen.dart:122`) and `AuthNotifier.ensureSupabaseReady` (`auth_provider.dart:164`) start the client. PR #371 does not change the router, `main.dart` or the splash; its own cross-tab reload goes to the bare pathname, so it does not hit this.
+
+**Not established:** what the live site does with a real saved sign-in (not tried), and whether any user report, including the 28 November iPhone hang, came from this. **Done when:** a web load or refresh on any route starts the client before the router decides on sign-in, shown on the built app with a saved sign-in; the confirmation and password-recovery links keep working.

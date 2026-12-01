@@ -7,8 +7,8 @@ extension _PerformSignOut on _ProfileScreenState {
   /// C-10 (audit-2026-05-11) — routed through
   /// `AuthNotifier.signOut()` so we get the canonical teardown:
   /// telemetry → `UserRepository.clearAllData()` →
-  /// `HiveUserSession.deleteAllFilesForCurrentUser()` (DELETES the
-  /// per-user namespaced box files, not just clears the contents) →
+  /// `HiveUserSession.deleteAllFilesForCurrentUser()` (Android / iOS delete
+  /// the per-user box files; web clears and closes each box, OI-526) →
   /// `_supabase.client.auth.signOut()` → state reset to idle.
   ///
   /// Pre-fix this method bypassed `AuthNotifier.signOut()` entirely and
