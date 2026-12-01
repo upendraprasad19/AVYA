@@ -584,6 +584,25 @@ void main() {
       },
     );
 
+    // B-pass seat A finding 4: a card past its hour that the sweep has not
+    // yet marked expired could no longer be applied (confirm refuses it), so
+    // dismissing it is not a decline.
+    test('g: dismissing a card past its expiry records nothing', () async {
+      final c = makeContainer();
+      final n = c.read(pendingToolIntentsProvider.notifier);
+      final i = _intent(
+        'reschedule_week',
+        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+      );
+      n.addIntents([i]); // the sweep runs before the add, so it stays pending
+      expect(c.read(pendingToolIntentsProvider).single.status,
+          ToolIntentStatus.pending);
+      expect(c.read(pendingToolIntentsProvider).single.isExpired, isTrue);
+      n.reject(i.id);
+      await _settle();
+      expect(_stored(), isNull);
+    });
+
     test('g: dismissing an executed card records nothing', () async {
       final c = makeContainer();
       final i = _intent('generate_hotel_workout');
@@ -724,6 +743,40 @@ void main() {
       expect([for (final e in _sent()) e['summary']], ['kept']);
     });
 
+    // B-pass seat A (RV7, RV8, RV9 survived): each bound has its own case.
+    test('l: an entry exactly 24 h old is outside the window (strict <)',
+        () async {
+      final t0 = DateTime.utc(2026, 12, 1, 4, 30);
+      CoachActionLog.now = () => t0;
+      await recordApplied(_intent('generate_hotel_workout', summary: 'edge'));
+      CoachActionLog.now = () =>
+          t0.add(const Duration(hours: 23, minutes: 59, seconds: 59));
+      expect([for (final e in _sent()) e['summary']], ['edge']);
+      CoachActionLog.now = () => t0.add(const Duration(hours: 24));
+      expect(_sent(), isEmpty);
+    });
+
+    test('a clock that stepped back never sends a negative minutes_ago',
+        () async {
+      final t0 = DateTime.utc(2026, 12, 1, 4, 30);
+      CoachActionLog.now = () => t0;
+      await recordApplied(_intent('generate_hotel_workout', summary: 'x'));
+      CoachActionLog.now = () => t0.subtract(const Duration(minutes: 5));
+      expect(_sent().single['minutes_ago'], 0);
+    });
+
+    test('the error text is cut at 120 runes', () async {
+      final long = List.filled(300, 'e').join();
+      await CoachActionLog.record(
+        _intent('generate_hotel_workout'),
+        expectedOwner: HiveUserSession.currentOwnerFullId,
+        errorMessage: long,
+      );
+      final e = _storedEntries().single;
+      expect(e['result'], CoachActionResult.failed);
+      expect(e['error'], long.substring(0, 120));
+    });
+
     test('l: the write also drops entries outside the window', () async {
       final t0 = DateTime.utc(2026, 12, 1, 4, 30);
       CoachActionLog.now = () => t0;
@@ -745,6 +798,16 @@ void main() {
       expect(
         istDateTimeStr(DateTime.utc(2026, 1, 9, 3, 5)),
         '2026-01-09 08:35',
+      );
+      // B-pass seat B: the IST evening, where a second shift of the DATE
+      // (istDateStr of the already-shifted instant) would print tomorrow.
+      expect(
+        istDateTimeStr(DateTime.utc(2026, 12, 1, 13, 30)),
+        '2026-12-01 19:00',
+      );
+      expect(
+        istDateTimeStr(DateTime.utc(2026, 12, 1, 18, 29)),
+        '2026-12-01 23:59',
       );
     });
 
@@ -882,6 +945,61 @@ void main() {
       final ctx = AiSnapshotBuilder.instance.buildAiContext();
       expect(ctx['recent_actions'], _sent());
       expect(((ctx['recent_actions'] as List).single as Map)['summary'], 'sent');
+    });
+
+    // B-pass seat B: newest first, as the addendum tells the model, read
+    // through the snapshot itself.
+    test('the snapshot lists the newest action first', () async {
+      final t0 = DateTime.utc(2026, 12, 1, 4, 30);
+      CoachActionLog.now = () => t0;
+      await CoachActionLog.record(_intent('generate_hotel_workout', summary: 'older'),
+          expectedOwner: HiveUserSession.currentOwnerFullId,
+          errorMessage: 'x');
+      CoachActionLog.now = () => t0.add(const Duration(hours: 1));
+      await CoachActionLog.record(_intent('generate_hotel_workout', summary: 'newer'),
+          expectedOwner: HiveUserSession.currentOwnerFullId,
+          errorMessage: 'y');
+      final list = AiSnapshotBuilder.instance.buildAiContext()['recent_actions']
+          as List;
+      expect([for (final e in list) (e as Map)['summary']], ['newer', 'older']);
+      expect((list[0] as Map)['minutes_ago'], 0);
+      expect((list[1] as Map)['minutes_ago'], 60);
+    });
+
+    // B-pass seat B: recent_actions is counted INSIDE buildAiContext's own
+    // budget. The fixture sits just under 8,500 chars without entries, so the
+    // entries can only fit if the trim takes room from another key.
+    test('recent_actions is counted in buildAiContext\'s own budget',
+        () async {
+      var n = 0;
+      int size() => jsonEncode(AiSnapshotBuilder.instance.buildAiContext()).length;
+      while (size() < 7800) {
+        for (var k = 0; k < 5; k++, n++) {
+          await HiveService.instance.customBox.put('budget_ex_$n', {
+            'type': 'exercise',
+            'id': 'budget_ex_$n',
+            'name': 'Budget fixture exercise number $n',
+            'equipment_needed': 'dumbbell',
+            'category': 'chest',
+          });
+        }
+      }
+      final base = size();
+      expect(base, inInclusiveRange(7800, 8450),
+          reason: 'fixture must sit just under the budget');
+      for (var k = 0; k < 3; k++) {
+        await CoachActionLog.record(
+          _intent('generate_hotel_workout', summary: 'S' * 100),
+          expectedOwner: HiveUserSession.currentOwnerFullId,
+          errorMessage: 'E' * 300,
+        );
+      }
+      final ctx = AiSnapshotBuilder.instance.buildAiContext();
+      expect((ctx['recent_actions'] as List).length, 3);
+      expect(base + jsonEncode(ctx['recent_actions']).length,
+          greaterThan(8500),
+          reason: 'without the trim the entries would not fit');
+      expect(jsonEncode(ctx).length, lessThanOrEqualTo(8500));
     });
 
     test('q: the daily snapshot push carries no recent_actions', () async {

@@ -21684,12 +21684,12 @@ concepts:
         fields_read: [recent_actions]
       - file: supabase/functions/_shared/write_claim_prompt.ts
         line_range: 1-9999
-        method: "hasRecentActions / recentActionsAddendum / isCoachRecentActionsRuleDisabled"
+        method: "recentActionsAddendumFor (the one call each proxy makes: reads isCoachRecentActionsRuleDisabled once, hasRecentActions, recentActionsAddendum)"
         semantic: pass-through
         fields_read: [snapshot_json.recent_actions]
       - file: supabase/functions/ai-proxy/index.ts
         line_range: 1-9999
-        method: "systemPrompt assembly -- the addendum after the completion-tile addendum; size log recent_actions_rule / recent_actions_present"
+        method: "systemPrompt assembly -- recentActionsAddendumFor(ruleOn, snapshot_json) after the completion-tile addendum; size log recent_actions_rule / recent_actions_present from its result"
         semantic: pass-through
         fields_read: [snapshot_json.recent_actions]
       - file: supabase/functions/ai-media-proxy/index.ts

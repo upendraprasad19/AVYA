@@ -72,4 +72,5 @@ bpass_review: docs/reviews/coach-parity-l3c-bpass.md
 
 ## B-pass
 
-Pending (run on the CI-green head before the merge).
+Three seats on `698b97be`: 15 findings (no P0/P1), all folded or verified clean (`docs/reviews/coach-parity-l3c-bpass.md`,
+closure `docs/audit/coach-parity-l3c-bpass.closure.yaml`, mutants in diagnose `a7e3c9`). Delta seat on the fold commit: pending.

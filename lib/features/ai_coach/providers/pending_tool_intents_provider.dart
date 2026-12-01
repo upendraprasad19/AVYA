@@ -124,14 +124,13 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
 
   /// User explicitly rejected an intent.
   ///
-  /// OI-538 Landing 3c: a real decline (an intent found, still `pending` or
-  /// `failed`) is recorded for the coach after the state write; the state
-  /// write stays synchronous and first.
+  /// OI-538 Landing 3c: a real decline (an intent found that the user could
+  /// still apply: `isActionable`, i.e. `pending` or `failed` and not past its
+  /// hour) is recorded for the coach after the state write; the state write
+  /// stays synchronous and first.
   void reject(String intentId) {
     final intent = _findById(intentId);
-    final declines = intent != null &&
-        (intent.status == ToolIntentStatus.pending ||
-            intent.status == ToolIntentStatus.failed);
+    final declines = intent != null && intent.isActionable;
     _updateStatus(intentId, ToolIntentStatus.rejected);
     if (declines) {
       unawaited(CoachActionLog.record(intent,

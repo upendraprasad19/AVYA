@@ -32,6 +32,7 @@ import {
   ONE_TAG_LINE,
   RECENT_ACTIONS_ADDENDUM,
   recentActionsAddendum,
+  recentActionsAddendumFor,
   SUFFIX_CONFIRM_KINDS_NEW,
   SUFFIX_CONFIRM_KINDS_OLD,
   SUFFIX_FOOD_COUNTDOWN_NEW,
@@ -359,6 +360,7 @@ Deno.test("3c hasRecentActions: true only for an object with a non-empty recent_
   const entry = { result: "applied", summary: "Reshuffle", at_ist: "2026-12-01 10:00", minutes_ago: 3 };
   assertEquals(hasRecentActions({ recent_actions: [entry] }), true);
   assertEquals(hasRecentActions({ recent_actions: [entry, entry] }), true);
+  assertEquals(hasRecentActions({ recent_actions: [null, entry] }), true, "one real entry is enough");
   for (
     const [label, v] of [
       ["empty list", { recent_actions: [] }],
@@ -367,6 +369,11 @@ Deno.test("3c hasRecentActions: true only for an object with a non-empty recent_
       ["string value", { recent_actions: "applied" }],
       ["object value", { recent_actions: { 0: entry } }],
       ["number value", { recent_actions: 1 }],
+      ["a list of a number", { recent_actions: [1] }],
+      ["a list of null", { recent_actions: [null] }],
+      ["a list of an empty object", { recent_actions: [{}] }],
+      ["a list of a non-string result", { recent_actions: [{ result: 1 }] }],
+      ["a list of a list", { recent_actions: [[entry]] }],
       ["snapshot is a string", JSON.stringify({ recent_actions: [entry] })],
       ["snapshot is an array", [{ recent_actions: [entry] }]],
       ["snapshot is null", null],
@@ -439,26 +446,73 @@ Deno.test("3c addendum results match the app's CoachActionResult constants", asy
   assertEquals([...new Set(listed)].sort(), appValues);
 });
 
-Deno.test("3c assembly: ai-proxy appends the addendum after the tile addendum, before the size log", async () => {
-  const src = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
-  assertEquals(src.split("isCoachRecentActionsRuleDisabled()").length - 1, 1, "read once per request");
-  const tile = src.indexOf("systemPrompt += completionTileWriteClaimAddendum(capabilities, ruleOn);");
-  const present = src.indexOf("const recentActionsPresent = hasRecentActions(snapshot_json);");
-  const add = src.indexOf(
-    "systemPrompt += recentActionsAddendum(ruleOn, recentActionsOff, recentActionsPresent);",
-  );
-  const log = src.indexOf("recent_actions_rule=${!recentActionsOff}");
-  assert(tile > 0 && present > tile && add > present && log > add, `${tile} ${present} ${add} ${log}`);
-  assertEquals(src.split("recentActionsAddendum(").length - 1, 1);
+// B-pass seat C: the wiring each proxy runs, behaviourally (switch read from the
+// injected env, the snapshot checked, both flags returned for the size log).
+Deno.test("3c recentActionsAddendumFor: the one call per request, every switch value and snapshot", () => {
+  const entry = { result: "applied", summary: "Reshuffle" };
+  const env = (v: string | undefined) => (n: string) =>
+    n === "DISABLE_COACH_RECENT_ACTIONS_RULE" ? v : undefined;
+  const full = "\n\n" + RECENT_ACTIONS_ADDENDUM;
+  // Default ON: absent or any value other than exactly "true".
+  for (const v of [undefined, "TRUE", "1", "false"]) {
+    assertEquals(recentActionsAddendumFor(true, { recent_actions: [entry] }, env(v)), {
+      text: full,
+      ruleDisabled: false,
+      present: true,
+    }, `switch ${v}`);
+  }
+  assertEquals(recentActionsAddendumFor(true, { recent_actions: [entry] }, env("true")), {
+    text: "",
+    ruleDisabled: true,
+    present: true,
+  });
+  assertEquals(recentActionsAddendumFor(false, { recent_actions: [entry] }, env(undefined)), {
+    text: "",
+    ruleDisabled: false,
+    present: true,
+  });
+  assertEquals(recentActionsAddendumFor(true, { recent_actions: [] }, env(undefined)), {
+    text: "",
+    ruleDisabled: false,
+    present: false,
+  });
+  assertEquals(recentActionsAddendumFor(true, undefined, env(undefined)), {
+    text: "",
+    ruleDisabled: false,
+    present: false,
+  });
 });
 
-Deno.test("3c assembly: ai-media-proxy appends the addendum to the suffix, before the snapshot", async () => {
+Deno.test("3c assembly: ai-proxy makes the one call after the tile addendum, before the size log", async () => {
+  const src = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
+  const count = (s: string) => src.split(s).length - 1;
+  const call = "const recentActions = recentActionsAddendumFor(ruleOn, snapshot_json);";
+  assertEquals(count(call), 1, "the exact call, once");
+  assertEquals(count("recentActionsAddendumFor("), 1);
+  for (const raw of ["isCoachRecentActionsRuleDisabled(", "hasRecentActions(", "recentActionsAddendum("]) {
+    assertEquals(count(raw), 0, `${raw} is read only inside recentActionsAddendumFor`);
+  }
+  const tile = src.indexOf("systemPrompt += completionTileWriteClaimAddendum(capabilities, ruleOn);");
+  const at = src.indexOf(call);
+  const add = src.indexOf("systemPrompt += recentActions.text;");
+  const log = src.indexOf(
+    "recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present}",
+  );
+  assert(tile > 0 && at > tile && add > at && log > add, `${tile} ${at} ${add} ${log}`);
+  assertEquals(count("recentActions.text"), 1);
+});
+
+Deno.test("3c assembly: ai-media-proxy makes the one call after the suffix, before the snapshot", async () => {
   const src = await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url));
-  assertEquals(src.split("isCoachRecentActionsRuleDisabled()").length - 1, 1, "read once per request");
+  const count = (s: string) => src.split(s).length - 1;
+  const call = "recentActionsAddendumFor(ruleOn, snapshot_json).text);";
+  assertEquals(count(call), 1, "the exact call, once");
+  assertEquals(count("recentActionsAddendumFor("), 1);
+  for (const raw of ["isCoachRecentActionsRuleDisabled(", "hasRecentActions(", "recentActionsAddendum("]) {
+    assertEquals(count(raw), 0, `${raw} is read only inside recentActionsAddendumFor`);
+  }
   const suffix = src.indexOf("writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }) +");
-  const add = src.indexOf("recentActionsAddendum(", suffix);
-  const has = src.indexOf("hasRecentActions(snapshot_json)", add);
+  const at = src.indexOf(call, suffix);
   const snap = src.indexOf("if (snapshot_json) {", suffix);
-  assert(suffix > 0 && add > suffix && has > add && snap > has, `${suffix} ${add} ${has} ${snap}`);
-  assertEquals(src.split("recentActionsAddendum(").length - 1, 1);
+  assert(suffix > 0 && at > suffix && snap > at, `${suffix} ${at} ${snap}`);
 });

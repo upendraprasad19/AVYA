@@ -37,9 +37,9 @@ readers:
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "buildAiContext — 'recent_actions': ?_getRecentActions(); in trimKeepKeys", line: 303 }
   - { file: lib/core/services/sync_service.dart, method: "compileDailySnapshot — removes recent_actions from the push", line: 1268 }
   - { file: lib/features/ai_coach/services/executed_message.dart, method: "executedMessageFor — kNothingChangedText for the flag (moved from tool_confirm_card.dart, re-exported there)", line: 23 }
-  - { file: supabase/functions/_shared/write_claim_prompt.ts, method: "hasRecentActions / recentActionsAddendum / isCoachRecentActionsRuleDisabled", line: 237 }
-  - { file: supabase/functions/ai-proxy/index.ts, method: "systemPrompt += recentActionsAddendum(...) after the tile addendum", line: 1225 }
-  - { file: supabase/functions/ai-media-proxy/index.ts, method: "recentActionsAddendum(...) after the media write-claim suffix, before the snapshot fence", line: 763 }
+  - { file: supabase/functions/_shared/write_claim_prompt.ts, method: "recentActionsAddendumFor (B-pass seat C: the one call per proxy; reads the switch once, hasRecentActions requires an entry with a string result, recentActionsAddendum)", line: 256 }
+  - { file: supabase/functions/ai-proxy/index.ts, method: "systemPrompt += recentActions.text (recentActionsAddendumFor) after the tile addendum; the size log reads its flags", line: 1219 }
+  - { file: supabase/functions/ai-media-proxy/index.ts, method: "recentActionsAddendumFor(ruleOn, snapshot_json).text after the media write-claim suffix, before the snapshot fence", line: 760 }
 hive_key_prefix: "coachBox recent_coach_actions"
 hive_key_formula: "One fixed key recent_coach_actions holding a JSON String {\"v\":1,\"entries\":[...]}; the dispatcher's stamp key is now built by dispatchedMarkerKey(id) = intent_<id>_dispatched_at (same bytes as before)."
 sync_methods: none. The key is never pushed (compileDailySnapshot removes it from the snapshot; no sync step reads coachBox for it).
@@ -203,3 +203,32 @@ Server mutants against `supabase/functions/_shared/write_claim_prompt_test.ts`:
 | D8 ai-proxy without the tile addendum before it (order) | 1 |
 | D9 ai-proxy reads the switch a second time | 1 |
 | D10 addendum names a tool | 1 |
+
+## B-pass folds
+
+Three context-blind seats on `698b97be` (review `docs/reviews/coach-parity-l3c-bpass.md`, closure
+`docs/audit/coach-parity-l3c-bpass.closure.yaml`): 15 findings, no P0/P1. Code changes: the proxies' per-request
+wiring is one pure helper `recentActionsAddendumFor` (seat C: six wiring mutants survived the order-only pins);
+`hasRecentActions` needs an object entry with a string `result`; `reject` records a decline only for a card the user
+could still apply (`isActionable`: a pending card past its hour is not a decline). Tests for every surviving bound
+(clamp, cap, 24 h boundary), the IST evening date, newest first and the budget through `buildAiContext`.
+
+| Mutant | Tests red |
+|---|---|
+| A7 `minutes_ago` clamp removed | 1 |
+| A8 window `<` -> `<=` | 1 |
+| A9 error cap 120 -> 1100 | 1 |
+| A10 `reject` back to the status-only rule | 1 |
+| B1 `istDateStr(ist)` (date shifted twice) | 1 |
+| B2 entries reversed in the snapshot | 1 |
+| B3 `recent_actions` emitted after the trim | 1 |
+| B4 `t.toLocal()` for `istDateOf(t)` | 2 under TZ=UTC; 0 under TZ=Asia/Kolkata (equivalent there by construction) |
+| C1 media `ruleOn` -> `true` | 1 |
+| C2 media snapshot forced non-null | 1 |
+| C3 helper switch read inverted | 1 |
+| C4 media text forced | 1 |
+| C5 ai-proxy `ruleOn` -> `true` | 1 |
+| C6 log `present` hard-coded | 1 |
+| C7 helper ignores `present` | 1 |
+| C8 `hasRecentActions` length only | 1 |
+| C9 helper reads the real env, not the injected one | 1 |

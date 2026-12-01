@@ -1,0 +1,82 @@
+# Closure ledger - coach/app one rule, Landing 3c B-pass (three context-blind Sonnet seats + one delta seat), PR 377.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 698b97be (CI-green); review file
+# docs/reviews/coach-parity-l3c-bpass.md; mutants in diagnose a7e3c9, section "B-pass folds".
+
+batch: coach-parity-l3c-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l3c.md
+total_findings: 15
+closed_count: 15
+
+findings:
+  - id: A1-MINUTES-AGO-CLAMP
+    title: "minutes_ago's clamp at 0 was unpinned"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "test 'a clock that stepped back never sends a negative minutes_ago'; mutant A7 red"
+  - id: A2-ERROR-CAP
+    title: "the 120-rune cap on error was unpinned"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "test 'the error text is cut at 120 runes'; mutant A9 red"
+  - id: A3-WINDOW-BOUNDARY
+    title: "the 24 h window boundary was unpinned"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "test 'an entry exactly 24 h old is outside the window'; mutant A8 red"
+  - id: A4-EXPIRED-NOT-DECLINED
+    title: "dismissing a pending card past its hour recorded declined"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "reject uses intent.isActionable; test 'dismissing a card past its expiry records nothing'; mutant A10 red"
+  - id: A5-BRIEF-RESULT-NAMES
+    title: "the brief named results the code does not use"
+    terminal_state: verified_clean
+    evidence: "brief error; the code's six CoachActionResult names equal the addendum's (Deno test '3c addendum results match the app's CoachActionResult constants')"
+  - id: B1-IST-EVENING-DATE
+    title: "istDateTimeStr's date part was unpinned in the IST evening"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "19:00 and 23:59 IST cases; mutant B1 red"
+  - id: B2-NEWEST-FIRST
+    title: "newest-first was not pinned at the snapshot"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "test 'the snapshot lists the newest action first'; mutant B2 red"
+  - id: B3-COUNTED-IN-BUDGET
+    title: "recent_actions counted in buildAiContext's own budget was unpinned"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "test 'recent_actions is counted in buildAiContext's own budget'; mutant B3 red"
+  - id: B4-DOC-PLACEMENT
+    title: "_getRecentActions sat between another method's doc and its method"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "each doc above its own method in ai_snapshot_builder.dart"
+  - id: B5-TOLOCAL-UNDER-IST
+    title: "t.toLocal() for istDateOf(t) is equivalent under CI's IST zone"
+    terminal_state: verified_clean
+    evidence: "the mutant fails 2 tests under TZ=UTC; the clean file passes under TZ=UTC (mut_b run, 2026-12-01)"
+  - id: B6-CONTRACT-HEADER
+    title: "snapshot_contract.yaml did not say never-pushed keys are omitted"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "header note naming recent_actions, hold, plan_status"
+  - id: B7-KEEP-SET-MARGIN
+    title: "recent_actions is never trimmed (margin note)"
+    terminal_state: verified_clean
+    evidence: "B3's test: buildAiContext stays within 8,500 with three maximum entries; test s covers the 10K compaction"
+  - id: C1-PROXY-WIRING
+    title: "the proxies' wiring was pinned by call order only; six mutants survived"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "recentActionsAddendumFor, behavioural test plus exact call-text and log pins; mutants C1-C7, C9 red"
+  - id: C2-CLAUDE-MD-LOG-WORDING
+    title: "functions CLAUDE.md implied both proxies log the flags"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "the coach_write_claim_wording row says only ai-proxy logs them"
+  - id: C3-JUNK-ENTRIES
+    title: "hasRecentActions was true for a list of junk"
+    terminal_state: closed_in_commit
+    commit: "the B-pass fold commit on coach-parity-l3c (SHA written by the delta-seat commit)"
+    verification: "needs an object entry with a string result; junk cases in the Deno test; mutant C8 red"

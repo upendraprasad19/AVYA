@@ -765,18 +765,18 @@ class AiSnapshotBuilder {
     return age;
   }
 
-  /// OI-538 Landing 3b (N6): the week Home's strip draws (`stripWeek`, the
-  /// same rows and the same rule): `planned_this_week` = the days drawn as
-  /// training days (done, planned or missed), `completed_this_week` = the days
-  /// drawn done, `completed_today` = today drawn done. No invented 4 for an
-  /// empty week. `today_exercises` stays a raw fact (today's logged names).
-  /// `recent_actions`: [CoachActionLog.entriesForSnapshot], or null when it
-  /// is empty (the key is then omitted).
+  /// OI-538 Landing 3c: `recent_actions` = [CoachActionLog.entriesForSnapshot]
+  /// (newest first), or null when it is empty (the key is then omitted).
   List<Map<String, dynamic>>? _getRecentActions() {
     final entries = CoachActionLog.entriesForSnapshot();
     return entries.isEmpty ? null : entries;
   }
 
+  /// OI-538 Landing 3b (N6): the week Home's strip draws (`stripWeek`, the
+  /// same rows and the same rule): `planned_this_week` = the days drawn as
+  /// training days (done, planned or missed), `completed_this_week` = the days
+  /// drawn done, `completed_today` = today drawn done. No invented 4 for an
+  /// empty week. `today_exercises` stays a raw fact (today's logged names).
   Map<String, dynamic> _getThisWeekWorkouts() {
     final week = stripWeek(
         WorkoutScheduleService.instance.getScheduleForDate, nowWall());

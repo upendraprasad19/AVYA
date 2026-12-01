@@ -4,6 +4,12 @@
 # `AiCoachRepository.buildAiContext()` method and every Edge Function that
 # reads each key off the JSON snapshot.
 #
+# Not listed: keys the chat snapshot carries that the daily push NEVER sends
+# (`compileDailySnapshot` strips them), so no stored-snapshot reader can see
+# them: `recent_actions` (OI-538 Landing 3c, `CoachActionLog`, read only by the
+# proxies' recent-actions addendum through `hasRecentActions`). The
+# null-aware keys `hold` and `plan_status` are likewise not listed.
+#
 # Two distinct consumption paths exist; both feed off the SAME JSON blob:
 #   (A) Direct request-body path — client passes the snapshot inline to
 #       `ai-proxy` / `ai-media-proxy` as `snapshot_json`. Both functions

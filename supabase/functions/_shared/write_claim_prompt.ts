@@ -209,15 +209,20 @@ export function isCoachRecentActionsRuleDisabled(
 }
 
 /**
- * True only for an object snapshot whose `recent_actions` is an array with at
- * least one entry. Any other shape (a string, an array, null, a non-array
- * value, an empty list) is false (an array has no `recent_actions`). Never
- * throws.
+ * True only for an object snapshot whose `recent_actions` is an array holding
+ * at least one entry that is an object with a string `result` (what the app's
+ * CoachActionLog writes). Any other shape (a string, an array, null, a
+ * non-array value, an empty list, a list of junk) is false (an array has no
+ * `recent_actions`). Never throws.
  */
 export function hasRecentActions(snapshot: unknown): boolean {
   if (snapshot === null || typeof snapshot !== "object") return false;
   const list = (snapshot as Record<string, unknown>).recent_actions;
-  return Array.isArray(list) && list.length >= 1;
+  return Array.isArray(list) &&
+    list.some((e) =>
+      e !== null && typeof e === "object" && !Array.isArray(e) &&
+      typeof (e as Record<string, unknown>).result === "string"
+    );
 }
 
 /**
@@ -241,6 +246,25 @@ export function recentActionsAddendum(
 ): string {
   if (!writeClaimRuleOn || recentActionsRuleDisabled || !present) return "";
   return "\n\n" + RECENT_ACTIONS_ADDENDUM;
+}
+
+/**
+ * The ONE call each proxy makes per request (B-pass seat C): reads the switch
+ * once, checks the snapshot, and returns the text plus both flags for the
+ * size log. Behaviourally tested; each proxy's call text is pinned.
+ */
+export function recentActionsAddendumFor(
+  writeClaimRuleOn: boolean,
+  snapshot: unknown,
+  get: (name: string) => string | undefined = (n) => Deno.env.get(n),
+): { text: string; ruleDisabled: boolean; present: boolean } {
+  const ruleDisabled = isCoachRecentActionsRuleDisabled(get);
+  const present = hasRecentActions(snapshot);
+  return {
+    text: recentActionsAddendum(writeClaimRuleOn, ruleDisabled, present),
+    ruleDisabled,
+    present,
+  };
 }
 
 /** The note on a queued tool's functionResponse (L1, plan §2.1). */
