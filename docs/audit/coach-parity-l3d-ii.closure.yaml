@@ -11,19 +11,19 @@ findings:
   - id: L3DII-LOOKUP
     title: "One coach exercise lookup: the id steps unchanged (blank input null), then names through exerciseDuplicateKey in the pickers' order (own, built-in, community; name before alias)"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii (this commit; SHA filled at the B-pass commit)"
+    commit: "b9afcdc4"
     verification: "test/contracts/coach_exercise_name_lookup_behavioral_test.dart; mutants N1-N11 red"
   - id: L3DII-TEMPLATE
     title: "createTemplate resolves every exercise before any write, stores the resolved id and name, refuses unknown_exercise, and checks one name per day on the resolved names"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii (this commit; SHA filled at the B-pass commit)"
+    commit: "b9afcdc4"
     verification: "the createTemplate group of the same file; mutants N12-N15 red"
   - id: L3DII-CARDS
     title: "Both swap cards show the refusal when the lookup finds nothing, never the custom-box fallback name"
     terminal_state: closed_in_commit
-    commit: "coach-parity-l3d-ii (this commit; SHA filled at the B-pass commit)"
+    commit: "b9afcdc4"
     verification: "test/ai_coach/coach_swap_card_target_name_test.dart (three new cases); mutants N16, N16b red"
   - id: L3DII-FIXTURES
     title: "Existing tests whose fixtures used ids not in Hive keep their assertions"
     terminal_state: verified_clean
-    evidence: "27 red under the refusal before seeding (three files, as the plan listed); seeded rows only, no assertion edited; all green after"
+    evidence: "27 red under the refusal before seeding (three files, as the plan listed), and one more Landing 3c file after the main merge (CI run 46609234260, seeded in 87746978); seeded rows only, no assertion edited; all green after"

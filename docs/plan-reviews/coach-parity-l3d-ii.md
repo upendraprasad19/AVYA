@@ -42,5 +42,7 @@ bpass_review: docs/reviews/coach-parity-l3d-ii-bpass.md
 - **Ground truth:** every claim re-read on the code before folding; the build measured the empty-string hit, the 27
   fixtures that needed seeding, and every mutant.
 - **Build-time evidence:** `flutter analyze` 0 warnings / errors; every test file reaching the changed paths green; the
-  new lookup file 28/28; 21 mutants, 20 red, 1 equivalent (diagnose `d7a3e9`).
-- **B-pass:** pending (three seats on the CI-green head, then a delta seat after any fold).
+  new lookup file 28/28; 22 mutants, 21 red, 1 equivalent (diagnose `d7a3e9`).
+- **B-pass:** three seats on `87746978` (CI green): no P0/P1; 13 findings (six test gaps, one disclosure gap, a clip of
+  the refusal text, one label for both cards, record fixes) folded, two recorded as decisions; nine mutants red. Delta
+  seat on the fold commit: pending. Review `docs/reviews/coach-parity-l3d-ii-bpass.md`.

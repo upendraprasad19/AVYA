@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
+import 'package:icanbefitter/features/ai_coach/widgets/diff_preview/custom_template_diff.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/diff_preview/swap_exercise_diff.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/tool_confirm_card.dart';
 
@@ -112,9 +113,10 @@ void main() {
         findsOneWidget);
 
     await _pump(tester, ToolConfirmCard(intent: _intent('Zottman Curl')));
+    // One label for both cards (swapTargetLabel; B-pass seat C F5).
     expect(
         find.textContaining(
-            '\u2192 Zottman Curl (not in your exercise library)'),
+            '\u2192 Not in your exercise library: Zottman Curl'),
         findsOneWidget);
 
     await tester.runAsync(() => tearDownHiveForTests(dir));
@@ -155,6 +157,85 @@ void main() {
     expect(find.textContaining('Copy Name'), findsOneWidget);
     expect(find.textContaining('Own Name'), findsNothing);
 
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
+  // OI-538 3d-ii B-pass seat C F1: the cards hand the typed value to the
+  // write's own lookup VERBATIM, as the write does. A key in capitals resolves
+  // only as typed; a padded one is refused by the write, so the card says so.
+  testWidgets('the cards look the target up exactly as typed', (tester) async {
+    final dir = (await tester.runAsync(() async {
+      final d = await _seed();
+      await HiveService.instance.exerciseBox.put('L_OHP',
+          <String, dynamic>{'id': 'L_OHP', 'name': 'Overhead Press'});
+      return d;
+    }))!;
+
+    await _pump(tester, SwapExerciseDiff(intent: _intent('L_OHP')));
+    expect(find.text('Overhead Press'), findsOneWidget);
+    await _pump(tester, ToolConfirmCard(intent: _intent('L_OHP')));
+    expect(find.textContaining('\u2192 Overhead Press'), findsOneWidget);
+
+    await _pump(tester, SwapExerciseDiff(intent: _intent(' L_OHP ')));
+    expect(find.text('Not in your exercise library:  L_OHP '), findsOneWidget);
+    await _pump(tester, ToolConfirmCard(intent: _intent(' L_OHP ')));
+    expect(find.textContaining('Not in your exercise library:  L_OHP '),
+        findsOneWidget);
+
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
+  // Seat C F2: a found row with no name shows the typed value (what the write
+  // stores as the name then).
+  testWidgets('a nameless target row shows the typed value on both cards',
+      (tester) async {
+    final dir = (await tester.runAsync(() async {
+      final d = await _seed();
+      await HiveService.instance.exerciseBox
+          .put('L_nameless', <String, dynamic>{'id': 'L_nameless'});
+      return d;
+    }))!;
+
+    await _pump(tester, SwapExerciseDiff(intent: _intent('L_nameless')));
+    expect(find.text('L_nameless'), findsOneWidget);
+    expect(find.textContaining('Not in your exercise library'), findsNothing);
+    await _pump(tester, ToolConfirmCard(intent: _intent('L_nameless')));
+    expect(find.textContaining('\u2192 L_nameless'), findsOneWidget);
+    expect(find.textContaining('Not in your exercise library'), findsNothing);
+
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
+  // Seat C F3 (decision D-B kept): the template card shows the typed names;
+  // the write stores the matched exercise, and the card says so.
+  testWidgets('the template card says names are matched to the library on save',
+      (tester) async {
+    final dir = (await tester.runAsync(_seed))!;
+    await _pump(
+        tester,
+        CustomTemplateDiff(
+            intent: ToolIntent(
+          id: 'tpl',
+          type: 'create_custom_template',
+          payload: {
+            'name': 'Arms',
+            'days': [
+              {
+                'dayName': 'A',
+                'exercises': [
+                  {'exerciseId': 'x', 'exerciseName': 'Press-up', 'sets': 3, 'reps': '10'},
+                ],
+              },
+            ],
+          },
+          confirmationClass: ConfirmationClass.destructive,
+          previewSummary: 'Arms',
+          createdAt: DateTime.now(),
+        )));
+    expect(
+        find.textContaining(
+            'Each exercise is matched to your library by name when it is saved.'),
+        findsOneWidget);
     await tester.runAsync(() => tearDownHiveForTests(dir));
   });
 }

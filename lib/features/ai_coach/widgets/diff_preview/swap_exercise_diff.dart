@@ -3,6 +3,7 @@ import '../../../../core/services/hive_service.dart';
 import '../../../../core/services/swap_service.dart' show SwapService;
 import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
+import 'swap_target_label.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 
 /// Minimal diff renderer for a `swap_exercise` tool intent.
@@ -27,9 +28,7 @@ class SwapExerciseDiff extends StatelessWidget {
     // when the write would refuse, the card says so before APPLY (OI-538
     // 3d-ii: the coach sends names, and an unknown one is not swapped).
     final target = SwapService.targetRow(HiveService.instance, toId);
-    final toName = target == null
-        ? 'Not in your exercise library: $toId'
-        : target['name']?.toString() ?? toId;
+    final toName = swapTargetLabel(target, toId);
     final reason = intent.payload['reason']?.toString();
 
     return Column(

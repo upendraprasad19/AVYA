@@ -1712,6 +1712,16 @@ class WorkoutRepository {
     ];
   }
 
+  /// The model's typed name as the refusal quotes it: one line, at most 60
+  /// characters (the schema sets no maximum; B-pass seat B).
+  static String _refusalName(String typed) {
+    final flat = typed.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final runes = flat.runes.toList();
+    return runes.length <= 60
+        ? flat
+        : '${String.fromCharCodes(runes.take(60))}\u2026';
+  }
+
   static Map<String, dynamic> _resolveTemplateExercise(HiveService hive,
       Map<String, dynamic> ex, String Function(String) keyOf) {
     final exerciseId = ex['exerciseId']?.toString();
@@ -1728,8 +1738,8 @@ class WorkoutRepository {
     if (row == null) {
       throw CreateTemplateException(
         'unknown_exercise',
-        '"$exerciseName" is not in your exercise library. Create it first, '
-            'then ask again.',
+        '"${_refusalName(exerciseName)}" is not in your exercise library. '
+            'Create it first, then ask again.',
       );
     }
     final id = row['id']?.toString() ?? '';

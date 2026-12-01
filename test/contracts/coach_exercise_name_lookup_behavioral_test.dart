@@ -120,6 +120,27 @@ void main() {
     await tearDownHiveForTests(dir);
   });
 
+  group('B-pass folds: rows the first draft did not reach', () {
+    // Seat A F1: a RESTORED own custom has no `type`; only its
+    // custom_exercise_ key makes it the user's own (isCustomExerciseRow).
+    test('a restored own custom (no type, no id) resolves by name, key as id',
+        () async {
+      await custom('custom_exercise_restored', {'name': 'Restored Move'});
+      expect(idOf('restored MOVE'), 'custom_exercise_restored');
+    });
+
+    // Seat A F2: the box-key fix-up is for a row with NO id; a row with its
+    // own id keeps it.
+    test('a library row whose id differs from its box key keeps its own id',
+        () async {
+      await hive.exerciseBox.put('lib_box_key', <String, dynamic>{
+        'id': 'real_lib_id',
+        'name': 'Pallof Press',
+      });
+      expect(idOf('pallof press'), 'real_lib_id');
+    });
+  });
+
   group('resolveCoachExercise: the id steps, unchanged', () {
     test('every id form the callers use today resolves as before', () {
       expect(idOf('L_bench'), 'L_bench', reason: 'a built-in by key');
@@ -383,6 +404,32 @@ void main() {
             .having((e) => e.message, 'message',
                 '"Zottman Curl" is not in your exercise library. Create it '
                     'first, then ask again.')),
+      );
+      expect(templateExercises(), isEmpty);
+    });
+
+    // B-pass seat B F1: the third step, exerciseId read as a NAME after
+    // exerciseName names nothing.
+    test('exerciseName names nothing, exerciseId is a library name: step 3 '
+        'resolves it', () async {
+      await create([toolDay('Push', [toolRow('Overhead Press', 'nonsense name')])]);
+      final ex = templateExercises().single;
+      expect(ex['exercise_id'], 'L_ohp');
+      expect(ex['exercise_name'], 'Overhead Press');
+    });
+
+    // B-pass seat B F3: the refusal quotes the model's text on one line, at
+    // most 60 characters.
+    test('the refusal quotes a long, multi-line typed name clipped to one line',
+        () async {
+      final typed = 'Zottman\n${List.filled(80, 'x').join()}';
+      await expectLater(
+        create([toolDay('Push', [toolRow('Zottman', typed)])]),
+        throwsA(isA<CreateTemplateException>().having(
+            (e) => e.message,
+            'message',
+            '"Zottman ${List.filled(52, 'x').join()}\u2026" is not in your '
+                'exercise library. Create it first, then ask again.')),
       );
       expect(templateExercises(), isEmpty);
     });

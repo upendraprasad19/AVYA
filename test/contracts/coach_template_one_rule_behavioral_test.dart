@@ -719,6 +719,27 @@ void main() {
       expect((r.data! as Map)['days_count'], 1);
     });
 
+    // OI-538 3d-ii B-pass seat B F2: the refusal of an exercise the app does
+    // not have reaches the model through the dispatcher, nothing written.
+    test('an unknown exercise: the dispatcher returns the refusal, no template '
+        'is written', () async {
+      final r = await dispatch(intent('c_unknown', 'create_custom_template', {
+        'name': 'Arms',
+        'days': [
+          {
+            'dayName': 'A',
+            'exercises': [
+              {'exerciseId': 'Zottman', 'exerciseName': 'Zottman Curl', 'sets': 3, 'reps': '10'},
+            ],
+          },
+        ],
+      }));
+      expect(r.success, isFalse);
+      expect(r.errorMessage,
+          '"Zottman Curl" is not in your exercise library. Create it first, then ask again.');
+      expect(library(), isEmpty);
+    });
+
     test('a taken name is answered in the Template Builder\'s sentence, '
         'naming the taken template', () async {
       await createPpl();

@@ -37,9 +37,10 @@ writers:
 readers:
   - { file: lib/core/services/swap_service.dart, method: "resolveCoachExercise / coachExerciseById / coachExerciseByName (the lookup)", line: 151 }
   - { file: lib/shared/repositories/exercise_repository.dart, method: "isCustomExerciseRow (shared with getCustomExercises) / firstExactNameWhere (two passes, name then alias)", line: 90 }
-  - { file: lib/features/ai_coach/widgets/tool_confirm_card.dart, method: "_buildSummary swap_exercise: target via targetRow; null -> '<typed> (not in your exercise library)'", line: 317 }
-  - { file: lib/features/ai_coach/widgets/diff_preview/swap_exercise_diff.dart, method: "build: target via targetRow; null -> 'Not in your exercise library: <typed>'", line: 29 }
-  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeCreateCustomTemplate -> createTemplate (the only production caller); CreateTemplateException message to the model", line: 1678 }
+  - { file: lib/features/ai_coach/widgets/tool_confirm_card.dart, method: "_buildSummary swap_exercise: target via targetRow; null -> swapTargetLabel: 'Not in your exercise library: <typed>'", line: 319 }
+  - { file: lib/features/ai_coach/widgets/diff_preview/swap_exercise_diff.dart, method: "build: target via targetRow; null -> swapTargetLabel (one label for both cards)", line: 30 }
+  - { file: lib/features/ai_coach/widgets/diff_preview/swap_target_label.dart, method: "swapTargetLabel: the ONE target label of both swap cards (refused, named, or the typed value for a nameless row)", line: 6 }
+  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeCreateCustomTemplate -> createTemplate (the only production caller); CreateTemplateException message to the model", line: 1681 }
 hive_key_prefix: "none new: reads exercise box keys, custom_exercise_* and typed customBox rows; writes tmpl_* (unchanged)"
 hive_key_formula: "none changed"
 sync_methods: none changed (the template rows sync as before, with the resolved id and name)
@@ -175,3 +176,32 @@ Each mutant applied as one exact-substring replacement (anchor count checked), t
 
 The cached-keys test compares the cached and the plain lookups over the whole table; it is not a mutant pin (a cache
 returning wrong keys would redden the name tests themselves), stated.
+
+## B-pass folds (three context-blind seats on `87746978`)
+
+Review `docs/reviews/coach-parity-l3d-ii-bpass.md`; closure `docs/audit/coach-parity-l3d-ii-bpass.closure.yaml`. No P0/P1.
+Record corrections (seat C): the table above has 22 rows, 21 red and 1 equivalent (the record said "21 mutants, 20 red");
+the confirm card's lookup is at `tool_confirm_card.dart:319` and the dispatcher handler at `tool_dispatcher.dart:1681`
+(the old cites were a comment and a doc comment).
+
+Changes: `swap_target_label.dart` (one label for both cards: refused, named, or the typed value for a nameless row);
+`_refusalName` (the refusal quotes the model's text on one line, at most 60 characters); the template card's footer
+says each exercise is matched to the library by name when saved (decision D-B kept: the card still shows the typed
+names). Decision D-E, recorded: across tiers the D-D order wins (own, built-in, community), so a built-in whose ALIAS is
+X beats a community row NAMED X; inside a tier, box order. `getCustomExercises` (the pickers' read) still injects the key
+only for a null id: no picker behaviour moves in this landing.
+
+| # | Mutant (each seat survivor re-applied, plus the fold's own code) | Tests red |
+|---|---|---|
+| F1 | `isCustomExerciseRow` without its `custom_exercise_` key clause | 1 |
+| F2 | `firstExactNameWhere`'s id fix-up applied to every row | 1 |
+| F3 | the third template step (`exerciseId` as a name) removed | 1 |
+| F4 | the dispatcher replaces the `unknown_exercise` message | 1 |
+| F5a | the diff card looks up `toId.trim().toLowerCase()` | 2 |
+| F5b | the confirm card looks up `toId.trim()` | 1 |
+| F6 | a nameless row labelled as refused | 1 |
+| F7 | the refusal quotes the raw text | 3 |
+| F8 | the template card's footer line removed | 1 |
+
+Test files run: `coach_exercise_name_lookup_behavioral_test.dart` (32), `coach_template_one_rule_behavioral_test.dart`,
+`coach_swap_card_target_name_test.dart` (9).

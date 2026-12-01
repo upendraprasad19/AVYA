@@ -15,6 +15,7 @@ import '../providers/pending_tool_intents_provider.dart';
 import '../services/coach_meal_log.dart';
 import '../services/executed_message.dart';
 import 'coach_meal_items_view.dart';
+import 'diff_preview/swap_target_label.dart';
 import '../../train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 
@@ -316,9 +317,7 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
       // when the write would refuse, the card says so before APPLY (OI-538
       // 3d-ii: the coach sends names, and an unknown one is not swapped).
       final target = SwapService.targetRow(HiveService.instance, toId);
-      final toName = target == null
-          ? '$toId (not in your exercise library)'
-          : target['name']?.toString() ?? toId;
+      final toName = swapTargetLabel(target, toId);
       final reason = intent.payload['reason']?.toString();
       final base = '$fromName \u2192 $toName';
       return reason != null && reason.isNotEmpty ? '$base\n$reason' : base;

@@ -1,0 +1,72 @@
+# Closure ledger - coach/app one rule, Landing 3d-ii B-pass (three context-blind Sonnet seats + one delta seat), PR 380.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 87746978 (CI-green); review file
+# docs/reviews/coach-parity-l3d-ii-bpass.md; mutants in diagnose d7a3e9, section "B-pass folds".
+
+batch: coach-parity-l3d-ii-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l3d-ii.md
+total_findings: 13
+closed_count: 13
+
+findings:
+  - id: A1-RESTORED-CUSTOM
+    title: "the name step for a restored own custom (no type, key prefix only) was unpinned"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "test 'a restored own custom (no type, no id) resolves by name, key as id'; mutant F1 red"
+  - id: A2-ID-FIXUP-WITH-ID
+    title: "firstExactNameWhere's box-key fix-up on a row with an id survived"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "test 'a library row whose id differs from its box key keeps its own id'; mutant F2 red"
+  - id: A3-ALIAS-VS-COMMUNITY-NAME
+    title: "a built-in alias X beats a community row named X; same-tier rows tie by box order"
+    terminal_state: verified_clean
+    evidence: "decision D-E recorded in diagnose d7a3e9 (the D-D tier order wins across tiers); pinned by the existing 'built-in alias over community name' test"
+  - id: A4-GETCUSTOM-EMPTY-ID
+    title: "getCustomExercises injects the key for a null id only; the coach lookup also for ''"
+    terminal_state: verified_clean
+    evidence: "the pickers' read is unchanged on purpose (no picker behaviour moves in this landing); no picker reads an id ''"
+  - id: B1-THIRD-STEP
+    title: "the third template step (exerciseId read as a name) could be removed with nothing red"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "test 'exerciseName names nothing, exerciseId is a library name'; mutant F3 red"
+  - id: B2-DISPATCHER-REFUSAL
+    title: "the dispatcher path of unknown_exercise was untested"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "dispatcher test in coach_template_one_rule_behavioral_test.dart; mutant F4 red"
+  - id: B3-REFUSAL-CLIP
+    title: "the refusal quoted the model's name unbounded"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "_refusalName (one line, at most 60 characters); test with an 88-character two-line name; mutant F7 red"
+  - id: B4-FIXTURE-PURPOSE
+    title: "did a seeded fixture change any test's purpose?"
+    terminal_state: verified_clean
+    evidence: "seat B read every seeded file: none; the E3/E4 re-point keeps the same-name-twice purpose"
+  - id: C1-CARD-LOOKUP-INPUT
+    title: "the cards' lookup input was unpinned (trim / lowercase survived)"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "test 'the cards look the target up exactly as typed'; mutants F5a, F5b red"
+  - id: C2-NAMELESS-ROW
+    title: "the found-but-nameless branch was untested"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "test 'a nameless target row shows the typed value on both cards'; mutant F6 red"
+  - id: C3-TEMPLATE-CARD-DISCLOSURE
+    title: "the template card shows typed names while the write stores the matched exercise"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "footer line on CustomTemplateDiff (D-B kept); test; mutant F8 red"
+  - id: C4-RECORDS
+    title: "mutation count and two cites in the diagnose"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "diagnose d7a3e9: 22 rows (21 red, 1 equivalent), tool_confirm_card.dart:319, tool_dispatcher.dart:1681"
+  - id: C5-ONE-LABEL
+    title: "the two cards worded the refusal differently; the FROM side stays exact"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l3d-ii B-pass fold (the commit that adds this ledger)"
+    verification: "swap_target_label.dart used by both cards; the card test expects one wording; the FROM side stays exact by decision (the snapshot's own name; a refusal reaches the model)"
