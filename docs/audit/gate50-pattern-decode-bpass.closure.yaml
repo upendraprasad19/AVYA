@@ -1,0 +1,30 @@
+# Closure ledger - Gate 50 / Gate 8 pattern decode B-pass (one context-blind Sonnet seat + one delta seat), PR 382.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head c6bb145e (CI-green); review file
+# docs/reviews/gate50-pattern-decode-bpass.md; mutants in diagnose c4e9a1, section "B-pass folds".
+
+batch: gate50-pattern-decode-bpass
+plan_review_record: docs/plan-reviews/gate50-pattern-decode.md
+total_findings: 4
+closed_count: 4
+
+findings:
+  - id: F1-GATE8-MIRROR-ONLY
+    title: "Gate 8's allow_files skip and FormatException exit had no test; the mirror was a hand copy"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (B-pass fold commit)"
+    verification: "scanForbiddenPatterns shared by the script and the mirror; check_naming_audit_spawn_test.dart; mutants F1a-F1d red"
+  - id: F2-LINE-READER-BRANCHES
+    title: "escape skip, '' and an entry with no quoted pattern (skipped silently) untested"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (B-pass fold commit)"
+    verification: "no quoted pattern now throws; tests per branch; exact real-registry count; mutants F2a-F2e red"
+  - id: F3-ANON-WATER
+    title: "the signed-out water test passed without its <anon> branch"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (B-pass fold commit)"
+    verification: "3500 ml override seeded first; mutant F3 red"
+  - id: F4-LINE-NUMBERS
+    title: "registry line numbers 4765/4766 were pre-change"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (B-pass fold commit)"
+    notes: "stated as pre-change (4779/4780 after) in diagnose c4e9a1 and the closure"

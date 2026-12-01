@@ -52,11 +52,10 @@ void main(List<String> args) async {
   // compile FAILS the gate (it used to be skipped with a warning, and an
   // entry carrying allow_files was never read at all).
   final List<ForbiddenPatternEntry> patterns;
-  final compiled = <RegExp>[];
   try {
     patterns = extractForbiddenPatterns(registryContent);
     for (final e in patterns) {
-      compiled.add(e.compile(multiLine: true));
+      e.compile(multiLine: true);
     }
   } on FormatException catch (e) {
     stderr.writeln('[Gate 8] FAIL — ${e.message}');
@@ -78,7 +77,7 @@ void main(List<String> args) async {
   final scanDirs = ['lib'];
   final scanExtensions = {'.dart', '.ts'};
 
-  final filesToScan = <File>[];
+  final filesToScan = <({String relPath, String content})>[];
   for (final dirName in scanDirs) {
     final dir = Directory('$projectRoot/$dirName');
     if (!dir.existsSync()) continue;
@@ -86,55 +85,22 @@ void main(List<String> args) async {
       if (entity is! File) continue;
       final ext = _extension(entity.path);
       if (!scanExtensions.contains(ext)) continue;
-      filesToScan.add(entity);
+      filesToScan.add((
+        relPath: entity.path
+            .replaceAll('\\', '/')
+            .replaceFirst('$projectRoot/', ''),
+        content: entity.readAsStringSync(),
+      ));
     }
   }
 
   // ── 3. Run each pattern against all files ────────────────────────────────
+  // Through the lib's one scan (B-pass F1): the path skip list here, each
+  // entry's own allow_files and the comment-line skip live in
+  // scanForbiddenPatterns, which the mirror test runs too.
 
-  final violations = <_Violation>[];
-
-  for (var ix = 0; ix < patterns.length; ix++) {
-    final pattern = patterns[ix];
-    final regex = compiled[ix];
-
-    for (final file in filesToScan) {
-      final relPath = file.path
-          .replaceAll('\\', '/')
-          .replaceFirst('$projectRoot/', '');
-
-      // Skip allowed paths (e.g. the test files that reference patterns as data)
-      if (_isAllowed(relPath)) continue;
-      // This pattern's own allow_files (exact repo-relative paths).
-      if (pattern.allowFiles.contains(relPath)) continue;
-
-      final content = file.readAsStringSync();
-      final matches = regex.allMatches(content);
-      if (matches.isEmpty) continue;
-
-      // Find line numbers for each match
-      final lines = content.split('\n');
-      for (final match in matches) {
-        // Count newlines before match start to find line number
-        final lineNo =
-            content.substring(0, match.start).split('\n').length;
-        final lineContent =
-            lineNo <= lines.length ? lines[lineNo - 1].trim() : '';
-        // Skip comment-only lines (Dart // or /* or TS //).
-        // Pattern appears in a comment explaining why NOT to use it — not a violation.
-        if (lineContent.startsWith('//') || lineContent.startsWith('/*') || lineContent.startsWith('*')) {
-          continue;
-        }
-        violations.add(_Violation(
-          file: relPath,
-          line: lineNo,
-          pattern: pattern.pattern,
-          reason: pattern.reason,
-          lineContent: lineContent,
-        ));
-      }
-    }
-  }
+  final violations =
+      scanForbiddenPatterns(patterns, filesToScan, isAllowed: _isAllowed);
 
   // ── 4. Report ────────────────────────────────────────────────────────────
 
@@ -174,19 +140,4 @@ String _extension(String path) {
   final idx = path.lastIndexOf('.');
   if (idx == -1) return '';
   return path.substring(idx);
-}
-
-class _Violation {
-  final String file;
-  final int line;
-  final String pattern;
-  final String reason;
-  final String lineContent;
-  const _Violation({
-    required this.file,
-    required this.line,
-    required this.pattern,
-    required this.reason,
-    required this.lineContent,
-  });
 }

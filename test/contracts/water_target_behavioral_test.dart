@@ -224,6 +224,9 @@ void main() {
 
   test('signed out (<anon>): the 2500 ml floor and no intake, never a throw',
       () async {
+    // A signed-in override that must NOT leak into the signed-out read
+    // (B-pass F3: without it the floor came from the service either way).
+    await WaterTargetService.instance.setUserOverride(3500);
     final container = ProviderContainer(overrides: [
       authUserIdTokenProvider.overrideWithValue('<anon>'),
     ]);

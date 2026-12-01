@@ -23,7 +23,7 @@ sot_registry_entry: >
   none: gate tooling (the registry's forbidden_legacy_patterns blocks are the
   data both gates read).
 writers:
-  - { file: docs/sot_registry.yaml, method: "forbidden_legacy_patterns entries (34 brace-form; four were written with single backslashes, lines 678 / 1089 / 4765 / 4766, rewritten)", line: 678 }
+  - { file: docs/sot_registry.yaml, method: "forbidden_legacy_patterns entries (34 brace-form on origin/main, 33 after the reps pattern was retired; four were written with single backslashes, at pre-change lines 678 / 1089 / 4765 / 4766 (4779 / 4780 for the last two after this change), rewritten)", line: 678 }
 readers:
   - { file: scripts/forbidden_patterns_lib.dart, method: "extractForbiddenPatterns / decodeYamlDoubleQuoted / ForbiddenPatternEntry.compile (new, the ONE reader)", line: 131 }
   - { file: scripts/check_reader_manifest_complete.dart, method: "main phase 1 (was _readQuoted, raw text, RegExp.escape fallback)", line: 47 }
@@ -125,3 +125,38 @@ Plan: `docs/plans/gate50-pattern-decode.md` (rounds R1-R2); record `docs/plan-re
 | G7 | a rewritten value back to single backslashes | 3 |
 
 Test files run: the five named in `regression_test_planned` plus the water tests of d2f7b8 (29 tests).
+
+## B-pass folds
+
+One context-blind seat on `c6bb145e` (review `docs/reviews/gate50-pattern-decode-bpass.md`, closure
+`docs/audit/gate50-pattern-decode-bpass.closure.yaml`): no P0/P1, 3 P2, 1 P3, all folded.
+
+- **F1:** Gate 8's own allow_files skip and its FormatException exit had no test: the mirror
+  (`test/contracts/naming_audit_test.dart`) was a hand copy of the loop, so the script's skip could be deleted with
+  every test green. Now Gate 8 and the mirror call ONE function, `scanForbiddenPatterns` in
+  `scripts/forbidden_patterns_lib.dart` (path allow-list callback, each entry's allow_files, the comment-line skip),
+  and `test/scripts/check_naming_audit_spawn_test.dart` runs the script against a synthetic root (exit 0 for hits only
+  in allow_files or the script's path list, 1 for a hit outside them, 1 naming the line for a value that does not
+  decode). Gate 8 moves off `grandfathered` in the ledger.
+- **F2:** the line reader's escape skip, the single-quoted `''` and an entry line with no quoted pattern were untested,
+  and that last one was SKIPPED silently. It now throws naming the line; tests for each, for empty allow_files items,
+  for a comment at indent 0 or 2 inside a block; the real-registry count is exact (every brace-form entry line yields
+  one entry), was `>= 30`.
+- **F3:** the signed-out water test passed without its `<anon>` branch (the service gave the floor anyway); it now
+  seeds a 3500 ml override first.
+- **F4:** the four rewritten values' line numbers are stated as pre-change.
+
+| # | Mutant | Red |
+|---|---|---|
+| F1a | the scan ignores an entry's allow_files | 4 |
+| F1b | Gate 8 drops its path allow-list | 1 (spawn) |
+| F1c | Gate 8 does not catch the FormatException | 1 (spawn) |
+| F1d | the scan reports comment lines | 1 |
+| F2a | the double-quoted escape skips one character | 1 |
+| F2b | the single-quoted `''` skips one character | 1 |
+| F2c | an entry with no quoted pattern skipped again | 1 |
+| F2d | empty allow_files items kept | 1 |
+| F2e | comment lines inside a block not skipped | 1 |
+| F3 | the `<anon>` branch of `waterTargetProvider` removed | 1 |
+
+Baseline of the four files: 27 green.

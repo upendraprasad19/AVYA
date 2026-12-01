@@ -75,7 +75,7 @@ Total gates: **112** (47 numbered, 65 by filename only).
 | — | `check_migration_number_reserved.dart` | (A new gate takes no number — the filename is the identity, CLAUDE.md §4.4 rule 24.) | mutation_proven |
 | 14 | `check_migrations_applied.dart` | Local migrations match the prod state snapshot. | grandfathered |
 | — | `check_mutation_invalidation_set.dart` | Mutation methods must invalidate the canonical provider set per | grandfathered |
-| 8 | `check_naming_audit.dart` | Forbidden legacy patterns absent. | grandfathered |
+| 8 | `check_naming_audit.dart` | Forbidden legacy patterns absent. | mutation_proven |
 | — | `check_naming_conventions.dart` | Enforce naming conventions documented in docs/naming_conventions.md. | grandfathered |
 | 44 | `check_nested_claude_md_content.dart` | Nested CLAUDE.md content quality | grandfathered |
 | 53 | `check_nlog_key_canonical.dart` | Drift-fix batch 2026-05-24 / F2 nutrition — source-grep gate. Pins | grandfathered |

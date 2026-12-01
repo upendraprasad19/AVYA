@@ -2,8 +2,9 @@
 //
 // Lightweight mirror of /build-apk Gate 8 (check_naming_audit.dart).
 //
-// Rather than spawning a subprocess, re-implements the core forbidden-pattern
-// scan inline. Same logic as the gate script but without Dart compilation overhead.
+// Rather than spawning a subprocess, runs the gate's own scan function
+// (scanForbiddenPatterns in scripts/forbidden_patterns_lib.dart) over lib/.
+// The script's exit codes are pinned by test/scripts/check_naming_audit_spawn_test.dart.
 //
 // Gate 8 (the CLI script) remains the authoritative hard-fail gate in /build-apk.
 // This test is a fast pre-commit belt-and-suspenders that runs under flutter test.
@@ -57,45 +58,20 @@ void main() {
     final libDir = Directory('$projectRoot/lib');
     expect(libDir.existsSync(), isTrue);
 
-    final filesToScan = libDir
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .toList();
-
-    final violations = <String>[];
-
-    for (final entry in patterns) {
-      final regex = entry.compile(multiLine: true);
-      final patternStr = entry.pattern;
-      final reason = entry.reason;
-
-      for (final file in filesToScan) {
-        final relPath = file.path
-            .replaceAll(r'\', '/')
-            .replaceFirst('$projectRoot/', '');
-        if (_isAllowed(relPath)) continue;
-        if (entry.allowFiles.contains(relPath)) continue;
-
-        final content = file.readAsStringSync();
-        final matches = regex.allMatches(content);
-        if (matches.isEmpty) continue;
-
-        final lines = content.split('\n');
-        for (final match in matches) {
-          final lineNo = content.substring(0, match.start).split('\n').length;
-          final lineContent =
-              lineNo <= lines.length ? lines[lineNo - 1].trim() : '';
-          // Skip comment-only lines.
-          if (lineContent.startsWith('//') ||
-              lineContent.startsWith('/*') ||
-              lineContent.startsWith('*')) {
-            continue;
-          }
-          violations.add('$relPath:$lineNo — pattern: $patternStr ($reason)');
-        }
-      }
-    }
+    // The gate's own scan (B-pass F1): this test and check_naming_audit.dart
+    // call one function, so the two cannot drift.
+    final filesToScan = [
+      for (final f in libDir.listSync(recursive: true).whereType<File>())
+        if (f.path.endsWith('.dart'))
+          (
+            relPath: f.path.replaceAll(r'\', '/').replaceFirst('$projectRoot/', ''),
+            content: f.readAsStringSync(),
+          ),
+    ];
+    final violations = [
+      for (final h in scanForbiddenPatterns(patterns, filesToScan, isAllowed: _isAllowed))
+        '${h.file}:${h.line} — pattern: ${h.pattern} (${h.reason})',
+    ];
 
     expect(violations, isEmpty,
         reason: 'Forbidden legacy patterns found in lib/:\n'

@@ -151,7 +151,13 @@ List<ForbiddenPatternEntry> extractForbiddenPatterns(String registry) {
       } on FormatException catch (e) {
         throw FormatException('sot_registry.yaml:${n + 1}: ${e.message}');
       }
-      if (pat == null) continue;
+      // An entry line with no quoted pattern on it (unquoted, or continued on
+      // the next line) is refused, never skipped (B-pass F2).
+      if (pat == null) {
+        throw FormatException(
+            'sot_registry.yaml:${n + 1}: a forbidden-pattern entry with no '
+            'quoted pattern on its line');
+      }
       final allow = allowRaw == null
           ? const <String>[]
           : allowRaw
@@ -164,6 +170,61 @@ List<ForbiddenPatternEntry> extractForbiddenPatterns(String registry) {
       continue;
     }
     if (_blockEnd.hasMatch(line)) inBlock = false;
+  }
+  return out;
+}
+
+/// One match a gate reports.
+class ForbiddenHit {
+  const ForbiddenHit(
+      {required this.file,
+      required this.line,
+      required this.pattern,
+      required this.reason,
+      required this.lineContent});
+  final String file;
+  final int line;
+  final String pattern;
+  final String reason;
+  final String lineContent;
+}
+
+/// The ONE scan Gate 8 (`check_naming_audit.dart`) and its mirror
+/// (`test/contracts/naming_audit_test.dart`) run (B-pass F1: the mirror was a
+/// hand copy, so the script's allow_files skip could be deleted with every test
+/// green). [files] are (repo-relative path, content). A file is skipped when
+/// [isAllowed] says so or when it is in that entry's own allow_files (exact
+/// path; every other pattern still checks it). A match on a line that starts
+/// with `//`, `/*` or `*` (a comment) is not reported. Each pattern compiles
+/// multi-line; a bad one throws [FormatException] naming its registry line.
+List<ForbiddenHit> scanForbiddenPatterns(
+  List<ForbiddenPatternEntry> entries,
+  List<({String relPath, String content})> files, {
+  bool Function(String relPath)? isAllowed,
+}) {
+  final out = <ForbiddenHit>[];
+  for (final e in entries) {
+    final re = e.compile(multiLine: true);
+    for (final f in files) {
+      if (isAllowed != null && isAllowed(f.relPath)) continue;
+      if (e.allowFiles.contains(f.relPath)) continue;
+      final matches = re.allMatches(f.content);
+      if (matches.isEmpty) continue;
+      final lines = f.content.split('\n');
+      for (final m in matches) {
+        final lineNo = f.content.substring(0, m.start).split('\n').length;
+        final text = lineNo <= lines.length ? lines[lineNo - 1].trim() : '';
+        if (text.startsWith('//') || text.startsWith('/*') || text.startsWith('*')) {
+          continue;
+        }
+        out.add(ForbiddenHit(
+            file: f.relPath,
+            line: lineNo,
+            pattern: e.pattern,
+            reason: e.reason,
+            lineContent: text));
+      }
+    }
   }
   return out;
 }

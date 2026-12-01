@@ -16,7 +16,7 @@ findings:
     commit: "gate50-pattern-decode (the commit that adds this ledger)"
     verification: "both on the lib; Gate 8 reads 33 entries (was 24) and honours allow_files; mutant G6 red"
   - id: REG-FOUR-VALUES
-    title: "four registry values written with single backslashes (678, 1089, 4765, 4766)"
+    title: "four registry values written with single backslashes (pre-change lines 678, 1089, 4765, 4766; the last two are 4779, 4780 after this change)"
     terminal_state: closed_in_commit
     commit: "gate50-pattern-decode (the commit that adds this ledger)"
     verification: "rewritten to decode to the same regex; mutant G7 red"
