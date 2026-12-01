@@ -1,8 +1,8 @@
 // OI-538 Landing 4a: `public.schedule_day_rows`, the one server reader of the app's schedule.
 //
 // PRESENCE ONLY. CI runs no SQL, so the function's behaviour (listed weeks, the key filter, impossible dates, paging
-// order, the caps) is proven by the local docker rehearsal `test/sql/schedule_day_rows_local.sh` (cases C1-C12 and
-// mutants M1-M17, self-attested in the diagnose). This file pins the text that makes the function safe to expose
+// order, the caps) is proven by the local docker rehearsal `test/sql/schedule_day_rows_local.sh` (cases C1-C15 and
+// mutants M1-M21, self-attested in the diagnose). This file pins the text that makes the function safe to expose
 // and safe to page: who may call it, the pinned search path, the caps and the ordering.
 //
 // The migration is reviewed as a draft (`test/sql/schedule_day_rows_draft.sql`) and copied byte for byte to
@@ -47,7 +47,9 @@ void main() {
   });
 
   test('definer with a pinned empty search path; service_role only', () {
-    pin('SECURITY DEFINER', 'SECURITY DEFINER');
+    // Anchored to its own line: the self-check's RAISE message also contains the words (4a B-pass seat A F1).
+    pin('SECURITY DEFINER', RegExp(r'^SECURITY DEFINER$', multiLine: true));
+    expect(sql.contains('SECURITY INVOKER'), isFalse, reason: 'never invoker');
     pin("search_path = ''", RegExp(r"SET search_path = ''"));
     for (final role in ['PUBLIC', 'anon', 'authenticated']) {
       pin(
@@ -62,9 +64,12 @@ void main() {
   });
 
   test('caps: 100 users, 70 days, 1000-row pages; a bad page raises', () {
-    pin('100 users', RegExp(r'cardinality\(p_user_ids\) > 100'));
-    pin('70 days', RegExp(r'p_to < p_from OR p_to - p_from > 69'));
-    pin('bad page', RegExp(r'p_offset < 0 OR p_limit < 1'));
+    // `(?!\d)`: `> 100` must not also match `> 1000` (4a B-pass seat A F1).
+    pin('100 users', RegExp(r'cardinality\(p_user_ids\) > 100(?!\d)'));
+    pin('70 days', RegExp(r'p_to < p_from OR p_to - p_from > 69(?!\d)'));
+    pin('bad page', RegExp(r'p_offset < 0 OR p_limit < 1(?!\d)'));
+    pin('null arguments raise',
+        'IF p_user_ids IS NULL OR p_from IS NULL OR p_to IS NULL OR p_offset IS NULL OR p_limit IS NULL THEN');
     pin('page cap', RegExp(r'LIMIT least\(p_limit, 1000\)'));
     pin('offset', RegExp(r'OFFSET p_offset'));
   });
@@ -75,7 +80,10 @@ void main() {
     pin('key regex',
         r"e.key ~ '^schedule_[0-9]{4}-[0-9]{2}-[0-9]{2}$'");
     pin('own week', RegExp(r'va\.dt >= va\.week_start AND va\.dt < va\.week_start \+ 7'));
-    pin('unique paging order', RegExp(r'ORDER BY va\.user_id, va\.dt\s'));
+    pin('total paging order, the later week last',
+        RegExp(r'ORDER BY va\.user_id, va\.dt, va\.week_start\s*\n'));
+    pin('a listed Monday is inside the span', RegExp(r'AND w\.week_start <= p_to\n'));
+    pin('day 00 is not a day', RegExp(r'AND kv\.d >= 1\n'));
     pin('guards materialized', RegExp(r'kv AS MATERIALIZED'));
     pin('guards materialized', RegExp(r'valid AS MATERIALIZED'));
   });

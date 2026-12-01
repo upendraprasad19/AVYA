@@ -387,6 +387,7 @@ function mkDeps(
   schedule?: ScheduleFake,
 ) {
   const sent: any[] = [];
+  const cronEnds: Array<{ status: string; errorSummary: string | null }> = [];
   const loaderCalls: string[][] = [];
   const scheduleCalls: Array<{ ids: string[]; from: string; to: string }> = [];
   const deps = {
@@ -403,8 +404,12 @@ function mkDeps(
       sent.push(p);
       return true;
     }) as any,
+    todayIST: () => TODAY,
+    logCronEnd: (async (_id: unknown, status: string, opts?: Record<string, unknown>) => {
+      cronEnds.push({ status, errorSummary: (opts?.errorSummary as string | undefined) ?? null });
+    }) as any,
   };
-  return { deps, sent, loaderCalls, scheduleCalls };
+  return { deps, sent, cronEnds, loaderCalls, scheduleCalls };
 }
 
 async function run(deps: any, reqBody?: string) {
@@ -621,9 +626,63 @@ for (const body of ["not json", "{}", JSON.stringify({ dry_run: "true" }), JSON.
   });
 }
 
-Deno.test("4a: the cron log carries the run's markers (source pin; telemetry needs env the test does not set)", async () => {
-  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  for (const m of ['"dry_run"', '"schedule_read_failed"', '"schedule_rows_empty"', "errorSummary: summary"]) {
-    assert(src.includes(m), m);
+// 4a B-pass seat C F2: the cron-log row each return path writes, observed through the `logCronEnd` seam (it replaced
+// a source pin that a dropped marker on an early return passed).
+Deno.test("4a: the cron log carries the run's markers on every return path", async () => {
+  const cases: Array<[string, Record<string, any[]>, any, string | undefined, string | null]> = [
+    ["failed read", tables(), async () => ({ days: scheduleOf(), failed: true }), undefined, "schedule_read_failed"],
+    ["zero rows", tables(), async () => ({ days: new Map(), failed: false }), undefined, "schedule_rows_empty"],
+    ["dry run", tables(), undefined, JSON.stringify({ dry_run: true }), "dry_run"],
+    ["dry run, failed read", tables(), async () => ({ days: new Map(), failed: true }), JSON.stringify({ dry_run: true }),
+      "dry_run; schedule_read_failed"],
+    ["a real run", tables(), undefined, undefined, null],
+    ["no streak users, dry run", { ...tables(), user_progress: [] }, undefined, JSON.stringify({ dry_run: true }), "dry_run"],
+    ["everyone logged today, dry run", {
+      ...tables(),
+      workout_logs: [{ id: 1, user_id: "u1", date: TODAY }, { id: 2, user_id: "u2", date: TODAY }, {
+        id: 3,
+        user_id: "u3",
+        date: TODAY,
+      }],
+    }, undefined, JSON.stringify({ dry_run: true }), "dry_run"],
+    ["no streak users, real run", { ...tables(), user_progress: [] }, undefined, undefined, null],
+  ];
+  for (const [name, t, sched, reqBody, summary] of cases) {
+    const { deps, cronEnds } = mkDeps(makeFake(t), undefined, sched);
+    const { body } = await quiet(() => run(deps, reqBody)).then((r) => r.out);
+    assertEquals(cronEnds, [{ status: "success", errorSummary: summary }], name);
+    assertEquals(body.dry_run, reqBody === undefined ? undefined : true, `${name}: the response says dry_run`);
   }
+});
+
+// 4a B-pass seat C F3: no user readable -> nothing read and no zero-rows alarm (the alarm needs readable candidates).
+Deno.test("4a: every at-risk user unreadable -> no read, no schedule_rows_empty", async () => {
+  const fake = makeFake({
+    ...tables(),
+    user_progress: [
+      { id: 1, user_id: "u1", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: null },
+      { id: 2, user_id: "u2", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: addDaysToKey(TODAY, -60) },
+    ],
+  });
+  const { deps, sent, scheduleCalls, cronEnds } = mkDeps(fake);
+  const { body } = await run(deps);
+  assertEquals(scheduleCalls.length, 0);
+  assertEquals(sent.length, 0);
+  assertEquals(body.schedule_rows_empty, undefined);
+  assertEquals(cronEnds, [{ status: "success", errorSummary: null }]);
+});
+
+// 4a B-pass seat C F4: same-day dedup of the streak push.
+Deno.test("4a: a streak_protection push already sent today (IST) is not repeated; another type is", async () => {
+  const now = new Date().toISOString();
+  const fake = makeFake({
+    ...tables(),
+    coach_memory: [
+      { id: 1, user_id: "u1", last_proactive_type: "streak_protection", updated_at: now },
+      { id: 2, user_id: "u2", last_proactive_type: "workout_window", updated_at: now },
+    ],
+  });
+  const { deps, sent } = mkDeps(fake);
+  await run(deps);
+  assertEquals(sent.map((p) => p.userId), ["u2"]);
 });

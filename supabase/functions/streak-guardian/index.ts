@@ -24,7 +24,7 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
-import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
+import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
 import { addDaysToKey, loadScheduleDays } from "../_shared/schedule_rows.ts";
@@ -53,15 +53,22 @@ function getTodayIST(): string {
 }
 
 /**
- * Injectable seams (coach workout parity 2). Only the client factory, the
- * partial-day loader and the push sender go through `deps`; auth and telemetry
- * stay direct calls (the adoption contracts pin them as literal call sites).
+ * Injectable seams (coach workout parity 2). The client factory, the loaders and
+ * the push sender go through `deps`; auth and `logCronStart` stay direct calls
+ * (the adoption contracts pin them as literal call sites). `logCronEnd` and
+ * `todayIST` are optional test seams (4a B-pass): the handler binds
+ * `const logCronEnd = deps.logCronEnd ?? logCronEndReal`, so every call keeps
+ * its literal `logCronEnd(` text.
  */
 export interface StreakGuardianDeps {
   createClient: typeof createClient;
   loadPartialDays: typeof loadPartialDays;
   loadScheduleDays: typeof loadScheduleDays;
   sendPushNotification: typeof sendPushNotification;
+  /** Test seam (4a B-pass seat C F2): observes every cron-log end row; absent = the real `logCronEnd`. */
+  logCronEnd?: typeof logCronEndReal;
+  /** Test seam (4a B-pass seat C F5/F7): the IST date key of the run; absent = the real clock. */
+  todayIST?: () => string;
 }
 
 /** `{"dry_run": true}` in the body; anything else (absent, unparseable, another value) is a real run. */
@@ -129,10 +136,11 @@ export const handler = async (
 
   const dryRun = await readDryRun(req);
   const logId = await logCronStart("streak-guardian");
+  const logCronEnd = deps.logCronEnd ?? logCronEndReal;
 
   try {
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const todayIST = getTodayIST();
+    const todayIST = deps.todayIST ? deps.todayIST() : getTodayIST();
 
     // 1. Find users with active streaks > 2 weeks.
     //    OI-79: paged — an un-ranged read caps at 1000 with no error, so past
@@ -174,6 +182,7 @@ export const handler = async (
           status: "success",
           message: "No users with streak > 2 weeks",
           users_checked: 0,
+          ...(dryRun ? { dry_run: true } : {}),
         }),
         {
           status: 200,
@@ -221,6 +230,7 @@ export const handler = async (
           status: "success",
           message: "All streak users have logged today",
           users_checked: streakUsers.length,
+          ...(dryRun ? { dry_run: true } : {}),
         }),
         {
           status: 200,

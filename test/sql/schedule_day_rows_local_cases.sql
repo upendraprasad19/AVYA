@@ -8,14 +8,16 @@
 INSERT INTO public.users (id) VALUES
   ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002'),
   ('00000000-0000-0000-0000-000000000003'), ('00000000-0000-0000-0000-000000000004'),
-  ('00000000-0000-0000-0000-000000000005'), ('00000000-0000-0000-0000-000000000006');
+  ('00000000-0000-0000-0000-000000000005'), ('00000000-0000-0000-0000-000000000006'),
+  ('00000000-0000-0000-0000-000000000007');
 
 INSERT INTO public.user_workout_plan (user_id, weeks) VALUES
   ('00000000-0000-0000-0000-000000000001', '["2026-11-23","2026-11-30"]'),
   ('00000000-0000-0000-0000-000000000003', '["2026-11-30"]'),
   ('00000000-0000-0000-0000-000000000004', '["2026-11-30"]'),
   ('00000000-0000-0000-0000-000000000005', '{"2026-11-30": true}'),
-  ('00000000-0000-0000-0000-000000000006', '["2000-02-28","2100-02-22"]');
+  ('00000000-0000-0000-0000-000000000006', '["2000-02-28","2100-02-22"]'),
+  ('00000000-0000-0000-0000-000000000007', '["2026-11-23","2026-11-25"]');
 
 INSERT INTO public.user_schedule_weeks (user_id, week_start, days) VALUES
   ('00000000-0000-0000-0000-000000000001', '2026-11-23', '{
@@ -30,7 +32,8 @@ INSERT INTO public.user_schedule_weeks (user_id, week_start, days) VALUES
      "schedule_x": {"type": "workout", "status": "planned"},
      "foo": {"type": "workout"},
      "schedule_2026-11-26": "not an object",
-     "schedule_2026-11-27": {}
+     "schedule_2026-11-27": {},
+     "schedule_2026-11-00": {"type": "workout", "status": "planned"}
    }'),
   ('00000000-0000-0000-0000-000000000001', '2026-11-30', '{
      "schedule_2026-11-30": {"type": "workout", "status": "planned", "workout_name": "Legs"},
@@ -45,7 +48,9 @@ INSERT INTO public.user_schedule_weeks (user_id, week_start, days) VALUES
   ('00000000-0000-0000-0000-000000000004', '2026-11-30', '[]'),
   ('00000000-0000-0000-0000-000000000005', '2026-11-30', '{"schedule_2026-11-30": {"type": "workout", "status": "planned"}}'),
   ('00000000-0000-0000-0000-000000000006', '2000-02-28', '{"schedule_2000-02-29": {"type": "workout", "status": "planned"}}'),
-  ('00000000-0000-0000-0000-000000000006', '2100-02-22', '{"schedule_2100-02-29": {"type": "workout", "status": "planned"}, "schedule_2100-02-28": {"type": "rest"}}');
+  ('00000000-0000-0000-0000-000000000006', '2100-02-22', '{"schedule_2100-02-29": {"type": "workout", "status": "planned"}, "schedule_2100-02-28": {"type": "rest"}}'),
+  ('00000000-0000-0000-0000-000000000007', '2026-11-23', '{"schedule_2026-11-26": {"type": "workout", "workout_name": "A"}}'),
+  ('00000000-0000-0000-0000-000000000007', '2026-11-25', '{"schedule_2026-11-26": {"type": "workout", "workout_name": "B"}}');
 
 DO $c$
 DECLARE
@@ -155,6 +160,22 @@ BEGIN
   SELECT string_agg(day::text, ',' ORDER BY day) INTO s
   FROM public.schedule_day_rows(ARRAY['00000000-0000-0000-0000-000000000006'::uuid], '2100-02-22', '2100-02-28', 0, 10);
   IF s IS DISTINCT FROM '2100-02-28' THEN RAISE EXCEPTION 'FAIL C10h: %', s; END IF;
+
+  -- C13 a one-day read ending on a listed Monday returns that Monday (the 9 pm push reads only today).
+  SELECT string_agg(day::text || ':' || coalesce(status, '-'), ',') INTO s
+  FROM public.schedule_day_rows(ARRAY[u1], '2026-11-30', '2026-11-30', 0, 10);
+  IF s IS DISTINCT FROM '2026-11-30:planned' THEN RAISE EXCEPTION 'FAIL C13: %', s; END IF;
+
+  -- C14 a null offset raises like the other null arguments.
+  BEGIN
+    PERFORM * FROM public.schedule_day_rows(ARRAY[u1], '2026-11-30', '2026-11-30', NULL, 10);
+    RAISE EXCEPTION 'FAIL C14: null offset accepted';
+  EXCEPTION WHEN null_value_not_allowed THEN NULL; END;
+
+  -- C15 two listed weeks that are not both Mondays overlap on 2026-11-26: both rows, the later week last.
+  SELECT string_agg(workout_name, ',') INTO s
+  FROM public.schedule_day_rows(ARRAY['00000000-0000-0000-0000-000000000007'::uuid], '2026-11-26', '2026-11-26', 0, 10);
+  IF s IS DISTINCT FROM 'A,B' THEN RAISE EXCEPTION 'FAIL C15: %', s; END IF;
 
   -- C11 privileges.
   IF has_function_privilege('anon', 'public.schedule_day_rows(uuid[], date, date, integer, integer)', 'EXECUTE')

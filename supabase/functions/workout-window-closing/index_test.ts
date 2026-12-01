@@ -332,6 +332,7 @@ function mkDeps(
   week: WeekFakes = {},
 ) {
   const sent: any[] = [];
+  const cronEnds: Array<{ status: string; errorSummary: string | null }> = [];
   const loaderCalls: string[][] = [];
   const listCalls: string[] = [];
   const scheduleCalls: Array<{ ids: string[]; from: string; to: string }> = [];
@@ -357,8 +358,12 @@ function mkDeps(
       sent.push(p);
       return true;
     }) as any,
+    todayIST: () => TODAY,
+    logCronEnd: (async (_id: unknown, status: string, opts?: Record<string, unknown>) => {
+      cronEnds.push({ status, errorSummary: (opts?.errorSummary as string | undefined) ?? null });
+    }) as any,
   };
-  return { deps, sent, loaderCalls, listCalls, scheduleCalls };
+  return { deps, sent, cronEnds, loaderCalls, listCalls, scheduleCalls };
 }
 
 async function run(deps: any, reqBody?: string) {
@@ -437,7 +442,8 @@ Deno.test("handler: only users whose plan lists this Monday are read; today is t
     listed: { userIds: ["u1"], failed: false },
   });
   const { body } = await run(deps);
-  assertEquals(listCalls, [mondayOfKey(TODAY)]);
+  // An oracle independent of the handler's own helper (4a B-pass seat C F5).
+  assertEquals(listCalls, [istMondayDateStr(new Date(`${TODAY}T12:00:00+05:30`))]);
   assertEquals(scheduleCalls, [{ ids: ["u1"], from: TODAY, to: TODAY }]);
   assertEquals(body.notifications_sent, 1);
 });
@@ -462,42 +468,57 @@ for (const [name, week] of [
 ] as const) {
   Deno.test(`handler: ${name} -> nobody is nudged and the response says schedule_read_failed`, async () => {
     const fake = makeFake(tables());
-    const { deps, sent } = mkDeps(fake, undefined, week as WeekFakes);
+    const { deps, sent, cronEnds } = mkDeps(fake, undefined, week as WeekFakes);
     const { status, body } = await run(deps);
     assertEquals(status, 200);
     assertEquals(sent.length, 0);
     assertEquals(body.schedule_read_failed, true);
+    // 4a B-pass seat C F2: the early return's cron-log row carries the marker (the alarm reads cron_call_log).
+    assertEquals(cronEnds, [{ status: "success", errorSummary: "schedule_read_failed" }]);
   });
 }
 
 Deno.test("handler: listed users and zero rows -> schedule_rows_empty", async () => {
   const fake = makeFake(tables());
-  const { deps, sent } = mkDeps(fake, undefined, {
+  const { deps, sent, cronEnds } = mkDeps(fake, undefined, {
     listed: { userIds: ["u1", "u2"], failed: false },
     schedule: async () => ({ days: new Map(), failed: false }),
   });
   const { body } = await run(deps);
   assertEquals(sent.length, 0);
   assertEquals(body.schedule_rows_empty, true);
+  assertEquals(cronEnds, [{ status: "success", errorSummary: "schedule_rows_empty" }]);
 });
 
 Deno.test("handler: nobody listed -> no schedule read, no alarm", async () => {
   const fake = makeFake(tables());
-  const { deps, scheduleCalls } = mkDeps(fake, undefined, { listed: { userIds: [], failed: false } });
+  const { deps, scheduleCalls, cronEnds } = mkDeps(fake, undefined, { listed: { userIds: [], failed: false } });
   const { body } = await run(deps);
   assertEquals(scheduleCalls.length, 0);
   assertEquals(body.schedule_rows_empty, undefined);
+  assertEquals(cronEnds, [{ status: "success", errorSummary: null }]);
 });
 
 Deno.test("handler: dry_run sends nothing, writes nothing, and counts who would be nudged", async () => {
   const fake = makeFake(tables());
-  const { deps, sent } = mkDeps(fake);
+  const { deps, sent, cronEnds } = mkDeps(fake);
   const { body } = await run(deps, JSON.stringify({ dry_run: true }));
   assertEquals(sent.length, 0);
   assertEquals(fake.writes.length, 0);
   assertEquals(body.dry_run, true);
   assertEquals(body.would_send, 2);
   assertEquals(body.today_planned, 2);
+  assertEquals(cronEnds, [{ status: "success", errorSummary: "dry_run" }]);
+});
+
+Deno.test("handler: dry_run on the no-planned-day return still marks the cron-log row and the response", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent, cronEnds } = mkDeps(fake, undefined, { rows: { u1: dayRow("rest") } });
+  const { body } = await run(deps, JSON.stringify({ dry_run: true }));
+  assertEquals(sent.length, 0);
+  assertEquals(body.users_checked, 0);
+  assertEquals(body.dry_run, true);
+  assertEquals(cronEnds, [{ status: "success", errorSummary: "dry_run" }]);
 });
 
 Deno.test("handler: an unparseable or non-true dry_run body is a real run", async () => {
@@ -530,7 +551,9 @@ function planRowsFake(rows: Array<{ user_id: string; weeks: string[] }>, fail = 
         select: () => b,
         contains: (col: string, v: unknown) => {
           assertEquals(col, "weeks");
-          contains = v;
+          // jsonb containment takes JSON text; an array would reach PostgREST as an array literal (see the wire test).
+          assertEquals(typeof v, "string");
+          contains = JSON.parse(v as string);
           return b;
         },
         order: () => b,
@@ -568,6 +591,30 @@ Deno.test("listUsersWithWeek: pages past 1000 rows, filters on the Monday, fails
   assertEquals(big.out.userIds.length, 1500);
   const bad = await quiet(() => listUsersWithWeek(planRowsFake(rows, true).sb, "2026-11-30"));
   assertEquals(bad.out, { userIds: [], failed: true });
+});
+
+// 4a B-pass seat C finding 1: the real supabase-js builder must put a jsonb containment PostgREST can cast on the wire
+// (`weeks=cs.["2026-11-30"]`); an array argument becomes `cs.{2026-11-30}`, which Postgres rejects for jsonb.
+Deno.test("listUsersWithWeek: the wire filter is jsonb containment of the Monday as JSON text", async () => {
+  const urls: string[] = [];
+  const sb = createClient("http://127.0.0.1:9", "test-key", {
+    global: {
+      fetch: (input: string | URL | Request) => {
+        urls.push(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+        return Promise.resolve(
+          new Response("[]", { status: 200, headers: { "content-type": "application/json", "content-range": "*/0" } }),
+        );
+      },
+    },
+  });
+  const out = await quiet(() => listUsersWithWeek(sb, "2026-11-30"));
+  assertEquals(out.out, { userIds: [], failed: false });
+  assert(urls.length >= 1);
+  for (const u of urls) {
+    const q = new URL(u).searchParams;
+    assertEquals(q.get("weeks"), 'cs.["2026-11-30"]');
+    assert(new URL(u).pathname.endsWith("/user_workout_plan"));
+  }
 });
 
 Deno.test("handler: a loader that returns an empty map (a failed read) still sends today's lines", async () => {
@@ -658,4 +705,50 @@ Deno.test("handler over the REAL loader, kill switch UNSET (mirror): the partial
   assertEquals(a.screen, "/train");
   // u2 has no week row -> today's line.
   assertEquals(byUser(sent, "u2").screen, "/ai_coach");
+});
+
+// 4a B-pass seat C F4: the gates that stop an unwanted push, behaviourally (each was a surviving mutant).
+Deno.test("handler gates: workout_reminders off skips that user; another key off does not", async () => {
+  const t = tables();
+  t.user_preferences = [
+    { user_id: "u1", notification_preferences: { workout_reminders: { enabled: false } } },
+    { user_id: "u2", notification_preferences: { streak_alerts: { enabled: false } } },
+  ];
+  const { deps, sent } = mkDeps(makeFake(t));
+  await run(deps);
+  assertEquals(sent.map((p: any) => p.userId ?? p.user_id).sort(), ["u2"]);
+});
+
+Deno.test("handler gates: a degraded preference read sends nobody", async () => {
+  const fake = makeFake(tables(), (q) => q.table === "user_preferences");
+  const { deps, sent } = mkDeps(fake);
+  await quiet(() => run(deps));
+  assertEquals(sent.length, 0);
+});
+
+Deno.test("handler gates: a workout_window push already sent today (IST) is not repeated; another type is", async () => {
+  const t = tables();
+  const now = new Date().toISOString();
+  t.coach_memory = [
+    { user_id: "u1", last_proactive_type: "workout_window", updated_at: now },
+    { user_id: "u2", last_proactive_type: "streak_protection", updated_at: now },
+  ];
+  const { deps, sent } = mkDeps(makeFake(t));
+  await run(deps);
+  assertEquals(sent.map((p: any) => p.userId ?? p.user_id).sort(), ["u2"]);
+});
+
+Deno.test("handler on a Sunday reads its own week's Monday and that Sunday's row", async () => {
+  const sunday = "2026-12-06";
+  const { deps, sent, listCalls, scheduleCalls } = mkDeps(makeFake(tables()), undefined, {
+    schedule: async (ids) => ({
+      days: new Map(ids.map((id) => [id, new Map([[sunday, dayRow("planned")]])])),
+      failed: false,
+    }),
+  });
+  (deps as any).todayIST = () => sunday;
+  await run(deps);
+  assertEquals(listCalls, ["2026-11-30"]);
+  assertEquals(scheduleCalls.map((c: any) => [c.from, c.to]), [[sunday, sunday]]);
+  assertEquals(sent.length, 2);
 });

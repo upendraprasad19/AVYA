@@ -34,10 +34,10 @@ readers:
   - { file: lib/features/train/repositories/workout_repository.dart, method: "_calculateStreak — the walk the freshness guard is a strict subset of", line: 430 }
   - { file: supabase/functions/_shared/schedule_rows.ts, method: "loadScheduleDays — the one server reader (rpc schedule_day_rows, chunked, sliced, paged)", line: 65 }
   - { file: supabase/functions/_shared/strip_day.ts, method: "stripDayStatusOf / rowAsShown / dartTryParseIstDate — the port", line: 135 }
-  - { file: supabase/functions/_shared/streak_fresh.ts, method: "streakIsCurrent — the freshness guard", line: 54 }
-  - { file: supabase/functions/streak-guardian/index.ts, method: "handler — today strip-planned AND fresh, else no send", line: 252 }
-  - { file: supabase/functions/workout-window-closing/index.ts, method: "handler — only a strip-planned today, named from today's row", line: 187 }
-  - { file: supabase/functions/i-see-you-callout/index.ts, method: "SATURDAY_IN_STREAK_TEXT — the copy names its own gate", line: 327 }
+  - { file: supabase/functions/_shared/streak_fresh.ts, method: "streakIsCurrent — the freshness guard", line: 60 }
+  - { file: supabase/functions/streak-guardian/index.ts, method: "handler — today strip-planned AND fresh, else no send", line: 262 }
+  - { file: supabase/functions/workout-window-closing/index.ts, method: "handler — only a strip-planned today, named from today's row", line: 194 }
+  - { file: supabase/functions/i-see-you-callout/saturday.ts, method: "SATURDAY_IN_STREAK_TEXT — the copy names its own gate", line: 8 }
 hive_key_prefix: schedule_
 hive_key_formula: "schedule_<YYYY-MM-DD> (istDateStr of the IST day), unchanged; read on the server from user_schedule_weeks.days."
 sync_methods: none changed (the server reads what _pushScheduleWeeks already pushes).
@@ -181,3 +181,42 @@ Each mutant applied (confirmed by count), run, restored (cmp):
 - `i-see-you` copy reverted: red. Migration text contract: the anon REVOKE deleted: red.
 - SQL (local docker, `test/sql/schedule_day_rows_local.sh`): cases C1-C12 pass; mutants M1-M17 all killed (M15,
   the 400-year leap rule, survived first and was killed by the 2000 / 2100 leap fixtures).
+
+## B-pass folds (three seats on `ccee20e9`; review `docs/reviews/l4a-push-day-rules-bpass.md`)
+
+- **P1, the 9 pm list read never worked (seat C).** `listUsersWithWeek` passed `[monday]` to `.contains` on the jsonb
+  column `user_workout_plan.weeks`; postgrest-js 2.119.2 sends an array as the Postgres array literal
+  `cs.{2026-11-30}`, which jsonb rejects (22P02), so every run would have failed toward "send nobody" with
+  `schedule_read_failed`. The fake accepted the array. Fixed to `JSON.stringify([monday])`; verified live read-only
+  (`weeks @> '["2026-11-30"]'` matched 5 of 25 plan rows; `'{2026-11-30}'::jsonb` raised 22P02); pinned by a wire
+  test that drives the real supabase-js builder with a capturing fetch (`weeks=cs.["2026-11-30"]`).
+- **A completed-early today (seat B).** `streakIsCurrent` now reads today's raw row: a `completed` today is fresh only
+  when `last_workout_date` is today and `completed_at` reads today; a workout finished the day before against today's
+  row is counted by the app's walk but not by the stored value. The Dart side runs the real completion door on the
+  earlier day (`completed_on`) and asserts the walk and the stored value differ; a leftover `paused` day between
+  likewise.
+- **Tests that could not see their protection** (seats A, C): the early-return cron-log rows (now observed through an
+  optional `logCronEnd` seam that keeps every literal call), the preference / degraded / dedup gates, the Monday of a
+  Sunday run (an optional `todayIST` seam), the Saturday callout (moved unchanged to `i-see-you-callout/saturday.ts`
+  with a clock and gate seam, behaviourally tested), string pages, unanchored presence pins, six parse shapes
+  (confirmed by the app's own `DateTime.tryParse`).
+- **SQL:** `ORDER BY user_id, day, week_start` (a total order when two listed weeks that are not Mondays overlap; the
+  later week last, as the app's restore overwrites in `week_start` order); cases C13 (a one-day read ending on a listed
+  Monday), C14 (a null offset), C15 (the overlap) and a `schedule_2026-11-00` key.
+- **Stated, not changed:** a lower PostgREST `db-max-rows` would read as a short page (the project's is 1000); paging is
+  not one snapshot (a push between pages can only drop a row); `->>` renders a non-string value as text (every app
+  writer stores strings); freeze refills and a null refill stamp can also move the walk (beside the freeze cutoff);
+  the parser's JS range edge is unreachable (the app's `istDateStr` throws a RangeError there).
+
+### Fold mutants (rule 21), each applied (marker count 1), run, restored (sha256 checked)
+
+| Mutant | Red |
+|---|---|
+| `listUsersWithWeek` back to `[monday]` | 2 (the fake, the wire test) |
+| `schedule_rows.ts` without `!Array.isArray` | 2 (string pages) |
+| `streak_fresh.ts`: no today check / `completed_at` not required / `last == today` not required / `paused` skipped | 2 / 2 / 2 / 2 |
+| `strip_day.ts`: 4-digit years only / no 00 rollover / offset minutes dropped | 5 / 2 / 2 |
+| window-closing: Monday from tomorrow / no-planned summary dropped / degraded `continue` / pref key swapped / dedup `continue` | 2 / 6 / 2 / 2 / 2 |
+| streak-guardian: early dry-run summary dropped / early `dry_run` response dropped / rows-empty without `readable` / dedup `continue` | 2 / 2 / 2 / 2 |
+| `saturday.ts`: gate inverted / Friday / default gate replaced | 4 / 4 / 2 |
+| SQL M18 `<` p_to / M19 day 00 / M20 no null offset / M21 later week first | C13 / raise / C14 / C15 |

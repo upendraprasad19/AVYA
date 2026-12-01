@@ -38,7 +38,7 @@ import {
 import { fetchCoachMemory } from "../_shared/coach_memory.ts";
 import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
-import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
+import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
 import { partialDayWorkoutName } from "../_shared/partial_day_count.ts";
@@ -75,6 +75,10 @@ export interface WindowClosingDeps {
   loadScheduleDays: typeof loadScheduleDays;
   listUsersWithWeek: typeof listUsersWithWeek;
   sendPushNotification: typeof sendPushNotification;
+  /** Test seam (4a B-pass seat C F2): observes every cron-log end row; absent = the real `logCronEnd`. */
+  logCronEnd?: typeof logCronEndReal;
+  /** Test seam (4a B-pass seat C F5/F7): the IST date key of the run; absent = the real clock. */
+  todayIST?: () => string;
 }
 
 /**
@@ -87,8 +91,10 @@ export async function listUsersWithWeek(
   monday: string,
 ): Promise<{ userIds: string[]; failed: boolean }> {
   try {
+    // `weeks` is jsonb: the containment value goes as JSON TEXT. A JS array would be sent as the Postgres array
+    // literal `cs.{2026-11-30}`, which jsonb rejects (22P02), so every run would fail (4a B-pass seat C, verified live).
     const rows = await fetchAllPages<Record<string, unknown>>(
-      () => supabase.from("user_workout_plan").select("user_id").contains("weeks", [monday]),
+      () => supabase.from("user_workout_plan").select("user_id").contains("weeks", JSON.stringify([monday])),
       { orderBy: "user_id", label: "workout-window-closing plan rows" },
     );
     return {
@@ -164,10 +170,11 @@ export const handler = async (
   const dryRun = await readDryRun(req);
   const requestId = crypto.randomUUID().split("-")[0];
   const logId = await logCronStart("workout-window-closing");
+  const logCronEnd = deps.logCronEnd ?? logCronEndReal;
 
   try {
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const todayIST = getTodayIST();
+    const todayIST = deps.todayIST ? deps.todayIST() : getTodayIST();
 
     // 1. Today's row of every user with a listed week this Monday, drawn as Home's strip draws it. Only a
     //    `planned` day is nudged (a moved / dropped / rest / completed / leftover row, or a week the plan no

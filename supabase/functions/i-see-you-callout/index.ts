@@ -21,7 +21,7 @@ import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
 import { buildDayMap } from "../_shared/exercise_day.ts";
 import { recentLivePrs } from "../_shared/recent_prs.ts";
-import { readDeepStreak } from "./streak_gate.ts";
+import { checkFirstInStreakSaturday } from "./saturday.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -323,42 +323,4 @@ async function checkPreDawnWorkout(
   };
 }
 
-/** The Saturday callout's text: it names its own gate (`hasDeepStreak`, streak_gate.ts). */
-export const SATURDAY_IN_STREAK_TEXT =
-  "Saturday session, 14+ training days in the last four weeks. The discipline is holding, Sailor. Carry on.";
-
-async function checkFirstInStreakSaturday(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<Moment | null> {
-  // Today must be Saturday in IST
-  const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-  if (istNow.getUTCDay() !== 6) return null;  // 6 = Saturday
-
-  // Deep streak = at least 14 DISTINCT completed IST days among the last 28
-  // IST dates (the copy says exactly that since OI-538 Landing 4a; the gate
-  // used to count rows). See streak_gate.ts.
-  if (!(await readDeepStreak(supabase, userId))) return null;
-
-  // Confirm a workout was actually logged today (IST)
-  const todayIST = istNow.toISOString().substring(0, 10);
-  const tomorrowIST = new Date(istNow.getTime() + 24 * 60 * 60 * 1000)
-    .toISOString()
-    .substring(0, 10);
-
-  const { count: todayCount } = await supabase
-    .from("workout_logs")
-    .select("*", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("logged_at", todayIST + "T00:00:00+05:30")
-    .lt("logged_at", tomorrowIST + "T00:00:00+05:30");
-
-  if ((todayCount ?? 0) === 0) return null;  // no workout today, skip
-
-  return {
-    type: "saturday_in_streak",
-    // OI-538 Landing 4a (A4): the copy states its own gate (>= 14 distinct training days among the last 28 IST
-    // dates), not a streak the app's walk need not support. Pinned in index_test.ts.
-    text: SATURDAY_IN_STREAK_TEXT,
-  };
-}
+// checkFirstInStreakSaturday and SATURDAY_IN_STREAK_TEXT live in ./saturday.ts (importable, behaviourally tested).

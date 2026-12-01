@@ -18,7 +18,8 @@
  *      decides on it);
  *   2. every IST day strictly between `last_workout_date` and today has a row whose type is `rest` / `off` or whose
  *      status is `moved` / `dropped` (the walk's two `continue`s that need no decision).
- * False otherwise: a blank day (a mid gap ends the chain, a trailing gap is skipped: the guard cannot tell them apart
+ * False also when today's raw row is `completed` but was not finished today (a completed-early row: the walk counts
+ * it, the stored value does not, and the strip still reads it `planned`). False otherwise: a blank day (a mid gap ends the chain, a trailing gap is skipped: the guard cannot tell them apart
  * without every later row, so both are false), a `completed` day (the walk counts it, the stored value lags), a
  * missed day (freeze or break), `REST`, `logged`, a rest hybrid (type `workout`, status `rest`), a span over
  * `STREAK_FRESH_MAX_SPAN_DAYS`, a null or malformed `last_workout_date`, one after today, or no rows (a failed read).
@@ -27,12 +28,17 @@
  * week's credit is due. If the stored value was computed in that state and today falls in a later week, today's walk
  * decides that day and can end lower. The bookkeeping writes the stored value only after the restore settled, and the
  * weekly refill commits right after it settles, so the credit is rarely still due then; not detectable from these rows.
+ * Residual, named (4a B-pass seat B F2): the bookkeeping writes `last_workout_date` on every completion but
+ * `current_streak_days` only once the restore has settled; a workout finished before that leaves the stored value of
+ * the previous completion with a newer date, so the push can quote a lower number than Home until the next app open
+ * (`reckonStreakDecayAndPersist`) rewrites it. Not detectable from these rows.
  *
  * Fixture shared with the Dart test: `_shared/testdata/streak_fresh_fixture.json`.
  */
 
 import type { ScheduleDayRow } from "./schedule_rows.ts";
 import { addDaysToKey } from "./schedule_rows.ts";
+import { dartTryParseIstDate } from "./strip_day.ts";
 
 /** Days from `last_workout_date` to today the guard will look across (the read stays inside 70 days). */
 export const STREAK_FRESH_MAX_SPAN_DAYS = 56;
@@ -63,6 +69,14 @@ export function streakIsCurrent(
   const span = daysBetweenKeys(last, todayIST);
   if (!Number.isFinite(span) || span > STREAK_FRESH_MAX_SPAN_DAYS) return false;
   if (!rawDays) return false;
+  // Today's RAW row completed: the walk counts it at i == 0. The stored value includes it only when that workout was
+  // finished TODAY (then `last_workout_date` is today and `completed_at` reads today). A completed-early row (finished
+  // on an earlier day; the strip still draws it as planned) was not counted by the stored value (4a B-pass seat B F1).
+  const todayRow = rawDays.get(todayIST);
+  if (todayRow?.status === "completed") {
+    const doneOn = typeof todayRow.completed_at === "string" ? dartTryParseIstDate(todayRow.completed_at) : null;
+    if (last !== todayIST || doneOn !== todayIST) return false;
+  }
 
   const lastRow = rawDays.get(last);
   if (!lastRow) return false;

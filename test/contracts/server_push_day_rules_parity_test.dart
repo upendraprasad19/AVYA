@@ -156,8 +156,9 @@ void main() {
           await _seed(e.key, row);
         }
 
-        // The last workout, finished on its own day through the real door.
-        setTestClockTo(_localAt(last, 19));
+        // The last workout, finished through the real door on its own day, or on `completed_on` (an earlier day:
+        // a completed-early row, 4a B-pass seat B F1).
+        setTestClockTo(_localAt((c['completed_on'] as String?) ?? last, 19));
         final owner = HiveUserSession.currentOwnerFullId;
         final r = await WorkoutWriteService.instance.markCompleted(
             date: _localAt(last, 0), workoutName: 'Upper Body', durationSec: 1800);
@@ -187,6 +188,11 @@ void main() {
         if (c['fresh'] == true) {
           expect(walk, stored,
               reason: 'fresh: the walk today must equal the stored streak');
+        }
+        if (c['walk_differs'] == true) {
+          expect(c['fresh'], isFalse);
+          expect(walk, isNot(stored),
+              reason: 'the case the guard exists for: the walk today and the stored streak disagree');
         }
       });
     }

@@ -14960,13 +14960,13 @@ concepts:
         fields_read: [weekly_recap.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 331-334
+        line_range: 341-344
         method: inline snapshot read
         semantic: flag-check
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 351-354
+        line_range: 358-361
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -15295,7 +15295,7 @@ concepts:
       raw page. Fails SAFE: an empty set sends to nobody, never to everybody.
     writers:
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 164-166
+        line_range: 172-174
         method: eligibility select + gte
         semantic: one-row-gates-and-supplies
       - file: supabase/functions/weekly-recap-ready/index.ts
@@ -15312,7 +15312,7 @@ concepts:
         semantic: canonical-pro-predicate
     readers:
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 377
+        line_range: 387
         method: streakDays
         semantic: reads-the-selected-row
         # Corrected 2026-09-16 (was 214) -- B-pass on cron-ai-removal
@@ -18977,19 +18977,19 @@ concepts:
         fields_read: [type, status, completed_at]
         notes: Port of calendar_day_status.dart 43 + workout_schedule_read_service.dart getScheduleRowForDate 1083.
       - file: supabase/functions/_shared/streak_fresh.ts
-        line_range: 54-75
+        line_range: 60-89
         method: streakIsCurrent
         semantic: flag-check
         fields_read: [type, status]
         notes: Strict subset of the walk's no-decision skips (workout_repository.dart _calculateStreak 430).
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 252-259
+        line_range: 262-269
         method: handler (candidates)
         semantic: flag-check
         fields_read: [type, status, completed_at]
         notes: Today strip-planned AND fresh; the read spans [max(earliest last_workout_date, today - 56) .. today].
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 175-189
+        line_range: 182-196
         method: handler (listed users, today's planned rows)
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name]
@@ -19049,14 +19049,14 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 318-318
-        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 386 and windowClosingScreen at 398)
+        line_range: 325-325
+        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 393 and windowClosingScreen at 405)
         semantic: aggregated
         fields_read: [left, workoutName]
         notes: The 9 pm push; the screen is /train for a partial user, /ai_coach otherwise.
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 301-301
-        method: handler (safeLoad call; partialDay passed to selectStreakMessage at 388)
+        line_range: 311-311
+        method: handler (safeLoad call; partialDay passed to selectStreakMessage at 398)
         semantic: aggregated
         fields_read: [left, workoutName]
         notes: The 8 pm push; the title stays the streak family's, only the body changes.

@@ -98,4 +98,8 @@ mutant M14_from_bound      's/  WHERE va.dt >= p_from AND va.dt <= p_to/  WHERE 
 mutant M15_leap_400        's/ OR kv.y % 400 = 0 THEN 29/ THEN 29/'
 mutant M16_leap_century    's/kv.y % 4 = 0 AND kv.y % 100 <> 0/kv.y % 4 = 0/'
 mutant M17_no_regex        "s/    WHERE e.key ~ /    WHERE e.key LIKE 'schedule_%' OR e.key ~ /"
+mutant M18_lt_to            's/      AND w.week_start <= p_to/      AND w.week_start < p_to/'
+mutant M19_day_zero         's/kv.d >= 1/kv.d >= 0/'
+mutant M20_no_null_offset   's/ OR p_offset IS NULL OR / OR /'
+mutant M21_later_week_first 's/  ORDER BY va.user_id, va.dt, va.week_start/  ORDER BY va.user_id, va.dt, va.week_start DESC/'
 echo "PASS: cases green on the function; every mutant killed"

@@ -19,6 +19,9 @@
 --     that can raise: one bad key must not fail the read for 100 users), whose value is a JSON object, and whose date lies
 --     in the row's OWN week (week_start <= day < week_start + 7), so (user_id, day) is unique and OFFSET paging cannot
 --     skip or repeat a row; the app ignores non-date keys too (_scheduleRowBounds, workout_repository.dart);
+--   * ORDER BY user_id, day, week_start: a total order even when two LISTED rows that are not Mondays overlap (no
+--     schema check forces a Monday): both rows come back, the later week last, as the app's restore merges listed
+--     weeks in week_start order and the later one overwrites (sync_sched_weeks.dart restoreScheduleWeeks);
 --   * a `days` value that is not an object yields nothing (jsonb_each would raise on it);
 --   * `kv` and `valid` are MATERIALIZED so no later condition is pushed below the filter that guards a cast (`::int` of
 --     a key part, `make_date`): an inlined CTE lets the planner evaluate them in any order.
@@ -103,7 +106,7 @@ BEGIN
   FROM valid va
   WHERE va.dt >= p_from AND va.dt <= p_to
     AND va.dt >= va.week_start AND va.dt < va.week_start + 7
-  ORDER BY va.user_id, va.dt
+  ORDER BY va.user_id, va.dt, va.week_start
   OFFSET p_offset
   LIMIT least(p_limit, 1000);
 END;

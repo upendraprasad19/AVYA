@@ -21,6 +21,8 @@ function fakeDb(rows: Array<{ user_id: string; day: string; status?: string }>, 
   failOnCall?: number;
   throwOnCall?: number;
   nonArrayOnCall?: number;
+  /** What the non-array page holds (default `{ rows: [] }`). */
+  nonArrayData?: unknown;
 } = {}) {
   const calls: Call[] = [];
   const client = {
@@ -29,7 +31,9 @@ function fakeDb(rows: Array<{ user_id: string; day: string; status?: string }>, 
       const n = calls.length;
       if (opts.throwOnCall === n) throw new Error("boom");
       if (opts.failOnCall === n) return Promise.resolve({ data: null, error: { message: "x" } });
-      if (opts.nonArrayOnCall === n) return Promise.resolve({ data: { rows: [] }, error: null });
+      if (opts.nonArrayOnCall === n) {
+        return Promise.resolve({ data: "nonArrayData" in opts ? opts.nonArrayData : { rows: [] }, error: null });
+      }
       // The SQL function's own refusals.
       if (args.p_user_ids.length > SCHEDULE_ROWS_MAX_USERS) {
         return Promise.resolve({ data: null, error: { message: "too many users" } });
@@ -137,6 +141,10 @@ for (const [name, opt] of [
   ["a returned error", { failOnCall: 2 }],
   ["a throw", { throwOnCall: 2 }],
   ["a non-array page", { nonArrayOnCall: 2 }],
+  // 4a B-pass seat A F2: shapes `for...of` does NOT throw on (a string iterates; a short `length` ends the paging), so
+  // only the `!Array.isArray` guard can fail them.
+  ["a string page", { nonArrayOnCall: 2, nonArrayData: "abc" }],
+  ["an empty string page", { nonArrayOnCall: 2, nonArrayData: "" }],
 ] as const) {
   Deno.test(`${name} on a later call fails the WHOLE read, rows already read dropped`, async () => {
     const users = Array.from({ length: 150 }, (_, i) => uid(i));
