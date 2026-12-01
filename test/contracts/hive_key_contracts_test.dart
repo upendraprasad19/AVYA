@@ -301,10 +301,17 @@ void main() {
     test('AI context reader checks type "workout" (not "scheduled")', () {
       final aiRepoSource = aiCoachReaderUnion();
 
-      // Must check for 'workout' to count planned workouts
-      expect(aiRepoSource, contains("log['type'] == 'workout'"),
-          reason:
-              'AI context must check type == "workout" to match scheduler');
+      // OI-538 Landing 3b: the coach counts the week through Home's strip
+      // (`stripWeek`), whose rule decides a training day from the row's
+      // type with the plan engine's rest predicate, so "workout" (and every
+      // non-rest type) counts.
+      expect(aiRepoSource, contains('stripWeek('),
+          reason: "AI context must count the week with Home's strip");
+      final rule = allSources.entries
+          .firstWhere((e) => e.key.endsWith('calendar_day_status.dart'))
+          .value;
+      expect(rule, contains('PlanEngineFlags.isRestDayConsideringLogged(type)'),
+          reason: 'the strip rule must decide a training day from the type');
 
       // Must NOT check for the old wrong value 'scheduled'
       expect(aiRepoSource.contains("== 'scheduled'"), isFalse,

@@ -195,6 +195,12 @@ void main() {
     // `loadHistoryInputs`, whose values go through `countedRow` (a String
     // `date`) in nutrition_history.dart; N3 of
     // nutrition_history_writer_to_reader_test.dart seeds the bookkeeping keys.
-    expect(found.length, 16, reason: found.join('\n'));
+    // 16 -> 12 (OI-538 Landing 3b, c7d4e2): the coach snapshot's four own
+    // whole-box loops (today_nutrition, yesterday_calories, nutrition_trend_7d,
+    // meals_today) were deleted; it now reads the screens' own
+    // `NutritionReadService.totalMacrosForDate` / `loggedRowsForDate`, whose
+    // loop (nutrition_read_service.dart) is counted here already. Its one
+    // remaining loop (`_countNutritionLogsLast7Days`, `nlog_` + `date`) counts.
+    expect(found.length, 12, reason: found.join('\n'));
   });
 }

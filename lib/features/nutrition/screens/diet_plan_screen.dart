@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/constants/diet_supplement_doses.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
@@ -341,7 +342,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
       dietPreference: _foodType.storageKey,
       // Same source as DailyNutritionData.fiberTarget
       // (nutrition_provider.dart:362) — no second default.
-      fiberTarget: (profile['fiber_grams'] as num?)?.toInt() ?? 30,
+      fiberTarget: fiberTargetOf(profile).round(),
       seed: seed,
       strategy: request.strategy,
       carbTarget: request.carbTarget,
@@ -532,7 +533,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
     final proteinTarget = targets['protein']?.round() ?? 184;
     final carbTarget = targets['carbs']?.round() ?? 0;
     final fatTarget = targets['fat']?.round() ?? 0;
-    final fiberTarget = (UserRepository.instance.getProfile()?['fiber_grams'] as num?)?.toInt() ?? 30;
+    final fiberTarget = fiberTargetOf(UserRepository.instance.getProfile()).round();
 
     final Uint8List bytes = await buildDietPlanPdf(
       meals: [

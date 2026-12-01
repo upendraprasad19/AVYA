@@ -27,6 +27,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -422,23 +423,14 @@ class StatSnapshotService {
     return age;
   }
 
-  double? _latestWeight() {
-    final hive = HiveService.instance;
-    DateTime? latestTs;
-    double? latestKg;
-    for (final raw in hive.healthBox.values) {
-      if (raw is! Map) continue;
-      if (raw['type'] != 'weight_log') continue;
-      final ts = DateTime.tryParse(raw['created_at'] as String? ?? '');
-      final kg = (raw['weight_kg'] as num?)?.toDouble();
-      if (ts == null || kg == null) continue;
-      if (latestTs == null || ts.isAfter(latestTs)) {
-        latestTs = ts;
-        latestKg = kg;
-      }
-    }
-    return latestKg;
-  }
+  /// OI-538 Landing 3b: the weight Home's chart shows as latest (the ONE
+  /// weigh-in list, newest DAY last). It used to take the row written last
+  /// (`created_at`), so a weight back-dated to yesterday became "latest".
+  double? _latestWeight() => HealthReadService.instance.latestWeightKg();
+
+  /// Test seam: the `weight_kg` both snapshot writers send.
+  @visibleForTesting
+  double? latestWeightForTest() => _latestWeight();
 
   /// 7-day rolling averages from `nutrition_logs`, `daily_steps`,
   /// `sleep_logs` for the snapshot user. Defensive on errors —

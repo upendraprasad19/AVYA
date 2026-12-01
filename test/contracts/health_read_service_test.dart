@@ -72,6 +72,60 @@ void main() {
     });
   });
 
+  // OI-538 Landing 3b: latestWeightKg is the last entry of the ONE weigh-in
+  // list (weightEntriesOf), the point Home's chart draws as latest. The
+  // promotion stat snapshot reads it too (it used to take the row WRITTEN
+  // last, so a weight back-dated to an earlier day became "latest").
+  group('HealthReadService.latestWeightKg follows the weigh-in list', () {
+    test('a weight back-dated to an earlier day, written later, is not latest',
+        () async {
+      await HiveService.instance.healthBox.put('weight_2026-05-15', {
+        'date': '2026-05-15',
+        'weight_kg': 73.5,
+        'type': 'weight_log',
+        'updated_at_ms': 1000,
+        'created_at': '2026-05-15T08:00:00.000Z',
+      });
+      await HiveService.instance.healthBox.put('weight_2026-05-10', {
+        'date': '2026-05-10',
+        'weight_kg': 75.0,
+        'type': 'weight_log',
+        'updated_at_ms': 9000,
+        'created_at': '2026-05-16T08:00:00.000Z',
+      });
+      expect(HealthReadService.instance.latestWeightKg(), 73.5);
+    });
+
+    test('a legacy row with a weight and no type counts, as on the chart',
+        () async {
+      await HiveService.instance.healthBox.put('weight_2026-05-10', {
+        'date': '2026-05-10',
+        'weight_kg': 75.0,
+        'type': 'weight_log',
+      });
+      await HiveService.instance.healthBox.put('legacy_w', {
+        'date': '2026-05-12',
+        'weight_kg': 74.0,
+      });
+      expect(HealthReadService.instance.latestWeightKg(), 74.0);
+    });
+
+    test('the stat snapshot and the weight sheet use the same list (source pin)',
+        () {
+      String code(String path) => File(path)
+          .readAsStringSync()
+          .split('\n')
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(code('lib/core/services/stat_snapshot_service.dart'),
+          contains('_latestWeight() => HealthReadService.instance.latestWeightKg();'));
+      expect(code('lib/features/home/widgets/weight_log_sheet.dart'),
+          contains('weightEntriesOf(HiveService.instance.healthBox.toMap())'));
+      expect(code('lib/core/services/health_read_service.dart'),
+          contains('weightEntriesOf(HiveService.instance.healthBox.toMap())'));
+    });
+  });
+
   group('HealthReadService.sleepHoursForDate', () {
     test('reads sleep_log_<istDate> sleep_hours field', () async {
       final date = DateTime(2026, 5, 15, 23, 0);

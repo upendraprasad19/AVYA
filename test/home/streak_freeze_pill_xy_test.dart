@@ -92,9 +92,12 @@ void main() {
       // Phase 2 (discipline-overhaul, f9d2e7): the cap now reads the REACTIVE
       // ref.watch(subscriptionInfoProvider).isPro (was SubscriptionService.isPro())
       // so a mid-session PRO grant flips the denominator 1→3 without a relaunch.
+      // OI-538 Landing 3b (N2): the 3 / 1 now lives in the one rule,
+      // streakFreezeCap (behaviour: test/core/streak_freezes_test.dart); the
+      // provider passes it the REACTIVE tier.
       expect(
-        homeProvSrc.contains('subscriptionInfoProvider).isPro ? 3 : 1') ||
-            homeProvSrc.contains('subscriptionInfoProvider).isPro ? 3:1'),
+        homeProvSrc.contains(
+            'streakFreezeCap(isPro: ref.watch(subscriptionInfoProvider).isPro)'),
         isTrue,
         reason:
             'streakFreezeMaxProvider must read ref.watch(subscriptionInfoProvider).isPro '

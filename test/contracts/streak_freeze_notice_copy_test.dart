@@ -478,25 +478,34 @@ void main() {
     test(
         'the sheet and EVERY other statement of the freeze caps agree (a '
         'one-sided change reddens this)', () {
-      // The caps (free 1, PRO 3) are stated in five places outside the sheet.
-      // Presence-only: each file must still say `isPro ? 3 : 1` exactly as
-      // many times as it does today, so changing ONE of two copies in a file
-      // reddens this too.
+      // OI-538 Landing 3b (N2): the caps (free 1, PRO 3) are stated ONCE, in
+      // lib/core/utils/streak_freezes.dart; every other site calls
+      // streakFreezeCap. Presence-only: the rule states the numbers once,
+      // each site calls it exactly as many times as it states a cap, and no
+      // site keeps its own `isPro ? 3 : 1` (a one-sided change reddens this).
+      expect(
+          'isPro ? 3 : 1'
+              .allMatches(
+                  readSourceFileStripped('lib/core/utils/streak_freezes.dart'))
+              .length,
+          1,
+          reason: 'the one freeze rule states the caps once');
       const capSites = <String, (int, String)>{
         'lib/core/services/streak_progress_service.dart':
             (2, 'the weekly refill (refillIfNewWeek) and the missed-day '
                 'rescue refund cap (settleRescueRefunds, OI-348 P3)'),
         'lib/features/home/providers/home_provider.dart':
-            (2, 'the Home badge and the cap provider'),
+            (1, 'the cap provider (the badge goes through shownStreakFreezes)'),
         'lib/features/profile/widgets/rank_service_record_sheet.dart':
             (1, 'the Profile service-record tile'),
       };
       capSites.forEach((path, site) {
-        expect('isPro ? 3 : 1'.allMatches(readSourceFileStripped(path)).length,
-            site.$1,
-            reason: '${site.$2} caps PRO at 3 and free at 1 (${site.$1} '
-                'statement(s)); the explainer sheet must state the same '
-                'numbers');
+        final src = readSourceFileStripped(path);
+        expect('streakFreezeCap('.allMatches(src).length, site.$1,
+            reason: '${site.$2} takes the cap from streakFreezeCap '
+                '(${site.$1} call(s))');
+        expect('isPro ? 3 : 1'.allMatches(src).length, 0,
+            reason: '${site.$2} must not keep its own copy of the caps');
       });
       expect(sheet.contains('const freeMax = 1;'), isTrue);
       expect(sheet.contains('const proMax = 3;'), isTrue);
