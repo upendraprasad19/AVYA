@@ -16,6 +16,8 @@
 
 import 'dart:io';
 
+import 'forbidden_patterns_lib.dart';
+
 // Files/directories that are allowed to contain forbidden patterns
 // because they are the tests / audit docs that reference them as data.
 // NOTE: tests/, integration_test/, and supabase/functions/ are excluded
@@ -45,17 +47,20 @@ void main(List<String> args) async {
   final registryContent = registryFile.readAsStringSync();
 
   // ── 1. Extract forbidden_legacy_patterns ────────────────────────────────
-  // Format in YAML:
-  //   forbidden_legacy_patterns:
-  //     - { pattern: "someRegex", reason: "why" }
-
-  final patterns = <_ForbiddenPattern>[];
-  final patternLineRegex = RegExp(
-    r'\{\s*pattern:\s*"([^"]+)"\s*,\s*reason:\s*"([^"]+)"\s*\}',
-    multiLine: true,
-  );
-  for (final m in patternLineRegex.allMatches(registryContent)) {
-    patterns.add(_ForbiddenPattern(m.group(1)!, m.group(2)!));
+  // Through the shared lib (diagnose c4e9a1): every entry, decoded, with its
+  // allow_files; a value that does not decode or a regex that does not
+  // compile FAILS the gate (it used to be skipped with a warning, and an
+  // entry carrying allow_files was never read at all).
+  final List<ForbiddenPatternEntry> patterns;
+  final compiled = <RegExp>[];
+  try {
+    patterns = extractForbiddenPatterns(registryContent);
+    for (final e in patterns) {
+      compiled.add(e.compile(multiLine: true));
+    }
+  } on FormatException catch (e) {
+    stderr.writeln('[Gate 8] FAIL — ${e.message}');
+    exit(1);
   }
 
   if (patterns.isEmpty) {
@@ -89,14 +94,9 @@ void main(List<String> args) async {
 
   final violations = <_Violation>[];
 
-  for (final pattern in patterns) {
-    RegExp? regex;
-    try {
-      regex = RegExp(pattern.regex, multiLine: true);
-    } catch (e) {
-      stderr.writeln('[Gate 8] WARN — invalid regex in registry: "${pattern.regex}" — $e');
-      continue;
-    }
+  for (var ix = 0; ix < patterns.length; ix++) {
+    final pattern = patterns[ix];
+    final regex = compiled[ix];
 
     for (final file in filesToScan) {
       final relPath = file.path
@@ -105,6 +105,8 @@ void main(List<String> args) async {
 
       // Skip allowed paths (e.g. the test files that reference patterns as data)
       if (_isAllowed(relPath)) continue;
+      // This pattern's own allow_files (exact repo-relative paths).
+      if (pattern.allowFiles.contains(relPath)) continue;
 
       final content = file.readAsStringSync();
       final matches = regex.allMatches(content);
@@ -126,7 +128,7 @@ void main(List<String> args) async {
         violations.add(_Violation(
           file: relPath,
           line: lineNo,
-          pattern: pattern.regex,
+          pattern: pattern.pattern,
           reason: pattern.reason,
           lineContent: lineContent,
         ));
@@ -172,12 +174,6 @@ String _extension(String path) {
   final idx = path.lastIndexOf('.');
   if (idx == -1) return '';
   return path.substring(idx);
-}
-
-class _ForbiddenPattern {
-  final String regex;
-  final String reason;
-  const _ForbiddenPattern(this.regex, this.reason);
 }
 
 class _Violation {

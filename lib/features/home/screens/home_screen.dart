@@ -668,7 +668,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Water: progress toward user's personal target (WaterTargetService).
     final waterGoalMl = ref.watch(waterTargetProvider);
     final waterProgress = waterMl / waterGoalMl;
-    final waterDone = waterMl >= waterGoalMl;
+    final waterDone = ref.watch(waterGoalMetProvider); // d2f7b8: one rule with Profile
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),

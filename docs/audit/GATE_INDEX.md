@@ -90,7 +90,7 @@ Total gates: **112** (47 numbered, 65 by filename only).
 | 35 | `check_profile_write_service_only.dart` | assert that no production code outside `ProfileWriteService` writes to userBox under | grandfathered |
 | — | `check_raw_hex_in_features.dart` | Ban raw `Color(0x......)` hex literals under lib/features/**. Palette colours | grandfathered |
 | 24 | `check_razorpay_key_flavor.dart` | assert that Razorpay key prefixes match the build flavor. `rzp_live_*` MUST appear only in | grandfathered |
-| 50 | `check_reader_manifest_complete.dart` | enforces the reader-side manifest in | grandfathered |
+| 50 | `check_reader_manifest_complete.dart` | enforces the reader-side manifest in | mutation_proven |
 | — | `check_regression_catalog.dart` | Pre-merge gate: walks docs/diagnoses/INDEX.md, verifies every bug | grandfathered |
 | 21 | `check_restore_round_trip_coverage.dart` | every `syncX()` method in `lib/core/services/sync/` must | grandfathered |
 | — | `check_safe_wrapper_not_piped.dart` | Blocks a STAGED ADDED line piping `safe_push.sh`/`safe_commit.sh` through | mutation_proven |

@@ -1,0 +1,61 @@
+# Closure ledger - Gate 50 / Gate 8 forbidden patterns decoded (diagnoses c4e9a1, d2f7b8). Gate 40.
+batch: gate50-pattern-decode
+plan_review_record: docs/plan-reviews/gate50-pattern-decode.md
+total_findings: 12
+closed_count: 12
+
+findings:
+  - id: G50-DECODE
+    title: "Gate 50 read forbidden patterns undecoded (29 of 34 could never match) and fell back to RegExp.escape"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (the commit that adds this ledger)"
+    verification: "scripts/forbidden_patterns_lib.dart; test/scripts/forbidden_patterns_lib_test.dart; mutants G1-G3, G7 red"
+  - id: G8-DECODE
+    title: "Gate 8 and its mirror read the same patterns undecoded, skipped allow_files entries and skipped a bad regex"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (the commit that adds this ledger)"
+    verification: "both on the lib; Gate 8 reads 33 entries (was 24) and honours allow_files; mutant G6 red"
+  - id: REG-FOUR-VALUES
+    title: "four registry values written with single backslashes (678, 1089, 4765, 4766)"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (the commit that adds this ledger)"
+    verification: "rewritten to decode to the same regex; mutant G7 red"
+  - id: H1-WATER
+    title: "Profile daily-goals water dot used a fixed 3000 ml (d2f7b8)"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (the commit that adds this ledger)"
+    verification: "waterGoalMetProvider read by Home and Profile; water_target_behavioral_test.dart; mutants W1-W4 red"
+  - id: H2-SETS-COMPLETED
+    title: "edit sheet writes sets_completed"
+    terminal_state: verified_clean
+    evidence: "the update map goes only to WorkoutWriteService.editLog, which writes set_number (1383-1386) and recomputes from sets[] (1441-1469); allow_files with reason"
+  - id: H3-SETS-DETAIL
+    title: "edit sheet and repair migrator write sets_detail"
+    terminal_state: verified_clean
+    evidence: "editLog translates sets_detail into sets[] (1387-1403); the migrator repairs an existing sets_detail in step with sets[]; allow_files with reason"
+  - id: H4-BEST-SINGLE-SET
+    title: "best_single_set_reps pattern's premise stale"
+    terminal_state: closed_in_commit
+    commit: "gate50-pattern-decode (the commit that adds this ledger)"
+    verification: "reps pattern retired with a dated note; duration pattern kept with a corrected reason"
+  - id: H5-ISPRO-MIGRATOR
+    title: "streak_freeze_clamp_migrator.dart uses isPro() inline"
+    terminal_state: verified_clean
+    evidence: "a one-shot service migrator, not a widget build (the rule's target); allow_files with reason"
+  - id: H6-H7-SHIM-CALLERS
+    title: "callers of the deprecated WorkoutScheduleService shim"
+    terminal_state: upstream_blocked
+    blocker: "OI-554 moves the callers and deletes the shim; the shim forwards each call unchanged (defaults checked in plan review)"
+    reopen_when: "OI-554 is worked; its done-when removes the two allow_files lists"
+  - id: H8-SLOT-MERGE-DELETE
+    title: "sync_nutrition.dart deletes nlog keys in the slot-sync merge"
+    terminal_state: verified_clean
+    evidence: "the merged row holds the union of the slot's items; a sync merge is not a user delete (no audit row, no UNDO); allow_files with reason"
+  - id: SETS-EMPTY-QUESTION
+    title: "can a row have sets: [] with a filled sets_detail (three ?? readers)?"
+    terminal_state: verified_clean
+    evidence: "no current writer produces it (plan review R1/R2); stale legacy only, guarded by WorkoutReadService.perSetList"
+  - id: BLOCK-FORM-PATTERNS
+    title: "two block-form `pattern: |` entries (~10782, ~10877) are read by no gate"
+    terminal_state: verified_clean
+    evidence: "recorded in diagnose c4e9a1; they are prose constraints, not regex entries of a forbidden block"

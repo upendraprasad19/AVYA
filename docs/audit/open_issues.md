@@ -7182,3 +7182,12 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 **Cause (read from the code):** go_router takes a non-root address over `initialLocation: '/splash'` (`lib/core/router/app_router.dart`), and only the splash (`splash_screen.dart:122`) and `AuthNotifier.ensureSupabaseReady` (`auth_provider.dart:164`) start the client. PR #371 does not change the router, `main.dart` or the splash; its own cross-tab reload goes to the bare pathname, so it does not hit this.
 
 **Not established:** what the live site does with a real saved sign-in (not tried), and whether any user report, including the 28 November iPhone hang, came from this. **Done when:** a web load or refresh on any route starts the client before the router decides on sign-in, shown on the built app with a saved sign-in; the confirmation and password-recovery links keep working.
+
+## OI-554 — Move the remaining WorkoutScheduleService shim callers to the split services and delete the shim
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-01 - by reading: the decoded Gate 50 pattern lists the callers below; the shim forwards each call unchanged (plan review checked the named-parameter defaults of `generateAndSchedule*`).
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `gate50-pattern-decode`
+
+`lib/core/services/workout_schedule_service.dart` is a `@Deprecated` re-export shim over the A2 split (read / write / swap / template services); its header leaves the caller migration and the shim deletion to later work, with no tracker until now. Callers (from the decoded Gate 50 patterns, diagnose c4e9a1): `onboarding_provider.dart`, `home_screen.dart`, `edit_profile_screen.dart`, `ai_snapshot_builder.dart`, `train/screens/train/screen.dart`, `train_provider.dart`, `workout_completion_bookkeeping.dart`, `auth_session_bootstrapper.dart` (read methods) and `tool_dispatcher.dart` (`swapExerciseInDay`, `shortenDay`). Those files are `allow_files` of the two `WorkoutScheduleService\.instance\.` patterns in `docs/sot_registry.yaml` until this OI moves them, so a NEW caller inside one of them is not caught (a new file is). **Done when:** no `WorkoutScheduleService.instance` call is left in `lib/`, the two `allow_files` lists are removed, and the shim is deleted (Gate 47's shim check updated).

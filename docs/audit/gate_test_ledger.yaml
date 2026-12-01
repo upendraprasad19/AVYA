@@ -785,7 +785,22 @@ check_razorpay_key_flavor.dart:
   grandfathered: 2026-08-10
 
 check_reader_manifest_complete.dart:
-  grandfathered: 2026-08-10
+  mutation_proven: true
+  test_path:
+    - test/scripts/forbidden_patterns_lib_test.dart
+    - test/contracts/naming_audit_test.dart
+    - test/contracts/reader_manifest_exhaustiveness_test.dart
+  evidence: >
+    Moved off grandfathered 2026-12-01 (diagnose c4e9a1): phase 1 never decoded
+    the registry's YAML escapes, so 29 forbidden patterns could never match.
+    The reading moved to scripts/forbidden_patterns_lib.dart (shared with Gate 8
+    check_naming_audit.dart and its mirror test). Mutants, each red: the decoder
+    returning the raw text (10 tests red), `\"` not decoded (1), an unknown
+    escape kept instead of thrown (2), the sync_nutrition.dart allow_files entry
+    removed (2: the gate subprocess and the Gate 8 mirror), the mirror ignoring
+    allow_files (1), one registry value back to single backslashes (3). One
+    equivalent recorded: forcing a first match in compile() (the RegExp
+    constructor already throws on a bad pattern; the line was removed).
 
 check_regression_catalog.dart:
   grandfathered: 2026-08-10

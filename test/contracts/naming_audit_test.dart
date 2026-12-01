@@ -13,6 +13,8 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../scripts/forbidden_patterns_lib.dart';
+
 // Files/directories that are allowed to contain forbidden patterns
 // (mirrors _allowedPathFragments in check_naming_audit.dart).
 const _allowedPathFragments = [
@@ -45,21 +47,11 @@ void main() {
   });
 
   test('[Gate 8 mirror] no forbidden legacy patterns present in lib/', () {
-    // Extract forbidden patterns from registry (same regex as gate script).
-    final patternLineRegex = RegExp(
-      r'\{\s*pattern:\s*"([^"]+)"\s*,\s*reason:\s*"([^"]+)"\s*\}',
-      multiLine: true,
-    );
-
-    final patterns = <(String, String)>[];
-    for (final m in patternLineRegex.allMatches(registryContent)) {
-      patterns.add((m.group(1)!, m.group(2)!));
-    }
-
-    if (patterns.isEmpty) {
-      // No patterns defined — trivially passes.
-      return;
-    }
+    // Read the patterns through the gate's own lib (decoded, with each
+    // entry's allow_files; a value or regex that does not compile throws and
+    // fails this test: diagnose c4e9a1).
+    final patterns = extractForbiddenPatterns(registryContent);
+    expect(patterns, isNotEmpty);
 
     // Only scan lib/ (same as Gate 8 — production code only).
     final libDir = Directory('$projectRoot/lib');
@@ -73,19 +65,17 @@ void main() {
 
     final violations = <String>[];
 
-    for (final (patternStr, reason) in patterns) {
-      RegExp regex;
-      try {
-        regex = RegExp(patternStr, multiLine: true);
-      } catch (_) {
-        continue; // invalid regex — skip (gate script warns and continues too)
-      }
+    for (final entry in patterns) {
+      final regex = entry.compile(multiLine: true);
+      final patternStr = entry.pattern;
+      final reason = entry.reason;
 
       for (final file in filesToScan) {
         final relPath = file.path
             .replaceAll(r'\', '/')
             .replaceFirst('$projectRoot/', '');
         if (_isAllowed(relPath)) continue;
+        if (entry.allowFiles.contains(relPath)) continue;
 
         final content = file.readAsStringSync();
         final matches = regex.allMatches(content);

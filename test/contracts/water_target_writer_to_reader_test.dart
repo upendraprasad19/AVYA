@@ -87,6 +87,9 @@ void main() {
       final files = {
         'lib/features/home/widgets/water_quick_sheet.dart': 'WaterQuickSheet',
         'lib/features/nutrition/screens/nutrition_screen.dart': 'NutritionScreen',
+        // d2f7b8: the Profile daily-goals dot, missed by 11bcfb.
+        'lib/features/profile/screens/profile/daily_completion.dart':
+            'Profile daily completion',
       };
       for (final entry in files.entries) {
         final f = File(entry.key);
@@ -102,5 +105,24 @@ void main() {
                 '(see sot_registry: forbidden_legacy_patterns)');
       }
     });
-  });
+  
+    test('Home and the Profile daily-goals dot read the ONE water rule (d2f7b8)',
+        () {
+      for (final path in [
+        'lib/features/home/screens/home_screen.dart',
+        'lib/features/profile/screens/profile/daily_completion.dart',
+      ]) {
+        final src = File(path).readAsStringSync();
+        expect(src.contains('ref.watch(waterGoalMetProvider)'), isTrue,
+            reason: '$path must show water done through waterGoalMetProvider');
+      }
+      final provider = File(
+              'lib/features/nutrition/providers/nutrition_provider.dart')
+          .readAsStringSync();
+      expect(
+          provider.contains(
+              'ref.watch(waterIntakeProvider) >= ref.watch(waterTargetProvider)'),
+          isTrue);
+    });
+});
 }
