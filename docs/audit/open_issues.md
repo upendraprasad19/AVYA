@@ -7221,3 +7221,32 @@ reply, not only the old shape).
 - **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3d-v`
 
 CLAUDE.md 4.6 step 4: OI-538 Landing 3d-v (diagnose c5e3a9) wired `captainPrompt("chat")`'s reply rules into every ai-proxy chat turn, made both ICBF workout asks one short question, and gave ai-media-proxy a 60-word lead, ON, with a server kill switch `DISABLE_COACH_CHAT_SUFFIX` (exactly `"true"`) that restores the bytes before 3d-v. Remove, in one batch: `isChatSuffixDisabled` and `MEDIA_REPLY_LEAD_OLD` in `_shared/parity_text_legacy.ts`, the `off` argument of `chatPromptHead` (`_shared/ai_proxy_prompt_parts.ts`; ai-proxy then calls `captainPrompt("chat")` for a chat turn), the `workoutAsk` option of `icbfLogInstructions` / `mediaIcbfLogInstructions` and `WORKOUT_ASK_OLD` (`_shared/write_claim_prompt.ts`; the new sentence becomes the block's own text, and the two `icbf_blocks_pre_*.json` goldens are re-captured or retired with OI-529 / the write-claim switch), `mediaReplyLead`'s `on` argument (`_shared/media_reply_lead.ts`), the `chatSuffixOff` / `mediaSuffixOff` reads and both `chat_suffix=` log fields, the OFF cells of `_shared/chat_suffix_test.ts`, and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`. The suffix LINES' own OFF copy (`CHAT_SUFFIX_LINES_OLD`) and the `createCustomTemplate.askOnce` pair follow the text switch and go with OI-552.
+
+## OI-557 — Custom food added on a device stays searchable by other accounts on that device (shared foodBox copy), and a restored custom food is missing from food search
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `food-logging-observations`
+- **Severity**: user-entered data visible to another account on the same device. All accounts are testing accounts today (CLAUDE.md section 1), so fix before the store launch.
+- **Evidence**: code read 2026-12-01 at `2c881b4d`; NOT reproduced with two accounts. `CustomFoodNotifier.addCustomFood` (`lib/features/nutrition/providers/nutrition_provider.dart:1349`) writes every custom food, shared or not, into `foodBox` as well as `customBox`. `foodBox` is not in `HiveUserSession.userScopedBoxRoots`, and `UserRepository.clearAllData` lists it as never cleared. `FoodRepository.search` reads all of `foodBox` with no owner filter. `_restoreCustomFoods` (`lib/core/services/sync/sync_community.dart`) writes only `customBox`.
+- **Effect**: (1) after account A signs out, account B on the same phone or browser should find A's custom food in food search. (2) On a new device or after a reinstall, a restored custom food has no `foodBox` copy, so food search does not find it (this is the case OI-212 describes; on the device where the food was created it IS searchable through the copy).
+- **Not caused by OI-526**: `foodBox` was never part of the sign-out wipe.
+- **Done when**: food search shows the signed-in user's own custom foods (restored ones included) and never another account's; copies already in `foodBox` are removed; a test switches accounts and proves both.
+
+## OI-558 — Founder observations 2026-12-01: custom foods cannot be viewed or edited, unknown macros save as zero, grams only, AI log ignores custom foods, no meal picker on food search, moving a logged meal is hard to find
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `food-logging-observations`
+- **Sequencing**: founder 2026-12-01: file now, work on it after the present task board's work is done.
+- **Evidence**: founder observations on web 2026-12-01; code read at `2c881b4d`. Item 1 matches the founder's report; items 2 to 6 are from the code, not run. The founder's screenshot of item 1 is still to come.
+- **(1) Bug: a custom food cannot be viewed or edited.** Tapping a chip under YOUR FOODS calls `showCustomFoodSheet(context)` without the food (`lib/features/nutrition/widgets/your_foods_section.dart`, `_CustomFoodChip`), and the sheet has no edit mode, so a blank "Add Custom Food" form opens (defaults `1 serving`, `100` g, share off). That reads as lost data. Saving from it adds a second entry. The widget's doc comment promises edit, submit and delete; none is reachable from this chip.
+- **(2) Unknown macros save as zero.** Only name and calories are required; blank protein, carbs, fat and fiber are stored as 0 and logged as 0 (`custom_food_sheet.dart` `_save`, `FoodLogNotifier.logFood`), so day totals under-count and nothing says "unknown". The form asks for values per 100 g, which is easy to read as per serving. Founder question: how should someone who does not know the macros add a food? Proposal, needs a founder decision: an "estimate with AI" fill from name plus serving, editable before saving (decide whether it spends an AI text-log unit); show unknown as unknown.
+- **(3) Serving weight is grams only** (`custom_food_sheet.dart`, fixed `g` suffix and "NUTRITION PER 100g"). A drink such as coffee needs ml. Likely needs a stored unit (local row plus a cloud column).
+- **(4) AI text log ignores custom foods.** The client sends only the typed text (`AiBreakdownNotifier.analyse`), and the `food_text_analysis` branch of `supabase/functions/ai-proxy/index.ts` reads no user food: the model estimates from general knowledge. No `user_custom_foods` read in `ai-proxy` or `_shared`. Wanted: a typed custom food uses the user's saved values.
+- **(5) No meal picker on food search.** SEARCH tab, "All" and "Recent" lists (`log_food_modes/search_mode_body.dart`) log to `mealTypeProvider` with no control: the slot comes from the slot's own + LOG, or from the time of day when opened by LOG FOOD (`log_food_sheet.dart` `initState`). AI, scan and barcode have a picker; saved meals ask.
+- **(6) Moving a logged food is hard to find.** It exists: tap the row in today's meals, then EDIT MACROS > MEAL SLOT > SAVE (`moveMealLog`). It moves one whole logged entry, so foods logged together move together. Wanted: an obvious move action, and moving one food out of a combined entry.
+- **Related**: OI-212 (food search and custom foods), OI-557 (the shared food box copy).
+- **Done when**: each of (1) to (6) is fixed or closed by a founder decision.
