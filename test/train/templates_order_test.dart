@@ -158,5 +158,19 @@ void main() {
           reason: 'the snapshot row shape is unchanged');
       expect((saved[1] as Map)['id'], startsWith('tmpl_'));
     });
+
+    // B-pass seat B finding 3d: a legacy row with no `id` field is listed
+    // under its Hive key, so the coach can still name it.
+    test('a template row with no id field is listed under its key', () async {
+      await HiveService.instance.workoutBox.put('tmpl_legacy_1', {
+        'type': 'template',
+        'name': 'Legacy',
+        'exercises': const <Map<String, dynamic>>[],
+        'created_at': '2026-01-01T08:00:00.000Z',
+      });
+      final saved = AiCoachRepository.instance.buildAiContext()['saved_templates']
+          as List;
+      expect((saved.single as Map)['id'], 'tmpl_legacy_1');
+    });
   });
 }

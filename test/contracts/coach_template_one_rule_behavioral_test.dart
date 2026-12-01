@@ -255,6 +255,82 @@ void main() {
           reason: 'pre-fix the coach route wrote a planned row on a past day');
     });
 
+    // B-pass seat A finding 1: the title names the template only when the
+    // request names exactly ONE template and it is in the library.
+    test('the title: one found template by name; two named, one missing, is '
+        '"2 templates"', () async {
+      await createPpl();
+      final one = await schedule(
+          's_title_one',
+          pairsPayload({
+            day(1): idOf('PPL - Push'),
+            day(2): idOf('PPL - Push'),
+          }));
+      expect(one.plan.title, 'PPL - Push');
+      expect(one.plan.templateCount, 1);
+
+      final mixed = await schedule(
+          's_title_mixed',
+          pairsPayload({
+            day(3): idOf('PPL - Pull'),
+            day(4): 'tmpl_does_not_exist',
+          }));
+      expect(mixed.plan.title, '2 templates');
+      expect(mixed.plan.templateCount, 2);
+    });
+
+    // B-pass seat A finding 2: one reason per row, in the recorded order
+    // past, then template_missing, then completed.
+    test('a row with two reasons shows the first in the order past, missing, '
+        'completed', () async {
+      await createPpl();
+      Future<void> completed(String date) =>
+          HiveService.instance.workoutBox.put('schedule_$date', {
+            'date': date,
+            'type': 'workout',
+            'workout_name': 'Done Day',
+            'status': 'completed',
+            'exercises': const <Map<String, dynamic>>[],
+          });
+      await completed(day(-2));
+      await completed(day(4));
+      final r = await schedule(
+          's_order',
+          pairsPayload({
+            day(-1): 'tmpl_does_not_exist', // past AND missing
+            day(-2): idOf('PPL - Push'), // past AND completed
+            day(4): 'tmpl_does_not_exist', // missing AND completed
+          }));
+      expect([for (final a in r.plan.assignments) (a.date, a.skipReason)], [
+        (day(-1), ScheduleTemplateSkip.past),
+        (day(-2), ScheduleTemplateSkip.past),
+        (day(4), ScheduleTemplateSkip.templateMissing),
+      ]);
+      expect(r.plan.skipPastCount, 2);
+      expect(r.plan.skipMissingCount, 1);
+      expect(r.plan.skipCompletedCount, 0);
+      expect(row(day(4))!['workout_name'], 'Done Day');
+    });
+
+    // B-pass seat A finding 4: the lookup by `id` field (after the direct key)
+    // also takes only a row that IS a template.
+    test('a non-template row whose id field is the named id is not found',
+        () async {
+      await HiveService.instance.workoutBox.put('schedule_${day(9)}', {
+        'id': 'ghost_template',
+        'date': day(9),
+        'type': 'workout',
+        'workout_name': 'Not A Template',
+        'status': 'planned',
+        'exercises': const <Map<String, dynamic>>[],
+      });
+      final r = await schedule(
+          's_ghost', pairsPayload({day(2): 'ghost_template'}));
+      expect(r.plan.assignments.single.skipReason,
+          ScheduleTemplateSkip.templateMissing);
+      expect(row(day(2)), isNull);
+    });
+
     test('14 dates naming 14 templates all land', () async {
       for (var i = 0; i < 14; i++) {
         await WorkoutRepository.instance
@@ -452,6 +528,91 @@ void main() {
       await createPpl();
       expect(library(), hasLength(3), reason: 'the retry is not blocked');
     });
+
+    // B-pass seat B finding 3a: more than one written row is rolled back.
+    test('a write that fails on day 3 removes BOTH earlier days', () async {
+      var calls = 0;
+      WorkoutWriteService.debugUpsertTemplateResultForTests = (id, source) {
+        calls++;
+        return calls == 3 ? WriteResult.fail('forced write failure') : null;
+      };
+      final e = await thrownBy(createPpl);
+      expect((e! as CreateTemplateException).code, 'write_failed');
+      expect(library(), isEmpty);
+      expect(PendingTemplateDeletes.read().map((e) => e['name']).toSet(),
+          {'PPL - Push', 'PPL - Pull'});
+      WorkoutWriteService.debugUpsertTemplateResultForTests = null;
+    });
+
+    // B-pass seat B finding 1: a write that lands and THEN reports a failure
+    // (the write service's catch-all runs after its put) is removed too.
+    test('a row whose put landed before its write failed is removed too',
+        () async {
+      var calls = 0;
+      WorkoutWriteService.debugUpsertTemplateResultForTests = (id, source) {
+        calls++;
+        if (calls != 2) return null;
+        // The put happened; the write then reports a failure.
+        HiveService.instance.workoutBox.put(id, {
+          'id': id,
+          'type': 'template',
+          'name': 'PPL - Pull',
+          'exercises': const <Map<String, dynamic>>[],
+        });
+        return WriteResult.fail('failed after the put');
+      };
+      final e = await thrownBy(createPpl);
+      expect((e! as CreateTemplateException).code, 'write_failed');
+      expect(library(), isEmpty,
+          reason: 'pre-fold the landed day-2 row stayed and held its name');
+      WorkoutWriteService.debugUpsertTemplateResultForTests = null;
+      await createPpl();
+      expect(library(), hasLength(3), reason: 'the retry is not blocked');
+    });
+
+    // B-pass seat B findings 3b / 3c / 4a.
+    test('exercise_count is the row\'s own count; assigned weekdays go to the '
+        'days in ascending order; a blank day name is Day N everywhere',
+        () async {
+      final created = await WorkoutRepository.instance.createTemplate(
+          name: 'Split',
+          days: [
+            dayOf('A'),
+            {
+              'dayName': 'B',
+              'exercises': [
+                {'exerciseId': 'E1', 'exerciseName': 'Row', 'sets': 3, 'reps': '8'},
+                {'exerciseId': 'E2', 'exerciseName': 'Curl', 'sets': 3, 'reps': '8'},
+              ],
+            },
+          ],
+          assignedDays: [5, 1]);
+      final rows = [
+        for (final t in created)
+          Map<String, dynamic>.from(
+              HiveService.instance.workoutBox.get(t.id) as Map),
+      ];
+      expect([for (final r in rows) r['exercise_count']], [1, 2]);
+      expect([for (final r in rows) r['assigned_days']], [
+        [1],
+        [5],
+      ]);
+
+      final e = await thrownBy(() => WorkoutRepository.instance.createTemplate(
+            name: 'Dup',
+            days: [
+              {
+                'dayName': '   ',
+                'exercises': [
+                  {'exerciseId': 'E1', 'exerciseName': 'Row', 'sets': 3, 'reps': '8'},
+                  {'exerciseId': 'E2', 'exerciseName': 'row', 'sets': 3, 'reps': '8'},
+                ],
+              },
+            ],
+          ));
+      expect((e! as CreateTemplateException).message,
+          '"row" is listed twice in Day 1.');
+    });
   });
 
   group('through the dispatcher', () {
@@ -468,6 +629,17 @@ void main() {
           ['PPL - Push', 'PPL - Pull', 'PPL - Legs']);
       expect([for (final t in data['templates'] as List) (t as Map)['id']],
           [idOf('PPL - Push'), idOf('PPL - Pull'), idOf('PPL - Legs')]);
+    });
+
+    // B-pass seat B finding 4b: the result names the templates as saved.
+    test('the result carries the trimmed name the templates were saved under',
+        () async {
+      final r = await dispatch(intent('c_trim', 'create_custom_template',
+          {'name': '  PPL  ', 'days': ppl()}));
+      expect(r.success, isTrue, reason: '${r.errorMessage}');
+      expect((r.data! as Map)['name'], 'PPL');
+      expect(library().map((t) => t['name']).toSet(),
+          {'PPL - Push', 'PPL - Pull', 'PPL - Legs'});
     });
 
     test('days_count is what was created, not what was asked', () async {

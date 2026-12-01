@@ -133,6 +133,21 @@ void main() {
     expect(find.text('2 of 2 dates will be scheduled'), findsOneWidget);
   });
 
+  // B-pass seat A finding 5: the header's plural follows the number of DATES
+  // in the request, not the number that will be written.
+  testWidgets('one of three dates written reads "1 of 3 dates"', (tester) async {
+    await ensureHive(tester);
+    await _seed(tester);
+    await _pump(tester, 'd_plural', {
+      'assignments': [
+        {'template_id': 'tmpl_Push', 'date': _day(4)},
+        {'template_id': 'tmpl_gone', 'date': _day(5)},
+        {'template_id': 'tmpl_Pull', 'date': _day(-1)},
+      ],
+    });
+    expect(find.text('1 of 3 dates will be scheduled'), findsOneWidget);
+  });
+
   testWidgets('a request with no readable entry says so, and still caches so '
       'APPLY can answer in the same words', (tester) async {
     await ensureHive(tester);

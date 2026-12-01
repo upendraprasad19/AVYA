@@ -154,16 +154,61 @@ Deno.test("createCustomTemplate — intentBuilder counts days and exercises", as
   assertEquals(intent.confirmationClass, "destructive");
   assertEquals(
     intent.previewSummary,
-    "Create template: Hypertrophy Split (3 days, 6 exercises total)",
+    "Create 3 templates: Hypertrophy Split (one per day, 6 exercises total)",
   );
 });
 
-Deno.test("createCustomTemplate — intentBuilder uses singular 'day' for one day", async () => {
+Deno.test("createCustomTemplate — one day reads as one template", async () => {
   const intent = await createCustomTemplateTool.intentBuilder!({
     name: "Single",
     days: [validDay],
   }, ctx());
-  assertEquals(intent.previewSummary, "Create template: Single (1 day, 1 exercises total)");
+  assertEquals(intent.previewSummary, "Create template: Single (1 exercise)");
+});
+
+// B-pass seat C finding 4: each day is its own template, and a name is taken
+// once, so a repeated day name is refused before the card (any case, any
+// surrounding spaces) and the model is told which day.
+Deno.test("createCustomTemplate — schema refuses a day name used twice, and says which", () => {
+  const result = createCustomTemplateTool.schema.safeParse({
+    name: "PPL",
+    days: [
+      { dayName: "Push", exercises: [validExercise] },
+      { dayName: "Pull", exercises: [validExercise] },
+      { dayName: " push ", exercises: [validExercise] },
+    ],
+  });
+  assertEquals(result.success, false);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    assertEquals(issue.path, ["days", 2, "dayName"]);
+    assertEquals(issue.message, 'day name "push" is used twice; give each day its own name');
+  }
+});
+
+Deno.test("createCustomTemplate — schema accepts different day names", () => {
+  const result = createCustomTemplateTool.schema.safeParse({
+    name: "PPL",
+    days: [
+      { dayName: "Push", exercises: [validExercise] },
+      { dayName: "Pull", exercises: [validExercise] },
+    ],
+  });
+  assertEquals(result.success, true);
+});
+
+// B-pass seat C finding 3: the tool text states the app's rule (one template
+// per day, nothing on the calendar), not just the absence of two words.
+Deno.test("createCustomTemplate — the tool text says each day is its own template and nothing is scheduled", () => {
+  const days = (createCustomTemplateTool.schema as any).shape.days.description as string;
+  const all = [createCustomTemplateTool.description, days].join(" ");
+  assertEquals(createCustomTemplateTool.description.includes("one per day of a split"), true);
+  assertEquals(createCustomTemplateTool.description.includes("nothing is put on the calendar"), true);
+  assertEquals(days.includes("saved as its own template"), true);
+  assertEquals(days.includes("naming each day's own template for its date"), true);
+  for (const banned of [/every day lands/i, /whole split/i, /any one id/i, /split's id/i, /group/i]) {
+    assertEquals(banned.test(all), false, `tool text must not say ${banned}`);
+  }
 });
 
 Deno.test("createCustomTemplate — intentBuilder passes through assignedDays + description", async () => {

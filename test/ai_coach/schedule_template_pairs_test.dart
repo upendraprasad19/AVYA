@@ -52,6 +52,42 @@ void main() {
     );
   });
 
+  // B-pass seat A finding 3: the three branches nobody had pinned. Each is a
+  // decision: the new key wins whenever it is a List (even an empty one); a
+  // non-List value under it falls back to the older shape; an entry spells
+  // its id `template_id` only (the server never sends `templateId`).
+  test('an EMPTY new list wins over the older keys: nothing to schedule', () {
+    final payload = {
+      'assignments': <dynamic>[],
+      'template_id': 'tmpl_old',
+      'dates': ['2026-12-08'],
+    };
+    expect(pairs(payload), isEmpty);
+    expect(dropped(payload), 0);
+  });
+
+  test('a non-List under the new key falls back to the older shape', () {
+    expect(
+      pairs({
+        'assignments': 'nope',
+        'template_id': 'tmpl_old',
+        'dates': ['2026-12-08', '2026-12-09'],
+      }),
+      [('2026-12-08', 'tmpl_old'), ('2026-12-09', 'tmpl_old')],
+    );
+  });
+
+  test('an entry spelling its id templateId is left out and counted', () {
+    final payload = {
+      'assignments': [
+        {'templateId': 'tmpl_camel', 'date': '2026-12-07'},
+        {'template_id': 'tmpl_ok', 'date': '2026-12-08'},
+      ],
+    };
+    expect(pairs(payload), [('2026-12-08', 'tmpl_ok')]);
+    expect(dropped(payload), 1);
+  });
+
   test('a date listed twice keeps its FIRST template', () {
     final payload = {
       'assignments': [

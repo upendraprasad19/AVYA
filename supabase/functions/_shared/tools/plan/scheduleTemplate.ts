@@ -1,5 +1,6 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
+import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 
 // One rule, the app's own: a template is ONE workout, put on a date. Each date
 // names its own template; nothing is resolved from one id into several days
@@ -8,7 +9,9 @@ const assignmentSchema = z.object({
   templateId: z.string().min(1).describe(
     "The template for this date. Use the exact `id` from `snapshot.saved_templates[].id`. Never invent an id.",
   ),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe(
+  date: z.string().regex(ISO_DATE).refine(isRealCalendarDate, {
+    message: REAL_DATE_MESSAGE,
+  }).describe(
     "The calendar date (YYYY-MM-DD), today or later.",
   ),
 });
@@ -42,7 +45,7 @@ export const scheduleTemplateTool: ToolDefinition<Args> = {
   confirmationClass: "destructive",
   tier: "pro",
   description:
-    "Schedule saved workout templates onto specific calendar dates. Use ONLY after the user explicitly says they want a saved template put on the calendar — most natural as a chained follow-up to createCustomTemplate ('Saved! Want me to schedule it for Mon/Wed/Fri?'). Each date names its own template from `snapshot.saved_templates[]`; a multi-day split is several templates, one per day, so name the right day for each date. Dates are today or later, each date once. A date whose workout is already completed is left alone (history is never overwritten). Any other workout already on a target date is REPLACED — the user reviews the per-date list before confirming.",
+    "Schedule saved workout templates onto specific calendar dates. Use ONLY after the user explicitly says they want a saved template put on the calendar — most natural as a chained follow-up to createCustomTemplate ('Saved! Want me to schedule it for Mon/Wed/Fri?'). A template made by createCustomTemplate has no id until the user APPLIES that card; read its id from `snapshot.saved_templates[]` on a later turn, never guess it. Each date names its own template from `snapshot.saved_templates[]`; a multi-day split is several templates, one per day, so name the right day for each date. Dates are today or later, each date once. A date whose workout is already completed is left alone (history is never overwritten). Any other workout already on a target date is REPLACED — the user reviews the per-date list before confirming.",
   schema,
   intentBuilder: (args) => ({
     type: "schedule_template",

@@ -38,7 +38,26 @@ const schema = z.object({
   description: z.string().max(200).optional().describe(
     "Optional one-line description of the template's focus.",
   ),
-  days: z.array(daySchema).min(1).max(7).describe(
+  days: z.array(daySchema).min(1).max(7)
+    .superRefine((list, ctx) => {
+      // Each day becomes its own template named '<name> - <dayName>', and a
+      // name is taken once (the app's name rule, TemplateNames): a repeated
+      // day name is refused here so the model can fix it before the user
+      // ever sees a card (B-pass seat C finding 4).
+      const seen = new Set<string>();
+      list.forEach((d, i) => {
+        const key = d.dayName.trim().toLowerCase();
+        if (key.length > 0 && seen.has(key)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `day name "${d.dayName.trim()}" is used twice; give each day its own name`,
+            path: [i, "dayName"],
+          });
+        }
+        seen.add(key);
+      });
+    })
+    .describe(
     "Per-day structure (1-7 days). Each day is a complete workout and is saved as its own template. Nothing is put on the calendar — use scheduleTemplate, naming each day's own template for its date.",
   ),
   assignedDays: z.array(z.number().int().min(1).max(7)).max(7).optional()
@@ -73,9 +92,13 @@ export const createCustomTemplateTool: ToolDefinition<Args> = {
         assigned_days: args.assignedDays ?? [],
       },
       confirmationClass: "destructive",
-      previewSummary: `Create template: ${args.name} (${dayCount} day${
-        dayCount === 1 ? "" : "s"
-      }, ${exerciseCount} exercises total)`,
+      // A split is saved as one template per day (Landing 2b), so the card
+      // says how many templates it makes (B-pass seat C finding 4).
+      previewSummary: dayCount === 1
+        ? `Create template: ${args.name} (${exerciseCount} exercise${
+          exerciseCount === 1 ? "" : "s"
+        })`
+        : `Create ${dayCount} templates: ${args.name} (one per day, ${exerciseCount} exercises total)`,
     };
   },
 };

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
@@ -1607,6 +1608,16 @@ class WorkoutRepository {
   ///   - the row is named `<name> - <dayName>`, and just `<name>` only when the
   ///     INPUT has exactly one day (a three-day call with two empty days still
   ///     saves `<name> - <dayName>`).
+  /// The day name a [createTemplate] call uses for `days[i]`: the trimmed
+  /// `dayName`, or `Day N` (N = the day's place in the INPUT list) when it is
+  /// missing or blank. One rule for the row name and every message that
+  /// names the day (B-pass seat B finding 4a).
+  @visibleForTesting
+  static String templateDayName(List<Map<String, dynamic>> days, int i) {
+    final raw = (days[i]['dayName'] as String?)?.trim();
+    return raw == null || raw.isEmpty ? 'Day ${i + 1}' : raw;
+  }
+
   @visibleForTesting
   static List<
           ({String name, List<Map<String, dynamic>> exercises, int? weekday})>
@@ -1621,9 +1632,7 @@ class WorkoutRepository {
         <({String name, List<Map<String, dynamic>> exercises, int? weekday})>[];
     for (int i = 0; i < days.length; i++) {
       final day = days[i];
-      final rawDayName = (day['dayName'] as String?)?.trim();
-      final dayName =
-          rawDayName == null || rawDayName.isEmpty ? 'Day ${i + 1}' : rawDayName;
+      final dayName = templateDayName(days, i);
 
       // Translate the tool's per-exercise shape to the Hive shape that
       // `_syncWorkoutTemplates` and the active-workout flow already
@@ -1773,8 +1782,7 @@ class WorkoutRepository {
           continue;
         }
         if (!seen.add(exerciseNameKey(exerciseName))) {
-          final dayName =
-              (days[i]['dayName'] as String?)?.trim() ?? 'Day ${i + 1}';
+          final dayName = templateDayName(days, i);
           throw CreateTemplateException(
             'duplicate_exercise',
             '"$exerciseName" is listed twice in $dayName.',
@@ -1809,9 +1817,26 @@ class WorkoutRepository {
       );
       if (!result.success) {
         // Nothing of a failed call stays: a split with a day missing is not
-        // what was asked for, and its names would block the retry.
-        for (final done in written) {
-          await WorkoutWriteService.instance.deleteTemplate(done.id);
+        // what was asked for, and its names would block the retry. That
+        // includes THIS row when its put landed before the write reported a
+        // failure (the write service's catch-all runs after the put; B-pass
+        // seat B finding 1).
+        final toRemove = [
+          for (final done in written) done.id,
+          if (HiveService.instance.workoutBox.get(id) != null) id,
+        ];
+        final notRemoved = <String>[];
+        for (final rowId in toRemove) {
+          final deleted =
+              await WorkoutWriteService.instance.deleteTemplate(rowId);
+          if (!deleted.success) notRemoved.add(rowId);
+        }
+        if (notRemoved.isNotEmpty) {
+          // A row left behind holds its name: the retry will say the name is
+          // taken, which is then true. Reported, not hidden (finding 4d).
+          unawaited(ErrorTelemetry.logEvent(
+              'create_template_rollback_delete_failed',
+              message: '${notRemoved.length} of ${toRemove.length} rows'));
         }
         throw const CreateTemplateException(
           'write_failed',

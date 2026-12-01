@@ -118,6 +118,30 @@ Deno.test("scheduleTemplate — intentBuilder uses singular 'date' for one date"
   assertEquals(intent.previewSummary, "Schedule template across 1 date");
 });
 
+// B-pass seat C finding 1: the summary counts DATES, also when one template
+// goes on several of them.
+Deno.test("scheduleTemplate — intentBuilder counts dates, not templates", async () => {
+  const intent = await scheduleTemplateTool.intentBuilder!({
+    assignments: [pair("tmpl_a", "2026-04-21"), pair("tmpl_a", "2026-04-23")],
+  }, ctx());
+  assertEquals(intent.previewSummary, "Schedule template across 2 dates");
+});
+
+// B-pass seat C finding 2: a date is a real calendar day with nothing after it
+// (the same rule as swapWorkoutDays, ../iso_date.ts).
+Deno.test("scheduleTemplate — schema rejects trailing text and impossible days", () => {
+  for (const bad of ["2026-04-21T10:00", "2026-04-21junk", "2026-02-31", "2026-13-01", "2026-00-10"]) {
+    const result = scheduleTemplateTool.schema.safeParse({
+      assignments: [pair("tmpl_a", bad)],
+    });
+    assertEquals(result.success, false, `${bad} must be refused`);
+  }
+  const leap = scheduleTemplateTool.schema.safeParse({
+    assignments: [pair("tmpl_a", "2028-02-29")],
+  });
+  assertEquals(leap.success, true);
+});
+
 Deno.test("scheduleTemplate — metadata", () => {
   assertEquals(scheduleTemplateTool.tier, "pro");
   assertEquals(scheduleTemplateTool.kind, "write");
@@ -135,4 +159,21 @@ Deno.test("scheduleTemplate — the description keeps the sentence the write-cla
   );
   assertEquals(/group/i.test(scheduleTemplateTool.description), false);
   assertEquals(/fan/i.test(scheduleTemplateTool.description), false);
+});
+
+// B-pass seat C findings 3 and 6: the text states the rule (each date names
+// its own template; a new template's id comes from saved_templates on a later
+// turn), and no wording that resolves one id into several days.
+Deno.test("scheduleTemplate — the tool text says each date names its own template", () => {
+  const field = (scheduleTemplateTool.schema as any).shape.assignments.description as string;
+  const all = [scheduleTemplateTool.description, field].join(" ");
+  assertEquals(scheduleTemplateTool.description.includes("Each date names its own template"), true);
+  assertEquals(field.includes("give each date the id of the day that belongs on it"), true);
+  assertEquals(
+    scheduleTemplateTool.description.includes("read its id from `snapshot.saved_templates[]` on a later turn"),
+    true,
+  );
+  for (const banned of [/any one id/i, /whole split/i, /every day of the split/i, /split's id/i]) {
+    assertEquals(banned.test(all), false, `tool text must not say ${banned}`);
+  }
 });

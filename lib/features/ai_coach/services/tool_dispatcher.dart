@@ -1704,7 +1704,8 @@ class ToolDispatcher {
       // What was created, not what was asked: a day with no valid exercise
       // is left out, so the count is the list's.
       return ToolExecutionResult.success(data: {
-        'name': name,
+        // The name the templates were saved under (finding 4b).
+        'name': name.trim(),
         'days_count': created.length,
         'templates': [
           for (final t in created) {'id': t.id, 'name': t.name},

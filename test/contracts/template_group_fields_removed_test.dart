@@ -20,6 +20,12 @@ const _fields = [
   'template_group_id',
 ];
 
+// B-pass seat B finding 4c: the camelCase spellings a re-entry would most
+// likely use (a tool arg or a Dart field), matched as whole words so the
+// superset pairer's `groupIdx` is not a hit. `dayName` is not listed: it is
+// the create tool's own day-name argument.
+final _camel = RegExp(r'\b(groupId|groupDayIndex|groupTotalDays|groupName)\b');
+
 Iterable<File> _sources(String root, String ext) => Directory(root)
     .listSync(recursive: true)
     .whereType<File>()
@@ -32,6 +38,9 @@ void main() {
       final src = f.readAsStringSync();
       for (final field in _fields) {
         if (src.contains(field)) hits.add('${f.path}: $field');
+      }
+      for (final m in _camel.allMatches(src)) {
+        hits.add('${f.path}: ${m.group(0)}');
       }
     }
     expect(hits, isEmpty);
@@ -46,8 +55,16 @@ void main() {
       for (final field in _fields) {
         if (src.contains(field)) hits.add('${f.path}: $field');
       }
+      for (final m in _camel.allMatches(src)) {
+        hits.add('${f.path}: ${m.group(0)}');
+      }
     }
     expect(hits, isEmpty);
+  });
+
+  test('the camelCase pattern matches a whole word and not groupIdx', () {
+    expect(_camel.hasMatch("args.groupId"), isTrue);
+    expect(_camel.hasMatch("int groupIdx = 0;"), isFalse);
   });
 
   test('the walk really reads the files it is meant to guard', () {
