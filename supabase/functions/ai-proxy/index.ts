@@ -92,6 +92,7 @@ import {
   resolveKeyedReplay,
 } from "../_shared/chat_dedup.ts";
 import { sanitizeClientKey } from "../_shared/client_key.ts";
+import { cartBodyFor, cartItemCount, cartPromptFor, isCartReplyShapeRuleDisabled } from "../_shared/cart_reply.ts";
 import {
   type AiTier,
   chatCapFor,
@@ -763,10 +764,11 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
 
     // ── Cart auditor (grocery screenshot → audit JSON) ────────────
     if (type === "cart_auditor" && body.image) {
-      const cartPrompt =
-        `You are a nutrition expert with deep knowledge of Indian grocery products. Analyse this grocery cart, receipt, or shopping screenshot carefully. Identify all food/grocery items visible and return ONLY a JSON object (no markdown, no code block) in this exact format:
-{"items":[{"name":"product name","category":"e.g. dairy, snack, staple, beverage, protein","quantity":"e.g. 1 pack, 500g, 1L","calories_per_serving":120,"protein_per_serving":5,"carbs_per_serving":20,"fat_per_serving":3,"is_healthy":true,"concern":"brief note if unhealthy e.g. high sugar, ultra-processed"}],"summary":{"total_items":5,"healthy_count":3,"unhealthy_count":2,"total_estimated_calories":1500,"total_estimated_protein":45,"health_score":65,"top_suggestion":"Replace Maggi with whole wheat pasta for more fiber and protein"}}
-Rules: identify every distinct food product, use ACCURATE nutrition values from standard USDA/FSSAI data, is_healthy=false for ultra-processed/high-sugar/high-sodium items, health_score is 0-100, provide actionable suggestions for healthier alternatives, return ONLY the JSON object nothing else`;
+      // OI-553: the reply in the shape the app's screen reads (_shared/cart_reply.ts).
+      // DISABLE_CART_REPLY_SHAPE_RULE exactly "true" = the old prompt and the
+      // reply passed through unchanged. Read ONCE per cart request.
+      const cartShapeOn = !isCartReplyShapeRuleDisabled();
+      const cartPrompt = cartPromptFor(cartShapeOn);
 
       const { content, modelUsed, tokensUsed, lastError, attemptStatuses, deterministicFailure, blockSeen } = await geminiChat({
         model: MODEL_FLASH_LITE,
@@ -792,8 +794,13 @@ Rules: identify every distinct food product, use ACCURATE nutrition values from 
 
       try {
         const parsed = JSON.parse(stripJsonFences(content));
+        // Built BEFORE the success stamp, so nothing after it can throw into
+        // the failed_parse catch below (normalizeCartReply never throws).
+        const cartBody = cartBodyFor(cartShapeOn, parsed);
+        const cartItems = cartItemCount(parsed);
+        console.log(`[ai-proxy] cart_auditor cart_reply_shape=${cartShapeOn} items=${cartItems}`);
         await resolveVisionPlaceholder(labelForModel(modelUsed), "success", tokensUsed);
-        return new Response(JSON.stringify(parsed), {
+        return new Response(cartBody, {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });

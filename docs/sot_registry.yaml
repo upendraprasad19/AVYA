@@ -21785,6 +21785,48 @@ concepts:
         method: "PARITY_TOOL_TEXTS / applyParityDeclarations (the tool texts, mapped back under the switch in runToolLoop)"
         semantic: pass-through
         fields_read: [current_plan_summary, custom_exercises, personal_records, daily_targets, today_nutrition, targets_are_default]
+  - concept: cart_auditor_reply_shape
+    domain: nutrition
+    behavioral_test_path: test/widgets/cart_auditor_reply_shape_test.dart
+    behavioral_test_path_server: supabase/functions/_shared/cart_reply_test.ts
+    description: |
+      OI-553 (diagnose e5e737). The Cart Auditor reply ai-proxy returns has the
+      shape the result view reads: items[].name and items[].verdict ("good" /
+      "swap"), a top-level health_score (an integer 0-100, or no key) and
+      swap_suggestions[] of exactly {from, to, reason} (at most 5). The cart
+      prompt asks for that shape (CART_PROMPT_NEW) and normalizeCartReply maps
+      any reply into it, an old-shape reply too (is_healthy -> verdict,
+      summary.health_score -> top level); it never throws and leaves a non-object
+      reply as given. Writer and reader are pinned against ONE fixture,
+      _shared/testdata/cart_reply_fixture.json (read by the Deno test and the
+      Dart widget test). Server switch DISABLE_CART_REPLY_SHAPE_RULE (exactly
+      "true") sends the old prompt (_shared/cart_reply_legacy.ts) and returns the
+      reply unchanged; removal OI-555.
+    writers:
+      - file: supabase/functions/_shared/cart_reply.ts
+        line_range: 1-9999
+        method: "CART_PROMPT_NEW / normalizeCartReply / cartBodyFor, called from the ai-proxy cart_auditor branch"
+        semantic: transform
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/nutrition/providers/nutrition_provider.dart
+        line_range: 1-9999
+        method: "CartAuditorNotifier.analyseCart (stores response.data as result)"
+        semantic: pass-through
+        fields_read: [items, health_score, swap_suggestions]
+      - file: lib/features/nutrition/widgets/cart_auditor_section.dart
+        line_range: 1-9999
+        method: "CartAuditorSection._buildResult"
+        semantic: pass-through
+        fields_read: [items, health_score, swap_suggestions]
+    hive:
+      box: ""
+      key_prefix: ""
+    cloud:
+      table: ""
+      columns: []
+    sync_methods: []
+    regression_test: test/widgets/cart_auditor_reply_shape_test.dart
   - concept: coach_schedule_template_pairs
     domain: cross_domain
     behavioral_test_path: test/contracts/coach_template_one_rule_behavioral_test.dart

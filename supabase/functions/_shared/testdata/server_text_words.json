@@ -29,10 +29,6 @@
   "category": "value",
   "file": "lib/features/ai_coach/services/coach_meal_log.dart"
  },
- "calories_per_serving": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
- },
  "calories_std": {
   "category": "db"
  },
@@ -46,10 +42,6 @@
  },
  "carbs_grams": {
   "category": "db"
- },
- "carbs_per_serving": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
  },
  "carbs_std": {
   "category": "db"
@@ -149,10 +141,6 @@
  "fat_grams": {
   "category": "db"
  },
- "fat_per_serving": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
- },
  "fat_std": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
@@ -187,10 +175,6 @@
   "category": "value",
   "file": "lib/features/nutrition/widgets/cart_auditor_section.dart"
  },
- "healthy_count": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
- },
  "home_dumbbells": {
   "category": "value",
   "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
@@ -211,8 +195,8 @@
   "file": "lib/core/services/workout_schedule_read_service.dart"
  },
  "is_healthy": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
+  "category": "old_reply_key",
+  "reason": "the old Cart Auditor reply's per-item flag: normalizeCartReply (_shared/cart_reply.ts) maps it to verdict for a reply still in the old shape (OI-553); the new prompt no longer asks for it"
  },
  "is_indian": {
   "category": "db"
@@ -364,10 +348,6 @@
  "protein_grams": {
   "category": "db"
  },
- "protein_per_serving": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
- },
  "protein_std": {
   "category": "db"
  },
@@ -431,6 +411,10 @@
   "category": "value",
   "file": "supabase/functions/_shared/tools/workout/swapExercise.ts"
  },
+ "swap_suggestions": {
+  "category": "value",
+  "file": "lib/features/nutrition/widgets/cart_auditor_section.dart"
+ },
  "swap_workout_days": {
   "category": "value",
   "file": "supabase/functions/_shared/tools/workout/swapWorkoutDays.ts"
@@ -449,23 +433,11 @@
  "tool_calls": {
   "category": "db"
  },
- "top_suggestion": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
- },
  "total_calories": {
   "category": "db"
  },
  "total_carbs": {
   "category": "db"
- },
- "total_estimated_calories": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
- },
- "total_estimated_protein": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
  },
  "total_fat": {
   "category": "db"
@@ -473,20 +445,12 @@
  "total_fiber": {
   "category": "db"
  },
- "total_items": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
- },
  "total_protein": {
   "category": "db"
  },
  "total_volume_kg": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/progress/getExerciseHistory.ts"
- },
- "unhealthy_count": {
-  "category": "model_output_unread",
-  "reason": "a key of the Cart Auditor reply the ai-proxy cart prompt asks for; no app code reads it (cart_auditor_section.dart reads items[].name / verdict, health_score, swap_suggestions). Found by this test; the reply-shape drift is fixed in its own piece of this batch, which rewrites this prompt and these entries."
  },
  "upper_back": {
   "category": "value",

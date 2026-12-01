@@ -172,7 +172,7 @@ Input $0.075/M · output $0.30/M for Flash; $1.25/M · $10/M for Pro; Flash-Lite
 ## Vision Features (ai-proxy — Gemini 3.1 Flash Lite)
 - `food_text_analysis`: Text → nutrition JSON. **Rate limited: 10/day free, 200/day PRO** (client enforces 10 via `AppConstants.freeAiTextLogsPerDay`; the trigger is the authoritative backstop and must agree — b8f4c2). Counted via `ai_coach_interactions` rows with `channel='food_text_analysis'`.
 - `scan_meal`: Photo → nutrition JSON. Client: 3 free / 10 PRO per day. Server: shared `vision_analysis` cap, free 4 / PRO 20 per day (migration 153, 2026-10-01; flat 20 from 132 until then), combined with `cart_auditor`.
-- `cart_auditor`: Grocery screenshot → health audit JSON (items, health_score, suggestions). Client: 1 free / 10 PRO per day. Server: the same shared cap as scan_meal (free 4 / PRO 20 per day).
+- `cart_auditor`: Grocery screenshot → health audit JSON in the shape the screen reads: `items[]` (`name`, `verdict` `good` / `swap`), a top-level `health_score` (0-100) and `swap_suggestions[]` (`from`, `to`, `reason`); `_shared/cart_reply.ts` asks for it and normalises every reply into it (OI-553, switch `DISABLE_CART_REPLY_SHAPE_RULE`). Client: 1 free / 10 PRO per day. Server: the same shared cap as scan_meal (free 4 / PRO 20 per day).
 - Server-side rate limit: scan_meal + cart_auditor combined counted via `ai_coach_interactions` rows with `channel IN ('scan_meal', 'cart_auditor')`. The trigger is tier-aware (free 4 / PRO 20); client-side per-feature limits (free 3+1, PRO 10+10) fit under it. A transport-failed turn gives its unit back through `refund_quota` (3/IST day).
 
 ## Edge Function Error Sanitization (ALL functions)
