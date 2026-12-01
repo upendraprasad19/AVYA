@@ -34,7 +34,9 @@ import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
 import 'package:icanbefitter/features/ai_coach/services/ai_snapshot_builder.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
@@ -419,6 +421,28 @@ void main() {
               .round());
     });
 
+    test('B-pass: the meal groups are the Nutrition tab\'s groups (one slot '
+        'rule; mid_morning and an unknown type are snacks)', () async {
+      // logMeal refuses a non-canonical type; a restore copies the cloud
+      // row's type as it is, so these rows come in that way.
+      await restored('nlog_lunch_cased', {'meal_type': 'Lunch'});
+      await restored('nlog_mid_morning', {'meal_type': 'mid_morning'});
+      await restored('nlog_brunch', {'meal_type': 'brunch'});
+      final snapshot = <String, int>{};
+      for (final m in (_ctx()['meals_today'] as List).cast<Map>()) {
+        snapshot[m['slot'] as String] = (m['items'] as List).length;
+      }
+      // The tab shows the selected day (real now by default); the test clock
+      // is another day, so select it as the date pager would.
+      c.read(selectedDateProvider.notifier).select(nowWall());
+      final screen = <String, int>{
+        for (final e in c.read(dailyNutritionProvider).meals.entries)
+          if (e.value.isNotEmpty) e.key: e.value.length,
+      };
+      expect(snapshot, {'lunch': 1, 'snacks': 2});
+      expect(screen, {'lunch': 1, 'snacks': 2});
+    });
+
     test("the fiber target is the Nutrition tab's rule", () async {
       await UserRepository.instance.updateProfileFields({'fiber_grams': 35});
       expect((_ctx()['today_nutrition'] as Map)['fiber_target_g'], 35,
@@ -458,6 +482,16 @@ void main() {
       expect(list.first['exercise'], 'Bench Press', reason: 'newest day');
       expect(list.first['date'], '2026-11-26');
       expect(() => jsonEncode(ctx), returnsNormally);
+    });
+
+    test('B-pass: a PR date is YYYY-MM-DD in a single-digit month and day',
+        () async {
+      // The test clock is 2026-11-27: 330 days earlier is 2026-01-01.
+      await lift(-330, 'Squat', 100, 5);
+      final squat = (_ctx()['personal_records'] as List)
+          .cast<Map>()
+          .firstWhere((p) => p['exercise'] == 'Squat');
+      expect(squat['date'], '2026-01-01');
     });
 
     test('a PR with no resolvable day carries no date', () async {
@@ -550,6 +584,10 @@ void main() {
       await hb.put('steps_date', istDateStr(nowWall()));
       expect(_ctx()['today_steps'], 0, reason: 'was 5000');
       expect(c.read(todayStepsProvider), 0);
+      // B-pass: the Profile tile reads the same rule ("no data", not 5000).
+      await HiveService.instance.configBox.put('health_sync_enabled', true);
+      expect(c.read(biometricProvider).isSyncEnabled, isTrue);
+      expect(c.read(biometricProvider).stepsToday, isNull, reason: 'was 5000');
     });
 
     test("today's step_log row, as on Home", () async {
@@ -560,6 +598,10 @@ void main() {
       });
       expect(_ctx()['today_steps'], 7421);
       expect(c.read(todayStepsProvider), 7421);
+      // B-pass: the Profile tile, on the app's clock (the test day is not the
+      // real day, so a DateTime.now() read finds no row).
+      await HiveService.instance.configBox.put('health_sync_enabled', true);
+      expect(c.read(biometricProvider).stepsToday, 7421);
     });
   });
 
@@ -618,6 +660,25 @@ void main() {
       expect((ctx['yesterday_workout'] as Map?)?['name'], 'Pull Day');
       expect((ctx['yesterday_workout'] as Map?)?['status'], 'completed');
     });
+  });
+
+  test('B-pass: an over-budget snapshot keeps targets_are_default (the server '
+      'merges key by key, so a dropped flag would leave an older value)',
+      () async {
+    final ctx = _ctx();
+    expect(ctx['targets_are_default'], isA<bool>());
+    final big = <String, dynamic>{
+      ...ctx,
+      for (var n = 0; n < 60; n++) 'pad_$n': 'p' * 200,
+    };
+    final trimmed = AiSnapshotBuilder.trimSnapshotToBudget(big);
+    expect(trimmed['targets_are_default'], ctx['targets_are_default']);
+    expect(jsonEncode(trimmed).length, lessThanOrEqualTo(8500));
+    // The outcome above holds even without the keep entry: the trim stops
+    // once the biggest field is under 60 chars, so a bool is never cut
+    // (mutant F19 is equivalent). The entry guards a change to that floor;
+    // pinned here as presence.
+    expect(AiSnapshotBuilder.trimKeepKeys, contains('targets_are_default'));
   });
 
   test('PRO is read once per build (source pin)', () {

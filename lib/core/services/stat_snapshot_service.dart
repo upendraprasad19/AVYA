@@ -23,11 +23,11 @@
 /// SyncQueue entry per write.
 library;
 
-import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -427,6 +427,10 @@ class StatSnapshotService {
   /// weigh-in list, newest DAY last). It used to take the row written last
   /// (`created_at`), so a weight back-dated to yesterday became "latest".
   double? _latestWeight() => HealthReadService.instance.latestWeightKg();
+
+  /// Test seam: the `weight_kg` both snapshot writers send.
+  @visibleForTesting
+  double? latestWeightForTest() => _latestWeight();
 
   /// 7-day rolling averages from `nutrition_logs`, `daily_steps`,
   /// `sleep_logs` for the snapshot user. Defensive on errors —

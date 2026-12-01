@@ -278,3 +278,76 @@ One survived the first run: `N4 trend toInt`. With two restored rows of 100.6 kc
 rounds and truncates to the same 201, so the fixture could not tell them apart. The second row is now 100.2 (sum
 200.8: rounded 201, truncated 200, and the old per-row truncation 200), and the meal list expects 101 and 100. Re-run:
 red, and the meal-rounding mutant stays red.
+
+## B-pass folds (three seats, `docs/reviews/coach-parity-l3b-bpass.md`)
+
+What changed in code:
+
+- `mealCardSlotOf` reads the stored `meal_type` alone. No writer stores a `meal_type_label`
+  (the provider adds one for display), so the label branch could only ever disagree with the
+  stored type. The Nutrition provider's meal groups (`DailyNutritionNotifier.build`) now call
+  the rule too; before, the provider dropped `mid_morning`, `Lunch` (any case) and unknown types
+  into snacks while the card and the coach sorted them differently.
+- `todayStepLogOf` (same row as `todayStepsOf`, null for "no data") is the Profile biometric
+  tile's step read, on `nowWall()`; the tile's own `step_log` loop and its legacy
+  `steps_today` / `steps_date` fallback are removed.
+- Type guards: `weightEntriesOf`, `shownStreakFreezes`, `fiberTargetOf` and `todayStepLogOf`
+  read a value only when it is a number (a decimal stays, a String is "nothing stored");
+  before, a cast threw or a decimal was dropped.
+- The Diet chart (generation and PDF) reads the fiber target through `fiberTargetOf`. Measured:
+  nothing in `lib/` or the cloud schema writes `fiber_grams`, so every profile reads 30 and the
+  old `.toInt()` copies agreed on every real value; the change removes a second copy of the
+  rule, pinned as presence only.
+- `StatSnapshotService.latestWeightForTest` (test seam over `_latestWeight`, which both
+  snapshot writers call).
+
+New tests: `test/core/coach_parity_shared_rules_test.dart` (the rules' edges: slot cases, the
+strip week across Sunday 23:59 / Monday 00:00 IST and a month end, weight 0 / no date / a String
+weight, decimal values; one presence pin for the Diet chart copies), `test/home/weight_last_readers_test.dart`
+(the sheet's "LAST:" line rendered, and the stat snapshot's `weight_kg`, on a same-day pair, a 0
+weight on a later day and a back-dated weigh-in), and in the snapshot test: the meal groups of the
+provider and the coach agree, the Profile tile's steps (today's row; the legacy keys alone are
+"no data"), a single-digit PR date is padded, and the trim keeps `targets_are_default`.
+
+Mutations of the folds (each applied once, marker count 1, run against the named files under
+Asia/Kolkata, the file restored):
+
+| Mutant | Tests red |
+|---|---|
+| F01 the label overrides the stored type | 1 |
+| F02 the provider's old grouping | 1 |
+| F03 the step row read as an int only | 1 |
+| F04 the Profile tile on the device clock | 1 |
+| F05 the Profile tile's legacy keys back | 1 |
+| F06 the freezes read as an int only | 1 |
+| F07 a weight read as an int only | 2 |
+| F08 a weight of 0 kept | 2 |
+| F09 a row with no date kept | 1 |
+| F10 the fiber target truncated | 1 |
+| F11 the old fiber cast (a String throws) | 1 |
+| F12 the Diet chart's own fiber copy | 1 (presence pin) |
+| F13 the sheet's old reader | 2 |
+| F14 the sheet takes the first entry | 2 |
+| F15 the stat snapshot's old `created_at` rule | 2 |
+| F16 the strip week starts on Sunday | 2 |
+| F17 today on the device's calendar day | 1 |
+| F18 a PR date unpadded | 1 |
+| F19 `targets_are_default` out of the keep set | 0 on the first run: EQUIVALENT. The trim removes the biggest field and stops once that is under 60 characters, so a bool is never cut. The keep entry stays as a guard against a change to that floor and is pinned as presence (re-run: 1 red) |
+| A: the supplements rule given `pro: true` (seat A's question) | 1 (`diet_supplements_writer_to_reader_test.dart`, "every missing clause omits the key", the not-PRO row): verified clean, no change |
+
+Delta seat on the fold commit (a52c8cbd): two more survivors, both closed by tests:
+
+| Mutant | Tests red |
+|---|---|
+| D01 today's step row with a String count read as 0 (Profile shows "0", not "no data") | 0 on the seat's run; 1 after the test (`coach_parity_shared_rules_test.dart`) |
+| D02 the weight sheet's profile weight overriding the latest weigh-in | 0 on the seat's run; 1 after the test (`weight_last_readers_test.dart`) |
+
+Also checked by the delta seat and recorded: the streak walk and the clamp migrator read the freeze stock with `?? 0`
+(the stock's own writers' default, b3d8f9) while the shown rule says 1; "nothing stored" lasts only until the first
+weekly credit, which fires once the restore settles, and the walk spends nothing before it, so the two defaults never
+meet a decision. The Diet chart's fiber read rounds (27.5 -> 28) where it truncated; unreachable today because nothing
+writes `fiber_grams`.
+
+The meal-groups test first failed on the provider side for a test reason: the Nutrition tab
+shows the SELECTED day (`selectedDateProvider`, real now by default) and the test clock is
+another day; the test selects the test day as the date pager would.

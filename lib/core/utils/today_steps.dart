@@ -6,12 +6,18 @@
 /// The legacy `steps_today` / `steps_date` keys are NOT read: the health sync
 /// writes them in the same write as the `step_log` row, so they never hold a
 /// different number for today.
-int todayStepsOf(Iterable<dynamic> healthValues, String todayStr) {
+int todayStepsOf(Iterable<dynamic> healthValues, String todayStr) =>
+    todayStepLogOf(healthValues, todayStr) ?? 0;
+
+/// The same row as [todayStepsOf], or null when there is no `step_log` row
+/// for [todayStr] with a number of steps (the Profile tile's "no data").
+int? todayStepLogOf(Iterable<dynamic> healthValues, String todayStr) {
   for (final raw in healthValues) {
     if (raw is! Map) continue;
     if (raw['type'] == 'step_log' && raw['date'] == todayStr) {
-      return (raw['steps'] as num?)?.toInt() ?? 0;
+      final steps = raw['steps'];
+      return steps is num ? steps.toInt() : null;
     }
   }
-  return 0;
+  return null;
 }

@@ -31,7 +31,8 @@ List<WeightEntryData> weightEntriesOf(Map<dynamic, dynamic> healthBoxMap) {
     if (raw is! Map) continue;
     if (raw['type'] != 'weight_log' && raw['weight_kg'] == null) continue;
     final date = raw['date'] is String ? raw['date'] as String : '';
-    final weight = (raw['weight_kg'] as num?)?.toDouble();
+    final w = raw['weight_kg'];
+    final weight = w is num ? w.toDouble() : null;
     if (weight == null || weight <= 0 || date.isEmpty) continue;
     rows.add((
       date: date,
