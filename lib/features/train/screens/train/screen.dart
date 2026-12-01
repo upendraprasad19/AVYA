@@ -21,6 +21,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/phase_completion.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/core/services/template_assign_copy.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import '../../repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';

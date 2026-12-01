@@ -7,6 +7,7 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 
 import '../models/tool_intent.dart';
 import '../services/tool_dispatcher.dart';
+import '../services/tool_outcome.dart';
 
 /// Holds the list of queued AI coach tool intents awaiting user confirmation
 /// or in-flight / completed.
@@ -81,7 +82,20 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
     final result = await ToolDispatcher.instance.execute(ref, intent);
 
     if (result.success) {
-      _updateStatus(intentId, ToolIntentStatus.executed);
+      // b3d5f8: a success that left part of the offer undone is stored WITH
+      // what it left out, in the same state write as `executed` (a second
+      // write would show a green "Applied" for a frame).
+      final outcome = toolOutcomeOf(intent.type, result.data);
+      state = state
+          .map((i) => i.id == intentId
+              ? i.copyWith(
+                  status: ToolIntentStatus.executed,
+                  outcomeLabel:
+                      outcome.hasGaps ? partialPillLabel(outcome) : null,
+                  outcomeNote: toolOutcomeNote(outcome),
+                )
+              : i)
+          .toList();
     } else {
       _updateStatusWithError(
         intentId,
@@ -111,6 +125,17 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
           i.status == ToolIntentStatus.executing ||
           i.status == ToolIntentStatus.failed) {
         return true; // keep active
+      }
+      // b3d5f8: a partly applied action's amber pill is the only standing
+      // record of what was left out; the screen's filter decides when it
+      // goes (`kPartialPillVisibleFor` after the apply), not this sweep's
+      // 5 minutes. Bounded all the same (B-pass delta F3): an intent can be
+      // applied until `kToolIntentTtl` after it was created, so past that
+      // plus the pill's own lifetime the filter no longer shows it and it
+      // need not stay in state.
+      if (i.outcomeNote != null) {
+        return now.difference(i.createdAt) <
+            kToolIntentTtl + kPartialPillVisibleFor;
       }
       // settled — keep if recent
       return now.difference(i.createdAt) < const Duration(minutes: 5);

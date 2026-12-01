@@ -45,6 +45,14 @@ enum ToolIntentStatus {
 /// (`supabase/functions/_shared/completion_tile_routing.ts`).
 const Set<String> kAutoRunIntentTypes = {'request_completion_tile'};
 
+/// How long an executed pill that carries an outcome note stays in the chat
+/// (a plain "Applied" pill goes after 2 minutes; see
+/// `AiCoachScreen.filterVisibleIntents`).
+const Duration kPartialPillVisibleFor = Duration(minutes: 30);
+
+/// How long after [ToolIntent.createdAt] an intent can still be applied.
+const Duration kToolIntentTtl = Duration(hours: 1);
+
 /// A typed write intent emitted by the server-side AI coach tool registry.
 /// The client confirms with the user, then [ToolDispatcher.execute]s it
 /// against the right Hive repository.
@@ -77,6 +85,16 @@ class ToolIntent {
   /// Set when status == failed. Human-readable error for retry button.
   final String? errorMessage;
 
+  /// b3d5f8: set together with `status == executed` when the action changed
+  /// something but left part of what it offered undone. [outcomeLabel] is the
+  /// applied pill's label (`Applied in part`), [outcomeNote] names what was
+  /// left out (`Tue 1 Dec (already completed)`). Both null for a full
+  /// success. Only a success sets them, and an executed intent is never
+  /// retried, so they never outlive the result they describe. Provider state
+  /// only (like [status]): gone on app restart.
+  final String? outcomeLabel;
+  final String? outcomeNote;
+
   const ToolIntent({
     required this.id,
     required this.type,
@@ -86,6 +104,8 @@ class ToolIntent {
     required this.createdAt,
     this.status = ToolIntentStatus.pending,
     this.errorMessage,
+    this.outcomeLabel,
+    this.outcomeNote,
   });
 
   /// Parse from the server's JSON shape returned by ai-proxy.
@@ -120,6 +140,8 @@ class ToolIntent {
     String? errorMessage,
     Map<String, dynamic>? payload,
     String? previewSummary,
+    String? outcomeLabel,
+    String? outcomeNote,
   }) {
     return ToolIntent(
       id: id,
@@ -130,12 +152,14 @@ class ToolIntent {
       createdAt: createdAt,
       status: status ?? this.status,
       errorMessage: errorMessage ?? this.errorMessage,
+      outcomeLabel: outcomeLabel ?? this.outcomeLabel,
+      outcomeNote: outcomeNote ?? this.outcomeNote,
     );
   }
 
   /// True if [createdAt] is more than 1 hour old.
   bool get isExpired =>
-      DateTime.now().difference(createdAt) > const Duration(hours: 1);
+      DateTime.now().difference(createdAt) > kToolIntentTtl;
 
   /// True if user can still act on this intent (not executed/rejected/expired).
   bool get isActionable {

@@ -102,6 +102,54 @@ void main() {
       expect(ids.contains('failed_old'), true);
     });
 
+    // B-pass C3 (b3d5f8): a partly applied action's pill is the only standing
+    // record of what was left out. The screen's filter ends it
+    // (kPartialPillVisibleFor); this sweep must not cut it short.
+    test('prune keeps an old executed intent that carries an outcome note',
+        () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(pendingToolIntentsProvider.notifier);
+
+      notifier.addIntents([
+        _intent(
+          id: 'old_partial',
+          status: ToolIntentStatus.executed,
+          age: const Duration(minutes: 10),
+        ).copyWith(outcomeNote: 'Tue 1 Dec (could not be saved)'),
+        _intent(
+          id: 'old_plain',
+          status: ToolIntentStatus.executed,
+          age: const Duration(minutes: 10),
+        ),
+        // B-pass delta F3: kept, but not for ever. An intent can be applied
+        // until kToolIntentTtl after it was created and its pill then shows
+        // for kPartialPillVisibleFor, so one minute inside that window stays
+        // and one minute past it goes.
+        _intent(
+          id: 'partial_inside_window',
+          status: ToolIntentStatus.executed,
+          age: kToolIntentTtl +
+              kPartialPillVisibleFor -
+              const Duration(minutes: 1),
+        ).copyWith(outcomeNote: 'Tue 1 Dec (could not be saved)'),
+        _intent(
+          id: 'partial_past_window',
+          status: ToolIntentStatus.executed,
+          age: kToolIntentTtl +
+              kPartialPillVisibleFor +
+              const Duration(minutes: 1),
+        ).copyWith(outcomeNote: 'Tue 1 Dec (could not be saved)'),
+      ]);
+
+      notifier.prune();
+
+      expect(
+        container.read(pendingToolIntentsProvider).map((i) => i.id).toList(),
+        ['old_partial', 'partial_inside_window'],
+      );
+    });
+
     test('confirm on missing intent returns failure', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);

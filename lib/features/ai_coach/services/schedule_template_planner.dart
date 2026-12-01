@@ -1,6 +1,7 @@
 import 'package:hive/hive.dart';
 
 import '../../../core/services/hive_service.dart';
+import '../../../core/services/workout_schedule_read_service.dart';
 
 /// One date in a `scheduleTemplate` plan (display row).
 ///
@@ -167,7 +168,13 @@ class ScheduleTemplatePlanner {
           : null;
       final isCompleted = existingMap != null &&
           existingMap['status'] == 'completed';
-      final existingName = existingMap == null
+      // b3d5f8: a moved / dropped row is an audit record; its workout lives on
+      // another day (or was dropped). It is not "replaced" and its old name is
+      // not shown as what the day "was".
+      final isTerminal = existingMap != null &&
+          WorkoutScheduleReadService.isTerminalScheduleRow(
+              existingMap['status'] as String?);
+      final existingName = existingMap == null || isTerminal
           ? null
           : (existingMap['workout_name'] ??
                   existingMap['name'] ??
@@ -180,7 +187,7 @@ class ScheduleTemplatePlanner {
         templateName: groupName,
         dayName: dayName,
         currentWorkoutName: existingName,
-        willReplace: existingMap != null && !isCompleted,
+        willReplace: existingMap != null && !isCompleted && !isTerminal,
         willSkip: isCompleted,
         skipReason: isCompleted ? 'completed' : null,
       ));

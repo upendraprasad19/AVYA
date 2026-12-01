@@ -12,6 +12,7 @@ import '../../../core/theme/colors.dart';
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
 import '../services/coach_meal_log.dart';
+import '../services/tool_outcome.dart';
 import 'coach_meal_items_view.dart';
 import '../../train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -481,8 +482,14 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
 
 /// The confirm card's executed line for [intent], with what its execution reported in [resultData] (Unit 3C, OI-396:
 /// d79 `Workout shortened · finisher removed`, d77 `Workouts updated · Knee added to your injuries`).
+///
+/// b3d5f8: a result that left part of its offer undone (`not_applied`, read by
+/// `tool_outcome.dart`) reads `Plan regenerated in part · 2 of 5 changes had a
+/// problem`; a result with nothing left out is today's text, byte for byte.
 String executedMessageFor(ToolIntent intent, Object? resultData) {
   var base = _executedMessage(intent);
+  final outcome = toolOutcomeOf(intent.type, resultData);
+  if (outcome.hasGaps) base = partialLine(intent.type, base, outcome);
   if (intent.type == 'modify_workout_for_injury' && resultData is Map) {
     final swaps = resultData['swaps'];
     if (swaps is List && swaps.isEmpty) base = 'No workouts changed';

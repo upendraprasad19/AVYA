@@ -55,6 +55,7 @@ import 'injury_swap_planner.dart';
 import 'regenerate_plan_planner.dart';
 import 'reschedule_week_planner.dart';
 import 'schedule_template_planner.dart';
+import 'tool_outcome.dart';
 
 /// Result of executing a tool intent.
 class ToolExecutionResult {
@@ -362,7 +363,7 @@ class ToolDispatcher {
     } on SwapExerciseException catch (e) {
       unawaited(ErrorTelemetry.logEvent('tool_dispatch_swap_exercise_failed',
           message: '${e.code}: ${e.message}'));
-      return ToolExecutionResult.failure(_swapExerciseErrorMessage(e));
+      return ToolExecutionResult.failure(swapExerciseErrorMessage(e));
     }
   }
 
@@ -406,7 +407,14 @@ class ToolDispatcher {
     final dateRaw = intent.payload['date'] as String?;
     final schedDateStr =
         (dateRaw == null || dateRaw.isEmpty) ? _todayDateString() : dateRaw;
-    final date = _utcDateFromIstDateStr(schedDateStr) ?? DateTime.now();
+    // B-pass delta F4: a date that is not a real day is refused. Falling back
+    // to "now" would write the log under TODAY while `schedDateStr` (the key
+    // the completion read uses) says something else.
+    final date = _utcDateFromIstDateStr(schedDateStr);
+    if (date == null) {
+      return const ToolExecutionResult.failure(
+          "That date isn't a real day, so nothing was logged.");
+    }
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final exerciseSets = List<ExerciseSet>.generate(
       sets,
@@ -705,6 +713,19 @@ class ToolDispatcher {
   @visibleForTesting
   static Future<void> Function()? debugBeforeSwitchGoalProfileWrite;
 
+  /// B-pass A1 test seam: awaited in `_executeRescheduleWeek` after a move's
+  /// (or a drop's) rows are written and before its logs / completion prompt
+  /// follow. Null in production.
+  @visibleForTesting
+  static Future<void> Function(String fromDate)?
+      debugAfterRescheduleRowsWrittenForTests;
+
+  /// B-pass A3 test seam: called at the top of each day of a list-applying
+  /// handler's loop (inside its `try`) with the intent type and the day, so a
+  /// test can make ONE day throw. Null in production.
+  @visibleForTesting
+  static void Function(String type, String date)? debugBeforeApplyDayForTests;
+
   /// OI-191: the prediction half of a goal or target change, shared with Edit
   /// Profile through `PredictionService.refreshAfterProfileChange`. Never throws;
   /// invalidates `predictionProvider` when it settles (the `ref` can be disposed
@@ -772,9 +793,11 @@ class ToolDispatcher {
 
     final results = <Map<String, dynamic>>[];
     final errors = <String>[];
+    final notApplied = <Map<String, dynamic>>[];
 
     for (final swap in swaps) {
       try {
+        debugBeforeApplyDayForTests?.call('modify_workout_for_injury', swap.date);
         await WorkoutScheduleService.instance.swapExerciseInDay(
           date: swap.date,
           fromExerciseId: swap.fromId,
@@ -786,9 +809,15 @@ class ToolDispatcher {
           'to': swap.toName,
         });
       } on SwapExerciseException catch (e) {
-        errors.add('${swap.date}: ${e.message}');
+        _gap(errors, notApplied,
+            date: swap.date,
+            reason: _injurySwapReason(e.code),
+            detail: '${swap.date}: ${e.message}');
       } catch (e) {
-        errors.add('${swap.date}: $e');
+        _gap(errors, notApplied,
+            date: swap.date,
+            reason: NotAppliedReason.error,
+            detail: '${swap.date}: $e');
       }
     }
 
@@ -812,12 +841,10 @@ class ToolDispatcher {
 
     InjurySwapPlanner.instance.clearCache(intent.id);
 
-    if (errors.isEmpty) {
-      return ToolExecutionResult.success(data: {
-        'swaps': results,
-        'profile_injury_added': ?added,
-      });
-    } else if (results.isEmpty) {
+    // The one exception to "failure means nothing changed" (founder wording
+    // 2026-11-28): every swap failed but the injury itself was saved. execute()
+    // refreshes the profile and workout readers for this failure itself.
+    if (results.isEmpty && notApplied.isNotEmpty && added != null) {
       final aggregated = errors.join('; ');
       final clipped = aggregated.length > 500
           ? aggregated.substring(0, 500)
@@ -825,22 +852,19 @@ class ToolDispatcher {
       unawaited(ErrorTelemetry.logEvent(
           'tool_dispatch_modify_workout_for_injury_failed',
           message: clipped));
-      if (added != null) {
-        return ToolExecutionResult.failure(
-          "Couldn't change your workouts. ${InjuryVocab.chipLabel(added)} was added to your injuries.",
-          data: {'profile_injury_added': added},
-        );
-      }
       return ToolExecutionResult.failure(
-        'Could not modify any workouts: ${errors.join("; ")}',
+        "Couldn't change your workouts. ${InjuryVocab.chipLabel(added)} was added to your injuries.",
+        data: {'profile_injury_added': added},
       );
-    } else {
-      return ToolExecutionResult.success(data: {
-        'swaps': results,
-        'partial_errors': errors,
-        'profile_injury_added': ?added,
-      });
     }
+    return _settle(
+      type: 'modify_workout_for_injury',
+      done: results,
+      errors: errors,
+      notApplied: notApplied,
+      failedEvent: 'tool_dispatch_modify_workout_for_injury_failed',
+      extra: {'profile_injury_added': ?added},
+    );
   }
 
   Future<ToolExecutionResult> _executeRescheduleWeek(ToolIntent intent) async {
@@ -854,6 +878,7 @@ class ToolDispatcher {
     final box = HiveService.instance.workoutBox;
     final results = <Map<String, dynamic>>[];
     final errors = <String>[];
+    final notApplied = <Map<String, dynamic>>[];
 
     // Two-phase apply:
     //   Phase 1 — snapshot all source entries up front so a same-week
@@ -872,8 +897,16 @@ class ToolDispatcher {
       }
     }
 
+    // 7c2e91: true once a move wrote its new day and then could not stamp the
+    // old one. Rows changed, so the action is not a failure (see _settle).
+    // 7c2e91 / B-pass A1: true once ANY row of this action was written. A
+    // failure result means nothing changed, so `_settle` must hear about
+    // every write, also one whose move is then listed as a gap.
+    var wroteRows = false;
+
     for (final move in moves) {
       try {
+        debugBeforeApplyDayForTests?.call('reschedule_week', move.fromDate);
         switch (move.action) {
           case RescheduleAction.keep:
             // No-op — entry already lives on the right date.
@@ -881,7 +914,11 @@ class ToolDispatcher {
           case RescheduleAction.move:
             final from = sourceSnapshots[move.fromDate];
             if (from == null) {
-              errors.add('${move.fromDate}: source schedule missing');
+              _gap(errors, notApplied,
+                  date: move.fromDate,
+                  to: move.toDate,
+                  reason: NotAppliedReason.sourceMissing,
+                  detail: '${move.fromDate}: source schedule missing');
               continue;
             }
             // Defensive: refuse to clobber a completed destination.
@@ -891,8 +928,12 @@ class ToolDispatcher {
             if (destExisting is Map) {
               final destStatus = destExisting['status']?.toString();
               if (destStatus == 'completed') {
-                errors.add(
-                    '${move.toDate}: destination not empty ($destStatus)');
+                _gap(errors, notApplied,
+                    date: move.fromDate,
+                    to: move.toDate,
+                    reason: NotAppliedReason.completed,
+                    detail:
+                        '${move.toDate}: destination not empty ($destStatus)');
                 continue;
               }
               // Review round 1 (e8f4a3) finding 6 — a TERMINAL destination
@@ -900,8 +941,12 @@ class ToolDispatcher {
               // overwriting it would clobber the audit row pointing at
               // where the workout actually lives.
               if (WorkoutRepository.isTerminalScheduleRow(destStatus)) {
-                errors.add(
-                    '${move.toDate}: destination was rescheduled elsewhere');
+                _gap(errors, notApplied,
+                    date: move.fromDate,
+                    to: move.toDate,
+                    reason: NotAppliedReason.rescheduledElsewhere,
+                    detail:
+                        '${move.toDate}: destination was rescheduled elsewhere');
                 continue;
               }
             }
@@ -910,8 +955,20 @@ class ToolDispatcher {
             // NOT `DateTime.parse` (device-local midnight — the Test #11.1
             // double-shift trap). Same convention the moved-out stamp 30
             // lines below already follows.
-            final destDate =
-                _utcDateFromIstDateStr(move.toDate!) ?? DateTime.now();
+            // B-pass delta F4: both days must be real days BEFORE anything
+            // is written. The old `?? DateTime.now()` wrote the moved workout
+            // under TODAY's key for a date like 2026-02-30 (the server's
+            // pattern admits it), over whatever today held.
+            final destDate = _utcDateFromIstDateStr(move.toDate!);
+            final fromInstant = _utcDateFromIstDateStr(move.fromDate);
+            if (destDate == null || fromInstant == null) {
+              _gap(errors, notApplied,
+                  date: move.fromDate,
+                  to: move.toDate,
+                  reason: NotAppliedReason.invalidDate,
+                  detail: '${move.fromDate} -> ${move.toDate}: not a real day');
+              continue;
+            }
             // Re-stamp date + day_of_week on the moved entry.
             final updated = Map<String, dynamic>.from(from);
             updated['date'] = move.toDate;
@@ -921,11 +978,24 @@ class ToolDispatcher {
             // Plan A A-12: route through WorkoutWriteService for source +
             // updated_at_ms stamping. The service uses scheduleKey(date)
             // which matches the legacy 'schedule_<YYYY-MM-DD>' format.
-            await WorkoutWriteService.instance.upsertScheduled(
+            final destRes = await WorkoutWriteService.instance.upsertScheduled(
               date: destDate,
               entry: updated,
               source: WriteSource.aiCoach,
             );
+            // 7c2e91: a failed destination write ends this move HERE. Before,
+            // the result was dropped and the source was stamped `moved` anyway,
+            // so the workout was on neither day.
+            if (!destRes.success) {
+              _gap(errors, notApplied,
+                  date: move.fromDate,
+                  to: move.toDate,
+                  reason: NotAppliedReason.writeFailed,
+                  detail: '${move.toDate}: failed to write destination row: '
+                      '${destRes.errorMessage}');
+              continue;
+            }
+            wroteRows = true;
             // Only stamp the source terminal row if it isn't the same date
             // (defensive — shouldn't happen but a no-op move would dupe).
             if (move.fromDate != move.toDate) {
@@ -943,25 +1013,42 @@ class ToolDispatcher {
                 ..['moved_at'] = DateTime.now().toIso8601String();
               final movedRes = await WorkoutWriteService.instance
                   .upsertScheduled(
-                date: _utcDateFromIstDateStr(move.fromDate) ?? destDate,
+                date: fromInstant,
                 entry: movedOut,
                 source: WriteSource.aiCoach,
               );
+              // 7c2e91: the old day is still a live planned day, so its logs
+              // and its completion prompt stay with it, and the move is not
+              // counted (it is listed, with both days, instead).
               if (!movedRes.success) {
-                errors.add(
-                    '${move.fromDate}: failed to stamp moved-out row: '
-                    '${movedRes.errorMessage}');
+                _gap(errors, notApplied,
+                    date: move.fromDate,
+                    to: move.toDate,
+                    reason: NotAppliedReason.sourceNotCleared,
+                    detail: '${move.fromDate}: failed to stamp moved-out row: '
+                        '${movedRes.errorMessage}');
+                continue;
               }
-              // Partial logs travel with the day (re-key lives in the
-              // canonical WriteService — the dispatcher is a router).
-              await WorkoutWriteService.instance
-                  .moveExerciseLogs(fromDate: move.fromDate, toDate: move.toDate!);
-              // Review round 1 (e8f4a3) finding 7 — the moved day no longer
-              // has partial logs here; resolve its stale
-              // `completion_prompt_<fromDate>` card (same resolve semantics
-              // as the auto-complete backstop — stamp resolved_at, LOCAL-ONLY
-              // kind-tagged row) so the two-button tile stops rendering.
-              await CompletionPromptStore.instance.resolve(move.fromDate);
+              // B-pass A1: both rows are written, so the move HAPPENED. What
+              // follows travels with it; a throw here is recorded and does
+              // not turn a move that happened into "not applied".
+              try {
+                await debugAfterRescheduleRowsWrittenForTests?.call(move.fromDate);
+                // Partial logs travel with the day (re-key lives in the
+                // canonical WriteService — the dispatcher is a router).
+                await WorkoutWriteService.instance.moveExerciseLogs(
+                    fromDate: move.fromDate, toDate: move.toDate!);
+                // Review round 1 (e8f4a3) finding 7 — the moved day no longer
+                // has partial logs here; resolve its stale
+                // `completion_prompt_<fromDate>` card (same resolve semantics
+                // as the auto-complete backstop — stamp resolved_at,
+                // LOCAL-ONLY kind-tagged row) so the two-button tile stops
+                // rendering.
+                await CompletionPromptStore.instance.resolve(move.fromDate);
+              } catch (e, st) {
+                unawaited(ErrorTelemetry.recordNonFatal(e, st,
+                    reason: 'reschedule_week_after_move'));
+              }
             }
             results.add({
               'from': move.fromDate,
@@ -972,28 +1059,52 @@ class ToolDispatcher {
           case RescheduleAction.drop:
             // C2 (e8f4a3): terminal 'dropped' row instead of the raw delete —
             // same hole-in-the-streak-walk + no-cloud-tombstone class as the
-            // move path above. Only when a source row exists (the snapshot
-            // phase already read it); a missing row needs no write.
+            // move path above.
             final dropped = sourceSnapshots[move.fromDate];
-            if (dropped != null) {
-              final droppedOut = Map<String, dynamic>.from(dropped)
-                ..['status'] = 'dropped'
-                ..['dropped_via'] = 'ai_coach'
-                ..['dropped_at'] = DateTime.now().toIso8601String();
-              final dropRes = await WorkoutWriteService.instance
-                  .upsertScheduled(
-                date: _utcDateFromIstDateStr(move.fromDate) ?? DateTime.now(),
-                entry: droppedOut,
-                source: WriteSource.aiCoach,
-              );
-              if (!dropRes.success) {
-                errors.add(
-                    '${move.fromDate}: failed to stamp dropped row: '
-                    '${dropRes.errorMessage}');
-              }
-              // Review round 1 (e8f4a3) finding 7 — same stale-prompt
-              // resolve as the move path (see there).
+            // 7c2e91: a drop whose row is gone, or whose stamp failed, is not
+            // a drop that happened.
+            if (dropped == null) {
+              _gap(errors, notApplied,
+                  date: move.fromDate,
+                  reason: NotAppliedReason.sourceMissing,
+                  detail: '${move.fromDate}: source schedule missing');
+              continue;
+            }
+            final dropInstant = _utcDateFromIstDateStr(move.fromDate);
+            if (dropInstant == null) {
+              _gap(errors, notApplied,
+                  date: move.fromDate,
+                  reason: NotAppliedReason.invalidDate,
+                  detail: '${move.fromDate}: not a real day');
+              continue;
+            }
+            final droppedOut = Map<String, dynamic>.from(dropped)
+              ..['status'] = 'dropped'
+              ..['dropped_via'] = 'ai_coach'
+              ..['dropped_at'] = DateTime.now().toIso8601String();
+            final dropRes = await WorkoutWriteService.instance
+                .upsertScheduled(
+              date: dropInstant,
+              entry: droppedOut,
+              source: WriteSource.aiCoach,
+            );
+            if (!dropRes.success) {
+              _gap(errors, notApplied,
+                  date: move.fromDate,
+                  reason: NotAppliedReason.writeFailed,
+                  detail: '${move.fromDate}: failed to stamp dropped row: '
+                      '${dropRes.errorMessage}');
+              continue;
+            }
+            // Review round 1 (e8f4a3) finding 7 — same stale-prompt
+            // resolve as the move path (see there). B-pass A1: the drop
+            // happened; a throw here is recorded, not listed as a gap.
+            try {
+              await debugAfterRescheduleRowsWrittenForTests?.call(move.fromDate);
               await CompletionPromptStore.instance.resolve(move.fromDate);
+            } catch (e, st) {
+              unawaited(ErrorTelemetry.recordNonFatal(e, st,
+                  reason: 'reschedule_week_after_drop'));
             }
             results.add({
               'from': move.fromDate,
@@ -1002,30 +1113,24 @@ class ToolDispatcher {
             break;
         }
       } catch (e) {
-        errors.add('${move.fromDate}: $e');
+        _gap(errors, notApplied,
+            date: move.fromDate,
+            to: move.toDate,
+            reason: NotAppliedReason.error,
+            detail: '${move.fromDate}: $e');
       }
     }
 
     RescheduleWeekPlanner.instance.clearCache(intent.id);
 
-    if (errors.isEmpty) {
-      return ToolExecutionResult.success(data: {'moves': results});
-    } else if (results.isEmpty) {
-      final aggregated = errors.join('; ');
-      final clipped = aggregated.length > 500
-          ? aggregated.substring(0, 500)
-          : aggregated;
-      unawaited(ErrorTelemetry.logEvent('tool_dispatch_reschedule_week_failed',
-          message: clipped));
-      return ToolExecutionResult.failure(
-        'Could not move any workouts: ${errors.join("; ")}',
-      );
-    } else {
-      return ToolExecutionResult.success(data: {
-        'moves': results,
-        'partial_errors': errors,
-      });
-    }
+    return _settle(
+      type: 'reschedule_week',
+      done: results,
+      errors: errors,
+      notApplied: notApplied,
+      failedEvent: 'tool_dispatch_reschedule_week_failed',
+      changedOtherState: wroteRows,
+    );
   }
 
   /// spec 2026-09-26-day-swapper-design.md §5.8 — the coach's day-swap tool.
@@ -1073,59 +1178,55 @@ class ToolDispatcher {
     final box = HiveService.instance.workoutBox;
     final results = <Map<String, dynamic>>[];
     final errors = <String>[];
+    final notApplied = <Map<String, dynamic>>[];
 
     for (final schedule in rawSchedules) {
       final date = schedule['date'] as String;
       try {
+        debugBeforeApplyDayForTests?.call('generate_hotel_workout', date);
         // Defensive: re-check terminal status (concurrent-edit guard).
         // The planner already filters completed days out of the raw
         // schedule list, but a workout completed between sheet-open and
-        // confirm could land here.
+        // confirm could land here. The day is left alone AND listed: the
+        // preview offered a change for it (b3d5f8).
         final existing = box.get('schedule_$date');
         if (existing is Map && existing['status'] == 'completed') {
+          _gap(errors, notApplied,
+              date: date,
+              reason: NotAppliedReason.completed,
+              detail: '$date: completed since the preview');
           continue;
         }
-        // Plan A A-12: route through WorkoutWriteService.
-        final parsed = DateTime.tryParse(date);
-        if (parsed == null) {
-          errors.add('$date: invalid date');
-          continue;
-        }
-        await WorkoutWriteService.instance.upsertScheduled(
-          date: parsed,
+        // Plan A A-12: route through WorkoutWriteService (7c2e91: and count
+        // the day only when that write succeeded).
+        final failed = await _putCoachRow(
+          istDate: date,
           entry: Map<String, dynamic>.from(schedule),
-          source: WriteSource.aiCoach,
         );
+        if (failed != null) {
+          _gap(errors, notApplied,
+              date: date, reason: failed.reason, detail: failed.detail);
+          continue;
+        }
         results.add({
           'date': date,
           'workout': schedule['workout_name'],
         });
       } catch (e) {
-        errors.add('$date: $e');
+        _gap(errors, notApplied,
+            date: date, reason: NotAppliedReason.error, detail: '$date: $e');
       }
     }
 
     HotelWorkoutPlanner.instance.clearCache(intent.id);
 
-    if (errors.isEmpty) {
-      return ToolExecutionResult.success(data: {'schedules': results});
-    } else if (results.isEmpty) {
-      final aggregated = errors.join('; ');
-      final clipped = aggregated.length > 500
-          ? aggregated.substring(0, 500)
-          : aggregated;
-      unawaited(ErrorTelemetry.logEvent(
-          'tool_dispatch_generate_hotel_workout_failed',
-          message: clipped));
-      return ToolExecutionResult.failure(
-        'Could not generate any workouts: ${errors.join("; ")}',
-      );
-    } else {
-      return ToolExecutionResult.success(data: {
-        'schedules': results,
-        'partial_errors': errors,
-      });
-    }
+    return _settle(
+      type: 'generate_hotel_workout',
+      done: results,
+      errors: errors,
+      notApplied: notApplied,
+      failedEvent: 'tool_dispatch_generate_hotel_workout_failed',
+    );
   }
 
   /// D.3 regeneratePlanBlock — writes a fresh N-week schedule block.
@@ -1212,33 +1313,40 @@ class ToolDispatcher {
     final box = HiveService.instance.workoutBox;
     final results = <Map<String, dynamic>>[];
     final errors = <String>[];
+    final notApplied = <Map<String, dynamic>>[];
 
     for (final schedule in rawSchedules) {
       final date = schedule['date'] as String;
       try {
+        debugBeforeApplyDayForTests?.call('regenerate_plan_block', date);
         final existing = box.get('schedule_$date');
         if (existing is Map && existing['status'] == 'completed') {
-          // Concurrent-edit safety net.
+          // Concurrent-edit safety net: left alone, and listed (b3d5f8).
+          _gap(errors, notApplied,
+              date: date,
+              reason: NotAppliedReason.completed,
+              detail: '$date: completed since the preview');
           continue;
         }
-        // Plan A A-12: route through WorkoutWriteService.
-        final parsed = DateTime.tryParse(date);
-        if (parsed == null) {
-          errors.add('$date: invalid date');
-          continue;
-        }
-        await WorkoutWriteService.instance.upsertScheduled(
-          date: parsed,
+        // Plan A A-12: route through WorkoutWriteService (7c2e91: and count
+        // the day only when that write succeeded).
+        final failed = await _putCoachRow(
+          istDate: date,
           entry: Map<String, dynamic>.from(schedule),
-          source: WriteSource.aiCoach,
         );
+        if (failed != null) {
+          _gap(errors, notApplied,
+              date: date, reason: failed.reason, detail: failed.detail);
+          continue;
+        }
         results.add({
           'date': date,
           'workout': schedule['workout_name'],
           'type': schedule['type'],
         });
       } catch (e) {
-        errors.add('$date: $e');
+        _gap(errors, notApplied,
+            date: date, reason: NotAppliedReason.error, detail: '$date: $e');
       }
     }
 
@@ -1304,31 +1412,21 @@ class ToolDispatcher {
 
     RegeneratePlanPlanner.instance.clearCache(intent.id);
 
-    if (errors.isEmpty) {
-      return ToolExecutionResult.success(data: {
-        'schedules': results,
+    // 7c2e91: rows swept above are a change even when no day was written, so
+    // that outcome is a success (execute() then refreshes Train), same as the
+    // empty-set branch near the top of this method.
+    return _settle(
+      type: 'regenerate_plan_block',
+      done: results,
+      errors: errors,
+      notApplied: notApplied,
+      failedEvent: 'tool_dispatch_regenerate_plan_block_failed',
+      extra: {
         'count': results.length,
         'cleared': swept.workouts,
-      });
-    } else if (results.isEmpty) {
-      final aggregated = errors.join('; ');
-      final clipped = aggregated.length > 500
-          ? aggregated.substring(0, 500)
-          : aggregated;
-      unawaited(ErrorTelemetry.logEvent(
-          'tool_dispatch_regenerate_plan_block_failed',
-          message: clipped));
-      return ToolExecutionResult.failure(
-        'Could not regenerate plan: ${errors.join("; ")}',
-      );
-    } else {
-      return ToolExecutionResult.success(data: {
-        'schedules': results,
-        'count': results.length,
-        'cleared': swept.workouts,
-        'partial_errors': errors,
-      });
-    }
+      },
+      changedOtherState: swept.removed > 0,
+    );
   }
 
   /// D.5 switchGoal — destructive two-part operation:
@@ -1461,33 +1559,41 @@ class ToolDispatcher {
     final wbox = HiveService.instance.workoutBox;
     final results = <Map<String, dynamic>>[];
     final errors = <String>[];
+    final notApplied = <Map<String, dynamic>>[];
 
     for (final schedule in rawSchedules) {
       final date = schedule['date'] as String;
       try {
+        debugBeforeApplyDayForTests?.call('switch_goal', date);
         final existing = wbox.get('schedule_$date');
         if (existing is Map && existing['status'] == 'completed') {
-          // Concurrent-edit safety net — completed days stay sacred.
+          // Concurrent-edit safety net — completed days stay sacred. Left
+          // alone, and listed (b3d5f8).
+          _gap(errors, notApplied,
+              date: date,
+              reason: NotAppliedReason.completed,
+              detail: '$date: completed since the preview');
           continue;
         }
-        // Plan A A-12: route through WorkoutWriteService.
-        final parsed = DateTime.tryParse(date);
-        if (parsed == null) {
-          errors.add('$date: invalid date');
-          continue;
-        }
-        await WorkoutWriteService.instance.upsertScheduled(
-          date: parsed,
+        // Plan A A-12: route through WorkoutWriteService (7c2e91: and count
+        // the day only when that write succeeded).
+        final failed = await _putCoachRow(
+          istDate: date,
           entry: Map<String, dynamic>.from(schedule),
-          source: WriteSource.aiCoach,
         );
+        if (failed != null) {
+          _gap(errors, notApplied,
+              date: date, reason: failed.reason, detail: failed.detail);
+          continue;
+        }
         results.add({
           'date': date,
           'workout': schedule['workout_name'],
           'type': schedule['type'],
         });
       } catch (e) {
-        errors.add('$date: $e');
+        _gap(errors, notApplied,
+            date: date, reason: NotAppliedReason.error, detail: '$date: $e');
       }
     }
 
@@ -1540,33 +1646,26 @@ class ToolDispatcher {
 
     RegeneratePlanPlanner.instance.clearCache(intent.id);
 
-    final resultData = <String, dynamic>{
-      'old_goal': oldGoal,
-      'new_goal': newGoal,
-      'schedules': results,
-      'count': results.length,
-      'cleared': swept.workouts,
-      ...alsoWrote,
-    };
-    if (errors.isEmpty) {
-      return ToolExecutionResult.success(data: resultData);
-    } else if (results.isEmpty) {
-      // Profile already changed but plan regen totally failed — surface the
-      // partial state so the user knows. Profile rollback would require a
-      // second write that could itself fail.
-      final aggregated = errors.join('; ');
-      final clipped = aggregated.length > 500
-          ? aggregated.substring(0, 500)
-          : aggregated;
-      unawaited(ErrorTelemetry.logEvent('tool_dispatch_switch_goal_failed',
-          message: clipped));
-      return ToolExecutionResult.failure(
-        'Goal updated but plan regenerate failed: ${errors.join("; ")}',
-      );
-    } else {
-      return ToolExecutionResult.success(
-          data: {...resultData, 'partial_errors': errors});
-    }
+    // 7c2e91: the goal is already written, so from here every outcome is a
+    // success (failure means nothing changed). When no day was written the
+    // result says so (`Goal switched, plan not rebuilt`) and the old event
+    // name is still logged by _settle. Before, that case was a failure and
+    // execute() skipped the Train refresh, the sync and the dispatched stamp.
+    return _settle(
+      type: 'switch_goal',
+      done: results,
+      errors: errors,
+      notApplied: notApplied,
+      failedEvent: 'tool_dispatch_switch_goal_failed',
+      extra: <String, dynamic>{
+        'old_goal': oldGoal,
+        'new_goal': newGoal,
+        'count': results.length,
+        'cleared': swept.workouts,
+        ...alsoWrote,
+      },
+      changedOtherState: true,
+    );
   }
 
   /// D.6 createCustomTemplate — saves a multi-day custom template to the
@@ -1667,54 +1766,66 @@ class ToolDispatcher {
     final box = HiveService.instance.workoutBox;
     final scheduled = <Map<String, dynamic>>[];
     final errors = <String>[];
+    final notApplied = <Map<String, dynamic>>[];
 
     for (final a in assignments) {
       // Concurrent-edit guard — re-read the schedule entry. The planner
       // already filtered completed days, but the user may have completed
-      // a workout since then.
+      // a workout since then. Left alone, and listed (b3d5f8).
       final existing = box.get('schedule_${a.date}');
       if (existing is Map && existing['status'] == 'completed') {
+        _gap(errors, notApplied,
+            date: a.date,
+            reason: NotAppliedReason.completed,
+            detail: '${a.date}: completed since the preview');
         continue;
       }
 
       final date = DateTime.tryParse(a.date);
       if (date == null) {
-        errors.add('${a.date}: invalid date');
+        _gap(errors, notApplied,
+            date: a.date,
+            reason: NotAppliedReason.invalidDate,
+            detail: '${a.date}: invalid date');
         continue;
       }
 
       try {
-        await WorkoutScheduleService.instance
+        debugBeforeApplyDayForTests?.call('schedule_template', a.date);
+        // 7c2e91: the result decides whether the day counts. Before, a
+        // rejected day (template deleted, day completed) was reported as
+        // scheduled.
+        final assigned = await WorkoutScheduleService.instance
             .assignTemplateToDate(a.templateId, date);
+        if (assigned is AssignTemplateRejected) {
+          _gap(errors, notApplied,
+              date: a.date,
+              reason: _templateRejectionReason(assigned.reason),
+              detail: '${a.date}: template not scheduled '
+                  '(${assigned.reason.name})');
+          continue;
+        }
         scheduled.add({'date': a.date, 'template_id': a.templateId});
       } catch (e, stack) {
         debugPrint(
             '[ToolDispatcher] schedule_template ${a.date} failed: $e\n$stack');
-        errors.add('${a.date}: $e');
+        _gap(errors, notApplied,
+            date: a.date,
+            reason: NotAppliedReason.error,
+            detail: '${a.date}: $e');
       }
     }
 
     ScheduleTemplatePlanner.instance.clearCache(intent.id);
 
-    if (scheduled.isEmpty) {
-      final aggregated = errors.join('; ');
-      final clipped = aggregated.length > 500
-          ? aggregated.substring(0, 500)
-          : aggregated;
-      unawaited(ErrorTelemetry.logEvent(
-          'tool_dispatch_schedule_template_failed',
-          message: clipped));
-      return ToolExecutionResult.failure(
-        errors.isEmpty
-            ? 'No dates were scheduled.'
-            : 'Could not schedule any dates: ${errors.join("; ")}',
-      );
-    }
-    return ToolExecutionResult.success(data: {
-      'scheduled': scheduled,
-      'count': scheduled.length,
-      if (errors.isNotEmpty) 'partial_errors': errors,
-    });
+    return _settle(
+      type: 'schedule_template',
+      done: scheduled,
+      errors: errors,
+      notApplied: notApplied,
+      failedEvent: 'tool_dispatch_schedule_template_failed',
+      extra: {'count': scheduled.length},
+    );
   }
 
   /// OI-493 Landing A: a coach meal from the `logMealByText` tool. It writes
@@ -1906,14 +2017,138 @@ class ToolDispatcher {
   /// null on a malformed string. Mirrors `ai_snapshot_builder`'s split so the
   /// log write, exlog read, completion write, and schedule read all key off one
   /// identical `schedule_<dateStr>` — no east-of-IST double-shift drift.
-  DateTime? _utcDateFromIstDateStr(String dateStr) {
-    final parts = dateStr.split('-');
-    if (parts.length != 3) return null;
-    final y = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    final d = int.tryParse(parts[2]);
-    if (y == null || m == null || d == null) return null;
-    return DateTime.utc(y, m, d);
+  DateTime? _utcDateFromIstDateStr(String dateStr) =>
+      utcDateOfIstDateStr(dateStr);
+
+  /// 7c2e91: one offered change that was not made, recorded twice: [detail]
+  /// (developer text) under `partial_errors` for telemetry, and a reason code
+  /// under `not_applied` for the user (`tool_outcome.dart` is its one reader).
+  /// [date] is the IST day the preview showed the change on; for a reschedule
+  /// it is the workout's ORIGINAL day and [to] the day it was going to. The
+  /// two lists always grow together.
+  void _gap(
+    List<String> errors,
+    List<Map<String, dynamic>> notApplied, {
+    required String date,
+    required String reason,
+    required String detail,
+    String? to,
+  }) {
+    errors.add(detail);
+    notApplied.add(ToolNotApplied(date: date, reason: reason, to: to).toMap());
+  }
+
+  /// 7c2e91: writes one coach schedule row for the IST day [istDate] and
+  /// answers with the write's own result: null when the row was written, else
+  /// the reason code and the developer text. The instant handed to the write
+  /// service is UTC midnight of that day ([utcDateOfIstDateStr]), never
+  /// `DateTime.parse` (device-local midnight: the previous IST day on a device
+  /// east of IST).
+  Future<({String reason, String detail})?> _putCoachRow({
+    required String istDate,
+    required Map<String, dynamic> entry,
+  }) async {
+    final day = utcDateOfIstDateStr(istDate);
+    if (day == null) {
+      return (
+        reason: NotAppliedReason.invalidDate,
+        detail: '$istDate: invalid date',
+      );
+    }
+    final written = await WorkoutWriteService.instance.upsertScheduled(
+      date: day,
+      entry: entry,
+      source: WriteSource.aiCoach,
+    );
+    if (written.success) return null;
+    return (
+      reason: NotAppliedReason.writeFailed,
+      detail: '$istDate: write failed: ${written.errorMessage}',
+    );
+  }
+
+  /// How a list-applying handler's FAILURE sentence starts (the days and
+  /// reasons follow, from `tool_outcome.dart`). Kept beside [_settle], which
+  /// logs the handler's `_failed` event on the line before it returns one.
+  static const Map<String, String> _failureLead = <String, String>{
+    'reschedule_week': 'Could not move any workouts',
+    'generate_hotel_workout': 'Could not generate any workouts',
+    'regenerate_plan_block': 'Could not regenerate plan',
+    'switch_goal': 'Could not switch goal',
+    'schedule_template': 'Could not schedule any dates',
+    'modify_workout_for_injury': 'Could not modify any workouts',
+  };
+
+  /// 7c2e91 / b3d5f8: the ONE place a list-applying handler decides its
+  /// result. **Failure means nothing changed.**
+  ///   - nothing left out                      -> success, today's exact data;
+  ///   - nothing done AND nothing else changed -> failure, in the user's words;
+  ///   - anything changed                      -> success carrying
+  ///     `not_applied` (and `partial_errors`), so execute() runs its refresh,
+  ///     sync and dispatched-stamp tail and the screens show what was left out.
+  /// [changedOtherState] is the handler's own knowledge that rows changed
+  /// outside [done] (a sweep, the goal write, a move that copied a day but
+  /// could not clear the old one).
+  ToolExecutionResult _settle({
+    required String type,
+    required List<Map<String, dynamic>> done,
+    required List<String> errors,
+    required List<Map<String, dynamic>> notApplied,
+    required String failedEvent,
+    Map<String, dynamic> extra = const <String, dynamic>{},
+    bool changedOtherState = false,
+  }) {
+    final doneKey = kToolDoneListKey[type]!;
+    if (notApplied.isEmpty) {
+      return ToolExecutionResult.success(data: {doneKey: done, ...extra});
+    }
+    final aggregated = errors.join('; ');
+    final clipped =
+        aggregated.length > 500 ? aggregated.substring(0, 500) : aggregated;
+    if (done.isEmpty) {
+      // The whole list went wrong: the existing per-tool event, also when
+      // something else changed and the result is a success.
+      unawaited(ErrorTelemetry.logEvent(failedEvent, message: clipped));
+    }
+    if (done.isEmpty && !changedOtherState) {
+      final gaps = <ToolNotApplied>[
+        for (final entry in notApplied) ?ToolNotApplied.tryParse(entry),
+      ];
+      return ToolExecutionResult.failure(
+          failureText(_failureLead[type] ?? 'Nothing was changed', gaps));
+    }
+    unawaited(ErrorTelemetry.logEvent('tool_dispatch_${type}_partial',
+        message: clipped));
+    return ToolExecutionResult.success(data: {
+      doneKey: done,
+      ...extra,
+      'partial_errors': errors,
+      'not_applied': notApplied,
+    });
+  }
+
+  /// The `not_applied` reason for a template day the service refused.
+  String _templateRejectionReason(AssignTemplateRejectionReason reason) {
+    switch (reason) {
+      case AssignTemplateRejectionReason.alreadyCompleted:
+        return NotAppliedReason.completed;
+      case AssignTemplateRejectionReason.templateMissing:
+        return NotAppliedReason.templateMissing;
+      case AssignTemplateRejectionReason.writeFailed:
+        return NotAppliedReason.writeFailed;
+    }
+  }
+
+  /// The `not_applied` reason for an injury swap [SwapExerciseException.code].
+  String _injurySwapReason(String code) {
+    switch (code) {
+      case 'write_failed':
+        return NotAppliedReason.writeFailed;
+      case 'workout_moved':
+        return NotAppliedReason.rescheduledElsewhere;
+      default:
+        return NotAppliedReason.swapFailed;
+    }
   }
 
   String? _resolveExerciseName(String exerciseId) {
@@ -1945,7 +2180,16 @@ class ToolDispatcher {
     return null;
   }
 
-  String _swapExerciseErrorMessage(SwapExerciseException e) {
+  /// One sentence for a moved AND a dropped day, for both mappers below.
+  static const String _noLongerOnThatDay =
+      'That workout is no longer on that day.';
+
+  /// The user's words for a refused swap. Public for its test: the handler's
+  /// own terminal-row guard (a `ConcurrentEditException`) runs before the
+  /// service, so `workout_moved` reaches this only when the row changes
+  /// between that guard and the service's read (B-pass delta F2).
+  @visibleForTesting
+  static String swapExerciseErrorMessage(SwapExerciseException e) {
     switch (e.code) {
       case 'no_schedule':
         return 'No workout scheduled for today.';
@@ -1957,6 +2201,10 @@ class ToolDispatcher {
         return "Today's workout is already done — edit it from the Train screen instead.";
       case 'exercise_already_in_workout':
         return "That exercise is already in today's workout. Pick a different one.";
+      case 'workout_moved':
+        return _noLongerOnThatDay;
+      case 'write_failed':
+        return "Couldn't save that change. Try again.";
       default:
         return e.message;
     }
@@ -1970,6 +2218,10 @@ class ToolDispatcher {
         return "Workout already done — can't shorten.";
       case 'target_too_low':
         return 'Target time is too short — even basic compound work needs more time.';
+      case 'workout_moved':
+        return _noLongerOnThatDay;
+      case 'write_failed':
+        return "Couldn't save that change. Try again.";
       default:
         return e.message;
     }
