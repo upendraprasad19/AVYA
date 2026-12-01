@@ -57,6 +57,7 @@
 
 import { allTools, byName } from "./tools/registry.ts";
 import { toolToFunctionDeclaration } from "./tools/zodToGemini.ts";
+import { nullAsAbsent } from "./tools/null_as_absent.ts";
 import {
   applyWriteClaimDescriptions,
   QUEUED_NOTE,
@@ -533,7 +534,10 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
       }
 
       // ── Args validation via Zod ────────────────────────────────
-      const parsed = tool.schema.safeParse(call.args);
+      // A `null` on an optional field the declaration marks nullable is read
+      // as "not sent" (OI-538 Landing 3d-iv); `call.args` itself is unchanged
+      // and is what the invalid_args log below records.
+      const parsed = tool.schema.safeParse(nullAsAbsent(tool.schema, call.args));
       if (!parsed.success) {
         toolCallsLog.push({
           name: call.name,
