@@ -222,9 +222,14 @@ void main() {
       calSource = f.readAsStringSync();
     });
 
+    // OI-538 Landing 3a (amendment): the sentinel lives in the one strip
+    // rule (calendar_day_status.dart); the widget draws its result.
     test("isCompleted reads status == 'completed' (not completed_at != null)", () {
+      final ruleSource =
+          File('lib/core/utils/calendar_day_status.dart').readAsStringSync();
       expect(
-        calSource.contains("status == 'completed'"),
+        ruleSource.contains("statusStr == 'completed'") &&
+            calSource.contains('cell.status == CalendarDayStatus.completed'),
         isTrue,
         reason:
             "WeeklyCalendar must derive isCompleted from status == 'completed', "

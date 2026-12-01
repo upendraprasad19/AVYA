@@ -63,12 +63,21 @@ void main() {
     }
     // Today's schedule
     final today = istDateStr(DateTime.now());
+    // OI-538 Landing 3a: the generator's row shape (type `workout`, status
+    // `planned`, exercises keyed `exercise_name`), not `type: 'PUSH A'`.
     HiveService.instance.workoutBox.put('schedule_$today', {
-      'type': 'PUSH A',
+      'type': 'workout',
       'workout_name': 'PUSH A',
-      'status': 'pending',
+      'status': 'planned',
       'exercises': [
-        {'name': 'Bench Press', 'sets': 4, 'reps': '8-10', 'weight': 60},
+        {
+          'exercise_id': 'E001',
+          'exercise_name': 'Bench Press',
+          'logging_type': 'weight_reps',
+          'sets': 4,
+          'reps': '8-10',
+          'rest_seconds': 120,
+        },
       ],
     });
     // 7 nutrition logs (one per day, last 7 days)
@@ -113,8 +122,11 @@ void main() {
       final ctx = _seedObs3StateAndBuild();
       expect(ctx['today_workout'], isNotNull);
       final tw = ctx['today_workout'] as Map;
-      expect(tw['type'], 'PUSH A');
-      expect(tw['status'], 'pending');
+      // The coach is told what today IS by name (OI-538 Landing 3a); `type`
+      // stays the writer's raw value.
+      expect(tw['name'], 'PUSH A');
+      expect(tw['type'], 'workout');
+      expect(tw['status'], 'planned');
     });
 
     test(
@@ -141,6 +153,8 @@ void main() {
       final firstSession = sessions.first as Map;
       expect(firstSession['name'], 'PUSH A');
       expect((firstSession['exercises'] as List), isNotEmpty);
+      expect(((firstSession['exercises'] as List).first as Map)['name'],
+          'Bench Press');
     });
 
     test('snapshot does NOT include skip-rate or fabricated adherence percentage keys',

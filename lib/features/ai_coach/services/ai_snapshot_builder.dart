@@ -36,6 +36,8 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/utils/gap_policy.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/calendar_day_status.dart';
+import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
@@ -191,6 +193,10 @@ class AiSnapshotBuilder {
             ? WorkoutScheduleService.instance.getCurrentWeekNumber()
             : WorkoutScheduleService.instance
                 .getProgramWeek((progress['current_phase'] as int?) ?? 1),
+        // OI-538 Landing 3a (S4): Home's header week text (`WK 3` /
+        // `HOLDING · H1`), from the same two calls Home makes. The program
+        // week above stays (the manual's hold block reads it).
+        'week_label': _homeWeekLabel(),
         'total_workouts_done': progress['total_workouts_done'] ?? 0,
         'current_streak_weeks': progress['current_streak_weeks'] ?? 0,
         'detected_experience': progress['detected_experience_level'] ??
@@ -340,6 +346,30 @@ class AiSnapshotBuilder {
     'sleep_7d', // sleep 7-day series — sleep_logs_count_7d grounds it
   ];
 
+  /// Never trimmed: the coach must always see these in full. Read by
+  /// [trimSnapshotToBudget] and by the size test (OI-538 Landing 3a).
+  @visibleForTesting
+  static const trimKeepKeys = <String>{
+    'is_first_ever_message', 'profile', 'progress',
+    'current_streak_weeks', 'current_streak_days', 'total_workouts_done',
+    'current_weight_kg', 'target_weight_kg', 'daily_targets',
+    'daily_calorie_target', 'today_workout', 'today_workout_name',
+    'today_nutrition', 'meals_today', 'current_plan_summary',
+    'subscription', 'current_rank', 'next_rank', 'motivational_style',
+    // FOB-3: never halve the hold block. The loop below shrinks a non-kept
+    // MAP by insertion order (`ks.take(keepN)`), so an over-budget snapshot
+    // would drop `sessions_total` first and keep `ordinal` — a hold block
+    // that says LESS the more the user has logged, while still looking
+    // present. It is ~90 chars; keeping it whole costs nothing that matters.
+    'hold', 'plan_status',
+    // day-swapper-sync-load (plan D7): the trimmer's largest-non-keep-field
+    // loop would otherwise halve a heavy user's 7-day lookahead (a List
+    // branch) before ever touching genuinely bulky fields like
+    // personal_records, and 'swaps_left' is tiny (~2 entries) but useless
+    // without the lookahead it annotates.
+    'week_lookahead', 'swaps_left',
+  };
+
   /// Caps the serialized snapshot under the server's 10K-char limit
   /// (CLAUDE.md §4.4 rule 18). A power user with a long history (many PRs,
   /// custom exercises, a full year of logs) can otherwise overflow it,
@@ -359,27 +389,7 @@ class AiSnapshotBuilder {
     Map<String, dynamic> s, {
     int budget = 8500,
   }) {
-    // Never trimmed — the coach must always see these in full.
-    const keep = <String>{
-      'is_first_ever_message', 'profile', 'progress',
-      'current_streak_weeks', 'current_streak_days', 'total_workouts_done',
-      'current_weight_kg', 'target_weight_kg', 'daily_targets',
-      'daily_calorie_target', 'today_workout', 'today_workout_name',
-      'today_nutrition', 'meals_today', 'current_plan_summary',
-      'subscription', 'current_rank', 'next_rank', 'motivational_style',
-      // FOB-3: never halve the hold block. The loop below shrinks a non-kept
-      // MAP by insertion order (`ks.take(keepN)`), so an over-budget snapshot
-      // would drop `sessions_total` first and keep `ordinal` — a hold block
-      // that says LESS the more the user has logged, while still looking
-      // present. It is ~90 chars; keeping it whole costs nothing that matters.
-      'hold', 'plan_status',
-      // day-swapper-sync-load (plan D7): the trimmer's largest-non-keep-field
-      // loop would otherwise halve a heavy user's 7-day lookahead (a List
-      // branch) before ever touching genuinely bulky fields like
-      // personal_records, and 'swaps_left' is tiny (~2 entries) but useless
-      // without the lookahead it annotates.
-      'week_lookahead', 'swaps_left',
-    };
+    const keep = trimKeepKeys;
 
     var size = jsonEncode(s).length;
     if (size <= budget) return s;
@@ -1282,10 +1292,20 @@ class AiSnapshotBuilder {
     // finished (it stays a tap-to-complete decision).
     final allLogged = totalPlanned > 0 && totalLogged >= totalPlanned;
 
+    final row = Map<String, dynamic>.from(schedule);
     return {
       'type':
           (schedule['type'] ?? schedule['workout_name'] ?? 'UNKNOWN') as String,
       'status': (schedule['status'] ?? 'pending') as String,
+      // OI-538 Landing 3a (S1): the day's name by the app's own day-title rule
+      // (`DaySwapCopy.titleOf`; `Rest day` for a rest row, rest hybrid
+      // included). Null for a `moved` / `dropped` row, which the app reads as
+      // no row (`getScheduleForDate`). `type` / `status` stay as they were:
+      // server prompts read them.
+      'name': WorkoutScheduleReadService.isTerminalScheduleRow(
+              row['status'] as String?)
+          ? null
+          : DaySwapCopy.titleOf(row),
       'exercises': logged,
       'today_workout_completion': {
         'total_planned': totalPlanned,
@@ -1408,7 +1428,14 @@ class AiSnapshotBuilder {
             ? (row['type'] ?? row['workout_name'] ?? 'UNKNOWN') as String
             : 'REST',
         'status': row != null ? (row['status'] ?? 'pending') as String : 'rest',
-        'name': row != null ? DaySwapCopy.titleOf(row) : DaySwapCopy.restDay,
+        // OI-538 Landing 3a (S3): a `moved` / `dropped` row has no name (the
+        // app reads that day as empty); every other key is unchanged.
+        'name': row == null
+            ? DaySwapCopy.restDay
+            : (WorkoutScheduleReadService.isTerminalScheduleRow(
+                    row['status'] as String?)
+                ? null
+                : DaySwapCopy.titleOf(row)),
         'can_swap': state.movable,
         'week_start': DaySwapRules.mondayOf(dateStr),
         if (!state.movable && state.lock != null)
@@ -1487,6 +1514,12 @@ class AiSnapshotBuilder {
     }
   }
 
+  String _homeWeekLabel() {
+    final id = WorkoutScheduleService.instance.weekIdentity();
+    return homeWeekSegment(
+        holdOrdinal: id.holdOrdinal, weekInPhase: id.weekInPhase);
+  }
+
   Map<String, dynamic> _getCurrentPlanSummary() {
     final progress = (_hive.userBox.get('progress') as Map?) ?? const {};
     final profile = (_hive.userBox.get('profile') as Map?) ?? const {};
@@ -1502,28 +1535,48 @@ class AiSnapshotBuilder {
             : WorkoutScheduleService.instance.getProgramWeek(phase);
     final daysPerWeek = (profile['days_per_week'] as int?) ?? 4;
 
+    // OI-538 Landing 3a (S2): the DISTINCT sessions of the next 7 IST days,
+    // a day kept exactly when Home's week strip draws it as a training day
+    // (`calendarDayStatusOf` on the row `getScheduleForDate` returns, so a
+    // `moved` / `dropped` row, a rest hybrid and a `pending` row are left out).
+    // One entry per day name (`DaySwapCopy.titleOf`), in first-date order. An
+    // exercise's name is the writers' key `exercise_name`
+    // (`PlannedExercise.toMap`, `TemplateService._normalizeExercises`), read as
+    // the template service reads it; it read `name` before and was always null.
+    // One session per distinct day: the same title AND the same exercise
+    // list (B-pass 3a: two days titled alike with different exercises, e.g.
+    // two templates both named "Upper", are two sessions, so neither day's
+    // list is lost). Each session's date list is held by that key, so a
+    // repeat day appends to the same list the entry carries.
     final weeklySessionsMap = <String, Map<String, dynamic>>{};
+    final sessionDates = <String, List<String>>{};
     for (int i = 0; i < 7; i++) {
-      final dateStr = istDateStr(DateTime.now().add(Duration(days: i)));
-      final schedule = _hive.workoutBox.get('schedule_$dateStr');
-      if (schedule is! Map) continue;
-
-      final type = (schedule['type'] ?? schedule['workout_name']) as String?;
-      if (type == null || type == 'REST') continue;
-      if (weeklySessionsMap.containsKey(type)) continue;
-
-      final exercises = ((schedule['exercises'] as List?) ?? const [])
+      final date = nowWall().add(Duration(days: i));
+      final row = WorkoutScheduleService.instance.getScheduleForDate(date);
+      final status = calendarDayStatusOf(row, isPast: false, isToday: i == 0);
+      if (row == null || !isStripTrainingDay(status)) continue;
+      final dateStr = istDateStr(date);
+      final name = DaySwapCopy.titleOf(row);
+      final exercises = ((row['exercises'] as List?) ?? const [])
           .whereType<Map>()
           .map((ex) => <String, dynamic>{
-                'name': ex['name'],
+                // Both schedule writers and the restore store
+                // `exercise_name`; `name` is read only for a legacy row, as
+                // the template service reads it.
+                'name': ex['exercise_name'] ?? ex['name'],
                 'sets': ex['sets'],
                 'reps': ex['reps'],
-                'weight': ex['weight'],
               })
           .toList();
-
-      weeklySessionsMap[type] = {
-        'name': type,
+      final key = jsonEncode([name, exercises]);
+      final seenDates = sessionDates[key];
+      if (seenDates != null) {
+        seenDates.add(dateStr);
+        continue;
+      }
+      weeklySessionsMap[key] = <String, dynamic>{
+        'name': name,
+        'dates': sessionDates[key] = <String>[dateStr],
         'exercises': exercises,
       };
     }

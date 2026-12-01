@@ -32,26 +32,13 @@ import 'package:icanbefitter/features/profile/services/profile_write_service.dar
 import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
+import 'package:icanbefitter/core/utils/calendar_day_status.dart';
+export 'package:icanbefitter/core/utils/calendar_day_status.dart';
 
 // ── Calendar Day Data ───────────────────────────────────────────
 
-/// Status of a single day in the weekly calendar strip.
-enum CalendarDayStatus {
-  /// Workout is scheduled but not yet done.
-  planned,
-
-  /// Workout was completed.
-  completed,
-
-  /// Rest day — no workout scheduled.
-  rest,
-
-  /// Past day with a planned workout that was not completed.
-  missed,
-
-  /// No plan data for this date (outside plan range).
-  none,
-}
+// CalendarDayStatus and the strip's one day rule live in
+// core/utils/calendar_day_status.dart (OI-538 Landing 3a), re-exported above.
 
 /// Data for one day in the 7-day calendar strip.
 class CalendarDayData {
@@ -100,24 +87,12 @@ class CalendarWeekNotifier extends Notifier<List<CalendarDayData>> {
       final isToday = date == todayDate;
       final isPast = date.isBefore(todayDate);
 
-      final type = schedule?['type'] as String? ?? 'none';
-      final statusStr = schedule?['status'] as String? ?? 'none';
       final isSwapped = schedule?['is_swapped'] as bool? ?? false;
       final workoutName = schedule?['workout_name'] as String?;
 
-      CalendarDayStatus status;
-      if (statusStr == 'completed') {
-        status = CalendarDayStatus.completed;
-      } else if (!PlanEngineFlags.isRestDayConsideringLogged(type) && statusStr == 'planned') {
-        // Past day with planned workout that wasn't done = missed
-        status = isPast && !isToday
-            ? CalendarDayStatus.missed
-            : CalendarDayStatus.planned;
-      } else if (type == 'rest' || statusStr == 'rest') {
-        status = CalendarDayStatus.rest;
-      } else {
-        status = CalendarDayStatus.none;
-      }
+      // OI-538 Landing 3a: the ONE strip rule, shared with the coach snapshot.
+      final status =
+          calendarDayStatusOf(schedule, isPast: isPast, isToday: isToday);
 
       result.add(CalendarDayData(
         date: date,
