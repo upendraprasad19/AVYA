@@ -122,6 +122,21 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for OI-559 (re-sent error reports). Opt-OUT: the fix is live
+  /// by default; `configBox['disable_telemetry_resend_fix'] = true` runs the
+  /// old enqueue and drain bodies. An unreadable box means ON. It can only be
+  /// set from a debug build (OI-95), so a field rollback is a revert of the
+  /// merge.
+  static bool get telemetryResendFixEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_telemetry_resend_fix') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill-switch for spec sec 5.7 L1 (day-swapper-sync-load): "never refill a
   /// rest row with workout content" in `PlanIntegrityReconciler
   /// .mergeScheduleEntry`. Opt-OUT polarity, same reasoning as

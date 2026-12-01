@@ -51,6 +51,12 @@ class StubRequest {
     return path.startsWith(prefix) ? path.substring(prefix.length) : null;
   }
 
+  /// The Edge Function name for a `/functions/v1/<name>` path, else null.
+  String? get functionName {
+    const prefix = '/functions/v1/';
+    return path.startsWith(prefix) ? path.substring(prefix.length) : null;
+  }
+
   /// The row maps in a write body (an upsert may send one map or a list).
   List<Map<String, dynamic>> get rows {
     final b = body;
@@ -124,6 +130,13 @@ class SyncStubServer {
   /// `null`. The closure sees the request, so a test can answer by body.
   final Map<String, FutureOr<StubRpcReply> Function(StubRequest)> rpcResponders =
       {};
+
+  /// Per-function Edge Function answers, keyed by function name
+  /// (`log-client-error`), awaited so a test can act while the call is in
+  /// flight (OI-559). A function without an entry keeps the historical
+  /// default: 200 with body `{}`.
+  final Map<String, FutureOr<StubRpcReply> Function(StubRequest)>
+      functionResponders = {};
 
   /// Write answers per table (L1a-2 U4): a closure that returns the JSON a
   /// PostgREST write would answer with (a list of rows for a filtered UPDATE
@@ -430,6 +443,17 @@ class SyncStubServer {
             {'message': 'stub failure', 'code': 'XX000'}));
     } else if (r.rpcName != null && rpcResponders.containsKey(r.rpcName)) {
       final reply = await rpcResponders[r.rpcName]!(r);
+      if (reply.dropConnection) {
+        final socket = await req.response.detachSocket(writeHeaders: false);
+        socket.destroy();
+        return;
+      }
+      res
+        ..statusCode = reply.status
+        ..write(reply.body is String ? reply.body : jsonEncode(reply.body));
+    } else if (r.functionName != null &&
+        functionResponders.containsKey(r.functionName)) {
+      final reply = await functionResponders[r.functionName]!(r);
       if (reply.dropConnection) {
         final socket = await req.response.detachSocket(writeHeaders: false);
         socket.destroy();
