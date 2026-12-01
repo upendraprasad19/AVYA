@@ -655,8 +655,8 @@ void main() {
           id,
           ScheduleTemplateResult(
             assignments: const [],
-            groupName: 'Coach Push',
-            totalDaysInGroup: 1,
+            title: 'Coach Push',
+            templateCount: 1,
             willScheduleCount: a.length,
             skipCompletedCount: 0,
           ),

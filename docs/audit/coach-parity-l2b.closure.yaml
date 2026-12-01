@@ -1,0 +1,64 @@
+# Closure ledger - coach/app one rule, Landing 2b ("a template is one day everywhere"), PR PRNUM.
+# Gate 40. One terminal_state per unit; no `deferred:` key. Plan
+# docs/plans/2026-11-30-coach-parity-l2b-one-template-rule.md; diagnose 9d4e1b.
+
+batch: coach-parity-l2b
+plan_review_record: docs/plan-reviews/coach-parity-l2b.md
+total_findings: 11
+closed_count: 11
+
+findings:
+  - id: L2B-PAIRS
+    title: "The coach names a template for each date: scheduleTemplatePairsOf reads both payload shapes; the planner resolves each pair's own template and shows a row it will not write with its reason (completed, template missing, past)"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "test/contracts/coach_template_one_rule_behavioral_test.dart (after and before a restore, old payload, missing id, repeated date, 14 templates); test/ai_coach/schedule_template_pairs_test.dart; mutants b01, b15, b16, b17, b30, b31, b32, b35, b36 red"
+  - id: L2B-APPLY
+    title: "APPLY writes the previewed pairs, re-checks 'past' against today's IST date, and says why when nothing was written"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "the same behavioural file (midnight re-check with a set test clock; the nothing-to-write sentences); mutants b02, b22, b40 red"
+  - id: L2B-PREVIEW
+    title: "The schedule preview shows a different template per date, its own badge for SKIP (DONE) / NOT FOUND / PAST, and the unreadable-request sentence"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "test/ai_coach/schedule_template_diff_pairs_test.dart; mutants b21, b37, b38 red"
+  - id: L2B-GROUP-FIELDS
+    title: "The five device-local group fields are neither written nor read (they did not survive a template restore)"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "test/contracts/template_group_fields_removed_test.dart (presence only, stated); the behavioural file proves the restore no longer changes the result"
+  - id: L2B-CREATE
+    title: "createTemplate: one planned-row list, the name check before the first write, each row through upsertTemplate, created_at one millisecond apart, written rows removed again when a later write fails"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "the behavioural file (name rule, plannedTemplateRows table, order after restore, rollback with the write-service seam); mutants b03-b09, b28, b33, b39 red"
+  - id: L2B-NAME-RULE
+    title: "One template-name rule for the coach and the Template Builder (TemplateNames, saveRefusal); an edit that keeps its name always saves"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "test/train/template_builder_name_guard_test.dart (widget + pure); mutants b18, b19, b20, b24, b25, b41 red"
+  - id: L2B-ORDER
+    title: "One library order for Train's MY TEMPLATES and the coach's saved_templates (oldest first, then name, then id)"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "test/train/templates_order_test.dart; mutants b10-b14 red"
+  - id: L2B-OI270
+    title: "PendingTemplateDeletes mutated a const list: a device's first template delete threw after its local delete and queued nothing (OI-270)"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "test/sync/pending_template_deletes_fresh_box_test.dart; mutant b26 red; OI-270 moved to closed_issues.md"
+  - id: L2B-SERVER
+    title: "scheduleTemplate.ts takes assignments [{templateId, date}] (1-14, a date once); createCustomTemplate.ts no longer promises a group"
+    terminal_state: closed_in_commit
+    commit: "BUILDSHA"
+    verification: "Deno scheduleTemplate_test.ts (67 passed with the write-claim files); server mutants s01-s04 red; deno check clean; ai-proxy deployed after the merge (plan-review record, Deploy)"
+  - id: L2B-OOS-BUILDER-UNSCHEDULES
+    title: "A Template Builder save unschedules the days a template was put on by SCHEDULE or by the coach; assigned_days does not survive a restore; the name rule is device-local"
+    terminal_state: upstream_blocked
+    blocker: "each needs a product decision (what a Builder save means for days placed elsewhere; whether assigned days are cloud state); none is made worse by this landing; filed as OI-546 with writers and readers"
+    reopen_when: "OI-546 is planned"
+  - id: L2B-OOS-SET-CARD
+    title: "Sets shown in Train as one card (the alternative to decision D1)"
+    terminal_state: blocked_on_user
+    reason: "a product choice for the founder: it needs new cloud columns, their push and restore, a set card and a set scheduling sheet (plan section 1, D1); nothing in this landing blocks it"

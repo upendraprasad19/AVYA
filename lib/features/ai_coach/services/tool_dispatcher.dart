@@ -1668,11 +1668,9 @@ class ToolDispatcher {
     );
   }
 
-  /// D.6 createCustomTemplate — saves a multi-day custom template to the
-  /// user's library by writing one Hive `tmpl_*` row per day (matching the
-  /// existing single-day Template Builder shape so `templatesProvider`,
-  /// `_syncWorkoutTemplates`, and `WorkoutScheduleService` all keep working
-  /// unchanged).
+  /// D.6 createCustomTemplate — saves each day of the request as its own
+  /// template in the user's library (a template is one workout, as in the
+  /// Template Builder; nothing links the days of one call, Landing 2b).
   ///
   /// Days with no valid exercises are silently skipped at the repository
   /// level. If every day is empty the repo throws `invalid_input` and we
@@ -1696,27 +1694,30 @@ class ToolDispatcher {
     }
 
     try {
-      final groupId = await WorkoutRepository.instance.createTemplate(
+      final created = await WorkoutRepository.instance.createTemplate(
         name: name.trim(),
         description: p['description'] as String?,
         days: days,
         assignedDays:
             assignedDaysRaw.isNotEmpty ? assignedDaysRaw : null,
       );
+      // What was created, not what was asked: a day with no valid exercise
+      // is left out, so the count is the list's.
       return ToolExecutionResult.success(data: {
-        'template_group_id': groupId,
         'name': name,
-        'days_count': days.length,
+        'days_count': created.length,
+        'templates': [
+          for (final t in created) {'id': t.id, 'name': t.name},
+        ],
       });
     } on CreateTemplateException catch (e) {
       unawaited(ErrorTelemetry.logEvent(
           'tool_dispatch_create_custom_template_validation_failed',
           message: '${e.code}: ${e.message}'));
-      return ToolExecutionResult.failure(
-        e.code == 'duplicate_name'
-            ? 'A template called "$name" already exists in your library.'
-            : e.message,
-      );
+      // The repository words every refusal for the user; a taken name is
+      // `TemplateNames.alreadyExistsMessage(<the taken name>)`, the sentence
+      // the Template Builder shows too.
+      return ToolExecutionResult.failure(e.message);
     } catch (e, stack) {
       debugPrint(
           '[ToolDispatcher] create_custom_template failed: $e\n$stack');
@@ -1730,12 +1731,12 @@ class ToolDispatcher {
     }
   }
 
-  /// D.7 scheduleTemplate — fans a template (single OR multi-day group)
-  /// across 1-14 calendar dates.
+  /// D.7 scheduleTemplate — puts a template on each of 1-14 calendar dates;
+  /// the request names the template for each date (Landing 2b).
   ///
   /// Flow:
   ///  1. Read the cached `(date, templateId)` assignments the planner
-  ///     resolved during diff render (atomic with the display rows via the
+  ///     kept during diff render (atomic with the display rows via the
   ///     planner's record-return contract).
   ///  2. For each assignment, re-check the schedule entry for `completed`
   ///     status and silently skip — concurrent-edit guard (the user could
@@ -1757,9 +1758,16 @@ class ToolDispatcher {
       );
     }
     if (assignments.isEmpty) {
+      // Read the plan's own reason BEFORE the cache is cleared: completed
+      // days, a template that is gone, a day that has passed, or a request
+      // that could not be read each get their own sentence.
+      final why = ScheduleTemplatePlanner.instance
+          .getCachedPlan(intent.id)
+          ?.nothingToScheduleText;
       ScheduleTemplatePlanner.instance.clearCache(intent.id);
-      return const ToolExecutionResult.failure(
-        'All target dates were already completed — nothing to schedule.',
+      return ToolExecutionResult.failure(
+        why ??
+            'All target dates were already completed — nothing to schedule.',
       );
     }
 
@@ -1768,7 +1776,18 @@ class ToolDispatcher {
     final errors = <String>[];
     final notApplied = <Map<String, dynamic>>[];
 
+    final today = _todayDateString();
     for (final a in assignments) {
+      // The preview left past days out, but an intent lives an hour: a 23:50
+      // preview for today applied after midnight would write a planned row
+      // on a day that is over (which the streak reckon then debits).
+      if (a.date.compareTo(today) < 0) {
+        _gap(errors, notApplied,
+            date: a.date,
+            reason: NotAppliedReason.past,
+            detail: '${a.date}: passed since the preview');
+        continue;
+      }
       // Concurrent-edit guard — re-read the schedule entry. The planner
       // already filtered completed days, but the user may have completed
       // a workout since then. Left alone, and listed (b3d5f8).

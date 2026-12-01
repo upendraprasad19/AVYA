@@ -40,13 +40,21 @@ class PendingTemplateDeletes {
         .toList();
   }
 
+  /// A GROWABLE copy of the queue. [read] returns the `const []` literal when
+  /// nothing is queued yet, and mutating that throws `UnsupportedError`: the
+  /// FIRST template delete on a device then failed after its local delete,
+  /// queued no tombstone, and the next restore brought the template back
+  /// (OI-270; the sibling `PendingExlogDeletes` had the same shape).
+  static List<Map<String, dynamic>> _growable() =>
+      List<Map<String, dynamic>>.of(read());
+
   /// Queues a template for deletion. [id] is the cloud `workout_templates.id`
   /// when known (the template's Hive key was already the stable `tmpl_<uuid>`
   /// shape), or null when it was still on a legacy key. [name] is always
   /// required — see the class doc for why. A no-op if an entry for this
   /// [id] (when non-null) or [name] is already queued.
   static Future<void> add({required String? id, required String name}) async {
-    final list = read();
+    final list = _growable();
     final alreadyQueued = list.any((e) =>
         (id != null && e['id'] == id) || (id == null && e['name'] == name));
     if (alreadyQueued) return;
@@ -59,7 +67,7 @@ class PendingTemplateDeletes {
   /// from the queue — called once the drain confirms the cloud tombstone
   /// exists (or the write raised no exception).
   static Future<void> remove(String id) async {
-    final list = read()..removeWhere((e) => e['id'] == id);
+    final list = _growable()..removeWhere((e) => e['id'] == id);
     await HiveService.instance.userBox.put(_key, list);
   }
 
@@ -67,7 +75,7 @@ class PendingTemplateDeletes {
   /// the drain when a name-based resolve found no live cloud row (nothing
   /// to delete).
   static Future<void> removeByName(String name) async {
-    final list = read()
+    final list = _growable()
       ..removeWhere((e) => e['id'] == null && e['name'] == name);
     await HiveService.instance.userBox.put(_key, list);
   }

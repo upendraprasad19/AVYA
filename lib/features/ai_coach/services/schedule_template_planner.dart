@@ -2,39 +2,61 @@ import 'package:hive/hive.dart';
 
 import '../../../core/services/hive_service.dart';
 import '../../../core/services/workout_schedule_read_service.dart';
+import '../../../core/utils/ist_date.dart';
+import 'schedule_template_pairs.dart';
+
+export 'schedule_template_pairs.dart';
+
+/// Why a row of a `scheduleTemplate` preview will not be written.
+class ScheduleTemplateSkip {
+  ScheduleTemplateSkip._();
+
+  /// The day is already completed: history is never overwritten.
+  static const completed = 'completed';
+
+  /// The template named for the day is not in the library.
+  static const templateMissing = 'template_missing';
+
+  /// The day is before IST today.
+  static const past = 'past';
+}
+
+/// The sentence for a request with no readable (template, date) entry.
+const String kScheduleTemplateUnreadable =
+    'This schedule request is not readable. Ask the coach again.';
 
 /// One date in a `scheduleTemplate` plan (display row).
 ///
-/// `willSkip` is true ONLY when the existing schedule entry on that date is
-/// already `completed` — history is sacred and is never overwritten.
-/// `willReplace` is true when there's an existing non-completed entry that
-/// will be displaced by the new template assignment.
+/// [willSkip] rows are shown and never written; [skipReason] (a
+/// [ScheduleTemplateSkip] code) says why. [willReplace] is true when an
+/// existing entry that is neither completed nor a moved / dropped audit row
+/// will be displaced by the template.
 class ScheduleTemplateAssignment {
   /// YYYY-MM-DD calendar date.
   final String date;
-  /// The Hive `tmpl_*` ID that will land on this date (for multi-day groups
-  /// this is the resolved per-day id, NOT necessarily the seed id the AI
-  /// supplied).
+
+  /// The template id the request named for this date.
   final String templateId;
-  /// Top-level group name (the user-facing "Hypertrophy Split").
+
+  /// That template's own name; empty when it is not in the library.
   final String templateName;
-  /// Per-day name shown in the diff row (e.g. "Push Day", "Lower Body A").
-  /// For single-day templates this equals [templateName].
-  final String dayName;
+
   /// Existing schedule entry's name, if any (used in the "was: …" line).
   final String? currentWorkoutName;
+
   /// True when displacing an existing non-completed entry.
   final bool willReplace;
-  /// True when the existing entry is `completed` and we WON'T touch it.
+
+  /// True when this date will NOT be written.
   final bool willSkip;
-  /// 'completed' when [willSkip] is true. Reserved for future categories.
+
+  /// A [ScheduleTemplateSkip] code when [willSkip] is true, else null.
   final String? skipReason;
 
   const ScheduleTemplateAssignment({
     required this.date,
     required this.templateId,
     required this.templateName,
-    required this.dayName,
     this.currentWorkoutName,
     required this.willReplace,
     required this.willSkip,
@@ -44,130 +66,125 @@ class ScheduleTemplateAssignment {
 
 /// Aggregate result returned by [ScheduleTemplatePlanner.plan].
 class ScheduleTemplateResult {
-  /// One row per date the AI asked to schedule (skipped + assigned both).
+  /// One row per readable (date, template) entry: skipped and assigned both.
   final List<ScheduleTemplateAssignment> assignments;
-  /// Top-level template group name (or single template name).
-  final String groupName;
-  /// 1 for single-day templates; N for a multi-day group.
-  final int totalDaysInGroup;
+
+  /// The template's name when every entry names one template that is in the
+  /// library, else `N templates`.
+  final String title;
+
+  /// How many different templates the entries name.
+  final int templateCount;
+
   /// How many dates will actually receive a write.
   final int willScheduleCount;
-  /// How many dates were skipped because they're completed.
+
+  /// Dates skipped because they are completed.
   final int skipCompletedCount;
+
+  /// Dates skipped because their template is not in the library.
+  final int skipMissingCount;
+
+  /// Dates skipped because they are before IST today.
+  final int skipPastCount;
+
+  /// Entries of the request that were left out before planning (not readable,
+  /// or a date listed twice): see [scheduleTemplatePairsOf].
+  final int droppedCount;
 
   const ScheduleTemplateResult({
     required this.assignments,
-    required this.groupName,
-    required this.totalDaysInGroup,
+    required this.title,
+    required this.templateCount,
     required this.willScheduleCount,
     required this.skipCompletedCount,
+    this.skipMissingCount = 0,
+    this.skipPastCount = 0,
+    this.droppedCount = 0,
   });
+
+  /// What APPLY answers when no date will be written. Pure: built from the
+  /// counts, so the sentence names the real reason (it used to say every date
+  /// was already completed, whatever the reason).
+  String get nothingToScheduleText {
+    if (assignments.isEmpty) return kScheduleTemplateUnreadable;
+    if (skipMissingCount == 0 && skipPastCount == 0) {
+      return 'All target dates were already completed — nothing to schedule.';
+    }
+    String days(int n) => n == 1 ? '1 day' : '$n days';
+    final parts = <String>[
+      if (skipCompletedCount > 0)
+        '${days(skipCompletedCount)} already completed',
+      if (skipMissingCount > 0)
+        '${days(skipMissingCount)} with a template that is no longer in '
+            'your library',
+      if (skipPastCount > 0) '${days(skipPastCount)} already passed',
+    ];
+    return 'Nothing to schedule: ${parts.join(', ')}.';
+  }
 }
 
-/// Plans calendar-date assignments for the AI coach `scheduleTemplate` tool
-/// (Phase D.7).
+/// Plans calendar-date assignments for the AI coach `scheduleTemplate` tool.
 ///
-/// Two-phase contract (mirrors D.3 [RegeneratePlanPlanner]):
-///   1. Diff widget calls [plan] in `initState`. The returned record carries
-///      both the display rows AND the resolved (date, templateId) pairs the
-///      dispatcher needs to execute the writes — they're cached together
-///      atomically via [cache] keyed on `intent.id`.
-///   2. On Confirm, dispatcher reads [getCachedAssignments] and writes
-///      schedule entries via [WorkoutScheduleService.assignTemplateToDate]
-///      (the canonical single-template-to-single-date path — handles
-///      displaced backups, warm-up/cool-down injection, completed guard).
+/// One rule, the app's own: a template is ONE workout, put on a date (Train
+/// SCHEDULE, Template Builder, `assignTemplateToDate`). The request names a
+/// template FOR EACH date; nothing is resolved behind the model's back. (Until
+/// Landing 2b a "group" of days was resolved from any one id through fields
+/// that only the creating device held, and only until its next template
+/// restore: diagnose `9d4e1b`.)
+///
+/// Two-phase contract (as [RegeneratePlanPlanner]):
+///   1. The diff widget calls [plan] in `initState` and caches the display
+///      rows AND the (date, templateId) pairs to write via [cache], keyed on
+///      `intent.id`. It caches in every case, also with nothing to write, so
+///      APPLY can answer with [ScheduleTemplateResult.nothingToScheduleText].
+///   2. On Confirm, the dispatcher reads [getCachedAssignments] and writes each
+///      through `WorkoutScheduleService.assignTemplateToDate`.
 ///   3. [clearCache] runs after execution.
-///
-/// Multi-day group fan-out:
-///   - If the seed templateId carries a `group_id`, ALL templates with that
-///     group_id are loaded and sorted by `group_day_index` (1..N).
-///   - For each target date `dates[i]`, the planner picks the day at index
-///     `i % totalDays` so a 3-day template scheduled across [Mon, Wed, Fri,
-///     MonNext, WedNext] cycles as Day1, Day2, Day3, Day1, Day2.
-///   - For single-day templates (no group_id) the same template lands on
-///     every supplied date.
 class ScheduleTemplatePlanner {
   ScheduleTemplatePlanner._();
   static final ScheduleTemplatePlanner instance = ScheduleTemplatePlanner._();
 
   final Map<String, ScheduleTemplateResult> _cache = {};
-  /// Per-intent cache of (date, templateId) pairs the dispatcher executes.
-  /// Records (Dart 3) keep the pair tightly bound — no positional drift risk.
-  final Map<String, List<({String date, String templateId})>> _assignmentCache =
-      {};
 
-  /// Returns a `(plan, assignments)` record. The diff widget caches both via
-  /// [cache] keyed on `intent.id`, and the dispatcher reads the assignments
-  /// from [getCachedAssignments] when applying the change.
+  /// Per-intent cache of (date, templateId) pairs the dispatcher executes.
+  final Map<String, List<ScheduleTemplatePair>> _assignmentCache = {};
+
+  /// Returns a `(plan, assignments)` record. [pairs] come from
+  /// [scheduleTemplatePairsOf] (real days, each date once); [droppedCount] is
+  /// its `dropped`, carried so the preview can say entries were left out.
   Future<
       ({
         ScheduleTemplateResult plan,
-        List<({String date, String templateId})> assignments
+        List<ScheduleTemplatePair> assignments
       })> plan({
-    required String templateId,
-    required List<String> dates,
+    required List<ScheduleTemplatePair> pairs,
+    int droppedCount = 0,
   }) async {
     final box = HiveService.instance.workoutBox;
+    final today = istTodayStr();
 
-    // 1. Resolve the seed template.
-    final seedTemplate = _findTemplateById(box, templateId);
-    if (seedTemplate == null) {
-      throw StateError('Template $templateId not found in user library.');
-    }
-
-    // 2. Build the day list — single template OR full group sorted by index.
-    final groupId = seedTemplate['group_id']?.toString();
-    final groupName =
-        (seedTemplate['group_name'] ?? seedTemplate['name'] ?? 'Workout')
-            .toString();
-    final List<Map<String, dynamic>> groupDays;
-
-    if (groupId != null && groupId.isNotEmpty) {
-      groupDays = box.keys
-          .where((k) => k.toString().startsWith('tmpl_'))
-          .map((k) => box.get(k))
-          .where((t) =>
-              t is Map &&
-              (t['group_id']?.toString() ?? '') == groupId)
-          .map((t) => Map<String, dynamic>.from(t as Map))
-          .toList()
-        ..sort((a, b) {
-          final ai = (a['group_day_index'] as num?)?.toInt() ?? 0;
-          final bi = (b['group_day_index'] as num?)?.toInt() ?? 0;
-          return ai.compareTo(bi);
-        });
-    } else {
-      groupDays = [seedTemplate];
-    }
-
-    if (groupDays.isEmpty) {
-      throw StateError(
-          'Template group $groupId resolved to zero days — library is corrupted.');
-    }
-    final totalDays = groupDays.length;
-
-    // 3. Walk dates, resolve which day lands on each, classify.
     final displayRows = <ScheduleTemplateAssignment>[];
-    final assignments = <({String date, String templateId})>[];
-    var willScheduleCount = 0;
+    final assignments = <ScheduleTemplatePair>[];
+    final templateIds = <String>{};
+    final namesFound = <String>{};
     var skipCompletedCount = 0;
+    var skipMissingCount = 0;
+    var skipPastCount = 0;
 
-    for (var i = 0; i < dates.length; i++) {
-      final date = dates[i];
-      final dayTemplate = groupDays[i % totalDays];
-      final assignedId =
-          dayTemplate['id']?.toString() ?? templateId;
-      final dayName = (dayTemplate['day_name'] ??
-              dayTemplate['name'] ??
-              'Workout')
-          .toString();
+    for (final pair in pairs) {
+      final date = pair.date;
+      templateIds.add(pair.templateId);
+      final template = _findTemplateById(box, pair.templateId);
+      final templateName =
+          template == null ? '' : (template['name'] ?? 'Workout').toString();
+      if (template != null) namesFound.add(templateName);
 
       final existing = box.get('schedule_$date');
-      final existingMap = existing is Map
-          ? Map<String, dynamic>.from(existing)
-          : null;
-      final isCompleted = existingMap != null &&
-          existingMap['status'] == 'completed';
+      final existingMap =
+          existing is Map ? Map<String, dynamic>.from(existing) : null;
+      final isCompleted =
+          existingMap != null && existingMap['status'] == 'completed';
       // b3d5f8: a moved / dropped row is an audit record; its workout lives on
       // another day (or was dropped). It is not "replaced" and its old name is
       // not shown as what the day "was".
@@ -176,36 +193,57 @@ class ScheduleTemplatePlanner {
               existingMap['status'] as String?);
       final existingName = existingMap == null || isTerminal
           ? null
-          : (existingMap['workout_name'] ??
-                  existingMap['name'] ??
-                  'Workout')
+          : (existingMap['workout_name'] ?? existingMap['name'] ?? 'Workout')
               .toString();
+
+      // One reason per row. A past day is refused whatever sits on it (Train's
+      // date picker cannot select one); then a template that is not there;
+      // then a completed day.
+      final String? skipReason;
+      if (date.compareTo(today) < 0) {
+        skipReason = ScheduleTemplateSkip.past;
+        skipPastCount++;
+      } else if (template == null) {
+        skipReason = ScheduleTemplateSkip.templateMissing;
+        skipMissingCount++;
+      } else if (isCompleted) {
+        skipReason = ScheduleTemplateSkip.completed;
+        skipCompletedCount++;
+      } else {
+        skipReason = null;
+        assignments.add(pair);
+      }
 
       displayRows.add(ScheduleTemplateAssignment(
         date: date,
-        templateId: assignedId,
-        templateName: groupName,
-        dayName: dayName,
+        templateId: pair.templateId,
+        templateName: templateName,
         currentWorkoutName: existingName,
-        willReplace: existingMap != null && !isCompleted && !isTerminal,
-        willSkip: isCompleted,
-        skipReason: isCompleted ? 'completed' : null,
+        willReplace: skipReason == null &&
+            existingMap != null &&
+            !isCompleted &&
+            !isTerminal,
+        willSkip: skipReason != null,
+        skipReason: skipReason,
       ));
-
-      if (isCompleted) {
-        skipCompletedCount++;
-      } else {
-        assignments.add((date: date, templateId: assignedId));
-        willScheduleCount++;
-      }
     }
+
+    // A template that is not in the library has no name to show.
+    final title = templateIds.length == 1 && namesFound.length == 1
+        ? namesFound.single
+        : templateIds.length == 1
+            ? '1 template'
+            : '${templateIds.length} templates';
 
     final result = ScheduleTemplateResult(
       assignments: displayRows,
-      groupName: groupName,
-      totalDaysInGroup: totalDays,
-      willScheduleCount: willScheduleCount,
+      title: title,
+      templateCount: templateIds.length,
+      willScheduleCount: assignments.length,
       skipCompletedCount: skipCompletedCount,
+      skipMissingCount: skipMissingCount,
+      skipPastCount: skipPastCount,
+      droppedCount: droppedCount,
     );
 
     return (plan: result, assignments: assignments);
@@ -214,7 +252,7 @@ class ScheduleTemplatePlanner {
   void cache(
     String intentId,
     ScheduleTemplateResult plan,
-    List<({String date, String templateId})> assignments,
+    List<ScheduleTemplatePair> assignments,
   ) {
     _cache[intentId] = plan;
     _assignmentCache[intentId] = assignments;
@@ -222,8 +260,7 @@ class ScheduleTemplatePlanner {
 
   ScheduleTemplateResult? getCachedPlan(String intentId) => _cache[intentId];
 
-  List<({String date, String templateId})>? getCachedAssignments(
-          String intentId) =>
+  List<ScheduleTemplatePair>? getCachedAssignments(String intentId) =>
       _assignmentCache[intentId];
 
   void clearCache(String intentId) {
@@ -231,16 +268,23 @@ class ScheduleTemplatePlanner {
     _assignmentCache.remove(intentId);
   }
 
+  /// The template row for [templateId], or null. Only a row that IS a template
+  /// counts (`type == 'template'`, or a `tmpl_` key for older rows that lack
+  /// the field): the id comes from the model, and any other Map in the box (a
+  /// `schedule_<date>` row, a log) must not be scheduled as a workout.
   Map<String, dynamic>? _findTemplateById(Box<dynamic> box, String templateId) {
-    // Fast path — direct key lookup.
+    bool isTemplate(Object key, Map<dynamic, dynamic> row) =>
+        row['type'] == 'template' || key.toString().startsWith('tmpl_');
+
+    // Fast path: direct key lookup.
     final raw = box.get(templateId);
-    if (raw is Map) return Map<String, dynamic>.from(raw);
-    // Fallback: scan tmpl_* keys for nested id match (defensive — Template
-    // Builder writes the same id to both the Hive key AND the map's id
-    // field, but a future writer might diverge).
-    for (final k in box.keys.where((k) => k.toString().startsWith('tmpl_'))) {
+    if (raw is Map && isTemplate(templateId, raw)) {
+      return Map<String, dynamic>.from(raw);
+    }
+    // Fallback: a template whose key differs from its `id` field.
+    for (final k in box.keys) {
       final v = box.get(k);
-      if (v is Map && v['id']?.toString() == templateId) {
+      if (v is Map && isTemplate(k, v) && v['id']?.toString() == templateId) {
         return Map<String, dynamic>.from(v);
       }
     }

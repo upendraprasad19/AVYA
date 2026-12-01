@@ -24,7 +24,7 @@ const exerciseSchema = z.object({
 
 const daySchema = z.object({
   dayName: z.string().min(1).max(40).describe(
-    "Day name shown in the user's templates list (e.g. 'Push Day', 'Lower Body A', 'Pull Day'). Each day becomes its own template entry the user can schedule independently.",
+    "Day name (e.g. 'Push Day', 'Lower Body A', 'Pull Day'). Each day is saved as its own template, named '<name> - <dayName>', which the user (or scheduleTemplate) schedules by its own id. Give each day a different name.",
   ),
   exercises: z.array(exerciseSchema).min(1).max(15).describe(
     "Exercises for this day (1-15). Order matters — first exercise is performed first.",
@@ -33,13 +33,13 @@ const daySchema = z.object({
 
 const schema = z.object({
   name: z.string().min(3).max(60).describe(
-    "Template group name shown in the user's saved templates list (each day is suffixed, e.g. 'Hypertrophy Split - Push Day').",
+    "Name of the split. Each day is saved under it with the day name added, e.g. 'Hypertrophy Split - Push Day' (a one-day request is saved under this name alone). A name already in the user's library is refused.",
   ),
   description: z.string().max(200).optional().describe(
     "Optional one-line description of the template's focus.",
   ),
   days: z.array(daySchema).min(1).max(7).describe(
-    "Per-day structure (1-7 days). Each day is a complete workout. The template is saved to the library but NOT auto-scheduled — use scheduleTemplate (Phase D.7) to put days on the calendar.",
+    "Per-day structure (1-7 days). Each day is a complete workout and is saved as its own template. Nothing is put on the calendar — use scheduleTemplate, naming each day's own template for its date.",
   ),
   assignedDays: z.array(z.number().int().min(1).max(7)).max(7).optional()
     .describe(
@@ -56,7 +56,7 @@ export const createCustomTemplateTool: ToolDefinition<Args> = {
   confirmationClass: "destructive",
   tier: "pro",
   description:
-    "Create a custom multi-day workout template in the user's library. Use AFTER gathering requirements through multi-turn dialog — ALWAYS ask the user about (a) equipment available, (b) preferred session length, (c) target muscle groups or focus, and (d) how many days per week BEFORE calling this tool. The template is saved to the user's library but NOT auto-scheduled (use scheduleTemplate next to put it on the calendar). Each day is a complete workout with ordered exercises. Reference existing exercise IDs from `snapshot.today_workout.exercises[].exercise_id` or `snapshot.custom_exercises[].id` — never invent IDs.",
+    "Create custom workout templates in the user's library, one per day of a split. Use AFTER gathering requirements through multi-turn dialog — ALWAYS ask the user about (a) equipment available, (b) preferred session length, (c) target muscles or focus, and (d) how many days per week BEFORE calling this tool. Each day is saved as its own template ('<name> - <dayName>') and nothing is put on the calendar (use scheduleTemplate next, naming each day's template for its date). Each day is a complete workout with ordered exercises. Reference existing exercise IDs from `snapshot.today_workout.exercises[].exercise_id` or `snapshot.custom_exercises[].id` — never invent IDs.",
   schema,
   intentBuilder: (args) => {
     const dayCount = args.days.length;

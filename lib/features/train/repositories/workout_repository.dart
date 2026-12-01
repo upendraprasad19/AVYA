@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart'
     as core_read;
@@ -1596,27 +1597,96 @@ class WorkoutRepository {
 
   // ── Custom Template Creation (Phase D.6) ─────────────────────
 
+  /// The rows one [createTemplate] call will write, in day order. Pure, and
+  /// the ONE place the call's skip and naming rules live: the name check and
+  /// the write loop both walk this list, so they cannot disagree.
+  ///   - a day with no valid exercise (an id and a name) is left out: the
+  ///     model sometimes emits a placeholder day, and what can be created is;
+  ///   - a missing or blank `dayName` is `Day N` (N = the day's place in the
+  ///     INPUT list);
+  ///   - the row is named `<name> - <dayName>`, and just `<name>` only when the
+  ///     INPUT has exactly one day (a three-day call with two empty days still
+  ///     saves `<name> - <dayName>`).
+  @visibleForTesting
+  static List<
+          ({String name, List<Map<String, dynamic>> exercises, int? weekday})>
+      plannedTemplateRows({
+    required String name,
+    required List<Map<String, dynamic>> days,
+    List<int>? assignedDays,
+  }) {
+    final assignedDaysSorted =
+        assignedDays != null ? (List<int>.from(assignedDays)..sort()) : null;
+    final rows =
+        <({String name, List<Map<String, dynamic>> exercises, int? weekday})>[];
+    for (int i = 0; i < days.length; i++) {
+      final day = days[i];
+      final rawDayName = (day['dayName'] as String?)?.trim();
+      final dayName =
+          rawDayName == null || rawDayName.isEmpty ? 'Day ${i + 1}' : rawDayName;
+
+      // Translate the tool's per-exercise shape to the Hive shape that
+      // `_syncWorkoutTemplates` and the active-workout flow already
+      // understand (`exercise_id` / `exercise_name` / `sets` / `reps` /
+      // `rest_seconds`).
+      final exercises = <Map<String, dynamic>>[];
+      for (final raw in (day['exercises'] as List?) ?? const []) {
+        if (raw is! Map) continue;
+        final ex = Map<String, dynamic>.from(raw);
+        final exerciseId = ex['exerciseId']?.toString();
+        final exerciseName = ex['exerciseName']?.toString();
+        if (exerciseId == null ||
+            exerciseId.isEmpty ||
+            exerciseName == null ||
+            exerciseName.isEmpty) {
+          continue;
+        }
+        final mapped = <String, dynamic>{
+          'exercise_id': exerciseId,
+          'exercise_name': exerciseName,
+          'sets': (ex['sets'] as num?)?.toInt() ?? 3,
+          'reps': ex['reps']?.toString() ?? '10',
+          'rest_seconds': (ex['restSeconds'] as num?)?.toInt() ?? 60,
+        };
+        final dur = (ex['durationSeconds'] as num?)?.toInt();
+        if (dur != null && dur > 0) {
+          mapped['time_secs'] = dur;
+          mapped['logging_type'] = 'timed';
+        }
+        exercises.add(mapped);
+      }
+      if (exercises.isEmpty) continue;
+
+      rows.add((
+        name: days.length == 1 ? name : '$name - $dayName',
+        exercises: exercises,
+        // Mirror the Template Builder behaviour — a single weekday is
+        // attached when the AI provided a 1:1 days/assignedDays mapping.
+        weekday: assignedDaysSorted != null && i < assignedDaysSorted.length
+            ? assignedDaysSorted[i]
+            : null,
+      ));
+    }
+    return rows;
+  }
+
   /// Creates one or more custom workout templates in the user's library
   /// (Phase D.6 — `createCustomTemplate` AI coach tool).
   ///
-  /// Mirrors the write performed by [TemplatesNotifier.saveTemplate] so
-  /// AI-coach-created templates are byte-identical to UI-created ones:
-  ///   - Hive key: `tmpl_<millisSinceEpoch>` (with per-day suffix when
-  ///     more than one day is supplied).
-  ///   - Map shape: `{id, name, description?, exercises[], exercise_count,
-  ///     workout_type:'custom', type:'template', created_at, assigned_days?,
-  ///     group_id, group_day_index}` — `group_id`/`group_day_index` are
-  ///     extra metadata so the multi-day grouping survives across tools
-  ///     (e.g. Phase D.7's `scheduleTemplate` can fan out by group).
-  ///   - Deterministic v5 UUID per docs/architecture/database.md
-  ///     (namespace `5a1f0b0c-9dad-11d1-80b4-00c04fd430c8`,
-  ///     name = `<user_id>|template|<lower(name)>` for the group ID).
+  /// A template is ONE workout (the Template Builder is single-day, and so is
+  /// every reader: [TemplatesNotifier], `_syncWorkoutTemplates`,
+  /// `WorkoutScheduleService.assignTemplateToDate`), so each `days[]` entry
+  /// becomes its own template named `"<name> - <dayName>"`, written the way
+  /// [TemplatesNotifier.saveTemplate] writes one: through
+  /// `WorkoutWriteService.upsertTemplate`, under a `newTemplateKey()` id.
+  /// Nothing links the days of one call: the coach schedules each by its own
+  /// id (Landing 2b; the `group_*` fields this method once wrote lived only
+  /// until the next template restore).
   ///
-  /// Because the existing Hive shape is single-day-per-template (the
-  /// Template Builder UI is single-day), each `days[]` entry becomes its
-  /// own `tmpl_*` row named `"<name> - <dayName>"`. This keeps the existing
-  /// readers ([TemplatesNotifier], `_syncWorkoutTemplates`,
-  /// `WorkoutScheduleService.assignTemplateToDate`) working unchanged.
+  /// One name once (`TemplateNames`): every name this call would write is
+  /// checked against the library and against the call's other days BEFORE the
+  /// first write. `created_at` is one base stamp plus one millisecond per day,
+  /// so the days sort in the coach's order (`templatesInLibraryOrder`).
   ///
   /// Each `days[i]` map MUST contain:
   ///   - `dayName` (String)
@@ -1624,16 +1694,15 @@ class WorkoutRepository {
   ///       `exerciseId`, `exerciseName`, `sets`, `reps`,
   ///       optional `restSeconds`, optional `durationSeconds`
   ///
-  /// Fires `unawaited(SyncService.instance.syncWorkoutData())` and
-  /// `unawaited(SyncService.instance.pushSnapshot())` so the cloud
-  /// `workout_templates`/`template_exercises` rows AND the AI coach
-  /// snapshot pick up the new templates immediately (CLAUDE.md
-  /// "Custom exercise invisible to AI coach" precedent — same fix
-  /// applies to templates).
+  /// The write service fires the workout sync and the snapshot push for each
+  /// row, so the cloud rows AND the AI coach snapshot pick up the new
+  /// templates at once.
   ///
-  /// Returns the deterministic group ID. Throws
-  /// [CreateTemplateException] for invalid input or duplicate name.
-  Future<String> createTemplate({
+  /// Returns the created templates (`id`, `name`) in day order. Throws
+  /// [CreateTemplateException]: `invalid_input`, `duplicate_name`,
+  /// `duplicate_exercise`, or `write_failed` (the rows this call had already
+  /// written are deleted again, so a failure leaves nothing behind).
+  Future<List<({String id, String name})>> createTemplate({
     required String name,
     String? description,
     required List<Map<String, dynamic>> days,
@@ -1659,27 +1728,31 @@ class WorkoutRepository {
       );
     }
 
-    // Deterministic v5 UUID — same algorithm as createCustomExercise
-    // (docs/architecture/database.md). Keeps cross-device upserts idempotent and lets the
-    // `tmpl_*` group survive a re-create on another device.
-    const customNs = '5a1f0b0c-9dad-11d1-80b4-00c04fd430c8';
-    final userId = SupabaseService.instance.currentUser?.id ?? 'anon';
-    final groupId = const Uuid()
-        .v5(customNs, '$userId|template|${trimmed.toLowerCase()}');
+    final planned = plannedTemplateRows(
+        name: trimmed, days: days, assignedDays: assignedDays);
+    if (planned.isEmpty) {
+      throw const CreateTemplateException(
+        'invalid_input',
+        'Template had no valid exercises in any day.',
+      );
+    }
 
-    // Duplicate-name guard — scan workoutBox for any existing template
-    // sharing this group_id (a re-run of the same AI tool against the same
-    // template name would otherwise create a parallel set of `tmpl_*`
-    // rows that look identical to the user).
-    final box = _hive.workoutBox;
-    for (final k in box.keys) {
-      final v = box.get(k);
-      if (v is Map &&
-          v['type'] == 'template' &&
-          v['group_id'] == groupId) {
+    // One name once, checked BEFORE the first write so a refusal leaves no
+    // partial multi-day template: each name against the library, and against
+    // the other days of this call.
+    final namesInCall = <String>{};
+    for (final row in planned) {
+      if (TemplateNames.takenBy(row.name) != null) {
         throw CreateTemplateException(
           'duplicate_name',
-          'A template named "$trimmed" already exists.',
+          TemplateNames.alreadyExistsMessage(row.name),
+        );
+      }
+      if (!namesInCall.add(exerciseDuplicateKey(row.name))) {
+        throw CreateTemplateException(
+          'duplicate_name',
+          'Two days of this template would both be saved as "${row.name}". '
+              'Give each day its own name.',
         );
       }
     }
@@ -1710,102 +1783,45 @@ class WorkoutRepository {
       }
     }
 
-    final createdAt = DateTime.now().toIso8601String();
-    final assignedDaysSorted = assignedDays != null
-        ? (List<int>.from(assignedDays)..sort())
-        : null;
-
-    // One Hive `tmpl_*` row per day. Ordered keys (added 1ms apart) so
-    // the templates list reflects the AI's intended day order.
-    int writtenDays = 0;
-    for (int i = 0; i < days.length; i++) {
-      final day = Map<String, dynamic>.from(days[i]);
-      final dayName = (day['dayName'] as String?)?.trim() ?? 'Day ${i + 1}';
-      final rawExercises = (day['exercises'] as List?) ?? const [];
-
-      // Translate the tool's per-exercise shape to the Hive shape that
-      // `_syncWorkoutTemplates` and the active-workout flow already
-      // understand (`exercise_id` / `exercise_name` / `sets` / `reps` /
-      // `rest_seconds`).
-      final exercises = <Map<String, dynamic>>[];
-      for (final raw in rawExercises) {
-        if (raw is! Map) continue;
-        final ex = Map<String, dynamic>.from(raw);
-        final exerciseId = ex['exerciseId']?.toString();
-        final exerciseName = ex['exerciseName']?.toString();
-        if (exerciseId == null ||
-            exerciseId.isEmpty ||
-            exerciseName == null ||
-            exerciseName.isEmpty) {
-          continue;
-        }
-        final mapped = <String, dynamic>{
-          'exercise_id': exerciseId,
-          'exercise_name': exerciseName,
-          'sets': (ex['sets'] as num?)?.toInt() ?? 3,
-          'reps': ex['reps']?.toString() ?? '10',
-          'rest_seconds': (ex['restSeconds'] as num?)?.toInt() ?? 60,
-        };
-        final dur = (ex['durationSeconds'] as num?)?.toInt();
-        if (dur != null && dur > 0) {
-          mapped['time_secs'] = dur;
-          mapped['logging_type'] = 'timed';
-        }
-        exercises.add(mapped);
-      }
-
-      if (exercises.isEmpty) {
-        // Skip empty days silently rather than throwing — the model
-        // sometimes emits a placeholder day without exercises and we'd
-        // rather create what we can than refuse the whole template.
-        continue;
-      }
-
-      final perDayName = days.length == 1 ? trimmed : '$trimmed - $dayName';
+    // The write service's own stamp convention (IST wall time), one
+    // millisecond apart per day so the library lists them in this order.
+    final base =
+        DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final written = <({String id, String name})>[];
+    for (int i = 0; i < planned.length; i++) {
+      final row = planned[i];
       // OI-252: a real UUID identity per day, not a legacy tmpl_<ms+i> key.
-      final perDayId = WorkoutWriteService.instance.newTemplateKey();
-
-      final templateMap = <String, dynamic>{
-        'id': perDayId,
-        'name': perDayName,
-        'exercises': exercises,
-        'exercise_count': exercises.length,
-        'workout_type': 'custom',
-        'type': 'template',
-        'created_at': createdAt,
-        // Multi-day grouping metadata — extra fields are tolerated by
-        // both `templatesProvider` and `_syncWorkoutTemplates`.
-        'group_id': groupId,
-        'group_day_index': i,
-        'group_total_days': days.length,
-        'group_name': trimmed,
-        'day_name': dayName,
-        if (description != null && description.isNotEmpty)
-          'description': description,
-        // Mirror the Template Builder behaviour — a single weekday is
-        // attached when the AI provided a 1:1 days/assignedDays mapping.
-        if (assignedDaysSorted != null &&
-            i < assignedDaysSorted.length)
-          'assigned_days': <int>[assignedDaysSorted[i]],
-      };
-
-      await box.put(perDayId, templateMap);
-      writtenDays++;
-    }
-
-    if (writtenDays == 0) {
-      throw const CreateTemplateException(
-        'invalid_input',
-        'Template had no valid exercises in any day.',
+      final id = WorkoutWriteService.instance.newTemplateKey();
+      final result = await WorkoutWriteService.instance.upsertTemplate(
+        templateId: id,
+        template: <String, dynamic>{
+          'name': row.name,
+          'exercises': row.exercises,
+          'exercise_count': row.exercises.length,
+          'workout_type': 'custom',
+          'created_at':
+              base.add(Duration(milliseconds: i)).toIso8601String(),
+          if (description != null && description.isNotEmpty)
+            'description': description,
+          if (row.weekday != null) 'assigned_days': <int>[row.weekday!],
+        },
+        source: WriteSource.aiCoach,
       );
+      if (!result.success) {
+        // Nothing of a failed call stays: a split with a day missing is not
+        // what was asked for, and its names would block the retry.
+        for (final done in written) {
+          await WorkoutWriteService.instance.deleteTemplate(done.id);
+        }
+        throw const CreateTemplateException(
+          'write_failed',
+          "Couldn't save that template. Try again.",
+        );
+      }
+      written.add((id: id, name: row.name));
     }
 
-    // Fire-and-forget — push the new templates to cloud and refresh the
-    // AI snapshot so the coach can reference them on the very next turn.
-    unawaited(SyncService.instance.syncWorkoutData());
-    unawaited(SyncService.instance.pushSnapshot());
-
-    return groupId;
+    return written;
   }
 
   // ── Helpers ───────────────────────────────────────────────────
