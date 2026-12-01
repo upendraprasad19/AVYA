@@ -107,6 +107,11 @@ void main() {
       tempDir = await setUpHiveForTests();
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+      // OI-538 3d-ii: createTemplate resolves every exercise to a real row.
+      for (final name in ['Push', 'Pull', 'Legs', 'Arms']) {
+        await HiveService.instance.exerciseBox
+            .put('E_$name', {'id': 'E_$name', 'name': '$name Press'});
+      }
     });
 
     tearDown(() async {

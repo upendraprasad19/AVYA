@@ -91,7 +91,8 @@ class CustomTemplateDiff extends StatelessWidget {
               ],
               const SizedBox(height: 6),
               Text(
-                'Saved to your templates library — not auto-scheduled.',
+                'Saved to your templates library — not auto-scheduled. Each exercise is '
+                'matched to your library when it is saved.',
                 style: AppTypography.body.copyWith(fontSize: 10, color: AppColors.textSecondary),
               ),
             ],

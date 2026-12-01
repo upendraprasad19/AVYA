@@ -216,6 +216,12 @@ void main() {
       'a: schedule_template on a free day and a day completed after the '
       'preview is applied_in_part, the day named in the pill\'s words',
       () async {
+        // createTemplate resolves every exercise before any write (OI-538
+        // Landing 3d-ii, diagnose d7a3e9): the fixture's exercise is seeded.
+        await HiveService.instance.exerciseBox.put('E_Solo', {
+          'id': 'E_Solo',
+          'name': 'Solo Press',
+        });
         await WorkoutRepository.instance.createTemplate(
           name: 'Solo',
           days: [dayOf('Solo')],
