@@ -6261,7 +6261,7 @@
         "confidence": "high"
       }
     },
-    "inputs_sha256": "dc5cac416099ef3ff641dd5e9142b5de62b4734c4df40f28c4d0dbc610a0f22b",
+    "inputs_sha256": "53c181d11dfa1d1bb157d6b10593ccbb4b84f7cdacd10f8d80f6ab2b19ab9c9c",
     "alias_applied": {
       "G0844": [
         "weight plate"
@@ -6518,12 +6518,12 @@
         "action": "edited"
       },
       "N10": {
-        "seen": "Founder-added row with no animation; nothing to compare against, the row stands on the founder note (a backpack is a household load with no equipment token, so bodyweight).",
-        "action": "none"
+        "seen": "Codex animation 9112 reviewed by the founder 2026-12-02 and matched to the row (docs/plans/2026-12-02-media-codex-95.md).",
+        "action": "unchanged"
       },
       "N12": {
-        "seen": "Founder-added row with no animation; nothing to compare against, the row stands on the founder note (backpack as the load, bodyweight token).",
-        "action": "none"
+        "seen": "Codex animation 9131 reviewed by the founder 2026-12-02 and matched to the row (docs/plans/2026-12-02-media-codex-95.md).",
+        "action": "unchanged"
       },
       "G1390": {
         "seen": "Seated with both legs straight out in front, reaching forward to pull the toes toward the shins, calves lit; no band or towel is shown, so equipment stays bodyweight but cue 1 'one leg' is corrected.",
@@ -6534,8 +6534,8 @@
         "action": "edited"
       },
       "N09": {
-        "seen": "Founder-added row with no animation; nothing to compare against, the row stands on the founder note (side-lying clamshell, optional band, equipment kept bodyweight).",
-        "action": "none"
+        "seen": "Codex animation 9114 reviewed by the founder 2026-12-02 and matched to the row (docs/plans/2026-12-02-media-codex-95.md).",
+        "action": "unchanged"
       },
       "G1548": {
         "seen": "Seated on the edge of a bench or chair with one leg extended straight out in front and the other foot on the floor, hands on the seat; the leg is not on the chair, so cue 1 is corrected.",
@@ -6578,8 +6578,8 @@
         "action": "edited"
       },
       "N11": {
-        "seen": "Founder-added row with no animation; nothing to compare against, the row stands on the founder note (backpack as the load, bodyweight token).",
-        "action": "none"
+        "seen": "Codex animation 9111 reviewed by the founder 2026-12-02 and matched to the row (docs/plans/2026-12-02-media-codex-95.md).",
+        "action": "unchanged"
       },
       "G0691": {
         "seen": "Back against a wall in a wall sit, one hand sliding down the side to crunch sideways; a wall is needed, matches equipment wall.",
@@ -6856,8 +6856,8 @@
         "action": "unchanged"
       },
       "N13": {
-        "seen": "Founder-added row (2026-10-21) with no animation: the beginner overhead press for no-equipment users; nothing to compare against, the name and cues stand on the founder note.",
-        "action": "none"
+        "seen": "Codex animation 9149 reviewed by the founder 2026-12-02 and matched to the row (docs/plans/2026-12-02-media-codex-95.md).",
+        "action": "unchanged"
       },
       "G1368": {
         "seen": "Whole animation read (gif 1368): a man standing tall with hands on hips, calves lit, one foot lifted a little and drawn in circles at the ankle, then the other foot. The first cue said \"Sit and lift one foot\", which the picture does not show; cue 1 is rewritten to the standing version.",

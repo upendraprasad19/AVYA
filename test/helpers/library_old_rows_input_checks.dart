@@ -24,7 +24,8 @@ import 'library_media_table_checks.dart' show Json;
 final RegExp _oldId = RegExp(r'^E\d+$');
 const List<String> _parkedBuckets = ['held', 'removal_slated', 'left_out', 'retag_waits'];
 
-/// The shape of a row C2 is planned to delete: an old row with no core level and no variant family.
+/// The shape of a row C2 is planned to delete: an old row with no core level and no variant family. An `entries` row with this
+/// shape needs a non-blank `released_by` (rule P4); eight rows that C2 kept have it.
 bool isRemovalSlatedShape(Json row) => ((row['core_levels'] as List?) ?? const []).isEmpty && row['variant_family'] == null;
 
 /// Every violation, each prefixed with its rule: (P1) every in-library pick is in exactly one bucket, (P2) every bucket pair is
@@ -133,7 +134,7 @@ List<String> oldRowsInputViolations({
   }
 
   // (P4) removal_slated rows that are still in the library keep the shape (a row C2 keeps stops having it and forces a
-  // decision); no entry has it.
+  // decision); an entry has it only with a non-blank `released_by` (below).
   for (final e in bucket('removal_slated')) {
     final row = libById[e['id']];
     if (row != null && !isRemovalSlatedShape(row)) {
@@ -142,7 +143,12 @@ List<String> oldRowsInputViolations({
   }
   for (final e in entries) {
     final row = libById[e['id']];
-    if (row != null && isRemovalSlatedShape(row)) out.add('(P4) entry ${e['id']} has the removal-slated shape');
+    // A row C2 kept (2026-11-05) can still have the shape: the entry is legal only with a recorded decision, the same
+    // `released_by` the P7 releases carry (docs/plans/2026-12-02-media-codex-95.md, R1/T4). A blank or non-string value does not count.
+    final by4 = e['released_by'];
+    if (row != null && isRemovalSlatedShape(row) && (by4 is! String || by4.trim().isEmpty)) {
+      out.add('(P4) entry ${e['id']} has the removal-slated shape');
+    }
   }
 
   // (P5) the entries are checked old rows of the library.

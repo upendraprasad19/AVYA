@@ -825,7 +825,10 @@
     "variant_family": "push_up",
     "skill_track": "handstand_push_up",
     "skill_step": 1,
-    "progression_to": "Elevated Pike Push Up"
+    "progression_to": "Elevated Pike Push Up",
+    "media_slug": "9151-pike-push-up",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E011",
@@ -2405,7 +2408,10 @@
     "gym_availability": "standard_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "row"
+    "variant_family": "row",
+    "media_slug": "9133-chest-supported-row",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E031",
@@ -4299,7 +4305,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "plank"
+    "variant_family": "plank",
+    "media_slug": "9106-plank",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E055",
@@ -5120,7 +5129,10 @@
     "gym_availability": "standard_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "cardio_rower"
+    "variant_family": "cardio_rower",
+    "media_slug": "9157-rowing-machine",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E065",
@@ -5288,7 +5300,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": true,
-    "variant_family": "jump"
+    "variant_family": "jump",
+    "media_slug": "9101-box-jump",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E067",
@@ -5948,7 +5963,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "leg_raise"
+    "variant_family": "leg_raise",
+    "media_slug": "9164-dragon-flag",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E076",
@@ -6124,7 +6142,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "squat"
+    "variant_family": "squat",
+    "media_slug": "9175-baithak-hindu-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E078",
@@ -6200,7 +6221,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_full_body"
+    "variant_family": "mobility_full_body",
+    "media_slug": "9172-surya-namaskar",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E080",
@@ -6432,7 +6456,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_spine"
+    "variant_family": "mobility_spine",
+    "media_slug": "9165-cat-cow-stretch",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E086",
@@ -7091,7 +7118,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "rear_delt_fly"
+    "variant_family": "rear_delt_fly",
+    "media_slug": "9132-band-pull-apart",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E094",
@@ -7242,7 +7272,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "preacher_curl"
+    "variant_family": "preacher_curl",
+    "media_slug": "9138-preacher-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E096",
@@ -8375,7 +8408,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "hip_abduction"
+    "variant_family": "hip_abduction",
+    "media_slug": "9125-lateral-band-walk",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E112",
@@ -8454,7 +8490,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "squat"
+    "variant_family": "squat",
+    "media_slug": "9177-box-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E113",
@@ -8614,7 +8653,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "shoulder_press"
+    "variant_family": "shoulder_press",
+    "media_slug": "9198-landmine-press",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E117",
@@ -8837,7 +8879,10 @@
     "discipline": "strength",
     "gym_availability": "standard_gym",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9195-chest-squeeze-press",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E120",
@@ -8992,7 +9037,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "row"
+    "variant_family": "row",
+    "media_slug": "9142-renegade-row",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E122",
@@ -9065,7 +9113,10 @@
     "gym_availability": "standard_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "biceps_curl"
+    "variant_family": "biceps_curl",
+    "media_slug": "9190-spider-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E123",
@@ -9228,7 +9279,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "inverted_row"
+    "variant_family": "inverted_row",
+    "media_slug": "9136-inverted-row",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E127",
@@ -9694,7 +9748,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "side_plank"
+    "variant_family": "side_plank",
+    "media_slug": "9103-copenhagen-plank",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E135",
@@ -9868,7 +9925,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "crab_walk"
+    "variant_family": "crab_walk",
+    "media_slug": "9163-crab-walk",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E139",
@@ -9948,7 +10008,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "battle_ropes"
+    "variant_family": "battle_ropes",
+    "media_slug": "9156-battle-ropes",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E140",
@@ -10267,7 +10330,10 @@
     "high_impact": false,
     "variant_family": "single_leg_squat",
     "skill_track": "pistol_squat",
-    "skill_step": 1
+    "skill_step": 1,
+    "media_slug": "9127-skater-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E145",
@@ -10351,7 +10417,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "lunge"
+    "variant_family": "lunge",
+    "media_slug": "9126-lateral-lunge",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E147",
@@ -10433,7 +10502,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "squat"
+    "variant_family": "squat",
+    "media_slug": "9129-sumo-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E148",
@@ -10502,7 +10574,10 @@
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9180-reverse-nordic-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E149",
@@ -10580,7 +10655,10 @@
     "gym_availability": "standard_gym",
     "requires_coaching": true,
     "high_impact": false,
-    "variant_family": "squat"
+    "variant_family": "squat",
+    "media_slug": "9179-jefferson-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E151",
@@ -10744,7 +10822,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_hip"
+    "variant_family": "mobility_hip",
+    "media_slug": "9170-squat-to-stand",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E155",
@@ -10904,7 +10985,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "stretch_back"
+    "variant_family": "stretch_back",
+    "media_slug": "9166-child-s-pose",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E161",
@@ -11060,7 +11144,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "stretch_hamstring"
+    "variant_family": "stretch_hamstring",
+    "media_slug": "9168-hamstring-stretch-standing",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E171",
@@ -11547,7 +11634,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "sit_up"
+    "variant_family": "sit_up",
+    "media_slug": "9108-v-up",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E177",
@@ -11627,7 +11717,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "plank"
+    "variant_family": "plank",
+    "media_slug": "9104-hollow-body-hold",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E180",
@@ -11847,7 +11940,10 @@
     "gym_availability": "specialty",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "carry"
+    "variant_family": "carry",
+    "media_slug": "9173-yoke-walk",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E185",
@@ -11997,7 +12093,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "shoulder_press"
+    "variant_family": "shoulder_press",
+    "media_slug": "9197-kettlebell-goblet-press",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E187",
@@ -12231,7 +12330,10 @@
     "gym_availability": "standard_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "hip_thrust"
+    "variant_family": "hip_thrust",
+    "media_slug": "9176-banded-hip-thrust",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E190",
@@ -12304,7 +12406,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "inverted_row"
+    "variant_family": "inverted_row",
+    "media_slug": "9191-trx-row",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E191",
@@ -12379,7 +12484,10 @@
     "gym_availability": "well_equipped_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "push_up"
+    "variant_family": "push_up",
+    "media_slug": "9200-trx-pushup",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E193",
@@ -12626,7 +12734,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_full_body"
+    "variant_family": "mobility_full_body",
+    "media_slug": "9171-hindu-warrior-flow",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E201",
@@ -12780,7 +12891,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": true,
-    "variant_family": "jump"
+    "variant_family": "jump",
+    "media_slug": "9206-jumping-jacks",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E203",
@@ -12938,7 +13052,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_shoulder"
+    "variant_family": "mobility_shoulder",
+    "media_slug": "9203-arm-circles",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E206",
@@ -13012,7 +13129,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_neck"
+    "variant_family": "mobility_neck",
+    "media_slug": "9208-neck-rotations",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E207",
@@ -13088,7 +13208,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_spine"
+    "variant_family": "mobility_spine",
+    "media_slug": "9209-torso-twists",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E208",
@@ -13244,7 +13367,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_hip"
+    "variant_family": "mobility_hip",
+    "media_slug": "9207-leg-swings",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E212",
@@ -13409,7 +13535,10 @@
     "high_impact": false,
     "variant_family": "dead_hang",
     "skill_track": "pull_up",
-    "skill_step": 1
+    "skill_step": 1,
+    "media_slug": "9204-dead-hang",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E214",
@@ -13482,7 +13611,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "cardio_walk"
+    "variant_family": "cardio_walk",
+    "media_slug": "9161-slow-walking",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E215",
@@ -13651,7 +13783,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "stretch_quad"
+    "variant_family": "stretch_quad",
+    "media_slug": "9162-standing-quad-stretch",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E217",
@@ -13814,7 +13949,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "stretch_shoulder"
+    "variant_family": "stretch_shoulder",
+    "media_slug": "9159-cross-body-shoulder-stretch",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E220",
@@ -13899,7 +14037,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "stretch_chest"
+    "variant_family": "stretch_chest",
+    "media_slug": "9158-chest-doorway-stretch",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E221",
@@ -13973,7 +14114,10 @@
     "discipline": "mobility",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9160-deep-breathing",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "name": "Kas Glute Bridge",
@@ -14210,7 +14354,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "glute_bridge"
+    "variant_family": "glute_bridge",
+    "media_slug": "9178-frog-pumps",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "name": "Stiff-Legged Deadlift",
@@ -14598,7 +14745,10 @@
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9196-floor-press",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "name": "Machine Lateral Raise",
@@ -15565,7 +15715,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "side_plank"
+    "variant_family": "side_plank",
+    "media_slug": "9107-side-plank",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E252",
@@ -15644,7 +15797,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "wall_sit"
+    "variant_family": "wall_sit",
+    "media_slug": "9130-wall-sit",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E253",
@@ -15726,7 +15882,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "good_morning"
+    "variant_family": "good_morning",
+    "media_slug": "9113-bodyweight-good-morning",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E254",
@@ -15802,7 +15961,10 @@
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9184-doorframe-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E255",
@@ -15968,7 +16130,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "glute_kickback"
+    "variant_family": "glute_kickback",
+    "media_slug": "9122-glute-kickback",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E258",
@@ -16292,7 +16457,10 @@
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9183-bodyweight-rear-delt-raise",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E262",
@@ -16379,7 +16547,10 @@
     "variant_family": "shoulder_press",
     "skill_track": "handstand_push_up",
     "skill_step": 2,
-    "regression_to": "Pike Push Up"
+    "regression_to": "Pike Push Up",
+    "media_slug": "9148-elevated-pike-push-up",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E263",
@@ -16619,7 +16790,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "lat_pulldown"
+    "variant_family": "lat_pulldown",
+    "media_slug": "9189-sliding-lat-pull",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E267",
@@ -16699,7 +16873,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "lat_pulldown"
+    "variant_family": "lat_pulldown",
+    "media_slug": "9135-doorway-isometric-lat-pull",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E268",
@@ -16779,7 +16956,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "biceps_curl"
+    "variant_family": "biceps_curl",
+    "media_slug": "9143-self-resisted-bicep-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E269",
@@ -16860,7 +17040,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "biceps_curl"
+    "variant_family": "biceps_curl",
+    "media_slug": "9146-towel-bicep-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E270",
@@ -17017,7 +17200,10 @@
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9201-wall-triceps-extension",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E272",
@@ -17098,7 +17284,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "y_raise"
+    "variant_family": "y_raise",
+    "media_slug": "9188-prone-y-raise",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E273",
@@ -17179,7 +17368,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "lateral_raise"
+    "variant_family": "lateral_raise",
+    "media_slug": "9153-towel-lateral-raise",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E274",
@@ -17264,7 +17456,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "rear_delt_fly"
+    "variant_family": "rear_delt_fly",
+    "media_slug": "9140-prone-t-raise",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E275",
@@ -17345,7 +17540,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "row"
+    "variant_family": "row",
+    "media_slug": "9185-doorway-isometric-row",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E276",
@@ -17427,7 +17625,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "rear_delt_fly"
+    "variant_family": "rear_delt_fly",
+    "media_slug": "9144-standing-towel-pull-apart",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E277",
@@ -17509,7 +17710,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "rotator_cuff"
+    "variant_family": "rotator_cuff",
+    "media_slug": "9141-prone-w-raise",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E278",
@@ -17588,7 +17792,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "lat_pulldown"
+    "variant_family": "lat_pulldown",
+    "media_slug": "9147-towel-lat-pulldown",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E280",
@@ -17666,7 +17873,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "lat_pulldown"
+    "variant_family": "lat_pulldown",
+    "media_slug": "9139-prone-lat-pull-hold",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E281",
@@ -17741,7 +17951,10 @@
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9193-towel-hammer-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E282",
@@ -17978,7 +18191,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "triceps_extension"
+    "variant_family": "triceps_extension",
+    "media_slug": "9154-towel-triceps-extension",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E286",
@@ -18057,7 +18273,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "triceps_extension"
+    "variant_family": "triceps_extension",
+    "media_slug": "9155-wall-triceps-press",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E289",
@@ -18138,7 +18357,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "lateral_raise"
+    "variant_family": "lateral_raise",
+    "media_slug": "9150-isometric-lateral-raise",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E290",
@@ -18216,7 +18438,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "rear_delt_fly"
+    "variant_family": "rear_delt_fly",
+    "media_slug": "9187-prone-shoulder-extension",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E291",
@@ -18388,7 +18613,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "leg_curl"
+    "variant_family": "leg_curl",
+    "media_slug": "9128-sliding-leg-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G0103",
@@ -19867,7 +20095,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "squat"
+    "variant_family": "squat",
+    "media_slug": "9112-backpack-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G1473",
@@ -22102,7 +22333,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "row"
+    "variant_family": "row",
+    "media_slug": "9131-backpack-bent-over-row",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G0968",
@@ -23023,7 +23257,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "anti_rotation"
+    "variant_family": "anti_rotation",
+    "media_slug": "9102-bird-dog",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G0262",
@@ -26052,7 +26289,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "hip_abduction"
+    "variant_family": "hip_abduction",
+    "media_slug": "9114-clamshell",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G0295",
@@ -26971,7 +27211,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "stretch_hip_flexor"
+    "variant_family": "stretch_hip_flexor",
+    "media_slug": "9167-couch-stretch",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G1419",
@@ -36347,7 +36590,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "leg_curl"
+    "variant_family": "leg_curl",
+    "media_slug": "9123-hamstring-walkout",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G0518",
@@ -51173,7 +51419,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "romanian_deadlift"
+    "variant_family": "romanian_deadlift",
+    "media_slug": "9111-backpack-romanian-deadlift",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G0200",
@@ -57260,7 +57509,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "squat"
+    "variant_family": "squat",
+    "media_slug": "9181-spanish-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G0101",
@@ -60919,7 +61171,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "tibialis_raise"
+    "variant_family": "tibialis_raise",
+    "media_slug": "9182-tibialis-raise",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G1389",
@@ -67199,7 +67454,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "biceps_curl"
+    "variant_family": "biceps_curl",
+    "media_slug": "9194-zottman-curl",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N13",
@@ -67282,7 +67540,10 @@
     "variant_family": "pike_push_up",
     "skill_track": "handstand_push_up",
     "skill_step": 1,
-    "progression_to": "Pike Push Up"
+    "progression_to": "Pike Push Up",
+    "media_slug": "9149-incline-pike-push-up",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N14",
@@ -67365,7 +67626,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "squat",
-    "same_movement_as": "E147"
+    "same_movement_as": "E147",
+    "media_slug": "9120-dumbbell-sumo-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N15",
@@ -67447,7 +67711,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "split_squat",
-    "same_movement_as": "E259"
+    "same_movement_as": "E259",
+    "media_slug": "9118-dumbbell-split-squat",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N16",
@@ -67528,7 +67795,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "lunge",
-    "same_movement_as": "E042"
+    "same_movement_as": "E042",
+    "media_slug": "9121-dumbbell-walking-lunge",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N17",
@@ -67610,7 +67880,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "lunge",
-    "same_movement_as": "E145"
+    "same_movement_as": "E145",
+    "media_slug": "9117-dumbbell-lateral-lunge",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N18",
@@ -67687,7 +67960,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "hip_thrust",
-    "same_movement_as": "E047"
+    "same_movement_as": "E047",
+    "media_slug": "9116-dumbbell-hip-thrust",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N19",
@@ -67763,7 +68039,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "glute_bridge",
-    "same_movement_as": "E048"
+    "same_movement_as": "E048",
+    "media_slug": "9115-dumbbell-glute-bridge",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N20",
@@ -67845,7 +68124,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "deadlift",
-    "same_movement_as": "E050"
+    "same_movement_as": "E050",
+    "media_slug": "9119-dumbbell-sumo-deadlift",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N21",
@@ -67924,7 +68206,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "romanian_deadlift",
-    "same_movement_as": "E045"
+    "same_movement_as": "E045",
+    "media_slug": "9124-kettlebell-romanian-deadlift",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "N22",

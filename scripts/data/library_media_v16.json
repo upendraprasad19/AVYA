@@ -1,11 +1,11 @@
 {
   "_meta": {
     "bucket": "exercise-media",
-    "ledger_completed_at": "2026-10-18T03:13:14.150Z",
+    "ledger_completed_at": "2026-12-02T15:10:09.907Z",
     "old_rows": {
-      "entries": 142,
+      "entries": 218,
       "omitted": 0,
-      "sha256": "011535b28fb409d562be03ea74f29b62385087b1a5f29cbb3f65fa9efeccd44e"
+      "sha256": "969dc44119d92399c93fd01e370f78ec0e03386376f7b030015afabd023da517"
     },
     "origin": "AI recreation of the GIF set in `assets/exercise animations/forgetrainer_animations/gifs`; licensing risk accepted by the founder (D9, 2026-10-21)",
     "taken_down": [],
@@ -14527,6 +14527,1811 @@
       ],
       "webp_bytes": 389712,
       "webp_sha256": "3b8b3b8afee205aebd6e15b442243627eb00872b01f887c1ec969b00dbfa8778"
+    },
+    "9101-box-jump": {
+      "frames": 4,
+      "gif": "9101",
+      "ledger_id": "9101_Box_Jump",
+      "source_gif_sha256": "046a03a4f60e0cd5aa3f8022a3f05a430b1d1ae064f139c5a532a02b46561a6f",
+      "status": "active",
+      "thumb_bytes": 5734,
+      "thumb_sha256": "c2cb157bf9e8c4a36558ecdbef337364ff3ad6279260a17461b76061dcc78208",
+      "versions": [
+        {
+          "file": "webp-720/9101_Box_Jump_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 278698,
+          "webp_sha256": "be90b42e81e5a143489a20e6faa079bc50a0691f8420e5f657c594d564da8d26"
+        }
+      ],
+      "webp_bytes": 278698,
+      "webp_sha256": "be90b42e81e5a143489a20e6faa079bc50a0691f8420e5f657c594d564da8d26"
+    },
+    "9102-bird-dog": {
+      "frames": 4,
+      "gif": "9102",
+      "ledger_id": "9102_Bird_Dog",
+      "source_gif_sha256": "38ff814f221142a73dda131cd96cfc14532fa0a10113be6ef05c74bec2f36059",
+      "status": "active",
+      "thumb_bytes": 7400,
+      "thumb_sha256": "d0cb3e4b417b7cba048de3d289f64caea457e0b741068921e7242926352c19e0",
+      "versions": [
+        {
+          "file": "webp-720/9102_Bird_Dog_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 251358,
+          "webp_sha256": "83046d69b2c28b96333c7fd55852ab6ccad7a4e43632c4e164f1a9dd29a0a02b"
+        }
+      ],
+      "webp_bytes": 251358,
+      "webp_sha256": "83046d69b2c28b96333c7fd55852ab6ccad7a4e43632c4e164f1a9dd29a0a02b"
+    },
+    "9103-copenhagen-plank": {
+      "frames": 8,
+      "gif": "9103",
+      "ledger_id": "9103_Copenhagen_Plank",
+      "source_gif_sha256": "c9266199473186f591092f3db5e7bd04bcdd6179433a64bf96bc72b800087ef1",
+      "status": "active",
+      "thumb_bytes": 2690,
+      "thumb_sha256": "23de53b992786d95fa0d45e29636dd462e67ab4c81b031e0afecf0c8cfe74fad",
+      "versions": [
+        {
+          "file": "webp-720/9103_Copenhagen_Plank_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 52860,
+          "webp_sha256": "d9832e9423b6ec3c499c3a3c15f4bded2703293af864ead9e096800b5abf070d"
+        }
+      ],
+      "webp_bytes": 52860,
+      "webp_sha256": "d9832e9423b6ec3c499c3a3c15f4bded2703293af864ead9e096800b5abf070d"
+    },
+    "9104-hollow-body-hold": {
+      "frames": 4,
+      "gif": "9104",
+      "ledger_id": "9104_Hollow_Body_Hold",
+      "source_gif_sha256": "49500e2f347cb85a7c455c19cf1a4b6cda637c07ae50d5af30b0941c2ac14028",
+      "status": "active",
+      "thumb_bytes": 5218,
+      "thumb_sha256": "c7e1c421c01fa71bd2caf0ff0be5b24a25259661921c01e744a2b89c44bb12da",
+      "versions": [
+        {
+          "file": "webp-720/9104_Hollow_Body_Hold_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 182184,
+          "webp_sha256": "a6fe11c49549ad4499b591a11a5a1abe370ace3e2da32e5b9e027d56f2aae9c7"
+        }
+      ],
+      "webp_bytes": 182184,
+      "webp_sha256": "a6fe11c49549ad4499b591a11a5a1abe370ace3e2da32e5b9e027d56f2aae9c7"
+    },
+    "9106-plank": {
+      "frames": 6,
+      "gif": "9106",
+      "ledger_id": "9106_Plank",
+      "source_gif_sha256": "5606fbc34641b6eef81bafa0a592491c37918a64d84c426a315d8d1fcc6a82af",
+      "status": "active",
+      "thumb_bytes": 2512,
+      "thumb_sha256": "2446df5a2257af7eb8f9a0c27cee10dd3eaeab51ab7fc22da2b91684790929f3",
+      "versions": [
+        {
+          "file": "webp-720/9106_Plank_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 445422,
+          "webp_sha256": "f16e4b9bb8111099e61af46e7757c6ac0a2ff81fe7193eae449512fa4b578c88"
+        }
+      ],
+      "webp_bytes": 445422,
+      "webp_sha256": "f16e4b9bb8111099e61af46e7757c6ac0a2ff81fe7193eae449512fa4b578c88"
+    },
+    "9107-side-plank": {
+      "frames": 4,
+      "gif": "9107",
+      "ledger_id": "9107_Side_Plank",
+      "source_gif_sha256": "ede320e12854666a7a312dbcb4d6d580ca6867145399cae19553fa6f3638e678",
+      "status": "active",
+      "thumb_bytes": 10548,
+      "thumb_sha256": "cdc4a4b5df17a9e48f3816cb502670e2906624efb07a27b29dd980118ce1b539",
+      "versions": [
+        {
+          "file": "webp-720/9107_Side_Plank_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 441940,
+          "webp_sha256": "ada0b14d2226648daccf557c2b1de0cc63a6f8a97b8677afdc395618e98958cb"
+        }
+      ],
+      "webp_bytes": 441940,
+      "webp_sha256": "ada0b14d2226648daccf557c2b1de0cc63a6f8a97b8677afdc395618e98958cb"
+    },
+    "9108-v-up": {
+      "frames": 4,
+      "gif": "9108",
+      "ledger_id": "9108_V_Up",
+      "source_gif_sha256": "9a6e4a5a6389103c026a2a2e9f8bf9f239cd31eba4ac7d064dc8e13292346f16",
+      "status": "active",
+      "thumb_bytes": 5864,
+      "thumb_sha256": "00364c5e017b5021bcd3da7057918311aeec562748af34f1ca89e96c960b46ca",
+      "versions": [
+        {
+          "file": "webp-720/9108_V_Up_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 215694,
+          "webp_sha256": "48d2f5da1d3af988b3075df54a4a5274802e6d13f9b43b3e5b78951b443e6c30"
+        }
+      ],
+      "webp_bytes": 215694,
+      "webp_sha256": "48d2f5da1d3af988b3075df54a4a5274802e6d13f9b43b3e5b78951b443e6c30"
+    },
+    "9111-backpack-romanian-deadlift": {
+      "frames": 4,
+      "gif": "9111",
+      "ledger_id": "9111_Backpack_Romanian_Deadlift",
+      "source_gif_sha256": "6f5dcd1bd97a9a29f941f6db34b5e10e8bc9faf6e3e7427e1581188f30246eea",
+      "status": "active",
+      "thumb_bytes": 8324,
+      "thumb_sha256": "4a48212be6e5e33cc0527e247f1d412a95b8ce96795fa10c590de5e32bf233f2",
+      "versions": [
+        {
+          "file": "webp-720/9111_Backpack_Romanian_Deadlift_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 314242,
+          "webp_sha256": "78fa1ccd2929e89e57e642762c5bd4e66aef9711939d67858c086b2511418cc1"
+        }
+      ],
+      "webp_bytes": 314242,
+      "webp_sha256": "78fa1ccd2929e89e57e642762c5bd4e66aef9711939d67858c086b2511418cc1"
+    },
+    "9112-backpack-squat": {
+      "frames": 12,
+      "gif": "9112",
+      "ledger_id": "9112_Backpack_Squat",
+      "source_gif_sha256": "9f3cf923c0a795611d44b958a4f1c5138d5f20b4dd9c0193bcf8f2167407d760",
+      "status": "active",
+      "thumb_bytes": 7782,
+      "thumb_sha256": "8e8d1cf76fb5fb524c3b005194498766157f1f62e5930e3f67d1490835bbbabe",
+      "versions": [
+        {
+          "file": "webp-720/9112_Backpack_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 919612,
+          "webp_sha256": "ce2fc31d9c4e685cdb93460cabe9f67d4df9e83e4c1148980dd4db46c823b873"
+        }
+      ],
+      "webp_bytes": 919612,
+      "webp_sha256": "ce2fc31d9c4e685cdb93460cabe9f67d4df9e83e4c1148980dd4db46c823b873"
+    },
+    "9113-bodyweight-good-morning": {
+      "frames": 12,
+      "gif": "9113",
+      "ledger_id": "9113_Bodyweight_Good_Morning",
+      "source_gif_sha256": "9c1f1abeb690d9b02b6d38bd08de12ec5bc93ed9c156cdf9ff714e0a3d6bfe57",
+      "status": "active",
+      "thumb_bytes": 5916,
+      "thumb_sha256": "e327561ac022ca81a566ff25148ff67f93d8ac2785fdf7e7eab86dcd39efd857",
+      "versions": [
+        {
+          "file": "webp-720/9113_Bodyweight_Good_Morning_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 661718,
+          "webp_sha256": "0c8f97dde20020a546ad054b4450c9f8b0aacca1e224f1e3a56a79fc2387cd71"
+        }
+      ],
+      "webp_bytes": 661718,
+      "webp_sha256": "0c8f97dde20020a546ad054b4450c9f8b0aacca1e224f1e3a56a79fc2387cd71"
+    },
+    "9114-clamshell": {
+      "frames": 12,
+      "gif": "9114",
+      "ledger_id": "9114_Clamshell",
+      "source_gif_sha256": "b2aa701a8a6863b798df7e6c6927972db194b882328880539d53063fb96c4ba4",
+      "status": "active",
+      "thumb_bytes": 10218,
+      "thumb_sha256": "c8b749a3b237cd557aa441823027b19b3d04996ed51e6d614e61c1415ec8c934",
+      "versions": [
+        {
+          "file": "webp-720/9114_Clamshell_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1199526,
+          "webp_sha256": "09fe2a8d04162d8f1c05d0bbde35f3c020f3f931e68fdd79a39cb6ed13cbbfdd"
+        }
+      ],
+      "webp_bytes": 1199526,
+      "webp_sha256": "09fe2a8d04162d8f1c05d0bbde35f3c020f3f931e68fdd79a39cb6ed13cbbfdd"
+    },
+    "9115-dumbbell-glute-bridge": {
+      "frames": 12,
+      "gif": "9115",
+      "ledger_id": "9115_Dumbbell_Glute_Bridge",
+      "source_gif_sha256": "ab15b45cc4e5405c727c8d59a05865fb57254e040cc0fced06bc3340a9feba41",
+      "status": "active",
+      "thumb_bytes": 7674,
+      "thumb_sha256": "019817bbbb421e7674f00b83891d716d1f2e5d4a565104655e1996d160a0d3ba",
+      "versions": [
+        {
+          "file": "webp-720/9115_Dumbbell_Glute_Bridge_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 943604,
+          "webp_sha256": "05b8b0c93fdae652b9d43a480778bb752ec6501e657cd221f8f3210d6d4ee806"
+        }
+      ],
+      "webp_bytes": 943604,
+      "webp_sha256": "05b8b0c93fdae652b9d43a480778bb752ec6501e657cd221f8f3210d6d4ee806"
+    },
+    "9116-dumbbell-hip-thrust": {
+      "frames": 12,
+      "gif": "9116",
+      "ledger_id": "9116_Dumbbell_Hip_Thrust",
+      "source_gif_sha256": "9d6b2c0a062d51a81fdf43d42ab3fd6de35a020e80077237cf9e1414f5b449ab",
+      "status": "active",
+      "thumb_bytes": 10754,
+      "thumb_sha256": "5d9963d7edc33f7a881b701a7344e0396615261a4cd17dd306f94db91b670a0e",
+      "versions": [
+        {
+          "file": "webp-720/9116_Dumbbell_Hip_Thrust_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1346816,
+          "webp_sha256": "77a0b42c34917519fbfc01d82a3ca2cd0359e4db0ea0536c478029b27e522100"
+        }
+      ],
+      "webp_bytes": 1346816,
+      "webp_sha256": "77a0b42c34917519fbfc01d82a3ca2cd0359e4db0ea0536c478029b27e522100"
+    },
+    "9117-dumbbell-lateral-lunge": {
+      "frames": 12,
+      "gif": "9117",
+      "ledger_id": "9117_Dumbbell_Lateral_Lunge",
+      "source_gif_sha256": "9b3ed9aa33a300b1edcecdeb01a148189d9b2bd33816b5ce03d3cb7f9cd8db4f",
+      "status": "active",
+      "thumb_bytes": 8034,
+      "thumb_sha256": "ac0705e65a32987de6dc82ae6f57c4238f597554185a254d0e48cc4678d54401",
+      "versions": [
+        {
+          "file": "webp-720/9117_Dumbbell_Lateral_Lunge_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 815302,
+          "webp_sha256": "2ffae0fc0007e46de8c9eea03587cd9ef4307702b7e7ef49cbcd1793bf59a351"
+        }
+      ],
+      "webp_bytes": 815302,
+      "webp_sha256": "2ffae0fc0007e46de8c9eea03587cd9ef4307702b7e7ef49cbcd1793bf59a351"
+    },
+    "9118-dumbbell-split-squat": {
+      "frames": 6,
+      "gif": "9118",
+      "ledger_id": "9118_Dumbbell_Split_Squat",
+      "source_gif_sha256": "89fa62383ccdcfc3bdac910769002229b107edec283914bab4adce2e924b4ceb",
+      "status": "active",
+      "thumb_bytes": 3106,
+      "thumb_sha256": "4908400634ead68e395a272b4b696acdfb49285f84b2521e16cbdce1c987467c",
+      "versions": [
+        {
+          "file": "webp-720/9118_Dumbbell_Split_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 491942,
+          "webp_sha256": "746c10be64f467ff005633de2e40c0350b79738f77fc97d12bb22f3adfcdfd6c"
+        }
+      ],
+      "webp_bytes": 491942,
+      "webp_sha256": "746c10be64f467ff005633de2e40c0350b79738f77fc97d12bb22f3adfcdfd6c"
+    },
+    "9119-dumbbell-sumo-deadlift": {
+      "frames": 12,
+      "gif": "9119",
+      "ledger_id": "9119_Dumbbell_Sumo_Deadlift",
+      "source_gif_sha256": "058e07755e7c7c80decade33133dc0996982b3a3f4e707a936ca510e5fbbce2a",
+      "status": "active",
+      "thumb_bytes": 8150,
+      "thumb_sha256": "daea1e35470c711e4b12ec02fbb62ee1e7795e053c7fdc4f229cbcc9214294d1",
+      "versions": [
+        {
+          "file": "webp-720/9119_Dumbbell_Sumo_Deadlift_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 934978,
+          "webp_sha256": "4c89a0e1ecced1c3cbef527d546f5cc970317c63884e6cfbda8ad6b600f5eeb4"
+        }
+      ],
+      "webp_bytes": 934978,
+      "webp_sha256": "4c89a0e1ecced1c3cbef527d546f5cc970317c63884e6cfbda8ad6b600f5eeb4"
+    },
+    "9120-dumbbell-sumo-squat": {
+      "frames": 12,
+      "gif": "9120",
+      "ledger_id": "9120_Dumbbell_Sumo_Squat",
+      "source_gif_sha256": "9e557060dd239207e5218fc1a79807a845d8ba554de47a9e426ab05bff894928",
+      "status": "active",
+      "thumb_bytes": 9794,
+      "thumb_sha256": "ee0e9f59a7ee79622505751e222f05a7734d42b217b868fffa07e08c9e058f09",
+      "versions": [
+        {
+          "file": "webp-720/9120_Dumbbell_Sumo_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1076326,
+          "webp_sha256": "52a2d12731b886a1b2964b7fb7c31b9401faa2ab21aafbabdb17f2627905df69"
+        }
+      ],
+      "webp_bytes": 1076326,
+      "webp_sha256": "52a2d12731b886a1b2964b7fb7c31b9401faa2ab21aafbabdb17f2627905df69"
+    },
+    "9121-dumbbell-walking-lunge": {
+      "frames": 10,
+      "gif": "9121",
+      "ledger_id": "9121_Dumbbell_Walking_Lunge",
+      "source_gif_sha256": "e0147499cf3b54dbda04ecdca0fa56597772793c33fec99509eda67fdf1f2f9d",
+      "status": "active",
+      "thumb_bytes": 7972,
+      "thumb_sha256": "6c9de17f61c4ea8fb1e99f539b2473bb00f1151e445653cbbaa76e3d68008f64",
+      "versions": [
+        {
+          "file": "webp-720/9121_Dumbbell_Walking_Lunge_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 718522,
+          "webp_sha256": "744848be577a00e3d90136e9b24a8601726aebf10e3a469d87cf01af489e16ae"
+        }
+      ],
+      "webp_bytes": 718522,
+      "webp_sha256": "744848be577a00e3d90136e9b24a8601726aebf10e3a469d87cf01af489e16ae"
+    },
+    "9122-glute-kickback": {
+      "frames": 12,
+      "gif": "9122",
+      "ledger_id": "9122_Glute_Kickback",
+      "source_gif_sha256": "4ec137189c66213698809e780a1f602f664a2dd0df863df1b7ece2d122823e21",
+      "status": "active",
+      "thumb_bytes": 11178,
+      "thumb_sha256": "b623c807f5b9ebb391b97f31e49006ae6847fd2c24234bd4557bc31b32217a69",
+      "versions": [
+        {
+          "file": "webp-720/9122_Glute_Kickback_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1184566,
+          "webp_sha256": "dd8ca6481fc4903cc129ab5ab292c3685e058909e87794eafbfa5742c6a9781b"
+        }
+      ],
+      "webp_bytes": 1184566,
+      "webp_sha256": "dd8ca6481fc4903cc129ab5ab292c3685e058909e87794eafbfa5742c6a9781b"
+    },
+    "9123-hamstring-walkout": {
+      "frames": 32,
+      "gif": "9123",
+      "ledger_id": "9123_Hamstring_Walkout",
+      "source_gif_sha256": "23d9dc70b4a409ebfda2e886874f93a08d08891ce7d8eb7f0e38197e8097d279",
+      "status": "active",
+      "thumb_bytes": 8812,
+      "thumb_sha256": "1e03efc22ca9eb2291e3052b887cc45f2c5c41b9a1e941dadd393d2ae02f29fc",
+      "versions": [
+        {
+          "file": "webp-720/9123_Hamstring_Walkout_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 225096,
+          "webp_sha256": "5651097746a9d2a2d9fa80475c1e5b163913d5863c0fdff8222d4a57cf6d8e5f"
+        }
+      ],
+      "webp_bytes": 225096,
+      "webp_sha256": "5651097746a9d2a2d9fa80475c1e5b163913d5863c0fdff8222d4a57cf6d8e5f"
+    },
+    "9124-kettlebell-romanian-deadlift": {
+      "frames": 6,
+      "gif": "9124",
+      "ledger_id": "9124_Kettlebell_Romanian_Deadlift",
+      "source_gif_sha256": "ab61f585acf9f6d824ffebe796e9ce62bddaace122d320cac3cc463ec3eda8fb",
+      "status": "active",
+      "thumb_bytes": 8506,
+      "thumb_sha256": "08583b141f80eeb610a060fedf61c5b464337f6bcbe76b6df0abe41487a16bbd",
+      "versions": [
+        {
+          "file": "webp-720/9124_Kettlebell_Romanian_Deadlift_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 492780,
+          "webp_sha256": "a0bfd0607d9185199d383f61736754df83c289aa38d4f964bf54a088d352476f"
+        }
+      ],
+      "webp_bytes": 492780,
+      "webp_sha256": "a0bfd0607d9185199d383f61736754df83c289aa38d4f964bf54a088d352476f"
+    },
+    "9125-lateral-band-walk": {
+      "frames": 6,
+      "gif": "9125",
+      "ledger_id": "9125_Lateral_Band_Walk",
+      "source_gif_sha256": "7566d5f81975afc4c447a8db9098838a4cd2dad66ff42e31d8d98e868167d575",
+      "status": "active",
+      "thumb_bytes": 7132,
+      "thumb_sha256": "4024440e49e85dc10e31d590f4732f48140466596ce0e4721aab7429b83e94b8",
+      "versions": [
+        {
+          "file": "webp-720/9125_Lateral_Band_Walk_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 418008,
+          "webp_sha256": "3d7b3c206db6a8646cc0fe87df3e5dfcb01083919eec9e58058d697129cd92db"
+        }
+      ],
+      "webp_bytes": 418008,
+      "webp_sha256": "3d7b3c206db6a8646cc0fe87df3e5dfcb01083919eec9e58058d697129cd92db"
+    },
+    "9126-lateral-lunge": {
+      "frames": 6,
+      "gif": "9126",
+      "ledger_id": "9126_Lateral_Lunge",
+      "source_gif_sha256": "a71de77174db7fce0544428eea40aa8f459d37cf00613762c6d3ac349926bc67",
+      "status": "active",
+      "thumb_bytes": 7902,
+      "thumb_sha256": "89feb14e1ee3625f9d3ab1350e0ccb27eb11b2f4b3c1ce00dd15bfa2e7400955",
+      "versions": [
+        {
+          "file": "webp-720/9126_Lateral_Lunge_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 451178,
+          "webp_sha256": "bd0c079f39edecbc29f3a0c4b99330f4a60b0ebde02a011cedd590f01df0a0fa"
+        }
+      ],
+      "webp_bytes": 451178,
+      "webp_sha256": "bd0c079f39edecbc29f3a0c4b99330f4a60b0ebde02a011cedd590f01df0a0fa"
+    },
+    "9127-skater-squat": {
+      "frames": 6,
+      "gif": "9127",
+      "ledger_id": "9127_Skater_Squat",
+      "source_gif_sha256": "40140e522f864c7fc26809df872ae51240a96527ab2b1e3c8e00b501d369e1d2",
+      "status": "active",
+      "thumb_bytes": 9456,
+      "thumb_sha256": "aac41efbf0a2696fd1188b3b260a7657d1af46a9974c9d514b616361d5ae9bda",
+      "versions": [
+        {
+          "file": "webp-720/9127_Skater_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 537798,
+          "webp_sha256": "ba12a62562896594cfcf72da799b8f29aa780023fcf9e0cedd2d5e1629660a91"
+        }
+      ],
+      "webp_bytes": 537798,
+      "webp_sha256": "ba12a62562896594cfcf72da799b8f29aa780023fcf9e0cedd2d5e1629660a91"
+    },
+    "9128-sliding-leg-curl": {
+      "frames": 6,
+      "gif": "9128",
+      "ledger_id": "9128_Sliding_Leg_Curl",
+      "source_gif_sha256": "db063abb0dd65183fd2d6e82d55340775b71310c5682c09dd9f6501e3cb91c20",
+      "status": "active",
+      "thumb_bytes": 6978,
+      "thumb_sha256": "a6b3fcd27d85d223e3a826741e4a86866037121af97ef6beab7e5a86c255df3f",
+      "versions": [
+        {
+          "file": "webp-720/9128_Sliding_Leg_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 430502,
+          "webp_sha256": "3dfcfe9664dd6b62b95d663a190084c9aebf9e6a9cbfe92266e9c851e9bc968a"
+        }
+      ],
+      "webp_bytes": 430502,
+      "webp_sha256": "3dfcfe9664dd6b62b95d663a190084c9aebf9e6a9cbfe92266e9c851e9bc968a"
+    },
+    "9129-sumo-squat": {
+      "frames": 6,
+      "gif": "9129",
+      "ledger_id": "9129_Sumo_Squat",
+      "source_gif_sha256": "7e80be36ad7661908955053804831b852b887e12e73122a5323d141a3346b095",
+      "status": "active",
+      "thumb_bytes": 8482,
+      "thumb_sha256": "248fa4fa45d59be98c969366100a8618cc2a2163c6d70f1d4523e99eb88f306e",
+      "versions": [
+        {
+          "file": "webp-720/9129_Sumo_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 494748,
+          "webp_sha256": "015817edb3ed69d600e92a58149d791327f581c439be45f41bd2ff793347026a"
+        }
+      ],
+      "webp_bytes": 494748,
+      "webp_sha256": "015817edb3ed69d600e92a58149d791327f581c439be45f41bd2ff793347026a"
+    },
+    "9130-wall-sit": {
+      "frames": 6,
+      "gif": "9130",
+      "ledger_id": "9130_Wall_Sit",
+      "source_gif_sha256": "bb33b0861e8b919bffc02fd3b06fc9d8d20478826a9f0c1fcf02e13c6ead5771",
+      "status": "active",
+      "thumb_bytes": 8302,
+      "thumb_sha256": "ad0628cbe31291056cd81b9d62a45b60ebd2f36ea11c32964772352434e47cd1",
+      "versions": [
+        {
+          "file": "webp-720/9130_Wall_Sit_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 519534,
+          "webp_sha256": "47a130def59ad7703cea91d55798254a9116bdad1488981144b312d580567e03"
+        }
+      ],
+      "webp_bytes": 519534,
+      "webp_sha256": "47a130def59ad7703cea91d55798254a9116bdad1488981144b312d580567e03"
+    },
+    "9131-backpack-bent-over-row": {
+      "frames": 6,
+      "gif": "9131",
+      "ledger_id": "9131_Backpack_Bent_Over_Row",
+      "source_gif_sha256": "f8c0419264e6f9df253e5608835821adf1c4790097b971646c5339136b6899b9",
+      "status": "active",
+      "thumb_bytes": 9428,
+      "thumb_sha256": "ac4cb7e462103e243498f15559772a3b1235e48414dfa47e5f46a82fb6a2a975",
+      "versions": [
+        {
+          "file": "webp-720/9131_Backpack_Bent_Over_Row_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 614570,
+          "webp_sha256": "53dd4cdf6d87a93b0f3be52797708d9ecd65ca6ca887b8deb9835bc1362295e6"
+        }
+      ],
+      "webp_bytes": 614570,
+      "webp_sha256": "53dd4cdf6d87a93b0f3be52797708d9ecd65ca6ca887b8deb9835bc1362295e6"
+    },
+    "9132-band-pull-apart": {
+      "frames": 6,
+      "gif": "9132",
+      "ledger_id": "9132_Band_Pull_Apart",
+      "source_gif_sha256": "3c9e47a155588ef4834f310be80c3137f60b4db83f5ce92a40ebd65b7f9ad518",
+      "status": "active",
+      "thumb_bytes": 8894,
+      "thumb_sha256": "a3c21f9bb289ea2a824cb5a89e39c47fb8ad11e15ebee381f0fcf30869c5ed84",
+      "versions": [
+        {
+          "file": "webp-720/9132_Band_Pull_Apart_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 487566,
+          "webp_sha256": "1815ddce7d82f7c92feb9697357ce7b652fd0b6251098dbcfc90fa44143386fe"
+        }
+      ],
+      "webp_bytes": 487566,
+      "webp_sha256": "1815ddce7d82f7c92feb9697357ce7b652fd0b6251098dbcfc90fa44143386fe"
+    },
+    "9133-chest-supported-row": {
+      "frames": 6,
+      "gif": "9133",
+      "ledger_id": "9133_Chest_Supported_Row",
+      "source_gif_sha256": "a206a938e76da2112f8895cd92639d118cd0ca33409b270fe42f9da1eebd73d4",
+      "status": "active",
+      "thumb_bytes": 16312,
+      "thumb_sha256": "839690fb5b95b9e7499b5b0ffa7740716170fcc12bb63fa9d638666c2d5b79fd",
+      "versions": [
+        {
+          "file": "webp-720/9133_Chest_Supported_Row_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 948806,
+          "webp_sha256": "c187d8441ccf2fa752c30a5520fed978033f2aa19907e6507e42e019c1cc5eb0"
+        }
+      ],
+      "webp_bytes": 948806,
+      "webp_sha256": "c187d8441ccf2fa752c30a5520fed978033f2aa19907e6507e42e019c1cc5eb0"
+    },
+    "9135-doorway-isometric-lat-pull": {
+      "frames": 6,
+      "gif": "9135",
+      "ledger_id": "9135_Doorway_Isometric_Lat_Pull",
+      "source_gif_sha256": "f19fb75acc4997a1ae599ca777d3abe664e743f2c78ef555dd8c64247f7d84c6",
+      "status": "active",
+      "thumb_bytes": 14448,
+      "thumb_sha256": "9f7c8a7d807e981195bd271deb88871d758be7297a81023b64d6889eae620dc1",
+      "versions": [
+        {
+          "file": "webp-720/9135_Doorway_Isometric_Lat_Pull_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 829674,
+          "webp_sha256": "fd631d3ce8264392369c56480b39358bd9624aa73db8a2734c1eca96ad92e1c8"
+        }
+      ],
+      "webp_bytes": 829674,
+      "webp_sha256": "fd631d3ce8264392369c56480b39358bd9624aa73db8a2734c1eca96ad92e1c8"
+    },
+    "9136-inverted-row": {
+      "frames": 6,
+      "gif": "9136",
+      "ledger_id": "9136_Inverted_Row",
+      "source_gif_sha256": "f12eb0d20679cf4723b0f13fe01b7c742cc2b10e7d2cca471b12b7499ea6c71f",
+      "status": "active",
+      "thumb_bytes": 14054,
+      "thumb_sha256": "c2c4e4d6d2d678be7f900ca01c5b88da52a1ebc52c9a22e9064c8a5cb0e22f88",
+      "versions": [
+        {
+          "file": "webp-720/9136_Inverted_Row_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 931704,
+          "webp_sha256": "00735d605a85d8448b441968a4a4ffd3e5902fb0227bde78c01368091014b13f"
+        }
+      ],
+      "webp_bytes": 931704,
+      "webp_sha256": "00735d605a85d8448b441968a4a4ffd3e5902fb0227bde78c01368091014b13f"
+    },
+    "9138-preacher-curl": {
+      "frames": 6,
+      "gif": "9138",
+      "ledger_id": "9138_Preacher_Curl",
+      "source_gif_sha256": "455908f78275792ef63e76e73fdcf56bb80424442ce12c9f9f4462a422f79a75",
+      "status": "active",
+      "thumb_bytes": 19298,
+      "thumb_sha256": "4908c5b1c4125b64dc589e56f23ebcc919916f821ed0683e0ad09f88213ac485",
+      "versions": [
+        {
+          "file": "webp-720/9138_Preacher_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1195482,
+          "webp_sha256": "d8fa17709f5c23252cceb6aa6d92b35eecdb6bf65d3d29bc62a1f5632271dde0"
+        }
+      ],
+      "webp_bytes": 1195482,
+      "webp_sha256": "d8fa17709f5c23252cceb6aa6d92b35eecdb6bf65d3d29bc62a1f5632271dde0"
+    },
+    "9139-prone-lat-pull-hold": {
+      "frames": 6,
+      "gif": "9139",
+      "ledger_id": "9139_Prone_Lat_Pull_Hold",
+      "source_gif_sha256": "1028d03bfa7dc2056bffe4b8aa61ba48fc57d941094dabf9e8b418429be0e146",
+      "status": "active",
+      "thumb_bytes": 7186,
+      "thumb_sha256": "efd020247b0b8b9828a312a578817cc13b8bd6f6202c606bc2bf3375a0d53db8",
+      "versions": [
+        {
+          "file": "webp-720/9139_Prone_Lat_Pull_Hold_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 451522,
+          "webp_sha256": "4cee6ef4c14fa5212720251c0019a1fa5ed5efa6fa01dfaca87d92e6707c2e89"
+        }
+      ],
+      "webp_bytes": 451522,
+      "webp_sha256": "4cee6ef4c14fa5212720251c0019a1fa5ed5efa6fa01dfaca87d92e6707c2e89"
+    },
+    "9140-prone-t-raise": {
+      "frames": 6,
+      "gif": "9140",
+      "ledger_id": "9140_Prone_T_Raise",
+      "source_gif_sha256": "71989acc64dcd942becc55d03824e83813dba7208991080f3ca5933119a4d168",
+      "status": "active",
+      "thumb_bytes": 7278,
+      "thumb_sha256": "dad9f33e3fc9faac28ad1714c331e364d46bf3af8328d05cf4829b05af215131",
+      "versions": [
+        {
+          "file": "webp-720/9140_Prone_T_Raise_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 442224,
+          "webp_sha256": "7b19f4c71bdee581590a265ac4ba36b35b9587dd58246e4f4405d781d947b5dd"
+        }
+      ],
+      "webp_bytes": 442224,
+      "webp_sha256": "7b19f4c71bdee581590a265ac4ba36b35b9587dd58246e4f4405d781d947b5dd"
+    },
+    "9141-prone-w-raise": {
+      "frames": 6,
+      "gif": "9141",
+      "ledger_id": "9141_Prone_W_Raise",
+      "source_gif_sha256": "e007598129b03738382cc89743d28e82a009c834fdecf5b700ab43ded86b0935",
+      "status": "active",
+      "thumb_bytes": 6178,
+      "thumb_sha256": "77bda15c7dbd8f901d6c44d6c938189030352bacdf93f7d35510d286a43f90bf",
+      "versions": [
+        {
+          "file": "webp-720/9141_Prone_W_Raise_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 370696,
+          "webp_sha256": "477105e379d2e191380c675c196522642889da002932188e5c68eaf93a588d35"
+        }
+      ],
+      "webp_bytes": 370696,
+      "webp_sha256": "477105e379d2e191380c675c196522642889da002932188e5c68eaf93a588d35"
+    },
+    "9142-renegade-row": {
+      "frames": 8,
+      "gif": "9142",
+      "ledger_id": "9142_Renegade_Row",
+      "source_gif_sha256": "579f7beb0e947240e01354e08766c8024a04f20b643c5062ab39fa5de7fe2226",
+      "status": "active",
+      "thumb_bytes": 15752,
+      "thumb_sha256": "d0107c9bc4bb4b13332d73bae6b038023ac0eceb086a5732d5b6df260723d16e",
+      "versions": [
+        {
+          "file": "webp-720/9142_Renegade_Row_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1192398,
+          "webp_sha256": "fe70241369e69e023546af59785743f304a85c8b8fd2eb38101dd7cd29d028f4"
+        }
+      ],
+      "webp_bytes": 1192398,
+      "webp_sha256": "fe70241369e69e023546af59785743f304a85c8b8fd2eb38101dd7cd29d028f4"
+    },
+    "9143-self-resisted-bicep-curl": {
+      "frames": 10,
+      "gif": "9143",
+      "ledger_id": "9143_Self_Resisted_Bicep_Curl",
+      "source_gif_sha256": "af9c8101538875833cee92859a6beefed4bff24c0b8ae521dea481db96f3d7c3",
+      "status": "active",
+      "thumb_bytes": 9166,
+      "thumb_sha256": "cd1b660b4280fafee20b51693ab548a190813b676f640b364657db863be7d2f8",
+      "versions": [
+        {
+          "file": "webp-720/9143_Self_Resisted_Bicep_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 888914,
+          "webp_sha256": "fdaea04f16b6110bbb74225eb037979c4bf51bc0cfa21ebdfe4212e46cfb5747"
+        }
+      ],
+      "webp_bytes": 888914,
+      "webp_sha256": "fdaea04f16b6110bbb74225eb037979c4bf51bc0cfa21ebdfe4212e46cfb5747"
+    },
+    "9144-standing-towel-pull-apart": {
+      "frames": 6,
+      "gif": "9144",
+      "ledger_id": "9144_Standing_Towel_Pull_Apart",
+      "source_gif_sha256": "73f2c2f7cf91d19353c329d6e7b4c211b3c50535c7e111aea4ed9568f35df6dd",
+      "status": "active",
+      "thumb_bytes": 9572,
+      "thumb_sha256": "48a79f37bb1fc0585e0d02899bd57a66ebbe746eb3a9b534353eb9633cd0efcd",
+      "versions": [
+        {
+          "file": "webp-720/9144_Standing_Towel_Pull_Apart_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 515848,
+          "webp_sha256": "12f97895c6785f6e407298dad58877d0e68637bc1f34ef1ba59421a615f019ea"
+        }
+      ],
+      "webp_bytes": 515848,
+      "webp_sha256": "12f97895c6785f6e407298dad58877d0e68637bc1f34ef1ba59421a615f019ea"
+    },
+    "9146-towel-bicep-curl": {
+      "frames": 40,
+      "gif": "9146",
+      "ledger_id": "9146_Towel_Bicep_Curl",
+      "source_gif_sha256": "d0a632e9aea2a351122594fa97ae84322d8a48278bfa0f4918c20da668a73312",
+      "status": "active",
+      "thumb_bytes": 11940,
+      "thumb_sha256": "0dd00be51e85b66ae59fec644bb322f7875d734f54cfd09f46dde2ecdf8003b4",
+      "versions": [
+        {
+          "file": "webp-720/9146_Towel_Bicep_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 549888,
+          "webp_sha256": "d0a632e9aea2a351122594fa97ae84322d8a48278bfa0f4918c20da668a73312"
+        }
+      ],
+      "webp_bytes": 549888,
+      "webp_sha256": "d0a632e9aea2a351122594fa97ae84322d8a48278bfa0f4918c20da668a73312"
+    },
+    "9147-towel-lat-pulldown": {
+      "frames": 12,
+      "gif": "9147",
+      "ledger_id": "9147_Towel_Lat_Pulldown",
+      "source_gif_sha256": "4761ede90bcfdf8eb3bf799179f0e43ab208e207243bb22c593e450a21bd96e8",
+      "status": "active",
+      "thumb_bytes": 3114,
+      "thumb_sha256": "51258002ba516f105bf45bc9b7dbb80a850f5f4a97ede713609401a2b19ad629",
+      "versions": [
+        {
+          "file": "webp-720/9147_Towel_Lat_Pulldown_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 260196,
+          "webp_sha256": "aafd2021eb84fa46f942bf623290abb93b4b4149a93465e3ce43e36cb65311ab"
+        }
+      ],
+      "webp_bytes": 260196,
+      "webp_sha256": "aafd2021eb84fa46f942bf623290abb93b4b4149a93465e3ce43e36cb65311ab"
+    },
+    "9148-elevated-pike-push-up": {
+      "frames": 6,
+      "gif": "9148",
+      "ledger_id": "9148_Elevated_Pike_Push_Up",
+      "source_gif_sha256": "6803cf0377d0f5505805780545e28895a4c81ab23ca446eef126ee196af0b3fa",
+      "status": "active",
+      "thumb_bytes": 11532,
+      "thumb_sha256": "b78f570daf0fddc1c3eac18215ed540f843978cfb3e6ed5dedba0ef793cdf819",
+      "versions": [
+        {
+          "file": "webp-720/9148_Elevated_Pike_Push_Up_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 679210,
+          "webp_sha256": "203e30ea7fd6890342d62f111923543f782ed6c22537582f130296fc01067093"
+        }
+      ],
+      "webp_bytes": 679210,
+      "webp_sha256": "203e30ea7fd6890342d62f111923543f782ed6c22537582f130296fc01067093"
+    },
+    "9149-incline-pike-push-up": {
+      "frames": 6,
+      "gif": "9149",
+      "ledger_id": "9149_Incline_Pike_Push_Up",
+      "source_gif_sha256": "c88a52fb3e185924748e948ee83d95b9b75dabd0dc75354b4871edceee4c5f35",
+      "status": "active",
+      "thumb_bytes": 14178,
+      "thumb_sha256": "07f7b812fe14989b610e4380929f9ed117e834cf720e1c77cdb81385e6e7d175",
+      "versions": [
+        {
+          "file": "webp-720/9149_Incline_Pike_Push_Up_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 816172,
+          "webp_sha256": "c90fcae8e61df89ec7ee017d0e8d8bf68cf0729c827ad4b382a744a830a07b19"
+        }
+      ],
+      "webp_bytes": 816172,
+      "webp_sha256": "c90fcae8e61df89ec7ee017d0e8d8bf68cf0729c827ad4b382a744a830a07b19"
+    },
+    "9150-isometric-lateral-raise": {
+      "frames": 8,
+      "gif": "9150",
+      "ledger_id": "9150_Isometric_Lateral_Raise",
+      "source_gif_sha256": "1d0e7bd00f3f0412f47b745e738299a84b2c23619264b3f0d3519275ae3a2304",
+      "status": "active",
+      "thumb_bytes": 11218,
+      "thumb_sha256": "6aef9c14ab1bbbf071edbe5616434065d443689309f8157e1066016cad67873f",
+      "versions": [
+        {
+          "file": "webp-720/9150_Isometric_Lateral_Raise_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 849966,
+          "webp_sha256": "8e976680cc2a3cecce3fb1b018158024df8e1564109fd08bc56e732909910071"
+        }
+      ],
+      "webp_bytes": 849966,
+      "webp_sha256": "8e976680cc2a3cecce3fb1b018158024df8e1564109fd08bc56e732909910071"
+    },
+    "9151-pike-push-up": {
+      "frames": 6,
+      "gif": "9151",
+      "ledger_id": "9151_Pike_Push_Up",
+      "source_gif_sha256": "0d398167f1362f8c81c752a9f8b740435157d535bcb4ab3cbf44df119cdf6af9",
+      "status": "active",
+      "thumb_bytes": 3322,
+      "thumb_sha256": "72a59f0de2add77281ca900aecfe21f2ec3b82f6247fdee28d63efc2b2f66435",
+      "versions": [
+        {
+          "file": "webp-720/9151_Pike_Push_Up_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 569864,
+          "webp_sha256": "e139b7d527228b2f780261c2998e2f18fa62527bc34f04e53779c263ca8a81f8"
+        }
+      ],
+      "webp_bytes": 569864,
+      "webp_sha256": "e139b7d527228b2f780261c2998e2f18fa62527bc34f04e53779c263ca8a81f8"
+    },
+    "9153-towel-lateral-raise": {
+      "frames": 6,
+      "gif": "9153",
+      "ledger_id": "9153_Towel_Lateral_Raise",
+      "source_gif_sha256": "6c759e2bcb78649ebcd09110fb847c21810231f33557b59db9de931481f15723",
+      "status": "active",
+      "thumb_bytes": 8974,
+      "thumb_sha256": "951bb9f9d0719bfc6b3acad9a6f2238cb0c7c01c4fb246d6326dc26c7ad720fa",
+      "versions": [
+        {
+          "file": "webp-720/9153_Towel_Lateral_Raise_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 541280,
+          "webp_sha256": "96dd7b3201fbf8d0dcc27efedbe0ec66ba7aa3daa5231cad497e17b91fe5c729"
+        }
+      ],
+      "webp_bytes": 541280,
+      "webp_sha256": "96dd7b3201fbf8d0dcc27efedbe0ec66ba7aa3daa5231cad497e17b91fe5c729"
+    },
+    "9154-towel-triceps-extension": {
+      "frames": 6,
+      "gif": "9154",
+      "ledger_id": "9154_Towel_Triceps_Extension",
+      "source_gif_sha256": "3b14f8627efd3d13ce5747a00f6c9786671678c3da7894f4fb7b1df72b60ce8b",
+      "status": "active",
+      "thumb_bytes": 8728,
+      "thumb_sha256": "15c1884d19fc03665c9d7feb4edca016904c376bcfed36c7624b0fecd658e3da",
+      "versions": [
+        {
+          "file": "webp-720/9154_Towel_Triceps_Extension_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 421648,
+          "webp_sha256": "b516e8d80d07c7b641c40053ff0ad0054222bc772a64f113253e72052b4073ac"
+        }
+      ],
+      "webp_bytes": 421648,
+      "webp_sha256": "b516e8d80d07c7b641c40053ff0ad0054222bc772a64f113253e72052b4073ac"
+    },
+    "9155-wall-triceps-press": {
+      "frames": 4,
+      "gif": "9155",
+      "ledger_id": "9155_Wall_Triceps_Press",
+      "source_gif_sha256": "e4989b2cf9d87f5d1bf9db7b67b615953b6094edf8b86ddfc98f5137a1debb82",
+      "status": "active",
+      "thumb_bytes": 10714,
+      "thumb_sha256": "1f88521aeb79bb47be1b9f4d7e41c2dcc119077ea673c57a6d44e764b9dc634b",
+      "versions": [
+        {
+          "file": "webp-720/9155_Wall_Triceps_Press_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 496158,
+          "webp_sha256": "585219c8a7d6e2d5d328166d2285cf661c7e506f20c4a7116c24aa24c2f7c8e0"
+        }
+      ],
+      "webp_bytes": 496158,
+      "webp_sha256": "585219c8a7d6e2d5d328166d2285cf661c7e506f20c4a7116c24aa24c2f7c8e0"
+    },
+    "9156-battle-ropes": {
+      "frames": 8,
+      "gif": "9156",
+      "ledger_id": "9156_Battle_Ropes",
+      "source_gif_sha256": "8461976f84ae898c135d2698b10c6cc378712b5770163d6f26f17b9f43a8b72f",
+      "status": "active",
+      "thumb_bytes": 4738,
+      "thumb_sha256": "84bf10f29162f80b28685186182f8e890dd83297d1c9bc5fe5fd9e39871a5d37",
+      "versions": [
+        {
+          "file": "webp-720/9156_Battle_Ropes_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 206672,
+          "webp_sha256": "7bff119835ca8d5d219c4dfe1aeafd2ef3b1fdc3bb1f3843e1b6776c51f0d4cb"
+        }
+      ],
+      "webp_bytes": 206672,
+      "webp_sha256": "7bff119835ca8d5d219c4dfe1aeafd2ef3b1fdc3bb1f3843e1b6776c51f0d4cb"
+    },
+    "9157-rowing-machine": {
+      "frames": 4,
+      "gif": "9157",
+      "ledger_id": "9157_Rowing_Machine",
+      "source_gif_sha256": "5faa3a83faf2e02766bc61a03d6e545128a48b7062f5290c4b17a72ef7c011a5",
+      "status": "active",
+      "thumb_bytes": 10008,
+      "thumb_sha256": "b7993fc7a21663dec427fa095eecf2e1eb06ed0e24b5b62a40886c1a30740b2c",
+      "versions": [
+        {
+          "file": "webp-720/9157_Rowing_Machine_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 388228,
+          "webp_sha256": "d6087a285dc50bd8718c6efcf9e530be52c75d27685e38eb9fc90cd8fb45fb25"
+        }
+      ],
+      "webp_bytes": 388228,
+      "webp_sha256": "d6087a285dc50bd8718c6efcf9e530be52c75d27685e38eb9fc90cd8fb45fb25"
+    },
+    "9158-chest-doorway-stretch": {
+      "frames": 5,
+      "gif": "9158",
+      "ledger_id": "9158_Chest_Doorway_Stretch",
+      "source_gif_sha256": "f31b9ba0148318d95ee9015c4595f607c4ac6faf35aee112f62f1328d488732b",
+      "status": "active",
+      "thumb_bytes": 10562,
+      "thumb_sha256": "83c4b06ea61bf8816a3a699d90060b8a7331228cd7127c4fc4f57a29e8b8d679",
+      "versions": [
+        {
+          "file": "webp-720/9158_Chest_Doorway_Stretch_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 531248,
+          "webp_sha256": "986d5174de9a794f666ff37f869ab0adcd55a7f19da8fa8968656ef04b1b40df"
+        }
+      ],
+      "webp_bytes": 531248,
+      "webp_sha256": "986d5174de9a794f666ff37f869ab0adcd55a7f19da8fa8968656ef04b1b40df"
+    },
+    "9159-cross-body-shoulder-stretch": {
+      "frames": 4,
+      "gif": "9159",
+      "ledger_id": "9159_Cross_body_Shoulder_Stretch",
+      "source_gif_sha256": "08ddab54a51afff4a32084169b11d47fb80299e6395a0c4876240a0136ac9856",
+      "status": "active",
+      "thumb_bytes": 7604,
+      "thumb_sha256": "a33d2b200a8fb21cfa2be0d98be83ba075a9f5da874223088021efea2dc5e6df",
+      "versions": [
+        {
+          "file": "webp-720/9159_Cross_body_Shoulder_Stretch_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 325984,
+          "webp_sha256": "7442ddbca03216be81761e814fb1e0a0ee280313c6b6c0eae6c58f9de80da388"
+        }
+      ],
+      "webp_bytes": 325984,
+      "webp_sha256": "7442ddbca03216be81761e814fb1e0a0ee280313c6b6c0eae6c58f9de80da388"
+    },
+    "9160-deep-breathing": {
+      "frames": 4,
+      "gif": "9160",
+      "ledger_id": "9160_Deep_Breathing",
+      "source_gif_sha256": "c5781485dba64090dddd42a32c6a3ecd0517f33e7202b269892975e01478b5b7",
+      "status": "active",
+      "thumb_bytes": 6868,
+      "thumb_sha256": "7eeff2462a038a39b929de387f4f325a34c910c49fbb10bee07ff406dc78d78a",
+      "versions": [
+        {
+          "file": "webp-720/9160_Deep_Breathing_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 278416,
+          "webp_sha256": "feaf22e3b272c946e427657ff182d3a4a7f82702173be5cbddae2f3619d5f06a"
+        }
+      ],
+      "webp_bytes": 278416,
+      "webp_sha256": "feaf22e3b272c946e427657ff182d3a4a7f82702173be5cbddae2f3619d5f06a"
+    },
+    "9161-slow-walking": {
+      "frames": 4,
+      "gif": "9161",
+      "ledger_id": "9161_Slow_Walking",
+      "source_gif_sha256": "5561479c46ace14df3309ecbb5d8daeeeaa701490cb72b07297430755d6cd71a",
+      "status": "active",
+      "thumb_bytes": 9808,
+      "thumb_sha256": "38bfd23f59ec43a6e73dc516192059d16de5eff254c927ba3a3c9cadcb71d7d1",
+      "versions": [
+        {
+          "file": "webp-720/9161_Slow_Walking_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 348648,
+          "webp_sha256": "23f601799cc493845373e07952b8b63ba7654c4aa40347a3b232d2a22f4d28d4"
+        }
+      ],
+      "webp_bytes": 348648,
+      "webp_sha256": "23f601799cc493845373e07952b8b63ba7654c4aa40347a3b232d2a22f4d28d4"
+    },
+    "9162-standing-quad-stretch": {
+      "frames": 4,
+      "gif": "9162",
+      "ledger_id": "9162_Standing_Quad_Stretch",
+      "source_gif_sha256": "74ca2cc11921a679c55cd2b95ad5ceaf71fb55e282bd9757b2e57c621568a80d",
+      "status": "active",
+      "thumb_bytes": 7878,
+      "thumb_sha256": "466c69547d4a683b8af294f4ccef6b19a40fd446c3ad7336d756c008895fb39f",
+      "versions": [
+        {
+          "file": "webp-720/9162_Standing_Quad_Stretch_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 296928,
+          "webp_sha256": "8abde650c731d5a780c3ce8336047339f797e7006b4adcd265c2623d61e71ae0"
+        }
+      ],
+      "webp_bytes": 296928,
+      "webp_sha256": "8abde650c731d5a780c3ce8336047339f797e7006b4adcd265c2623d61e71ae0"
+    },
+    "9163-crab-walk": {
+      "frames": 8,
+      "gif": "9163",
+      "ledger_id": "9163_Crab_Walk",
+      "source_gif_sha256": "2f5c3aba8c4c295f369fc7fbeac8f6f7521ec61d1f52fd82c5754d8702bb5a61",
+      "status": "active",
+      "thumb_bytes": 14206,
+      "thumb_sha256": "bcc45b48787dd9b583052f342c2687ceec522da304f7aea33bd44a73de2aa782",
+      "versions": [
+        {
+          "file": "webp-720/9163_Crab_Walk_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 984746,
+          "webp_sha256": "5565082383d7b49f97ecca2b25c7df481457eb75258569403226207c5949ae13"
+        }
+      ],
+      "webp_bytes": 984746,
+      "webp_sha256": "5565082383d7b49f97ecca2b25c7df481457eb75258569403226207c5949ae13"
+    },
+    "9164-dragon-flag": {
+      "frames": 6,
+      "gif": "9164",
+      "ledger_id": "9164_Dragon_Flag",
+      "source_gif_sha256": "3abab29f58a0fea16c36725da0be931198fcb879feace0e35304338f458948ec",
+      "status": "active",
+      "thumb_bytes": 9240,
+      "thumb_sha256": "c08d744dd832d5373837c767c90af6f9ac4502eef79feaffbaee5a437b6a2d37",
+      "versions": [
+        {
+          "file": "webp-720/9164_Dragon_Flag_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 598720,
+          "webp_sha256": "944c440ef078e361fb9c120da18c050ae95df2dc1730c15a5b53e40edd3c1143"
+        }
+      ],
+      "webp_bytes": 598720,
+      "webp_sha256": "944c440ef078e361fb9c120da18c050ae95df2dc1730c15a5b53e40edd3c1143"
+    },
+    "9165-cat-cow-stretch": {
+      "frames": 4,
+      "gif": "9165",
+      "ledger_id": "9165_Cat_Cow_Stretch",
+      "source_gif_sha256": "155b735bba4d2b35a8f73881e65eda0e64d33daeb109d9ca6ed2d21db2811791",
+      "status": "active",
+      "thumb_bytes": 14728,
+      "thumb_sha256": "c7a08675471d61290862aaeb6e13c8ff10e15c45c884f86624385ac3e6a6e709",
+      "versions": [
+        {
+          "file": "webp-720/9165_Cat_Cow_Stretch_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 607522,
+          "webp_sha256": "2a5c072bca1c74e5bacd9a13913e9a4e2a11811a52a671fe3e930a8a8e01f220"
+        }
+      ],
+      "webp_bytes": 607522,
+      "webp_sha256": "2a5c072bca1c74e5bacd9a13913e9a4e2a11811a52a671fe3e930a8a8e01f220"
+    },
+    "9166-child-s-pose": {
+      "frames": 4,
+      "gif": "9166",
+      "ledger_id": "9166_Child_s_Pose",
+      "source_gif_sha256": "fe3fa960450a73a607cff857b70362305d7e2750bf180e4ec9910ff042de7f77",
+      "status": "active",
+      "thumb_bytes": 7250,
+      "thumb_sha256": "b2147dd04aae7cc5f9806e63a432b1864a18e7be658bfeb1ed86fe1efa3f0a5d",
+      "versions": [
+        {
+          "file": "webp-720/9166_Child_s_Pose_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 322978,
+          "webp_sha256": "2f5dd93b02c3b1c60f2a44b5a8333b9dfe894d41d038ca66c1db90668933639d"
+        }
+      ],
+      "webp_bytes": 322978,
+      "webp_sha256": "2f5dd93b02c3b1c60f2a44b5a8333b9dfe894d41d038ca66c1db90668933639d"
+    },
+    "9167-couch-stretch": {
+      "frames": 2,
+      "gif": "9167",
+      "ledger_id": "9167_Couch_Stretch",
+      "source_gif_sha256": "9bed65893d4db8e9fde6458e003ee14320d97372632cc3e678ea4cfa597a8823",
+      "status": "active",
+      "thumb_bytes": 14032,
+      "thumb_sha256": "b82b8c9886fbf66e9e2c5c471b6a14b12ab7cb6c2e6eacfe9cc5da5188d74aa7",
+      "versions": [
+        {
+          "file": "webp-720/9167_Couch_Stretch_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 301402,
+          "webp_sha256": "3be509548d6708fbb872ae048a3bd321ec06a9bda618b6be9c5faf5b4130040b"
+        }
+      ],
+      "webp_bytes": 301402,
+      "webp_sha256": "3be509548d6708fbb872ae048a3bd321ec06a9bda618b6be9c5faf5b4130040b"
+    },
+    "9168-hamstring-stretch-standing": {
+      "frames": 5,
+      "gif": "9168",
+      "ledger_id": "9168_Hamstring_Stretch_Standing",
+      "source_gif_sha256": "0c10cb46f2aa3756330c23ccecdecf3a417c6721b45b089603b9e986cfce7a0f",
+      "status": "active",
+      "thumb_bytes": 6648,
+      "thumb_sha256": "ff985110633d44c8361e0c0ea6629db73bc464c5db916492e1936d08ee454de7",
+      "versions": [
+        {
+          "file": "webp-720/9168_Hamstring_Stretch_Standing_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 291456,
+          "webp_sha256": "0d4347771a00a6666b994f074cc407e59b004749225961b891fd571d50bb13d6"
+        }
+      ],
+      "webp_bytes": 291456,
+      "webp_sha256": "0d4347771a00a6666b994f074cc407e59b004749225961b891fd571d50bb13d6"
+    },
+    "9170-squat-to-stand": {
+      "frames": 4,
+      "gif": "9170",
+      "ledger_id": "9170_Squat_to_Stand",
+      "source_gif_sha256": "72d3d0e88407eee05ef874856a3a899c8d74415838151df9e6ea730d889934fa",
+      "status": "active",
+      "thumb_bytes": 8380,
+      "thumb_sha256": "844e77e66bfb3f3bc9aeded4ff56b6bc71bbf4f690a4a7a99ac4edc55425a4e2",
+      "versions": [
+        {
+          "file": "webp-720/9170_Squat_to_Stand_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 337352,
+          "webp_sha256": "7b36d948ba2aee48900ebdbb43aec1bc7a6d8cb3575c695c8688fdf6f763fd66"
+        }
+      ],
+      "webp_bytes": 337352,
+      "webp_sha256": "7b36d948ba2aee48900ebdbb43aec1bc7a6d8cb3575c695c8688fdf6f763fd66"
+    },
+    "9171-hindu-warrior-flow": {
+      "frames": 18,
+      "gif": "9171",
+      "ledger_id": "9171_Hindu_Warrior_Flow",
+      "source_gif_sha256": "7203b5c56de24fca88da27c45d8a81d151cbf52266df2089e9c1ff31659bb55e",
+      "status": "active",
+      "thumb_bytes": 9318,
+      "thumb_sha256": "cd1edcddaf1610dc983e07bc4119dc0d0aa02f2daeeb578d6eaf0c22687d9bed",
+      "versions": [
+        {
+          "file": "webp-720/9171_Hindu_Warrior_Flow_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1442586,
+          "webp_sha256": "475eceb01662da14dc33ab86502ac86ff58a772efc6c6273c2361bee81b514f8"
+        }
+      ],
+      "webp_bytes": 1442586,
+      "webp_sha256": "475eceb01662da14dc33ab86502ac86ff58a772efc6c6273c2361bee81b514f8"
+    },
+    "9172-surya-namaskar": {
+      "frames": 12,
+      "gif": "9172",
+      "ledger_id": "9172_Surya_Namaskar",
+      "source_gif_sha256": "92a8f0a17ce159072a081acbede38da23cfd577ed6c5ce68efd3d889215b18da",
+      "status": "active",
+      "thumb_bytes": 1894,
+      "thumb_sha256": "e322d51be08996f2ba999b2a555a2f19208803868bc759311951092251918059",
+      "versions": [
+        {
+          "file": "webp-720/9172_Surya_Namaskar_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 633012,
+          "webp_sha256": "42f88890b4141c6b1f4cb6ad53a8943381f6391acf62b7879f47dbe1f1fc8b06"
+        }
+      ],
+      "webp_bytes": 633012,
+      "webp_sha256": "42f88890b4141c6b1f4cb6ad53a8943381f6391acf62b7879f47dbe1f1fc8b06"
+    },
+    "9173-yoke-walk": {
+      "frames": 6,
+      "gif": "9173",
+      "ledger_id": "9173_Yoke_Walk",
+      "source_gif_sha256": "54afa00c0bf0782f6e7daceb46ed761888b9a945d7d3242f2f5fa0d2ab76843d",
+      "status": "active",
+      "thumb_bytes": 13528,
+      "thumb_sha256": "c4f2ec6abecf6f8adf25c846f63f92b79ecb74ea87e24ec40e4ea043f36c53c8",
+      "versions": [
+        {
+          "file": "webp-720/9173_Yoke_Walk_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 843284,
+          "webp_sha256": "69932dfbd491057cb23b1f658c4a77609f07d0d7ee762c2b591735f6a2bb284e"
+        }
+      ],
+      "webp_bytes": 843284,
+      "webp_sha256": "69932dfbd491057cb23b1f658c4a77609f07d0d7ee762c2b591735f6a2bb284e"
+    },
+    "9175-baithak-hindu-squat": {
+      "frames": 4,
+      "gif": "9175",
+      "ledger_id": "9175_Baithak_Hindu_Squat",
+      "source_gif_sha256": "ae081a73ac2389968ee6857755f1fa14ea7e6696d0930241032a857133759058",
+      "status": "active",
+      "thumb_bytes": 7852,
+      "thumb_sha256": "711155ab81604b3224524130153071b5498f5accbefa181ea2381853f74b8a8c",
+      "versions": [
+        {
+          "file": "webp-720/9175_Baithak_Hindu_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 327900,
+          "webp_sha256": "9b4a89b1f604d0dcdab1ae185a5fb709599c61730b083881a73a8dfc1bd4a5e7"
+        }
+      ],
+      "webp_bytes": 327900,
+      "webp_sha256": "9b4a89b1f604d0dcdab1ae185a5fb709599c61730b083881a73a8dfc1bd4a5e7"
+    },
+    "9176-banded-hip-thrust": {
+      "frames": 4,
+      "gif": "9176",
+      "ledger_id": "9176_Banded_Hip_Thrust",
+      "source_gif_sha256": "22aacffb2eca0a75df396df9d424d6587443f78d5fe7c823ca39f2c60f3afb01",
+      "status": "active",
+      "thumb_bytes": 14252,
+      "thumb_sha256": "ebb68c96b753a1323aba015db98d6eaac44108ce7396339ebb8bf7d23fafb113",
+      "versions": [
+        {
+          "file": "webp-720/9176_Banded_Hip_Thrust_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 609544,
+          "webp_sha256": "ba32ceba46c6f7ebf94ff57bc935a8ad4ae853c4ef6e271de9b393be7229194f"
+        }
+      ],
+      "webp_bytes": 609544,
+      "webp_sha256": "ba32ceba46c6f7ebf94ff57bc935a8ad4ae853c4ef6e271de9b393be7229194f"
+    },
+    "9177-box-squat": {
+      "frames": 4,
+      "gif": "9177",
+      "ledger_id": "9177_Box_Squat",
+      "source_gif_sha256": "c445c21906efcc12d38229138f437e322b8ce15f8964855d1acefea67e8212e3",
+      "status": "active",
+      "thumb_bytes": 14086,
+      "thumb_sha256": "fc569b42e96ad0dd912734a48e23436a521566d4627bc60b5bdcfff5f6fc0c17",
+      "versions": [
+        {
+          "file": "webp-720/9177_Box_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 683168,
+          "webp_sha256": "f65012d38c54ab5b05c34b2b158e5997d2511f7b32bcd4da328f923e0577d9c5"
+        }
+      ],
+      "webp_bytes": 683168,
+      "webp_sha256": "f65012d38c54ab5b05c34b2b158e5997d2511f7b32bcd4da328f923e0577d9c5"
+    },
+    "9178-frog-pumps": {
+      "frames": 4,
+      "gif": "9178",
+      "ledger_id": "9178_Frog_Pumps",
+      "source_gif_sha256": "dbb4adda213da2f1c9626ad29761d6bc88873c14e47aa641f3d44e03a84bf8fe",
+      "status": "active",
+      "thumb_bytes": 14548,
+      "thumb_sha256": "1f8970b92549b9694d9fdeba3b4603ba34a448a686ec92f00f38138562c3e37a",
+      "versions": [
+        {
+          "file": "webp-720/9178_Frog_Pumps_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 605036,
+          "webp_sha256": "d0e7b5bbdbc366679b6e7d40d3406f344f26b806fa1c7454f663143e0e988713"
+        }
+      ],
+      "webp_bytes": 605036,
+      "webp_sha256": "d0e7b5bbdbc366679b6e7d40d3406f344f26b806fa1c7454f663143e0e988713"
+    },
+    "9179-jefferson-squat": {
+      "frames": 6,
+      "gif": "9179",
+      "ledger_id": "9179_Jefferson_Squat",
+      "source_gif_sha256": "c6bb92a98526b2984d5526562fa749cddf429936cc45b410b54b822b7b7bee9a",
+      "status": "active",
+      "thumb_bytes": 11522,
+      "thumb_sha256": "358c59ac24d616abadada4d4bac06080fce36f5a762ee5a50641a8bb45184ade",
+      "versions": [
+        {
+          "file": "webp-720/9179_Jefferson_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 720302,
+          "webp_sha256": "83f8a094308b934cfc7c3346c9b50d355f7ad4ad05589a5c9295a444781baf03"
+        }
+      ],
+      "webp_bytes": 720302,
+      "webp_sha256": "83f8a094308b934cfc7c3346c9b50d355f7ad4ad05589a5c9295a444781baf03"
+    },
+    "9180-reverse-nordic-curl": {
+      "frames": 46,
+      "gif": "9180",
+      "ledger_id": "9180_Reverse_Nordic_Curl",
+      "source_gif_sha256": "90b81978cf706d91709da01e7b35ad57917fb8699b82da9fdfb5e4c2ac32bdba",
+      "status": "active",
+      "thumb_bytes": 11664,
+      "thumb_sha256": "975d599f6caf12aefc9fe43ce226fd2cbd8df2465e8d4b9eae69f563c5acaed8",
+      "versions": [
+        {
+          "file": "webp-720/9180_Reverse_Nordic_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1104654,
+          "webp_sha256": "9ce2fc93ccb0aca1da61788db2cecb14dabaa1b8f6c791fcf87e74699b89bb93"
+        }
+      ],
+      "webp_bytes": 1104654,
+      "webp_sha256": "9ce2fc93ccb0aca1da61788db2cecb14dabaa1b8f6c791fcf87e74699b89bb93"
+    },
+    "9181-spanish-squat": {
+      "frames": 4,
+      "gif": "9181",
+      "ledger_id": "9181_Spanish_Squat",
+      "source_gif_sha256": "d49d660818672f989709f74a01c9de73063126c3c8ee56d3bc12f7e9739be389",
+      "status": "active",
+      "thumb_bytes": 12334,
+      "thumb_sha256": "76ce989a01a98658f14245d72bc0a480d0c5f15589d8e190d04da0cd263ea8ca",
+      "versions": [
+        {
+          "file": "webp-720/9181_Spanish_Squat_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 504612,
+          "webp_sha256": "b90d6a78ec8486ee17ffafed18834c0688132112e52240f7bfe1ec23a50d6586"
+        }
+      ],
+      "webp_bytes": 504612,
+      "webp_sha256": "b90d6a78ec8486ee17ffafed18834c0688132112e52240f7bfe1ec23a50d6586"
+    },
+    "9182-tibialis-raise": {
+      "frames": 4,
+      "gif": "9182",
+      "ledger_id": "9182_Tibialis_Raise",
+      "source_gif_sha256": "ae3956851b36358e1018f19bd71a55a3f4775e96aac5fcfa35fdf0c178d9b69e",
+      "status": "active",
+      "thumb_bytes": 10276,
+      "thumb_sha256": "be32ca559d84ab939d34bf7393087fbd2ac21aba3958751e8d9bd03dadf088ec",
+      "versions": [
+        {
+          "file": "webp-720/9182_Tibialis_Raise_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 477732,
+          "webp_sha256": "320c2e98112f1cd5af3847a5d24fba47f92393e7a41fc3e6db949d196d4f375e"
+        }
+      ],
+      "webp_bytes": 477732,
+      "webp_sha256": "320c2e98112f1cd5af3847a5d24fba47f92393e7a41fc3e6db949d196d4f375e"
+    },
+    "9183-bodyweight-rear-delt-raise": {
+      "frames": 4,
+      "gif": "9183",
+      "ledger_id": "9183_Bodyweight_Rear_Delt_Raise",
+      "source_gif_sha256": "366fd90ecf871dcc08f693a59f1cea98f30c2b633fc7f2adb46708ab47bffa5f",
+      "status": "active",
+      "thumb_bytes": 10942,
+      "thumb_sha256": "a83ab05839debcac1d7217c6a6d931e411818c45c795628b304cefb0ed76e495",
+      "versions": [
+        {
+          "file": "webp-720/9183_Bodyweight_Rear_Delt_Raise_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 469540,
+          "webp_sha256": "4e1d8dbffbd2d2c26a352ee49dcbb92449eac592d0ee93cc848685247fd8c84a"
+        }
+      ],
+      "webp_bytes": 469540,
+      "webp_sha256": "4e1d8dbffbd2d2c26a352ee49dcbb92449eac592d0ee93cc848685247fd8c84a"
+    },
+    "9184-doorframe-curl": {
+      "frames": 6,
+      "gif": "9184",
+      "ledger_id": "9184_Doorframe_Curl",
+      "source_gif_sha256": "a7d867945bfaf70c15ecb260a56eb8f7bb6658d9671d2a3daef09ccb5a91821d",
+      "status": "active",
+      "thumb_bytes": 9716,
+      "thumb_sha256": "5a4b9d83ce067b79d0bba915140f9aabbdd812307c064756eb356cfd97e3a04b",
+      "versions": [
+        {
+          "file": "webp-720/9184_Doorframe_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 671688,
+          "webp_sha256": "8688fb1ba051264e68cc5b46f34e668ccf69a0aa3cf21be712fcbc7d3c53de23"
+        }
+      ],
+      "webp_bytes": 671688,
+      "webp_sha256": "8688fb1ba051264e68cc5b46f34e668ccf69a0aa3cf21be712fcbc7d3c53de23"
+    },
+    "9185-doorway-isometric-row": {
+      "frames": 4,
+      "gif": "9185",
+      "ledger_id": "9185_Doorway_Isometric_Row",
+      "source_gif_sha256": "e97a76b286c46ba4f22c616e33287d25d4a0b903ffae50c53ccc99b32e1a5bbe",
+      "status": "active",
+      "thumb_bytes": 13308,
+      "thumb_sha256": "a3990a4cfdedff67435db94163907188c3f03ef463b3b958256ffb8604041941",
+      "versions": [
+        {
+          "file": "webp-720/9185_Doorway_Isometric_Row_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 573640,
+          "webp_sha256": "619ad5196486057871ee0dba5f4e27ad3fbd2f6ad036eb54d0e04771fe445a6d"
+        }
+      ],
+      "webp_bytes": 573640,
+      "webp_sha256": "619ad5196486057871ee0dba5f4e27ad3fbd2f6ad036eb54d0e04771fe445a6d"
+    },
+    "9187-prone-shoulder-extension": {
+      "frames": 4,
+      "gif": "9187",
+      "ledger_id": "9187_Prone_Shoulder_Extension",
+      "source_gif_sha256": "2fb581fe068c3ef8a7686e51d2aa23d4f55c7eb03211d1922163b4cd95a8e19c",
+      "status": "active",
+      "thumb_bytes": 6652,
+      "thumb_sha256": "ade17bec40b677e05734f765085d6cd6990bc062f3d202affd46ce3fcc7d4681",
+      "versions": [
+        {
+          "file": "webp-720/9187_Prone_Shoulder_Extension_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 271258,
+          "webp_sha256": "e43e871cd8e6bf438ce93f49b9fc14105fde6892fac983145ffad0398614e3f3"
+        }
+      ],
+      "webp_bytes": 271258,
+      "webp_sha256": "e43e871cd8e6bf438ce93f49b9fc14105fde6892fac983145ffad0398614e3f3"
+    },
+    "9188-prone-y-raise": {
+      "frames": 4,
+      "gif": "9188",
+      "ledger_id": "9188_Prone_Y_Raise",
+      "source_gif_sha256": "998fa28f3b2f84d77971c1a937425b53d5c8079cbdd18b056b5b0ef974fa754f",
+      "status": "active",
+      "thumb_bytes": 7666,
+      "thumb_sha256": "9484264b6eeef45bbdcbbdba6d310aab9c775ad6316ff59d89b5f43ad38a7f9f",
+      "versions": [
+        {
+          "file": "webp-720/9188_Prone_Y_Raise_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 345432,
+          "webp_sha256": "3c8c4c38daf1f7ee2c595f192eee841502e72f3b613b5f79cb433863c1f9a6f6"
+        }
+      ],
+      "webp_bytes": 345432,
+      "webp_sha256": "3c8c4c38daf1f7ee2c595f192eee841502e72f3b613b5f79cb433863c1f9a6f6"
+    },
+    "9189-sliding-lat-pull": {
+      "frames": 6,
+      "gif": "9189",
+      "ledger_id": "9189_Sliding_Lat_Pull",
+      "source_gif_sha256": "06f7d0ecb2b4c88c6fa16dece9a3671a86685b789c03e260fecd1a3569404a5f",
+      "status": "active",
+      "thumb_bytes": 8886,
+      "thumb_sha256": "f73a0d7c69b4adf2659cef0255f52525256c8f0ad142af9d6b3bed9a6e4b47c6",
+      "versions": [
+        {
+          "file": "webp-720/9189_Sliding_Lat_Pull_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 592198,
+          "webp_sha256": "d3915949e52e0bd9a14613f86408c66f4176ec3a7aea6439d1367d481171695c"
+        }
+      ],
+      "webp_bytes": 592198,
+      "webp_sha256": "d3915949e52e0bd9a14613f86408c66f4176ec3a7aea6439d1367d481171695c"
+    },
+    "9190-spider-curl": {
+      "frames": 6,
+      "gif": "9190",
+      "ledger_id": "9190_Spider_Curl",
+      "source_gif_sha256": "393ea9ad3f1daeb921cde07dc8cb41de4a0529cb4065370407f6e5dd7b1f39e7",
+      "status": "active",
+      "thumb_bytes": 16636,
+      "thumb_sha256": "90c72821430a7b478731cec1c0bdd2e0b46ed84746ae0e3ccba08edbcea22cbc",
+      "versions": [
+        {
+          "file": "webp-720/9190_Spider_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1059834,
+          "webp_sha256": "55529e1a21a3aedd3fadf13b9add6ccdb7ab99662d9afe6a5b1ecd79735bce51"
+        }
+      ],
+      "webp_bytes": 1059834,
+      "webp_sha256": "55529e1a21a3aedd3fadf13b9add6ccdb7ab99662d9afe6a5b1ecd79735bce51"
+    },
+    "9191-trx-row": {
+      "frames": 6,
+      "gif": "9191",
+      "ledger_id": "9191_TRX_Row",
+      "source_gif_sha256": "18601aa2d5a58c98f41b8639048b73472cf2a8ab0917434e5e14255fe33d75b7",
+      "status": "active",
+      "thumb_bytes": 12870,
+      "thumb_sha256": "d62b99ddffe6d577fae35f6676cc77d2668de290bba5fd6d748f4ff8d4bdddee",
+      "versions": [
+        {
+          "file": "webp-720/9191_TRX_Row_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 813832,
+          "webp_sha256": "f1633f9994e28ac707854441254d93e089cd38efdf736d02be600a710c513dd7"
+        }
+      ],
+      "webp_bytes": 813832,
+      "webp_sha256": "f1633f9994e28ac707854441254d93e089cd38efdf736d02be600a710c513dd7"
+    },
+    "9193-towel-hammer-curl": {
+      "frames": 40,
+      "gif": "9193",
+      "ledger_id": "9193_Towel_Hammer_Curl",
+      "source_gif_sha256": "852f0b81bfea22aa28b69213560e7ade4cdfe8b4517faaa027b7d986098c19c7",
+      "status": "active",
+      "thumb_bytes": 11744,
+      "thumb_sha256": "4984a0fbbce8dd019316b88696ecb994bba5c0ced2f353f66220ef7bdc5f353a",
+      "versions": [
+        {
+          "file": "webp-720/9193_Towel_Hammer_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 565170,
+          "webp_sha256": "2ab76c55c861922649a485f89c65a1cdcbe7107cc0dccbbf4580f289e06af618"
+        }
+      ],
+      "webp_bytes": 565170,
+      "webp_sha256": "2ab76c55c861922649a485f89c65a1cdcbe7107cc0dccbbf4580f289e06af618"
+    },
+    "9194-zottman-curl": {
+      "frames": 6,
+      "gif": "9194",
+      "ledger_id": "9194_Zottman_Curl",
+      "source_gif_sha256": "09b3fc8f72537fa196ab0b52039ff474c92e1aa6738a3ce505770ff42eeb2d56",
+      "status": "active",
+      "thumb_bytes": 10192,
+      "thumb_sha256": "f48860ee36c7b7ff5764a4b1165b4928b0444bd1f43bdb66295bfa3228ae6dd4",
+      "versions": [
+        {
+          "file": "webp-720/9194_Zottman_Curl_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 618872,
+          "webp_sha256": "447ae21bb51e984b5fde6fac66a68abc11f3525d658fe8c86355295d80605397"
+        }
+      ],
+      "webp_bytes": 618872,
+      "webp_sha256": "447ae21bb51e984b5fde6fac66a68abc11f3525d658fe8c86355295d80605397"
+    },
+    "9195-chest-squeeze-press": {
+      "frames": 4,
+      "gif": "9195",
+      "ledger_id": "9195_Chest_Squeeze_Press",
+      "source_gif_sha256": "9b77c7b3993398f5a7e655f8ce440b705d64f1fb58c25c1203f920c873163486",
+      "status": "active",
+      "thumb_bytes": 18848,
+      "thumb_sha256": "ae136d8f5be1eb0245eb2558e604476a4b4fce1dca54b772b0166b1db5896225",
+      "versions": [
+        {
+          "file": "webp-720/9195_Chest_Squeeze_Press_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 809108,
+          "webp_sha256": "ff5094a6b99f52084fddfc698bc81672e18ba74330b951d07574284453786532"
+        }
+      ],
+      "webp_bytes": 809108,
+      "webp_sha256": "ff5094a6b99f52084fddfc698bc81672e18ba74330b951d07574284453786532"
+    },
+    "9196-floor-press": {
+      "frames": 4,
+      "gif": "9196",
+      "ledger_id": "9196_Floor_Press",
+      "source_gif_sha256": "d8ea2cd530371bdd3bd38fadf82bfaa7c7fc9de7101d91c145ebb0e74af4ac21",
+      "status": "active",
+      "thumb_bytes": 13648,
+      "thumb_sha256": "dffefb5e4511faf7659ed7d0a3cde1d1ae1ce21f507716052231e350b7ecf348",
+      "versions": [
+        {
+          "file": "webp-720/9196_Floor_Press_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 580808,
+          "webp_sha256": "f4a4ab2b2a18c5007ab18a1e05353530a291c9a7c0cbf230e3c7201540f84eae"
+        }
+      ],
+      "webp_bytes": 580808,
+      "webp_sha256": "f4a4ab2b2a18c5007ab18a1e05353530a291c9a7c0cbf230e3c7201540f84eae"
+    },
+    "9197-kettlebell-goblet-press": {
+      "frames": 6,
+      "gif": "9197",
+      "ledger_id": "9197_Kettlebell_Goblet_Press",
+      "source_gif_sha256": "3412538dd028b1272ca35d37acfa587aad72a1720da0868e0a7ad5cdca14bc05",
+      "status": "active",
+      "thumb_bytes": 8702,
+      "thumb_sha256": "e1f6072c51a3f60447c44aa6f8de163b14f19211fc5fbc5524ff7401e2632dca",
+      "versions": [
+        {
+          "file": "webp-720/9197_Kettlebell_Goblet_Press_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 412572,
+          "webp_sha256": "88a21b1f5ca9102c26ed3c6297b5760ae77bdb271e0afde94e662adc51b046f1"
+        }
+      ],
+      "webp_bytes": 412572,
+      "webp_sha256": "88a21b1f5ca9102c26ed3c6297b5760ae77bdb271e0afde94e662adc51b046f1"
+    },
+    "9198-landmine-press": {
+      "frames": 6,
+      "gif": "9198",
+      "ledger_id": "9198_Landmine_Press",
+      "source_gif_sha256": "a95ebda359e30c5b44cc7aad35ba3ed80c7ee7e9919aeb1a1c71ce5c7ab7b519",
+      "status": "active",
+      "thumb_bytes": 10662,
+      "thumb_sha256": "c6e01a62ade97a0be73f5c56f46794eb943f4d4d23788a45f40a69d75b5817c7",
+      "versions": [
+        {
+          "file": "webp-720/9198_Landmine_Press_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 270518,
+          "webp_sha256": "b2e19a7740b38a794d9f44bed9160333b1d512cf369e29cb87455cd5bd33f19f"
+        }
+      ],
+      "webp_bytes": 270518,
+      "webp_sha256": "b2e19a7740b38a794d9f44bed9160333b1d512cf369e29cb87455cd5bd33f19f"
+    },
+    "9200-trx-pushup": {
+      "frames": 6,
+      "gif": "9200",
+      "ledger_id": "9200_TRX_Pushup",
+      "source_gif_sha256": "afd27c09aba69c5e3f04267a3cf6ea6529e2edf75d7e713c10fd8898a45f3580",
+      "status": "active",
+      "thumb_bytes": 9286,
+      "thumb_sha256": "70c3f0fcb938940a748fc8201e45492a472c8c5287a4642c1e2efdac5178c852",
+      "versions": [
+        {
+          "file": "webp-720/9200_TRX_Pushup_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 508144,
+          "webp_sha256": "b377c4403e8868a2288ac7058166895ce788813ab34a999f26e8a9147d66b426"
+        }
+      ],
+      "webp_bytes": 508144,
+      "webp_sha256": "b377c4403e8868a2288ac7058166895ce788813ab34a999f26e8a9147d66b426"
+    },
+    "9201-wall-triceps-extension": {
+      "frames": 4,
+      "gif": "9201",
+      "ledger_id": "9201_Wall_Triceps_Extension",
+      "source_gif_sha256": "cab21bf0bbf57dc93b78e200fd4996083c1fd4c478e5941ff95ba4877a1b7fe9",
+      "status": "active",
+      "thumb_bytes": 7746,
+      "thumb_sha256": "e6e91fed53239e676b8c387fae732362b7a88b45c96c2fb7f42fc0c795f2804c",
+      "versions": [
+        {
+          "file": "webp-720/9201_Wall_Triceps_Extension_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 320656,
+          "webp_sha256": "0c020b9ac740433973d0991f62f56972e73763e03bd62a3cbc887bd2f9d0ac0f"
+        }
+      ],
+      "webp_bytes": 320656,
+      "webp_sha256": "0c020b9ac740433973d0991f62f56972e73763e03bd62a3cbc887bd2f9d0ac0f"
+    },
+    "9203-arm-circles": {
+      "frames": 32,
+      "gif": "9203",
+      "ledger_id": "9203_Arm_Circles",
+      "source_gif_sha256": "6783b2b53578538998666cae39a10e64b1ce3256f85058a3af28f713e34299b8",
+      "status": "active",
+      "thumb_bytes": 11240,
+      "thumb_sha256": "2da93d249501bbc2f66ab4d5e04d43c364e4083cef22b2dec8d0f08cbc7de73a",
+      "versions": [
+        {
+          "file": "webp-720/9203_Arm_Circles_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 704990,
+          "webp_sha256": "d672fd9b825fecde61328ad552d4db742e332891e0a8511212d8bb44dff4b7db"
+        }
+      ],
+      "webp_bytes": 704990,
+      "webp_sha256": "d672fd9b825fecde61328ad552d4db742e332891e0a8511212d8bb44dff4b7db"
+    },
+    "9204-dead-hang": {
+      "frames": 6,
+      "gif": "9204",
+      "ledger_id": "9204_Dead_Hang",
+      "source_gif_sha256": "a7f1492730a1720c346bcad75418c5b97d7c8c3bbafed0e8e5e16dddda6e1c94",
+      "status": "active",
+      "thumb_bytes": 13306,
+      "thumb_sha256": "abaf472cb8bba9b5c851aa3673568fa2e99269b881eac4a61514219b9a43c6a4",
+      "versions": [
+        {
+          "file": "webp-720/9204_Dead_Hang_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 476072,
+          "webp_sha256": "2b32260c454cc9604b2cd2d17e62db697b4f4041f267810ab2a7770c6a75e5de"
+        }
+      ],
+      "webp_bytes": 476072,
+      "webp_sha256": "2b32260c454cc9604b2cd2d17e62db697b4f4041f267810ab2a7770c6a75e5de"
+    },
+    "9206-jumping-jacks": {
+      "frames": 4,
+      "gif": "9206",
+      "ledger_id": "9206_Jumping_Jacks",
+      "source_gif_sha256": "ce88c7db5934fb26c2bd13d202a3a76c7d860cd2fa9ee50fed0f52a82fc4117c",
+      "status": "active",
+      "thumb_bytes": 9130,
+      "thumb_sha256": "81ca427a12fa8afc02ae8d17f5a8d8d7e97842ce0dde94fb56105f7562f0aacc",
+      "versions": [
+        {
+          "file": "webp-720/9206_Jumping_Jacks_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 326876,
+          "webp_sha256": "b6c34ad9924f85166ae8de4d1286e2ff9f88e4e9078d7e2a3addb9fe58c6b9cb"
+        }
+      ],
+      "webp_bytes": 326876,
+      "webp_sha256": "b6c34ad9924f85166ae8de4d1286e2ff9f88e4e9078d7e2a3addb9fe58c6b9cb"
+    },
+    "9207-leg-swings": {
+      "frames": 14,
+      "gif": "9207",
+      "ledger_id": "9207_Leg_Swings",
+      "source_gif_sha256": "15121fd60b19377d51812eaf8a3173729f2ba01923c79867a3b8b11447e31494",
+      "status": "active",
+      "thumb_bytes": 11244,
+      "thumb_sha256": "aa7e9f413be4f655050404372f39cb7d1132693f6b787cb250f8c006c0547074",
+      "versions": [
+        {
+          "file": "webp-720/9207_Leg_Swings_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 1382222,
+          "webp_sha256": "5e281ad50a012171c47c51037274ab25321144ed643ec2e71a222a93d8aa41f4"
+        }
+      ],
+      "webp_bytes": 1382222,
+      "webp_sha256": "5e281ad50a012171c47c51037274ab25321144ed643ec2e71a222a93d8aa41f4"
+    },
+    "9208-neck-rotations": {
+      "frames": 8,
+      "gif": "9208",
+      "ledger_id": "9208_Neck_Rotations",
+      "source_gif_sha256": "bde2d1042f65cd820666f61cc89ff6f5ebfc5a8ab23a9f70a96f6c3edfda0b8b",
+      "status": "active",
+      "thumb_bytes": 9946,
+      "thumb_sha256": "87e874f9b5d17a636b68a7f7be4ca4a27d5a616e621404c8c1f253134b7a10f2",
+      "versions": [
+        {
+          "file": "webp-720/9208_Neck_Rotations_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 788618,
+          "webp_sha256": "691edf4bbdfae4c935847e06226672a2c3f6525e2c73839b8762107d19ebe342"
+        }
+      ],
+      "webp_bytes": 788618,
+      "webp_sha256": "691edf4bbdfae4c935847e06226672a2c3f6525e2c73839b8762107d19ebe342"
+    },
+    "9209-torso-twists": {
+      "frames": 4,
+      "gif": "9209",
+      "ledger_id": "9209_Torso_Twists",
+      "source_gif_sha256": "cf6c0057f6747136be07a5407ad382af91ae30a1fab074250434564848a449b3",
+      "status": "active",
+      "thumb_bytes": 8450,
+      "thumb_sha256": "c9db77d20611f48819c8c54586293df895815c12c17c5b363f963545a4c755f3",
+      "versions": [
+        {
+          "file": "webp-720/9209_Torso_Twists_wardroom_720.webp",
+          "media_version": 1,
+          "webp_bytes": 329930,
+          "webp_sha256": "07d2e8e9d36a2342fbe0eab3239b818cfcfbb1d53bfa7be5bf3ed505d98a1437"
+        }
+      ],
+      "webp_bytes": 329930,
+      "webp_sha256": "07d2e8e9d36a2342fbe0eab3239b818cfcfbb1d53bfa7be5bf3ed505d98a1437"
     }
   },
   "rows": {
@@ -14539,6 +16344,7 @@
     "E007": "0188-cable-middle-fly",
     "E008": "0251-chest-dip",
     "E009": "1301-machine-inner-chest-press",
+    "E010": "9151-pike-push-up",
     "E011": "1457-barbell-standing-wide-military-press",
     "E012": "0426-dumbbell-standing-overhead-press",
     "E013": "0334-dumbbell-lateral-raise",
@@ -14557,6 +16363,7 @@
     "E026": "0861-cable-seated-row",
     "E027": "0606-t-bar-row",
     "E029": "0489-hyperextension",
+    "E030": "9133-chest-supported-row",
     "E031": "0031-barbell-curl",
     "E032": "0294-dumbbell-bicep-curl",
     "E033": "0313-dumbbell-hammer-curl",
@@ -14579,6 +16386,7 @@
     "E050": "0117-barbell-sumo-deadlift",
     "E051": "0108-barbell-standing-leg-calf-raise",
     "E052": "0594-seated-calf-raise",
+    "E054": "9106-plank",
     "E055": "0276-dead-bug",
     "E056": "0175-cable-kneeling-crunch",
     "E057": "0475-hanging-straight-leg-raise",
@@ -14588,7 +16396,9 @@
     "E061": "0684-treadmill-run-time",
     "E062": "0798-stationary-bike-walk",
     "E063": "2612-jump-rope",
+    "E064": "9157-rowing-machine",
     "E065": "1160-burpee",
+    "E066": "9101-box-jump",
     "E067": "0630-mountain-climber",
     "E068": "2331-assault-bike",
     "E069": "1401-muscle-up",
@@ -14596,15 +16406,21 @@
     "E071": "3419-l-sit-on-floor",
     "E072": "3302-handstand",
     "E073": "1759-pistol-squat",
+    "E074": "9164-dragon-flag",
     "E076": "3217-modified-hindu-pushup",
+    "E077": "9175-baithak-hindu-squat",
+    "E078": "9172-surya-namaskar",
     "E083": "1604-world-s-greatest-stretch",
+    "E085": "9165-cat-cow-stretch",
     "E086": "0648-power-clean",
     "E087": "0811-trap-bar-deadlift",
     "E088": "0127-barbell-zercher-squat",
     "E089": "2133-farmers-walk-time",
     "E091": "1757-dumbbell-single-leg-deadlift",
     "E092": "0044-barbell-good-morning",
+    "E093": "9132-band-pull-apart",
     "E094": "0315-dumbbell-incline-bicep-curl",
+    "E095": "9138-preacher-curl",
     "E096": "0860-cable-kickback",
     "E097": "1722-cable-overhead-tricep-extension",
     "E098": "0383-dumbbell-reverse-fly",
@@ -14618,44 +16434,83 @@
     "E107": "0597-seated-hip-abduction",
     "E108": "0598-seated-hip-adduction",
     "E109": "0228-cable-standing-kickback",
+    "E110": "9125-lateral-band-walk",
+    "E112": "9177-box-squat",
     "E113": "0343-dumbbell-lying-single-arm-press",
+    "E114": "9198-landmine-press",
     "E117": "1269-cable-standing-crossovers",
     "E118": "0596-seated-fly",
+    "E119": "9195-chest-squeeze-press",
     "E120": "0856-weighted-svend-press",
+    "E121": "9142-renegade-row",
+    "E122": "9190-spider-curl",
     "E123": "1326-chinup",
+    "E124": "9136-inverted-row",
     "E127": "1423-reverse-hyper-on-flat-bench",
     "E129": "0074-barbell-rack-pull",
     "E131": "0508-janda-situp",
     "E133": "0562-landmine-180",
+    "E134": "9103-copenhagen-plank",
     "E135": "3360-bear-crawl-time",
+    "E136": "9163-crab-walk",
+    "E139": "9156-battle-ropes",
     "E140": "0549-kettlebell-swing",
     "E141": "0551-kettlebell-squat-style-turkish-get-up",
     "E142": "1354-medicine-ball-overhead-slam",
+    "E143": "9127-skater-squat",
+    "E145": "9126-lateral-lunge",
+    "E147": "9129-sumo-squat",
+    "E148": "9180-reverse-nordic-curl",
+    "E149": "9179-jefferson-squat",
     "E151": "1471-inchworm",
+    "E152": "9170-squat-to-stand",
     "E155": "1167-dynamic-chest-stretch",
+    "E159": "9166-child-s-pose",
     "E161": "1377-calf-stretch-with-hands-against-wall",
+    "E166": "9168-hamstring-stretch-standing",
     "E171": "0433-dumbbell-pullover",
     "E172": "0407-dumbbell-side-bend",
     "E173": "0282-decline-situp",
     "E174": "0274-crunch-floor",
     "E175": "0003-bicycle-crunch",
+    "E176": "9108-v-up",
+    "E177": "9104-hollow-body-hold",
     "E180": "0476-windshield-wiper",
+    "E182": "9173-yoke-walk",
     "E185": "0540-kettlebell-single-arm-push-press",
+    "E186": "9197-kettlebell-goblet-press",
     "E187": "0522-kettlebell-alternating-row",
     "E188": "1004-band-squat",
+    "E189": "9176-banded-hip-thrust",
+    "E190": "9191-trx-row",
+    "E191": "9200-trx-pushup",
     "E193": "0514-jump-squat",
     "E198": "1688-lunge-with-twist",
+    "E200": "9171-hindu-warrior-flow",
     "E201": "0685-run-time",
+    "E202": "9206-jumping-jacks",
     "E203": "3655-walking-high-knees-lunge",
+    "E205": "9203-arm-circles",
+    "E206": "9208-neck-rotations",
+    "E207": "9209-torso-twists",
+    "E209": "9207-leg-swings",
     "E212": "0659-wall-pushup",
+    "E213": "9204-dead-hang",
+    "E214": "9161-slow-walking",
     "E215": "3212-basic-toe-touch",
+    "E216": "9162-standing-quad-stretch",
     "E217": "0643-overhead-tricep-stretch",
+    "E219": "9159-cross-body-shoulder-stretch",
+    "E220": "9158-chest-doorway-stretch",
+    "E221": "9160-deep-breathing",
     "E222": "0668-rear-decline-bridge",
     "E224": "0196-cable-pull-through",
+    "E226": "9178-frog-pumps",
     "E229": "0085-barbell-romanian-deadlift",
     "E230": "0795-standing-single-leg-curl",
     "E231": "0301-dumbbell-decline-bench-press",
     "E232": "0319-dumbbell-incline-fly",
+    "E234": "9196-floor-press",
     "E235": "0584-lateral-raise",
     "E236": "0161-cable-front-raise",
     "E238": "0812-bench-tricep-dip",
@@ -14666,12 +16521,38 @@
     "E247": "0238-cable-straight-arm-pulldown",
     "E248": "2963-captains-chair-straight-leg-raise",
     "E250": "0459-flutter-kicks",
+    "E251": "9107-side-plank",
+    "E252": "9130-wall-sit",
+    "E253": "9113-bodyweight-good-morning",
+    "E254": "9184-doorframe-curl",
     "E255": "3165-bodyweight-towel-standing-row",
+    "E257": "9122-glute-kickback",
     "E258": "0417-dumbbell-standing-calf-raise",
     "E259": "2368-split-squats",
     "E260": "0314-dumbbell-incline-bench-press",
+    "E261": "9183-bodyweight-rear-delt-raise",
+    "E262": "9148-elevated-pike-push-up",
     "E264": "9001-table-row-clean",
+    "E266": "9189-sliding-lat-pull",
+    "E267": "9135-doorway-isometric-lat-pull",
+    "E268": "9143-self-resisted-bicep-curl",
+    "E269": "9146-towel-bicep-curl",
+    "E271": "9201-wall-triceps-extension",
+    "E272": "9188-prone-y-raise",
+    "E273": "9153-towel-lateral-raise",
+    "E274": "9140-prone-t-raise",
+    "E275": "9185-doorway-isometric-row",
+    "E276": "9144-standing-towel-pull-apart",
+    "E277": "9141-prone-w-raise",
+    "E278": "9147-towel-lat-pulldown",
+    "E280": "9139-prone-lat-pull-hold",
+    "E281": "9193-towel-hammer-curl",
+    "E284": "9154-towel-triceps-extension",
+    "E286": "9155-wall-triceps-press",
+    "E289": "9150-isometric-lateral-raise",
+    "E290": "9187-prone-shoulder-extension",
     "E291": "3645-single-leg-bridge-with-outstretched-leg",
+    "E292": "9128-sliding-leg-curl",
     "G0001": "0001-three-quarter-situp",
     "G0002": "0002-45-degree-side-bend",
     "G0006": "0006-alternate-heel-touchers",
@@ -15294,6 +17175,25 @@
     "G3888": "3888-dumbbell-single-arm-snatch",
     "G6003": "6003-walking-on-incline-treadmill-distance",
     "G6005": "6005-farmers-walk-distance",
-    "N06": "3643-weighted-cossack-squats"
+    "N01": "9102-bird-dog",
+    "N02": "9181-spanish-squat",
+    "N03": "9182-tibialis-raise",
+    "N04": "9167-couch-stretch",
+    "N06": "3643-weighted-cossack-squats",
+    "N07": "9194-zottman-curl",
+    "N08": "9123-hamstring-walkout",
+    "N09": "9114-clamshell",
+    "N10": "9112-backpack-squat",
+    "N11": "9111-backpack-romanian-deadlift",
+    "N12": "9131-backpack-bent-over-row",
+    "N13": "9149-incline-pike-push-up",
+    "N14": "9120-dumbbell-sumo-squat",
+    "N15": "9118-dumbbell-split-squat",
+    "N16": "9121-dumbbell-walking-lunge",
+    "N17": "9117-dumbbell-lateral-lunge",
+    "N18": "9116-dumbbell-hip-thrust",
+    "N19": "9115-dumbbell-glute-bridge",
+    "N20": "9119-dumbbell-sumo-deadlift",
+    "N21": "9124-kettlebell-romanian-deadlift"
   }
 }

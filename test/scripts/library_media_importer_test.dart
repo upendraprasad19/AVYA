@@ -1036,7 +1036,11 @@ void main() {
       expect(byId['N19']!['movement_pattern'], ['hip_isolation'], reason: 'N19 keeps its pattern (founder, 2026-11-09)');
       final keys = byId['N20']!.keys.toList();
       expect(keys.indexOf('same_movement_as'), greaterThan(keys.indexOf('variant_family')));
-      expect(keys.last, 'same_movement_as', reason: 'an unmapped row carries no media keys after it');
+      // N20 has its animation since library v31 (media keys come last); N22 Weighted Russian Twist is still unmapped (its Codex
+      // artwork is in review), so it keeps `same_movement_as` as its last key.
+      expect(keys.last, 'media_source', reason: 'a mapped row carries its media keys after same_movement_as');
+      final unmapped = byId['N22']!.keys.toList();
+      expect(unmapped.last, 'same_movement_as', reason: 'an unmapped row carries no media keys after it');
     });
 
     test('a slot_pattern key in the source no longer reaches the library (Unit 1B-F2 removed it from LINK)', () async {
