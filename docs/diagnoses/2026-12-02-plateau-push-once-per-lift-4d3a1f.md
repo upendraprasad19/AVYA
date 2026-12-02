@@ -128,6 +128,11 @@ overwrote the slot, and a second flat lift was never named. Founder decision 5 w
 - Re-arming follows the scan, so e1RM noise around the 5 % line can re-arm a lift, as the app's own insight appears and
   disappears the same way.
 - When the budget cuts, a user is reached on r consecutive days, then skipped for n-r.
+- The migration's self-check reads table privileges (`has_table_privilege`), which do not see a column-level grant or
+  the PG17 `MAINTAIN` privilege (fix-round seat C, shown in docker). Migration 199 is applied and immutable; live has
+  no column privilege and no `MAINTAIN` for anon or authenticated (`has_any_column_privilege` and `has_table_privilege`
+  read 2026-12-02 after the apply, all false). A later migration that touches this table's grants checks
+  `has_any_column_privilege` too.
 - Build deviation from the plan's seams: `loadLibrary`, `scan`, `clockMs`, `budgetMs` and `chunkSize` are seams too (the scan's own
   reads are tested in `plateau_scan_test.ts`; the handler tests drive its result), and `wouldFail` has no separate
   library term (a null library makes every reached scan unavailable, which the other term already counts; the mutant
@@ -138,6 +143,7 @@ overwrote the slot, and a second flat lift was never named. Founder decision 5 w
 |---|---|---|
 | `plateau-alert/index_test.ts` | 29 handler mutants (`scratchpad/l4d3/mutate_ts.py`): degraded-prefs gate, opt-out gate, day rule, `ignoreDuplicates: false`, a lost claim ignored, no release, a throwing send uncaught, a today row cleared, no-entry kept, evaluated never clears, not-evaluated always / never clears, recency `<=`, dry run cleans / sends, the pick ignores rows, never failed, a dry run can fail, notices / prefs / all-unavailable terms dropped, no rotation, no budget, no per-user catch, a swallowing PRO read, the body as the bare name, a delete by user only, the oldest stamp as the day stamp, a claim before the preference gate | 29 killed (the first run left 3 alive: a dry run on a failing read, every scan unavailable with the library fine, two rows with different stamps; each got a test and is red now) |
 | `plateau-alert/index_test.ts` (B-pass seat A round) | the zero-reached term dropped, the chunk-level budget cut uncounted (both survived the B-pass seat's run: no test reached them), the every-user-failed term dropped (new), the PRO read without its `status` filter, without its `end_date` filter (the free-user test now seeds an expired row and a past end date) | 5 killed (the chunk size became a seam, `chunkSize`, so a 3-user run can cut between chunks; the dead `held.delete` after a cleanup was removed: a cleared lift is never in `flat`) |
+| `plateau-alert/index_test.ts` (fix-round seat C) | the run-status term without `user_failed`, without `scan_unavailable`, and dropped (seat C showed a run with one user unavailable and one throwing ended `success`: the two "every reached user" terms became one sum) | 3 killed (a mixed test added) |
 | `_shared/subscription_test.ts` | the throwing core swallows its error | killed (1 test red) |
 | `test/sql/plateau_notices_local.sh` | PK dropped, REVOKE from anon dropped, REVOKE from authenticated dropped, RLS off, no cascade, service_role grant revoked; B-pass seat B added: service_role granted SELECT only, service_role keeping the default ALL (no REVOKE), UPDATE + TRUNCATE granted to anon, a partial REVOKE from authenticated, `pushed_at` nullable `timestamp`, the PK reordered | 12 killed (the first run left the two REVOKE mutants alive: a database created in the container lacks Supabase's default grants; the replica now sets them, as live `pg_default_acl` shows. Seat B then showed the self-check read only 3 privilege types and that the additive service_role GRANT narrowed nothing; the draft now REVOKEs ALL from service_role first and the self-check loops over every table privilege and asserts the PK and `pushed_at` shape) |
 

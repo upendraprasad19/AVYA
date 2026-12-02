@@ -532,6 +532,19 @@ Deno.test("every reached user's turn throwing: the run is failed", async () => {
   assertEquals(k.ended[0].status, "failed");
 });
 
+Deno.test("no reached user got a scan (one unavailable, one throwing): the run is failed", async () => {
+  const k = kit({
+    pro: [U1, U2],
+    scan: (u) => {
+      if (u === U1) return { status: "unavailable", reason: "read_failed" };
+      throw new Error("boom");
+    },
+  });
+  const r = await run(k.deps(10));
+  assertEquals([r.body.scan_unavailable, r.body.user_failed], [1, 1]);
+  assertEquals(k.ended[0].status, "failed");
+});
+
 Deno.test("pure helpers: rotation, ordinal, the clear rule", () => {
   assertEquals(rotatedUsers([], "2031-03-10"), []);
   const d = "2031-03-10";

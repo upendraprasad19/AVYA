@@ -343,12 +343,12 @@ export const handler = async (
     }
 
     // A lost whole read fails the run (it pages, migration 139); a dry run stays `success` (as streak-guardian). A
-    // failed library read makes every reached user `scan_unavailable`, so the second term covers it.
-    const wouldFail = (c.reached > 0 && c.scan_unavailable === c.reached) ||
+    // failed library read makes every reached user `scan_unavailable`, so the first term covers it. No reached user got
+    // a scan result (each unavailable or its turn threw, in any mix) is a lost whole read too (B-pass seat C).
+    const wouldFail = (c.reached > 0 && c.scan_unavailable + c.user_failed === c.reached) ||
       c.prefs_degraded > 0 ||
       c.notices_read_failed > 0 ||
-      (c.pro_users > 0 && c.reached === 0) ||
-      (c.reached > 0 && c.user_failed === c.reached);
+      (c.pro_users > 0 && c.reached === 0);
     const runStatus = !dryRun && wouldFail ? "failed" : "success";
     const parts = Object.entries(c).filter(([, v]) => v !== 0).map(([k, v]) => `${k}=${v}`);
     const summary = [
