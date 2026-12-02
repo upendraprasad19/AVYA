@@ -19070,7 +19070,8 @@ concepts:
       `workout_<IST date>`, `_shared/uuid_v5.ts`); `completed_at` is the WRITE time. Day-window readers select
       by `workout_log_id IN (v5 of each window date + the missing-date bucket)` (chunks <= 100), never by
       `completed_at`; recency readers (pr-detection, i-see-you-callout) require the resolved day = IST
-      yesterday/today (`_shared/recent_prs.ts`).
+      yesterday/today (`_shared/recent_prs.ts`, `days` = 2), except pr-detection's dry run in `mode: "week"`
+      (`pr-detection/run_mode.ts`: 168 hours of rows, the last 8 IST days; a real run in that mode is refused).
 
       `reps` is CUMULATIVE across sets: volume = weight x reps; the tool field is `total_reps`.
     writers:
@@ -19087,11 +19088,13 @@ concepts:
       - file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts
         method: handler
         semantic: aggregated
-        fields_read: [workout_log_id, exercise_id, set_number, is_pr, weight_kg, reps, completed_at, deleted_at]
+        fields_read: [via _shared/pr_value.ts loadExerciseValues (concept server_pr_value)]
+        notes: OI-538 Landing 4e-i-a (4e1a7c) — the app's restore collapse (restoredExerciseLogs) replaced liveSummaryRows here.
       - file: supabase/functions/_shared/tools/progress/getPRTimeline.ts
         method: handler
         semantic: aggregated
-        fields_read: [workout_log_id, exercise_id, set_number, is_pr, weight_kg, reps, completed_at, deleted_at]
+        fields_read: [via _shared/pr_value.ts loadExerciseValues (concept server_pr_value)]
+        notes: OI-538 Landing 4e-i-a (4e1a7c) — the app's restore collapse (restoredExerciseLogs) replaced liveSummaryRows here.
       - file: supabase/functions/weekly-report/week_rows.ts
         method: weekWorkoutRows
         semantic: aggregated
@@ -19109,9 +19112,10 @@ concepts:
         semantic: aggregated
         fields_read: [user_id, workout_log_id, exercise_id, exercise_name, deleted_at]
       - file: supabase/functions/future-prediction/index.ts
-        method: generateLocalPrediction liftPrediction
+        method: generateLocalPrediction liftPrediction (isLiftTrendPr)
         semantic: aggregated
-        fields_read: [workout_log_id, exercise_id, set_number, is_pr, weight_kg, completed_at]
+        fields_read: [workout_log_id, exercise_id, set_number, is_pr, weight_kg, logging_type, completed_at]
+        notes: 4e-i-a (4e1a7c) — only a weighted lift's PR (logging_type weight_reps / weighted_bodyweight / null, weight_kg > 0) is a kg trend point.
 
   - concept: server_push_day_rules
     domain: ai_coach
@@ -19444,7 +19448,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/plateau_scan.ts
-        line_range: 140-531
+        line_range: 164-574
         method: restoreReadOrder / selectLiveSummaries / restoredExerciseLogs / sessionMaxE1rm / buildE1rmByDate / isFlat / isCompoundByExactName / fatiguePresent / plateauScanOf / plateauNoticeText / readLabelOf / loadActiveLibrary / loadPlateauScan
         semantic: aggregated
         fields_read: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, duration_secs, distance_km, exercise_types, name_aliases, sleep, soreness, energy, approved_for_library]
@@ -19471,6 +19475,80 @@ concepts:
       1. A server plateau goes through _shared/plateau_scan.ts; it never reads coach_memory.plateau_risk_score (NULL since migration 197).
       2. The compound test reads exercise_types, never exercise_type.
       3. An unavailable scan makes every reader quieter (no STRATEGIC tone, no push), never louder.
+  - concept: server_pr_value
+    domain: workout
+    behavioral_test_path: test/contracts/server_pr_value_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/pr_value_test.ts
+      - supabase/functions/_shared/pr_value_load_test.ts
+      - supabase/functions/_shared/tools/__tests__/getPRTimeline_test.ts
+      - supabase/functions/_shared/tools/__tests__/getExerciseHistory_test.ts
+      - supabase/functions/pr-detection/pr_values_test.ts
+      - supabase/functions/i-see-you-callout/pr_moment_test.ts
+      - supabase/functions/future-prediction/index_test.ts
+    description: |
+      OI-538 Landing 4e-i-a (diagnose 4e1a7c; plan docs/plans/2026-12-01-coach-parity-l4.md "4e-i-a normative spec";
+      founder ruling (c): one rule for coach, pushes and app). Every server PR number is the app's: the exercise's logs
+      as the app holds them after a sync-domain restore (_shared/plateau_scan.ts restoredExerciseLogs / restoredLogOf,
+      shared with server_plateau_scan), valued by _shared/pr_value.ts, a port of exercisePrValueOfRow (best set weight /
+      reps / time, km or seconds for cardio by cardioExercisesWithKm, distance), exercisePrRowReplaces,
+      loadAllExercisePRs for one name and ExercisePR.formattedValue. loadExerciseValues reads one exercise's summary
+      rows (completed_at >= 2020-01-01, the restore bound) and their set rows by distinct workout_log_id; a cut or
+      failed set read is valuesAvailable false, never a weight fallback. ONE fixture
+      (_shared/testdata/pr_value_fixture.json, 11 cases) is run by the Deno port and by the app's own restore and code.
+    writers:
+      - file: lib/core/services/sync/sync_workout.dart
+        line_range: 1-9999
+        method: _syncExerciseLogs
+        notes: The summary and set rows the server reads.
+      - file: lib/core/services/sync/sync_workout.dart
+        line_range: 1-9999
+        method: _restoreExerciseLogs
+        notes: The Hive rows the app holds; the port reproduces them (not a writer of the server read, the rule's input shape).
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/pr_value.ts
+        line_range: 1-9999
+        method: prValueOfRow / prRowReplaces / formatPrValue / valueLogs / exercisePr / loadExerciseValues
+        semantic: per-set
+        fields_read: [id, workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, logging_type, duration_seconds, distance_km, is_pr, duration_secs]
+        notes: The port; exercise_pr_series.dart, workout_repository.dart loadAllExercisePRs / formattedValue, workout_read_service.dart best-per-set reads.
+      - file: supabase/functions/_shared/tools/progress/getPRTimeline.ts
+        line_range: 1-9999
+        method: handler
+        semantic: derived
+        fields_read: [via loadExerciseValues; logs, pr, valuesAvailable]
+      - file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts
+        line_range: 1-9999
+        method: handler
+        semantic: derived
+        fields_read: [via loadExerciseValues; logs, pr, valuesAvailable]
+      - file: supabase/functions/pr-detection/pr_values.ts
+        line_range: 1-9999
+        method: valueCelebratable / planUserPushes
+        semantic: derived
+        fields_read: [via loadExerciseValues; logs.day, logs.nameKey, logs.text]
+        notes: Called from pr-detection/index.ts before the preference and dedup gates; an unvalued row is counted by cause, never pushed.
+      - file: supabase/functions/i-see-you-callout/pr_moment.ts
+        line_range: 1-9999
+        method: prAfterBadSleep / sleepNightOf / sleepHoursOf
+        semantic: derived
+        fields_read: [via loadExerciseValues; logs.day, logs.nameKey, logs.text; sleep_logs.duration_hrs via the caller's SleepHoursOn]
+        notes: B-pass seat B (2, 3, 6) and C (1, 3) — the sleep check first, then the value; the night is the one before the row's RESOLVED workout day, and the name and value come from the same row; a null sleep duration is no log.
+    cloud:
+      table: workout_log_exercises
+      columns: [id, workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, logging_type, duration_seconds, distance_km, is_pr]
+      also_reads: "workout_log_sets (the set rows of the exercise's workout_log_ids)"
+    sync_methods: [_syncExerciseLogs]
+    restore_methods: [restoreExerciseLogsForSyncDomain]
+    class_constraints: |
+      1. A server PR value that is STATED (a tool field, a push, a callout) goes through _shared/pr_value.ts over the
+         restored logs; never a row's own weight_kg or a total of reps. The one exception is future-prediction's
+         lift trend (isLiftTrendPr): an internal forecast input, never shown, kept on the summary's weight_kg (the
+         writer's max weight, equal to the app's bestPerSetWeight) for weighted lifts only.
+      2. A row that cannot be valued gives no number (null, skipped, or counted unvalued), never a fallback.
+      3. A change to the app's PR rule changes pr_value_fixture.json and both sides.
+
   - concept: server_plateau_notices
     domain: ai_coach
     behavioral_test_path: supabase/functions/plateau-alert/index_test.ts

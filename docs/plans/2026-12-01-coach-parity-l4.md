@@ -1591,6 +1591,278 @@ the form-cue columns (4d's backfill migration). Rows whose IST day does not reso
 - Deploy: `ai-proxy`, `future-prediction`, `pr-detection`, `i-see-you-callout`, `morning-alert`, `weekly-report` +
   the deploy rule. APK: flag, rescan, snapshot.
 
+### 4e-i split (2026-12-03, CLAUDE.md 4.12.1, before round 1 of the piece)
+4e-i is an app flag rule, a one-shot rescan, the snapshot, a new `_shared` port, three tools and four jobs. It is split
+by the order the flag's meaning forces: **4e-i-a (server)** values a flagged row by its own type (the readers are
+right for today's weight-only flag AND for the all-type flag), **4e-i-b (app)** then changes the flag rule, the rescan
+and the snapshot (`recent_pr_text` / `recent_pr_date`, `morning-alert`'s recency bound). 4e-i-a ships and deploys
+first, so no build that writes the new flag ever meets a reader that reads it as a weight.
+
+### 4e-i-a normative spec, round 2, converged (server: value a PR by its type)
+Measured at `f398a4f6` (main). Nothing under `lib/` changes; one Dart test is added (the parity half). Round 1 (seats
+P and R, two P1: a read with no `exercise_name` made every cardio exercise read as seconds; a flagged cardio row with
+no km of its own was valued in seconds where the app gives null) is folded by ONE change of design: every server PR
+value comes from the rows the APP holds after its restore, valued by the app's rule, for the whole history of the
+exercise (`loadExerciseValues`, S3). No reader values a row from its own summary or set read any more.
+
+**Readers of `is_pr` on the server, measured (`grep -rnw is_pr supabase/functions --include=*.ts`, tests out; readers
+that value a PR without `is_pr`: none, `morning-alert` / `streak-guardian` read the snapshot's `recent_pr_*`, 4e-i-b):**
+| Reader | Today | 4e-i-a |
+|---|---|---|
+| `getPRTimeline` (`_shared/tools/progress/getPRTimeline.ts:96`) | flagged rows; `weight_kg`, `total_reps`, `best_weight_kg`, weight notes | S4 |
+| `getExerciseHistory` (`getExerciseHistory.ts:103,110`) | `is_pr` per session, `pr_count`, weight-only best / change / notes | S5 |
+| `pr-detection` (`index.ts`, `message.ts:12-18`) | weight, else "N total reps" | S6 |
+| `i-see-you-callout` (`index.ts:262-266`) | weight, else "N total reps" | S7 |
+| `future-prediction` (`index.ts:73-89`) | flagged rows as weights | S8 |
+| `getProgressSummary` (`:139`) | days with a flagged row (`pr_count`) | unchanged (a count of days) |
+| `weekly-report` (`index.ts:328,481,716`; `week_rows.ts:16,45` passes `is_pr` through) | flagged rows counted, names listed | unchanged (no value read) |
+| `weekly-recalc` (`index.ts:192-203`) | selects `is_pr`, never reads it | unchanged |
+| `_shared/recent_prs.ts`, `live_exercise_rows.ts` | the shared filter / dedupe | unchanged |
+
+**S1. One restore mapping (`_shared/plateau_scan.ts`).** `restoredExerciseLogs` keeps its three decisions (the day:
+the v5 id's day, else the IST date of `completed_at`, else `today`; the `written` rule: one log per `(day,
+lower-trimmed name)`, first in read order wins, as the restore writes only an absent Hive key; the join key) and its
+output order; the per-row body moves to an exported `restoredLogOf(row, joined, day)` it calls. `restoredLogOf`'s `row`
+is a structural input type (`id?: string | number | null`, every column optional), so a `live_exercise_rows.ts`
+`SummaryRow` also fits (`deno check`). `RestoredLog` gains what `_restoreExerciseLogs`
+(`lib/core/services/sync/sync_workout.dart:1067-1150`) writes and the PR rule or the readers read: `logging_type`
+(`map['logging_type'] ?? 'weight_reps'`), `is_pr` (`map['is_pr'] ?? false`), `set_number` (the raw value when not
+null), `duration_seconds` (raw when not null), `distance_km` (a number when not null). `sets` stays as today
+(`rankedSetRows` cut to `(set_number as num?)?.toInt() ?? 0`, `appSetOf`, only when the join is non-empty).
+`plateauScanOf` reads none of the new fields (`sessionMaxE1rm` reads `weight_kg`, `reps_completed`, `sets`), so
+`plateau_scan_test.ts` and `server_plateau_scan_parity_test.dart` stay green unchanged (the only two users of
+`restoredExerciseLogs`).
+
+**S2. `_shared/pr_value.ts`, the app's PR value rule.** Ports, each named after its Dart source, over a `RestoredLog`
+(a restored row carries `sets` only, never `sets_detail`, so `perSetList` reduces to `sets`; stated in the header):
+- `bestPerSetWeight` / `bestPerSetReps` / `bestPerSetDuration` / `aggregateDistanceKm`
+  (`workout_read_service.dart:103-172,321-331`). Casts as Dart's `(x as num?)?.toInt()`: `typeof v === "number" &&
+  Number.isFinite(v) ? Math.trunc(v) : 0` (a `-0` is absorbed by the `<= 0` test; a unit test says so); per-set duration
+  reads `duration_sec ?? duration_seconds ?? 0` (a restored set carries only `duration_seconds`; both are read so a
+  local-shaped row also works); the single-set gate is `set_number ?? sets_completed ?? 1` with `??` (null only), so a
+  raw `0` passes `<= 1`; weight always falls back to the top level; distance sums only POSITIVE per-set `distance_km`,
+  then the top level, rounded `Math.round(x * 1000) / 1000` (equal to Dart `round()` for x > 0).
+- `defaultUnitFor` (`workout_repository.dart:55-68`): `bodyweight_reps` -> `reps`, `timed` -> `sec`, `cardio` /
+  `distance` -> `km`, else `kg`.
+- `cardioExercisesWithKm(logs)` (`exercise_pr_series.dart:27-37`): `logging_type === "cardio"` (on a `RestoredLog` the
+  null type is already `weight_reps`, so never cardio, as the app's raw read), name key `trim().toLowerCase()`, an
+  empty key skipped, km by `aggregateDistanceKm`.
+- `prValueOfRow(log, { cardioHasKm })` (`exercisePrValueOfRow`, `:55-102`): `{ value, loggingType, unit, statedUnit }`
+  or `null` when the value is not above 0; an unknown type reads the top-level `weight_kg`; `unit = statedUnit ??
+  defaultUnitFor(type)`.
+- `prRowReplaces` (`exercisePrRowReplaces`, `:122-133`): strictly greater wins; on an equal value a resolved day beats
+  an unresolved one and the earlier day wins.
+- `exercisePr(logs, nameKey)` (`loadAllExercisePRs`, `workout_repository.dart:948-1000`, for one name key): every log
+  of the key valued (not only flagged ones), the best by `prRowReplaces` over raw values (the app compares across units
+  as it does; within one exercise the unit is one by `cardioHasKm`), returned with its day.
+- `formatPrValue({ value, loggingType, unit })` (`ExercisePR.formattedValue`, `:72-96`): switches on the UNIT: `reps`
+  -> `${trunc} reps`; `sec` -> for `cardio` `formatSetDuration` (`cardio_format.dart:16-21`: under 60 `Ns`, else
+  `(secs/60).toFixed(1)` minus a trailing `.0`, `min`), otherwise `Xm Ys` / `Xm` / `Xs` (the `distance` arm under
+  `sec` is unreachable: a distance row's unit is `km`); `km` -> `formatDistance` (`:26-30`: metres rounded first, under
+  1000 `N m`, else `km.toFixed(1)`); else kg whole or one decimal. Dart `toStringAsFixed` and JS `toFixed` agree on the
+  exact binary value.
+- **ONE fixture** `_shared/testdata/pr_value_fixture.json`, one case per scenario (each case restored on its own: a
+  fresh harness per case, as `server_plateau_scan_parity_test.dart` does, so `cardioHasKm` never mixes cases). Every
+  summary row carries `id`, `user_id`, `workout_log_id` as a `wl:<date>` token, `exercise_id`, `exercise_name`,
+  `logging_type`, `set_number`, `completed_at`, `created_at`; every set row `id`, `user_id`, `workout_log_id`,
+  `exercise_id`, `set_number`, `completed_at`, `created_at` (the restore reads sets by `completed_at` since
+  2020-01-01, tie-break `created_at, id`); per-set `duration_secs` within 0..3600 (migration 061); a sub-metre
+  boundary such as 0.9996 km only on a SET row (the summary's `distance_km` is `numeric(8,3)`). Expected values are
+  keyed by `(day, lower-trimmed name)` (`value`, `unit`, `text` or `null`), plus the case's expected `exercisePr`.
+  Cases: weight pyramid (sets win); weight with no set rows (top level); weight sets all 0 with a top level > 0;
+  `weighted_bodyweight` with all-zero set weights (top level); null `logging_type`; an unknown type; bodyweight with
+  sets; bodyweight multi-set without sets (null); single-set bodyweight without sets (top-level reps); `set_number`
+  null (count 1); `set_number` 0 with sets (all kept); a gapped `{1,2,4}` at count 3 (rank cut); sets present with
+  every rep 0 at count 1 (top-level reps); timed 90 / 120 / 45 / 59 / 60 s; timed and cardio multi-set without sets
+  (null); timed single-set with `duration_seconds` on the summary and null `duration_secs` on the set row; cardio with
+  km on one day and a seconds-only day (the second `null`), FLAGGED; a seconds-only cardio exercise (750 s ->
+  `12.5 min`, 735 s -> `12.3 min`, 3597 s -> `60 min`, 45 s -> `45s`); a km row whose per-set km are 0 with a top
+  level > 0; a non-cardio row with km on a cardio exercise's name (does not count); names `"Treadmill"` and
+  `"treadmill "` (one key); distance 0.04 / 0.9996 / 5 km, `0.1 + 0.2` (0.3), a set km of 0 beside positive ones;
+  `distance` sets over the top level and the top-level fallback; 82.25 kg (`82.3 kg`); two live rows of one day whose
+  `exercise_id` differs only by case (the restore keeps the first in read order); a stale set row beyond the count.
+- **Parity:** `_shared/pr_value_test.ts` runs `restoredExerciseLogs` + the port over the fixture;
+  `test/contracts/server_pr_value_parity_test.dart` restores each case's cloud rows through the app's sync-domain
+  restore (`restoreExerciseLogsForSyncDomain`, the harness of `server_plateau_scan_parity_test.dart`, `TZ=Asia/Kolkata`)
+  and runs `cardioExercisesWithKm` over every restored row, `exercisePrValueOfRow`, `ExercisePR(...).formattedValue`
+  and `loadAllExercisePRs`, comparing to the fixture.
+
+**S3. `loadExerciseValues(db, userId, name)` (`_shared/pr_value.ts`).** For one user and one exercise name:
+1. The summary rows over ALL history: `workout_log_exercises` selecting `plateau_scan.ts` `SUMMARY_COLUMNS` plus
+   `logging_type, duration_seconds, distance_km, is_pr` (`exercise_name` and `created_at` included), `.eq("user_id")
+   .ilike("exercise_id", escapeLike(name)).is("deleted_at", null)`, `fetchPagesBounded`, ordered by `id`,
+   `maxPages: 10`.
+2. Their set rows: `workout_log_sets` `SET_COLUMNS`, `.eq("user_id").in("workout_log_id", <chunk of <= 100 of the
+   summaries' ids>).ilike("exercise_id", escapeLike(name))` (the `(workout_log_id, exercise_id, set_number)` index,
+   the plateau precedent), the chunks at most 4 in flight, `fetchPagesBounded` each, ordered by `id`.
+3. `restoredExerciseLogs(summaries, sets, buildDayMap(), today)`: the app's collapse, day and join; then
+   `cardioExercisesWithKm` over all of them and `prValueOfRow` for each.
+Returns `{ logs: [{ day, nameKey, isPr, setCount, log, value | null }], pr: { value, unit, text, day } | null,
+valuesAvailable: boolean, truncated: boolean }`. A summary read that THROWS throws (the tool fails as today). A
+truncated summary read, or a set read that throws or is truncated: `valuesAvailable: false`, every `value` and `pr`
+null, `logs` still listed (dates and flags from the summaries), `truncated` = the summary read's (never a weight
+fallback). Stated differences: the name match is `ilike` on the escaped name (case-insensitive exact) where the app keys
+`trim().toLowerCase()`, so a stored name with outer spaces, or one containing `*` (`escapeLike` strips it), is not
+found; a set row pushed after a failed set push is absent (the push upserts the summary first,
+`sync_workout.dart:590-612`), and a multi-set bodyweight or timed row with no set rows is `null`, as on a restored
+device. Cost: a per-exercise read (a heavy user is ~4k set rows over five years, far under 10 pages); measured at
+build on the largest live user (read-only SQL row counts), and if the two tools' total exceeds 70 % of
+`maxLatencyMs` (4000), `maxPages` is cut or the budget raised, stated in the diagnose.
+
+**S4. `getPRTimeline`.** Its read becomes S3. Events = the logs with `isPr` whose day is in `from..to`
+(newest-first by day, then `completed_at`), each `{ date, value, unit, text, sets }` (`sets` = the log's
+`set_number`); a flagged log with no value keeps `date` / `sets` with `value` / `unit` / `text` null. `pr_count`,
+`first_pr_date`, `latest_pr_date`, `truncated` and the 50 cap keep their meaning (now over the app's collapse instead
+of `liveSummaryRows`, the readers' rule; the two pick the same row except between two live rows whose `exercise_id`
+differs by case, where the app's is now used). New: `best_in_range_value / _unit / _text / _date` = the best of EVERY
+flagged event in range (not only the 50 listed), by `prRowReplaces`, and `pr_value / pr_unit / pr_text / pr_date` = S3's
+`pr` (the app's all-time PR, what Home shows). The weight notes become one progression note over the valued events in
+the best's unit (first -> latest, up / down / unchanged), omitted when fewer than two. `valuesAvailable: false` ->
+`pr_values_unavailable: true`, a note, the value fields null. Fields removed: `weight_kg`, `total_reps`,
+`logging_type`, `duration_seconds`, `distance_km` per event, `best_weight_kg`.
+
+**S5. `getExerciseHistory`.** Its window read is replaced by S3 (one read path): sessions = the logs whose day is in
+the window (`istDatesEnding(weeks * 7)`), chronological. Each session keeps `date`, `weight_kg` (the log's top-level
+weight), `total_reps` (`reps_completed`), `sets` (`set_number ?? 1`), `is_pr`, `total_volume_kg` (unchanged formula;
+4e-ii) and gains `value`, `unit`, `text`. Top level: `best_in_window_value / _unit / _text / _date` over ALL sessions in
+the window (not only flagged), by `prRowReplaces`, and `pr_value / pr_unit / pr_text / pr_date` (S3's all-time PR).
+`best_weight_kg`, `current_weight_kg`, `weight_change_kg` are kept only when the newest session's type is
+`weight_reps` or `weighted_bodyweight`, else null; the weight notes become S4's progression note over the window's
+sessions. The empty-history return gains every new field as null. `valuesAvailable: false` -> `pr_values_unavailable:
+true`, value fields null, the rest as listed. `pr_count`, `tier` (4e-iii) unchanged.
+
+**S6. `pr-detection`.** Which rows are celebratable is unchanged (`celebratablePrsInWindow`). New pure module
+`pr-detection/pr_values.ts`: `valueCelebratable(rows, load)` groups the rows by (user, lower-trimmed exercise name),
+calls `load(userId, name)` (= S3; at most 4 in flight) once per group, and takes each row's value from the log with
+the same `(resolved day, name key)`; a row whose group failed (throw or `valuesAvailable: false`), whose log is
+absent or whose value is null is `unvalued`. The handler filters to valued rows BEFORE the preference and dedup gates;
+a user with none is skipped (`unvalued += n`, no slot spent); the title (`New PR!` / `N new PRs!`), `composeMessage`
+(now `{ exercise_id, text }` -> `${exercise_id} ${text}`, the `+N more` tail) and `pr_rows` use the valued list; the
+response and log line add `unvalued`. A failed group never fails the run (the other users still get theirs). The
+all-user reads keep their columns (`completed_at, deleted_at` stay last for the pin at `index_test.ts:92`).
+
+**S7. `i-see-you-callout`.** `checkPRAfterBadSleep` keeps its read and `recentLivePrs`; new pure module
+`i-see-you-callout/pr_moment.ts`: the FIRST row of `prs` whose S3 value is available (one `load` per distinct exercise,
+in `prs` order, stopping at the first valued) gives `...hit a PR on ${exName}: ${text}`; none valued -> `null` (no
+moment, never a guess). The sleep lookup uses that row's date.
+
+**S8. `future-prediction`.** The lift read adds `logging_type`; a flagged row counts for a lift trend only when its
+type is `weight_reps`, `weighted_bodyweight` or null AND `weight_kg > 0` (the summary's max weight, equal to
+`bestPerSetWeight` by the writer contract). `future-prediction/index_test.ts:182-203` rows gain `logging_type`.
+
+**Round-2 folds (normative; they amend S1-S8; round 2: seats P and R CONVERGED, no P0 or P1).**
+- **F-P1 casts.** One helper `numOrNull(v)` (`typeof v === "number" && Number.isFinite(v) ? v : null`) and
+  `intOrNull(v)` (its `Math.trunc`), the port of Dart `(x as num?)?.toInt()`: null for an absent or non-number value.
+  Every chain uses them with `??` and only the final `?? 0` / `?? 1` supplies the default (`intOrNull(s.duration_sec) ??
+  intOrNull(s.duration_seconds) ?? 0`; `intOrNull(log.set_number) ?? intOrNull(log.sets_completed) ?? 1`). A mutant that
+  returns 0 from the helper must redden the timed cases.
+- **F-P2 the restore's bound.** Both S3 reads add `.gte("completed_at", "2020-01-01T00:00:00Z")` (the app's
+  `_kSyncDomainRestoreSince`, `sync_workout.dart:976-995`), so a row with null or older `completed_at`, which the app
+  never restores, is never read.
+- **F-P3 time and names.** `RestoredLog` also gains `created_at` (`completed_at ?? ""`, as the restore writes it,
+  `sync_workout.dart:1088`), S4's secondary sort. `nameKey` is `exercise_name.trim().toLowerCase()` (the app's key)
+  while S3 filters on `exercise_id` (the push writes both from one variable, `sync_workout.dart:349-351`); a legacy
+  row whose two differ is outside S3 (stated difference). S6 / S7 match a row to its log by the row's resolved day and
+  `(exercise_name ?? exercise_id).trim().toLowerCase()`; `load` receives the row's `exercise_id`.
+- **F-P4 / F-R6 S3's set read and its own test.** Step 2 chunks the DISTINCT non-null `workout_log_id`s of the
+  summaries (`chunkIds`, 100), never the summaries' primary keys; a summary with a null `workout_log_id` has no set
+  join (as the restore). `SUMMARY_COLUMNS` / `SET_COLUMNS` are exported from `plateau_scan.ts`. New
+  `_shared/pr_value_load_test.ts` on `fake_sb.ts` (`eq`, `in`, `ilike`, `gte`, `range`, `failTables`): more than 100
+  distinct days (two chunks) with a multi-set bodyweight log valued from the second chunk's set rows; a summary page
+  truncated at `maxPages`; a set chunk that throws; a set chunk truncated; a pre-2020 row excluded. Mutants: chunk the
+  summaries' primary keys; drop a chunk; ignore `valuesAvailable`; drop the `.gte`.
+- **F-P5 fixture cases added:** an equal best value on two days (the earlier wins); `80 kg` and `82.04 kg` ->
+  `82.0 kg`; a single rep (`1 reps`); `logging_type` `""` (the default arm, top-level weight); a summary with null
+  `exercise_id` (the join falls back to the name); 0.9995 km on a set row; a `distance` row as `N m`; a cardio km row
+  as `x.y km`.
+- **F-P7 stated difference:** the server values what the push stored; a row still held only on the device that logged
+  it is the push's clamped shape (reps <= 10000, set duration <= 3600, `sync_workout.dart:456-458,508-526`), so a
+  value beyond a clamp can read differently there. The restore source is `sync_workout.dart:1080-1156`.
+- **F-P8 cost:** per set chunk <= 10 pages; requests = summary pages (+1 count) + per chunk pages (+1 count). Measured
+  2026-12-03 (read-only SQL): the largest live (user, exercise) holds 18 summary rows and 64 set rows (372 / 907 rows in
+  the tables), one page each; each tool's own `maxLatencyMs` (4000) is the budget, re-checked at build.
+- **F-R1 pr-detection's push plan, testable.** `pr-detection/pr_values.ts` also exports the pure
+  `planUserPushes(valuedByUser, unvaluedByUser)`: per user `{ title, message, prRows }` from the VALUED rows only (title
+  exactly `New PR! 🏆` / `${n} new PRs! 🏆`, `composeMessage` over `{ exercise_id, text }` with its `+N more` tail), a
+  user with no valued row absent from the plan. `index.ts` calls it before `isNotificationEnabled` /
+  `shouldSendProactive` and loops over the plan; a source-order pin in `index_test.ts` (presence only, stated in the
+  diagnose) holds the call before both gates. `PrRecord` loses `weight_kg` / `reps` (the five `composeMessage` tests at
+  `index_test.ts:5-38` move to `{ exercise_id, text }`). `index.ts` never names `created_at` outside comments
+  (`audit_2026_06_07_batch6_server_test.dart:88-110`): the column lives in `pr_value.ts`.
+- **F-R2 a failed load is retried once.** A group whose `load` THROWS is retried once about 2 s later; a second throw
+  is `unvalued` with the read's label (`readLabelOf`); `valuesAvailable: false` is `unvalued` with no retry.
+  `unvalued` is reported per cause (`failed`, `unavailable`, `no_value`, `no_log`) in the response and the log line.
+  Stated: the hourly windows are disjoint (`window.ts`), so a row skipped at its tick is never announced later (also a
+  multi-set reps or timed row read between the summary push and its set push).
+- **F-R3 a dry run.** pr-detection reads its body with `readCronRunBody(req)` after `logCronStart` (the cron sends
+  `{}`, measured: job `proactive_pr_detection`, `body := '{}'::jsonb`); `{"dry_run": true}` builds the same candidate
+  list, runs S3 and `planUserPushes`, skips the preference / dedup reads' side effects (`markProactiveSent`) and
+  `sendPushNotification`, and returns `would_send` (per user: the title and the PR texts; no user id in the log line)
+  plus the `unvalued` counts; a real run is unchanged apart from S6. To make the dry run reach rows on a quiet hour it
+  uses the parser's existing `modes` (`readCronRunBody(req, { modes: ["hour", "week"] })`, the default `hour`; no
+  change to the shared parser): `{"dry_run": true, "mode": "week"}` widens `since` to 168 hours and the recency rule
+  (`recentLivePrs`' yesterday / today) to the same 7 IST days; `mode: "week"` on a real run answers 400 and ends the
+  row `failed`. After the deploy: one dry run with `mode: "week"` from SQL (`net.http_post`, the cron secret), compared with the PR
+  values the app shows for those rows (the fixture rule; a test account's Home values read through the same rows).
+  The handler moves to `export const handler` + `if (import.meta.main) Deno.serve(handler)`.
+- **F-R4 a SoT concept.** New `server_pr_value` (domain workout): writers the app's push of the summary and set rows
+  (`_syncExerciseLogs`) and its restore; app side `exercisePrValueOfRow`, `loadAllExercisePRs`,
+  `ExercisePR.formattedValue`; server side `_shared/pr_value.ts` (`loadExerciseValues`); readers `getPRTimeline`,
+  `getExerciseHistory`, `pr-detection`, `i-see-you-callout`; `behavioral_test_path:
+  test/contracts/server_pr_value_parity_test.dart`, `additional_tests:` the Deno files. The PR concept gains
+  `pr_value.ts` as a reader; `wle_live_summary_read_contract`'s `fields_read` for the two tools are refreshed.
+- **F-R5 the exact texts.** `getPRTimeline.description`: old `Returns up to 50 PRs newest-first with weight, total reps
+  across all sets, set count, and a trend note.` -> new `Returns up to 50 PRs newest-first, each valued as the app
+  values it (kg for a weighted lift; reps, time or km by the exercise's type; a ready text), the best in the range,
+  the all-time PR the app shows (pr_text, pr_date) and a trend note.` A second `getExerciseHistory` pair
+  (`getExerciseHistory.values`): old `Returns each session's best weight, total reps across all sets and set count,
+  PR flags, best weight, weight change (total_volume_kg = best weight × total reps).` -> new `Returns each session's
+  best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km
+  by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight
+  change for a weighted lift (total_volume_kg = best weight × total reps).` Old bytes are copied from
+  `parity_texts_pre_3d_iii.json` at build and must equal it. Under `DISABLE_COACH_PARITY_TEXT_RULES=true` the
+  descriptions revert and the responses keep the new fields (accepted, as 4b-ii-b). Every snake_case word in the new
+  `notes` literals also needs a `server_text_words.json` entry.
+- **F-R7 small:** the i-see-you text is built at `index.ts:274-287` and its `total reps` pin is
+  `index_test.ts:19-20`; S8 is the one reader that keeps the summary's `weight_kg` (a forecast input, never a number
+  shown; equal to `bestPerSetWeight` by the writer contract); a flagged log whose `completed_at` is unreadable resolves
+  to `today` in the app's restore where `resolveDay` dropped it (part of the collapse change, stated in S4); `deno
+  check --node-modules-dir=none` runs on every new or changed `*_test.ts` and the touched `__tests__` fakes too.
+
+**Texts (exact steps).** `getPRTimeline` has no parity declaration today: add `getPRTimeline.description` (a
+substring of the changed sentence, matched exactly once ON) and a second `getExerciseHistory` pair distinct from the
+existing `getExerciseHistory.description` substring; `PARITY_TOOL_OLD` gets the old bytes (equal to the goldens);
+`parity_text_rules_test.ts`'s count (19) goes up by the pairs added; `testdata/parity_texts_on_3d_iii.json` is
+re-captured (`capture_on_3d_iii_golden.ts`); the OFF goldens (`parity_texts_pre_3d_iii.json`,
+`tool_declarations_pre_3d_i.json` through `date_fields_real_day_test.ts:166-185`) stay byte-identical; every new
+response field (`best_in_range_*`, `best_in_window_*`, `pr_value`, `pr_unit`, `pr_text`, `pr_date`,
+`pr_values_unavailable`, `value`, `unit`, `text` where new) named in a text goes into `server_text_words.json` as
+`tool_field` (a code key in the named file, `server_text_snapshot_paths_test.dart:417-422`). Docs:
+`docs/architecture/ai.md:59` (the `total_reps` sentence split by tool), `docs/sot_registry.yaml` readers
+(`getExerciseHistory`, `getPRTimeline`, `future-prediction`, `recent_prs`: `fields_read`, plus `pr_value.ts` and
+`workout_log_sets`).
+
+**Tests and mutants.** `pr_value_test.ts` (fixture + each branch, `-0`), the Dart parity test, `getPRTimeline_test.ts`
+(the `total_reps` pin at `:91-94` rewritten), `getExerciseHistory_test.ts` (the fake gains `workout_log_sets` and a
+`failTables` set-read failure: dates, `is_pr`, `pr_count` still returned), `pr-detection/pr_values_test.ts` and
+`i-see-you-callout/pr_moment_test.ts` (behavioural, a fake loader; the source pins in both `index_test.ts` files
+repointed where a select or text changes: `composeMessage` tests to `{ exercise_id, text }`, the `total reps`
+requirement at `i-see-you-callout/index_test.ts:21-24` to the PR text), `future-prediction/index_test.ts`. Mutants at
+least: each `prValueOfRow` branch swapped; the single-set gate `<= 1` -> `< 1`; `??` -> `||` in the count; the
+positive-only km sum; `cardioHasKm` forced true / false; the 0.001 rounding dropped; `toFixed(1)` -> `toFixed(0)`, the
+`secs >= 60` gate, the `< 1000` metre gate, the trailing `.0` strip; S1's `written` rule dropped; S3's
+`valuesAvailable` on a truncated or failed set read; `prRowReplaces`' tie reversed and its resolved-day rule; S4's best
+over the listed 50 only; S5's best over flagged only; S6's valued filter after the dedup gate; S6's title from the
+unfiltered list; S7's first-valued walk stopping at `prs[0]`; S8's type filter removed.
+
+**Deploy.** The list from `deno info` over every function (expected: `ai-proxy`, `ai-media-proxy` through
+`parity_text_legacy.ts`, `pr-detection`, `i-see-you-callout`, `future-prediction`, `weekly-report` and `plateau-alert`
+through `plateau_scan.ts`); `deno check --node-modules-dir=none` each; host-shell `emit_payload.js` /
+`deploy_via_api.js` from `main` after the merge; `verify_jwt` read live; anon boot checks; avoid 18:30 UTC +/- 15 min.
+`pr-detection` has no dry run: its gate is the behavioural tests of `pr_values.ts`; it is deployed just after an hourly
+tick and the next tick's `cron_call_log` row and log line (`unvalued=`) are read. `weekly-report` and `plateau-alert`
+change only by the `plateau_scan.ts` refactor (their behaviour is pinned by the unchanged plateau tests).
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,

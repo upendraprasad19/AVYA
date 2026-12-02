@@ -22,6 +22,8 @@ import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
 import { buildDayMap } from "../_shared/exercise_day.ts";
 import { recentLivePrs } from "../_shared/recent_prs.ts";
 import { checkFirstInStreakSaturday } from "./saturday.ts";
+import { loadExerciseValues } from "../_shared/pr_value.ts";
+import { prAfterBadSleep, sleepHoursOf } from "./pr_moment.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -244,47 +246,35 @@ async function checkPRAfterBadSleep(
     .order("completed_at", { ascending: false })
     .limit(1000);
 
-  const prs = recentLivePrs(recent ?? [], await buildDayMap());
+  const dayMap = await buildDayMap();
+  const prs = recentLivePrs(recent ?? [], dayMap);
   if (prs.length === 0) return null;
 
-  const pr = prs[0];
-  const prDate = new Date(pr.completed_at);
-
-  // Look up sleep logged for the night before the PR workout (date - 1 day in IST)
-  const istOffsetMs = 5.5 * 60 * 60 * 1000;
-  const prDateIst = new Date(prDate.getTime() + istOffsetMs);
-  const prDateIstStr = prDateIst.toISOString().substring(0, 10);
-  // Previous night = same IST date as the workout (sleep on the night of day-1, i.e. the night before)
-  const prDateObj = new Date(prDateIstStr);
-  const sleepDateStr = new Date(prDateObj.getTime() - 24 * 60 * 60 * 1000)
-    .toISOString()
-    .substring(0, 10);
-
-  const { data: sleep } = await supabase
-    .from("sleep_logs")
-    .select("duration_hrs")  // ← actual column name (not 'hours')
-    .eq("user_id", userId)
-    .eq("date", sleepDateStr)
-    .maybeSingle();
-
-  if (!sleep) return null;
-  const hrs = Number(sleep.duration_hrs);
-  if (isNaN(hrs) || hrs >= 6) return null;
-
-  const exName = pr.exercise_name ?? pr.exercise_id ?? "that lift";
-  // `reps` is the CUMULATIVE reps across all sets, so it is never shown next to a weight as
-  // a per-set count (that read as one set of N): with a weight show the
-  // weight only; without one, "N total reps" (L1b B2).
-  const liftStr = pr.weight_kg != null && pr.weight_kg > 0
-    ? `${pr.weight_kg} kg`
-    : pr.reps != null
-    ? `${pr.reps} total reps`
-    : "";
-  const sleepStr = hrs.toFixed(1);
+  // OI-538 Landing 4e-i-a (+ B-pass): the first recent PR after a night under 6 hours whose value the app's rule can
+  // state; the sleep check runs first, and the date, the name and the value come from that one row (pr_moment.ts).
+  const moment = await prAfterBadSleep(
+    userId,
+    prs,
+    dayMap,
+    (u, name) => loadExerciseValues(supabase, u, name),
+    async (date) => {
+      const { data: sleep, error } = await supabase
+        .from("sleep_logs")
+        .select("duration_hrs") // ← actual column name (not 'hours')
+        .eq("user_id", userId)
+        .eq("date", date)
+        .maybeSingle();
+      // A failed read is no moment, as before, but no longer silent (B-pass seat C finding 4): the code only.
+      if (error) console.warn(`[i-see-you] sleep read failed: ${typeof error.code === "string" ? error.code : "error"}`);
+      // No row, a failed read or a blank value is no sleep log, never "0.0h" (sleepHoursOf, tested).
+      return sleepHoursOf(sleep);
+    },
+  );
+  if (moment === null) return null;
 
   return {
     type: "pr_after_bad_sleep",
-    text: `${sleepStr}h of sleep last night and you still hit a PR on ${exName}${liftStr ? ": " + liftStr : ""}. Dum hai, Sailor. Carry on.`,
+    text: moment.message,
   };
 }
 

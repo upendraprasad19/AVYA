@@ -67,10 +67,11 @@ export function celebratablePrsInWindow<T extends SummaryRow>(
   now: Date,
   since: string,
   until: string,
+  recentDays = 2,
 ): T[] {
   const lo = Date.parse(since);
   const hi = Date.parse(until);
-  return recentLivePrs(contextRows, dayMap, now).filter((r) => {
+  return recentLivePrs(contextRows, dayMap, now, recentDays).filter((r) => {
     const t = Date.parse(String(r.completed_at ?? ""));
     return !Number.isNaN(t) && t >= lo && t < hi;
   });

@@ -49,7 +49,7 @@ export const READINESS_WINDOW_DAYS = 14;
 export const READINESS_MIN_CHECKINS = 3;
 
 export interface SummaryRow {
-  id?: string | null;
+  id?: string | number | null;
   workout_log_id?: string | null;
   exercise_id?: string | null;
   exercise_name?: string | null;
@@ -59,6 +59,11 @@ export interface SummaryRow {
   completed_at?: string | null;
   created_at?: string | null;
   deleted_at?: string | null;
+  // Read by the PR value rule (OI-538 4e-i-a, `pr_value.ts`); the plateau scan never reads them.
+  logging_type?: unknown;
+  is_pr?: unknown;
+  duration_seconds?: unknown;
+  distance_km?: unknown;
 }
 
 export interface LibraryRow {
@@ -77,14 +82,33 @@ export interface ReadinessRow {
   energy?: unknown;
 }
 
-/** One exercise log as the app's Hive row holds it after the restore (the fields the scan reads). */
+/**
+ * One exercise log as the app's Hive row holds it after the restore (`sync_workout.dart` `_restoreExerciseLogs`,
+ * `:1080-1156`): the fields the plateau scan reads (`weight_kg`, `reps_completed`, `sets`) and, since OI-538 4e-i-a,
+ * the ones the PR value rule reads (`_shared/pr_value.ts`).
+ */
 export interface RestoredLog {
   exercise_name: string;
   date: string;
   weight_kg?: number;
   reps_completed?: unknown;
   sets?: AppSet[];
+  /** `map['logging_type'] ?? 'weight_reps'` (a null column is `weight_reps`). */
+  logging_type: unknown;
+  /** `map['is_pr'] ?? false`. */
+  is_pr: unknown;
+  /** `completedAt` as the restore stamps it (`map['completed_at'] ?? ''`). */
+  created_at: unknown;
+  /** The raw value, only when the column is not null. */
+  set_number?: unknown;
+  /** The raw value, only when the column is not null. */
+  duration_seconds?: unknown;
+  /** A number, only when the column is not null. */
+  distance_km?: number;
 }
+
+/** The fields the e1RM scan reads (a restored log, or a hand-built one in a test). */
+export type E1rmLog = Pick<RestoredLog, "exercise_name" | "date" | "weight_kg" | "reps_completed" | "sets">;
 
 export interface PlateauLift {
   name: string;
@@ -214,16 +238,34 @@ export function restoredExerciseLogs(
     const hiveKey = `${day}|${name.toLowerCase().trim()}`;
     if (written.has(hiveKey)) continue; // the restore writes only an absent key
     written.add(hiveKey);
-    const log: RestoredLog = { exercise_name: name, date: day };
-    if (typeof row.weight_kg === "number") log.weight_kg = row.weight_kg;
-    if (row.reps != null) log.reps_completed = row.reps;
-    const joined = setsByGroup.get(`${row.workout_log_id ?? ""}|${row.exercise_id ?? name}`);
-    if (joined && joined.length > 0) {
-      log.sets = rankedSetRows(joined, countOf(row)).map(appSetOf);
-    }
-    out.push(log);
+    out.push(restoredLogOf(row, setsByGroup.get(`${row.workout_log_id ?? ""}|${row.exercise_id ?? name}`), day));
   }
   return out;
+}
+
+/**
+ * ONE summary row as `_restoreExerciseLogs` writes it into the Hive row (`sync_workout.dart:1080-1156`), given its
+ * joined set rows (`<workout_log_id>|<exercise_id ?? name>`, any order) and its day. The caller decides the day and
+ * the one-row-per-key rule (`restoredExerciseLogs`).
+ */
+export function restoredLogOf(row: SummaryRow, joined: CloudSetRow[] | undefined, day: string): RestoredLog {
+  const name = typeof row.exercise_name === "string" ? row.exercise_name : "";
+  const log: RestoredLog = {
+    exercise_name: name,
+    date: day,
+    logging_type: row.logging_type ?? "weight_reps",
+    is_pr: row.is_pr ?? false,
+    created_at: row.completed_at ?? "",
+  };
+  if (typeof row.weight_kg === "number") log.weight_kg = row.weight_kg;
+  if (row.reps != null) log.reps_completed = row.reps;
+  if (row.set_number != null) log.set_number = row.set_number;
+  if (row.duration_seconds != null) log.duration_seconds = row.duration_seconds;
+  if (typeof row.distance_km === "number") log.distance_km = row.distance_km;
+  if (joined && joined.length > 0) {
+    log.sets = rankedSetRows(joined, countOf(row)).map(appSetOf);
+  }
+  return log;
 }
 
 function toDouble(v: unknown): number | null {
@@ -246,7 +288,7 @@ function toInt(v: unknown): number | null {
 }
 
 /** `sessionMaxE1rm` (`e1rm.dart`): best Epley over the sets; else the top-level weight; null with no positive load. */
-export function sessionMaxE1rm(log: RestoredLog): number | null {
+export function sessionMaxE1rm(log: E1rmLog): number | null {
   let best = 0;
   if (Array.isArray(log.sets)) {
     for (const s of log.sets as unknown as Record<string, unknown>[]) {
@@ -268,7 +310,7 @@ export function sessionMaxE1rm(log: RestoredLog): number | null {
 }
 
 /** `buildE1rmByDate` (`e1rm_history.dart`): exact name -> (date -> the day's best e1RM), dates on/after `cutoff`. */
-export function buildE1rmByDate(logs: RestoredLog[], cutoff: string): Map<string, Map<string, number>> {
+export function buildE1rmByDate(logs: E1rmLog[], cutoff: string): Map<string, Map<string, number>> {
   const byExercise = new Map<string, Map<string, number>>();
   for (const log of logs) {
     if (log.date < cutoff) continue;
@@ -424,9 +466,9 @@ export function plateauNoticeText(lift: FlatLift): string {
 // ---------------------------------------------------------------------------------------------------------------
 // Reads. Each failure or cut read makes the whole result `unavailable` (never a partial scan).
 
-const SUMMARY_COLUMNS =
+export const SUMMARY_COLUMNS =
   "id, workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at";
-const SET_COLUMNS = "id, workout_log_id, exercise_id, set_number, weight_kg, reps, duration_secs, distance_km";
+export const SET_COLUMNS = "id, workout_log_id, exercise_id, set_number, weight_kg, reps, duration_secs, distance_km";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;

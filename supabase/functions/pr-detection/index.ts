@@ -4,6 +4,11 @@
 // [floor(now) - 60 min, floor(now)) (window.ts), keep ONE live row per
 // (user, day, exercise), then the ones flagged is_pr whose workout day is IST
 // yesterday/today (live_pr_filter.ts `celebratablePrs`).
+// OI-538 Landing 4e-i-a (diagnose 4e1a7c): each PR is VALUED as the app values it (pr_values.ts over
+// `_shared/pr_value.ts`), and the push per user is planned from the valued rows only, BEFORE the preference and dedup
+// gates (a user with nothing valued spends no slot). `{"dry_run": true}` sends nothing and returns what would be sent;
+// `{"dry_run": true, "mode": "week"}` widens the window to 168 hours and the recency rule to 8 IST days (a check after
+// a deploy); `mode` on a real run is refused (400, the cron row `failed`).
 // Group PRs by user, send ONE notification per user mentioning their PR(s).
 // Both free + PRO. Dedup via coach_memory.last_proactive_type (1/day max).
 
@@ -26,6 +31,10 @@ import {
   fetchNotificationPrefs,
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
+import { readCronRunBody } from "../_shared/cron_run_body.ts";
+import { loadExerciseValues } from "../_shared/pr_value.ts";
+import { cronStatusOf, planUserPushes, readLabelsLine, unvaluedTotal, valueCelebratable } from "./pr_values.ts";
+import { RUN_MODES, runModeOf } from "./run_mode.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,6 +45,7 @@ const corsHeaders = {
 interface PRRow {
   user_id: string;
   exercise_id: string; // = exercise name per docs/architecture/ai.md
+  exercise_name: string | null;
   weight_kg: number | null;
   reps: number | null;
   completed_at: string; // F43: real workout time, not row sync time
@@ -46,8 +56,9 @@ interface PRRow {
   is_pr: boolean | null;
 }
 
+
 // Audit C-4 (2026-05-11, closes-diagnose 7ad0c4): added CRON_SECRET / service-role-key gate.
-Deno.serve(async (req) => {
+export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -71,6 +82,18 @@ Deno.serve(async (req) => {
   const requestId = crypto.randomUUID().split("-")[0];
   const logId = await logCronStart("pr-detection");
 
+  const run = runModeOf(await readCronRunBody(req, { modes: RUN_MODES }));
+  if (run.refused !== null) {
+    const why = run.refused;
+    console.warn(`[pr-detection] request_id=${requestId} refused: ${why}`);
+    await logCronEnd(logId, "failed", { httpStatus: 400, requestId, errorSummary: `refused: ${why}` });
+    return new Response(JSON.stringify({ error: "bad request body", request_id: requestId }), {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  const { dryRun, week, recentDays, windowHours } = run;
+
   try {
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -82,7 +105,9 @@ Deno.serve(async (req) => {
     // time), NOT `created_at` (row sync time); the workout DAY is resolved
     // from `workout_log_id` in `celebratablePrs`.
     const now = new Date();
-    const { since, until } = prWindow(now);
+    const tick = prWindow(now);
+    const until = tick.until;
+    const since = windowHours !== null ? new Date(Date.parse(until) - windowHours * 3_600_000).toISOString() : tick.since;
     const dayMap = await buildDayMap(now);
 
     // OI-79: paged. `completed_at` alone is NOT a safe page key (a whole
@@ -94,7 +119,7 @@ Deno.serve(async (req) => {
         supabase
           .from("workout_log_exercises")
           .select(
-            "id, user_id, workout_log_id, exercise_id, set_number, is_pr, weight_kg, reps, completed_at, deleted_at",
+            "id, user_id, workout_log_id, exercise_id, exercise_name, set_number, is_pr, weight_kg, reps, completed_at, deleted_at",
           )
           .gte("completed_at", since)
           .lt("completed_at", until),
@@ -119,7 +144,7 @@ Deno.serve(async (req) => {
         supabase
           .from("workout_log_exercises")
           .select(
-            "id, user_id, workout_log_id, exercise_id, set_number, is_pr, weight_kg, reps, completed_at, deleted_at",
+            "id, user_id, workout_log_id, exercise_id, exercise_name, set_number, is_pr, weight_kg, reps, completed_at, deleted_at",
           )
           .is("deleted_at", null)
           .in("workout_log_id", chunk),
@@ -144,6 +169,7 @@ Deno.serve(async (req) => {
       now,
       since,
       until,
+      recentDays,
     );
 
     if (!rows || rows.length === 0) {
@@ -151,16 +177,31 @@ Deno.serve(async (req) => {
         `[pr-detection] request_id=${requestId} no PRs in window`,
       );
       await logCronEnd(logId, "success", { httpStatus: 200, requestId });
-      return new Response(JSON.stringify({ checked: 0, sent: 0 }), {
+      const empty = dryRun ? { dry_run: true, mode: week ? "week" : "hour", pr_rows: 0, would_send: [] } : { checked: 0, sent: 0 };
+      return new Response(JSON.stringify(empty), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Group PRs by user
-    const prsByUser = new Map<string, PRRow[]>();
-    for (const row of rows as PRRow[]) {
-      if (!prsByUser.has(row.user_id)) prsByUser.set(row.user_id, []);
-      prsByUser.get(row.user_id)!.push(row);
+    // Value each PR as the app does, then plan one push per user from the VALUED rows only (pr_values.ts), BEFORE
+    // the preference and dedup gates: a user whose PRs cannot be stated spends no slot.
+    const { valued, unvalued, failedReads } = await valueCelebratable(
+      rows,
+      dayMap,
+      (userId, exerciseId) => loadExerciseValues(supabase, userId, exerciseId, { now }),
+    );
+    const plan = planUserPushes(valued);
+
+    if (dryRun) {
+      const wouldSend = [...plan.values()].map((p) => ({ title: p.title, prs: p.prs.map((x) => `${x.exercise_id} ${x.text}`) }));
+      console.log(
+        `[pr-detection] request_id=${requestId} dry_run mode=${week ? "week" : "hour"} pr_rows=${rows.length} valued=${valued.length} users=${plan.size} unvalued=${unvaluedTotal(unvalued)} failed_reads=${readLabelsLine(failedReads)}`,
+      );
+      await logCronEnd(logId, "success", { httpStatus: 200, requestId });
+      return new Response(
+        JSON.stringify({ dry_run: true, mode: week ? "week" : "hour", pr_rows: rows.length, valued: valued.length, users: plan.size, unvalued, would_send: wouldSend }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     // Unit E — one batched, latest-desc read for the whole run (NOT
@@ -168,7 +209,7 @@ Deno.serve(async (req) => {
     // inert against live data).
     const notifPrefs = await fetchNotificationPrefs(
       supabase,
-      [...prsByUser.keys()],
+      [...plan.keys()],
     );
 
     let sent = 0;
@@ -176,7 +217,7 @@ Deno.serve(async (req) => {
     let prefsOff = 0;
     let errors = 0;
 
-    for (const [userId, prs] of prsByUser.entries()) {
+    for (const [userId, push] of plan.entries()) {
       // User turned PR celebrations off. Checked BEFORE the dedup gate so an
       // opted-out user does not burn their one-per-day proactive slot on a
       // push that is then discarded, which would suppress a different
@@ -204,12 +245,12 @@ Deno.serve(async (req) => {
         { fallback: "champ", maxLen: 32 },
       );
 
-      const message = composeMessage(firstName, prs);
+      const message = composeMessage(firstName, push.prs);
 
       try {
         const ok = await sendPushNotification({
           userId,
-          title: prs.length === 1 ? "New PR! 🏆" : `${prs.length} new PRs! 🏆`,
+          title: push.title,
           message,
           screen: "/train",
         });
@@ -226,14 +267,25 @@ Deno.serve(async (req) => {
     }
 
     console.log(
-      `[pr-detection] request_id=${requestId} pr_rows=${rows.length} users=${prsByUser.size} sent=${sent} prefs_off=${prefsOff} dedup_skipped=${dedupSkipped} errors=${errors}`,
+      `[pr-detection] request_id=${requestId} pr_rows=${rows.length} valued=${valued.length} users=${plan.size} sent=${sent} prefs_off=${prefsOff} dedup_skipped=${dedupSkipped} errors=${errors} unvalued=${unvaluedTotal(unvalued)} unvalued_failed=${unvalued.failed} unvalued_unavailable=${unvalued.unavailable} unvalued_no_log=${unvalued.no_log} unvalued_no_value=${unvalued.no_value} failed_reads=${readLabelsLine(failedReads)}`,
     );
 
-    await logCronEnd(logId, "success", { httpStatus: 200, requestId });
+    // B-pass B5 / C2: nothing could be stated and a load failed twice: the row ends `failed` (it pages, migration
+    // 139), since the hourly windows are disjoint and these PRs are never announced later. A dry run stays `success`.
+    const status = cronStatusOf({ valued, unvalued });
+    await logCronEnd(logId, status, {
+      httpStatus: 200,
+      requestId,
+      ...(status === "failed"
+        ? { errorSummary: `pr values unreadable: failed=${unvalued.failed} reads=${readLabelsLine(failedReads)}` }
+        : {}),
+    });
     return new Response(
       JSON.stringify({
         pr_rows: rows.length,
-        users: prsByUser.size,
+        valued: valued.length,
+        unvalued,
+        users: plan.size,
         sent,
         prefs_off: prefsOff,
         dedup_skipped: dedupSkipped,
@@ -256,4 +308,6 @@ Deno.serve(async (req) => {
       },
     );
   }
-});
+}
+
+if (import.meta.main) Deno.serve(handler);
