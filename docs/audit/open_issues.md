@@ -7147,11 +7147,12 @@ Auth `GET /user` ended in `context deadline exceeded` / `unable to fetch records
 ## OI-540 — Web sign-out leaves two console errors: day rollover runs while signed out (HiveUserSession not opened) and the Crashlytics identity clear throws a TypeError on web
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's step-9 device check (a web sign-out leaves neither console line; upstream_blocked, reopen_when: the bunched device checks of the sign-out programme pass). Pre-launch, testers only.
 - **Verified**: 2026-11-30, console log of a clean one-tab sign-out on web 1.0.0+51.
 - **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap`
 
 (1) After sign-out the day rollover ran with no session and logged `refillIfNewWeek failed` and `streak reckon failed`: `HiveUserSession not opened - cannot wrap user-scoped box` (`userBox`, `workoutBox`). Non-fatal. (2) `releaseDeviceSessionIdentity` (`lib/features/auth/providers/auth_provider.dart`) calls `FirebaseCrashlytics.instance.setUserIdentifier('')` guarded by `!kDebugMode` only, so on web it throws a TypeError (`[auth/releaseIdentity] Crashlytics clear failed`); OneSignal and RevenueCat beside it are guarded by `!kIsWeb`.
+**Piece A (2026-12-02, branch `oi540-signed-out-rollover`, diagnose `d5f1c8`, plan `docs/plans/oi540-signed-out-rollover.md`; step 9 was split into A = this, B = OI-526 gaps 1 and 3, merged #393, C = the 20 s ceiling / OI-208).** (1) `DayRolloverObserver._doRolloverWithRef` and `reckonAndNotifyAfterRestore` return before any await while `HiveUserSession.currentOwnerFullId` is null and store nothing (not `last_known_date`), so the next sign-in's cold-launch rollover still runs. (2) One predicate, `crashlyticsAvailable` (`lib/core/utils/crashlytics_guard.dart`), now guards all five `FirebaseCrashlytics.instance` uses outside `main.dart` (`auth_provider.dart` unbind and bind, `error_telemetry.dart`, `app.dart`); the set is derived by `crashlytics_guard_test.dart`; the bind has a `.catchError`. Which trigger produced the founder's two console lines (resume, midnight timer, or something else) is NOT established; the code path is. A rollover already past the guard when a sign-out starts runs two local awaits into the wipe: since piece B the boxes serve empty and `MigratedKey.write` returns, so one non-fatal line at worst. **Done in code; device check pending.**
 **Done when.** A web sign-out leaves neither line in the console.
 
 ## OI-552 — Remove the DISABLE_COACH_PARITY_TEXT_RULES switch once the Landing 3d-iii device checks pass (OI-538)

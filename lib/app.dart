@@ -13,6 +13,7 @@ import 'core/services/nutrition_write_service.dart';
 import 'core/services/rank_service.dart';
 import 'core/services/razorpay_service.dart';
 import 'core/services/subscription_service.dart';
+import 'core/utils/crashlytics_guard.dart';
 import 'package:flutter/foundation.dart';
 import 'features/ai_coach/providers/ai_coach_provider.dart';
 import 'features/home/providers/home_provider.dart';
@@ -106,7 +107,7 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
           // APK Test #12.6 — record widget errors as Crashlytics
           // non-fatal + log-client-error event so we can see in-prod
           // ErrorWidget fallbacks. Both legs are best-effort.
-          if (!kDebugMode) {
+          if (crashlyticsAvailable) {
             try {
               FirebaseCrashlytics.instance.recordError(
                 details.exception,

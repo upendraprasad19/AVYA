@@ -190,14 +190,17 @@ void main() {
               'the bind never did is a new failure mode');
     });
 
-    test('Crashlytics identifier is cleared and guarded by !kDebugMode', () {
+    test('Crashlytics identifier is cleared and guarded by crashlyticsAvailable',
+        () {
       final idx = src.indexOf("setUserIdentifier('')");
       expect(idx, greaterThan(0),
           reason: 'crashes in the signed-out window would stay tagged with the '
               'previous user');
       final before = src.substring(idx < 400 ? 0 : idx - 400, idx);
-      expect(before, contains('!kDebugMode'),
-          reason: 'mirrors the bind site guard at _ensureLocalUser');
+      expect(before, contains('crashlyticsAvailable'),
+          reason: 'the unbind and the bind in _ensureLocalUser share the ONE '
+              'predicate (OI-540: !kDebugMode alone threw on web, where '
+              'Crashlytics is never initialised)');
     });
 
     test('REGRESSION: sign-in still BINDS both — the fix must not break push '

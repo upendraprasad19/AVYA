@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/deload_evaluator.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
@@ -99,6 +100,12 @@ class DayRolloverObserver with WidgetsBindingObserver {
     await _doRollover(today);
   }
 
+  /// Test seam: the gated resume / midnight-timer path as an awaitable future
+  /// (`didChangeAppLifecycleState` calls [_checkAndRollover] without awaiting,
+  /// so an absence assertion after a fixed delay could pass by timing).
+  @visibleForTesting
+  Future<void> debugCheckAndRolloverForTests() => _checkAndRollover();
+
   /// Bug #13 — Public unconditional rollover. Called from the splash screen
   /// on cold launch so that providers instantiated during the previous
   /// launch don't render stale "yesterday" data on first paint of home.
@@ -151,6 +158,10 @@ class DayRolloverObserver with WidgetsBindingObserver {
   /// Kill switch `disable_streak_reckon_user_gate`: only the bump (the pre-fix
   /// heal), because the gate is then the tick this call is about to bump.
   void reckonAndNotifyAfterRestore() {
+    // OI-540: no session, no heal. A restore tick with no open owner would
+    // repaint every surface against closed boxes. Same first-line idiom as
+    // TargetHistoryService.
+    if (HiveUserSession.currentOwnerFullId == null) return;
     // Target history (plan nutrition-history T3), BEFORE the tick below so
     // every surface the tick refreshes reads the reconciled list.
     TargetHistoryService.reconcile();
@@ -239,6 +250,13 @@ class DayRolloverObserver with WidgetsBindingObserver {
   /// ([runRolloverNow] passing the splash ref directly) share one
   /// implementation without coupling to the stored [_ref].
   Future<void> _doRolloverWithRef(WidgetRef ref, String today) async {
+    // OI-540: no rollover without a session. A sign-out wipes the stored date,
+    // so the next resume or midnight tick used to roll over while signed out:
+    // every step hit a user-scoped box with no owner, and the counter reset
+    // wrote an ownerless value to the shared box. Checked once, before the
+    // first await. Nothing is stored on a skip, so the next sign-in's
+    // cold-launch rollover still runs.
+    if (HiveUserSession.currentOwnerFullId == null) return;
     // 1. Reset usage counters (AI text logs, scan meal, etc.)
     await UsageCounterService.instance.checkAndResetCounters();
 
