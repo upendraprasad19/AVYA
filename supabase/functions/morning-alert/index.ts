@@ -527,6 +527,18 @@ async function deliverAlerts(
 
 // ── Main handler ──────────────────────────────────────────────────────
 
+/**
+ * Whether one page of the generate run lost a WHOLE facts read: its schedule, progress or nutrition read failed, or the
+ * veto read failed for each of its users (round 2 R2A F4 / F5). The run pages only when every page did.
+ */
+export function pageLostAWholeRead(
+  facts: { progressFailed: boolean; scheduleFailed: boolean; nutritionFailed: boolean; vetoFailedUsers: number },
+  pageUsers: number,
+): boolean {
+  return facts.progressFailed || facts.scheduleFailed || facts.nutritionFailed ||
+    (pageUsers > 0 && facts.vetoFailedUsers >= pageUsers);
+}
+
 export const handler = async (
   req: Request,
   deps: MorningAlertDeps = realDeps(),
@@ -650,6 +662,7 @@ export const handler = async (
     let progressFailed = 0;
     let scheduleFailed = 0;
     let vetoFailedUsers = 0;
+    let pagesLostARead = 0;
     let nutritionFailed = 0;
 
     let offset = 0;
@@ -712,6 +725,8 @@ export const handler = async (
       if (facts.scheduleFailed) scheduleFailed++;
       if (facts.nutritionFailed) nutritionFailed++;
       vetoFailedUsers += facts.vetoFailedUsers;
+      // A page that lost a whole facts read (schedule, progress, nutrition, or the veto read for each of its users).
+      if (pageLostAWholeRead(facts, users.length)) pagesLostARead++;
 
       await processBatch(
         users,
@@ -749,10 +764,9 @@ export const handler = async (
       vetoFailedUsers > 0 ? `veto_read_failed users=${vetoFailedUsers}` : null,
       nutritionFailed > 0 ? `nutrition_read_failed pages=${nutritionFailed}` : null,
     ].filter((x): x is string => x !== null).join("; ");
-    const wholeFactsFailed = batchNum > 0 && (
-      progressFailed === batchNum || scheduleFailed === batchNum || nutritionFailed === batchNum ||
-      (totalUsers > 0 && vetoFailedUsers >= totalUsers)
-    );
+    // Every page lost a whole read (round 2 R2A F4 / F5: per PAGE, so a mixed run where each page lost a different
+    // read pages too; a partial failure and a run with no users stay `success`).
+    const wholeFactsFailed = batchNum > 0 && pagesLostARead === batchNum;
     const runStatus = !dryRun && wholeFactsFailed ? "failed" : "success";
     await logCronEnd(logId, runStatus, { httpStatus: 200, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(

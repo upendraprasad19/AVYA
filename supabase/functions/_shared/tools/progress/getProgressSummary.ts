@@ -163,11 +163,12 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
 
   // 4. Nutrition, as the app's Nutrition History judges it (OI-538 Landing 4c, decision 3): the restore's admitted
   //    rows, each day against the target in force on it; the average over complete days only.
+  //    A nutrition read cut by its page budget judges nothing (staged review F1, as getNutritionHistory).
   const targetsUnavailable = !!profile.error;
   const win = nutritionWindow(
     nutrition.rows,
     targetsUnavailable ? null : profile.data?.target_history ?? null,
-    targetsUnavailable,
+    targetsUnavailable || nutrition.truncated,
     sinceDate,
     today,
     today,

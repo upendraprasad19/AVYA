@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { getNutritionHistoryTool, MAX_JUDGED_DAYS } from "../nutrition/getNutritionHistory.ts";
+import { getNutritionHistoryTool, LOGS_TRUNCATED_NOTE, MAX_JUDGED_DAYS } from "../nutrition/getNutritionHistory.ts";
 import { fakeSb } from "./fake_sb.ts";
 import { istDateStr } from "../../ist_date.ts";
 
@@ -177,4 +177,25 @@ Deno.test("4c B-pass F4: a range longer than ten years judges only its last MAX_
   // A range inside the bound names no judged_from.
   const short = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(5), aggregation: "total" });
   assertEquals(short.summary.judged_from, undefined);
+});
+
+Deno.test("round 2 R2B F6: a log read cut by its page budget judges nothing (totals stay, a lower bound)", async () => {
+  const rows = Array.from({ length: 12 }, (_, i) => slot(`c${i}`, D(i), "lunch", 2000, 150));
+  const { sb } = fakeSb({ ...profile(T2000), nutrition_logs: rows }, { pageCap: 1 });
+  const r = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(11), aggregation: "per_day" });
+  assertEquals(r.truncated, true);
+  assertEquals(r.summary.logs_truncated, true);
+  assertEquals(r.summary.targets_unavailable, undefined);
+  assertEquals([r.summary.complete_days, r.summary.averages_over_complete_days, r.summary.on_target], [null, null, null]);
+  assert(r.days!.every((d) => d.status === null));
+  assertEquals(r.note, LOGS_TRUNCATED_NOTE); // the model is told why (staged review F2)
+  const tot = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(11), aggregation: "total" });
+  assertEquals(tot.note, LOGS_TRUNCATED_NOTE);
+  // Not cut: judged as usual, no flag.
+  const ok = await getNutritionHistoryTool.handler!(mkCtx(fakeSb({ ...profile(T2000), nutrition_logs: rows.slice(0, 3) }).sb), {
+    date_from: D(0), date_to: D(2), aggregation: "per_day",
+  });
+  assertEquals(ok.summary.logs_truncated, undefined);
+  assertEquals(ok.note, undefined);
+  assertEquals(ok.summary.on_target, { days: 3, judged: 3 });
 });

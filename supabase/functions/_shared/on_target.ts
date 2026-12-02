@@ -285,7 +285,9 @@ export function parseTargetHistory(raw: unknown): TargetEntry[] {
       fat: dartRound(fat),
     });
   }
-  // Stable sort by code unit (Dart compareTo on strings); the cloud merge keeps one entry per `from`.
+  // Stable sort by code unit (Dart compareTo on strings). No dedupe by `from` (the app's merge picks the winner by
+  // `compareRank`): every cloud writer (`merge_target_history`, migration 190, over `mergedHistories` / `reconcile`)
+  // stores one entry per `from`, so the cloud list never holds two (round 2 R2B F5, read, not tested).
   return out.map((e, i) => ({ e, i }))
     .sort((a, b) => (a.e.from < b.e.from ? -1 : a.e.from > b.e.from ? 1 : a.i - b.i))
     .map((x) => x.e);

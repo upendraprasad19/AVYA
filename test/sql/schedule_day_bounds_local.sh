@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # test/sql/schedule_day_bounds_local.sh
 #
-# Local proof of the draft test/sql/schedule_day_bounds_draft.sql (OI-538 Landing 4c; to be copied byte for byte to
+# Local proof of supabase/migrations/195_schedule_day_bounds.sql (OI-538 Landing 4c; reviewed as the draft
+# test/sql/schedule_day_bounds_draft.sql and copied byte for byte to
 # supabase/migrations/195_schedule_day_bounds.sql). LOCAL ONLY: it creates and drops databases inside ONE docker container
 # whose name must be on the allowlist below, and it never takes a host or URL argument, so it cannot reach the live
 # project.
 #
-#   sh test/sql/schedule_day_bounds_local.sh [function-file]   # default: the draft; pass a copy to try a mutant
+#   sh test/sql/schedule_day_bounds_local.sh [function-file]   # default: migration 195; pass a copy to try a mutant
 #
 # Steps: (1) container l4c-pgtest (public.ecr.aws/supabase/postgres:17.6.1.084, 127.0.0.1:54339) is started if absent;
 # (2) a replica: public.users(id), the `private` schema, auth.uid(), and migration 192 (the two week-row tables) applied
@@ -18,7 +19,7 @@ CONTAINER=l4c-pgtest
 case "$CONTAINER" in l4c-pgtest) ;; *) echo "REFUSED: container not on the allowlist"; exit 2 ;; esac
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-FN="${1:-$ROOT/test/sql/schedule_day_bounds_draft.sql}"
+FN="${1:-$ROOT/supabase/migrations/195_schedule_day_bounds.sql}"
 TABLES="$ROOT/supabase/migrations/192_schedule_week_rows.sql"
 CASES="$ROOT/test/sql/schedule_day_bounds_local_cases.sql"
 WORK=$(mktemp -d)

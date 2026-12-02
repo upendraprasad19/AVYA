@@ -19152,7 +19152,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/on_target.ts
-        line_range: 138-441
+        line_range: 138-443
         method: normLoggedAt / mealEntriesOfCloudRows / nutritionDays / historyAsOf / parseTargetHistory / targetFor / dayStatusOf / nutritionWindow
         semantic: aggregated
         fields_read: [date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber, target_history]
@@ -19164,17 +19164,17 @@ concepts:
         fields_read: [via nutritionWindow]
         notes: Called from weekly-report/index.ts 313-314 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
       - file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts
-        line_range: 145-215
+        line_range: 145-220
         method: handler (nutritionWindow, summary)
         semantic: aggregated
         fields_read: [via nutritionWindow]
-        notes: Per-day status; averages over complete days; on_target {days, judged}; targets_unavailable on a failed read; at most MAX_JUDGED_DAYS (3653) days judged, judged_from when clamped.
+        notes: Per-day status; averages over complete days; on_target {days, judged}; targets_unavailable on a failed read; at most MAX_JUDGED_DAYS (3653) days read and judged, judged_from when clamped; a log read cut by its page budget judges nothing (logs_truncated + a model-facing note).
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
         line_range: 167-191
         method: handler (nutrition part)
         semantic: aggregated
         fields_read: [via nutritionWindow]
-        notes: avg_daily_calories over complete days, complete_nutrition_days, targets_unavailable.
+        notes: avg_daily_calories over complete days, complete_nutrition_days, targets_unavailable; a cut nutrition read judges nothing.
       - file: supabase/functions/morning-alert/today_facts.ts
         line_range: 196-197
         method: loadMorningFacts (yesterday)
@@ -19235,13 +19235,13 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/schedule_completion.ts
-        line_range: 48-206
+        line_range: 48-198
         method: completionRateOverWindow / loadCompletionRates / loadBounds
         semantic: aggregated
         fields_read: [status, reason, first_day, last_day, skipped_weeks, manifest_skipped]
-        notes: The port and its loader; the bounds rpc carries a literal .limit(100) (check_unbounded_cron_reads.dart). loadBounds fails the chunk on a row for a user not asked or one user twice (B-pass seat A F7); a failed bounds chunk is retried per user, at most 4 chunks in flight, a deadline stops new chunks (hermes 4c).
+        notes: The port and its loader; the bounds rpc carries a literal .limit(100) (check_unbounded_cron_reads.dart). loadBounds fails the chunk on a row for a user not asked or one user twice (B-pass seat A F7); a failed bounds chunk is retried per user (stopping after 3 failures in a row), at most 4 chunks in flight (hermes 4c, round 2).
       - file: supabase/functions/weekly-recalc/index.ts
-        line_range: 281-290
+        line_range: 278-285
         method: handler (loadCompletionRates, calculateExperienceLevel 47)
         semantic: aggregated
         fields_read: [via loadCompletionRates]
@@ -19358,8 +19358,8 @@ concepts:
         fields_read: [date]
         notes: A truncated read fails that user only; the others are promoted.
       - file: supabase/functions/weekly-recalc/index.ts
-        line_range: 304-304
-        method: handler (completedDayCounts; floor merged by mergeMonotonicTotal at 363)
+        line_range: 299-299
+        method: handler (completedDayCounts; floor merged by mergeMonotonicTotal at 358)
         semantic: aggregated
         fields_read: [date]
         notes: The helper completedDayCounts is weekly-recalc/completed_days.ts:12-23, mergeMonotonicTotal 30-35.

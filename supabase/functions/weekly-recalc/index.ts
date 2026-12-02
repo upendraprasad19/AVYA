@@ -9,9 +9,6 @@ import { completedDayCounts, mergeMonotonicTotal } from "./completed_days.ts";
 import { buildDayMap, istDatesEnding, windowLogIds } from "../_shared/exercise_day.ts";
 import { loadCompletionRates } from "../_shared/schedule_completion.ts";
 
-/** The completion read's share of the run (ms); the function's wall clock is longer (hermes 4c HA F2). */
-export const COMPLETION_READ_BUDGET_MS = 90_000;
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -276,11 +273,9 @@ export const handler = async (
     // The completion rate, as the app computes it (OI-538 Landing 4c). A user whose schedule could not be read in
     // full is LEFT OUT of this run: their stored level stays (a -1 or a 0 would score down and demote every level),
     // recorded as `schedule_read_failed users=<n>`.
-    // Chunks read 4 at a time; no new chunk starts after COMPLETION_READ_BUDGET_MS of the run (hermes 4c HA F2), so the
-    // writes and the cron row's end still happen inside the function's wall clock. Users not reached keep their level.
-    const completion = await loadCompletionRates(supabaseClient, [...candidates], istDateStr(), 4, true, {
-      deadlineMs: start + COMPLETION_READ_BUDGET_MS,
-    });
+    // Chunks read 4 at a time (hermes 4c HA F2). A run the wall clock cuts leaves every user it did not write at the
+    // stored level (each written level is computed in full first), and its open cron row pages after an hour (139).
+    const completion = await loadCompletionRates(supabaseClient, [...candidates], istDateStr(), 4, true);
     const scheduleFailed = completion.failedUsers.size;
     if (scheduleFailed > 0) {
       console.error(`[weekly-recalc] schedule_read_failed users=${scheduleFailed}: their stored levels are kept this run`);
@@ -402,10 +397,8 @@ export const handler = async (
     const summary = [
       errors > 0 ? `${errors} user-update errors` : null,
       scheduleFailed > 0 ? `schedule_read_failed users=${scheduleFailed}` : null,
-      completion.deadlineHit ? "completion_deadline_hit" : null,
     ].filter((x): x is string => x !== null).join("; ");
-    // A deadline hit means users were not reached: the row ends `failed` so it pages, the response is unchanged.
-    await logCronEnd(logId, httpStatus >= 400 || completion.deadlineHit ? "failed" : "success", {
+    await logCronEnd(logId, httpStatus >= 400 ? "failed" : "success", {
       httpStatus,
       errorSummary: summary.length > 0 ? summary : undefined,
     });

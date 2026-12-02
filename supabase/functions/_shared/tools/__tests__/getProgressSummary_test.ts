@@ -217,3 +217,13 @@ Deno.test("4c: a failed target-history read judges nothing and does not fail the
   assertEquals(r.nutrition_log_days, 1);
   assertEquals(r.workouts_completed, 1); // the rest of the summary stands
 });
+
+Deno.test("4c staged review F1: a cut nutrition read judges nothing (no complete days, no average)", async () => {
+  const slots = ["breakfast", "lunch", "dinner", "snacks"];
+  const rows = Array.from({ length: 12 }, (_, i) => slot(`n${i}`, D[i % D.length], slots[i % 4], 2000, 150)); // > 10 pages of 1
+  const { sb } = fakeSb({ user_profile: [{ user_id: "u1", target_history: T2000 }], nutrition_logs: rows }, { pageCap: 1 });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.truncated, true);
+  assertEquals([r.avg_daily_calories, r.complete_nutrition_days], [null, null]);
+  assertEquals(r.targets_unavailable, undefined);
+});

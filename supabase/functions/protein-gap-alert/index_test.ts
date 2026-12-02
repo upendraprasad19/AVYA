@@ -148,6 +148,10 @@ Deno.test("protein-gap-alert reads the target and intake through those two rules
   assert(!/proteinGapNeeded\(|consumed \/ target|getTodayIST|istOffset/.test(code), "no second copy of the bar or the IST offset");
   assert(!code.includes("protein_grams"), "no protein_grams target");
   assert(code.includes('.in("meal_type", [...NSLOT_MEAL_TYPES])'), "only the four slots are read (hermes 4c HA F3)");
+  // Round 2 R2B F3 (the handler has no seam): today's rows, and each counter on its own branch.
+  assert(code.includes('.eq("date", todayIST)'), "today's rows only");
+  assert(/if \(decision\.kind === "no_target"\) \{\s*noTarget\+\+;/.test(code), "no target counts noTarget");
+  assert(/if \(decision\.kind === "on_track"\) \{\s*onTrack\+\+;/.test(code), "on track counts onTrack");
   assert(!code.includes("daily_targets"), "no snapshot target");
   assert(!code.includes("user_daily_snapshots"), "no snapshot read");
   assert(
@@ -160,7 +164,7 @@ Deno.test("proteinGapDecisionOf (hermes 4c): no row today pushes the whole targe
   const { proteinGapDecisionOf } = await import("./message.ts");
   const H = [{ from: "2026-11-01", calories: 2000, protein: 150, carbs: 200, fat: 60, strategy: "balanced", at_ms: 1 }];
   assertEquals(proteinGapDecisionOf(H, undefined, "2026-12-02"), { kind: "send", target: 150, consumed: 0, gap: 150 });
-  assertEquals(proteinGapDecisionOf(H, 118.5, "2026-12-02"), { kind: "send", target: 150, consumed: 118.5, gap: 32 });
+  assertEquals(proteinGapDecisionOf(H, 118.6, "2026-12-02"), { kind: "send", target: 150, consumed: 118.6, gap: 31 }); // rounded, not ceil
   assertEquals(proteinGapDecisionOf(H, 120, "2026-12-02"), { kind: "on_track" });
   assertEquals(proteinGapDecisionOf(null, 0, "2026-12-02"), { kind: "no_target" });
   assertEquals(proteinGapDecisionOf([{ ...H[0], protein: 0 }], 0, "2026-12-02"), { kind: "no_target" });

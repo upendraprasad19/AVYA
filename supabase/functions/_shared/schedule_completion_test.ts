@@ -111,7 +111,6 @@ Deno.test("loadCompletionRates: a failed bounds chunk is retried per user; only 
   assertEquals(r.rates.get("u000"), 1 / 12);
   assertEquals(r.rates.get("u121"), 1 / 12);
   assert(!r.rates.has("u120"));
-  assertEquals(r.deadlineHit, false);
 
   const rowsFail = await loadCompletionRates(fakeDb({ failRowsFor: "u005" }), ids, "2026-12-02", 4, true);
   assertEquals(rowsFail.failedUsers.size, 100);
@@ -222,14 +221,44 @@ Deno.test("loadCompletionRates (hermes 4c HA F2): at most 4 chunks in flight, ev
   assertEquals(peak, 4);
 });
 
-Deno.test("loadCompletionRates (hermes 4c HA F2): past the deadline no new chunk starts; its users are failed", async () => {
-  const ids = Array.from({ length: 250 }, (_, i) => `u${String(i).padStart(3, "0")}`);
-  let t = 0;
-  const r = await loadCompletionRates(fakeDb({}), ids, "2026-12-02", 4, true, { deadlineMs: 1, now: () => t++ });
-  // now() reads 0 for the first chunk (started), then 1, 2: those chunks are past the deadline.
-  assertEquals(r.deadlineHit, true);
-  assertEquals(r.rates.size, 100);
-  assertEquals(r.failedUsers.size, 150);
-  const none = await loadCompletionRates(fakeDb({}), ids, "2026-12-02", 4, true);
-  assertEquals([none.deadlineHit, none.rates.size], [false, 250]);
+Deno.test("loadCompletionRates (round 2 R2A F7): a failure that is not one user's stops isolating after 3 in a row", async () => {
+  let boundsCalls = 0;
+  const base = fakeDb({});
+  // deno-lint-ignore no-explicit-any
+  const noBounds: any = {
+    rpc(name: string, args: Record<string, unknown>) {
+      if (name === "schedule_day_bounds") {
+        boundsCalls++;
+        const p = Promise.resolve({ data: null, error: { code: "42883" } }); // the function is missing
+        return Object.assign(p, { limit: () => p });
+      }
+      return base.rpc(name, args);
+    },
+  };
+  const ids = Array.from({ length: 100 }, (_, i) => `u${String(i).padStart(3, "0")}`);
+  const r = await loadCompletionRates(noBounds, ids, "2026-12-02", 4, true);
+  assertEquals(boundsCalls, 1 + 3); // the chunk call, then three single-user calls
+  assertEquals(r.failedUsers.size, 100);
+  assertEquals(r.rates.size, 0);
+
+  // A success resets the count: u001 alone fails, then the rest are read.
+  const one = await loadCompletionRates(fakeDb({ failBoundsFor: "u001" }), ids, "2026-12-02", 4, true);
+  assertEquals([...one.failedUsers], ["u001"]);
+  assertEquals(one.rates.size, 99);
+
+  // Three failing users that are not in a row are each failed alone; everyone else is read.
+  const bad = new Set(["u001", "u003", "u005", "u007"]);
+  // deno-lint-ignore no-explicit-any
+  const spread: any = {
+    rpc(name: string, args: Record<string, unknown>) {
+      if (name === "schedule_day_bounds" && (args.p_user_ids as string[]).some((u) => bad.has(u))) {
+        const p = Promise.resolve({ data: null, error: { code: "X" } });
+        return Object.assign(p, { limit: () => p });
+      }
+      return base.rpc(name, args);
+    },
+  };
+  const sp = await loadCompletionRates(spread, ids, "2026-12-02", 4, true);
+  assertEquals([...sp.failedUsers].sort(), [...bad].sort());
+  assertEquals(sp.rates.size, 96);
 });

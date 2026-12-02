@@ -151,3 +151,19 @@ Deno.test("normLoggedAt mirrors nslotNormLoggedAt (nutrition_slot_merge.dart): p
   assertEquals(normLoggedAt("2026-11-25T05:00"), "");
   assertEquals(normLoggedAt(17), "");
 });
+
+Deno.test("round 2 R2B: historyAsOf filters BEFORE the cap, and nutritionWindow passes TODAY, not the window's end", () => {
+  const e = (from: string) => ({ from, calories: 2000, protein: 150, carbs: 200, fat: 60 });
+  // 402 entries up to today plus 3 after it: the app keeps the newest 400 of the 402 (filter, then cap).
+  const past = Array.from({ length: 402 }, (_, i) => e(addDays("2025-01-01", i)));
+  const all = [...past, e("2099-01-01"), e("2099-01-02"), e("2099-01-03")];
+  const kept = historyAsOf(all, "2026-12-31");
+  assertEquals(kept.length, 400);
+  assertEquals(kept[399].from, past[401].from);
+
+  // A past window ending before the first target, which starts before today: the app judges against that first
+  // target with `assumed` (the history as of TODAY keeps it).
+  const rows = [{ id: "r", date: "2026-11-01", rev: 1, meal_type: "lunch", entries: [{ id: "x", t: { calories: 2000, protein: 150 } }] }];
+  const w = nutritionWindow(rows, [e("2026-11-20")], false, "2026-11-01", "2026-11-01", "2026-12-02");
+  assertEquals(w.judged!.map((j) => [j.status, j.target?.assumed]), [["onTarget", true]]);
+});

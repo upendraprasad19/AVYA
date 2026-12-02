@@ -242,8 +242,7 @@ Each mutant applied (marker confirmed), run, restored (cmp):
   4a's evening pushes do (a dry run stays `success`; the response is unchanged).
 - **re-engagement** (HC F1): the handler's IST cutoff call and the rpc argument pinned.
 - **The completion loader** (HA F1/F2): a chunk whose bounds call fails is retried one user at a time (one account
-  cannot fail the other 99); at most 4 chunks in flight; no new chunk after `COMPLETION_READ_BUDGET_MS` (90 s) of the
-  run, the users not reached keep their level and the row says `completion_deadline_hit` and pages.
+  cannot fail the other 99); at most 4 chunks in flight. (The 90 s read deadline added here was removed in round 2.)
 - **Recorded, not changed:** HA F1's decompression cost was not measured (no local case stores a compressible value;
   the isolation bounds the damage to the account itself, and a stalled call holds one of the four workers until the
   deadline). HA F4: the loader's `data.length > chunk.length` check is redundant with the per-row checks (an equivalent
@@ -263,4 +262,44 @@ Each mutant applied (marker confirmed), run, restored (cmp):
 | morning-alert: progress count dropped / veto count 0 / always success / dry run pages / veto-all leg false | 1 / 1 / 2 / 1 / 1 |
 | re-engagement: the rpc date from the UTC slice / the cutoff from the UTC slice | 1 / 1 |
 | protein-gap: no row today read as the target / today from the UTC date / the meal_type filter dropped (also morning-alert's) | 1 / 1 / 1 (1) |
-| completion loader: isolation fails the whole chunk / no isolation / 1 worker / unbounded workers / no deadline / a failed user still scored | 1 / 2 / 1 / 1 / 1 / 2 |
+| completion loader: isolation fails the whole chunk / no isolation / 1 worker / unbounded workers / a failed user still scored | 1 / 2 / 1 / 1 / 2 |
+
+## Round-2 folds (two delta seats on `2305bf3d`)
+
+- **The read deadline is removed** (R2A F1, F2, F6, F7: four findings about one mechanism). A run the wall clock cuts
+  leaves every user it did not write at the stored level (each written level is computed in full first) and its
+  open cron row pages after an hour (migration 139), which is the deadline's purpose without its own failure modes.
+  The worker's try / catch went with it (R2A F3): `loadScheduleDays` and `loadBounds` never throw and the rate is
+  pure; a throw would reach weekly-recalc's own catch (the run fails, nothing written).
+- **The per-user bounds retry stops after 3 failures in a row** (R2A F7): a failure that is not one user's (the
+  function missing) costs 4 calls per chunk, not 101.
+- **morning-alert's whole-read rule is per page** (R2A F4 / F5): `pageLostAWholeRead`; the run pages when every page
+  lost a whole read (so a mixed run where each page lost a different read pages), and stays `success` for a partial
+  failure or no users; two-page and zero-user handler tests.
+- **historyAsOf** (R2B F1 / F2): filter before the cap (402 kept-able entries + 3 future: 400 kept, ending at the last
+  entry on or before today), and `nutritionWindow` passes TODAY (a past window before the first target is judged
+  against it, `assumed`).
+- **protein-gap** (R2B F3 / F4): today's date filter and the two counters pinned (the handler has no seam); the
+  gap's rounding test uses a value where `ceil` differs.
+- **getNutritionHistory** (R2B F6): a log read cut by its page budget judges nothing (`logs_truncated`; statuses,
+  complete days, averages and the share null; the totals stay a lower bound).
+- **Recorded** (R2B F5): no dedupe by `from` in the port; every cloud writer stores one entry per `from` (read, not
+  tested); stated in `parseTargetHistory`.
+
+### Round-2 fold mutations (marker confirmed, restored by cmp)
+
+| Mutant | Red |
+|---|---|
+| bounds retry: no cap / no reset after a success / cap `>` / the pool takes its chunk after the await (two workers, one chunk) | 1 / 1 / 1 / 1 |
+| morning-alert: any lost page pages / no `batchNum > 0` guard / page size from all users / veto leg without its zero guard | 1 / 1 / 1 / 1 |
+| historyAsOf: cap before the filter / nutritionWindow passes the window's end | 1 / 1 |
+| protein-gap: the date filter to another day / the counters swapped / the gap `ceil` | 1 / 1 / 1 |
+| getNutritionHistory: a cut read still judged / `targets_unavailable` from the window | 1 / 1 |
+
+## Staged review of the round-2 commit (catastrophic tier; `docs/reviews/<hash>-review.md`)
+
+Three P3, all folded in the same commit: `getProgressSummary` now judges nothing on a cut nutrition read, as
+`getNutritionHistory` does (test; mutant red); `getNutritionHistory`'s answer carries a model-facing `note` when the
+log read was cut (`LOGS_TRUNCATED_NOTE`, both aggregations; header and registry notes; two mutants red); the closure
+ledger's duplicate old-builds id merged. Local full suite (`sh scripts/run_full_suite.sh`) on the staged tree before
+these three folds: exit 0, 18600 tests, 6352 s.

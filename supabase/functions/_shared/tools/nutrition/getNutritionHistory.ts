@@ -11,7 +11,8 @@
 // the app shows), each day carries the History status against the target in force on it, and the averages are over
 // COMPLETE days only (a partial day and today are never averaged), so the coach and the app never disagree about
 // "your protein average last week". `meal_count` stays the raw row count. A failed target read answers the logged
-// days and their totals with `targets_unavailable: true` and no status, average or on-target count.
+// days and their totals with `targets_unavailable: true` and no status, average or on-target count. A log read cut by
+// its page budget (`logs_truncated: true`) also judges nothing, and the answer's `note` tells the model so.
 import { z } from "npm:zod@3.25.76";
 import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolContext, ToolDefinition } from "../types.ts";
@@ -23,9 +24,18 @@ import { istDateStr } from "../../ist_date.ts";
 /** per_day attaches items only up to this many days (B5); longer ranges return totals only. */
 export const MAX_ITEM_RANGE_DAYS = 31;
 export const ITEMS_OMITTED_NOTE = "items omitted for ranges over 31 days";
+/** The model-facing words for `logs_truncated` (staged review F2): a cut read is not "no data". */
+export const LOGS_TRUNCATED_NOTE =
+  "The food log for this range was too long to read in full, so no day is judged and no average is given; ask for a shorter range.";
 /** The app's History never builds more than ten years (`kHistoryMaxDays`); days before the floor are neither read nor
  * listed (the answer names `judged_from`). */
 export const MAX_JUDGED_DAYS = 3653;
+
+/** The answer's `note`: the items note and / or the truncation note, or no key. */
+function noteOf(itemsNote: string | null, logsCut: boolean): { note?: string } {
+  const parts = [itemsNote, logsCut ? LOGS_TRUNCATED_NOTE : null].filter((x): x is string => x !== null);
+  return parts.length === 0 ? {} : { note: parts.join(" ") };
+}
 
 function rangeDays(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
@@ -95,6 +105,8 @@ interface WindowSummary {
   /** Complete days with a target, and how many of them were on target; null when none could be judged. */
   on_target: { days: number; judged: number } | null;
   targets_unavailable?: true;
+  /** The log read hit its page budget: nothing is judged (statuses, complete days, averages and on_target are null). */
+  logs_truncated?: true;
   /** Set when the range is longer than MAX_JUDGED_DAYS: only days from here are judged and averaged. */
   judged_from?: string;
 }
@@ -185,10 +197,13 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
     // The targets in force on each day (`target_history`); a failed read judges nothing.
     const profileRes = await sb.from("user_profile").select("target_history").eq("user_id", userId).maybeSingle();
     const targetsUnavailable = !!profileRes.error;
+    // A log read cut by its page budget judges nothing (round 2 R2B F6): the cut falls on the newest days, so their
+    // statuses, the averages and the on-target share would come from part of a day. The totals stay (a lower bound).
+    const logsCut = logsRes.truncated;
     const win = nutritionWindow(
       logs,
       targetsUnavailable ? null : profileRes.data?.target_history ?? null,
-      targetsUnavailable,
+      targetsUnavailable || logsCut,
       judgeFrom,
       args.date_to,
       istDateStr(),
@@ -207,7 +222,8 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
         fiber: round1(av.fiber),
       },
       on_target: win.compliance === null ? null : { days: win.compliance.onTarget, judged: win.compliance.judged },
-      ...(win.targetsUnavailable ? { targets_unavailable: true as const } : {}),
+      ...(targetsUnavailable ? { targets_unavailable: true as const } : {}),
+      ...(logsCut ? { logs_truncated: true as const } : {}),
       ...(judgeFrom !== args.date_from ? { judged_from: judgeFrom } : {}),
     };
 
@@ -288,7 +304,7 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
         aggregation: "per_day",
         days,
         summary,
-        ...(wantItems ? {} : { note: ITEMS_OMITTED_NOTE }),
+        ...(noteOf(wantItems ? null : ITEMS_OMITTED_NOTE, logsCut)),
         ...(truncated ? { truncated: true } : {}),
       };
     }
@@ -316,6 +332,7 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
       range: { from: args.date_from, to: args.date_to },
       aggregation: "total",
       ...(truncated ? { truncated: true } : {}),
+      ...(noteOf(null, logsCut)),
       total,
       summary,
     };

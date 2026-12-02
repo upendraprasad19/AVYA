@@ -650,11 +650,3 @@ Deno.test("4c: a run with no candidates is a quiet success (no rpc, never a pagi
   assertEquals(r.levels.size, 0);
 });
 
-Deno.test("4c hermes HA F2: the completion read has a deadline; a deadline hit is named and pages (presence)", async () => {
-  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
-  assert(code.includes("deadlineMs: start + COMPLETION_READ_BUDGET_MS,"), "the deadline is passed");
-  assert(/export const COMPLETION_READ_BUDGET_MS = 90_000;/.test(code));
-  assert(code.includes('completion.deadlineHit ? "completion_deadline_hit" : null,'), "the summary names it");
-  assert(code.includes('httpStatus >= 400 || completion.deadlineHit ? "failed" : "success"'), "a deadline hit pages");
-});

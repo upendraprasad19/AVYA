@@ -197,7 +197,14 @@ function baseTables() {
 
 interface Seen { pushes: string[]; ends: Array<{ status: string; opts: any }>; created: number }
 
-interface DepOpts { scheduleFailed?: boolean; vetoFailed?: boolean }
+interface DepOpts {
+  scheduleFailed?: boolean;
+  vetoFailed?: boolean;
+  /** 0-based facts calls (one per page) whose schedule read fails. */
+  scheduleFailedCalls?: number[];
+  /** 0-based facts calls whose veto read fails for every asked user. */
+  vetoFailAllCalls?: number[];
+}
 
 function depsFor(
   fake: ReturnType<typeof makeFake>,
@@ -205,16 +212,19 @@ function depsFor(
   days: Record<string, ScheduleDayRow> = {},
   o: DepOpts = {},
 ): MorningAlertDeps {
+  let schedCall = 0, vetoCall = 0;
   return {
     createClient: (() => { seen.created++; return fake.sb; }) as any,
     loadScheduleRequests: (async () => ({
       days: new Map([["u1", new Map(Object.entries(days))]]),
-      failed: o.scheduleFailed ?? false,
+      failed: (o.scheduleFailed ?? false) || (o.scheduleFailedCalls ?? []).includes(schedCall++),
     })) as any,
-    loadDayVetoes: (async () => ({
+    loadDayVetoes: (async (_sb: unknown, asks: Array<{ userId: string }>) => ({
       statuses: new Map(),
       deletedTemplates: new Map(),
-      failedUsers: new Set(o.vetoFailed ? ["u1"] : []),
+      failedUsers: new Set(
+        (o.vetoFailAllCalls ?? []).includes(vetoCall++) ? asks.map((a) => a.userId) : o.vetoFailed ? ["u1"] : [],
+      ),
     })) as any,
     sendPushNotification: (async (p: { userId: string }) => { seen.pushes.push(p.userId); return true; }) as any,
     logCronEnd: (async (_id: unknown, status: string, opts: any) => { seen.ends.push({ status, opts }); }) as any,
@@ -364,4 +374,40 @@ Deno.test("generate (hermes 4c HC F3): a failed progress read and a failed veto 
   const dry = await run('{"mode": "generate", "dry_run": true}', makeFake(baseTables()), { [TODAY]: dayRow({}) }, { vetoFailed: true });
   assertEquals(dry.seen.ends.at(-1)!.status, "success");
   assertStringIncludes(dry.seen.ends.at(-1)!.opts.errorSummary, "veto_read_failed users=1");
+});
+
+// ── round 2 R2A F4 / F5: the whole-read rule is per page ────────────────────────────────────────────────────────
+function manyUsers(n: number) {
+  const t = baseTables();
+  for (let i = 0; i < n - 1; i++) t.users.push({ id: `x${String(i).padStart(3, "0")}`, full_name: "Test User", last_active_at: "2031-03-09T10:00:00Z" });
+  return t;
+}
+
+Deno.test("generate (round 2): one of two pages losing a read stays success; every page losing one (mixed) pages; no users stays success", async () => {
+  const partial = await run('{"mode": "generate"}', makeFake(manyUsers(201)), { [TODAY]: dayRow({}) }, { scheduleFailedCalls: [0] });
+  assertEquals(partial.seen.ends.at(-1)!.status, "success");
+  assertStringIncludes(partial.seen.ends.at(-1)!.opts.errorSummary, "schedule_read_failed pages=1");
+
+  const mixed = await run('{"mode": "generate"}', makeFake(manyUsers(201)), { [TODAY]: dayRow({}) }, {
+    scheduleFailedCalls: [0],
+    vetoFailAllCalls: [0], // the veto read of the SECOND page (the first page's schedule failed, so it asked no vetoes)
+  });
+  assertEquals(mixed.seen.ends.at(-1)!.status, "failed");
+
+  const t = baseTables();
+  t.users = [];
+  const none = await run('{"mode": "generate"}', makeFake(t));
+  assertEquals(none.seen.ends.at(-1)!.status, "success");
+});
+
+Deno.test("pageLostAWholeRead: any whole read, or the veto read for each of the page's users", async () => {
+  const { pageLostAWholeRead } = await import("./index.ts");
+  const ok = { progressFailed: false, scheduleFailed: false, nutritionFailed: false, vetoFailedUsers: 0 };
+  assertEquals(pageLostAWholeRead(ok, 3), false);
+  assertEquals(pageLostAWholeRead({ ...ok, progressFailed: true }, 3), true);
+  assertEquals(pageLostAWholeRead({ ...ok, scheduleFailed: true }, 3), true);
+  assertEquals(pageLostAWholeRead({ ...ok, nutritionFailed: true }, 3), true);
+  assertEquals(pageLostAWholeRead({ ...ok, vetoFailedUsers: 2 }, 3), false);
+  assertEquals(pageLostAWholeRead({ ...ok, vetoFailedUsers: 3 }, 3), true);
+  assertEquals(pageLostAWholeRead(ok, 0), false);
 });
