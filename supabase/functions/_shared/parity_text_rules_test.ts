@@ -80,7 +80,7 @@ Deno.test("manual ON differs from OFF in every combination", () => {
 });
 
 Deno.test("every pair's new text matches exactly once in every served ON variant, and its old text never does", () => {
-  assertEquals(PARITY_MANUAL_PAIRS.length, 9);
+  assertEquals(PARITY_MANUAL_PAIRS.length, 15); // 4b-ii-b: + rankLadder, rankQuestionsCeremony, rankAddress, promotionRouting, phaseExample, contractNotRank.
   for (const m of MASKS) {
     const on = withEnv(m, false, captainManual);
     for (const p of PARITY_MANUAL_PAIRS) {
@@ -223,8 +223,8 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 }
 
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
-  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays.
-  assertEquals(PARITY_TOOL_TEXTS.length, 17);
+  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence.
+  assertEquals(PARITY_TOOL_TEXTS.length, 19);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);

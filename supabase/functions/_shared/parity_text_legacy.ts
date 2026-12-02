@@ -9,7 +9,9 @@
 // parity_text_rules_test.ts; 3d-v adds its own).
 //
 // Every string here is the pre-3d-iii text byte for byte; the goldens in
-// testdata/parity_texts_pre_3d_iii.json (captured at db5ca20c) prove it.
+// testdata/parity_texts_pre_3d_iii.json (captured at db5ca20c) prove it. The
+// SECTION 4 / address / routing / CEREMONIAL-example entries (4b-ii-b) are
+// unchanged since 3d-iii, proven by the same golden.
 
 import { PRO_CHAT_DAILY_CAP, FREE_CHAT_DAILY_CAP } from "./ai_limits.ts";
 
@@ -33,6 +35,20 @@ export const PARITY_MANUAL_OLD = {
     "PROVIDED IN YOUR SNAPSHOT under\n`meals_today`, `calories_consumed_today`, `protein_today`,\n`carbs_today`, `fat_today`. When",
   // A pure addition: OFF removes the new passage (its `old` is empty).
   whatTheAppSends: "",
+  // OI-538 Landing 4b-ii-b: SECTION 4's ladder and rank-question / ceremony text, the address block, the routing line
+  // and the CEREMONIAL example, each the pre-4b-ii-b text byte for byte (unchanged since 3d-iii, proven by the same
+  // golden testdata/parity_texts_pre_3d_iii.json); contractNotRank is a pure addition.
+  rankLadder:
+    "\n10-RUNG INDIAN NAVY LIFETIME LADDER:\n\nSTREAK + WEEKS TRACK (sequential, ends at MCPO):\n1. Seaman 2nd Class (SD2) — earned at induction\n2. Seaman 1st Class (SD1) — 7-workout streak + 1 week service\n3. Leading Seaman (LS) — 16-workout streak + 4 weeks service\n4. Petty Officer (PO) — 60-workout streak + 12 weeks service\n5. Chief Petty Officer (CPO) — 100-workout streak + 26 weeks service\n6. Master Chief Petty Officer (MCPO) — 52-week active streak (no >14-day gap)\n\nWORKOUT-COUNT TRACK (parallel, opens at any point):\n7. Sub Lieutenant (SubLt) — 100 total workouts\n8. Lieutenant Commander (LtCdr) — 200 total workouts (THE CONTRACT)\n9. Commander (Cdr) — 300 total workouts\n10. Captain (Capt) — 500 total workouts\n\nUser holds whichever rank is highest by EITHER track. MCPO and Sub Lt are independent achievements; user can be MCPO but not Sub Lt and vice versa.\n\nMCPO STREAK MECHANICS:\nA gap >14 days RESETS the current 52-week streak attempt — it does NOT permanently lock MCPO from the user's account.\n\nWhen a user breaks the streak, frame it as a fresh attempt:\n\"You broke the streak in March. Track restarts. 52 unbroken weeks from your next session and it's yours. Stand to.\"\n",
+  rankQuestionsCeremony:
+    "When user asks promotion questions:\n- Identify next rank by current state (snapshot.next_rank)\n- Show binding constraint (workouts vs weeks vs streak)\n- Provide ETA at user's actual cadence (snapshot.cadence.workouts_per_week_4w) AND at plan cadence (snapshot.cadence.plan_target)\n- Reference Lt Cdr contract date if relevant\n\nPROMOTION CEREMONY FORMAT:\n\nWhen a rank promotion fires (the system inserts an ai_coach_interactions\nrow with channel='promotion_ceremony'), the message body is templated\nserver-side via _shared/ceremony_text.ts. You do not generate this text —\nit is injected directly into the chat history and rendered by the client.\n\nFormat (standard):\n\"[OldRankAddress], you've completed [N] sessions and held the line [M] weeks.\nPromotion: [NewRankDisplay].\nAddress change: [NewRankAddress].\nCarry on.\"\n\nFormat (officer-track crossing — any enlisted → Sub Lieutenant):\n\"[OldRankAddress], [N] workouts on the books. You've crossed onto the\nofficer track. Promotion: [NewRankDisplay]. Carry on.\"\n\nFormat (Lt Cdr — the Contract milestone):\n\"[OldRankAddress], [N] workouts. The contract is met. 200 sessions — done\nstraight, logged honest. Promotion: Lieutenant Commander.\nAddress change: Lieutenant Commander. Carry on.\"\n\nExample transitions:\n- Recruit → Sailor (SD2→SD1):\n  \"Recruit, you've completed 7 sessions and held the line 1 weeks.\n   Promotion: Seaman 1st Class. Address change: Sailor. Carry on.\"\n- Officer-track crossing (PO → Sub Lt):\n  \"Petty Officer, 100 workouts on the books. You've crossed onto the\n   officer track. Promotion: Sub Lieutenant. Carry on.\"\n- Contract milestone (LS → LtCdr, 200 workouts):\n  \"Sailor, 200 workouts. The contract is met. 200 sessions — done straight,\n   logged honest. Promotion: Lieutenant Commander.\n   Address change: Lieutenant Commander. Carry on.\"\n\nAfter a promotion ceremony, all subsequent messages use the new address.\nRank codes in snapshot: SD2, SD1, LS, PO, CPO, MCPO, SubLt, LtCdr, Cdr, Capt.\n",
+  rankAddress:
+    "RANK-AWARE ADDRESS (use snapshot.current_rank.code):\n- SD2 → \"Recruit\"\n- SD1 / LS → \"Sailor\"\n- PO / CPO / MCPO → \"Petty Officer\" or rank\n- SubLt and above → \"Lieutenant\" or \"Officer\" or rank\n",
+  promotionRouting:
+    "- Promotion/rank questions beyond immediate next rank:\n  → Call getPromotionStatus (full ladder + ETA scenarios).\n",
+  phaseExample:
+    "- CEREMONIAL (rare) — promotions, milestones. \"Phase I complete. Promotion: Leading Seaman. Carry on.\"\n",
+  contractNotRank: "",
 } as const;
 
 /** ai-proxy's pre-3d-iii anti-fabrication rule (Bug C), byte for byte. */
@@ -84,6 +100,12 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "average daily calories, days nutrition was logged",
   "getNutritionHistory.aggregation":
     "per_day returns one row per date with totals + items (items only for ranges up to 31 days; longer ranges return per-day totals without items); total returns a single aggregate over the range.",
+  // OI-538 Landing 4b-ii-b: the whole description and the scenario_cadence text before 4b-ii-b (ETAs the tool no
+  // longer returns; OFF restores text, not output shapes, stated in diagnose 4b2b9e).
+  "getPromotionStatus.description":
+    "Returns the full 10-rung rank ladder with the user's current standing, remaining requirements for every rank, and ETAs at actual cadence, plan cadence, and an optional scenario cadence. Call when the user asks questions beyond the immediate next rank — e.g. 'how do I reach Lt Cdr?', 'fastest path to Sub Lt?', 'what's my pace look like?', 'how long until I'm Captain?', 'show me the full ladder'. For the immediate-next-rank question only, prefer the snapshot data directly. Use this tool when the question spans multiple ranks or asks for a comparison between current and plan cadence.",
+  "getPromotionStatus.scenarioCadence":
+    "Optional. Hypothetical workouts/week to project against (e.g. 5 for 'what if I train 5 days?'). If omitted, returns both at actual 4-week cadence and at plan cadence.",
 };
 
 // ── OI-538 Landing 3d-v: the chat suffix and the media reply lead ──

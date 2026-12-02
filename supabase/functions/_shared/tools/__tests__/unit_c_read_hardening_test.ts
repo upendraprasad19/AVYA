@@ -54,7 +54,9 @@ function failingSb(error: unknown): any {
   // to `result`; each element of a Promise.all([...]) does too.
   // deno-lint-ignore no-explicit-any
   builder.then = (resolve: (r: typeof result) => void) => resolve(result);
-  return { from: () => builder };
+  // OI-538 Landing 4b-ii-b: getPromotionStatus's week-row reads go through rpc; an erroring one, with `.limit`.
+  const rpc = () => Object.assign(Promise.resolve(result), { limit: () => Promise.resolve(result) });
+  return { from: () => builder, rpc };
 }
 
 function ctx(sb: unknown): ToolContext {

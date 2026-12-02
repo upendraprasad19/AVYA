@@ -21,6 +21,10 @@ export interface ToolContext {
   // deno-lint-ignore no-explicit-any
   sb: any;
   requestId: string;
+  /** Test seam (OI-538 Landing 4b-ii-b); production never sets it. The clock a tool reads (default `new Date()`). */
+  now?: Date;
+  /** Test seam (OI-538 Landing 4b-ii-b); production never sets it. getPromotionStatus's soft read budgets, in ms. */
+  softDeadlineMs?: { completion?: number; freshness?: number; logs?: number };
 }
 
 /** A typed write intent emitted by a write tool, returned to the client for confirmation + Hive execution. */

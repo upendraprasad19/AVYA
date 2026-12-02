@@ -61,6 +61,11 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
     "average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged" },
   { id: "getNutritionHistory.aggregation", tool: "getNutritionHistory", path: "aggregation", new:
     "per_day returns one row per logged date with totals, the day's status and items (items only for ranges up to 31 days; longer ranges return per-day totals without items); total returns a single aggregate over the range. Both return the averages over complete days and how many complete days hit the target." },
+  // OI-538 Landing 4b-ii-b: the ladder with each rung's gates, no time estimate (the snapshot holds the next rank's).
+  { id: "getPromotionStatus.description", tool: "getPromotionStatus", path: "description", new:
+    "Returns the whole rank ladder: each rung's gates with the user's own current values, which rungs are achieved, and the next rank's name. It gives NO time estimate: the next rank's time, open gates and binding constraint are in the snapshot (next_rank, eta_next_promotion), and the app gives a time for no other rank. Call when the user asks about ranks beyond the next one, e.g. 'how do I reach Lt Cdr?', 'what does Captain take?', 'show me the full ladder'. For the next rank alone, read the snapshot." },
+  { id: "getPromotionStatus.scenarioCadence", tool: "getPromotionStatus", path: "scenario_cadence", new:
+    "Ignored. Rank times do not depend on training cadence: the app gives a time only for the next rank, in the snapshot." },
 ];
 
 /** The schema node a dotted property path names (null when absent). */

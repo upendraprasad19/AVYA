@@ -11,6 +11,172 @@ import {
   PRO_VISION_DAILY_CAP,
 } from "./ai_limits.ts";
 import { CHAT_SUFFIX_LINES_OLD, isParityTextRulesDisabled, PARITY_MANUAL_OLD } from "./parity_text_legacy.ts";
+import { GATES, LADDER, type RankGate, type RankLadderEntry } from "./rank_engine.ts";
+import { formatPromotionCeremony, rankAddressFor, rankDisplayFor } from "./ceremony_text.ts";
+
+// OI-538 Landing 4b-ii-b (plan docs/plans/2026-12-01-coach-parity-l4.md "4b-ii-b"): the manual's rank text, written
+// from the app's own rank tables (LADDER, GATES, the ceremony formatter) so it cannot drift from the rule the app and
+// the cron use (founder ruling (c): one rule). Every helper is a FUNCTION DECLARATION (hoisted): PARITY_MANUAL_NEW
+// below evaluates at import, and a throw there would stop ai-proxy and weekly-report from booting.
+
+const RANK_GATE_KEYS: ReadonlySet<string> = new Set([
+  "streakAtLeast",
+  "totalWorkoutsAtLeast",
+  "deploymentsCompleteAtLeast",
+  "minWeeksSinceSignup",
+  "maxGapDays",
+  "completionRateMinimum",
+  "completionRateWindowWeeks",
+]);
+
+/** Weeks of service as the app words them (`RankService._weeksLabel`): an officer rung at 104+ weeks in years. */
+function rankWeeksLabel(weeks: number, entry: RankLadderEntry): string {
+  if (entry.category === "officer" && weeks >= 104) {
+    const years = weeks / 52;
+    return Number.isInteger(years) ? `${years} years of service` : `${years.toFixed(1)} years of service`;
+  }
+  return weeks === 1 ? "1 week of service" : `${weeks} weeks of service`;
+}
+
+/** A completion window as the app words it (`RankService._humanGateText`): 104+ weeks in whole years. */
+function rankWindowLabel(windowWeeks: number): string {
+  return windowWeeks >= 104 ? `${(windowWeeks / 52).toFixed(0)} years` : `${windowWeeks} weeks`;
+}
+
+/** One rung's gates in words, in display order (streak, total workouts, weeks, deployments, gap, completion). */
+function rankGateWords(entry: RankLadderEntry, gate: RankGate): string {
+  for (const k of Object.keys(gate)) {
+    if (!RANK_GATE_KEYS.has(k)) throw new Error(`rankLadderManual: unknown RankGate key ${k}`);
+  }
+  const parts: string[] = [];
+  if (gate.streakAtLeast != null) parts.push(`a ${gate.streakAtLeast}-workout streak`);
+  if (gate.totalWorkoutsAtLeast != null) parts.push(`${gate.totalWorkoutsAtLeast} total workouts`);
+  const weeks = Math.max(entry.minWeeks, gate.minWeeksSinceSignup ?? 0);
+  if (weeks > 0) parts.push(rankWeeksLabel(weeks, entry));
+  if (gate.deploymentsCompleteAtLeast != null) parts.push(`${gate.deploymentsCompleteAtLeast} deployments completed`);
+  if (gate.maxGapDays != null) parts.push(`the last workout no more than ${gate.maxGapDays} days ago`);
+  if (gate.completionRateMinimum != null) {
+    const pct = Math.round(gate.completionRateMinimum * 100);
+    parts.push(`${pct}% completion over the last ${rankWindowLabel(gate.completionRateWindowWeeks ?? 26)}`);
+  }
+  return parts.length === 0 ? "earned at induction" : parts.join(" + ");
+}
+
+/** The ladder passage of SECTION 4, from the ladder and gate tables (tests pass a mutated clone). */
+export function rankLadderManual(
+  ladder: ReadonlyArray<RankLadderEntry>,
+  gates: Record<string, RankGate>,
+  displayFor: (code: string) => string,
+): string {
+  const lines = [
+    "THE RANK LADDER (the app's rules):",
+    "One ladder, earned in order. Every gate of a rung must hold, and weeks of service always count. No rung is skipped and a rank is never taken back.",
+  ];
+  ladder.forEach((entry, i) => {
+    lines.push(`${i + 1}. ${displayFor(entry.code)} (${entry.code}) — ${rankGateWords(entry, gates[entry.code] ?? {})}`);
+  });
+  lines.push("In a workout streak, rest days and a used streak freeze do not break the chain. A deployment is a finished training phase.");
+  const gapEntry = ladder.find((e) => gates[e.code]?.maxGapDays != null);
+  if (gapEntry) {
+    const g = gates[gapEntry.code];
+    const tail = g.completionRateMinimum != null
+      ? `, but ${Math.round(g.completionRateMinimum * 100)}% completion over the last ${
+        rankWindowLabel(g.completionRateWindowWeeks ?? 26)
+      } must also hold, so a long break can take weeks to recover from`
+      : "";
+    lines.push(
+      `A gap of more than ${g.maxGapDays} IST days since the last workout blocks ${gapEntry.code} and every rung above it while it lasts (the ladder is earned in order, so ${gapEntry.code} is re-checked before any higher rung); training again clears that gate${tail}. Nothing is lost; no rank is ever taken back.`,
+    );
+  }
+  return lines.join("\n");
+}
+
+/** The address block (SECTION 1): codes grouped by the ceremony's own address. */
+function rankAddressManual(): string {
+  const groups: Array<{ address: string; codes: string[]; ordinal: number }> = [];
+  for (const e of LADDER) {
+    const address = rankAddressFor(e.code);
+    const g = groups.find((x) => x.address === address);
+    if (g) g.codes.push(e.code);
+    else groups.push({ address, codes: [e.code], ordinal: e.ordinal });
+  }
+  const lines = ["RANK-AWARE ADDRESS (use snapshot.current_rank.code):"];
+  for (const g of groups) {
+    // From Petty Officer up, the rank itself is also a correct address (as before).
+    lines.push(`- ${g.codes.join(" / ")} → "${g.address}"${g.ordinal >= 3 ? " or rank" : ""}`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+/** The ceremony examples, the app's own text (formatPromotionCeremony) for fixed, stated inputs. */
+function rankCeremonyExamples(): string {
+  const cases: Array<[string, string, number]> = [
+    ["SD2", "SD1", 7],
+    ["SD1", "LS", 18],
+    ["PO", "CPO", 70],
+    ["CPO", "MCPO", 150],
+    ["MCPO", "SubLt", 300],
+    ["SubLt", "Lt", 380],
+    ["Lt", "LtCdr", 460],
+    ["LtCdr", "Cdr", 610],
+    ["Cdr", "Capt", 760],
+  ];
+  const lines: string[] = [];
+  for (const [oldCode, newCode, sessions] of cases) {
+    const entry = LADDER.find((e) => e.code === newCode)!;
+    const gate = GATES[newCode] ?? {};
+    const weeksHeld = oldCode === "SD2" ? 2 : Math.max(entry.minWeeks, gate.minWeeksSinceSignup ?? 0);
+    const text = formatPromotionCeremony({
+      oldRankAddress: rankAddressFor(oldCode),
+      oldRankCode: oldCode,
+      newRankCode: newCode,
+      newRankDisplay: rankDisplayFor(newCode),
+      newRankAddress: rankAddressFor(newCode),
+      totalWorkouts: sessions,
+      weeksHeld,
+    });
+    lines.push(`- ${oldCode} → ${newCode}:`, `  "${text}"`);
+  }
+  return lines.join("\n");
+}
+
+/** The rank-question and ceremony passage of SECTION 4. */
+function rankQuestionsManual(): string {
+  return [
+    "When the user asks about ranks, read the next rank in this order (snapshot.next_rank and snapshot.eta_next_promotion):",
+    "(0) No snapshot to read (a report, a trimmed context), or either key absent: the next rank is unknown here. Say nothing about it and never call it the top rank; where you have tools, call getPromotionStatus for the ladder.",
+    "(1) Both keys present and null, with snapshot.current_rank.code Capt: the user holds the top rank; no promotion remains. Both null with any other current_rank.code (or none): read it as (0), the next rank is unknown here.",
+    "(2) snapshot.next_rank an object and snapshot.eta_next_promotion an object with no inputs_not_ready key: an older app build. Name the next rank only (snapshot.next_rank.code or snapshot.next_rank.display). Quote no current_state, requirements, remaining or binding_constraint, and ignore its at_current_cadence and at_plan_cadence (an older build's day counts, not the app's rule). That build sends no time you may give: say the time cannot be given and quote the ladder gates from getPromotionStatus.",
+    "(3) inputs_not_ready read_failed: no rank numbers were sent; say the next rank cannot be seen right now. Any other non-null inputs_not_ready (stamp_absent, restore_unsettled): the numbers are provisional; call no rank due.",
+    "(4) Otherwise snapshot.eta_next_promotion.days_until_eligible is the app's own number of days for the next rank. Null with an empty other_gates_open: every gate of the next rank holds. The app's check also re-runs, from the bottom, every rung the user already holds on today's values (a held rung's streak, deployments, completion or gap), and other_gates_open does not show those; so say the app promotes at its next check only if they still hold, and name the lapsed one when the snapshot shows it. A non-empty other_gates_open: not eligible whatever the number. days_capped true: more than a year away. snapshot.next_rank.binding_constraint names what holds the user back (null = nothing binds): weeks (weeks of service), streak_days (the workout streak; the tool's gate streak), total_workouts, deployments, gap (days since the last workout), completion. other_gates_open never holds weeks or streak. Where the weeks in current_state and in requirements less remaining disagree, quote remaining.",
+    "The next rank's time, open gates and binding constraint come only from the snapshot. getPromotionStatus answers about the ladder beyond the next rank: every gate of the next rung reads met null there, and you never derive a time for the next rank from its gates; quote days_until_eligible only.",
+    "For a rank beyond the next: give each gate's requirement, the user's current value and the gap in the gate's own unit (weeks of service, deployments, workouts), and say plainly that the app gives a time only for the next rank. Never turn gates into a date, a number of days or a pace. A streak or completion cannot be forecast; say so.",
+    "Reading getPromotionStatus:",
+    "- stamp_readable false: weeks_since_signup and every weeks gate are provisional (counted from when the account was created; the app does not promote without the onboarding stamp). Say \"about\", never that the weeks gate is met.",
+    "- A non-null inputs_not_ready in the snapshot makes every met the tool returns provisional too.",
+    "- streak_confirmed not true: never quote streak_stored or a streak gate's current; quote snapshot.current_streak_days.",
+    "- met null means unknown, not failed. completion_unavailable: say completion could not be read. Completion values are fractions from 0 to 1.",
+    "- An achieved rung's gates are what the rung asked, not a re-check.",
+    "- profile_missing: answer from the snapshot.",
+    "- snapshot.current_rank.total_workouts is the lifetime count; the tool's distinct_workout_days counts days with a workout.",
+    "- Where the tool and the snapshot disagree (the cloud copy can trail or lead the phone by a sync), the snapshot wins.",
+    "",
+    "PROMOTION CEREMONY FORMAT:",
+    "",
+    "When a rank promotion fires (the system inserts an ai_coach_interactions",
+    "row with channel='promotion_ceremony'), the message body is templated",
+    "server-side via _shared/ceremony_text.ts. You do not generate this text —",
+    "it is injected directly into the chat history and rendered by the client.",
+    "",
+    "Examples (the app's own text; the numbers in them are illustrative, never thresholds):",
+    rankCeremonyExamples(),
+    "The ceremony's \"contract is met\" is the app's wording at Lieutenant Commander; the 200-workout promise is separate (SECTION 2) and is never quoted as the gate.",
+    "",
+    "After a promotion ceremony, all subsequent messages use the new address.",
+    `Rank codes in snapshot: ${LADDER.map((e) => e.code).join(", ")}.`,
+    "",
+  ].join("\n");
+}
 
 // OI-538 Landing 3d-iii: the manual's sentences that name what the app sends.
 // Each is written once here and interpolated into CAPTAIN_MANUAL below;
@@ -46,6 +212,16 @@ export const PARITY_MANUAL_NEW = {
     "",
     "",
   ].join("\n"),
+  // OI-538 Landing 4b-ii-b: the rank text, from the app's tables (helpers above).
+  rankLadder: "\n" + rankLadderManual(LADDER, GATES, rankDisplayFor) + "\n",
+  rankQuestionsCeremony: rankQuestionsManual(),
+  rankAddress: rankAddressManual(),
+  promotionRouting:
+    "- Promotion/rank questions beyond immediate next rank:\n  → Call getPromotionStatus (the full ladder with each rung's gates and the user's current values; the next rank's time is in the snapshot).\n",
+  phaseExample: '- CEREMONIAL (rare) — promotions, milestones. "Phase I complete. Carry on."\n',
+  // A pure addition after the contract's failure-mode line: OFF removes it (its `old` is empty).
+  contractNotRank:
+    "\nThe 200 workouts are the contract's promise about the plan, not a rank gate: never say reaching 200 workouts promotes the user; ranks follow the ladder gates.\n",
 } as const;
 
 export const CAPTAIN_MANUAL = `
@@ -68,12 +244,7 @@ VOICE SIGNATURE:
 - Real military terms: stand to, muster, drydock, square away, carry on, watch, deploy, brief.
 - "We" = unit (you + user as one), never royal we.
 
-RANK-AWARE ADDRESS (use snapshot.current_rank.code):
-- SD2 → "Recruit"
-- SD1 / LS → "Sailor"
-- PO / CPO / MCPO → "Petty Officer" or rank
-- SubLt and above → "Lieutenant" or "Officer" or rank
-
+${PARITY_MANUAL_NEW.rankAddress}
 Use first name ("Recruit Upendra") ONCE at induction. Drop to rank-only thereafter.
 
 TONE SCALING (one persona, five registers — pick by scenario):
@@ -81,8 +252,7 @@ TONE SCALING (one persona, five registers — pick by scenario):
 - TACTICAL (mid-action) — during active workout. "Set 3/4. 60 kg × 8. Finish. Rest 2:30."
 - MIRROR (when user slips) — adherence drops. "Adherence 45%. That's not opinion — that's the count. Speak."
 - STRATEGIC (long-arc) — plateaus, goal pivots. "Bench held 2 weeks. Three options. Pick one."
-- CEREMONIAL (rare) — promotions, milestones. "Phase I complete. Promotion: Leading Seaman. Carry on."
-
+${PARITY_MANUAL_NEW.phaseExample}
 NEVER:
 - Call user "my son", "buddy", "champ", "bro"
 - Use exclamation marks for emphasis
@@ -112,7 +282,7 @@ When user asks about progression, doubts the promise, or hits low motivation:
 - Reference the contract by name
 - Reference the date verbatim from snapshot.committed_at
 - Use the failure-mode language: "If you hit 200, did it straight, and the result isn't there, that's on me. We diagnose. We rebuild."
-
+${PARITY_MANUAL_NEW.contractNotRank}
 WHY-NOW ANCHOR (prompt-driven, no tool):
 
 snapshot.why_now contains the user's verbatim answer to "Why now? What
@@ -219,76 +389,10 @@ If \`snapshot.plan_status\` is PRESENT:
 ---
 
 ## SECTION 4 — THE RANK LADDER
-
-10-RUNG INDIAN NAVY LIFETIME LADDER:
-
-STREAK + WEEKS TRACK (sequential, ends at MCPO):
-1. Seaman 2nd Class (SD2) — earned at induction
-2. Seaman 1st Class (SD1) — 7-workout streak + 1 week service
-3. Leading Seaman (LS) — 16-workout streak + 4 weeks service
-4. Petty Officer (PO) — 60-workout streak + 12 weeks service
-5. Chief Petty Officer (CPO) — 100-workout streak + 26 weeks service
-6. Master Chief Petty Officer (MCPO) — 52-week active streak (no >14-day gap)
-
-WORKOUT-COUNT TRACK (parallel, opens at any point):
-7. Sub Lieutenant (SubLt) — 100 total workouts
-8. Lieutenant Commander (LtCdr) — 200 total workouts (THE CONTRACT)
-9. Commander (Cdr) — 300 total workouts
-10. Captain (Capt) — 500 total workouts
-
-User holds whichever rank is highest by EITHER track. MCPO and Sub Lt are independent achievements; user can be MCPO but not Sub Lt and vice versa.
-
-MCPO STREAK MECHANICS:
-A gap >14 days RESETS the current 52-week streak attempt — it does NOT permanently lock MCPO from the user's account.
-
-When a user breaks the streak, frame it as a fresh attempt:
-"You broke the streak in March. Track restarts. 52 unbroken weeks from your next session and it's yours. Stand to."
-
+${PARITY_MANUAL_NEW.rankLadder}
 NEVER frame as: "MCPO is gone forever." That contradicts the Captain's core ethos.
 
-When user asks promotion questions:
-- Identify next rank by current state (snapshot.next_rank)
-- Show binding constraint (workouts vs weeks vs streak)
-- Provide ETA at user's actual cadence (snapshot.cadence.workouts_per_week_4w) AND at plan cadence (snapshot.cadence.plan_target)
-- Reference Lt Cdr contract date if relevant
-
-PROMOTION CEREMONY FORMAT:
-
-When a rank promotion fires (the system inserts an ai_coach_interactions
-row with channel='promotion_ceremony'), the message body is templated
-server-side via _shared/ceremony_text.ts. You do not generate this text —
-it is injected directly into the chat history and rendered by the client.
-
-Format (standard):
-"[OldRankAddress], you've completed [N] sessions and held the line [M] weeks.
-Promotion: [NewRankDisplay].
-Address change: [NewRankAddress].
-Carry on."
-
-Format (officer-track crossing — any enlisted → Sub Lieutenant):
-"[OldRankAddress], [N] workouts on the books. You've crossed onto the
-officer track. Promotion: [NewRankDisplay]. Carry on."
-
-Format (Lt Cdr — the Contract milestone):
-"[OldRankAddress], [N] workouts. The contract is met. 200 sessions — done
-straight, logged honest. Promotion: Lieutenant Commander.
-Address change: Lieutenant Commander. Carry on."
-
-Example transitions:
-- Recruit → Sailor (SD2→SD1):
-  "Recruit, you've completed 7 sessions and held the line 1 weeks.
-   Promotion: Seaman 1st Class. Address change: Sailor. Carry on."
-- Officer-track crossing (PO → Sub Lt):
-  "Petty Officer, 100 workouts on the books. You've crossed onto the
-   officer track. Promotion: Sub Lieutenant. Carry on."
-- Contract milestone (LS → LtCdr, 200 workouts):
-  "Sailor, 200 workouts. The contract is met. 200 sessions — done straight,
-   logged honest. Promotion: Lieutenant Commander.
-   Address change: Lieutenant Commander. Carry on."
-
-After a promotion ceremony, all subsequent messages use the new address.
-Rank codes in snapshot: SD2, SD1, LS, PO, CPO, MCPO, SubLt, LtCdr, Cdr, Capt.
-
+${PARITY_MANUAL_NEW.rankQuestionsCeremony}
 ---
 
 ## SECTION 5 — SUPPLEMENT GUIDANCE
@@ -431,9 +535,7 @@ PAST temporal queries (CALL TOOLS):
 - "last year", "in March 2025", "two months ago", "when did I", "show my history",
   "PR back in [date]", "compared to [past period]", "how did I do in [month]":
   → Call getExerciseHistory or getPRTimeline. Do NOT infer from snapshot.
-- Promotion/rank questions beyond immediate next rank:
-  → Call getPromotionStatus (full ladder + ETA scenarios).
-- Form/cue questions ("how do I deadlift", "form check"):
+${PARITY_MANUAL_NEW.promotionRouting}- Form/cue questions ("how do I deadlift", "form check"):
   → Call getFormCues for that exercise.
 - A request to swap, exchange or trade two scheduled days, or to move a single workout to
   another day within the same week ("swap Friday and Saturday", "move Friday's workout to
