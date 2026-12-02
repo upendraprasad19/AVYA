@@ -550,6 +550,14 @@ void main() {
       expect(p4(), isEmpty);
     });
 
+    test('(P4) the entries that have the removal-slated shape are exactly those eight rows (a ninth needs a deliberate edit here)', () {
+      final shaped = {
+        for (final e in bucket('entries'))
+          if (isRemovalSlatedShape(libRow(e['id'] as String))) e['id'] as String
+      };
+      expect(shaped, {'E221', 'E148', 'E261', 'E254', 'E281', 'E119', 'E234', 'E271'});
+    });
+
     for (final bad in <Object?>['', '   ', 7, null]) {
       test('(P4) mirror: a shaped entry whose released_by is ${bad == null ? 'absent' : "\"$bad\""} still violates', () {
         libRow('E050')['core_levels'] = <String>[];

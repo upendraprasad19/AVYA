@@ -134,7 +134,7 @@ List<String> oldRowsInputViolations({
   }
 
   // (P4) removal_slated rows that are still in the library keep the shape (a row C2 keeps stops having it and forces a
-  // decision); no entry has it.
+  // decision); an entry has it only with a non-blank `released_by` (below).
   for (final e in bucket('removal_slated')) {
     final row = libById[e['id']];
     if (row != null && !isRemovalSlatedShape(row)) {

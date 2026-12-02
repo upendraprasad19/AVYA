@@ -6,8 +6,8 @@ plan_review_record: docs/plan-reviews/media-codex-95.md
 bpass_review: docs/reviews/media-codex-95-bpass.md
 diagnose_docs:
   - docs/diagnoses/2026-12-02-media-codex-95-b7c3e1.md
-total_findings: 9
-closed_count: 9
+total_findings: 14
+closed_count: 14
 
 findings:
   - id: C1-INGEST
@@ -45,6 +45,30 @@ findings:
     terminal_state: closed_in_commit
     commit: "media-codex-95@branch"
     verification: "dart run scripts/check_sot_registry_parity.dart"
+  - id: B1-REFERENCE-COUNTS
+    title: "B-pass 1: stale counts in docs/reference/exercise-library.md lines 16-17"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "grep -nE '765 rows|623 new' docs/reference/exercise-library.md returns nothing"
+  - id: B2-HELD-COUNTS
+    title: "B-pass 2: stale held and removal-slated counts and no P4 sentence in EXERCISE_MEDIA.md:134"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "grep 'the held pairs' docs/operations/EXERCISE_MEDIA.md"
+  - id: B3-P4-COMMENT
+    title: "B-pass 3: comment contradicted the relaxed P4 rule"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "test/helpers/library_old_rows_input_checks.dart comment"
+  - id: B4-SHAPED-SET
+    title: "B-pass 4: nothing pinned the set of removal-slated-shaped entries to the eight rows"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "new test in library_media_table_test.dart (P4 group)"
+  - id: B5-BLAST-GLOBS
+    title: "B-pass 5: account globs for the two importer inputs"
+    terminal_state: verified_clean
+    evidence: "blast_radius_library_data_account_test.dart section 3 pins the media map as feature on purpose; the globs were tried and reverted; the PR stays platform through the library and seed_service"
   - id: L1-UPLOAD
     title: "upload the 95 animation objects to live storage and verify"
     terminal_state: blocked_on_user
