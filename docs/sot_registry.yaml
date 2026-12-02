@@ -6422,6 +6422,15 @@ concepts:
         notes: |
           A debit can now land on a MOUNTED Home (background restore), so the
           freeze notice is checked here as well as from initTab.
+      - file: lib/core/services/rank_service.dart
+        line_range: 74-95
+        method: evaluateAndPromote
+        semantic: flag-check
+        fields_read: [restoreSettledForCurrentUser]
+        notes: |
+          OI-538 4b-i (4b1e7d): passed to rankEvaluationInputs; no promotion is
+          written while unsettled AND last_workout_date is absent
+          (shouldSkipRankWrite). Behaviour: rank_evaluation_inputs_behavioral_test.dart.
     behavioral_test_path: test/contracts/streak_reckon_restore_settled_behavioral_test.dart
     additional_tests:
       - test/contracts/streak_decay_reckon_permanent_ledger_test.dart  # f9d2e7 ledger + D2 reckon, repointed to the marker gate
