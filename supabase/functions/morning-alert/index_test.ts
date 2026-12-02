@@ -74,6 +74,11 @@ Deno.test("4c: yesterday's snapshot never supplies today's workout, the streak o
   assertEquals(msg.includes("nailed"), false);
   assertEquals(msg.includes("on target"), false);
   assertStringIncludes(msg, "Ready to crush your goals today?");
+  // A rest day comes only from the facts too (B-pass seat C F5).
+  for (const name of ["Rest", "rest", "Rest Day"]) {
+    const restMsg = generateFreeAlert("Rahul", { ...stale, today_workout_name: name });
+    assertEquals(restMsg.includes("Rest day today"), false, name);
+  }
 });
 
 Deno.test("4c: today's line: a planned workout is named, a rest day says so, nothing otherwise", () => {

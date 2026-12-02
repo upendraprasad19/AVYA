@@ -1,4 +1,5 @@
 import { type FoodTypeKey, normalizeFoodType } from "../_shared/food_types.ts";
+import { dayTargetOf, mealEntriesOfCloudRows, parseTargetHistory } from "../_shared/on_target.ts";
 
 /**
  * The quick fix by food type (diet plan Unit 2b, 2026-11-14, plan
@@ -59,4 +60,33 @@ export const IN_DAY_PROTEIN_BAR = 0.8;
 export function proteinGapNeeded(consumed: number, target: number): boolean {
   if (!(target > 0) || !Number.isFinite(target)) return false;
   return consumed / target < IN_DAY_PROTEIN_BAR;
+}
+
+/**
+ * Today's protein per user as the app counts it (B-pass seat B F6): the restore's admitted slot rows, its clamp and
+ * rounding and its one-copy-per-entry rule (`mealEntriesOfCloudRows`), never a raw `total_protein` sum (a stale or
+ * duplicate copy would count twice). `rows` carry `user_id` plus the restore's fields.
+ */
+export function todayProteinByUser(rows: ReadonlyArray<Record<string, unknown>>, todayIST: string): Map<string, number> {
+  const byUser = new Map<string, Record<string, unknown>[]>();
+  for (const r of rows) {
+    if (typeof r.user_id !== "string") continue;
+    (byUser.get(r.user_id) ?? byUser.set(r.user_id, []).get(r.user_id)!).push(r);
+  }
+  const out = new Map<string, number>();
+  for (const [u, rs] of byUser) {
+    let p = 0;
+    for (const e of mealEntriesOfCloudRows(rs)) if (e.date === todayIST) p += e.protein;
+    out.set(u, p);
+  }
+  return out;
+}
+
+/**
+ * Today's protein target as the app's history judges today (decision D-4): the `target_history` entry in force today
+ * (`dayTargetOf`); null when there is none (no push: quieter, never a guessed target). A zero target is none.
+ */
+export function proteinTargetOf(targetHistory: unknown, todayIST: string): number | null {
+  const t = dayTargetOf(todayIST, parseTargetHistory(targetHistory));
+  return t !== null && t.protein > 0 ? t.protein : null;
 }

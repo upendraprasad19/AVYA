@@ -169,9 +169,11 @@ async function quiet<T>(fn: () => Promise<T>): Promise<{ out: T; logs: string[];
 
 // ── the run under test ──────────────────────────────────────────────────────────────────────────────────────────
 
-const NOW = new Date("2026-12-01T20:30:00Z"); // 02:00 IST on 2026-12-02 (job 5)
-const TODAY = "2026-12-02";
-const YDAY = "2026-12-01";
+// A date that can never be the real one (B-pass seat C F4: on 2026-12-02 a handler that read the real clock passed).
+// 02:00 IST on 2031-03-10 (job 5).
+const NOW = new Date("2031-03-09T20:30:00Z");
+const TODAY = "2031-03-10";
+const YDAY = "2031-03-09";
 
 const dayRow = (over: Partial<ScheduleDayRow>): ScheduleDayRow => ({
   type: "workout", status: "planned", completed_at: null, reason: null, workout_name: "Push Day", template_id: null, ...over,
@@ -179,14 +181,14 @@ const dayRow = (over: Partial<ScheduleDayRow>): ScheduleDayRow => ({
 
 function baseTables() {
   return {
-    users: [{ id: "u1", full_name: "Rahul Kumar", last_active_at: "2026-12-01T10:00:00Z" }],
+    users: [{ id: "u1", full_name: "Rahul Kumar", last_active_at: "2031-03-09T10:00:00Z" }],
     subscriptions: [] as any[],
     coach_memory: [] as any[],
     user_daily_snapshots: [{ id: 1, user_id: "u1", snapshot_date: YDAY, snapshot_json: {
       current_streak_days: 30, today_workout_name: "Stale Leg Day", yesterday_calories: 2000, daily_calorie_target: 2000,
     } }],
     user_progress: [{ id: 1, user_id: "u1", current_streak_days: 5, last_workout_date: YDAY }],
-    user_profile: [{ id: 1, user_id: "u1", target_history: null, primary_goal: null }],
+    user_profile: [{ id: 1, user_id: "u1", target_history: null as unknown, primary_goal: null }],
     nutrition_logs: [] as any[],
     user_preferences: [] as any[],
     telegram_connections: [] as any[],
@@ -195,10 +197,20 @@ function baseTables() {
 
 interface Seen { pushes: string[]; ends: Array<{ status: string; opts: any }>; created: number }
 
-function depsFor(fake: ReturnType<typeof makeFake>, seen: Seen, days: Record<string, ScheduleDayRow> = {}): MorningAlertDeps {
+interface DepOpts { scheduleFailed?: boolean }
+
+function depsFor(
+  fake: ReturnType<typeof makeFake>,
+  seen: Seen,
+  days: Record<string, ScheduleDayRow> = {},
+  o: DepOpts = {},
+): MorningAlertDeps {
   return {
     createClient: (() => { seen.created++; return fake.sb; }) as any,
-    loadScheduleRequests: (async () => ({ days: new Map([["u1", new Map(Object.entries(days))]]), failed: false })) as any,
+    loadScheduleRequests: (async () => ({
+      days: new Map([["u1", new Map(Object.entries(days))]]),
+      failed: o.scheduleFailed ?? false,
+    })) as any,
     loadDayVetoes: (async () => ({ statuses: new Map(), deletedTemplates: new Map(), failedUsers: new Set() })) as any,
     sendPushNotification: (async (p: { userId: string }) => { seen.pushes.push(p.userId); return true; }) as any,
     logCronEnd: (async (_id: unknown, status: string, opts: any) => { seen.ends.push({ status, opts }); }) as any,
@@ -206,7 +218,7 @@ function depsFor(fake: ReturnType<typeof makeFake>, seen: Seen, days: Record<str
   };
 }
 
-async function run(body: string | null, fake: ReturnType<typeof makeFake>, days?: Record<string, ScheduleDayRow>) {
+async function run(body: string | null, fake: ReturnType<typeof makeFake>, days?: Record<string, ScheduleDayRow>, o: DepOpts = {}) {
   const seen: Seen = { pushes: [], ends: [], created: 0 };
   const res = await withFetchStub((urls) =>
     withCronSecret(async () => {
@@ -215,7 +227,7 @@ async function run(body: string | null, fake: ReturnType<typeof makeFake>, days?
         headers: { Authorization: `Bearer ${TEST_CRON_SECRET}`, "Content-Type": "application/json" },
         ...(body === null ? {} : { body }),
       });
-      const { out } = await quiet(() => handler(req, depsFor(fake, seen, days)));
+      const { out } = await quiet(() => handler(req, depsFor(fake, seen, days, o)));
       assertNoStrayRequests(urls);
       return { status: out.status, body: await out.json() };
     })
@@ -280,4 +292,51 @@ Deno.test("body: an empty body is a real generate run (as before)", async () => 
   assertEquals(r.status, 200);
   assertEquals(r.body.mode, "generate");
   assert(r.stored.length === 1);
+});
+
+// ── B-pass seat C folds ─────────────────────────────────────────────────────────────────────────────────────────
+
+const T2000 = [{ from: "2025-01-01", calories: 2000, protein: 150, carbs: 200, fat: 60, strategy: "balanced", at_ms: 1 }];
+
+Deno.test("generate: yesterday is the IST day before the handler's own clock, judged by the app's rule", async () => {
+  const tables = baseTables();
+  tables.user_profile = [{ id: 1, user_id: "u1", target_history: T2000, primary_goal: null }];
+  tables.nutrition_logs = [{
+    id: "n1", user_id: "u1", date: YDAY, rev: 1, meal_type: "lunch", entries: null,
+    total_calories: 2000, total_protein: 150, total_carbs: 200, total_fat: 60, total_fiber: 5,
+  }];
+  const fake = makeFake(tables);
+  const r = await run('{"mode": "generate"}', fake, { [TODAY]: dayRow({}) });
+  assertEquals(r.status, 200);
+  assertStringIncludes(r.stored[0].payload.snapshot_json.morning_alert as string, "Yesterday you were on target.");
+  const nq = fake.queries.find((q) => q.table === "nutrition_logs")!;
+  assertEquals(nq.filters.find(([op, col]) => op === "eq" && col === "date")?.[2], YDAY);
+});
+
+Deno.test("deliver: the quarter asked for is the handler's own clock floored to 15 minutes in IST", async () => {
+  const fake = makeFake(baseTables(), []);
+  await run('{"mode":"deliver"}', fake);
+  const q = fake.queries.find((x) => x.table === "rpc:morning_alert_pick_quarter")!;
+  assertEquals((q.filters[0][2] as any).p_quarter, "02:00:00");
+  assertEquals((q.filters[0][2] as any).p_today, TODAY);
+});
+
+Deno.test("generate: failed schedule and nutrition reads say less, and the cron row and the response say so", async () => {
+  const tables = baseTables();
+  tables.user_profile = [{ id: 1, user_id: "u1", target_history: T2000, primary_goal: null }];
+  const fake = makeFake(tables, [], (q) => q.table === "nutrition_logs");
+  const r = await run('{"mode": "generate"}', fake, { [YDAY]: dayRow({ status: "completed" }), [TODAY]: dayRow({}) }, {
+    scheduleFailed: true,
+  });
+  assertEquals(r.status, 200);
+  const text = r.stored[0].payload.snapshot_json.morning_alert as string;
+  assertEquals(text.includes("Push Day"), false);
+  assertEquals(text.includes("streak"), false);
+  assertEquals(text.includes("on target"), false);
+  assertEquals(r.body.schedule_read_failed, 1);
+  assertEquals(r.body.nutrition_read_failed, 1);
+  const end = r.seen.ends.at(-1)!;
+  assertEquals(end.status, "success");
+  assertStringIncludes(end.opts.errorSummary, "schedule_read_failed pages=1");
+  assertStringIncludes(end.opts.errorSummary, "nutrition_read_failed pages=1");
 });

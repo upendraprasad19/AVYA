@@ -40,6 +40,11 @@ Deno.test("completion: no rows, no bounds, a zero window", () => {
   assertEquals(completionRateOverWindow(undefined, null, "2026-12-02", 4, true), 0);
   const rows = rowsOf({ "2026-12-01": { type: "workout", status: "completed" } });
   assertEquals(completionRateOverWindow(rows, null, "2026-12-02", 0, true), 0);
+  // A zero or negative window is 0 even with a completed row on today (the app returns 0.0; B-pass seat A F4).
+  const today = rowsOf({ "2026-12-02": { type: "workout", status: "completed" } });
+  assertEquals(completionRateOverWindow(today, null, "2026-12-02", 0, true), 0);
+  assertEquals(completionRateOverWindow(today, null, "2026-12-02", -1, true), 0);
+  assertEquals(completionRateOverWindow(today, null, "2026-12-02", 1, true), 1);
   assertEquals(completionRateOverWindow(rows, null, "2026-12-02", 4, true), 1);
 });
 
@@ -177,4 +182,13 @@ Deno.test("loadBounds: a malformed answer is a failure, never empty bounds", asy
   // More rows than users asked for is malformed.
   const two = { first_day: null, last_day: null, skipped_weeks: 0, manifest_skipped: false };
   assertEquals(await loadBounds(fakeDb({ boundsShape: [{ ...two, user_id: "u1" }, { ...two, user_id: "u2" }] }), ["u1"]), null);
+  // A user not asked for, or one user twice, is malformed (B-pass seat A F7): a later row could hide a skip.
+  assertEquals(await loadBounds(fakeDb({ boundsShape: [{ ...two, user_id: "u9" }] }), ["u1"]), null);
+  assertEquals(
+    await loadBounds(fakeDb({ boundsShape: [{ ...two, user_id: "u1", skipped_weeks: 1 }, { ...two, user_id: "u1" }] }), [
+      "u1",
+      "u2",
+    ]),
+    null,
+  );
 });

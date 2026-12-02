@@ -1,6 +1,6 @@
 // OI-538 Landing 4c: the weekly report's nutrition part (founder decision 3: on-target days over complete days).
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { weeklyNutritionBlock } from "./nutrition_block.ts";
+import { weeklyNutritionBlock, weeklyNutritionReadsOf } from "./nutrition_block.ts";
 
 const WEEK = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"];
 const TODAY = "2026-12-02";
@@ -120,4 +120,33 @@ Deno.test("rows outside the window, saved by the restore's rules (bad slot, no i
   const b = weeklyNutritionBlock({ nutritionRows: rows, targetHistory: T2000, profileFailed: false }, WEEK, TODAY);
   assertEquals(b.daysLogged, 0);
   assert(b.weekSection.includes("  (no meals logged)"));
+});
+
+// ── B-pass seat B F3: the handler's reads as the block's input ──────────────────────────────────────────────────
+Deno.test("weeklyNutritionReadsOf: a failed nutrition read is unavailable (null rows), never an empty week", () => {
+  const ok = weeklyNutritionReadsOf({ data: [{ id: "x" }], error: null }, { data: { target_history: T2000 }, error: null });
+  assertEquals(ok.nutritionRows, [{ id: "x" }]);
+  assertEquals(ok.targetHistory, T2000);
+  assertEquals(ok.profileFailed, false);
+
+  const failed = weeklyNutritionReadsOf({ data: null, error: { message: "boom" } }, { data: { target_history: T2000 }, error: null });
+  assertEquals(failed.nutritionRows, null);
+  const b = weeklyNutritionBlock(failed, WEEK, TODAY);
+  assertEquals(b.daysLogged, null);
+  assertEquals(b.compliancePercent, null);
+
+  // No rows and no error is an empty week (nothing logged), not a failure.
+  assertEquals(weeklyNutritionReadsOf({ data: null, error: null }, { data: null, error: null }).nutritionRows, []);
+});
+
+Deno.test("weeklyNutritionReadsOf: a failed profile read judges nothing and names no target", () => {
+  const r = weeklyNutritionReadsOf(
+    { data: [meal(WEEK[0], "lunch", 2000, 150)], error: null },
+    { data: null, error: { code: "PGRST116" } },
+  );
+  assertEquals(r.profileFailed, true);
+  const b = weeklyNutritionBlock(r, WEEK, TODAY);
+  assertEquals(b.compliancePercent, null);
+  assertEquals(b.calorieTarget, null);
+  assertEquals(b.targetState, "unavailable");
 });

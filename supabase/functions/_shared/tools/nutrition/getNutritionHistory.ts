@@ -17,12 +17,14 @@ import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts"
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { chunkIds } from "../../exercise_day.ts";
 import { fetchPagesBounded } from "../../paged_fetch_bounded.ts";
-import { type DayStatus, nutritionWindow } from "../../on_target.ts";
+import { addDays, type DayStatus, nutritionWindow } from "../../on_target.ts";
 import { istDateStr } from "../../ist_date.ts";
 
 /** per_day attaches items only up to this many days (B5); longer ranges return totals only. */
 export const MAX_ITEM_RANGE_DAYS = 31;
 export const ITEMS_OMITTED_NOTE = "items omitted for ranges over 31 days";
+/** The app's History never builds more than ten years (`kHistoryMaxDays`); days before are listed, not judged. */
+export const MAX_JUDGED_DAYS = 3653;
 
 function rangeDays(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
@@ -92,6 +94,8 @@ interface WindowSummary {
   /** Complete days with a target, and how many of them were on target; null when none could be judged. */
   on_target: { days: number; judged: number } | null;
   targets_unavailable?: true;
+  /** Set when the range is longer than MAX_JUDGED_DAYS: only days from here are judged and averaged. */
+  judged_from?: string;
 }
 
 interface TotalRow {
@@ -174,11 +178,15 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
     // The targets in force on each day (`target_history`); a failed read judges nothing.
     const profileRes = await sb.from("user_profile").select("target_history").eq("user_id", userId).maybeSingle();
     const targetsUnavailable = !!profileRes.error;
+    // At most MAX_JUDGED_DAYS days are built and judged (B-pass seat B F4: one object per calendar day, so an unbounded
+    // range from the model would build millions); the last ones of the range, as the app's History stops at ten years.
+    const floor = addDays(args.date_to, -(MAX_JUDGED_DAYS - 1));
+    const judgeFrom = args.date_from < floor ? floor : args.date_from;
     const win = nutritionWindow(
       logs,
       targetsUnavailable ? null : profileRes.data?.target_history ?? null,
       targetsUnavailable,
-      args.date_from,
+      judgeFrom,
       args.date_to,
       istDateStr(),
     );
@@ -197,6 +205,7 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
       },
       on_target: win.compliance === null ? null : { days: win.compliance.onTarget, judged: win.compliance.judged },
       ...(win.targetsUnavailable ? { targets_unavailable: true as const } : {}),
+      ...(judgeFrom !== args.date_from ? { judged_from: judgeFrom } : {}),
     };
 
     // B5: items are never read for `total`; for `per_day` only when the range

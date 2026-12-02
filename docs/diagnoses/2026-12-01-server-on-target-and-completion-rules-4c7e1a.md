@@ -186,3 +186,37 @@ Each mutant applied (marker confirmed), run, restored (cmp):
 | `weekOnTargetProvider` without its `<anon>` guard (review CI found the provider missing from `signed_out_provider_rebuild_behavioral_test.dart`; now a guarded + seeded case) | 3 (sign-out windows A, B, C) |
 | Reports card M1-M6 (window, judged incl. no-target, hasTarget, null pct -> 0, zero target judges, lowProtein counted) | all red |
 | SQL 195 (local docker, `test/sql/schedule_day_bounds_local.sh`): B1-B8, B10-B22 | 21 killed; B9 (days-object guard), plans ANY, GRANT stated equivalent |
+
+## B-pass folds (three seats on `2b03e595`, all folded in this PR)
+
+- **Seat A (bounds SQL + completion).** F1 P1: 195 read every listed week row with no count bound (`@>` over every
+  owned row; one hostile manifest stalls a 100-user chunk) -> a manifest of more than 260 entries is
+  `manifest_skipped`, and each listed week is found by a key lookup (a `MATERIALIZED` list of the manifest's date
+  strings joined on the primary key). F2/F3: weekly-recalc's empty-run guard, its window (4) and today unpinned ->
+  tests. F4: zero / negative window with a row on today -> tests. F5/F6: non-object day values of every JSON type,
+  the 262144 / 524288 size boundary and `skipped_weeks` > 1 -> local cases u8, u12, u13. F7: `loadBounds` accepted a
+  row for a user not asked or one user twice -> fails the chunk. F8: the app's restore keeps every key of a week row
+  and the 260 bound -> stated in `_shared/schedule_completion.ts`'s header.
+- **Seat B (nutrition rule).** F1: no entry-id dedupe -> `mealEntriesOfCloudRows` keeps one copy per entry id (in a
+  row the last, across a date the newer `la`; a tie keeps the larger totals, stated) and fixture scenario D (the
+  pre-fold port fails it). F2: carbs / fat / fiber and the averages unpinned -> both parity sides compare them. F3:
+  weekly-report's failed reads -> `weeklyNutritionReadsOf`, tested. F4: unbounded range -> `MAX_JUDGED_DAYS` 3653,
+  `judged_from`. F5: the Reports card said "Not judged yet" on a failed read and labelled a cached pre-4c summary "of
+  judged days" -> "Not available" and "(earlier rule)". F6: protein-gap read `protein_grams` / the snapshot and a raw
+  sum -> `target_history` today and the restore's entries.
+- **Seat C (morning push).** F1 chunk window from the last user; F2 veto asks unpinned; F3 failed-read summary
+  unpinned; F4 yesterday / `p_quarter` from the real clock (the test clock now 2031); F5 rest from the snapshot; F6
+  the 56-day floor; F7 `loadDayVetoes` unwrapped -> `safely("vetoes", ...)`, a failed veto read silences every user.
+
+### Fold mutations (rule 21; marker confirmed, restored by cmp, re-run 2026-12-02)
+
+| Mutant | Red |
+|---|---|
+| Seat C: chunk from the last user / template ids null / no 56-day floor / vetoes unwrapped / summary 99 / nutrition summary / yesterday real clock / quarter real clock / rest from snapshot | 1 each (9/9) |
+| Seat A code: zero-window guard / unasked user / duplicate user / window 3 / today shifted / empty-run guard | 1 each (6/6) |
+| Seat A SQL (`test/sql/schedule_day_bounds_local.sh`, rewritten B3-B6, B11, new B23-B28) + seat A's `m_typeany` / `m_weekthr` / `m_skipone` | all 27 + 3 killed; the Dart pin with `2600` for `260` red |
+| Seat B dedupe: first wins in a row / older wins across rows / no day pass / fiber ceiling 650 | 1 / 1 / 9 / 1 |
+| weekly-report reads: failed read as empty / profile read error ignored / wiring passes `error: null` | 1 / 1 / 1 |
+| getNutritionHistory: no clamp / clamp off by one | 1 / 1 |
+| protein-gap: every day's rows / zero target pushes / select without entries / raw `protein_grams` target | 1 each (4/4) |
+| Reports card: `readFailed` shows "Not judged yet" / `earlierRule` labelled judged | red (16 tests in the file) |

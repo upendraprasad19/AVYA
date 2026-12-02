@@ -28,6 +28,11 @@
 --     and is REPORTED (`manifest_skipped`), a week row over 262144 bytes stored is skipped and COUNTED
 --     (`skipped_weeks`). Unlike the push reader, a silent skip is not quieter for a count: the caller treats a user with
 --     either as unreadable (schedule_day_rows applies the same two bounds, so that user's rows are short too);
+--   * a bounded amount of work per user (B-pass seat A F1): a manifest listing more than 260 entries (five years of
+--     weeks; the app's manifest is the sorted set of the weeks it holds, the live maximum was 26) is REPORTED like an
+--     oversized one (`manifest_skipped`), and week rows are found by a primary-key lookup per manifest entry, so a user
+--     owning any number of unlisted rows costs nothing; an entry counts only when it is text of the exact form
+--     YYYY-MM-DD naming a real date (`pg_input_is_valid`, so no cast of user text can raise), duplicates once;
 --   * the cross-user guard has two legs: the join on user_id and a redundant `w.user_id = ANY (p_user_ids)`;
 --   * one row per requested user who HAS a plan row (first_day / last_day null when no day counts); a user with no plan
 --     row is absent. At most 100 users per call.
@@ -60,7 +65,11 @@ BEGIN
 
   RETURN QUERY
   WITH owners AS (
-    SELECT p.user_id, pg_column_size(p.weeks) > 65536 AS too_big
+    SELECT p.user_id,
+           CASE WHEN pg_column_size(p.weeks) > 65536 THEN true
+                WHEN jsonb_typeof(p.weeks) = 'array' THEN jsonb_array_length(p.weeks) > 260
+                ELSE false
+           END AS too_big
     FROM public.user_workout_plan p
     WHERE p.user_id = ANY (p_user_ids)
   ),
@@ -68,14 +77,24 @@ BEGIN
     SELECT p.user_id, p.weeks
     FROM public.user_workout_plan p
     WHERE p.user_id = ANY (p_user_ids)
-      AND CASE WHEN pg_column_size(p.weeks) <= 65536 THEN jsonb_typeof(p.weeks) = 'array' ELSE false END
+      AND CASE WHEN pg_column_size(p.weeks) <= 65536 AND jsonb_typeof(p.weeks) = 'array'
+               THEN jsonb_array_length(p.weeks) <= 260
+               ELSE false
+          END
+  ),
+  listed AS MATERIALIZED (
+    SELECT DISTINCT pl.user_id,
+           CASE WHEN e.v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND pg_input_is_valid(e.v, 'date') THEN e.v::date END AS ws
+    FROM plans pl
+    CROSS JOIN LATERAL jsonb_array_elements(pl.weeks) AS j(x)
+    CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(j.x) = 'string' THEN j.x #>> '{}' END) AS e(v)
   ),
   wk AS MATERIALIZED (
     SELECT w.user_id, w.week_start, w.days, pg_column_size(w.days) > 262144 AS too_big
-    FROM public.user_schedule_weeks w
-    JOIN plans pl ON pl.user_id = w.user_id
-    WHERE w.user_id = ANY (p_user_ids)
-      AND pl.weeks @> jsonb_build_array(to_char(w.week_start, 'YYYY-MM-DD'))
+    FROM listed l
+    JOIN public.user_schedule_weeks w ON w.user_id = l.user_id AND w.week_start = l.ws
+    WHERE l.ws IS NOT NULL
+      AND w.user_id = ANY (p_user_ids)
   ),
   hit AS MATERIALIZED (
     SELECT wk.user_id, wk.week_start + g.i AS d

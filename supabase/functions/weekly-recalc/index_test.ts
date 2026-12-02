@@ -165,7 +165,7 @@ function makeFake(
 ) {
   const queries: FakeQuery[] = [];
   const writes: FakeWrite[] = [];
-  const rpcCalls: Array<{ name: string; users: string[] }> = [];
+  const rpcCalls: Array<{ name: string; users: string[]; from?: unknown; to?: unknown }> = [];
   const client = {
     rpc(name: string, args: Record<string, unknown>) {
       const p = rpcAnswer(name, args);
@@ -175,7 +175,7 @@ function makeFake(
   function rpcAnswer(name: string, args: Record<string, unknown>): Promise<{ data: unknown; error: unknown }> {
     {
       const users = args.p_user_ids as string[];
-      rpcCalls.push({ name, users });
+      rpcCalls.push({ name, users, from: args.p_from, to: args.p_to });
       if (users.some((u) => rpcOpts.failRpcFor?.includes(u))) {
         return Promise.resolve({ data: null, error: { code: "57014" } });
       }
@@ -623,4 +623,29 @@ Deno.test("4c: a plan user with no logs is still scored (beginner); a logs user 
   const r = await recalcWith(await fourWeeksOf("nolist"), ["planonly"], {});
   assertEquals(r.levels.get("planonly"), "beginner");
   assertEquals(r.levels.get("nolist"), "beginner"); // 27 + completion 0
+});
+
+// ── B-pass seat A folds ─────────────────────────────────────────────────────────────────────────────────────────
+
+Deno.test("4c: the completion window is the app's: 4 weeks back through TODAY (29 IST dates)", async () => {
+  const r = await recalcWith(await fourWeeksOf("w"), ["w"], {
+    days: { w: stripDays("completed") },
+    bounds: { w: [WINDOW[4], WINDOW[25], 0] },
+  });
+  const rows = r.rpcCalls.filter((c) => c.name === "schedule_day_rows");
+  assert(rows.length > 0);
+  const today = istDateStr();
+  for (const c of rows) {
+    assertEquals(c.to, today);
+    // today - 28 days = the day before WINDOW[0] (istDatesEnding(28) is the 28 dates ending today).
+    assertEquals(c.from, prevIstDate(WINDOW[0]));
+  }
+});
+
+Deno.test("4c: a run with no candidates is a quiet success (no rpc, never a paging failure)", async () => {
+  const r = await recalcWith([], [], {});
+  assertEquals(r.status, 200);
+  assertEquals(r.body.status, "success");
+  assertEquals(r.rpcCalls.length, 0);
+  assertEquals(r.levels.size, 0);
 });

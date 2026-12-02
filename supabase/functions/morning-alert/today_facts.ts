@@ -12,8 +12,9 @@
  *   - yesterdayOnTarget: yesterday judged as Nutrition History judges it (`_shared/on_target.ts`), against the target
  *     in force that day; only `onTarget` is true. A failed read is false.
  *
- * Every read is batched for a page of users and never throws; each failure is reported, and only makes the message
- * say less.
+ * Every read is batched for a page of users and wrapped (`safely`), so none throws; each failure is reported, and only
+ * makes the message say less. The rules applied after the reads (`stripDayStatusOf`, `streakIsCurrent`,
+ * `nutritionWindow`) are pure and type-guard every field they read.
  */
 import { fetchAllByIds } from "../_shared/paged_fetch.ts";
 import { nutritionWindow } from "../_shared/on_target.ts";
@@ -127,18 +128,20 @@ export async function loadMorningFacts(
 
   if (!schedule.failed) {
     // 3. The vetoes for today and the last workout day (a day completed on the phone, a deleted template).
-    const vetoes = await deps.loadDayVetoes(
-      supabase,
-      ids.map((u) => ({
-        userId: u,
-        dates: lastByUser.has(u) ? [todayIST, lastByUser.get(u)!] : [todayIST],
-        templateIds: [schedule.days.get(u)?.get(todayIST)?.template_id ?? null],
-      })),
-      { label: "morning-alert" },
-    );
-    out.vetoFailedUsers = vetoes.failedUsers.size;
+    //    A throw is a failed veto read for every user (the loader catches per chunk; this is the backstop).
+    const vetoes = await safely("vetoes", () =>
+      deps.loadDayVetoes(
+        supabase,
+        ids.map((u) => ({
+          userId: u,
+          dates: lastByUser.has(u) ? [todayIST, lastByUser.get(u)!] : [todayIST],
+          templateIds: [schedule.days.get(u)?.get(todayIST)?.template_id ?? null],
+        })),
+        { label: "morning-alert" },
+      ));
+    out.vetoFailedUsers = vetoes === null ? ids.length : vetoes.failedUsers.size;
     for (const u of ids) {
-      if (vetoes.failedUsers.has(u)) continue;
+      if (vetoes === null || vetoes.failedUsers.has(u)) continue;
       const days = schedule.days.get(u);
       const row = days?.get(todayIST);
       const f = facts.get(u)!;

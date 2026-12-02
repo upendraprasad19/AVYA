@@ -18,6 +18,10 @@
  *
  * Stated divergences: an impossible key (`schedule_2026-02-30`) never reaches the server (the SQL skips it), while the
  * app's bounds would roll it over; rows of unlisted weeks still on a phone (OI-252 ghost days) count there, not here.
+ * The app's bounds read EVERY `schedule_YYYY-MM-DD` key its restore merged (`sync_sched_weeks.dart` adds a listed row's
+ * whole `days` map), whatever the value and whichever week row held it; the SQL reads only a JSON object under one of
+ * the row's own seven keys. The app's writer never stores either other shape (B-pass seat A F8). A manifest listing more
+ * than 260 entries is reported like an oversized one, so that user is unreadable here (the app would count them).
  * The app reads its lapse-gap switch from Hive (`disable_lapse_gap_policy`, default ON); the caller passes `lapseGap`
  * (rank_engine keeps its env switch `DISABLE_LAPSE_GAP_POLICY`).
  *
@@ -127,12 +131,15 @@ export async function loadBounds(
     const { data, error } = await supabase.rpc("schedule_day_bounds", { p_user_ids: chunk }).limit(100);
     if (error || !Array.isArray(data) || data.length > chunk.length) return null;
     const out = new Map<string, UserBounds>();
+    const asked = new Set(chunk);
     for (const r of data as Array<Record<string, unknown>>) {
       if (r === null || typeof r !== "object") return null;
       const { user_id: uid, first_day: f, last_day: l, skipped_weeks: n, manifest_skipped: m } = r;
       if (typeof uid !== "string" || typeof n !== "number" || !Number.isInteger(n) || n < 0 || typeof m !== "boolean") {
         return null;
       }
+      // A user not asked for, or a user twice, is a malformed answer (fail closed; B-pass seat A F7).
+      if (!asked.has(uid) || out.has(uid)) return null;
       let bounds: ScheduleBounds | null = null;
       if (f !== null || l !== null) {
         if (typeof f !== "string" || typeof l !== "string" || !DAY.test(f) || !DAY.test(l)) return null;

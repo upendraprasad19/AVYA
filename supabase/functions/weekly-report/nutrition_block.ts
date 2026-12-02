@@ -24,6 +24,27 @@ import {
   parseTargetHistory,
 } from "../_shared/on_target.ts";
 
+/** One supabase-js answer: `data` and `error` as the client returned them. */
+export interface ReadAnswer {
+  data: unknown;
+  error: unknown;
+}
+
+/**
+ * The handler's two reads as `weeklyNutritionBlock`'s input (B-pass seat B F3): a failed nutrition read is `null` rows
+ * ("unavailable", never an empty week), a failed profile read is `profileFailed` (no target can be known). Pure, so the
+ * failure mapping is tested; the handler passes its own `{data, error}` pairs (pinned in index_test.ts).
+ */
+export function weeklyNutritionReadsOf(nutrition: ReadAnswer, profile: ReadAnswer): WeeklyNutritionReads {
+  const rows = nutrition.error ? null : (Array.isArray(nutrition.data) ? nutrition.data : []);
+  const prof = profile.data !== null && typeof profile.data === "object" ? profile.data as Record<string, unknown> : null;
+  return {
+    nutritionRows: rows,
+    targetHistory: prof?.target_history,
+    profileFailed: Boolean(profile.error),
+  };
+}
+
 export interface WeeklyNutritionReads {
   /** The window's `nutrition_logs` rows; `null` when the read failed. */
   nutritionRows: ReadonlyArray<unknown> | null;

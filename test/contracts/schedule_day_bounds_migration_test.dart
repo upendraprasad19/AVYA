@@ -73,15 +73,22 @@ void main() {
     pin('100 users', RegExp(r'cardinality\(p_user_ids\) > 100(?!\d)'));
   });
 
-  test('listed weeks only; both size bounds before any read, and reported; the own-week lookup; no key expansion', () {
+  test('listed weeks only; the size and entry bounds before any read, and reported; the own-week lookup; no key expansion', () {
     pin('only the asked users (owners and plans)', 'WHERE p.user_id = ANY (p_user_ids)');
-    pin('the manifest size bound first',
-        "AND CASE WHEN pg_column_size(p.weeks) <= 65536 THEN jsonb_typeof(p.weeks) = 'array' ELSE false END");
-    pin('the manifest skip is reported', 'SELECT p.user_id, pg_column_size(p.weeks) > 65536 AS too_big');
-    pin('week rows of the asked users only', 'WHERE w.user_id = ANY (p_user_ids)');
-    pin('a week row joins its own user\'s plan', 'JOIN plans pl ON pl.user_id = w.user_id');
-    pin('manifest lists the week',
-        RegExp(r"AND pl\.weeks @> jsonb_build_array\(to_char\(w\.week_start, 'YYYY-MM-DD'\)\)"));
+    pin('the manifest size and entry bounds first',
+        RegExp(r"AND CASE WHEN pg_column_size\(p\.weeks\) <= 65536 AND jsonb_typeof\(p\.weeks\) = 'array'\n"
+            r'               THEN jsonb_array_length\(p\.weeks\) <= 260(?!\d)'));
+    pin('the manifest skip is reported (size, then entries)',
+        RegExp(r'CASE WHEN pg_column_size\(p\.weeks\) > 65536 THEN true\n'
+            r"                WHEN jsonb_typeof\(p\.weeks\) = 'array' THEN jsonb_array_length\(p\.weeks\) > 260(?!\d)"));
+    pin('week rows of the asked users only', 'AND w.user_id = ANY (p_user_ids)');
+    pin('a manifest entry is a real date in the exact form, never cast unchecked',
+        "CASE WHEN e.v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}\$' AND pg_input_is_valid(e.v, 'date') THEN e.v::date END AS ws");
+    pin('a string entry only', "CASE WHEN jsonb_typeof(j.x) = 'string' THEN j.x #>> '{}' END");
+    pin('each entry once', 'SELECT DISTINCT pl.user_id,');
+    pin('a week row by its own user and listed Monday (key lookup)',
+        'JOIN public.user_schedule_weeks w ON w.user_id = l.user_id AND w.week_start = l.ws');
+    expect(sql.contains('@>'), isFalse, reason: 'no scan of every owned row (B-pass seat A F1)');
     pin('the week size flag from the stored size only',
         'SELECT w.user_id, w.week_start, w.days, pg_column_size(w.days) > 262144 AS too_big');
     pin('the week size bound before any read', 'WHERE CASE WHEN wk.too_big THEN false');

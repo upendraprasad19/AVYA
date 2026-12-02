@@ -222,16 +222,53 @@ void main() {
           tester,
           NutritionOnTargetGauge.fromReport({
             'compliance_percent': null,
-            'nutrition_summary': {'avg_calories': 1500, 'avg_protein': 90},
+            'nutrition_summary': {'days_logged': 3, 'complete_days': 2, 'avg_calories': 1500, 'avg_protein': 90},
           }));
       expect(find.text('1500 kcal avg on full days'), findsOneWidget);
       expect(find.text('90g protein avg on full days'), findsOneWidget);
     });
 
-    testWidgets('a report from before 4c (no summary, no judged days) still draws its percent', (tester) async {
-      await _pump(tester, NutritionOnTargetGauge.fromReport({'compliance_percent': 71}));
+    testWidgets('a report from before 4c (no complete_days) is labelled by its own rule, never "of judged days"',
+        (tester) async {
+      await _pump(
+          tester,
+          NutritionOnTargetGauge.fromReport({
+            'compliance_percent': 71,
+            'nutrition_summary': {'days_logged': 5, 'avg_calories': 1900, 'calorie_target': 2000},
+          }));
       expect(_headline(tester), '71%');
-      expect(find.textContaining('judged'), findsOneWidget); // the label "of judged days"
+      expect(find.text('of logged days (earlier rule)'), findsOneWidget);
+      expect(find.textContaining('judged'), findsNothing);
+      expect(find.text('1900 / 2000 kcal avg on logged days'), findsOneWidget);
+      expect(find.textContaining('full days'), findsNothing);
+      // With no summary at all, the same.
+      await _pump(tester, NutritionOnTargetGauge.fromReport({'compliance_percent': 71}));
+      expect(find.text('of logged days (earlier rule)'), findsOneWidget);
+    });
+
+    testWidgets('a failed food-log read is "Not available", never "Not judged yet" (B-pass seat B F5)', (tester) async {
+      await _pump(
+          tester,
+          NutritionOnTargetGauge.fromReport({
+            'compliance_percent': null,
+            'nutrition_summary': {'days_logged': null, 'complete_days': null, 'avg_calories': null},
+          }));
+      expect(_headline(tester), kNotAvailable);
+      expect(find.text('The food log could not be read for this report.'), findsOneWidget);
+      expect(find.text(kNotJudgedYet), findsNothing);
+      expect(find.byKey(const ValueKey('nutrition_on_target_bar')), findsNothing);
+    });
+
+    testWidgets('a failed target read is "Not available" and says the targets could not be read', (tester) async {
+      await _pump(
+          tester,
+          NutritionOnTargetGauge.fromReport({
+            'compliance_percent': null,
+            'nutrition_summary': {'days_logged': 4, 'complete_days': null},
+          }));
+      expect(_headline(tester), kNotAvailable);
+      expect(find.text('Your targets could not be read for this report.'), findsOneWidget);
+      expect(find.text('4/7 days logged'), findsOneWidget);
     });
   });
 }

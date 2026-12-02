@@ -84,14 +84,14 @@ mutant() {  # mutant <name> <sed-expression>
 
 mutant B1_no_week_bound      's/    WHERE CASE WHEN wk.too_big THEN false/    WHERE CASE WHEN false THEN false/'
 mutant B2_week_never_big     's/    SELECT w.user_id, w.week_start, w.days, pg_column_size(w.days) > 262144 AS too_big/    SELECT w.user_id, w.week_start, w.days, false AS too_big/'
-mutant B3_no_manifest_bound  "s/      AND CASE WHEN pg_column_size(p.weeks) <= 65536 THEN jsonb_typeof(p.weeks) = 'array' ELSE false END/      AND jsonb_typeof(p.weeks) = 'array'/"
-mutant B4_manifest_unreported 's/    SELECT p.user_id, pg_column_size(p.weeks) > 65536 AS too_big/    SELECT p.user_id, false AS too_big/'
-mutant B5_join_true          's/    JOIN plans pl ON pl.user_id = w.user_id/    JOIN plans pl ON true/'
-mutant B6_cross_user         's/    JOIN plans pl ON pl.user_id = w.user_id/    JOIN plans pl ON true/; s/    WHERE w.user_id = ANY (p_user_ids)/    WHERE true/'
+mutant B3_no_manifest_bound  's/               THEN jsonb_array_length(p.weeks) <= 260/               THEN true/'
+mutant B4_manifest_unreported "s/                WHEN jsonb_typeof(p.weeks) = 'array' THEN jsonb_array_length(p.weeks) > 260/                WHEN false THEN true/"
+mutant B5_join_true          's/    JOIN public.user_schedule_weeks w ON w.user_id = l.user_id AND w.week_start = l.ws/    JOIN public.user_schedule_weeks w ON w.week_start = l.ws/'
+mutant B6_cross_user         's/    JOIN public.user_schedule_weeks w ON w.user_id = l.user_id AND w.week_start = l.ws/    JOIN public.user_schedule_weeks w ON w.week_start = l.ws/; s/      AND w.user_id = ANY (p_user_ids)/      AND true/'
 mutant B7_past_own_week      's/    CROSS JOIN generate_series(0, 6) AS g(i)/    CROSS JOIN generate_series(0, 13) AS g(i)/'
 mutant B8_no_object_day      "s/                    AND jsonb_typeof(wk.days -> ('schedule_' || to_char(wk.week_start + g.i, 'YYYY-MM-DD'))) = 'object'/                    AND (wk.days -> ('schedule_' || to_char(wk.week_start + g.i, 'YYYY-MM-DD'))) IS NOT NULL/"
 mutant B10_min_is_max        's/    SELECT h.user_id, min(h.d) AS f, max(h.d) AS l/    SELECT h.user_id, max(h.d) AS f, max(h.d) AS l/'
-mutant B11_no_manifest       's/      AND pl.weeks @> jsonb_build_array(to_char(w.week_start, .YYYY-MM-DD.))/      AND true/'
+mutant B11_no_manifest       's/    JOIN public.user_schedule_weeks w ON w.user_id = l.user_id AND w.week_start = l.ws/    JOIN public.user_schedule_weeks w ON w.user_id = l.user_id/'
 mutant B12_null_skip_count   's/  SELECT o.user_id, s.f, s.l, coalesce(k.n, 0), o.too_big/  SELECT o.user_id, s.f, s.l, k.n, o.too_big/'
 mutant B13_count_every_week  's/    WHERE wk.too_big$/    WHERE true/'
 mutant B14_owners_any_user   's/  FROM owners o$/  FROM (SELECT p.user_id, false AS too_big FROM public.user_workout_plan p) o/'
@@ -103,11 +103,21 @@ mutant B19_public_kept       '/^REVOKE ALL ON FUNCTION public.schedule_day_bound
 mutant B20_no_search_path    "/^SET search_path = ''$/d"
 mutant B21_volatile          's/^STABLE$/VOLATILE/'
 mutant B22_null_arg          's/  IF p_user_ids IS NULL THEN/  IF false THEN/'
+# B-pass seat A F1 folds: the entry bound, the entry checks, the de-duplication.
+mutant B23_no_date_check     "s/ AND pg_input_is_valid(e.v, 'date')//"
+mutant B24_no_form_check     "s/WHEN e.v ~ '^\[0-9\]{4}-\[0-9\]{2}-\[0-9\]{2}\$' AND /WHEN /"
+mutant B25_cap_261_read      's/               THEN jsonb_array_length(p.weeks) <= 260/               THEN jsonb_array_length(p.weeks) <= 261/'
+mutant B26_cap_261_reported  's/THEN jsonb_array_length(p.weeks) > 260/THEN jsonb_array_length(p.weeks) > 261/'
+mutant B27_no_distinct       's/    SELECT DISTINCT pl.user_id,/    SELECT pl.user_id,/'
+mutant B28_cap_259           's/               THEN jsonb_array_length(p.weeks) <= 260/               THEN jsonb_array_length(p.weeks) <= 259/'
 # Equivalent, not run (each stated): B9 (drop `jsonb_typeof(wk.days) = 'object'`): a `->` lookup on a non-object
 # days value yields NULL, so u4 reads nothing either way; the guard only skips the work. The plans CTE's
 # `p.user_id = ANY` alone: `wk` keeps its own ANY and the join on user_id, so another user's plan row never matches
 # (as migration 196's W28). Dropping the GRANT to service_role: the replica's default privileges (as Supabase's) grant
 # it; the self-check reads the result. The CASE order of each size bound changes cost only, never a row: pinned by
-# source (test/contracts/schedule_day_bounds_migration_test.dart).
+# source (test/contracts/schedule_day_bounds_migration_test.dart). The entry type guard (`jsonb_typeof(j.x) = 'string'`):
+# a number, object or array element's text can never match the YYYY-MM-DD form, so dropping it changes no row. The
+# 65536-byte manifest bound beside the 260-entry one: every manifest over 65536 bytes stored also lists far more than 260
+# entries (u9), so dropping it changes cost only.
 [ "$SURV" = 0 ] || { echo "FAIL: a mutant survived"; exit 1; }
 echo "PASS: cases green on the function; every mutant killed"

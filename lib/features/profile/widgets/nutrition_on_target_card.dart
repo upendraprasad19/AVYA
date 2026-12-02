@@ -19,6 +19,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 const String kNutritionOnTargetTitle = 'Nutrition on target';
 const String kNotJudgedYet = 'Not judged yet';
 const String kNoTargetSet = 'Not set';
+const String kNotAvailable = 'Not available';
 
 /// The colour of a share of on-target days (the gauge's old bands).
 Color onTargetShareColor(double share) => share >= 0.70
@@ -166,6 +167,14 @@ class NutritionOnTargetGauge extends StatelessWidget {
   final num? avgProtein;
   final num? proteinTarget;
 
+  /// A report saved before the on-target rule (no `complete_days` key): its percent
+  /// is days logged near the target, and its averages are over every logged day.
+  final bool earlierRule;
+
+  /// The report could not read the food log (`days_logged` null) or the targets
+  /// (`complete_days` null): it judged nothing, which is not "nothing judged".
+  final bool readFailed;
+
   const NutritionOnTargetGauge({
     super.key,
     this.compliancePercent,
@@ -176,6 +185,8 @@ class NutritionOnTargetGauge extends StatelessWidget {
     this.calorieTarget,
     this.avgProtein,
     this.proteinTarget,
+    this.earlierRule = false,
+    this.readFailed = false,
   });
 
   /// From the report's `compliance_percent` and `nutrition_summary`.
@@ -184,7 +195,10 @@ class NutritionOnTargetGauge extends StatelessWidget {
     final m = s is Map ? s : const {};
     int? i(Object? v) => v is num ? v.round() : null;
     num? n(Object? v) => v is num ? v : null;
+    final earlier = s is! Map || !m.containsKey('complete_days');
     return NutritionOnTargetGauge(
+      earlierRule: earlier,
+      readFailed: !earlier && (m['days_logged'] == null || m['complete_days'] == null),
       compliancePercent: i(report['compliance_percent']),
       onTargetDays: i(m['on_target_days']),
       judgedDays: i(m['judged_days']),
@@ -198,29 +212,38 @@ class NutritionOnTargetGauge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final on = earlierRule ? 'on logged days' : 'on full days';
     final lines = <Widget>[
       if (onTargetDays != null && judgedDays != null)
         _line('${_days(onTargetDays!)} on target of $judgedDays judged'),
       if (avgCalories != null)
         _line(calorieTarget != null
-            ? '${avgCalories!.round()} / ${calorieTarget!.round()} kcal avg on full days'
-            : '${avgCalories!.round()} kcal avg on full days'),
+            ? '${avgCalories!.round()} / ${calorieTarget!.round()} kcal avg $on'
+            : '${avgCalories!.round()} kcal avg $on'),
       if (avgProtein != null)
         _line(proteinTarget != null
-            ? '${avgProtein!.round()}g / ${proteinTarget!.round()}g protein avg on full days'
-            : '${avgProtein!.round()}g protein avg on full days'),
+            ? '${avgProtein!.round()}g / ${proteinTarget!.round()}g protein avg $on'
+            : '${avgProtein!.round()}g protein avg $on'),
       if (daysLogged != null) _line('$daysLogged/7 days logged'),
     ];
-    final pct = compliancePercent;
+    // A failed read draws no percent even if one is present (B-pass seat B F5).
+    final pct = readFailed ? null : compliancePercent;
     return _CardFrame(children: [
       Text(kNutritionOnTargetTitle, style: AppTypography.titleS),
       const SizedBox(height: 10),
-      if (pct == null)
+      if (readFailed)
+        _headline(kNotAvailable, AppColors.textSecondary,
+            daysLogged == null
+                ? 'The food log could not be read for this report.'
+                : 'Your targets could not be read for this report.',
+            size: 20)
+      else if (pct == null)
         _headline(kNotJudgedYet, AppColors.textSecondary,
             'No full day with a target this week.',
             size: 20)
       else
-        _headline('$pct%', onTargetShareColor(pct / 100), 'of judged days',
+        _headline('$pct%', onTargetShareColor(pct / 100),
+            earlierRule ? 'of logged days (earlier rule)' : 'of judged days',
             size: 32),
       if (lines.isNotEmpty) ...[const SizedBox(height: 6), ...lines],
       if (pct != null) ...[const SizedBox(height: 8), _ShareBar(pct / 100)],

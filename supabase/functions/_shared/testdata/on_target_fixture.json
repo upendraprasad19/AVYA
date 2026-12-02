@@ -637,6 +637,146 @@
         "complete_days": 5,
         "avg_calories": 2334.2
       }
+    },
+    {
+      "name": "D: one entry id counted once per date (inside a slot the last copy, across slots the newer logged_at), the fiber ceiling, carbs / fat / fiber and every average",
+      "from": "2026-11-24",
+      "target_history": [
+        {
+          "from": "2026-11-01",
+          "calories": 2000,
+          "protein": 150,
+          "carbs": 200,
+          "fat": 60,
+          "strategy": "balanced",
+          "at_ms": 1
+        }
+      ],
+      "rows": [
+        {
+          "id": "d-lunch",
+          "date": "2026-11-25",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-25T06:00:00Z",
+          "entries": [
+            {
+              "id": "d1",
+              "la": "2026-11-25T05:00:00.000Z",
+              "t": {
+                "calories": 900,
+                "protein": 60,
+                "carbs": 80,
+                "fat": 30,
+                "fiber": 600
+              }
+            },
+            {
+              "id": "d1",
+              "la": "2026-11-25T05:00:00.000Z",
+              "t": {
+                "calories": 1000,
+                "protein": 70,
+                "carbs": 90,
+                "fat": 35,
+                "fiber": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "d-dinner",
+          "date": "2026-11-25",
+          "meal_type": "dinner",
+          "rev": 1,
+          "updated_at": "2026-11-25T10:00:00Z",
+          "entries": [
+            {
+              "id": "d2",
+              "la": "2026-11-25T10:00:00.000Z",
+              "t": {
+                "calories": 800,
+                "protein": 60,
+                "carbs": 70,
+                "fat": 25,
+                "fiber": 7
+              }
+            }
+          ]
+        },
+        {
+          "id": "d-snacks",
+          "date": "2026-11-25",
+          "meal_type": "snacks",
+          "rev": 1,
+          "updated_at": "2026-11-25T12:00:00Z",
+          "entries": [
+            {
+              "id": "d2",
+              "la": "2026-11-25T12:00:00.5Z",
+              "t": {
+                "calories": 900,
+                "protein": 70,
+                "carbs": 80,
+                "fat": 30,
+                "fiber": 9
+              }
+            }
+          ]
+        },
+        {
+          "id": "d-b",
+          "date": "2026-11-26",
+          "meal_type": "breakfast",
+          "rev": 2,
+          "updated_at": "2026-11-26T04:00:00Z",
+          "entries": [
+            {
+              "id": "d3",
+              "la": "2026-11-26T04:00:00.000Z",
+              "t": {
+                "calories": 2000,
+                "protein": 150,
+                "carbs": 200,
+                "fat": 60,
+                "fiber": 650
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "days": {
+          "2026-11-25": {
+            "status": "onTarget",
+            "calories": 1900,
+            "protein": 140,
+            "carbs": 170,
+            "fat": 65,
+            "fiber": 17,
+            "assumed": false
+          },
+          "2026-11-26": {
+            "status": "onTarget",
+            "calories": 2000,
+            "protein": 150,
+            "carbs": 200,
+            "fat": 60,
+            "fiber": 500,
+            "assumed": false
+          }
+        },
+        "share": {
+          "onTarget": 2,
+          "judged": 2
+        },
+        "complete_days": 2,
+        "avg_calories": 1950,
+        "avg_protein": 145,
+        "avg_carbs": 185,
+        "avg_fat": 62.5,
+        "avg_fiber": 258.5
+      }
     }
   ]
 }

@@ -13,7 +13,7 @@ import type { SummaryRow } from "../_shared/live_exercise_rows.ts";
 import { fetchWleWindow } from "../_shared/wle_window_read.ts";
 import { weekWorkoutRows } from "./week_rows.ts";
 import { reportWeekLineFor } from "../_shared/hold_week.ts";
-import { weeklyNutritionBlock } from "./nutrition_block.ts";
+import { weeklyNutritionBlock, weeklyNutritionReadsOf } from "./nutrition_block.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
 } from "../_shared/sanitize_for_prompt.ts";
@@ -311,11 +311,7 @@ serve(async (req: Request) => {
     // The app's own rule over the app's own day totals: weeklyNutritionBlock (nutrition_block.ts). A failed read is
     // "unavailable", no target is "not set", no judged day is null: never a fallback, never 0.
     const nutrition = weeklyNutritionBlock(
-      {
-        nutritionRows: nutritionError ? null : (nutritionLogs ?? []),
-        targetHistory: userProfile?.target_history,
-        profileFailed: Boolean(profileError),
-      },
+      weeklyNutritionReadsOf({ data: nutritionLogs, error: nutritionError }, { data: userProfile, error: profileError }),
       weekDates,
       todayStr,
     );

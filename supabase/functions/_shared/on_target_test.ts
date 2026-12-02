@@ -32,6 +32,9 @@ for (const s of fixture.scenarios) {
       assertEquals(j.status, want.status, j.day.date);
       if (want.calories !== undefined) assert(close(j.day.calories, want.calories), `${j.day.date} calories`);
       if (want.protein !== undefined) assert(close(j.day.protein, want.protein), `${j.day.date} protein`);
+      for (const k of ["carbs", "fat", "fiber"] as const) {
+        if (want[k] !== undefined) assert(close(j.day[k], want[k]), `${j.day.date} ${k}`);
+      }
       if (want.assumed !== undefined) {
         assertEquals(j.target === null ? null : j.target.assumed, want.assumed, `${j.day.date} assumed`);
       }
@@ -41,6 +44,10 @@ for (const s of fixture.scenarios) {
     const avg = completeDayAverages(judged);
     assertEquals(avg.days, s.expect.complete_days);
     assert(avg.calories !== null && close(avg.calories, s.expect.avg_calories), "avg calories");
+    for (const k of ["protein", "carbs", "fat", "fiber"] as const) {
+      const w = s.expect[`avg_${k}`];
+      if (w !== undefined) assert(avg[k] !== null && close(avg[k]!, w), `avg ${k}`);
+    }
   });
 }
 
@@ -99,4 +106,16 @@ Deno.test("on_target: dayStatusOf boundaries", () => {
   assertEquals(dayStatusOf({ ...d(0), logged: false }, t, "2026-11-02"), "notLogged");
   assertEquals(dayStatusOf(d(299), null, "2026-11-02"), "partial");
   assertEquals(dayStatusOf(d(300), null, "2026-11-02"), "logged");
+});
+
+Deno.test("on_target (the port's STATED tie rule, not parity): an exact logged_at tie keeps the larger totals text", () => {
+  const row = (id: string, meal_type: string, protein: number) => ({
+    id, date: "2026-11-25", rev: 1, meal_type,
+    entries: [{ id: "same", la: "2026-11-25T05:00:00.000Z", t: { calories: 1000, protein, carbs: 0, fat: 0, fiber: 0 } }],
+  });
+  for (const rows of [[row("a", "lunch", 60), row("b", "dinner", 70)], [row("b", "dinner", 70), row("a", "lunch", 60)]]) {
+    const e = mealEntriesOfCloudRows(rows);
+    assertEquals(e.length, 1);
+    assertEquals(e[0].protein, 70); // "1000|70|..." > "1000|60|...", in either order
+  }
 });

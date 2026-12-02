@@ -391,6 +391,14 @@ excluded); re-engagement at 19:00 UTC. Mutants.
   test); fixed, with one named golden exception (`default_description_golden.ts`) so the pre-fix goldens stay pinned.
 - morning-alert's seam deps are `{createClient, loadScheduleRequests, loadDayVetoes, sendPushNotification, logCronEnd?,
   now?}` (4a's request loader and vetoes reused).
+- **B-pass folds (seats A, B, C; diagnose `4c7e1a` section "B-pass folds"):** 195 finds each listed week by a key
+  lookup (a `MATERIALIZED` list of the manifest's date strings joined on the primary key, no `@>`) and refuses a manifest
+  of more than 260 entries (`manifest_skipped`); `loadBounds` fails a chunk on a row for a user not asked or one user
+  twice; the on-target port keeps one copy per entry id (the restore's rule); weekly-report's two reads go through
+  `weeklyNutritionReadsOf`; `getNutritionHistory` judges at most 3653 days; the Reports card says "Not available" on a
+  failed read and names the earlier rule for a cached summary; protein-gap-alert reads today's target from
+  `target_history` and today's protein through the restore's entry rule (the snapshot read is gone); morning-alert's
+  veto read failing silences every user (never a louder push).
 
 ---
 

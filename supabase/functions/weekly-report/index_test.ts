@@ -165,3 +165,16 @@ Deno.test("weekly-report's prompt prints the built week line, not the raw curren
     "the raw current_week line must be gone from the prompt",
   );
 });
+
+// B-pass seat B F3: the handler hands its OWN {data, error} pairs to the tested mapping (presence; the mapping itself is
+// behavioural in nutrition_block_test.ts).
+Deno.test("weekly-report passes both reads with their errors to weeklyNutritionReadsOf", () => {
+  assert(
+    stripComments(source).includes(
+      "weeklyNutritionReadsOf({ data: nutritionLogs, error: nutritionError }, { data: userProfile, error: profileError })",
+    ),
+    "the nutrition block's input comes from weeklyNutritionReadsOf over the two reads",
+  );
+  assert(stripComments(source).includes("const { data: nutritionLogs, error: nutritionError } = await supabase"), "the nutrition read");
+  assert(stripComments(source).includes("const { data: userProfile, error: profileError } = await supabase"), "the profile read");
+});

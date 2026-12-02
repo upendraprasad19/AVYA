@@ -134,9 +134,31 @@ interface Winner {
   mealType: string;
 }
 
+/** `nslotNormLoggedAt` (nutrition_slot_merge.dart): `logged_at` as comparable `YYYY-MM-DDTHH:MM:SS.mmm`, else "". */
+export function normLoggedAt(v: unknown): string {
+  if (typeof v !== "string" || v.length < 19) return "";
+  const head = v.slice(0, 19);
+  let frac = "";
+  if (v.length > 19 && v[19] === ".") {
+    let i = 20;
+    while (i < v.length && v.charCodeAt(i) >= 48 && v.charCodeAt(i) <= 57) i++;
+    frac = v.slice(20, i);
+  }
+  frac = frac.length >= 3 ? frac.slice(0, 3) : frac.padEnd(3, "0");
+  return `${head}.${frac}`;
+}
+
 /**
  * The meal entries a set of cloud `nutrition_logs` rows restores to on the phone (steps 1 of the file comment).
  * A row needs `id` (non-empty string), `date` (string), `rev` (number) and an admitted `meal_type`.
+ *
+ * One entry id counts once per date, as the restore leaves it (B-pass seat B F1): inside one slot row the LAST entry
+ * with an id wins (`cloudRows[entry_id] = e`, nutrition_slot_engine.dart), and an id held in two slots of one date keeps
+ * the copy with the newer `logged_at` (`la`), the day pass `nslotDayPass` (a meal moved between slots keeps its
+ * `entry_id`, and the two slot pushes are separate, so the cloud can briefly hold both copies). Stated divergence: on an
+ * exact `logged_at` tie the app keeps the larger content SIGNATURE (a v5 uuid of the canonical text), the port the
+ * larger totals text; two different contents with one `logged_at` need two writes in the same millisecond (every app
+ * writer of a meal stamps `logged_at` anew). A legacy row's synthetic id is unique per row and never collides.
  */
 export function mealEntriesOfCloudRows(rows: ReadonlyArray<unknown>): MealEntry[] {
   const winners = new Map<string, Winner>();
@@ -153,6 +175,8 @@ export function mealEntriesOfCloudRows(rows: ReadonlyArray<unknown>): MealEntry[
     if (!prev || rev > prev.rev) winners.set(k, { rev, row: r, date: day, mealType });
   }
   const out: MealEntry[] = [];
+  // date -> entry id -> the copy kept so far (the day pass).
+  const byDay = new Map<string, Map<string, { entry: MealEntry; loggedAt: string; text: string }>>();
   for (const w of winners.values()) {
     const entries = w.row.entries;
     if (!Array.isArray(entries)) {
@@ -163,20 +187,37 @@ export function mealEntriesOfCloudRows(rows: ReadonlyArray<unknown>): MealEntry[
       });
       continue;
     }
+    // Inside one row the last entry with an id wins.
+    const inRow = new Map<string, Record<string, unknown>>();
     for (const e of entries) {
       if (e === null || typeof e !== "object" || Array.isArray(e)) continue;
       const entry = e as Record<string, unknown>;
       if (typeof entry.id !== "string" || entry.id.length === 0) continue;
+      inRow.set(entry.id, entry);
+    }
+    let day = byDay.get(w.date);
+    if (!day) byDay.set(w.date, day = new Map());
+    for (const [eid, entry] of inRow) {
       const t = entry.t !== null && typeof entry.t === "object" && !Array.isArray(entry.t)
         ? entry.t as Record<string, unknown>
         : {};
-      out.push({
+      const me: MealEntry = {
         date: w.date,
         mealType: w.mealType,
         ...restoredTotals(t.calories, t.protein, t.carbs, t.fat, t.fiber),
-      });
+      };
+      const cand = {
+        entry: me,
+        loggedAt: normLoggedAt(entry.la),
+        text: `${me.calories}|${me.protein}|${me.carbs}|${me.fat}|${me.fiber}`,
+      };
+      const prev = day.get(eid);
+      if (
+        !prev || cand.loggedAt > prev.loggedAt || (cand.loggedAt === prev.loggedAt && cand.text > prev.text)
+      ) day.set(eid, cand);
     }
   }
+  for (const day of byDay.values()) for (const c of day.values()) out.push(c.entry);
   return out;
 }
 

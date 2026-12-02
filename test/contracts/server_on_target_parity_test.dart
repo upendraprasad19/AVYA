@@ -124,6 +124,11 @@ void main() {
           expect(j.day.protein, closeTo((w['protein'] as num).toDouble(), 1e-9),
               reason: '${j.day.date} protein');
         }
+        for (final k in const ['carbs', 'fat', 'fiber']) {
+          if (w[k] == null) continue;
+          final got = switch (k) { 'carbs' => j.day.carbs, 'fat' => j.day.fat, _ => j.day.fiber };
+          expect(got, closeTo((w[k] as num).toDouble(), 1e-9), reason: '${j.day.date} $k');
+        }
         if (w.containsKey('assumed')) {
           expect(j.target?.assumed, w['assumed'], reason: '${j.day.date} assumed');
         }
@@ -148,6 +153,14 @@ void main() {
       final avg = complete.fold<double>(0, (a, j) => a + j.day.calories) /
           complete.length;
       expect(avg, closeTo(((s['expect'] as Map)['avg_calories'] as num).toDouble(), 1e-9));
+      for (final k in const ['protein', 'carbs', 'fat', 'fiber']) {
+        final w = (s['expect'] as Map)['avg_$k'];
+        if (w == null) continue;
+        double of(NutritionDay d) =>
+            switch (k) { 'protein' => d.protein, 'carbs' => d.carbs, 'fat' => d.fat, _ => d.fiber };
+        final a = complete.fold<double>(0, (x, j) => x + of(j.day)) / complete.length;
+        expect(a, closeTo((w as num).toDouble(), 1e-9), reason: 'avg $k');
+      }
     });
   }
 }

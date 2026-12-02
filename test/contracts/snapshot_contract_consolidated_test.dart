@@ -340,7 +340,8 @@ void main() {
         src.contains("'daily_targets':") &&
             src.contains("'protein':"),
         isTrue,
-        reason: 'protein-gap-alert reads snap.daily_targets.protein.',
+        reason: 'the coach snapshot carries daily_targets.protein (protein-gap-alert stopped '
+            'reading it in OI-538 Landing 4c; its target is target_history).',
       );
     });
 

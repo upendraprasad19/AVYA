@@ -1,5 +1,5 @@
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { getNutritionHistoryTool } from "../nutrition/getNutritionHistory.ts";
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { getNutritionHistoryTool, MAX_JUDGED_DAYS } from "../nutrition/getNutritionHistory.ts";
 import { fakeSb } from "./fake_sb.ts";
 import { istDateStr } from "../../ist_date.ts";
 
@@ -159,4 +159,16 @@ Deno.test("4c: the description says complete-day averages; the switch OFF restor
   if (!decl.description.includes("averages over complete days only")) throw new Error("ON text missing");
   const off = applyParityDeclarations([decl], false)[0];
   if (!off.description.startsWith("Returns aggregated nutrition data for a PAST date range.")) throw new Error("OFF text wrong");
+});
+
+Deno.test("4c B-pass F4: a range longer than ten years judges only its last MAX_JUDGED_DAYS days, and says so", async () => {
+  const { sb } = fakeSb({ ...profile(T2000), nutrition_logs: [slot("a", D(0), "lunch", 2000, 150)] });
+  const t0 = performance.now();
+  const r = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: "0001-01-01", date_to: D(5), aggregation: "total" });
+  assert(performance.now() - t0 < 2000, "bounded work");
+  assertEquals(r.summary.judged_from, istDateStr(new Date(Date.UTC(2026, 0, 15) - (MAX_JUDGED_DAYS - 1) * 86_400_000)));
+  assertEquals(r.summary.on_target, { days: 1, judged: 1 });
+  // A range inside the bound names no judged_from.
+  const short = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(5), aggregation: "total" });
+  assertEquals(short.summary.judged_from, undefined);
 });

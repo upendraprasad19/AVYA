@@ -73,6 +73,7 @@ Deno.test("today: a strip-planned day is named from its row; a rest day says res
 Deno.test("today: a phone-side status or a deleted template vetoes the planned day (4a's vetoes)", async () => {
   const { sb } = fakeSb({});
   const tmpl = "tmpl_0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
+  const seen: { asks?: DayVetoAsk[] } = {};
   const r = await loadMorningFacts(sb, ["s", "g", "f"], TODAY, YDAY, stubDeps({
     days: {
       s: { [TODAY]: row({}) },
@@ -82,7 +83,10 @@ Deno.test("today: a phone-side status or a deleted template vetoes the planned d
     statuses: { [`s|${TODAY}`]: ["skipped"] },
     deleted: { g: ["0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b"] },
     vetoFailed: ["f"],
-  }));
+  }, seen));
+  // The real loader reads the deleted-template table only for the ids an ask names (B-pass seat C F2).
+  assertEquals(seen.asks!.find((a) => a.userId === "g")!.templateIds, [tmpl]);
+  assertEquals(seen.asks!.find((a) => a.userId === "s")!.templateIds, [null]);
   assertEquals(r.facts.get("s")!.today, null);
   assertEquals(r.facts.get("g")!.today, null);
   assertEquals(r.facts.get("f")!.today, null); // the veto read failed: say nothing
@@ -187,4 +191,50 @@ Deno.test("yesterday: a failed nutrition or target read is never 'on target'", a
     assertEquals(r.nutritionFailed, true, t);
     assertEquals(r.facts.get("on")!.yesterdayOnTarget, false, t);
   }
+});
+
+// ── B-pass seat C folds ─────────────────────────────────────────────────────────────────────────────────────────
+
+Deno.test("schedule requests: a chunk of MIXED dates reads from its earliest user's day, never a later one", async () => {
+  // Sorted by start: 99 users on 2026-11-30, then u099 on 2026-11-25 sorts FIRST; the chunk's from must be the minimum.
+  const progress = Array.from({ length: 101 }, (_, i) => ({
+    id: i + 1,
+    user_id: `u${String(i).padStart(3, "0")}`,
+    current_streak_days: 1,
+    last_workout_date: i === 99 ? "2026-11-25" : i === 100 ? YDAY : "2026-11-30",
+  }));
+  const { sb } = fakeSb({ user_progress: progress });
+  const seen: { requests?: ScheduleRequest[] } = {};
+  await loadMorningFacts(sb, progress.map((p) => p.user_id), TODAY, YDAY, stubDeps({}, seen));
+  assertEquals(seen.requests!.map((q) => [q.userIds.length, q.fromIST]), [[100, "2026-11-25"], [1, YDAY]]);
+  assertEquals(seen.requests![0].userIds.includes("u099"), true);
+  // Every request ends today and starts within the 56-day streak span (inside the reader's 70-day cap).
+  for (const q of seen.requests!) {
+    assertEquals(q.toIST, TODAY);
+    assertEquals(q.fromIST >= "2026-10-07", true, q.fromIST);
+  }
+});
+
+Deno.test("schedule requests: a last workout day older than 56 days is not read back to (the user reads today only)", async () => {
+  const { sb } = fakeSb({
+    user_progress: [{ id: 1, user_id: "old", current_streak_days: 40, last_workout_date: "2026-10-03" }], // 60 days back
+  });
+  const seen: { requests?: ScheduleRequest[]; asks?: DayVetoAsk[] } = {};
+  const r = await loadMorningFacts(sb, ["old"], TODAY, YDAY, stubDeps({ days: { old: { [TODAY]: row({}) } } }, seen));
+  assertEquals(seen.requests!.map((q) => [q.fromIST, q.toIST]), [[TODAY, TODAY]]);
+  assertEquals(seen.asks![0].dates, [TODAY]);
+  assertEquals(r.facts.get("old")!.streakDays, null);
+});
+
+Deno.test("vetoes: a veto loader that THROWS says nothing about today or the streak for anyone (never a 500)", async () => {
+  const { sb } = fakeSb({ user_progress: [{ id: 1, user_id: "u", current_streak_days: 4, last_workout_date: YDAY }] });
+  const deps = stubDeps({ days: { u: { [YDAY]: row({ status: "completed" }), [TODAY]: row({}) } } });
+  // deno-lint-ignore require-await
+  deps.loadDayVetoes = (async () => {
+    throw new Error("boom");
+  }) as unknown as MorningFactsDeps["loadDayVetoes"];
+  const r = await loadMorningFacts(sb, ["u", "v"], TODAY, YDAY, deps);
+  assertEquals(r.vetoFailedUsers, 2);
+  assertEquals(r.facts.get("u")!.today, null);
+  assertEquals(r.facts.get("u")!.streakDays, null);
 });
