@@ -100,6 +100,7 @@ void main() {
     pin('score reset', RegExp(r'UPDATE public\.coach_memory\s+SET plateau_risk_score = NULL\s+WHERE plateau_risk_score IS NOT NULL;'));
     pin('lock timeout', "SET LOCAL lock_timeout = '5s';");
     pin('statement timeout (seat A F5)', "SET LOCAL statement_timeout = '60s';");
+    pin('the dropout score is floored at 0 (hermes HD F5)', 'v_dropout := greatest(0, coalesce(v_dropout, 0))::real;');
     pin('self-check block', r'DO $chk$');
     for (final m in [
       'not SECURITY DEFINER',

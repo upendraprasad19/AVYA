@@ -18846,6 +18846,9 @@ concepts:
       CoachMemory.readFromBox(...).toJson() WHOLESALE into the AI's prompt
       context (subject to private_mode), so any field added to the
       CoachMemory schema is live in the prompt with no further plumbing.
+      Since OI-538 Landing 4d-i (diagnose 65d0a1) it goes through
+      coachMemoryForContext, which removes exactly one key, the retired
+      plateau_risk_score.
 
       Diet plan Unit 2b (2026-11-14, diagnose c9bc6a): the extraction no
       longer proposes diet_preference at all (prompt line removed,

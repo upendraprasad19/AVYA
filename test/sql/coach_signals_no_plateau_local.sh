@@ -161,6 +161,7 @@ mutant M1_msg_divisor       's/    select count(id)::numeric \/ 7.0/    select c
 mutant P7_missing_user_two  '/^    return query select 0::real, null::real, 0::real;$/{n;/^    return;$/d}'
 mutant W10_future_counted   's/max(date) filter (where date <= v_today)/max(date)/'
 mutant W11_future_as_today  's/(v_today - max(date) filter (where date <= v_today))::numeric/(case when max(date) > v_today then 0 else v_today - max(date) end)::numeric/'
+mutant F1_no_floor          's/  v_dropout := greatest(0, coalesce(v_dropout, 0))::real;/  v_dropout := coalesce(v_dropout, 0)::real;/'
 mutant G4_extra_grantee     's/^GRANT EXECUTE ON FUNCTION public.compute_coach_signals_for_user(uuid) TO service_role;$/&\nGRANT EXECUTE ON FUNCTION public.compute_coach_signals_for_user(uuid) TO supabase_admin;/'
 mutant D1_weight_04         's/      0.4 \* greatest/      0.5 * greatest/'
 mutant D2_weight_03         's/    + 0.3 \* least/    + 0.35 * least/'

@@ -99,8 +99,12 @@ const _TONE_GUIDANCE = new Map<string, string>([
  * of the 7-block context layout). Returns empty string when row is null
  * or private_mode is on.
  */
-export function renderCoachMemoryBlock(mem: CoachMemory | null): string {
-  if (!mem || mem.private_mode) return "";
+export function renderCoachMemoryBlock(stored: CoachMemory | null): string {
+  if (!stored || stored.private_mode) return "";
+  // The plateau score is dropped HERE, before anything below (or any helper it calls) can see it (OI-538 Landing 4d-i,
+  // diagnose 65d0a1; hermes HD F1: a line built in a helper and gated on another field passed every pin). The stored
+  // score was flat body weight + calories over target, not the app's lift plateau; migration 197 stores NULL.
+  const mem: CoachMemory = { ...stored, plateau_risk_score: null };
 
   // OI-47 P0 (review round 1, 2026-07-27). THIS BLOCK IS CONCATENATED INTO THE
   // SYSTEM PROMPT of every ai-proxy chat turn (ai-proxy/index.ts:645 -> :741),

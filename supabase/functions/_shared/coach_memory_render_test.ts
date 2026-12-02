@@ -86,6 +86,18 @@ Deno.test("no plateau score changes a fully populated block", () => {
     const block = renderCoachMemoryBlock(full({ plateau_risk_score: score }));
     assertEquals(block, none, `plateau score ${score} changed the block`);
   }
+  // Across other fields' values too (hermes HD F1: a line gated on dropout < 0.5 never fired at 0.9).
+  for (const dropout of [null, 0, 0.3, 0.49, 0.5, 0.9]) {
+    for (const style of [null, "gentle", "tough_love", "data_driven"] as const) {
+      const base = renderCoachMemoryBlock(full({ dropout_risk_score: dropout, motivation_style: style }));
+      for (const score of [0, 0.5, 0.7, 0.9, 1]) {
+        const block = renderCoachMemoryBlock(
+          full({ dropout_risk_score: dropout, motivation_style: style, plateau_risk_score: score }),
+        );
+        assertEquals(block, base, `plateau ${score} changed the block at dropout ${dropout}, style ${style}`);
+      }
+    }
+  }
   for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, "0.9" as unknown as number]) {
     assertEquals(renderCoachMemoryBlock(full({ plateau_risk_score: bad })), none, `score ${String(bad)}`);
   }
@@ -97,13 +109,21 @@ Deno.test("a dropout score of 0.9 still renders its line beside a plateau score"
   assert(!/plateau/i.test(block), `plateau text in the prompt: ${block}`);
 });
 
-Deno.test("the renderer source never says plateau", async () => {
+Deno.test("the renderer drops the stored score first and never reads it again", async () => {
   const src = await Deno.readTextFile(new URL("./coach_memory.ts", import.meta.url));
   const body = src.slice(src.indexOf("export function renderCoachMemoryBlock"));
-  // Only WHOLE-LINE `//` comments are dropped (the one that explains the removal), so the strip can never eat code
-  // (hermes HB F6: a trailing-comment strip cut a template literal holding " // "). Any other "plateau" in the
-  // renderer, in code, a string, a split key ("plateau" + "_risk_score") or a trailing comment, fails: it is
-  // conservative on purpose (seat B F1b / F1c).
+  // Code only: whole-line `//` comments dropped (a strip of trailing comments could eat code, hermes HB F6).
   const code = body.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
-  assert(!/plateau/i.test(code), "renderCoachMemoryBlock names plateau again");
+  // The one mention of the field is the line that nulls it, right after the private-mode guard (hermes HD F1: a
+  // helper the renderer calls sees only `mem`, whose score is null).
+  assert(
+    code.includes(
+      'renderCoachMemoryBlock(stored: CoachMemory | null): string {\n  if (!stored || stored.private_mode) return "";\n' +
+        "  const mem: CoachMemory = { ...stored, plateau_risk_score: null };",
+    ),
+    "the renderer no longer starts by dropping the plateau score",
+  );
+  assertEquals(code.match(/plateau/gi)?.length, 1, "plateau named again in the renderer");
+  // `stored` (the row as read) is used only by those first lines: signature, guard (twice), spread.
+  assertEquals(code.match(/\bstored\b/g)?.length, 4, "the stored row is read again after the score was dropped");
 });

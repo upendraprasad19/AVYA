@@ -23,8 +23,8 @@ writers:
   - { file: test/sql/coach_signals_no_plateau_draft.sql, method: "compute_coach_signals_for_user — plateau column NULL on both returns, IST windows; the score reset UPDATE", line: 27 }
   - { file: supabase/functions/compute-coach-signals/index.ts, method: "computeSignalsForUser — upserts the RPC's three values into coach_memory (unchanged; now writes NULL)", line: 121 }
 readers:
-  - { file: supabase/functions/_shared/coach_memory.ts, method: "renderCoachMemoryBlock — the plateau line removed", line: 102 }
-  - { file: supabase/functions/plateau-alert/index.ts, method: "handler — .gte(plateau_risk_score, 0.7) now matches nobody (NULL)", line: 103 }
+  - { file: supabase/functions/_shared/coach_memory.ts, method: "renderCoachMemoryBlock — the plateau line removed; the score is nulled at entry (hermes HD F1)", line: 102 }
+  - { file: supabase/functions/plateau-alert/index.ts, method: "handler — reads nothing and sends nothing until 4d-iii (hermes HD F2)", line: 25 }
   - { file: supabase/functions/re-engagement/index.ts, method: "reads dropout_risk_score only (its IST windows shift the inputs)", line: 145 }
   - { file: lib/features/ai_coach/models/coach_memory.dart, method: "CoachMemory.fromJson — model only, no logic reads it", line: 121 }
 hive_key_prefix: none
@@ -70,12 +70,12 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "compute_coach_signals_for_user replaced (migration 197); no table or column change; live_schema_columns.json unchanged." }
   - { tier: 4, name: postgres_data, status: fixed_in_this_batch, evidence: "coach_memory.plateau_risk_score set NULL (42 of 50 rows held a score, read-only count 2026-12-02); dropout and upgrade columns untouched (rehearsal C9)." }
   - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "Migration 197 is applied at landing, after review, with its ledger entry, copied byte for byte from the draft, which is deleted in that commit (section Live apply and deploy record, written at apply time)." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "The 13 bundles that include _shared/coach_memory.ts (derived from the imports; hermes HB confirmed the set) are redeployed from main after the merge (section Live apply and deploy record, written at deploy time)." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "13 deploys from main after the merge: the 12 bundles that include _shared/coach_memory.ts (deno info over every index.ts, 2026-12-02: ai-proxy, compute-coach-signals, daily-snapshot, expiry-reminder, i-see-you-callout, morning-alert, pr-detection, protein-gap-alert, re-engagement, streak-guardian, weekly-recap-ready, workout-window-closing) plus plateau-alert, which no longer includes it (hermes HD F2). Recorded in the section Live apply and deploy record, written at deploy time." }
   - { tier: 7, name: cron_jobs, status: verified, evidence: "compute-coach-signals nightly (02:30 IST) and proactive_plateau_alert (19:00 IST) unchanged; the first writes NULL, the second selects nobody. Live search 2026-12-02: no other function, view or materialized view reads plateau_risk." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "No policy touched; the function stays service_role only (self-check + rehearsal C10)." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "None touched." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "None touched." }
-  - { tier: 11, name: external_services, status: verified, evidence: "OneSignal: plateau-alert stops pushing (it selects nobody) until 4d-iii; no other push changes." }
+  - { tier: 11, name: external_services, status: verified, evidence: "OneSignal: plateau-alert stops pushing (it has no client and no sender) until 4d-iii; no other push changes." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "The coach prompt (ai-proxy -> renderCoachMemoryBlock) no longer names a plateau; the app's insight (plateau_scan.dart) is unchanged." }
 impact_analysis: >
   Catastrophic tier by the SECURITY DEFINER function. Effects: no plateau push and no plateau prompt line until 4d-iii
@@ -100,7 +100,9 @@ windows as UTC dates.
   gone; the function returns `NULL::real` for `plateau_risk_score` on both returns (the shape is kept, so
   `compute-coach-signals` and the app's model are untouched); the windows are IST dates; `count(id)`; grants restated;
   `UPDATE coach_memory SET plateau_risk_score = NULL WHERE plateau_risk_score IS NOT NULL`; a self-check.
-- `_shared/coach_memory.ts`: the plateau line removed from `renderCoachMemoryBlock`.
+- `_shared/coach_memory.ts`: the plateau line removed from `renderCoachMemoryBlock`, and the score nulled at entry.
+- `plateau-alert`: reduced to the cron auth gate and its telemetry row; it reads nothing and sends nothing until 4d-iii
+  (`message.ts` deleted).
 - The old live body is kept as `test/sql/fixtures/compute_coach_signals_for_user_before_4d.sql` (the rehearsal's old
   function and the rollback).
 
@@ -149,7 +151,7 @@ Two seats: A (the SQL), B (the TypeScript and the docs). Every finding is folded
 
 | Test | Mutation (marker count 1 each) | Result |
 |---|---|---|
-| `test/sql/coach_signals_no_plateau_local.sh` | 37 mutants: the 21 above plus a UTC `v_today` (W6), sleep window -8 / -6 (W7, W7b), the weigh-in clamp removed (W8), the divisor 5.0 (W9), the paid predicate without `status` (S1) or with a day of grace (S2), the silence cap 2.0 (S3), an 8-day message window (S4), the trial gate < 7 (S5) and a 31-day trial (S6), the missing user returning NULLs (P5) or no row (P6), an extra proconfig entry (G3), an extra grantee (G4) | 37 killed (W6, W7, W7b, W8 by the clock cases at 02:00 IST) |
+| `test/sql/coach_signals_no_plateau_local.sh` | 36 mutants (first written here as 37; the run log has 36, hermes HD F4): the 21 above plus a UTC `v_today` (W6), sleep window -8 / -6 (W7, W7b), the weigh-in clamp removed (W8), the divisor 5.0 (W9), the paid predicate without `status` (S1) or with a day of grace (S2), the silence cap 2.0 (S3), an 8-day message window (S4), the trial gate < 7 (S5) and a 31-day trial (S6), the missing user returning NULLs (P5) or no row (P6), an extra proconfig entry (G3), an extra grantee (G4) | 36 killed (W6, W7, W7b, W8 by the clock cases at 02:00 IST) |
 | `test/contracts/coach_signals_no_plateau_migration_test.dart` | the draft's sleep window to -8; `statement_timeout` deleted | red each |
 | `plateau-alert/index_test.ts` | `PLATEAU_THRESHOLD = 0.5` | red |
 | `_shared/coach_memory_render_test.ts` | a plateau line re-added behind a 0.95 threshold through a split key `"plateau_risk" + "_score"` | 2 of 4 red (the sweep and the source pin; the 0.9 test is green by design, which is why the sweep exists) |
@@ -203,3 +205,41 @@ HA (the SQL) and its folds:
 | Test | Mutation | Result |
 |---|---|---|
 | `test/sql/coach_signals_no_plateau_local.sh` | 40 mutants: the earlier set (W8 replaced) plus R1 (the reset writes `pro_upgrade_probability`), M1 (divisor 7.5), P7 (the early `return;` dropped), W10 (a future weigh-in counted), W11 (a future weigh-in read as today) | 40 killed |
+
+## Hermes delta folds (2026-12-02)
+One delta seat, HD, at `45783f27` over the HA / HB folds. The two P2s were closed by removing the mechanism, not by
+another pin ("remove the mechanism when review rounds chase its symptoms").
+
+- **HD F1 (P2)**: the renderer's guard was a set of pins on how the field could be read; a reader of the field through
+  a helper or a spread passed them. `renderCoachMemoryBlock` now replaces `plateau_risk_score` with `null` on entry
+  (`const mem = { ...stored, plateau_risk_score: null }`), so no later line can see a score whatever it does. The test
+  pins that the body starts with the guard and that line, that `plateau` appears once and the parameter `stored` four
+  times, and runs the sweep over a full memory and a dropout x motivation-style grid.
+- **HD F2 (P2)**: plateau-alert still read `coach_memory`; a score written back by a racing nightly run (HA F5) or any
+  other writer would have pushed. The function is now the cron auth gate, `logCronStart`, a log line, `logCronEnd`
+  (`success`, or `failed` with the generic 500 in its catch) and `sent: 0`: no database client, no query, no push
+  sender, no network call, and only the `cron_auth` / `cron_telemetry` imports (structural pins in `index_test.ts`).
+  `message.ts` is deleted; the `notification_prefs` server-guard test no longer lists plateau-alert as a reader of the
+  switch (4d-iii adds it back). The B F2 / HB F1 query-chain pins are gone with the query.
+- **HD F3 (P3)**: is there another path by which the stored score reaches the model? Verified clean: the app's
+  `AiSnapshotBuilder._getCoachMemoryForContext` is the only sender of the coach memory, and it goes through
+  `coachMemoryForContext` (HB F3); no server prompt builder reads `coach_memory` except `renderCoachMemoryBlock`.
+- **HD F4 (P3)**: the B-pass table said 37 SQL mutants; the run log has 36. Corrected above.
+- **HD F5 (P2, pre-existing, fixed here)**: a message dated in the future (a skewed clock) makes the silence term
+  negative, and the dropout score fell below 0, which fails `coach_memory`'s CHECK (0..1) on the nightly upsert. The
+  score is floored: `greatest(0, coalesce(v_dropout, 0))`. Clock case K10 (one message 30 days ahead, want 0.0) and
+  mutant F1_no_floor (K10 read -1.08571 without the floor).
+
+| Test | Mutation | Result |
+|---|---|---|
+| `_shared/coach_memory_render_test.ts` | HD m1: a plateau line read from the stored memory through a helper; m2: the nulling line removed | red each |
+| `plateau-alert/index_test.ts` | HD m3: the push sender import and a `createClient` read restored | red |
+| `plateau-alert/index_test.ts` | the catch's `logCronEnd(logId, "failed"` changed to `"success"` (count 0 after) | red (1 of 2) |
+| `test/contracts/coach_signals_no_plateau_migration_test.dart` | the floor line back to `coalesce(v_dropout, 0)::real` (count 0 after) | red (1 test) |
+| `test/sql/coach_signals_no_plateau_local.sh` | 41 mutants: the 40 above plus F1_no_floor | 41 killed |
+
+The HB F3 helper moved `return mem.toJson();` out of `_getCoachMemoryForContext`, so the pin in
+`test/contracts/coach_extraction_locked_fields_writer_to_reader_test.dart` (the whole memory reaches the AI, never a
+hand-picked list) went red in the pre-push contract sweep. It is repointed, not loosened: the method must call
+`coachMemoryForContext(CoachMemory.readFromBox(`, and the helper must return `mem.toJson()..remove('plateau_risk_score')`
+with exactly one `.remove(`. Mutation: a second `..remove('locked_field_conflicts')` reddens it (1 test).

@@ -17,7 +17,8 @@
 --   2. Day windows are IST dates: v_today = (now() at time zone 'Asia/Kolkata')::date, and `v_today - N` is a date
 --      (the two workout windows, the sleep window); days_no_weigh = whole IST days since the last weigh-in date (was a
 --      fractional difference from UTC midnight), and a weigh-in dated after today is left out (it gave a negative count
---      that could push the dropout score below coach_memory's CHECK 0..1). The 7-day message count stays an instant window.
+--      that could push the dropout score below coach_memory's CHECK 0..1), and the score is floored at 0 (a future-dated
+--      message did the same through the silence term). The 7-day message count stays an instant window.
 --   3. count(id) on ai_coach_interactions (scripts/check_usage_counter_source.dart).
 -- CREATE OR REPLACE resets SECURITY DEFINER and proconfig unless restated (supabase/migrations/CLAUDE.md): both are
 -- restated below, and the grants are restated after it.
@@ -95,7 +96,9 @@ begin
     + 0.2 * least(1.0, coalesce(v_days_no_weigh, 14) / 14.0)
     + 0.1 * greatest(0, (6.0 - coalesce(v_sleep_avg, 7)) / 6.0)
   );
-  v_dropout := coalesce(v_dropout, 0)::real;
+  -- Never below 0 (hermes HD F5): a future-dated row (a message, a skewed clock) gives a negative term, and
+  -- coach_memory.dropout_risk_score has a CHECK 0..1 that would fail the nightly upsert.
+  v_dropout := greatest(0, coalesce(v_dropout, 0))::real;
 
   select exists (
     select 1

@@ -21,7 +21,8 @@ INSERT INTO public.users (id, created_at) VALUES
   ('00000000-0000-0000-0000-0000000000d6', public.test_now() - interval '100 days'),  -- K6 one workout on IST today-7
   ('00000000-0000-0000-0000-0000000000d7', public.test_now() - interval '100 days'),  -- K7 weigh-in IST today
   ('00000000-0000-0000-0000-0000000000d8', public.test_now() - interval '100 days'),  -- K8 weigh-in IST today+1 only
-  ('00000000-0000-0000-0000-0000000000d9', public.test_now() - interval '100 days');  -- K9 weigh-ins today-2 and today+3
+  ('00000000-0000-0000-0000-0000000000d9', public.test_now() - interval '100 days'),  -- K9 weigh-ins today-2 and today+3
+  ('00000000-0000-0000-0000-0000000000da', public.test_now() - interval '100 days');  -- K10 a message dated 30 days ahead
 INSERT INTO public.workout_logs (user_id, date) VALUES
   ('00000000-0000-0000-0000-0000000000d1', (SELECT d FROM t_today) - 8),
   ('00000000-0000-0000-0000-0000000000d6', (SELECT d FROM t_today) - 7);
@@ -32,6 +33,8 @@ INSERT INTO public.weight_logs (user_id, date, weight_kg) VALUES
   ('00000000-0000-0000-0000-0000000000d8', (SELECT d FROM t_today) + 1, 80),
   ('00000000-0000-0000-0000-0000000000d9', (SELECT d FROM t_today) - 2, 80),
   ('00000000-0000-0000-0000-0000000000d9', (SELECT d FROM t_today) + 3, 80);
+INSERT INTO public.ai_coach_interactions (user_id, created_at) VALUES
+  ('00000000-0000-0000-0000-0000000000da', public.test_now() + interval '30 days');
 INSERT INTO public.sleep_logs (user_id, date, duration_hrs) VALUES
   ('00000000-0000-0000-0000-0000000000d3', (SELECT d FROM t_today) - 7, 4),
   ('00000000-0000-0000-0000-0000000000d4', (SELECT d FROM t_today) - 8, 2);
@@ -50,6 +53,7 @@ BEGIN
   --     counted as today: 0.3).
   -- K6: today-7 is in the 7-day window (w_now 1, no history -> term 0): 0.5 (a window of 6 days: history, 0.9).
   -- K7: a weigh-in today: 0.3.
+  -- K10: silence -30/7 days: 0.3 * -4.29 + 0.2 = -1.09, floored at 0 (hermes HD F5).
   FOR v IN SELECT * FROM (VALUES
       ('00000000-0000-0000-0000-0000000000d1'::uuid, 0.9),
       ('00000000-0000-0000-0000-0000000000d2'::uuid, 0.3142857),
@@ -59,7 +63,8 @@ BEGIN
       ('00000000-0000-0000-0000-0000000000d6'::uuid, 0.5),
       ('00000000-0000-0000-0000-0000000000d7'::uuid, 0.3),
       ('00000000-0000-0000-0000-0000000000d8'::uuid, 0.5),
-      ('00000000-0000-0000-0000-0000000000d9'::uuid, 0.3285714)) t(id, want) LOOP
+      ('00000000-0000-0000-0000-0000000000d9'::uuid, 0.3285714),
+      ('00000000-0000-0000-0000-0000000000da'::uuid, 0.0)) t(id, want) LOOP
     SELECT * INTO r FROM public.compute_coach_signals_for_user(v.id);
     IF NOT FOUND OR r.dropout_risk_score IS NULL OR abs(r.dropout_risk_score - v.want) > 0.0001 THEN
       RAISE EXCEPTION 'FAIL K: % at % dropout % (want %)', v.id, current_setting('test.now'), r.dropout_risk_score, v.want;
