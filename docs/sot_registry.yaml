@@ -4664,7 +4664,7 @@ concepts:
         semantic: pass-through
         fields_read: [is_pro, expires_at, plan, paymentInFlightOrder]
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1069-1071
+        line_range: 1075-1077
         method: isOnboarded
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -6464,8 +6464,9 @@ concepts:
       first schedule row and before today as scheduled and missed. (5) The coach snapshot carries
       `plan_status` (null-aware: omitted unless >= 14 idle days or a blank gap before the phase). One
       kill switch, `disable_lapse_gap_policy` (configBox, absent = live), restores all five. The server
-      rank cron mirrors (4) in `_shared/rank_engine.ts` (`blankDaysInWindow`, opt-in `countBlankDays`,
-      env `DISABLE_LAPSE_GAP_POLICY`); deploy of `evaluate-rank-promotions` is a separate founder go.
+      rank cron mirrors (4) through `_shared/schedule_completion.ts` `completionRateOverWindow` (its
+      `lapseGap` argument, from `lapseGapPolicyOn()` in `_shared/rank_engine.ts`, env
+      `DISABLE_LAPSE_GAP_POLICY`; OI-538 Landing 4b-i moved it off `scheduled_workouts`).
     writers:
       - file: lib/core/utils/gap_policy.dart
         line_range: 44-62
@@ -6502,16 +6503,16 @@ concepts:
         method: _getPlanStatus
         semantic: pass-through
         notes: the coach prompt rule is a separate Edge Function change.
-      - file: supabase/functions/_shared/rank_engine.ts
-        line_range: 182-260
-        method: completionRateOverWindow (countBlankDays)
+      - file: supabase/functions/_shared/schedule_completion.ts
+        line_range: 48-73
+        method: completionRateOverWindow (lapseGap)
         semantic: flag-check
-        fields_read: [scheduled_workouts.scheduled_date]
-        notes: server twin of the client rate; only evaluate-rank-promotions opts in (future-prediction keeps the old semantics).
+        fields_read: [schedule_day_rows rows, schedule_day_bounds first/last]
+        notes: server twin of the client rate over the app's week rows; evaluate-rank-promotions and future-prediction pass lapseGapPolicyOn() (4b-i).
     behavioral_test_path: test/contracts/lapse_gap_policy_behavioral_test.dart
     additional_tests:
       - test/contracts/lapse_gap_freeze_reset_advance_test.dart  # real runProPhaseAdvance / runGraduationPhaseAdvance: zero only after a committed advance
-      - supabase/functions/_shared/rank_engine_blank_days_test.ts  # server twin of the blank-day rule
+      - supabase/functions/_shared/schedule_completion_test.ts  # server twin of the blank-day rule (lapse_on / lapse_off fixture)
       - test/core/gap_policy_test.dart  # pure start-date table + blankGapDays
       - test/contracts/phase_unlock_start_date_test.dart  # source pin: nextPhaseStartDate delegates to phaseStartAfterGap
     hive:
@@ -7182,7 +7183,7 @@ concepts:
           stayed NULL -> forced re-onboard on a new device. Now carries the
           column (guarded SyncService._hasValue, never clobbers with null).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1074-1076
+        line_range: 1080-1082
         method: setOnboarded
       - file: lib/core/services/auth_session_bootstrapper.dart
         line_range: 761-1118
@@ -10324,7 +10325,7 @@ concepts:
         fields_read: []
         notes: Fired at :911; invalidates the 6 nutrition providers (shifted again by the food-logging-observations fix-round's moveMealLog macroUpdates reorder, 2026-09-20).
       - file: lib/core/services/rank_service.dart
-        line_range: 53-53
+        line_range: 55-55
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -19067,6 +19068,12 @@ concepts:
         semantic: flag-check
         fields_read: [scheduled_workouts.status, workout_templates.id, workout_templates.deleted_at, template_id]
         notes: Only quieter; port of isGhostScheduleEntry (plan_integrity_reconciler.dart 69) and cloudIdFromKey (template_identity.dart 28).
+      - file: supabase/functions/evaluate-rank-promotions/index.ts
+        line_range: 157-212
+        method: freshStreaks
+        semantic: flag-check
+        fields_read: [via loadScheduleRequests, loadDayVetoes, streakIsCurrent, lastDayIsStaleCopy]
+        notes: OI-538 4b-i (diagnose 4b1e7d). The rank cron's streak gates count current_streak_days only while streakIsCurrent holds (else 0); the cloud status is asked only for the last day and only when lastDayIsStaleCopy; a failed read = streak 0 for those users.
       - file: supabase/functions/_shared/strip_day.ts
         line_range: 135-144
         method: stripDayStatusOf (rowAsShown 101, dartTryParseIstDate 62, calendarDayStatusOf)
@@ -19214,6 +19221,8 @@ concepts:
       - supabase/functions/_shared/schedule_completion_test.ts
       - supabase/functions/weekly-recalc/index_test.ts
       - test/contracts/schedule_day_bounds_migration_test.dart
+      - supabase/functions/future-prediction/adherence_test.ts
+      - supabase/functions/evaluate-rank-promotions/index_test.ts
     description: |
       OI-538 Landing 4c (diagnose 4c7e1a). The server's completion rate is the app's rank completion rule
       (WorkoutRepository.completionRateOverWindow, workout_repository.dart 644, with its box-wide bounds
@@ -19229,7 +19238,8 @@ concepts:
       direction. weekly-recalc (Sunday): the completion part of the experience level; a user whose read failed or was
       skipped is left out of the upsert (stored level kept, schedule_read_failed users=<n>); every user failing =
       the run fails (500). ONE fixture (_shared/testdata/completion_fixture.json) run by the Deno port and by the
-      app's own code (server_completion_parity_test.dart). 4b moves rank_engine and future-prediction onto it.
+      app's own code (server_completion_parity_test.dart). Landing 4b-i (diagnose 4b1e7d) moved the rank cron and
+      future-prediction onto it through loadCompletionInputs (the same reads, without the rate).
     writers:
       - file: lib/core/services/workout_write_service.dart
         line_range: 718-718
@@ -19238,8 +19248,8 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/schedule_completion.ts
-        line_range: 48-198
-        method: completionRateOverWindow / loadCompletionRates / loadBounds
+        line_range: 48-230
+        method: completionRateOverWindow / loadCompletionRates / loadCompletionInputs / loadBounds
         semantic: aggregated
         fields_read: [status, reason, first_day, last_day, skipped_weeks, manifest_skipped]
         notes: The port and its loader; the bounds rpc carries a literal .limit(100) (check_unbounded_cron_reads.dart). loadBounds fails the chunk on a row for a user not asked or one user twice (B-pass seat A F7); a failed bounds chunk is retried per user (stopping after 3 failures in a row), at most 4 chunks in flight (hermes 4c, round 2).
@@ -19249,6 +19259,18 @@ concepts:
         semantic: aggregated
         fields_read: [via loadCompletionRates]
         notes: The completion score (0-25) is round(rate * 25); failed users keep their stored level.
+      - file: supabase/functions/evaluate-rank-promotions/index.ts
+        line_range: 404-425
+        method: handler (completionRateProvider, lazy per user and window)
+        semantic: aggregated
+        fields_read: [via loadCompletionInputs]
+        notes: 4b-i. Read only when the walk reaches a completion rung, memoised per window; a failed read is -1.0 (the gate fails); every asked user failing ends the cron row failed.
+      - file: supabase/functions/future-prediction/adherence.ts
+        line_range: 20-35
+        method: adherenceOverFourWeeks
+        semantic: aggregated
+        fields_read: [via loadCompletionInputs]
+        notes: 4b-i. 4-week adherence; no non-rest row = no history (null), a failed read = null (the caller's fallback).
     regression_test: test/contracts/server_completion_parity_test.dart
     hive:
       box: null
@@ -22366,3 +22388,85 @@ concepts:
       A NEW provider read in `_runDeferredInit` after an await uses `_read`,
       never `ref`. Two overlapping seeds lose nothing (the late splash seed can
       overlap another caller's): pinned by seed_overlap_behavioral_test.dart.
+
+  - concept: server_rank_rules
+    domain: train
+    behavioral_test_path: test/contracts/server_rank_rules_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/rank_rules_test.ts
+      - test/contracts/rank_evaluation_inputs_behavioral_test.dart
+      - supabase/functions/evaluate-rank-promotions/index_test.ts
+      - test/services/rank_service_test.dart
+    description: |
+      OI-538 Landing 4b-i (diagnose 4b1e7d). The rank inputs the app and the nightly rank cron
+      both read, one rule each side with ONE fixture: the MCPO gap (ruling e) = whole IST days
+      from progress.last_workout_date to today, null when absent / malformed / future (null
+      passes), `daysSinceLastWorkoutIst` (rank_gap_fixture.json); weeks of service (decision 2)
+      = floor((now - base) / 24 h) ~/ 7 from user_profile.onboarding_completed_at, else the
+      account's created_at, a future base 0, `rankServiceDaysOf` (rank_weeks_fixture.json).
+      The server refuses a PRESENT stamp it cannot parse (not eligible); the app reads it as
+      absent and never writes a promotion without a readable stamp (`shouldSkipRankWrite`:
+      stamp absent, or the restore unsettled with no last workout day). The one stated case
+      where the cron can be louder: an ABSENT cloud stamp falls back to users.created_at.
+    writers:
+      - file: lib/features/onboarding/providers/onboarding_provider.dart
+        line_range: 394-581
+        method: completeOnboarding
+        notes: profile.onboarding_completed_at (UTC ISO), Hive + user_profile.
+      - file: lib/features/train/services/workout_completion_bookkeeping.dart
+        line_range: 104-244
+        method: afterCompletion
+        notes: progress.last_workout_date (IST date key, later-wins).
+    reader_manifest_complete: true
+    readers:
+      - file: lib/core/services/rank_rules.dart
+        line_range: 16-55
+        method: daysSinceLastWorkoutIst / rankStampOf / rankServiceDaysOf / shouldSkipRankWrite
+        semantic: derived
+        fields_read: [last_workout_date, onboarding_completed_at]
+        notes: Pure; the app's rule.
+      - file: lib/core/services/rank_service.dart
+        line_range: 438-490
+        method: rankEvaluationInputs
+        semantic: derived
+        fields_read: [profile.onboarding_completed_at, progress.last_workout_date, progress.deployments_complete]
+        notes: evaluateAndPromote returns before any write when skipReason is set; getNextRank reads the same inputs.
+      - file: lib/features/profile/screens/rank_ladder_screen.dart
+        line_range: 359-366
+        method: _serviceDays
+        semantic: derived
+        fields_read: [profile.onboarding_completed_at]
+        notes: Display.
+      - file: lib/features/profile/widgets/service_record_section.dart
+        line_range: 191-204
+        method: _readLifetimeStats
+        semantic: derived
+        fields_read: [profile.onboarding_completed_at]
+        notes: SERVICE DAYS.
+      - file: supabase/functions/_shared/rank_engine.ts
+        line_range: 151-211
+        method: daysSinceLastWorkoutIst / parseStampMs / rankServiceDaysOf / rankServiceWeeksOf
+        semantic: derived
+        fields_read: [last_workout_date, onboarding_completed_at, created_at]
+        notes: The ports; qualifies refuses a non-finite weeks value.
+      - file: supabase/functions/evaluate-rank-promotions/index.ts
+        line_range: 216-620
+        method: handler
+        semantic: derived
+        fields_read: [user_profile.onboarding_completed_at, users.created_at, user_progress.last_workout_date]
+        notes: The cron writer's gates; a dry run writes nothing.
+    regression_test: test/contracts/server_rank_rules_parity_test.dart
+    hive:
+      box: userBox
+      key: profile / progress
+      shape: "profile['onboarding_completed_at'] (String, UTC ISO); progress['last_workout_date'] (String, IST YYYY-MM-DD)."
+    cloud:
+      table: user_profile
+      columns: [onboarding_completed_at]
+      also_reads: "user_progress.last_workout_date, users.created_at"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. A rank gap is never an instant difference: IST date keys only, on both sides.
+      2. A rank weeks value is never read from phase_started_at or a snapshot window.
+      3. The cron never promotes on a non-finite weeks value; the app never writes without a readable stamp.

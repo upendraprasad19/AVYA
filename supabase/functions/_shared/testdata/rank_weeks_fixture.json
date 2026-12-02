@@ -1,0 +1,19 @@
+{
+  "_comment": "OI-538 Landing 4b-i, decision 2: whole days of service = floor((now - base) / 24 h), a future base = 0, weeks = days ~/ 7. Base = user_profile.onboarding_completed_at, else users.created_at. server_days: rankServiceDaysOf in _shared/rank_engine.ts (a PRESENT stamp it cannot read = null, not eligible). app_days / app_stamp_absent: rankServiceDaysOf / rankStampOf in lib/core/services/rank_rules.dart (an unreadable stamp reads as absent: created_at for display, and the app never writes a promotion while the stamp is absent). Read by _shared/rank_rules_test.ts and test/contracts/server_rank_rules_parity_test.dart. A key that is absent in a case means null.",
+  "cases": [
+    { "name": "Z, exactly 7 days", "onboarding_completed_at": "2031-06-08T12:00:00Z", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 7, "app_days": 7, "app_stamp_absent": false },
+    { "name": "6 d 23 h 59 m", "onboarding_completed_at": "2031-06-08T12:01:00Z", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 6, "app_days": 6, "app_stamp_absent": false },
+    { "name": "13 d 23 h", "onboarding_completed_at": "2031-06-01T13:00:00Z", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 13, "app_days": 13, "app_stamp_absent": false },
+    { "name": "exactly 14 days", "onboarding_completed_at": "2031-06-01T12:00:00Z", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 14, "app_days": 14, "app_stamp_absent": false },
+    { "name": "+00:00 offset", "onboarding_completed_at": "2031-06-08T12:00:00+00:00", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 7, "app_days": 7, "app_stamp_absent": false },
+    { "name": "+05:30 offset, same instant", "onboarding_completed_at": "2031-06-08T17:30:00+05:30", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 7, "app_days": 7, "app_stamp_absent": false },
+    { "name": "six fractional digits, just under 7 days", "onboarding_completed_at": "2031-06-08T12:00:00.123456+00:00", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 6, "app_days": 6, "app_stamp_absent": false },
+    { "name": "Postgres text form: space separator, +00", "onboarding_completed_at": "2031-06-08 12:00:00+00", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 7, "app_days": 7, "app_stamp_absent": false },
+    { "name": "future stamp reads 0", "onboarding_completed_at": "2031-06-20T00:00:00Z", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 0, "app_days": 0, "app_stamp_absent": false },
+    { "name": "stamp absent: created_at", "created_at": "2031-05-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 45, "app_days": 45, "app_stamp_absent": true },
+    { "name": "stamp null: created_at", "onboarding_completed_at": null, "created_at": "2031-05-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 45, "app_days": 45, "app_stamp_absent": true },
+    { "name": "stamp empty: created_at", "onboarding_completed_at": "", "created_at": "2031-05-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 45, "app_days": 45, "app_stamp_absent": true },
+    { "name": "stamp both parsers reject: server not eligible, app display from created_at and no write", "onboarding_completed_at": "not-a-date", "created_at": "2031-05-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": null, "app_days": 45, "app_stamp_absent": true },
+    { "name": "nothing readable", "onboarding_completed_at": null, "created_at": "garbage", "now": "2031-06-15T12:00:00Z", "server_days": null, "app_days": null, "app_stamp_absent": true }
+  ]
+}

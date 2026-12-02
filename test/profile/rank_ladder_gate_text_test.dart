@@ -82,7 +82,7 @@ void main() {
       if (t == null) return;
       expect(t, contains('52 weeks of service'));
       expect(t, contains('80% completion'));
-      expect(t, contains('no >14-day gap'));
+      expect(t, contains('trained in the last 14 days'));
     });
 
     test('SubLt — 2 years of service + completion rate (NEW)', () {

@@ -5,8 +5,6 @@
 // gates, switches officer track to completionRateMinimum primary,
 // MCPO becomes the transition rank with completion rate + maxGapDays.
 
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-
 export interface RankLadderEntry {
   code: string;
   displayName: string;
@@ -66,7 +64,9 @@ export interface EvalState {
   totalWorkouts: number;
   weeksSinceSignup: number;
   deploymentsComplete: number;
+  /** `daysSinceLastWorkoutIst` (ruling e); null passes the gap gate. */
   lastWorkoutDaysAgo: number | null;
+  /** The rate over a gate's window; -1.0 = could not be read (fails the gate: -1 < every minimum). */
   completionRateProvider: (windowWeeks: number) => Promise<number> | number;
 }
 
@@ -75,6 +75,8 @@ export async function qualifies(code: string, s: EvalState): Promise<boolean> {
   if (!gate) return false;
   const entry = kRankLadder.find((r) => r.code === code);
   if (!entry) return false;
+  // A weeks value that is not a finite number never passes (`NaN < x` is false, which would pass every weeks gate).
+  if (typeof s.weeksSinceSignup !== 'number' || !Number.isFinite(s.weeksSinceSignup)) return false;
   // Ladder-level minWeeks gate (always required).
   if (s.weeksSinceSignup < entry.minWeeks) return false;
   if (gate.streakAtLeast !== undefined && s.streak < gate.streakAtLeast) return false;
@@ -124,173 +126,97 @@ export function ranksUpTo(code: string): RankLadderEntry[] {
   return kRankLadder.filter((r) => r.ordinal <= target.ordinal);
 }
 
-/// SQL-backed completion-rate computation used by the cron caller —
-/// scans `scheduled_workouts` rows for the user / window. Rest days,
-/// MOVED/DROPPED rows (the client's
-/// `invisibleScheduleStatuses` parity — see the loop below) and
-/// pre-onboarding rows are excluded from both numerator and
-/// denominator so the rate matches the client's
-/// `WorkoutRepository.completionRateOverWindow` semantics.
-/// Raw-UTC calendar-date cutoff, `windowWeeks` back from now — the SAME
-/// date-key convention `completionRateOverWindow` uses internally for its
-/// own `scheduled_workouts` window query (deliberately NOT IST-shifted; see
-/// that function's own query below). Exported so a caller that needs to
-/// agree with `completionRateOverWindow`'s notion of "the same window" (e.g.
-/// future-prediction's schedule-existence probe) reuses this single source
-/// of truth instead of re-deriving the cutoff independently — a
-/// re-derivation that used `istDateStr()` instead of this raw-UTC form once
-/// silently disagreed with this function by up to a day around the
-/// 18:30-24:00 UTC / IST-already-rolled-over boundary (diagnose e5c9b2).
-export function windowSinceDateUtc(windowWeeks: number): string {
-  return new Date(Date.now() - windowWeeks * 7 * 24 * 3600 * 1000)
-    .toISOString()
-    .split('T')[0];
+// ---------------------------------------------------------------------------------------------------------------------
+// OI-538 Landing 4b-i (plan docs/plans/2026-12-01-coach-parity-l4.md "4b"): the app's rank inputs, ported.
+// Completion is no longer read here: the cron reads 4c's `schedule_completion.ts` (the app's week rows) and passes a
+// provider. Fixtures shared with the Dart tests: `testdata/rank_gap_fixture.json`, `testdata/rank_weeks_fixture.json`.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 24 * 3600 * 1000;
+
+/** Milliseconds at UTC midnight of a real calendar date key, else null (`2026-02-30` is not a day). */
+function utcMidnightOfKey(key: string): number | null {
+  if (!DATE_KEY.test(key)) return null;
+  const y = Number(key.slice(0, 4));
+  const m = Number(key.slice(5, 7));
+  const d = Number(key.slice(8, 10));
+  const t = Date.UTC(y, m - 1, d);
+  const back = new Date(t);
+  // Date.UTC rolls an impossible day over (02-30 -> 03-02): a real day reads back unchanged.
+  return back.getUTCFullYear() === y && back.getUTCMonth() === m - 1 && back.getUTCDate() === d ? t : null;
 }
 
-/// PURE. Lapse gap policy (d7a3e5, Piece B), the server mirror of the client's
-/// `completionRateOverWindow` blank-day rule: a calendar day with NO
-/// `scheduled_workouts` row, on or after the user's first-ever row and the
-/// window start, and BEFORE today, counts as one scheduled-and-missed day.
-/// All keys are raw-UTC `YYYY-MM-DD` strings (the convention of this file's
-/// window query); `present` holds every date the window query returned.
-/// ⚠ `present` is only complete while the window query stays under the
-/// 1000-row cap (see the waiver note in completionRateOverWindow): a larger
-/// window would silently INFLATE the blank count. The cloud copy is also only
-/// as complete as the user's last sync: unpushed past rows read as blank here
-/// (the rate can only deflate, so it delays a promotion, never grants one).
-export function blankDaysInWindow(
-  present: Set<string>,
-  firstRowDate: string | null,
-  sinceDate: string,
-  todayDate: string,
-): number {
-  if (!firstRowDate) return 0;
-  const start = firstRowDate > sinceDate ? firstRowDate : sinceDate;
-  // Only days BEFORE the latest row in the window can be blank (client twin:
-  // a trailing gap after the last schedule row is not a miss - an expired free
-  // plan, or a PRO advance that has not run yet).
-  let lastRow = '';
-  for (const d of present) if (d > lastRow) lastRow = d;
-  if (!lastRow) return 0;
-  const stop = lastRow < todayDate ? lastRow : todayDate;
-  let n = 0;
-  const end = new Date(stop + 'T00:00:00Z').getTime();
-  for (
-    let t = new Date(start + 'T00:00:00Z').getTime();
-    t < end;
-    t += 24 * 3600 * 1000
-  ) {
-    if (!present.has(new Date(t).toISOString().split('T')[0])) n++;
+/**
+ * Ruling (e): whole IST days from the last workout day to today, both IST date keys (`YYYY-MM-DD`). Null when the
+ * last day is absent, not exactly a date key, not a real day, or after today: null PASSES the MCPO gap gate. Twin of
+ * the Dart `daysSinceLastWorkoutIst` (lib/core/services/rank_service.dart).
+ */
+export function daysSinceLastWorkoutIst(lastKey: unknown, todayKey: string): number | null {
+  if (typeof lastKey !== "string") return null;
+  const last = utcMidnightOfKey(lastKey);
+  const today = utcMidnightOfKey(todayKey);
+  if (last === null || today === null || last > today) return null;
+  return Math.round((today - last) / DAY_MS);
+}
+
+/**
+ * A stored timestamptz as PostgREST returns it, in the forms Dart `DateTime.tryParse` accepts for one: a `T` or a
+ * space, optional seconds and fraction, and a zone (`Z`, `+HH`, `+HHMM`, `+HH:MM`). Without a zone, or not a real
+ * date and time, it is rejected (Dart would read a zoneless string as device-local time and roll an impossible day
+ * over; neither comes from a timestamptz).
+ */
+const STAMP =
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,9}))?)?\s?(Z|z|[+-]\d{2}(?::?\d{2})?)$/;
+
+/** Epoch milliseconds of a stored timestamptz, or null when the form is not one `STAMP` accepts. */
+export function parseStampMs(v: unknown): number | null {
+  if (typeof v !== "string") return null;
+  const m = STAMP.exec(v.trim());
+  if (!m) return null;
+  const [, y, mo, d, h, mi, s, frac, zone] = m;
+  if (utcMidnightOfKey(`${y}-${mo}-${d}`) === null) return null;
+  if (Number(h) > 23 || Number(mi) > 59 || Number(s ?? "0") > 59) return null;
+  const ms = frac ? Math.floor(Number(`0.${frac}`) * 1000) : 0;
+  let offsetMin = 0;
+  if (zone !== "Z" && zone !== "z") {
+    const sign = zone[0] === "-" ? -1 : 1;
+    const digits = zone.slice(1).replace(":", "");
+    const oh = Number(digits.slice(0, 2));
+    const om = digits.length > 2 ? Number(digits.slice(2, 4)) : 0;
+    if (om > 59) return null;
+    offsetMin = sign * (oh * 60 + om);
   }
-  return n;
+  const t = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s ?? "0"), ms);
+  return t - offsetMin * 60 * 1000;
 }
 
-/// Kill switch for the blank-day rule: env DISABLE_LAPSE_GAP_POLICY=true
-/// (mirrors the client's configBox `disable_lapse_gap_policy`).
-function lapseGapPolicyOn(): boolean {
+/**
+ * Decision 2: whole days of service, counted from the onboarding stamp (`user_profile.onboarding_completed_at`),
+ * floor((now - stamp) / 24 h), a future stamp = 0. Twin of the Dart `rankServiceDaysOf`.
+ * - stamp present and readable -> from it;
+ * - stamp ABSENT (null / undefined / empty) -> from `users.created_at` (today's rule; the one stated case where the
+ *   cron can be louder than the app, which never writes a promotion without the stamp);
+ * - stamp PRESENT but not readable -> null (not eligible: never promote on a value the app would not read);
+ * - no readable base at all -> null.
+ */
+export function rankServiceDaysOf(onboardingAt: unknown, createdAt: unknown, nowMs: number): number | null {
+  const absent = onboardingAt === null || onboardingAt === undefined || onboardingAt === "";
+  const base = absent ? parseStampMs(createdAt) : parseStampMs(onboardingAt);
+  if (base === null || !Number.isFinite(nowMs)) return null;
+  return Math.max(0, Math.floor((nowMs - base) / DAY_MS));
+}
+
+/** Weeks of service from `rankServiceDaysOf` (days ~/ 7), or null. */
+export function rankServiceWeeksOf(onboardingAt: unknown, createdAt: unknown, nowMs: number): number | null {
+  const days = rankServiceDaysOf(onboardingAt, createdAt, nowMs);
+  return days === null ? null : Math.floor(days / 7);
+}
+
+/// Kill switch for the blank-day rule: env DISABLE_LAPSE_GAP_POLICY=true (mirrors the client's configBox
+/// `disable_lapse_gap_policy`). Passed by the cron as `schedule_completion.ts`'s `lapseGap` argument.
+export function lapseGapPolicyOn(): boolean {
   return Deno.env.get('DISABLE_LAPSE_GAP_POLICY') !== 'true';
-}
-
-export async function completionRateOverWindow(
-  supabase: SupabaseClient,
-  userId: string,
-  windowWeeks: number,
-  countBlankDays = false,
-): Promise<number> {
-  if (windowWeeks <= 0) return 0.0;
-  const sinceDate = windowSinceDateUtc(windowWeeks);
-  // ⚠ ADDING A RANK: a window > 142 weeks (≈1000 days) breaks the waiver
-  // below. `completionRateOverWindow` would then sum a denominator clipped at
-  // 1000, return an inflated completion rate, and promote a user who did not
-  // qualify — silently, HTTP 200, with the gate still green because the waiver
-  // suppresses it. Route this read through paged_fetch at that point.
-  //
-  // The numbers: largest window actually shipped is `'Capt':
-  // completionRateWindowWeeks: 104` (RANK_GATES, :56) = 728 days, so worst
-  // case is 728 rows against the 1000-row cap — real headroom 1.37x, NOT the
-  // 2.7x an earlier version of this waiver implied by citing "max ~52" weeks /
-  // "~365 rows". Corrected 2026-08-01 (round-1 review): the numbers were
-  // wrong, the conclusion survives. The 1-row-per-user-per-day premise is
-  // evidence, not assumption — live UNIQUE index
-  // `uq_scheduled_workouts_user_date` on (user_id, scheduled_date), confirmed
-  // via pg_index on dedsavbjuwgarrhphgnl.
-  //
-  // oi79-ok: per-user window read, bounded to 728 rows worst case (see above);
-  // paging a read that cannot reach the cap would add a round-trip to the
-  // hottest loop in the rank cron for no correctness gain.
-  const { data, error } = await supabase
-    .from('scheduled_workouts')
-    .select('status, scheduled_date')
-    .eq('user_id', userId)
-    .gte('scheduled_date', sinceDate);
-  if (error) {
-    // Unit C (§2.24) — return a -1.0 SENTINEL (not 0.0) on a transient query error.
-    // The only consumer is the gate `if (rate < gate.completionRateMinimum) return
-    // false` (qualifies, :88): -1.0 < any minimum → the completion-rate gate FAILS →
-    // `highestQualified` breaks at this rung and KEEPS every lower rank the user
-    // already earned. Pre-fix `return 0.0` did the same for THIS gate, but 0.0 is a
-    // legitimate value that a `>=` refactor / an averaging consumer would silently
-    // mistake for "0% completion"; -1.0 is an unambiguous can't-compute marker and
-    // keeps the return a `number`. NB: the `windowWeeks <= 0` guard above stays 0.0
-    // (an invalid window is a caller bug, not a DB failure — do NOT unify them).
-    console.error('[rank_engine] completionRate query failed', error);
-    return -1.0;
-  }
-  let scheduled = 0;
-  let completed = 0;
-  const presentDates = new Set<string>();
-  for (const row of data ?? []) {
-    if (typeof row.scheduled_date === 'string') {
-      presentDates.add(row.scheduled_date);
-    }
-    // e8f4a3 B-pass P1 — mirror the client's canonical
-    // `WorkoutScheduleReadService.invisibleScheduleStatuses` set
-    // (lib/core/services/workout_schedule_read_service.dart =
-    // {moved, dropped}; the streak walk + client
-    // completionRateOverWindow both skip it; the pause feature that used to
-    // be a third member was removed 2026-11-30, ADR-0023). e8f4a3 made terminal
-    // moved/dropped rows PERSIST and PUSH to cloud (pre-batch they were
-    // raw-deleted and never reached cloud), so without this skip every
-    // reschedule move/drop permanently deflates the server-side rate behind
-    // the completionRateMinimum promotion gate while the client rank UI
-    // excludes them. Pinned by rank_engine_terminal_status_test.ts.
-    if (
-      row.status === 'rest' ||
-      row.status === 'moved' || row.status === 'dropped'
-    ) continue;
-    // Cloud `scheduled_workouts` has NO `reason` column — it only ever existed
-    // in the client's local Hive model. Pre-onboarding placeholder days are
-    // written with status='rest' (workout_schedule_read_service.dart:303-309),
-    // so the status check above ALREADY excludes them. Selecting `reason` here
-    // 42703'd → completionRate silently returned 0.0 for everyone since
-    // 2026-05-01. closes-diagnose: d7c3f1.
-    scheduled++;
-    if (row.status === 'completed') completed++;
-  }
-  // d7a3e5: blank days count as missed. ONLY the rank cron opts in
-  // (`countBlankDays`); future-prediction's 4-week adherence keeps the old
-  // semantics. One extra single-row read, and only for users who reach a
-  // completion-rate rank (a year or more in). A failed read leaves the rate as
-  // it was (the old behaviour), never a made-up penalty.
-  if (countBlankDays && lapseGapPolicyOn()) {
-    const { data: firstRows, error: firstErr } = await supabase
-      .from('scheduled_workouts')
-      .select('scheduled_date')
-      .eq('user_id', userId)
-      .order('scheduled_date', { ascending: true })
-      .limit(1);
-    if (!firstErr && Array.isArray(firstRows) && firstRows.length > 0) {
-      const first = firstRows[0].scheduled_date as string | undefined;
-      const today = new Date().toISOString().split('T')[0];
-      scheduled += blankDaysInWindow(
-        presentDates,
-        typeof first === 'string' ? first : null,
-        sinceDate,
-        today,
-      );
-    }
-  }
-  return scheduled === 0 ? 0.0 : completed / scheduled;
 }
 
 // OPT-E — pure grouping helpers for evaluate-rank-promotions' batch pre-fetch

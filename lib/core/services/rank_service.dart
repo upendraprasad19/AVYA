@@ -5,11 +5,13 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/stat_snapshot_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import 'rank_ladder_data.dart';
+import 'rank_rules.dart';
 
 class RankInfo {
   final RankLadderEntry entry;
@@ -82,8 +84,15 @@ class RankService {
       // silently swallow it → users miss rank promotions.
       await HiveUserSession.ensureOpenedForCurrentSession();
 
-      final signupAt = DateTime.tryParse(user.createdAt);
-      final state = _readEvaluationState(signupAt: signupAt);
+      final inputs = rankEvaluationInputs(
+          createdAt: DateTime.tryParse(user.createdAt),
+          restoreSettled: SyncService.instance.restoreSettledForCurrentUser);
+      if (inputs.skipReason != null) {
+        unawaited(ErrorTelemetry.logEvent('rank_write_skipped',
+            message: 'reason=${inputs.skipReason}'));
+        return;
+      }
+      final state = inputs._state;
       final qualifiedCode = _qualifiedRankCode(state);
       final qualified = rankByCode(qualifiedCode)!;
 
@@ -335,7 +344,7 @@ class RankService {
   ///
   /// Output is a compact single line, parts joined by ` · ` middot:
   ///   `30-workout streak · 12 weeks of service · 2 deployments complete`
-  ///   `52 weeks active · 80% completion · no >14-day gap`
+  ///   `52 weeks active · 80% completion · trained in the last 14 days`
   ///   `2 years of service · 80% completion (rolling 26 weeks)`
   ///
   /// Officer-track calendar weeks (≥104) are rendered in years for
@@ -377,7 +386,7 @@ class RankService {
     }
 
     if (gate.maxGapDays != null) {
-      parts.add('no >${gate.maxGapDays}-day gap');
+      parts.add('trained in the last ${gate.maxGapDays} days');
     }
 
     if (parts.isEmpty) {
@@ -406,59 +415,71 @@ class RankService {
     return weeks == 1 ? '1 week of service' : '$weeks weeks of service';
   }
 
-  _EvalState _readEvaluationState({DateTime? signupAt}) {
+  /// The display path's state (`getNextRank`): the same inputs as a promotion,
+  /// no write decision.
+  _EvalState _readEvaluationState() {
+    final raw = SupabaseService.instance.currentUser?.createdAt;
+    return rankEvaluationInputs(
+      createdAt: raw == null ? null : DateTime.tryParse(raw),
+      restoreSettled: true,
+    )._state;
+  }
+
+  /// The promotion inputs from the local Hive copy (OI-538 Landing 4b-i,
+  /// plan R5-A1 / A6-F1), and whether the write must be skipped:
+  /// - weeks of service from `profile['onboarding_completed_at']`, else
+  ///   [createdAt] (decision 2; [rankServiceDaysOf]);
+  /// - the MCPO gap from `progress['last_workout_date']` in whole IST days
+  ///   (ruling e; [daysSinceLastWorkoutIst], null passes);
+  /// - `skipReason` non-null when [shouldSkipRankWrite] holds:
+  ///   `stamp_absent` or `restore_unsettled_no_last_workout`.
+  /// [now] / [todayIst] default to the seam-aware wall clock (`nowWall()`,
+  /// `istTodayStr()`), so the dev year-sim fast-forwards them.
+  RankEvaluationInputs rankEvaluationInputs({
+    required DateTime? createdAt,
+    required bool restoreSettled,
+    DateTime? now,
+    String? todayIst,
+  }) {
     final repo = WorkoutRepository.instance;
-    final progress = UserRepository.instance.getProgress() ?? {};
+    final users = UserRepository.instance;
+    final progress = users.getProgress() ?? {};
+    final stamp = users.getProfile()?['onboarding_completed_at'];
     // C-14 (audit-2026-05-11) — rank-gate evaluation is a READ.
     // Must not consume freezes as a side effect of cron / splash
     // / post-workout fire-and-forget evaluation.
     final streakDays = repo.currentStreak();
     final totalWorkouts =
         (progress['total_workouts_done'] as int?) ?? 0;
+    final days = rankServiceDaysOf(stamp, createdAt, now ?? nowWall());
+    final gap = daysSinceLastWorkoutIst(
+        users.getLastWorkoutDateKey(), todayIst ?? istTodayStr());
 
-    // APK Test #6 obs #7 + spec §3.2 — prefer phase_started_at on
-    // user_profile (set by generateAndScheduleFromDate to IST midnight
-    // of onboarding day) over auth.users.created_at. Pre-fix, a user
-    // who signed up on a Wed but onboarded the following Mon had
-    // weeksSinceSignup=1 from auth-created-at the moment they finished
-    // onboarding — the gate-relative clock should start when the plan
-    // starts, not when the auth row was minted.
-    DateTime? signup = signupAt;
-    if (signup == null) {
-      final profile = UserRepository.instance.getProfile();
-      final phaseStartedAtIso = profile?['phase_started_at'] as String?;
-      if (phaseStartedAtIso != null) {
-        signup = DateTime.tryParse(phaseStartedAtIso);
-      }
-    }
-    if (signup == null) {
-      final raw = SupabaseService.instance.currentUser?.createdAt;
-      if (raw != null) signup = DateTime.tryParse(raw);
-    }
-    final weeks = signup == null
-        ? 0
-        // seam-aware (dev time-travel / year-sim): nowWall() == DateTime.now()
-        // in release. Lets the harness fast-forward weeks-since-signup.
-        : nowWall().difference(signup).inDays ~/ 7;
-
-    // Deployments complete = count of rank_promotions rows with
-    // trigger_type='deployment_complete'. Reading that requires a
-    // network call; for the *client-side* fast path used by getNextRank
-    // we approximate via Hive `progress['deployments_complete']` which
-    // is updated when Plan A's W12 path lands (defer until F18 ships;
-    // for now this stays at 0 → PO/CPO gate doesn't flip prematurely).
+    // Deployments complete: Hive `progress['deployments_complete']`
+    // (the cron reads the cloud copy of the same field).
     final deployments =
         (progress['deployments_complete'] as int?) ?? 0;
-    final longestGap =
-        (progress['longest_gap_days'] as int?) ?? 0;
 
-    return _EvalState(
-      streakDays: streakDays,
-      totalWorkouts: totalWorkouts,
-      weeksSinceSignup: weeks,
-      deploymentsComplete: deployments,
-      longestGapDays: longestGap,
-      workoutRepo: repo,
+    final stampAbsent = rankStampOf(stamp) == null;
+    final skip = shouldSkipRankWrite(
+      stampAbsent: stampAbsent,
+      restoreSettled: restoreSettled,
+      lastWorkoutAbsent: gap == null,
+    );
+    return RankEvaluationInputs._(
+      _EvalState(
+        streakDays: streakDays,
+        totalWorkouts: totalWorkouts,
+        weeksSinceSignup: days == null ? 0 : days ~/ 7,
+        deploymentsComplete: deployments,
+        daysSinceLastWorkout: gap,
+        workoutRepo: repo,
+      ),
+      !skip
+          ? null
+          : stampAbsent
+              ? 'stamp_absent'
+              : 'restore_unsettled_no_last_workout',
     );
   }
 
@@ -508,8 +529,9 @@ class RankService {
         s.deploymentsComplete < gate.deploymentsCompleteAtLeast!) {
       return false;
     }
-    if (gate.maxGapDays != null &&
-        s.longestGapDays > gate.maxGapDays!) {
+    // Ruling (e): whole IST days since the last workout; null passes.
+    final gap = s.daysSinceLastWorkout;
+    if (gate.maxGapDays != null && gap != null && gap > gate.maxGapDays!) {
       return false;
     }
     if (gate.completionRateMinimum != null) {
@@ -533,7 +555,7 @@ class RankService {
     int totalWorkouts = 0,
     int weeksSinceSignup = 0,
     int deploymentsComplete = 0,
-    int longestGapDays = 0,
+    int? daysSinceLastWorkout,
     double? completionRateOverride,
   }) {
     final state = _EvalState(
@@ -541,7 +563,7 @@ class RankService {
       totalWorkouts: totalWorkouts,
       weeksSinceSignup: weeksSinceSignup,
       deploymentsComplete: deploymentsComplete,
-      longestGapDays: longestGapDays,
+      daysSinceLastWorkout: daysSinceLastWorkout,
       workoutRepo: WorkoutRepository.instance,
       completionRateOverride: completionRateOverride,
     );
@@ -558,7 +580,7 @@ class RankService {
     int totalWorkouts = 0,
     int weeksSinceSignup = 0,
     int deploymentsComplete = 0,
-    int longestGapDays = 0,
+    int? daysSinceLastWorkout,
     double? completionRateOverride,
   }) {
     final state = _EvalState(
@@ -566,7 +588,7 @@ class RankService {
       totalWorkouts: totalWorkouts,
       weeksSinceSignup: weeksSinceSignup,
       deploymentsComplete: deploymentsComplete,
-      longestGapDays: longestGapDays,
+      daysSinceLastWorkout: daysSinceLastWorkout,
       workoutRepo: WorkoutRepository.instance,
       completionRateOverride: completionRateOverride,
     );
@@ -574,12 +596,27 @@ class RankService {
   }
 }
 
+/// What [RankService.rankEvaluationInputs] built: the gate inputs and, when the
+/// promotion WRITE must be skipped, why (`stamp_absent`,
+/// `restore_unsettled_no_last_workout`); null = the write may run.
+class RankEvaluationInputs {
+  final _EvalState _state;
+  final String? skipReason;
+
+  const RankEvaluationInputs._(this._state, this.skipReason);
+
+  int get weeksSinceSignup => _state.weeksSinceSignup;
+  int? get daysSinceLastWorkout => _state.daysSinceLastWorkout;
+  int get streakDays => _state.streakDays;
+  int get deploymentsComplete => _state.deploymentsComplete;
+}
+
 class _EvalState {
   final int streakDays;
   final int totalWorkouts;
   final int weeksSinceSignup;
   final int deploymentsComplete;
-  final int longestGapDays;
+  final int? daysSinceLastWorkout;
   final WorkoutRepository workoutRepo;
   final double? completionRateOverride;
 
@@ -588,7 +625,7 @@ class _EvalState {
     required this.totalWorkouts,
     required this.weeksSinceSignup,
     required this.deploymentsComplete,
-    required this.longestGapDays,
+    required this.daysSinceLastWorkout,
     required this.workoutRepo,
     this.completionRateOverride,
   });

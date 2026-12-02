@@ -37,7 +37,7 @@ String qualifiedRankAt(
   required int streak,
   required int totalWorkouts,
   required int deployments,
-  required int longestGapDays,
+  required int? daysSinceLastWorkout,
   required double completionRate,
 }) {
   var winner = 'SD2';
@@ -48,7 +48,7 @@ String qualifiedRankAt(
       totalWorkouts: totalWorkouts,
       weeksSinceSignup: week,
       deploymentsComplete: deployments,
-      longestGapDays: longestGapDays,
+      daysSinceLastWorkout: daysSinceLastWorkout,
       completionRateOverride: completionRate,
     );
     if (ok) winner = r.code;
@@ -67,7 +67,7 @@ void main() {
           streak: 9999,
           totalWorkouts: 9999,
           deployments: 9999,
-          longestGapDays: 0,
+          daysSinceLastWorkout: 0,
           completionRate: 1.0,
         );
 
@@ -123,7 +123,7 @@ void main() {
         streak: 100,
         totalWorkouts: 100,
         deployments: 0,
-        longestGapDays: 0,
+        daysSinceLastWorkout: 0,
         completionRate: 1.0,
       );
       expect(current, 'LS', reason: 'precondition: reached LS by week 4');
@@ -134,7 +134,7 @@ void main() {
         streak: 0, // broke the streak
         totalWorkouts: 100,
         deployments: 0,
-        longestGapDays: 0,
+        daysSinceLastWorkout: 0,
         completionRate: 1.0,
       );
       // SD1 (streak>=7) and LS (streak>=14) both fail now → ceiling drops.
@@ -170,7 +170,7 @@ void main() {
           streak: streak,
           totalWorkouts: w * 4,
           deployments: w ~/ 12,
-          longestGapDays: 0,
+          daysSinceLastWorkout: 0,
           completionRate: 1.0,
         );
         // Apply the monotonic guard the way RankService does.

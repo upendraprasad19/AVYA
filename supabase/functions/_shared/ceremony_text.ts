@@ -4,7 +4,7 @@
 // Source: Captain Manual §4 + APK Test #4 Plan C / C2.
 //
 // NOTE: rank codes match rank_engine.ts (SD2, SD1, LS, PO, CPO, MCPO,
-// SubLt, LtCdr, Cdr, Capt). Update both files in lockstep.
+// SubLt, Lt, LtCdr, Cdr, Capt). Update both files in lockstep.
 
 export interface CeremonyInput {
   oldRankAddress: string; // e.g., "Recruit", "Sailor", "Petty Officer"
@@ -24,6 +24,7 @@ const RANK_ADDRESS: Record<string, string> = {
   CPO:   "Chief",
   MCPO:  "Master Chief",
   SubLt: "Lieutenant",
+  Lt:    "Lieutenant",
   LtCdr: "Lieutenant Commander",
   Cdr:   "Commander",
   Capt:  "Captain",
@@ -37,6 +38,7 @@ const RANK_DISPLAY: Record<string, string> = {
   CPO:   "Chief Petty Officer",
   MCPO:  "Master Chief Petty Officer",
   SubLt: "Sub Lieutenant",
+  Lt:    "Lieutenant",
   LtCdr: "Lieutenant Commander",
   Cdr:   "Commander",
   Capt:  "Captain",
@@ -89,6 +91,16 @@ export function formatPromotionCeremony(input: CeremonyInput): string {
       `${oldRankAddress}, ${weeksHeld} weeks on the line, ${totalWorkouts} ` +
       `sessions logged honest. The contract is met. ` +
       `Promotion: ${newRankDisplay}. Address change: ${newRankAddress}. Carry on.`
+    );
+  }
+
+  // SubLt -> Lt (OI-538 Landing 4b-i): both are addressed "Lieutenant", so the address does not change and the line
+  // is left out. Only for Lt: SD1 -> LS keeps "Address change: Sailor" (pinned).
+  if (newRankCode === "Lt" && oldRankAddress === newRankAddress) {
+    return (
+      `${oldRankAddress}, you've completed ${totalWorkouts} sessions and ` +
+      `held the line ${weeksHeld} weeks. ` +
+      `Promotion: ${newRankDisplay}. Carry on.`
     );
   }
 
