@@ -46,15 +46,32 @@ Deno.test("a plateau score of 0.9 renders no plateau text", () => {
   assertEquals(block, "");
 });
 
+// B-pass seat B F1: a line re-added behind another threshold or label. Every score from 0 to 1 in steps of 0.01
+// (0.5 and 0.7 were the old thresholds) renders the same block as no score at all.
+Deno.test("no plateau score from 0 to 1 changes the block", () => {
+  const none = renderCoachMemoryBlock(memory({ dropout_risk_score: 0.9 }));
+  for (let i = 0; i <= 100; i++) {
+    const score = i / 100;
+    const block = renderCoachMemoryBlock(memory({ dropout_risk_score: 0.9, plateau_risk_score: score }));
+    assertEquals(block, none, `plateau score ${score} changed the block`);
+  }
+});
+
 Deno.test("a dropout score of 0.9 still renders its line beside a plateau score", () => {
   const block = renderCoachMemoryBlock(memory({ dropout_risk_score: 0.9, plateau_risk_score: 0.9 }));
   assert(block.includes("- Risk: dropout_risk=0.90 (be encouraging, do not pile on demands)."), block);
   assert(!/plateau/i.test(block), `plateau text in the prompt: ${block}`);
 });
 
-Deno.test("the renderer source never reads plateau_risk_score", async () => {
+Deno.test("the renderer source never reads plateau_risk", async () => {
   const src = await Deno.readTextFile(new URL("./coach_memory.ts", import.meta.url));
-  const code = src.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+  // Comments out (block, whole-line and trailing), so a comment that names the field is not a read (seat B F1c).
+  const code = src
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("\n")
+    .map((l) => l.replace(/(^|[^:"'`])\/\/.*$/, "$1"))
+    .join("\n");
   const body = code.slice(code.indexOf("export function renderCoachMemoryBlock"));
-  assert(!body.includes("plateau_risk_score"), "renderCoachMemoryBlock reads plateau_risk_score again");
+  // `plateau_risk`, not the whole name: a split key (`"plateau_risk" + "_score"`) still names it (seat B F1b).
+  assert(!body.includes("plateau_risk"), "renderCoachMemoryBlock reads plateau_risk again");
 });

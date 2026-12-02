@@ -115,3 +115,37 @@ windows as UTC dates.
 | `_shared/coach_memory_render_test.ts` | the dropout line's `lines.push` replaced by `void` (count 1) | red |
 | `test/sql/coach_signals_no_plateau_local.sh` | 21 SQL mutants (plateau back, early return 0, no reset, reset every row, a UTC window, both history edges, today shifted, weigh-in days +1, each dropout weight, the 14-day default, each upgrade edge, the two-gate value, the paid value, INVOKER, no search_path) | 21 killed |
 | equivalent, stated | each restated REVOKE (live ACL has no such entry; CREATE OR REPLACE keeps the ACL); `count(id)` vs `count(*)` (id NOT NULL) | pinned by source in `test/contracts/coach_signals_no_plateau_migration_test.dart` |
+
+## B-pass folds (2026-12-02)
+Two seats: A (the SQL), B (the TypeScript and the docs). Every finding is folded here; none is left open.
+
+- **A F1 (P2), the missing-user check could not fail on NULL.** `r.x <> 0` is NULL for a NULL score and for no row,
+  so neither the case C7 nor the self-check could see a body returning NULL or nothing. Both now use
+  `IS DISTINCT FROM` and `NOT FOUND`.
+- **A F2 (P2), the IST day was proven only by the container's clock.** Outside 00:00-05:30 IST the UTC date equals the
+  IST date, so a UTC `v_today` passed every case. `test/sql/coach_signals_no_plateau_clock_cases.sql` runs on a CLOCKED
+  copy of the migration (every `now()` read through a replica `public.test_now()`) at 02:00 IST (the gap) and 12:00 IST,
+  with seeds at today-8 / today-7 (workouts and sleep), today-1 / today / today+3 (weigh-ins).
+- **A F3 (P2), predicates no case exercised.** Matrix rows M9-M15: 0 < w_now < w_avg (the divisor), an active sub that
+  ended 2 h ago, an inactive sub ending later, 10 days of silence (the cap), 70 messages in 7 days plus one 7 days 1 min
+  old, 7.5 and 5 trial days left; the sleep window edges are in the clock cases.
+- **A F4 (P3)**: the 7-day window pin matched the workout AND the sleep line; each is now pinned with its table, and the
+  count of the substring is pinned at 2. **A F5 (P3)**: `statement_timeout` is pinned. **A F6 (P3)**: the self-check
+  compares `proconfig` to exactly `{search_path=public}` and `proacl::text` to the live ACL read 2026-12-02
+  (`{postgres=X/postgres,service_role=X/postgres}`), so an extra setting or grantee aborts the apply.
+- **A F7 (P3, pre-existing, fixed here)**: a weigh-in dated after IST today gave a negative day count, which can push
+  the dropout score below 0 and fail `coach_memory`'s CHECK (0..1) on the upsert. The day count is now 0 for a future
+  weigh-in (a `CASE`, not `greatest`, which would turn "no weigh-in" NULL into 0 and lose the 14-day default).
+- **B F1 (P2), the render test let a re-added line through.** A sweep of every score 0..1 (step 0.01) must give the same
+  block as no score (F1a); the source pin looks for `plateau_risk`, not the whole name, so a split key is still a read
+  (F1b), and comments are stripped first, so a comment naming the field is not a read (F1c).
+- **B F2 (P2)**: plateau-alert's `PLATEAU_THRESHOLD = 0.7` and its `.gte` read are pinned until 4d-iii replaces them.
+- **B F3 (P3)**: the `notification_prefs` registry note's six import lines were re-derived (:52, :44, :28, :39, :43,
+  :53).
+
+| Test | Mutation (marker count 1 each) | Result |
+|---|---|---|
+| `test/sql/coach_signals_no_plateau_local.sh` | 37 mutants: the 21 above plus a UTC `v_today` (W6), sleep window -8 / -6 (W7, W7b), the weigh-in clamp removed (W8), the divisor 5.0 (W9), the paid predicate without `status` (S1) or with a day of grace (S2), the silence cap 2.0 (S3), an 8-day message window (S4), the trial gate < 7 (S5) and a 31-day trial (S6), the missing user returning NULLs (P5) or no row (P6), an extra proconfig entry (G3), an extra grantee (G4) | 37 killed (W6, W7, W7b, W8 by the clock cases at 02:00 IST) |
+| `test/contracts/coach_signals_no_plateau_migration_test.dart` | the draft's sleep window to -8; `statement_timeout` deleted | red each |
+| `plateau-alert/index_test.ts` | `PLATEAU_THRESHOLD = 0.5` | red |
+| `_shared/coach_memory_render_test.ts` | a plateau line re-added behind a 0.95 threshold through a split key `"plateau_risk" + "_score"` | 2 of 4 red (the sweep and the source pin; the 0.9 test is green by design, which is why the sweep exists) |

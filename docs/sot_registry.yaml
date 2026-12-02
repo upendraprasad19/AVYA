@@ -15025,10 +15025,11 @@ concepts:
         fields_read: [enabled]
         notes: |
           THE server-side helper, and the canonical implementation of
-          ABSENT => SEND. Consumed by SIX functions: morning-alert (:56),
-          plateau-alert (:41), pr-detection (:24), proactive-coach-promotion
-          (:27), protein-gap-alert (:46), re-engagement (:55) — line numbers are
-          each function's import site.
+          ABSENT => SEND. Consumed by SIX functions: morning-alert (:52),
+          plateau-alert (:44), pr-detection (:28), proactive-coach-promotion
+          (:39), protein-gap-alert (:43), re-engagement (:53) — line numbers are
+          each function's `from "../_shared/notification_prefs.ts"` line
+          (re-derived 2026-12-02).
       - file: supabase/functions/weekly-recap-ready/index.ts
         line_range: 54-60
         method: inline snapshot read

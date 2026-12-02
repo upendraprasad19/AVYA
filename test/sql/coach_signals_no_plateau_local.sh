@@ -24,6 +24,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 FN="${1:-$ROOT/test/sql/coach_signals_no_plateau_draft.sql}"
 OLD="$ROOT/test/sql/fixtures/compute_coach_signals_for_user_before_4d.sql"
 CASES="$ROOT/test/sql/coach_signals_no_plateau_local_cases.sql"
+CLOCK="$ROOT/test/sql/coach_signals_no_plateau_clock_cases.sql"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
@@ -65,6 +66,9 @@ INSERT INTO public.coach_memory (user_id, dropout_risk_score, plateau_risk_score
   ('00000000-0000-0000-0000-0000000000c1', 0.42, 1.0, '2026-01-01 00:00:00+00'),
   ('00000000-0000-0000-0000-0000000000c2', 0.10, 0.5, '2026-01-01 00:00:00+00'),
   ('00000000-0000-0000-0000-0000000000c3', 0.20, NULL, '2026-01-01 00:00:00+00');
+-- The clock seam of the clocked copy (run_clock): the setting test.now when set, else now().
+CREATE FUNCTION public.test_now() RETURNS timestamptz LANGUAGE sql STABLE
+  AS $$ SELECT coalesce(nullif(current_setting('test.now', true), '')::timestamptz, now()) $$;
 SQL
   # The live body as it is before the migration (its ACL as live: postgres + service_role only).
   psql_db "$1" --single-transaction < "$OLD" >/dev/null
@@ -80,12 +84,33 @@ run_cases() {
   else grep -m1 -E "FAIL|ERROR" "$WORK/cases.out" || tail -1 "$WORK/cases.out"; fi
 }
 
+# The clocked run (B-pass seat A F2): a copy of <file> with every now() read through public.test_now(), applied to a
+# fresh replica, and the clock cases at 02:00 IST (UTC is still the day before) and at 12:00 IST.
+run_clock() {  # run_clock <db> <file>
+  sed 's/now()/public.test_now()/g' "$2" > "$WORK/clocked.sql"
+  if cmp -s "$2" "$WORK/clocked.sql"; then echo "FAIL: the clocked copy has no now()"; return; fi
+  replica "$1"
+  if ! psql_db "$1" --single-transaction < "$WORK/clocked.sql" > "$WORK/clocked.apply" 2>&1; then
+    echo "APPLY ABORTED"; return
+  fi
+  for inst in '2026-12-02 02:00:00+05:30' '2026-12-02 12:00:00+05:30'; do
+    psql_db "$1" -v inst="$inst" < "$CLOCK" > "$WORK/clock.out" 2>&1 || true
+    if ! tail -1 "$WORK/clock.out" | grep -qx "ALL CLOCK CASES PASSED"; then
+      grep -m1 -E "FAIL|ERROR" "$WORK/clock.out" || tail -1 "$WORK/clock.out"; return
+    fi
+  done
+  echo "ALL CLOCK CASES PASSED"
+}
+
 echo "[build] l4d_new = replica + $(basename "$FN")"
 replica l4d_new
 psql_db l4d_new --single-transaction < "$FN" >/dev/null
 OUT=$(run_cases l4d_new)
 echo "[cases] $OUT"
 [ "$OUT" = "ALL CASES PASSED" ] || { echo "FAIL: cases on the migration"; exit 1; }
+OUT=$(run_clock l4d_clk "$FN")
+echo "[clock] $OUT"
+[ "$OUT" = "ALL CLOCK CASES PASSED" ] || { echo "FAIL: clock cases on the migration"; exit 1; }
 
 SURV=0
 mutant() {  # mutant <name> <sed-expression>
@@ -98,7 +123,11 @@ mutant() {  # mutant <name> <sed-expression>
     return
   fi
   R=$(run_cases l4d_mut)
-  if [ "$R" = "ALL CASES PASSED" ]; then echo "[mutant] $name: SURVIVED"; SURV=1; return 0; fi
+  if [ "$R" = "ALL CASES PASSED" ]; then
+    R=$(run_clock l4d_mutclk "$WORK/$name.sql")
+    if [ "$R" = "ALL CLOCK CASES PASSED" ]; then echo "[mutant] $name: SURVIVED"; SURV=1; return 0; fi
+    echo "[mutant] $name: KILLED (clock: $R)"; return 0
+  fi
   echo "[mutant] $name: KILLED ($R)"
 }
 
@@ -110,7 +139,22 @@ mutant W1_utc_now_window    's/    and date >= v_today - 7;/    and date >= (now
 mutant W2_history_lo        's/    and date >= v_today - 35/    and date >= v_today - 34/'
 mutant W3_history_hi        's/    and date <  v_today - 7;/    and date <= v_today - 7;/'
 mutant W4_utc_today         "s/  v_today               date := (now() at time zone 'Asia\/Kolkata')::date;/  v_today               date := (now() at time zone 'Asia\/Kolkata')::date - 1;/"
-mutant W5_weigh_days        's/  select (v_today - max(date))::numeric/  select (v_today - max(date) + 1)::numeric/'
+mutant W5_weigh_days        's/else v_today - max(date) end)::numeric/else v_today - max(date) + 1 end)::numeric/'
+mutant W6_utc_day           "s/  v_today               date := (now() at time zone 'Asia\/Kolkata')::date;/  v_today               date := (now() at time zone 'UTC')::date;/"
+mutant W7_sleep_window      '/from public.sleep_logs/,/and date >= v_today - 7;/s/    and date >= v_today - 7;/    and date >= v_today - 8;/'
+mutant W7b_sleep_narrow     '/from public.sleep_logs/,/and date >= v_today - 7;/s/    and date >= v_today - 7;/    and date >= v_today - 6;/'
+mutant W8_weigh_unclamped   's/(case when max(date) > v_today then 0 else v_today - max(date) end)::numeric/(v_today - max(date))::numeric/'
+mutant W9_divisor           's/  select count(\*)::numeric \/ 4.0/  select count(*)::numeric \/ 5.0/'
+mutant S1_sub_status        "/      and status = 'active'$/d"
+mutant S2_sub_end           "s/      and end_date > now()$/      and end_date > now() - interval '1 day'/"
+mutant S3_silence_cap       's/    + 0.3 \* least(1.0,/    + 0.3 * least(2.0,/'
+mutant S4_msg_window        "s/      and created_at >= now() - interval '7 days';/      and created_at >= now() - interval '8 days';/"
+mutant S5_trial_gate        's/    if v_trial_days_remaining < 8 then/    if v_trial_days_remaining < 7 then/'
+mutant S6_trial_length      's/      30 - extract(epoch from now() - v_account_created)/      31 - extract(epoch from now() - v_account_created)/'
+mutant P5_missing_user_null 's/    return query select 0::real, null::real, 0::real;/    return query select null::real, null::real, null::real;/'
+mutant P6_missing_user_none 's/    return query select 0::real, null::real, 0::real;/    null;/'
+mutant G3_extra_config      "s/^ set search_path to 'public'$/ set search_path to 'public'\n set work_mem to '8MB'/"
+mutant G4_extra_grantee     's/^GRANT EXECUTE ON FUNCTION public.compute_coach_signals_for_user(uuid) TO service_role;$/&\nGRANT EXECUTE ON FUNCTION public.compute_coach_signals_for_user(uuid) TO supabase_admin;/'
 mutant D1_weight_04         's/      0.4 \* greatest/      0.5 * greatest/'
 mutant D2_weight_03         's/    + 0.3 \* least/    + 0.35 * least/'
 mutant D3_weight_02         's/    + 0.2 \* least/    + 0.25 * least/'

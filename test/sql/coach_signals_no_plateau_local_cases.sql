@@ -4,7 +4,9 @@
 -- as public.compute_coach_signals_old (test/sql/fixtures/compute_coach_signals_for_user_before_4d.sql, renamed).
 -- Both are called inside one transaction, so now() is the same for both.
 -- Seed dates sit away from the 7 / 35 / 7-day window edges, so the old UTC windows and the new IST windows agree on them
--- whatever the hour; the edge cases (E1-E4) are asserted on the new function only.
+-- whatever the hour; the edge cases (E1-E5) are asserted on the new function only. These cases do NOT prove the IST day:
+-- outside 00:00-05:30 IST the UTC date equals it. coach_signals_no_plateau_clock_cases.sql does, on a clocked copy at
+-- 02:00 and 12:00 IST (B-pass seat A F2).
 \set ON_ERROR_STOP on
 BEGIN;
 
@@ -19,7 +21,15 @@ INSERT INTO public.users (id, created_at) VALUES
   ('00000000-0000-0000-0000-0000000000a5', now() - interval '22 days'),   -- M5 every upgrade gate exactly at its edge
   ('00000000-0000-0000-0000-0000000000a6', now() - interval '10 days'),   -- M6 every upgrade gate met
   ('00000000-0000-0000-0000-0000000000a7', now() - interval '100 days'),  -- M7 weigh-in 5 days ago, messages recent
-  ('00000000-0000-0000-0000-0000000000a8', now() - interval '100 days');  -- M8 steady workouts, sleep 7.5
+  ('00000000-0000-0000-0000-0000000000a8', now() - interval '100 days'),  -- M8 steady workouts, sleep 7.5
+  -- B-pass seat A F3: rows for the predicates the first eight left unexercised.
+  ('00000000-0000-0000-0000-0000000000a9', now() - interval '100 days'),  -- M9 0 < w_now < w_avg (the / 4.0 divisor)
+  ('00000000-0000-0000-0000-0000000000aa', now() - interval '100 days'),  -- M10 streak 3, an active sub ended 2 h ago
+  ('00000000-0000-0000-0000-0000000000ab', now() - interval '100 days'),  -- M11 streak 3, an inactive sub ending later
+  ('00000000-0000-0000-0000-0000000000ac', now() - interval '100 days'),  -- M12 silent 10 days (the silence cap)
+  ('00000000-0000-0000-0000-0000000000ad', now() - interval '100 days'),  -- M13 70 messages in 7 days + 1 just older
+  ('00000000-0000-0000-0000-0000000000ae', now() - interval '22 days 12 hours'),  -- M14 7.5 trial days left
+  ('00000000-0000-0000-0000-0000000000af', now() - interval '25 days');   -- M15 5 trial days left
 -- E1..E4: IST window edges (new function only).
 INSERT INTO public.users (id, created_at) VALUES
   ('00000000-0000-0000-0000-0000000000e1', now() - interval '100 days'),  -- one workout on today-7 (in the 7-day window)
@@ -39,7 +49,14 @@ UNION ALL SELECT '00000000-0000-0000-0000-0000000000e2'::uuid, (SELECT d FROM t_
 UNION ALL SELECT '00000000-0000-0000-0000-0000000000e3'::uuid, (SELECT d FROM t_today) - 35
 UNION ALL SELECT '00000000-0000-0000-0000-0000000000e4'::uuid, (SELECT d FROM t_today) - 36
 UNION ALL
-SELECT '00000000-0000-0000-0000-0000000000e5'::uuid, (SELECT d FROM t_today) - o FROM unnest(ARRAY[7, 10, 11, 12, 13]) o;
+SELECT '00000000-0000-0000-0000-0000000000e5'::uuid, (SELECT d FROM t_today) - o FROM unnest(ARRAY[7, 10, 11, 12, 13]) o
+UNION ALL
+-- M9: six history workouts (w_avg 1.5) and one recent (w_now 1): the workout term is 0.4 * 0.5 / 1.5.
+SELECT '00000000-0000-0000-0000-0000000000a9'::uuid, (SELECT d FROM t_today) - o FROM unnest(ARRAY[3, 10, 12, 15, 20, 25, 30]) o;
+
+INSERT INTO public.subscriptions (user_id, status, end_date) VALUES
+  ('00000000-0000-0000-0000-0000000000aa', 'active', now() - interval '2 hours'),
+  ('00000000-0000-0000-0000-0000000000ab', 'inactive', now() + interval '20 days');
 
 INSERT INTO public.weight_logs (user_id, date, weight_kg) VALUES
   ('00000000-0000-0000-0000-0000000000a2', (SELECT d FROM t_today), 80),
@@ -65,10 +82,22 @@ SELECT '00000000-0000-0000-0000-0000000000a5'::uuid, now() - make_interval(hours
 INSERT INTO public.ai_coach_interactions (user_id, created_at)
 SELECT '00000000-0000-0000-0000-0000000000a6'::uuid, now() - make_interval(hours => g) FROM generate_series(1, 77) g
 UNION ALL
-SELECT '00000000-0000-0000-0000-0000000000a7'::uuid, now() - make_interval(hours => g * 5) FROM generate_series(1, 3) g;
+SELECT '00000000-0000-0000-0000-0000000000a7'::uuid, now() - make_interval(hours => g * 5) FROM generate_series(1, 3) g
+UNION ALL
+-- M12: the last message 10 days ago (silence 10/7, capped at 1).
+SELECT '00000000-0000-0000-0000-0000000000ac'::uuid, now() - interval '10 days'
+UNION ALL
+-- M13: 70 messages inside 7 days (10 a day, gate not met) and one 7 days 1 minute old (an 8-day window would meet it).
+SELECT '00000000-0000-0000-0000-0000000000ad'::uuid, now() - make_interval(hours => g) FROM generate_series(1, 70) g
+UNION ALL
+SELECT '00000000-0000-0000-0000-0000000000ad'::uuid, now() - interval '7 days 1 minute';
+-- M10 / M11: streak 3 is a second gate (0.66 with the trial gate) for a user who is not paid; a paid-predicate slip reads
+-- them paid (0).
 INSERT INTO public.user_progress (user_id, current_streak_weeks) VALUES
   ('00000000-0000-0000-0000-0000000000a5', 2),
-  ('00000000-0000-0000-0000-0000000000a6', 3);
+  ('00000000-0000-0000-0000-0000000000a6', 3),
+  ('00000000-0000-0000-0000-0000000000aa', 3),
+  ('00000000-0000-0000-0000-0000000000ab', 3);
 
 -- Plateau inputs that made the OLD score 1.0 for M7 (flat weight + calories over target): the new value must be NULL.
 INSERT INTO public.user_profile (user_id, daily_calories) VALUES ('00000000-0000-0000-0000-0000000000a7', 1800);
@@ -91,7 +120,7 @@ DO $c$
 DECLARE r record; v record; n int;
 BEGIN
   SELECT count(*) INTO n FROM t_cmp;
-  IF n <> 8 THEN RAISE EXCEPTION 'FAIL C0: matrix has % rows, want 8', n; END IF;
+  IF n <> 15 THEN RAISE EXCEPTION 'FAIL C0: matrix has % rows, want 15', n; END IF;
 
   -- C1: the upgrade value is equal on every row.
   FOR r IN SELECT * FROM t_cmp WHERE n_up IS DISTINCT FROM o_up LOOP
@@ -114,6 +143,25 @@ BEGIN
   IF (SELECT n_up FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000a5') <> 0 THEN RAISE EXCEPTION 'FAIL C4: M5 upgrade'; END IF;
   IF (SELECT n_up FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000a6') <> 0.66::real THEN RAISE EXCEPTION 'FAIL C4: M6 upgrade'; END IF;
   IF (SELECT n_up FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000a4') <> 0 THEN RAISE EXCEPTION 'FAIL C4: M4 upgrade'; END IF;
+  -- C4b (seat A F3): the rows that make the predicates visible, asserted on the new function (C1 holds them equal to
+  -- the old one as well). A user older than 22 days has 0 trial days left, which meets the trial gate: M10 / M11
+  -- (trial + streak, not paid) 0.66; M13 (trial only; an 8-day window adds the message gate) 0.33; M14 / M15 (trial
+  -- days 7.5 and 5, nothing else) 0.33. M9's workout term and M12's capped silence are asserted through the dropout.
+  FOR v IN SELECT * FROM (VALUES ('00000000-0000-0000-0000-0000000000aa'::uuid, 0.66::real), ('00000000-0000-0000-0000-0000000000ab'::uuid, 0.66::real),
+                                 ('00000000-0000-0000-0000-0000000000ad'::uuid, 0.33::real),
+                                 ('00000000-0000-0000-0000-0000000000ae'::uuid, 0.33::real), ('00000000-0000-0000-0000-0000000000af'::uuid, 0.33::real)) t(id, want) LOOP
+    IF (SELECT n_up FROM t_cmp WHERE id = v.id) IS DISTINCT FROM v.want THEN
+      RAISE EXCEPTION 'FAIL C4b: % upgrade % (want %)', v.id, (SELECT n_up FROM t_cmp WHERE id = v.id), v.want;
+    END IF;
+  END LOOP;
+  -- M9: 0.4 * (1.5 - 1) / 1.5 + 0.3 (silent) + 0.2 (no weigh) = 0.6333333.
+  IF abs((SELECT n_drop FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000a9') - 0.6333333) > 0.0001 THEN
+    RAISE EXCEPTION 'FAIL C4b: M9 dropout % (want 0.6333333)', (SELECT n_drop FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000a9');
+  END IF;
+  -- M12: 0.3 * min(1, 10/7) + 0.2 = 0.5.
+  IF abs((SELECT n_drop FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000ac') - 0.5) > 0.0001 THEN
+    RAISE EXCEPTION 'FAIL C4b: M12 dropout % (want 0.5)', (SELECT n_drop FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000ac');
+  END IF;
   -- C5: a weigh-in today IST is 0 days: M2's weigh-in term is 0, so its dropout is 0.3*1 (silent) + 0 + 0.1*... = 0.3.
   IF abs((SELECT n_drop FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000a2') - 0.3) > 0.0001 THEN
     RAISE EXCEPTION 'FAIL C5: M2 dropout % (want 0.3)', (SELECT n_drop FROM t_cmp WHERE id = '00000000-0000-0000-0000-0000000000a2');
@@ -137,8 +185,10 @@ BEGIN
   END LOOP;
 
   -- C7: a user with no users row: (0, NULL, 0).
+  -- IS DISTINCT FROM and FOUND: a NULL score or no row at all fails (seat A F1).
   SELECT * INTO r FROM public.compute_coach_signals_for_user('00000000-0000-0000-0000-0000000000ff');
-  IF r.dropout_risk_score <> 0 OR r.plateau_risk_score IS NOT NULL OR r.pro_upgrade_probability <> 0 THEN
+  IF NOT FOUND OR r.dropout_risk_score IS DISTINCT FROM 0 OR r.plateau_risk_score IS NOT NULL
+     OR r.pro_upgrade_probability IS DISTINCT FROM 0 THEN
     RAISE EXCEPTION 'FAIL C7: missing-user return (%, %, %)', r.dropout_risk_score, r.plateau_risk_score, r.pro_upgrade_probability;
   END IF;
 
