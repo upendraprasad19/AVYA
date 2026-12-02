@@ -215,7 +215,7 @@ class AiService {
   ///   nutrition_logs_count_7d, sleep_logs_count_7d,
   ///   today_workout, yesterday_workout, week_lookahead,
   ///   meals_today, current_plan_summary,
-  ///   current_rank, next_rank,
+  ///   current_rank, next_rank, eta_next_promotion,
   ///   subscription,
   ///   committed_at, committed_to_lt_cdr, days_since_commitment.
   Map<String, dynamic> _compactContext(Map<String, dynamic> context) {

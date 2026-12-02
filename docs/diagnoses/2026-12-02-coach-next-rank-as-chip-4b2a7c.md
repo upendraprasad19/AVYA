@@ -34,7 +34,7 @@ readers:
   - { file: lib/core/services/rank_service.dart, method: "rankEvaluationInputs — streakDays hand-off, viewWeeks", line: 527 }
   - { file: lib/core/services/rank_service.dart, method: "_unmetGates (new) — the rule's gate walk; _qualifies = firstOnly isEmpty", line: 617 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "buildAiContext — next_rank / eta_next_promotion from one view", line: 264 }
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "nextRankSnapshotOf / etaNextPromotionOf (new)", line: 1575 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "nextRankSnapshotOf / etaNextPromotionOf (new)", line: 1607 }
 hive_key_prefix: profile
 hive_key_formula: "userBox['profile']['current_rank_code' | 'onboarding_completed_at'], userBox['progress']['total_workouts_done' | 'last_workout_date' | 'deployments_complete']; unchanged keys, new readers."
 sync_methods: none changed.
@@ -120,7 +120,18 @@ As in `proposed_fix`; the normative spec is the plan's "4b-ii-a normative spec" 
   fixture of `coach_snapshot_schedule_as_shown_behavioral_test.dart`, the kept set (`trimKeepKeys`, never trimmed)
   came to 7,654 characters, over Landing 3a's 7,500 bar. Built: each fact once (in `eta_next_promotion`, which is
   kept), `days_capped` only when true, and the pair as one key (`inputs_not_ready`: the reason or null). Kept set
-  measured at 7,471. No fact the spec sends is lost.
+  measured at 7,471. No fact the spec sends is lost. **Corrected by the B-pass (seat B F3):** 7,471 is the lightest
+  rank state (SD2, no `earned_at`). With the rank keys at their largest (every current rank, an `earned_at` stamp, a
+  4-digit count, the guard holding) the same heavy week measures up to 7,555 (current rank PO), over the bar. Landing
+  3a's own plan states the rule for that case ("above 7,500 the exercises go to the first two sessions only"), which
+  3a never reached. It is now applied at run time (`AiSnapshotBuilder.capKeptSessionExercises`, `keptSetLimit`
+  7,500): only a snapshot whose kept set is over the limit loses the exercise lists of its third and later
+  `weekly_sessions` entries (name and dates stay); a lighter one is unchanged. Worst case after the rule: 7,498.
+- **The promotion's workout count is read tolerantly (B-pass seat A F2).** `rankEvaluationInputs` now reads the count
+  through `totalWorkoutsDone()` (the spec's A12-F2 choice: one read for the rule and the coach), so a stored double is
+  truncated and any other value is 0, where the old `as int?` cast threw and `evaluateAndPromote` promoted nobody. No
+  real rung sets `totalWorkoutsAtLeast` and the writer stores an `int`, so no promotion decision changes; the count in
+  `rank_promotions.trigger_metadata` would read the truncated value for such a row.
 - **`read_failed` vs the chip.** On a read failure the coach is told `read_failed`; the chip (`getNextRank`, through
   `getCurrentRank`) shows SD2's next rank. The coach is QUIETER than the chip there (it claims no number), the one
   stated difference; the chip is left as it is (a display, never a write).
@@ -130,16 +141,30 @@ As in `proposed_fix`; the normative spec is the plan's "4b-ii-a normative spec" 
 
 ## Two workout counts (stated)
 
-`current_rank.total_workouts` is now `progress.total_workouts_done` (the rank rule's count, the Profile number).
-`this_week_workouts` and the history keys still count completed days from the week strip and the logs. They answer
-different questions and both are the app's own numbers; the coach manual (4b-ii-b) names which is which.
+`current_rank.total_workouts` and `next_rank.current_state.workouts` are now `progress.total_workouts_done` (the rank
+rule's count, a monotonic counter, the Profile number). The promotion tool `getPromotionStatus` reads distinct
+workout-log days instead; 4b-ii-b renames that tool's key `distinct_workout_days` and the manual names which is which.
+Both are the app's own numbers; they answer different questions.
 
 ## Window until 4b-ii-b
 
-The server texts that describe the rank keys (the captain manual's rank section, `getPromotionStatus`) still name the
-old ETA keys until 4b-ii-b. A coach on this app build reads the new keys with the old wording; the facts are right,
-the wording may call `days_until_eligible` an estimate. No write depends on it (the coach has no rank tool). Pre-launch
-(every account is a test account), accepted.
+Until 4b-ii-b lands, the manual (`captain_manual.ts`, its rank lines) still asks for the cadence ETAs the snapshot no
+longer carries and has no line for the new keys (`other_gates_open`, `days_until_eligible`, `inputs_not_ready`). A
+coach on this app build gets the right facts under the old wording. No write depends on it (no coach tool writes a
+rank). Pre-launch (every account is a test account): accepted, `upstream_blocked`, `reopen_when: store launch` if
+4b-ii-b has not landed by then.
+
+## B-pass (review `docs/reviews/l4b2-rank-coach-bpass.md`)
+
+Two fresh seats on `43f4ab81` (A: the rule and the view; B: the snapshot, the docs, the cites). No P0 or P1. Fixed
+here: A-F1 a promotion-walk test (`testQualifiedRankCode` with MCPO's gap open and a counting, throwing completion
+read: `CPO`, 0 calls; the seat's survivor `_qualifies` with `firstOnly: false` is now red); A-F2 stated above; A-F3
+the `_unmetGates` doc and the unmet-gates fixture comment give the real order (weeks at the first of its two checks);
+B-F1 / B-F2 the SD1 rung's `requirements` / `remaining` / `current_state` and `display` asserted (both seat survivors
+red now); B-F3 the size rule above; B-F4 `snapshot_contract.yaml`'s three data-window `writer_line`s (stale on `main`
+already) point at the real writes; B-F5 `ai_service.dart`'s never-drop comment names `eta_next_promotion`. A-F4 (one
+telemetry event per coach message while a completion scan keeps failing) and B-F6 (the folded not-ready key) are
+accepted as stated.
 
 ## Mutations (rule 21)
 
@@ -178,3 +203,7 @@ Counts: 35 harness mutants plus the trimmer keep entry (run by hand). First run:
 without its walked streak). Final: every mutant red except the gap / deployments order (equivalent, stated); the
 walked-streak mutant is equivalent in value and red only on its presence pin; the cap `>=` mutant was not run
 (equivalent by construction).
+
+Fix round (after the B-pass), the same harness, each applied, confirmed and restored: `_qualifies` with `firstOnly:
+false`; the snapshot's weeks requirement at `> 1`; `display` as the code; the size rule not called; the size rule
+keeping three sessions; the size rule firing on every snapshot. 6 of 6 red.

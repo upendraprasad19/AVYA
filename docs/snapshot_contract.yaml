@@ -306,7 +306,7 @@ keys:
 
   - key: data_window_days
     type: scalar
-    writer_line: 1016
+    writer_line: 1086
     readers: []
     prompt_passthrough: true
     notes: |
@@ -316,7 +316,7 @@ keys:
 
   - key: first_workout_date
     type: scalar
-    writer_line: 1017
+    writer_line: 1087
     readers: []
     prompt_passthrough: true
     notes: |
@@ -324,7 +324,7 @@ keys:
 
   - key: workout_logs_count
     type: scalar
-    writer_line: 1018
+    writer_line: 1088
     readers: []
     prompt_passthrough: true
     notes: |
@@ -399,6 +399,10 @@ keys:
     prompt_passthrough: true
     notes: |
       {phase, week, days_per_week, weekly_sessions[]}. APK Test #4 / A5.
+      Size rule (Landing 3a plan, applied at run time since 4b-ii-a,
+      `capKeptSessionExercises`): when the never-trimmed keys exceed 7,500
+      chars, weekly_sessions[] keeps `exercises` for its first two entries
+      only (name and dates stay).
       Since OI-538 Landing 3a (5b8e3d): weekly_sessions[] = one entry per
       distinct day (the same title AND the same exercise list, so two days
       titled alike with different exercises are two entries) over the next 7 IST days the Home strip draws as
@@ -525,7 +529,7 @@ keys:
 
   - key: committed_at
     type: scalar
-    writer_line: 662
+    writer_line: 694
     readers: []
     prompt_passthrough: true
     notes: |
@@ -534,19 +538,19 @@ keys:
 
   - key: committed_to_lt_cdr
     type: scalar
-    writer_line: 663
+    writer_line: 695
     readers: []
     prompt_passthrough: true
 
   - key: days_since_commitment
     type: scalar
-    writer_line: 664
+    writer_line: 696
     readers: []
     prompt_passthrough: true
 
   - key: why_now
     type: scalar
-    writer_line: 665
+    writer_line: 697
     readers: []
     prompt_passthrough: true
     notes: |
@@ -556,7 +560,7 @@ keys:
 
   - key: definition_of_winning
     type: scalar
-    writer_line: 666
+    writer_line: 698
     readers: []
     prompt_passthrough: true
     notes: |
@@ -565,7 +569,7 @@ keys:
 
   - key: known_injuries
     type: list
-    writer_line: 667
+    writer_line: 699
     readers: []
     prompt_passthrough: true
     notes: |
@@ -580,7 +584,7 @@ keys:
 
   - key: typical_wake_time
     type: scalar
-    writer_line: 669
+    writer_line: 701
     readers: []
     prompt_passthrough: true
     notes: |
@@ -592,7 +596,7 @@ keys:
 
   - key: preferred_workout_time
     type: scalar
-    writer_line: 670
+    writer_line: 702
     readers: []
     prompt_passthrough: true
     notes: |
@@ -602,7 +606,7 @@ keys:
 
   - key: body_part_priorities
     type: list
-    writer_line: 671
+    writer_line: 703
     readers: []
     prompt_passthrough: true
     notes: |

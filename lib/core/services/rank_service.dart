@@ -604,11 +604,11 @@ class RankService {
       _unmetGates(code, s, firstOnly: true).isEmpty;
 
   /// The rank rule itself (OI-538 Landing 4b-ii-a): the gates of [code] that
-  /// [s] does not meet, in the rule's order (`weeks`, `streak`,
-  /// `total_workouts`, `deployments`, `gap`, `completion`; completion LAST, so
-  /// the lazy Hive scan runs only when everything before it passed or
-  /// [firstOnly] is false). `weeks` is listed once even when both week checks
-  /// fail. An unknown code is `['unknown_rank']` (never empty, which would
+  /// [s] does not meet, in the rule's order (the rung's weeks, `streak`,
+  /// `total_workouts`, the gate's weeks, `deployments`, `gap`, `completion`;
+  /// completion LAST, so the lazy Hive scan runs only when everything before
+  /// it passed or [firstOnly] is false). `weeks` is listed once, at the first
+  /// of its two checks that fails (the two are equal on every real rung). An unknown code is `['unknown_rank']` (never empty, which would
   /// read as qualified). [firstOnly] returns at the first unmet gate (the
   /// promotion walk). [catchCompletion] (the coach view only) lists a
   /// completion read that throws as open; the promotion walk lets it

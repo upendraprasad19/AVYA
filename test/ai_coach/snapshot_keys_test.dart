@@ -684,7 +684,14 @@ void main() {
       expect(eta['other_gates_open'], isEmpty);
       expect(eta.containsKey('days_capped'), isFalse);
       expect(eta['inputs_not_ready'], isNull);
-      expect((ctx['next_rank'] as Map)['binding_constraint'], 'streak_days');
+      final next = ctx['next_rank'] as Map;
+      expect(next['binding_constraint'], 'streak_days');
+      // SD1, the smallest gates (B-pass seat B F1): weeks 1 is a requirement.
+      expect(next['code'], 'SD1');
+      expect(next['display'], 'Seaman 1st Class');
+      expect(next['requirements'], {'streak_days': 7, 'weeks': 1});
+      expect(next['remaining'], {'streak_days': 7, 'weeks': 1});
+      expect(next['current_state'], {'workouts': 0, 'weeks': 0});
     });
 
     test('a capped number says so; inputs_not_ready names the reason',
@@ -755,6 +762,7 @@ void main() {
       final m = AiSnapshotBuilder.nextRankSnapshotOf(ready('PO',
           days: 35, binding: 'streak_days', open: ['deployments']))!;
       expect(m['code'], 'PO');
+      expect(m['display'], 'Petty Officer');
       expect(m['requirements'],
           {'streak_days': 30, 'weeks': 12, 'deployments': 2});
       expect(m['remaining'], {'streak_days': 20, 'weeks': 0, 'deployments': 1});

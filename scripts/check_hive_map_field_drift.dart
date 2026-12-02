@@ -510,6 +510,13 @@ const _alwaysOk = <String>{
   // ai_snapshot_builder.dart also reads those log prefixes elsewhere for the
   // PR/meals/logs snapshot.
   'code', 'binding_constraint',
+  // OI-538 Landing 4b-ii-a B-pass (seat B F3) — `current_plan_summary` /
+  // `weekly_sessions` are keys of the SNAPSHOT map that
+  // AiSnapshotBuilder.capKeptSessionExercises reads back after building it
+  // (Landing 3a's kept-set size rule), never fields of a Hive log row. NOT
+  // exlog_*/nlog_*/wlog_* fields; the prefix heuristic mis-attributes them
+  // because ai_snapshot_builder.dart also reads those log prefixes elsewhere.
+  'current_plan_summary', 'weekly_sessions',
   // Day-swapper + sync-load Task 20 (a9d3f6, 2026-09-28) — `sync_epoch` is a
   // cloud `user_progress.sync_epoch` COLUMN, read off the REST response row
   // in `SyncService._applySyncEpochFromRestoreRow` (the resync lever, spec

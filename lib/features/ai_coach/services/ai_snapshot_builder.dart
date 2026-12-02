@@ -307,7 +307,39 @@ class AiSnapshotBuilder {
       'recent_actions': ?_getRecentActions(),
     };
     _proactiveTrimLowSignalSeries(snapshot);
+    capKeptSessionExercises(snapshot);
     return trimSnapshotToBudget(snapshot);
+  }
+
+  /// The kept set's size rule (OI-538 Landing 3a plan, "Size rule"; applied
+  /// at run time since Landing 4b-ii-a, B-pass seat B F3): the never-trimmed
+  /// keys ([trimKeepKeys]) must stay at or under [keptSetLimit] characters,
+  /// 1,000 below the 8,500 trim budget. Above it, `weekly_sessions` keeps its
+  /// exercise lists for the first two sessions only (each later session keeps
+  /// its name and dates). A snapshot under the limit is left as it is.
+  static const int keptSetLimit = 7500;
+
+  @visibleForTesting
+  static void capKeptSessionExercises(Map<String, dynamic> snapshot) {
+    int keptChars() => jsonEncode(<String, dynamic>{
+          for (final k in trimKeepKeys)
+            if (snapshot.containsKey(k)) k: snapshot[k],
+        }).length;
+    if (keptChars() <= keptSetLimit) return;
+    final summary = snapshot['current_plan_summary'];
+    if (summary is! Map) return;
+    final sessions = summary['weekly_sessions'];
+    if (sessions is! List) return;
+    summary['weekly_sessions'] = [
+      for (var i = 0; i < sessions.length; i++)
+        if (i < 2 || sessions[i] is! Map)
+          sessions[i]
+        else
+          <String, dynamic>{
+            for (final e in (sessions[i] as Map).entries)
+              if (e.key != 'exercises') e.key as String: e.value,
+          },
+    ];
   }
 
   /// Unit 3 — proactively drop the pure 7-day daily-series ([proactiveTrimKeys])

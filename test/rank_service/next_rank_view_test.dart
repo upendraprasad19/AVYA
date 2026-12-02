@@ -82,6 +82,28 @@ void main() {
       expect(calls, 1);
     });
 
+    test('the promotion walk (_qualifies, firstOnly) never reads completion '
+        'once an earlier gate failed (B-pass seat A F1)', () {
+      var calls = 0;
+      double provider(int w) {
+        calls++;
+        throw StateError('scan failed');
+      }
+
+      // Every sailor gate met up to MCPO; MCPO's gap gate fails (20 > 14), so
+      // the walk stops at CPO before MCPO's completion read. A throwing read
+      // that ran would escape here.
+      expect(
+          RankService.instance.testQualifiedRankCode(
+              streak: 60,
+              weeksSinceSignup: 52,
+              deploymentsComplete: 3,
+              daysSinceLastWorkout: 20,
+              completionRateProvider: provider),
+          'CPO');
+      expect(calls, 0);
+    });
+
     test('the provider wins over the override', () {
       expect(
           RankService.instance.testUnmetGates(

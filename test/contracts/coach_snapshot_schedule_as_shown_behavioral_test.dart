@@ -383,12 +383,12 @@ void main() {
             for (var e = 0; e < 8; e++) 'Dumbbell Single Arm Incline Press Variation $e',
           ]));
     }
+    int keptCharsOf(Map<String, dynamic> ctx) => jsonEncode(<String, dynamic>{
+          for (final k in AiSnapshotBuilder.trimKeepKeys)
+            if (ctx.containsKey(k)) k: ctx[k],
+        }).length;
     final ctx = _ctx();
-    final kept = <String, dynamic>{
-      for (final k in AiSnapshotBuilder.trimKeepKeys)
-        if (ctx.containsKey(k)) k: ctx[k],
-    };
-    final keptChars = jsonEncode(kept).length;
+    final keptChars = keptCharsOf(ctx);
     final sessionsChars = jsonEncode(
             (ctx['current_plan_summary'] as Map)['weekly_sessions'])
         .length;
@@ -397,5 +397,67 @@ void main() {
     // The plan's rule: above 7,500 the exercises go to the first two sessions
     // only. This fixture is the plan's heavy case; it must stay under it.
     expect(keptChars, lessThan(7500));
+
+    // OI-538 Landing 4b-ii-a (B-pass seat B F3): the same heavy week with the
+    // rank keys at their largest. Every current rank with a next rank, an
+    // earned_at stamp, a 4-digit workout count, a 3-digit stored streak, the
+    // write guard holding (restore_unsettled: a stamp, no last workout day).
+    var worst = 0;
+    var worstCode = '';
+    for (final code in [
+      'SD2', 'SD1', 'LS', 'PO', 'CPO', 'MCPO', 'SubLt', 'Lt', 'LtCdr', 'Cdr'
+    ]) {
+      await HiveService.instance.userBox.put('profile', {
+        'current_rank_code': code,
+        'current_rank_achieved_at': '2026-06-01T10:15:30.123Z',
+        'onboarding_completed_at': '2026-01-01T10:15:30.123Z',
+      });
+      await HiveService.instance.userBox.put('progress', {
+        'total_workouts_done': 1234,
+        'deployments_complete': 1,
+      });
+      final c = _ctx();
+      final n = keptCharsOf(c);
+      if (n > worst) {
+        worst = n;
+        worstCode = code;
+      }
+    }
+    // ignore: avoid_print
+    print('[size] kept set worst case $worst chars (current rank $worstCode)');
+    expect(worst, lessThanOrEqualTo(AiSnapshotBuilder.keptSetLimit));
+    // PO (next CPO) is over the limit before the rule (7,555 measured): the
+    // rule fires, the first two sessions keep their exercises, every later
+    // one keeps only its name and dates.
+    await HiveService.instance.userBox.put('profile', {
+      'current_rank_code': 'PO',
+      'current_rank_achieved_at': '2026-06-01T10:15:30.123Z',
+      'onboarding_completed_at': '2026-01-01T10:15:30.123Z',
+    });
+    final sessions = (_ctx()['current_plan_summary'] as Map)['weekly_sessions']
+        as List;
+    expect(sessions.length, 6);
+    for (var i = 0; i < sessions.length; i++) {
+      final m = sessions[i] as Map;
+      expect(m.containsKey('exercises'), i < 2, reason: 'session $i');
+      expect(m['name'], isA<String>());
+      expect(m['dates'], isNotEmpty);
+    }
+  });
+
+  test('size rule: a snapshot under the kept-set limit keeps every exercise '
+      'list (the rule never fires on a light week)', () async {
+    for (var i = 0; i < 7; i++) {
+      final date = _day(i);
+      await _write(date,
+          _genRow(date, 'Session ${String.fromCharCode(65 + i)}',
+              exercises: ['Bench Press', 'Row']));
+    }
+    final sessions = (_ctx()['current_plan_summary'] as Map)['weekly_sessions']
+        as List;
+    expect(sessions.length, 7);
+    for (final s in sessions) {
+      expect((s as Map)['exercises'], isNotEmpty);
+    }
   });
 }
