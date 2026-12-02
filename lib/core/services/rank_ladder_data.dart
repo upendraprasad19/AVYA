@@ -45,9 +45,10 @@ class RankLadderEntry {
 ///
 /// `totalWorkouts` reads from `progress['total_workouts_done']`.
 ///
-/// `minWeeksSinceSignup` is calendar weeks since signup
-/// (auth.users.created_at; mirrored locally as `phase_started_at` IST)
-/// truncated. Always required alongside any other gates.
+/// `minWeeksSinceSignup` is whole weeks of service, counted from the
+/// onboarding stamp `onboarding_completed_at`, else the account's
+/// `created_at` (OI-538 Landing 4b-i, decision 2; `rankServiceDaysOf` in
+/// rank_rules.dart). Always required alongside any other gates.
 class RankGate {
   final int? streakAtLeast;
   final int? totalWorkoutsAtLeast;
@@ -196,7 +197,7 @@ const List<RankLadderEntry> kRankLadder = [
 const Map<String, RankGate> kRankGates = {
   'SD2': RankGate(),
   // SD1: STRICT 7-day streak (Q27=α). 1 week elapsed clock starts ticking
-  // from onboarding date (phase_started_at, IST).
+  // from the onboarding stamp (onboarding_completed_at, 4b-i decision 2).
   'SD1': RankGate(streakAtLeast: 7, minWeeksSinceSignup: 1),
 
   // Sailor track — streak primary, re-balanced for realism

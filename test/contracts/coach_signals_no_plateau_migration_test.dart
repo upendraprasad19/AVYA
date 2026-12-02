@@ -69,10 +69,18 @@ void main() {
     pin('v_today in IST', "v_today               date := (now() at time zone 'Asia/Kolkata')::date;");
     absent('no interval day window cast to a date', RegExp(r"interval '[0-9]+ days'\)::date"));
     absent('no UTC weigh-in cast', 'date::timestamptz');
-    pin('weigh-in days are IST days', 'select (v_today - max(date))::numeric');
-    for (final w in ['and date >= v_today - 7;', 'and date >= v_today - 35', 'and date <  v_today - 7;']) {
+    pin('weigh-in days are IST days; a weigh-in after today is left out (seat A F7, hermes HA F6)',
+        'select (v_today - max(date) filter (where date <= v_today))::numeric');
+    for (final w in ['and date >= v_today - 35', 'and date <  v_today - 7;']) {
       pin('window $w', w);
     }
+    // Seat A F4: one substring matched both the workout and the sleep window; each is pinned with its table.
+    pin('workout 7-day window',
+        RegExp(r'from public\.workout_logs\s+where user_id = p_user_id\s+and date >= v_today - 7;'));
+    pin('sleep 7-day window',
+        RegExp(r'from public\.sleep_logs\s+where user_id = p_user_id\s+and date >= v_today - 7;'));
+    expect('and date >= v_today - 7;'.allMatches(sql).length, 2,
+        reason: 'exactly the workout and the sleep window');
   });
 
   test('count(id) on ai_coach_interactions (check_usage_counter_source.dart)', () {
@@ -91,14 +99,21 @@ void main() {
     pin('GRANT to service_role', 'GRANT EXECUTE ON FUNCTION $_fn TO service_role;');
     pin('score reset', RegExp(r'UPDATE public\.coach_memory\s+SET plateau_risk_score = NULL\s+WHERE plateau_risk_score IS NOT NULL;'));
     pin('lock timeout', "SET LOCAL lock_timeout = '5s';");
+    pin('statement timeout (seat A F5)', "SET LOCAL statement_timeout = '60s';");
+    pin('the dropout score is floored at 0 (hermes HD F5)', 'v_dropout := greatest(0, coalesce(v_dropout, 0))::real;');
     pin('self-check block', r'DO $chk$');
     for (final m in [
       'not SECURITY DEFINER',
-      'search_path not pinned',
+      'proconfig is not exactly search_path=public',
+      "IS DISTINCT FROM ARRAY['search_path=public']",
+      'ACL changed',
+      "IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}'",
+      'IF NOT FOUND OR v_r.plateau_risk_score IS NOT NULL OR v_r.dropout_risk_score IS DISTINCT FROM 0',
       'output columns changed',
       'anon or authenticated can execute',
       'service_role cannot execute',
       'the missing-user return changed',
+      'the missing-user return is not one row',
       'a stored plateau score is left',
     ]) {
       pin('self-check: $m', m);

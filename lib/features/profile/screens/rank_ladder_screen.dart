@@ -21,9 +21,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:icanbefitter/core/services/rank_rules.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/profile/providers/promotion_history_provider.dart';
@@ -352,23 +354,14 @@ class _SummaryTile extends StatelessWidget {
     );
   }
 
-  /// Days since the user joined. Mirrors `_readEvaluationState` priority:
-  /// `phase_started_at` (IST midnight, set on plan generate) > auth.users
-  /// `created_at`. Returns 0 when neither is available.
+  /// Days of service: the rank rule's base (OI-538 4b-i, decision 2), the
+  /// onboarding stamp, else the account's `created_at`. 0 when neither reads.
   int _serviceDays(Map<String, dynamic> progress) {
     final profile = UserRepository.instance.getProfile() ?? {};
-    final phaseStartedAtIso = profile['phase_started_at'] as String?;
-    DateTime? signup;
-    if (phaseStartedAtIso != null) {
-      signup = DateTime.tryParse(phaseStartedAtIso);
-    }
-    if (signup == null) {
-      final user = SupabaseService.instance.currentUser;
-      if (user != null) signup = DateTime.tryParse(user.createdAt);
-    }
-    if (signup == null) return 0;
-    final diff = DateTime.now().difference(signup).inDays;
-    return diff < 0 ? 0 : diff;
+    final raw = SupabaseService.instance.currentUser?.createdAt;
+    return rankServiceDaysOf(profile['onboarding_completed_at'],
+            raw == null ? null : DateTime.tryParse(raw), nowWall()) ??
+        0;
   }
 
   String _volumeLabel(double kg) {

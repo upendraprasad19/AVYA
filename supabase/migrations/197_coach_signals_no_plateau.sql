@@ -16,7 +16,9 @@
 --      shape is unchanged, so compute-coach-signals and the app's CoachMemory model are untouched).
 --   2. Day windows are IST dates: v_today = (now() at time zone 'Asia/Kolkata')::date, and `v_today - N` is a date
 --      (the two workout windows, the sleep window); days_no_weigh = whole IST days since the last weigh-in date (was a
---      fractional difference from UTC midnight). The 7-day message count stays an instant window (a timestamp column).
+--      fractional difference from UTC midnight), and a weigh-in dated after today is left out (it gave a negative count
+--      that could push the dropout score below coach_memory's CHECK 0..1), and the score is floored at 0 (a future-dated
+--      message did the same through the silence term). The 7-day message count stays an instant window.
 --   3. count(id) on ai_coach_interactions (scripts/check_usage_counter_source.dart).
 -- CREATE OR REPLACE resets SECURITY DEFINER and proconfig unless restated (supabase/migrations/CLAUDE.md): both are
 -- restated below, and the grants are restated after it.
@@ -74,7 +76,10 @@ begin
   from public.ai_coach_interactions
   where user_id = p_user_id;
 
-  select (v_today - max(date))::numeric
+  -- A weigh-in dated after IST today is not a weigh-in (bad data or a skewed clock): it is left out, so it cannot
+  -- give a negative count (which pushed the dropout score below coach_memory's CHECK 0..1, B-pass seat A F7) or hide a
+  -- real gap (hermes HA F6). No weigh-in on or before today stays NULL (the 14-day default).
+  select (v_today - max(date) filter (where date <= v_today))::numeric
     into v_days_no_weigh
   from public.weight_logs
   where user_id = p_user_id;
@@ -91,7 +96,9 @@ begin
     + 0.2 * least(1.0, coalesce(v_days_no_weigh, 14) / 14.0)
     + 0.1 * greatest(0, (6.0 - coalesce(v_sleep_avg, 7)) / 6.0)
   );
-  v_dropout := coalesce(v_dropout, 0)::real;
+  -- Never below 0 (hermes HD F5): a future-dated row (a message, a skewed clock) gives a negative term, and
+  -- coach_memory.dropout_risk_score has a CHECK 0..1 that would fail the nightly upsert.
+  v_dropout := greatest(0, coalesce(v_dropout, 0))::real;
 
   select exists (
     select 1
@@ -163,8 +170,13 @@ BEGIN
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_oid) THEN
     RAISE EXCEPTION 'compute_coach_signals_for_user: not SECURITY DEFINER';
   END IF;
-  IF NOT coalesce((SELECT 'search_path=public' = ANY (proconfig) FROM pg_proc WHERE oid = v_oid), false) THEN
-    RAISE EXCEPTION 'compute_coach_signals_for_user: search_path not pinned';
+  IF (SELECT proconfig FROM pg_proc WHERE oid = v_oid) IS DISTINCT FROM ARRAY['search_path=public'] THEN
+    RAISE EXCEPTION 'compute_coach_signals_for_user: proconfig is not exactly search_path=public';
+  END IF;
+  -- The live ACL read 2026-12-02 (CREATE OR REPLACE keeps it; the statements above restate it): no other grantee.
+  IF (SELECT proacl::text FROM pg_proc WHERE oid = v_oid)
+     IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' THEN
+    RAISE EXCEPTION 'compute_coach_signals_for_user: ACL changed';
   END IF;
   IF (SELECT proargnames[2:4] FROM pg_proc WHERE oid = v_oid)
      IS DISTINCT FROM ARRAY['dropout_risk_score', 'plateau_risk_score', 'pro_upgrade_probability'] THEN
@@ -176,8 +188,14 @@ BEGIN
   IF NOT has_function_privilege('service_role', v_oid, 'EXECUTE') THEN
     RAISE EXCEPTION 'compute_coach_signals_for_user: service_role cannot execute';
   END IF;
+  -- Exactly one row (hermes HA F3: a missing `return;` would add a second row computed for nobody).
+  IF (SELECT count(*) FROM public.compute_coach_signals_for_user('00000000-0000-0000-0000-000000000000'::uuid)) <> 1 THEN
+    RAISE EXCEPTION 'compute_coach_signals_for_user: the missing-user return is not one row';
+  END IF;
   SELECT * INTO v_r FROM public.compute_coach_signals_for_user('00000000-0000-0000-0000-000000000000'::uuid);
-  IF v_r.plateau_risk_score IS NOT NULL OR v_r.dropout_risk_score <> 0 OR v_r.pro_upgrade_probability <> 0 THEN
+  -- IS DISTINCT FROM: a NULL score must fail this check, and so must no row at all (seat A F1).
+  IF NOT FOUND OR v_r.plateau_risk_score IS NOT NULL OR v_r.dropout_risk_score IS DISTINCT FROM 0
+     OR v_r.pro_upgrade_probability IS DISTINCT FROM 0 THEN
     RAISE EXCEPTION 'compute_coach_signals_for_user: the missing-user return changed';
   END IF;
   IF EXISTS (SELECT 1 FROM public.coach_memory WHERE plateau_risk_score IS NOT NULL) THEN

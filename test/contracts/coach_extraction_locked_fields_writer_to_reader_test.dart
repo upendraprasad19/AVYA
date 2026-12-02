@@ -243,13 +243,23 @@ void main() {
       final idx = builder.indexOf('Map<String, dynamic>? _getCoachMemoryForContext()');
       expect(idx, greaterThan(-1));
       final body = builder.substring(idx, idx + 400);
+      // OI-538 Landing 4d-i (diagnose 65d0a1, hermes HB F3): the body hands the box row to
+      // coachMemoryForContext, which sends the WHOLE toJson() minus exactly one key, the retired
+      // plateau_risk_score. Still no hand-picked field list.
+      expect(body, contains('return coachMemoryForContext(CoachMemory.readFromBox('));
+      final hIdx = builder.indexOf('static Map<String, dynamic>? coachMemoryForContext(CoachMemory? mem)');
+      expect(hIdx, greaterThan(-1));
+      final hEnd = builder.indexOf('\n  }', hIdx);
+      final helper = builder.substring(hIdx, hEnd);
       expect(
-        body,
-        contains('return mem.toJson();'),
+        helper,
+        contains("return mem.toJson()..remove('plateau_risk_score');"),
         reason: 'a hand-picked field list here would silently strand any '
             'FUTURE CoachMemory field (including this one) from the AI '
             'context without a code change on this side',
       );
+      expect('.remove('.allMatches(helper).length, 1,
+          reason: 'only the retired plateau score may be left out of the AI context');
     });
   });
 }

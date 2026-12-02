@@ -10,6 +10,12 @@
  * Idempotent — UNIQUE (user_id, rank_code) means re-runs are no-ops
  * unless the user's qualified ceiling actually changed.
  *
+ * OI-538 Landing 4b-i (plan docs/plans/2026-12-01-coach-parity-l4.md "4b"): the gates read what the app reads.
+ * Streak = the stored value only while `streakIsCurrent` (else 0); weeks from `user_profile.onboarding_completed_at`
+ * (absent: `users.created_at`; present but unreadable: not eligible); the MCPO gap in whole IST days (null passes);
+ * completion = the app's rule over the week rows (`_shared/schedule_completion.ts`), read lazily per user and window.
+ * A failed read fails that user's gate closed. Body `{"dry_run": true}` computes and writes nothing.
+ *
  * verify_jwt: false  (cron-only). Auth header sent for header-shape
  * consistency with sibling cron functions.
  */
@@ -22,18 +28,27 @@ import {
   isFloorRank,
   LADDER,
   ranksUpTo,
-  completionRateOverWindow,
   buildUserProgressMap,
   buildRankPromotionsMap,
   buildCurrentRankMap,
+  daysSinceLastWorkoutIst,
+  GATES,
+  lapseGapPolicyOn,
+  rankServiceWeeksOf,
 } from "../_shared/rank_engine.ts";
+import { completionRateOverWindow, loadCompletionInputs } from "../_shared/schedule_completion.ts";
+import { addDaysToKey, loadScheduleRequests, SCHEDULE_ROWS_MAX_USERS } from "../_shared/schedule_rows.ts";
+import { completedInCloud, loadDayVetoes } from "../_shared/schedule_vetoes.ts";
+import { lastDayIsStaleCopy, STREAK_FRESH_MAX_SPAN_DAYS, streakIsCurrent } from "../_shared/streak_fresh.ts";
+import { readCronRunBody } from "../_shared/cron_run_body.ts";
+import { istDateStr } from "../_shared/ist_date.ts";
 import {
   formatPromotionCeremony,
   rankAddressFor,
   rankDisplayFor,
 } from "../_shared/ceremony_text.ts";
 import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
-import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
+import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { fetchPagesBounded } from "../_shared/paged_fetch_bounded.ts";
 import { countDistinctDates } from "../_shared/distinct_dates.ts";
@@ -106,13 +121,99 @@ async function fetchInChunks(
 }
 
 /**
- * Injectable seam (coach workout parity 2, S0). Only the client factory goes
- * through `deps`; auth and telemetry stay direct calls (the adoption contracts
- * pin them as literal call sites).
+ * Injectable seam (coach workout parity 2, S0). The client factory goes through `deps`; auth and `logCronStart` stay
+ * direct calls (the adoption contracts pin them as literal call sites). The optional members are test seams (OI-538
+ * Landing 4b-i): absent = the real clock, the real `logCronEnd`, the reads' own retry delay.
  */
 export interface EvaluateRankPromotionsDeps {
   createClient: typeof createClient;
+  /** The IST date key of the run. */
+  todayIST?: () => string;
+  /** The instant of the run (weeks of service, the stored achieved-at). */
+  now?: () => Date;
+  logCronEnd?: typeof logCronEndReal;
+  /** Delay before the one retry of a schedule / veto read. */
+  retryDelayMs?: number;
 }
+
+/** The smallest streak any gate asks for: a user below it needs no freshness read. */
+const MIN_STREAK_GATE = Math.min(
+  ...Object.values(GATES).map((g) => g.streakAtLeast ?? Number.POSITIVE_INFINITY),
+);
+
+/** user_profile.onboarding_completed_at per user, the raw value (absent row = absent key). */
+export function buildOnboardingStampMap(rows: Array<Record<string, unknown>>): Map<string, unknown> {
+  const map = new Map<string, unknown>();
+  for (const row of rows) map.set(row.user_id as string, row.onboarding_completed_at);
+  return map;
+}
+
+/**
+ * Streak gates (R8, plan 4b-i R5-S1 / R6-S1): the stored `current_streak_days` counts only while it is the value the
+ * app's walk returns today (`streakIsCurrent`, 4a); otherwise 0 (the gate is not met; the next fresh run decides).
+ * Two steps: the week rows of every user whose `last_workout_date` is inside the 56-day clamp, then the cloud status
+ * of the last day only for users whose week row may lag on it (`lastDayIsStaleCopy`). Never louder than the app.
+ */
+export async function freshStreaks(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  progress: Array<{ userId: string; streak: number; lastWorkoutDate: unknown }>,
+  todayIST: string,
+  retryDelayMs?: number,
+): Promise<{
+  streaks: Map<string, number>;
+  asked: number;
+  scheduleFailed: boolean;
+  vetoAsked: number;
+  vetoFailed: number;
+}> {
+  const streaks = new Map<string, number>();
+  const floorKey = addDaysToKey(todayIST, -STREAK_FRESH_MAX_SPAN_DAYS);
+  const readable = progress
+    .filter((p) => p.streak >= MIN_STREAK_GATE)
+    .map((p) => ({ ...p, last: typeof p.lastWorkoutDate === "string" ? p.lastWorkoutDate.slice(0, 10) : "" }))
+    .filter((p) => DATE_KEY.test(p.last) && p.last >= floorKey && p.last <= todayIST)
+    .sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : 0));
+  const requests = [];
+  for (let i = 0; i < readable.length; i += SCHEDULE_ROWS_MAX_USERS) {
+    const chunk = readable.slice(i, i + SCHEDULE_ROWS_MAX_USERS);
+    requests.push({ userIds: chunk.map((x) => x.userId), fromIST: chunk[0].last, toIST: todayIST });
+  }
+  const opts = retryDelayMs === undefined ? {} : { retryDelayMs };
+  const schedule = requests.length === 0
+    ? { days: new Map(), failed: false }
+    : await loadScheduleRequests(supabase, requests, opts);
+  if (schedule.failed) {
+    return { streaks, asked: readable.length, scheduleFailed: true, vetoAsked: 0, vetoFailed: 0 };
+  }
+  const stale = readable.filter((x) => {
+    const days = schedule.days.get(x.userId);
+    return days !== undefined && lastDayIsStaleCopy(days.get(x.last));
+  });
+  const vetoes = await loadDayVetoes(
+    supabase,
+    stale.map((x) => ({ userId: x.userId, dates: [x.last] })),
+    { label: "evaluate-rank-promotions", ...opts },
+  );
+  // A failed veto read needs no skip of its own: only stale users are asked, a failed one has no status, so
+  // `completedInCloud` is false and `streakIsCurrent` refuses the stale last row (B-pass 4b-i seat A F4: the old
+  // explicit skip was an equivalent mutant). It still counts in `vetoFailed`.
+  for (const x of readable) {
+    const fresh = streakIsCurrent(x.last, todayIST, schedule.days.get(x.userId) ?? null, {
+      lastDayCompletedInCloud: completedInCloud(vetoes, x.userId, x.last),
+    });
+    if (fresh) streaks.set(x.userId, x.streak);
+  }
+  return {
+    streaks,
+    asked: readable.length,
+    scheduleFailed: false,
+    vetoAsked: stale.length,
+    vetoFailed: vetoes.failedUsers.size,
+  };
+}
+
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 export const handler = async (
   req: Request,
@@ -138,9 +239,27 @@ export const handler = async (
 
   const requestId = crypto.randomUUID().split("-")[0];
   const logId = await logCronStart("evaluate-rank-promotions");
+  const logCronEnd = deps.logCronEnd ?? logCronEndReal;
+
+  // `{"dry_run": true}` computes and returns the would-be promotions and writes nothing (no `rank_promotions` upsert,
+  // whose trigger sends the congrats push, migration 073; no ceremony row; no profile update). The cron sends `{}`.
+  const body = await readCronRunBody(req);
+  if (!body.ok) {
+    console.error(`[evaluate-rank-promotions] request_id=${requestId} bad_request_body keys=${body.keys}`);
+    await logCronEnd(logId, "failed", { httpStatus: 400, requestId, errorSummary: `bad_request_body keys=${body.keys}` });
+    return new Response(
+      JSON.stringify({ error: "bad_request", request_id: requestId }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+  const dryRun = body.dryRun;
 
   try {
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const now = deps.now ? deps.now() : new Date();
+    const todayIST = deps.todayIST ? deps.todayIST() : istDateStr(now);
+    const lapseGap = lapseGapPolicyOn();
+    const readOpts = deps.retryDelayMs === undefined ? {} : { retryDelayMs: deps.retryDelayMs };
 
     // 1. Pull the user roster (id + signup time).
     //    OI-79: paged. This is the WHOLE roster with no filter, so it is the
@@ -173,13 +292,10 @@ export const handler = async (
     // OPT-E — pre-fetch reads that were previously issued once PER USER
     // (user_progress, rank_promotions, user_profile.current_rank_code) in a
     // single .in() call each. Reduces N*3 queries/tick to 3. Read totalWorkouts
-    // (COUNT below) and completionRateOverWindow (via rank_engine, called
-    // conditionally per officer-track gate) stay per-user: COUNT batching needs
-    // a GROUP BY RPC (invisible to check_schema_column_refs + a migration-
-    // sequencing risk if the function deploys before the migration lands), and
-    // completionRateOverWindow is rarely invoked (only for users 1+ year in who
-    // already cleared every lower gate) with a per-rank window — not worth
-    // batching. Batch-read-in-a-whole-batch-cron → throw (Unit C §2.24 precedent,
+    // (COUNT below) stays per-user (COUNT batching needs a GROUP BY RPC); the
+    // completion reads (4b-i) are lazy per user and window, only for users the
+    // walk brings to a completion rung (a year or more in).
+    // Batch-read-in-a-whole-batch-cron → throw (Unit C §2.24 precedent,
     // matches the users-roster-fetch abort above: a failed pre-fetch here is as
     // fatal as a failed roster fetch, not a per-user condition).
     const userIds = (users as Array<Record<string, unknown>>).map((u) => u.id as string);
@@ -187,14 +303,14 @@ export const handler = async (
       fetchInChunks(
         supabase,
         "user_progress",
-        "user_id, current_streak_days, deployments_complete, longest_gap_days, last_workout_date",
+        "user_id, current_streak_days, deployments_complete, last_workout_date",
         userIds,
         "id",
       ),
       // rank_promotions is the multi-row-per-user one — see the note in
       // fetchInChunks for why chunking alone did not bound it.
       fetchInChunks(supabase, "rank_promotions", "user_id, rank_code", userIds, "id"),
-      fetchInChunks(supabase, "user_profile", "user_id, current_rank_code", userIds, "id"),
+      fetchInChunks(supabase, "user_profile", "user_id, current_rank_code, onboarding_completed_at", userIds, "id"),
     ]);
     const prefetchErr = progressBatch.error ?? ranksBatch.error ?? profileBatch.error;
     if (prefetchErr) {
@@ -212,17 +328,38 @@ export const handler = async (
     const progressMap = buildUserProgressMap(progressBatch.data ?? []);
     const ranksMap = buildRankPromotionsMap(ranksBatch.data ?? []);
     const currentRankMap = buildCurrentRankMap(profileBatch.data ?? []);
+    const stampMap = buildOnboardingStampMap(profileBatch.data ?? []);
+
+    // 2. Streaks the app would show today (R8). A failed read leaves those users at 0 (fail closed).
+    const fresh = await freshStreaks(
+      supabase,
+      userIds.map((id) => {
+        const p = progressMap.get(id);
+        return {
+          userId: id,
+          streak: typeof p?.current_streak_days === "number" ? p.current_streak_days : 0,
+          lastWorkoutDate: p?.last_workout_date,
+        };
+      }),
+      todayIST,
+      deps.retryDelayMs,
+    );
 
     let evaluated = 0;
     let promoted = 0;
-    const now = new Date();
+    let wouldPromoteUsers = 0;
+    let weeksUnreadable = 0;
+    const wouldPromoteByRank: Record<string, number> = {};
+    const completionAsked = new Set<string>();
+    const completionFailed = new Set<string>();
 
     for (const u of users as Array<Record<string, unknown>>) {
       const userId = u.id as string;
-      const signupAt = new Date(u.created_at as string);
-      const weeksSinceSignup = Math.floor(
-        (now.getTime() - signupAt.getTime()) / (7 * 24 * 3600 * 1000),
-      );
+      // Decision 2: weeks of service from the onboarding stamp (absent: users.created_at). Null = not readable: no
+      // weeks gate passes (NaN fails `qualifies`).
+      const weeks = rankServiceWeeksOf(stampMap.get(userId), u.created_at, now.getTime());
+      if (weeks === null) weeksUnreadable++;
+      const weeksSinceSignup = weeks ?? Number.NaN;
 
       // Total workouts done (cloud source of truth): DISTINCT completed days
       // (distinct `workout_logs.date`), like the client's
@@ -264,25 +401,40 @@ export const handler = async (
       // still carries the same meaning it always did).
       const progressRow = progressMap.get(userId) ?? null;
 
-      // Compute days since last workout for the maxGapDays gate (MCPO).
-      let lastWorkoutDaysAgo: number | null = null;
-      const lastWorkoutDate = progressRow?.last_workout_date as string | undefined;
-      if (lastWorkoutDate) {
-        const last = new Date(lastWorkoutDate as string);
-        lastWorkoutDaysAgo = Math.floor(
-          (now.getTime() - last.getTime()) / (24 * 3600 * 1000),
-        );
-      }
+      // Lazy, memoised per window: read only when the walk reaches a completion rung (R5-S3 / R6-S2).
+      const rateByWindow = new Map<number, Promise<number>>();
+      const completionRateProvider = (windowWeeks: number): Promise<number> => {
+        let p = rateByWindow.get(windowWeeks);
+        if (!p) {
+          completionAsked.add(userId);
+          p = (async () => {
+            const inp = await loadCompletionInputs(supabase, [userId], todayIST, windowWeeks, readOpts);
+            if (inp.failedUsers.has(userId) || !inp.bounds.has(userId)) {
+              completionFailed.add(userId);
+              return -1.0;
+            }
+            return completionRateOverWindow(
+              inp.rows.get(userId),
+              inp.bounds.get(userId) ?? null,
+              todayIST,
+              windowWeeks,
+              lapseGap,
+            );
+          })();
+          rateByWindow.set(windowWeeks, p);
+        }
+        return p;
+      };
 
       const state: EvalState = {
-        streak: (progressRow?.current_streak_days as number | undefined) ?? 0,
+        streak: fresh.streaks.get(userId) ?? 0,
         totalWorkouts,
         weeksSinceSignup,
         deploymentsComplete:
           (progressRow?.deployments_complete as number | undefined) ?? 0,
-        lastWorkoutDaysAgo,
-        completionRateProvider: (windowWeeks: number) =>
-          completionRateOverWindow(supabase, userId, windowWeeks, true),
+        // Ruling (e): whole IST days; null (absent, malformed, future) passes.
+        lastWorkoutDaysAgo: daysSinceLastWorkoutIst(progressRow?.last_workout_date, todayIST),
+        completionRateProvider,
       };
 
       const winner = await highestQualified(state);
@@ -302,10 +454,24 @@ export const handler = async (
           trigger_metadata: {
             streak: state.streak,
             total_workouts: state.totalWorkouts,
-            weeks: state.weeksSinceSignup,
+            weeks: weeks,
             source: "cron",
           },
         }));
+
+      if (dryRun) {
+        // Only an announced promotion counts: the floor rung is history, never a ceremony or a push (8b1f3d; B-pass
+        // 4b-i seat A F5).
+        const announced = toInsert.filter((row) => !isFloorRank(row.rank_code));
+        if (announced.length > 0) {
+          wouldPromoteUsers++;
+          for (const row of announced) {
+            wouldPromoteByRank[row.rank_code] = (wouldPromoteByRank[row.rank_code] ?? 0) + 1;
+          }
+        }
+        evaluated += 1;
+        continue;
+      }
 
       if (toInsert.length > 0) {
         const { error: insertErr } = await supabase
@@ -364,7 +530,7 @@ export const handler = async (
               user_message: "",
               ai_response: ceremonyText,
               model_used: "ceremony_template",
-              created_at: new Date().toISOString(),
+              created_at: now.toISOString(),
             });
 
           if (ceremonyErr) {
@@ -406,13 +572,40 @@ export const handler = async (
       evaluated += 1;
     }
 
-    await logCronEnd(logId, "success", { httpStatus: 200, requestId });
+    // Run status (R5-S6 / R6-S1): a read that failed for SOME users is `success` with `error_summary`; one that failed
+    // for EVERY user it was asked for ends `failed` (it pages, migration 139). A dry run stays `success`.
+    const vetoAllFailed = fresh.vetoAsked > 0 && fresh.vetoFailed === fresh.vetoAsked;
+    const completionAllFailed = completionAsked.size > 0 && completionFailed.size === completionAsked.size;
+    const scheduleFailed = fresh.scheduleFailed && fresh.asked > 0;
+    const summary = [
+      ...(dryRun ? ["dry_run"] : []),
+      ...(scheduleFailed ? [`schedule_read_failed users=${fresh.asked}`] : []),
+      ...(fresh.vetoFailed > 0 ? [`veto_read_failed users=${fresh.vetoFailed}`] : []),
+      ...(completionFailed.size > 0 ? [`completion_read_failed=${completionFailed.size}`] : []),
+      ...(weeksUnreadable > 0 ? [`weeks_unreadable=${weeksUnreadable}`] : []),
+    ].join("; ");
+    const runStatus = !dryRun && (scheduleFailed || vetoAllFailed || completionAllFailed) ? "failed" : "success";
+    console.log(
+      `[evaluate-rank-promotions] request_id=${requestId} evaluated=${evaluated} promoted=${promoted} ` +
+        `streak_read=${fresh.asked} streak_fresh=${fresh.streaks.size} completion_read=${completionAsked.size} ` +
+        `completion_read_failed=${completionFailed.size} dry_run=${dryRun}`,
+    );
+    await logCronEnd(logId, runStatus, { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
         status: "success",
         evaluated,
         promoted,
         request_id: requestId,
+        streak_read: fresh.asked,
+        streak_fresh: fresh.streaks.size,
+        ...(dryRun
+          ? { dry_run: true, would_promote_users: wouldPromoteUsers, would_promote_by_rank: wouldPromoteByRank }
+          : {}),
+        ...(scheduleFailed ? { schedule_read_failed: true } : {}),
+        ...(fresh.vetoFailed > 0 ? { veto_read_failed: fresh.vetoFailed } : {}),
+        ...(completionFailed.size > 0 ? { completion_read_failed: completionFailed.size } : {}),
+        ...(weeksUnreadable > 0 ? { weeks_unreadable: weeksUnreadable } : {}),
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

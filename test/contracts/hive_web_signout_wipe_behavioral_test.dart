@@ -24,7 +24,6 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/reload_url.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
-import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/dart_source_scan.dart';
@@ -161,35 +160,6 @@ void main() {
       }
     });
 
-    test('T5 the kill switch restores the delete on web', () async {
-      await seedAll();
-      await HiveService.instance.migrationBox
-          .put(HiveUserSession.webWipeKillSwitchKey, true);
-      HiveUserSession.debugIsWebForTests = true;
-
-      await HiveUserSession.deleteAllFilesForCurrentUser();
-
-      for (final root in HiveUserSession.userScopedBoxRoots) {
-        expect(fileOf(root).existsSync(), isFalse, reason: root);
-      }
-    });
-
-    test('T6 the kill switch survives the clear that runs before the wipe',
-        () async {
-      await seedAll();
-      await HiveService.instance.migrationBox
-          .put(HiveUserSession.webWipeKillSwitchKey, true);
-      HiveUserSession.debugIsWebForTests = true;
-
-      // The sign-out order: clear first, then the per-user boxes.
-      await UserRepository.instance.clearAllData();
-      await HiveUserSession.deleteAllFilesForCurrentUser();
-
-      for (final root in HiveUserSession.userScopedBoxRoots) {
-        expect(fileOf(root).existsSync(), isFalse, reason: root);
-      }
-    });
-
     test('T7 singletons are told the user changed on the web path', () async {
       await seedAll();
       HiveUserSession.debugIsWebForTests = true;
@@ -203,15 +173,33 @@ void main() {
       expect(calls, 1);
     });
 
-    test('T9 an unreadable kill switch leaves the fix on', () async {
+    // OI-541: the kill switch is gone. T5, T6 and T9 proved it; these prove
+    // that nothing reads it any more.
+    test("T5' a legacy stored true under the old key is ignored", () async {
       await seedAll();
-      await Hive.box(HiveService.migrationBoxName).close();
+      // A LITERAL: the constant that named this key no longer exists.
+      await HiveService.instance.migrationBox
+          .put('disable_web_wipe_without_delete', true);
       HiveUserSession.debugIsWebForTests = true;
-      expect(HiveUserSession.isWebWipeKillSwitchOn, isFalse);
-      expect(reported, ['hive_user_session_web_wipe_switch_unreadable']);
 
       await HiveUserSession.deleteAllFilesForCurrentUser();
 
+      for (final root in HiveUserSession.userScopedBoxRoots) {
+        expect(Hive.isBoxOpen(nameOf(root)), isFalse, reason: root);
+        // rowsOnDisk checks the FILE first: a delete would fail it here.
+        expect(await rowsOnDisk(root), 0, reason: root);
+      }
+    });
+
+    test("T9' the web wipe does not depend on migrationBox", () async {
+      await seedAll();
+      await Hive.box(HiveService.migrationBoxName).close();
+      HiveUserSession.debugIsWebForTests = true;
+
+      await HiveUserSession.deleteAllFilesForCurrentUser();
+
+      expect(reported, isEmpty,
+          reason: 'nothing reads migrationBox on the wipe path any more');
       for (final root in HiveUserSession.userScopedBoxRoots) {
         expect(await rowsOnDisk(root), 0, reason: root);
       }
@@ -224,7 +212,7 @@ void main() {
           src,
           contains(
               'static bool get _isWeb => debugIsWebForTests ?? kIsWeb;'));
-      expect(src, contains('final wipeInPlace = _isWeb && '));
+      expect(src, contains('final wipeInPlace = _isWeb;'));
     });
   });
 
@@ -248,14 +236,12 @@ void main() {
     group('T10 shouldReloadForSignOut', () {
       bool decide({
         bool isWeb = true,
-        bool disabled = false,
         bool heldSession = true,
         bool ownSignOutRunning = false,
         AuthState state = fromOtherTab,
       }) =>
           shouldReloadForSignOut(
             isWeb: isWeb,
-            disabled: disabled,
             heldSession: heldSession,
             state: state,
             ownSignOutRunning: ownSignOutRunning,
@@ -273,7 +259,6 @@ void main() {
 
       test('each condition alone says no', () {
         expect(decide(isWeb: false), isFalse, reason: 'not web');
-        expect(decide(disabled: true), isFalse, reason: 'kill switch');
         expect(decide(heldSession: false), isFalse, reason: 'never signed in');
         expect(decide(ownSignOutRunning: true), isFalse,
             reason: 'inside this tab\'s own sign-out');
@@ -312,7 +297,6 @@ void main() {
         ) body, {
         bool initiallyHeld = false,
         bool isWeb = true,
-        bool Function()? disabled,
         bool Function()? ownSignOutRunning,
         void Function()? onReload,
       }) {
@@ -325,7 +309,6 @@ void main() {
               auth.stream,
               initiallyHeld: initiallyHeld,
               isWeb: isWeb,
-              disabled: disabled ?? () => false,
               ownSignOutRunning: ownSignOutRunning ?? () => false,
               reload: () {
                 reloads++;
@@ -399,35 +382,26 @@ void main() {
         });
       });
 
-      test('the switch and own-sign-out flag are read when the event arrives',
-          () {
-        for (final flag in ['disabled', 'ownSignOutRunning']) {
-          // On at the event, off by the time the timer would fire: no reload.
-          var on = false;
-          bool read() => on;
-          run((async, auth, reloads) {
-            on = true;
-            emit(async, auth, fromOtherTab);
-            on = false;
-            async.elapse(const Duration(seconds: 1));
-            expect(reloads(), 0, reason: '$flag on at the event');
-          },
-              initiallyHeld: true,
-              disabled: flag == 'disabled' ? read : null,
-              ownSignOutRunning: flag == 'ownSignOutRunning' ? read : null);
-
-          // Off at the event, on afterwards: the reload is already decided.
+      test('the own-sign-out flag is read when the event arrives', () {
+        // On at the event, off by the time the timer would fire: no reload.
+        var on = false;
+        bool read() => on;
+        run((async, auth, reloads) {
+          on = true;
+          emit(async, auth, fromOtherTab);
           on = false;
-          run((async, auth, reloads) {
-            emit(async, auth, fromOtherTab);
-            on = true;
-            async.elapse(const Duration(seconds: 1));
-            expect(reloads(), 1, reason: '$flag off at the event');
-          },
-              initiallyHeld: true,
-              disabled: flag == 'disabled' ? read : null,
-              ownSignOutRunning: flag == 'ownSignOutRunning' ? read : null);
-        }
+          async.elapse(const Duration(seconds: 1));
+          expect(reloads(), 0, reason: 'on at the event');
+        }, initiallyHeld: true, ownSignOutRunning: read);
+
+        // Off at the event, on afterwards: the reload is already decided.
+        on = false;
+        run((async, auth, reloads) {
+          emit(async, auth, fromOtherTab);
+          on = true;
+          async.elapse(const Duration(seconds: 1));
+          expect(reloads(), 1, reason: 'off at the event');
+        }, initiallyHeld: true, ownSignOutRunning: read);
       });
 
       test('a stream error neither escapes nor ends the listener', () {
@@ -508,7 +482,6 @@ void main() {
             'attachCrossTabSignOutReload( auth.onAuthStateChange,',
         'initiallyHeld: auth.currentSession != null,',
         'isWeb: kIsWeb,',
-        'disabled: () => HiveUserSession.isWebWipeKillSwitchOn,',
         'ownSignOutRunning: () => AuthNotifier.signOutInProgress,',
         'reload: reloadCurrentPage,',
         '} catch (e, st) {',
@@ -546,6 +519,45 @@ void main() {
           'href: _location.href, pathname: _location.pathname); '
           "if (url != null) _history.replaceState(null, '', url); "
           '} finally { _location.reload(); } }');
+    });
+  });
+
+  // OI-541: presence-only (a source read can be defeated by indirection);
+  // T5' and T9' above are the behavioural half.
+  group('the kill switch is gone', () {
+    test('no code under lib/ names the switch, its key or its telemetry', () {
+      const tokens = [
+        'disable_web_wipe_without_delete',
+        'webWipeKillSwitchKey',
+        'isWebWipeKillSwitchOn',
+        'hive_user_session_web_wipe_switch_unreadable',
+      ];
+      final hits = <String>[];
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        final src = stripDartComments(f.readAsStringSync());
+        for (final t in tokens) {
+          if (src.contains(t)) hits.add('${f.path}: $t');
+        }
+      }
+      expect(hits, isEmpty);
+    });
+
+    test('no `disabled` input is left on the cross-tab reload path', () {
+      final seam = stripDartComments(
+          File('lib/core/services/cross_tab_sign_out.dart').readAsStringSync());
+      final svc = stripDartComments(
+          File('lib/core/services/supabase_service.dart').readAsStringSync());
+      final start = svc.indexOf('void _attachCrossTabSignOutReload() {');
+      final end = svc.indexOf('SupabaseClient', start);
+      expect(start, greaterThan(0));
+      expect(end, greaterThan(start));
+      final wiring = svc.substring(start, end);
+      final word = RegExp(r'\bdisabled\b');
+      expect(word.hasMatch(seam), isFalse,
+          reason: 'cross_tab_sign_out.dart still has a `disabled` input');
+      expect(word.hasMatch(wiring), isFalse,
+          reason: '_attachCrossTabSignOutReload still passes `disabled`');
     });
   });
 }

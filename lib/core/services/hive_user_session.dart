@@ -51,26 +51,6 @@ class HiveUserSession {
 
   static bool get _isWeb => debugIsWebForTests ?? kIsWeb;
 
-  /// Kill switch (CLAUDE.md §4.6) for the OI-526 web change: `true` restores
-  /// the delete on sign-out and stops the cross-tab reload
-  /// (`cross_tab_sign_out.dart`). Kept in `migrationBox`, not `configBox`:
-  /// sign-out clears `configBox` (`UserRepository.clearAllData`) before the
-  /// wipe reads this.
-  static const String webWipeKillSwitchKey = 'disable_web_wipe_without_delete';
-
-  /// Read at call time. Unreadable counts as OFF, so the fix stays on.
-  static bool get isWebWipeKillSwitchOn {
-    try {
-      return HiveService.instance.migrationBox.get(webWipeKillSwitchKey) ==
-          true;
-    } catch (e, st) {
-      debugPrint('[HiveUserSession] web wipe kill switch unreadable: $e');
-      unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'hive_user_session_web_wipe_switch_unreadable'));
-      return false;
-    }
-  }
-
   /// APK Test #15.4 / B1 Layer B — observable mirror of
   /// [_currentOwnerFullId]. Flutter `ValueNotifier` so Riverpod's
   /// `hiveSessionOwnerProvider` can watch it without polling.
@@ -481,7 +461,7 @@ class HiveUserSession {
   static Future<void> _deleteAllFilesForCurrentUserLocked() async {
     if (_currentOwnerFullId == null) return;
     final id = _currentOwnerFullId!;
-    final wipeInPlace = _isWeb && !isWebWipeKillSwitchOn;
+    final wipeInPlace = _isWeb;
     for (final root in userScopedBoxRoots) {
       final boxName = namespacedBoxName(root, id);
       if (wipeInPlace) {

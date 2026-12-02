@@ -313,4 +313,4 @@ these three folds: exit 0, 18600 tests, 6352 s.
 - Dry runs (cron auth, `dry_run: true`), 11:2x IST: morning-alert generate -> 200 `users_processed 3`, `would_write 3`,
   `errors 0`, `schedule_read_failed 0`, `nutrition_read_failed 0`; deliver -> 200 `would_send 0`.
 - protein-gap-alert, re-engagement and weekly-recalc have no dry-run mode: their next real ticks are read in
-  `cron_call_log` (recorded in the 4d-i record).
+  `cron_call_log` (recorded in diagnose 65d0a1, section "Live apply and deploy record", when 4d-i lands).

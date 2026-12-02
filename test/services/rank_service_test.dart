@@ -10,16 +10,16 @@ import 'package:icanbefitter/core/services/rank_service.dart';
 void main() {
   test('SD2 always qualifies', () {
     expect(_qualifies('SD2', streak: 0, totalWorkouts: 0, weeks: 0,
-                     deploymentsComplete: 0, longestGapDays: 0), isTrue);
+                     deploymentsComplete: 0), isTrue);
   });
 
   test('SD1 needs streak 7 + 1 week', () {
     expect(_qualifies('SD1', streak: 6, totalWorkouts: 6, weeks: 1,
-                     deploymentsComplete: 0, longestGapDays: 0), isFalse);
+                     deploymentsComplete: 0), isFalse);
     expect(_qualifies('SD1', streak: 7, totalWorkouts: 7, weeks: 0,
-                     deploymentsComplete: 0, longestGapDays: 0), isFalse);
+                     deploymentsComplete: 0), isFalse);
     expect(_qualifies('SD1', streak: 7, totalWorkouts: 7, weeks: 1,
-                     deploymentsComplete: 0, longestGapDays: 0), isTrue);
+                     deploymentsComplete: 0), isTrue);
   });
 
   // LS: streakAtLeast=14, minWeeksSinceSignup=4 (kRankGates['LS']).
@@ -28,13 +28,13 @@ void main() {
   test('LS needs streak 14 + 4 weeks (kRankGates LS: streakAtLeast=14, minWeeks=4)', () {
     // streak one short — fails
     expect(_qualifies('LS', streak: 13, totalWorkouts: 13, weeks: 4,
-                     deploymentsComplete: 0, longestGapDays: 0), isFalse);
+                     deploymentsComplete: 0), isFalse);
     // weeks one short — fails
     expect(_qualifies('LS', streak: 14, totalWorkouts: 14, weeks: 3,
-                     deploymentsComplete: 0, longestGapDays: 0), isFalse);
+                     deploymentsComplete: 0), isFalse);
     // exactly at threshold — passes
     expect(_qualifies('LS', streak: 14, totalWorkouts: 14, weeks: 4,
-                     deploymentsComplete: 0, longestGapDays: 0), isTrue);
+                     deploymentsComplete: 0), isTrue);
   });
 
   // PO: streakAtLeast=30, minWeeksSinceSignup=12, deploymentsCompleteAtLeast=2
@@ -43,10 +43,10 @@ void main() {
   test('PO needs streak 30 + 12 weeks + 2 deployments (kRankGates PO: deploymentsCompleteAtLeast=2)', () {
     // missing one deployment — fails
     expect(_qualifies('PO', streak: 30, totalWorkouts: 30, weeks: 12,
-                     deploymentsComplete: 1, longestGapDays: 0), isFalse);
+                     deploymentsComplete: 1), isFalse);
     // all gates met — passes
     expect(_qualifies('PO', streak: 30, totalWorkouts: 30, weeks: 12,
-                     deploymentsComplete: 2, longestGapDays: 0), isTrue);
+                     deploymentsComplete: 2), isTrue);
   });
 
   // SubLt: minWeeksSinceSignup=104, completionRateMinimum=0.80 over 26 weeks.
@@ -76,6 +76,20 @@ void main() {
     ), isTrue);
   });
 
+  // Ruling (e), OI-538 4b-i: MCPO's gap is whole IST days since the last
+  // workout; more than 14 blocks, 14 passes, null (unknown) passes.
+  test('MCPO gap: 15 days blocks, 14 passes, null passes', () {
+    bool mcpo(int? gap) => RankService.instance.testQualify(
+          code: 'MCPO',
+          weeksSinceSignup: 52,
+          daysSinceLastWorkout: gap,
+          completionRateOverride: 0.9,
+        );
+    expect(mcpo(15), isFalse);
+    expect(mcpo(14), isTrue);
+    expect(mcpo(null), isTrue);
+  });
+
   test('Capt is terminal — last lookup', () {
     expect(rankByCode('Capt')!.isTerminal, isTrue);
     final next = kRankLadder
@@ -85,36 +99,19 @@ void main() {
   });
 }
 
-/// Mirrors `RankService._qualifies` minus IO. Same semantics; if the
-/// service-side helper is renamed/rewritten, update this mirror.
+/// The service's own gate (R5-A4: the hand-copied mirror is gone).
 bool _qualifies(String code, {
   required int streak,
   required int totalWorkouts,
   required int weeks,
   required int deploymentsComplete,
-  required int longestGapDays,
-}) {
-  final entry = rankByCode(code);
-  if (entry == null) return false;
-  if (weeks < entry.minWeeks) return false;
-  final gate = kRankGates[code]!;
-  if (gate.streakAtLeast != null && streak < gate.streakAtLeast!) {
-    return false;
-  }
-  if (gate.totalWorkoutsAtLeast != null &&
-      totalWorkouts < gate.totalWorkoutsAtLeast!) {
-    return false;
-  }
-  if (gate.minWeeksSinceSignup != null &&
-      weeks < gate.minWeeksSinceSignup!) {
-    return false;
-  }
-  if (gate.deploymentsCompleteAtLeast != null &&
-      deploymentsComplete < gate.deploymentsCompleteAtLeast!) {
-    return false;
-  }
-  if (gate.maxGapDays != null && longestGapDays > gate.maxGapDays!) {
-    return false;
-  }
-  return true;
-}
+  int? daysSinceLastWorkout,
+}) =>
+    RankService.instance.testQualify(
+      code: code,
+      streak: streak,
+      totalWorkouts: totalWorkouts,
+      weeksSinceSignup: weeks,
+      deploymentsComplete: deploymentsComplete,
+      daysSinceLastWorkout: daysSinceLastWorkout,
+    );

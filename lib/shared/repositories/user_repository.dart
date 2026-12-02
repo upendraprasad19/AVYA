@@ -308,6 +308,13 @@ class UserRepository {
     return Map<String, dynamic>.from(raw as Map);
   }
 
+  /// `progress['last_workout_date']` (an IST date key) as stored, or null when
+  /// it is absent or not a string. Read by the rank gap gate (OI-538 4b-i).
+  String? getLastWorkoutDateKey() {
+    final v = getProgress()?['last_workout_date'];
+    return v is String ? v : null;
+  }
+
   /// Saves/replaces the user progress map.
   ///
   /// ⚠ REPLACE, not merge — this OVERWRITES the whole `progress` key with
@@ -426,11 +433,10 @@ class UserRepository {
   ///     make the next RPC write fail its version check.
   ///   - `longest_gap_days` — **removed by round-1 review**, and OI-83 had
   ///     listed it. It looks monotonic ("longest ever") but it is INVERTED:
-  ///     higher is WORSE, and it gates a rank
-  ///     (`rank_service.dart:506` — `s.longestGapDays > gate.maxGapDays` fails
-  ///     the rung, and a failed rung blocks every rung above it). No client
-  ///     writer populates it — `grep -rn longest_gap_days lib/` finds one
-  ///     reader (`rank_service.dart:448`) and two cloud pushes
+  ///     higher is WORSE, and it used to gate a rank (until OI-538 Landing 4b-i
+  ///     the MCPO gap read it; the gate now reads `last_workout_date` in whole
+  ///     IST days, ruling e, and nothing in lib/ reads this field). No client
+  ///     writer populates it — two cloud pushes
   ///     (`sync_profile.dart:115,320`), no Hive writer — and migration 115
   ///     already GREATESTs it server-side. So local-max-wins here could only
   ///     ever REFUSE a server correction, permanently pinning a bad value and

@@ -139,9 +139,8 @@ class SimulationService {
     prog.remove('last_workout_date');
     await UserRepository.instance.saveProgress(prog);
 
-    final prof = Map<String, dynamic>.from(profile);
-    prof['current_rank_code'] = 'SD2';
-    prof.remove('current_rank_achieved_at');
+    final start = istMidnight(DateTime.now());
+    final prof = journeyResetProfile(profile, start);
     await UserRepository.instance.saveProfile(prof);
 
     // Fresh Phase 1 starting this Monday (overwrites the existing plan +
@@ -150,12 +149,26 @@ class SimulationService {
       goal: (prof['primary_goal'] as String?) ?? 'general_fitness',
       equipment: (prof['equipment_access'] as String?) ?? 'bodyweight',
       daysPerWeek: (prof['days_per_week'] as num?)?.toInt() ?? 4,
-      startDate: istMidnight(DateTime.now()),
+      startDate: start,
       experienceLevel: (prof['fitness_experience'] as String?) ?? 'intermediate',
       phase: 1,
     );
 
     resetCursor(ref);
+  }
+
+  /// The profile [resetJourney] writes: rank floor, and (OI-538 Landing 4b-i,
+  /// R5-A6) the onboarding stamp at the journey [start], because rank weeks
+  /// count from `onboarding_completed_at` and the app writes no promotion
+  /// without it. Dev code only; the stamp may reach the dev account's cloud
+  /// row with the next profile push (accepted).
+  static Map<String, dynamic> journeyResetProfile(
+      Map<String, dynamic> profile, DateTime start) {
+    final prof = Map<String, dynamic>.from(profile);
+    prof['current_rank_code'] = 'SD2';
+    prof.remove('current_rank_achieved_at');
+    prof['onboarding_completed_at'] = start.toUtc().toIso8601String();
+    return prof;
   }
 
   /// Day-swapper + sync-load Task 20 (coordinator addendum): the Hive-only
