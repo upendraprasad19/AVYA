@@ -19,7 +19,7 @@ one-rule work) is finished.
 | 5 | Meal picker on food search; a Move action on a logged row | part of OI-558 | feature |
 | 6 | Unknown nutrition values; g or ml; values entered per serving | part of OI-558 | platform |
 | 7 | AI food log and Coach use the user's saved food values | OI-558 | platform |
-| 8 | Remove the web sign-out kill switch and its web route | OI-541 | platform |
+| 8 | Remove the web sign-out kill switch and its OFF path | OI-541 | platform |
 | 9 | The three sign-out gaps, the sign-out console errors, and check whether a load still running at sign-out hits closed storage | OI-526, OI-208, OI-540 | platform |
 
 Not in this programme: OI-539 and the slow server reads of 2026-12-01 (cause unknown, no code fix yet).
