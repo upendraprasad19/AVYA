@@ -139,9 +139,11 @@ differently, with no rank time left to use it).
   rung sets `totalWorkoutsAtLeast` (ledgered upstream_blocked, reopen_when a rung sets that gate).
 - The app's `other_gates_open` (`nextRankView`) lists only the NEXT rung's open gates. Promotion walks the ladder
   bottom-up and stops at the first rung that fails (`RankService._qualifiedRankCode`, `rank_engine.ts
-  highestQualified`), so for a user who holds MCPO and has a gap of more than 14 days, the MCPO gap blocks SubLt
-  even though SubLt's `other_gates_open` is empty. This is app-side behaviour and is not changed here. The manual
-  says so in step (4) and in the gap sentence (B-pass seat B F1).
+  highestQualified`). Every rung the user already holds is re-checked on today's values, so a lapsed held-rung
+  gate stops the promotion while the next rung's `other_gates_open` is empty. Examples: an MCPO gap of more than 14
+  days; an SD1 streak under 7 for a user at SubLt; PO or CPO deployments; MCPO completion. This is app-side
+  behaviour and is not changed here. Step (4) of the manual says it in general, and the gap sentence says it for the
+  gap (B-pass seat B F1; seat C F1 widened step (4) from gap-only).
 - `unmetGates` treats a gate field as set with `!= null`, so a field the table sets to `undefined` is unset, as Dart's
   null is (B-pass seat A F4; the table holds no `undefined`).
 - `rankGateWords` throws on an unknown gate key when the module loads (B-pass seat B F3). This is deliberate: a new
@@ -178,6 +180,11 @@ B-pass fold round (`docs/reviews/l4b2b-rank-server-bpass.md`), 6 more mutants:
 - b1 (two mutants): the gap sentence reverted to "blocks MCPO while it lasts", and step (4) reverted to "every gate
   holds and the app promotes at its next check". b2: the both-null, non-Capt clause dropped from step (1). All three
   RED: the rank manual test and the ON golden each fail.
+
+Seat C (fresh, on the fix round 23dd1eac), 2 more mutants:
+- c1: step (4) put back to the gap-only wording. RED.
+- c2: the log deadline set to 1e9. RED by assertion. Before seat C F2 this test only hung; it now races the call
+  against a 2,000 ms guard.
 
 ## Live record
 Recorded after the merge.

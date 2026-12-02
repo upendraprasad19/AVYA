@@ -367,8 +367,20 @@ Deno.test("a log read that never resolves: distinct_workout_days null, the ladde
   const { c } = ctx(base({ profile: { current_rank_code: "SD1" } }), { hangTables: ["workout_logs"] }, {
     softDeadlineMs: { logs: 200, completion: 200, freshness: 200 },
   });
+  // Seat C F2: race the call so a missing deadline fails an assertion quickly instead of hanging the run.
+  let guard: ReturnType<typeof setTimeout> | undefined;
+  const hung = new Promise<"hung">((r) => {
+    guard = setTimeout(() => r("hung"), 2000);
+  });
   const t0 = Date.now();
-  const out = await run(c);
+  // deno-lint-ignore no-explicit-any
+  let out: any;
+  try {
+    out = await Promise.race([run(c), hung]);
+  } finally {
+    clearTimeout(guard);
+  }
+  assert(out !== "hung", "the tool did not answer within 2,000 ms: the log read has no deadline");
   assert(Date.now() - t0 < 2000);
   assertEquals(out.distinct_workout_days, null);
   assertEquals(out.next_rank.code, "LS");

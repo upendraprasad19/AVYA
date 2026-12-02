@@ -90,8 +90,10 @@ Deno.test("the reading order and the beyond-the-next-rank rule are pinned", () =
   assertStringIncludes(t, "(1) Both keys present and null, with snapshot.current_rank.code Capt: the user holds the top rank");
   // B-pass seat B F2: both null with a non-Capt code is unknown, never the top rank.
   assertStringIncludes(t, "Both null with any other current_rank.code (or none): read it as (0), the next rank is unknown here.");
-  // B-pass seat B F1: an empty other_gates_open does not promise a promotion while a held gap rung is open.
-  assertStringIncludes(t, "the app promotes at its next check unless the ladder's gap rule blocks it (a gap rung the user already holds is re-checked first; other_gates_open does not show that gap).");
+  // B-pass seat B F1 / seat C F1: an empty other_gates_open does not promise a promotion; the app's walk re-checks
+  // every held rung (streak, deployments, completion, gap) and other_gates_open shows only the next rung.
+  assertStringIncludes(t, "The app's check also re-runs, from the bottom, every rung the user already holds on today's values (a held rung's streak, deployments, completion or gap), and other_gates_open does not show those; so say the app promotes at its next check only if they still hold, and name the lapsed one when the snapshot shows it.");
+  assert(!t.includes("every gate holds and the app promotes at its next check"));
   assertStringIncludes(t, "ignore its at_current_cadence and at_plan_cadence");
   assertStringIncludes(
     t,

@@ -167,7 +167,7 @@ export async function freshStreaks(
 }> {
   const entries: Array<{ userId: string; streak: number; last: string }> = [];
   for (const p of progress) {
-    if (!(p.streak >= MIN_STREAK_GATE)) continue; // NaN / undefined excluded, as before (B-pass seat A F3)
+    if (!(p.streak >= MIN_STREAK_GATE)) continue; // NaN / undefined are now skipped (`<` asked them before; no decision changes: they fail every streak gate either way; B-pass seat A F3, seat C F3)
     const last = freshnessCandidate({ last: p.lastWorkoutDate }, todayIST);
     if (last !== null) entries.push({ userId: p.userId, streak: p.streak, last });
   }
