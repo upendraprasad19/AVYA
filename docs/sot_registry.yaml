@@ -1878,7 +1878,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 527-541
+        line_range: 466-479
         method: "prompt line 'Diet preference:' via dietPreferenceLine (presence pin: the handler builds the prompt inline under serve(); DISABLE_FOOD_TYPE_MANUAL_RULES restores the raw line)"
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2007,7 +2007,7 @@ concepts:
         semantic: transformed
         fields_read: [diet_strategy]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 206-218
+        line_range: 208-227
         method: "handler profile read (Unit 3b-3 B-pass: selects diet_strategy; dietStrategyOn = DISABLE_DIET_STRATEGY_MANUAL_RULES not exactly 'true', read once; the line goes under the protein target in the user message, empty with the switch off; source pins weekly-report/index_test.ts)"
         semantic: pass-through
         fields_read: [diet_strategy]
@@ -14722,7 +14722,7 @@ concepts:
         fields_read: [current_week, current_phase]
         notes: "push copy via recapMessage (_shared/hold_week.ts): 'Week ${currentWeek} debrief ready', or 'Hold H${n} debrief ready' for a Phase-I user in a hold week (Unit 3D-a, FOB-4; concept hold_week_server_signal). Re-derived 2026-11-16 from the progressMap anchor (the old 172-190 had drifted). The old note 'Pure interpolation, no EF redeploy needed' was the framing FOB-4 called false: a hold week needs the hold branch and a redeploy."
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 224-236
+        line_range: 229-239
         method: weekly brief userMessage (progress read + week line)
         semantic: pass-through
         fields_read: [current_week, current_phase]
@@ -14752,7 +14752,7 @@ concepts:
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
       - { file: supabase/functions/weekly-recap-ready/index.ts, line_range: 262-290, method_or_widget: "batch loop: recapHoldsForBatch (Phase-I holds over the IST Monday-Sunday of the run) -> holdMap -> processUser", semantic: latest, notes: "Skipped when the progress read failed; hold_read_failed in the response, the summary line and cron_call_log.error_summary. The call and the map hand-off are pinned by source (weekly-recap-ready/index_test.ts); the helper is behavioural." }
-      - { file: supabase/functions/weekly-report/index.ts, line_range: 228-235, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
+      - { file: supabase/functions/weekly-report/index.ts, line_range: 236-239, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
     cloud:
       table: scheduled_workouts
       columns: [user_id, scheduled_date, week_number]
@@ -19192,7 +19192,7 @@ concepts:
         method: weeklyNutritionReadsOf / weeklyNutritionBlock
         semantic: aggregated
         fields_read: [via nutritionWindow]
-        notes: Called from weekly-report/index.ts 313-314 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
+        notes: Called from weekly-report/index.ts 316 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
       - file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts
         line_range: 145-220
         method: handler (nutritionWindow, summary)
