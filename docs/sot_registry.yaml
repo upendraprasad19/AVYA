@@ -1848,7 +1848,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 83-307
+        line_range: 83-312
         method: buildAiContext (profile.diet_preference canonical + diet_preference_label)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -1972,7 +1972,7 @@ concepts:
         semantic: transformed
         fields_read: [via resolveNutritionTargets]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 83-307
+        line_range: 83-312
         method: buildAiContext (daily_targets carbs/fat through resolveNutritionTargets since OI-538 Landing 3b, rounded, explicit null plus targets_are_default on the fallback; profile.diet_strategy / diet_strategy_label; no new key with the flag off)
         semantic: transformed
         fields_read: [via resolveNutritionTargets]
@@ -2093,7 +2093,7 @@ concepts:
         line_range: 121-159
         method: DietPlanNotifier.build (Nutrition-tab hints follow the state; no watch with the kill switch off, and then a stamped plan gives no hints)
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 152-163
+        line_range: 153-164
         method: buildAiContext (profile.diet_supplements: true only while active; no key otherwise)
     hive:
       box: userBox
@@ -2771,7 +2771,7 @@ concepts:
           Acts on the row's own id / log_key, which every writer stamps
           with the chosen occurrence key; never recomputes a key.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 868-903
+        line_range: 908-943
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, items[], total_calories]
@@ -6102,7 +6102,7 @@ concepts:
           weekly refill on Monday transition. Reads via UserRepository
           to user_progress columns (cloud-mirrored MigratedKey).
       - file: lib/core/services/rank_service.dart
-        line_range: 427-488
+        line_range: 512-576
         method: RankService.rankEvaluationInputs (gate input, read by evaluateAndPromote)
         semantic: pass-through
         fields_read: []
@@ -6427,7 +6427,7 @@ concepts:
           A debit can now land on a MOUNTED Home (background restore), so the
           freeze notice is checked here as well as from initTab.
       - file: lib/core/services/rank_service.dart
-        line_range: 427-488
+        line_range: 512-576
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
         semantic: flag-check
         fields_read: [restoreSettledForCurrentUser]
@@ -6515,7 +6515,7 @@ concepts:
         fields_read: [schedule_<date> presence]
         notes: feeds RankService._qualifies (MCPO, officer track).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1334-1377
+        line_range: 1374-1417
         method: _getPlanStatus
         semantic: pass-through
         notes: the coach prompt rule is a separate Edge Function change.
@@ -6737,7 +6737,7 @@ concepts:
         fields_read: [current_streak_weeks]
         notes: fires the streak-risk insight when weeks > 2.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 83-307
+        line_range: 83-312
         method: buildAiContext
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -8069,7 +8069,7 @@ concepts:
         semantic: pass-through
         fields_read: [stripWeek(getScheduleForDate, nowWall()) -> calendarDayStatusOf(row, isPast, isToday)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 780-804
+        line_range: 820-844
         method: _getThisWeekWorkouts (this_week_workouts, OI-538 Landing 3b)
         semantic: transformed
         fields_read: [stripWeek(getScheduleForDate, nowWall()) status; counts isStripTrainingDay days as planned, completed days as completed, completed_today]
@@ -8079,7 +8079,7 @@ concepts:
         semantic: pass-through
         fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1385-1452
+        line_range: 1425-1492
         method: _getCurrentPlanSummary (weekly_sessions)
         semantic: pass-through
         fields_read: [isStripTrainingDay(calendarDayStatusOf(getScheduleForDate(date), isPast false, isToday)), workout_name via DaySwapCopy.titleOf, exercises[].exercise_name, sets, reps]
@@ -8130,7 +8130,7 @@ concepts:
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 83-307
+        line_range: 83-312
         method: buildAiContext (streak_freezes_available, streak_freezes_max)
         semantic: transformed
         fields_read: [shownStreakFreezes(progress, isPro), streakFreezeCap(isPro)]
@@ -8158,7 +8158,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 83-307
+        line_range: 83-312
         method: buildAiContext (today_steps)
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
@@ -8212,7 +8212,7 @@ concepts:
         semantic: pass-through
         fields_read: [HealthReadService.latestWeightKg()]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 930-938
+        line_range: 970-978
         method: _getLatestWeight (latest_weight)
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()) last two entries]
@@ -8246,7 +8246,7 @@ concepts:
         semantic: pass-through
         fields_read: [mealCardSlotOf(meal)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 868-903
+        line_range: 908-943
         method: _getMealsToday (meals_today)
         semantic: transformed
         fields_read: [NutritionReadService.loggedRowsForDate(nowWall()), mealCardSlotOf(log)]
@@ -10360,7 +10360,7 @@ concepts:
         fields_read: []
         notes: Fired at :911; invalidates the 6 nutrition providers (shifted again by the food-logging-observations fix-round's moveMealLog macroUpdates reorder, 2026-09-20).
       - file: lib/core/services/rank_service.dart
-        line_range: 55-55
+        line_range: 56-56
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -10641,7 +10641,7 @@ concepts:
       verify `test/sql/rank_floor_trigger_live_verify.sql`.
     writers:
       - file: lib/core/services/rank_service.dart
-        line_range: 205-217
+        line_range: 206-218
         method: RankService.evaluateAndPromote (stamp gate)
         notes: |
           `if (shouldStampPromotionCelebration(qualified.code))` wraps ONLY the
@@ -10711,7 +10711,7 @@ concepts:
       `achieved_at`).
     writers:
       - file: lib/core/services/rank_service.dart
-        line_range: 74-228
+        line_range: 75-229
         method: RankService.evaluateAndPromote
         notes: |
           Wraps the cloud user_profile.update + local Hive
@@ -10735,7 +10735,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/rank_service.dart
-        line_range: 230-247
+        line_range: 231-248
         method: RankService.getCurrentRank
         semantic: read
         fields_read: [current_rank_code, current_rank_achieved_at]
@@ -10743,14 +10743,14 @@ concepts:
           Reads UserRepository.getProfile() (Hive userBox['profile'])
           and renders the RankInfo for Profile + Home rank widgets.
       - file: lib/core/services/rank_service.dart
-        line_range: 148-157
+        line_range: 149-158
         method: evaluateAndPromote (self-read for guard)
         semantic: read
         fields_read: [current_rank_code]
         notes: Reads cloud user_profile to derive currentOrdinal before guard.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
         line_range: 1-9999
-        method: _getCurrentRankFromLadder / _getNextRankFromLadder
+        method: _getCurrentRankFromLadder / nextRankSnapshotOf
         semantic: read
         fields_read: [current_rank_code, current_rank_achieved_at]
         notes: |
@@ -10759,7 +10759,11 @@ concepts:
           (profile?['current_rank_code'], plus a dead key,
           current_rank_earned_at, that no writer ever populated). Now
           routes through RankService.instance.getCurrentRank() instead
-          of reading userBox['profile'] itself.
+          of reading userBox['profile'] itself. OI-538 Landing 4b-ii-a:
+          `next_rank` / `eta_next_promotion` come from
+          RankService.nextRankView (which reads current_rank_code itself,
+          so a read failure is NextRankFailed, never SD2 or top);
+          _getNextRankFromLadder / _getEtaNextPromotion are gone.
     cloud_table: user_profile
     cloud_columns:
       - current_rank_code
@@ -18972,7 +18976,7 @@ concepts:
         fields_read: [coach_extraction_locked_fields]
         notes: the only reader of the lock list itself
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 984-1003
+        line_range: 1024-1043
         method: _getCoachMemoryForContext
         semantic: pass-through
         fields_read: [locked_field_conflicts]
@@ -22499,6 +22503,8 @@ concepts:
     additional_tests:
       - supabase/functions/_shared/rank_rules_test.ts
       - test/contracts/rank_evaluation_inputs_behavioral_test.dart
+      - test/rank_service/next_rank_view_test.dart
+      - test/ai_coach/snapshot_keys_test.dart
       - supabase/functions/evaluate-rank-promotions/index_test.ts
       - test/services/rank_service_test.dart
     description: |
@@ -22524,17 +22530,41 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/rank_rules.dart
-        line_range: 16-55
+        line_range: 18-57
         method: daysSinceLastWorkoutIst / rankStampOf / rankServiceDaysOf / shouldSkipRankWrite
         semantic: derived
         fields_read: [last_workout_date, onboarding_completed_at]
         notes: Pure; the app's rule.
       - file: lib/core/services/rank_service.dart
-        line_range: 427-488
+        line_range: 512-576
         method: rankEvaluationInputs
         semantic: derived
-        fields_read: [profile.onboarding_completed_at, progress.last_workout_date, progress.deployments_complete]
-        notes: evaluateAndPromote returns before any write when skipReason is set; getNextRank reads the same inputs.
+        fields_read: [profile.onboarding_completed_at, progress.last_workout_date, progress.deployments_complete, progress.total_workouts_done]
+        notes: evaluateAndPromote returns before any write when skipReason is set; getNextRank reads the same inputs. 4b-ii-a adds streakDays (the coach snapshot's walked streak) and viewWeeks (null when weeks are unknown).
+      - file: lib/core/services/rank_rules.dart
+        line_range: 59-134
+        method: nextRankEta / nextRankBindingConstraint / inputsNotReadyReasonOf
+        semantic: derived
+        fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
+        notes: OI-538 Landing 4b-ii-a. Pure. The chip's days to the next rank (getNextRank) and the coach's (nextRankView) are ONE function; rank_eta_fixture.json pins it (the TS port lands in 4b-ii-b).
+      - file: lib/core/services/rank_service.dart
+        line_range: 271-375
+        method: nextRankView / totalWorkoutsDone
+        semantic: derived
+        fields_read: [profile.current_rank_code, profile.onboarding_completed_at, progress.last_workout_date, progress.total_workouts_done]
+        notes: OI-538 Landing 4b-ii-a. The coach's next rank - ONE rankEvaluationInputs call, the chip's number, the rule's open gates (_unmetGates with catchCompletion), the write guard's reason. A throw is NextRankFailed.
+      - file: lib/core/services/rank_service.dart
+        line_range: 606-681
+        method: _unmetGates
+        semantic: derived
+        fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
+        notes: OI-538 Landing 4b-ii-a. The rank rule's gate walk; the promotion's _qualifies is _unmetGates(firstOnly true).isEmpty. rank_unmet_gates_fixture.json pins it.
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
+        line_range: 1599-1673
+        method: nextRankSnapshotOf / etaNextPromotionOf
+        semantic: derived
+        fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
+        notes: OI-538 Landing 4b-ii-a. The snapshot's next_rank / eta_next_promotion from one NextRankView.
       - file: lib/features/profile/screens/rank_ladder_screen.dart
         line_range: 359-366
         method: _serviceDays

@@ -170,3 +170,10 @@ therefore goes first, as OI-530's migration 192 did.
 - After (counts only): the three columns nullable; 872 of 872 active rows have `exercise_types`; 872 `breathing_cue`,
   139 `warmup_protocol`; 23 compound-but-not-first, 327 compound in all; grants unchanged, no column ACLs.
 - `weekly-report` is deployed from `main` after the merge (recorded below when it happens).
+
+**`weekly-report` deploy (2026-12-02, after PR #395 merged as `56eb9a67`).** From the primary worktree on `main` at
+`56eb9a67` (fast-forwarded to `origin/main` first): `deno check` clean; `emit_payload.js --auto` (276,167 bytes) and
+`deploy_via_api.js` -> HTTP 201, version 49, `verify_jwt: true`, status ACTIVE (around 18:20 IST). The payload is
+archived at `backups/edge_function_payloads/weekly-report/v4_56eb9a6.json` (the rollback, beside the earlier
+archives). Boot check with an anon-key Bearer: HTTP 401 `{"error":"Invalid or expired token"}`, the module's own
+answer (a boot failure would be a 503), so the new bundle loads.

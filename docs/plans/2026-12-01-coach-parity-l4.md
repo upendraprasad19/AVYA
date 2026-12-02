@@ -918,6 +918,452 @@ constants (mutate a GATE); ceremony Lt. Mutants.
   row whose status is not rest" (status, not type); an all-moved / dropped window is history with rate 0, as today; its
   4-week adherence adopts the blank-day rule (a user-facing number: stated, a blank-day test).
 
+### 4b-ii round 7 folds (2026-12-02; two seats on `main` after the 4b-i merge: S server, A app; these SUPERSEDE the 4b-ii bullets above where they differ)
+
+**Ceremony.** 4b-i shipped Lt in `ceremony_text.ts`, and `congrats.ts` already had it. The "Ceremony (R6)" bullet and
+R6 in 4b-ii's scope are void. What remains is the manual-example pin in S8 below.
+
+**App: one rank view, no second copy of a gate.**
+- **[A-F1 P1] One workout count.**
+  - `current_rank.total_workouts` and `next_rank.current_state.workouts` read `progress['total_workouts_done']`. That
+    is the rank rule's own input (`rank_service.dart:455`), the Profile number (`profile_provider.dart:511`), and the
+    snapshot's existing `total_workouts_done`.
+  - The `wlog_`-key count in `_getCurrentRankFromLadder` / `_getNextRankFromLadder` goes.
+  - `completedWorkoutDayCount` is NOT used: it is the heal floor and the badges' count.
+- **[A-F2 P2] Open gates come from the rule itself.**
+  - Extract `List<String> _unmetGates(String code, _EvalState s)` from `_qualifies`. The names are `weeks`, `streak`,
+    `total_workouts`, `deployments`, `gap` and `completion`, and the `entry.minWeeks` check stays.
+  - `_qualifies` becomes `_unmetGates(...).isEmpty`.
+  - `testQualify` and its callers stay as the golden for the refactor, and `_qualifies` is mutated once.
+  - A public `RankService.nextRankView()` returns `{daysUntilEligible, otherGatesOpen, weeks, streak, totalWorkouts,
+    deployments}` from ONE `rankEvaluationInputs` call. `otherGatesOpen` is the unmet list minus `weeks` and `streak`.
+  - Completion is evaluated for the single next rank's window only (one `completionRateOverWindow`, measured at build).
+  - The snapshot calls only `nextRankView()` / `getNextRank()`, and never re-implements a gate.
+  - `binding_constraint` is derived from `remaining` AND `otherGatesOpen`: `weeks` or `streak_days` only when no other
+    gate is open, else the first open gate's name.
+- **[A-F3 P2] The write guard reaches the coach.**
+  - The snapshot builds its view with the real restore marker (`restoreSettled` omitted).
+  - When `skipReason != null`, `other_gates_open` gains `inputs_not_ready`. The manual says a rank is not final while it
+    is listed, and that the app promotes once the restore settles.
+  - The chip and `getNextRank` are unchanged.
+  - Test: stamp absent, weeks and streak met: `other_gates_open` contains `inputs_not_ready`. Mutant: the branch dropped.
+- **[A-F4 P2] The other snapshot rank keys.**
+  - `next_rank.current_state` = `{workouts: total_workouts_done, weeks: weeksSinceSignup}` from `nextRankView`.
+  - `remaining` is computed from those values, with deployments from `deployments_complete`. This removes the
+    `data_window_days / 7` weeks and the hard-coded deployments 0.
+  - The stale comment at `ai_snapshot_builder.dart:~1581-1592` ("needs a network call") goes.
+  - Pins to rewrite:
+    - `snapshot_keys_test.dart`: the header 20-22, `total_workouts` 453-482, `next_rank` 507-590 and `eta` 625-720;
+    - the `snapshot_contract.yaml` notes and `writer_line`s;
+    - the `check_hive_map_field_drift.dart` allowlist comment (and its entries if they become unnecessary);
+    - the registry readers and ranges (`server_rank_rules` gains the snapshot builder, `nextRankView` and the ETA
+      function).
+  - `check_snapshot_contract` and `check_hive_map_field_drift` are re-run after the edit.
+- **[A-F5 P2] The ETA function and the fixtures.**
+  - `int? nextRankDaysUntilEligible({required String nextCode, required int weeksSinceSignup, required int
+    streakDays})` lives in `rank_rules.dart`, and `getNextRank` calls it.
+  - `rank_eta_fixture.json` and `rank_ladder_fixture.json` sit in `_shared/testdata/`. They are read by
+    `server_rank_rules_parity_test.dart` and `rank_rules_test.ts`.
+  - The ladder fixture carries every `RankGate` field (nulls included, `totalWorkoutsAtLeast` too) plus the `LADDER`
+    ordinal, code and `minWeeks`.
+  - `test/rank_service/server_client_parity_test.dart` is deleted in the same commit.
+- **[A-F6 P3]**
+  - `days_until_eligible` is 2..365 or null (weeks add whole weeks, the streak at least 2 days, combined by max).
+  - The manual says 365 is a cap, not an estimate, and that the figure is rounded up to whole weeks (the chip's rule).
+- **[A-F7 P3] Order.**
+  - The `ai-proxy` texts name the new keys while an older APK still sends `{at_current_cadence, at_plan_cadence}`.
+    Deploy the server texts after the APK is installed, or accept the window pre-launch (testing accounts only): the
+    founder builds the APK, so the deploy goes after the merge and the APK window is stated in the diagnose.
+
+**Server: `getPromotionStatus` and the manual.**
+- **[S-F1 P1] The tool's ETA streak.**
+  - The port takes `streakDays` = stored `current_streak_days` ONLY when `streakIsCurrent` holds.
+  - When the next rank has a streak gate and the streak is unconfirmed, or its read failed: `days_until_eligible: null`
+    plus `eta_unavailable: "streak_unconfirmed" | "read_failed"`. Never 0, never the stored value.
+  - When the next rank has no streak gate (MCPO and above), the ETA does not read it.
+  - Tests: a stale streak gives null plus the reason; a confirmed streak equals the fixture.
+- **[S-F2 P2] One freshness read.**
+  - `_shared/streak_fresh_read.ts` `loadStreakFreshness(db, [{userId, streak, last}], todayIST, opts)` returns
+    `fresh | stale | unknown` per user. It is built from `loadScheduleRequests`, `lastDayIsStaleCopy`, `loadDayVetoes`,
+    `completedInCloud` and `streakIsCurrent`.
+  - The cron's `freshStreaks` calls it, so `evaluate-rank-promotions` is redeployed, with a dry run again. Its 24-test
+    suite is the golden.
+  - The tool calls it with the one user. A failed read gives `streak_confirmed: null`, never false.
+- **[S-F3 P2] Completion inside the 4000 ms budget.**
+  - ONE `loadCompletionInputs(sb, [userId], todayIST, maxWindow)`, where `maxWindow` is the largest
+    `completionRateWindowWeeks` among the rungs not yet achieved.
+  - Every rung's rate is `completionRateOverWindow(rows, bounds, todayIST, window, lapseGapPolicyOn())` over that read.
+  - `retryDelayMs` is at most 300.
+  - A handler test with an injected rpc failure returns `completion: null, completion_unavailable: true` (not a throw)
+    under the budget.
+  - The call count and latency are measured on the largest live user at build (counts only).
+- **[S-F4 P2] No fabricated weeks, gap or deployments.**
+  - Weeks = `rankServiceWeeksOf(profile.onboarding_completed_at, users.created_at, now)`. Null gives
+    `weeks_since_signup: null, weeks_unavailable: true`. The `Date.now() - 28 days` fallback and the `?? 4` / `?? "SD2"`
+    defaults are reviewed: a missing profile is reported, not invented.
+  - Gap = `daysSinceLastWorkoutIst(progress.last_workout_date, istDateStr(now))`, shown as `days_since_last_workout`.
+    The 365-day `workout_logs` streak and gap read goes.
+  - Deployments = `user_progress.deployments_complete ?? 0`. The `current_phase - 1` rule and its comment go.
+- **[S-F5 P2] Output shape.**
+  - Per rung not yet achieved: `{code, gates: [{gate, current, required, met}]}`, built by a TS `unmetGates` that
+    mirrors the app's `_unmetGates` over the ladder fixture (both suites).
+  - Only the NEXT rank carries `days_until_eligible`, `other_gates_open` and `eta_unavailable`.
+  - `binding_constraint` follows A-F2's rule. The per-rung ETAs go.
+  - The description pair says "only the NEXT rank has a time estimate".
+- **[S-F6 P2] Clock seam.** The handler takes an optional `ctx.now` (default `new Date()`), with `todayIST =
+  istDateStr(now)`. Every new test uses a fixed 2031 clock (the 14 / 15-day gap at 18:30 UTC included).
+- **[S-F7 P2] The manual from the constants.**
+  - A pure exported `rankLadderManual(ladder, gates)` builds the passage. `PARITY_MANUAL_NEW.rankLadder` equals
+    `rankLadderManual(LADDER, GATES)`, pinned.
+  - The mutation test mutates a CLONE of `GATES` passed to the builder.
+  - These move verbatim into `PARITY_MANUAL_OLD` under new keys: the old ladder passage (whose numbers disagree with
+    `GATES`: "10-RUNG", LS 16 / PO 60 / CPO 100, "100 total workouts", no Lt), the MCPO paragraph, the ETA lines
+    (`:249-253`, `:435`) and the codes line (`:290`).
+  - The ON golden `manual_new` is regenerated with its capture script. The pre-3d-iii OFF golden is untouched and still
+    green.
+  - New snake_case words go in `server_text_words.json`.
+  - The manual names the snapshot key `snapshot.eta_next_promotion.days_until_eligible`.
+- **[S-F8 P2] Ceremony examples from the function.** The manual's ceremony formats are generated by
+  `formatPromotionCeremony` with fixed inputs (SD2->SD1, PO->SubLt, MCPO->SubLt, SubLt->Lt, Cdr->Capt, Lt->LtCdr) inside
+  the pair. A test pins each example equal to the function's output.
+- **[S-F9 P2] Home of the TS ETA port.** `_shared/rank_eta.ts` (imports `GATES` only), so the four cron bundles that
+  include `rank_engine.ts` do not change.
+- **[S-F11 P3] Deploy list.**
+  - `ai-proxy`: the tool through `tools/registry.ts`, and the manual.
+  - `weekly-report`: the manual.
+  - `ai-media-proxy`: only because it bundles `parity_text_legacy.ts`, no behaviour change.
+  - `evaluate-rank-promotions`: S-F2.
+  - The APK: the snapshot.
+- **[S-F12 P3] Cites.** Line cites are re-derived at build (`getNextRank` is `rank_service.dart:~249-292` after 4b-i;
+  MCPO STREAK MECHANICS `captain_manual.ts:241-247`).
+- **[S-F13 P3] Fake client and the OFF switch.**
+  - `tools/__tests__/fake_sb.ts` gains an `rpc(name, args)` hook once, here (4e reuses it), and the wrapper passes it
+    through.
+  - The diagnose states that the parity-text OFF switch restores text, not output shapes (the OFF manual promises
+    cadence ETAs the tool no longer returns). Accepted: it is a kill switch only, removed with OI-552.
+
+**Tier.** L: EF + app + `_shared`, platform by path. Full pipeline: the gate loop, PR CI, B-pass, the record. A new
+`_shared` module joins the bundles listed above.
+
+### 4b-ii round 8 folds and the split (2026-12-02; seats A8 app, S8 server on the round-7 plan: no P0 / P1, 18 P2)
+
+**Split [§4.12.1].** Round 8 still found material P2s on both halves, so 4b-ii lands as two pieces, each with its own
+review rounds, record and B-pass. Nothing on the server names the snapshot's ETA keys (grep of `supabase/functions`
+2026-12-02: only `getPromotionStatus`'s own `eta_at_plan_cadence` output field), so the app half can land alone.
+- **4b-ii-a (app):** A-F1..A-F7 above and the A8 folds below; the Dart `nextRankDaysUntilEligible` and
+  `nextRankBindingConstraint` in `rank_rules.dart`; `_unmetGates` / `nextRankView`; the snapshot rank keys and the
+  trimmer; the fixtures `rank_ladder_fixture.json`, `rank_eta_fixture.json`, `rank_unmet_gates_fixture.json` in
+  `_shared/testdata/` (Dart reads all three; the existing TS `rank_rules_test.ts` reads the ladder fixture against
+  `GATES` / `LADDER`, a test-only change, and `server_client_parity_test.dart` is deleted). No Edge Function changes
+  behaviour, so no deploy; the APK carries it. The manual is unchanged (it names none of the snapshot's ETA keys).
+- **4b-ii-b (server):** S-F1..S-F13 above and the S8 folds below; `_shared/rank_gates.ts`, `_shared/rank_eta.ts`,
+  `_shared/streak_fresh_read.ts`; the TS ports read 4b-ii-a's fixtures; deploys `ai-proxy`, `weekly-report`,
+  `ai-media-proxy` (bundle only), `evaluate-rank-promotions` (dry run first). Lands after 4b-ii-a.
+
+**4b-ii-a folds (A8).**
+- **[A8-F1] The trimmer.** `eta_next_promotion` joins `trimKeepKeys` (`ai_snapshot_builder.dart:340-345`);
+  `other_gates_open` is the FIRST key of the ETA map, and `next_rank` (kept) carries `other_gates_open` and
+  `inputs_not_ready` too. Test: an over-budget snapshot keeps both keys; mutant: the keep entry removed. Re-run
+  `ai_snapshot_budget_trim_test.dart` and `coach_snapshot_trim_test.dart`.
+- **[A8-F2] The lazy completion read stays lazy.** `_unmetGates(code, s, {bool firstOnly = false})` returns at the first
+  unmet gate when `firstOnly`; completion stays the LAST check. `_qualifies` passes `firstOnly: true`; `nextRankView`
+  passes `false` for the next rank only. Test: a counting `_EvalState` makes zero `completionRate` calls when the weeks
+  gate fails; mutant: `firstOnly` ignored.
+- **[A8-F3 / S8-F2] One behaviour fixture for the gate walk.** `rank_unmet_gates_fixture.json` rows `{code, weeks,
+  streak, total_workouts, deployments, gap, completion, expect_unmet}` cover gap 14 / 15 / null, completion at the
+  minimum, below it and -1, the `entry.minWeeks` and `minWeeksSinceSignup` paths, deployments one short, non-finite
+  weeks (TS side; Dart weeks are int), and the streak boundaries. Dart reads it through `@visibleForTesting
+  testUnmetGates`; 4b-ii-b's TS `unmetGates` reads the same file, plus an equivalence test `qualifies(code, s) ===
+  (unmetGates(code, s).length === 0)` over the grid. Mutants: one comparison flipped on each side.
+- **[A8-F4] Two causes, two reasons.** `inputs_not_ready_reason: stamp_absent | restore_unsettled` beside the flag.
+  `stamp_absent`: the app never writes a promotion for this account (only the cron does, from a cloud stamp), so
+  `current_state.weeks` is null and the weeks-based days are left out; `restore_unsettled`: the numbers may change once
+  the restore settles. Tests for both. The manual lines land in 4b-ii-b (the manual is server text); until then the
+  model sees the keys without their manual line (accepted: testing accounts only, stated in the diagnose).
+- **[A8-F5 / S8-F8] `binding_constraint`, one function.** `nextRankBindingConstraint(...)` in `rank_rules.dart`, beside
+  `nextRankDaysUntilEligible`, fixture rows on both sides (`rank_eta_fixture.json` gains the expected constraint):
+  - days not null: compare `weeksOut * 7` with `ceil(streakOut * 1.75)` (the ETA's own two terms); the larger binds
+    (`weeks` / `streak_days`), a tie goes to `weeks`; `other_gates_open` stays listed beside it;
+  - days null with a gate open: the first open gate in the order `total_workouts`, `deployments`, `gap`, `completion`;
+  - nothing open: `weeks` (today's fallback).
+  Only the NEXT rank carries it. `snapshot_keys_test.dart:508-526` and `:634-690` rewritten case by case.
+- **[A8-F6] One streak.** `nextRankView({int? streakDays, bool? restoreSettled})` takes the snapshot's already-walked
+  streak (`ai_snapshot_builder.dart:112-114`). Test: `current_streak_days` equals the streak in `remaining`.
+- **[A8-F7] Typed view.** `nextRankView` returns a `NextRankView` class, not a Map (the drift allowlist at
+  `check_hive_map_field_drift.dart:501-511`). Property test over a weeks x streak grid:
+  `nextRankView().daysUntilEligible == getNextRank()?.daysUntilEligible`. `test/profile/rank_card_eta_test.dart` holds.
+- **[A8-F8] Ledger.** `L3B-RANK-KEYS` is closed for the three rank keys; a new item `L3B-CADENCE` is `upstream_blocked`,
+  `reopen_when: 4f`. The ledger text naming `completedWorkoutDayCount` is corrected (A-F1 uses `total_workouts_done`).
+- **[A8-F9] Cites and pins.** `data_window_days/7` `:1566`, `_getEtaNextPromotion` `:1743`, `getNextRank`
+  `rank_service.dart:249-295` (re-derive at build). Expected unchanged, re-run: `purchase_literal_inventory_test.dart:38`,
+  `audit_2026_06_07_batch5_regression_test.dart:63-67`, `no_silent_debugprint_in_services_test.dart:156`.
+  `nextRankView` wraps its reads in try/catch with `recordNonFatal`.
+- **[A8-F10] Wording and device check.** The three cases (`eta` null = top rank; days null with an empty
+  `other_gates_open` = every gate met, the app promotes at its next evaluation; a non-empty `other_gates_open` = not
+  eligible whatever the number) are written for 4b-ii-b's manual and stated in 4b-ii-a's diagnose. Snapshot tests set
+  the marker with `debugSetRestoreSettledUserIdForTest`, else they carry `inputs_not_ready`. Device check 3 gains an
+  officer account with completion open, and a fresh install mid-restore (the flag clears).
+- **[S8-P3d, app side] Two workout counts.** The snapshot's `total_workouts_done` (a monotonic counter) and 4b-ii-b's
+  tool `total_workouts` (distinct log dates, the cron's count) can differ under one label: named in both diagnoses; the
+  tool's key is renamed `distinct_workout_days` in 4b-ii-b.
+
+**4b-ii-b folds (S8).**
+- **[S8-F1] A new user's streak is a confirmed 0.** Stored 0 or null with `last_workout_date` null is fresh 0 (the tool
+  short-circuits before the read). Test: a brand-new user whose next rank is SD1 gets 13 days (`ceil(7 * 1.75)`), as the
+  chip. A lapsed user (beyond the 56-day clamp) stays unconfirmed and `days_since_last_workout` is shown.
+- **[S8-F2]** The TS `unmetGates` lives in `_shared/rank_gates.ts` (imports `LADDER` and `GATES` only, so no cron bundle
+  changes), with the equivalence test and fixture above; each clause mutated in both functions.
+- **[S8-F3] `loadStreakFreshness` returns** `{states: Map<userId, 'fresh' | 'stale' | 'unknown'>, asked, scheduleFailed,
+  vetoAsked, vetoFailed}`. A schedule failure makes every asked user unknown; a user in the veto `failedUsers` is
+  unknown, never stale. The MIN_STREAK_GATE and 56-day filters stay in the cron wrapper. The cron maps unknown and
+  stale to streak 0; the tool maps fresh / stale / unknown to `true / false / null`. The cron suite is 26 tests (the
+  golden). The tool passes `retryDelayMs <= 300`.
+- **[S8-F4] Budget.** Every user pays the 104-week completion read (Capt is never achieved). The independent reads
+  (profile, users, progress, all-time `workout_logs`, freshness, completion) run under `Promise.all`; the completion read
+  has a soft deadline of about 2500 ms, after which every rung shows `completion_unavailable` and the rest returns;
+  `retryDelayMs <= 300` on all three schedule reads. Measured: call count AND wall time on the largest live user. Test: a
+  never-resolving `rpc` still returns weeks, streak and gap inside the budget.
+- **[S8-F5] The cadence block** is `recent28Dates(allTimeRes.rows)` (the all-time read, ordered `date desc`); M54 stays
+  green; M56b's comment is re-derived (its truncation protection moves to the all-time read); stated in the diagnose.
+- **[S8-F6] Weeks and the stamp.** `weeks_unavailable` joins `eta_unavailable`; weeks null gives ETA null, never a
+  streak-only number. A stamp-absent account: the tool's `other_gates_open` gains `inputs_not_ready` with
+  `inputs_not_ready_reason: stamp_absent` (as the snapshot); decision, test and manual line.
+- **[S8-F7] Unconfirmed values answer no gate.** The streak gate's `met` is null while the streak is unconfirmed
+  (`current` stays; the manual says to quote it only when confirmed); the completion gate is `current: null, met: null`
+  when `completion_unavailable`. Tests for both.
+- **[S8-F8]** `binding_constraint` per A8-F5, through a TS twin of `nextRankBindingConstraint` reading the same fixture
+  rows.
+- **[S8-F9] Goldens.** The ON golden capture regenerates `manual_new` AND `tool_texts`; the ceremony examples block
+  (`captain_manual.ts:255-288`) joins the verbatim-move list under its own key; `PARITY_TOOL_OLD` gets
+  `getPromotionStatus.description` and `getPromotionStatus.scenario_cadence`; each `new` text appears exactly once in the
+  declaration.
+- **[S8-F10] The fake `rpc`** returns a thenable with `.limit(n)`, the test wrapper forwards `rpc`, and every named rpc
+  can be injected as success, error or never-resolving.
+- **[S8-F11] Clock seam.** `now?: Date` joins `ToolContext` (`tools/types.ts:12-21`); `deno check` on `ai-proxy` and
+  every importer of `types.ts`.
+- **[S8-F12] Defaults.** `?? "SD2"` stays (the app does the same; an unknown code is treated as SD2, never -1);
+  `plan_target` null when `days_per_week` is absent; a missing profile reports `profile_missing: true`; the cadence keys
+  are `actual_4w`, `plan_target`, `scenario?` -> `scenario` dropped (fixes the key list at line 761).
+- **[S8-P3]** (b) the suite count is 26; (c) S-F5's per-rung shape keeps `display`, `address`, `ordinal`,
+  `is_terminal`, `achieved`, drops the per-rung `remaining`; the `LadderEntry` interface and the file header follow;
+  (e) optional, only with fixture rows on both sides: when the weeks term already exceeds the largest streak term,
+  return the weeks value even with a stale streak; (f) re-derive `docs/sot_registry.yaml:19411-19413`.
+- **Verified by S8:** the deploy list; `captain_manual.ts` gains imports of `rank_engine.ts` and `ceremony_text.ts` (no
+  cycle); `scenario_cadence` stays (shape golden).
+
+### 4b-ii-a round 9 folds (2026-12-02; seat A9 on the split plan: 1 P1, 8 P2; split and "no deploy" verified; these SUPERSEDE the A-F / A8 bullets where they differ)
+
+- **[A9-F1 P1] Unknown weeks.** `nextRankDaysUntilEligible({required String nextCode, required int? weeksSinceSignup,
+  required int streakDays})`: weeks null gives null days, never a streak-only number (as S8-F6 on the server).
+  `NextRankView.weeks` is `int?`; `remaining.weeks` is left out when null. Today `rank_service.dart:~526-533` stores
+  `days == null ? 0 : days ~/ 7` in the evaluation state; the VIEW carries null instead (the promotion walk keeps its 0,
+  which fails the weeks gate). `rank_eta_fixture.json` gains weeks-null rows (days null, binding per A9-F3), read by
+  both sides.
+- **[A9-F2] The property test and the one named exception.** The `nextRankView().daysUntilEligible ==
+  getNextRank()?.daysUntilEligible` grid runs with a stamp present and `restoreSettled: true`. A separate test pins the
+  stamp-absent divergence: the snapshot shows days null with `inputs_not_ready: true, inputs_not_ready_reason:
+  stamp_absent`; the chip (`getNextRank`, `createdAt` fallback) is unchanged. The diagnose names it as the one exception
+  to ruling (c): the app never writes a promotion without a stamp, so the coach must not quote a number the app would
+  not act on.
+- **[A9-F3] One shape, no false binding.** `next_rank` and `eta_next_promotion` always carry `inputs_not_ready: bool`
+  and `inputs_not_ready_reason: stamp_absent | restore_unsettled | read_failed | null`; `other_gates_open` lists gate
+  names only (A-F3's "gains `inputs_not_ready`" is void). `binding_constraint`: days not null -> per A8-F5; days null
+  with a gate open -> the first open gate (`total_workouts`, `deployments`, `gap`, `completion`); days null with none
+  open (every gate met, weeks unknown, or top rank) -> null. The A8-F5 "nothing open: `weeks`" fallback is void.
+  Fixture rows and the TS twin follow.
+- **[A9-F4] A countable completion seam.** `_EvalState` gains an optional `double Function(int window)?
+  completionRateProvider`; `@visibleForTesting testUnmetGates(code, ..., completionRateProvider, {bool firstOnly =
+  false})`. The counter lives in the test closure: zero calls when the weeks gate fails with `firstOnly: true`, exactly
+  one with `firstOnly: false`; mutant `firstOnly` ignored. Also pinned: `weeks` listed once when both `entry.minWeeks`
+  and `minWeeksSinceSignup` fail; an unknown code returns `['unknown_rank']` (never empty, which would read as
+  qualified).
+- **[A9-F5] Pins the plan did not name.** Re-run and, where needed, update:
+  `test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart:388-401` (kept set < 7500: measure the added
+  kept characters for an officer next rank with every gate open and the not-ready pair; state the new headroom) and
+  `test/contracts/server_text_snapshot_paths_test.dart` (base JSON < 8500, and word check (c): `current_rank.total_workouts`
+  stays a snapshot key because `getPromotionStatus.ts:302` names `"total_workouts"`). Every test that builds the snapshot
+  without `debugSetRestoreSettledUserIdForTest` now sees `inputs_not_ready`: the list comes from `grep -rln
+  buildAiContext test/` at build, each one set or asserted. `snapshot_keys_test.dart:465-482` (seeds `wlog_` rows,
+  expects 5) is reseeded with `total_workouts_done`. `ai_coach_repository.dart:336-338` (null defaults) checked,
+  unchanged.
+- **[A9-F6] The trimmer test must reach the key.** The trim loop stops when the biggest field is under 60 characters
+  (`ai_snapshot_builder.dart:406`), so the fixture's ETA map is at least 60 characters (every gate open plus the
+  not-ready pair) among many mid-size decoys, as `ai_snapshot_budget_trim_test.dart` builds them. The keep-entry mutant
+  is applied (`grep -c`) and its red recorded; if it stays equivalent, the diagnose says so and the entry is pinned by
+  presence (the F19 precedent).
+- **[A9-F7] One call, one streak, no false "top rank".** `rankEvaluationInputs` and `nextRankView` gain `int?
+  streakDays` (null = today's `repo.currentStreak()`); `buildAiContext` calls `nextRankView` ONCE and hands the same
+  `NextRankView?` to `next_rank` and `eta_next_promotion` (today `_getNextRankFromLadder` runs twice). A caught failure
+  gives both keys `{inputs_not_ready: true, inputs_not_ready_reason: read_failed}` (and `recordNonFatal`), never null:
+  null means top rank only. Test: a forced throw gives the non-null pair.
+- **[A9-F8] Non-finite weeks are TS-only.** JSON has no NaN; those cases stay in `rank_rules_test.ts` (the `qualifies`
+  pin at `:42-46`) and 4b-ii-b's `unmetGates` TS test. The shared fixture holds integer weeks or null only.
+- **[A9-F9] The cap and the window.** `eta_next_promotion.days_capped: true` when the unclamped value exceeds 365 (the
+  chip's own clamp stays). The 4b-ii-a diagnose states that the manual (`captain_manual.ts:249-253`, cadence ETAs)
+  disagrees with the new keys until 4b-ii-b lands, accepted pre-launch, `reopen_when: store launch` if 4b-ii-b has not
+  landed by then.
+- **[A9-F10 P3]** The closure ledger's `total_findings` / `closed_count` go 17 -> 18 for `L3B-CADENCE`, and
+  `closed_in_commit` entries carry the landing commit (written in the fix-up commit after it exists);
+  `docs/naming_conventions.md` gains `NextRankView`, `other_gates_open`, `inputs_not_ready`, `inputs_not_ready_reason`,
+  `days_capped`; the ladder fixture test asserts `entry.minWeeks == gate.minWeeksSinceSignup` per rung; A-F2's "calls
+  only `nextRankView()` / `getNextRank()`" reads "calls `nextRankView()` once".
+
+### 4b-ii-a normative spec (round 10, 2026-12-02; seat A10: 1 P1, 8 P2, 1 P3). This block REPLACES every earlier 4b-ii-a bullet (A-F1..A-F7, A8, A9); where they differ, this wins.
+
+**Ruling (c) holds with no exception [A10-F1 P1].** The A9-F2 "stamp_absent shows null" exception is void. The snapshot
+shows the chip's own number in every stamp state; `inputs_not_ready` carries the caveat. The property test therefore
+holds for every state.
+
+**Functions (Dart, `lib/core/services/rank_rules.dart`; 4b-ii-b ports them over the same fixtures).**
+- `({int days, bool capped})? nextRankEta({required String nextCode, required int weeksSinceSignup, required int
+  streakDays})`: the chip's rule (`rank_service.dart:249-291` today), byte for byte: weeks term `weeksOut * 7`
+  (`weeksOut > 0` only), streak term `ceil(streakOut * 1.75)` (`streakOut > 0` only), the larger; `capped = unclamped >
+  365`, `days = min(unclamped, 365)`; null when both terms are met (for a real next rank the only null: every rank but
+  SD2 has a weeks gate, and SD2 is never a next rank). Weeks are the walk state's int (0 when the service days are
+  unreadable, as the chip passes today), so the coach and the chip give the same number in every state [A11-F1].
+  `getNextRank` calls it and keeps `daysUntilEligible` = `days` [A10-F2]. 365 is reachable only as the cap (weeks terms
+  are multiples of 7, the streak term at most `ceil(50 * 1.75)` = 88), so `capped == (days == 365)`, pinned. Fixture rows:
+  364 (not capped), 371 and 1820 (capped, 365); mutants: the cap constant 365 -> 366 (the 364 / 371 rows), `>` -> `>=`
+  equivalent by construction (stated).
+- `String? nextRankBindingConstraint({required int weeksOut, required int streakOut, required List<String>
+  otherGatesOpen, required bool hasEta})`: callers pass CLAMPED non-negative ints (0 when that gate is absent or met;
+  officer ranks have no streak gate) and `hasEta == (days != null)`. With an ETA, `weeks` when `weeksOut * 7 >=
+  ceil(streakOut * 1.75)` else `streak_days` (both-met cannot occur with an ETA); without one, the first of
+  `otherGatesOpen` in the order `total_workouts`, `deployments`, `gap`, `completion`, else null (nothing binds)
+  [A10-F9]. Fixture rows: weeks met / streak open, streak met / weeks open, a tie (weeks; `>=` -> `>` reddens it), an
+  officer rank, capped with streak open (`weeks`) [A11-F5, F6].
+- `inputsNotReadyReasonOf(String? skipReason)`: `stamp_absent -> stamp_absent`, `restore_unsettled_no_last_workout ->
+  restore_unsettled`, null -> null. The skip telemetry string and its pin are unchanged; stamp_absent outranks (as
+  `rankEvaluationInputs` already orders them) [A10-F5].
+
+**RankService (`rank_service.dart`).**
+- `_unmetGates(String code, _EvalState s, {bool firstOnly = false, Map<String, RankGate>? gates})`, names `weeks`,
+  `streak`, `total_workouts`, `deployments`, `gap`, `completion` (completion last; `weeks` once when both week checks
+  fail; an unknown code -> `['unknown_rank']`). `_qualifies` = `_unmetGates(firstOnly: true).isEmpty` (`testQualify` and
+  its callers are the golden). `_EvalState` gains `double Function(int window)? completionRateProvider`.
+  `@visibleForTesting testUnmetGates(..., {completionRateProvider, firstOnly, gates})`; `gates` defaults to
+  `kRankGates`, so the `total_workouts` clause (no real gate sets it) is tested on a synthetic gate table [A10-F8], with
+  synthetic rows where `entry.minWeeks` is above, and below, `gate.minWeeksSinceSignup` (a mutant dropping either week
+  check reddens one) [A11-F8]. `requirements.weeks` in the snapshot is `gate.minWeeksSinceSignup`, the value the ETA uses.
+  Completion precedence: `completionRateProvider`, else `completionRateOverride` (the existing `testQualify` seam), else
+  the repo; the `firstOnly` counter test sets ONLY the provider and asserts 0 calls (`firstOnly: true`, weeks failing)
+  AND 1 call (`firstOnly: false`, weeks failing) [A11-F7]; a second test sets BOTH provider and override to different
+  values and asserts the provider wins [A12-F3]. A throw from the completion read is caught ONLY on the view's path:
+  `_unmetGates(..., {bool catchCompletion = false})`, which only `nextRankView` sets; then `completion` is listed as
+  open (unknown) with `recordNonFatal`, and the view never fails on it, as the chip never reads it [A11-F3]. The
+  promotion walk (`_qualifies`) keeps propagating the throw to `evaluateAndPromote`'s catch, so it writes nothing, as
+  today [A12-F1]. Tests: a throwing provider gives `completion` in `other_gates_open` and the chip's days; a throwing
+  provider through `testQualifiedRankCode` still throws (mutant: `catchCompletion` defaulting to true).
+  `otherGatesOpen` is computed with `firstOnly: false`: an MCPO row with a gap over 14 and low completion gives
+  `['gap', 'completion']` (mutant: `firstOnly: true`) [A12-F3]. Filtering `weeks` out of `otherGatesOpen` is sound
+  because `entry.minWeeks == gate.minWeeksSinceSignup` on every rung (the ladder fixture asserts it); `nextRankView`
+  asserts it in debug [A12-F7].
+- `rankEvaluationInputs` gains `int? streakDays` (null = `repo.currentStreak()`, today's read) and returns `int?
+  viewWeeks`: null iff the service days are null (stamp AND `createdAt` unreadable), else `days ~/ 7`; the walk state
+  keeps its int (0 when null), and the ETA uses the walk int [A10-F4, A11-F1]. `viewWeeks` feeds only
+  `current_state.weeks` (null = "weeks unknown", a caveat beside the chip's number).
+- `int totalWorkoutsDone()`: the one read of `progress['total_workouts_done']` FOR THE RANK KEYS and the rank rule
+  (`rank_service.dart:455`; the snapshot's top-level `total_workouts_done`, `:184` / `:196`, stays its own read), tolerant:
+  `v is num ? v.toInt() : 0`, and a progress read that throws gives 0 (never a throw out of `buildAiContext`)
+  [A12-F2]. `rankEvaluationInputs` calls it (the promotion rule and the chip move together), and so does the snapshot's
+  `current_rank.total_workouts` in every state, top rank and read_failed included; the `wlog_` count in
+  `_getCurrentRankFromLadder` goes [A11-F2]. Tests: `wlog_` count 5, `total_workouts_done` 12 -> both
+  `current_rank.total_workouts` and `next_rank.current_state.workouts` read 12; a stored `12.0` reads 12 and `'x'`
+  reads 0.
+- `NextRankView nextRankView({int? streakDays})`, a `sealed class NextRankView` with three named final subclasses
+  (`NextRankTop`, `NextRankFailed`, `NextRankReady`; `sdk: ^3.11.1`, precedent `lib/core/services/result.dart:10`): top
+  (no next rank), failed, and ready(entry, daysUntilEligible, daysCapped, otherGatesOpen, weeks (int?),
+  streak, totalWorkouts (progress `total_workouts_done`), deployments (progress `deployments_complete`),
+  bindingConstraint, inputsNotReady, inputsNotReadyReason)`. ONE `rankEvaluationInputs` call (restore marker read for
+  real); the current code read inside the same try (never through `getCurrentRank`, which swallows into SD2); any
+  throw -> `recordNonFatal` + failed [A10-F3]. An unknown or null stored code is read as SD2, as the chip does.
+  `otherGatesOpen` = the next rank's unmet list (`firstOnly: false`, the one completion read) minus `weeks` and `streak`.
+  A `@visibleForTesting` read hook forces the throw in tests and is reset in `tearDown`.
+- The chip (`getNextRank`) is unchanged in behaviour (it calls `nextRankEta`).
+
+**Snapshot (`ai_snapshot_builder.dart`).** `buildAiContext` calls `nextRankView(streakDays: <the walked streak,
+:112-114>)` ONCE and writes both keys from it; `_getNextRankFromLadder`'s `wlog_` count, `data_window_days / 7` and
+deployments 0 go, and so does its second run inside `_getEtaNextPromotion`. `eta_next_promotion` joins `trimKeepKeys`
+(`ai_snapshot_builder.dart:338-366`); any never-drop comment that lists the rank keys is found at build and names it
+[A11-F10].
+
+**Key lists (exact) [A11-F4].** `eta_next_promotion` = `{other_gates_open, days_until_eligible, days_capped,
+inputs_not_ready, inputs_not_ready_reason}`; the old `{at_current_cadence, at_plan_cadence}` keys go (the builder,
+`snapshot_contract.yaml:477-492`, `snapshot_keys_test.dart:21-22` and `:625-720`; `ai_coach_repository.dart:337-338`
+holds only `null` defaults for the two top keys and is unchanged) [A12-F5]. `next_rank` = `{code, display,
+requirements, current_state: {workouts, weeks}, remaining, other_gates_open, days_until_eligible, days_capped,
+binding_constraint, inputs_not_ready, inputs_not_ready_reason}`. `requirements` and `remaining` carry exactly the keys
+whose gate is non-null (`workouts` for `totalWorkoutsAtLeast`, `streak_days`, `weeks`, `deployments`; as the old builder
+does), `remaining.deployments` from `progress['deployments_complete']`. Pinned rows: PO (`streak_days`, `weeks`,
+`deployments`) and SubLt (`weeks` only) [A12-F4].
+`current_rank` keeps its keys; `total_workouts` from `totalWorkoutsDone()`.
+
+**Key / state table (normative).** "—" = key absent.
+
+| key | normal | stamp_absent | restore_unsettled | read_failed | top rank | every gate met | weeks unknown | capped |
+|---|---|---|---|---|---|---|---|---|
+| `next_rank` / `eta_next_promotion` map | map | map | map | `{inputs_not_ready: true, inputs_not_ready_reason: read_failed}` only (both keys) | null (both keys) | map | map | map |
+| `next_rank.code`, `display`, `requirements` | entry | entry | entry | — | — | entry | entry | entry |
+| `next_rank.current_state` `{workouts, weeks}` | ints | ints (`createdAt` weeks, as the chip) | ints | — | — | ints | weeks null | ints |
+| `next_rank.remaining` (required - current, >= 0; streak from the walked streak) | all | all | all | — | — | all 0 | all (`weeks` = the full gate, as the chip) | all |
+| `days_until_eligible` (both maps) | an int below 365 | the chip's number | the chip's number | — | — | null | the chip's number (weeks 0) | 365 |
+| `days_capped` (both maps) | false | as computed | as computed | — | — | false | false | true |
+| `other_gates_open` (FIRST key of the ETA map; also in `next_rank`) | names | names | names | — | — | `[]` | names | names |
+| `binding_constraint` (`next_rank` only) | weeks / streak_days | per rule | per rule | — | — | null | per rule | weeks |
+| `inputs_not_ready` (both maps) | false | true | true | true | — | false | true (stamp_absent) | false |
+| `current_rank.total_workouts` | `totalWorkoutsDone()` | same | same | same | same | same | same | same |
+| `inputs_not_ready_reason` (both maps) | null | stamp_absent | restore_unsettled | read_failed | — | null | as the skip | null |
+
+`inputs_not_ready` means "the app's promotion write guard holds" (`shouldSkipRankWrite`), not "the restore is
+unsettled": an unsettled restore WITH a last workout is `false` [A10-F5]. The 4b-ii-b manual reads `inputs_not_ready`
+FIRST (true: numbers provisional, call no rank eligible); then null days with an empty `other_gates_open` means every
+gate is met; a non-empty list means not eligible whatever the number; `days_capped` means "more than a year" [A10-F9].
+
+**Tests (each with its mutant; apply, `grep -c`, run, restore).**
+- Fixtures in `_shared/testdata/`: `rank_ladder_fixture.json` (every `RankGate` field, the `LADDER` ordinal / code /
+  `minWeeks`; asserts `entry.minWeeks == gate.minWeeksSinceSignup`; TS `rank_rules_test.ts` reads it against `GATES`;
+  `server_client_parity_test.dart` deleted), `rank_eta_fixture.json` (days, capped, binding, weeks null rows),
+  `rank_unmet_gates_fixture.json` (integer or null weeks only; synthetic-gate rows for `total_workouts`; non-finite
+  weeks stay TS-only in `rank_rules_test.ts:42-46`) [A10-F8]. Read by `server_rank_rules_parity_test.dart`. Mutants: one
+  comparison per clause; `>` vs `>=` on the cap is equivalent by construction (stated, the identity pinned instead).
+- `firstOnly`: counter in the provider closure, 0 calls when weeks fail with `firstOnly: true`, 1 with `false`; mutant
+  `firstOnly` ignored.
+- Streak hand-off [A10-F7]: Hive streak 0, hand-off 9 -> `remaining.streak_days == required - 9`; mutant: the parameter
+  ignored. Property grid `nextRankView().daysUntilEligible == getNextRank()?.daysUntilEligible` over weeks x streak via
+  a `@visibleForTesting` streak override on `_readEvaluationState`, every stamp state included.
+- Every table column has a snapshot test, including `failed()` via the read hook (non-null pair) and top rank (null).
+- Trimmer: ETA map >= 60 characters among mid-size decoys, a tiny budget, every ETA key asserted; mutant: the keep
+  entry removed (if equivalent, stated and presence-pinned).
+- A helper `test/helpers/rank_inputs_ready.dart` `settleRankInputs({String? stamp})` sets the uid resolver, the restore
+  marker and the stamp, and tears them down (`debugSetRestoreSettledUserIdForTest` alone does not settle it,
+  `sync_service.dart:1972-1976`) [A10-F6]. Only tests asserting `next_rank`, `eta_next_promotion`, full-map equality or
+  size use it or assert the not-ready pair; the list is derived at build from those assertions, not every
+  `buildAiContext` user.
+- Re-run and update as needed: `snapshot_keys_test.dart` (453-482 reseeded with `total_workouts_done`, 507-590,
+  625-720), `coach_snapshot_schedule_as_shown_behavioral_test.dart:388-401` (7500: measure the officer worst case and
+  state the headroom), `server_text_snapshot_paths_test.dart` (8500 and word check (c): `current_rank.total_workouts`
+  stays a key), `ai_snapshot_budget_trim_test.dart`, `coach_snapshot_trim_test.dart`,
+  `rank_evaluation_inputs_behavioral_test.dart`, `rank_card_eta_test.dart`, and the three expected-unchanged pins.
+- Docs: `snapshot_contract.yaml` notes and `writer_line`s, the `check_hive_map_field_drift.dart` allowlist, the
+  `server_rank_rules` registry readers, `coach-parity-l3b.closure.yaml` (L3B-RANK-KEYS closed; L3B-CADENCE
+  `upstream_blocked`, `reopen_when: 4f`; counts 17 -> 18), `docs/naming_conventions.md`. Cites re-derived at build
+  (`rankEvaluationInputs` stores weeks at `:476`, not `:526-533`) [A10-F10].
+
+**Diagnose statements.** Until 4b-ii-b lands, the manual (`captain_manual.ts:249-253`) still asks for cadence ETAs the
+snapshot no longer carries and has no line for the new keys: accepted pre-launch, `reopen_when: store launch`. The two
+workout counts (`total_workouts_done` in the snapshot's two rank keys, distinct log days in the 4b-ii-b tool) are named.
+One difference from the chip, by design and stated [A11-F9]: when the profile read THROWS, the chip shows its SD2
+fallback rung (`getCurrentRank` swallows the error) while the coach is told `read_failed`; the coach must not quote a
+rung the app could not read. In every other state the two show the same number.
+
+**Round 11 (seat A11: 2 P1, 6 P2, 2 P3) is folded above in place** (A11-F1 weeks unknown = the chip's walk int; F2
+`totalWorkoutsDone()`; F3 the completion throw; F4 the exact key lists; F5 clamped binding inputs; F6 the null
+meanings; F7 seam precedence; F8 synthetic week rows; F9 the read_failed statement; F10 cites; F11 the hook reset,
+the sealed subclasses, the 366 mutant).
+
+**Round 12 (seat A12): CONVERGED** (no P0 / P1; P2 folds A12-F1..F4 and P3 F5..F7 above). Rounds 11 and 12 are the two converging rounds on this spec (CLAUDE.md 4.12.1). **Next:** build. 4b-ii-b's rounds start once 4b-ii-a is
+merged.
+
 ---
 
 ## 4e PRs, volume, adherence and form cues (app + server) [OI-548] — three sub-pieces

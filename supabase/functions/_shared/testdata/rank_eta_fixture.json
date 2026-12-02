@@ -1,0 +1,20 @@
+{
+ "_comment": "OI-538 Landing 4b-ii-a: the rank chip's time to the next rank (nextRankEta) and what binds (nextRankBindingConstraint), hand-computed from the gate table. weeks / streak are the rule's inputs (weeks 0 when unknown); other_gates_open is the binding function's input. weeks term = (gate weeks - weeks) * 7 when > 0; streak term = ceil((gate streak - streak) * 1.75) when > 0; days = the larger, capped at 365. Read by test/contracts/server_rank_rules_parity_test.dart now and by the 4b-ii-b TS port.",
+ "cases": [
+  {"name": "SD1 from zero: streak 13 days beats weeks 7", "next_code": "SD1", "weeks": 0, "streak": 0, "other_gates_open": [], "days": 13, "capped": false, "binding": "streak_days"},
+  {"name": "SD1 both met: no number, nothing binds", "next_code": "SD1", "weeks": 1, "streak": 7, "other_gates_open": [], "days": null, "capped": false, "binding": null},
+  {"name": "SD1 streak met: weeks 7", "next_code": "SD1", "weeks": 0, "streak": 7, "other_gates_open": [], "days": 7, "capped": false, "binding": "weeks"},
+  {"name": "SD1 weeks met: streak 1 short is 2 days", "next_code": "SD1", "weeks": 1, "streak": 6, "other_gates_open": [], "days": 2, "capped": false, "binding": "streak_days"},
+  {"name": "LS weeks 14 beat streak 7", "next_code": "LS", "weeks": 2, "streak": 10, "other_gates_open": [], "days": 14, "capped": false, "binding": "weeks"},
+  {"name": "LS tie 7 = 7 goes to weeks", "next_code": "LS", "weeks": 3, "streak": 10, "other_gates_open": [], "days": 7, "capped": false, "binding": "weeks"},
+  {"name": "PO from zero: weeks 84 beat streak 53", "next_code": "PO", "weeks": 0, "streak": 0, "other_gates_open": [], "days": 84, "capped": false, "binding": "weeks"},
+  {"name": "PO weeks and streak met, deployments open", "next_code": "PO", "weeks": 12, "streak": 30, "other_gates_open": ["deployments"], "days": null, "capped": false, "binding": "deployments"},
+  {"name": "CPO streak 88, the largest streak term", "next_code": "CPO", "weeks": 26, "streak": 0, "other_gates_open": [], "days": 88, "capped": false, "binding": "streak_days"},
+  {"name": "MCPO from zero: 364, not capped", "next_code": "MCPO", "weeks": 0, "streak": 0, "other_gates_open": [], "days": 364, "capped": false, "binding": "weeks"},
+  {"name": "MCPO weeks met, gap and completion open: gap first", "next_code": "MCPO", "weeks": 52, "streak": 0, "other_gates_open": ["gap", "completion"], "days": null, "capped": false, "binding": "gap"},
+  {"name": "SubLt 53 weeks out is 371, capped at 365", "next_code": "SubLt", "weeks": 51, "streak": 0, "other_gates_open": ["completion"], "days": 365, "capped": true, "binding": "weeks"},
+  {"name": "SubLt weeks met, completion open", "next_code": "SubLt", "weeks": 104, "streak": 0, "other_gates_open": ["completion"], "days": null, "capped": false, "binding": "completion"},
+  {"name": "Capt from zero is 1820, capped", "next_code": "Capt", "weeks": 0, "streak": 0, "other_gates_open": [], "days": 365, "capped": true, "binding": "weeks"},
+  {"name": "Lt weeks met, every gate met", "next_code": "Lt", "weeks": 130, "streak": 0, "other_gates_open": [], "days": null, "capped": false, "binding": null}
+ ]
+}
