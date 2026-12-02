@@ -7,6 +7,8 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/auth/models/sign_out_outcome.dart';
+import 'package:icanbefitter/features/auth/services/sign_out_outcome_notice.dart';
 
 /// Landing screen for a signup-confirmation link
 /// (`/confirm?token_hash=...`), reached either via the web SPA or — on
@@ -240,8 +242,12 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
                 const SizedBox(height: AppSpacing.stackL),
                 GestureDetector(
                   onTap: () async {
+                    // OI-208 C2: a thrown call keeps today's path (the
+                    // outcome stays `completed`).
+                    var outcome = SignOutOutcome.completed;
                     try {
-                      await ref.read(authNotifierProvider.notifier).signOut();
+                      outcome =
+                          await ref.read(authNotifierProvider.notifier).signOut();
                     } catch (e) {
                       debugPrint('[ConfirmEmailScreen] signOut error: $e');
                       // OI-51 DERIVED gate (settings_screen.dart's
@@ -252,7 +258,10 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
                       // OneSignal/Crashlytics binding behind.
                       await releaseDeviceSessionIdentity();
                     }
-                    if (context.mounted) context.go('/sign-in');
+                    if (context.mounted) {
+                      showSignOutNotice(context, outcome);
+                      if (outcome.shouldLeaveForSignIn) context.go('/sign-in');
+                    }
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),

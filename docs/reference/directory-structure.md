@@ -35,6 +35,9 @@ lib/
       screens/sign_in_screen.dart
       screens/splash_screen.dart        # Bug #13 — calls runRolloverNow before /home
       providers/auth_provider.dart
+      models/sign_out_outcome.dart      # SignOutOutcome: what signOut() tells its caller (OI-208 C2)
+      services/sign_out_runner.dart     # classifySignOut + runSignOutBounded: the ceiling, the outcome, the 3 s recovery
+      services/sign_out_outcome_notice.dart  # showSignOutNotice: the one place the two notices are shown
     onboarding/
       screens/onboarding_chat_screen.dart
       providers/onboarding_provider.dart
@@ -164,6 +167,7 @@ lib/
   core/{theme, router, constants, services, utils, copy}/   # singletons, GoRouter, theme tokens, BMR
       utils/exercise_display.dart    # Experience-aware exercise labels
       copy/wardroom_copy.dart        # Single source for literal Wardroom handoff strings
+      copy/sign_out_copy.dart        # the two sign-out notices (OI-208 C2)
                                      #   (eyebrows, CTA labels, onboarding copy, notifications)
   features/{auth, onboarding, home, train, nutrition, ai_coach, profile}/
     each: screens/, widgets/, providers/, repositories/, models/

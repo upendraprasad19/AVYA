@@ -6,7 +6,9 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/features/auth/models/sign_out_outcome.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/auth/services/sign_out_outcome_notice.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 
@@ -353,8 +355,11 @@ class _SignOutButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () async {
+        // OI-208 C2: the outcome says what the teardown could not. A thrown
+        // call keeps today's path (outcome stays `completed`).
+        var outcome = SignOutOutcome.completed;
         try {
-          await ref.read(authNotifierProvider.notifier).signOut();
+          outcome = await ref.read(authNotifierProvider.notifier).signOut();
         } catch (e) {
           debugPrint('[Settings] signOut error: $e');
           // OI-51 round 2: the DERIVED gate found this site -- no reviewer did,
@@ -371,7 +376,12 @@ class _SignOutButton extends StatelessWidget {
             );
           }
         }
-        if (context.mounted) context.go('/sign-in');
+        if (context.mounted) {
+          showSignOutNotice(context, outcome);
+          // `notSignedOut` stays put: the user may still be signed in and the
+          // router would bounce them straight back.
+          if (outcome.shouldLeaveForSignIn) context.go('/sign-in');
+        }
       },
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),

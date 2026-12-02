@@ -29,6 +29,8 @@ import 'package:icanbefitter/core/services/schedule_hybrid_repair_migrator.dart'
 import 'package:icanbefitter/core/utils/crashlytics_guard.dart';
 import 'package:icanbefitter/core/utils/step_timings.dart';
 import 'package:icanbefitter/features/ai_coach/services/induction_service.dart';
+import 'package:icanbefitter/features/auth/models/sign_out_outcome.dart';
+import 'package:icanbefitter/features/auth/services/sign_out_runner.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 /// Releases every per-user identity this DEVICE holds outside Hive.
@@ -1081,23 +1083,59 @@ class AuthNotifier extends Notifier<AuthState2> {
   /// plus one auth call, and the user is staring at a button they just tapped.
   static const Duration signOutTimeout = Duration(seconds: 20);
 
+  /// OI-208 (piece C2): the bound on the recovery's identity release, run only
+  /// after [signOutTimeout] fired. Three platform calls; 6 s would stretch the
+  /// worst wait to 26 s for no gain.
+  static const Duration signOutRecoveryTimeout = Duration(seconds: 3);
+
+  /// Test seam: short real-time ceilings for the REAL notifier (real Hive I/O
+  /// does not run under fake time). Production leaves it null.
+  @visibleForTesting
+  static ({Duration ceiling, Duration recovery})? debugSignOutCeilings;
+
   /// The in-flight teardown, so a second caller JOINS instead of racing.
   ///
   /// B-pass finding 1, second half: neither sign-out entry point debounces, and
   /// with two overlapping calls the first to finish would clear the flag while
   /// the other is still mid-teardown — reopening the exact authenticated +
   /// wiped-box window this guard closes.
-  static Future<void>? _inFlightSignOut;
+  ///
+  /// OI-208 C2: the slot AND [signOutInProgress] are touched only by the run
+  /// that owns them ([_activeRun]), so a first run that outlives its ceiling
+  /// (its recovery, its `finally`) can never lower a second run's flag or null
+  /// its slot. The slot is cleared AT the ceiling, so a tap after the ceiling
+  /// starts its own run instead of joining a stale one.
+  static Future<SignOutOutcome>? _inFlightSignOut;
 
-  Future<void> signOut() {
-    final existing = _inFlightSignOut;
-    if (existing != null) return existing; // join, never race
-    final run = _performSignOut();
-    _inFlightSignOut = run;
-    return run.whenComplete(() => _inFlightSignOut = null);
+  /// The token of the run that currently owns the two statics above.
+  static Object? _activeRun;
+
+  /// Test seam: forget any run state a test left behind.
+  @visibleForTesting
+  static void debugResetRunStateForTests() {
+    _activeRun = null;
+    _inFlightSignOut = null;
+    signOutInProgress = false;
+    debugSignOutCeilings = null;
   }
 
-  Future<void> _performSignOut() async {
+  Future<SignOutOutcome> signOut() {
+    final existing = _inFlightSignOut;
+    if (existing != null) return existing; // join, never race
+    final token = Object();
+    _activeRun = token;
+    final run = _performSignOut(token);
+    _inFlightSignOut = run;
+    return run.whenComplete(() {
+      if (identical(_activeRun, token)) _inFlightSignOut = null;
+    });
+  }
+
+  Future<SignOutOutcome> _performSignOut(Object token) async {
+    // OI-526 gap 2 / OI-208 C2: the gate is captured FIRST, before any await,
+    // and owned here so the runner, the classifier and the recovery read the
+    // SAME object the teardown's steps ask.
+    final gate = TeardownGate.capture();
     // APK Test #12.8 — capture sign-out before any Hive clear so the
     // event makes it to cloud even if a subsequent step throws.
     final signedOutId = _supabase.currentUser?.id;
@@ -1110,22 +1148,55 @@ class AuthNotifier extends Notifier<AuthState2> {
     // caller cancelling) must not strand the flag ON — that would pin the
     // whole app at /sign-in until restart.
     signOutInProgress = true;
+    var outcome = SignOutOutcome.completed;
     try {
-      await _teardown().timeout(signOutTimeout);
-    } catch (e) {
-      // Includes TimeoutException. Teardown is already best-effort per step;
-      // what matters here is that control LEAVES the try so the finally runs.
-      debugPrint('[auth/signOut] teardown did not complete cleanly: $e');
-      unawaited(ErrorTelemetry.recordNonFatal(e, StackTrace.current,
-          reason: 'auth_signout_teardown_incomplete'));
+      final ceilings = debugSignOutCeilings;
+      outcome = await runSignOutBounded(
+        teardown: () => _teardown(gate),
+        ceiling: ceilings?.ceiling ?? signOutTimeout,
+        recoveryCeiling: ceilings?.recovery ?? signOutRecoveryTimeout,
+        hardeningOff: gate.off,
+        skippedSteps: () => gate.skippedSteps,
+        departingUid: gate.departingUid,
+        authUidNow: AuthSessionEpoch.authUid,
+        supersededNow: gate.authOrUnbindSuperseded,
+        deviceHoldsIdentity: !kIsWeb,
+        releaseIdentity: releaseIdentityForRecovery,
+        onCeiling: () {
+          // The flag only hides the authenticated-plus-wiped-box window; with
+          // the ceiling reached it is lowered exactly as the old `finally`
+          // did, and only by the run that owns it.
+          if (identical(_activeRun, token)) {
+            signOutInProgress = false;
+            _inFlightSignOut = null;
+          }
+        },
+        report: (event, message) =>
+            unawaited(ErrorTelemetry.logEvent(event, message: message)),
+        onIncomplete: (e, st) {
+          // Includes TimeoutException. Teardown is already best-effort per
+          // step; what matters is that control LEAVES the try so the finally
+          // runs.
+          debugPrint('[auth/signOut] teardown did not complete cleanly: $e');
+          unawaited(ErrorTelemetry.recordNonFatal(e, StackTrace.current,
+              reason: 'auth_signout_teardown_incomplete'));
+        },
+      );
     } finally {
       // Cleared only after the session is genuinely gone, so the next
       // `_authRedirect` falls through to the ordinary `!isAuthenticated`
-      // branch rather than the wiped-box one.
-      signOutInProgress = false;
+      // branch rather than the wiped-box one. Only the owning run lowers it.
+      if (identical(_activeRun, token)) signOutInProgress = false;
     }
 
-    state = const AuthState2(status: AuthStatus.idle);
+    // `notSignedOut` leaves the state alone: the user may still be signed in
+    // and the screen they are on (the confirm-email "already signed in" card
+    // renders from this state) must keep its SIGN OUT button for the second tap
+    // the notice asks for.
+    if (outcome != SignOutOutcome.notSignedOut) {
+      state = const AuthState2(status: AuthStatus.idle);
+    }
+    return outcome;
   }
 
   /// Test seam (OI-526 gap 2): awaited before each destructive step of
@@ -1140,12 +1211,13 @@ class AuthNotifier extends Notifier<AuthState2> {
   static List<String>? debugTeardownTrace;
 
   /// The teardown sequence itself. Order is load-bearing — see [signOut].
-  Future<void> _teardown() async {
+  Future<void> _teardown(TeardownGate gate) async {
     // OI-526 gap 2: `signOut()` abandons this future at its ceiling and it
     // keeps running, possibly after the user signed in again. What the
-    // teardown was asked to tear down is captured FIRST, before any await, and
-    // every destructive step asks `_stepMayRun` (live values) before it runs.
-    final gate = TeardownGate.capture();
+    // teardown was asked to tear down was captured FIRST by `_performSignOut`
+    // (before any await, and OWNED there so the runner and the recovery read
+    // the same object), and every destructive step asks `_stepMayRun` (live
+    // values) before it runs.
     final gateOff = gate.off;
     // OI-479 (diagnose 5970aa) — best-effort push of the "Clear conversation"
     // marker BEFORE the wipe: `clearAllData` clears `userBox`, so a clear the
@@ -1290,11 +1362,22 @@ class AuthNotifier extends Notifier<AuthState2> {
     }
     debugTeardownTrace?.add('$step:${superseded ? 'skip' : 'run'}');
     if (superseded) {
+      // OI-208 C2: recorded in production too, so the outcome can tell
+      // `superseded` from `completed`.
+      gate.skippedSteps.add(step);
       unawaited(ErrorTelemetry.logEvent('auth_signout_teardown_superseded',
           message: 'step=$step'));
     }
     return !superseded;
   }
+
+  /// OI-208 (piece C2): the recovery's bounded second attempt to release the
+  /// device identity after the teardown missed its ceiling. A method (not a
+  /// bare call) so a test spy observes it, as it does `unbindSessionIdentity`.
+  /// The function it calls is UNCHANGED and idempotent, so the abandoned
+  /// teardown's own later unbind is harmless.
+  @visibleForTesting
+  Future<void> releaseIdentityForRecovery() => releaseDeviceSessionIdentity();
 
   /// Reset back to idle.
   void resetState() {
