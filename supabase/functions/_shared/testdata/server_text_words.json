@@ -423,6 +423,9 @@
   "category": "value",
   "file": "supabase/functions/_shared/tools/plan/switchGoal.ts"
  },
+ "target_history": {
+  "category": "db"
+ },
  "tile_requested": {
   "category": "value",
   "file": "supabase/functions/_shared/tool-loop.ts"

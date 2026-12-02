@@ -8,7 +8,7 @@ const mkCtx = (sb: any) => ({ userId: "u1", isPro: false, sb, requestId: "t" });
 const dayStr = (i: number) => istDateStr(new Date(Date.UTC(2026, 0, 1 + i)));
 const logs = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
-    id: `l${i}`, user_id: "u1", date: dayStr(i), total_calories: 100, total_protein: 10,
+    id: `l${i}`, user_id: "u1", date: dayStr(i), rev: 1, entries: null, total_calories: 100, total_protein: 10,
     total_carbs: 1, total_fat: 1, total_fiber: 1, meal_type: "lunch",
   }));
 const items = (n: number) =>
@@ -41,7 +41,7 @@ Deno.test("getNutritionHistory — total never reads items", async () => {
   const r = await getNutritionHistoryTool.handler!(mkCtx(sb), {
     date_from: dayStr(0), date_to: dayStr(9), aggregation: "total",
   });
-  assertEquals(r.total!.days_with_logs, 10);
+  assertEquals(r.summary.days_with_logs, 10);
   assertEquals(calls.some((c) => c.table === "nutrition_log_items"), false);
 });
 
@@ -67,4 +67,96 @@ Deno.test("getNutritionHistory — 31-day boundary attaches items, 32 does not",
     date_from: dayStr(0), date_to: dayStr(31), aggregation: "per_day",
   });
   assertEquals(r32.note, "items omitted for ranges over 31 days");
+});
+
+// ── OI-538 Landing 4c (founder decision 3): the app's Nutrition History rule ────────────────────────────────────
+
+const slot = (id: string, date: string, meal_type: string, kcal: number, protein: number, rev = 1) => ({
+  id, user_id: "u1", date, rev, meal_type, entries: null,
+  total_calories: kcal, total_protein: protein, total_carbs: 100, total_fat: 40, total_fiber: 5,
+});
+const profile = (history: unknown) => ({ user_profile: [{ user_id: "u1", target_history: history }] });
+const T2000 = [{ from: "2025-01-01", calories: 2000, protein: 150, carbs: 200, fat: 60, strategy: "balanced", at_ms: 1 }];
+const D = (i: number) => istDateStr(new Date(Date.UTC(2026, 0, 10 + i)));
+
+Deno.test("4c: per-day status, averages over COMPLETE days only, on-target count", async () => {
+  const { sb } = fakeSb({
+    ...profile(T2000),
+    nutrition_logs: [
+      slot("a", D(0), "lunch", 2000, 150), // on target
+      slot("b", D(1), "lunch", 2100, 120), // low protein
+      slot("c", D(2), "lunch", 300, 20), // partial (< 25 % of 2000): never averaged
+      slot("d", D(3), "breakfast", 1200, 80),
+      slot("e", D(3), "dinner", 1200, 80), // 2400: over
+    ],
+  });
+  const r = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(3), aggregation: "per_day" });
+  assertEquals(r.days!.map((d) => [d.date, d.status, d.total_calories]), [
+    [D(0), "onTarget", 2000], [D(1), "lowProtein", 2100], [D(2), "partial", 300], [D(3), "over", 2400],
+  ]);
+  assertEquals(r.days![3].meal_count, 2);
+  assertEquals(r.summary.days_with_logs, 4);
+  assertEquals(r.summary.complete_days, 3);
+  assertEquals(r.summary.averages_over_complete_days!.calories, 2166.7);
+  assertEquals(r.summary.averages_over_complete_days!.protein, 143.3); // (150 + 120 + 160) / 3
+  assertEquals(r.summary.on_target, { days: 1, judged: 3 });
+  assertEquals(r.summary.targets_unavailable, undefined);
+});
+
+Deno.test("4c: the later rev of a slot wins (the app's totals), meal_count stays the raw row count", async () => {
+  const { sb } = fakeSb({
+    ...profile(T2000),
+    nutrition_logs: [slot("a", D(0), "lunch", 900, 50, 1), slot("b", D(0), "lunch", 2000, 150, 2)],
+  });
+  const r = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(0), aggregation: "total" });
+  assertEquals(r.total!.total_calories, 2000);
+  assertEquals(r.total!.meal_count, 2);
+  assertEquals(r.summary.on_target, { days: 1, judged: 1 });
+});
+
+Deno.test("4c: no target -> complete days averaged, nothing judged; a failed target read -> targets_unavailable", async () => {
+  const rows = [slot("a", D(0), "lunch", 1500, 90), slot("b", D(1), "lunch", 250, 10)];
+  const none = await getNutritionHistoryTool.handler!(mkCtx(fakeSb({ nutrition_logs: rows }).sb), {
+    date_from: D(0), date_to: D(1), aggregation: "per_day",
+  });
+  assertEquals(none.days!.map((d) => d.status), ["logged", "partial"]);
+  assertEquals(none.summary.complete_days, 1);
+  assertEquals(none.summary.averages_over_complete_days!.calories, 1500);
+  assertEquals(none.summary.on_target, null);
+
+  const failed = await getNutritionHistoryTool.handler!(
+    mkCtx(fakeSb({ nutrition_logs: rows }, { failTables: ["user_profile"] }).sb),
+    { date_from: D(0), date_to: D(1), aggregation: "per_day" },
+  );
+  assertEquals(failed.summary.targets_unavailable, true);
+  assertEquals(failed.days!.map((d) => [d.status, d.total_calories]), [[null, 1500], [null, 250]]);
+  assertEquals(failed.summary.complete_days, null);
+  assertEquals(failed.summary.averages_over_complete_days, null);
+  assertEquals(failed.summary.on_target, null);
+  assertEquals(failed.summary.days_with_logs, 2);
+});
+
+Deno.test("4c: logged days but none complete -> no averages (never an object of nulls), nothing judged", async () => {
+  const { sb } = fakeSb({ ...profile(T2000), nutrition_logs: [slot("a", D(0), "lunch", 300, 20)] });
+  const r = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(0), aggregation: "per_day" });
+  assertEquals(r.summary.days_with_logs, 1);
+  assertEquals(r.summary.complete_days, 0);
+  assertEquals(r.summary.averages_over_complete_days, null);
+  assertEquals(r.summary.on_target, null);
+});
+
+Deno.test("4c: a day judged against the target in force on it", async () => {
+  const hist = [...T2000, { from: D(1), calories: 1600, protein: 120, carbs: 150, fat: 50, strategy: "balanced", at_ms: 2 }];
+  const { sb } = fakeSb({ ...profile(hist), nutrition_logs: [slot("a", D(0), "lunch", 2000, 150), slot("b", D(1), "lunch", 2000, 150)] });
+  const r = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(1), aggregation: "per_day" });
+  assertEquals(r.days!.map((d) => d.status), ["onTarget", "over"]);
+});
+
+Deno.test("4c: the description says complete-day averages; the switch OFF restores the old words", async () => {
+  const { applyParityDeclarations } = await import("../../parity_declarations.ts");
+  const { toolToFunctionDeclaration } = await import("../zodToGemini.ts");
+  const decl = toolToFunctionDeclaration(getNutritionHistoryTool as any);
+  if (!decl.description.includes("averages over complete days only")) throw new Error("ON text missing");
+  const off = applyParityDeclarations([decl], false)[0];
+  if (!off.description.startsWith("Returns aggregated nutrition data for a PAST date range.")) throw new Error("OFF text wrong");
 });

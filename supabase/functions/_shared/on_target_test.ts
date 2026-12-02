@@ -1,0 +1,102 @@
+// OI-538 Landing 4c: the on-target port against the shared fixture (the Dart side,
+// test/contracts/server_on_target_parity_test.dart, checks the app against the SAME expectations).
+import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
+import {
+  addDays,
+  completeDayAverages,
+  dayStatusOf,
+  isDayKey,
+  judgeDays,
+  mealEntriesOfCloudRows,
+  nutritionDays,
+  onTargetShare,
+  parseTargetHistory,
+  targetFor,
+} from "./on_target.ts";
+
+const fixture = JSON.parse(
+  await Deno.readTextFile(new URL("./testdata/on_target_fixture.json", import.meta.url)),
+);
+
+const close = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+for (const s of fixture.scenarios) {
+  Deno.test(`on_target fixture: ${s.name}`, () => {
+    const today: string = fixture.today;
+    const days = nutritionDays(mealEntriesOfCloudRows(s.rows), s.from, today);
+    const judged = judgeDays(days, parseTargetHistory(s.target_history), today);
+    assertEquals(judged[0].day.date, s.from);
+    assertEquals(judged[judged.length - 1].day.date, today);
+    for (const j of judged) {
+      const want = s.expect.days[j.day.date] ?? { status: "notLogged" };
+      assertEquals(j.status, want.status, j.day.date);
+      if (want.calories !== undefined) assert(close(j.day.calories, want.calories), `${j.day.date} calories`);
+      if (want.protein !== undefined) assert(close(j.day.protein, want.protein), `${j.day.date} protein`);
+      if (want.assumed !== undefined) {
+        assertEquals(j.target === null ? null : j.target.assumed, want.assumed, `${j.day.date} assumed`);
+      }
+      if (want.target_calories !== undefined) assertEquals(j.target?.calories, want.target_calories);
+    }
+    assertEquals(onTargetShare(judged), s.expect.share);
+    const avg = completeDayAverages(judged);
+    assertEquals(avg.days, s.expect.complete_days);
+    assert(avg.calories !== null && close(avg.calories, s.expect.avg_calories), "avg calories");
+  });
+}
+
+Deno.test("on_target: no complete day gives null averages and a null share (never 0)", () => {
+  const judged = judgeDays(nutritionDays([], "2026-11-01", "2026-11-03"), [], "2026-11-03");
+  assertEquals(judged.length, 3);
+  assertEquals(onTargetShare(judged), null);
+  assertEquals(completeDayAverages(judged).calories, null);
+});
+
+Deno.test("on_target: day keys and calendar steps", () => {
+  assert(isDayKey("2028-02-29"));
+  assert(!isDayKey("2026-02-29"));
+  assert(!isDayKey("2026-13-01"));
+  assert(!isDayKey("2026-11-25T10:00"));
+  assert(!isDayKey("2026-1-25"));
+  assertEquals(addDays("2026-12-31", 1), "2027-01-01");
+  assertEquals(addDays("2028-03-01", -1), "2028-02-29");
+  assertEquals(nutritionDays([], "2026-12-02", "2026-12-01"), []);
+});
+
+Deno.test("on_target: the target in force; a zero calorie target judges nothing", () => {
+  const t = parseTargetHistory([
+    { from: "2026-11-10", calories: 2000, protein: 100, carbs: 1, fat: 1 },
+    { from: "2026-11-01", calories: 1500.5, protein: -2.5, carbs: 1, fat: 1 },
+  ]);
+  assertEquals(t.map((e) => e.from), ["2026-11-01", "2026-11-10"]);
+  assertEquals(t[0].calories, 1501); // Dart round: half away from zero
+  assertEquals(t[0].protein, -3);
+  assertEquals(targetFor("2026-10-01", t)?.assumed, true);
+  assertEquals(targetFor("2026-11-09", t)?.entry.calories, 1501);
+  assertEquals(targetFor("2026-11-10", t)?.entry.calories, 2000);
+  assertEquals(targetFor("2026-11-10", []), null);
+  const zero = parseTargetHistory([{ from: "2026-11-01", calories: 0, protein: 0, carbs: 0, fat: 0 }]);
+  assertEquals(judgeDays(nutritionDays([], "2026-11-02", "2026-11-02"), zero, "2026-11-03")[0].target, null);
+});
+
+Deno.test("on_target: dayStatusOf boundaries", () => {
+  const t = { calories: 2000, protein: 100, carbs: 0, fat: 0, assumed: false };
+  const d = (calories: number, protein = 100) => ({
+    date: "2026-11-01",
+    logged: true,
+    calories,
+    protein,
+    carbs: 0,
+    fat: 0,
+    fiber: 0,
+  });
+  assertEquals(dayStatusOf(d(2200), t, "2026-11-02"), "onTarget");
+  assertEquals(dayStatusOf(d(2201), t, "2026-11-02"), "over");
+  assertEquals(dayStatusOf(d(1800), t, "2026-11-02"), "onTarget");
+  assertEquals(dayStatusOf(d(1799), t, "2026-11-02"), "under");
+  assertEquals(dayStatusOf(d(2000, 89.9), t, "2026-11-02"), "lowProtein");
+  assertEquals(dayStatusOf(d(499), t, "2026-11-02"), "partial");
+  assertEquals(dayStatusOf(d(2000), t, "2026-11-01"), "inProgress");
+  assertEquals(dayStatusOf({ ...d(0), logged: false }, t, "2026-11-02"), "notLogged");
+  assertEquals(dayStatusOf(d(299), null, "2026-11-02"), "partial");
+  assertEquals(dayStatusOf(d(300), null, "2026-11-02"), "logged");
+});

@@ -48,3 +48,15 @@ export function buildProteinGapMessage(firstName: string | null, gap: number, di
   const greeting = firstName ? `${firstName} — ` : "";
   return `${greeting}${gap}g short on protein today. ${quickFix} Want a dinner suggestion?`;
 }
+
+/**
+ * Founder decision 4 (2026-12-01, OI-538 Landing 4c): the 8 pm protein push goes to a PRO user whose protein so far
+ * today is under 80 % of the day's target (was 60 %). At or over the bar = on track. A target that is not a positive
+ * number never asks for a push (the handler counts it as no target first).
+ */
+export const IN_DAY_PROTEIN_BAR = 0.8;
+
+export function proteinGapNeeded(consumed: number, target: number): boolean {
+  if (!(target > 0) || !Number.isFinite(target)) return false;
+  return consumed / target < IN_DAY_PROTEIN_BAR;
+}

@@ -87,3 +87,18 @@ Deno.test("protein-gap-alert no longer calls Gemini", async () => {
     throw new Error("expected geminiChat( to be gone from protein-gap-alert/index.ts");
   }
 });
+
+// Founder decision 4 (2026-12-01, OI-538 Landing 4c): the bar is 80 % of the day's target.
+import { IN_DAY_PROTEIN_BAR, proteinGapNeeded } from "./message.ts";
+Deno.test("decision 4: a push under 80 % of the target, none at or over it; no positive target never pushes", () => {
+  assertEquals(IN_DAY_PROTEIN_BAR, 0.8);
+  assertEquals(proteinGapNeeded(79, 100), true);
+  assertEquals(proteinGapNeeded(79.9, 100), true);
+  assertEquals(proteinGapNeeded(80, 100), false);
+  assertEquals(proteinGapNeeded(120, 150), false); // exactly 80 %
+  assertEquals(proteinGapNeeded(119, 150), true);
+  assertEquals(proteinGapNeeded(65, 100), true, "between the old 60 % bar and the new one: now pushed");
+  assertEquals(proteinGapNeeded(0, 0), false);
+  assertEquals(proteinGapNeeded(0, -5), false);
+  assertEquals(proteinGapNeeded(0, Number.NaN), false);
+});

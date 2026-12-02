@@ -1,29 +1,34 @@
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 import { istDayOfWeek } from "../_shared/ist_date.ts";
+import { type MorningFacts, NO_FACTS } from "./today_facts.ts";
 
 /**
  * Generate a FREE template-based morning alert (no AI cost).
  * Enhanced with milestone celebrations, PR shoutouts, and weight progress.
+ *
+ * OI-538 Landing 4c (C3): today's workout, the streak and yesterday's nutrition come from `facts`
+ * (`today_facts.ts`: the app's week strip, the streak only when the walk agrees, yesterday judged against the target
+ * in force), never from the snapshot, which is YESTERDAY's. The snapshot still supplies the lifetime workout count,
+ * the latest PR and the weights.
  */
 export function generateFreeAlert(
   name: string,
   snapshotJson: Record<string, unknown> | null,
+  facts: MorningFacts = NO_FACTS,
 ): string {
   const firstName = sanitizeIdentifier(name?.split(" ")[0], {
     fallback: "Champion",
     maxLen: 32,
   });
   const snap = snapshotJson ?? {};
-  const streakWeeks = (snap.current_streak_weeks as number) ?? 0;
-  const streakDays = (snap.current_streak_days as number) ?? streakWeeks * 7;
-  const todayWorkout = snap.today_workout_name as string | null;
+  const streakDays = facts.streakDays ?? 0;
+  const todayWorkout = facts.today?.kind === "workout" ? facts.today.name : null;
+  const restDay = facts.today?.kind === "rest";
   const totalWorkouts = (snap.total_workouts_done as number) ?? 0;
   const recentPR = snap.recent_pr_exercise as string | null;
   const recentPRWeight = snap.recent_pr_weight as number | null;
   const weight = snap.current_weight_kg as number | null;
   const targetWeight = snap.target_weight_kg as number | null;
-  const yesterdayCalories = snap.yesterday_calories as number | null;
-  const calorieTarget = snap.daily_calorie_target as number | null;
 
   // Check for milestone events first — these take priority
   // Streak milestones
@@ -62,9 +67,9 @@ export function generateFreeAlert(
     return `${firstName}, you're within 2kg of your goal weight! So close. ${todayWorkout ? `${todayWorkout} is scheduled today.` : "Every session brings you closer."} Keep going!`;
   }
 
-  // Yesterday's nutrition win
-  if (yesterdayCalories && calorieTarget && Math.abs(yesterdayCalories - calorieTarget) < 100) {
-    return `Good morning ${firstName}! Yesterday you nailed your calorie target (${yesterdayCalories} kcal). ${todayWorkout ? `${todayWorkout} today.` : "Keep that precision going!"} Consistency wins.`;
+  // Yesterday's nutrition win: the app's on-target rule (founder decision 3), not "within 100 kcal".
+  if (facts.yesterdayOnTarget) {
+    return `Good morning ${firstName}! Yesterday you were on target. ${todayWorkout ? `${todayWorkout} today.` : "Keep that precision going!"} Consistency wins.`;
   }
 
   // Default: standard greeting with workout + streak + motivational line
@@ -72,14 +77,14 @@ export function generateFreeAlert(
 
   if (todayWorkout) {
     message += ` ${todayWorkout} is scheduled today.`;
+  } else if (restDay) {
+    message += ` Rest day today.`;
   } else {
     message += ` Ready to crush your goals today?`;
   }
 
   if (streakDays > 0) {
     message += ` ${streakDays}-day streak going strong!`;
-  } else if (streakWeeks > 0) {
-    message += ` ${streakWeeks} week streak going strong!`;
   }
 
   const dayOfWeek = istDayOfWeek();

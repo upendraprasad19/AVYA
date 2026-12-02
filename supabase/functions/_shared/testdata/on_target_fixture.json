@@ -1,0 +1,642 @@
+{
+  "_comment": "OI-538 Landing 4c: the app's on-target rule over raw cloud nutrition_logs rows. Read by _shared/on_target_test.ts (the port) and test/contracts/server_on_target_parity_test.dart (the app: slot-engine restore of these exact rows, then the Nutrition History assembly). Expectations are hand-written; both sides must equal them. A day not listed in expect.days is notLogged. Every restored entry is clamped to [0, ceiling] and rounded to a whole number by the app's restore (clampRestoredNutritionRow), so 64.9 g counts as 65 g.",
+  "today": "2026-12-02",
+  "scenarios": [
+    {
+      "name": "A: entries rows, the boundaries, the restore's rounding, and the rows the restore drops",
+      "from": "2026-11-24",
+      "target_history": [
+        {
+          "from": "2026-11-20",
+          "calories": 2000,
+          "protein": 150,
+          "carbs": 200,
+          "fat": 60,
+          "strategy": "balanced",
+          "at_ms": 1
+        }
+      ],
+      "rows": [
+        {
+          "id": "a1",
+          "date": "2026-11-24",
+          "meal_type": "lunch",
+          "rev": 4,
+          "updated_at": "2026-11-24T08:00:00Z",
+          "entries": [
+            {
+              "id": "e1",
+              "t": {
+                "calories": 1200,
+                "protein": 80,
+                "carbs": 100,
+                "fat": 30,
+                "fiber": 5
+              }
+            },
+            {
+              "id": "e2",
+              "t": {
+                "calories": 1000,
+                "protein": 55,
+                "carbs": 90,
+                "fat": 20,
+                "fiber": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "a1-old",
+          "date": "2026-11-24",
+          "meal_type": "lunch",
+          "rev": 3,
+          "updated_at": "2026-11-24T07:00:00Z",
+          "entries": [
+            {
+              "id": "e0",
+              "t": {
+                "calories": 5000,
+                "protein": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "a2",
+          "date": "2026-11-25",
+          "meal_type": "breakfast",
+          "rev": 1,
+          "updated_at": "2026-11-25T03:00:00Z",
+          "entries": [
+            {
+              "id": "e3",
+              "t": {
+                "calories": 1000,
+                "protein": 70
+              }
+            }
+          ]
+        },
+        {
+          "id": "a3",
+          "date": "2026-11-25",
+          "meal_type": "dinner",
+          "rev": 1,
+          "updated_at": "2026-11-25T15:00:00Z",
+          "entries": [
+            {
+              "id": "e4",
+              "t": {
+                "calories": 800,
+                "protein": 64.9
+              }
+            }
+          ]
+        },
+        {
+          "id": "a4",
+          "date": "2026-11-26",
+          "meal_type": "dinner",
+          "rev": 1,
+          "updated_at": "2026-11-26T15:00:00Z",
+          "entries": [
+            {
+              "id": "e5",
+              "t": {
+                "calories": 2200.5,
+                "protein": 150
+              }
+            }
+          ]
+        },
+        {
+          "id": "a5",
+          "date": "2026-11-27",
+          "meal_type": "snacks",
+          "rev": 1,
+          "updated_at": "2026-11-27T15:00:00Z",
+          "entries": [
+            {
+              "id": "e6",
+              "t": {
+                "calories": 499.4,
+                "protein": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "a6",
+          "date": "2026-11-28T00:00:00+00:00",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-28T08:00:00Z",
+          "entries": [
+            {
+              "id": "e7",
+              "t": {
+                "calories": 500,
+                "protein": 40
+              }
+            }
+          ]
+        },
+        {
+          "id": "a7",
+          "date": "2026-11-29",
+          "meal_type": "lunch",
+          "rev": "5",
+          "updated_at": "2026-11-29T08:00:00Z",
+          "entries": [
+            {
+              "id": "e8",
+              "t": {
+                "calories": 2000,
+                "protein": 150
+              }
+            }
+          ]
+        },
+        {
+          "id": "",
+          "date": "2026-11-29",
+          "meal_type": "dinner",
+          "rev": 1,
+          "updated_at": "2026-11-29T15:00:00Z",
+          "entries": [
+            {
+              "id": "e9",
+              "t": {
+                "calories": 2000,
+                "protein": 150
+              }
+            }
+          ]
+        },
+        {
+          "id": "a8",
+          "date": "2026-11-30",
+          "meal_type": "lunch",
+          "rev": 2,
+          "updated_at": "2026-11-30T08:00:00Z",
+          "entries": [
+            {
+              "t": {
+                "calories": 1000,
+                "protein": 50
+              }
+            },
+            {
+              "id": "",
+              "t": {
+                "calories": 1000,
+                "protein": 50
+              }
+            },
+            {
+              "id": "e10",
+              "t": {
+                "calories": 2000,
+                "protein": 150
+              }
+            }
+          ]
+        },
+        {
+          "id": "a9",
+          "date": "2026-12-01",
+          "meal_type": "supper",
+          "rev": 1,
+          "updated_at": "2026-12-01T15:00:00Z",
+          "entries": [
+            {
+              "id": "e11",
+              "t": {
+                "calories": 2000,
+                "protein": 150
+              }
+            }
+          ]
+        },
+        {
+          "id": "a10",
+          "date": "2026-12-01",
+          "meal_type": "Lunch",
+          "rev": 1,
+          "updated_at": "2026-12-01T08:00:00Z",
+          "entries": [
+            {
+              "id": "e12",
+              "t": {
+                "calories": 2000,
+                "protein": 150
+              }
+            }
+          ]
+        },
+        {
+          "id": "a11",
+          "date": "2026-12-02",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-12-02T08:00:00Z",
+          "entries": [
+            {
+              "id": "e13",
+              "t": {
+                "calories": 300,
+                "protein": 20
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "days": {
+          "2026-11-24": {
+            "status": "onTarget",
+            "calories": 2200,
+            "protein": 135,
+            "assumed": false
+          },
+          "2026-11-25": {
+            "status": "onTarget",
+            "calories": 1800,
+            "protein": 135,
+            "assumed": false
+          },
+          "2026-11-26": {
+            "status": "over",
+            "calories": 2201,
+            "protein": 150,
+            "assumed": false
+          },
+          "2026-11-27": {
+            "status": "partial",
+            "calories": 499,
+            "protein": 20,
+            "assumed": false
+          },
+          "2026-11-28": {
+            "status": "under",
+            "calories": 500,
+            "protein": 40,
+            "assumed": false
+          },
+          "2026-11-29": {
+            "status": "notLogged"
+          },
+          "2026-11-30": {
+            "status": "onTarget",
+            "calories": 2000,
+            "protein": 150,
+            "assumed": false
+          },
+          "2026-12-01": {
+            "status": "notLogged"
+          },
+          "2026-12-02": {
+            "status": "inProgress",
+            "calories": 300,
+            "protein": 20,
+            "assumed": false
+          }
+        },
+        "share": {
+          "onTarget": 3,
+          "judged": 5
+        },
+        "complete_days": 5,
+        "avg_calories": 1740.2
+      }
+    },
+    {
+      "name": "B: legacy rows (no entries), the restore clamp, and no target",
+      "from": "2026-11-27",
+      "target_history": [],
+      "rows": [
+        {
+          "id": "b0",
+          "date": "2026-11-27",
+          "meal_type": "snacks",
+          "rev": 1,
+          "updated_at": "2026-11-27T15:00:00Z",
+          "total_calories": 20000,
+          "total_protein": -5,
+          "total_carbs": 10,
+          "total_fat": 5,
+          "total_fiber": 900
+        },
+        {
+          "id": "b1",
+          "date": "2026-11-28",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-28T08:00:00Z",
+          "total_calories": 299.9,
+          "total_protein": 10,
+          "total_carbs": 40,
+          "total_fat": 5,
+          "total_fiber": 2
+        },
+        {
+          "id": "b2",
+          "date": "2026-11-29",
+          "meal_type": "dinner",
+          "rev": 1,
+          "updated_at": "2026-11-29T15:00:00Z",
+          "total_calories": 300,
+          "total_protein": 10,
+          "total_carbs": 40,
+          "total_fat": 5,
+          "total_fiber": 2
+        },
+        {
+          "id": "b3",
+          "date": "2026-11-30",
+          "meal_type": "breakfast",
+          "rev": 1,
+          "updated_at": "2026-11-30T03:00:00Z",
+          "entries": [
+            {
+              "id": "e20"
+            }
+          ]
+        },
+        {
+          "id": "b4",
+          "date": "2026-12-01",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-12-01T08:00:00Z",
+          "entries": [
+            {
+              "id": "e21",
+              "t": {
+                "calories": "500",
+                "protein": 30
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "days": {
+          "2026-11-27": {
+            "status": "logged",
+            "calories": 15000,
+            "protein": 0,
+            "assumed": null
+          },
+          "2026-11-28": {
+            "status": "logged",
+            "calories": 300,
+            "protein": 10,
+            "assumed": null
+          },
+          "2026-11-29": {
+            "status": "logged",
+            "calories": 300,
+            "protein": 10,
+            "assumed": null
+          },
+          "2026-11-30": {
+            "status": "partial",
+            "calories": 0,
+            "protein": 0,
+            "assumed": null
+          },
+          "2026-12-01": {
+            "status": "partial",
+            "calories": 0,
+            "protein": 30,
+            "assumed": null
+          },
+          "2026-12-02": {
+            "status": "notLogged"
+          }
+        },
+        "share": null,
+        "complete_days": 3,
+        "avg_calories": 5200
+      }
+    },
+    {
+      "name": "C: a target change, an assumed first target, malformed entries, a zero target",
+      "from": "2026-11-25",
+      "target_history": [
+        {
+          "from": "2026-11-28",
+          "calories": 1800,
+          "protein": 120,
+          "carbs": 150,
+          "fat": 50
+        },
+        {
+          "from": "2026-11-26",
+          "calories": 2500.5,
+          "protein": 100.4,
+          "carbs": 250,
+          "fat": 80
+        },
+        {
+          "from": "2026-11-2",
+          "calories": 3000,
+          "protein": 200,
+          "carbs": 300,
+          "fat": 90
+        },
+        {
+          "from": "2026-11-27",
+          "calories": "2000",
+          "protein": 150,
+          "carbs": 200,
+          "fat": 60
+        },
+        {
+          "from": "2026-11-30",
+          "calories": 0,
+          "protein": 0,
+          "carbs": 0,
+          "fat": 0
+        },
+        "not an entry"
+      ],
+      "rows": [
+        {
+          "id": "c1",
+          "date": "2026-11-25",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-25T08:00:00Z",
+          "entries": [
+            {
+              "id": "e30",
+              "t": {
+                "calories": 2501,
+                "protein": 90
+              }
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "date": "2026-11-26",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-26T08:00:00Z",
+          "entries": [
+            {
+              "id": "e31",
+              "t": {
+                "calories": 2750,
+                "protein": 89.4
+              }
+            }
+          ]
+        },
+        {
+          "id": "c3",
+          "date": "2026-11-27",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-27T08:00:00Z",
+          "entries": [
+            {
+              "id": "e32",
+              "t": {
+                "calories": 2800,
+                "protein": 120
+              }
+            }
+          ]
+        },
+        {
+          "id": "c4",
+          "date": "2026-11-28",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-28T08:00:00Z",
+          "entries": [
+            {
+              "id": "e33",
+              "t": {
+                "calories": 1620,
+                "protein": 108
+              }
+            }
+          ]
+        },
+        {
+          "id": "c5",
+          "date": "2026-11-29",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-29T08:00:00Z",
+          "entries": [
+            {
+              "id": "e34",
+              "t": {
+                "calories": 449,
+                "protein": 60
+              }
+            }
+          ]
+        },
+        {
+          "id": "c6",
+          "date": "2026-11-30",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-30T08:00:00Z",
+          "entries": [
+            {
+              "id": "e35",
+              "t": {
+                "calories": 2000,
+                "protein": 100
+              }
+            }
+          ]
+        },
+        {
+          "id": "c7",
+          "date": "2026-12-01",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-12-01T08:00:00Z",
+          "entries": [
+            {
+              "id": "e36",
+              "t": {
+                "calories": 299,
+                "protein": 10
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "days": {
+          "2026-11-25": {
+            "status": "onTarget",
+            "calories": 2501,
+            "protein": 90,
+            "assumed": true,
+            "target_calories": 2501
+          },
+          "2026-11-26": {
+            "status": "lowProtein",
+            "calories": 2750,
+            "protein": 89,
+            "assumed": false,
+            "target_calories": 2501
+          },
+          "2026-11-27": {
+            "status": "over",
+            "calories": 2800,
+            "protein": 120,
+            "assumed": false,
+            "target_calories": 2501
+          },
+          "2026-11-28": {
+            "status": "onTarget",
+            "calories": 1620,
+            "protein": 108,
+            "assumed": false,
+            "target_calories": 1800
+          },
+          "2026-11-29": {
+            "status": "partial",
+            "calories": 449,
+            "protein": 60,
+            "assumed": false,
+            "target_calories": 1800
+          },
+          "2026-11-30": {
+            "status": "logged",
+            "calories": 2000,
+            "protein": 100,
+            "assumed": null
+          },
+          "2026-12-01": {
+            "status": "partial",
+            "calories": 299,
+            "protein": 10,
+            "assumed": null
+          },
+          "2026-12-02": {
+            "status": "notLogged"
+          }
+        },
+        "share": {
+          "onTarget": 2,
+          "judged": 4
+        },
+        "complete_days": 5,
+        "avg_calories": 2334.2
+      }
+    }
+  ]
+}

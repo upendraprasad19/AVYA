@@ -5,11 +5,20 @@
 // here — that lives on the snapshot under meals_today / today_nutrition
 // (per Captain Manual "Today's nutrition" section). For past dates the
 // coach calls this tool with a YYYY-MM-DD inclusive range.
+//
+// OI-538 Landing 4c (founder decision 3, 2026-12-01): every number is the app's Nutrition History rule
+// (`_shared/on_target.ts` `nutritionWindow`): a day's totals are the restore's admitted slot rows (the same totals
+// the app shows), each day carries the History status against the target in force on it, and the averages are over
+// COMPLETE days only (a partial day and today are never averaged), so the coach and the app never disagree about
+// "your protein average last week". `meal_count` stays the raw row count. A failed target read answers the logged
+// days and their totals with `targets_unavailable: true` and no status, average or on-target count.
 import { z } from "npm:zod@3.25.76";
 import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { chunkIds } from "../../exercise_day.ts";
 import { fetchPagesBounded } from "../../paged_fetch_bounded.ts";
+import { type DayStatus, nutritionWindow } from "../../on_target.ts";
+import { istDateStr } from "../../ist_date.ts";
 
 /** per_day attaches items only up to this many days (B5); longer ranges return totals only. */
 export const MAX_ITEM_RANGE_DAYS = 31;
@@ -38,7 +47,7 @@ const schema = z.object({
     .enum(["per_day", "total"])
     .default("per_day")
     .describe(
-      "per_day returns one row per date with totals + items (items only for ranges up to 31 days; longer ranges return per-day totals without items); total returns a single aggregate over the range.",
+      "per_day returns one row per logged date with totals, the day's status and items (items only for ranges up to 31 days; longer ranges return per-day totals without items); total returns a single aggregate over the range. Both return the averages over complete days and how many complete days hit the target.",
     ),
 });
 
@@ -61,7 +70,28 @@ interface DayRow {
   total_fat: number;
   total_fiber: number;
   meal_count: number;
+  /** The app's History status of the day; null when the targets could not be read. */
+  status: DayStatus | null;
   items: DayItem[];
+}
+
+/** Averages over complete days (the app's rule); every value null when there is none. */
+interface CompleteDayAverages {
+  calories: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+  fiber: number | null;
+}
+
+interface WindowSummary {
+  days_with_logs: number;
+  /** Full days of eating (a partial day and today are not); null when the targets could not be read. */
+  complete_days: number | null;
+  averages_over_complete_days: CompleteDayAverages | null;
+  /** Complete days with a target, and how many of them were on target; null when none could be judged. */
+  on_target: { days: number; judged: number } | null;
+  targets_unavailable?: true;
 }
 
 interface TotalRow {
@@ -71,9 +101,6 @@ interface TotalRow {
   total_fat: number;
   total_fiber: number;
   meal_count: number;
-  days_with_logs: number;
-  avg_calories_per_logged_day: number;
-  avg_protein_per_logged_day: number;
 }
 
 interface Result {
@@ -81,6 +108,7 @@ interface Result {
   aggregation: "per_day" | "total";
   days?: DayRow[];
   total?: TotalRow;
+  summary: WindowSummary;
   note?: string;
   truncated?: boolean; // a read hit its page budget: totals are a lower bound
 }
@@ -88,6 +116,8 @@ interface Result {
 interface NutritionLogRow {
   id: string;
   date: string;
+  rev: number | null;
+  entries: unknown;
   total_calories: number | null;
   total_protein: number | null;
   total_carbs: number | null;
@@ -95,6 +125,8 @@ interface NutritionLogRow {
   total_fiber: number | null;
   meal_type: string | null;
 }
+
+const round1 = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
 
 interface NutritionItemRow {
   log_id: string;
@@ -111,7 +143,7 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
   kind: "read",
   tier: "free",
   description:
-    "Returns aggregated nutrition data for a PAST date range. Use this when the user asks about food on past dates (e.g. 'what did I eat last Tuesday', 'protein average last week', 'compare yesterday vs day before'). Do NOT use for today — today's data is in your snapshot under meals_today and today_nutrition (calories_logged, protein_g, carbs_g, fat_g).",
+    "Returns nutrition data for a PAST date range, judged as the app's Nutrition History judges it: each day's status (onTarget, lowProtein, under, over, logged, partial) and averages over complete days only. Quote those averages, never a sum divided by logged days. Use this when the user asks about food on past dates (e.g. 'what did I eat last Tuesday', 'protein average last week', 'compare yesterday vs day before'). Do NOT use for today — today's data is in your snapshot under meals_today and today_nutrition (calories_logged, protein_g, carbs_g, fat_g).",
   selectionHints:
     "Use ONLY for past dates. For today, read meals_today and today_nutrition directly from the snapshot.",
   schema,
@@ -124,7 +156,7 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
         sb
           .from("nutrition_logs")
           .select(
-            "id, date, total_calories, total_protein, total_carbs, total_fat, total_fiber, meal_type",
+            "id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber",
             withCount ? { count: "exact" } : undefined,
           )
           .eq("user_id", userId)
@@ -138,6 +170,34 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
     );
     const logs: NutritionLogRow[] = logsRes.rows;
     let truncated = logsRes.truncated;
+
+    // The targets in force on each day (`target_history`); a failed read judges nothing.
+    const profileRes = await sb.from("user_profile").select("target_history").eq("user_id", userId).maybeSingle();
+    const targetsUnavailable = !!profileRes.error;
+    const win = nutritionWindow(
+      logs,
+      targetsUnavailable ? null : profileRes.data?.target_history ?? null,
+      targetsUnavailable,
+      args.date_from,
+      args.date_to,
+      istDateStr(),
+    );
+    const statusByDay = new Map<string, DayStatus>();
+    for (const j of win.judged ?? []) statusByDay.set(j.day.date, j.status);
+    const av = win.averages;
+    const summary: WindowSummary = {
+      days_with_logs: win.logged.length,
+      complete_days: win.completeDays,
+      averages_over_complete_days: av === null || av.days === 0 ? null : {
+        calories: round1(av.calories),
+        protein: round1(av.protein),
+        carbs: round1(av.carbs),
+        fat: round1(av.fat),
+        fiber: round1(av.fiber),
+      },
+      on_target: win.compliance === null ? null : { days: win.compliance.onTarget, judged: win.compliance.judged },
+      ...(win.targetsUnavailable ? { targets_unavailable: true as const } : {}),
+    };
 
     // B5: items are never read for `total`; for `per_day` only when the range
     // is <= 31 days. Longer per_day ranges return totals plus a note (no
@@ -169,26 +229,22 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
       truncated = truncated || chunks.some((c) => c.truncated);
     }
 
-    // Group by date
+    // One row per day the app shows as logged, with the app's totals; meal_count = the raw rows of that date.
+    const rawCount = new Map<string, number>();
+    for (const log of logs) rawCount.set(log.date, (rawCount.get(log.date) ?? 0) + 1);
     const byDate = new Map<string, DayRow>();
-    for (const log of logs) {
-      const day = byDate.get(log.date) ?? {
-        date: log.date,
-        total_calories: 0,
-        total_protein: 0,
-        total_carbs: 0,
-        total_fat: 0,
-        total_fiber: 0,
-        meal_count: 0,
+    for (const d of win.logged) {
+      byDate.set(d.date, {
+        date: d.date,
+        total_calories: d.calories,
+        total_protein: d.protein,
+        total_carbs: d.carbs,
+        total_fat: d.fat,
+        total_fiber: d.fiber,
+        meal_count: rawCount.get(d.date) ?? 0,
+        status: statusByDay.get(d.date) ?? null,
         items: [],
-      };
-      day.total_calories += Number(log.total_calories ?? 0);
-      day.total_protein += Number(log.total_protein ?? 0);
-      day.total_carbs += Number(log.total_carbs ?? 0);
-      day.total_fat += Number(log.total_fat ?? 0);
-      day.total_fiber += Number(log.total_fiber ?? 0);
-      day.meal_count += 1;
-      byDate.set(log.date, day);
+      });
     }
 
     // Index logs by id so we can attach items + carry meal_type onto items.
@@ -219,11 +275,13 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
         range: { from: args.date_from, to: args.date_to },
         aggregation: "per_day",
         days,
+        summary,
         ...(wantItems ? {} : { note: ITEMS_OMITTED_NOTE }),
         ...(truncated ? { truncated: true } : {}),
       };
     }
 
+    const raw = logs.length;
     const total = days.reduce(
       (acc, d) => ({
         total_calories: acc.total_calories + d.total_calories,
@@ -231,7 +289,7 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
         total_carbs: acc.total_carbs + d.total_carbs,
         total_fat: acc.total_fat + d.total_fat,
         total_fiber: acc.total_fiber + d.total_fiber,
-        meal_count: acc.meal_count + d.meal_count,
+        meal_count: acc.meal_count,
       }),
       {
         total_calories: 0,
@@ -239,24 +297,15 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
         total_carbs: 0,
         total_fat: 0,
         total_fiber: 0,
-        meal_count: 0,
+        meal_count: raw,
       },
     );
-    const daysWithLogs = days.length;
     return {
       range: { from: args.date_from, to: args.date_to },
       aggregation: "total",
       ...(truncated ? { truncated: true } : {}),
-      total: {
-        ...total,
-        days_with_logs: daysWithLogs,
-        avg_calories_per_logged_day: daysWithLogs === 0
-          ? 0
-          : Math.round(total.total_calories / daysWithLogs),
-        avg_protein_per_logged_day: daysWithLogs === 0
-          ? 0
-          : Math.round(total.total_protein / daysWithLogs),
-      },
+      total,
+      summary,
     };
   },
 };

@@ -19,9 +19,15 @@ void main() {
       expect(ef.contains('protein_grams'), isTrue);
     });
 
-    test('EF uses the stored target (not only a recomputed estimate)', () {
-      expect(ef.contains('storedCalories'), isTrue);
-      expect(ef.contains('storedProtein'), isTrue);
+    // OI-538 Landing 4c (founder decision 3): the target is the one in force on each day
+    // (`user_profile.target_history`, the app's Nutrition History rule), never a recomputed estimate;
+    // no target is "not set" (repointed from storedCalories / storedProtein, the single current target).
+    test('EF judges each day against its own recorded target, never a recompute', () {
+      expect(ef.contains('target_history'), isTrue);
+      expect(ef.contains('weeklyNutritionBlock('), isTrue);
+      expect(ef.contains('Math.round(tdee * 0.8)'), isFalse);
+      expect(ef.contains('Math.round(tdee * 1.1)'), isFalse);
+      expect(ef.contains('Math.round(weight * 2)'), isFalse);
     });
 
     test('report refreshes on open via a silent regenerate', () {

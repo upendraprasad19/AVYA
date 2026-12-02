@@ -5,6 +5,7 @@ import { liveSummaryRows, type SummaryRow } from "../../live_exercise_rows.ts";
 import { fetchPagesBounded } from "../../paged_fetch_bounded.ts";
 import { fetchWleWindow } from "../../wle_window_read.ts";
 import { NON_WORKOUT_STATUSES } from "../../workout_statuses.ts";
+import { nutritionWindow } from "../../on_target.ts";
 
 const schema = z.object({
   periodDays: z.number().int().min(7).max(365).describe(
@@ -22,8 +23,13 @@ interface ProgressSummary {
   total_volume_kg: number; // sum of weight*reps*sets across all logged exercises in period
   weight_change_kg: number | null; // (latest weight in period) - (earliest weight in period); null if <2 weight logs
   weight_logs_count: number;
-  avg_daily_calories: number | null; // null if 0 nutrition logs
-  nutrition_log_days: number; // distinct dates with at least one nutrition_log
+  // OI-538 Landing 4c: the app's rule (Nutrition History): the average over COMPLETE days only (a day judged against
+  // the target in force on it; partial days and today-in-progress left out). null when no day is complete or the
+  // targets could not be read.
+  avg_daily_calories: number | null;
+  complete_nutrition_days: number | null; // null when the targets could not be read
+  nutrition_log_days: number; // dates with at least one admitted meal (the restore's admission)
+  targets_unavailable?: true; // the target history read failed: nothing is judged
   truncated: boolean; // true when any read hit its page budget (numbers are a lower bound)
   pr_count: number; // distinct workout days with a live is_pr summary row in the period
 }
@@ -44,7 +50,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   // budget). Pinned by test/contracts/get_progress_summary_parallel_queries_test.dart.
   // L1b: every read is paged (B4) so a long period never stops at PostgREST's
   // 1,000-row cap; summary rows come through the day-window reader (B3).
-  const [wle, sched, weights, nutrition] = await Promise.all([
+  const [wle, sched, weights, nutrition, profile] = await Promise.all([
     // 1. Workouts completed + volume + PRs (per-exercise summary rows).
     fetchWleWindow<SummaryRow>((ids, withCount) =>
       sb
@@ -87,11 +93,15 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
       },
     ),
     // 4. Nutrition: avg daily calories + days logged.
-    fetchPagesBounded<{ date: string; total_calories: number | null }>(
+    // OI-538 Landing 4c: the columns the restore's admission reads (on_target.ts `mealEntriesOfCloudRows`).
+    fetchPagesBounded<Record<string, unknown>>(
       (withCount) =>
         sb
           .from("nutrition_logs")
-          .select("date, total_calories", withCount ? { count: "exact" } : undefined)
+          .select(
+            "id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber",
+            withCount ? { count: "exact" } : undefined,
+          )
           .eq("user_id", userId)
           .gte("date", sinceDate)
           .lte("date", today),
@@ -101,6 +111,8 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
         label: "getProgressSummary:nutrition",
       },
     ),
+    // 5. The targets in force on each day (OI-538 Landing 4c); a failed read judges nothing (it does not throw).
+    sb.from("user_profile").select("target_history").eq("user_id", userId).maybeSingle(),
   ]);
 
   // Unit C (§2.24) — a query failure THROWS (fetchPagesBounded does) instead of
@@ -149,12 +161,19 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     weightChange = Number((last - first).toFixed(2));
   }
 
-  // 4. Nutrition: avg daily calories + days logged.
-  const nutritionRows = nutrition.rows;
-  const nutritionDates = new Set(nutritionRows.map((n) => n.date));
-  const totalKcal = nutritionRows.reduce((s, n) => s + (n.total_calories ?? 0), 0);
-  const nutritionLogDays = nutritionDates.size;
-  const avgDailyCalories = nutritionLogDays > 0 ? Math.round(totalKcal / nutritionLogDays) : null;
+  // 4. Nutrition, as the app's Nutrition History judges it (OI-538 Landing 4c, decision 3): the restore's admitted
+  //    rows, each day against the target in force on it; the average over complete days only.
+  const targetsUnavailable = !!profile.error;
+  const win = nutritionWindow(
+    nutrition.rows,
+    targetsUnavailable ? null : profile.data?.target_history ?? null,
+    targetsUnavailable,
+    sinceDate,
+    today,
+    today,
+  );
+  const nutritionLogDays = win.logged.length;
+  const avgDailyCalories = win.averages?.calories == null ? null : Math.round(win.averages.calories);
 
   // 5. PR count: distinct workout DAYS with a live is_pr summary row (from
   //    query 1's deduped rows — no separate PR query to disagree with it).
@@ -169,7 +188,9 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     weight_change_kg: weightChange,
     weight_logs_count: weightLogsCount,
     avg_daily_calories: avgDailyCalories,
+    complete_nutrition_days: win.completeDays,
     nutrition_log_days: nutritionLogDays,
+    ...(targetsUnavailable ? { targets_unavailable: true as const } : {}),
     pr_count: prCount,
     truncated: wle.truncated || sched.truncated || weights.truncated || nutrition.truncated,
   };
@@ -181,7 +202,7 @@ export const getProgressSummaryTool: ToolDefinition<Args, ProgressSummary> = {
   kind: "read",
   tier: "free",
   description:
-    "Fetch an aggregated summary of the user's progress over the last N days (7-365). Returns workouts completed/planned with adherence %, total volume lifted, weight change, average daily calories, days nutrition was logged, and count of PRs hit. Use when the user asks 'how am I tracking', 'show me my progress', 'last month', etc. The user's snapshot already has TODAY and LAST 7 DAYS — only call this tool for periods >7 days.",
+    "Fetch an aggregated summary of the user's progress over the last N days (7-365). Returns workouts completed/planned with adherence %, total volume lifted, weight change, average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged, and count of PRs hit. Use when the user asks 'how am I tracking', 'show me my progress', 'last month', etc. The user's snapshot already has TODAY and LAST 7 DAYS — only call this tool for periods >7 days.",
   schema,
   // Bug t1m5b0 (APK Test #16.2) — bumped 3500 -> 6000 ms. With Promise.all
   // the wall clock drops to ~1-1.5 s typical, but cold-Postgres-cache

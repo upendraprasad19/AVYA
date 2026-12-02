@@ -4,8 +4,9 @@
  * Cron: 30 14 * * * (UTC) = 20:00 IST = 8pm IST daily.
  * Cron registration deferred to T6 (batched migration).
  *
- * Scans active PRO users whose today's protein intake is < 60% of their
- * daily protein target. Pushes a "Xg short" nudge with a diet-aware
+ * Scans active PRO users whose today's protein intake is under 80 % of their
+ * daily protein target (`IN_DAY_PROTEIN_BAR` in message.ts, founder decision 4,
+ * 2026-12-01; was 60 %). Pushes a "Xg short" nudge with a diet-aware
  * quick-fix suggestion (paneer/milk for veg, chicken/eggs for non-veg).
  * Offers to follow up with a full dinner suggestion via the AI coach.
  *
@@ -44,7 +45,7 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
-import { buildProteinGapMessage } from "./message.ts";
+import { buildProteinGapMessage, proteinGapNeeded } from "./message.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -239,8 +240,7 @@ serve(async (req: Request) => {
       }
 
       const consumed = proteinByUser.get(userId) ?? 0;
-      const ratio = consumed / target;
-      if (ratio >= 0.6) {
+      if (!proteinGapNeeded(consumed, target)) {
         onTrack++;
         continue;
       }

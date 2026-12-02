@@ -34,10 +34,13 @@ export function zodToGeminiSchema(zodType: z.ZodTypeAny): GeminiSchema {
     return { ...inner, nullable: true, ...(description ? { description } : {}) };
   }
 
-  // ZodDefault: unwrap
+  // ZodDefault: unwrap, keeping a description given AFTER `.default()` (OI-538 Landing 4c: the wrapper's own
+  // `.describe()` was dropped, so the model never saw getNutritionHistory.aggregation's text). A description on the
+  // inner schema (`.describe()` BEFORE `.default()`) wins when there is no outer one, as before.
   if (zodType instanceof z.ZodDefault) {
     // deno-lint-ignore no-explicit-any
-    return zodToGeminiSchema((zodType._def as any).innerType);
+    const inner = zodToGeminiSchema((zodType._def as any).innerType);
+    return description ? { ...inner, description } : inner;
   }
 
   // ZodEffects (`.refine()` / `.superRefine()` / `.transform()`): unwrap to

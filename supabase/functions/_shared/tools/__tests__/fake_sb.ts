@@ -15,7 +15,7 @@ function cmp(a: unknown, b: unknown): number {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-export function fakeSb(tables: Record<string, any[]>, opts: { pageCap?: number } = {}) {
+export function fakeSb(tables: Record<string, any[]>, opts: { pageCap?: number; failTables?: string[] } = {}) {
   const calls: FakeCall[] = [];
   const client = {
     from(table: string) {
@@ -28,6 +28,7 @@ export function fakeSb(tables: Record<string, any[]>, opts: { pageCap?: number }
       let limitN: number | null = null;
       const b: any = {};
       const run = () => {
+        if (opts.failTables?.includes(table)) return { data: null, error: { message: "injected failure" }, count: null };
         let rows = (tables[table] ?? []).filter((r) =>
           call.filters.every(([op, col, val]) => {
             const v = r[col];
@@ -68,6 +69,10 @@ export function fakeSb(tables: Record<string, any[]>, opts: { pageCap?: number }
       b.order = (c: string, o?: { ascending?: boolean }) => { orderCols.push([c, o?.ascending ?? true]); return b; };
       b.range = (f: number, t: number) => { rangeFrom = f; rangeTo = t; return b; };
       b.limit = (n: number) => { limitN = n; return b; };
+      b.maybeSingle = () => {
+        const r: any = run();
+        return Promise.resolve({ data: r.data?.[0] ?? null, error: r.error });
+      };
       b.then = (resolve: (r: unknown) => void, reject?: (e: unknown) => void) =>
         Promise.resolve(run()).then(resolve, reject);
       return b;

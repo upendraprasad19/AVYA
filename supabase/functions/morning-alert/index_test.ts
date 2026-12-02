@@ -1,14 +1,18 @@
 import { assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { generateFreeAlert, generateProLightAlert } from "./message.ts";
+import { type MorningFacts, NO_FACTS } from "./today_facts.ts";
+
+// OI-538 Landing 4c: the streak and today's workout come from the facts (today_facts.ts), never the snapshot.
+const facts = (over: Partial<MorningFacts>): MorningFacts => ({ ...NO_FACTS, ...over });
 
 Deno.test("generateFreeAlert: 7-day streak milestone", () => {
-  const msg = generateFreeAlert("Rahul", { current_streak_days: 7, today_workout_name: "Push Day" });
+  const msg = generateFreeAlert("Rahul", null, facts({ streakDays: 7, today: { kind: "workout", name: "Push Day" } }));
   assertStringIncludes(msg, "Rahul, you just hit 7 DAYS straight!");
   assertStringIncludes(msg, "Push Day is up today.");
 });
 
 Deno.test("generateFreeAlert: 30-day streak milestone", () => {
-  const msg = generateFreeAlert("Rahul", { current_streak_days: 30 });
+  const msg = generateFreeAlert("Rahul", null, facts({ streakDays: 30 }));
   assertStringIncludes(msg, "30 DAYS, Rahul!");
 });
 
@@ -54,4 +58,39 @@ Deno.test("morning-alert no longer calls generateProAlert or Gemini", async () =
   if (src.includes("aiSucceeded") || src.includes("proAlerts")) {
     throw new Error("expected the dead aiSucceeded/proAlerts bookkeeping to be removed, not left at a permanent 0/false");
   }
+});
+
+Deno.test("4c: yesterday's snapshot never supplies today's workout, the streak or the nutrition win", () => {
+  const stale = {
+    current_streak_days: 7,
+    current_streak_weeks: 3,
+    today_workout_name: "Leg Day",
+    yesterday_calories: 2000,
+    daily_calorie_target: 2010,
+  };
+  const msg = generateFreeAlert("Rahul", stale);
+  assertEquals(msg.includes("Leg Day"), false);
+  assertEquals(/streak|DAYS straight/.test(msg), false);
+  assertEquals(msg.includes("nailed"), false);
+  assertEquals(msg.includes("on target"), false);
+  assertStringIncludes(msg, "Ready to crush your goals today?");
+});
+
+Deno.test("4c: today's line: a planned workout is named, a rest day says so, nothing otherwise", () => {
+  assertStringIncludes(generateFreeAlert("Rahul", null, facts({ today: { kind: "workout", name: "Push" } })), "Push is scheduled today.");
+  assertStringIncludes(generateFreeAlert("Rahul", null, facts({ today: { kind: "rest" } })), "Rest day today.");
+  assertStringIncludes(generateFreeAlert("Rahul", null, facts({})), "Ready to crush your goals today?");
+});
+
+Deno.test("4c: the streak line only from the facts; no week fallback", () => {
+  assertStringIncludes(generateFreeAlert("Rahul", null, facts({ streakDays: 12 })), "12-day streak going strong!");
+  assertEquals(generateFreeAlert("Rahul", { current_streak_weeks: 4 }, facts({})).includes("week streak"), false);
+});
+
+Deno.test("4c: yesterday on target (the app's rule) says so; otherwise not", () => {
+  assertStringIncludes(
+    generateFreeAlert("Rahul", null, facts({ yesterdayOnTarget: true, today: { kind: "workout", name: "Pull" } })),
+    "Yesterday you were on target. Pull today.",
+  );
+  assertEquals(generateFreeAlert("Rahul", null, facts({ yesterdayOnTarget: false })).includes("on target"), false);
 });

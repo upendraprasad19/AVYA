@@ -43,7 +43,7 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { sendPushNotification } from "../_shared/send_notification.ts";
 import { fetchCoachMemory } from "../_shared/coach_memory.ts";
 import { markProactiveSent, shouldSendProactive } from "../_shared/proactive_dedup.ts";
-import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
+import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
 import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { fetchProUserIds } from "../_shared/subscription.ts";
 import {
@@ -52,6 +52,10 @@ import {
 } from "../_shared/notification_prefs.ts";
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 import { generateFreeAlert, generateProLightAlert } from "./message.ts";
+import { readCronRunBody } from "../_shared/cron_run_body.ts";
+import { loadScheduleRequests } from "../_shared/schedule_rows.ts";
+import { loadDayVetoes } from "../_shared/schedule_vetoes.ts";
+import { loadMorningFacts, type MorningFacts, NO_FACTS } from "./today_facts.ts";
 
 type MotivationTone = "tough_love" | "gentle" | "data_driven";
 
@@ -106,16 +110,34 @@ const PAGE_SIZE = 200; // Users fetched per page to cap memory
 const CONCURRENCY = 20; // Parallel alert composition + delivery within each chunk
 
 // ── Counters (module-level so generateAndStoreAlert can increment) ────
-let proLightAlerts = 0;
-let freeAlerts = 0;
-let errorCount = 0;
-let successCount = 0;
+/** One run's counters (OI-538 Landing 4c: they were module globals; a test seam runs the handler many times). */
+interface RunCounts {
+  proLightAlerts: number;
+  freeAlerts: number;
+  errorCount: number;
+  successCount: number;
+  wouldWrite: number;
+}
+
+/**
+ * Injectable seam (OI-538 Landing 4c, the streak-guardian pattern). Auth and `logCronStart` stay literal calls (the
+ * adoption contracts pin them); `logCronEnd` keeps its literal text through `const logCronEnd = deps.logCronEnd ??
+ * logCronEndReal`.
+ */
+export interface MorningAlertDeps {
+  createClient: typeof createClient;
+  loadScheduleRequests: typeof loadScheduleRequests;
+  loadDayVetoes: typeof loadDayVetoes;
+  sendPushNotification: typeof sendPushNotification;
+  logCronEnd?: typeof logCronEndReal;
+  /** The run's clock; absent = the real one. */
+  now?: () => Date;
+}
 
 /**
  * Returns today's date string in IST (UTC+5:30) as YYYY-MM-DD.
  */
-function getTodayIST(): string {
-  const now = new Date();
+function getTodayIST(now: Date = new Date()): string {
   const istOffset = 330 * 60 * 1000;
   const istDate = new Date(now.getTime() + istOffset);
   return istDate.toISOString().split("T")[0];
@@ -124,8 +146,7 @@ function getTodayIST(): string {
 /**
  * Returns yesterday's date string in IST.
  */
-function getYesterdayIST(): string {
-  const now = new Date();
+function getYesterdayIST(now: Date = new Date()): string {
   const istOffset = 330 * 60 * 1000;
   const istDate = new Date(now.getTime() + istOffset);
   istDate.setDate(istDate.getDate() - 1);
@@ -150,11 +171,12 @@ function floorToQuarterIst(now: Date = new Date()): string {
  * Send push notification via OneSignal.
  */
 async function sendPushToUser(
+  deps: MorningAlertDeps,
   userId: string,
   title: string,
   body: string,
 ): Promise<boolean> {
-  return sendPushNotification({
+  return deps.sendPushNotification({
     userId,
     title,
     message: body,
@@ -211,6 +233,9 @@ async function generateAndStoreAlert(
   todayIST: string,
   yesterdayIST: string,
   proUserIds: Set<string>,
+  facts: MorningFacts,
+  counts: RunCounts,
+  dryRun: boolean,
 ): Promise<void> {
   try {
     // PRO status comes from the `subscriptions` table via _shared/subscription.ts,
@@ -260,20 +285,27 @@ async function generateAndStoreAlert(
       const baseProLight = generateProLightAlert(userName, primaryGoal);
       alertMessage = applyTone(baseProLight, userName, tone, snapshotJson);
       msgType = "pro_light";
-      proLightAlerts++;
+      counts.proLightAlerts++;
     } else {
       // Everyone else — including a PRO user WITH a snapshot, now that there
       // is no AI path left to prefer for them.
-      const baseFree = generateFreeAlert(userName, snapshotJson);
+      const baseFree = generateFreeAlert(userName, snapshotJson, facts);
       alertMessage = applyTone(baseFree, userName, tone, snapshotJson);
       msgType = "free";
-      freeAlerts++;
+      counts.freeAlerts++;
     }
 
     // Bug #18 — Structured per-user log line. Greppable for debugging fallback paths.
     console.log(
       `[morning-alert] user=${user.id} pro=${isPro} snapshot=${!!snapshotJson} msg_type=${msgType}`,
     );
+
+    // A dry run writes nothing (OI-538 Landing 4c): it counts what it would have stored.
+    if (dryRun) {
+      counts.wouldWrite++;
+      counts.successCount++;
+      return;
+    }
 
     // Store alert in today's snapshot
     const { data: existingSnapshot } = await supabaseClient
@@ -307,14 +339,14 @@ async function generateAndStoreAlert(
         `Failed to store alert for user ${user.id}:`,
         upsertError,
       );
-      errorCount++;
+      counts.errorCount++;
       return;
     }
 
-    successCount++;
+    counts.successCount++;
   } catch (userErr) {
     console.error(`Error generating alert for user ${user.id}:`, userErr);
-    errorCount++;
+    counts.errorCount++;
   }
 }
 
@@ -326,6 +358,9 @@ async function processBatch(
   todayIST: string,
   yesterdayIST: string,
   proUserIds: Set<string>,
+  facts: Map<string, MorningFacts>,
+  counts: RunCounts,
+  dryRun: boolean,
 ): Promise<void> {
   for (let i = 0; i < users.length; i += CONCURRENCY) {
     const chunk = users.slice(i, i + CONCURRENCY);
@@ -337,6 +372,9 @@ async function processBatch(
           todayIST,
           yesterdayIST,
           proUserIds,
+          facts.get(user.id) ?? NO_FACTS,
+          counts,
+          dryRun,
         )
       ),
     );
@@ -348,7 +386,11 @@ async function processBatch(
 async function deliverAlerts(
   supabaseClient: SupabaseClient,
   todayIST: string,
-): Promise<{ totalAlerts: number; pushSent: number; telegramSent: number }> {
+  deps: MorningAlertDeps,
+  now: Date,
+  dryRun: boolean,
+): Promise<{ totalAlerts: number; pushSent: number; telegramSent: number; wouldSend: number }> {
+  let wouldSend = 0;
   let pushSent = 0;
   let telegramSent = 0;
   let totalAlerts = 0;
@@ -359,7 +401,7 @@ async function deliverAlerts(
   // The cron now fires every 15 min; we ask the RPC for users whose
   // wake_up_time floors to the current IST quarter. The 07:00 quarter is
   // the fallback bucket for users with NULL wake_up_time.
-  const currentQuarter = floorToQuarterIst(new Date());
+  const currentQuarter = floorToQuarterIst(now);
   const isFallbackQuarter = currentQuarter === "07:00:00";
   console.log(
     `[morning-alert.deliver] quarter=${currentQuarter} fallback_window=${isFallbackQuarter}`,
@@ -441,9 +483,16 @@ async function deliverAlerts(
             return;
           }
 
+          // A dry run sends nothing and marks nothing (OI-538 Landing 4c).
+          if (dryRun) {
+            wouldSend++;
+            return;
+          }
+
           // Send push via OneSignal
           // [TODO] FCM not implemented — alert stored in DB only for user ${snap.user_id}
           const pushOk = await sendPushToUser(
+            deps,
             snap.user_id,
             "ICANBEFITTER",
             alertMsg,
@@ -473,12 +522,17 @@ async function deliverAlerts(
     }
   }
 
-  return { totalAlerts, pushSent, telegramSent };
+  return { totalAlerts, pushSent, telegramSent, wouldSend };
 }
 
 // ── Main handler ──────────────────────────────────────────────────────
 
-serve(async (req: Request) => {
+export const handler = async (
+  req: Request,
+  deps: MorningAlertDeps = realDeps(),
+): Promise<Response> => {
+  const logCronEnd = deps.logCronEnd ?? logCronEndReal;
+  const now = deps.now?.() ?? new Date();
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -504,30 +558,42 @@ serve(async (req: Request) => {
 
   const logId = await logCronStart("morning-alert");
 
+  // The body (OI-538 Landing 4c, 4a's H-4 rule with a mode): the live jobs send `{"mode": "generate"}` (job 5) and
+  // `{"mode": "deliver"}` (jobs 16, 17); `dry_run` may ride with either. Anything else is refused (400, a failed row),
+  // never read as a real run: a mistyped dry run must not send.
+  const body = await readCronRunBody(req, { modes: ["generate", "deliver"] });
+  if (!body.ok) {
+    const requestId = crypto.randomUUID().split("-")[0];
+    console.error(`[morning-alert] request_id=${requestId} bad_request_body keys=${body.keys}`);
+    await logCronEnd(logId, "failed", { httpStatus: 400, requestId, errorSummary: "bad_request_body" });
+    return new Response(
+      JSON.stringify({ error: "bad_request", request_id: requestId }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+  const dryRun = body.dryRun;
+
   try {
     const startTime = Date.now();
-    const supabaseClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const supabaseClient = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Parse request to determine mode: "generate" (2AM) or "deliver" (7AM)
-    let mode = "generate";
-    try {
-      const body = await req.json();
-      if (body?.mode === "deliver") mode = "deliver";
-    } catch {
-      // No body — default to generate
-    }
+    // "generate" (02:00 IST) or "deliver" (every 15 minutes, 03:30-12:29 IST).
+    const mode = body.mode ?? "generate";
 
-    const todayIST = getTodayIST();
-    const yesterdayIST = getYesterdayIST();
+    const todayIST = getTodayIST(now);
+    const yesterdayIST = getYesterdayIST(now);
 
     if (mode === "deliver") {
       // ── DELIVERY MODE (7AM IST) ──────────────────────────────
       // Read stored alerts page by page and deliver via push + Telegram
       console.log("morning-alert [deliver]: starting delivery run");
 
-      const { totalAlerts, pushSent, telegramSent } = await deliverAlerts(
+      const { totalAlerts, pushSent, telegramSent, wouldSend } = await deliverAlerts(
         supabaseClient,
         todayIST,
+        deps,
+        now,
+        dryRun,
       );
 
       const elapsed = Date.now() - startTime;
@@ -536,7 +602,7 @@ serve(async (req: Request) => {
           `${totalAlerts} alerts, ${pushSent} push sent, ${telegramSent} telegram sent`,
       );
 
-      await logCronEnd(logId, "success", { httpStatus: 200 });
+      await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
@@ -545,6 +611,7 @@ serve(async (req: Request) => {
           push_sent: pushSent,
           telegram_sent: telegramSent,
           elapsed_ms: elapsed,
+          ...(dryRun ? { dry_run: true, would_send: wouldSend } : {}),
         }),
         {
           status: 200,
@@ -557,7 +624,7 @@ serve(async (req: Request) => {
     // Paginated fetch of active users — never loads all into memory at once
     console.log("morning-alert [generate]: starting generation run");
 
-    const sevenDaysAgo = new Date();
+    const sevenDaysAgo = new Date(now.getTime());
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     const sevenDaysAgoISO = sevenDaysAgo.toISOString();
 
@@ -578,10 +645,12 @@ serve(async (req: Request) => {
     );
 
     // Reset counters
-    proLightAlerts = 0;
-    freeAlerts = 0;
-    errorCount = 0;
-    successCount = 0;
+    const counts: RunCounts = { proLightAlerts: 0, freeAlerts: 0, errorCount: 0, successCount: 0, wouldWrite: 0 };
+    // What the facts could not read (each only makes the message say less; summed over the pages).
+    let progressFailed = 0;
+    let scheduleFailed = 0;
+    let vetoFailedUsers = 0;
+    let nutritionFailed = 0;
 
     let offset = 0;
     let hasMore = true;
@@ -631,12 +700,28 @@ serve(async (req: Request) => {
           `${users.length} users (offset ${offset})`,
       );
 
+      // Today's day, the streak and yesterday's nutrition for this page, with the app's rules (OI-538 Landing 4c).
+      const facts = await loadMorningFacts(
+        supabaseClient,
+        (users as ActiveUser[]).map((u) => u.id),
+        todayIST,
+        yesterdayIST,
+        deps,
+      );
+      if (facts.progressFailed) progressFailed++;
+      if (facts.scheduleFailed) scheduleFailed++;
+      if (facts.nutritionFailed) nutritionFailed++;
+      vetoFailedUsers += facts.vetoFailedUsers;
+
       await processBatch(
         users,
         supabaseClient,
         todayIST,
         yesterdayIST,
         proUserIds,
+        facts.facts,
+        counts,
+        dryRun,
       );
 
       console.log(
@@ -650,18 +735,30 @@ serve(async (req: Request) => {
     console.log(
       `morning-alert [generate]: completed in ${elapsed}ms, ` +
         `${totalUsers} users across ${batchNum} batches, ` +
-        `${successCount} success, ${proLightAlerts} pro_light, ${freeAlerts} free, ${errorCount} errors`,
+        `${counts.successCount} success, ${counts.proLightAlerts} pro_light, ${counts.freeAlerts} free, ${counts.errorCount} errors`,
     );
 
-    await logCronEnd(logId, "success", { httpStatus: 200 });
+    // A failed facts read only drops lines (no day, streak or nutrition claim), so the run stays a success; the
+    // summary names it (the hold_read_failed precedent).
+    const summary = [
+      dryRun ? "dry_run" : null,
+      progressFailed > 0 ? `progress_read_failed pages=${progressFailed}` : null,
+      scheduleFailed > 0 ? `schedule_read_failed pages=${scheduleFailed}` : null,
+      vetoFailedUsers > 0 ? `veto_read_failed users=${vetoFailedUsers}` : null,
+      nutritionFailed > 0 ? `nutrition_read_failed pages=${nutritionFailed}` : null,
+    ].filter((x): x is string => x !== null).join("; ");
+    await logCronEnd(logId, "success", { httpStatus: 200, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
         status: "success",
         mode: "generate",
-        users_processed: successCount,
-        pro_light_alerts: proLightAlerts,
-        free_alerts: freeAlerts,
-        errors: errorCount,
+        users_processed: counts.successCount,
+        pro_light_alerts: counts.proLightAlerts,
+        free_alerts: counts.freeAlerts,
+        errors: counts.errorCount,
+        schedule_read_failed: scheduleFailed,
+        nutrition_read_failed: nutritionFailed,
+        ...(dryRun ? { dry_run: true, would_write: counts.wouldWrite } : {}),
         total_active: totalUsers,
         batches: batchNum,
         elapsed_ms: elapsed,
@@ -688,4 +785,14 @@ serve(async (req: Request) => {
       },
     );
   }
-});
+};
+
+/** The production wiring: the real functions themselves. */
+export function realDeps(): MorningAlertDeps {
+  return { createClient, loadScheduleRequests, loadDayVetoes, sendPushNotification };
+}
+
+if (import.meta.main) {
+  // Wrapped, not `serve(handler)`: serve's Handler passes `(req, connInfo)` and handler's second parameter is deps.
+  serve((req) => handler(req));
+}

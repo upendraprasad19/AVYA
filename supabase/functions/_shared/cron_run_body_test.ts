@@ -41,3 +41,29 @@ Deno.test("an unreadable body is refused", async () => {
   await req.text();
   assertEquals(await readCronRunBody(req), { ok: false, keys: "<unreadable>" });
 });
+
+// ── OI-538 Landing 4c: `{ modes }` (morning-alert's cron bodies carry a mode) ──────────────────────────────────
+
+const MODES = ["generate", "deliver"] as const;
+
+Deno.test("modes: the live job bodies are accepted; an absent mode is the first", () => {
+  assertEquals(parseCronRunBody('{"mode": "generate"}', { modes: MODES }), { ok: true, dryRun: false, keys: "mode", mode: "generate" });
+  assertEquals(parseCronRunBody('{"mode":"deliver"}', { modes: MODES }), { ok: true, dryRun: false, keys: "mode", mode: "deliver" });
+  assertEquals(parseCronRunBody("", { modes: MODES }), { ok: true, dryRun: false, keys: "<none>", mode: "generate" });
+  assertEquals(parseCronRunBody("{}", { modes: MODES }), { ok: true, dryRun: false, keys: "<none>", mode: "generate" });
+  assertEquals(
+    parseCronRunBody('{"mode": "deliver", "dry_run": true}', { modes: MODES }),
+    { ok: true, dryRun: true, keys: "mode,dry_run", mode: "deliver" },
+  );
+});
+
+Deno.test("modes: an unknown, mistyped or non-string mode is refused; other keys still refused", () => {
+  for (const t of ['{"mode": "Deliver"}', '{"mode": "send"}', '{"mode": 1}', '{"mode": null}', '{"mode": "deliver", "x": 1}', '{"mode": "deliver", "dry_run": "true"}']) {
+    assertEquals(parseCronRunBody(t, { modes: MODES }).ok, false, t);
+  }
+});
+
+Deno.test("modes: without the option a mode key is refused, as before", () => {
+  assertEquals(parseCronRunBody('{"mode": "generate"}').ok, false);
+  assertEquals("mode" in parseCronRunBody("{}"), false);
+});

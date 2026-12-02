@@ -1,0 +1,187 @@
+---
+bug_id: 4c7e1a
+date: 2026-12-01
+batch: coach-parity-l4c
+status: fixed
+blast_radius: catastrophic
+symptom: >
+  Found by audit (OI-538, the coach/app one-rule initiative), not reported by a user. Seven server or app surfaces
+  judged nutrition and workout completion with their own rules instead of the app's. (C1) weekly-report counted a
+  day "compliant" within 90-110 % of the CURRENT daily_calories over every logged day, averaged every logged day,
+  and took a target from daily_calories or a tdee fallback. (C2) The Reports card "Nutrition Compliance" was days
+  logged this week / 7. (C3) morning-alert read yesterday's snapshot as today (workout name, streak), fell back to
+  streakWeeks * 7 and a cached week line, and praised "nailed your calorie target" within 100 kcal. (C4)
+  protein-gap-alert called a user on track at 60 % of the protein target (founder decision 4: 80 %). (C5) The coach
+  tools getNutritionHistory and getProgressSummary averaged over every logged day, partial days included. (C6)
+  weekly-recalc scored completion over every scheduled_workouts row of the last 28 days with no upper bound (future,
+  moved, dropped and old-plan rows counted). (C7) re-engagement's cutoff was a UTC date (latent). Found at build:
+  (C8) the coach tool converter dropped a ZodDefault field's own description, so the model never saw
+  getNutritionHistory.aggregation's text.
+concept: >
+  A second derivation of what the app already decides (the initiative's class). The app judges a nutrition day in
+  Nutrition History (`buildNutritionDays` + `dayStatusOf` against the target in force that day, `targetFor` over
+  target_history) and scores workout completion with `completionRateOverWindow` over its schedule rows. The server
+  had neither rule; each surface carried its own.
+sot_registry_entry: >
+  server_nutrition_on_target (new): `_shared/on_target.ts` ports the History rule; readers weekly-report
+  (`nutrition_block.ts`), getNutritionHistory, getProgressSummary, morning-alert (`today_facts.ts`); the app's card
+  reads the same rule (`weekOnTarget`). server_schedule_completion (new): `_shared/schedule_completion.ts` ports
+  `completionRateOverWindow` over `schedule_day_rows` + `schedule_day_bounds` (migration 195); reader weekly-recalc.
+  server_push_day_rules: the morning-alert `today_facts.ts` reader added.
+writers:
+  - { file: lib/core/services/sync/nutrition_slot_remote.dart, method: "put — the app's nutrition_logs slot rows (a cleared slot deletes the row, migration 181)", line: 347 }
+  - { file: lib/core/services/sync/sync_profile.dart, method: "pushTargetHistory — user_profile.target_history via merge_target_history", line: 352 }
+  - { file: lib/core/services/sync/sync_workout.dart, method: "_pushScheduleWeeks — user_schedule_weeks + the weeks manifest (read by 194/196 and the new 195)", line: 1493 }
+  - { file: lib/features/train/services/workout_completion_bookkeeping.dart, method: "afterCompletion — current_streak_days / last_workout_date (morning streak line)", line: 244 }
+readers:
+  - { file: lib/features/nutrition/providers/nutrition_history_provider.dart, method: "dayTargetFor / weekOnTarget — the app's rule; the card reads it", line: 94 }
+  - { file: lib/core/services/target_history_service.dart, method: "TargetEntry.tryParse / targetFor (ported)", line: 195 }
+  - { file: lib/core/services/nutrition_write_service.dart, method: "clampRestoredNutritionRow — the restore's clamp + rounding (ported as clampRestored)", line: 242 }
+  - { file: lib/features/train/repositories/workout_repository.dart, method: "completionRateOverWindow (ported)", line: 644 }
+  - { file: lib/features/profile/screens/reports_screen.dart, method: "NutritionOnTargetCard (replaces the days-logged / 7 card)", line: 943 }
+  - { file: supabase/functions/_shared/on_target.ts, method: "nutritionWindow / dayStatusOf / targetFor — the port", line: 364 }
+  - { file: supabase/functions/_shared/schedule_completion.ts, method: "completionRateOverWindow / loadCompletionRates / loadBounds", line: 84 }
+  - { file: supabase/functions/weekly-report/nutrition_block.ts, method: "weeklyNutritionBlock — compliance, averages, target line", line: 74 }
+  - { file: supabase/functions/morning-alert/today_facts.ts, method: "loadMorningFacts — today, streak, yesterday on target", line: 76 }
+  - { file: supabase/functions/protein-gap-alert/message.ts, method: "proteinGapNeeded — the 80 % bar", line: 59 }
+  - { file: supabase/functions/re-engagement/message.ts, method: "reengagementCutoffDate — an IST date", line: 14 }
+  - { file: supabase/functions/weekly-recalc/index.ts, method: "handler — loadCompletionRates; failed users left out", line: 276 }
+  - { file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts, method: "complete-day averages, per_day status", line: 177 }
+  - { file: supabase/functions/_shared/tools/progress/getProgressSummary.ts, method: "complete-day calorie average", line: 167 }
+  - { file: supabase/functions/_shared/tools/zodToGemini.ts, method: "ZodDefault keeps its own description (C8)", line: 1 }
+hive_key_prefix: nutrition_
+hive_key_formula: "Unchanged. The server reads the cloud nutrition_logs rows the app's slot engine pushes and restores."
+sync_methods: none changed.
+restore_methods: none changed (the server ports the restore's clamp so its totals equal the app's).
+cloud_table: nutrition_logs (read), user_profile.target_history (read), user_schedule_weeks + user_workout_plan (read through schedule_day_rows / schedule_day_bounds), user_progress (read), user_daily_snapshots (morning-alert write unchanged; skipped on a dry run).
+cloud_columns: none changed.
+contract_test_path: test/contracts/server_on_target_parity_test.dart
+related_bugs: [85e99f, 5b8e3d, e3b9d7]
+recurrence: >
+  The initiative's class ("a coach or server value must use the app's own rule"; founder standing rule 2026-11-30),
+  not a recurrence of a fixed bug. Nearest priors: 85e99f (4a: the evening pushes moved onto the strip rule; this
+  reuses its schedule reader, vetoes and streak guard for the morning push and its SQL hardening for 195), 5b8e3d
+  (the coach snapshot moved onto the strip rule), e3b9d7 (a streak number quoted from a second cache). Known-good
+  fix applied: port the app's rule into _shared with ONE fixture a Deno test and a Dart test (the app's own code)
+  both run.
+ist_handling: >
+  Every day is an IST date key. weekly-report's window is the rolling 7 IST days ending today; the card's equal
+  window; completion's 29 IST dates for 4 weeks (windowWeeks * 7 back through today); morning-alert's today and
+  yesterday from the handler's IST clock; re-engagement's cutoff is now istDateStr(now - 3 days) (it was a UTC date).
+cross_account_guard: >
+  schedule_day_bounds (migration 195) is SECURITY DEFINER with search_path '' and EXECUTE for service_role only
+  (REVOKE from PUBLIC, anon, authenticated; a self-check DO block aborts the migration otherwise); at most 100 user
+  ids per call; every read is scoped to the ids passed. Every other read is per user id the cron or the authed tool
+  already holds.
+provider_invalidations: >
+  weekOnTargetProvider reads NutritionRepository.loadHistoryInputs() and the target history like the History
+  screen; the Reports screen rebuilds it on open.
+telemetry_op_types: >
+  None new on the client. Server: weekly-recalc response plan_users / schedule_read_failed and a summary line;
+  morning-alert generate summary names progress / schedule / veto / nutrition read failures; would_write /
+  would_send on a dry run.
+forbidden_patterns_checked: >
+  The bounds rpc carries a literal .limit(100) and a length check (check_unbounded_cron_reads.dart). No new Gemini
+  call. No kill switch (founder rule for this plan: the payload archives in backups/edge_function_payloads are the
+  rollback; the SQL function is additive). No user id or score in the repo (public repo).
+proposed_fix: >
+  `_shared/on_target.ts` (ports of countedRow, buildNutritionDays, dayStatusOf, isComplete, the constants,
+  TargetEntry.tryParse, targetFor, the restore clamp); `weekly-report/nutrition_block.ts` (compliance = on-target
+  days over complete judged days, null never 0; averages over complete days; the target line from targetFor(today)
+  or "no target set"); the Reports card (`nutrition_on_target_card.dart`, "Nutrition on target", "N of M judged
+  days"); morning-alert `today_facts.ts` (today from the strip with 4a's vetoes, the streak only when
+  streakIsCurrent, yesterday on target only for onTarget, both fallbacks removed) with a handler seam, a strict body
+  (`cron_run_body.ts` gains a `modes` option for its generate / deliver jobs) and dry runs in both modes;
+  protein-gap at 0.8; the two tools on complete days; `_shared/schedule_completion.ts` + migration 195
+  `schedule_day_bounds` (first / last listed row per user, the 196 hardening, a skipped_weeks / manifest_skipped
+  report so a size-skipped week fails that user instead of shifting the bounds); weekly-recalc over it (users whose
+  read failed are left out of the upsert, all failed = a failed run); re-engagement's IST cutoff; the converter keeps
+  a ZodDefault description.
+regression_test_planned: >
+  test/contracts/server_on_target_parity_test.dart and test/contracts/server_completion_parity_test.dart (the app's
+  own code over on_target_fixture.json / completion_fixture.json), the Deno suites _shared/on_target_test.ts,
+  _shared/schedule_completion_test.ts, weekly-report/nutrition_block_test.ts, morning-alert/{today_facts,handler,
+  index}_test.ts, protein-gap-alert/index_test.ts, re-engagement/message_test.ts, weekly-recalc/index_test.ts,
+  _shared/cron_run_body_test.ts, _shared/tools/__tests__/{getNutritionHistory,getProgressSummary,zodToGemini}_test.ts,
+  test/profile/nutrition_on_target_card_test.dart, test/contracts/schedule_day_bounds_migration_test.dart (presence),
+  and the local SQL rehearsal test/sql/schedule_day_bounds_local.sh.
+touched_layers_checked:
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "Reports card replaced (nutrition_on_target_card.dart, weekOnTarget); getNutritionDaysLoggedThisWeek deleted. Widget test 14 pass; the Dart parity tests run the app's own code on both fixtures (TZ=Asia/Kolkata)." }
+  - { tier: 2, name: hive_local_state, status: verified, evidence: "Read only: the parity tests seed through the app's restore (Dev.pull -> slot engine) and schedule writers." }
+  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "New function public.schedule_day_bounds (migration 195). No table or column change; backups/live_schema_columns.json unchanged." }
+  - { tier: 4, name: postgres_data, status: not_applicable, evidence: "No row written by the new code beyond the existing weekly-recalc upsert (fewer users on a failed read) and the morning-alert snapshot upsert (skipped on a dry run)." }
+  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "Migration 195 is applied after the review rounds, with the ledger entry and the draft's deletion in the same commit (recorded in the retrospective)." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "weekly-report, morning-alert, protein-gap-alert, re-engagement, weekly-recalc and ai-proxy are redeployed from main after the merge; versions and dry runs are recorded in the retrospective." }
+  - { tier: 7, name: cron_jobs, status: verified, evidence: "morning-alert jobs 5 ({\"mode\":\"generate\"}), 16 and 17 ({\"mode\":\"deliver\"}) read 2026-12-01 (read-only cron.job); the strict body accepts them through the modes option. weekly-recalc, protein-gap-alert and re-engagement bodies unchanged." }
+  - { tier: 8, name: rls_policies, status: verified, evidence: "No policy touched; the new function is SECURITY DEFINER callable by service_role only (self-check)." }
+  - { tier: 9, name: storage, status: not_applicable, evidence: "None touched." }
+  - { tier: 10, name: secrets, status: not_applicable, evidence: "None touched." }
+  - { tier: 11, name: external_services, status: verified, evidence: "OneSignal: morning and protein pushes change copy and gating; dry runs send nothing (handler tests assert no send, no mark, no write)." }
+  - { tier: 12, name: client_to_server_contract, status: fixed_in_this_batch, evidence: "The app's nutrition rows, target history and week rows are judged by one rule on both sides of one fixture each." }
+impact_analysis: >
+  Catastrophic tier by migration 195 (SECURITY DEFINER). Six Edge Functions, _shared, one additive SQL function, one
+  app card.
+---
+
+# 4c7e1a: one "on target" rule, one completion rule; the morning push reads today
+
+## What was wrong
+
+C1-C7 as in the symptom, with anchors in the plan (`docs/plans/2026-12-01-coach-parity-l4.md` 4c Defects). C8 was
+found at build: the parity test of the tool texts failed because `zodToGemini` returned a `ZodDefault`'s inner schema
+and dropped the default's own description.
+
+## The fix
+
+- **One nutrition rule.** `_shared/on_target.ts` ports Nutrition History: the admitted slot rows, the day totals, the
+  restore's clamp and rounding (found at build: `clampRestoredNutritionRow` rounds each total and caps it at
+  15000/2000/2000/2000/500; the plan's port list missed it), `dayStatusOf` (complete at 25 % of the target and 300
+  kcal; on target within +-10 % calories and 90 % protein), `targetFor` over `target_history` (no target = complete
+  days `logged`, never judged). One fixture in both cloud shapes; the Dart side runs the app's restore and History
+  functions. Readers: weekly-report, the two coach tools, morning-alert's "yesterday", and the app's card.
+- **Compliance** (decision 3) = on-target days over complete judged days; null (never 0) with no judged day or a
+  failed read; "Not judged yet" in the cards.
+- **One completion rule.** `_shared/schedule_completion.ts` ports `completionRateOverWindow` over the week rows;
+  the box-global first / last row comes from migration 195 `schedule_day_bounds` (listed weeks only, the 196 size
+  bounds, plus `skipped_weeks` / `manifest_skipped` so a size-skipped week fails that user rather than silently
+  moving the bounds). weekly-recalc uses it; a user whose read failed is left out of the upsert (their stored level
+  stays), and a run where every read failed ends `failed`.
+- **Morning push.** `today_facts.ts`: today from the strip with 4a's vetoes ("<name>" for planned, "Rest day today"
+  for rest, nothing otherwise or on a failed read); the streak only when `streakIsCurrent`; yesterday "on target"
+  only for `onTarget`. The handler gained a seam, a strict body (`modes` option: `generate` / `deliver`) and dry runs
+  in both modes (no snapshot upsert, no push, no mark, no Telegram).
+- protein-gap at 0.8 (`proteinGapNeeded`); re-engagement's IST cutoff; the converter keeps a ZodDefault description
+  (one named golden exception, `default_description_golden.ts`, so the pre-fix goldens stay byte-pinned).
+
+## Stated divergences and residuals
+
+- `disable_lapse_gap_policy` is a Hive-only switch; the port uses its default ON.
+- Users with no listed week rows get today's no-schedule completion score.
+- Cached AI weekly reports keep their old number until their next refresh.
+- morning-alert's `pro_light` branch still keys off snapshot presence; `today_steps` and weight lines unchanged
+  (yesterday's steps; latest weight); the PR line is 4e's.
+- Logging user ids in a function's own logs is the codebase convention (10 functions); recorded, not changed.
+
+## Mutations (rule 21)
+
+Each mutant applied (marker confirmed), run, restored (cmp):
+
+| Mutant | Red |
+|---|---|
+| converter: `return inner` (description dropped) / inner description wins | 7 / 1 |
+| getProgressSummary: average over all logged days / failed target read ignored / today not in progress | 4 / 1 / 1 |
+| caller: bounds skip ignored / or->and / bounds only with the lapse gap / skip report not required | 1 / 2 / 2 / 1 |
+| 195 contract pin: week bound | 1 |
+| weekly-recalc: rate ignored / lapse gap off / failed users written / all failed not a failure / plan users dropped | 3 / 1 / 2 / 1 / 1 |
+| morning-alert: generate without facts / generate dry run ignored / deliver dry run ignored / body without modes / body refusal not failed | 1 / 1 / 1 / 3 / 1 |
+| today_facts: streak without the walk / cloud completion ignored / status veto ignored / ghost ignored / veto-failed users not skipped / rest not said / schedule failure reads on / any complete day on target / failed nutrition still judged / chunk from the global min | 1 each |
+| message: week-streak fallback back / snapshot workout back | 1 / 1 |
+| cron_run_body modes: any string mode / no default mode / mode key always allowed | 2 / 1 / 1 |
+| on_target.ts: over at exactly +10 % / protein `>` 90 % / today judged / no-target floor 0 / untargeted days counted / null share as 0 | 2 / 2 / 2 / 3 / 3 / 4 |
+| schedule_completion.ts: rows after today counted / blank today a miss / pre_onboarding counted / skipped statuses counted | 1 / 1 / 1 / 1 (the first two SURVIVED first; killed by a new fixture case, a future row after a blank today, which the app's own code also passes) |
+| protein-gap: `<=` 0.8 / bar 0.6 | 1 / 1 |
+| re-engagement: the UTC date back | 1 |
+| nutrition_block: judged against targets on a failed profile read | 1 (the targets-only variant is equivalent: `targetState` and `judged` both short-circuit on the failed read; stated) |
+| getNutritionHistory: failed target read ignored / averages over zero complete days / per-day status dropped / on_target dropped / complete = logged | 1 / 1 / 3 / 2 / 2 (the zero-day averages SURVIVED first; killed by a new test, a partial-only window) |
+| Reports card M1-M6 (window, judged incl. no-target, hasTarget, null pct -> 0, zero target judges, lowProtein counted) | all red |
+| SQL 195 (local docker, `test/sql/schedule_day_bounds_local.sh`): B1-B8, B10-B22 | 21 killed; B9 (days-object guard), plans ANY, GRANT stated equivalent |

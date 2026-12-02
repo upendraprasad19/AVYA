@@ -147,13 +147,61 @@ interface FakeWrite {
   filters: Array<[string, string, unknown]>;
 }
 
+/**
+ * OI-538 Landing 4c: the schedule reads are rpcs (`schedule_day_rows`, `schedule_day_bounds`). `rpc` answers them from
+ * `days` (user -> rows of { day, status, reason? }) and `bounds` (user -> [first, last, skipped_weeks]); a user in
+ * `failRpcFor` makes that chunk's read fail.
+ */
+interface FakeRpc {
+  days?: Record<string, Array<{ day: string; status: string; reason?: string }>>;
+  bounds?: Record<string, [string | null, string | null, number]>;
+  failRpcFor?: string[];
+}
+
 function makeFake(
   tables: Record<string, any[]>,
   failWhen: (q: FakeQuery) => boolean = () => false,
+  rpcOpts: FakeRpc = {},
 ) {
   const queries: FakeQuery[] = [];
   const writes: FakeWrite[] = [];
+  const rpcCalls: Array<{ name: string; users: string[] }> = [];
   const client = {
+    rpc(name: string, args: Record<string, unknown>) {
+      const p = rpcAnswer(name, args);
+      return Object.assign(p, { limit: () => p, range: () => p });
+    },
+  };
+  function rpcAnswer(name: string, args: Record<string, unknown>): Promise<{ data: unknown; error: unknown }> {
+    {
+      const users = args.p_user_ids as string[];
+      rpcCalls.push({ name, users });
+      if (users.some((u) => rpcOpts.failRpcFor?.includes(u))) {
+        return Promise.resolve({ data: null, error: { code: "57014" } });
+      }
+      if (name === "schedule_day_rows") {
+        if ((args.p_offset as number) > 0) return Promise.resolve({ data: [], error: null });
+        const from = args.p_from as string;
+        const to = args.p_to as string;
+        const data = users.flatMap((u) =>
+          (rpcOpts.days?.[u] ?? []).filter((r) => r.day >= from && r.day <= to).map((r) => ({
+            user_id: u, day: r.day, type: "workout", status: r.status, completed_at: null,
+            reason: r.reason ?? null, workout_name: null, template_id: null,
+          }))
+        );
+        return Promise.resolve({ data, error: null });
+      }
+      if (name === "schedule_day_bounds") {
+        const data = users.filter((u) => rpcOpts.bounds?.[u]).map((u) => {
+          const [f, l, n] = rpcOpts.bounds![u];
+          return { user_id: u, first_day: f, last_day: l, skipped_weeks: n, manifest_skipped: false };
+        });
+        return Promise.resolve({ data, error: null });
+      }
+      return Promise.resolve({ data: null, error: { code: "42883" } });
+    }
+  }
+  const clientRest = {
     from(table: string) {
       const q: FakeQuery = { table, select: "", filters: [] };
       let wantCount = false;
@@ -239,7 +287,8 @@ function makeFake(
       return b;
     },
   };
-  return { sb: client, queries, writes };
+  Object.assign(client, clientRest);
+  return { sb: client, queries, writes, rpcCalls };
 }
 
 /** Stubs globalThis.fetch (resolves an EMPTY 201) and records every URL. */
@@ -357,7 +406,7 @@ async function recalc(
 ) {
   const fake = makeFake({
     workout_log_exercises: wle,
-    scheduled_workouts: [] as any[],
+    user_workout_plan: [] as any[],
     workout_logs: workoutLogs,
     user_progress: Object.entries(existing).map(([user_id, total_workouts_done], i) => ({
       id: i + 1,
@@ -444,7 +493,7 @@ Deno.test("handler: a failed workout_logs read does NOT fail the tick: levels wr
   const fake = makeFake(
     {
       workout_log_exercises: [await wleRow(1, "u1", WINDOW[27]), await wleRow(2, "u2", WINDOW[26])],
-      scheduled_workouts: [] as any[],
+      user_workout_plan: [] as any[],
       // Three completed days for u1: a successful read would raise u1 to 3.
       workout_logs: [
         { id: 1, user_id: "u1", date: WINDOW[27] },
@@ -486,4 +535,92 @@ Deno.test("weekly-recalc: the floor comes from completedDayCounts, not a Set of 
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   assert(src.includes("completedDayCounts("));
   assertEquals(src.includes("new Set(userLogs.map"), false);
+});
+
+// ── OI-538 Landing 4c: the completion score is the app's rank completion rule (schedule_completion.ts) ──────────
+
+async function recalcWith(wle: any[], plans: string[], rpc: FakeRpc) {
+  const fake = makeFake({
+    workout_log_exercises: wle,
+    workout_logs: [] as any[],
+    user_workout_plan: plans.map((user_id) => ({ user_id })),
+    user_progress: [] as any[],
+  }, () => false, rpc);
+  const res = await withFetchStub((urls) =>
+    withCronSecret(async () => {
+      const { out, errors } = await quiet(() => handler(authedPost(), { createClient: (() => fake.sb) as any }));
+      assertNoStrayRequests(urls);
+      return { status: out.status, body: await out.json(), errors };
+    })
+  );
+  const levels = new Map<string, string>();
+  for (const w of fake.writes) {
+    if (w.table === "user_progress" && w.op === "upsert") levels.set(w.payload.user_id, w.payload.detected_experience_level);
+  }
+  return { ...res, levels, rpcCalls: fake.rpcCalls };
+}
+
+// Same bench weight once in each of the 4 weeks: progression 0, variety 2, consistency 25 = 27, so the completion
+// score decides the level (25 -> 52 intermediate, 0 -> 27 beginner).
+const TRAIN = [4, 11, 18, 25];
+async function fourWeeksOf(userId: string) {
+  return await Promise.all(TRAIN.map((i, k) => wleRow(100 + k + userId.length * 10, userId, WINDOW[i])));
+}
+function stripDays(trainStatus: string) {
+  const out: Array<{ day: string; status: string }> = [];
+  for (let i = 4; i <= 25; i++) out.push({ day: WINDOW[i], status: TRAIN.includes(i) ? trainStatus : "rest" });
+  return out;
+}
+
+Deno.test("4c: the level uses the app's completion rate over the week strip (completed vs missed days)", async () => {
+  const r = await recalcWith(
+    [...await fourWeeksOf("done"), ...await fourWeeksOf("miss")],
+    ["done", "miss"],
+    {
+      days: { done: stripDays("completed"), miss: stripDays("planned") },
+      bounds: { done: [WINDOW[4], WINDOW[25], 0], miss: [WINDOW[4], WINDOW[25], 0] },
+    },
+  );
+  assertEquals(r.status, 200);
+  assertEquals(r.levels.get("done"), "intermediate");
+  assertEquals(r.levels.get("miss"), "beginner");
+  assert(r.rpcCalls.some((c) => c.name === "schedule_day_rows"));
+  assert(r.rpcCalls.some((c) => c.name === "schedule_day_bounds"));
+});
+
+Deno.test("4c: blank days between the first and the last row are missed (the lapse-gap rule)", async () => {
+  // Completed on the 4 training days, NO row in between: 4 of 22 scheduled -> score 5 -> 32 beginner.
+  const r = await recalcWith(await fourWeeksOf("gaps"), ["gaps"], {
+    days: { gaps: TRAIN.map((i) => ({ day: WINDOW[i], status: "completed" })) },
+    bounds: { gaps: [WINDOW[4], WINDOW[25], 0] },
+  });
+  assertEquals(r.levels.get("gaps"), "beginner");
+});
+
+Deno.test("4c: a user whose schedule read failed or was skipped keeps the stored level (no upsert); the run says so", async () => {
+  const r = await recalcWith(
+    [...await fourWeeksOf("ok"), ...await fourWeeksOf("big")],
+    ["ok", "big"],
+    {
+      days: { ok: stripDays("completed"), big: stripDays("completed") },
+      bounds: { ok: [WINDOW[4], WINDOW[25], 0], big: [WINDOW[4], WINDOW[25], 1] },
+    },
+  );
+  assertEquals(r.status, 200);
+  assertEquals([...r.levels.keys()], ["ok"]);
+  assertEquals(r.body.schedule_read_failed, 1);
+  assert(r.errors.some((e) => e.includes("schedule_read_failed users=1")));
+});
+
+Deno.test("4c: every user's schedule read failed -> nothing written, the run fails (500)", async () => {
+  const r = await recalcWith(await fourWeeksOf("x"), ["x"], { failRpcFor: ["x"] });
+  assertEquals(r.status, 500);
+  assertEquals(r.levels.size, 0);
+  assertEquals(r.body.status, "failed");
+});
+
+Deno.test("4c: a plan user with no logs is still scored (beginner); a logs user with no plan row gets rate 0", async () => {
+  const r = await recalcWith(await fourWeeksOf("nolist"), ["planonly"], {});
+  assertEquals(r.levels.get("planonly"), "beginner");
+  assertEquals(r.levels.get("nolist"), "beginner"); // 27 + completion 0
 });

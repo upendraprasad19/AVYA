@@ -35,6 +35,7 @@ const { applyWriteClaimDescriptions } = await import("./write_claim_prompt.ts");
 const { toolToFunctionDeclaration } = await import("./tools/zodToGemini.ts");
 const { runToolLoop } = await import("./tool-loop.ts");
 import type { GeminiFunctionDeclaration, GeminiSchema } from "./tools/zodToGemini.ts";
+import { withoutDefaultFieldDescription } from "./tools/__tests__/default_description_golden.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 const golden = JSON.parse(
@@ -178,8 +179,10 @@ const STATES: Array<[boolean, boolean]> = [[true, false], [true, true], [false, 
 
 Deno.test("declarations OFF equal the pre-3d-iii golden byte for byte (both write-claim states, meal items both)", () => {
   for (const [wc, mi] of STATES) {
+    // Landing 4c: the converter now keeps getNutritionHistory.aggregation's text (a `.describe()` after `.default()`);
+    // every other byte still equals the golden (default_description_golden.ts).
     assertEquals(
-      applyParityDeclarations(declsFor(wc, mi), false),
+      withoutDefaultFieldDescription(applyParityDeclarations(declsFor(wc, mi), false)),
       golden.declarations[`write_claim_${wc}_meal_items_${mi}`],
       `write_claim ${wc} meal_items ${mi}`,
     );
@@ -220,8 +223,8 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 }
 
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
-  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce.
-  assertEquals(PARITY_TOOL_TEXTS.length, 14);
+  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays.
+  assertEquals(PARITY_TOOL_TEXTS.length, 17);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);
@@ -284,7 +287,7 @@ async function sentDeclarations(
 
 Deno.test("runToolLoop: parityTextRules false sends the golden declarations; true and undefined send the ON texts", async () => {
   const golden0 = golden.declarations["write_claim_true_meal_items_false"];
-  assertEquals(await sentDeclarations(false), golden0);
+  assertEquals(withoutDefaultFieldDescription(await sentDeclarations(false)), golden0);
   const on = await sentDeclarations(true);
   assertEquals(on, declsFor(true, false));
   assertNotEquals(on, golden0);
@@ -295,11 +298,14 @@ Deno.test("runToolLoop: parityTextRules false sends the golden declarations; tru
 // coupled to the write-claim / meal-items switches, and for a free user too.
 Deno.test("runToolLoop: parityTextRules false is the golden with write-claim OFF and meal items ON, and for a free user", async () => {
   assertEquals(
-    await sentDeclarations(false, { writeClaimRule: false, mealItemsRule: true }),
+    withoutDefaultFieldDescription(await sentDeclarations(false, { writeClaimRule: false, mealItemsRule: true })),
     golden.declarations["write_claim_false_meal_items_true"],
   );
-  const free = await sentDeclarations(false, { isPro: false });
   const offered = new Set<string>(golden.offered["pro_false_caps_all"]);
+  const free = withoutDefaultFieldDescription(
+    await sentDeclarations(false, { isPro: false }),
+    offered.has("getNutritionHistory") ? 1 : 0,
+  );
   assertEquals(
     free,
     (golden.declarations["write_claim_true_meal_items_false"] as GeminiFunctionDeclaration[])

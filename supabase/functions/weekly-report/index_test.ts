@@ -124,7 +124,8 @@ Deno.test("weekly-report imports the strategy line and its switch", () => {
 
 Deno.test("weekly-report puts the strategy line under the protein target", () => {
   const code = stripComments(source);
-  const at = code.indexOf("- Daily protein target: ${proteinTarget}g${dietStrategyLine ? `\\n${dietStrategyLine}` : \"\"}\n\n**THIS WEEK'S NUTRITION");
+  // OI-538 4c: the target texts come from weeklyNutritionBlock; the week section follows the strategy line.
+  const at = code.indexOf("- Daily protein target: ${nutrition.proteinTargetText}${dietStrategyLine ? `\\n${dietStrategyLine}` : \"\"}\n\n${nutrition.weekSection}");
   assert(at >= 0, "the line sits right after the protein target, nothing when empty");
   assert(code.indexOf("const dietStrategyLine =") < at, "computed before the message");
 });

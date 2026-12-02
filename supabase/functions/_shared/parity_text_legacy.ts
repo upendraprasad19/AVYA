@@ -78,6 +78,12 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "today's data is in your snapshot under meals_today / calories_consumed_today / protein_today.",
   "getNutritionHistory.selectionHints":
     "For today, read meals_today / calories_consumed_today / protein_today directly from snapshot.",
+  "getNutritionHistory.completeDays":
+    "Returns aggregated nutrition data for a PAST date range.",
+  "getProgressSummary.completeDays":
+    "average daily calories, days nutrition was logged",
+  "getNutritionHistory.aggregation":
+    "per_day returns one row per date with totals + items (items only for ranges up to 31 days; longer ranges return per-day totals without items); total returns a single aggregate over the range.",
 };
 
 // ── OI-538 Landing 3d-v: the chat suffix and the media reply lead ──

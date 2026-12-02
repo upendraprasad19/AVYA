@@ -58,6 +58,76 @@ class NutritionHistoryData {
   bool get isEmpty => daysLogged == 0;
 }
 
+/// The target a day is judged against: the target in force on [day] in the
+/// recorded history (a day before the first entry uses that first one,
+/// `assumed`); null with no history or a calorie target of 0 (a zero target
+/// judges nothing: every day would read "over"). The ONE app rule for a day's
+/// target (OI-538 Landing 4c): Nutrition History, the Reports card and the
+/// server's port (`supabase/functions/_shared/on_target.ts` `dayTargetOf`)
+/// all use it.
+DayTarget? dayTargetFor(String day, List<TargetEntry> entries) {
+  final hit = TargetHistoryService.targetFor(day, entries);
+  if (hit == null || hit.entry.calories <= 0) return null;
+  return (
+    calories: hit.entry.calories.toDouble(),
+    protein: hit.entry.protein.toDouble(),
+    carbs: hit.entry.carbs.toDouble(),
+    fat: hit.entry.fat.toDouble(),
+    assumed: hit.assumed,
+  );
+}
+
+/// "Nutrition on target" over the last seven IST days ending today (the
+/// window the weekly report uses, `istDatesEnding(7, now)`), by the History
+/// screen's own day rule (founder decision 3, 2026-12-01: on-target days over
+/// judged days). [judged] counts complete days that have a target (today and
+/// a partial day are never judged); [hasTarget] says whether any day of the
+/// window has one, so the card can tell "no target" from "nothing judged yet".
+typedef WeekOnTarget = ({
+  int daysLogged,
+  int completeDays,
+  int onTarget,
+  int judged,
+  bool hasTarget,
+});
+
+WeekOnTarget weekOnTarget(NutritionHistoryInputs inputs, String todayKey) {
+  final today = parseDayKey(todayKey);
+  if (today == null) {
+    return (
+      daysLogged: 0,
+      completeDays: 0,
+      onTarget: 0,
+      judged: 0,
+      hasTarget: false,
+    );
+  }
+  final fromDay = dayKeyOf(today.subtract(const Duration(days: 6)));
+  final series = buildNutritionDays(inputs.rows, inputs.waterByDay,
+      fromDay: fromDay, toDay: todayKey);
+  final days = judgeDays(
+      series, (day) => dayTargetFor(day, inputs.targets), todayKey);
+  final judged = days.where((j) => j.isComplete && j.target != null);
+  return (
+    daysLogged: days.where((j) => j.day.logged).length,
+    completeDays: days.where((j) => j.isComplete).length,
+    onTarget: judged.where((j) => j.status == DayStatus.onTarget).length,
+    judged: judged.length,
+    hasTarget: days.any((j) => j.target != null),
+  );
+}
+
+/// The Reports card's figures; rebuilt as the History screen's provider is.
+final weekOnTargetProvider = Provider<WeekOnTarget?>((ref) {
+  final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
+  if (token == '<anon>') return null;
+  ref.watch(restoreCompletedTickProvider);
+  ref.watch(dailyNutritionProvider);
+  ref.watch(macroTargetsProvider);
+  return weekOnTarget(NutritionRepository.instance.loadHistoryInputs(),
+      istDateStr(DateTime.now()));
+});
+
 /// The longest history the screen builds (ten years).
 const int kHistoryMaxDays = 3653;
 
@@ -84,20 +154,8 @@ NutritionHistoryData buildNutritionHistoryData({
   final series = buildNutritionDays(inputs.rows, inputs.waterByDay,
       fromDay: fromDay, toDay: todayKey);
   final entries = inputs.targets;
-  DayTarget? targetOf(String day) {
-    final hit = TargetHistoryService.targetFor(day, entries);
-    // A zero calorie target judges nothing (every day would read "over").
-    if (hit == null || hit.entry.calories <= 0) return null;
-    return (
-      calories: hit.entry.calories.toDouble(),
-      protein: hit.entry.protein.toDouble(),
-      carbs: hit.entry.carbs.toDouble(),
-      fat: hit.entry.fat.toDouble(),
-      assumed: hit.assumed,
-    );
-  }
-
-  final days = judgeDays(series, targetOf, todayKey);
+  final days =
+      judgeDays(series, (day) => dayTargetFor(day, entries), todayKey);
   return NutritionHistoryData(
     todayKey: todayKey,
     fromDay: fromDay,
