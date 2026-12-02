@@ -1883,7 +1883,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 504-608
+        line_range: 606-710
         method: captainManual (the prompt rule naming the five food types; DISABLE_FOOD_TYPE_MANUAL_RULES serves CAPTAIN_MANUAL_LEGACY_FOOD; the "Older values" line says keto / low_carb are old food-type spellings, the strategy is its own field)
         semantic: pass-through
         fields_read: [snapshot.profile.diet_preference]
@@ -1997,7 +1997,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 527-608
+        line_range: 629-710
         method: "DIET_STRATEGY_MANUAL_PASSAGE + captainManual (Unit 3b-2: SECTION 7 tells the model to plan to snapshot.daily_targets carbs/fat for low_carb / keto, never to change the strategy in chat, and the Keto medical note; inert without snapshot.profile.diet_strategy, which the app's buildAiContext adds with its flag on; the chat snapshot and the daily snapshot push carry it, but no prompt builder reads a stored snapshot (ai-proxy gets the live chat snapshot, weekly-report none); DISABLE_DIET_STRATEGY_MANUAL_RULES removes the passage, composed after the food-type switch)"
         semantic: pass-through
         fields_read: [snapshot.profile.diet_strategy, snapshot.daily_targets.carbs, snapshot.daily_targets.fat]
@@ -10713,7 +10713,7 @@ concepts:
           pending-celebration stamp; current_rank_code, the Hive profile and
           onStateChanged still move null -> SD2 (pinned by source).
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 499-512
+        line_range: 471-484
         method: cron ceremony sequencing
         notes: |
           `sortedNew` filters `isFloorRank`; the previous-rank fallback is
@@ -10735,7 +10735,7 @@ concepts:
           never shown; order read -> clear -> clearOnly return -> shown event ->
           push (pinned).
       - file: supabase/functions/proactive-coach-promotion/index.ts
-        line_range: 104-107
+        line_range: 103-106
         method: handler floor guard
         semantic: read
         fields_read: [rank_code]
@@ -10785,7 +10785,7 @@ concepts:
           qualified))`. Helper at line 61 is the canonical comparator
           and the unit under behavioral test.
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 549-570
+        line_range: 521-542
         method: evaluate-rank-promotions cron sync block
         notes: |
           Mirrors the client guard server-side. Reads existing
@@ -19180,12 +19180,18 @@ concepts:
         semantic: flag-check
         fields_read: [scheduled_workouts.status, workout_templates.id, workout_templates.deleted_at, template_id]
         notes: Only quieter; port of isGhostScheduleEntry (plan_integrity_reconciler.dart 69) and cloudIdFromKey (template_identity.dart 28).
-      - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 157-214
-        method: freshStreaks
+      - file: supabase/functions/_shared/streak_fresh_read.ts
+        line_range: 26-85
+        method: loadStreakFreshness (freshnessCandidate 19-24)
         semantic: flag-check
         fields_read: [via loadScheduleRequests, loadDayVetoes, streakIsCurrent, lastDayIsStaleCopy]
-        notes: OI-538 4b-i (diagnose 4b1e7d). The rank cron's streak gates count current_streak_days only while streakIsCurrent holds (else 0); the cloud status is asked only for the last day and only when lastDayIsStaleCopy; a failed read = streak 0 for those users.
+        notes: OI-538 4b-i (diagnose 4b1e7d), moved into _shared by 4b-ii-b (diagnose 4b2b9e). current_streak_days counts only while streakIsCurrent holds; the cloud status is asked only for the last day and only when lastDayIsStaleCopy; a failed schedule read makes every asked user unknown, a failed veto read that user. Readers - the rank cron and getPromotionStatus.
+      - file: supabase/functions/evaluate-rank-promotions/index.ts
+        line_range: 149-188
+        method: freshStreaks (the cron's wrapper - MIN_STREAK_GATE, freshnessCandidate, loadStreakFreshness; fresh = the stored streak, stale or unknown = 0)
+        semantic: flag-check
+        fields_read: [current_streak_days, last_workout_date]
+        notes: OI-538 4b-ii-b. Byte-for-byte the 4b-i decision; the 26 handler tests are unchanged.
       - file: supabase/functions/_shared/strip_day.ts
         line_range: 135-144
         method: stripDayStatusOf (rowAsShown 101, dartTryParseIstDate 62, calendarDayStatusOf)
@@ -19372,7 +19378,7 @@ concepts:
         fields_read: [via loadCompletionRates]
         notes: The completion score (0-25) is round(rate * 25); failed users keep their stored level.
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 406-427
+        line_range: 378-399
         method: handler (completionRateProvider, lazy per user and window)
         semantic: aggregated
         fields_read: [via loadCompletionInputs]
@@ -19601,7 +19607,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 390-390
+        line_range: 362-362
         method: handler (ceremony totalWorkouts)
         semantic: aggregated
         fields_read: [date]
@@ -19613,11 +19619,11 @@ concepts:
         fields_read: [date]
         notes: The helper completedDayCounts is weekly-recalc/completed_days.ts:12-23, mergeMonotonicTotal 30-35.
       - file: supabase/functions/_shared/tools/progress/getPromotionStatus.ts
-        line_range: 164-164
-        method: getPromotionStatus (all-time total; cadence via recent28Dates at 79-87, used at 211)
+        line_range: 144-148
+        method: getPromotionStatus (distinct_workout_days, shown as itself; no gate reads it)
         semantic: aggregated
         fields_read: [date]
-        notes: A truncated all-time read throws.
+        notes: OI-538 4b-ii-b. A soft read - an error or a truncated read is null, never an under-count; the 28-day cadence is gone with the tool's cadence block.
       - file: supabase/functions/i-see-you-callout/streak_gate.ts
         line_range: 18-49
         method: hasDeepStreak / readDeepStreak (Saturday gate, called from index.ts:337)
@@ -22662,7 +22668,7 @@ concepts:
         method: nextRankEta / nextRankBindingConstraint / inputsNotReadyReasonOf
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
-        notes: OI-538 Landing 4b-ii-a. Pure. The chip's days to the next rank (getNextRank) and the coach's (nextRankView) are ONE function; rank_eta_fixture.json pins it (the TS port lands in 4b-ii-b).
+        notes: OI-538 Landing 4b-ii-a. Pure. The chip's days to the next rank (getNextRank) and the coach's (nextRankView) are ONE function; rank_eta_fixture.json pins it. No TS port exists: the server takes the next rank's time from the snapshot (4b-ii-b, diagnose 4b2b9e).
       - file: lib/core/services/rank_service.dart
         line_range: 271-375
         method: nextRankView / totalWorkoutsDone
@@ -22700,7 +22706,7 @@ concepts:
         fields_read: [last_workout_date, onboarding_completed_at, created_at]
         notes: The ports; qualifies refuses a non-finite weeks value.
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 218-625
+        line_range: 190-597
         method: handler
         semantic: derived
         fields_read: [user_profile.onboarding_completed_at, users.created_at, user_progress.last_workout_date]
@@ -22720,3 +22726,52 @@ concepts:
       1. A rank gap is never an instant difference: IST date keys only, on both sides.
       2. A rank weeks value is never read from phase_started_at or a snapshot window.
       3. The cron never promotes on a non-finite weeks value; the app never writes without a readable stamp.
+
+  - concept: rank_gates
+    domain: train
+    behavioral_test_path: supabase/functions/_shared/rank_gates_test.ts
+    additional_tests:
+      - test/contracts/server_rank_rules_parity_test.dart
+      - supabase/functions/_shared/tools/__tests__/getPromotionStatus_test.ts
+    description: |
+      OI-538 Landing 4b-ii-b (diagnose 4b2b9e). The rank rule's open gates: the app's
+      RankService._unmetGates and its TS twin unmetGates (_shared/rank_gates.ts), same names and
+      order (the rung's weeks, streak, total_workouts, the gate's weeks, deployments, gap,
+      completion; weeks once; an unknown code ['unknown_rank']), over ONE fixture
+      (_shared/testdata/rank_unmet_gates_fixture.json) both sides read. The TS twin agrees with
+      rank_engine.ts qualifies over a grid on the real table. The coach's getPromotionStatus
+      judges every rung beyond the next one with it; the next rung's gates read met null (the
+      snapshot's eta_next_promotion, from the app, is the one source of the next rank's time,
+      open gates and binding constraint).
+    writers:
+      - file: lib/core/services/rank_service.dart
+        line_range: 606-681
+        method: _unmetGates
+        notes: The app's rule (4b-ii-a); its view nextRankView feeds the snapshot's next_rank / eta_next_promotion.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/rank_gates.ts
+        line_range: 23-61
+        method: unmetGates
+        semantic: flag-check
+        fields_read: [weeksSinceSignup, streakDays, totalWorkouts, deploymentsComplete, daysSinceLastWorkout, completionRate]
+        notes: The TS twin; a gate field counts as set only when != null; non-finite weeks open the weeks gate.
+      - file: supabase/functions/_shared/tools/progress/getPromotionStatus.ts
+        line_range: 121-296
+        method: handler (the ladder's met values for rungs beyond the next)
+        semantic: flag-check
+        fields_read: [current_rank_code, onboarding_completed_at, created_at, current_streak_days, last_workout_date, deployments_complete, total_workouts_done]
+        notes: The values are the app's own (weeks from the stamp, the streak only while streakIsCurrent, the IST gap, the stored deployments and total workouts, completion over the week rows).
+    hive:
+      box: userBox
+      key: profile / progress
+      shape: "the inputs RankService reads (rankEvaluationInputs)"
+    cloud:
+      table: user_profile
+      columns: [current_rank_code, onboarding_completed_at]
+      also_reads: "user_progress.current_streak_days, last_workout_date, deployments_complete, total_workouts_done; users.created_at; schedule_day_rows / schedule_day_bounds"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. One rule: a server reader of a rank's open gates uses unmetGates, never its own comparisons.
+      2. The coach never derives the next rank's time from the tool's gates; the snapshot carries it.

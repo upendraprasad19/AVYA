@@ -661,3 +661,15 @@ Deno.test("a streak below the smallest gate (7) is not read at all", async () =>
   assertEquals(fake.rpcCalls.length, 0);
   assertEquals(codesFor(fake, "A"), ["SD2"]);
 });
+
+Deno.test("freshStreaks: a NaN or undefined streak is never asked (B-pass 4b-ii-b seat A F3)", async () => {
+  const { freshStreaks } = await import("./index.ts");
+  const fake = makeFake({});
+  const today = "2031-06-14";
+  const r = await freshStreaks(fake.sb, [
+    { userId: "a", streak: NaN, lastWorkoutDate: today },
+    { userId: "b", streak: undefined as unknown as number, lastWorkoutDate: today },
+  ], today, 1);
+  assertEquals(r.asked, 0);
+  assertEquals(fake.rpcCalls.length, 0);
+});

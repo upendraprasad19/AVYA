@@ -56,7 +56,6 @@ interface TriggerPayload {
 interface UserContext {
   full_name: string | null;
   primary_goal: string | null;
-  current_streak_weeks: number;
   total_workouts_done: number;
 }
 
@@ -217,7 +216,7 @@ async function loadUserContext(
     admin.from("user_profile").select("primary_goal")
       .eq("user_id", user_id).maybeSingle(),
     admin.from("user_progress")
-      .select("current_streak_weeks, total_workouts_done")
+      .select("total_workouts_done")
       .eq("user_id", user_id).maybeSingle(),
   ]);
   // Unit C (§2.24) — surface a query failure instead of coercing to a null/0
@@ -229,7 +228,6 @@ async function loadUserContext(
   return {
     full_name: userRes.data?.full_name ?? null,
     primary_goal: profileRes.data?.primary_goal ?? null,
-    current_streak_weeks: progressRes.data?.current_streak_weeks ?? 0,
     total_workouts_done: progressRes.data?.total_workouts_done ?? 0,
   };
 }

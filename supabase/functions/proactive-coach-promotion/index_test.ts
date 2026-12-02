@@ -4,21 +4,31 @@ import { composeCongrats } from "./congrats.ts";
 const CTX = {
   full_name: "Rahul Sharma",
   total_workouts_done: 34,
-  current_streak_weeks: 6,
   primary_goal: "build_muscle",
 };
 
-Deno.test("composeCongrats: variant 0 uses the approved copy, interpolated", () => {
-  const msg = composeCongrats(CTX, "LS", 0);
-  assertEquals(
-    msg,
-    "Rahul — you've been promoted to Leading Seaman. 34 sessions and a 6-week streak got you here. Every rung on this ladder is earned, not given. Keep training toward muscle gain — the next rank is already waiting.",
-  );
+// OI-538 Landing 4b-ii-b (diagnose 4b2b9e): each variant as a literal. The session count is a record, never a cause
+// (no "streak got you here"), and no variant promises a next rank (Capt is terminal and pushed too).
+const VARIANTS = [
+  "Rahul — you've been promoted to Leading Seaman. 34 sessions logged on the way here. Every rung on this ladder is earned, not given. Keep training toward muscle gain.",
+  "Well earned, Rahul. Leading Seaman now, with 34 workouts on the record. Stay locked on muscle gain.",
+  "Rahul, your new rank: Leading Seaman. 34 sessions logged — that's the record. Keep pushing toward muscle gain.",
+];
+
+Deno.test("composeCongrats: each variant is the approved copy, interpolated", () => {
+  for (let i = 0; i < 3; i++) assertEquals(composeCongrats(CTX, "LS", i), VARIANTS[i]);
 });
 
-Deno.test("composeCongrats: variant 1 uses the approved copy", () => {
-  const msg = composeCongrats(CTX, "LS", 1);
-  assertStringIncludes(msg, "Well earned, Rahul. Leading Seaman now");
+Deno.test("composeCongrats: no variant names a streak as the cause or promises a next rank, at Capt too", () => {
+  for (let i = 0; i < 3; i++) {
+    for (const code of ["LS", "Capt"]) {
+      const msg = composeCongrats(CTX, code, i);
+      for (const banned of ["streak", "next rank", "next promotion", "already waiting", "earned it", "got you here"]) {
+        if (msg.includes(banned)) throw new Error(`variant ${i} at ${code} says "${banned}": ${msg}`);
+      }
+    }
+  }
+  assertStringIncludes(composeCongrats(CTX, "Capt", 0), "promoted to Captain.");
 });
 
 Deno.test("composeCongrats: variant 2 uses the approved copy (with the founder's edit applied)", () => {
