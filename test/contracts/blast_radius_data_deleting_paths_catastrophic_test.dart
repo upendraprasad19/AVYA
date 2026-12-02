@@ -355,13 +355,18 @@ void main() {
             .toList()
           ..sort());
 
-    /// Path -> reason. Near-empty on purpose (one entry, a test harness): a file that deletes something that is NOT user data (a cache, a temp row)
+    /// Path -> reason. Near-empty on purpose (a test harness and one job's own dedup rows): a file that deletes something that is NOT user data (a cache, a temp row)
     /// would have to be named here with its reason, which is the decision this check exists to force.
     const allowlist = <String, String>{
       // OI-341 Piece A test harness: `Deno.remove(<its own temp dir>)` after importing the unmodified origin/main
       // writer copy. It never runs in an Edge Function and touches no user data (only a directory it created with
       // Deno.makeTempDir in the same function). The harness lives in `_shared/` but is imported by tests only.
       'supabase/functions/_shared/payment_writer_harness.ts': 'removes the temp dir it created for a test import',
+      // OI-538 Landing 4d-iii (diagnose 4d3a1f): `deleteNotice` removes a `plateau_notices` row, the job's own
+      // once-per-lift push bookkeeping (migration 199: service_role only, written by this job alone, never by a user).
+      // Deleting one re-arms a single push for that lift; no user-entered data is touched.
+      'supabase/functions/plateau-alert/index.ts':
+          'deletes only its own plateau_notices dedup rows (service_role bookkeeping, re-arms one push)',
     };
 
     test('self-check: the matcher recognises each deleting form and ignores look-alikes', () {

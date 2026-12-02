@@ -25,7 +25,7 @@ status: scaffold
 | Monetisation (7) | `subscriptions`, `promo_codes`, `promo_code_uses`, `food_corrections`, `telegram_connections`, `referral_codes`, `referral_redemptions` |
 | Community (1) | `community_reviews` |
 | Ranking (3) | `rank_ladder` (reference — 11 ranks), `rank_promotions` (events, UNIQUE `(user_id, rank_code)`), `user_stat_snapshots` (onboarding + per-promotion lifetime totals) |
-| Notifications (1) | `notifications_inbox` |
+| Notifications (2) | `notifications_inbox`; `plateau_notices` (OI-538 Landing 4d-iii, diagnose 4d3a1f: one row per (user, lift) the plateau push has told, PK `(user_id, lift_key)`, cascade from `users`, RLS on with no policy, service role only; not in the 2026-05-27 count) |
 | DPDP / Audit (1) | `account_deletion_log` (no FK, survives `auth.users` cascade — DPDP §17 erasure record; RLS enabled with ZERO policies by design — service-role-only writes via `delete-account` Edge Function; verified intentional 2026-05-12 audit P1-H) |
 | Deferred / Inactive (2) | `daily_quotes` (Test #9 morning-quote experiment, not wired), `video_renders` (Remotion/Lambda render queue, video-share feature deferred) |
 

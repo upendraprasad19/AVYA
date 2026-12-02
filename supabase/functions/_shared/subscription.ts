@@ -60,48 +60,7 @@ export async function fetchProUserIds(
   client: SupabaseLike,
 ): Promise<Set<string>> {
   try {
-    // OI-79 — the `.limit(_proFetchCap)` (5000) this replaces was UNREACHABLE:
-    // PostgREST caps every response at db-max-rows (1000), so the read silently
-    // stopped at 1000 active PRO users and every one past that was treated as
-    // free. Worse, the `rows.length >= _proFetchCap` guard below could never
-    // fire — a saturation detector that is structurally always false is more
-    // dangerous than none, because it reads as "we would have been told".
-    // Paged, so `_proFetchCap` is now a real ceiling the loop can actually reach.
-    // Pin the cutoff ONCE, outside the per-page closure. `fetchAllPages` calls
-    // the closure again for every page, so an inline `new Date()` would re-run
-    // per request and each page would be offset into a DIFFERENT result set: a
-    // subscription expiring mid-scan shrinks the set, every later row shifts
-    // down one, and the row at that boundary is never returned. That silently
-    // drops a paying user from a PRO *inclusion* set — the same Class-1
-    // "silently wrong" outcome this batch exists to remove, re-entered through
-    // the predicate instead of the sort key.
-    const cutoffIso = new Date().toISOString();
-    const data = await fetchAllPages<{ user_id: string }>(
-      () =>
-        client
-          .from("subscriptions")
-          .select("user_id")
-          .eq("status", "active")
-          .gt("end_date", cutoffIso),
-      { orderBy: "id", pageSize: 1000, label: "subscription pro-user-ids" },
-    );
-
-    const rows = data ?? [];
-    // Canary — now genuinely reachable. Before OI-79 this compared against a
-    // 5000 cap on a read PostgREST clipped at 1000, so it could never fire
-    // however many PRO users existed: the very truncation it was written to
-    // announce would silently happen 4000 rows below the threshold. Paging
-    // removes the 1000 ceiling, so exceeding _proFetchCap is once again a real
-    // condition worth shouting about (an unexpectedly huge PRO base, or a
-    // filter that stopped filtering).
-    if (rows.length >= _proFetchCap) {
-      console.warn(
-        `[subscription] fetchProUserIds returned ${rows.length} rows, at or ` +
-          `above the ${_proFetchCap} sanity ceiling — check the status/end_date ` +
-          `filter before trusting this PRO set.`,
-      );
-    }
-    return new Set<string>(rows.map((r: { user_id: string }) => r.user_id));
+    return await fetchProUserIdsOrThrow(client);
   } catch (err) {
     // The `{ data, error }` shape catches API-level failures, but a
     // transport-level fetch rejection (DNS, reset, timeout before any HTTP
@@ -112,6 +71,58 @@ export async function fetchProUserIds(
     console.error("[subscription] fetchProUserIds threw:", err);
     return new Set<string>();
   }
+}
+
+/**
+ * The ONE PRO predicate (`status = 'active'`, `end_date` after a cutoff pinned once), THROWING on a failed read
+ * (OI-538 Landing 4d-iii). [fetchProUserIds] is this plus the empty-set fail-safe; a caller for which "nobody is PRO"
+ * would hide an outage (plateau-alert ends its run `failed` instead) calls this one, so the predicate stays single.
+ */
+export async function fetchProUserIdsOrThrow(
+  client: SupabaseLike,
+): Promise<Set<string>> {
+  // OI-79 — the `.limit(_proFetchCap)` (5000) this replaces was UNREACHABLE:
+  // PostgREST caps every response at db-max-rows (1000), so the read silently
+  // stopped at 1000 active PRO users and every one past that was treated as
+  // free. Worse, the `rows.length >= _proFetchCap` guard below could never
+  // fire — a saturation detector that is structurally always false is more
+  // dangerous than none, because it reads as "we would have been told".
+  // Paged, so `_proFetchCap` is now a real ceiling the loop can actually reach.
+  // Pin the cutoff ONCE, outside the per-page closure. `fetchAllPages` calls
+  // the closure again for every page, so an inline `new Date()` would re-run
+  // per request and each page would be offset into a DIFFERENT result set: a
+  // subscription expiring mid-scan shrinks the set, every later row shifts
+  // down one, and the row at that boundary is never returned. That silently
+  // drops a paying user from a PRO *inclusion* set — the same Class-1
+  // "silently wrong" outcome this batch exists to remove, re-entered through
+  // the predicate instead of the sort key.
+  const cutoffIso = new Date().toISOString();
+  const data = await fetchAllPages<{ user_id: string }>(
+    () =>
+      client
+        .from("subscriptions")
+        .select("user_id")
+        .eq("status", "active")
+        .gt("end_date", cutoffIso),
+    { orderBy: "id", pageSize: 1000, label: "subscription pro-user-ids" },
+  );
+
+  const rows = data ?? [];
+  // Canary — now genuinely reachable. Before OI-79 this compared against a
+  // 5000 cap on a read PostgREST clipped at 1000, so it could never fire
+  // however many PRO users existed: the very truncation it was written to
+  // announce would silently happen 4000 rows below the threshold. Paging
+  // removes the 1000 ceiling, so exceeding _proFetchCap is once again a real
+  // condition worth shouting about (an unexpectedly huge PRO base, or a
+  // filter that stopped filtering).
+  if (rows.length >= _proFetchCap) {
+    console.warn(
+      `[subscription] fetchProUserIds returned ${rows.length} rows, at or ` +
+        `above the ${_proFetchCap} sanity ceiling — check the status/end_date ` +
+        `filter before trusting this PRO set.`,
+    );
+  }
+  return new Set<string>(rows.map((r: { user_id: string }) => r.user_id));
 }
 
 /**
