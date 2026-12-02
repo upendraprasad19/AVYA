@@ -38,7 +38,12 @@ Future<void> _ensureHive() async {
       (jsonDecode(File('assets/data/exercise_library.json').readAsStringSync())
               as List)
           .cast<Map<String, dynamic>>();
-  final surya = lib.firstWhere((e) => e['name'] == 'Surya Namaskar');
+  // Library v31 gave the real Surya Namaskar an animation; the panel is only shown for a row WITHOUT one, so both rows here are
+  // copies with the media keys removed (docs/plans/2026-12-02-media-codex-95.md).
+  final surya = {
+    for (final e in lib.firstWhere((e) => e['name'] == 'Surya Namaskar').entries)
+      if (!e.key.startsWith('media_')) e.key: e.value,
+  };
   await HiveService.instance.exerciseBox.putAll({
     'E_SURYA': surya,
     'TEST_NUMERIC_BREATHING': {
