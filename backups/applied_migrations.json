@@ -1564,5 +1564,14 @@
     "diagnose": "4c7e1a",
     "slug": "schedule_day_bounds",
     "note": "OI-538 Landing 4c (plan docs/plans/2026-12-01-coach-parity-l4.md 4c): public.schedule_day_bounds, the first / last schedule day per user over the week rows the user's manifest lists (the box-wide bounds of the app's rank completion rule), with the size-skip report (skipped_weeks, manifest_skipped; a manifest over 260 entries is skipped), SECURITY DEFINER, search_path '', service_role only, at most 100 users, in-transaction self-check. Destructive?: no (one new read-only function). Reviewed as the draft test/sql/schedule_day_bounds_draft.sql (B-pass seats A-C + delta, hermes seat HA); the migration file is the draft byte for byte (cmp identical) and was rehearsed once more in the local docker image (cases green, 27 mutants killed). Applied to project dedsavbjuwgarrhphgnl under the founder's standing authorisation for this initiative (2026-12-01), via MCP apply_migration (cloud version 20261202033519). Live post-check: the stored statement md5 equals the file's (1c75c7b0cdc2553e51cf77519ec30977); prosecdef true, STABLE, search_path pinned; anon / authenticated cannot execute, service_role can; a counts-only call over the 25 plan rows answered 25 rows, 0 skipped."
+  },
+  {
+    "migration": "198",
+    "applied_at": "2026-12-02T13:29:37+05:30",
+    "hash": "sha256:216a279ef97d63207f6d1b16509462608995f44eaec54faf152c7a5457b43adf",
+    "applier": "claude-via-node-api",
+    "diagnose": "7b3e9d",
+    "slug": "exercise_library_types_cues_backfill",
+    "note": "OI-538 Landing 4d-ii (plan docs/plans/2026-12-01-coach-parity-l4.md 4d-ii): exercise_library gains exercise_types (text[], the asset's whole exercise_type list; the TEXT exercise_type holds only its first element), breathing_cue and warmup_protocol (text), all nullable, filled for the 872 asset rows by the seed's uuid v5 ids (one UPDATE per row; an empty warmup is NULL), in-transaction self-check. Destructive?: no (three new nullable columns; the UPDATEs write only them). Reviewed as the draft test/sql/exercise_library_types_cues_backfill_draft.sql (plan rounds R7/R8; rehearsed in local docker: applies twice, equals the asset row for row, 6 mutants killed; guard test exercise_library_types_backfill_guard_test.dart); the migration file is the draft byte for byte (cmp identical) and was rehearsed once more. Applied to project dedsavbjuwgarrhphgnl under the founder's standing authorisation for this initiative, in one POST by .claude/apply_migration_via_api.js (HTTP 201; no schema_migrations row, as that tool's notes say). Applied before the code that reads it (the OI-530 migration 192 order) because the schema-column gate needs the columns live. Live post-check (counts only): the three columns nullable; 872 of 872 active rows have exercise_types; 872 breathing_cue, 139 warmup_protocol; 23 compound-but-not-first; table grants unchanged, no column ACLs."
   }
 ]

@@ -1,0 +1,3010 @@
+{
+ "_comment": [
+  "OI-538 Landing 4d-ii (diagnose 7b3e9d): the plateau scan fixture, read by _shared/plateau_scan_test.ts (the port)",
+  "and test/contracts/server_plateau_scan_parity_test.dart (the app: its restore, then PlateauScan and the insight).",
+  "workout_log_id 'wl:<date>' = the v5 id of that IST date, 'wl:' = the missing-date bucket; each test maps it.",
+  "Rows are generated from offsets; every expectation is written by hand (bestE1rm to 4 decimals).",
+  "library = the cloud rows after the backfill; ids are the asset ids (the cloud uses v5 ids; no two rows share a",
+  "name, so the order does not matter); Z9xx rows are synthetic (inactive, null types, alias-only, alias vs exact)."
+ ],
+ "today": "2026-12-02",
+ "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+ "library": [
+  {
+   "id": "E001",
+   "name": "Barbell Bench Press",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E002",
+   "name": "Dumbbell Bench Press",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E003",
+   "name": "Incline Barbell Bench Press",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E008",
+   "name": "Chest Dip",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E009",
+   "name": "Machine Chest Press",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E011",
+   "name": "Barbell Overhead Press",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E021",
+   "name": "Deadlift",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E024",
+   "name": "Dumbbell Row",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E025",
+   "name": "Lat Pulldown",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E026",
+   "name": "Seated Cable Row",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E027",
+   "name": "T-Bar Row",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E030",
+   "name": "Chest Supported Row",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E036",
+   "name": "Barbell Back Squat",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E037",
+   "name": "Front Squat",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E038",
+   "name": "Goblet Squat",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E039",
+   "name": "Leg Press",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E040",
+   "name": "Hack Squat",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "E065",
+   "name": "Burpee",
+   "name_aliases": null,
+   "exercise_types": [
+    "cardio",
+    "calisthenics",
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "G0814",
+   "name": "Tricep Dip",
+   "name_aliases": null,
+   "exercise_types": [
+    "calisthenics",
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "Z901",
+   "name": "Landmine Twist Z",
+   "name_aliases": [
+    "Goblet Twist"
+   ],
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "Z902",
+   "name": "Cable Press Q",
+   "name_aliases": null,
+   "exercise_types": [
+    "isolation"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "Z903",
+   "name": "Other Q",
+   "name_aliases": [
+    "cable press q"
+   ],
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "Z904",
+   "name": "Retired Lift R",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": false
+  },
+  {
+   "id": "Z905",
+   "name": "Null Type Lift N",
+   "name_aliases": null,
+   "exercise_types": null,
+   "is_active": true
+  }
+ ],
+ "cases": [
+  {
+   "name": "A restore rules, scan boundaries, library rules",
+   "summaries": [
+    {
+     "id": "00000000-0000-4000-8000-a00000000001",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000002",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000003",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000004",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-29",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-09-29T10:00:00+05:30",
+     "created_at": "2026-09-29T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000005",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-21",
+     "exercise_id": "Tricep Dip",
+     "exercise_name": "Tricep Dip",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 20,
+     "is_pr": false,
+     "completed_at": "2026-10-21T10:00:00+05:30",
+     "created_at": "2026-10-21T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000006",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-11",
+     "exercise_id": "Tricep Dip",
+     "exercise_name": "Tricep Dip",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 20,
+     "is_pr": false,
+     "completed_at": "2026-11-11T10:00:00+05:30",
+     "created_at": "2026-11-11T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000007",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-25",
+     "exercise_id": "Tricep Dip",
+     "exercise_name": "Tricep Dip",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 20,
+     "is_pr": false,
+     "completed_at": "2026-11-25T10:00:00+05:30",
+     "created_at": "2026-11-25T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000008",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-30",
+     "exercise_id": "Dumbbell Bench Press",
+     "exercise_name": "Dumbbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 30,
+     "is_pr": false,
+     "completed_at": "2026-10-30T10:00:00+05:30",
+     "created_at": "2026-10-30T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000009",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Dumbbell Bench Press",
+     "exercise_name": "Dumbbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 30,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000010",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Dumbbell Bench Press",
+     "exercise_name": "Dumbbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 30,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000011",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-31",
+     "exercise_id": "Barbell Back Squat",
+     "exercise_name": "Barbell Back Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-10-31T10:00:00+05:30",
+     "created_at": "2026-10-31T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000012",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Back Squat",
+     "exercise_name": "Barbell Back Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000013",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Back Squat",
+     "exercise_name": "Barbell Back Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000014",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Burpee",
+     "exercise_name": "Burpee",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 10,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000015",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Burpee",
+     "exercise_name": "Burpee",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 10,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000016",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-18",
+     "exercise_id": "Goblet Twist",
+     "exercise_name": "Goblet Twist",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-10-18T10:00:00+05:30",
+     "created_at": "2026-10-18T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000017",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Goblet Twist",
+     "exercise_name": "Goblet Twist",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 95,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000018",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-22",
+     "exercise_id": "Goblet Twist",
+     "exercise_name": "Goblet Twist",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-22T10:00:00+05:30",
+     "created_at": "2026-11-22T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000019",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-18",
+     "exercise_id": "Other Q",
+     "exercise_name": "Other Q",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-10-18T10:00:00+05:30",
+     "created_at": "2026-10-18T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000020",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Other Q",
+     "exercise_name": "Other Q",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 94.99,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000021",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-22",
+     "exercise_id": "Other Q",
+     "exercise_name": "Other Q",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-22T10:00:00+05:30",
+     "created_at": "2026-11-22T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000022",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Cable Press Q",
+     "exercise_name": "Cable Press Q",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000023",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Cable Press Q",
+     "exercise_name": "Cable Press Q",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000024",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Cable Press Q",
+     "exercise_name": "Cable Press Q",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000025",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Retired Lift R",
+     "exercise_name": "Retired Lift R",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000026",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Retired Lift R",
+     "exercise_name": "Retired Lift R",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000027",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Retired Lift R",
+     "exercise_name": "Retired Lift R",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000028",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Null Type Lift N",
+     "exercise_name": "Null Type Lift N",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000029",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Null Type Lift N",
+     "exercise_name": "Null Type Lift N",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000030",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Null Type Lift N",
+     "exercise_name": "Null Type Lift N",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 0,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000031",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-14",
+     "exercise_id": "Deadlift",
+     "exercise_name": "Deadlift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-10-14T10:00:00+05:30",
+     "created_at": "2026-10-14T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000032",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Deadlift",
+     "exercise_name": "Deadlift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000033",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-17",
+     "exercise_id": "Deadlift",
+     "exercise_name": "Deadlift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-17T10:00:00+05:30",
+     "created_at": "2026-11-17T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000034",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-15",
+     "exercise_id": "Front Squat",
+     "exercise_name": "Front Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 80,
+     "is_pr": false,
+     "completed_at": "2026-10-15T10:00:00+05:30",
+     "created_at": "2026-10-15T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000035",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Front Squat",
+     "exercise_name": "Front Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 80,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000036",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-18",
+     "exercise_id": "Front Squat",
+     "exercise_name": "Front Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 80,
+     "is_pr": false,
+     "completed_at": "2026-11-18T10:00:00+05:30",
+     "created_at": "2026-11-18T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000037",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Leg Press",
+     "exercise_name": "Leg Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 200,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000038",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Leg Press",
+     "exercise_name": "Leg Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 200,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000039",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Leg Press",
+     "exercise_name": "Leg Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 200,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000040",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-12-05",
+     "exercise_id": "Leg Press",
+     "exercise_name": "Leg Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 250,
+     "is_pr": false,
+     "completed_at": "2026-12-05T10:00:00+05:30",
+     "created_at": "2026-12-05T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000041",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Overhead Press",
+     "exercise_name": "Barbell Overhead Press",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 24,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000042",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Overhead Press",
+     "exercise_name": "Barbell Overhead Press",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 24,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000043",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Overhead Press",
+     "exercise_name": "Barbell Overhead Press",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 24,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000044",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Chest Dip",
+     "exercise_name": "Chest Dip",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 40,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000045",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Chest Dip",
+     "exercise_name": "Chest Dip",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 40,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000046",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Chest Dip",
+     "exercise_name": "Chest Dip",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 40,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000047",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Machine Chest Press",
+     "exercise_name": "Machine Chest Press",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 20,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000048",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Machine Chest Press",
+     "exercise_name": "Machine Chest Press",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000049",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Machine Chest Press",
+     "exercise_name": "Machine Chest Press",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 20,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000050",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Incline Barbell Bench Press",
+     "exercise_name": "Incline Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000051",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Incline Barbell Bench Press",
+     "exercise_name": "Incline Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 20,
+     "weight_kg": 120,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000052",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Incline Barbell Bench Press",
+     "exercise_name": "Incline Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 5,
+     "reps": 50,
+     "weight_kg": 120,
+     "is_pr": false,
+     "completed_at": "2026-11-12T11:00:00+05:30",
+     "created_at": "2026-11-12T11:00:00+05:30",
+     "deleted_at": "2026-11-12T12:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000053",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Incline Barbell Bench Press",
+     "exercise_name": "Incline Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000054",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Seated Cable Row",
+     "exercise_name": "Seated Cable Row",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000055",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Seated Cable Row",
+     "exercise_name": "Seated Cable Row",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000056",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "seated-cable-row-a",
+     "exercise_name": "Seated Cable Row",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000057",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "seated-cable-row-b",
+     "exercise_name": "seated cable row ",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 15,
+     "weight_kg": 70,
+     "is_pr": false,
+     "completed_at": "2026-11-12T11:00:00+05:30",
+     "created_at": "2026-11-12T11:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000058",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Hack Squat",
+     "exercise_name": "Hack Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000059",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-22",
+     "exercise_id": "hack squat",
+     "exercise_name": "hack squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 100,
+     "is_pr": false,
+     "completed_at": "2026-11-22T10:00:00+05:30",
+     "created_at": "2026-11-22T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000060",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "T-Bar Row",
+     "exercise_name": "T-Bar Row",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000061",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "T-Bar Row",
+     "exercise_name": "T-Bar Row",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000062",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "T-Bar Row",
+     "exercise_name": "T-Bar Row",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-12T09:00:00+05:30",
+     "created_at": "2026-11-12T09:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000063",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "T-Bar Row",
+     "exercise_name": "T-Bar Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 20,
+     "weight_kg": 90,
+     "is_pr": false,
+     "completed_at": "2026-11-12T12:00:00+05:30",
+     "created_at": "2026-11-12T12:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000064",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Chest Supported Row",
+     "exercise_name": "Chest Supported Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000065",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Chest Supported Row",
+     "exercise_name": "Chest Supported Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000066",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Chest Supported Row",
+     "exercise_name": "Chest Supported Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 80,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00.000001+05:30",
+     "created_at": "2026-11-12T09:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000067",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Chest Supported Row",
+     "exercise_name": "Chest Supported Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00.000002+05:30",
+     "created_at": "2026-11-12T08:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000068",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Dumbbell Row",
+     "exercise_name": "Dumbbell Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000069",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Dumbbell Row",
+     "exercise_name": "Dumbbell Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000070",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Dumbbell Row",
+     "exercise_name": "Dumbbell Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T09:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000071",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Dumbbell Row",
+     "exercise_name": "Dumbbell Row",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 80,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T08:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000072",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Lat Pulldown",
+     "exercise_name": "Lat Pulldown",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000073",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Lat Pulldown",
+     "exercise_name": "Lat Pulldown",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000074",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "lat-1",
+     "exercise_name": "Lat Pulldown",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 30,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T08:00:00+05:30",
+     "created_at": "2026-11-12T08:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000075",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "lat-1",
+     "exercise_name": "Lat Pulldown",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 30,
+     "weight_kg": 90,
+     "is_pr": false,
+     "completed_at": "2026-11-12T13:00:00+05:30",
+     "created_at": "2026-11-12T13:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000076",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "lat-2",
+     "exercise_name": "Lat Pulldown",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 30,
+     "weight_kg": 70,
+     "is_pr": false,
+     "completed_at": "2026-11-12T12:00:00+05:30",
+     "created_at": "2026-11-12T12:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000077",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Goblet Squat",
+     "exercise_name": "Goblet Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 15,
+     "weight_kg": 40,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000078",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Goblet Squat",
+     "exercise_name": "Goblet Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 15,
+     "weight_kg": 40,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000079",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:",
+     "exercise_id": "Goblet Squat",
+     "exercise_name": "Goblet Squat",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 15,
+     "weight_kg": 40,
+     "is_pr": false,
+     "completed_at": "2026-11-27T23:00:00",
+     "created_at": "2026-11-27T23:00:00",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "00000000-0000-4000-8000-b00000000001",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000002",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000003",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000004",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-29",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 10,
+     "completed_at": "2026-09-29T10:00:00+05:30",
+     "created_at": "2026-09-29T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000005",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-21",
+     "exercise_id": "Tricep Dip",
+     "set_number": 1,
+     "weight_kg": 20,
+     "reps": 10,
+     "completed_at": "2026-10-21T10:00:00+05:30",
+     "created_at": "2026-10-21T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000006",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-11",
+     "exercise_id": "Tricep Dip",
+     "set_number": 1,
+     "weight_kg": 20,
+     "reps": 10,
+     "completed_at": "2026-11-11T10:00:00+05:30",
+     "created_at": "2026-11-11T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000007",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-25",
+     "exercise_id": "Tricep Dip",
+     "set_number": 1,
+     "weight_kg": 20,
+     "reps": 10,
+     "completed_at": "2026-11-25T10:00:00+05:30",
+     "created_at": "2026-11-25T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000008",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-30",
+     "exercise_id": "Dumbbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 30,
+     "reps": 10,
+     "completed_at": "2026-10-30T10:00:00+05:30",
+     "created_at": "2026-10-30T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000009",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Dumbbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 30,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000010",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Dumbbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 30,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000011",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-31",
+     "exercise_id": "Barbell Back Squat",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-10-31T10:00:00+05:30",
+     "created_at": "2026-10-31T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000012",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Back Squat",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000013",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Back Squat",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000014",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Burpee",
+     "set_number": 1,
+     "weight_kg": 10,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000015",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Burpee",
+     "set_number": 1,
+     "weight_kg": 10,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000016",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-18",
+     "exercise_id": "Goblet Twist",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 0,
+     "completed_at": "2026-10-18T10:00:00+05:30",
+     "created_at": "2026-10-18T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000017",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Goblet Twist",
+     "set_number": 1,
+     "weight_kg": 95,
+     "reps": 0,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000018",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-22",
+     "exercise_id": "Goblet Twist",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 0,
+     "completed_at": "2026-11-22T10:00:00+05:30",
+     "created_at": "2026-11-22T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000019",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-18",
+     "exercise_id": "Other Q",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 0,
+     "completed_at": "2026-10-18T10:00:00+05:30",
+     "created_at": "2026-10-18T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000020",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Other Q",
+     "set_number": 1,
+     "weight_kg": 94.99,
+     "reps": 0,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000021",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-22",
+     "exercise_id": "Other Q",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 0,
+     "completed_at": "2026-11-22T10:00:00+05:30",
+     "created_at": "2026-11-22T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000022",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Cable Press Q",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000023",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Cable Press Q",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000024",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Cable Press Q",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000025",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Retired Lift R",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000026",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Retired Lift R",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000027",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Retired Lift R",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000028",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Null Type Lift N",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000029",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Null Type Lift N",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000030",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Null Type Lift N",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 0,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000031",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-14",
+     "exercise_id": "Deadlift",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-10-14T10:00:00+05:30",
+     "created_at": "2026-10-14T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000032",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Deadlift",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000033",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-17",
+     "exercise_id": "Deadlift",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-11-17T10:00:00+05:30",
+     "created_at": "2026-11-17T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000034",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-15",
+     "exercise_id": "Front Squat",
+     "set_number": 1,
+     "weight_kg": 80,
+     "reps": 5,
+     "completed_at": "2026-10-15T10:00:00+05:30",
+     "created_at": "2026-10-15T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000035",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Front Squat",
+     "set_number": 1,
+     "weight_kg": 80,
+     "reps": 5,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000036",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-18",
+     "exercise_id": "Front Squat",
+     "set_number": 1,
+     "weight_kg": 80,
+     "reps": 5,
+     "completed_at": "2026-11-18T10:00:00+05:30",
+     "created_at": "2026-11-18T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000037",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Leg Press",
+     "set_number": 1,
+     "weight_kg": 200,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000038",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Leg Press",
+     "set_number": 1,
+     "weight_kg": 200,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000039",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Leg Press",
+     "set_number": 1,
+     "weight_kg": 200,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000040",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-12-05",
+     "exercise_id": "Leg Press",
+     "set_number": 1,
+     "weight_kg": 250,
+     "reps": 10,
+     "completed_at": "2026-12-05T10:00:00+05:30",
+     "created_at": "2026-12-05T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000041",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Chest Dip",
+     "set_number": 1,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000042",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Chest Dip",
+     "set_number": 2,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000043",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Chest Dip",
+     "set_number": 3,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000044",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Chest Dip",
+     "set_number": 1,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000045",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Chest Dip",
+     "set_number": 2,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000046",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Chest Dip",
+     "set_number": 3,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000047",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Chest Dip",
+     "set_number": 1,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000048",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Chest Dip",
+     "set_number": 2,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000049",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Chest Dip",
+     "set_number": 3,
+     "weight_kg": 0,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000050",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Machine Chest Press",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000051",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Machine Chest Press",
+     "set_number": 2,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000052",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Machine Chest Press",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000053",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Machine Chest Press",
+     "set_number": 2,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000054",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Machine Chest Press",
+     "set_number": 3,
+     "weight_kg": 100,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000055",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Machine Chest Press",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000056",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Machine Chest Press",
+     "set_number": 2,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000057",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Incline Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000058",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Incline Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000059",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Incline Barbell Bench Press",
+     "set_number": 2,
+     "weight_kg": 120,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000060",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Incline Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000061",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Seated Cable Row",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000062",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Seated Cable Row",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000063",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "seated-cable-row-a",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000064",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "seated-cable-row-b",
+     "set_number": 1,
+     "weight_kg": 70,
+     "reps": 10,
+     "completed_at": "2026-11-12T11:00:00+05:30",
+     "created_at": "2026-11-12T11:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000065",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "seated-cable-row-b",
+     "set_number": 2,
+     "weight_kg": 30,
+     "reps": 5,
+     "completed_at": "2026-11-12T11:00:00+05:30",
+     "created_at": "2026-11-12T11:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000066",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Hack Squat",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000067",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-22",
+     "exercise_id": "hack squat",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-11-22T10:00:00+05:30",
+     "created_at": "2026-11-22T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000068",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Goblet Squat",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": 15,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000069",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Goblet Squat",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": 15,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000070",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:",
+     "exercise_id": "Goblet Squat",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": 15,
+     "completed_at": "2026-11-27T23:00:00",
+     "created_at": "2026-11-27T23:00:00"
+    }
+   ],
+   "readiness": [],
+   "expect": {
+    "fatigue": false,
+    "lifts": [
+     {
+      "name": "Barbell Bench Press",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 80
+     },
+     {
+      "name": "Tricep Dip",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-25",
+      "compound": true,
+      "bestE1rm": 26.6667
+     },
+     {
+      "name": "Dumbbell Bench Press",
+      "sessions": 3,
+      "spanDays": 28,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 40
+     },
+     {
+      "name": "Barbell Back Squat",
+      "sessions": 3,
+      "spanDays": 27,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 116.6667
+     },
+     {
+      "name": "Burpee",
+      "sessions": 2,
+      "spanDays": 35,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 13.3333
+     },
+     {
+      "name": "Goblet Twist",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-22",
+      "compound": true,
+      "bestE1rm": 100
+     },
+     {
+      "name": "Other Q",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": false,
+      "lastDate": "2026-11-22",
+      "compound": true,
+      "bestE1rm": 100
+     },
+     {
+      "name": "Cable Press Q",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": false,
+      "bestE1rm": 50
+     },
+     {
+      "name": "Retired Lift R",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": false,
+      "bestE1rm": 50
+     },
+     {
+      "name": "Null Type Lift N",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": false,
+      "bestE1rm": 50
+     },
+     {
+      "name": "Deadlift",
+      "sessions": 3,
+      "spanDays": 34,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-17",
+      "compound": true,
+      "bestE1rm": 116.6667
+     },
+     {
+      "name": "Front Squat",
+      "sessions": 3,
+      "spanDays": 34,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-18",
+      "compound": true,
+      "bestE1rm": 93.3333
+     },
+     {
+      "name": "Leg Press",
+      "sessions": 4,
+      "spanDays": 43,
+      "evaluated": true,
+      "flatRaw": false,
+      "lastDate": "2026-12-05",
+      "compound": true,
+      "bestE1rm": 333.3333
+     },
+     {
+      "name": "Barbell Overhead Press",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 90
+     },
+     {
+      "name": "Chest Dip",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 80
+     },
+     {
+      "name": "Machine Chest Press",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 66.6667
+     },
+     {
+      "name": "Incline Barbell Bench Press",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 80
+     },
+     {
+      "name": "Seated Cable Row",
+      "sessions": 2,
+      "spanDays": 35,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 66.6667
+     },
+     {
+      "name": "seated cable row ",
+      "sessions": 1,
+      "spanDays": 0,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-12",
+      "compound": true,
+      "bestE1rm": 93.3333
+     },
+     {
+      "name": "Hack Squat",
+      "sessions": 1,
+      "spanDays": 0,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-02",
+      "compound": true,
+      "bestE1rm": 116.6667
+     },
+     {
+      "name": "hack squat",
+      "sessions": 1,
+      "spanDays": 0,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-22",
+      "compound": true,
+      "bestE1rm": 116.6667
+     },
+     {
+      "name": "T-Bar Row",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 120
+     },
+     {
+      "name": "Chest Supported Row",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 100
+     },
+     {
+      "name": "Dumbbell Row",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 100
+     },
+     {
+      "name": "Lat Pulldown",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 100
+     },
+     {
+      "name": "Goblet Squat",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 60
+     }
+    ],
+    "flat": [
+     "Barbell Bench Press",
+     "Barbell Overhead Press",
+     "Chest Dip",
+     "Chest Supported Row",
+     "Dumbbell Row",
+     "Goblet Squat",
+     "Goblet Twist",
+     "Incline Barbell Bench Press",
+     "Lat Pulldown",
+     "Machine Chest Press",
+     "T-Bar Row",
+     "Tricep Dip",
+     "Front Squat",
+     "Dumbbell Bench Press"
+    ],
+    "notices": {
+     "Barbell Bench Press": "Barbell Bench Press: no real progress over your last 5 weeks (est. 1RM ~80 kg). Time to adjust!",
+     "Tricep Dip": "Tricep Dip: no real progress over your last 5 weeks (est. 1RM ~26.5 kg). Time to adjust!",
+     "Front Squat": "Front Squat: no real progress over your last 4 weeks (est. 1RM ~93.5 kg). Time to adjust!"
+    }
+   }
+  },
+  {
+   "name": "B fatigue: 2 of 3 check-ins flagged",
+   "summaries": [
+    {
+     "id": "00000000-0000-4000-8000-a00000000080",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000081",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000082",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "00000000-0000-4000-8000-b00000000071",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000072",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000073",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    }
+   ],
+   "readiness": [
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-12-01",
+     "sleep": 2,
+     "soreness": 0,
+     "energy": 0,
+     "created_at": "2026-12-01T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-30",
+     "sleep": 0,
+     "soreness": "2",
+     "energy": 0,
+     "created_at": "2026-11-30T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-29",
+     "sleep": 0,
+     "soreness": 0,
+     "energy": 0,
+     "created_at": "2026-11-29T07:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "fatigue": true,
+    "lifts": [
+     {
+      "name": "Barbell Bench Press",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 80
+     }
+    ],
+    "flat": [],
+    "notices": {}
+   }
+  },
+  {
+   "name": "C exactly half flagged",
+   "summaries": [
+    {
+     "id": "00000000-0000-4000-8000-a00000000080",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000081",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000082",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "00000000-0000-4000-8000-b00000000071",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000072",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000073",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    }
+   ],
+   "readiness": [
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-12-01",
+     "sleep": 1.6,
+     "soreness": 0,
+     "energy": 0,
+     "created_at": "2026-12-01T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-30",
+     "sleep": "2",
+     "soreness": 0,
+     "energy": 0,
+     "created_at": "2026-11-30T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-29",
+     "sleep": null,
+     "soreness": null,
+     "energy": null,
+     "created_at": "2026-11-29T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-28",
+     "sleep": "abc",
+     "soreness": 0,
+     "energy": 2.7,
+     "created_at": "2026-11-28T07:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "fatigue": false,
+    "lifts": [
+     {
+      "name": "Barbell Bench Press",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 80
+     }
+    ],
+    "flat": [
+     "Barbell Bench Press"
+    ],
+    "notices": {}
+   }
+  },
+  {
+   "name": "D today-15 is outside the readiness window",
+   "summaries": [
+    {
+     "id": "00000000-0000-4000-8000-a00000000080",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000081",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000082",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "00000000-0000-4000-8000-b00000000071",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000072",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000073",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    }
+   ],
+   "readiness": [
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-18",
+     "sleep": 2,
+     "soreness": 2,
+     "energy": 2,
+     "created_at": "2026-11-18T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-17",
+     "sleep": 2,
+     "soreness": 2,
+     "energy": 2,
+     "created_at": "2026-11-17T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-12-01",
+     "sleep": 2,
+     "soreness": 2,
+     "energy": 2,
+     "created_at": "2026-12-01T07:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "fatigue": false,
+    "lifts": [
+     {
+      "name": "Barbell Bench Press",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 80
+     }
+    ],
+    "flat": [
+     "Barbell Bench Press"
+    ],
+    "notices": {}
+   }
+  },
+  {
+   "name": "E today-14 inside: 3 of 3 flagged",
+   "summaries": [
+    {
+     "id": "00000000-0000-4000-8000-a00000000080",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000081",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-a00000000082",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "exercise_name": "Barbell Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "00000000-0000-4000-8000-b00000000071",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-23",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-10-23T10:00:00+05:30",
+     "created_at": "2026-10-23T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000072",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-b00000000073",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-27",
+     "exercise_id": "Barbell Bench Press",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-11-27T10:00:00+05:30",
+     "created_at": "2026-11-27T10:00:00+05:30"
+    }
+   ],
+   "readiness": [
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-18",
+     "sleep": 2,
+     "soreness": 2,
+     "energy": 2,
+     "created_at": "2026-11-18T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-11-19",
+     "sleep": 2,
+     "soreness": 2,
+     "energy": 2,
+     "created_at": "2026-11-19T07:00:00+05:30"
+    },
+    {
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "date": "2026-12-01",
+     "sleep": 2,
+     "soreness": 2,
+     "energy": 2,
+     "created_at": "2026-12-01T07:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "fatigue": true,
+    "lifts": [
+     {
+      "name": "Barbell Bench Press",
+      "sessions": 3,
+      "spanDays": 35,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-27",
+      "compound": true,
+      "bestE1rm": 80
+     }
+    ],
+    "flat": [],
+    "notices": {}
+   }
+  }
+ ]
+}
