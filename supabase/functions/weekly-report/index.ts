@@ -14,6 +14,8 @@ import { fetchWleWindow } from "../_shared/wle_window_read.ts";
 import { weekWorkoutRows } from "./week_rows.ts";
 import { reportWeekLineFor } from "../_shared/hold_week.ts";
 import { weeklyNutritionBlock, weeklyNutritionReadsOf } from "./nutrition_block.ts";
+import { loadActiveLibrary, loadPlateauScan } from "../_shared/plateau_scan.ts";
+import { plateauToneLine, toneInstructionFor } from "./plateau_tone.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
 } from "../_shared/sanitize_for_prompt.ts";
@@ -358,16 +360,6 @@ serve(async (req: Request) => {
     const plannedDays = (userProfile?.days_per_week as number) || 4;
     const adherencePct = plannedDays > 0 ? Math.round((workoutDays / plannedDays) * 100) : 0;
 
-    // Determine if user is on a plateau (no PRs this week + weight stalled)
-    const noPrsThisWeek = prs.length === 0;
-    const weightStalled =
-      weights.length >= 2 &&
-      Math.abs(
-        ((weights[0].weight_kg as number) || 0) -
-          ((weights[weights.length - 1].weight_kg as number) || 0),
-      ) < 0.3;
-    const isOnPlateau = noPrsThisWeek && weightStalled;
-
     // Determine if user earned a rank promotion this week
     const weekStart = sevenDaysAgoStr;
     const { data: rankPromoThisWeek } = await supabase
@@ -380,21 +372,20 @@ serve(async (req: Request) => {
       .maybeSingle();
     const hadRankPromotion = rankPromoThisWeek != null;
 
-    // Pick tone register for the briefing
-    let toneInstruction: string;
-    if (hadRankPromotion) {
-      toneInstruction =
-        "TONE: CEREMONIAL. User earned a rank promotion this week. Acknowledge it in the header or closing. Brief but distinguished — this is a milestone.";
-    } else if (adherencePct < 80) {
-      toneInstruction =
-        "TONE: MIRROR. Adherence is below 80%. State the count plainly. No comfort. No soft-peddling. Ask one pointed question at the close: why the gap.";
-    } else if (isOnPlateau) {
-      toneInstruction =
-        "TONE: STRATEGIC. No PRs this week, weight stable. Present 2-3 concrete adjustment options (load, volume, split) as choices — not prescriptions. Keep it brief.";
-    } else {
-      toneInstruction =
-        "TONE: BRIEFING (default). Standard weekly debrief. Specific numbers, no filler.";
-    }
+    // Pick tone register for the briefing. The plateau is the app's (OI-538 Landing 4d-ii, diagnose 7b3e9d): a flat
+    // compound lift from the server port of the app's scan, with its own reads, run only when the tone can use it. An
+    // unavailable scan is never STRATEGIC.
+    const toneInstruction = await toneInstructionFor({
+      hadRankPromotion,
+      adherencePct,
+      plateauTone: async () => {
+        const plateauScan = await loadPlateauScan(supabase, targetUserId, todayStr, await loadActiveLibrary(supabase));
+        if (plateauScan.status === "unavailable") {
+          console.warn(`[weekly-report] plateau scan unavailable: ${plateauScan.reason}`);
+        }
+        return plateauToneLine(plateauScan);
+      },
+    });
 
     // Compute today's date in IST for the brief header
     const istDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
