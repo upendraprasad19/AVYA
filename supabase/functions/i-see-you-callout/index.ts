@@ -21,7 +21,7 @@ import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
 import { buildDayMap } from "../_shared/exercise_day.ts";
 import { recentLivePrs } from "../_shared/recent_prs.ts";
-import { readDeepStreak } from "./streak_gate.ts";
+import { checkFirstInStreakSaturday } from "./saturday.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -323,36 +323,4 @@ async function checkPreDawnWorkout(
   };
 }
 
-async function checkFirstInStreakSaturday(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<Moment | null> {
-  // Today must be Saturday in IST
-  const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-  if (istNow.getUTCDay() !== 6) return null;  // 6 = Saturday
-
-  // Deep streak = at least 14 DISTINCT completed IST days among the last 28
-  // IST dates (the callout promises "two weeks of consistent work"; the gate
-  // used to count rows). See streak_gate.ts.
-  if (!(await readDeepStreak(supabase, userId))) return null;
-
-  // Confirm a workout was actually logged today (IST)
-  const todayIST = istNow.toISOString().substring(0, 10);
-  const tomorrowIST = new Date(istNow.getTime() + 24 * 60 * 60 * 1000)
-    .toISOString()
-    .substring(0, 10);
-
-  const { count: todayCount } = await supabase
-    .from("workout_logs")
-    .select("*", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("logged_at", todayIST + "T00:00:00+05:30")
-    .lt("logged_at", tomorrowIST + "T00:00:00+05:30");
-
-  if ((todayCount ?? 0) === 0) return null;  // no workout today, skip
-
-  return {
-    type: "saturday_in_streak",
-    text: "Saturday session, two weeks of consistent work behind you. The discipline is holding, Sailor. Carry on.",
-  };
-}
+// checkFirstInStreakSaturday and SATURDAY_IN_STREAK_TEXT live in ./saturday.ts (importable, behaviourally tested).
