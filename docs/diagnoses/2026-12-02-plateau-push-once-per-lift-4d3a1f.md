@@ -121,6 +121,10 @@ overwrote the slot, and a second flat lift was never named. Founder decision 5 w
   a dry run writes nothing and stays `success`, naming the would-be status in its response.
 
 ## Stated
+- Tier: `plateau-alert/index.ts` now deletes rows (`deleteNotice`), so the derived scan in
+  `test/contracts/blast_radius_data_deleting_paths_catastrophic_test.dart` names it. It stays platform and is on that
+  test's allowlist: the rows are this job's own dedup bookkeeping (migration 199, service_role only, never written by a
+  user), and deleting one re-arms one push. (CI on PR 398 found this; the local loop ran targeted tests only.)
 - A 2xx push to a user with no device spends the lift; a lost claim response or a process kill between claim and send
   leaves the lift silent until its row clears; a lapsed PRO user gets no cleanup until they are PRO again.
 - On a day the push names a second flat lift, the app's insight still names `pickPlateauLift`'s first lift.
