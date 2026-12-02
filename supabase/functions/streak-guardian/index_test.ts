@@ -66,6 +66,14 @@ import { sendPushNotification } from "../_shared/send_notification.ts";
 import { loadPartialDays } from "../_shared/partial_day_loader.ts";
 import type { PartialDayInfo } from "../_shared/partial_day_count.ts";
 import { handler, realDeps } from "./index.ts";
+import {
+  addDaysToKey,
+  loadScheduleRequests,
+  type ScheduleDayRow,
+  type ScheduleDays,
+  type ScheduleRequest,
+} from "../_shared/schedule_rows.ts";
+import { istDateStr } from "../_shared/ist_date.ts";
 import { selectStreakMessage } from "./message.ts";
 
 // ── handler-local test kit (coach workout parity 2) ─────────────────────────
@@ -154,6 +162,7 @@ function makeFake(
               case "lte": return v !== null && v !== undefined && String(v) <= String(val);
               case "not": {
                 const [nop, nval] = val as [string, string];
+                if (nop === "is") return !(nval === null ? v === null || v === undefined : v === nval);
                 if (nop !== "in") return true;
                 const set = String(nval).replace(/^\(|\)$/g, "").split(",");
                 return !set.includes(String(v));
@@ -320,6 +329,7 @@ Deno.test("S0: realDeps() members are the imported originals (M51)", () => {
   assert(d.createClient === createClient);
   assert(d.sendPushNotification === sendPushNotification);
   assert(d.loadPartialDays === loadPartialDays);
+  assert(d.loadScheduleRequests === loadScheduleRequests);
 });
 
 Deno.test("S0 default path: OPTIONS -> 200, POST without a bearer -> 401, no request goes out", async () => {
@@ -336,11 +346,16 @@ Deno.test("S0 default path: OPTIONS -> 200, POST without a bearer -> 401, no req
 
 // ── end-to-end handler(req, fakeDeps) ───────────────────────────────────────
 
+// OI-538 Landing 4a: the handler reads the app's schedule. TODAY is computed as the handler computes it; every user
+// trained yesterday (`last_workout_date`) and has today planned, so the pre-4a cases keep their meaning.
+const TODAY = istDateStr();
+const YESTERDAY = addDaysToKey(TODAY, -1);
+
 const tables = () => ({
   user_progress: [
-    { id: 1, user_id: "u1", current_streak_weeks: 2, current_streak_days: 9 },
-    { id: 2, user_id: "u2", current_streak_weeks: 2, current_streak_days: 12 },
-    { id: 3, user_id: "u3", current_streak_weeks: 3, current_streak_days: 20 },
+    { id: 1, user_id: "u1", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: YESTERDAY },
+    { id: 2, user_id: "u2", current_streak_weeks: 2, current_streak_days: 12, last_workout_date: YESTERDAY },
+    { id: 3, user_id: "u3", current_streak_weeks: 3, current_streak_days: 20, last_workout_date: YESTERDAY },
   ],
   workout_logs: [] as any[],
   user_preferences: [
@@ -351,27 +366,71 @@ const tables = () => ({
   coach_memory: [] as any[],
 });
 
-function mkDeps(fake: ReturnType<typeof makeFake>, load?: (...a: any[]) => Promise<Map<string, PartialDayInfo>>) {
+const row = (status: string, type = "workout"): ScheduleDayRow => ({
+  type,
+  status,
+  completed_at: null,
+  reason: null,
+  workout_name: "Push Day",
+  template_id: null,
+});
+
+/** Every user: yesterday completed, today planned; `over` replaces a user's days. */
+function scheduleOf(
+  over: Record<string, Record<string, ScheduleDayRow>> = {},
+  users = ["u1", "u2", "u3"],
+): Map<string, Map<string, ScheduleDayRow>> {
+  const days = new Map<string, Map<string, ScheduleDayRow>>();
+  for (const u of users) {
+    days.set(u, new Map(Object.entries(over[u] ?? { [YESTERDAY]: row("completed"), [TODAY]: row("planned") })));
+  }
+  return days;
+}
+
+type ScheduleFake = (ids: string[], from: string, to: string) => Promise<ScheduleDays>;
+
+function mkDeps(
+  fake: ReturnType<typeof makeFake>,
+  load?: (...a: any[]) => Promise<Map<string, PartialDayInfo>>,
+  schedule?: ScheduleFake,
+) {
   const sent: any[] = [];
+  const cronEnds: Array<{ status: string; errorSummary: string | null }> = [];
   const loaderCalls: string[][] = [];
+  const scheduleCalls: Array<{ ids: string[]; from: string; to: string }> = [];
   const deps = {
     createClient: (() => fake.sb) as any,
     loadPartialDays: (async (sb: any, ids: string[], today: string) => {
       loaderCalls.push(ids);
       return load ? await load(sb, ids, today) : new Map<string, PartialDayInfo>();
     }) as any,
+    loadScheduleRequests: (async (_sb: any, reqs: ScheduleRequest[]) => {
+      for (const r of reqs) scheduleCalls.push({ ids: [...r.userIds].sort(), from: r.fromIST, to: r.toIST });
+      const ids = reqs.flatMap((r) => r.userIds);
+      const from = reqs.map((r) => r.fromIST).sort()[0];
+      return schedule ? await schedule(ids, from, reqs[0].toIST) : { days: scheduleOf(), failed: false };
+    }) as any,
     sendPushNotification: (async (p: any) => {
       sent.push(p);
       return true;
     }) as any,
+    todayIST: () => TODAY,
+    logCronEnd: (async (_id: unknown, status: string, opts?: Record<string, unknown>) => {
+      cronEnds.push({ status, errorSummary: (opts?.errorSummary as string | undefined) ?? null });
+    }) as any,
   };
-  return { deps, sent, loaderCalls };
+  return { deps, sent, cronEnds, loaderCalls, scheduleCalls };
 }
 
-async function run(deps: any) {
+async function run(deps: any, reqBody?: string) {
   return await withFetchStub((urls) =>
     withCronSecret(async () => {
-      const { out } = await quiet(() => handler(authedPost(), deps));
+      const req = reqBody === undefined ? authedPost() : new Request("https://example.test/fn", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TEST_CRON_SECRET}` },
+        body: reqBody,
+      });
+      const { out } = await quiet(() => handler(req, deps));
       const body = await out.json();
       assertNoStrayRequests(urls);
       return { status: out.status, body };
@@ -406,12 +465,16 @@ Deno.test("handler: the loader receives ONLY users that pass the preference gate
   assertEquals([...loaderCalls[0]].sort(), ["u1", "u2"]);
 });
 
-Deno.test("handler: prefsDegraded -> the loader is called with [] and nothing is sent", async () => {
+Deno.test("handler: prefsDegraded -> the loader is called with [] and nothing is sent; a failed row (seat C F3), dry run success", async () => {
   const fake = makeFake(tables(), (q) => q.table === "user_preferences");
-  const { deps, loaderCalls, sent } = mkDeps(fake);
+  const { deps, loaderCalls, sent, cronEnds } = mkDeps(fake);
   await run(deps);
   assertEquals(loaderCalls, [[]]);
   assertEquals(sent.length, 0);
+  assertEquals(cronEnds, [{ status: "failed", errorSummary: "prefs_read_failed" }]);
+  const dry = mkDeps(makeFake(tables(), (q) => q.table === "user_preferences"));
+  await run(dry.deps, JSON.stringify({ dry_run: true }));
+  assertEquals(dry.cronEnds, [{ status: "success", errorSummary: "dry_run; prefs_read_failed" }]);
 });
 
 Deno.test("handler: a loadPartialDays that THROWS still sends today's family message for every eligible user (M49)", async () => {
@@ -426,4 +489,402 @@ Deno.test("handler: a loadPartialDays that THROWS still sends today's family mes
     byUser(sent, "u1").message,
     pickStreakMessage({ streakDays: 9, streakWeeks: 2, weight: null, targetWeight: null }).message,
   );
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// OI-538 Landing 4a: the push follows the week strip and the streak walk.
+// ════════════════════════════════════════════════════════════════════════════
+
+const only = (days: Record<string, ScheduleDayRow>) => async () => ({
+  days: scheduleOf({ u1: days, u2: days, u3: days }),
+  failed: false,
+});
+
+Deno.test("4a: planned today and a fresh streak -> sent; the read spans [earliest last_workout_date .. today]", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent, scheduleCalls } = mkDeps(fake);
+  const { body } = await run(deps);
+  assertEquals(sent.map((p) => p.userId).sort(), ["u1", "u2"]);
+  assertEquals(scheduleCalls, [{ ids: ["u1", "u2", "u3"], from: YESTERDAY, to: TODAY }]);
+  assertEquals(body.today_planned, 3);
+  assertEquals(body.fresh, 3);
+  assertEquals(body.rows_read, 6);
+  assertEquals(body.notifications_sent, 2);
+});
+
+for (const [name, today] of [
+  ["a rest row", row("rest", "rest")],
+  ["a moved row", row("moved")],
+  ["a dropped row", row("dropped")],
+  ["a rest hybrid", row("rest")],
+  ["a logged row", row("planned", "logged")],
+  ["a completed row (another device)", row("completed")],
+  ["a pending row", row("pending")],
+  ["no row", undefined],
+] as const) {
+  Deno.test(`4a: today is ${name} -> nobody is sent`, async () => {
+    const fake = makeFake(tables());
+    const days: Record<string, ScheduleDayRow> = { [YESTERDAY]: row("completed") };
+    if (today) days[TODAY] = today;
+    const { deps, sent } = mkDeps(fake, undefined, only(days));
+    const { body } = await run(deps);
+    assertEquals(sent.length, 0);
+    assertEquals(body.today_planned, 0);
+  });
+}
+
+for (const [name, between] of [
+  ["a blank day", undefined],
+  ["a logged day", row("planned", "logged")],
+  ["a completed day", row("completed")],
+  ["a missed day", row("planned")],
+] as const) {
+  Deno.test(`4a: planned today but ${name} since the last workout -> not fresh, nobody is sent`, async () => {
+    const two = addDaysToKey(TODAY, -2);
+    const fake = makeFake({
+      ...tables(),
+      user_progress: tables().user_progress.map((u) => ({ ...u, last_workout_date: two })),
+    });
+    const days: Record<string, ScheduleDayRow> = { [two]: row("completed"), [TODAY]: row("planned") };
+    if (between) days[YESTERDAY] = between;
+    const { deps, sent, scheduleCalls } = mkDeps(fake, undefined, only(days));
+    const { body } = await run(deps);
+    assertEquals(sent.length, 0);
+    assertEquals(body.today_planned, 3);
+    assertEquals(body.fresh, 0);
+    assertEquals(scheduleCalls[0].from, two);
+  });
+}
+
+Deno.test("4a: a rest day between keeps the streak fresh -> sent", async () => {
+  const two = addDaysToKey(TODAY, -2);
+  const fake = makeFake({
+    ...tables(),
+    user_progress: tables().user_progress.map((u) => ({ ...u, last_workout_date: two })),
+  });
+  const days = { [two]: row("completed"), [YESTERDAY]: row("rest", "rest"), [TODAY]: row("planned") };
+  const { deps, sent } = mkDeps(fake, undefined, only(days));
+  await run(deps);
+  assertEquals(sent.map((p) => p.userId).sort(), ["u1", "u2"]);
+});
+
+Deno.test("4a: null, malformed, future and >56-day last_workout_date -> not read, not sent", async () => {
+  const fake = makeFake({
+    ...tables(),
+    user_progress: [
+      { id: 1, user_id: "u1", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: null },
+      { id: 2, user_id: "u2", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: "June" },
+      { id: 4, user_id: "u4", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: addDaysToKey(TODAY, 1) },
+      { id: 5, user_id: "u5", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: addDaysToKey(TODAY, -57) },
+      { id: 6, user_id: "u6", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: YESTERDAY },
+    ],
+  });
+  const { deps, sent, scheduleCalls } = mkDeps(fake, undefined, async () => ({
+    days: scheduleOf({}, ["u1", "u2", "u4", "u5", "u6"]),
+    failed: false,
+  }));
+  await run(deps);
+  assertEquals(scheduleCalls, [{ ids: ["u6"], from: YESTERDAY, to: TODAY }]);
+  assertEquals(sent.map((p) => p.userId), ["u6"]);
+});
+
+Deno.test("4a: the read reaches back 56 days at most", async () => {
+  const fake = makeFake({
+    ...tables(),
+    user_progress: [
+      { id: 1, user_id: "u1", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: addDaysToKey(TODAY, -56) },
+    ],
+  });
+  const { deps, scheduleCalls } = mkDeps(fake, undefined, async () => ({ days: new Map(), failed: false }));
+  await run(deps);
+  assertEquals(scheduleCalls, [{ ids: ["u1"], from: addDaysToKey(TODAY, -56), to: TODAY }]);
+});
+
+Deno.test("4a: a failed schedule read sends nobody and says so, whatever rows it holds", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent, loaderCalls } = mkDeps(fake, undefined, async () => ({ days: scheduleOf(), failed: true }));
+  const { status, body } = await run(deps);
+  assertEquals(status, 200);
+  assertEquals(sent.length, 0);
+  assertEquals(body.schedule_read_failed, true);
+  assertEquals(loaderCalls, [[]]);
+});
+
+Deno.test("4a: candidates read and zero rows -> schedule_rows_empty, nobody sent", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent } = mkDeps(fake, undefined, async () => ({ days: new Map(), failed: false }));
+  const { body } = await run(deps);
+  assertEquals(sent.length, 0);
+  assertEquals(body.schedule_rows_empty, true);
+  assertEquals(body.rows_read, 0);
+});
+
+Deno.test("4a: dry_run sends nothing and writes no dedup row, and returns the counters", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent } = mkDeps(fake);
+  const { body } = await run(deps, JSON.stringify({ dry_run: true }));
+  assertEquals(sent.length, 0);
+  assertEquals(fake.writes.length, 0);
+  assertEquals(body.dry_run, true);
+  assertEquals(body.would_send, 2);
+  assertEquals(body.fresh, 3);
+});
+
+for (const body of ["", "{}", "  ", JSON.stringify({ dry_run: false })]) {
+  Deno.test(`4a: body ${JSON.stringify(body)} is a real run`, async () => {
+    const fake = makeFake(tables());
+    const { deps, sent } = mkDeps(fake);
+    const { status, body: out } = await run(deps, body);
+    assertEquals(status, 200);
+    assertEquals(sent.length, 2);
+    assertEquals(out.dry_run, undefined);
+  });
+}
+
+// Hermes fold H-4: any other body is refused AFTER the cron row opens: 400, nothing read, nothing sent, row `failed`.
+for (const [body, keys] of [
+  ["not json", "<unparseable>"],
+  [JSON.stringify({ dry_run: "true" }), "dry_run"],
+  [JSON.stringify({ dry_run: 1 }), "dry_run"],
+  [JSON.stringify({ dry_run: null }), "dry_run"],
+  ["null", "<none>"],
+  ["[]", "<none>"],
+  ['"dry_run"', "<none>"],
+  [JSON.stringify({ dryrun: true }), "dryrun"],
+  [JSON.stringify({ dry_run: true, x: 1 }), "dry_run,x"],
+] as const) {
+  Deno.test(`H-4: body ${body} -> 400 bad_request, nothing read or sent, a failed cron row`, async () => {
+    const fake = makeFake(tables());
+    const { deps, sent, cronEnds, scheduleCalls } = mkDeps(fake);
+    const { status, body: out } = await run(deps, body);
+    assertEquals(status, 400);
+    assertEquals(out.error, "bad_request");
+    assertEquals(typeof out.request_id, "string");
+    assertEquals(sent.length, 0);
+    assertEquals(fake.queries.length, 0);
+    assertEquals(scheduleCalls.length, 0);
+    assertEquals(cronEnds, [{ status: "failed", errorSummary: `bad_request_body keys=${keys}` }]);
+  });
+}
+
+// 4a B-pass seat C F2: the cron-log row each return path writes, observed through the `logCronEnd` seam (it replaced
+// a source pin that a dropped marker on an early return passed).
+Deno.test("4a: the cron log carries the run's markers on every return path", async () => {
+  const cases: Array<[string, Record<string, any[]>, any, string | undefined, string | null, string]> = [
+    // H-5: a failed whole read ends the row `failed` (it pages); a dry run stays `success`.
+    ["failed read", tables(), async () => ({ days: scheduleOf(), failed: true }), undefined, "schedule_read_failed", "failed"],
+    ["zero rows", tables(), async () => ({ days: new Map(), failed: false }), undefined, "schedule_rows_empty", "success"],
+    ["dry run", tables(), undefined, JSON.stringify({ dry_run: true }), "dry_run", "success"],
+    ["dry run, failed read", tables(), async () => ({ days: new Map(), failed: true }), JSON.stringify({ dry_run: true }),
+      "dry_run; schedule_read_failed", "success"],
+    ["a real run", tables(), undefined, undefined, null, "success"],
+    ["no streak users, dry run", { ...tables(), user_progress: [] }, undefined, JSON.stringify({ dry_run: true }), "dry_run",
+      "success"],
+    ["everyone logged today, dry run", {
+      ...tables(),
+      workout_logs: [{ id: 1, user_id: "u1", date: TODAY }, { id: 2, user_id: "u2", date: TODAY }, {
+        id: 3,
+        user_id: "u3",
+        date: TODAY,
+      }],
+    }, undefined, JSON.stringify({ dry_run: true }), "dry_run", "success"],
+    ["no streak users, real run", { ...tables(), user_progress: [] }, undefined, undefined, null, "success"],
+  ];
+  for (const [name, t, sched, reqBody, summary, status] of cases) {
+    const { deps, cronEnds } = mkDeps(makeFake(t), undefined, sched);
+    const { body } = await quiet(() => run(deps, reqBody)).then((r) => r.out);
+    assertEquals(cronEnds, [{ status, errorSummary: summary }], name);
+    assertEquals(body.dry_run, reqBody === undefined ? undefined : true, `${name}: the response says dry_run`);
+  }
+});
+
+// 4a B-pass seat C F3: no user readable -> nothing read and no zero-rows alarm (the alarm needs readable candidates).
+Deno.test("4a: every at-risk user unreadable -> no read, no schedule_rows_empty", async () => {
+  const fake = makeFake({
+    ...tables(),
+    user_progress: [
+      { id: 1, user_id: "u1", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: null },
+      { id: 2, user_id: "u2", current_streak_weeks: 2, current_streak_days: 9, last_workout_date: addDaysToKey(TODAY, -60) },
+    ],
+  });
+  const { deps, sent, scheduleCalls, cronEnds } = mkDeps(fake);
+  const { body } = await run(deps);
+  assertEquals(scheduleCalls.length, 0);
+  assertEquals(sent.length, 0);
+  assertEquals(body.schedule_rows_empty, undefined);
+  assertEquals(cronEnds, [{ status: "success", errorSummary: null }]);
+});
+
+// 4a B-pass seat C F4: same-day dedup of the streak push.
+Deno.test("4a: a streak_protection push already sent today (IST) is not repeated; another type is", async () => {
+  const now = new Date().toISOString();
+  const fake = makeFake({
+    ...tables(),
+    coach_memory: [
+      { id: 1, user_id: "u1", last_proactive_type: "streak_protection", updated_at: now },
+      { id: 2, user_id: "u2", last_proactive_type: "workout_window", updated_at: now },
+    ],
+  });
+  const { deps, sent } = mkDeps(fake);
+  await run(deps);
+  assertEquals(sent.map((p) => p.userId), ["u2"]);
+});
+
+// B-pass delta D3: a throw inside the run is a sanitised 500 and a `failed` cron-log row.
+Deno.test("4a: a throw inside the run -> 500 with a request_id, no detail, and a failed cron-log row", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent, cronEnds } = mkDeps(fake, undefined, async () => {
+    throw new Error("boom-sg");
+  });
+  const { status, body } = await run(deps);
+  assertEquals(status, 500);
+  assertEquals(body.error, "Internal server error");
+  assertEquals(typeof body.request_id, "string");
+  assertEquals(JSON.stringify(body).includes("boom-sg"), false);
+  assertEquals(sent.length, 0);
+  assertEquals(cronEnds, [{ status: "failed", errorSummary: "Error: boom-sg" }]);
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// Hermes folds H-1 / H-2 / H-5 / H-6: the week row lags a day edit until the next plan push.
+// ════════════════════════════════════════════════════════════════════════════
+
+const TMPL = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
+const sw = (id: number, user_id: string, scheduled_date: string, status: string | null) => ({
+  id,
+  user_id,
+  scheduled_date,
+  status,
+});
+
+Deno.test("H-1: yesterday still `planned` in the week row + the user's own scheduled_workouts row `completed` -> sent", async () => {
+  const fake = makeFake({
+    ...tables(),
+    scheduled_workouts: [sw(1, "u1", YESTERDAY, "completed"), sw(2, "u2", YESTERDAY, "skipped")],
+  });
+  const lag = { [YESTERDAY]: row("planned"), [TODAY]: row("planned") };
+  const { deps, sent } = mkDeps(fake, undefined, only(lag));
+  const { body } = await run(deps);
+  assertEquals(sent.map((p) => p.userId), ["u1"], "u2's cloud row reads skipped: not overridden");
+  assertEquals(body.fresh, 1);
+});
+
+Deno.test("H-1: no scheduled_workouts row for the last day -> the lagging week row is not fresh", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent } = mkDeps(fake, undefined, only({ [YESTERDAY]: row("planned"), [TODAY]: row("planned") }));
+  await run(deps);
+  assertEquals(sent.length, 0);
+});
+
+Deno.test("H-1: the PAIR is matched: u1's completed row on u2's last date does not make u1 (or u2) fresh", async () => {
+  const D2 = addDaysToKey(TODAY, -2);
+  const t = tables();
+  t.user_progress[1] = { ...t.user_progress[1], last_workout_date: D2 };
+  const fake = makeFake({ ...t, scheduled_workouts: [sw(1, "u1", D2, "completed")] });
+  const days = { [D2]: row("planned"), [YESTERDAY]: row("rest", "rest"), [TODAY]: row("planned") };
+  const lag1 = { [YESTERDAY]: row("planned"), [TODAY]: row("planned") };
+  const { deps, sent } = mkDeps(fake, undefined, async () => ({ days: scheduleOf({ u1: lag1, u2: days, u3: days }), failed: false }));
+  await run(deps);
+  assertEquals(sent.length, 0);
+});
+
+for (const [status, sends] of [["skipped", false], ["completed", false], ["rest", false], ["planned", true], [null, true]] as const) {
+  Deno.test(`H-2b: today's scheduled_workouts status ${status} -> ${sends ? "sent" : "vetoed"}`, async () => {
+    const fake = makeFake({ ...tables(), scheduled_workouts: [sw(1, "u1", TODAY, status)] });
+    const { deps, sent } = mkDeps(fake);
+    await run(deps);
+    assertEquals(byUser(sent, "u1") !== undefined, sends);
+    assert(byUser(sent, "u2") !== undefined, "u2 has no row: a missing row never vetoes");
+  });
+}
+
+Deno.test("H-2b: a completed-early today (the strip draws it planned) is vetoed by the cloud `completed`: quieter, stated", async () => {
+  const early = { ...row("completed"), completed_at: `${YESTERDAY}T07:00:00` };
+  const fake = makeFake({ ...tables(), scheduled_workouts: [sw(1, "u1", TODAY, "completed")] });
+  const { deps, sent } = mkDeps(fake, undefined, async () => ({
+    days: scheduleOf({ u1: { [YESTERDAY]: row("completed"), [TODAY]: early } }),
+    failed: false,
+  }));
+  const { body } = await run(deps);
+  assertEquals(byUser(sent, "u1"), undefined);
+  assertEquals(body.today_planned, 2);
+});
+
+for (const [name, templateId, deleted, sends] of [
+  ["a deleted template", `tmpl_${TMPL}`, true, false],
+  ["a live template", `tmpl_${TMPL}`, false, true],
+  ["a legacy non-uuid key", "tmpl_1700000000000", true, true],
+  ["another user's deleted template", `tmpl_${TMPL}`, "u2", true],
+] as const) {
+  Deno.test(`H-2a: today names ${name} -> ${sends ? "sent" : "not sent"}`, async () => {
+    const owner = deleted === "u2" ? "u2" : "u1";
+    const fake = makeFake({
+      ...tables(),
+      workout_templates: [{ id: TMPL, user_id: owner, deleted_at: deleted ? "2026-11-29T10:00:00Z" : null }],
+    });
+    const today = { ...row("planned", "custom_template"), template_id: templateId };
+    const { deps, sent } = mkDeps(fake, undefined, async () => ({
+      days: scheduleOf({ u1: { [YESTERDAY]: row("completed"), [TODAY]: today } }),
+      failed: false,
+    }));
+    await run(deps);
+    assertEquals(byUser(sent, "u1") !== undefined, sends);
+  });
+}
+
+Deno.test("H-5: the veto read failing for every user -> nobody sent, a failed cron row, the count in the response", async () => {
+  const fake = makeFake(tables(), (q) => q.table === "scheduled_workouts");
+  const { deps, sent, cronEnds } = mkDeps(fake);
+  const { status, body } = await run(deps);
+  assertEquals(status, 200);
+  assertEquals(sent.length, 0);
+  assertEquals(body.veto_read_failed, 3);
+  assertEquals(cronEnds, [{ status: "failed", errorSummary: "veto_read_failed users=3" }]);
+});
+
+Deno.test("H-5: the deleted-template read failing fails those users too (read only when a day names a template)", async () => {
+  const fake = makeFake(tables(), (q) => q.table === "workout_templates");
+  const tday = { ...row("planned", "custom_template"), template_id: `tmpl_${TMPL}` };
+  const { deps, sent, cronEnds } = mkDeps(fake, undefined, only({ [YESTERDAY]: row("completed"), [TODAY]: tday }));
+  await run(deps);
+  assertEquals(sent.length, 0);
+  assertEquals(cronEnds[0].status, "failed");
+  // No day names a template: no template read, so its failure cannot touch the run.
+  const plain = mkDeps(makeFake(tables(), (q) => q.table === "workout_templates"));
+  await run(plain.deps);
+  assertEquals(plain.sent.length, 2);
+});
+
+Deno.test("H-5 / H-6: one failed 100-user chunk skips only its users and the run stays `success`; chunks follow last_workout_date", async () => {
+  const n = 150;
+  const ids = Array.from({ length: n }, (_, i) => `v${String(i).padStart(3, "0")}`);
+  // Lasts run from 30 days back (v149) to yesterday (v000): sorted ascending, v149..v050 form chunk 1, v049..v000 chunk 2.
+  const lastOf = (i: number) => addDaysToKey(TODAY, -1 - Math.floor(i / 5));
+  const t = {
+    ...tables(),
+    user_progress: ids.map((u, i) => ({ id: i + 1, user_id: u, current_streak_weeks: 2, current_streak_days: 9, last_workout_date: lastOf(i) })),
+    user_preferences: [] as any[],
+  };
+  const failing = new Set(ids.slice(0, 50)); // the later chunk
+  const fake = makeFake(t, (q) =>
+    q.table === "scheduled_workouts" &&
+    q.filters.some(([op, col, val]) => op === "in" && col === "user_id" && (val as string[]).some((u) => failing.has(u)))
+  );
+  const days = new Map<string, Map<string, ScheduleDayRow>>();
+  ids.forEach((u, i) => {
+    const m = new Map<string, ScheduleDayRow>([[lastOf(i), row("completed")], [TODAY, row("planned")]]);
+    for (let d = addDaysToKey(lastOf(i), 1); d < TODAY; d = addDaysToKey(d, 1)) m.set(d, row("rest", "rest"));
+    days.set(u, m);
+  });
+  const { deps, sent, cronEnds, scheduleCalls } = mkDeps(fake, undefined, async () => ({ days, failed: false }));
+  const { body } = await run(deps);
+  assertEquals(scheduleCalls.length, 2);
+  assertEquals(scheduleCalls[0].from, lastOf(149));
+  assertEquals(scheduleCalls[0].ids.length, 100);
+  assertEquals(scheduleCalls[1].from, lastOf(49), "the second chunk reads from its own earliest date");
+  assertEquals(new Set(scheduleCalls[1].ids), new Set(ids.slice(0, 50)));
+  assertEquals(sent.length, 100);
+  assertEquals(sent.some((p) => failing.has(p.userId)), false);
+  assertEquals(body.veto_read_failed, 50);
+  assertEquals(cronEnds, [{ status: "success", errorSummary: "veto_read_failed users=50" }]);
 });

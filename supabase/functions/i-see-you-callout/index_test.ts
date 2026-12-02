@@ -20,17 +20,22 @@ Deno.test("PR-after-bad-sleep never renders `weight × N reps` from the cumulati
   assert(pr.includes("total reps"));
 });
 
-// PRESENCE-ONLY (coach workout parity 2, OI-492): checkFirstInStreakSaturday is not importable and
-// its per-user flow has no handler seam, so streak_gate_test.ts cannot see the call site. The
-// Saturday gate counts DISTINCT IST dates through readDeepStreak, never a row count on logged_at.
-Deno.test("Saturday gate calls readDeepStreak and keeps no row-count gate on logged_at", () => {
-  const start = src.indexOf("async function checkFirstInStreakSaturday(");
-  assert(start >= 0, "checkFirstInStreakSaturday must exist");
-  const rest = src.slice(start + 1);
-  const m = /\n(?:async )?function /.exec(rest);
-  const slice = m ? src.slice(start, start + 1 + m.index) : src.slice(start);
-  assert(slice.includes("readDeepStreak(supabase, userId"), "must gate on readDeepStreak(supabase, userId");
-  assertEquals(slice.includes("since28d"), false, "the 28-day ISO-timestamp window is retired");
-  const headCountOnLoggedAt = /head:\s*true[\s\S]{0,200}?\.gte\("logged_at", since/.test(slice);
-  assertEquals(headCountOnLoggedAt, false, "no head: true row count gated on logged_at");
+// The Saturday callout (OI-492 gate, OI-538 Landing 4a copy) lives in ./saturday.ts since the 4a B-pass (seat C F6):
+// importable, so saturday_test.ts tests it behaviourally. index.ts only calls it.
+const sat = await Deno.readTextFile(new URL("./saturday.ts", import.meta.url));
+
+Deno.test("index.ts calls the Saturday check from saturday.ts and keeps no copy of it", () => {
+  assert(src.includes('import { checkFirstInStreakSaturday } from "./saturday.ts";'));
+  assert(src.includes("await checkFirstInStreakSaturday(supabase, userId)"));
+  assertEquals(src.includes("async function checkFirstInStreakSaturday"), false);
+  assertEquals(/"[^"\n]*two weeks of consistent work[^"\n]*"/.test(src + sat), false, "no string promises a streak");
+});
+
+Deno.test("saturday.ts gates on readDeepStreak by default and keeps no row-count gate on logged_at", async () => {
+  assert(sat.includes('import { readDeepStreak } from "./streak_gate.ts";'));
+  assert(sat.includes("const readDeep = opts.readDeep ?? readDeepStreak;"), "the real gate is the default");
+  assertEquals(sat.includes("since28d"), false, "the 28-day ISO-timestamp window is retired");
+  assertEquals(/head:\s*true[\s\S]{0,200}?\.gte\("logged_at", since/.test(sat), false);
+  const gate = await Deno.readTextFile(new URL("./streak_gate.ts", import.meta.url));
+  assert(/export const DEEP_STREAK_MIN_DAYS = 14;/.test(gate), "the copy's 14 is the gate's 14");
 });

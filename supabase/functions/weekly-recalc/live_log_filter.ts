@@ -1,6 +1,7 @@
 // OI-246 follow-up (round-2 review finding P2, 2026-09-29). Extracted pure
 // so it is independently testable without a live Supabase call -- mirrors
-// workout-window-closing/deleted_template_filter.ts's shape for the same
+// the shape of workout-window-closing's former deleted_template_filter.ts
+// (deleted by OI-538 Landing 4a) for the same
 // reason: the main handler is not unit-tested at the Deno level, so this is
 // the only piece of the delete-filter logic a `deno test` can exercise.
 //

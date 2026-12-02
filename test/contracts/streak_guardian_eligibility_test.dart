@@ -64,8 +64,10 @@ void main() {
   group('root cause 1 — one row gates the send AND supplies the copy', () {
     test('eligibility SELECTS current_streak_days, not just weeks', () {
       expect(
+        // OI-538 Landing 4a: the row also supplies `last_workout_date` (the
+        // freshness guard, `_shared/streak_fresh.ts`).
         RegExp(r'\.select\(\s*"user_id,\s*current_streak_weeks,\s*'
-                r'current_streak_days"\s*\)')
+                r'current_streak_days,\s*last_workout_date"\s*\)')
             .hasMatch(src),
         isTrue,
         reason: 'the number quoted in the copy must be fetched by the query '
