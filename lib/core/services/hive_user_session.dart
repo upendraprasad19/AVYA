@@ -643,8 +643,9 @@ class HiveUserSession {
         proceed = true; // fail open: the teardown must still run
       }
       if (!proceed) {
-        unawaited(ErrorTelemetry.logEvent('hive_session_wipe_superseded',
-            message: 'owner=${_currentOwnerFullId!.substring(0, 8)}'));
+        // No uid in the message: the event is posted under whoever is signed
+        // in now, which is the user this wipe stood down for.
+        unawaited(ErrorTelemetry.logEvent('hive_session_wipe_superseded'));
         return;
       }
     }

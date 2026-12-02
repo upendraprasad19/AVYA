@@ -31,6 +31,7 @@ import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:icanbefitter/core/services/auth_session_epoch.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -231,10 +232,22 @@ void main() {
 
   test('4 B opened with no signedIn seen: the wipe, auth.signOut and unbind '
       'are skipped', () async {
+    final events = <String>[];
+    ErrorTelemetry.debugOnLogEventForTests =
+        (op, {message}) => events.add('$op|${message ?? ''}');
+    addTearDown(() => ErrorTelemetry.debugOnLogEventForTests = null);
     AuthNotifier.debugTeardownStepHook = (step) async {
       if (step == 'clearAllData') await openB();
     };
     await signOut();
+    final superseded =
+        events.where((e) => e.startsWith('auth_signout_teardown_superseded'));
+    expect(superseded.length, 4, reason: 'one LOW event per skipped step');
+    for (final e in superseded) {
+      expect(e, isNot(contains(_a.substring(0, 8))),
+          reason: 'no uid in the message: it posts under the user signed in now');
+      expect(e, isNot(contains(_b.substring(0, 8))));
+    }
     expect(trace, [
       'clearAllData:skip',
       'wipe:skip',
@@ -265,6 +278,17 @@ void main() {
     expect(HiveUserSession.currentOwnerFullId, isNull,
         reason: "the wipe targets A's session, which is still the owner");
     expect(allRows(_a, 'A data'), isFalse);
+    expect(client.auth.currentSession, isNotNull);
+    expect(notifier().unbinds, 0);
+  });
+
+  test('the client already holds B but the epoch listener has not run: '
+      'auth.signOut and unbind are skipped', () async {
+    AuthNotifier.debugTeardownStepHook = (step) async {
+      if (step == 'authSignOut') authUid = _b; // NO bump: the lag window
+    };
+    await signOut();
+    expect(trace.skip(2), ['authSignOut:skip', 'unbind:skip']);
     expect(client.auth.currentSession, isNotNull);
     expect(notifier().unbinds, 0);
   });
@@ -376,6 +400,10 @@ void main() {
         .put(HiveUserSession.hardeningSwitchKey, true);
     await HiveUserSession.openForUser(_a); // refreshes the cache (under lock)
     expect(HiveUserSession.isSignOutHardeningOff, isTrue);
+    // A shared-box row: it is wiped by clearAllData only when NO callback is
+    // passed (the in-lock check of the wipe is switched off too, so the owner
+    // alone cannot tell the two apart).
+    await HiveService.instance.syncBox.put('row', 'shared');
     AuthNotifier.debugTeardownStepHook = (step) async {
       if (step == 'clearAllData') {
         AuthSessionEpoch.debugBump();
@@ -391,6 +419,13 @@ void main() {
       'unbind:run',
     ]);
     expect(notifier().unbinds, 1);
+    // The effects, not only the trace: with the switch ENGAGED no callback is
+    // passed, so the late teardown clears and wipes the session that is open
+    // now (B's), exactly as before this gate existed.
+    expect(HiveUserSession.currentOwnerFullId, isNull);
+    expect(client.auth.currentSession, isNull);
+    expect(HiveService.instance.syncBox.get('row'), isNull,
+        reason: 'clearAllData ran with no callback');
     await HiveService.instance.migrationBox
         .delete(HiveUserSession.hardeningSwitchKey);
   });

@@ -3108,7 +3108,7 @@ concepts:
       defect this concept exists to fix.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1528-1533
+        line_range: 1525-1530
         method: terms-write block inside _ensureLocalUser (not itself a named method)
         semantic: hive-write
         notes: |
@@ -8694,7 +8694,7 @@ concepts:
           _reportSyncFailure(opType, error). Never call
           ErrorTelemetry.recordNonFatal directly from sync methods.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 248-742
+        line_range: 248-743
         method: HiveUserSession lifecycle events (open/close/delete)
         semantic: pass-through
         fields_read: []
@@ -8833,7 +8833,7 @@ concepts:
         method: deleteAll
         notes: delegates to Hive box.deleteAll; wrapped for auto-open guard
       - file: lib/core/services/hive_user_session.dart
-        line_range: 612-742
+        line_range: 612-743
         method: deleteAllFilesForCurrentUser
         notes: |
           Removes the current user's per-user box data at sign-out and from the
@@ -8897,7 +8897,7 @@ concepts:
           on auth transitions. Logout sets logout_in_progress flag in
           shared configBox before tearing down.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 248-742
+        line_range: 248-743
         method: openForUser / closeAll lifecycle
         semantic: pass-through
         fields_read: []
@@ -8951,7 +8951,7 @@ concepts:
       HiveUserSession.sessionOpenGeneration (new sessions opened).
     writers:
       - file: lib/core/services/auth_session_epoch.dart
-        line_range: 34-247
+        line_range: 34-279
         method: AuthSessionEpoch / attachAuthSessionEpoch / isWipeSuperseded / isClearSuperseded / isAuthOrUnbindSuperseded / TeardownGate
         semantic: pass-through
         fields_read: []
@@ -8988,7 +8988,7 @@ concepts:
         fields_read: []
         notes: stillCurrent is asked before EACH box; false skips it, never a failure.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 612-702
+        line_range: 612-703
         method: deleteAllFilesForCurrentUser
         semantic: pass-through
         fields_read: []
@@ -10895,7 +10895,7 @@ concepts:
     readers:
       - { file: lib/core/services/hive_user_session.dart, line: 397, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
       - { file: lib/core/services/hive_user_session.dart, line: 609, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
-      - { file: lib/core/services/hive_user_session.dart, line: 701, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
+      - { file: lib/core/services/hive_user_session.dart, line: 702, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
     hive:
       box: in_memory_only
       key_prefix: ""
@@ -15361,7 +15361,7 @@ concepts:
       .timeout() frees the AWAITER and does NOT cancel the request.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1045
+        line_range: 1046
         method: signOutInProgress
         semantic: teardown-window-flag
       - file: lib/features/auth/providers/auth_provider.dart
@@ -15552,19 +15552,19 @@ concepts:
       user's position worse. Kill-switch configBox.disable_sign_in_timeout.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 246
+        line_range: 247
         method: signInTimeout
         semantic: the-ceiling-constant
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 281
+        line_range: 282
         method: boundSignIn
         semantic: applies-the-ceiling-injectable-test-seam
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 288
+        line_range: 289
         method: signInWithEmail
         semantic: sets-loading-then-error-on-timeout
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 324
+        line_range: 325
         method: _performEmailSignIn
         semantic: the-bounded-sequence-itself
     readers:
@@ -15618,24 +15618,24 @@ concepts:
       Precedent it mirrors: AuthNotifier._inFlightSignOut and SyncCoalescer.
     writers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 262
+        line_range: 280
         method: _inFlightRefresh
         semantic: the-shared-in-flight-future
       - file: lib/core/services/supabase_service.dart
-        line_range: 301
+        line_range: 319
         method: coalescedRefresh
         semantic: join-never-race-injectable-test-seam
       - file: lib/core/services/supabase_service.dart
-        line_range: 382
+        line_range: 400
         method: ensureFreshToken
         semantic: expiry-branch-delegates-to-the-join
       - file: lib/core/services/supabase_service.dart
-        line_range: 410
+        line_range: 428
         method: _refreshToken
         semantic: the-refresh-itself-single-call-site
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 306
+        line_range: 324
         method: disableRefreshJoin
         semantic: kill-switch-read
     hive:
@@ -15679,15 +15679,15 @@ concepts:
       path and never to the OAuth ENTRY path.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 620
+        line_range: 621
         method: OAuth completion watch
         semantic: subscribes-to-onAuthStateChange-after-launch
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 557
+        line_range: 558
         method: cancelOAuthWatch
         semantic: teardown-also-wired-to-ref-onDispose
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 643
+        line_range: 644
         method: signInWithGoogle
         semantic: launches-the-redirect-then-arms-the-watch
     readers:

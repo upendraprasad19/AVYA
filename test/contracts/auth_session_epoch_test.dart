@@ -76,6 +76,7 @@ class _R {
         departingUid: departing,
         epochNow: epochNow,
         ownerNow: ownerNow,
+        authUidNow: authNow,
       );
 }
 
@@ -180,9 +181,22 @@ void main() {
             authNow: null),
         [false, false, true]
       ),
-      'R4d departing null and B authenticated now: the clear is skipped': (
+      'R4d departing null and B authenticated now: the clear and auth/unbind are skipped':
+          (
         _R(departing: null, ownerAtStart: null, ownerNow: null, authNow: _b),
-        [false, true, false]
+        [false, true, true]
+      ),
+      'B1 the client already holds B, the epoch listener has not run (one microtask lag): clear and auth/unbind skip, the wipe of A runs':
+          (_R(authNow: _b), [false, true, true]),
+      'B2 departing B / owner A / B signs in again, owner unchanged: the two-identity sameUserBack (departing term)':
+          (
+        _R(
+            departing: _b,
+            ownerAtStart: _a,
+            ownerNow: _a,
+            epochNow: 1,
+            authNow: _b),
+        [true, true, true]
       ),
     };
 
@@ -380,6 +394,9 @@ void main() {
       final body = src.substring(m, src.indexOf('\n  }\n', m));
       expect(body, contains('try {'));
       expect(body, contains('attachAuthSessionEpoch('));
+      expect(body, contains('Supabase.instance.client.auth.onAuthStateChange'),
+          reason: 'it must listen to the real auth stream');
+      expect(body, contains('onError:'));
       expect(body, contains('} catch (e, st) {'));
     });
 
@@ -408,6 +425,34 @@ void main() {
       expect(HiveUserSession.sessionOpenGeneration, g0 + 1);
       await HiveUserSession.openForUser(_b);
       expect(HiveUserSession.sessionOpenGeneration, g0 + 1);
+    });
+
+    test('is bumped where the owner is assigned, not at the start of the open',
+        () async {
+      final g0 = HiveUserSession.sessionOpenGeneration;
+      int? seenInFlight;
+      HiveUserSession.debugTeardownStepHookForTests = (root) async {
+        seenInFlight ??= HiveUserSession.sessionOpenGeneration;
+      };
+      try {
+        await HiveUserSession.openForUser(_b);
+      } finally {
+        HiveUserSession.debugTeardownStepHookForTests = null;
+      }
+      expect(seenInFlight, g0,
+          reason: 'the open was in flight (closing A): nothing has moved yet');
+      expect(HiveUserSession.sessionOpenGeneration, g0 + 1);
+    });
+
+    test('capture falls back to the owner when the auth uid read throws',
+        () {
+      AuthSessionEpoch.debugAuthUidResolver =
+          () => throw StateError('boom');
+      final gate = TeardownGate.capture();
+      expect(gate.ownerAtStart, kTestUserId);
+      expect(gate.departingUid, kTestUserId,
+          reason: 'one failing read must not blank the other values');
+      expect(gate.off, isFalse);
     });
 
     test('does not move when the wipe empties the session', () async {

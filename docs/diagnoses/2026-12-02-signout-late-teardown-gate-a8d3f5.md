@@ -62,8 +62,8 @@ cross_account_guard: >
   entitlement is protected by `_crossAccountMismatch()`.
 provider_invalidations: none added.
 telemetry_op_types: >
-  New LOW events: auth_signout_teardown_superseded (step, 8-character uid prefixes
-  only) and hive_session_wipe_superseded (8-character owner prefix). New
+  New LOW events: auth_signout_teardown_superseded (the step name only, no uid) and
+  hive_session_wipe_superseded (no message; no uid). New
   recordNonFatal reason: auth_session_epoch_attach (the attach failed; init is
   not failed by it).
 forbidden_patterns_checked: >
@@ -84,7 +84,8 @@ proposed_fix: >
   user's session is open; or the departing user signed in again; or a new session
   opened after a new sign-in), `isClearSuperseded` (those, plus a different user is
   authenticated now), `isAuthOrUnbindSuperseded` (a new sign-in, or another user's
-  session is open). `clearAllData({stillCurrent})` asks before each box;
+  session is open, or a different user is authenticated now: the last term covers the
+  one-microtask lag of the epoch listener). `clearAllData({stillCurrent})` asks before each box;
   `deleteAllFilesForCurrentUser({stillCurrent})` asks inside `_sessionLock` after its
   owner-null return. `stillCurrent` is TRUE = proceed (the inverse of the decision).
   The counter is attached once in `SupabaseService._doInitialize` in its own try/catch.
@@ -102,41 +103,58 @@ regression_test_planned: >
   `AuthNotifier.signOut()` with real Hive and a stub client: rows kept or wiped, the
   client's session kept or ended, the unbind recorded). The code was written before
   the tests, so there was no red-first run; the protection is the mutation proof below.
-  MUTATION PROOF: 44 mutants, each applied once to one source file with the match count
-  checked to be exactly 1, the four new test files run (the first pass saw 58 tests),
-  the original bytes restored (diffed against a backup afterwards). Reds: otherUserOpen
-  drops `ownerNow != ownerAtStart` 2, drops `ownerNow != departingUid` 1; sameUserBack
-  drops either identity 1 and 1; openedAfterSignIn as a bare generation change 2;
-  `differentUserAuthenticated` dropped 5, its not-null term 2; the epoch term of the auth
-  decision dropped 10, its otherUserOpen term 2; `_failOpen` returning true 2; the wipe
-  callback un-negated 5, the clear callback un-negated 3; the clear callback using the
-  wipe decision 1; either callback capturing at creation 1 and 1; `passwordRecovery`
-  not bumping 1; `tokenRefreshed` bumping 1; the attach error sink throwing 1; the
-  generation bumped on the same-owner early return 1, and at the START of the open
-  (M24 and M24b ran as one combined mutant) 1; the wipe callback throwing closed 1; the
-  wipe switch polarity 3; `clearAllData` ignoring the callback 2, checking only the
-  first box 3, failing closed 1; `auth.signOut` and unbind steps ignoring `_stepMayRun`
-  3 and 3; the wipe called without its callback 2, `clearAllData` without it 1; the
-  gate captured lazily after the pushes 3; the `gateOff` polarity 1 and the
-  `_stepMayRun` switch polarity 6; the auth step using the wipe decision 2, the clear
-  step using the wipe decision 1, the wipe step using the clear decision 1; the attach
-  removed from `_doInitialize` 1. SECOND ROUND: eight mutants SURVIVED the first pass and
-  each got its own test or pin, then died on a re-run: sameUserBack without its
-  not-null term (a row: nobody authenticated at the start, signed in then out) 1;
-  openedAfterSignIn dropped (a row: a new sign-in and a new session, nobody
-  authenticated) 1; the departing-uid fallback to the owner dropped (a notifier test
-  with no readable uid at the start) 1; the wipe and clear steps ignoring
-  `_stepMayRun` 1 and 1 (PRESENCE PIN ONLY: the in-step callback and the in-lock check
-  already make the pre-check redundant for the two Hive steps, so no VM test can see it
-  ignored; the pin requires each step to be the condition of its own `if`); the auth step
-  using the wipe decision 2 (a test where B signs in at the auth step); the wipe step
-  using the clear decision 1 (a test where B signs in at the wipe step, owner still A);
-  the in-lock check dropped 2 (its first version was a LOAD ERROR from a dead branch and
-  does not count; redone as `&& false`). EQUIVALENT, stated: `_stepMayRun`'s own
-  catch flipped to fail closed reddens nothing because the three gate methods it calls
-  are already total (the catch is a belt, unreachable); `ownerNow != null` dropped from
-  `otherUserOpen` is equivalent for the wipe (it checks inside the lock after its own
-  owner-null return) and was not run.
+  MUTATION PROOF, FIRST PASS: 44 runs (M24 and M24b ran as ONE combined mutant, the
+  bump moved from the owner assignment to the start of the open), each applied once to one
+  source file with the match count checked to be exactly 1, the four new test files run,
+  the original bytes restored (diffed against a backup afterwards). 35 reddened a test:
+  otherUserOpen drops `ownerNow != ownerAtStart` 2, drops `ownerNow != departingUid` 1;
+  sameUserBack drops either identity 1 and 1; openedAfterSignIn as a bare generation
+  change 2; `differentUserAuthenticated` dropped 5, its not-null term 2; the epoch term of
+  the auth decision dropped 10, its otherUserOpen term 2; `_failOpen` returning true 2; the
+  wipe callback un-negated 5, the clear callback un-negated 3; the clear callback using the
+  wipe decision 1; either callback capturing at creation 1 and 1; `passwordRecovery` not
+  bumping 1; `tokenRefreshed` bumping 1; the attach error sink throwing 1; the generation
+  bumped on the same-owner early return 1 and at the start of the open 1; the wipe callback
+  throwing closed 1; the wipe switch polarity 3; `clearAllData` ignoring the callback 2,
+  checking only the first box 3, failing closed 1; the auth.signOut and unbind steps
+  ignoring `_stepMayRun` 3 and 3; the wipe called without its callback 2, `clearAllData`
+  without it 1; the gate captured lazily after the pushes 3; the `gateOff` polarity 1 and the
+  `_stepMayRun` switch polarity 6; the clear step using the wipe decision 1; the attach
+  removed from `_doInitialize` 1. EIGHT SURVIVED and one was a LOAD ERROR (a dead branch;
+  it does not count and was redone as `&& false`): sameUserBack without its not-null term
+  (M05), openedAfterSignIn dropped (M07), the departing-uid fallback to the owner dropped
+  (M18), the wipe and clear steps ignoring `_stepMayRun` (M31, M32), `_stepMayRun`'s own
+  catch flipped to fail closed (M40), the auth step using the wipe decision (M41), the wipe
+  step using the clear decision (M43). SECOND ROUND: each got its own test or pin and died
+  on a re-run: M05 (a row: nobody authenticated at the start, signed in then out) 1; M07 (a
+  row: a new sign-in and a new session, nobody authenticated) 1; M18 (a notifier test with no
+  readable uid at the start) 1; M31 and M32 1 and 1 (PRESENCE PIN ONLY: the in-step callback
+  and the in-lock check already make the pre-check redundant for the two Hive steps, so no VM
+  test can see it ignored; the pin requires each step to be the condition of its own `if`);
+  M41 2 (B signs in at the auth step); M43 1 (B signs in at the wipe step, owner still A); the
+  in-lock check dropped (M25, redone) 2. EQUIVALENT, stated: M40 reddens nothing because the
+  three gate methods it calls are already total through `_failOpen` (the catch is a belt,
+  unreachable). As a PURE decision `ownerNow != null` in `otherUserOpen` is NOT equivalent
+  (truth-table rows 2 and 16 and notifier test 3 would redden); only at the wipe's in-lock
+  call site is it redundant with the owner-null return before it; that mutant was not run.
+  B-PASS FOLD ROUND (two seats, no P0/P1): (a) `isAuthOrUnbindSuperseded` gained the live
+  `differentUserAuthenticated` term (gotrue sets `currentUser` synchronously and delivers the
+  event one microtask later, so the clear was protected in that gap and auth.signOut /
+  unbind were not); (b) `TeardownGate.capture` reads each value in its own try, so a throwing
+  uid read can no longer blank the owner fallback and make the clear skip itself on a normal
+  sign-out; (c) the kill switch is read ONCE, at the capture (`gate.off`), for the callbacks
+  and the pre-checks alike; (d) the two new LOW events carry no uid (they post under
+  whoever is signed in now, which is the user the step stood down for); (e) rows B1 and B2,
+  a generation read DURING an in-flight open, a capture fallback test, the ENGAGED test
+  asserting a shared-box row is cleared (the effect of passing no callback), the
+  `auth_signout_teardown_superseded` event asserted, the attach pin requiring the real auth
+  stream and the error sink. New mutants, each red: auth decision without the different-user
+  term 3; `gateOff` always false 1; `gate.off` never captured 1; capture without the owner
+  fallback 2; the generation bumped before the closes (N05, combined with its companion) 1;
+  the superseded event not logged 1; the attach listening to another stream 1; sameUserBack
+  without the departing identity, re-run against the new B2 row 2. The code was written
+  before the tests (the plan said red first; that did not happen), so there was no red-first
+  run: the protection is this mutation proof.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "auth_session_epoch.dart (new), auth_provider.dart, hive_user_session.dart, user_repository.dart, supabase_service.dart; flutter analyze --no-fatal-infos on the whole project: 0 warnings, 0 errors." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "session_wipe_superseded_behavioral_test (a wipe queued behind another user's open leaves that user's boxes and rows), clear_all_data_superseded_test, signout_late_teardown_gate_behavioral_test rows 1, 4, 6, 8 (real Hive); 630 tests across the neighbouring files pass." }
@@ -152,9 +170,16 @@ impact_analysis: >
   files on disk like every account swap; (2) a late wipe already inside `_sessionLock`
   when a new open queues behind it holds the lock until it finishes, a wedged
   `Box.close` blocks the new open; (3) a `signedIn` that is not a new sign-in (a
-  spurious event) makes a legitimate late teardown skip `auth.signOut` and unbind; the
-  next sign-in overwrites the binding; (4) in the skipped-clear rows A's shared-box
-  leftovers survive to B; (5) the listener runs one microtask after the event, so a
+  spurious event for the same user: `setSession`, `getSessionFromUrl`, `verifyOTP`,
+  `exchangeCodeForSession`, or a web cross-tab SIGNED_IN) makes the WHOLE teardown skip,
+  all four steps, while the user is still authenticated: the sign-out silently does
+  nothing, the user stays signed in with their data (the epoch window is the whole teardown,
+  including the two 2 s pushes) and the caller sees no outcome until piece C2 reports
+  `superseded`; refresh and recovery emit `tokenRefreshed` / `initialSession`, not `signedIn`; (4) in the skipped-clear rows A's shared-box
+  leftovers survive to B, and a supersession that lands BETWEEN the boxes of one
+  `clearAllData` leaves that session half-cleared (the first boxes empty, the rest kept;
+  the callback is asked before each box and the check and the clear start in one
+  synchronous segment); (5) the listener runs one microtask after the event, so a
   continuation queued before it can still call `auth.signOut()`; (6)
   `unbindSessionIdentity` spans several awaits after its check; (7) main.dart's handler
   is ungated; (8) the OUTCOME of a timeout is still invisible to callers: piece C2.

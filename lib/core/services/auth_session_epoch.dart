@@ -144,19 +144,28 @@ bool isClearSuperseded({
 }
 
 /// True = `auth.signOut()` and `unbindSessionIdentity()` must NOT run: a new
-/// sign-in happened, or another user's session is open.
+/// sign-in happened, another user's session is open, or a different user is
+/// authenticated now. The last term covers the one-microtask gap in which the
+/// client already holds the new session while the epoch listener has not run
+/// yet (gotrue sets `currentUser` synchronously and delivers the event later).
+/// The uid cannot change during a legitimate teardown until its own
+/// `auth.signOut()`, and after that it is null.
 bool isAuthOrUnbindSuperseded({
   required int epoch0,
   required String? ownerAtStart,
   required String? departingUid,
   required int epochNow,
   required String? ownerNow,
+  required String? authUidNow,
 }) {
+  final differentUserAuthenticated =
+      authUidNow != null && authUidNow != departingUid;
   return epochNow != epoch0 ||
       _otherUserOpen(
           ownerAtStart: ownerAtStart,
           departingUid: departingUid,
-          ownerNow: ownerNow);
+          ownerNow: ownerNow) ||
+      differentUserAuthenticated;
 }
 
 /// An owner that is neither of the two identities the teardown started with.
@@ -176,29 +185,51 @@ class TeardownGate {
     required this.gen0,
     required this.ownerAtStart,
     required this.departingUid,
+    required this.off,
   });
 
-  /// Captures the start state. Total: a throwing read leaves the value null /
-  /// zero, which only makes the gate more permissive.
+  /// Captures the start state. Total: each read has its own try, so a throwing
+  /// read leaves ONLY that value null / zero (which makes the gate more
+  /// permissive) and never turns another read into a stricter one.
   factory TeardownGate.capture() {
     int epoch0 = 0;
     int gen0 = 0;
     String? owner;
     String? uid;
+    var off = false;
     try {
       epoch0 = AuthSessionEpoch.current;
+    } catch (_) {}
+    try {
       gen0 = HiveUserSession.sessionOpenGeneration;
+    } catch (_) {}
+    try {
       owner = HiveUserSession.currentOwnerFullId;
-      uid = AuthSessionEpoch.authUid() ?? owner;
+    } catch (_) {}
+    try {
+      uid = AuthSessionEpoch.authUid();
+    } catch (_) {}
+    uid ??= owner;
+    try {
+      off = HiveUserSession.isSignOutHardeningOff;
     } catch (_) {}
     return TeardownGate._(
-        epoch0: epoch0, gen0: gen0, ownerAtStart: owner, departingUid: uid);
+        epoch0: epoch0,
+        gen0: gen0,
+        ownerAtStart: owner,
+        departingUid: uid,
+        off: off);
   }
 
   final int epoch0;
   final int gen0;
   final String? ownerAtStart;
   final String? departingUid;
+
+  /// The kill switch (B's `disable_signout_teardown_hardening`) as it stood at
+  /// the start: ONE reading for the whole teardown, so the callbacks and the
+  /// pre-checks can never disagree mid-teardown.
+  final bool off;
 
   bool wipeSuperseded() => _failOpen(() => isWipeSuperseded(
         epoch0: epoch0,
@@ -228,6 +259,7 @@ class TeardownGate {
         departingUid: departingUid,
         epochNow: AuthSessionEpoch.current,
         ownerNow: HiveUserSession.currentOwnerFullId,
+        authUidNow: AuthSessionEpoch.authUid(),
       ));
 
   /// The callback handed to the wipe: `true` = proceed (inverted from the

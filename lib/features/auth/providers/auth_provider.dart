@@ -1146,7 +1146,7 @@ class AuthNotifier extends Notifier<AuthState2> {
     // teardown was asked to tear down is captured FIRST, before any await, and
     // every destructive step asks `_stepMayRun` (live values) before it runs.
     final gate = TeardownGate.capture();
-    final gateOff = HiveUserSession.isSignOutHardeningOff;
+    final gateOff = gate.off;
     // OI-479 (diagnose 5970aa) — best-effort push of the "Clear conversation"
     // marker BEFORE the wipe: `clearAllData` clears `userBox`, so a clear the
     // cloud has not seen yet would otherwise be lost and the next sign-in would
@@ -1275,7 +1275,7 @@ class AuthNotifier extends Notifier<AuthState2> {
   bool _stepMayRun(TeardownGate gate, String step) {
     var superseded = false;
     try {
-      if (!HiveUserSession.isSignOutHardeningOff) {
+      if (!gate.off) {
         switch (step) {
           case 'clearAllData':
             superseded = gate.clearSuperseded();
@@ -1290,11 +1290,8 @@ class AuthNotifier extends Notifier<AuthState2> {
     }
     debugTeardownTrace?.add('$step:${superseded ? 'skip' : 'run'}');
     if (superseded) {
-      String p8(String? id) =>
-          id == null ? 'none' : id.substring(0, id.length < 8 ? id.length : 8);
       unawaited(ErrorTelemetry.logEvent('auth_signout_teardown_superseded',
-          message: 'step=$step departing=${p8(gate.departingUid)} '
-              'owner=${p8(HiveUserSession.currentOwnerFullId)}'));
+          message: 'step=$step'));
     }
     return !superseded;
   }
