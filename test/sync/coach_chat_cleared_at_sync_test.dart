@@ -292,7 +292,7 @@ void main() {
         expect(end, greaterThan(start));
         final body = src.substring(start, end);
         final push = body.indexOf('pushCoachChatClearedAt(');
-        final wipe = body.indexOf('clearAllData()');
+        final wipe = body.indexOf('clearAllData(');
         expect(push, greaterThan(0));
         expect(
           push,

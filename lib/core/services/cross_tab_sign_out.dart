@@ -53,8 +53,9 @@ bool shouldReloadForSignOut({
 /// event arrives.
 ///
 /// [initiallyHeld] must be true when a session already exists at the moment of
-/// this call: the Supabase auth stream replays only its LATEST event or error
-/// to a new listener, so the events alone cannot show that.
+/// this call: the Supabase auth stream is an unbounded ReplaySubject (it replays
+/// every earlier event to a new listener, asynchronously), and a session that
+/// came from storage emits no `signedIn`, so the events alone cannot show that.
 StreamSubscription<AuthState> attachCrossTabSignOutReload(
   Stream<AuthState> authStates, {
   required bool initiallyHeld,

@@ -1235,10 +1235,25 @@ class UserRepository {
   /// Used during sign-out and cross-account guard recovery to wipe
   /// local user data while preserving seeded reference data +
   /// one-shot migration flags.
-  Future<ClearResult> clearAllData() async {
+  ///
+  /// OI-526 gap 2: [stillCurrent] (null = always proceed; only the sign-out
+  /// teardown passes it) is asked before EACH box. False skips that box: a late
+  /// teardown must not empty the boxes of a session that started after it. A
+  /// skipped box is not a failure. A `clear()` already started is not
+  /// interrupted.
+  Future<ClearResult> clearAllData({bool Function()? stillCurrent}) async {
     final failures = <String, Object>{};
 
     Future<void> tryClear(String label, Future<void> Function() op) async {
+      if (stillCurrent != null) {
+        var proceed = true;
+        try {
+          proceed = stillCurrent();
+        } catch (_) {
+          proceed = true; // fail open
+        }
+        if (!proceed) return;
+      }
       try {
         await op();
       } catch (e, st) {

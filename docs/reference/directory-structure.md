@@ -19,6 +19,7 @@ lib/
       app_constants.dart                # API URLs, feature keys, limits
     services/
       supabase_service.dart             # Supabase client singleton
+      auth_session_epoch.dart           # new-sign-in counter + the late sign-out teardown gate (OI-526 gap 2)
       ai_service.dart                   # OpenRouter fallback chain
       subscription_service.dart         # isPro(), gate(), openUpgrade()
       sync_service.dart                 # Daily snapshot, weekly full sync
