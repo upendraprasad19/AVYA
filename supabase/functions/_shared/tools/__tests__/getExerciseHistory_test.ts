@@ -82,9 +82,11 @@ const row = async (date: string, over: Record<string, unknown> = {}) => ({
   user_id: "u1",
   workout_log_id: await workoutLogIdForDate(date),
   exercise_id: "Bench Press",
+  exercise_name: "Bench Press",
   set_number: 3,
   is_pr: false,
   completed_at: `${date}T05:00:00Z`,
+  created_at: `${date}T05:00:00Z`,
   deleted_at: null,
   weight_kg: 60,
   reps: 30,
@@ -170,4 +172,66 @@ Deno.test("getExerciseHistory — % in the exercise id is escaped before the ili
     .flatMap((c) => c.filters.filter(([op, col]) => op === "ilike" && col === "exercise_id").map(([, , v]) => v));
   assertEquals(values.length > 0, true, "no ilike on exercise_id was recorded");
   for (const v of values) assertEquals(v, "\\%");
+});
+
+// ── OI-538 Landing 4e-i-a: each session valued by the app's PR rule ───────────────────────────────────────────────
+
+Deno.test("getExerciseHistory — a bodyweight session is valued in reps and the weight fields are null", async () => {
+  const bw = { exercise_id: "Push Up", exercise_name: "Push Up", logging_type: "bodyweight_reps", weight_kg: 0 };
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row(W[20], { id: 1, ...bw, set_number: 1, reps: 15 }),
+      await row(W[27], { id: 2, ...bw, set_number: 1, reps: 22, is_pr: true }),
+    ],
+  });
+  const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Push Up", weeks: 4 });
+  assertEquals(r.history.map((h) => h.text), ["15 reps", "22 reps"]);
+  assertEquals([r.best_weight_kg, r.current_weight_kg, r.weight_change_kg], [null, null, null]);
+  assertEquals([r.best_in_window_text, r.best_in_window_date], ["22 reps", W[27]]);
+  assertEquals(r.notes.includes(`Progression: 15 reps (${W[20]}) to 22 reps (${W[27]}), up.`), true);
+});
+
+Deno.test("getExerciseHistory — the best in the window counts every session; the PR is all-time", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row("2025-06-01", { id: 1, weight_kg: 120 }), // outside the window: the app's PR
+      await row(W[10], { id: 2, weight_kg: 90, is_pr: false }), // the window's best, not flagged
+      await row(W[27], { id: 3, weight_kg: 80, is_pr: true }),
+    ],
+  });
+  const r = await getExerciseHistory(sb);
+  assertEquals(r.total_sessions, 2);
+  assertEquals([r.best_in_window_value, r.best_in_window_date], [90, W[10]]);
+  assertEquals([r.pr_text, r.pr_date], ["120 kg", "2025-06-01"]);
+});
+
+Deno.test("getExerciseHistory — a failed set read keeps the sessions, flags and counts, with no value", async () => {
+  const { sb } = fakeSb(
+    { workout_log_exercises: [await row(W[26], { id: 1, is_pr: true }), await row(W[27], { id: 2 })] },
+    { failTables: ["workout_log_sets"] },
+  );
+  const r = await getExerciseHistory(sb);
+  assertEquals(r.pr_values_unavailable, true);
+  assertEquals(r.history.map((h) => [h.date, h.is_pr, h.value, h.text]), [[W[26], true, null, null], [W[27], false, null, null]]);
+  assertEquals([r.total_sessions, r.pr_count, r.best_in_window_value, r.pr_value], [2, 1, null, null]);
+  assertEquals(r.current_weight_kg, 60);
+});
+
+Deno.test("getExerciseHistory — an empty window still reports the app's PR", async () => {
+  const { sb } = fakeSb({ workout_log_exercises: [await row("2025-06-01", { id: 1, weight_kg: 120 })] });
+  const r = await getExerciseHistory(sb);
+  assertEquals(r.total_sessions, 0);
+  assertEquals([r.best_in_window_value, r.pr_text], [null, "120 kg"]);
+});
+
+Deno.test("getExerciseHistory — B-pass B4: a cut read with no session in the window never says there is none", async () => {
+  const rows = [];
+  for (let i = 1; i <= 10; i++) rows.push(await row(`2025-01-${String(i).padStart(2, "0")}`, { id: i }));
+  rows.push(await row(W[27], { id: 11 })); // beyond the 10 one-row pages
+  const { sb } = fakeSb({ workout_log_exercises: rows }, { pageCap: 1 });
+  const r = await getExerciseHistory(sb);
+  assertEquals([r.total_sessions, r.pr_values_unavailable], [0, true]);
+  assertEquals(r.notes.length, 1);
+  assertEquals(r.notes[0].startsWith('The read limit was reached before every log of "Bench Press" was read'), true);
+  assertEquals(r.notes.some((x) => x.startsWith("No history")), false);
 });

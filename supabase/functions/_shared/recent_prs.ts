@@ -23,14 +23,16 @@ export function recentLivePrs<T extends SummaryRow>(
   rows: readonly T[],
   dayMap: Map<string, string>,
   now: Date = new Date(),
+  // The IST days counted as recent, ending today: 2 = yesterday and today (every caller but pr-detection's dry run
+  // in `mode: "week"`, which passes 8: OI-538 4e-i-a).
+  days = 2,
 ): T[] {
-  const today = istDateStr(now);
-  const yesterday = istDateStr(new Date(now.getTime() - 86_400_000));
+  const recent = new Set(Array.from({ length: days }, (_, i) => istDateStr(new Date(now.getTime() - i * 86_400_000))));
   return liveSummaryRows([...rows], dayMap)
     .filter((r) => r.is_pr === true)
     .filter((r) => {
       const d = resolveDay(r, dayMap);
-      return d === today || d === yesterday;
+      return d !== null && recent.has(d);
     })
     .sort((a, b) => String(b.completed_at ?? "").localeCompare(String(a.completed_at ?? "")));
 }

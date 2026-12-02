@@ -1,9 +1,12 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolContext, ToolDefinition } from "../types.ts";
-import { buildDayMap, inWindow, istDatesEnding, resolveDay } from "../../exercise_day.ts";
-import { liveSummaryRows, type SummaryRow } from "../../live_exercise_rows.ts";
-import { fetchWleWindow } from "../../wle_window_read.ts";
-import { escapeLike } from "../../like_escape.ts";
+import { istDatesEnding } from "../../exercise_day.ts";
+import { numOrNull, intOrNull, bestOf, loadExerciseValues, type PrBest } from "../../pr_value.ts";
+import { appPrFields, progressionNote } from "./getPRTimeline.ts";
+
+// OI-538 Landing 4e-i-a (diagnose 4e1a7c): the sessions are the logs the app holds after its restore (one per workout
+// day and name, `_shared/pr_value.ts`), each valued by the app's PR rule (kg, reps, time or km by type), never as a
+// weight alone.
 
 const schema = z.object({
   exerciseId: z.string().min(1).describe(
@@ -23,6 +26,9 @@ interface HistoryEntry {
   sets: number;
   is_pr: boolean;
   total_volume_kg: number; // best weight * total reps
+  value: number | null; // the session's PR value as the app values it, in `unit`
+  unit: string | null; // kg | reps | sec | km
+  text: string | null; // the app's own text for it
 }
 
 interface ExerciseHistoryResponse {
@@ -30,12 +36,34 @@ interface ExerciseHistoryResponse {
   weeks: number;
   total_sessions: number;
   pr_count: number;
-  best_weight_kg: number | null;
+  best_weight_kg: number | null; // weighted lifts only
   best_volume_kg: number | null;
-  current_weight_kg: number | null; // Most recent log
-  weight_change_kg: number | null; // Most recent - oldest
+  current_weight_kg: number | null; // Most recent log, weighted lifts only
+  weight_change_kg: number | null; // Most recent - oldest, weighted lifts only
+  /** The best session in the window (every session, flagged or not). */
+  best_in_window_value: number | null;
+  best_in_window_unit: string | null;
+  best_in_window_text: string | null;
+  best_in_window_date: string | null;
+  /** The all-time PR the app shows for this exercise (Home's PR card). */
+  pr_value: number | null;
+  pr_unit: string | null;
+  pr_text: string | null;
+  pr_date: string | null;
+  pr_values_unavailable?: true;
   history: HistoryEntry[]; // Chronological, oldest first
   notes: string[];
+}
+
+const WEIGHT_TYPES = new Set(["weight_reps", "weighted_bodyweight"]);
+
+function windowBest(b: PrBest | null) {
+  return {
+    best_in_window_value: b?.value ?? null,
+    best_in_window_unit: b?.unit ?? null,
+    best_in_window_text: b?.text ?? null,
+    best_in_window_date: b?.day ?? null,
+  };
 }
 
 async function handler(
@@ -43,36 +71,14 @@ async function handler(
   args: Args,
 ): Promise<ExerciseHistoryResponse> {
   const { sb, userId } = ctx;
-  // Window = exactly `weeks * 7` IST dates ending today (B3). Summary rows are
-  // selected by the UUID v5 of each date (`workout_log_id`), never by
-  // `completed_at` (the write time), then attributed to their own day.
-  const dates = istDatesEnding(args.weeks * 7);
-  const dayMap = await buildDayMap();
-
-  // Per docs/architecture/ai.md, workout_log_exercises is the per-exercise summary table:
-  // exercise_id = stable exercise name; set_number = completed-set COUNT; weight_kg =
-  // best across sets; reps = CUMULATIVE reps across all sets; is_pr; completed_at.
-  const fetched = await fetchWleWindow<SummaryRow>((ids, withCount) =>
-    sb
-      .from("workout_log_exercises")
-      .select(
-        "id, user_id, workout_log_id, exercise_id, weight_kg, reps, set_number, is_pr, completed_at, deleted_at",
-        withCount ? { count: "exact" } : undefined,
-      )
-      .eq("user_id", userId)
-      .ilike("exercise_id", escapeLike(args.exerciseId)) // case-insensitive name match; % _ \ * escaped (OI-507)
-      .in("workout_log_id", ids)
-      .is("deleted_at", null), dates, { maxPages: 5, label: "getExerciseHistory" });
-
-  // One live row per (user, day, exercise); in-window by RESOLVED day; then
-  // chronological by (resolved day, completed_at) — pages are keyed by the
-  // random id and chunks arrive concurrently, so order is applied here (R9T-2).
-  const data = liveSummaryRows(fetched.rows, dayMap)
-    .filter((r) => inWindow(r, dayMap, dates))
-    .map((r) => ({ r, day: resolveDay(r, dayMap) as string }))
-    .sort((x, y) =>
-      x.day < y.day ? -1 : x.day > y.day ? 1 : String(x.r.completed_at ?? "").localeCompare(String(y.r.completed_at ?? ""))
-    );
+  // Window = exactly `weeks * 7` IST dates ending today (B3), compared with each log's workout day.
+  const dates = new Set(istDatesEnding(args.weeks * 7));
+  const values = await loadExerciseValues(sb, userId, args.exerciseId);
+  const data = values.logs
+    .filter((l) => dates.has(l.day))
+    .sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : x.createdAt.localeCompare(y.createdAt));
+  const unavailable = values.valuesAvailable ? {} : { pr_values_unavailable: true as const };
+  const unavailableNote = "The session values could not be read just now: value, unit and text are left empty.";
 
   if (data.length === 0) {
     return {
@@ -84,64 +90,72 @@ async function handler(
       best_volume_kg: null,
       current_weight_kg: null,
       weight_change_kg: null,
+      ...windowBest(null),
+      ...appPrFields(values.pr),
+      ...unavailable,
       history: [],
-      notes: [
-        `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
-      ],
+      // B-pass B4: a cut read cannot say there is none; it says the history could not be read in full.
+      notes: values.truncated
+        ? [`The read limit was reached before every log of "${args.exerciseId}" was read: sessions in this window may exist that are not listed. Do not tell the user there are none.`]
+        : [
+          `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
+          ...(values.valuesAvailable ? [] : [unavailableNote]),
+        ],
     };
   }
 
-  const history: HistoryEntry[] = data.map(({ r: row, day }) => {
-    const w = row.weight_kg ?? 0;
-    const reps = row.reps ?? 0;
-    const s = row.set_number ?? 1;
+  const history: HistoryEntry[] = data.map((l) => {
+    const w = numOrNull(l.log.weight_kg) ?? 0;
+    const reps = intOrNull(l.log.reps_completed) ?? 0;
     return {
-      date: day,
+      date: l.day,
       weight_kg: w,
       total_reps: reps,
-      sets: s,
-      is_pr: row.is_pr ?? false,
+      sets: l.setCount,
+      is_pr: l.isPr,
       // `reps` already holds the cumulative reps of every set: volume is best
       // weight x total reps, never x sets (a pyramid is still overstated).
       total_volume_kg: Math.round(w * reps),
+      value: l.value?.value ?? null,
+      unit: l.value?.unit ?? null,
+      text: l.text,
     };
   });
 
   const prCount = history.filter((h) => h.is_pr).length;
+  const newestType = data[data.length - 1].log.logging_type;
+  const weighted = typeof newestType === "string" && WEIGHT_TYPES.has(newestType);
   const bestWeight = Math.max(...history.map((h) => h.weight_kg));
   const bestVolume = Math.max(...history.map((h) => h.total_volume_kg));
   const currentWeight = history[history.length - 1].weight_kg;
-  const oldestWeight = history[0].weight_kg;
-  const weightChange = Number((currentWeight - oldestWeight).toFixed(2));
+  const weightChange = Number((currentWeight - history[0].weight_kg).toFixed(2));
+  const best = bestOf(data);
 
   const notes: string[] = [];
-  if (fetched.truncated) {
-    notes.push("History was truncated at the read limit; older sessions may be missing.");
+  if (!values.valuesAvailable) notes.push(unavailableNote);
+  if (values.truncated) {
+    notes.push("History was truncated at the read limit; some sessions may be missing (the read is not in date order).");
   }
   if (history.length === 1) {
     notes.push(
       `Only one logged session for "${args.exerciseId}" in this window — limited progression signal.`,
     );
   }
-  if (weightChange < 0) {
-    notes.push(
-      `Weight has decreased ${Math.abs(weightChange).toFixed(1)}kg over the period.`,
-    );
-  } else if (weightChange === 0 && history.length >= 4) {
-    notes.push(
-      `Weight has been stable at ${currentWeight}kg for the period.`,
-    );
-  }
+  const trend = progressionNote(data.map((l) => ({ date: l.day, value: l.value, text: l.text })), best?.unit ?? null);
+  if (trend) notes.push(trend);
 
   return {
     exercise_id: args.exerciseId,
     weeks: args.weeks,
     total_sessions: history.length,
     pr_count: prCount,
-    best_weight_kg: bestWeight,
+    best_weight_kg: weighted ? bestWeight : null,
     best_volume_kg: bestVolume,
-    current_weight_kg: currentWeight,
-    weight_change_kg: weightChange,
+    current_weight_kg: weighted ? currentWeight : null,
+    weight_change_kg: weighted ? weightChange : null,
+    ...windowBest(best),
+    ...appPrFields(values.pr),
+    ...unavailable,
     history,
     notes,
   };
@@ -156,7 +170,7 @@ export const getExerciseHistoryTool: ToolDefinition<
   kind: "read",
   tier: "pro",
   description:
-    "Fetch the chronological progression of one specific exercise over the last N weeks (1-52). Returns each session's best weight, total reps across all sets and set count, PR flags, best weight, weight change (total_volume_kg = best weight × total reps). Use when the user asks 'how is my bench progressing?', 'show my squat over 3 months', 'what's my PR history on deadlift'. The user's snapshot lists up to 8 PRs, one value each — call this for full progression of a single lift.",
+    "Fetch the chronological progression of one specific exercise over the last N weeks (1-52). Returns each session's best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight change for a weighted lift (total_volume_kg = best weight × total reps). Use when the user asks 'how is my bench progressing?', 'show my squat over 3 months', 'what's my PR history on deadlift'. The user's snapshot lists up to 8 PRs, one value each — call this for full progression of a single lift.",
   schema,
   maxLatencyMs: 4000,
   handler,

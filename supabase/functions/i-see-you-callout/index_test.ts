@@ -16,8 +16,21 @@ Deno.test("PR-after-bad-sleep reads ALL last-24h rows (no is_pr filter) and rout
 Deno.test("PR-after-bad-sleep never renders `weight × N reps` from the cumulative field", () => {
   assertEquals(pr.includes('.join(" × ")'), false);
   assertEquals(pr.includes("×"), false, "no weight × reps rendering at all");
-  assertEquals(pr.includes("${pr.reps} reps"), false, "cumulative reps are only ever 'total reps'");
-  assert(pr.includes("total reps"));
+  assertEquals(pr.includes("${pr.reps} reps"), false, "cumulative reps are never a per-set count");
+});
+
+// OI-538 Landing 4e-i-a + B-pass (behaviour in pr_moment_test.ts): the moment, its sleep date, name and value all
+// come from prAfterBadSleep; the row's weight / reps are never the value.
+Deno.test("PR-after-bad-sleep takes the whole moment from prAfterBadSleep, never the row's weight or reps", () => {
+  assert(pr.includes("const moment = await prAfterBadSleep("), "the moment comes from pr_moment.ts");
+  assert(pr.includes("if (moment === null) return null;"), "no moment -> nothing");
+  assert(pr.includes("text: moment.message,"));
+  // B-pass C3 (behaviour in pr_moment_test.ts sleepHoursOf): the sleep reader returns sleepHoursOf, never Number(...).
+  assert(pr.includes("return sleepHoursOf(sleep);"));
+  assertEquals(/Number\(\s*sleep/.test(pr), false, "a null duration must never read as 0.0h");
+  assertEquals(pr.includes("prs[0]"), false, "no row is picked outside pr_moment.ts");
+  assertEquals(pr.includes("pr.weight_kg"), false);
+  assertEquals(pr.includes("total reps"), false);
 });
 
 // The Saturday callout (OI-492 gate, OI-538 Landing 4a copy) lives in ./saturday.ts since the 4a B-pass (seat C F6):
