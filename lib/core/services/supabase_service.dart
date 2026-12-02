@@ -8,6 +8,7 @@ import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'coach_call_budget.dart';
+import 'auth_session_epoch.dart';
 import 'cross_tab_sign_out.dart';
 import 'error_telemetry.dart';
 
@@ -96,6 +97,23 @@ class SupabaseService {
     );
     _initialized = true;
     _attachCrossTabSignOutReload();
+    _attachAuthSessionEpoch();
+  }
+
+  /// OI-526 gap 2: counts new sign-ins for the sign-out teardown's
+  /// supersession gate (`auth_session_epoch.dart`). Its own try/catch: a throw
+  /// must never fail initialisation after `_initialized = true`.
+  void _attachAuthSessionEpoch() {
+    try {
+      attachAuthSessionEpoch(
+        Supabase.instance.client.auth.onAuthStateChange,
+        onError: (Object _) {},
+      );
+    } catch (e, st) {
+      debugPrint('[SupabaseService] auth epoch attach failed: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'auth_session_epoch_attach'));
+    }
   }
 
   /// OI-526, web: a tab that loses its sign-in to another tab reloads itself

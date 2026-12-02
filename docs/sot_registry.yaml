@@ -3108,7 +3108,7 @@ concepts:
       defect this concept exists to fix.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1465-1470
+        line_range: 1528-1533
         method: terms-write block inside _ensureLocalUser (not itself a named method)
         semantic: hive-write
         notes: |
@@ -4678,7 +4678,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 394-514
+        line_range: 395-515
         method: _ensureLocalUser / signOut hooks
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -7373,7 +7373,7 @@ concepts:
           midnight is wrong east of IST; the streak moves over in Batch B
           (OI-397).
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 394-514
+        line_range: 395-515
         method: _ensureLocalUser (mid-onboarding resume)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -7663,7 +7663,7 @@ concepts:
           failure -> upsert_coach_chat_cleared_at (a swept push), except
           fromSignOut, which only logs coach_chat_cleared_at_push_failed.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1131-1174
+        line_range: 1143-1206
         method: _teardown
         notes: |
           2 s best-effort push (fromSignOut) BEFORE clearAllData wipes userBox.
@@ -8694,7 +8694,7 @@ concepts:
           _reportSyncFailure(opType, error). Never call
           ErrorTelemetry.recordNonFatal directly from sync methods.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 234-707
+        line_range: 248-742
         method: HiveUserSession lifecycle events (open/close/delete)
         semantic: pass-through
         fields_read: []
@@ -8711,7 +8711,7 @@ concepts:
           + subscription_refresh_* + subscription_verify_non_200 +
           subscription_refresh_grace_skip events.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 115-584
+        line_range: 116-585
         method: auth lifecycle events
         semantic: pass-through
         fields_read: []
@@ -8833,7 +8833,7 @@ concepts:
         method: deleteAll
         notes: delegates to Hive box.deleteAll; wrapped for auto-open guard
       - file: lib/core/services/hive_user_session.dart
-        line_range: 597-707
+        line_range: 612-742
         method: deleteAllFilesForCurrentUser
         notes: |
           Removes the current user's per-user box data at sign-out and from the
@@ -8888,7 +8888,7 @@ concepts:
           After the Edge Function succeeds it runs clearAllData, a global
           signOut and releaseDeviceSessionIdentity, then routes to /sign-in.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 115-584
+        line_range: 116-585
         method: signOut + _ensureLocalUser lifecycle
         semantic: pass-through
         fields_read: []
@@ -8897,7 +8897,7 @@ concepts:
           on auth transitions. Logout sets logout_in_progress flag in
           shared configBox before tearing down.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 234-707
+        line_range: 248-742
         method: openForUser / closeAll lifecycle
         semantic: pass-through
         fields_read: []
@@ -8937,6 +8937,71 @@ concepts:
       syncNutritionData() + pushSnapshot() fire-and-forget after
       the Hive delete to keep cloud in sync. Never delete directly
       from a widget.
+
+  - concept: sign_out_late_teardown_gate
+    domain: auth_profile
+    description: |
+      OI-526 gap 2 (data-safety half, diagnose a8d3f5): a sign-out teardown that
+      outlives its 20 s ceiling (Future.timeout abandons it) must not wipe, sign
+      out or unbind a session that started after it. AuthNotifier._teardown
+      captures TeardownGate at its start and asks _stepMayRun before each of
+      its four destructive steps; clearAllData and the session wipe take a
+      stillCurrent callback (true = proceed; the wipe asks inside _sessionLock).
+      The counters: AuthSessionEpoch (new sign-ins from the auth stream) and
+      HiveUserSession.sessionOpenGeneration (new sessions opened).
+    writers:
+      - file: lib/core/services/auth_session_epoch.dart
+        line_range: 34-247
+        method: AuthSessionEpoch / attachAuthSessionEpoch / isWipeSuperseded / isClearSuperseded / isAuthOrUnbindSuperseded / TeardownGate
+        semantic: pass-through
+        fields_read: []
+        notes: |
+          The three pure decisions are total and fail OPEN. A bare generation
+          change is not a new sign-in (the departing user's own first open can
+          be in flight).
+      - file: lib/core/services/supabase_service.dart
+        line_range: 103-117
+        method: _attachAuthSessionEpoch
+        semantic: pass-through
+        fields_read: []
+        notes: The ONE attach, in its own try/catch, called from _doInitialize.
+      - file: lib/core/services/hive_user_session.dart
+        line_range: 100-104
+        method: sessionOpenGeneration
+        semantic: pass-through
+        fields_read: []
+        notes: Bumped only where a NEW owner is assigned, never on the same-owner early return.
+    readers:
+      - file: lib/features/auth/providers/auth_provider.dart
+        line_range: 1143-1206
+        method: _teardown
+        semantic: pass-through
+        fields_read: []
+        notes: |
+          Captures the gate FIRST (before the two 2 s pushes) and asks
+          _stepMayRun before clearAllData, the wipe, auth.signOut and
+          unbindSessionIdentity.
+      - file: lib/shared/repositories/user_repository.dart
+        line_range: 1225-1286
+        method: clearAllData
+        semantic: pass-through
+        fields_read: []
+        notes: stillCurrent is asked before EACH box; false skips it, never a failure.
+      - file: lib/core/services/hive_user_session.dart
+        line_range: 612-702
+        method: deleteAllFilesForCurrentUser
+        semantic: pass-through
+        fields_read: []
+        notes: stillCurrent is asked inside _sessionLock after the owner-null return.
+    regression_test: test/contracts/auth_session_epoch_test.dart
+    behavioral_test_path: test/contracts/signout_late_teardown_gate_behavioral_test.dart
+    class_constraints: |
+      A NEW destructive step in the sign-out teardown joins _stepMayRun with its
+      own decision; a NEW caller of the wipe or clearAllData that can run late
+      passes stillCurrent. The attach wiring is presence-only (_doInitialize never
+      runs in a VM): auth_session_epoch_test.dart group (d), plus the real-client
+      test (c). One switch (disable_signout_teardown_hardening) turns B and this
+      gate off together; OI-566 removes it.
 
   - concept: muster_to_profile_bridge
     domain: ai_coach
@@ -10094,7 +10159,7 @@ concepts:
           ErrorTelemetry.recordNonFatal. Wraps response into typed
           RedemptionResult (success / errorMessage / alreadyRedeemed).
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 430-454
+        line_range: 431-455
         method: AuthNotifier.signUpWithEmail(referralCode:)
         notes: |
           c7b4d2 (2026-09-26): the sign-up field's code is stored in auth
@@ -10824,9 +10889,9 @@ concepts:
       - { file: lib/core/services/prediction_service.dart, line: 1, method: "PredictionService._() constructor → SingletonLifecycleRegistry.register", notes: "Added 2026-09-26 (B-pass round 2, single-owner-a): PredictionService was the one singleton in this family never registered, so a device-level account switch never cleared PredictionAttemptGate's in-flight Future — the new account's own tap could join the old account's stale request via PredictionAttemptGate.run's `if (running != null) return running;`. Reset hook (`_onUserChanged`) calls `_gate.clearInFlightForAccountChange()`, which nulls `_inFlight` so the next call starts fresh rather than joining." }
     reader_manifest_complete: true
     readers:
-      - { file: lib/core/services/hive_user_session.dart, line: 382, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
-      - { file: lib/core/services/hive_user_session.dart, line: 594, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
-      - { file: lib/core/services/hive_user_session.dart, line: 666, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
+      - { file: lib/core/services/hive_user_session.dart, line: 397, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
+      - { file: lib/core/services/hive_user_session.dart, line: 609, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
+      - { file: lib/core/services/hive_user_session.dart, line: 701, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
     hive:
       box: in_memory_only
       key_prefix: ""
@@ -15296,7 +15361,7 @@ concepts:
         method: signOutInProgress
         semantic: teardown-window-flag
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1081-1118
+        line_range: 1082-1119
         method: signOut
         semantic: set-in-try-clear-in-finally
         notes: >-
@@ -18915,7 +18980,7 @@ concepts:
           without this, the very next extraction pass would silently
           overwrite every pre-existing user's genuine profile values.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1424-1444
+        line_range: 1439-1459
         method: lockCoachExtractionFields
         notes: |
           Client call site: `.rpc('lock_coach_extraction_fields', params: {'p_fields': fields})`.
@@ -18939,7 +19004,7 @@ concepts:
           actually added; a lock that throws or times out is non-fatal
           (accepted residue: an extraction may run before it lands).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1319-1421
+        line_range: 1334-1436
         method: "syncOnboardingToSupabase (onboarding injuries trigger) + shouldLockOnboardingInjuries (pure decision, line 941)"
         notes: |
           Locks 'injuries' when onboarding collected a REAL selection (not
@@ -20056,12 +20121,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 18-28
+        line_range: 19-29
         method: parseIssuedReferralCode (the RPC's List of {out_code, out_expires_at}; anything else is null)
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/core/services/supabase_service.dart
-        line_range: 173-238
+        line_range: 191-256
         method: getOrCreateReferralCode + regenerateReferralCode -> _issueReferralCode -> issueReferralCodeVia (signed out -> no call; token refresh, then one RPC with a 15 s timeout; every failure reported as supabase_service_issue_referral_code; an unusable answer as referral_code_issue_empty)
         semantic: decision
         fields_read: [out_code, out_expires_at]
@@ -21996,11 +22061,11 @@ concepts:
       runTimed + StepTimings (lib/core/utils/step_timings.dart), laps through hydrateFromCloud.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1002-1029
+        line_range: 1003-1030
         method: AuthNotifier._performConfirmEmail (stage emit after verifyConfirmToken; skipped once the ceiling abandoned the attempt)
         semantic: pass-through
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 906-943
+        line_range: 907-944
         method: AuthNotifier.confirmEmailErrorState (verified -> confirmedButSlowMessage)
         semantic: pass-through
     reader_manifest_complete: true
