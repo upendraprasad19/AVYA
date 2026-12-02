@@ -1,6 +1,7 @@
 // supabase/functions/compute-coach-signals/index.ts
-// Nightly cron: computes dropout / plateau / pro_upgrade signals
-// for every active user and writes them to coach_memory.
+// Nightly cron: computes dropout / pro_upgrade signals for every active user
+// and writes them to coach_memory (plateau_risk_score is written NULL since
+// migration 197, OI-538 Landing 4d-i: the one plateau rule is the app's e1RM scan).
 // Pure SQL — no AI cost.
 //
 // Known limitation (v1): per-user RPC round-trip, one per user returned by

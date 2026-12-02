@@ -8,10 +8,12 @@
  * next day) so this read picks up the freshly-computed scores. 7pm IST runs
  * ~16.5h after the nightly compute — well within the same logical "today".
  *
- * Scans `coach_memory` rows where `plateau_risk_score >= 0.7` (high
- * confidence that weight has been flat AND consumption has been at/above
- * target — the formula is owned by `compute_coach_signals_for_user` SQL
- * RPC, populated nightly). Filters to active PRO subscribers and pushes a
+ * Scans `coach_memory` rows where `plateau_risk_score >= 0.7`. Since OI-538
+ * Landing 4d-i (migration 197, diagnose 65d0a1) `compute_coach_signals_for_user`
+ * stores NULL for every user (the old score was flat body weight + calories
+ * over target, not a lift plateau), so this job selects nobody and sends
+ * nothing until Landing 4d-iii rebuilds it on the app's e1RM plateau scan.
+ * Before that it filtered to active PRO subscribers and pushed a
  * single-question diagnostic nudge focused on protein adherence — the
  * brainstorm rule: "Coach asks and suggests, never tells."
  *
@@ -54,9 +56,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 /**
- * Threshold matches the brainstorm intent ("weight unchanged 10+ days").
- * The actual scoring formula lives in `compute_coach_signals_for_user`
- * (Postgres RPC). We consume the score here without recomputing.
+ * The score this reads is NULL for every user since migration 197 (Landing
+ * 4d-i), so no row passes this threshold; Landing 4d-iii replaces the read.
  */
 const PLATEAU_THRESHOLD = 0.7;
 

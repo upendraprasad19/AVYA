@@ -15026,7 +15026,7 @@ concepts:
         notes: |
           THE server-side helper, and the canonical implementation of
           ABSENT => SEND. Consumed by SIX functions: morning-alert (:56),
-          plateau-alert (:44), pr-detection (:24), proactive-coach-promotion
+          plateau-alert (:41), pr-detection (:24), proactive-coach-promotion
           (:27), protein-gap-alert (:46), re-engagement (:55) — line numbers are
           each function's import site.
       - file: supabase/functions/weekly-recap-ready/index.ts

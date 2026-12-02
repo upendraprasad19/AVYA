@@ -160,9 +160,9 @@ export function renderCoachMemoryBlock(mem: CoachMemory | null): string {
   if (mem.dropout_risk_score !== null && mem.dropout_risk_score >= 0.5) {
     lines.push(`- Risk: dropout_risk=${mem.dropout_risk_score.toFixed(2)} (be encouraging, do not pile on demands).`);
   }
-  if (mem.plateau_risk_score !== null && mem.plateau_risk_score >= 0.5) {
-    lines.push(`- Risk: plateau_risk=${mem.plateau_risk_score.toFixed(2)} (acknowledge if user mentions weight stuck).`);
-  }
+  // No plateau line (OI-538 Landing 4d-i, diagnose 65d0a1): the stored score was flat body weight + calories over
+  // target, not the app's plateau (the e1RM scan, founder ruling (g)); migration 197 stores NULL. The field stays in
+  // the type because the row shape keeps the column.
   if (mem.injuries && Array.isArray(mem.injuries) && mem.injuries.length > 0) {
     // Also AI-written (daily-snapshot extracts `injuries` from chat text), so
     // the raw JSON.stringify left U+2028/U+2029 live at system trust.
