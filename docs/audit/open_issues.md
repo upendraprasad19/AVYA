@@ -6878,7 +6878,7 @@ CLAUDE.md 4.6 step 4 tracks an old path kept behind a kill switch on the board. 
 - **Verified**: never
 - **Identified**: 2026-11-24 · filed via mint_oi.sh from branch `biometric-anon-guard`
 
-`HiveUserSession._closeAllLocked` (`lib/core/services/hive_user_session.dart:443-468`) awaits each user box's `close()` BEFORE it nulls `_currentOwnerFullId` and sets `currentOwnerListenable.value = null`. A provider that watches `authUserIdTokenProvider` can rebuild inside that gap: the token still reads the old owner, so the a2d9f4 `'<anon>'` guard does not fire, and the build reads a box that is already closed (`HiveError: Box not found`). Seen as a flaky userStats window-B `HiveError` while writing `test/contracts/signed_out_provider_rebuild_behavioral_test.dart` (diagnose a2d9f4); that test clears errors after the sign-out switch and so does not cover the gap. Writer: `_closeAllLocked` (clears owner last). Readers: every guarded provider's raw box read. Fix direction: clear the owner and the listenable (or flip a "closing" state the token provider reads) BEFORE the first `close()`, with a behavioral test that rebuilds a provider between two box closes. Platform tier (session teardown), so full plan review applies. Separate from a2d9f4, which guards the post-teardown windows only.
+`HiveUserSession._closeAllLocked` (`lib/core/services/hive_user_session.dart`) awaits each user box's `close()` BEFORE it nulls `_currentOwnerFullId` and sets `currentOwnerListenable.value = null`. A provider that watches `authUserIdTokenProvider` can rebuild inside that gap: the token still reads the old owner, so the a2d9f4 `'<anon>'` guard does not fire, and the build reads a box that is already closed (`HiveError: Box not found`). Seen as a flaky userStats window-B `HiveError` while writing `test/contracts/signed_out_provider_rebuild_behavioral_test.dart` (diagnose a2d9f4); that test clears errors after the sign-out switch and so does not cover the gap. Writer: `_closeAllLocked` (clears owner last). Readers: every guarded provider's raw box read. Fix direction: clear the owner and the listenable (or flip a "closing" state the token provider reads) BEFORE the first `close()`, with a behavioral test that rebuilds a provider between two box closes. Platform tier (session teardown), so full plan review applies. Separate from a2d9f4, which guards the post-teardown windows only.
 
 **Seen live 2026-11-28 (web, iPhone Safari, build 1.0.0+51, founder's account):** a sign-out then a Google sign-in, then `HiveError: Box not found` from about 30 restore writers and providers (`restore_workout_templates`, `restore_user_profile`, `restore_user_progress`, `migrated_key_read_user_box` x31, `profile_screen_build_failed`), `streak_reckon_withheld failed=[restore_freezes, restore_user_profile, restore_user_progress]`; the restore itself completed (`restore_completed status=success`) but the app stayed on the splash ("This is taking a while"). A fresh tab loaded Home. So the gap is reachable on a real sign-in on web, not only in a test; telemetry rows in `client_errors` 16:48-16:49 UTC.
 
@@ -7151,18 +7151,6 @@ Auth `GET /user` ended in `context deadline exceeded` / `unable to fetch records
 
 (1) After sign-out the day rollover ran with no session and logged `refillIfNewWeek failed` and `streak reckon failed`: `HiveUserSession not opened - cannot wrap user-scoped box` (`userBox`, `workoutBox`). Non-fatal. (2) `releaseDeviceSessionIdentity` (`lib/features/auth/providers/auth_provider.dart`) calls `FirebaseCrashlytics.instance.setUserIdentifier('')` guarded by `!kDebugMode` only, so on web it throws a TypeError (`[auth/releaseIdentity] Crashlytics clear failed`); OneSignal and RevenueCat beside it are guarded by `!kIsWeb`.
 **Done when.** A web sign-out leaves neither line in the console.
-
-## OI-541 — Remove the web sign-out kill switch disable_web_wipe_without_delete and its OFF path (OI-526 piece 1)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap`
-
-CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-teardown-gap.md`) shipped one kill switch, `migrationBox['disable_web_wipe_without_delete']`, default OFF (fix ON). Remove in one batch, after the founder's two-tab check on the live fix and an iPhone Safari sign-out / sign-in pass: `HiveUserSession.webWipeKillSwitchKey` and `isWebWipeKillSwitchOn`, the `!isWebWipeKillSwitchOn` half of `wipeInPlace`, the `disabled` parameter of `shouldReloadForSignOut` / `attachCrossTabSignOutReload` and its wiring in `SupabaseService._attachCrossTabSignOutReload`, the OFF tests (T5, T6, T9 and the switch clauses of T10-T12) in `test/contracts/hive_web_signout_wipe_behavioral_test.dart`, and the key's row in `docs/naming_conventions.md`.
-
-**Preconditions, 2026-12-01:** both founder checks passed as far as the founder checked (details under OI-526, "Device checks of piece 1"). The removal itself is not started.
-
 
 ## OI-552 — Remove the DISABLE_COACH_PARITY_TEXT_RULES switch once the Landing 3d-iii device checks pass (OI-538)
 

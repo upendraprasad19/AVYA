@@ -171,3 +171,9 @@ loop; a sign-out that reaches its 20 s ceiling for any other reason still drops
 the guard while signed in (OI-208); `openForUser`'s same-owner no-op does not
 check that the boxes are open. Plan and four review rounds:
 `docs/plans/oi526-teardown-gap.md`.
+
+## Update 2026-12-02 (OI-541)
+
+The kill switch `migrationBox['disable_web_wipe_without_delete']` was removed after the live two-tab checks of 2026-12-01
+passed: the web wipe and the cross-tab reload are unconditional, and the telemetry reason
+`hive_user_session_web_wipe_switch_unreadable` is gone. Plan `docs/plans/oi541-web-switch-removal.md`.
