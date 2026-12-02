@@ -1878,7 +1878,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 527-541
+        line_range: 458-471
         method: "prompt line 'Diet preference:' via dietPreferenceLine (presence pin: the handler builds the prompt inline under serve(); DISABLE_FOOD_TYPE_MANUAL_RULES restores the raw line)"
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2007,7 +2007,7 @@ concepts:
         semantic: transformed
         fields_read: [diet_strategy]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 206-218
+        line_range: 208-227
         method: "handler profile read (Unit 3b-3 B-pass: selects diet_strategy; dietStrategyOn = DISABLE_DIET_STRATEGY_MANUAL_RULES not exactly 'true', read once; the line goes under the protein target in the user message, empty with the switch off; source pins weekly-report/index_test.ts)"
         semantic: pass-through
         fields_read: [diet_strategy]
@@ -14739,7 +14739,7 @@ concepts:
         fields_read: [current_week, current_phase]
         notes: "push copy via recapMessage (_shared/hold_week.ts): 'Week ${currentWeek} debrief ready', or 'Hold H${n} debrief ready' for a Phase-I user in a hold week (Unit 3D-a, FOB-4; concept hold_week_server_signal). Re-derived 2026-11-16 from the progressMap anchor (the old 172-190 had drifted). The old note 'Pure interpolation, no EF redeploy needed' was the framing FOB-4 called false: a hold week needs the hold branch and a redeploy."
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 224-236
+        line_range: 229-239
         method: weekly brief userMessage (progress read + week line)
         semantic: pass-through
         fields_read: [current_week, current_phase]
@@ -14769,7 +14769,7 @@ concepts:
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
       - { file: supabase/functions/weekly-recap-ready/index.ts, line_range: 262-290, method_or_widget: "batch loop: recapHoldsForBatch (Phase-I holds over the IST Monday-Sunday of the run) -> holdMap -> processUser", semantic: latest, notes: "Skipped when the progress read failed; hold_read_failed in the response, the summary line and cron_call_log.error_summary. The call and the map hand-off are pinned by source (weekly-recap-ready/index_test.ts); the helper is behavioural." }
-      - { file: supabase/functions/weekly-report/index.ts, line_range: 228-235, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
+      - { file: supabase/functions/weekly-report/index.ts, line_range: 236-239, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
     cloud:
       table: scheduled_workouts
       columns: [user_id, scheduled_date, week_number]
@@ -16742,7 +16742,7 @@ concepts:
         semantic: cloud-read
         notes: |
           Must carry .order("end_date", {ascending:false}).limit(1) — the
-          sibling query at weekly-report/index.ts:74-84 already does — and must
+          sibling query at weekly-report/index.ts:106-115 already does — and must
           log the downgrade, which was silent pre-f2b9d4.
     hive:
       box: "n/a — server-side entitlement read, no Hive surface"
@@ -19209,7 +19209,7 @@ concepts:
         method: weeklyNutritionReadsOf / weeklyNutritionBlock
         semantic: aggregated
         fields_read: [via nutritionWindow]
-        notes: Called from weekly-report/index.ts 313-314 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
+        notes: Called from weekly-report/index.ts 316 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
       - file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts
         line_range: 145-220
         method: handler (nutritionWindow, summary)
@@ -19322,6 +19322,67 @@ concepts:
     class_constraints: |
       1. A server completion rate goes through loadCompletionRates; it never counts scheduled_workouts rows.
       2. A user whose box could not be read in full (a failed chunk, a skipped week or manifest) is never scored.
+  - concept: server_plateau_scan
+    domain: workout
+    behavioral_test_path: test/contracts/server_plateau_scan_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/plateau_scan_test.ts
+      - supabase/functions/_shared/dart_datetime_test.ts
+      - supabase/functions/weekly-report/plateau_tone_test.ts
+      - test/contracts/exercise_library_types_backfill_guard_test.dart
+    description: |
+      OI-538 Landing 4d-ii (diagnose 7b3e9d; plan docs/plans/2026-12-01-coach-parity-l4.md 4d-ii; founder ruling (g):
+      the app's e1RM scan is the ONE plateau definition). _shared/plateau_scan.ts ports the coach insight's scan
+      (plateau_scan.dart flatCompoundLifts(recentWithinDays: 14), its readiness gate and pickPlateauLift order, and
+      plateauInsightFor's notice text) over the rows the app holds after a sync-domain restore: selectLiveSummaries /
+      _beats at microsecond precision (dart_datetime.ts), the first group per Hive key, the set rows joined on the
+      winner's exercise_id and cut by set_rows.ts rankedSetRows, the day from the v5 id map or the IST date of
+      completed_at. The compound test reads exercise_library.exercise_types (text[], migration 198), never the TEXT
+      exercise_type that holds only the first type. Any failed or cut read is status "unavailable" (never a partial
+      scan). ONE fixture (_shared/testdata/plateau_scan_fixture.json) is run by the Deno port and by the app's own
+      restore and scan (server_plateau_scan_parity_test.dart). Readers: weekly-report's STRATEGIC tone (plateauToneLine:
+      the first flat lift, never STRATEGIC on an unavailable scan; toneInstructionFor runs the scan only when neither
+      CEREMONIAL nor MIRROR applies); plateau-alert in Landing 4d-iii. B-pass round: the app's exercise box also holds
+      the approved community rows (no exercise_type), so a name an approved user_custom_exercises row carries is never
+      compound on the server (equal to the app or quieter; loadActiveLibrary reads both tables, either failing is
+      unavailable); a library read with no cloud row is unavailable.
+    writers:
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 136-350
+        method: logExercise
+        notes: The exercise summary + set rows the scan reads (workout_log_exercises, workout_log_sets), pushed by the sync fan-out.
+      - file: lib/core/services/health_write_service.dart
+        line_range: 118-157
+        method: logReadiness
+        notes: readiness_daily, the fatigue gate's input.
+      - file: supabase/migrations/198_exercise_library_types_cues_backfill.sql
+        line_range: 1-9999
+        method: exercise_types backfill
+        notes: The compound flag's whole list from the asset, by the seed's v5 ids (applied 2026-12-02); guarded by exercise_library_types_backfill_guard_test.dart. seed_exercise_library.js does not write these columns, so a library change needs a new backfill.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/plateau_scan.ts
+        line_range: 140-531
+        method: restoreReadOrder / selectLiveSummaries / restoredExerciseLogs / sessionMaxE1rm / buildE1rmByDate / isFlat / isCompoundByExactName / fatiguePresent / plateauScanOf / plateauNoticeText / readLabelOf / loadActiveLibrary / loadPlateauScan
+        semantic: aggregated
+        fields_read: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, duration_secs, distance_km, exercise_types, name_aliases, sleep, soreness, energy, approved_for_library]
+        notes: The port; plateau_scan.dart, e1rm_history.dart, exlog_restore_rules.dart selectLiveSummaries, pattern_detector.dart pickPlateauLift / plateauInsightFor, exercise_repository.dart getByExactName.
+      - file: supabase/functions/weekly-report/plateau_tone.ts
+        line_range: 1-45
+        method: toneInstructionFor / plateauToneLine
+        semantic: derived
+        fields_read: [via loadPlateauScan]
+        notes: Called from weekly-report/index.ts 378-388 (the scan inside the plateauTone thunk at 381-387; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
+    cloud:
+      table: workout_log_exercises
+      columns: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at]
+      also_reads: "workout_log_sets (sets), exercise_library (name, name_aliases, exercise_types, is_active), user_custom_exercises (id, name, approved_for_library), readiness_daily (date, sleep, soreness, energy)"
+    sync_methods: []
+    restore_methods: [restoreExerciseLogsForSyncDomain, restoreReadinessForSyncDomain]
+    class_constraints: |
+      1. A server plateau goes through _shared/plateau_scan.ts; it never reads coach_memory.plateau_risk_score (NULL since migration 197).
+      2. The compound test reads exercise_types, never exercise_type.
+      3. An unavailable scan makes every reader quieter (no STRATEGIC tone, no push), never louder.
   - concept: partial_day_reminder_count
     domain: ai_coach
     behavioral_test_path: supabase/functions/_shared/partial_day_loader_test.ts
