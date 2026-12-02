@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # test/sql/schedule_day_rows_local.sh
 #
-# Local proof of the draft test/sql/schedule_day_rows_draft.sql (OI-538 Landing 4a; to be copied byte for byte to
-# supabase/migrations/194_schedule_day_rows.sql). LOCAL ONLY: it creates and drops databases inside ONE docker container
+# Local proof of supabase/migrations/194_schedule_day_rows.sql (OI-538 Landing 4a; reviewed as a draft, applied live
+# 2026-12-01; the re-created function of hermes folds H-2a / H-3 is proven by test/sql/schedule_day_rows_v2_local.sh). LOCAL ONLY: it creates and drops databases inside ONE docker container
 # whose name must be on the allowlist below, and it never takes a host or URL argument, so it cannot reach the live
 # project.
 #
-#   sh test/sql/schedule_day_rows_local.sh [function-file]   # default: the draft; pass a copy to try a mutant
+#   sh test/sql/schedule_day_rows_local.sh [function-file]   # default: migration 194; pass a copy to try a mutant
 #
 # Steps: (1) container l4a-pgtest (public.ecr.aws/supabase/postgres:17.6.1.084, 127.0.0.1:54338) is started if absent;
 # (2) a replica: public.users(id), the `private` schema, auth.uid(), and migration 192 (the two week-row tables) applied
@@ -18,7 +18,7 @@ CONTAINER=l4a-pgtest
 case "$CONTAINER" in l4a-pgtest) ;; *) echo "REFUSED: container not on the allowlist"; exit 2 ;; esac
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-FN="${1:-$ROOT/test/sql/schedule_day_rows_draft.sql}"
+FN="${1:-$ROOT/supabase/migrations/194_schedule_day_rows.sql}"
 TABLES="$ROOT/supabase/migrations/192_schedule_week_rows.sql"
 CASES="$ROOT/test/sql/schedule_day_rows_local_cases.sql"
 WORK=$(mktemp -d)

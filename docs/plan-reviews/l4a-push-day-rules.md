@@ -1,12 +1,14 @@
 ---
 branch: l4a-push-day-rules
 plan: docs/plans/2026-12-01-coach-parity-l4.md
-blast_radius: platform
-review_rounds: 5
+blast_radius: catastrophic
+review_rounds: 7
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/l4a-push-day-rules-bpass.md
+hermes: accepted
+hermes_report: docs/audit/2026-12-01-hermes-l4a-push-day-rules.md
 ---
 
 # Plan Review — Coach/app one rule, Landing 4a: the evening pushes follow the week strip and the streak walk (OI-538)
@@ -21,7 +23,10 @@ bpass_review: docs/reviews/l4a-push-day-rules-bpass.md
 - **Not in this merge:** pieces 4c, 4d, 4b-i, 4b-ii, 4e-i, 4e-ii, 4e-iii, 4f (their own branches and records).
 - **Founder decisions:** the standing instruction (run the board autonomously; pushes, merges and deploys
   authorised), ruling (c) (coach, pushes and app follow one rule).
-- **Blast radius:** platform (three cron Edge Functions, `_shared`, one additive SQL function). Tier L (schema + EF).
+- **Blast radius:** catastrophic (forced by migration 194's SECURITY DEFINER function; three cron Edge Functions,
+  `_shared`, two migrations: 194 additive, 196 re-creates the function). Tier L (schema + EF). Catastrophic gates:
+  hermes (below), the staged review file under `docs/reviews/`, a local full suite (`sh scripts/run_full_suite.sh`,
+  exit 0, 18500 tests, 2026-12-01).
 - **Execution mode (decided at batch start):** inline, one worktree per piece, one writer.
 - **Plan rounds:** rounds 1-5 over the whole Landing 4 plan; 4a's folds are tagged [R1-A] .. [R5-4a] in the plan.
   Round 3 found two P1s in 4a (an unbounded rpc read; the read window's `min()`), round 4 P2s (the freshness guard's
@@ -45,7 +50,13 @@ bpass_review: docs/reviews/l4a-push-day-rules-bpass.md
   app's own readers; 14 streak cases through the real bookkeeping and walk), `schedule_day_rows_migration_test.dart`
   4, the ten related contract files 206 green; SQL: `test/sql/schedule_day_rows_local.sh` all cases, M1-M17 killed.
   Mutations: listed in the diagnose (every survivor named and killed by a new case).
-- **B-pass:** pending (seats + delta before the merge).
-- **Live steps (each its own go under the standing authorisation):** migration 194 copied byte for byte from the
-  draft, rehearsed, applied, ledger + `has_function_privilege` post-check; then the three functions deployed from
-  `main`, dry-run invokes, the next ticks' `cron_call_log`.
+- **B-pass:** accepted (three seats + a delta seat; `docs/reviews/l4a-push-day-rules-bpass.md`).
+- **Hermes:** accepted (four seats on the staged diff, a fold plan reviewed twice, rounds 6 and 7 in `review_rounds`,
+  then three delta seats on the fold; `docs/audit/2026-12-01-hermes-l4a-push-day-rules.md`). Folds H-1..H-7 and the
+  delta folds are in the plan's "Hermes folds" section and the diagnose. Closure: 50 findings, all terminal
+  (`docs/audit/l4a-push-day-rules.closure.yaml`).
+- **Live steps (each under the standing authorisation):** migration 194 applied 2026-12-01 21:09 IST and migration
+  196 applied 2026-12-02 06:03 IST, each copied byte for byte from its reviewed draft, rehearsed, applied as one
+  transaction, ledger entry + live post-check (stored statement md5 = file md5; definer, path, ACL). Then the three
+  functions deployed from `main` (196 first: without `template_id` the ghost veto is off), dry-run invokes, the next
+  ticks' `cron_call_log`.

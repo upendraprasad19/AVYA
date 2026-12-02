@@ -42,7 +42,7 @@ hive_key_prefix: schedule_
 hive_key_formula: "schedule_<YYYY-MM-DD> (istDateStr of the IST day), unchanged; read on the server from user_schedule_weeks.days."
 sync_methods: none changed (the server reads what _pushScheduleWeeks already pushes).
 restore_methods: none changed.
-cloud_table: user_schedule_weeks (read), user_workout_plan (read), user_progress (read; last_workout_date added to the streak-guardian select). New function public.schedule_day_rows (migration 194).
+cloud_table: user_schedule_weeks (read), user_workout_plan (read), user_progress (read; last_workout_date added to the streak-guardian select), scheduled_workouts and workout_templates (read by the hermes-fold vetoes). New function public.schedule_day_rows (migration 194), re-created by migration 196 (hermes folds H-2a / H-3).
 cloud_columns: none changed.
 contract_test_path: test/contracts/server_push_day_rules_parity_test.dart
 related_bugs: [c97729, e3b9d7, d6b9c7, 5b8e3d]
@@ -97,11 +97,11 @@ regression_test_planned: >
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "No lib/ change. The Dart parity test runs the app's own code on both fixtures (18 tests green, TZ=Asia/Kolkata)." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "Read only, through the app's writers in the parity test: rows via upsertScheduled, the last workout via markCompleted + afterCompletion." }
-  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "New function public.schedule_day_rows (migration 194). No table or column change; backups/live_schema_columns.json unchanged." }
+  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "New function public.schedule_day_rows (migration 194), re-created by migration 196 (template_id, the direct lookup, two size bounds). No table or column change; backups/live_schema_columns.json unchanged." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "No row written. The function reads user_schedule_weeks and user_workout_plan." }
-  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "Migration 194 applied with its own go; backups/applied_migrations.json entry in the same commit; has_function_privilege post-check (see the plan-review record)." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "streak-guardian, workout-window-closing, i-see-you-callout redeployed from main after the merge (versions in the retrospective); dry-run invokes." }
-  - { tier: 7, name: cron_jobs, status: verified, evidence: "Jobs 13 (workout-window-closing 21:00), 15 (i-see-you 19:30), 20 (streak-guardian 20:00) unchanged; next ticks' cron_call_log rows checked." }
+  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "Migration 194 applied 2026-12-01 21:09 IST via MCP apply_migration (cloud version 20261201153947), under the founder standing authorisation; ledger entry in the same commit. Live post-check: stored statements md5 = file md5 (4c9f0198...); prosecdef true, search_path pinned, anon / authenticated cannot execute, service_role can; a read of this week returned rows (count only). Migration 196 applied 2026-12-02 06:03 IST (cloud version 20261202003305; a first attempt expired at its confirmation prompt, and a read-only check showed 194's seven output columns still live). Live post-check: stored statements md5 = file md5 (9ad7d5da...), md5(prosrc) = the file's body (7941647c...); prosecdef true, STABLE, search_path pinned, eight output columns ending template_id, anon / authenticated cannot execute, service_role can; a 7-day read for up to 100 plan users returned rows (count only). Ledger entry and the draft's deletion in the same commit." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "PENDING at commit time (hermes seat C5): streak-guardian, workout-window-closing and i-see-you-callout are redeployed from main after the merge; the versions and the dry-run invokes are recorded in the retrospective, not here." }
+  - { tier: 7, name: cron_jobs, status: verified, evidence: "Jobs 13 (workout-window-closing 21:00), 15 (i-see-you 19:30), 20 (streak-guardian 20:00) unchanged by this batch. Their live command bodies were read 2026-12-01 (read-only `cron.job`): `'{}'::jsonb` (jobs 13, 15) and `jsonb_build_object()` (job 20), both accepted by the H-4 strict body parse (section Hermes folds, live reads); the first ticks after the deploy are checked in the retrospective (PENDING at commit time)." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "No policy touched; the function bypasses RLS as SECURITY DEFINER and is callable by service_role only (self-check + live has_function_privilege)." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "None touched." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "None touched." }
@@ -220,3 +220,131 @@ Each mutant applied (confirmed by count), run, restored (cmp):
 | streak-guardian: early dry-run summary dropped / early `dry_run` response dropped / rows-empty without `readable` / dedup `continue` | 2 / 2 / 2 / 2 |
 | `saturday.ts`: gate inverted / Friday / default gate replaced | 4 / 4 / 2 |
 | SQL M18 `<` p_to / M19 day 00 / M20 no null offset / M21 later week first | C13 / raise / C14 / C15 |
+
+### Delta seat folds (fold commit `16fad747`; five test gaps, no behaviour change)
+
+The delta seat ran 10 mutants on the fold; five survived and each now has a test: a completed today with a missing
+or unreadable `completed_at` is never fresh (`_shared/streak_fresh_test.ts`); with two overlapping listed weeks the
+loader keeps the row the SQL sends last (`_shared/schedule_rows_test.ts`); a throw inside either run answers a
+sanitised 500 and writes a `failed` cron-log row (both handler suites); the all-logged return of window-closing
+carries the schedule flags, real and dry run; the 00:10 IST Saturday test asserts the `lt` bound too.
+
+| Mutant | Red |
+|---|---|
+| `streak_fresh.ts`: a null `completed_at` read as today | 1 |
+| `schedule_rows.ts`: the earlier listed week wins (`has` then `continue`) | 1 |
+| window-closing / streak-guardian: catch `"failed"` -> `"success"` | 1 / 1 |
+| window-closing: `...scheduleFlags()` dropped from the all-logged return | 1 |
+| `saturday.ts`: tomorrow = +23 h | 1 |
+
+## Hermes folds (catastrophic tier: migration 194 is SECURITY DEFINER; plan "Hermes folds", H-1..H-7)
+
+Four Sonnet seats on the staged diff (`docs/audit/2026-12-01-hermes-l4a-push-day-rules.md`) and two plan-review
+rounds on the fold plan (14 + 7 findings, folded). Root of H-1 / H-2: the cloud week row is NOT a live mirror of the
+device's day row. A day edit runs `upsertScheduled` -> the fan-out (`sync_workout.dart:62-69`), which pushes
+`scheduled_workouts` and `workout_logs` at once but never the week rows; those go only from `_syncWorkoutPlan`
+(`_pushScheduleWeeks` at `sync_workout.dart:1464`). That is deliberate (OI-189 / OI-530), so the fix is on the server:
+never louder than the app while the week row lags.
+
+- **H-1 (P1)** the 8 pm push was near-inert (a day completed since the last plan push reads `planned` in the week
+  row). `streakIsCurrent(..., { lastDayCompletedInCloud })`: the last workout day counts as completed when the week
+  row has no row for it or reads it `planned` / null AND the user's OWN `scheduled_workouts` row for that date reads
+  `completed` (plan review round 2 F2 replaced the earlier `workout_logs` proxy: a `wlog_` row survives a reset to
+  planned). A `skipped` or other week-row status is never overridden.
+- **H-2 (P2, louder)** today's `scheduled_workouts` status vetoes a planned day (null = planned; a missing row never
+  adds a push), and a day whose `template_id` names a deleted template is not planned (the app's
+  `isGhostScheduleEntry` / `cloudIdFromKey`, deleted set read as `sync_workout.dart:1962-1967` reads it). Both in
+  `_shared/schedule_vetoes.ts`, per 100-user chunk; a failed chunk sends nobody in it. Stated quieter case: a
+  completed-early today (the strip draws it planned, the cloud row reads `completed`) loses its push; pinned.
+- **H-3 (P2)** one user's large stored value could stall the read for everyone: migration 196 re-creates the
+  function with no `jsonb_each` (a direct key lookup per requested day of the row's own week: exactly 194's key set,
+  `to_char` zero-pads the year) and two stored-size bounds (`weeks` manifest <= 65536, plan review round 2 F1; week
+  row <= 262144; live maxima about 300 and 14 940 bytes); the loader stays all-or-nothing and the bisect was removed.
+- **H-4 (P2)** a mistyped dry run was a real run: after `logCronStart`, any body but empty / `{}` /
+  `{"dry_run": <boolean>}` answers 400 with a `failed` cron row (`_shared/cron_run_body.ts`; unknown keys refused too).
+- **H-5 (P2)** a failed read was invisible to monitoring: a failed whole read (schedule, or the veto read for every
+  user, or at 9 pm >= 10 listed users with zero rows) ends the row `failed` (it pages through migration 139); the
+  schedule read is retried once about 2 s later first (round 2 F3); a failed chunk is a `veto_read_failed users=<n>`
+  summary on a `success` row; a dry run stays `success`.
+- **H-6 (P3)** scale: at most 4 calls in flight; streak-guardian sorts users by `last_workout_date` and reads each
+  100-user chunk from its own earliest date; the loader advances by rows received, stops only on an empty page, and
+  fails past a call cap of ceil(users x days x 7 / 1000) + 1 (round 2 F5); only the RPC error's `code` is logged.
+- **Live reads before the deploy (read-only, 2026-12-01):** the three cron jobs send `'{}'::jsonb` (jobs 13, 15) and
+  `jsonb_build_object()` (job 20), both accepted by the strict parse; `scheduled_workouts` has the unique index
+  `uq_scheduled_workouts_user_date` (one status per user and date); `user_workout_plan.weeks` max 372 bytes stored,
+  26 entries over 25 rows.
+- **H-7 (records)** migration 194's file is never edited; its header still says DRAFT (it was copied byte for byte
+  from the reviewed draft at the apply). The contract test reads 194 as applied and pins the re-created function.
+
+Residuals, stated: a template ASSIGNED or UNSCHEDULED after a plan push keeps the earlier day in the week row until
+the next launch-day sweep (the 9 pm push can name or nudge it; status stays `planned`, so the veto cannot see it); a
+content-only edit (swap, shorten, superset) can leave a stale `workout_name` in the 9 pm push (cosmetic); a rest day
+backdated to completed makes the quoted streak lower than Home's (quieter). The same lag reaches the 8 pm freshness walk only
+through a day BETWEEN `last_workout_date` and today that the week row reads rest / moved / dropped while the device
+has since made it a training day; a template cannot be assigned to a past day (hermes delta seat A: every caller of
+`assignTemplateToDate` refuses one: the Train picker `schedule_template.dart:87-92`, the template builder
+`template_builder_screen.dart:466`, the coach dispatcher `tool_dispatcher.dart:1789` `NotAppliedReason.past`), so no
+such edit was found; stated, not exercised by a test. 4c's `schedule_day_bounds` (195) takes
+the same direct-lookup shape and both bounds AND reports what it skipped (for counts a silent skip is not quieter).
+
+### SQL rehearsal of migration 196 (`test/sql/schedule_day_rows_v2_local.sh`, local docker replica)
+
+Run on the draft and again on the 196 file once copied (`cmp` identical): PASS both times, 25 mutants killed.
+Applied live 2026-12-02 (tier 5 above); the draft is deleted and the script now defaults to the 196 file.
+
+194's cases C1-C15 re-run on the new body, plus V1-V7 (template_id, the week size bound with a ~1.3 MB random-hex
+fixture, 3000 junk keys, the output columns, the grants after DROP + CREATE, the manifest bound, and V7 the cross-user
+case). 25 mutants KILLED (W1-W6, W8-W14, W16-W27); three removed as equivalent: W7 (a direct `->` on a non-object days
+value yields NULL), W15 (dropping the GRANT to service_role: Supabase's default privileges, mirrored by the replica,
+already grant it; the GRANT is restated so the file does not depend on that default, and the self-check reads the
+result) and W28 (the plans CTE's `ANY`, behind the two cross-user legs; delta pass below).
+
+### Fold mutants (rule 21), each applied (marker count 1), run, restored (sha256 checked)
+
+| Mutant | Red |
+|---|---|
+| vetoes: only `skipped` vetoes | 2 |
+| vetoes: `completedInCloud` with `some` | 1 |
+| vetoes: `isGhostDay` never true | 3 |
+| `streak_fresh.ts`: the flag ignored (always on) | 2 |
+| `streak_fresh.ts`: any week-row status counts as a stale copy | 1 |
+| loader: no retry | 4 |
+| loader: call cap + 1 | 1 |
+| loader: offset by page size | 2 |
+| loader: stop on a short page | 6 |
+| loader: unbounded concurrency | 1 |
+| loader: the RPC error message logged | 1 |
+| streak-guardian: no status veto / failed users ignored / flag false / always success / one global `from` / today only / body check skipped / all-failed never | 4 / 3 / 1 / 3 / 1 / 1 / 9 / 2 |
+| window-closing: no ghost veto / `>` 10 / all-failed ignored / body check skipped | 1 / 1 / 1 / 1 |
+| `cron_run_body.ts`: other keys accepted | 4 |
+| vetoes: unasked pairs kept / templates read without `deleted_at` filter | 1 / 1 |
+
+The first run of the last mutant removed a comma with the filter (a syntax error, not a kill); re-run as a compiling
+mutant, 1 red.
+
+### Hermes delta pass on the fold (three Sonnet seats; reports in the session scratchpad, not committed)
+
+No P0 or P1. Folded:
+- **SQL (seat B):** each stored-size bound is now tested BEFORE `jsonb_typeof` reads the value (`CASE WHEN
+  pg_column_size(..) <= N THEN jsonb_typeof(..) = .. ELSE false END`: equal-cost quals keep their written order, and
+  `jsonb_typeof` decompresses the whole value first); a redundant `w.user_id = ANY (p_user_ids)` in `wk` beside the
+  join (the only cross-user guard was the join's ON clause), pinned in Dart, with a cross-user case V7 and mutants
+  W26 (join ON true) / W27 (both legs) KILLED; W28 (the plans `ANY` alone) removed as equivalent behind the two legs;
+  `hit AS MATERIALIZED` (the lookup is computed once, not once per `->>`); the header says the file is applied as ONE
+  transaction (the self-check then rolls back the DROP too) and states the date range of the key-set claim; the
+  `Destructive?: yes` sign-off is the founder's standing authorisation and the dry run the local replica (as 194).
+  The CASE order changes cost, never a row: pinned by source only.
+- **Loader and vetoes (seat C):** the veto read of a 100-user chunk is retried once about 2 s later before it fails
+  (one blip no longer pages and silences a night); the deleted-template read asks only for the ids the asked days
+  name and is skipped when none (no nightly read of every tombstone); the loader fails on a rejection carrying `null`
+  (its own flag, not the `null` sentinel); a degraded preference read that skips every candidate now ends the row
+  `failed` (`prefs_read_failed`), consistent with H-5 (a dry run stays `success`).
+- **Records (seats A, C):** the 8 pm residual (above); the empty-read alarms are deliberately asymmetric: at 8 pm
+  `schedule_rows_empty` stays a summary (a streak user on a build without week rows legitimately has none), at 9 pm
+  >= 10 listed users with zero rows fails, and nobody listed is not an alarm (the listed read itself fails loudly);
+  a partial outage below that rule is not paged (stated).
+
+Mutants on this fold, each applied, run and restored by sha256: veto retry removed (1 red), template ids unfiltered
+(1), the `null` sentinel restored (1), degraded preferences not a failure at 8 pm / 9 pm (1 / 1), no template ids
+asked at 8 pm / 9 pm (2 / 1). SQL rehearsal: 25 mutants KILLED, three removed as equivalent (W7, W15, W28).
+

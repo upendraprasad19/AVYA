@@ -5,10 +5,15 @@
  * Sends a push notification via OneSignal to nudge them, only when the app agrees (OI-538 Landing 4a, diagnose
  * 85e99f): today is a `planned` day on Home's week strip (`_shared/strip_day.ts`) and the stored streak is still the
  * value the app's walk returns today (`_shared/streak_fresh.ts`), both read from the app's schedule
- * (`_shared/schedule_rows.ts`). A failed schedule read sends nobody.
+ * (`_shared/schedule_rows.ts`). The week row lags a day edit until the next plan push, so (hermes folds H-1 / H-2,
+ * `_shared/schedule_vetoes.ts`) today's `scheduled_workouts` status vetoes a planned day, a day naming a deleted
+ * template is not planned, and a `last_workout_date` the week row still reads `planned` counts as completed when its
+ * `scheduled_workouts` row reads `completed`. A failed schedule read (after one retry) sends nobody and ends the
+ * cron row `failed`; a failed veto read sends nobody in that chunk.
  *
  * Body `{"dry_run": true}` (cron auth still required): computes and returns the counters, sends nothing and marks
- * nothing; its `cron_call_log` row carries `error_summary` `dry_run`.
+ * nothing; its `cron_call_log` row carries `error_summary` `dry_run` and stays `success`. An empty body or `{}` is a
+ * real run; any other body answers 400 and ends the row `failed` (`_shared/cron_run_body.ts`).
  *
  * Respects the user's streak_alerts setting, read via
  * _shared/notification_prefs.ts from user_preferences.notification_preferences
@@ -27,7 +32,9 @@ import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
-import { addDaysToKey, loadScheduleDays } from "../_shared/schedule_rows.ts";
+import { addDaysToKey, loadScheduleRequests, SCHEDULE_ROWS_MAX_USERS } from "../_shared/schedule_rows.ts";
+import { completedInCloud, isGhostDay, loadDayVetoes, vetoedByCloudStatus } from "../_shared/schedule_vetoes.ts";
+import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { stripDayStatusOf } from "../_shared/strip_day.ts";
 import { STREAK_FRESH_MAX_SPAN_DAYS, streakIsCurrent } from "../_shared/streak_fresh.ts";
 import { selectStreakMessage } from "./message.ts";
@@ -63,24 +70,12 @@ function getTodayIST(): string {
 export interface StreakGuardianDeps {
   createClient: typeof createClient;
   loadPartialDays: typeof loadPartialDays;
-  loadScheduleDays: typeof loadScheduleDays;
+  loadScheduleRequests: typeof loadScheduleRequests;
   sendPushNotification: typeof sendPushNotification;
   /** Test seam (4a B-pass seat C F2): observes every cron-log end row; absent = the real `logCronEnd`. */
   logCronEnd?: typeof logCronEndReal;
   /** Test seam (4a B-pass seat C F5/F7): the IST date key of the run; absent = the real clock. */
   todayIST?: () => string;
-}
-
-/** `{"dry_run": true}` in the body; anything else (absent, unparseable, another value) is a real run. */
-async function readDryRun(req: Request): Promise<boolean> {
-  try {
-    const text = await req.text();
-    if (!text) return false;
-    const body = JSON.parse(text);
-    return body !== null && typeof body === "object" && body.dry_run === true;
-  } catch {
-    return false;
-  }
 }
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -134,9 +129,19 @@ export const handler = async (
     );
   }
 
-  const dryRun = await readDryRun(req);
   const logId = await logCronStart("streak-guardian");
   const logCronEnd = deps.logCronEnd ?? logCronEndReal;
+  const body = await readCronRunBody(req);
+  if (!body.ok) {
+    const requestId = crypto.randomUUID().split("-")[0];
+    console.error(`[streak-guardian] request_id=${requestId} bad_request_body keys=${body.keys}`);
+    await logCronEnd(logId, "failed", { httpStatus: 400, requestId, errorSummary: `bad_request_body keys=${body.keys}` });
+    return new Response(
+      JSON.stringify({ error: "bad_request", request_id: requestId }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+  const dryRun = body.dryRun;
 
   try {
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -241,38 +246,65 @@ export const handler = async (
 
     // 3b. The app's day rules (OI-538 Landing 4a). A user whose `last_workout_date` is null, malformed, after
     //     today (migration 156 allows IST today + 1) or more than 56 days back is not fresh: no read, no send. The
-    //     rest are read once over [max(earliest last_workout_date, today - 56) .. today] (at most 57 days).
+    //     rest are sorted by `last_workout_date` and cut into 100-user chunks, each read over [its own earliest
+    //     last_workout_date .. today] (at most 57 days; hermes fold H-6).
     const floorKey = addDaysToKey(todayIST, -STREAK_FRESH_MAX_SPAN_DAYS);
-    const readable = atRiskUsers.filter((u) => {
-      const k = lastWorkoutKey(u.last_workout_date);
-      return k !== null && k >= floorKey && k <= todayIST;
-    });
-    let fromKey = todayIST;
-    for (const u of readable) {
-      const k = lastWorkoutKey(u.last_workout_date)!;
-      if (k < fromKey) fromKey = k;
+    const readable = atRiskUsers
+      .map((u) => ({ u, last: lastWorkoutKey(u.last_workout_date) }))
+      .filter((x): x is { u: Record<string, unknown>; last: string } =>
+        x.last !== null && x.last >= floorKey && x.last <= todayIST
+      )
+      .sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : 0));
+    const requests = [];
+    for (let i = 0; i < readable.length; i += SCHEDULE_ROWS_MAX_USERS) {
+      const chunk = readable.slice(i, i + SCHEDULE_ROWS_MAX_USERS);
+      requests.push({ userIds: chunk.map((x) => x.u.user_id as string), fromIST: chunk[0].last, toIST: todayIST });
     }
-    const schedule = readable.length === 0
+    const schedule = requests.length === 0
       ? { days: new Map(), failed: false }
-      : await deps.loadScheduleDays(supabase, readable.map((u) => u.user_id as string), fromKey, todayIST);
+      : await deps.loadScheduleRequests(supabase, requests);
     let rowsRead = 0;
     for (const m of schedule.days.values()) rowsRead += m.size;
+    // H-1 / H-2: today's and the last workout day's `scheduled_workouts` status, and the deleted templates, for the
+    // users whose today the week row draws planned.
+    const stripPlanned = schedule.failed ? [] : readable.filter((x) => {
+      const days = schedule.days.get(x.u.user_id as string);
+      return stripDayStatusOf(days?.get(todayIST), todayIST, todayIST) === "planned";
+    });
+    const vetoes = await loadDayVetoes(
+      supabase,
+      stripPlanned.map((x) => ({
+        userId: x.u.user_id as string,
+        dates: [todayIST, x.last],
+        templateIds: [schedule.days.get(x.u.user_id as string)?.get(todayIST)?.template_id ?? null],
+      })),
+      { label: "streak-guardian" },
+    );
     let todayPlanned = 0;
     let freshCount = 0;
-    const candidates = schedule.failed ? [] : readable.filter((u) => {
-      const days = schedule.days.get(u.user_id as string);
-      if (stripDayStatusOf(days?.get(todayIST), todayIST, todayIST) !== "planned") return false;
+    const candidates = stripPlanned.filter((x) => {
+      const uid = x.u.user_id as string;
+      if (vetoes.failedUsers.has(uid)) return false;
+      const days = schedule.days.get(uid);
+      if (vetoedByCloudStatus(vetoes, uid, todayIST) || isGhostDay(vetoes, uid, days?.get(todayIST))) return false;
       todayPlanned++;
-      if (!streakIsCurrent(lastWorkoutKey(u.last_workout_date), todayIST, days ?? null)) return false;
+      if (!streakIsCurrent(x.last, todayIST, days ?? null, {
+        lastDayCompletedInCloud: completedInCloud(vetoes, uid, x.last),
+      })) return false;
       freshCount++;
       return true;
-    });
+    }).map((x) => x.u);
+    const vetoFailed = vetoes.failedUsers.size;
+    const vetoAllFailed = stripPlanned.length > 0 && vetoFailed === stripPlanned.length;
     const scheduleRowsEmpty = !schedule.failed && readable.length > 0 && rowsRead === 0;
     if (schedule.failed) {
       console.error("[streak-guardian] schedule_read_failed: no user is sent the streak push this run");
     }
     if (scheduleRowsEmpty) {
       console.error(`[streak-guardian] schedule_rows_empty: ${readable.length} users read, 0 rows`);
+    }
+    if (vetoFailed > 0) {
+      console.error(`[streak-guardian] veto_read_failed users=${vetoFailed}: those users are not sent the streak push`);
     }
 
     // 4. Check notification preferences.
@@ -425,12 +457,20 @@ export const handler = async (
       ...(dryRun ? ["dry_run"] : []),
       ...(schedule.failed ? ["schedule_read_failed"] : []),
       ...(scheduleRowsEmpty ? ["schedule_rows_empty"] : []),
+      ...(vetoFailed > 0 ? [`veto_read_failed users=${vetoFailed}`] : []),
+      ...(prefsDegraded && candidates.length > 0 ? ["prefs_read_failed"] : []),
     ].join("; ");
+    // H-5: a whole read that failed (the schedule read, or the veto read for every user it was asked for) ends the
+    // cron row `failed` so it pages (migration 139); a dry run stays `success`. The response is unchanged.
+    // A degraded preference read that skipped every candidate is a failed whole read too (hermes delta seat C F3).
+    const runStatus = !dryRun && (schedule.failed || vetoAllFailed || (prefsDegraded && candidates.length > 0))
+      ? "failed"
+      : "success";
     console.log(
       `[streak-guardian] at_risk=${atRiskUsers.length} rows_read=${rowsRead} today_planned=${todayPlanned} ` +
         `fresh=${freshCount} sent=${sent} dry_run=${dryRun}`,
     );
-    await logCronEnd(logId, "success", { httpStatus: 200, ...(summary ? { errorSummary: summary } : {}) });
+    await logCronEnd(logId, runStatus, { httpStatus: 200, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
         status: "success",
@@ -444,6 +484,7 @@ export const handler = async (
         ...(dryRun ? { dry_run: true, would_send: wouldSend } : {}),
         ...(schedule.failed ? { schedule_read_failed: true } : {}),
         ...(scheduleRowsEmpty ? { schedule_rows_empty: true } : {}),
+        ...(vetoFailed > 0 ? { veto_read_failed: vetoFailed } : {}),
       }),
       {
         status: 200,
@@ -471,7 +512,7 @@ export const handler = async (
 
 /** The production wiring: the real functions themselves (no call text here). */
 export function realDeps(): StreakGuardianDeps {
-  return { createClient, loadPartialDays, loadScheduleDays, sendPushNotification };
+  return { createClient, loadPartialDays, loadScheduleRequests, sendPushNotification };
 }
 
 if (import.meta.main) {

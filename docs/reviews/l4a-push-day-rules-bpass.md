@@ -6,9 +6,9 @@ staged_against: ccee20e9
 blast_radius: platform
 reviewer: claude-sonnet-via-agent (three fresh context-blind seats on 2c881b4d..ccee20e9, the CI-green head of PR #386; one delta seat on the fold commit)
 lens_set: [writer_reader_drift, test_passes_for_wrong_reason, guard_without_its_mirror, wire_format, fail_direction, record]
-findings_count: 20
-verdict: pending
-verdict_note: three seats; one P1 (the 9 pm list read sent a JS array as a jsonb containment filter, which PostgREST turns into an array literal Postgres rejects, so the push would never have sent; verified at the library source and live), eleven P2 (test gaps, a today-row case the freshness guard missed, an unanchored presence pin) and eight P3; all folded, 19 fold mutants and 4 new SQL mutants red
+findings_count: 25
+verdict: accepted
+verdict_note: three seats; one P1 (the 9 pm list read sent a JS array as a jsonb containment filter, which PostgREST turns into an array literal Postgres rejects, so the push would never have sent; verified at the library source and live), eleven P2 (test gaps, a today-row case the freshness guard missed, an unanchored presence pin) and eight P3; all folded, 19 fold mutants and 4 new SQL mutants red; the delta seat on the fold found five test gaps (three P2, two P3), all folded, its five surviving mutants now red
 ---
 
 # B-pass review - coach/app one rule, Landing 4a (the evening pushes follow the week strip and the streak walk)
@@ -18,7 +18,7 @@ Scope: PR #386 at `ccee20e9` (CI green; `2c881b4d` = the main commit it is merge
 
 Seats (fresh, context-blind Sonnet, each in its own detached worktree at `ccee20e9`; each brief carried the discipline
 preamble, the recorded decisions D-1..D-6, the author's mutants and an exhaustive command list). Reports saved to the
-scratchpad as they arrived (`l4a/bpass/seat_{a,b,c}_out/report.md`).
+session scratchpad as they arrived (not committed).
 - **Seat A (the SQL function and its one reader):** 9 mutants (4 SQL on copies through the docker rehearsal, 3 on the
   reader, 2 against the Dart presence pins), 5 survived. It confirmed the manifest rule, that one bad key cannot raise
   for the chunk (the MATERIALIZED CTEs are load-bearing: `NOT MATERIALIZED` raised `2026-02-30`), the privileges and
@@ -52,9 +52,25 @@ scratchpad as they arrived (`l4a/bpass/seat_{a,b,c}_out/report.md`).
 | B5 | B | P3 | a non-string `completed_at` (the app throws), the JS range edge | STATED: unreachable |
 | B6 | B | P3 (Q2) | freeze refills / a null refill stamp can also move the walk | STATED (diagnose, with the freeze-cutoff residual) |
 
+## Delta seat (fresh, context-blind, detached worktree at `16fad747`)
+
+10 mutants on the fold, 5 survived. It confirmed the Saturday move is behaviour-preserving (only the clock argument
+changed, same clock by default; one call site), that the new today rule only adds a `return false` (never louder),
+that `dartTryParseIstDate` is the parser the strip uses, that every `logCronEnd` call (the catch path too) goes
+through the bound local and production cannot take the seams, and that the wire test uses the handler's own
+supabase-js URL and version (the bare-string mutant reddens it). Report saved to the session scratchpad (not committed).
+
+| # | Sev | Finding | Outcome |
+|---|---|---|---|
+| D1 | P2 | no case for a completed today with a null / unparseable `completed_at` and `last == today` (a null read as today survived; today's answer, not fresh, is the quieter one) | FIXED: a TS test over the fixture's "last workout is today" case with the stamp removed, blank, junk and out of range; mutant red |
+| D2 | P2 | the loader's later-week-wins was pinned only in SQL (an earlier-wins loader survived) | FIXED: two rows for one day in SQL order; the Map holds the second; mutant red |
+| D3 | P2 | the catch path's `failed` cron-log row was unasserted in both handlers | FIXED: a throw inside each run -> sanitised 500 with `request_id` and one `failed` row; both mutants red |
+| D4 | P3 | the all-logged return's schedule flags were unasserted | FIXED: real and dry run; mutant red |
+| D5 | P3 | the IST-Saturday / UTC-Friday test asserted `gte` only (+23 h survived) | FIXED: `lt` asserted; mutant red |
+
 ## Mutants after the folds
 
-19 handler / port mutants (table `l4/mutants_4a_fold_table.txt`, reproduced in the diagnose), all red; SQL M18-M21
+19 handler / port mutants (the table is reproduced in the diagnose; the scratch copy is not committed), all red; SQL M18-M21
 red in the docker rehearsal (C1-C15, M1-M21 all killed).
 
 ## Tuning entry

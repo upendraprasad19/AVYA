@@ -37,8 +37,8 @@ import { istDateStr, istMondayDateStr } from "../_shared/ist_date.ts";
 import { workoutLogIdForDate } from "../_shared/uuid_v5.ts";
 import { loadPartialDays } from "../_shared/partial_day_loader.ts";
 import type { PartialDayInfo } from "../_shared/partial_day_count.ts";
-import { handler, listUsersWithWeek, mondayOfKey, realDeps } from "./index.ts";
-import { loadScheduleDays, type ScheduleDayRow, type ScheduleDays } from "../_shared/schedule_rows.ts";
+import { handler, listUsersWithWeek, mondayOfKey, realDeps, WWC_EMPTY_READ_FAILS_AT } from "./index.ts";
+import { addDaysToKey, loadScheduleDays, type ScheduleDayRow, type ScheduleDays } from "../_shared/schedule_rows.ts";
 import { selectWindowClosingMessage, windowClosingScreen } from "./message.ts";
 
 // ── handler-local test kit (coach workout parity 2) ─────────────────────────
@@ -127,6 +127,7 @@ function makeFake(
               case "lte": return v !== null && v !== undefined && String(v) <= String(val);
               case "not": {
                 const [nop, nval] = val as [string, string];
+                if (nop === "is") return !(nval === null ? v === null || v === undefined : v === nval);
                 if (nop !== "in") return true;
                 const set = String(nval).replace(/^\(|\)$/g, "").split(",");
                 return !set.includes(String(v));
@@ -318,6 +319,7 @@ const dayRow = (status: string, type = "workout", workout_name: string | null = 
   completed_at: null,
   reason: null,
   workout_name,
+  template_id: null,
 });
 
 interface WeekFakes {
@@ -473,12 +475,13 @@ for (const [name, week] of [
     assertEquals(status, 200);
     assertEquals(sent.length, 0);
     assertEquals(body.schedule_read_failed, true);
-    // 4a B-pass seat C F2: the early return's cron-log row carries the marker (the alarm reads cron_call_log).
-    assertEquals(cronEnds, [{ status: "success", errorSummary: "schedule_read_failed" }]);
+    // 4a B-pass seat C F2: the early return's cron-log row carries the marker; hermes fold H-5: a failed whole read
+    // ends the row `failed`, so `alert_cron_failures` (migration 139) pages.
+    assertEquals(cronEnds, [{ status: "failed", errorSummary: "schedule_read_failed" }]);
   });
 }
 
-Deno.test("handler: listed users and zero rows -> schedule_rows_empty", async () => {
+Deno.test("handler: fewer than 10 listed users and zero rows -> schedule_rows_empty, a success row", async () => {
   const fake = makeFake(tables());
   const { deps, sent, cronEnds } = mkDeps(fake, undefined, {
     listed: { userIds: ["u1", "u2"], failed: false },
@@ -521,13 +524,35 @@ Deno.test("handler: dry_run on the no-planned-day return still marks the cron-lo
   assertEquals(cronEnds, [{ status: "success", errorSummary: "dry_run" }]);
 });
 
-Deno.test("handler: an unparseable or non-true dry_run body is a real run", async () => {
-  for (const b of ["nope", "{}", JSON.stringify({ dry_run: "yes" })]) {
+Deno.test("handler: an empty body, {} and dry_run false are real runs", async () => {
+  for (const b of ["", "{}", JSON.stringify({ dry_run: false })]) {
     const fake = makeFake(tables());
     const { deps, sent } = mkDeps(fake);
-    const { body } = await run(deps, b);
+    const { status, body } = await run(deps, b);
+    assertEquals(status, 200, b);
     assertEquals(sent.length, 2, b);
     assertEquals(body.dry_run, undefined, b);
+  }
+});
+
+// Hermes fold H-4: any other body is refused AFTER the cron row opens: 400, nothing read, nothing sent, row `failed`.
+Deno.test("H-4: a mistyped or malformed body -> 400 bad_request, nothing read or sent, a failed cron row", async () => {
+  for (const [b, keys] of [
+    ["nope", "<unparseable>"],
+    [JSON.stringify({ dry_run: "yes" }), "dry_run"],
+    [JSON.stringify({ dryrun: true }), "dryrun"],
+    ["[1]", "<none>"],
+    ["null", "<none>"],
+  ] as const) {
+    const fake = makeFake(tables());
+    const { deps, sent, cronEnds, listCalls } = mkDeps(fake);
+    const { status, body } = await run(deps, b);
+    assertEquals(status, 400, b);
+    assertEquals(body.error, "bad_request", b);
+    assertEquals(sent.length, 0, b);
+    assertEquals(listCalls.length, 0, b);
+    assertEquals(fake.queries.length, 0, b);
+    assertEquals(cronEnds, [{ status: "failed", errorSummary: `bad_request_body keys=${keys}` }], b);
   }
 });
 
@@ -751,4 +776,126 @@ Deno.test("handler on a Sunday reads its own week's Monday and that Sunday's row
   assertEquals(listCalls, ["2026-11-30"]);
   assertEquals(scheduleCalls.map((c: any) => [c.from, c.to]), [[sunday, sunday]]);
   assertEquals(sent.length, 2);
+});
+
+// B-pass delta D4: the "everyone planned has logged" return carries the schedule flags, in a real run and a dry run.
+Deno.test("handler: every planned user has logged -> nobody is nudged, the response carries the schedule flags", async () => {
+  for (const dry of [false, true]) {
+    const t = tables();
+    t.workout_logs = [{ id: "l1", user_id: "u1", date: TODAY }, { id: "l2", user_id: "u2", date: TODAY }];
+    const fake = makeFake(t);
+    const { deps, sent, cronEnds } = mkDeps(fake);
+    const { status, body } = await run(deps, dry ? JSON.stringify({ dry_run: true }) : undefined);
+    assertEquals(status, 200);
+    assertEquals(sent.length, 0);
+    assertEquals(body.message, "All scheduled users have logged today");
+    assertEquals(body.users_checked, 2);
+    assertEquals(body.rows_read, 2);
+    assertEquals(body.today_planned, 2);
+    assertEquals(body.dry_run, dry ? true : undefined);
+    assertEquals(cronEnds, [{ status: "success", errorSummary: dry ? "dry_run" : null }]);
+  }
+});
+
+// B-pass delta D3: a throw inside the run is a sanitised 500 and a `failed` cron-log row.
+Deno.test("handler: a throw inside the run -> 500 with a request_id, no detail, and a failed cron-log row", async () => {
+  const fake = makeFake(tables());
+  const { deps, sent, cronEnds } = mkDeps(fake);
+  deps.listUsersWithWeek = (async () => {
+    throw new Error("boom-wwc");
+  }) as any;
+  const { status, body } = await run(deps);
+  assertEquals(status, 500);
+  assertEquals(body.error, "Internal server error");
+  assertEquals(typeof body.request_id, "string");
+  assertEquals(JSON.stringify(body).includes("boom-wwc"), false);
+  assertEquals(sent.length, 0);
+  assertEquals(cronEnds, [{ status: "failed", errorSummary: "Error: boom-wwc" }]);
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// Hermes folds H-2 / H-5: the week row lags a day edit until the next plan push.
+// ════════════════════════════════════════════════════════════════════════════
+
+const TMPL = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
+
+for (const [status, nudged] of [["skipped", false], ["completed", false], ["moved", false], ["planned", true], [null, true]] as const) {
+  Deno.test(`H-2b: today's scheduled_workouts status ${status} -> ${nudged ? "nudged" : "vetoed"}`, async () => {
+    const fake = makeFake({
+      ...tables(),
+      scheduled_workouts: [{ id: 1, user_id: "u1", scheduled_date: TODAY, status }],
+    });
+    const { deps, sent } = mkDeps(fake);
+    const { body } = await run(deps);
+    assertEquals(byUser(sent, "u1") !== undefined, nudged);
+    assert(byUser(sent, "u2") !== undefined, "no row for u2: a missing row never vetoes");
+    assertEquals(body.today_planned, nudged ? 2 : 1);
+  });
+}
+
+Deno.test("H-2b: another day's scheduled_workouts row does not veto today", async () => {
+  const fake = makeFake({
+    ...tables(),
+    scheduled_workouts: [{ id: 1, user_id: "u1", scheduled_date: addDaysToKey(TODAY, -1), status: "skipped" }],
+  });
+  const { deps, sent } = mkDeps(fake);
+  await run(deps);
+  assertEquals(sent.length, 2);
+});
+
+for (const [name, templateId, deletedAt, nudged] of [
+  ["a deleted template", `tmpl_${TMPL}`, "2026-11-29T10:00:00Z", false],
+  ["a live template", `tmpl_${TMPL}`, null, true],
+  ["a legacy non-uuid key", "tmpl_1700000000000", "2026-11-29T10:00:00Z", true],
+] as const) {
+  Deno.test(`H-2a: today names ${name} -> ${nudged ? "nudged" : "not nudged"}`, async () => {
+    const fake = makeFake({ ...tables(), workout_templates: [{ id: TMPL, user_id: "u1", deleted_at: deletedAt }] });
+    const { deps, sent } = mkDeps(fake, undefined, {
+      rows: { u1: { ...dayRow("planned", "custom_template", "My Push"), template_id: templateId }, u2: dayRow("planned") },
+    });
+    await run(deps);
+    assertEquals(byUser(sent, "u1") !== undefined, nudged);
+    assert(byUser(sent, "u2") !== undefined);
+  });
+}
+
+Deno.test("H-5: the veto read failing for every user -> nobody nudged, a failed cron row", async () => {
+  const fake = makeFake(tables(), (q) => q.table === "scheduled_workouts");
+  const { deps, sent, cronEnds } = mkDeps(fake);
+  const { status, body } = await run(deps);
+  assertEquals(status, 200);
+  assertEquals(sent.length, 0);
+  assertEquals(body.veto_read_failed, 2);
+  assertEquals(cronEnds, [{ status: "failed", errorSummary: "veto_read_failed users=2" }]);
+});
+
+Deno.test("H-5: 10 or more listed users and zero rows -> a failed row; 9 -> success; a dry run stays success", async () => {
+  for (const [n, body, status] of [
+    [10, undefined, "failed"],
+    [9, undefined, "success"],
+    [10, JSON.stringify({ dry_run: true }), "success"],
+  ] as const) {
+    const fake = makeFake(tables());
+    const ids = Array.from({ length: n }, (_, i) => `w${i}`);
+    const { deps, sent, cronEnds } = mkDeps(fake, undefined, {
+      listed: { userIds: ids, failed: false },
+      schedule: async () => ({ days: new Map(), failed: false }),
+    });
+    const { body: out } = await run(deps, body);
+    assertEquals(sent.length, 0);
+    assertEquals(out.schedule_rows_empty, true);
+    assertEquals(cronEnds.map((c) => c.status), [status], `${n} ${body}`);
+  }
+  assertEquals(WWC_EMPTY_READ_FAILS_AT, 10);
+});
+
+Deno.test("seat C F3: a degraded preference read nudges nobody and ends the row failed; a dry run stays success", async () => {
+  const { deps, sent, cronEnds } = mkDeps(makeFake(tables(), (q) => q.table === "user_preferences"));
+  const { body } = await run(deps);
+  assertEquals(sent.length, 0);
+  assertEquals(body.errors, 2);
+  assertEquals(cronEnds, [{ status: "failed", errorSummary: "prefs_read_failed" }]);
+  const dry = mkDeps(makeFake(tables(), (q) => q.table === "user_preferences"));
+  await run(dry.deps, JSON.stringify({ dry_run: true }));
+  assertEquals(dry.cronEnds, [{ status: "success", errorSummary: "dry_run; prefs_read_failed" }]);
 });

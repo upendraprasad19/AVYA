@@ -27,7 +27,7 @@ const fx: Fixture = JSON.parse(
   await Deno.readTextFile(new URL("./testdata/strip_day_fixture.json", import.meta.url)),
 );
 
-/** The row as `schedule_day_rows` returns it: the five text keys, absent ones as null. */
+/** The row as `schedule_day_rows` returns it: the six text keys, absent ones as null. */
 function asServerRow(row: Record<string, unknown> | null): ScheduleDayRow | null {
   if (row === null) return null;
   const t = (k: string) => (typeof row[k] === "string" ? row[k] as string : null);
@@ -37,6 +37,7 @@ function asServerRow(row: Record<string, unknown> | null): ScheduleDayRow | null
     completed_at: t("completed_at"),
     reason: t("reason"),
     workout_name: t("workout_name"),
+    template_id: t("template_id"),
   };
 }
 
@@ -70,7 +71,7 @@ Deno.test("training days of the strip: completed, planned, missed only", () => {
 });
 
 Deno.test("calendarDayStatusOf: today is never missed", () => {
-  const row: ScheduleDayRow = { type: "workout", status: "skipped", completed_at: null, reason: null, workout_name: null };
+  const row: ScheduleDayRow = { type: "workout", status: "skipped", completed_at: null, reason: null, workout_name: null, template_id: null };
   assertEquals(calendarDayStatusOf(row, { isPast: true, isToday: true }), "none");
   assertEquals(calendarDayStatusOf(row, { isPast: true, isToday: false }), "missed");
 });
@@ -82,6 +83,7 @@ Deno.test("rowAsShown never mutates the stored row", () => {
     completed_at: "2026-12-01",
     reason: null,
     workout_name: "Push",
+    template_id: null,
   };
   const shown = rowAsShown(row, "2026-12-02");
   assertEquals(shown?.status, "planned");

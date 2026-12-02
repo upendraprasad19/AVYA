@@ -179,6 +179,113 @@ Migration apply; `streak-guardian`, `workout-window-closing`, `i-see-you-callout
 invokes (the counters come from the dry-run response and the function logs; a healthy tick's `cron_call_log` row
 carries none) [R4-4a P3]; next ticks.
 
+### Hermes folds (2026-12-01 21:55 IST; round 1 applied 22:45, round 2 applied 22:20 on 12-01; catastrophic tier by migration 194's content)
+Migration 194 is applied (no caller yet: `git grep schedule_day_rows origin/main -- supabase/functions` is empty; the
+live functions are the pre-4a code until the redeploy). Four Sonnet seats (L1, L2, L14, L21, L22, L23, L29, L31, L35,
+L40; reports in the session scratchpad, not committed) found the defects below. Root of H-1 and H-2: the cloud week row is
+NOT a live mirror of the device's day row. A day edit (`markCompleted`, `markSkipped`, a template unschedule or delete)
+runs `upsertScheduled` -> `syncWorkoutData` (the fan-out, `sync_workout.dart:62-69`), which pushes `scheduled_workouts` and
+`workout_logs` at once but never the week rows: those go only from `_syncWorkoutPlan` (it calls `_pushScheduleWeeks` at `sync_workout.dart:1464`, defined at 1493; plan
+pushes from swap `swap_service.dart:708`, hold `workout_schedule_write_service.dart:160`, deload
+`deload_evaluator.dart:251`, coach tools `tool_dispatcher.dart:1298,1410,1644`; and the full sweep at app launch at most
+once a day, `sync_service.dart:743,1145,1440`), so a week row can lag a day edit by up to one app-launch day. That is
+deliberate (OI-189 / OI-530 5.3: a fresh device must not overwrite the cloud copy from the fan-out), so the fix is on
+the SERVER: never louder than the app while the week row lags. No client change. Round 1 (14
+findings) is folded; its four bisect findings are answered by REMOVING the bisect (see H-3). Round 2
+(7 findings, run on the post-round-1 text) is folded as the FR2 notes below.
+
+- **H-1 (P1, seat C1) the 8 pm push is near-inert.** `streakIsCurrent` needs the cloud row of `last_workout_date` to
+  read `completed`; a day completed since the last plan push reads `planned`. Fix: the last workout day counts as
+  completed when its week-row day reads `completed`, OR when that day is absent or `planned` there (a stale copy) AND
+  the user's own `scheduled_workouts` row for (that user, that user's own `last_workout_date`) reads `completed` (R2
+  F2: the exact signal, pushed at once by the fan-out with the local row's own status, `sync_workout.dart:2301`; it
+  replaces the earlier `workout_logs` proxy, whose `wlog_` row survives a reset to planned / skipped,
+  `workout_write_service.dart:628`, and the extra read goes). A `skipped` (or any other) week-row status is NOT
+  overridden (round 1 F2: louder). Pure: `streakIsCurrent(last, today, rows, { lastDayCompletedInCloud })`. It shares
+  the H-2(b) read: per 100-user chunk, `scheduled_workouts.select("user_id, scheduled_date, status").in("user_id",
+  chunk).in("scheduled_date", [today, ...the chunk's distinct last dates])` through `fetchAllByIds`, matched by the
+  PAIR `${user_id}|${scheduled_date}` against that user's own `last_workout_date` (round 1 F1: never "any row on any
+  listed date"); a failed read -> those users not fresh. The Dart parity test keeps the flag false (there the cloud
+  row IS the device row). TS cases: week `planned` + own scheduled `completed` -> as completed; absent + own
+  `completed` -> as completed; week `skipped` + scheduled `completed` -> not fresh; week `planned` + scheduled
+  `planned` -> not fresh; user A's `completed` row on user B's date -> A not fresh. The days between are unchanged (a
+  stale `planned` there reads missed: quieter).
+- **H-2 (P2 louder, seats B1 + C2) a deleted template's day, and a day skipped since the last plan push, still read
+  `planned` in the cloud.** The removed `deleted_template_filter.ts` (OI-252) covered the first; the old source
+  (`scheduled_workouts`, pushed at once) covered the second. Fix, applied to TODAY's row in both jobs (the gap days are
+  only ever quieter): (a) the new migration returns the row's `template_id` (it rides verbatim in the week row: the push copies
+  each day map whole, `collectSchedules`, `sched_week_rows.dart:93-104`); a day whose `template_id` is `tmpl_<uuid>` (`cloudIdFromKey`, `template_identity.dart:28`)
+  naming a deleted template is not planned (the app's `isGhostScheduleEntry`, `plan_integrity_reconciler.dart:69-77`).
+  The deleted set is read exactly as the app reads it (`sync_workout.dart:1962-1967`): per user chunk,
+  `workout_templates.select("id, user_id").in("user_id", chunk).not("deleted_at", "is", null)` through
+  `fetchAllByIds` (round 1 F13; the unbounded-read gate); a failed read -> those users not pushed. (b) a VETO from
+  `scheduled_workouts` (the same read as H-1, today's pair): when the user's row for today has a `status` that is not `planned` (null counts as planned; the app
+  sends the local row's own raw status, `entry['status'] ?? 'planned'`, `sync_workout.dart:2301`, at once), today is
+  not planned. A veto can only remove a push; a missing row never adds one. A failed veto read -> those users not
+  pushed. Stated quieter case (round 1 F12): a completed-early row (the strip demotes it to planned; the cloud keeps
+  `completed`, migration 149) loses its 8 pm / 9 pm push; a test pins it.
+- **H-3 (P2, seat A1) one user can stall the read for everyone.** `jsonb_each` expands every key of every listed row,
+  and one error fails the whole read. Fix: a NEW migration (number minted with `sh scripts/mint_migration.sh
+  schedule_day_rows_v2` before the draft is written; round 1 F10) re-creates `schedule_day_rows` (DROP + CREATE: the
+  return type gains `template_id`; nothing calls 194's) WITHOUT `jsonb_each`: `generate_series` over the requested
+  days, each day read by direct key lookup `w.days -> ('schedule_' || to_char(d, 'YYYY-MM-DD'))` from the listed week
+  rows with `week_start <= d < week_start + 7` (the same key set as 194: a valid key is exactly that text, `to_char`
+  zero-pads the year; `jsonb_typeof(value) = 'object'` kept; `ORDER BY user_id, day, week_start` kept), and a week row
+  with `pg_column_size(days) > 262144` is skipped (live max 14 940 bytes over 156 rows, 7 keys, measured 2026-12-01; a
+  skipped row = that week absent = quieter for that user only; the bound caps the STORED size, not the detoast cost of
+  a very compressible value, stated, round 1 F9). The migration restates the whole ACL after the CREATE (definer,
+  `search_path = ''`, `STABLE`, REVOKE from PUBLIC / anon / authenticated, GRANT to service_role, the self-check
+  block), then a live `has_function_privilege` check. With no `jsonb_each`, no cast of user text and no per-key
+  arithmetic, no user's data can raise the statement, and a user's cost is bounded by TWO size bounds: a
+  `user_workout_plan` row whose `weeks` is over 65536 bytes stored is skipped (that user lists nothing = quieter; live
+  max 26 entries, about 300 bytes; FR2-F1: `weeks` is user-written with no CHECK, migration 192, and `@>` scans it once
+  per candidate week row), and each listed week row is <= 256 KB stored (<= 76 listed rows in a 70-day span x 7
+  lookups). Rehearsal case + mutant for the `weeks` bound. So the loader stays ALL-OR-NOTHING (any error = the whole read failed,
+  nobody pushed): the bisect is REMOVED from the plan (round 1 F3 / F4 had no other cause).
+- **H-4 (P2, seats A2 + C3) a mistyped dry run is a real run.** Fix: AFTER `logCronStart` (round 1 F6), a non-empty
+  body that is not a JSON object, an object whose `dry_run` is present and not a boolean, or an object with any other
+  key (a mistyped `dryrun` must not run for real; added at the code step), answers 400
+  `{error: "bad_request", request_id}`, sends nothing and ends the cron row `failed` with summary `bad_request_body
+  keys=<top-level key names>`; an empty body or `{}` is a real run (the repo's cron bodies, migrations 031 / 061).
+  Before the deploy, a read-only `select jobname, command from cron.job where jobname in (...)` confirms the live
+  bodies (065 re-registered some jobs). The `failed` row pages through 139 on a mistyped manual body: intended (FR2-F4;
+  only a person sends a non-`{}` body, and they are told by the 400 and the page alike).
+- **H-5 (P2, seat D1) a failed read is invisible to monitoring.** Fix: the whole schedule read is retried ONCE after
+  about 2 s inside the handler before it counts as failed (FR2-F3: the cron fires once a day; a test: the first call
+  errors, the second succeeds, it sends). Then: a WHOLE-read failure (the list read, the
+  schedule read, or one of the new H-1 / H-2 reads failing for every candidate) ends the cron row `failed` (http 200,
+  the response unchanged; `alert_cron_failures`, migration 139, pages); a per-chunk failure of an H-1 / H-2 read (some
+  users only) ends `success` with `..._read_failed users=<n>` in the summary and the response (no daily page for one
+  bad chunk, round 1 F4). `workout-window-closing`: listed users >= 10 and zero rows read is a `failed` row (round 1
+  F5: every listed user has a week row by construction, so zero rows is an outage); below 10 it stays the
+  `schedule_rows_empty` summary. `streak-guardian` keeps `schedule_rows_empty` as a summary (its candidates are not
+  manifest-filtered: a user on a build without week rows legitimately has none; stated). A dry run stays a `success`
+  row (manual, rare; stated).
+- **H-6 (P3, seats D2 / D3, round 1 F7 / F8) scale.** At most 4 schedule RPCs in flight; the guardian sorts readable
+  users by `last_workout_date` and cuts 100-user chunks from the sorted list, each read from its own minimum (at most
+  ceil(n/100) chunks); the loader advances `offset += data.length` and stops on an EMPTY page only (a PostgREST clamp
+  below 1000 can no longer skip or end a read), under a hard call cap of ceil(users x spanDays x 7 / 1000) + 1 (a day
+  lies in at most 7 week rows, week_start d-6..d), past which the read throws = failed (FR2-F5: a response that ignores
+  the offset can no longer loop; Deno test with such a fake), and logs the RPC error's `code` only (seat D4).
+- **H-7 (P3, records)** the contract test and rehearsal script stop calling 194 a draft (the test reads both applied
+  files); 194's stale "DRAFT" header is recorded in the diagnose, never edited; the new migration's pins add
+  `jsonb_typeof`, the span bounds, `user_id = ANY`, `STABLE`, the size bound and the self-check (seat B4); four ACL
+  mutants in its rehearsal (seat A3); the diagnose's tiers 6/7 read pending until the deploy (seat C5); the paging note
+  (snapshot consistency across calls: a skip is quieter, a repeat harmless; seat B5).
+- **Residuals, stated (D-1 louder unless noted):** a template ASSIGNED or UNSCHEDULED on a day after a plan push that
+  carried the earlier content, with no later plan push: the cloud week row keeps the earlier day (unschedule with no
+  displaced backup deletes only locally; the old source had no cloud delete either), so the 9 pm push can name or
+  nudge a day the app no longer shows, until the next launch-day sweep (round 1 F14); the days between
+  `last_workout_date` and today use only the week rows (quieter); a content-only edit (swap exercise, shorten,
+  superset) leaves status `planned`, so the 9 pm push can carry a stale `workout_name` until the next plan push
+  (cosmetic, FR2-Q8); a rest day backdated to completed with no plan push makes the quoted streak lower than the app's
+  (quieter). 4c's `schedule_day_bounds` (draft, 195) takes the same direct-lookup shape and both size bounds, AND
+  reports how many week rows it skipped (FR2-F6: for counts a silent skip is not quieter, it is wrong in either
+  direction).
+- **Order:** mint the number; the draft + its rehearsal (194's C1-C15 re-run on the new body, plus cases: size skip,
+  `template_id`, direct-lookup equivalence, the ACL mutants); plan review round 2; the code; B-pass + hermes delta on
+  the fold; apply; the full local suite; the staged review; merge; deploy.
+
 ---
 
 ## 4c One "on target" rule, one completion rule; the morning push reads today

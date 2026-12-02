@@ -79,6 +79,7 @@ Deno.test("Saturday in IST while still Friday in UTC counts as Saturday", async 
   const m = await checkFirstInStreakSaturday(db, "u1", { nowMs: SAT_0010_IST, readDeep: deep(true).fn });
   assertEquals(m?.type, "saturday_in_streak");
   assertEquals(calls[0]["gte:logged_at"], "2026-12-05T00:00:00+05:30");
+  assertEquals(calls[0]["lt:logged_at"], "2026-12-06T00:00:00+05:30"); // B-pass delta D5: the whole IST day
 });
 
 Deno.test("no workout logged today -> nothing", async () => {

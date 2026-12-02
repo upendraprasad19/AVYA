@@ -13,7 +13,11 @@
  * (no completed-early demotion, moved / dropped visible), so this file does not use `rowAsShown`.
  *
  * True when:
- *   1. the `last_workout_date` row is `completed`, or type `rest` / `off`, or status `moved` / `dropped` (the stored
+ *   1. the `last_workout_date` row is `completed`, or type `rest` / `off`, or status `moved` / `dropped`, or (hermes
+ *      fold H-1) the week row has no row for that day or reads it `planned` / null-status AND
+ *      `lastDayCompletedInCloud` is set (the caller read the user's own `scheduled_workouts` row for that day as
+ *      `completed`: the week row lags a completion until the next plan push; a `skipped` or other status is never
+ *      overridden) (the stored
  *      value was computed with that day at `i == 0`, where a blank or a not-done day is tolerated; at `i > 0` the walk
  *      decides on it);
  *   2. every IST day strictly between `last_workout_date` and today has a row whose type is `rest` / `off` or whose
@@ -61,6 +65,7 @@ export function streakIsCurrent(
   lastWorkoutDate: string | null | undefined,
   todayIST: string,
   rawDays: Map<string, ScheduleDayRow> | null | undefined,
+  opts: { lastDayCompletedInCloud?: boolean } = {},
 ): boolean {
   if (typeof lastWorkoutDate !== "string") return false;
   const last = lastWorkoutDate.slice(0, 10);
@@ -79,8 +84,11 @@ export function streakIsCurrent(
   }
 
   const lastRow = rawDays.get(last);
-  if (!lastRow) return false;
-  if (lastRow.status !== "completed" && !isSkippedWithNoDecision(lastRow)) return false;
+  const staleCopy = !lastRow || ((lastRow.status === "planned" || lastRow.status === null) && !isSkippedWithNoDecision(lastRow));
+  if (!(staleCopy && opts.lastDayCompletedInCloud === true)) {
+    if (!lastRow) return false;
+    if (lastRow.status !== "completed" && !isSkippedWithNoDecision(lastRow)) return false;
+  }
 
   for (let d = addDaysToKey(last, 1); d < todayIST; d = addDaysToKey(d, 1)) {
     if (!isSkippedWithNoDecision(rawDays.get(d))) return false;

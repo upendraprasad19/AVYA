@@ -7,10 +7,15 @@
  * Scans all users whose day today is `planned` on the app's week strip (OI-538 Landing 4a, diagnose 85e99f: the
  * app's schedule through `_shared/schedule_rows.ts`, drawn by `_shared/strip_day.ts`; never `scheduled_workouts`,
  * a push-only copy with no cloud delete) and who have no workout_logs row for today, and pushes a single-line
- * "still happening?" nudge via OneSignal, named after today's row. A failed schedule read nudges nobody.
+ * "still happening?" nudge via OneSignal, named after today's row. The week row lags a day edit until the next plan
+ * push, so (hermes fold H-2, `_shared/schedule_vetoes.ts`) today's `scheduled_workouts` status vetoes a planned day
+ * and a day naming a deleted template is not planned. A failed schedule read (after one retry) nudges nobody and ends
+ * the cron row `failed`, as does 10 or more listed users with no row read (every listed user has a week row by
+ * construction); a failed veto read nudges nobody in that chunk.
  *
  * Body `{"dry_run": true}` (cron auth still required): computes and returns the counters, sends nothing and marks
- * nothing; its `cron_call_log` row carries `error_summary` `dry_run`.
+ * nothing; its `cron_call_log` row carries `error_summary` `dry_run` and stays `success`. An empty body or `{}` is a
+ * real run; any other body answers 400 and ends the row `failed` (`_shared/cron_run_body.ts`).
  *
  * Tier: both free + PRO (this is operational nudging, not a PRO feature).
  *
@@ -43,6 +48,8 @@ import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
 import { partialDayWorkoutName } from "../_shared/partial_day_count.ts";
 import { addDaysToKey, loadScheduleDays, type ScheduleDayRow } from "../_shared/schedule_rows.ts";
+import { isGhostDay, loadDayVetoes, vetoedByCloudStatus } from "../_shared/schedule_vetoes.ts";
+import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { stripDayStatusOf } from "../_shared/strip_day.ts";
 import { selectWindowClosingMessage, windowClosingScreen } from "./message.ts";
 
@@ -113,17 +120,8 @@ export function mondayOfKey(day: string): string {
   return addDaysToKey(day, -((dow + 6) % 7));
 }
 
-/** `{"dry_run": true}` in the body; anything else (absent, unparseable, another value) is a real run. */
-async function readDryRun(req: Request): Promise<boolean> {
-  try {
-    const text = await req.text();
-    if (!text) return false;
-    const body = JSON.parse(text);
-    return body !== null && typeof body === "object" && body.dry_run === true;
-  } catch {
-    return false;
-  }
-}
+/** Listed users at or above this with zero rows read is an outage, not a quiet day (hermes fold H-5). */
+export const WWC_EMPTY_READ_FAILS_AT = 10;
 
 /**
  * Call-site guard around the partial-day loader (B4-F4): the real loader never
@@ -167,10 +165,19 @@ export const handler = async (
     );
   }
 
-  const dryRun = await readDryRun(req);
   const requestId = crypto.randomUUID().split("-")[0];
   const logId = await logCronStart("workout-window-closing");
   const logCronEnd = deps.logCronEnd ?? logCronEndReal;
+  const body = await readCronRunBody(req);
+  if (!body.ok) {
+    console.error(`[workout-window-closing] request_id=${requestId} bad_request_body keys=${body.keys}`);
+    await logCronEnd(logId, "failed", { httpStatus: 400, requestId, errorSummary: `bad_request_body keys=${body.keys}` });
+    return new Response(
+      JSON.stringify({ error: "bad_request", request_id: requestId }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+  const dryRun = body.dryRun;
 
   try {
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -187,15 +194,38 @@ export const handler = async (
       : await deps.loadScheduleDays(supabase, listed.userIds, todayIST, todayIST);
     let rowsRead = 0;
     for (const m of schedule.days.values()) rowsRead += m.size;
-    const todayRowByUser = new Map<string, ScheduleDayRow>();
+    const stripPlanned = new Map<string, ScheduleDayRow>();
     if (!schedule.failed) {
       for (const [uid, days] of schedule.days) {
         const row = days.get(todayIST);
-        if (row && stripDayStatusOf(row, todayIST, todayIST) === "planned") todayRowByUser.set(uid, row);
+        if (row && stripDayStatusOf(row, todayIST, todayIST) === "planned") stripPlanned.set(uid, row);
       }
+    }
+    // H-2: today's `scheduled_workouts` status and the deleted templates (pushed at once; the week row lags).
+    const vetoes = await loadDayVetoes(
+      supabase,
+      [...stripPlanned].map(([userId, row]) => ({ userId, dates: [todayIST], templateIds: [row.template_id] })),
+      { label: "workout-window-closing" },
+    );
+    const todayRowByUser = new Map<string, ScheduleDayRow>();
+    for (const [uid, row] of stripPlanned) {
+      if (vetoes.failedUsers.has(uid)) continue;
+      if (vetoedByCloudStatus(vetoes, uid, todayIST) || isGhostDay(vetoes, uid, row)) continue;
+      todayRowByUser.set(uid, row);
+    }
+    const vetoFailed = vetoes.failedUsers.size;
+    const vetoAllFailed = stripPlanned.size > 0 && vetoFailed === stripPlanned.size;
+    if (vetoFailed > 0) {
+      console.error(`[workout-window-closing] request_id=${requestId} veto_read_failed users=${vetoFailed}`);
     }
     const todayPlanned = todayRowByUser.size;
     const scheduleRowsEmpty = !schedule.failed && listed.userIds.length > 0 && rowsRead === 0;
+    // H-5: the listed read, the schedule read, the veto read for every user, or >= 10 listed users with no row is a
+    // failed run (it pages, migration 139); a dry run stays `success`. The response is unchanged.
+    const runStatus = !dryRun &&
+        (schedule.failed || vetoAllFailed || (scheduleRowsEmpty && listed.userIds.length >= WWC_EMPTY_READ_FAILS_AT))
+      ? "failed"
+      : "success";
     if (schedule.failed) {
       console.error(`[workout-window-closing] request_id=${requestId} schedule_read_failed: nobody is nudged this run`);
     }
@@ -209,6 +239,7 @@ export const handler = async (
         ...(dryRun ? ["dry_run"] : []),
         ...(schedule.failed ? ["schedule_read_failed"] : []),
         ...(scheduleRowsEmpty ? ["schedule_rows_empty"] : []),
+        ...(vetoFailed > 0 ? [`veto_read_failed users=${vetoFailed}`] : []),
       ].join("; ");
     const scheduleFlags = () => ({
       rows_read: rowsRead,
@@ -216,6 +247,7 @@ export const handler = async (
       ...(dryRun ? { dry_run: true } : {}),
       ...(schedule.failed ? { schedule_read_failed: true } : {}),
       ...(scheduleRowsEmpty ? { schedule_rows_empty: true } : {}),
+      ...(vetoFailed > 0 ? { veto_read_failed: vetoFailed } : {}),
     });
 
     if (todayRowByUser.size === 0) {
@@ -223,7 +255,7 @@ export const handler = async (
         `[workout-window-closing] request_id=${requestId} no planned day for ${todayIST} rows_read=${rowsRead}`,
       );
       const summary = summaryOf();
-      await logCronEnd(logId, "success", { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
+      await logCronEnd(logId, runStatus, { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
@@ -271,7 +303,7 @@ export const handler = async (
         `[workout-window-closing] request_id=${requestId} all ${todayRowByUser.size} planned users have logged`,
       );
       const summary = summaryOf();
-      await logCronEnd(logId, "success", { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
+      await logCronEnd(logId, runStatus, { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
@@ -286,8 +318,8 @@ export const handler = async (
       );
     }
 
-    // 4. User names in batch. The workout name is today's row's own (the week row IS the day: no template read,
-    //    and a deleted template's day is gone from the week row the app pushed).
+    // 4. User names in batch. The workout name is today's row's own (the week row IS the day: no template read; a
+    //    deleted template's day was dropped above by the ghost veto, since the week row can still carry it).
     const atRiskUserIds = [...atRiskByUser.keys()];
     // OI-79 — paged + chunked. Same Unit C (§2.24) contract as before: a failed
     // batch read must surface rather than coerce to an empty Map.
@@ -425,8 +457,10 @@ export const handler = async (
       `[workout-window-closing] request_id=${requestId} rows_read=${rowsRead} today_planned=${todayPlanned} checked=${atRiskByUser.size} sent=${sent} dedup_skipped=${dedupSkipped} pref_skipped=${prefSkipped} errors=${errors} partial_sent=${partialSent} partial_fallback=${partialFallback} dry_run=${dryRun}`,
     );
 
-    const summary = summaryOf();
-    await logCronEnd(logId, "success", { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
+    // A degraded preference read that skipped every at-risk user is a failed whole read too (hermes delta seat C F3).
+    const summary = [summaryOf(), ...(prefsDegraded ? ["prefs_read_failed"] : [])].filter((x) => x).join("; ");
+    const endStatus = !dryRun && prefsDegraded ? "failed" : runStatus;
+    await logCronEnd(logId, endStatus, { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
         status: "success",
