@@ -61,7 +61,6 @@ void main() {
         'totalMacrosForDate':
             NutritionReadService.instance.totalMacrosForDate(now).toString(),
         'getCaloriesForDate': repo.getCaloriesForDate(date),
-        'getNutritionDaysLoggedThisWeek': repo.getNutritionDaysLoggedThisWeek(),
         'getDailyMacros': repo.getDailyMacros(days: 30).toString(),
         'getWeeklyAverages': repo.getWeeklyAverages(weeks: 8).toString(),
         'getProteinDeficitStreak': repo.getProteinDeficitStreak(),
@@ -201,6 +200,10 @@ void main() {
     // `NutritionReadService.totalMacrosForDate` / `loggedRowsForDate`, whose
     // loop (nutrition_read_service.dart) is counted here already. Its one
     // remaining loop (`_countNutritionLogsLast7Days`, `nlog_` + `date`) counts.
-    expect(found.length, 12, reason: found.join('\n'));
+    // 12 -> 11 (OI-538 Landing 4c, founder decision 3): the Reports card's
+    // `getNutritionDaysLoggedThisWeek` (days with any row in the last 7, by a
+    // device-local DateTime, saved meals counted) was deleted; the card reads
+    // `weekOnTarget`, which goes through `buildNutritionDays` / `countedRow`.
+    expect(found.length, 11, reason: found.join('\n'));
   });
 }

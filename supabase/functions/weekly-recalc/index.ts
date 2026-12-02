@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { istDateStr } from "../_shared/ist_date.ts";
 import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronEnd, logCronStart } from "../_shared/cron_telemetry.ts";
@@ -7,6 +7,7 @@ import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { excludeDeletedLogs, liveLogsForWindow } from "./live_log_filter.ts";
 import { completedDayCounts, mergeMonotonicTotal } from "./completed_days.ts";
 import { buildDayMap, istDatesEnding, windowLogIds } from "../_shared/exercise_day.ts";
+import { loadCompletionRates } from "../_shared/schedule_completion.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,27 +29,24 @@ interface WorkoutLog {
   date: string; // the RESOLVED workout day (IST), not the write time
 }
 
-interface ScheduledWorkout {
-  user_id: string;
-  status: string;
-  scheduled_date: string;
-}
-
 /**
  * Calculates experience level based on 4 weeks of workout data.
  *
  * Scoring:
  * - Weight progression: Did they increase weight on key exercises? (0-25)
- * - Completion rate: Workouts done / planned (0-25)
+ * - Completion rate (0-25): the app's rank completion rule over the last 4 weeks (OI-538 Landing 4c,
+ *   `_shared/schedule_completion.ts`: the week strip's rows, rest / moved / dropped / pre_onboarding left out, blank
+ *   days between the first and the last row counted as missed, nothing after today); was every `scheduled_workouts`
+ *   row since 28 days with no upper bound
  * - Exercise variety: Unique exercises used (0-25)
  * - Consistency: How many of the 4 weeks had at least 1 workout (0-25)
  *
  * Total: 0-100
  * beginner: 0-39, intermediate: 40-69, advanced: 70-100
  */
-function calculateExperienceLevel(
+export function calculateExperienceLevel(
   logs: WorkoutLog[],
-  scheduled: ScheduledWorkout[],
+  completionRate: number,
 ): string {
   if (logs.length === 0) return "beginner";
 
@@ -81,12 +79,8 @@ function calculateExperienceLevel(
       ? Math.round((progressingExercises / totalWeightedExercises) * 25)
       : 0;
 
-  // --- Completion Rate Score (0-25) ---
-  const totalPlanned = scheduled.length || 1;
-  const totalCompleted = scheduled.filter((s) => s.status === "completed").length;
-  const completionScore = Math.round(
-    Math.min(totalCompleted / totalPlanned, 1) * 25,
-  );
+  // --- Completion Rate Score (0-25) --- (the app's rule; 0 when nothing was scheduled, as before)
+  const completionScore = Math.round(Math.min(Math.max(completionRate, 0), 1) * 25);
 
   // --- Exercise Variety Score (0-25) ---
   const uniqueExercises = new Set(
@@ -114,57 +108,6 @@ function calculateExperienceLevel(
   if (totalScore >= 70) return "advanced";
   if (totalScore >= 40) return "intermediate";
   return "beginner";
-}
-
-/**
- * Fetches all rows from a table with pagination to handle large datasets.
- *
- * The 1000-row ceiling is PostgREST's server-side `db-max-rows`, not a client
- * default — `.range()` cannot raise it (measured: requesting 0-1499 still
- * returns 1000). So PAGE_SIZE must stay <= 1000; a larger value would make the
- * first full page look short and end the loop early.
- *
- * `orderColumn` must be unique and immutable (a primary key). OI-79: Postgres
- * guarantees no row order without ORDER BY and PostgREST adds none, so an
- * unordered .range() loop can return overlapping or disjoint pages —
- * double-counting one user's workouts and missing another's.
- */
-async function fetchAllRows<T>(
-  supabaseClient: SupabaseClient,
-  table: string,
-  selectCols: string,
-  dateColumn: string,
-  dateGte: string,
-  orderColumn: string,
-): Promise<T[]> {
-  const PAGE_SIZE = 1000;
-  const allRows: T[] = [];
-  let offset = 0;
-  let hasMore = true;
-
-  while (hasMore) {
-    const { data, error } = await supabaseClient
-      .from(table)
-      .select(selectCols)
-      .gte(dateColumn, dateGte)
-      .order(orderColumn, { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
-
-    if (error) {
-      throw new Error(`Failed to fetch ${table} at offset ${offset}: ${error.message}`);
-    }
-
-    if (data && data.length > 0) {
-      allRows.push(...(data as T[]));
-      offset += data.length;
-      // If we got fewer rows than PAGE_SIZE, we've reached the end
-      hasMore = data.length === PAGE_SIZE;
-    } else {
-      hasMore = false;
-    }
-  }
-
-  return allRows;
 }
 
 /**
@@ -238,7 +181,6 @@ export const handler = async (
     // time, so an edited old log would sit inside a `completed_at` window while
     // belonging to a day outside it.
     const windowDates = istDatesEnding(28);
-    const fourWeeksAgoStr = windowDates[0];
     const dayMap = await buildDayMap();
     const logIds = await windowLogIds(windowDates);
 
@@ -246,7 +188,7 @@ export const handler = async (
     // Read from workout_log_exercises (per-exercise data) instead of workout_logs
     // (which now stores summary rows after sync refactor). All-user read:
     // `idx_wle_workout_log_id` serves the `.in("workout_log_id", ...)`.
-    const [rawLogs, allScheduled, completedLogRows] = await Promise.all([
+    const [rawLogs, planRows, completedLogRows] = await Promise.all([
       fetchAllByIds<{ id: number | string; user_id: string; workout_log_id: string | null; exercise_id: string; exercise_name: string; set_number: number | null; is_pr: boolean | null; weight_kg: number | null; reps: number | null; completed_at: string; deleted_at: string | null }>(
         (chunk) =>
           supabaseClient
@@ -264,13 +206,11 @@ export const handler = async (
         logIds,
         { orderBy: "id", label: "weekly-recalc wle" }, // OI-79: PK — the only stable page key.
       ),
-      fetchAllRows<ScheduledWorkout>(
-        supabaseClient,
-        "scheduled_workouts",
-        "user_id, status, scheduled_date",
-        "scheduled_date",
-        fourWeeksAgoStr,
-        "id", // OI-79: PK — scheduled_date repeats across users.
+      // OI-538 Landing 4c: the users who have a schedule are the users with a plan row (the week rows' manifest);
+      // `scheduled_workouts` is no longer read (a push-only copy with no cloud delete). Paged by its PK.
+      fetchAllPages<{ user_id: string }>(
+        () => supabaseClient.from("user_workout_plan").select("user_id"),
+        { orderBy: "user_id", label: "weekly-recalc plan users" },
       ),
       // Completed days: `workout_logs` is the cloud mirror of `wlog_<date>`
       // (written by `markCompleted` only), the same set the client counts in
@@ -310,7 +250,7 @@ export const handler = async (
     const allLogs: WorkoutLog[] = liveRawLogs;
 
     console.log(
-      `weekly-recalc: fetched ${allLogs.length} logs, ${allScheduled.length} scheduled in ${Date.now() - start}ms`,
+      `weekly-recalc: fetched ${allLogs.length} logs, ${planRows.length} plan users in ${Date.now() - start}ms`,
     );
 
     // ── STEP 2: Group by user_id in JavaScript ──
@@ -324,21 +264,23 @@ export const handler = async (
       }
     }
 
-    const scheduledByUser = new Map<string, ScheduledWorkout[]>();
-    for (const sw of allScheduled) {
-      const list = scheduledByUser.get(sw.user_id);
-      if (list) {
-        list.push(sw);
-      } else {
-        scheduledByUser.set(sw.user_id, [sw]);
-      }
-    }
-
-    // Merge all user IDs from both maps (a user might have logs but no schedule, or vice versa)
-    const allUserIds = new Set<string>([
+    // Every user with logs or a schedule (a user might have logs but no schedule, or vice versa).
+    const candidates = new Set<string>([
       ...logsByUser.keys(),
-      ...scheduledByUser.keys(),
+      ...planRows.map((r) => r.user_id).filter((u) => typeof u === "string" && u.length > 0),
     ]);
+
+    // The completion rate, as the app computes it (OI-538 Landing 4c). A user whose schedule could not be read in
+    // full is LEFT OUT of this run: their stored level stays (a -1 or a 0 would score down and demote every level),
+    // recorded as `schedule_read_failed users=<n>`.
+    // Chunks read 4 at a time (hermes 4c HA F2). A run the wall clock cuts leaves every user it did not write at the
+    // stored level (each written level is computed in full first), and its open cron row pages after an hour (139).
+    const completion = await loadCompletionRates(supabaseClient, [...candidates], istDateStr(), 4, true);
+    const scheduleFailed = completion.failedUsers.size;
+    if (scheduleFailed > 0) {
+      console.error(`[weekly-recalc] schedule_read_failed users=${scheduleFailed}: their stored levels are kept this run`);
+    }
+    const allUserIds = new Set<string>([...candidates].filter((u) => !completion.failedUsers.has(u)));
 
     console.log(
       `weekly-recalc: grouped data for ${allUserIds.size} users in ${Date.now() - start}ms`,
@@ -350,9 +292,7 @@ export const handler = async (
 
     for (const userId of allUserIds) {
       const userLogs = logsByUser.get(userId) || [];
-      const userScheduled = scheduledByUser.get(userId) || [];
-
-      const level = calculateExperienceLevel(userLogs, userScheduled);
+      const level = calculateExperienceLevel(userLogs, completion.rates.get(userId) ?? 0);
       levels.set(userId, level);
       // Distinct COMPLETED days (workout_logs.date), not exercise rows and not
       // partial days: see completedLogRows above.
@@ -449,11 +389,18 @@ export const handler = async (
       `weekly-recalc: processed ${processed} users, ${errors} errors in ${totalTime}ms`,
     );
 
-    const status = errors === 0 ? "success" : (errors > processed ? "failed" : "partial");
-    const httpStatus = errors > processed ? 500 : 200;
+    // A schedule read that failed for EVERY candidate wrote nothing: the run failed (it pages); a partial failure is a
+    // summary item on a success row (those users keep their stored level until next Sunday).
+    const allScheduleFailed = candidates.size > 0 && scheduleFailed === candidates.size;
+    const status = allScheduleFailed ? "failed" : errors === 0 ? "success" : (errors > processed ? "failed" : "partial");
+    const httpStatus = allScheduleFailed || errors > processed ? 500 : 200;
+    const summary = [
+      errors > 0 ? `${errors} user-update errors` : null,
+      scheduleFailed > 0 ? `schedule_read_failed users=${scheduleFailed}` : null,
+    ].filter((x): x is string => x !== null).join("; ");
     await logCronEnd(logId, httpStatus >= 400 ? "failed" : "success", {
       httpStatus,
-      errorSummary: errors > 0 ? `${errors} user-update errors` : undefined,
+      errorSummary: summary.length > 0 ? summary : undefined,
     });
     return new Response(
       JSON.stringify({
@@ -462,7 +409,8 @@ export const handler = async (
         errors,
         total_users: allUserIds.size,
         total_logs: allLogs.length,
-        total_scheduled: allScheduled.length,
+        plan_users: planRows.length,
+        schedule_read_failed: scheduleFailed,
         duration_ms: totalTime,
       }),
       {

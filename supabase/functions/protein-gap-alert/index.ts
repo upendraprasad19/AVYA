@@ -4,20 +4,18 @@
  * Cron: 30 14 * * * (UTC) = 20:00 IST = 8pm IST daily.
  * Cron registration deferred to T6 (batched migration).
  *
- * Scans active PRO users whose today's protein intake is < 60% of their
- * daily protein target. Pushes a "Xg short" nudge with a diet-aware
+ * Scans active PRO users whose today's protein intake is under 80 % of their
+ * daily protein target (`IN_DAY_PROTEIN_BAR` in message.ts, founder decision 4,
+ * 2026-12-01; was 60 %). Pushes a "Xg short" nudge with a diet-aware
  * quick-fix suggestion (paneer/milk for veg, chicken/eggs for non-veg).
  * Offers to follow up with a full dinner suggestion via the AI coach.
  *
  * Tier: PRO only (filtered via subscriptions.status='active' AND end_date > now()).
  *
- * Target resolution priority:
- *   1) user_profile.protein_grams (the canonical target column written by
- *      BmrCalculator on every onboarding/edit)
- *   2) snapshot_json.daily_targets.protein (defensive fallback if a future
- *      snapshot writer adds it — current snapshots do NOT include this key)
- *   3) skip user — never nudge without a confirmed target (false positives
- *      are worse than silence on a PRO push).
+ * Target and intake (OI-538 Landing 4c B-pass, diagnose 4c7e1a): today's protein target is the
+ * `user_profile.target_history` entry in force today (`proteinTargetOf`, the app's history rule); none =
+ * skip the user (never nudge without a confirmed target). Today's protein is the app's count of today's
+ * slot rows (`todayProteinByUser`: the restore's admission, clamp and one copy per entry).
  *
  * Dedup: each user gets at most one protein_gap push per day, gated via
  * _shared/proactive_dedup.ts → coach_memory.last_proactive_type.
@@ -44,7 +42,9 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
-import { buildProteinGapMessage } from "./message.ts";
+import { buildProteinGapMessage, proteinGapDecisionOf, todayProteinByUser } from "./message.ts";
+import { istDateStr } from "../_shared/ist_date.ts";
+import { NSLOT_MEAL_TYPES } from "../_shared/on_target.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -56,13 +56,6 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-/** Returns today's date in IST (UTC+5:30) as YYYY-MM-DD. */
-function getTodayIST(): string {
-  const now = new Date();
-  const istOffset = 330 * 60 * 1000;
-  const istDate = new Date(now.getTime() + istOffset);
-  return istDate.toISOString().split("T")[0];
-}
 
 // Audit C-4 (2026-05-11, closes-diagnose 7ad0c4): added CRON_SECRET / service-role-key gate.
 serve(async (req: Request) => {
@@ -88,7 +81,8 @@ serve(async (req: Request) => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const todayIST = getTodayIST();
+    // Today's IST date from the one shared helper (hermes 4c: the local copy's offset was unpinned).
+    const todayIST = istDateStr();
 
     // 1. All active PRO users (status='active' AND end_date > now()).
     //    Mirrors weekly-report's PRO gate.
@@ -145,52 +139,32 @@ serve(async (req: Request) => {
       (chunk) =>
         supabase
           .from("nutrition_logs")
-          .select("user_id, total_protein")
+          // OI-538 4c B-pass: every field the restore reads, so today's protein is the app's (todayProteinByUser).
+          .select("id, user_id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber")
           .eq("date", todayIST)
+          // Only the four slots the restore admits (hermes 4c HA F3): a direct insert with any other meal_type is never
+          // read, so it cannot grow this read.
+          .in("meal_type", [...NSLOT_MEAL_TYPES])
           .in("user_id", chunk),
       proUserIds,
       { orderBy: "id", label: "protein-gap-alert nutrition" },
     );
 
-    const proteinByUser = new Map<string, number>();
-    for (const row of nutritionRows ?? []) {
-      const uid = (row as Record<string, unknown>).user_id as string;
-      const p = Number((row as Record<string, unknown>).total_protein) || 0;
-      proteinByUser.set(uid, (proteinByUser.get(uid) ?? 0) + p);
-    }
+    const proteinByUser = todayProteinByUser(nutritionRows ?? [], todayIST);
 
-    // 3. Resolve protein target per user.
-    //    Primary: user_profile.protein_grams (the canonical column).
-    //    Defensive: snapshot_json.daily_targets.protein (not currently
-    //    populated by the snapshot writer — kept for forward compat).
-    //    OI-79 — both reads are paged as well as chunked. The snapshots read in
-    //    particular is the exact failure the Unit C note below describes,
-    //    arriving by a different route: truncation past db-max-rows drops
-    //    snapshot rows with NO error, the preference lookup then falls through
-    //    to its most-permissive default, and users who DISABLED protein alerts
-    //    get pushed. `fetchAllByIds` throws on a page error, so the Unit C
-    //    "throw → cron telemetry failed → next tick retries" contract holds.
-    const [profiles, snapshots] = await Promise.all([
-      fetchAllByIds<Record<string, unknown>>(
-        (chunk) =>
-          supabase
-            .from("user_profile")
-            .select("user_id, protein_grams, diet_preference")
-            .in("user_id", chunk),
-        proUserIds,
-        { orderBy: "id", label: "protein-gap-alert profiles" },
-      ),
-      fetchAllByIds<Record<string, unknown>>(
-        (chunk) =>
-          supabase
-            .from("user_daily_snapshots")
-            .select("user_id, snapshot_json")
-            .eq("snapshot_date", todayIST)
-            .in("user_id", chunk),
-        proUserIds,
-        { orderBy: "id", label: "protein-gap-alert snapshots" },
-      ),
-    ]);
+    // 3. Today's protein target per user: the app's target history (OI-538 4c B-pass seat B F6; decision D-4). The
+    //    old protein_grams / snapshot daily_targets fallback is gone with the snapshot read. Paged as well as chunked
+    //    (OI-79): truncation past db-max-rows drops rows with NO error. `fetchAllByIds` throws on a page error, so
+    //    the Unit C "throw → cron telemetry failed → next tick retries" contract holds.
+    const profiles = await fetchAllByIds<Record<string, unknown>>(
+      (chunk) =>
+        supabase
+          .from("user_profile")
+          .select("user_id, target_history, diet_preference")
+          .in("user_id", chunk),
+      proUserIds,
+      { orderBy: "id", label: "protein-gap-alert profiles" },
+    );
 
     const profileByUser = new Map<string, Record<string, unknown>>(
       (profiles ?? []).map((p: Record<string, unknown>) => [
@@ -198,13 +172,6 @@ serve(async (req: Request) => {
         p,
       ]),
     );
-    const snapByUser = new Map<string, Record<string, unknown>>(
-      (snapshots ?? []).map((s: Record<string, unknown>) => [
-        s.user_id as string,
-        (s.snapshot_json ?? {}) as Record<string, unknown>,
-      ]),
-    );
-
     // 4. Walk each PRO user, decide if at-risk, send.
     let sent = 0;
     let onTrack = 0;
@@ -219,28 +186,16 @@ serve(async (req: Request) => {
 
     for (const userId of proUserIds) {
       const profile = profileByUser.get(userId) ?? {};
-      const snap = snapByUser.get(userId) ?? {};
 
-      // Target resolution (profile first, snapshot fallback).
-      const profileTarget = profile.protein_grams as number | undefined;
-      const snapTargets = (snap.daily_targets ?? null) as
-        | Record<string, unknown>
-        | null;
-      const snapTarget = snapTargets?.protein as number | undefined;
-      const target = (typeof profileTarget === "number" && profileTarget > 0)
-        ? profileTarget
-        : (typeof snapTarget === "number" && snapTarget > 0)
-        ? snapTarget
-        : null;
-
-      if (!target || target <= 0) {
+      // Today's target from the app's target history only (D-4; OI-538 4c B-pass seat B F6): no protein_grams or
+      // snapshot fallback. No entry = no push.
+      // The per-user decision is one pure, tested function (hermes 4c): no target / on track / send with the gap.
+      const decision = proteinGapDecisionOf(profile.target_history, proteinByUser.get(userId), todayIST);
+      if (decision.kind === "no_target") {
         noTarget++;
         continue;
       }
-
-      const consumed = proteinByUser.get(userId) ?? 0;
-      const ratio = consumed / target;
-      if (ratio >= 0.6) {
+      if (decision.kind === "on_track") {
         onTrack++;
         continue;
       }
@@ -285,8 +240,7 @@ serve(async (req: Request) => {
           : null;
       const diet = (profile.diet_preference as string | null) ?? null;
 
-      const gap = Math.round(target - consumed);
-      const message = buildProteinGapMessage(firstName, gap, diet);
+      const message = buildProteinGapMessage(firstName, decision.gap, diet);
 
       try {
         const ok = await sendPushNotification({

@@ -1,0 +1,288 @@
+# Closure ledger - OI-538 Landing 4c (B-pass three seats + a delta seat, hermes three seats, round 2 two delta seats), PR 388.
+# Gate 40. One terminal_state per finding; no deferred key. Review files: docs/reviews/l4c-on-target-bpass.md,
+# docs/audit/2026-12-02-hermes-l4c-on-target.md (HC F4 is the same finding as HB-5, one id); the staged review's three P3
+# (ST-*) are in the diagnose; mutants in diagnose 4c7e1a.
+
+batch: l4c-on-target
+plan_review_record: docs/plan-reviews/l4c-on-target.md
+total_findings: 56
+closed_count: 56
+
+findings:
+  - id: BP-A1-BOUNDS-UNBOUNDED
+    title: "195 read every listed week row with no count bound"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "260-entry manifest bound + key lookup; cases u12 / u13; SQL mutants B23-B28 killed"
+  - id: BP-A2-EMPTY-RUN
+    title: "weekly-recalc empty-run guard unpinned"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "empty run = quiet success with no rpc; mutant red"
+  - id: BP-A3-WINDOW-TODAY
+    title: "window 4 and today unpinned in weekly-recalc"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "rpc from / to asserted; two mutants red"
+  - id: BP-A4-ZERO-WINDOW
+    title: "zero-window guard untested with a row on today"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "zero / negative window tests; mutant red"
+  - id: BP-A5-DAY-VALUE-TYPES
+    title: "non-object day values only tested as a string"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "u13 covers every JSON type; m_typeany killed"
+  - id: BP-A6-SIZE-BOUNDARY
+    title: "size boundary and skipped_weeks > 1 untested"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "u8 mid-size week twice; m_weekthr / m_skipone killed"
+  - id: BP-A7-UNASKED-DUP
+    title: "loadBounds accepted an unasked or duplicated user"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "the chunk fails; two mutants red"
+  - id: BP-A8-DIVERGENCE
+    title: "the app restore keeps every key; the 260 bound unstated"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "stated in schedule_completion.ts header and the diagnose"
+  - id: BP-B1-ENTRY-DEDUPE
+    title: "no entry-id dedupe"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "mealEntriesOfCloudRows + normLoggedAt; fixture scenario D, both sides"
+  - id: BP-B2-MACROS-PARITY
+    title: "parity compared only kcal / protein"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "carbs / fat / fiber and averages on both sides; fiber mutant red"
+  - id: BP-B3-WEEKLY-FAILED-READS
+    title: "weekly-report failed reads untested"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "weeklyNutritionReadsOf; three mutants red"
+  - id: BP-B4-UNBOUNDED-RANGE
+    title: "getNutritionHistory range unbounded"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "MAX_JUDGED_DAYS 3653, judged_from; two mutants red"
+  - id: BP-B5-CARD-LABELS
+    title: "card said Not judged yet on a failed read; pre-4c percent mislabelled"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "Not available / (earlier rule); mutants red"
+  - id: BP-B6-PROTEIN-GAP-TARGET
+    title: "protein-gap read protein_grams / the snapshot and a raw sum"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "target_history today + the restore's entries; four mutants red"
+  - id: BP-C1-CHUNK-WINDOW
+    title: "chunk window from the last user"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "mixed-date chunk test; mutant red"
+  - id: BP-C2-VETO-ASKS
+    title: "veto asks' template ids unpinned"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "asserted; mutant red"
+  - id: BP-C3-FAILED-SUMMARY
+    title: "failed-read summary unpinned"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "handler test; two mutants red"
+  - id: BP-C4-REAL-CLOCK
+    title: "yesterday and p_quarter from the real clock"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "test clock in 2031; two mutants red"
+  - id: BP-C5-REST-SNAPSHOT
+    title: "rest from the snapshot survived"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "index test; mutant red"
+  - id: BP-C6-FLOOR-56
+    title: "the 56-day floor unpinned"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "60-day-old last workout; mutant red"
+  - id: BP-C7-VETOES-UNWRAPPED
+    title: "loadDayVetoes unwrapped"
+    terminal_state: closed_in_commit
+    commit: "72000726"
+    verification: "safely(vetoes); a failed veto read silences every user; mutant red"
+  - id: DL-1-ID-TWO-DATES
+    title: "one entry id on two dates untested"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "fixture scenario E, both sides; mutant red"
+  - id: DL-2-FRACTION-PAD
+    title: "logged_at fraction padding untested"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "scenario E + normLoggedAt cases; mutant red"
+  - id: DL-3-NO-ROW-TODAY
+    title: "protein-gap: a target with no row today untested"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "proteinGapDecisionOf; mutant red"
+  - id: DL-4-NO-PROFILE-ROW
+    title: "weeklyNutritionReadsOf with no profile row untested"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "test; mutant red"
+  - id: DL-5-READ-FLOOR
+    title: "getNutritionHistory read from date_from"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "the read starts at the floor; mutant red"
+  - id: DL-6-VETO-ALL-SUCCESS
+    title: "morning-alert success when every veto read failed"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "a whole failed facts read pages; refined per page in round 2"
+  - id: HA-1-DECOMPRESSION
+    title: "one account's rows could stall a bounds chunk"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "per-user isolation of a failed bounds chunk; the cost itself unmeasured (stated)"
+  - id: HA-2-SEQUENTIAL-SCALE
+    title: "500 sequential chunks at 50 000 users"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "4 chunks in flight; concurrency test (peak 4)"
+  - id: HA-3-MEAL-TYPE-BOUND
+    title: "cron nutrition reads had no meal_type bound"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "four-slot filter in protein-gap and morning-alert; mutants red"
+  - id: HA-4-REDUNDANT-LENGTH
+    title: "data.length > chunk.length redundant"
+    terminal_state: verified_clean
+    evidence: "equivalent to the per-row checks (pigeonhole); recorded in the diagnose"
+  - id: HB-1-FRACTION-PAD
+    title: "fraction padding unpinned"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "scenario E; mutant red"
+  - id: HB-2-PERCENT-ROUND
+    title: "compliance percent rounding unpinned"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "2 of 3 = 67; floor mutant red"
+  - id: HB-3-HAS-TARGET
+    title: "weekOnTarget hasTarget any -> every survived"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "mid-window zero target test; mutant red"
+  - id: HB-4-FUTURE-TARGETS
+    title: "the app's restore drops future target entries"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "historyAsOf in all three readers; scenario F; Dart side via mergedHistories; mutants red"
+  - id: HB-5-OLD-BUILDS
+    title: "old app builds show 0 % / null for null report values"
+    terminal_state: verified_clean
+    evidence: "every account is a testing account before the store launch (CLAUDE.md section 1); the new build ships with this change; recorded"
+  - id: HB-6-COMMENT
+    title: "getNutritionHistory comment said pre-floor days are listed"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "comment corrected"
+  - id: HC-1-REENGAGEMENT-PIN
+    title: "re-engagement handler IST cutoff unpinned"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "message_test.ts pins the call and the rpc argument; two mutants red"
+  - id: HC-2-PROTEIN-HANDLER
+    title: "protein-gap handler compare and IST offset unpinned"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "proteinGapDecisionOf + istDateStr(); mutants red"
+  - id: HC-3-MORNING-COUNTS
+    title: "morning-alert progress / veto failure counts unpinned"
+    terminal_state: closed_in_commit
+    commit: "2305bf3d"
+    verification: "handler tests; mutants red"
+  - id: R2A-1-DEADLINE-WIRING
+    title: "weekly-recalc deadline pinned by text only"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "the deadline is removed; a cut run keeps unwritten levels, the open row pages"
+  - id: R2A-2-DEADLINE-CONTINUE
+    title: "deadline continue removable unseen"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "removed with the deadline"
+  - id: R2A-3-WORKER-CATCH
+    title: "worker catch untested"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "removed: no read in the pool throws; weekly-recalc's own catch fails the run"
+  - id: R2A-4-ONE-PAGE
+    title: "morning-alert whole-read rule proven for one page"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "pageLostAWholeRead per page; two-page and zero-user tests; four mutants red"
+  - id: R2A-5-MIXED-RUN
+    title: "a mixed run ended success"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "the per-page rule pages it; test"
+  - id: R2A-6-WALL-CLOCK
+    title: "90 s budget against the wall clock unverified"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "removed with the deadline"
+  - id: R2A-7-RETRY-AMPLIFY
+    title: "per-user retry multiplied calls on a systemic failure"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "stops after 3 failures in a row; tests; three mutants red"
+  - id: R2B-1-TODAYKEY
+    title: "nutritionWindow todayKey to historyAsOf unpinned"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "past window before the first target judged assumed; mutant red"
+  - id: R2B-2-FILTER-CAP-ORDER
+    title: "historyAsOf filter-then-cap order unpinned"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "402 + 3 future case; mutant red"
+  - id: R2B-3-PROTEIN-PINS
+    title: "protein-gap date filter and counters unpinned"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "presence pins; two mutants red"
+  - id: R2B-4-CEIL
+    title: "gap test could not tell round from ceil"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "118.6 g case; mutant red"
+  - id: R2B-5-DUP-FROM
+    title: "no dedupe by from"
+    terminal_state: verified_clean
+    evidence: "every cloud writer stores one entry per from (migration 190 merge over mergedHistories / reconcile); stated in parseTargetHistory"
+  - id: R2B-6-TRUNCATED
+    title: "a cut log read distorted judged figures"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "logs_truncated: nothing judged; two mutants red"
+  - id: ST-1-PROGRESS-TRUNCATED
+    title: "getProgressSummary judged a cut nutrition read"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "a cut read judges nothing; test; mutant red"
+  - id: ST-2-TRUNCATED-NOTE
+    title: "the model was not told what logs_truncated means"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "LOGS_TRUNCATED_NOTE in the answer's note (both aggregations); header and registry notes; two mutants red"
+  - id: ST-3-CLOSURE-DUPLICATE
+    title: "the closure ledger counted the old-builds finding twice"
+    terminal_state: closed_in_commit
+    commit: "the 4c round-2 commit (adds supabase/migrations/195_schedule_day_bounds.sql)"
+    verification: "HC-4 merged into HB-5-OLD-BUILDS"

@@ -13,6 +13,7 @@ import type { SummaryRow } from "../_shared/live_exercise_rows.ts";
 import { fetchWleWindow } from "../_shared/wle_window_read.ts";
 import { weekWorkoutRows } from "./week_rows.ts";
 import { reportWeekLineFor } from "../_shared/hold_week.ts";
+import { weeklyNutritionBlock, weeklyNutritionReadsOf } from "./nutrition_block.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
 } from "../_shared/sanitize_for_prompt.ts";
@@ -189,7 +190,8 @@ serve(async (req: Request) => {
     const { data: nutritionLogs, error: nutritionError } = await supabase
       .from("nutrition_logs")
       .select(
-        "date, total_calories, total_protein, total_carbs, total_fat, meal_type",
+        // OI-538 4c: every field the app's restore reads (id, rev, entries), so the day totals are the app's.
+        "id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber",
       )
       .eq("user_id", targetUserId)
       .gte("date", sevenDaysAgoStr)
@@ -213,7 +215,7 @@ serve(async (req: Request) => {
     const { data: userProfile, error: profileError } = await supabase
       .from("user_profile")
       .select(
-        "current_weight_kg, target_weight_kg, primary_goal, fitness_experience, days_per_week, activity_level, diet_preference, bmr, tdee, daily_calories, protein_grams, carbs_grams, fat_grams, diet_strategy",
+        "current_weight_kg, target_weight_kg, primary_goal, fitness_experience, days_per_week, activity_level, diet_preference, bmr, tdee, daily_calories, protein_grams, carbs_grams, fat_grams, target_history, diet_strategy",
       )
       .eq("user_id", targetUserId)
       .single();
@@ -305,43 +307,14 @@ serve(async (req: Request) => {
       .order("date", { ascending: false })
       .limit(14);
 
-    // ── Aggregate nutrition data ───────────────────────────────
-    const logs = nutritionLogs ?? [];
-    const daysLogged = new Set(logs.map((l: Record<string, unknown>) => l.date)).size;
-
-    let totalCalories = 0;
-    let totalProtein = 0;
-    let totalCarbs = 0;
-    let totalFat = 0;
-
-    // Aggregate per-day totals (nutrition_logs may have multiple entries per day for different meals)
-    const dailyTotals: Record<
-      string,
-      { calories: number; protein: number; carbs: number; fat: number }
-    > = {};
-
-    for (const log of logs) {
-      const date = log.date as string;
-      if (!dailyTotals[date]) {
-        dailyTotals[date] = { calories: 0, protein: 0, carbs: 0, fat: 0 };
-      }
-      dailyTotals[date].calories += (log.total_calories as number) || 0;
-      dailyTotals[date].protein += (log.total_protein as number) || 0;
-      dailyTotals[date].carbs += (log.total_carbs as number) || 0;
-      dailyTotals[date].fat += (log.total_fat as number) || 0;
-    }
-
-    for (const day of Object.values(dailyTotals)) {
-      totalCalories += day.calories;
-      totalProtein += day.protein;
-      totalCarbs += day.carbs;
-      totalFat += day.fat;
-    }
-
-    const avgCalories = daysLogged > 0 ? Math.round(totalCalories / daysLogged) : 0;
-    const avgProtein = daysLogged > 0 ? Math.round(totalProtein / daysLogged) : 0;
-    const avgCarbs = daysLogged > 0 ? Math.round(totalCarbs / daysLogged) : 0;
-    const avgFat = daysLogged > 0 ? Math.round(totalFat / daysLogged) : 0;
+    // ── Nutrition (OI-538 Landing 4c, founder decision 3) ───────
+    // The app's own rule over the app's own day totals: weeklyNutritionBlock (nutrition_block.ts). A failed read is
+    // "unavailable", no target is "not set", no judged day is null: never a fallback, never 0.
+    const nutrition = weeklyNutritionBlock(
+      weeklyNutritionReadsOf({ data: nutritionLogs, error: nutritionError }, { data: userProfile, error: profileError }),
+      weekDates,
+      todayStr,
+    );
 
     // ── Aggregate workout data ─────────────────────────────────
     const workouts = workoutLogs ?? [];
@@ -366,48 +339,9 @@ serve(async (req: Request) => {
           ).toFixed(1)
         : "N/A";
 
-    // ── Calorie/protein targets ────────────────────────────────
-    // Read the CANONICAL stored targets the client computed + persisted
-    // (user_profile.daily_calories / protein_grams) — the SAME values the
-    // Nutrition / Profile / Diet-Plan screens show. Fix 2026-06-02: this EF
-    // previously RECOMPUTED its own (tdee×1.1, weight×2), so the weekly report
-    // showed a target (e.g. 3141 / 155 g) that disagreed with every other
-    // surface (3069 / 140 g) — the macro-mismatch the founder flagged. Fall
-    // back to a tdee/weight estimate ONLY for legacy profiles that predate
-    // target persistence (daily_calories null/0).
     const tdee = (userProfile?.tdee as number) || 2000;
     const goal = (userProfile?.primary_goal as string) || "general_fitness";
     const weight = (userProfile?.current_weight_kg as number) || 70;
-
-    const storedCalories = userProfile?.daily_calories as number | null;
-    const storedProtein = userProfile?.protein_grams as number | null;
-
-    const calorieTarget = storedCalories && storedCalories > 0
-      ? storedCalories
-      : goal === "lose_fat"
-        ? Math.round(tdee * 0.8)
-        : goal === "build_muscle"
-          ? Math.round(tdee * 1.1)
-          : tdee;
-
-    const proteinTarget = storedProtein && storedProtein > 0
-      ? storedProtein
-      : goal === "build_muscle"
-        ? Math.round(weight * 2)
-        : Math.round(weight * 1.6);
-
-    // Compliance: how many days met calorie target within +/-10%
-    let calorieCompliantDays = 0;
-    for (const day of Object.values(dailyTotals)) {
-      const lower = calorieTarget * 0.9;
-      const upper = calorieTarget * 1.1;
-      if (day.calories >= lower && day.calories <= upper) {
-        calorieCompliantDays++;
-      }
-    }
-
-    const compliancePercent =
-      daysLogged > 0 ? Math.round((calorieCompliantDays / daysLogged) * 100) : 0;
 
     // ── Weight trend ───────────────────────────────────────────
     const weights = weightLogs ?? [];
@@ -545,25 +479,10 @@ HARD RULES:
         : dietPreferenceLine(userProfile?.diet_preference)
     }
 - TDEE: ${tdee} kcal
-- Daily calorie target: ${calorieTarget} kcal
-- Daily protein target: ${proteinTarget}g${dietStrategyLine ? `\n${dietStrategyLine}` : ""}
+- Daily calorie target: ${nutrition.calorieTargetText}
+- Daily protein target: ${nutrition.proteinTargetText}${dietStrategyLine ? `\n${dietStrategyLine}` : ""}
 
-**THIS WEEK'S NUTRITION (last 7 days):**
-- Days logged: ${daysLogged}/7
-- Average daily calories: ${avgCalories} kcal (target: ${calorieTarget})
-- Average daily protein: ${avgProtein}g (target: ${proteinTarget}g)
-- Average daily carbs: ${avgCarbs}g
-- Average daily fat: ${avgFat}g
-- Calorie compliance days (within +/-10%): ${calorieCompliantDays}/${daysLogged}
-- Compliance rate: ${compliancePercent}%
-
-**Daily breakdown:**
-${Object.entries(dailyTotals)
-  .map(
-    ([date, d]) =>
-      `  ${date}: ${d.calories} kcal, ${d.protein}g protein, ${d.carbs}g carbs, ${d.fat}g fat`,
-  )
-  .join("\n")}
+${nutrition.weekSection}
 
 **THIS WEEK'S WORKOUTS:**
 - Workout days: ${workoutDays}/${userProfile?.days_per_week ?? 4} planned
@@ -629,7 +548,7 @@ ${Object.entries(dailyTotals)
     // ── Parse AI response as JSON ──────────────────────────────
     let report: {
       summary: string;
-      compliance_percent: number;
+      compliance_percent: number | null;
       top_wins: string[];
       areas_to_improve: string[];
       recommendations: string[];
@@ -659,7 +578,7 @@ ${Object.entries(dailyTotals)
       );
       report = {
         summary: aiContent.trim(),
-        compliance_percent: compliancePercent,
+        compliance_percent: nutrition.compliancePercent,
         top_wins: [],
         areas_to_improve: [],
         recommendations: [],
@@ -667,7 +586,7 @@ ${Object.entries(dailyTotals)
     }
 
     // ── Override compliance_percent with computed value if AI hallucinated ──
-    report.compliance_percent = compliancePercent;
+    report.compliance_percent = nutrition.compliancePercent;
 
     // ── Log interaction ────────────────────────────────────────
     const { data: snapshotData } = await supabase
@@ -789,13 +708,16 @@ ${Object.entries(dailyTotals)
       model_used: modelUsed ?? PRO_MODEL_LABEL,
       tokens_used: tokensUsed,
       nutrition_summary: {
-        days_logged: daysLogged,
-        avg_calories: avgCalories,
-        avg_protein: avgProtein,
-        avg_carbs: avgCarbs,
-        avg_fat: avgFat,
-        calorie_target: calorieTarget,
-        protein_target: proteinTarget,
+        days_logged: nutrition.daysLogged,
+        complete_days: nutrition.completeDays,
+        avg_calories: nutrition.avgCalories,
+        avg_protein: nutrition.avgProtein,
+        avg_carbs: nutrition.avgCarbs,
+        avg_fat: nutrition.avgFat,
+        calorie_target: nutrition.calorieTarget,
+        protein_target: nutrition.proteinTarget,
+        on_target_days: nutrition.compliance?.onTarget ?? null,
+        judged_days: nutrition.compliance?.judged ?? null,
       },
       workout_summary: {
         days_trained: workoutDays,

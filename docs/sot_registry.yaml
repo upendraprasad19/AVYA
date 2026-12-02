@@ -765,7 +765,7 @@ concepts:
           Per-day map; also accepts legacy top-level 'calories' /
           'protein' / 'carbs' / 'fat' fallback for restored rows.
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
-        line_range: 459-471
+        line_range: 437-449
         method: getCaloriesForDate
         semantic: aggregated
         fields_read: [total_calories, date]
@@ -1111,7 +1111,7 @@ concepts:
       - { file: lib/core/services/sync_service.dart, line: 1225, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
-      - { file: supabase/functions/morning-alert/index.ts, line: 413, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
+      - { file: supabase/functions/morning-alert/index.ts, line: 455, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
     cloud:
       table: user_daily_snapshots
       columns: [user_id, snapshot_date, snapshot_json]
@@ -2803,8 +2803,8 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, total_protein, items[], meal_type, log_key, id, created_at]
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
-        line_range: 80-471
-        method: dailyMacros, getDailyMacros, getCaloriesForDate, getNutritionDaysLoggedThisWeek
+        line_range: 80-449
+        method: dailyMacros, getDailyMacros, getCaloriesForDate
         semantic: aggregated
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, date, is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
@@ -5586,6 +5586,12 @@ concepts:
         semantic: historical-series
         fields_read: [date, is_saved_meal, meal_type, total_calories, total_protein, total_carbs, total_fat, total_fiber, items]
         notes: Pure. All calendar maths on IST date keys parsed as UTC calendar dates. v2 (2026-11-26) adds NutritionDay.proteinBySlot (sums to protein), runs that skip non-full days for calories and protein (60dc46) and food families in topFoods (3cfcc6).
+      - file: lib/features/nutrition/providers/nutrition_history_provider.dart
+        line_range: 1-9999
+        method: dayTargetFor / weekOnTarget / weekOnTargetProvider
+        semantic: historical-series
+        fields_read: [via buildNutritionDays, target_history]
+        notes: OI-538 Landing 4c (founder decision 3) - dayTargetFor is the ONE app rule for a day's target (History, the Reports card; the server's port is supabase/functions/_shared/on_target.ts dayTargetOf); weekOnTarget = on-target days over judged days over the last seven IST days, read by the Reports card (lib/features/profile/widgets/nutrition_on_target_card.dart). Behavioral test test/profile/nutrition_on_target_card_test.dart.
       - file: lib/features/nutrition/services/nutrition_history_views.dart
         line_range: 1-9999
         method: journeyStats / loggingRun / hitZeroReason / chartBounds / slotProteinAverages / weekdayProtein / onTargetVsLowProtein / monthlyRows
@@ -5731,7 +5737,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
-        line_range: 434-455
+        line_range: 412-433
         method: getHydrationDeficitStreak
         semantic: historical-series
         fields_read: [healthBox['water_ml_<date>'] for each of last 90 days]
@@ -19085,6 +19091,12 @@ concepts:
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name, template_id]
         notes: Users whose plan lists this Monday (listUsersWithWeek); not vetoed, not a ghost; name from partialDayWorkoutName of today's row (422).
+      - file: supabase/functions/morning-alert/today_facts.ts
+        line_range: 76-197
+        method: loadMorningFacts (stripDayStatusOf 145, streakIsCurrent 155)
+        semantic: flag-check
+        fields_read: [type, status, completed_at, workout_name, template_id]
+        notes: OI-538 Landing 4c (C3, diagnose 4c7e1a). The 02:00 IST generate run reads TODAY with the same rules and vetoes as the 8 pm push - a strip-planned, unvetoed day named from its row, a rest day, else nothing; the stored streak only when streakIsCurrent - never yesterday's snapshot; a failed read says nothing.
     regression_test: test/contracts/server_push_day_rules_parity_test.dart
     hive:
       box: null
@@ -19104,6 +19116,153 @@ concepts:
       3. A failed schedule read sends nobody and ends the cron row failed; a failed veto read sends nobody in its chunk.
       4. A day the week row has not caught up with is only ever QUIETER: the vetoes can remove a push, never add one.
 
+
+  - concept: server_nutrition_on_target
+    domain: nutrition
+    behavioral_test_path: test/contracts/server_on_target_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/on_target_test.ts
+      - supabase/functions/weekly-report/nutrition_block_test.ts
+      - supabase/functions/_shared/tools/__tests__/getNutritionHistory_test.ts
+      - supabase/functions/_shared/tools/__tests__/getProgressSummary_test.ts
+      - supabase/functions/morning-alert/today_facts_test.ts
+      - test/profile/nutrition_on_target_card_test.dart
+      - supabase/functions/protein-gap-alert/index_test.ts
+    description: |
+      OI-538 Landing 4c (diagnose 4c7e1a; plan docs/plans/2026-12-01-coach-parity-l4.md 4c; founder decision 3:
+      nutrition compliance = on-target days over complete days). The server judges a day as the app's Nutrition
+      History does: _shared/on_target.ts ports countedRow / buildNutritionDays (the restore's admission and totals of
+      cloud nutrition_logs rows, both the entries[] and the legacy total_* shape), dayStatusOf / isComplete (the 25 %
+      and 300 kcal partial floors, +-10 % calories, protein >= 90 %, today in progress) and TargetEntry.tryParse /
+      targetFor over user_profile.target_history (a calorie target <= 0 judges nothing; no history = complete days
+      are "logged", never judged). nutritionWindow is the one entry point. Readers: weekly-report's nutrition block
+      (compliance = on-target over judged days, null when none judged or a read failed, never 0; averages over
+      complete days; the target line from targetFor(today)), the coach tools getNutritionHistory (per-day status, a
+      summary over complete days) and getProgressSummary (avg_daily_calories over complete days; a failed target
+      read judges nothing and does not fail the tool), and morning-alert's "Yesterday you were on target" (onTarget
+      only). The app's Reports card reads the same rule through weekOnTargetProvider. ONE fixture
+      (_shared/testdata/on_target_fixture.json) is run by the Deno port and by the app's own code
+      (server_on_target_parity_test.dart). Stated: cached AI reports keep their old number until their next refresh.
+    writers:
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 91-204
+        method: logMeal
+        notes: Every meal row; pushed per slot by NslotEngine.push (nutrition_slot_engine.dart 629, _pushSlot 697).
+      - file: lib/core/services/sync/sync_profile.dart
+        line_range: 352-380
+        method: pushTargetHistory
+        notes: user_profile.target_history through the merge_target_history RPC (migration 190).
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/on_target.ts
+        line_range: 138-443
+        method: normLoggedAt / mealEntriesOfCloudRows / nutritionDays / historyAsOf / parseTargetHistory / targetFor / dayStatusOf / nutritionWindow
+        semantic: aggregated
+        fields_read: [date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber, target_history]
+        notes: The port; nutrition_history.dart buildNutritionDays 129, dayStatusOf 236; target_history_service.dart targetFor 195. B-pass seat B F1 - one copy per entry id (inside a row the last wins; across rows of a date the newer la wins; a tie keeps the larger totals, a stated divergence).
+      - file: supabase/functions/weekly-report/nutrition_block.ts
+        line_range: 39-208
+        method: weeklyNutritionReadsOf / weeklyNutritionBlock
+        semantic: aggregated
+        fields_read: [via nutritionWindow]
+        notes: Called from weekly-report/index.ts 313-314 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
+      - file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts
+        line_range: 145-220
+        method: handler (nutritionWindow, summary)
+        semantic: aggregated
+        fields_read: [via nutritionWindow]
+        notes: Per-day status; averages over complete days; on_target {days, judged}; targets_unavailable on a failed read; at most MAX_JUDGED_DAYS (3653) days read and judged, judged_from when clamped; a log read cut by its page budget judges nothing (logs_truncated + a model-facing note).
+      - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
+        line_range: 167-191
+        method: handler (nutrition part)
+        semantic: aggregated
+        fields_read: [via nutritionWindow]
+        notes: avg_daily_calories over complete days, complete_nutrition_days, targets_unavailable; a cut nutrition read judges nothing.
+      - file: supabase/functions/morning-alert/today_facts.ts
+        line_range: 196-197
+        method: loadMorningFacts (yesterday)
+        semantic: flag-check
+        fields_read: [via nutritionWindow]
+        notes: yesterdayOnTarget = yesterday's status is onTarget; a failed read is false.
+      - file: supabase/functions/protein-gap-alert/message.ts
+        line_range: 70-114
+        method: todayProteinByUser / proteinTargetOf / proteinGapDecisionOf
+        semantic: aggregated
+        fields_read: [via mealEntriesOfCloudRows, via dayTargetOf]
+        notes: B-pass seat B F6 - today's protein from the restore's entries (one copy per entry id) and the protein target in force today from target_history (none or <= 0 = no push); called from protein-gap-alert/index.ts 153 and 193; targets through historyAsOf. The snapshot protein_grams fallback is gone.
+    regression_test: test/contracts/server_on_target_parity_test.dart
+    hive:
+      box: null
+      key: null
+      shape: "Not applicable on the server; the Dart parity test restores the fixture rows through the slot engine and judges them with the History provider's functions."
+    cloud:
+      table: nutrition_logs
+      columns: [user_id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber]
+      also_reads: "user_profile (target_history)"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. A server or coach number about nutrition compliance or averages goes through nutritionWindow; it never
+         divides a sum by logged days and never compares against the CURRENT daily_calories.
+      2. A change to the app's day rule or target lookup changes on_target_fixture.json, and both sides stay green.
+      3. A failed read never reads as 0 % or "on target": the value is null / absent.
+
+  - concept: server_schedule_completion
+    domain: train
+    behavioral_test_path: test/contracts/server_completion_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/schedule_completion_test.ts
+      - supabase/functions/weekly-recalc/index_test.ts
+      - test/contracts/schedule_day_bounds_migration_test.dart
+    description: |
+      OI-538 Landing 4c (diagnose 4c7e1a). The server's completion rate is the app's rank completion rule
+      (WorkoutRepository.completionRateOverWindow, workout_repository.dart 644, with its box-wide bounds
+      _scheduleRowBounds 613): _shared/schedule_completion.ts completionRateOverWindow over windowWeeks * 7 days back
+      through today (29 dates for 4 weeks); rest / moved / dropped / pre_onboarding rows left out; with the lapse-gap
+      policy (default ON) a blank day on or after the FIRST row and before the LAST row (future rows included) and
+      before today is a miss. Rows: the week rows through loadScheduleDays (migration 196). Bounds:
+      public.schedule_day_bounds (migration 195: listed weeks only, a direct lookup of each listed week's own seven
+      days, the same two stored-size bounds, a manifest of at most 260 entries, SECURITY DEFINER, service_role only,
+      at most 100 users) which also
+      REPORTS what the bounds skipped (skipped_weeks, manifest_skipped): such a user is unreadable (failedUsers),
+      never counted from a partial box. loadCompletionRates reads per 100-user chunk; each CALLER owns the failure
+      direction. weekly-recalc (Sunday): the completion part of the experience level; a user whose read failed or was
+      skipped is left out of the upsert (stored level kept, schedule_read_failed users=<n>); every user failing =
+      the run fails (500). ONE fixture (_shared/testdata/completion_fixture.json) run by the Deno port and by the
+      app's own code (server_completion_parity_test.dart). 4b moves rank_engine and future-prediction onto it.
+    writers:
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 718-718
+        method: upsertScheduled
+        notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/schedule_completion.ts
+        line_range: 48-198
+        method: completionRateOverWindow / loadCompletionRates / loadBounds
+        semantic: aggregated
+        fields_read: [status, reason, first_day, last_day, skipped_weeks, manifest_skipped]
+        notes: The port and its loader; the bounds rpc carries a literal .limit(100) (check_unbounded_cron_reads.dart). loadBounds fails the chunk on a row for a user not asked or one user twice (B-pass seat A F7); a failed bounds chunk is retried per user (stopping after 3 failures in a row), at most 4 chunks in flight (hermes 4c, round 2).
+      - file: supabase/functions/weekly-recalc/index.ts
+        line_range: 278-285
+        method: handler (loadCompletionRates, calculateExperienceLevel 47)
+        semantic: aggregated
+        fields_read: [via loadCompletionRates]
+        notes: The completion score (0-25) is round(rate * 25); failed users keep their stored level.
+    regression_test: test/contracts/server_completion_parity_test.dart
+    hive:
+      box: null
+      key: null
+      shape: "Not applicable on the server; the Dart parity test writes the fixture rows into workoutBox and calls the app's completionRateOverWindow."
+    cloud:
+      table: user_schedule_weeks
+      columns: [user_id, week_start, days]
+      also_reads: "user_workout_plan (user_id, weeks): the manifest gate and the user set of weekly-recalc"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. A server completion rate goes through loadCompletionRates; it never counts scheduled_workouts rows.
+      2. A user whose box could not be read in full (a failed chunk, a skipped week or manifest) is never scored.
   - concept: partial_day_reminder_count
     domain: ai_coach
     behavioral_test_path: supabase/functions/_shared/partial_day_loader_test.ts
@@ -19202,8 +19361,8 @@ concepts:
         fields_read: [date]
         notes: A truncated read fails that user only; the others are promoted.
       - file: supabase/functions/weekly-recalc/index.ts
-        line_range: 300-300
-        method: handler (completedDayCounts; floor merged by mergeMonotonicTotal at 418)
+        line_range: 299-299
+        method: handler (completedDayCounts; floor merged by mergeMonotonicTotal at 358)
         semantic: aggregated
         fields_read: [date]
         notes: The helper completedDayCounts is weekly-recalc/completed_days.ts:12-23, mergeMonotonicTotal 30-35.

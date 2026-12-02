@@ -209,10 +209,13 @@ The SoT registry is a contract; it doesn't enforce itself. A registry entry can 
 ### 6.4 "A retired row is hidden, so every reader already skips it" (NEW 2026-11-13, OI-438 / OI-469, diagnose 9c4b1e)
 A writer that retires rows with `is_active = false` (never DELETE, because foreign keys point at them) leaves every OTHER reader of that table answering from retired rows until each one filters. Telltale: a reader written before the first retirement (`.ilike(...).limit(1)` with no ORDER BY, so the planner picks between an active and a retired twin). Before choosing the fix, measure live how many retired rows have NO active twin (here 56 of 64): a plain filter turns those into "not found", and that is a product call for the founder, not a detail. Test with the RETIRED row listed FIRST in the fixture (an unfiltered `limit(1)` then returns it); mutate each stage's filter on its own. Regression: `supabase/functions/_shared/tools/__tests__/getFormCues_test.ts`.
 
+### 6.5 "The server port matches the app's reader, so it reads what the app reads" (NEW 2026-12-02, OI-538 Landing 4c, diagnose 4c7e1a)
+A server copy of an app rule (the on-target day judgement) was checked against the app's READER and still differed, because the app also applies rules on the way IN: the restore keeps one copy per meal entry id (last in a slot, newest `logged_at` across slots of a date) and the target-history merge drops entries dated after today and keeps the newest 400. The cloud holds what the phone pushed, not what the phone holds. Ask "what does the phone hold after a restore of these exact cloud rows?", port that path too, and make the shared fixture run through the app's RESTORE (the parity test drives the slot engine's pull and `mergedHistories`), not through its parser alone. Trigger: a review of any server reader that re-implements an app rule over synced rows. Regression: `test/contracts/server_on_target_parity_test.dart` (fixture scenarios D, E, F).
+
 ---
 
 ## Self-evolution
 
 Append a 10th, 11th, Nth instance to §2 when a new drift bug ships. Update §6 with new pitfalls. New skill files when drift bugs cluster around a sub-pattern (e.g. "cron-scoped drift" or "Edge-Function payload drift").
 
-Last evolved: 2026-11-13 (§6.4, soft-delete reader drift, OI-438 / OI-469). Before that: B5 D1 of tech-debt audit 2026-05-20 (initial creation; 9-instance recurrence threshold met).
+Last evolved: 2026-12-02 (§6.5, a server port that skips the app's restore rules, OI-538 4c). Before that: 2026-11-13 (§6.4, soft-delete reader drift, OI-438 / OI-469). Before that: B5 D1 of tech-debt audit 2026-05-20 (initial creation; 9-instance recurrence threshold met).

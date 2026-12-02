@@ -140,7 +140,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/nutrition/providers/diet_plan_provider.dart': 1,
   'lib/features/nutrition/providers/diet_serving_view_provider.dart': 1,
   'lib/features/nutrition/providers/diet_supplements_active_provider.dart': 1,
-  'lib/features/nutrition/providers/nutrition_history_provider.dart': 1,
+  'lib/features/nutrition/providers/nutrition_history_provider.dart': 2,
   'lib/features/nutrition/providers/nutrition_provider.dart': 11,
   'lib/features/nutrition/screens/diet_plan_screen.dart': 4,
   'lib/features/onboarding/providers/onboarding_provider.dart': 1,
@@ -403,6 +403,22 @@ List<_Case> _cases() => <_Case>[
       'total_calories': 500.0,
     }),
     isSeeded: (v) => v is NutritionHistoryData && v.daysLogged == 1,
+  ),
+  // OI-538 Landing 4c: the Reports card's figures; same reads and same guard
+  // as nutritionHistoryProvider. State type is nullable: typed closures.
+  _Case(
+    'weekOnTargetProvider',
+    null,
+    isEmpty: (v) => v == null,
+    seed: () => HiveService.instance.nutritionBox.put('nlog_${_today}_lunch_aaaa0004', {
+      'date': _today,
+      'meal_type': 'lunch',
+      'total_calories': 500.0,
+    }),
+    isSeeded: (v) => v != null && (v as WeekOnTarget).daysLogged == 1,
+    listen: (c, onError) => c.listen(weekOnTargetProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(weekOnTargetProvider),
   ),
   _Case(
     // Derived from the PR list; its own guard keeps the exlog read out of

@@ -52,7 +52,7 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { fetchAllPages } from "../_shared/paged_fetch.ts";
-import { buildReengagementMessage } from "./message.ts";
+import { buildReengagementMessage, reengagementCutoffDate } from "./message.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -183,9 +183,10 @@ Deno.serve(async (req: Request) => {
     // behavior of the old code's initial batched `.from("users")` fetch
     // erroring, which also threw before reaching path A's candidates).
     // ──────────────────────────────────────────────────────────
-    const cutoffMs = Date.now() - SILENCE_DAYS_FALLBACK * 86_400_000;
+    const nowMs = Date.now();
+    const cutoffMs = nowMs - SILENCE_DAYS_FALLBACK * 86_400_000;
     const cutoffIso = new Date(cutoffMs).toISOString();
-    const cutoffDate = cutoffIso.slice(0, 10); // YYYY-MM-DD
+    const cutoffDate = reengagementCutoffDate(nowMs, SILENCE_DAYS_FALLBACK); // IST YYYY-MM-DD
 
     // OI-79 CLOSED: paged. Unit 5 added a saturation WARNING here and left the
     // truncation itself in place, tracked as OI-79; this closes it. `.order()`

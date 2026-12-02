@@ -781,14 +781,14 @@ extra_server_written_keys:
   - key: morning_alert
     written_by: morning-alert Edge Function (self)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 413 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 455 }
     notes: |
       Self-read (function stores its template alert for later display).
       Citation moved 505 -> 568 on 2026-07-26: the PRO-predicate fix added
       imports and explanatory comments above this line. Caught by this gate on
       the same commit, which is the first time it could have been — the
       `extra_server_written_keys:` parsing fix landed here too.
-      Citation moved 568 -> 413 on 2026-09-16 (cron-ai-removal batch):
+      Citation moved 568 -> 413 on 2026-09-16 (cron-ai-removal batch), 413 -> 455 on 2026-12-02 (OI-538 4c, the handler seam):
       removing the AI branch (generateProAlert + the Gemini call) deleted
       ~150 lines above this read.
       SHIFT-SENSITIVE (de-brittle sweep 2026-09-18): the consuming gate
@@ -797,7 +797,7 @@ extra_server_written_keys:
       code added or removed ABOVE this read re-fails the gate (drifted
       2026-07-26 and again 2026-09-16; this key is the repeat offender).
       After editing supabase/functions/morning-alert/index.ts above
-      line 413, re-derive the citation: `grep -n "morning_alert"
+      line 455, re-derive the citation: `grep -n "morning_alert"
       supabase/functions/morning-alert/index.ts`.
 
 # ── Orphan readers (cron functions reading keys the writer doesn't emit) ──
@@ -814,8 +814,8 @@ orphan_readers:
   - key: current_streak_weeks
     expected_shape: int (top-level)
     actual_writer_path: snapshot.progress.current_streak_weeks (nested)
-    readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 112 }
+    readers: []
+    retired_by: "OI-538 Landing 4c (4c7e1a): morning-alert's streak line is the stored day streak only when the app's walk agrees (today_facts.ts); the weeks fallback is gone"
     drift_class: nesting_mismatch
     proposed_fix: |
       Either (a) writer emits top-level alias, OR (b) reader walks the
@@ -827,16 +827,16 @@ orphan_readers:
       WorkoutRepository.currentStreak() (OI-538 Landing 3b, N1; the stored
       copy and the weeks*7 fallback are gone)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 113 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 150 }
+    retired_by: "OI-538 Landing 4c (4c7e1a): morning-alert reads user_progress.current_streak_days through today_facts.ts, never the snapshot"
     drift_class: resolved
     resolved_by: "f3c8d1 (2026-06-26) — was unconditional weeks*7; now the real count"
 
   - key: today_workout_name
     expected_shape: string (top-level)
     actual_writer_path: buildAiContext top-level _topLevelTodayWorkoutName (falls back to today_workout.type)
-    readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 19 }
+    readers: []
+    retired_by: "OI-538 Landing 4c (4c7e1a): morning-alert names today's workout from the week strip (today_facts.ts), never yesterday's snapshot"
     drift_class: nesting_mismatch
     notes: |
       morning-alert reads it from YESTERDAY's pushed snapshot
@@ -847,14 +847,14 @@ orphan_readers:
     expected_shape: int (top-level)
     actual_writer_path: snapshot.progress.total_workouts_done (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 115 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 27 }
     drift_class: nesting_mismatch
 
   - key: recent_pr_exercise
     expected_shape: string (top-level)
     actual_writer_path: snapshot.pr_timeline_summary.recent_prs[0].exercise (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 116 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 28 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 151 }
     drift_class: nesting_mismatch
 
@@ -862,7 +862,7 @@ orphan_readers:
     expected_shape: num (top-level)
     actual_writer_path: snapshot.pr_timeline_summary.recent_prs[0].weight (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 117 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 29 }
     drift_class: nesting_mismatch
 
   - key: current_weight_kg
@@ -871,7 +871,7 @@ orphan_readers:
       snapshot.latest_weight.current_kg (nested, different unit
       convention)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 118 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 30 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 152 }
     drift_class: nesting_mismatch
 
@@ -879,7 +879,7 @@ orphan_readers:
     expected_shape: num (top-level)
     actual_writer_path: snapshot.profile.target_weight_kg (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 119 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 31 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 153 }
     drift_class: nesting_mismatch
 
@@ -887,8 +887,8 @@ orphan_readers:
     expected_shape: int (top-level)
     actual_writer_path: NOT EMITTED — only today's calories are in
       snapshot.today_nutrition.calories_logged
-    readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 120 }
+    readers: []
+    retired_by: "OI-538 Landing 4c (4c7e1a): morning-alert judges yesterday from nutrition_logs by the app's on-target rule (_shared/on_target.ts)"
     drift_class: missing_writer
 
   - key: daily_calorie_target
@@ -897,8 +897,8 @@ orphan_readers:
       resolveNutritionTargets(...).calories rounded (OI-538 Landing 3b, N3);
       null when the resolver is on its hard-coded last resort
       (targets_are_default true), never tdee
-    readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 121 }
+    readers: []
+    retired_by: "OI-538 Landing 4c (4c7e1a): morning-alert judges yesterday against the target_history entry in force (_shared/on_target.ts)"
     drift_class: resolved
     resolved_by: "f3c8d1 (2026-06-26) — was tdee (maintenance); now daily_calories"
 
@@ -910,8 +910,8 @@ orphan_readers:
       diet plan Unit 3a/3b-3 carbs and fat are the strategy's when
       profile.diet_strategy is low_carb or keto, calories and protein never
       change)
-    readers:
-      - { fn: protein-gap-alert, file: supabase/functions/protein-gap-alert/index.ts, line: 174 }
+    readers: []
+    retired_by: "OI-538 Landing 4c (4c7e1a): protein-gap-alert reads today's target from target_history (proteinTargetOf) and no longer reads the snapshot"
     drift_class: resolved
     resolved_by: "f3c8d1 (2026-06-26) — was the phantom protein_g_target/protein_target_g
       keys (no writer → 0); now protein_grams. protein-gap-alert's PRIMARY is already the

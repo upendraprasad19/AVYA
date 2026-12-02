@@ -124,7 +124,8 @@ Deno.test("weekly-report imports the strategy line and its switch", () => {
 
 Deno.test("weekly-report puts the strategy line under the protein target", () => {
   const code = stripComments(source);
-  const at = code.indexOf("- Daily protein target: ${proteinTarget}g${dietStrategyLine ? `\\n${dietStrategyLine}` : \"\"}\n\n**THIS WEEK'S NUTRITION");
+  // OI-538 4c: the target texts come from weeklyNutritionBlock; the week section follows the strategy line.
+  const at = code.indexOf("- Daily protein target: ${nutrition.proteinTargetText}${dietStrategyLine ? `\\n${dietStrategyLine}` : \"\"}\n\n${nutrition.weekSection}");
   assert(at >= 0, "the line sits right after the protein target, nothing when empty");
   assert(code.indexOf("const dietStrategyLine =") < at, "computed before the message");
 });
@@ -163,4 +164,17 @@ Deno.test("weekly-report's prompt prints the built week line, not the raw curren
     !code.includes("- Current week: ${userProgress?.current_week ?? 1}"),
     "the raw current_week line must be gone from the prompt",
   );
+});
+
+// B-pass seat B F3: the handler hands its OWN {data, error} pairs to the tested mapping (presence; the mapping itself is
+// behavioural in nutrition_block_test.ts).
+Deno.test("weekly-report passes both reads with their errors to weeklyNutritionReadsOf", () => {
+  assert(
+    stripComments(source).includes(
+      "weeklyNutritionReadsOf({ data: nutritionLogs, error: nutritionError }, { data: userProfile, error: profileError })",
+    ),
+    "the nutrition block's input comes from weeklyNutritionReadsOf over the two reads",
+  );
+  assert(stripComments(source).includes("const { data: nutritionLogs, error: nutritionError } = await supabase"), "the nutrition read");
+  assert(stripComments(source).includes("const { data: userProfile, error: profileError } = await supabase"), "the profile read");
 });

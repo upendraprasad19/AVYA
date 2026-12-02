@@ -50,6 +50,24 @@ Deno.test("zodToGeminiSchema — propagates description from .describe()", () =>
   assertEquals(result.description, "user's preferred name");
 });
 
+// OI-538 Landing 4c: a `.describe()` written AFTER `.default()` used to be dropped (getNutritionHistory.aggregation's
+// text never reached the model).
+Deno.test("zodToGeminiSchema — ZodDefault keeps an outer .describe()", () => {
+  assertEquals(
+    zodToGeminiSchema(z.enum(["a", "b"]).default("a").describe("outer")),
+    { type: "STRING", enum: ["a", "b"], description: "outer" },
+  );
+});
+
+Deno.test("zodToGeminiSchema — ZodDefault keeps an inner .describe(); the outer one wins when both", () => {
+  assertEquals(zodToGeminiSchema(z.string().describe("inner").default("x")), { type: "STRING", description: "inner" });
+  assertEquals(
+    zodToGeminiSchema(z.string().describe("inner").default("x").describe("outer")),
+    { type: "STRING", description: "outer" },
+  );
+  assertEquals(zodToGeminiSchema(z.string().default("x")), { type: "STRING" });
+});
+
 Deno.test("zodToGeminiSchema — throws on unsupported type", () => {
   assertThrows(
     () => zodToGeminiSchema(z.bigint()),

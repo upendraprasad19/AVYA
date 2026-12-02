@@ -28,7 +28,9 @@ import 'package:icanbefitter/shared/widgets/pro_badge.dart';
 import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
 import 'package:icanbefitter/shared/widgets/empty_state.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart' show weekOnTargetProvider;
 import '../providers/profile_provider.dart';
+import '../widgets/nutrition_on_target_card.dart';
 import '../services/weekly_report_refresh_policy.dart';
 
 /// Whether the Weight Trend card draws the date label at position [idx] (the last
@@ -934,56 +936,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
+  /// "Nutrition on target" over the last seven IST days, by the Nutrition
+  /// History rule (OI-538 Landing 4c; was "days logged / 7").
   Widget _buildNutritionCompliance() {
-    final daysLogged = NutritionRepository.instance.getNutritionDaysLoggedThisWeek();
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Nutrition Compliance', style: AppTypography.titleS),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Text(
-                '$daysLogged/7',
-                style: AppTypography.body.copyWith(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.warn),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                'days logged this week',
-                style: AppTypography.bodyM
-                    .copyWith(color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            height: 6,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: AppColors.input,
-              borderRadius: BorderRadius.circular(3),
-            ),
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: (daysLogged / 7).clamp(0.0, 1.0),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.orange,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    final w = ref.watch(weekOnTargetProvider);
+    return NutritionOnTargetCard(
+      daysLogged: w?.daysLogged ?? 0,
+      onTarget: w?.onTarget ?? 0,
+      judged: w?.judged ?? 0,
+      hasTarget: w?.hasTarget ?? true,
     );
   }
 
@@ -1123,7 +1084,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   Widget _buildAiReportResult(Map<String, dynamic> report) {
     final summary = report['summary'] as String? ?? '';
-    final compliancePercent = (report['compliance_percent'] as num?)?.toInt() ?? 0;
     final topWins = (report['top_wins'] as List<dynamic>?)
             ?.map((e) => e.toString())
             .toList() ??
@@ -1138,8 +1098,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         [];
     final periodStart = report['period_start'] as String? ?? '';
     final periodEnd = report['period_end'] as String? ?? '';
-    final nutritionSummary =
-        report['nutrition_summary'] as Map<String, dynamic>?;
     final workoutSummary =
         report['workout_summary'] as Map<String, dynamic>?;
 
@@ -1207,82 +1165,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
         const SizedBox(height: AppSpacing.sectionGap),
 
-        // Compliance gauge
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(AppRadius.cardM),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Nutrition Compliance', style: AppTypography.titleS),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Text(
-                    '$compliancePercent%',
-                    style: AppTypography.body.copyWith(fontSize: 32, fontWeight: FontWeight.w900, color: compliancePercent >= 70
-                          ? AppColors.ok
-                          : compliancePercent >= 40
-                              ? AppColors.warn
-                              : AppColors.bad),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (nutritionSummary != null) ...[
-                          Text(
-                            '${nutritionSummary['avg_calories']} / ${nutritionSummary['calorie_target']} kcal avg',
-                            style: AppTypography.bodyS
-                                .copyWith(color: AppColors.textSecondary),
-                          ),
-                          Text(
-                            '${nutritionSummary['avg_protein']}g / ${nutritionSummary['protein_target']}g protein avg',
-                            style: AppTypography.bodyS
-                                .copyWith(color: AppColors.textSecondary),
-                          ),
-                          Text(
-                            '${nutritionSummary['days_logged']}/7 days logged',
-                            style: AppTypography.bodyS
-                                .copyWith(color: AppColors.textSecondary),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Container(
-                height: 6,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.input,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: (compliancePercent / 100).clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: compliancePercent >= 70
-                          ? AppColors.green
-                          : compliancePercent >= 40
-                              ? AppColors.orange
-                              : AppColors.red,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        // Nutrition on target (the report's own figures, OI-538 Landing 4c)
+        NutritionOnTargetGauge.fromReport(report),
         const SizedBox(height: AppSpacing.sectionGap),
 
         // Workout summary

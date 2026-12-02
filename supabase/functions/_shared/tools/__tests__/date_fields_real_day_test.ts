@@ -7,6 +7,7 @@ import { isRealCalendarDate, MONDAY_MESSAGE, REAL_DATE_MESSAGE } from "../iso_da
 import { invalidArgsDetails } from "../../tool-loop.ts";
 import { toolToFunctionDeclaration } from "../zodToGemini.ts";
 import { applyParityDeclarations } from "../../parity_declarations.ts";
+import { withoutDefaultFieldDescription } from "./default_description_golden.ts";
 import { getPRTimelineTool } from "../progress/getPRTimeline.ts";
 import { getNutritionHistoryTool } from "../nutrition/getNutritionHistory.ts";
 import { shortenWorkoutTool } from "../workout/shortenWorkout.ts";
@@ -183,7 +184,11 @@ Deno.test("the declared Gemini schema of the seven tools is byte-identical to ma
     // seven is still byte-identical to the 3d-i golden.
     // deno-lint-ignore no-explicit-any
     const decl = toolToFunctionDeclaration(t as any);
-    const off = applyParityDeclarations([decl], false)[0];
+    // Landing 4c: getNutritionHistory.aggregation's text now reaches the declaration (default_description_golden.ts).
+    const off = withoutDefaultFieldDescription(
+      applyParityDeclarations([decl], false),
+      t.name === "getNutritionHistory" ? 1 : 0,
+    )[0];
     assertEquals(JSON.stringify(off), JSON.stringify(golden[t.name]), t.name);
     // ON: the same structure; only description strings may differ.
     assertEquals(JSON.stringify(decl, stripDescriptions), JSON.stringify(golden[t.name], stripDescriptions), t.name);

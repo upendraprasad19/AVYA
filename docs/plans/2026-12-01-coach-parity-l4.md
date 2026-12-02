@@ -377,6 +377,29 @@ excluded); re-engagement at 19:00 UTC. Mutants.
 `weekly-report` (verify_jwt true), `morning-alert`, `protein-gap-alert`, `re-engagement`, `weekly-recalc`, `ai-proxy`,
 + the deploy rule. APK: the Reports card. Dry-run invokes for the push jobs.
 
+### Build deviations (2026-12-02, diagnose `4c7e1a`)
+- **The restore's clamp** (`clampRestoredNutritionRow`: each total rounded and capped at 15000/2000/2000/2000/500) was
+  missing from the port list; ported as `clampRestored` (the Dart parity test failed first).
+- **195 redesigned on 196's shape** (4a hermes fold H-3): a direct key lookup per day of each listed week, the two size
+  bounds, and two extra columns, `skipped_weeks` and `manifest_skipped`: a week or manifest skipped for size fails that
+  user (`failedUsers`) instead of silently moving the first / last row. The rpc carries `.limit(100)` and a length check
+  (`check_unbounded_cron_reads.dart`).
+- **weekly-recalc's user set** = logs users union plan users (`user_workout_plan`, paged), not `.overlaps` (4a seat C P1:
+  invalid on jsonb).
+- **The strict body gained a `modes` option** (`_shared/cron_run_body.ts`): morning-alert's jobs send `{"mode": ...}`.
+- **The coach tool converter** (`zodToGemini`) dropped a `ZodDefault`'s own description (found by the tool-text parity
+  test); fixed, with one named golden exception (`default_description_golden.ts`) so the pre-fix goldens stay pinned.
+- morning-alert's seam deps are `{createClient, loadScheduleRequests, loadDayVetoes, sendPushNotification, logCronEnd?,
+  now?}` (4a's request loader and vetoes reused).
+- **B-pass folds (seats A, B, C; diagnose `4c7e1a` section "B-pass folds"):** 195 finds each listed week by a key
+  lookup (a `MATERIALIZED` list of the manifest's date strings joined on the primary key, no `@>`) and refuses a manifest
+  of more than 260 entries (`manifest_skipped`); `loadBounds` fails a chunk on a row for a user not asked or one user
+  twice; the on-target port keeps one copy per entry id (the restore's rule); weekly-report's two reads go through
+  `weeklyNutritionReadsOf`; `getNutritionHistory` judges at most 3653 days; the Reports card says "Not available" on a
+  failed read and names the earlier rule for a cached summary; protein-gap-alert reads today's target from
+  `target_history` and today's protein through the restore's entry rule (the snapshot read is gone); morning-alert's
+  veto read failing silences every user (never a louder push).
+
 ---
 
 ## 4d One plateau rule (server, one migration)

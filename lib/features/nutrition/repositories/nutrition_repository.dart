@@ -127,28 +127,6 @@ class NutritionRepository {
     return entries;
   }
 
-  // ── Nutrition Compliance ──────────────────────────────────────
-
-  /// Returns the number of unique days with nutrition logs in the last 7 days.
-  int getNutritionDaysLoggedThisWeek() {
-    final now = DateTime.now();
-    final loggedDates = <String>{};
-
-    for (final raw in _hive.nutritionBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      final date = log['date'] as String?;
-      if (date != null) {
-        final d = DateTime.tryParse(date);
-        if (d != null && now.difference(d).inDays < 7) {
-          loggedDates.add(date);
-        }
-      }
-    }
-
-    return loggedDates.length;
-  }
-
   // ── Daily Macros ─────────────────────────────────────────────────
 
   /// Daily macros for a date range.

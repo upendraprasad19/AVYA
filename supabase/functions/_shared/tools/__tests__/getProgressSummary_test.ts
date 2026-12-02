@@ -118,8 +118,9 @@ Deno.test("getProgressSummary — issues exactly the four parallel reads' tables
   const { sb, calls } = fakeSb({});
   await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   const tables = new Set(calls.map((c) => c.table));
+  // OI-538 Landing 4c: + user_profile (the target history the app judges a day against), in the same Promise.all.
   assertEquals([...tables].sort(), [
-    "nutrition_logs", "scheduled_workouts", "weight_logs", "workout_log_exercises",
+    "nutrition_logs", "scheduled_workouts", "user_profile", "weight_logs", "workout_log_exercises",
   ]);
   const wleCalls = calls.filter((c) => c.table === "workout_log_exercises");
   // every wle read selects by id list and tombstone filter, never completed_at
@@ -155,4 +156,74 @@ Deno.test("getProgressSummary — a read that exhausts its page budget sets trun
   const { sb } = fakeSb({ weight_logs: rows }, { pageCap: 1 }); // 1 row per page, budget 5 pages
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   assertEquals(r.truncated, true);
+});
+
+// ── OI-538 Landing 4c (founder decision 3): calories averaged over COMPLETE days, as Nutrition History judges them ──
+
+const slot = (id: string, date: string, meal_type: string, kcal: number, protein: number) => ({
+  id, user_id: "u1", date, rev: 1, meal_type, entries: null,
+  total_calories: kcal, total_protein: protein, total_carbs: 100, total_fat: 40, total_fiber: 5,
+});
+const T2000 = [{ from: "2025-01-01", calories: 2000, protein: 150, carbs: 200, fat: 60, strategy: "balanced", at_ms: 1 }];
+
+Deno.test("4c: avg_daily_calories is over complete days only; partial and today-in-progress days are left out", async () => {
+  const { sb } = fakeSb({
+    user_profile: [{ user_id: "u1", target_history: T2000 }],
+    nutrition_logs: [
+      slot("a", D[0], "lunch", 2000, 150), // on target
+      slot("b", D[1], "lunch", 2400, 150), // over: complete
+      slot("c", D[2], "lunch", 300, 20), // partial (< 25 % of 2000)
+      slot("d", today, "lunch", 500, 30), // today: in progress
+    ],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.avg_daily_calories, 2200); // (2000 + 2400) / 2; the old rule gave (2000+2400+300+500)/4 = 1300
+  assertEquals(r.complete_nutrition_days, 2);
+  assertEquals(r.nutrition_log_days, 4);
+  assertEquals(r.targets_unavailable, undefined);
+});
+
+Deno.test("4c: no complete day -> avg_daily_calories null, not 0", async () => {
+  const { sb } = fakeSb({
+    user_profile: [{ user_id: "u1", target_history: T2000 }],
+    nutrition_logs: [slot("c", D[2], "lunch", 300, 20)],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.avg_daily_calories, null);
+  assertEquals(r.complete_nutrition_days, 0);
+  assertEquals(r.nutrition_log_days, 1);
+});
+
+Deno.test("4c: no target set -> a full day still counts (status logged; the 300 kcal floor)", async () => {
+  const { sb } = fakeSb({
+    user_profile: [{ user_id: "u1", target_history: null }],
+    nutrition_logs: [slot("a", D[0], "lunch", 1800, 90), slot("c", D[1], "lunch", 250, 10)],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.avg_daily_calories, 1800);
+  assertEquals(r.complete_nutrition_days, 1);
+});
+
+Deno.test("4c: a failed target-history read judges nothing and does not fail the tool", async () => {
+  const { sb } = fakeSb({
+    user_profile: [{ user_id: "u1", target_history: T2000 }],
+    nutrition_logs: [slot("a", D[0], "lunch", 2000, 150)],
+    workout_log_exercises: [await wle(today)],
+  }, { failTables: ["user_profile"] });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.avg_daily_calories, null);
+  assertEquals(r.complete_nutrition_days, null);
+  assertEquals(r.targets_unavailable, true);
+  assertEquals(r.nutrition_log_days, 1);
+  assertEquals(r.workouts_completed, 1); // the rest of the summary stands
+});
+
+Deno.test("4c staged review F1: a cut nutrition read judges nothing (no complete days, no average)", async () => {
+  const slots = ["breakfast", "lunch", "dinner", "snacks"];
+  const rows = Array.from({ length: 12 }, (_, i) => slot(`n${i}`, D[i % D.length], slots[i % 4], 2000, 150)); // > 10 pages of 1
+  const { sb } = fakeSb({ user_profile: [{ user_id: "u1", target_history: T2000 }], nutrition_logs: rows }, { pageCap: 1 });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.truncated, true);
+  assertEquals([r.avg_daily_calories, r.complete_nutrition_days], [null, null]);
+  assertEquals(r.targets_unavailable, undefined);
 });

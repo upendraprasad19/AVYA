@@ -54,7 +54,13 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
   { id: "getNutritionHistory.description", tool: "getNutritionHistory", path: "description", new:
     "today's data is in your snapshot under meals_today and today_nutrition (calories_logged, protein_g, carbs_g, fat_g)." },
   { id: "getNutritionHistory.selectionHints", tool: "getNutritionHistory", path: "description", new:
-    "For today, read meals_today and today_nutrition directly from the snapshot." },
+    "For today, read meals_today and today_nutrition directly from the snapshot." },  // OI-538 Landing 4c: the History status per day and averages over complete days (the app's rule).
+  { id: "getNutritionHistory.completeDays", tool: "getNutritionHistory", path: "description", new:
+    "Returns nutrition data for a PAST date range, judged as the app's Nutrition History judges it: each day's status (onTarget, lowProtein, under, over, logged, partial) and averages over complete days only. Quote those averages, never a sum divided by logged days." },
+  { id: "getProgressSummary.completeDays", tool: "getProgressSummary", path: "description", new:
+    "average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged" },
+  { id: "getNutritionHistory.aggregation", tool: "getNutritionHistory", path: "aggregation", new:
+    "per_day returns one row per logged date with totals, the day's status and items (items only for ranges up to 31 days; longer ranges return per-day totals without items); total returns a single aggregate over the range. Both return the averages over complete days and how many complete days hit the target." },
 ];
 
 /** The schema node a dotted property path names (null when absent). */
