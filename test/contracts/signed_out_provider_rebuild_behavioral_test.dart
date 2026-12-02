@@ -775,9 +775,12 @@ void main() {
         }
         // `closeAll` awaits each box close BEFORE it clears the owner, so a
         // rebuild inside that gap reads a closed box (HiveError 'Box not found')
-        // with the owner still set: a separate defect in hive_user_session.dart
-        // (see the diagnose's "Not fixed here" and its OI), not what this test
-        // pins. Errors are collected from the moment the session is gone.
+        // with the owner still set. `closeAll` has no production caller, so this
+        // window A is by design a test-only shape. The REAL sign-out path
+        // (`deleteAllFilesForCurrentUser`) clears the owner first since OI-526
+        // gap 1 and is pinned, with errors kept ON, by
+        // session_wipe_owner_first_behavioral_test.dart (T6). Errors here are
+        // collected from the moment the session is gone.
         errors.clear();
         await Future<void>.delayed(Duration.zero);
 

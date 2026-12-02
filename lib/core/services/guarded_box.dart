@@ -253,6 +253,15 @@ GuardedBox<T> wrapUserScopedBox<T>(String root) {
     return GuardedBox<T>.empty(supabaseAuthUid);
   }
 
+  // OI-526 gap 1: the sign-out wipe clears the owner BEFORE it closes the first
+  // box. With the auth session still live, a read in that window must get an
+  // EMPTY box: the fallback below would wrap the real box that is closing, and
+  // `Hive.box(name)` at the bottom would throw `Box not found` for one already
+  // closed. With no auth user it falls through to the signed-out StateError.
+  if (HiveUserSession.isSessionWipeRunning && supabaseAuthUid != null) {
+    return GuardedBox<T>.empty(supabaseAuthUid);
+  }
+
   // ── existing cold-start fallback path follows ──
   var fullId = HiveUserSession.currentOwnerFullId;
   var hash = HiveUserSession.currentOwnerHash;

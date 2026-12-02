@@ -92,4 +92,60 @@ void main() {
       );
     });
   });
+
+  // OI-526 gap 1: the sign-out wipe clears the owner FIRST, so "owner open"
+  // alone would read the wipe as "no session" and send the signing-out user
+  // to /restoring (which calls openForUser). Each term alone must open the gate.
+  group('AppRouter.ownerOpenForGate — owner OR a running session wipe', () {
+    test('owner set, no wipe → open', () {
+      expect(
+          AppRouter.ownerOpenForGate(owner: true, sessionWipeRunning: false),
+          isTrue);
+    });
+    test('owner gone, wipe running → open (the gate must not fire)', () {
+      expect(
+          AppRouter.ownerOpenForGate(owner: false, sessionWipeRunning: true),
+          isTrue);
+    });
+    test('both set → open', () {
+      expect(AppRouter.ownerOpenForGate(owner: true, sessionWipeRunning: true),
+          isTrue);
+    });
+    test('neither → closed (a cold load still goes through /restoring)', () {
+      expect(
+          AppRouter.ownerOpenForGate(owner: false, sessionWipeRunning: false),
+          isFalse);
+      expect(
+        AppRouter.shouldGateOnSessionOpen(
+          isInitialized: true,
+          isAuthenticated: true,
+          ownerOpen: AppRouter.ownerOpenForGate(
+              owner: false, sessionWipeRunning: false),
+          isOnOnboarding: false,
+        ),
+        isTrue,
+      );
+    });
+    test('during a wipe the gate is off and postSessionRedirect decides', () {
+      final gate = AppRouter.shouldGateOnSessionOpen(
+        isInitialized: true,
+        isAuthenticated: true,
+        ownerOpen:
+            AppRouter.ownerOpenForGate(owner: false, sessionWipeRunning: true),
+        isOnOnboarding: false,
+      );
+      expect(gate, isFalse);
+      // The wipe also feeds postSessionRedirect's signOutInProgress argument
+      // (presence-pinned in session_wipe_readers_presence_test.dart).
+      expect(
+        AppRouter.postSessionRedirect(
+          signOutInProgress: true,
+          isOnboarded: false,
+          isOnAuthRoute: false,
+          isOnOnboarding: false,
+        ),
+        '/sign-in',
+      );
+    });
+  });
 }

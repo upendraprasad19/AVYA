@@ -78,6 +78,11 @@ class MigratedKey {
   /// Write a value, preferring the per-user `userBox`. Falls back to
   /// `configBox` if no session is open.
   static Future<void> write(String key, dynamic value) async {
+    // OI-526 gap 1: during the sign-out wipe the owner is already null, so the
+    // fallback below would put the departing user's value in the SHARED
+    // `configBox` (emptied by `clearAllData` just before) and the next user
+    // would read it. The user box it belonged to is about to be wiped anyway.
+    if (HiveUserSession.isSessionWipeRunning) return;
     final hive = HiveService.instance;
     if (HiveUserSession.currentOwnerFullId != null) {
       try {
