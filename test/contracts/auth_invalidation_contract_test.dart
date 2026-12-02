@@ -135,4 +135,20 @@ void main() {
             'visible at the file itself, not just in the test exemption '
             'list. Missing:\n${missing.join("\n")}');
   });
+
+  test('the splash exemption stays as narrow as its reason (OI-542 B-pass)',
+      () {
+    // The splash is exempt because `Provider<T>` is only the parameter type of
+    // `_read`. A provider DECLARED in that file would pass the scan unseen, so
+    // the exemption holds only while that one signature is the sole mention.
+    final src = File('lib/features/auth/screens/splash_screen.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'//[^\n]*'), '');
+    final mentions = RegExp(r'\b\w*Provider<').allMatches(src).toList();
+    expect(mentions.length, 1,
+        reason: 'the splash may mention `Provider<` only in `_read`; a '
+            'declared provider belongs in a provider file the scan covers. '
+            'Found: ${mentions.map((m) => m.group(0)).toList()}');
+    expect(src.contains('T _read<T>(Provider<T> p)'), isTrue);
+  });
 }

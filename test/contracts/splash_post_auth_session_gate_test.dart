@@ -113,19 +113,19 @@ void main() {
         final mEnd = splashSrc.indexOf('\n  Future<', mIdx + 10);
         final body = splashSrc.substring(mIdx,
             mEnd > mIdx ? mEnd : (mIdx + 6000).clamp(0, splashSrc.length));
+        // One ternary with the switch's polarity, comments removed: two
+        // `contains()` checks let a comment or a dead arm keep the old text.
+        final code = body.replaceAll(RegExp(r'//[^\n]*'), '');
         expect(
-          body.contains('advanceProPhaseIfExpiredIn(_container)'),
+          RegExp(r'(?<![!\w])_lateInitDisabled\s*\?\s*advanceProPhaseIfExpired\(ref\)\s*:'
+                  r'\s*advanceProPhaseIfExpiredIn\(_container\)')
+              .hasMatch(code),
           isTrue,
           reason:
               '_autoGenerateNextPhaseForPro delegates to the shared advance '
               '(advanceProPhaseIfExpiredIn since OI-542: one lock and '
               'bootstrap body with the WidgetRef entry the Home/Train retry '
-              'CTA uses).',
-        );
-        expect(
-          body.contains('advanceProPhaseIfExpired(ref)'),
-          isTrue,
-          reason: 'the kill-switch arm keeps the old ref path (OI-561)',
+              'CTA uses); the kill-switch arm keeps the old ref path (OI-561).',
         );
         final helperSrc =
             _src('lib/shared/services/pro_phase_advance.dart');

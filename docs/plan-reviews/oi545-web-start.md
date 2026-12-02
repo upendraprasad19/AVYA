@@ -5,6 +5,8 @@ blast_radius: account
 review_rounds: 5
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/oi545-web-start-bpass.md
 ---
 
 # Plan Review - OI-545 + OI-542: the app start (programme step 2)
@@ -36,4 +38,12 @@ verdict: converged
 - **Ground truth:** every file:line, "only X calls Y" and gate-mechanics claim re-read against the code in rounds 1 to
   5 (the early-return line numbers, the six `ref.read` sites, the registry ranges, Gate 42 sibling keys, the seed
   prune); the friend's report is stated as "most likely OI-545, not proven".
-- **Build-time evidence:** to be added with the B-pass (tests, mutations, analyze, CI).
+- **Build-time evidence:** tests written and run first against the seams alone (9 of 12 router cases and the
+  late-init case red on the unchanged behaviour), then the behaviour; 42 mutation runs of 36 mutants all red (one
+  survivor, `hiveReady` forced true, became a source pin); whole-project `flutter analyze --no-fatal-infos` 0
+  warnings, 0 errors; review CI green on `98971492` (full suite, sweeps ran).
+- **B-pass (CLAUDE.md 4.3, self-initiated):** two fresh Sonnet seats on `98971492` (`docs/reviews/oi545-web-start-bpass.md`),
+  8 findings, no P0/P1, two P2 (OI-563 the late tail opens the session of a user parked on `/sign-in`; a false
+  "pushes carry `ownerChangedSince`" claim, corrected, with the pre-existing window filed as OI-564) and six P3, all
+  folded or filed with a terminal state; six further mutants (the fold's own pins) red, one of which survived the
+  first version of its regex and went red once anchored. The fold commit is re-checked by a delta seat.

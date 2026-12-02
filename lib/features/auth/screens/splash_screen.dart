@@ -159,6 +159,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     _lateInitDisabled = !SplashScreen.splashContainerReadsEnabled;
     Future<void> guardedInit = _runDeferredInit().catchError((err, stack) {
       debugPrint('[Splash] deferred init error: $err');
+      // Release builds print nothing: without this sink a throw skips every
+      // later step of the tail and nobody hears of it (B-pass, OI-542).
+      unawaited(ErrorTelemetry.recordNonFatal(err, stack,
+          reason: 'splash_deferred_init'));
     });
     final timeoutDisabled = HiveService.instance.configBox
             .get('disable_splash_init_timeout') ==

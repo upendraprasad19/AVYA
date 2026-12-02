@@ -1184,7 +1184,7 @@ concepts:
         method: evaluateEntitlement (explicit public enforcement entry point)
         notes: |
           Called at the two moments local state can BECOME cross-account:
-          boot (splash_screen.dart:293) and account swap (_onUserChanged, :56).
+          boot (splash_screen.dart:297) and account swap (_onUserChanged, :56).
           Pre-split this was covered incidentally by every isPro() read;
           refreshFromSupabase does NOT cover it (it decides from the SERVER
           response and never compares Hive profile.id against the session).
@@ -1310,7 +1310,7 @@ concepts:
           (gateAndVerify) and the server caps a free caller at one photo per IST week (the free weekly cap migration);
           the repository makes no PRO decision.
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 292-356
+        line_range: 296-360
         method: _autoGenerateNextPhaseForPro
         semantic: flag-check
         fields_read: [isPro]
@@ -2362,14 +2362,16 @@ concepts:
           short-lived ref is honored only on cold launch via
           `_ref ??= ref` (never overwrites).
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 189-196
+        line_range: 227-236
         method: SplashScreen _runDeferredInit (cold-launch trigger)
         semantic: pass-through
         fields_read: []
         notes: |
-          Cold-launch entry point — calls runRolloverNow with the
-          splash ref. Resume-time path runs via WidgetsBindingObserver
-          inside DayRolloverObserver itself.
+          The splash NO LONGER calls runRolloverNow (dc52a4 moved it to
+          RestoringScreen._ensureOwnershipBeforeHome; the range now cites
+          the comment that records the move, re-pointed by the OI-545
+          B-pass). Resume-time path runs via WidgetsBindingObserver inside
+          DayRolloverObserver itself.
     regression_test: test/contracts/day_rollover_provider_invalidation_writer_to_reader_test.dart
     # ⚠ Corrected 2026-09-28 — this previously cited
     # test/safety/day_rollover_service_test.dart, which does not exist
@@ -6468,7 +6470,7 @@ concepts:
         method: nextPhaseStartDate
         notes: delegates to phaseStartAfterGap (gapStart false = the original rule, used by the graduation unlock).
       - file: lib/shared/services/pro_phase_advance.dart
-        line_range: 226-351
+        line_range: 227-352
         method: _runAdvanceWith
         notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~895-902.
       - file: lib/core/services/streak_progress_service.dart
@@ -15302,9 +15304,10 @@ concepts:
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 616-784
+        line_range: 725-839
         method: _authRedirect
         semantic: delegates-to-pure-fn
+        notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
         line_range: 2937-2980
         method: _safeRestoreOp

@@ -72,11 +72,18 @@ void main() {
 
   group('Splash auto-advance no longer swallows failures (REG-1)', () {
     test('delegates to the shared advance + records failures via telemetry', () {
-      expect(splash.contains('advanceProPhaseIfExpiredIn(_container)'), isTrue,
+      // One ternary with the switch's polarity, read from the source with its
+      // comments removed (B-pass: two `contains()` pins let a comment or a
+      // dead arm keep the old text while the call went container-only).
+      final code = splash.replaceAll(RegExp(r'//[^\n]*'), '');
+      expect(
+          RegExp(r'(?<![!\w])_lateInitDisabled\s*\?\s*advanceProPhaseIfExpired\(ref\)\s*:'
+                  r'\s*advanceProPhaseIfExpiredIn\(_container\)')
+              .hasMatch(code),
+          isTrue,
           reason: 'the splash advances through the captured container '
-              '(OI-542): its late init outlives its own ref');
-      expect(splash.contains('advanceProPhaseIfExpired(ref)'), isTrue,
-          reason: 'the kill-switch arm keeps the old ref path (removal OI-561)');
+              '(OI-542): its late init outlives its own ref; the kill-switch '
+              'arm keeps the old ref path (removal OI-561)');
       expect(splash.contains("reason: 'splash_auto_advance_phase'"), isTrue,
           reason: 'the fire-and-forget catch must record the failure');
       expect(

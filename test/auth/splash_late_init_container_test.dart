@@ -9,6 +9,7 @@
 //
 // Run: flutter test test/auth/splash_late_init_container_test.dart
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,5 +100,20 @@ void main() {
       afterSetUp: () => HiveService.instance.configBox
           .put('disable_splash_container_reads', true),
     );
+  });
+
+  // B-pass (OI-542): a release build prints nothing, so the chain's only
+  // error sink must also reach telemetry or a throw in the tail is silent.
+  test('the deferred-init error sink records to telemetry, not only a print',
+      () {
+    final src = File('lib/features/auth/screens/splash_screen.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'//[^\n]*'), '');
+    expect(
+        RegExp(r"catchError\(\(err, stack\) \{[^}]*"
+                r"ErrorTelemetry\.recordNonFatal\(err, stack,\s*"
+                r"reason: 'splash_deferred_init'\)")
+            .hasMatch(src),
+        isTrue);
   });
 }

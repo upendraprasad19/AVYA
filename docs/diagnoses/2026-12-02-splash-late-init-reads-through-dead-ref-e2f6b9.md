@@ -25,8 +25,8 @@ sot_registry_entry: splash_late_init_container_reads
 writers:
   - { file: lib/features/auth/screens/splash_screen.dart, method: "_initAndNavigate: captures the kill switch before _runDeferredInit; initState captures the container", line: 157 }
 readers:
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the five _read(...) calls, and _autoGenerateNextPhaseForPro", line: 181 }
-  - { file: lib/shared/services/pro_phase_advance.dart, method: "advanceProPhaseIfExpiredIn: the three provider reads of the advance, through the container", line: 194 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the five _read(...) calls, and _autoGenerateNextPhaseForPro", line: 185 }
+  - { file: lib/shared/services/pro_phase_advance.dart, method: "advanceProPhaseIfExpiredIn: the three provider reads of the advance, through the container", line: 195 }
 hive_key_prefix: "none (configBox['disable_splash_container_reads'] is a kill switch)"
 hive_key_formula: "constant"
 sync_methods: "pushSnapshot, checkAndSync (called by the splash tail, unchanged)"
@@ -49,10 +49,18 @@ cross_account_guard: >
   open the session for the CURRENT account (ensureOpenedForCurrentSession; the
   advance returns false on a null uid); checkAndSync runs its own
   _ensureSessionOpen and says it overlaps the restore (sync_service.dart:1062);
-  planWindowPinnedByAdvance pins a restore against the advance; the pushes carry
-  ownerChangedSince guards. The splash advance has no expectedUid (only the
-  ensure path passes one): a late run under a swapped account acts on the
-  account open NOW, the same one the fast path acts on.
+  planWindowPinnedByAdvance pins a restore against the advance; checkAndSync's
+  restore and sync legs carry ownerChangedSince guards, but pushSnapshotNow does
+  NOT (it checks the owner only before mirroring the response: a swap between
+  its compile and its send posts A's snapshot under B's token, a window that
+  exists for every caller and is OI-564). The splash advance has no expectedUid
+  (only the ensure path passes one): a late run under a swapped account acts on
+  the account open NOW, the same one the fast path acts on. B-pass finding
+  (OI-563): the late tail opens the Hive session while the user is parked on
+  /sign-in, which the dead ref used to prevent by accident; a later address-bar
+  navigation on an EMPTY local store then skips the /restoring gate. Narrow
+  reach (a start past 12 s, a saved sign-in, no local onboarding flag), filed
+  with both fixes as OI-563.
 provider_invalidations: none.
 telemetry_op_types: none new (splash_auto_advance_phase is the existing sink).
 forbidden_patterns_checked: >
@@ -129,3 +137,12 @@ either: all six read the same way.
 ## Plan and reviews
 
 `docs/plans/oi545-web-start.md` (shared with OI-545, diagnose `a5d3c8`).
+
+## B-pass folds (two fresh seats, `docs/reviews/oi545-web-start-bpass.md`)
+
+The deferred-init error sink now also records `splash_deferred_init` to telemetry (a release build printed nothing);
+`withPhaseAdvanceLock`'s `finally` no longer completes a completer the test seam already completed; the two source
+pins on the advance ternary match the whole ternary with its polarity (a first, unanchored regex let a polarity swap
+survive; anchored, the mutant is red); the splash's auth-invalidation exemption is held to its reason by a test.
+Filed, not fixed here: OI-563 (the late tail opens the session of a user parked on `/sign-in`, a design choice with
+two fixes) and OI-564 (`pushSnapshotNow` has no owner check between compile and send; pre-existing, every caller).

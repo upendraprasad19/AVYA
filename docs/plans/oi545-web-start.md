@@ -159,7 +159,7 @@ OI-545 is a recurrence of the "screen reached before the client starts" class
    the same steps already overlap the restore (`checkAndSync` says so, `sync_service.dart:1062-1066`, and runs its
    own `_ensureSessionOpen`); `evaluateEntitlementAtBoot` and the advance open the session for the CURRENT account
    (`ensureOpenedForCurrentSession`; the advance returns false on a null uid); `planWindowPinnedByAdvance` pins a
-   restore against the advance; the pushes carry `ownerChangedSince` guards. The splash advance has no
+   restore against the advance; `checkAndSync`'s restore and sync legs carry `ownerChangedSince` guards (`pushSnapshotNow` does not: OI-564, a window every caller has). The splash advance has no
    `expectedUid` (only the ensure path passes one): a late run under a swapped account acts on the account that
    is open NOW, the same one the fast path acts on. `seedIfNeeded`: it seeds on first launch AND on a library version upgrade
    (`seed_service.dart:262-300`; the retired-id prune is in `_seedExercises`, `:350-367`), and five other callers seed for themselves

@@ -98,9 +98,16 @@ void main() {
       int at(String needle) => body.indexOf(needle);
       final call = at('final coldStart = coldStartRedirectFor(');
       expect(call, greaterThan(-1));
-      expect(at('if (isOnSplash) return null;'), lessThan(call));
-      expect(at('if (isOnReset) return null;'), lessThan(call));
-      expect(at('if (isOnConfirm) return null;'), lessThan(call));
+      // A missing needle is -1, which is "less than" the call: assert the
+      // needle EXISTS before comparing, or a retyped line passes vacuously.
+      for (final needle in const [
+        'if (isOnSplash) return null;',
+        'if (isOnReset) return null;',
+        'if (isOnConfirm) return null;',
+      ]) {
+        expect(at(needle), greaterThan(-1), reason: 'needle missing: $needle');
+        expect(at(needle), lessThan(call), reason: needle);
+      }
       expect(at('if (isOnRestoring) return null;'), greaterThan(call),
           reason: 'a cold /restoring has the same bug as /home');
     });

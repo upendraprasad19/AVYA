@@ -4,6 +4,8 @@
 // behind the same lock and session bootstrap as the WidgetRef entry.
 //
 // Run: flutter test test/contracts/advance_pro_phase_in_container_behavioral_test.dart
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -62,5 +64,21 @@ void main() {
     expect(second, isFalse);
     expect(h.log.lines, ['advance:isPro'],
         reason: 'only the call that held the lock ran the body');
+  });
+
+  // B-pass (OI-542): the reset seam completes the lock's completer; an advance
+  // still in flight then reaches its own `finally`, which must not complete it
+  // a second time (a StateError there replaced the advance's result).
+  test('resetting the lock while an advance is in flight does not turn its '
+      'end into a StateError', () async {
+    final gate = Completer<void>();
+    final running = withPhaseAdvanceLock<int>(() async {
+      await gate.future;
+      return 7;
+    }, ifBusy: -1);
+    debugResetAdvanceLockForTests();
+    gate.complete();
+
+    expect(await running, 7);
   });
 }
