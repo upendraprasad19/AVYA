@@ -18933,13 +18933,17 @@ concepts:
         fields_read: [coach_extraction_locked_fields]
         notes: the only reader of the lock list itself
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 984-993
+        line_range: 984-1003
         method: _getCoachMemoryForContext
         semantic: pass-through
         fields_read: [locked_field_conflicts]
         notes: |
           Wholesale toJson() pass-through, subject to private_mode —
           reaches the AI's prompt context with no field-specific plumbing.
+          OI-538 Landing 4d-i (diagnose 65d0a1, hermes HB F3): through the
+          pure coachMemoryForContext, which removes plateau_risk_score (the
+          retired weight-plateau score a device may still hold in Hive);
+          test/ai_coach/coach_memory_context_no_plateau_test.dart.
 
   - concept: wle_live_summary_read_contract
     domain: workout

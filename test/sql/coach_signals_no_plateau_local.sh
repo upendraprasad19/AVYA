@@ -57,15 +57,18 @@ CREATE TABLE public.nutrition_logs (id bigserial PRIMARY KEY, user_id uuid NOT N
 CREATE TABLE public.subscriptions (id bigserial PRIMARY KEY, user_id uuid NOT NULL, status text, end_date timestamptz);
 CREATE TABLE public.user_progress (user_id uuid PRIMARY KEY, current_streak_weeks int);
 CREATE TABLE public.coach_memory (user_id uuid PRIMARY KEY, dropout_risk_score real, plateau_risk_score real,
-  pro_upgrade_probability real, updated_at timestamptz NOT NULL DEFAULT now());
+  pro_upgrade_probability real, signals_computed_at timestamptz, coach_notes text,
+  updated_at timestamptz NOT NULL DEFAULT now());
 -- As trg_coach_memory_touch (027_create_coach_memory.sql): every UPDATE stamps updated_at.
 CREATE FUNCTION public.coach_memory_touch() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN NEW.updated_at := now(); RETURN NEW; END $$;
 CREATE TRIGGER trg_coach_memory_touch BEFORE UPDATE ON public.coach_memory FOR EACH ROW EXECUTE FUNCTION public.coach_memory_touch();
-INSERT INTO public.coach_memory (user_id, dropout_risk_score, plateau_risk_score, updated_at) VALUES
-  ('00000000-0000-0000-0000-0000000000c1', 0.42, 1.0, '2026-01-01 00:00:00+00'),
-  ('00000000-0000-0000-0000-0000000000c2', 0.10, 0.5, '2026-01-01 00:00:00+00'),
-  ('00000000-0000-0000-0000-0000000000c3', 0.20, NULL, '2026-01-01 00:00:00+00');
+-- Every column holds a value (hermes HA F1: a reset that also wrote another column must show in C9).
+INSERT INTO public.coach_memory (user_id, dropout_risk_score, plateau_risk_score, pro_upgrade_probability,
+  signals_computed_at, coach_notes, updated_at) VALUES
+  ('00000000-0000-0000-0000-0000000000c1', 0.42, 1.0, 0.33, '2026-01-02 00:00:00+00', 'n1', '2026-01-01 00:00:00+00'),
+  ('00000000-0000-0000-0000-0000000000c2', 0.10, 0.5, 0.66, '2026-01-02 00:00:00+00', 'n2', '2026-01-01 00:00:00+00'),
+  ('00000000-0000-0000-0000-0000000000c3', 0.20, NULL, 1.0, '2026-01-02 00:00:00+00', 'n3', '2026-01-01 00:00:00+00');
 -- The clock seam of the clocked copy (run_clock): the setting test.now when set, else now().
 CREATE FUNCTION public.test_now() RETURNS timestamptz LANGUAGE sql STABLE
   AS $$ SELECT coalesce(nullif(current_setting('test.now', true), '')::timestamptz, now()) $$;
@@ -139,11 +142,10 @@ mutant W1_utc_now_window    's/    and date >= v_today - 7;/    and date >= (now
 mutant W2_history_lo        's/    and date >= v_today - 35/    and date >= v_today - 34/'
 mutant W3_history_hi        's/    and date <  v_today - 7;/    and date <= v_today - 7;/'
 mutant W4_utc_today         "s/  v_today               date := (now() at time zone 'Asia\/Kolkata')::date;/  v_today               date := (now() at time zone 'Asia\/Kolkata')::date - 1;/"
-mutant W5_weigh_days        's/else v_today - max(date) end)::numeric/else v_today - max(date) + 1 end)::numeric/'
+mutant W5_weigh_days        's/(v_today - max(date) filter (where date <= v_today))::numeric/(v_today - max(date) filter (where date <= v_today) + 1)::numeric/'
 mutant W6_utc_day           "s/  v_today               date := (now() at time zone 'Asia\/Kolkata')::date;/  v_today               date := (now() at time zone 'UTC')::date;/"
 mutant W7_sleep_window      '/from public.sleep_logs/,/and date >= v_today - 7;/s/    and date >= v_today - 7;/    and date >= v_today - 8;/'
 mutant W7b_sleep_narrow     '/from public.sleep_logs/,/and date >= v_today - 7;/s/    and date >= v_today - 7;/    and date >= v_today - 6;/'
-mutant W8_weigh_unclamped   's/(case when max(date) > v_today then 0 else v_today - max(date) end)::numeric/(v_today - max(date))::numeric/'
 mutant W9_divisor           's/  select count(\*)::numeric \/ 4.0/  select count(*)::numeric \/ 5.0/'
 mutant S1_sub_status        "/      and status = 'active'$/d"
 mutant S2_sub_end           "s/      and end_date > now()$/      and end_date > now() - interval '1 day'/"
@@ -154,6 +156,11 @@ mutant S6_trial_length      's/      30 - extract(epoch from now() - v_account_c
 mutant P5_missing_user_null 's/    return query select 0::real, null::real, 0::real;/    return query select null::real, null::real, null::real;/'
 mutant P6_missing_user_none 's/    return query select 0::real, null::real, 0::real;/    null;/'
 mutant G3_extra_config      "s/^ set search_path to 'public'$/ set search_path to 'public'\n set work_mem to '8MB'/"
+mutant R1_reset_wider        's/   SET plateau_risk_score = NULL$/   SET plateau_risk_score = NULL, pro_upgrade_probability = 0/'
+mutant M1_msg_divisor       's/    select count(id)::numeric \/ 7.0/    select count(id)::numeric \/ 7.5/'
+mutant P7_missing_user_two  '/^    return query select 0::real, null::real, 0::real;$/{n;/^    return;$/d}'
+mutant W10_future_counted   's/max(date) filter (where date <= v_today)/max(date)/'
+mutant W11_future_as_today  's/(v_today - max(date) filter (where date <= v_today))::numeric/(case when max(date) > v_today then 0 else v_today - max(date) end)::numeric/'
 mutant G4_extra_grantee     's/^GRANT EXECUTE ON FUNCTION public.compute_coach_signals_for_user(uuid) TO service_role;$/&\nGRANT EXECUTE ON FUNCTION public.compute_coach_signals_for_user(uuid) TO supabase_admin;/'
 mutant D1_weight_04         's/      0.4 \* greatest/      0.5 * greatest/'
 mutant D2_weight_03         's/    + 0.3 \* least/    + 0.35 * least/'

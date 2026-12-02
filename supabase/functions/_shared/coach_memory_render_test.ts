@@ -46,14 +46,48 @@ Deno.test("a plateau score of 0.9 renders no plateau text", () => {
   assertEquals(block, "");
 });
 
-// B-pass seat B F1: a line re-added behind another threshold or label. Every score from 0 to 1 in steps of 0.01
-// (0.5 and 0.7 were the old thresholds) renders the same block as no score at all.
-Deno.test("no plateau score from 0 to 1 changes the block", () => {
-  const none = renderCoachMemoryBlock(memory({ dropout_risk_score: 0.9 }));
-  for (let i = 0; i <= 100; i++) {
+// Every field the renderer can read, populated (hermes HB F2: a line gated behind another field, e.g.
+// `motivation_style`, passed a sweep over a mostly-empty memory).
+function full(over: Partial<CoachMemory>): CoachMemory {
+  return memory({
+    preferred_name: "Asha",
+    communication_style: "hinglish",
+    humor_tolerance: "high",
+    depth_preference: "explanation_seeker",
+    motivation_style: "tough_love",
+    injuries: ["knee"],
+    food_preferences: { likes: ["paneer"] },
+    equipment_notes: "home dumbbells",
+    excuse_patterns: ["busy"],
+    lifestyle: { shift: "night" },
+    supplement_stack: ["whey"],
+    peak_activity_hour: 7,
+    weak_day: "monday",
+    cheat_day_pattern: "sunday",
+    dropout_risk_score: 0.9,
+    pro_upgrade_probability: 0.66,
+    signals_computed_at: "2026-12-02T00:00:00Z",
+    last_proactive_type: "streak_guardian",
+    last_extraction_at: "2026-12-01T00:00:00Z",
+    coach_notes: "prefers short replies",
+    ...over,
+  });
+}
+
+// B-pass seat B F1 + hermes HB F2: a line re-added behind another threshold, label or field. Over a FULLY populated
+// memory, every score from -1 to 2 in steps of 0.01 (0.5 and 0.7 were the old thresholds) renders the same block as
+// no score at all, and the block never says plateau.
+Deno.test("no plateau score changes a fully populated block", () => {
+  const none = renderCoachMemoryBlock(full({}));
+  assert(none.length > 0, "the populated memory renders lines");
+  assert(!/plateau/i.test(none), none);
+  for (let i = -100; i <= 200; i++) {
     const score = i / 100;
-    const block = renderCoachMemoryBlock(memory({ dropout_risk_score: 0.9, plateau_risk_score: score }));
+    const block = renderCoachMemoryBlock(full({ plateau_risk_score: score }));
     assertEquals(block, none, `plateau score ${score} changed the block`);
+  }
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, "0.9" as unknown as number]) {
+    assertEquals(renderCoachMemoryBlock(full({ plateau_risk_score: bad })), none, `score ${String(bad)}`);
   }
 });
 
@@ -63,15 +97,13 @@ Deno.test("a dropout score of 0.9 still renders its line beside a plateau score"
   assert(!/plateau/i.test(block), `plateau text in the prompt: ${block}`);
 });
 
-Deno.test("the renderer source never reads plateau_risk", async () => {
+Deno.test("the renderer source never says plateau", async () => {
   const src = await Deno.readTextFile(new URL("./coach_memory.ts", import.meta.url));
-  // Comments out (block, whole-line and trailing), so a comment that names the field is not a read (seat B F1c).
-  const code = src
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .split("\n")
-    .map((l) => l.replace(/(^|[^:"'`])\/\/.*$/, "$1"))
-    .join("\n");
-  const body = code.slice(code.indexOf("export function renderCoachMemoryBlock"));
-  // `plateau_risk`, not the whole name: a split key (`"plateau_risk" + "_score"`) still names it (seat B F1b).
-  assert(!body.includes("plateau_risk"), "renderCoachMemoryBlock reads plateau_risk again");
+  const body = src.slice(src.indexOf("export function renderCoachMemoryBlock"));
+  // Only WHOLE-LINE `//` comments are dropped (the one that explains the removal), so the strip can never eat code
+  // (hermes HB F6: a trailing-comment strip cut a template literal holding " // "). Any other "plateau" in the
+  // renderer, in code, a string, a split key ("plateau" + "_risk_score") or a trailing comment, fails: it is
+  // conservative on purpose (seat B F1b / F1c).
+  const code = body.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+  assert(!/plateau/i.test(code), "renderCoachMemoryBlock names plateau again");
 });

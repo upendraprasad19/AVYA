@@ -33,4 +33,17 @@ Deno.test("plateau-alert keeps its 0.7 threshold and the .gte read", async () =>
   if (!src.includes('.gte("plateau_risk_score", PLATEAU_THRESHOLD)')) {
     throw new Error("the .gte(plateau_risk_score, PLATEAU_THRESHOLD) read changed in plateau-alert/index.ts");
   }
+  // Hermes HB F1: the two substrings above held with an extra `.or(...)` after the read or a shadowing threshold in
+  // the handler. The WHOLE query chain is pinned, the threshold is declared once, and no other filter exists.
+  const chain = new RegExp(
+    String.raw`\.from\("coach_memory"\)\s*\.select\(\s*"user_id, plateau_risk_score, preferred_name, private_mode, ` +
+      String.raw`signals_computed_at",?\s*\)\s*\.gte\("plateau_risk_score", PLATEAU_THRESHOLD\)\s*` +
+      String.raw`\.not\("signals_computed_at", "is", null\),\s*\{ orderBy: "user_id"`,
+  );
+  if (!chain.test(src)) throw new Error("the coach_memory query chain changed in plateau-alert/index.ts");
+  const decl = src.match(/\bPLATEAU_THRESHOLD\s*=/g) ?? [];
+  if (decl.length !== 1) throw new Error(`PLATEAU_THRESHOLD is assigned ${decl.length} times (want 1)`);
+  for (const f of [".or(", ".filter(", ".match(", "plateau_risk_score.is"]) {
+    if (src.includes(f)) throw new Error(`plateau-alert/index.ts has a ${f} (a second filter on the read)`);
+  }
 });

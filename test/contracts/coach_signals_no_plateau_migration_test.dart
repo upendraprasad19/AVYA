@@ -69,8 +69,8 @@ void main() {
     pin('v_today in IST', "v_today               date := (now() at time zone 'Asia/Kolkata')::date;");
     absent('no interval day window cast to a date', RegExp(r"interval '[0-9]+ days'\)::date"));
     absent('no UTC weigh-in cast', 'date::timestamptz');
-    pin('weigh-in days are IST days, a future weigh-in is 0 (seat A F7)',
-        'select (case when max(date) > v_today then 0 else v_today - max(date) end)::numeric');
+    pin('weigh-in days are IST days; a weigh-in after today is left out (seat A F7, hermes HA F6)',
+        'select (v_today - max(date) filter (where date <= v_today))::numeric');
     for (final w in ['and date >= v_today - 35', 'and date <  v_today - 7;']) {
       pin('window $w', w);
     }
@@ -112,6 +112,7 @@ void main() {
       'anon or authenticated can execute',
       'service_role cannot execute',
       'the missing-user return changed',
+      'the missing-user return is not one row',
       'a stored plateau score is left',
     ]) {
       pin('self-check: $m', m);

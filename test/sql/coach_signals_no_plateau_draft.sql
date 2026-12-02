@@ -16,8 +16,8 @@
 --      shape is unchanged, so compute-coach-signals and the app's CoachMemory model are untouched).
 --   2. Day windows are IST dates: v_today = (now() at time zone 'Asia/Kolkata')::date, and `v_today - N` is a date
 --      (the two workout windows, the sleep window); days_no_weigh = whole IST days since the last weigh-in date (was a
---      fractional difference from UTC midnight), and a weigh-in dated after today counts as 0 days (it was negative and
---      could push the dropout score below coach_memory's CHECK 0..1). The 7-day message count stays an instant window.
+--      fractional difference from UTC midnight), and a weigh-in dated after today is left out (it gave a negative count
+--      that could push the dropout score below coach_memory's CHECK 0..1). The 7-day message count stays an instant window.
 --   3. count(id) on ai_coach_interactions (scripts/check_usage_counter_source.dart).
 -- CREATE OR REPLACE resets SECURITY DEFINER and proconfig unless restated (supabase/migrations/CLAUDE.md): both are
 -- restated below, and the grants are restated after it.
@@ -75,9 +75,10 @@ begin
   from public.ai_coach_interactions
   where user_id = p_user_id;
 
-  -- A weigh-in dated after IST today counts as today (0 days): a negative count would push the dropout score below 0
-  -- and fail coach_memory's CHECK (0..1) on the upsert (B-pass seat A F7). No weigh-in stays NULL (the 14-day default).
-  select (case when max(date) > v_today then 0 else v_today - max(date) end)::numeric
+  -- A weigh-in dated after IST today is not a weigh-in (bad data or a skewed clock): it is left out, so it cannot
+  -- give a negative count (which pushed the dropout score below coach_memory's CHECK 0..1, B-pass seat A F7) or hide a
+  -- real gap (hermes HA F6). No weigh-in on or before today stays NULL (the 14-day default).
+  select (v_today - max(date) filter (where date <= v_today))::numeric
     into v_days_no_weigh
   from public.weight_logs
   where user_id = p_user_id;
@@ -183,6 +184,10 @@ BEGIN
   END IF;
   IF NOT has_function_privilege('service_role', v_oid, 'EXECUTE') THEN
     RAISE EXCEPTION 'compute_coach_signals_for_user: service_role cannot execute';
+  END IF;
+  -- Exactly one row (hermes HA F3: a missing `return;` would add a second row computed for nobody).
+  IF (SELECT count(*) FROM public.compute_coach_signals_for_user('00000000-0000-0000-0000-000000000000'::uuid)) <> 1 THEN
+    RAISE EXCEPTION 'compute_coach_signals_for_user: the missing-user return is not one row';
   END IF;
   SELECT * INTO v_r FROM public.compute_coach_signals_for_user('00000000-0000-0000-0000-000000000000'::uuid);
   -- IS DISTINCT FROM: a NULL score must fail this check, and so must no row at all (seat A F1).

@@ -29,7 +29,8 @@ INSERT INTO public.users (id, created_at) VALUES
   ('00000000-0000-0000-0000-0000000000ac', now() - interval '100 days'),  -- M12 silent 10 days (the silence cap)
   ('00000000-0000-0000-0000-0000000000ad', now() - interval '100 days'),  -- M13 70 messages in 7 days + 1 just older
   ('00000000-0000-0000-0000-0000000000ae', now() - interval '22 days 12 hours'),  -- M14 7.5 trial days left
-  ('00000000-0000-0000-0000-0000000000af', now() - interval '25 days');   -- M15 5 trial days left
+  ('00000000-0000-0000-0000-0000000000af', now() - interval '25 days'),   -- M15 5 trial days left
+  ('00000000-0000-0000-0000-0000000000a0', now() - interval '100 days');  -- M16 71 messages in 7 days (10.14 a day)
 -- E1..E4: IST window edges (new function only).
 INSERT INTO public.users (id, created_at) VALUES
   ('00000000-0000-0000-0000-0000000000e1', now() - interval '100 days'),  -- one workout on today-7 (in the 7-day window)
@@ -90,7 +91,10 @@ UNION ALL
 -- M13: 70 messages inside 7 days (10 a day, gate not met) and one 7 days 1 minute old (an 8-day window would meet it).
 SELECT '00000000-0000-0000-0000-0000000000ad'::uuid, now() - make_interval(hours => g) FROM generate_series(1, 70) g
 UNION ALL
-SELECT '00000000-0000-0000-0000-0000000000ad'::uuid, now() - interval '7 days 1 minute';
+SELECT '00000000-0000-0000-0000-0000000000ad'::uuid, now() - interval '7 days 1 minute'
+UNION ALL
+-- M16 (hermes HA F2): 71 messages in 7 days is over 10 a day (/ 7.0) and under it for any divisor from 7.1 up.
+SELECT '00000000-0000-0000-0000-0000000000a0'::uuid, now() - make_interval(hours => g) FROM generate_series(1, 71) g;
 -- M10 / M11: streak 3 is a second gate (0.66 with the trial gate) for a user who is not paid; a paid-predicate slip reads
 -- them paid (0).
 INSERT INTO public.user_progress (user_id, current_streak_weeks) VALUES
@@ -120,7 +124,7 @@ DO $c$
 DECLARE r record; v record; n int;
 BEGIN
   SELECT count(*) INTO n FROM t_cmp;
-  IF n <> 15 THEN RAISE EXCEPTION 'FAIL C0: matrix has % rows, want 15', n; END IF;
+  IF n <> 16 THEN RAISE EXCEPTION 'FAIL C0: matrix has % rows, want 16', n; END IF;
 
   -- C1: the upgrade value is equal on every row.
   FOR r IN SELECT * FROM t_cmp WHERE n_up IS DISTINCT FROM o_up LOOP
@@ -148,7 +152,7 @@ BEGIN
   -- (trial + streak, not paid) 0.66; M13 (trial only; an 8-day window adds the message gate) 0.33; M14 / M15 (trial
   -- days 7.5 and 5, nothing else) 0.33. M9's workout term and M12's capped silence are asserted through the dropout.
   FOR v IN SELECT * FROM (VALUES ('00000000-0000-0000-0000-0000000000aa'::uuid, 0.66::real), ('00000000-0000-0000-0000-0000000000ab'::uuid, 0.66::real),
-                                 ('00000000-0000-0000-0000-0000000000ad'::uuid, 0.33::real),
+                                 ('00000000-0000-0000-0000-0000000000ad'::uuid, 0.33::real), ('00000000-0000-0000-0000-0000000000a0'::uuid, 0.66::real),
                                  ('00000000-0000-0000-0000-0000000000ae'::uuid, 0.33::real), ('00000000-0000-0000-0000-0000000000af'::uuid, 0.33::real)) t(id, want) LOOP
     IF (SELECT n_up FROM t_cmp WHERE id = v.id) IS DISTINCT FROM v.want THEN
       RAISE EXCEPTION 'FAIL C4b: % upgrade % (want %)', v.id, (SELECT n_up FROM t_cmp WHERE id = v.id), v.want;
@@ -186,6 +190,9 @@ BEGIN
 
   -- C7: a user with no users row: (0, NULL, 0).
   -- IS DISTINCT FROM and FOUND: a NULL score or no row at all fails (seat A F1).
+  IF (SELECT count(*) FROM public.compute_coach_signals_for_user('00000000-0000-0000-0000-0000000000ff')) <> 1 THEN
+    RAISE EXCEPTION 'FAIL C7: the missing-user return is not exactly one row';
+  END IF;
   SELECT * INTO r FROM public.compute_coach_signals_for_user('00000000-0000-0000-0000-0000000000ff');
   IF NOT FOUND OR r.dropout_risk_score IS DISTINCT FROM 0 OR r.plateau_risk_score IS NOT NULL
      OR r.pro_upgrade_probability IS DISTINCT FROM 0 THEN
@@ -199,8 +206,14 @@ BEGIN
   IF (SELECT updated_at FROM public.coach_memory WHERE user_id = '00000000-0000-0000-0000-0000000000c3') <> '2026-01-01 00:00:00+00' THEN
     RAISE EXCEPTION 'FAIL C9: a row without a score was rewritten';
   END IF;
-  IF (SELECT dropout_risk_score FROM public.coach_memory WHERE user_id = '00000000-0000-0000-0000-0000000000c1') <> 0.42::real THEN
-    RAISE EXCEPTION 'FAIL C9: the dropout score of a cleared row changed';
+  -- C9b (hermes HA F1): every other column of every row is as seeded; only plateau_risk_score and updated_at moved.
+  IF EXISTS (SELECT 1 FROM public.coach_memory m JOIN (VALUES
+      ('00000000-0000-0000-0000-0000000000c1'::uuid, 0.42::real, 0.33::real, 'n1'),
+      ('00000000-0000-0000-0000-0000000000c2'::uuid, 0.10::real, 0.66::real, 'n2'),
+      ('00000000-0000-0000-0000-0000000000c3'::uuid, 0.20::real, 1.0::real, 'n3')) t(id, d, u, n) ON t.id = m.user_id
+    WHERE m.dropout_risk_score IS DISTINCT FROM t.d OR m.pro_upgrade_probability IS DISTINCT FROM t.u
+       OR m.coach_notes IS DISTINCT FROM t.n OR m.signals_computed_at IS DISTINCT FROM '2026-01-02 00:00:00+00') THEN
+    RAISE EXCEPTION 'FAIL C9b: the reset changed a column other than plateau_risk_score';
   END IF;
 
   -- C10: the ACL: anon and authenticated cannot execute; service_role can.
