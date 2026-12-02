@@ -191,7 +191,8 @@ void main() {
       }
     });
 
-    test("T9' the web wipe does not depend on migrationBox", () async {
+    test("T9' the web wipe does not depend on migrationBox (and reports nothing)",
+        () async {
       await seedAll();
       await Hive.box(HiveService.migrationBoxName).close();
       HiveUserSession.debugIsWebForTests = true;
@@ -199,7 +200,9 @@ void main() {
       await HiveUserSession.deleteAllFilesForCurrentUser();
 
       expect(reported, isEmpty,
-          reason: 'nothing reads migrationBox on the wipe path any more');
+          reason: 'OI-526 gap 1 reads the hardening switch from migrationBox at '
+              'the start of the wipe, SILENTLY: an unreadable box leaves the '
+              'fix ON and reports nothing (HiveUserSession._refreshHardeningSwitch)');
       for (final root in HiveUserSession.userScopedBoxRoots) {
         expect(await rowsOnDisk(root), 0, reason: root);
       }

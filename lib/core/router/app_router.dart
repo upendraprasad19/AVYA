@@ -633,6 +633,18 @@ class AppRouter {
   /// `HiveUserSession.ensureOpenedForCurrentSession()` before its first
   /// user-scoped Hive write (Unit 1, diagnose d4e8a2). Do NOT weaken that
   /// guard on the assumption this route gates for it — it does not.
+  /// "Is the Hive session usable for the redirect decision tree": the owner is
+  /// set, OR a sign-out wipe is running (owner already cleared first, OI-526
+  /// gap 1). During the wipe the session gate must NOT send the signing-out
+  /// user to `/restoring` (which calls `openForUser`); `postSessionRedirect`
+  /// decides instead. Pure so its truth table is testable; the call site in
+  /// `_authRedirect` is a one-line presence pin.
+  static bool ownerOpenForGate({
+    required bool owner,
+    required bool sessionWipeRunning,
+  }) =>
+      owner || sessionWipeRunning;
+
   @visibleForTesting
   static bool shouldGateOnSessionOpen({
     required bool isInitialized,
@@ -805,7 +817,10 @@ class AppRouter {
     if (shouldGateOnSessionOpen(
       isInitialized: HiveService.instance.isInitialized,
       isAuthenticated: isAuthenticated,
-      ownerOpen: HiveUserSession.currentOwnerFullId != null,
+      ownerOpen: ownerOpenForGate(
+        owner: HiveUserSession.currentOwnerFullId != null,
+        sessionWipeRunning: HiveUserSession.isSessionWipeRunning,
+      ),
       isOnOnboarding: isOnOnboarding,
     )) {
       // Preserve an allowlisted cold-load destination through the session-open
@@ -830,8 +845,9 @@ class AppRouter {
       // The kill-switch is read HERE, at the impure boundary, so
       // postSessionRedirect stays a pure function its truth-table test can
       // drive without Hive.
-      signOutInProgress:
-          _signOutGuardEnabled && AuthNotifier.signOutInProgress,
+      signOutInProgress: _signOutGuardEnabled &&
+          (AuthNotifier.signOutInProgress ||
+              HiveUserSession.isSessionWipeRunning),
       isOnboarded: isOnboarded,
       isOnAuthRoute: isOnAuthRoute,
       isOnOnboarding: isOnOnboarding,

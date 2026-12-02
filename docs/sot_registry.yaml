@@ -8677,7 +8677,7 @@ concepts:
           _reportSyncFailure(opType, error). Never call
           ErrorTelemetry.recordNonFatal directly from sync methods.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 161-532
+        line_range: 234-699
         method: HiveUserSession lifecycle events (open/close/delete)
         semantic: pass-through
         fields_read: []
@@ -8816,7 +8816,7 @@ concepts:
         method: deleteAll
         notes: delegates to Hive box.deleteAll; wrapped for auto-open guard
       - file: lib/core/services/hive_user_session.dart
-        line_range: 450-532
+        line_range: 592-699
         method: deleteAllFilesForCurrentUser
         notes: |
           Removes the current user's per-user box data at sign-out and from the
@@ -8829,6 +8829,19 @@ concepts:
           A web tab that loses its sign-in to another tab reloads
           (cross_tab_sign_out.dart, wired in SupabaseService._doInitialize).
           Test: test/contracts/hive_web_signout_wipe_behavioral_test.dart.
+          OI-526 gap 1 (diagnose c4e7a9): the owner, hash and listenable are
+          cleared BEFORE the first box is closed and HiveUserSession.
+          isSessionWipeRunning is true for the loop; wrapUserScopedBox serves
+          an empty box, ensureOpenedForCurrentSession returns null,
+          MigratedKey.write returns, and the router's session gate and
+          sign-out redirect honour the flag while it runs. Kill switch
+          migrationBox['disable_signout_teardown_hardening'].
+          Test: test/contracts/session_wipe_owner_first_behavioral_test.dart
+          (presence pins for the router call sites:
+          test/contracts/session_wipe_readers_presence_test.dart).
+          OI-526 gap 3: openForUser(same user) and ensureOpenedForCurrentSession
+          reopen only the closed boxes (never delete, 60 s cool-down per box);
+          test: test/contracts/hive_session_same_owner_repair_behavioral_test.dart.
       - file: lib/core/services/workout_write_service.dart
         line_range: 629-720
         method: upsertScheduled
@@ -8867,7 +8880,7 @@ concepts:
           on auth transitions. Logout sets logout_in_progress flag in
           shared configBox before tearing down.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 161-532
+        line_range: 234-699
         method: openForUser / closeAll lifecycle
         semantic: pass-through
         fields_read: []
@@ -9187,7 +9200,7 @@ concepts:
           lib/features/* watch this token as the first line of their build() body.
           Behavioral: test/contracts/session_token_stale_authuid_recovery_test.dart.
       - file: lib/core/services/guarded_box.dart
-        line_range: 222-300
+        line_range: 222-309
         method: wrapUserScopedBox
         semantic: flag-check
         fields_read: [authUid, currentOwnerFullId]
@@ -10788,9 +10801,9 @@ concepts:
       - { file: lib/core/services/prediction_service.dart, line: 1, method: "PredictionService._() constructor → SingletonLifecycleRegistry.register", notes: "Added 2026-09-26 (B-pass round 2, single-owner-a): PredictionService was the one singleton in this family never registered, so a device-level account switch never cleared PredictionAttemptGate's in-flight Future — the new account's own tap could join the old account's stale request via PredictionAttemptGate.run's `if (running != null) return running;`. Reset hook (`_onUserChanged`) calls `_gate.clearInFlightForAccountChange()`, which nulls `_inFlight` so the next call starts fresh rather than joining." }
     reader_manifest_complete: true
     readers:
-      - { file: lib/core/services/hive_user_session.dart, line: 315, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
-      - { file: lib/core/services/hive_user_session.dart, line: 447, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
-      - { file: lib/core/services/hive_user_session.dart, line: 491, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
+      - { file: lib/core/services/hive_user_session.dart, line: 382, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
+      - { file: lib/core/services/hive_user_session.dart, line: 589, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
+      - { file: lib/core/services/hive_user_session.dart, line: 658, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
     hive:
       box: in_memory_only
       key_prefix: ""
@@ -15305,12 +15318,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 873-884
+        line_range: 889-900
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 725-839
+        line_range: 737-855
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).

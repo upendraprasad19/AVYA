@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:synchronized/synchronized.dart';
 
+import '../utils/ist_date.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'singleton_lifecycle_registry.dart';
@@ -48,6 +49,70 @@ class HiveUserSession {
   /// cleared, so a test can make an attempt fail. Production leaves it null.
   @visibleForTesting
   static Future<void> Function(String root)? debugBeforeWebWipeClear;
+
+  /// Test-only (OI-526 gap 1): awaited at the TOP of each box iteration of
+  /// [_closeAllLocked] and [_deleteAllFilesForCurrentUserLocked] (web and
+  /// native), OUTSIDE every per-box try/catch, so a test can pause the loop
+  /// between boxes inside the held [_sessionLock] or throw out of the method
+  /// to prove its `finally`. Production leaves it null.
+  @visibleForTesting
+  static Future<void> Function(String root)? debugTeardownStepHookForTests;
+
+  /// Test-only: awaited INSIDE the per-box try of [_closeAllLocked], before
+  /// the close, so a test can make one close throw (a VM cannot make a real
+  /// `Box.close()` throw: closing a closed Hive box is a no-op).
+  @visibleForTesting
+  static Future<void> Function(String boxName)? debugCloseBoxForTests;
+
+  /// Test-only: awaited inside [_openRoot] before `Hive.openBox`, so a test
+  /// can make an open throw (a VM cannot otherwise force a Hive open error).
+  @visibleForTesting
+  static Future<void> Function(String boxName)? debugOpenBoxForTests;
+
+  /// OI-526 §4.6 kill switch, stored in `migrationBox` (never cleared by
+  /// `clearAllData`; a `configBox` flag would be wiped mid-sign-out).
+  /// `true` restores the old teardown order and no box repair.
+  static const String hardeningSwitchKey = 'disable_signout_teardown_hardening';
+
+  static bool _sessionWipeRunning = false;
+
+  /// True while [deleteAllFilesForCurrentUser] is wiping the session (owner
+  /// already cleared, boxes closing). NOT `@visibleForTesting`: production
+  /// readers (`wrapUserScopedBox`, `MigratedKey`, the router) consult it.
+  /// Distinct from the tab mixin's `isSessionTearingDown`, which means "the
+  /// auth token is `<anon>`".
+  static bool get isSessionWipeRunning => _sessionWipeRunning;
+
+  /// Cached value of the kill switch ([hardeningSwitchKey]), refreshed under
+  /// [_sessionLock] at the start of [_openForUserLocked] and
+  /// [_deleteAllFilesForCurrentUserLocked] by [_refreshHardeningSwitch], so the
+  /// ~120 `ensureOpenedForCurrentSession` call sites never read a box.
+  static bool _hardeningOff = false;
+
+  /// root -> when its last repair open failed. A box in here is left alone for
+  /// [_repairCooldown] so a box that cannot open does not make every
+  /// `ensureOpenedForCurrentSession` call take the lock, retry and report.
+  static final Map<String, DateTime> _repairFailedAt = <String, DateTime>{};
+  static const Duration _repairCooldown = Duration(seconds: 60);
+
+  /// Reads the kill switch SILENTLY: unreadable (box closed, `HiveService` not
+  /// initialised) means the fix stays ON. Silent on purpose: piece 1's
+  /// `hive_web_signout_wipe_behavioral_test.dart` T9' asserts the wipe path
+  /// reports nothing when `migrationBox` is closed.
+  static void _refreshHardeningSwitch() {
+    try {
+      _hardeningOff =
+          HiveService.instance.migrationBox.get(hardeningSwitchKey) == true;
+    } catch (_) {
+      _hardeningOff = false;
+    }
+  }
+
+  @visibleForTesting
+  static void debugResetHardeningCacheForTests() {
+    _hardeningOff = false;
+    _repairFailedAt.clear();
+  }
 
   static bool get _isWeb => debugIsWebForTests ?? kIsWeb;
 
@@ -132,10 +197,18 @@ class HiveUserSession {
   /// `debugAuthUidResolverForTests` in guarded_box.dart. Production code MUST
   /// leave it null; reset it in tearDown.
   static Future<String?> ensureOpenedForCurrentSession() async {
+    // OI-526 gap 1: while the sign-out wipe runs the session is being closed on
+    // purpose; reopening it here would resurrect the boxes it is deleting.
+    if (_sessionWipeRunning) return null;
     final userId = debugCurrentUidResolverForTests?.call() ??
         SupabaseService.instance.currentUser?.id;
     if (userId == null) return null;
-    if (_currentOwnerFullId == userId) return userId;
+    // OI-526 gap 3: owner == userId is not enough, a box may be closed. A root
+    // in its repair cool-down counts as handled (no lock, no retry, no report).
+    if (_currentOwnerFullId == userId &&
+        (_hardeningOff || _closedRootsToRepair(userId).isEmpty)) {
+      return userId;
+    }
     try {
       await openForUser(userId);
     } catch (e, st) {
@@ -166,7 +239,12 @@ class HiveUserSession {
   /// Internal callers that already hold the lock invoke this directly
   /// (no inner re-entry — `synchronized` is non-reentrant).
   static Future<void> _openForUserLocked(String userId) async {
+    _refreshHardeningSwitch();
     if (_currentOwnerFullId == userId) {
+      // OI-526 gap 3: the owner being set says nothing about the boxes. Reopen
+      // exactly the closed ones (never deleting a box, never firing the owner
+      // listenable or the singleton registry: nothing about the USER changed).
+      if (!_hardeningOff && await _repairClosedBoxes(userId)) return;
       // APK Test #12.8 — surface the no-op so we can see how often
       // SyncService.restoreFromCloudForUser's defensive ensure (Test
       // #12.6) actually saves us. High no-op rate = boxes already open
@@ -176,6 +254,7 @@ class HiveUserSession {
           message: 'userId=${userId.substring(0, 8)}'));
       return;
     }
+    _repairFailedAt.clear();
     if (_currentOwnerFullId != null) {
       // Already holding _sessionLock — call the inner variant directly.
       await _closeAllLocked();
@@ -190,19 +269,6 @@ class HiveUserSession {
     // mirroring the shared-box pattern already used in hive_service.dart
     // :77-82. No box here has a documented open-order dependency on
     // another — each box's adapter registration is independent.
-    Future<void> openOne(String root) async {
-      final boxName = namespacedBoxName(root, userId);
-      try {
-        await Hive.openBox(boxName);
-      } catch (e, st) {
-        // audit-2026-05-11 H-42 — telemetry pair.
-        debugPrint('[HiveUserSession] failed to open $boxName: $e');
-        unawaited(ErrorTelemetry.recordNonFatal(e, st,
-            reason: 'hive_user_session_open_box_corrupt'));
-        await Hive.deleteBoxFromDisk(boxName);
-        await Hive.openBox(boxName);
-      }
-    }
     // §4.6 feature-flag protocol (platform-tier path, B-pass finding
     // 2026-09-20): `disable_parallel_hive_box_open` restores the exact
     // pre-Obs-4 sequential behavior verbatim, in case a device-specific
@@ -230,10 +296,11 @@ class HiveUserSession {
     }
     if (disableParallelOpen) {
       for (final root in userScopedBoxRoots) {
-        await openOne(root);
+        await _openRoot(userId, root, recoverCorrupt: true);
       }
     } else {
-      await Future.wait(userScopedBoxRoots.map(openOne));
+      await Future.wait(userScopedBoxRoots.map(
+          (r) => _openRoot(userId, r, recoverCorrupt: true)));
     }
 
     _currentOwnerHash = hash;
@@ -313,6 +380,67 @@ class HiveUserSession {
     // listenable have flipped so callback bodies see the new owner.
     // closes-diagnose: 2026-05-21-singleton-lifecycle-A7-7a3e1c
     SingletonLifecycleRegistry.notifyUserChanged();
+  }
+
+  /// Opens one user-scoped box. First open ([recoverCorrupt] true) answers an
+  /// open error by deleting the box file and opening it again, verbatim the
+  /// old `openOne`. A repair ([recoverCorrupt] false) never deletes: it
+  /// rethrows, and the caller reports and leaves the box closed (a repair only
+  /// reacts to a box that is already closed; deleting would lose data, and on
+  /// web `deleteBoxFromDisk` is the blocking `deleteDatabase`, diagnose 9d5d5e).
+  static Future<void> _openRoot(String userId, String root,
+      {required bool recoverCorrupt}) async {
+    final boxName = namespacedBoxName(root, userId);
+    try {
+      await debugOpenBoxForTests?.call(boxName);
+      await Hive.openBox(boxName);
+    } catch (e, st) {
+      if (!recoverCorrupt) rethrow;
+      // audit-2026-05-11 H-42 — telemetry pair.
+      debugPrint('[HiveUserSession] failed to open $boxName: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'hive_user_session_open_box_corrupt'));
+      await Hive.deleteBoxFromDisk(boxName);
+      await Hive.openBox(boxName);
+    }
+  }
+
+  /// Roots of [userId] whose box is closed and not in its repair cool-down.
+  /// A query: it never mutates (Gate `check_cqrs_query_naming`).
+  static List<String> _closedRootsToRepair(String userId) {
+    final now = istNow();
+    final todo = <String>[];
+    for (final root in userScopedBoxRoots) {
+      if (Hive.isBoxOpen(namespacedBoxName(root, userId))) continue;
+      final failed = _repairFailedAt[root];
+      if (failed != null && now.difference(failed) < _repairCooldown) continue;
+      todo.add(root);
+    }
+    return todo;
+  }
+
+  /// Reopens the closed boxes of the CURRENT owner. Returns true when it had
+  /// something to repair. Runs under [_sessionLock]; never calls `openForUser`.
+  static Future<bool> _repairClosedBoxes(String userId) async {
+    final todo = _closedRootsToRepair(userId);
+    if (todo.isEmpty) return false;
+    var repaired = 0;
+    for (final root in todo) {
+      try {
+        await _openRoot(userId, root, recoverCorrupt: false);
+        _repairFailedAt.remove(root);
+        repaired++;
+      } catch (e, st) {
+        _repairFailedAt[root] = istNow();
+        debugPrint('[HiveUserSession] repair open of $root failed: $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'hive_user_session_repair_open'));
+      }
+    }
+    unawaited(ErrorTelemetry.logEvent('hive_session_reopen_repaired',
+        message: 'userId=${userId.substring(0, 8)} repaired=$repaired '
+            'failed=${todo.length - repaired}'));
+    return true;
   }
 
   /// Test #10.1 — `migrationBox` flag key for the one-shot legacy
@@ -423,17 +551,31 @@ class HiveUserSession {
   static Future<void> _closeAllLocked() async {
     if (_currentOwnerFullId == null) return;
     final id = _currentOwnerFullId!;
-    for (final root in userScopedBoxRoots) {
-      final boxName = namespacedBoxName(root, id);
-      if (Hive.isBoxOpen(boxName)) {
-        await Hive.box(boxName).close();
-      }
-    }
     final closedHash = _currentOwnerHash;
-    _currentOwnerHash = null;
-    _currentOwnerFullId = null;
-    // APK Test #15.4 / B1 Layer B — mirror cleared state.
-    currentOwnerListenable.value = null;
+    try {
+      for (final root in userScopedBoxRoots) {
+        await debugTeardownStepHookForTests?.call(root);
+        final boxName = namespacedBoxName(root, id);
+        // OI-526 gap 3 (S1): one box that throws on close must not leave the
+        // owner set over the boxes already closed. Reported once per box.
+        try {
+          await debugCloseBoxForTests?.call(boxName);
+          if (Hive.isBoxOpen(boxName)) {
+            await Hive.box(boxName).close();
+          }
+        } catch (e, st) {
+          debugPrint('[HiveUserSession] failed to close $boxName: $e');
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'hive_user_session_close_box'));
+        }
+      }
+    } finally {
+      _currentOwnerHash = null;
+      _currentOwnerFullId = null;
+      // APK Test #15.4 / B1 Layer B — mirror cleared state.
+      currentOwnerListenable.value = null;
+    }
+    _repairFailedAt.clear();
     debugPrint('[HiveUserSession] closed all user-scoped boxes');
     // APK Test #12.8 — close event so we can detect close-races
     // (close fires while a sync is inflight → GuardedBox auto-open
@@ -452,6 +594,11 @@ class HiveUserSession {
   /// Android and iOS delete the box files. Web empties each box and keeps its
   /// (empty) database: see [_wipeBoxWithoutDelete].
   ///
+  /// OI-526 gap 1: the owner, its hash and [currentOwnerListenable] are cleared
+  /// BEFORE the first box is closed (unless the kill switch
+  /// [hardeningSwitchKey] is set), and [isSessionWipeRunning] is true until the
+  /// loop ends, so no reader sees "owner set, box gone".
+  ///
   /// APK Test #15.1 / Bug C — public API serializes via [_sessionLock].
   static Future<void> deleteAllFilesForCurrentUser() async {
     await _sessionLock
@@ -460,26 +607,46 @@ class HiveUserSession {
 
   static Future<void> _deleteAllFilesForCurrentUserLocked() async {
     if (_currentOwnerFullId == null) return;
+    _refreshHardeningSwitch();
     final id = _currentOwnerFullId!;
     final wipeInPlace = _isWeb;
-    for (final root in userScopedBoxRoots) {
-      final boxName = namespacedBoxName(root, id);
-      if (wipeInPlace) {
-        await _wipeBoxWithoutDelete(root, boxName);
-        continue;
-      }
-      try {
-        if (Hive.isBoxOpen(boxName)) {
-          await Hive.box(boxName).close();
-        }
-        await Hive.deleteBoxFromDisk(boxName);
-      } catch (e, st) {
-        // audit-2026-05-11 H-42 — telemetry pair.
-        debugPrint('[HiveUserSession] failed to delete $boxName: $e');
-        unawaited(ErrorTelemetry.recordNonFatal(e, st,
-            reason: 'hive_user_session_delete_box_file'));
-      }
+    // OI-526 gap 1: clear the owner, the hash and the listenable BEFORE the
+    // first close, and mark the wipe, so no reader sees "owner set, box gone"
+    // (Box not found; the token-guarded providers only flip to '<anon>' when
+    // the listenable goes null). The readers that could reopen the session or
+    // write to a shared box meanwhile consult [isSessionWipeRunning]. The
+    // switch restores the old order (owner cleared after the loop).
+    final ownerFirst = !_hardeningOff;
+    if (ownerFirst) {
+      _currentOwnerHash = null;
+      _currentOwnerFullId = null;
+      currentOwnerListenable.value = null;
+      _sessionWipeRunning = true;
     }
+    try {
+      for (final root in userScopedBoxRoots) {
+        await debugTeardownStepHookForTests?.call(root);
+        final boxName = namespacedBoxName(root, id);
+        if (wipeInPlace) {
+          await _wipeBoxWithoutDelete(root, boxName);
+          continue;
+        }
+        try {
+          if (Hive.isBoxOpen(boxName)) {
+            await Hive.box(boxName).close();
+          }
+          await Hive.deleteBoxFromDisk(boxName);
+        } catch (e, st) {
+          // audit-2026-05-11 H-42 — telemetry pair.
+          debugPrint('[HiveUserSession] failed to delete $boxName: $e');
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'hive_user_session_delete_box_file'));
+        }
+      }
+    } finally {
+      _sessionWipeRunning = false;
+    }
+    _repairFailedAt.clear();
     _currentOwnerHash = null;
     _currentOwnerFullId = null;
     // APK Test #15.4 / B1 Layer B — mirror cleared state.
