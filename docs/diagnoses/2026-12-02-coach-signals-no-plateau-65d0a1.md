@@ -20,7 +20,7 @@ sot_registry_entry: >
   No new concept: the score has no reader after this change (coach prompt line removed; plateau-alert selects nobody).
   The server port of the app's plateau scan is registered in 4d-ii.
 writers:
-  - { file: test/sql/coach_signals_no_plateau_draft.sql, method: "compute_coach_signals_for_user — plateau column NULL on both returns, IST windows; the score reset UPDATE", line: 27 }
+  - { file: supabase/migrations/197_coach_signals_no_plateau.sql, method: "compute_coach_signals_for_user — plateau column NULL on both returns, IST windows; the score reset UPDATE (reviewed as the draft test/sql/coach_signals_no_plateau_draft.sql, deleted in the commit that adds this file)", line: 29 }
   - { file: supabase/functions/compute-coach-signals/index.ts, method: "computeSignalsForUser — upserts the RPC's three values into coach_memory (unchanged; now writes NULL)", line: 121 }
 readers:
   - { file: supabase/functions/_shared/coach_memory.ts, method: "renderCoachMemoryBlock — the plateau line removed; the score is nulled at entry (hermes HD F1)", line: 102 }
@@ -69,7 +69,7 @@ touched_layers_checked:
   - { tier: 2, name: hive_local_state, status: verified, evidence: "The app mirrors the whole coach_memory row into Hive (daily-snapshot/index.ts:820-828 -> sync_service.dart:1367-1368), so a device keeps a stale score until its next daily-snapshot push; the AI snapshot no longer sends the key at all (AiSnapshotBuilder.coachMemoryForContext removes plateau_risk_score, hermes HB F3; test/ai_coach/coach_memory_context_no_plateau_test.dart). No app logic reads it." }
   - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "compute_coach_signals_for_user replaced (migration 197); no table or column change; live_schema_columns.json unchanged." }
   - { tier: 4, name: postgres_data, status: fixed_in_this_batch, evidence: "coach_memory.plateau_risk_score set NULL (42 of 50 rows held a score, read-only count 2026-12-02); dropout and upgrade columns untouched (rehearsal C9)." }
-  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "Migration 197 is applied at landing, after review, with its ledger entry, copied byte for byte from the draft, which is deleted in that commit (section Live apply and deploy record, written at apply time)." }
+  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "Migration 197 applied 2026-12-02 13:10 IST (cloud version 20261202074024), copied byte for byte from the reviewed draft, which is deleted in the same commit as the ledger entry; stored statement md5 = file md5 (section Live apply and deploy record)." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "13 deploys from main after the merge: the 12 bundles that include _shared/coach_memory.ts (deno info over every index.ts, 2026-12-02: ai-proxy, compute-coach-signals, daily-snapshot, expiry-reminder, i-see-you-callout, morning-alert, pr-detection, protein-gap-alert, re-engagement, streak-guardian, weekly-recap-ready, workout-window-closing) plus plateau-alert, which no longer includes it (hermes HD F2). Recorded in the section Live apply and deploy record, written at deploy time." }
   - { tier: 7, name: cron_jobs, status: verified, evidence: "compute-coach-signals nightly (02:30 IST) and proactive_plateau_alert (19:00 IST) unchanged; the first writes NULL, the second selects nobody. Live search 2026-12-02: no other function, view or materialized view reads plateau_risk." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "No policy touched; the function stays service_role only (self-check + rehearsal C10)." }
@@ -243,3 +243,19 @@ The HB F3 helper moved `return mem.toJson();` out of `_getCoachMemoryForContext`
 hand-picked list) went red in the pre-push contract sweep. It is repointed, not loosened: the method must call
 `coachMemoryForContext(CoachMemory.readFromBox(`, and the helper must return `mem.toJson()..remove('plateau_risk_score')`
 with exactly one `.remove(`. Mutation: a second `..remove('locked_field_conflicts')` reddens it (1 test).
+
+## Live apply and deploy record
+
+**Migration 197 (2026-12-02).**
+- Before: the live `md5(prosrc)` equalled the reviewed fixture's (`6a0700d4…`); prosecdef true, proconfig
+  `{search_path=public}`, ACL `{postgres=X/postgres,service_role=X/postgres}`; 42 of 50 `coach_memory` rows held a
+  plateau score; 0 dropout scores outside 0..1 (counts only).
+- `supabase/migrations/197_coach_signals_no_plateau.sql` = the draft byte for byte (`cmp`), rehearsed once more in the
+  local docker image (cases and clock cases green, 41 mutants killed); the draft is deleted in the same commit.
+- Applied 13:10:24 IST (cloud version 20261202074024), outside 02:00-04:00 IST (hermes HA F5), via MCP
+  `apply_migration` as one transaction; the in-transaction self-check passed.
+- After (counts only): the stored statement md5 equals the file's (`d124f71a3117fecbe67a5cd839966e78`); prosecdef,
+  proconfig and ACL unchanged; the body has the IST day and the 0 floor; anon and authenticated cannot execute;
+  0 of 50 rows hold a plateau score; 0 dropout scores outside 0..1.
+- The second counts-only check (before 19:00 IST, hermes HA F5) and the Edge Function deploys are recorded below as
+  they happen.

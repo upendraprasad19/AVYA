@@ -7,7 +7,7 @@
 # container whose name must be on the allowlist below, and it never takes a host or URL argument, so it cannot reach the
 # live project.
 #
-#   sh test/sql/coach_signals_no_plateau_local.sh [migration-file]   # default: the draft; pass a copy to try a mutant
+#   sh test/sql/coach_signals_no_plateau_local.sh [migration-file]   # default: migration 197; pass a copy to try a mutant
 #
 # Steps: (1) container l4d-pgtest (public.ecr.aws/supabase/postgres:17.6.1.084, 127.0.0.1:54340) is started if absent;
 # (2) a replica: the tables the function reads, coach_memory with its updated_at trigger and three seeded rows, the OLD
@@ -21,7 +21,7 @@ CONTAINER=l4d-pgtest
 case "$CONTAINER" in l4d-pgtest) ;; *) echo "REFUSED: container not on the allowlist"; exit 2 ;; esac
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-FN="${1:-$ROOT/test/sql/coach_signals_no_plateau_draft.sql}"
+FN="${1:-$ROOT/supabase/migrations/197_coach_signals_no_plateau.sql}"
 OLD="$ROOT/test/sql/fixtures/compute_coach_signals_for_user_before_4d.sql"
 CASES="$ROOT/test/sql/coach_signals_no_plateau_local_cases.sql"
 CLOCK="$ROOT/test/sql/coach_signals_no_plateau_clock_cases.sql"
