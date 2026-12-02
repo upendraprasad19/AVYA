@@ -798,6 +798,7 @@ Every term that has SPECIFIC meaning in this app. New features that use any of t
 | **freshStreaks** / **lastDayIsStaleCopy** | The rank cron's streak read (`evaluate-rank-promotions`): the stored streak only while `streakIsCurrent`; `lastDayIsStaleCopy` (`_shared/streak_fresh.ts`) names the users whose last day needs the cloud status. | — |
 | **loadCompletionInputs** / **adherenceOverFourWeeks** | `_shared/schedule_completion.ts`: the completion reads without the rate (lazy per-window callers); `future-prediction/adherence.ts`: the 4-week adherence through it (null = no history or a failed read). | — |
 | **journeyResetProfile** | `SimulationService` (dev only): the profile the year-sim reset writes, with the onboarding stamp at the journey start. | — |
+| **crashlyticsEnabled / crashlyticsAvailable / debugCheckAndRolloverForTests** (OI-540, d5f1c8) | `lib/core/utils/crashlytics_guard.dart`: the pure predicate `crashlyticsEnabled({isWeb, isDebug}) => !isWeb && !isDebug`, and the zero-argument getter `crashlyticsAvailable` every `FirebaseCrashlytics.instance` use outside `main.dart` sits behind; `DayRolloverObserver.debugCheckAndRolloverForTests` (awaitable seam over the resume / midnight-timer path). | NOT `kDebugMode` alone at a Crashlytics site (throws on web). |
 
 ---
 
