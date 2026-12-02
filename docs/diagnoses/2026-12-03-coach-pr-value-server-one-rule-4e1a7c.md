@@ -207,5 +207,23 @@ No P0 or P1. Every finding was folded in the fix commit:
 - **B8 (P3):** at most 10 read labels per log line (`readLabelsLine`); the no-retry-on-unavailable choice is stated
   above.
 
+### Fix round (seat C, on f2d449c2)
+One P1 and three P2, all folded in the next commit, each with a red mutant:
+- **C1 (P1):** the callout's night came from the IST date of `completed_at` (the write time), while its value came
+  from the resolved workout day. A workout for yesterday logged today was judged by the wrong night. The code before
+  this landing had the same derivation; the fold had claimed one row decides everything, and this made that true.
+  `sleepNightOf(row, dayMap)` is now `resolveDay` minus one day. A test covers yesterday's workout logged today; a
+  mutant back to `completed_at` reddens 2 tests.
+- **C2 (P2):** the failed-row status was pinned only by text. `cronStatusOf` (pure, tested) now decides it, and the
+  handler's `logCronEnd(logId, status, ...)` is pinned. Both mutants are red.
+- **C3 (P2):** the sleep reader's null handling was untested. `sleepHoursOf` (pure) is tested over null, blank, text,
+  NaN, a boolean and 0, and the handler's use of it is pinned. A redundant null clause was removed; it was an
+  equivalent mutant.
+- **C4 (P2):** a failed sleep read was silent. It now logs its code only.
+
+- **C1 follow-on:** the copy said "last night" for any night. It now says "the night before" when the night is not last
+  night (IST), which happens for yesterday's workout logged today (`prMomentMessage(..., lastNight)`). Tested; the
+  mutant is red.
+
 ## Live record
 Recorded after the merge.

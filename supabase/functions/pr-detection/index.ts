@@ -33,7 +33,7 @@ import {
 } from "../_shared/notification_prefs.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { loadExerciseValues } from "../_shared/pr_value.ts";
-import { planUserPushes, readLabelsLine, unvaluedTotal, valueCelebratable, valuingFailed } from "./pr_values.ts";
+import { cronStatusOf, planUserPushes, readLabelsLine, unvaluedTotal, valueCelebratable } from "./pr_values.ts";
 import { RUN_MODES, runModeOf } from "./run_mode.ts";
 
 const corsHeaders = {
@@ -270,17 +270,16 @@ export async function handler(req: Request): Promise<Response> {
       `[pr-detection] request_id=${requestId} pr_rows=${rows.length} valued=${valued.length} users=${plan.size} sent=${sent} prefs_off=${prefsOff} dedup_skipped=${dedupSkipped} errors=${errors} unvalued=${unvaluedTotal(unvalued)} unvalued_failed=${unvalued.failed} unvalued_unavailable=${unvalued.unavailable} unvalued_no_log=${unvalued.no_log} unvalued_no_value=${unvalued.no_value} failed_reads=${readLabelsLine(failedReads)}`,
     );
 
-    // B-pass B5: nothing could be stated and a load failed twice: the row ends `failed` (it pages, migration 139), since
-    // the hourly windows are disjoint and these PRs are never announced later. A dry run stays `success` (as 4a).
-    if (valuingFailed({ valued, unvalued })) {
-      await logCronEnd(logId, "failed", {
-        httpStatus: 200,
-        requestId,
-        errorSummary: `pr values unreadable: failed=${unvalued.failed} reads=${readLabelsLine(failedReads)}`,
-      });
-    } else {
-      await logCronEnd(logId, "success", { httpStatus: 200, requestId });
-    }
+    // B-pass B5 / C2: nothing could be stated and a load failed twice: the row ends `failed` (it pages, migration
+    // 139), since the hourly windows are disjoint and these PRs are never announced later. A dry run stays `success`.
+    const status = cronStatusOf({ valued, unvalued });
+    await logCronEnd(logId, status, {
+      httpStatus: 200,
+      requestId,
+      ...(status === "failed"
+        ? { errorSummary: `pr values unreadable: failed=${unvalued.failed} reads=${readLabelsLine(failedReads)}` }
+        : {}),
+    });
     return new Response(
       JSON.stringify({
         pr_rows: rows.length,

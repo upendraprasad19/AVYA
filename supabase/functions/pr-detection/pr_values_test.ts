@@ -9,6 +9,7 @@ import { fakeSb } from "../_shared/tools/__tests__/fake_sb.ts";
 import { composeMessage } from "./message.ts";
 import {
   type CelebratableRow,
+  cronStatusOf,
   planUserPushes,
   readLabelsLine,
   unvaluedTotal,
@@ -148,4 +149,11 @@ Deno.test("B-pass B8: at most 10 read labels in a log line", () => {
   assertEquals(readLabelsLine(["a", "b"]), "a,b");
   const many = Array.from({ length: 13 }, (_, i) => `l${i}`);
   assertEquals(readLabelsLine(many), "l0,l1,l2,l3,l4,l5,l6,l7,l8,l9,+3 more");
+});
+
+Deno.test("B-pass C2: the real run's cron status is failed exactly when nothing was valued and a load failed twice", () => {
+  const u = (failed: number) => ({ failed, unavailable: 0, no_log: 0, no_value: 0 });
+  assertEquals(cronStatusOf({ valued: [], unvalued: u(2) }), "failed");
+  assertEquals(cronStatusOf({ valued: [], unvalued: u(0) }), "success");
+  assertEquals(cronStatusOf({ valued: [{ user_id: "u", exercise_id: "x", text: "1 kg" }], unvalued: u(2) }), "success");
 });

@@ -1,8 +1,8 @@
 // i-see-you-callout/pr_moment.ts — OI-538 Landing 4e-i-a (diagnose 4e1a7c), B-pass seat B findings 2, 3 and 6.
 //
 // The "PR after bad sleep" callout, decided in one place: the recent PRs (newest first, `recentLivePrs`) are walked in
-// order, and the moment is the FIRST one whose night before was under 6 hours of logged sleep AND whose value the app's
-// rule can state (`_shared/pr_value.ts`). The sleep check is the cheap read, so it runs first and a PR on a good night
+// order, and the moment is the FIRST one whose night before its workout day was under 6 hours of logged sleep AND
+// whose value the app's rule can state (`_shared/pr_value.ts`). The sleep check is the cheap read, so it runs first and a PR on a good night
 // never costs a history load. The sleep date, the exercise name and the value text all come from that ONE row. None ->
 // null (no moment, never a weight guessed from the row). One load per distinct exercise and one sleep read per night;
 // a failed load logs its label (never a message) and skips that exercise.
@@ -27,13 +27,26 @@ export type SleepHoursOn = (date: string) => Promise<number | null>;
 export const BAD_SLEEP_HOURS = 6;
 
 /**
- * The night before the PR: the IST date of `completed_at`, minus one day (the sleep log of the night of day - 1).
- * Null for an unreadable instant (it used to throw a RangeError out of `toISOString`).
+ * The night before the PR's WORKOUT DAY (B-pass seat C finding 1): the day the value is looked up by
+ * (`resolveDay`: the date whose v5 id is `workout_log_id`, else the IST date of `completed_at`), minus one. A
+ * workout for yesterday logged today is about the night before yesterday, never the write time's night. Null when
+ * the row has no day.
  */
-export function sleepNightOf(completedAt: string | null | undefined): string | null {
-  const t = Date.parse(String(completedAt ?? ""));
-  if (Number.isNaN(t)) return null;
-  return istDatePlus(istDateStr(new Date(t)), -1);
+export function sleepNightOf(row: RecentPrRow, dayMap: Map<string, string>): string | null {
+  const day = resolveDay(row, dayMap);
+  return day === null ? null : istDatePlus(day, -1);
+}
+
+/**
+ * The hours a `sleep_logs` row states (B-pass seat C finding 3): no row, a null / blank / non-numeric value is no
+ * log (null), never "0.0h". A logged 0 is 0.
+ */
+export function sleepHoursOf(row: { duration_hrs?: unknown } | null | undefined): number | null {
+  const v = row?.duration_hrs;
+  if (typeof v !== "number" && typeof v !== "string") return null;
+  if (typeof v === "string" && v.trim() === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
 }
 
 export interface PrMoment<T> {
@@ -44,8 +57,10 @@ export interface PrMoment<T> {
   message: string;
 }
 
-export function prMomentMessage(hours: number, exName: string, liftText: string): string {
-  return `${hours.toFixed(1)}h of sleep last night and you still hit a PR on ${exName}: ${liftText}. Dum hai, Sailor. Carry on.`;
+/** "last night" only when the night IS last night (IST); a workout for yesterday logged today says "the night before". */
+export function prMomentMessage(hours: number, exName: string, liftText: string, lastNight = true): string {
+  const when = lastNight ? "last night" : "the night before";
+  return `${hours.toFixed(1)}h of sleep ${when} and you still hit a PR on ${exName}: ${liftText}. Dum hai, Sailor. Carry on.`;
 }
 
 /** The first recent PR after a bad night whose value can be stated; null when none. */
@@ -55,11 +70,14 @@ export async function prAfterBadSleep<T extends RecentPrRow>(
   dayMap: Map<string, string>,
   load: PrLoader,
   sleepHoursOn: SleepHoursOn,
+  now: Date = new Date(),
 ): Promise<PrMoment<T> | null> {
+  const lastNightKey = istDatePlus(istDateStr(now), -1);
   const nights = new Map<string, number | null>();
   const loaded = new Map<string, ExerciseValues | null>();
   for (const row of prs) {
-    const night = sleepNightOf(row.completed_at);
+    const day = resolveDay(row, dayMap);
+    const night = sleepNightOf(row, dayMap);
     if (night === null) continue;
     if (!nights.has(night)) nights.set(night, await sleepHoursOn(night));
     const hours = nights.get(night) ?? null;
@@ -78,12 +96,11 @@ export async function prAfterBadSleep<T extends RecentPrRow>(
     }
     const values = loaded.get(key);
     if (!values || !values.valuesAvailable) continue;
-    const day = resolveDay(row, dayMap);
     const nameKey = prNameKey(row.exercise_name ?? row.exercise_id);
     const log = values.logs.find((l) => l.day === day && l.nameKey === nameKey);
     if (!log?.text) continue;
     const exName = row.exercise_name ?? row.exercise_id ?? "that lift";
-    return { row, text: log.text, hours, message: prMomentMessage(hours, exName, log.text) };
+    return { row, text: log.text, hours, message: prMomentMessage(hours, exName, log.text, night === lastNightKey) };
   }
   return null;
 }

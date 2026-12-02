@@ -143,3 +143,8 @@ export function readLabelsLine(labels: readonly string[]): string {
   const head = labels.slice(0, 10).join(",");
   return labels.length > 10 ? `${head},+${labels.length - 10} more` : head;
 }
+
+/** The real run's cron row status (B-pass seat C finding 2): `failed` exactly when `valuingFailed`. */
+export function cronStatusOf(r: Pick<ValuedResult, "valued" | "unvalued">): "success" | "failed" {
+  return valuingFailed(r) ? "failed" : "success";
+}

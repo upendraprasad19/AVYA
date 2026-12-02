@@ -150,7 +150,7 @@ Deno.test("pr-detection: the run mode and the failed-valuing row are wired from 
     "const { dryRun, week, recentDays, windowHours } = run;",
     "const since = windowHours !== null ? new Date(Date.parse(until) - windowHours * 3_600_000).toISOString() : tick.since;",
     "      recentDays,\n    );",
-    "if (valuingFailed({ valued, unvalued })) {",
+    "const status = cronStatusOf({ valued, unvalued });\n    await logCronEnd(logId, status, {",
   ]) {
     if (!src.includes(needle)) throw new Error(`expected ${JSON.stringify(needle)} in pr-detection/index.ts`);
   }

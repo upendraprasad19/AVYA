@@ -25,6 +25,9 @@ Deno.test("PR-after-bad-sleep takes the whole moment from prAfterBadSleep, never
   assert(pr.includes("const moment = await prAfterBadSleep("), "the moment comes from pr_moment.ts");
   assert(pr.includes("if (moment === null) return null;"), "no moment -> nothing");
   assert(pr.includes("text: moment.message,"));
+  // B-pass C3 (behaviour in pr_moment_test.ts sleepHoursOf): the sleep reader returns sleepHoursOf, never Number(...).
+  assert(pr.includes("return sleepHoursOf(sleep);"));
+  assertEquals(/Number\(\s*sleep/.test(pr), false, "a null duration must never read as 0.0h");
   assertEquals(pr.includes("prs[0]"), false, "no row is picked outside pr_moment.ts");
   assertEquals(pr.includes("pr.weight_kg"), false);
   assertEquals(pr.includes("total reps"), false);
