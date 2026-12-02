@@ -5768,8 +5768,8 @@ concepts:
         semantic: pass-through
         fields_read: [healthBox keys starting with 'water_ml_']
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 172-177
-        method: runRolloverNow (invalidate waterIntakeProvider at IST midnight)
+        line_range: 357-357
+        method: _doRolloverWithRef (invalidate waterIntakeProvider at IST midnight)
         semantic: pass-through
         fields_read: [waterIntakeProvider (invalidate only — no value read)]
       - file: lib/features/ai_coach/services/conversational_log_handler.dart
@@ -10342,7 +10342,7 @@ concepts:
         method: _AppState.initState (install) / dispose (release)
         notes: |
           Installs all three callbacks at :45/:59/:76 and now releases all three
-          at :90-95. The set and the clear must stay symmetric — a second
+          at :89-94. The set and the clear must stay symmetric — a second
           derived assertion pins that within app.dart, independently of the
           sign-out path, so either half regressing fails on its own.
     reader_manifest_complete: true
@@ -15292,7 +15292,7 @@ concepts:
       .timeout() frees the AWAITER and does NOT cancel the request.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1034
+        line_range: 1045
         method: signOutInProgress
         semantic: teardown-window-flag
       - file: lib/features/auth/providers/auth_provider.dart
@@ -15483,19 +15483,19 @@ concepts:
       user's position worse. Kill-switch configBox.disable_sign_in_timeout.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 235
+        line_range: 246
         method: signInTimeout
         semantic: the-ceiling-constant
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 270
+        line_range: 281
         method: boundSignIn
         semantic: applies-the-ceiling-injectable-test-seam
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 277
+        line_range: 288
         method: signInWithEmail
         semantic: sets-loading-then-error-on-timeout
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 313
+        line_range: 324
         method: _performEmailSignIn
         semantic: the-bounded-sequence-itself
     readers:
@@ -15610,15 +15610,15 @@ concepts:
       path and never to the OAuth ENTRY path.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 451
+        line_range: 620
         method: OAuth completion watch
         semantic: subscribes-to-onAuthStateChange-after-launch
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 480
+        line_range: 557
         method: cancelOAuthWatch
         semantic: teardown-also-wired-to-ref-onDispose
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 566
+        line_range: 643
         method: signInWithGoogle
         semantic: launches-the-redirect-then-arms-the-watch
     readers:

@@ -5,6 +5,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/oi540-signed-out-rollover-bpass.md
 ---
 
 # Plan Review - OI-540: no day rollover without a session, Crashlytics only where it exists (programme step 9, piece A)
@@ -40,7 +42,8 @@ verdict: converged
 - **Build-time evidence:**
   - New tests written first (the seam and the predicate stubbed with a wrong body): T1, T2, T4, T6, T7 (both), the T8 per-use test and
     T10 failed on ASSERTIONS; T3, T5, T0, the site-count and importer tests describe unchanged behaviour and pass by design.
-  - 16 mutants applied one at a time to one source file (match count 1, original bytes restored), the three test files run; a load error
+  - B-pass (2 seats, `docs/reviews/oi540-signed-out-rollover-bpass.md`): no P0/P1; one fold round (naming row section, stale registry and plan cites, T8 now requires `if (crashlyticsAvailable)`, T0 deadline 15 s), one accepted edge (`init` stores the date with no owner check).
+  - 17 mutants (16 + the nearby-alias mutant after the B-pass) applied one at a time to one source file (match count 1, original bytes restored), the three test files run; a load error
     does not count: guard dropped in `_doRolloverWithRef` 3 red, in `reckonAndNotifyAfterRestore` 1; inverted 5 and 2; skip path stores the
     date 3; guard after the counter reset 2; reckon guard skipping only the tick bump 1; guard only in `_checkAndRollover` 1; predicate
     without `!isWeb` 1, without `!isDebug` 2; the four site mutants (`!kDebugMode` back) 2, 1, 1, 1; `catchError` removed 1; the getter with

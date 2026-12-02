@@ -44,10 +44,10 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 ///     leaving account deletion uncovered inverted the intent. Crashlytics
 ///     would keep tagging crashes with the deleted user's id.
 ///
-/// Guards mirror the BIND sites in `_ensureLocalUser` exactly (`!kIsWeb` for
-/// OneSignal and RevenueCat, `crashlyticsAvailable` for Crashlytics): an unbind running where the bind never did is a new failure
-/// mode, not a fix. Each step is individually try/caught so a throwing SDK
-/// cannot block the rest — and so this is safe to call from a zone handler.
+/// Guards mirror the bind sites in `_ensureLocalUser` (`!kIsWeb` for OneSignal,
+/// `crashlyticsAvailable` for Crashlytics): an unbind running where the bind never
+/// did is a new failure mode, not a fix. Each step is individually try/caught so
+/// a throwing SDK cannot block the rest; safe to call from a zone handler.
 ///
 /// Does NOT touch the static `onStateChanged` callbacks; see the note in
 /// [AuthNotifier.unbindSessionIdentity] for why clearing those is a regression.

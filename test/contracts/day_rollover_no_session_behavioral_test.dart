@@ -273,7 +273,7 @@ void main() {
 
         // The resume handler does not await the rollover: poll for the
         // ensure the end of _doRolloverWithRef starts.
-        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        final deadline = DateTime.now().add(const Duration(seconds: 15));
         while (DayRolloverObserver.debugLastEnsure == null &&
             DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 10));

@@ -105,14 +105,18 @@ void main() {
       }
     });
 
-    test('each use has crashlyticsAvailable within $_window characters before it',
+    test('each use has `if (crashlyticsAvailable)` within $_window characters before it',
         () {
       expect(uses, isNotEmpty, reason: 'the sweep found no use at all');
       for (final entry in uses.entries) {
         for (final before in entry.value) {
-          expect(before, contains('crashlyticsAvailable'),
+          // The token must be the CONDITION of an if (B-pass seat 2): a
+          // neighbouring `final a = crashlyticsAvailable;` is near, not a guard.
+          expect(
+              RegExp(r'if\s*\(\s*crashlyticsAvailable\s*\)').hasMatch(before),
+              isTrue,
               reason: '${entry.key}: a FirebaseCrashlytics.instance use with '
-                  'no crashlyticsAvailable guard before it throws on web '
+                  'no `if (crashlyticsAvailable)` before it throws on web '
                   '(b2e9d3 / OI-540). A guard spelled !kDebugMode alone is the '
                   'defect.');
         }

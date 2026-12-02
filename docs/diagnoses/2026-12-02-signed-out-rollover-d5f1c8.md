@@ -106,7 +106,7 @@ regression_test_planned: >
   (non-fatals recorded, the tick bumped, the date stored), T7 (both) and T8 (each
   use) and T10 failed on assertions; T3, T5, T0, the site count and the importer
   set describe unchanged behaviour and pass against the old code by design. MUTATION
-  PROOF, 16 mutants applied one at a time to one source file (match count 1, the
+  PROOF, 17 mutants applied one at a time to one source file (match count 1, the
   original bytes restored), the three test files run, none a load error: owner
   guard dropped in _doRolloverWithRef 3 red, in reckonAndNotifyAfterRestore 1;
   guard inverted in _doRolloverWithRef 5, in reckonAndNotifyAfterRestore 2; the
@@ -118,7 +118,10 @@ regression_test_planned: >
   bind site 1, the error_telemetry site 1, the app.dart site 1; the bind's
   catchError removed 1; the getter hard-coding `isWeb: false` 0 on the first run
   (kIsWeb is false in a VM, so no behaviour can tell) and 1 once T7c pinned the
-  getter body (a presence pin, said plainly).
+  getter body (a presence pin, said plainly). B-pass fold: the T8 per-use check now needs the
+  token as the CONDITION of an `if` (a nearby `final a = crashlyticsAvailable;`
+  is not a guard): the mutant "token near the use but not its guard" 1 red, and
+  it would have been green under the first `contains` check.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "day_rollover_service.dart, auth_provider.dart, error_telemetry.dart, app.dart, the new crashlytics_guard.dart; flutter analyze --no-fatal-infos on the whole project, counted with the warning/error pattern." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "T1/T2/T4: with no owner nothing is written to configBox (the snapshot of every key and value is equal before and after) and last_known_date stays stale; T3/T6: with a session the date is stored and the rank catch-up runs." }
@@ -141,7 +144,14 @@ impact_analysis: >
   longer matters. (4) Which trigger produced the founder's two lines is not
   established (no log of it); the code path is. (5) The 2026-12-01 re-sent
   `HiveUserSession not opened` rows (8c53f1) could be this rollover: NOT
-  established.
+  established. (6) `DayRolloverObserver.init` stores today's date on every start with
+  no owner check (B-pass seat 1, P2): a signed-in cold launch whose
+  `runRolloverNow` is skipped because a sign-out or swap lands between
+  `openForUser` and the call keeps `last_known_date == today`, so the gated path
+  does not retry that day. Reached only in that narrow window; the new session's
+  own sign-in runs `runRolloverNow` and Layer B rebuilds the providers when the
+  owner changes; the old code ran a broken rollover in the same state. Accepted,
+  no second guard.
 ---
 
 # The day rollover ran without a session, and Crashlytics was touched where it does not exist
