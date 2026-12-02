@@ -4,7 +4,7 @@ staged_against: 98971492 (three-dot diff origin/main...HEAD, CI green on that he
 blast_radius: account
 reviewer: claude-sonnet-via-skill (two fresh seats, context-blind, read-only)
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror]
-findings_count: 8
+findings_count: 11
 verdict: accepted
 verdict_note: all eight findings have a terminal state below; the founder was not asked to triage (standing permission 2026-12-01, programme step 2)
 ---
@@ -58,6 +58,26 @@ Recorded decisions quoted in both briefs (sticky `initStarted`, no exempt list, 
 - **claim:** `at(needle) < call` is vacuous when the needle is missing (`indexOf` is -1), so a retyped exemption line stays green.
 - **status:** accepted, fixed: each needle is asserted to exist before the order check. Mutant B1 (double space in the `isOnSplash` line) red.
 
+## Delta seat on the fold commit `f148aa59` (third fresh seat, `git diff 98971492 f148aa59`)
+No P0, P1 or P2; the folds created no product defect and left none of the eight open. Three P3 residues, all accepted and fixed in the next commit:
+
+## Finding 9 - P3 - guard_without_its_mirror (delta seat)
+- **file:line:** `test/contracts/auth_invalidation_contract_test.dart` new exemption-width test.
+- **claim:** it counted only `Provider<`, while the scan it guards triggers on five more shapes (`Provider((`, `Provider.family<`, `NotifierProvider<`, `extends Notifier<` / `AsyncNotifier<` / `StateNotifier<`): a provider with an inferred generic or a Notifier subclass in the splash slipped past both.
+- **status:** accepted, fixed: the test counts the SAME trigger set as the scan and requires exactly `{'Provider<': 1}`. Mutants D1 (`Provider((ref) => 1` declared) and D2 (an `extends Notifier<` trigger) red.
+
+## Finding 10 - P3 - writer_reader_drift, registry honesty (delta seat)
+- **file:line:** `docs/sot_registry.yaml` `day_rollover_provider_invalidation` splash entry; `lib/core/services/CLAUDE.md` row of the same concept.
+- **claim:** the entry (re-pointed by the first fold to the comment that records the move) and the nested row still named the splash as the cold-launch trigger; the call lives in `RestoringScreen._ensureOwnershipBeforeHome` (`restoring_screen.dart:537`).
+- **status:** accepted, fixed: the entry now cites `restoring_screen.dart` `_ensureOwnershipBeforeHome` (354-578, parity method inside the range) and the CLAUDE.md row says so.
+
+## Finding 11 - P3 - writer_reader_drift, stale cites (delta seat)
+- **file:line:** `docs/plans/oi545-web-start.md` (four line cites into the splash), `docs/sot_registry.yaml` prose cites `pro_phase_advance.dart:168` and "~895-902".
+- **claim:** none was correct any more (they predate the fold; no gate checks them).
+- **status:** accepted, fixed: the plan cites became method names; the registry prose cites name the method and the right lines (~943-948).
+
+Seat A's and B's residues from the first pass are closed above. Delta seat also checked clean: the telemetry sink (type-safe, no unhandled async error can escape `unawaited`), the `finally` guard (production-identical, no waiter can hang), the polarity regex (tolerates `dart format`, red on swapped polarity and arms, `//` stripper safe on this file), the new lock test (no dirty global state), and OI-563 and OI-564 against the code (both fix options workable as written).
+
 ## Checked and clean
 Seat A: the `_authRedirect` reorder is behaviour-neutral for `/splash`, `/reset`, `/confirm`, `/dev`, the native `/admin` bounce (conditions are mutually exclusive on `matchedLocation`); no redirect loop (the splash sets `initStarted` synchronously before it can navigate; a failed or hung start keeps it); `initialize()` with the test seam null is the old `_doInitialize()`; one `Supabase.initialize(` call site; `destinationFor` echoes no part of `next` (only `/admin`, exact); the two switches have one reader each and opt-out polarity; no other cold-path reader of `isAuthenticated` was left reading the old way. Seat B: no `ref` use after an await outside `_read` and the switch-engaged advance arm; one root `ProviderScope` (`main.dart`, `main_dev.dart`, `main_prod.dart`), no `UncontrolledProviderScope`; `ensureOpenedForCurrentSession` returns null for a signed-out tail; `_advanceBootstrapped` is one body, the lock is taken synchronously; the other registry cites start on their named symbols.
 
@@ -65,4 +85,4 @@ Seat A: the `_authRedirect` reorder is behaviour-neutral for `/splash`, `/reset`
 Not asked: the programme's standing permission covers a merge once the reviews pass. The two things worth the founder's eye are OI-563 (a design choice between two fixes) and OI-564 (a catastrophic-tier window that predates this PR).
 
 ## Tuning entry
-- **2026-12-02** - blast-radius account - 8 findings (1 P2 spawned as OI-563, 1 P2 doc claim fixed + OI-564, 6 P3 fixed); 0 false_alarm; tuning: lens 6 gains a sub-check - a pin written as an unanchored regex is itself a guard with a mirror (`!x ? a : b` matched `x ? a : b`; mutate the polarity, not only the text), and a source pin that compares `indexOf` results must assert the needle exists first.
+- **2026-12-02** - blast-radius account - 11 findings over three seats (1 P2 spawned as OI-563, 1 P2 doc claim fixed + OI-564, 9 P3 fixed); 0 false_alarm; tuning: lens 6 gains a sub-check - a pin written as an unanchored regex is itself a guard with a mirror (`!x ? a : b` matched `x ? a : b`; mutate the polarity, not only the text), and a source pin that compares `indexOf` results must assert the needle exists first.

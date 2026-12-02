@@ -46,4 +46,4 @@ bpass_review: docs/reviews/oi545-web-start-bpass.md
   8 findings, no P0/P1, two P2 (OI-563 the late tail opens the session of a user parked on `/sign-in`; a false
   "pushes carry `ownerChangedSince`" claim, corrected, with the pre-existing window filed as OI-564) and six P3, all
   folded or filed with a terminal state; six further mutants (the fold's own pins) red, one of which survived the
-  first version of its regex and went red once anchored. The fold commit is re-checked by a delta seat.
+  first version of its regex and went red once anchored. A delta seat on the fold commit found three more P3 (the exemption-width test's trigger set, the rollover registry entry, stale cites), fixed in the next commit with two further mutants red.

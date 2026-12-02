@@ -144,11 +144,24 @@ void main() {
     final src = File('lib/features/auth/screens/splash_screen.dart')
         .readAsStringSync()
         .replaceAll(RegExp(r'//[^\n]*'), '');
-    final mentions = RegExp(r'\b\w*Provider<').allMatches(src).toList();
-    expect(mentions.length, 1,
-        reason: 'the splash may mention `Provider<` only in `_read`; a '
-            'declared provider belongs in a provider file the scan covers. '
-            'Found: ${mentions.map((m) => m.group(0)).toList()}');
+    // The SAME trigger set as the scan's `hasProvider` above, counted as
+    // occurrences: the only one allowed is `Provider<` inside `_read`.
+    const triggers = [
+      'Provider<',
+      'Provider((',
+      'Provider.family<',
+      'NotifierProvider<',
+      'extends Notifier<',
+      'extends AsyncNotifier<',
+      'extends StateNotifier<',
+    ];
+    final found = <String, int>{
+      for (final t in triggers) t: t.allMatches(src).length,
+    }..removeWhere((_, n) => n == 0);
+    expect(found, {'Provider<': 1},
+        reason: 'the splash may mention a provider trigger only as the '
+            'parameter type of `_read`; a declared provider or notifier '
+            'belongs in a provider file the scan covers. Found: $found');
     expect(src.contains('T _read<T>(Provider<T> p)'), isTrue);
   });
 }

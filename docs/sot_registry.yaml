@@ -2361,17 +2361,17 @@ concepts:
           lifecycle. Passes the long-lived app-root ref; splash
           short-lived ref is honored only on cold launch via
           `_ref ??= ref` (never overwrites).
-      - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 227-236
-        method: SplashScreen _runDeferredInit (cold-launch trigger)
+      - file: lib/features/auth/screens/restoring_screen.dart
+        line_range: 354-578
+        method: _ensureOwnershipBeforeHome (cold-launch trigger)
         semantic: pass-through
         fields_read: []
         notes: |
-          The splash NO LONGER calls runRolloverNow (dc52a4 moved it to
-          RestoringScreen._ensureOwnershipBeforeHome; the range now cites
-          the comment that records the move, re-pointed by the OI-545
-          B-pass). Resume-time path runs via WidgetsBindingObserver inside
-          DayRolloverObserver itself.
+          Cold-launch entry point: calls runRolloverNow (`:537`) once the
+          Hive session is open. The splash used to hold this entry and no
+          longer calls it (dc52a4 moved the call here); re-pointed by the
+          OI-545 B-pass. Resume-time path runs via WidgetsBindingObserver
+          inside DayRolloverObserver itself.
     regression_test: test/contracts/day_rollover_provider_invalidation_writer_to_reader_test.dart
     # ⚠ Corrected 2026-09-28 — this previously cited
     # test/safety/day_rollover_service_test.dart, which does not exist
@@ -6472,7 +6472,7 @@ concepts:
       - file: lib/shared/services/pro_phase_advance.dart
         line_range: 227-352
         method: _runAdvanceWith
-        notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~895-902.
+        notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~943-948 (`runGraduationPhaseAdvance`).
       - file: lib/core/services/streak_progress_service.dart
         line_range: 466-477
         method: resetFreezesAfterGap
@@ -13527,7 +13527,7 @@ concepts:
       generateAndSchedule stamps last_phase_profile at generation (flag-gated) as the next
       advance's baseline. repeatContent is wired by BOTH Unit 3-a2 (pro_phase_advance.dart's
       automatic low-adherence repeat) and Unit 3-b (graduation_screen's choice sheet); the
-      flag is checked TWICE on the 3-a2 path (pro_phase_advance.dart:168 AND this file's
+      flag is checked TWICE on the 3-a2 path (pro_phase_advance.dart `_runAdvanceWith`, the `repeatContent` read AND this file's
       autoGenerateNextPhaseIfNeeded call site immediately above _buildRepeatPins) — redundant
       re-checks of the SAME flag, confirmed by mutation (neutering either alone left the OFF
       case green; only neutering both reddened it, 2026-09-16). Flag OFF → no extraction, no

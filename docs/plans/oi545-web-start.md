@@ -10,13 +10,13 @@ Status: CONVERGED at v5 + three round-5 notes (round 1: 11 P1 + 11 P2; round 2: 
 ### OI-545: a load on an inner address never starts Supabase
 - Writer of "client started": `SupabaseService.initialize` (`supabase_service.dart:52`): `_initFuture ??=
   _doInitialize()` at `:54` (synchronous, before any await), `_initialized = true` at `:73`. Callers: the splash
-  only (`splash_screen.dart:122`, first statement of `_runDeferredInit`) and `AuthNotifier.ensureSupabaseReady`
+  only (`splash_screen.dart` `_runDeferredInit`, its first statement) and `AuthNotifier.ensureSupabaseReady`
   (defined `auth_provider.dart:164`, the `initialize()` call at `:167`). `main.dart`, `main_dev.dart`,
   `main_prod.dart` and `app.dart` do not start it.
 - Readers: `SupabaseService.isAuthenticated` (`:145`) is false until `_initialized`. `AppRouter._authRedirect`
   (`app_router.dart:665`) reads it at `:710`: false sends the user to `/sign-in`. The splash's `_navigateNext`
-  reads it at `splash_screen.dart:300`. No other reader runs before the splash (grep: `isAuthenticated` in
-  `lib/` also appears at `splash_screen.dart:128`, `sync_service.dart:1059`, `subscription_service.dart:1038` and
+  reads it in `_navigateNext` (`splash_screen.dart`). No other reader runs before the splash (grep: `isAuthenticated` in
+  `lib/` also appears in `splash_screen.dart` (`_runDeferredInit`), `sync_service.dart:1059`, `subscription_service.dart:1038` and
   `auth_provider.dart:797`, all after a start; `isInitialized` is `auth_provider.dart:165`).
 - Mechanism: go_router takes a non-root address over `initialLocation: '/splash'` (`app_router.dart:107`). On
   web a load or refresh at `/#/home` never visits the splash, so nothing starts the client, `isAuthenticated`
@@ -32,7 +32,7 @@ Status: CONVERGED at v5 + three round-5 notes (round 1: 11 P1 + 11 P2; round 2: 
   The phone check is in the final device list.
 
 ### OI-542: a splash start slower than 12 s skips the rest of init
-- Writer: `_initAndNavigate` (`splash_screen.dart:98`) races `_runDeferredInit` against `_kInitTimeout` (12 s,
+- Writer: `_initAndNavigate` (`splash_screen.dart`) races `_runDeferredInit` against `_kInitTimeout` (12 s,
   `:96`, switch `disable_splash_init_timeout`) and calls `_navigateNext`, which moves the user off the splash, so
   the widget unmounts. `_runDeferredInit` keeps running.
 - Readers (the failing reads): `ref.read` after an await at `:160` (`seedServiceProvider`), `:189` and `:203`
