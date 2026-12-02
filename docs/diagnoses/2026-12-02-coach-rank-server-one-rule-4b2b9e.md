@@ -187,4 +187,22 @@ Seat C (fresh, on the fix round 23dd1eac), 2 more mutants:
   against a 2,000 ms guard.
 
 ## Live record
-Recorded after the merge.
+Merged as PR #400 (merge commit `f398a4f6`, CI green). A GitHub Actions outage dropped the first push's run, and
+reopening the PR started CI about an hour later. Recorded with the 4e-i-a landing (the 4d-iii precedent).
+
+Deployed 2026-12-03 at about 01:00 IST, from `main` `f398a4f6`, through the host shell (`emit_payload.js`,
+`deploy_via_api.js`). `verify_jwt` was read live first, and each function's value is unchanged.
+
+| Function | Before | After | verify_jwt |
+|---|---|---|---|
+| ai-proxy | v125 | v126 | false |
+| ai-media-proxy | v41 | v42 | true |
+| weekly-report | v49 | v50 | true |
+| proactive-coach-promotion | v25 | v26 | false |
+| evaluate-rank-promotions | v31 | v32 | false |
+
+Every function answered an anon-key Bearer with its own 401 (booted; no 503).
+
+The `evaluate-rank-promotions` dry run (`{"dry_run": true}` from SQL with the cron secret, request `d88592e3`) returned
+`evaluated 50, promoted 0, streak_read 0, streak_fresh 0, would_promote_users 0, would_promote_by_rank {}`. That is
+identical to the 17:10Z baseline taken before the deploy.

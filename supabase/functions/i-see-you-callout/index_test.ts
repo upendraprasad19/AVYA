@@ -16,8 +16,17 @@ Deno.test("PR-after-bad-sleep reads ALL last-24h rows (no is_pr filter) and rout
 Deno.test("PR-after-bad-sleep never renders `weight × N reps` from the cumulative field", () => {
   assertEquals(pr.includes('.join(" × ")'), false);
   assertEquals(pr.includes("×"), false, "no weight × reps rendering at all");
-  assertEquals(pr.includes("${pr.reps} reps"), false, "cumulative reps are only ever 'total reps'");
-  assert(pr.includes("total reps"));
+  assertEquals(pr.includes("${pr.reps} reps"), false, "cumulative reps are never a per-set count");
+});
+
+// OI-538 Landing 4e-i-a (behaviour in pr_moment_test.ts): the PR is stated by the app's own value text, from the
+// first recent PR that can be valued; the row's weight / reps are never the value.
+Deno.test("PR-after-bad-sleep states the PR through firstValuedPr, never the row's weight or reps", () => {
+  assert(pr.includes("firstValuedPr(userId, prs, dayMap,"), "the moment comes from pr_moment.ts");
+  assert(pr.includes("if (valued === null) return null;"), "no value -> no moment");
+  assert(pr.includes("const liftStr = valued.text;"));
+  assertEquals(pr.includes("pr.weight_kg"), false);
+  assertEquals(pr.includes("total reps"), false);
 });
 
 // The Saturday callout (OI-492 gate, OI-538 Landing 4a copy) lives in ./saturday.ts since the 4a B-pass (seat C F6):

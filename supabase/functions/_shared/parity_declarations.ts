@@ -66,6 +66,11 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
     "Returns the whole rank ladder: each rung's gates with the user's own current values, which rungs are achieved, and the next rank's name. It gives NO time estimate: the next rank's time, open gates and binding constraint are in the snapshot (next_rank, eta_next_promotion), and the app gives a time for no other rank. Call when the user asks about ranks beyond the next one, e.g. 'how do I reach Lt Cdr?', 'what does Captain take?', 'show me the full ladder'. For the next rank alone, read the snapshot." },
   { id: "getPromotionStatus.scenarioCadence", tool: "getPromotionStatus", path: "scenario_cadence", new:
     "Ignored. Rank times do not depend on training cadence: the app gives a time only for the next rank, in the snapshot." },
+  // OI-538 Landing 4e-i-a: each PR valued as the app values it (`_shared/pr_value.ts`), never a weight alone.
+  { id: "getPRTimeline.description", tool: "getPRTimeline", path: "description", new:
+    "Returns up to 50 PRs newest-first, each valued as the app values it (kg for a weighted lift; reps, time or km by the exercise's type; a ready text), the best in the range, the all-time PR the app shows (pr_text, pr_date) and a trend note." },
+  { id: "getExerciseHistory.values", tool: "getExerciseHistory", path: "description", new:
+    "Returns each session's best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight change for a weighted lift (total_volume_kg = best weight × total reps)." },
 ];
 
 /** The schema node a dotted property path names (null when absent). */

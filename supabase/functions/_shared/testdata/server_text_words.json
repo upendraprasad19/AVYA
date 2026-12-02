@@ -343,6 +343,14 @@
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/progress/getPRTimeline.ts"
  },
+ "pr_date": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPRTimeline.ts"
+ },
+ "pr_text": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPRTimeline.ts"
+ },
  "primary_muscles": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"

@@ -7,6 +7,18 @@ import { buildDayMap, resolveDay } from "../_shared/exercise_day.ts";
 import { liveSummaryRows, type SummaryRow } from "../_shared/live_exercise_rows.ts";
 import { fetchAllPages } from "../_shared/paged_fetch.ts";
 
+/**
+ * A PR row that counts for a lift's kg trend (OI-538 Landing 4e-i-a): flagged, a weighted type (`weight_reps`,
+ * `weighted_bodyweight`, or none: the app reads a missing type as `weight_reps`) and a weight above 0. The value is the
+ * summary's `weight_kg` (the writer's max weight, equal to the app's `bestPerSetWeight`): a forecast input, never a
+ * number shown.
+ */
+export function isLiftTrendPr(r: { is_pr?: unknown; logging_type?: unknown; weight_kg?: unknown }): boolean {
+  const t = r.logging_type;
+  const weightedType = t === null || t === undefined || t === "weight_reps" || t === "weighted_bodyweight";
+  return r.is_pr === true && weightedType && typeof r.weight_kg === "number" && r.weight_kg > 0;
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -77,15 +89,17 @@ export async function generateLocalPrediction(
       () =>
         supabase
           .from("workout_log_exercises")
-          .select("id, user_id, workout_log_id, exercise_id, set_number, is_pr, completed_at, weight_kg, deleted_at")
+          .select("id, user_id, workout_log_id, exercise_id, set_number, is_pr, completed_at, weight_kg, logging_type, deleted_at")
           .eq("user_id", userId)
           .is("deleted_at", null)
           .ilike("exercise_id", `%${matchSubstring}%`),
       { orderBy: "id", label: `future-prediction ${matchSubstring}` },
     );
     // The PR's DAY is its resolved workout day (an edited old log keeps its own date).
+    // OI-538 Landing 4e-i-a: the flag fires for every logging type, so only a weighted lift's PR is a weight
+    // (`isLiftTrendPr`); a reps, time or km PR never enters a kg trend.
     const prs = liveSummaryRows(rows, dayMap)
-      .filter((r) => r.is_pr === true)
+      .filter(isLiftTrendPr)
       .map((r) => ({ day: resolveDay(r, dayMap), weight_kg: r.weight_kg as number }))
       .filter((r): r is { day: string; weight_kg: number } => r.day !== null)
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));

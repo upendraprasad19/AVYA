@@ -1,23 +1,14 @@
-/** Minimal shape composeMessage needs — structurally compatible with the
- * richer PRRow used in index.ts's Supabase row type. */
+/** One PR for the push text: the exercise and its value as the app states it (OI-538 4e-i-a: `_shared/pr_value.ts`
+ * `formatPrValue`: "82.5 kg", "20 reps", "1m 30s", "12.5 min", "5.0 km"). Never a weight guessed from the row. */
 export interface PrRecord {
   exercise_id: string;
-  weight_kg: number | null;
-  reps: number | null;
+  text: string;
 }
 
 export function composeMessage(firstName: string, prs: PrRecord[]): string {
   if (prs.length === 0) return "";
 
-  const fmt = (p: PrRecord) => {
-    const weight = p.weight_kg ?? 0;
-    const reps = p.reps ?? 0;
-    if (weight > 0) {
-      return `${p.exercise_id} ${weight}kg`;
-    }
-    // `reps` is the CUMULATIVE reps across all sets of the exercise: say so.
-    return `${p.exercise_id} ${reps} total reps`;
-  };
+  const fmt = (p: PrRecord) => `${p.exercise_id} ${p.text}`;
 
   if (prs.length === 1) {
     return `${firstName} — new ${fmt(prs[0])} PR. Keep going 💪.`;

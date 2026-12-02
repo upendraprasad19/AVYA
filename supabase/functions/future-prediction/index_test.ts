@@ -173,6 +173,7 @@ async function benchRow(date: string, id: number, over: Record<string, unknown> 
   return {
     id, user_id: "u1", workout_log_id: await workoutLogIdForDate(date), exercise_id: "Bench Press",
     set_number: 3, is_pr: true, completed_at: `${date}T05:00:00Z`, deleted_at: null, weight_kg: 60 + id,
+    logging_type: "weight_reps",
     ...over,
   };
 }
@@ -200,4 +201,26 @@ Deno.test("generateLocalPrediction: a stale PR on a superseded row does NOT ente
   const r = await generateLocalPrediction(sb as unknown as Parameters<typeof generateLocalPrediction>[0], "u1", profile, progress, { retryDelayMs: 0 });
   const lifts = r.predicted_lifts as { bench_kg: number };
   assertEquals(lifts.bench_kg, 64);
+});
+
+// OI-538 Landing 4e-i-a: the PR flag fires for every logging type; only a weighted lift's PR is a kg point.
+Deno.test("generateLocalPrediction: a bench-named reps or time PR never enters the kg trend (falls back)", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await benchRow("2026-09-01", 1, { logging_type: "bodyweight_reps", weight_kg: 20 }),
+      await benchRow("2026-09-20", 20, { logging_type: "timed", weight_kg: 30 }),
+    ],
+  });
+  const r = await generateLocalPrediction(sb as unknown as Parameters<typeof generateLocalPrediction>[0], "u1", profile, progress, { retryDelayMs: 0 });
+  assertEquals((r.predicted_lifts as { bench_kg: number }).bench_kg, 64);
+});
+
+Deno.test("isLiftTrendPr: flagged weighted types (or none) with a weight above 0", async () => {
+  const { isLiftTrendPr } = await import("./index.ts");
+  assertEquals(isLiftTrendPr({ is_pr: true, logging_type: "weight_reps", weight_kg: 50 }), true);
+  assertEquals(isLiftTrendPr({ is_pr: true, logging_type: "weighted_bodyweight", weight_kg: 10 }), true);
+  assertEquals(isLiftTrendPr({ is_pr: true, logging_type: null, weight_kg: 50 }), true);
+  assertEquals(isLiftTrendPr({ is_pr: true, logging_type: "bodyweight_reps", weight_kg: 50 }), false);
+  assertEquals(isLiftTrendPr({ is_pr: true, logging_type: "weight_reps", weight_kg: 0 }), false);
+  assertEquals(isLiftTrendPr({ is_pr: false, logging_type: "weight_reps", weight_kg: 50 }), false);
 });

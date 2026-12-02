@@ -104,6 +104,11 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
   // longer returns; OFF restores text, not output shapes, stated in diagnose 4b2b9e).
   "getPromotionStatus.description":
     "Returns the full 10-rung rank ladder with the user's current standing, remaining requirements for every rank, and ETAs at actual cadence, plan cadence, and an optional scenario cadence. Call when the user asks questions beyond the immediate next rank — e.g. 'how do I reach Lt Cdr?', 'fastest path to Sub Lt?', 'what's my pace look like?', 'how long until I'm Captain?', 'show me the full ladder'. For the immediate-next-rank question only, prefer the snapshot data directly. Use this tool when the question spans multiple ranks or asks for a comparison between current and plan cadence.",
+  // OI-538 Landing 4e-i-a: the two PR descriptions before 4e-i-a (OFF restores text, not output shapes).
+  "getPRTimeline.description":
+    "Returns up to 50 PRs newest-first with weight, total reps across all sets, set count, and a trend note.",
+  "getExerciseHistory.values":
+    "Returns each session's best weight, total reps across all sets and set count, PR flags, best weight, weight change (total_volume_kg = best weight × total reps).",
   "getPromotionStatus.scenarioCadence":
     "Optional. Hypothetical workouts/week to project against (e.g. 5 for 'what if I train 5 days?'). If omitted, returns both at actual 4-week cadence and at plan cadence.",
 };
