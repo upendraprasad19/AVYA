@@ -15,7 +15,7 @@
 //     sets are exactly {moved, dropped});
 //   - day swap: `test/services/day_swap/day_swap_rules_test.dart`
 //     ("a row with a removed status follows the ordinary rules");
-//   - server: Deno `_shared/rank_engine_terminal_status_test.ts` and
+//   - server: Deno `_shared/schedule_completion_test.ts` (moved / dropped rows) and
 //     `_shared/tools/__tests__/registry_completion_tile_test.ts`.
 @Timeout(Duration(minutes: 2))
 library;

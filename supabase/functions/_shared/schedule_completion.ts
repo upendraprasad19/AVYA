@@ -108,7 +108,37 @@ export async function loadCompletionRates(
   windowWeeks: number,
   lapseGap: boolean,
 ): Promise<CompletionRates> {
+  const inputs = await loadCompletionInputs(supabase, userIds, todayIST, windowWeeks);
   const rates = new Map<string, number>();
+  for (const [u, b] of inputs.bounds) {
+    rates.set(u, completionRateOverWindow(inputs.rows.get(u), b, todayIST, windowWeeks, lapseGap));
+  }
+  return { rates, failedUsers: inputs.failedUsers };
+}
+
+export interface CompletionInputs {
+  /** user id -> IST date key -> row, over `[todayIST - windowWeeks * 7, todayIST]` (absent = no rows). */
+  rows: Map<string, Map<string, ScheduleDayRow>>;
+  /** Every readable user (key present) -> the user's bounds (null when no day counts). */
+  bounds: Map<string, ScheduleBounds | null>;
+  /** Users whose rows or bounds could not be read, or whose box a size bound skipped. */
+  failedUsers: Set<string>;
+}
+
+/**
+ * The reads `loadCompletionRates` makes, without the rate (OI-538 Landing 4b-i: the rank cron computes several
+ * windows' rates from one read, lazily). Same chunks, concurrency, isolation and `skipped` rule; never throws.
+ */
+export async function loadCompletionInputs(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  userIds: string[],
+  todayIST: string,
+  windowWeeks: number,
+  opts: { retryDelayMs?: number } = {},
+): Promise<CompletionInputs> {
+  const rowsOut = new Map<string, Map<string, ScheduleDayRow>>();
+  const boundsOut = new Map<string, ScheduleBounds | null>();
   const failedUsers = new Set<string>();
   const ids = [...new Set(userIds.filter((u) => typeof u === "string" && u.length > 0))];
   const from = addDaysToKey(todayIST, -Math.max(0, windowWeeks) * 7);
@@ -116,7 +146,7 @@ export async function loadCompletionRates(
   for (let i = 0; i < ids.length; i += SCHEDULE_ROWS_MAX_USERS) chunks.push(ids.slice(i, i + SCHEDULE_ROWS_MAX_USERS));
 
   const readChunk = async (chunk: string[]): Promise<void> => {
-    const rows = await loadScheduleDays(supabase, chunk, from, todayIST);
+    const rows = await loadScheduleDays(supabase, chunk, from, todayIST, opts);
     if (rows.failed) {
       for (const u of chunk) failedUsers.add(u);
       return;
@@ -148,7 +178,9 @@ export async function loadCompletionRates(
         failedUsers.add(u);
         continue;
       }
-      rates.set(u, completionRateOverWindow(rows.days.get(u), b?.bounds ?? null, todayIST, windowWeeks, lapseGap));
+      const days = rows.days.get(u);
+      if (days) rowsOut.set(u, days);
+      boundsOut.set(u, b?.bounds ?? null);
     }
   };
 
@@ -157,7 +189,7 @@ export async function loadCompletionRates(
     while (next < chunks.length) await readChunk(chunks[next++]);
   };
   await Promise.all(Array.from({ length: Math.min(COMPLETION_CHUNK_CONCURRENCY, chunks.length) }, worker));
-  return { rates, failedUsers };
+  return { rows: rowsOut, bounds: boundsOut, failedUsers };
 }
 
 /**

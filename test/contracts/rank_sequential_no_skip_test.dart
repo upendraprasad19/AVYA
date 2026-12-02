@@ -50,12 +50,12 @@ void main() {
       expect(code, 'PO');
     });
 
-    test('MCPO >14-day gap blocks the officer track → capped at CPO', () {
+    test('MCPO: 15+ IST days since the last workout blocks the officer track → capped at CPO', () {
       final code = rank.testQualifiedRankCode(
         streak: 60,
         weeksSinceSignup: 130,
         deploymentsComplete: 3,
-        longestGapDays: 20, // > MCPO maxGapDays(14)
+        daysSinceLastWorkout: 20, // > MCPO maxGapDays(14)
         completionRateOverride: 0.95,
       );
       expect(code, 'CPO');
@@ -66,7 +66,7 @@ void main() {
         streak: 60, // >= CPO's 50
         weeksSinceSignup: 130, // == Lt gate, < LtCdr's 156
         deploymentsComplete: 3, // >= CPO's 3
-        longestGapDays: 0,
+        daysSinceLastWorkout: 0,
         completionRateOverride: 0.95,
       );
       expect(code, 'Lt');

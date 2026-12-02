@@ -133,3 +133,45 @@ Deno.test("formatPromotionCeremony — Cdr standard", () => {
     "Promotion: Commander. Address change: Commander. Carry on.",
   );
 });
+
+// ── OI-538 Landing 4b-i: Lt has its own address and display (it used to fall back to "Sailor" / "Lt") ──
+
+Deno.test("rankAddressFor / rankDisplayFor — Lt is Lieutenant on both maps", () => {
+  assertEquals(rankAddressFor("Lt"), "Lieutenant");
+  assertEquals(rankDisplayFor("Lt"), "Lieutenant");
+});
+
+Deno.test("formatPromotionCeremony — SubLt → Lt leaves out the Address change line (both Lieutenant)", () => {
+  const out = formatPromotionCeremony({
+    oldRankAddress: rankAddressFor("SubLt"),
+    oldRankCode: "SubLt",
+    newRankCode: "Lt",
+    newRankDisplay: rankDisplayFor("Lt"),
+    newRankAddress: rankAddressFor("Lt"),
+    totalWorkouts: 250,
+    weeksHeld: 130,
+  });
+  assertEquals(
+    out,
+    "Lieutenant, you've completed 250 sessions and held the line 130 weeks. " +
+    "Promotion: Lieutenant. Carry on.",
+  );
+});
+
+Deno.test("formatPromotionCeremony — Lt → LtCdr opens with Lieutenant, not Sailor", () => {
+  const out = formatPromotionCeremony({
+    oldRankAddress: rankAddressFor("Lt"),
+    oldRankCode: "Lt",
+    newRankCode: "LtCdr",
+    newRankDisplay: rankDisplayFor("LtCdr"),
+    newRankAddress: rankAddressFor("LtCdr"),
+    totalWorkouts: 300,
+    weeksHeld: 156,
+  });
+  assertEquals(
+    out,
+    "Lieutenant, 156 weeks on the line, 300 sessions logged honest. " +
+    "The contract is met. Promotion: Lieutenant Commander. " +
+    "Address change: Lieutenant Commander. Carry on.",
+  );
+});

@@ -98,7 +98,7 @@ String _sequentialRankAt(int week) {
       totalWorkouts: totalWorkouts,
       weeksSinceSignup: week,
       deploymentsComplete: deployments,
-      longestGapDays: 0,
+      daysSinceLastWorkout: 0,
       completionRateOverride: 1.0,
     );
     if (ok) current = r.code; // contiguous walk: only advance the next rung
@@ -155,7 +155,7 @@ void main() {
     await UserRepository.instance.saveProfile(<String, dynamic>{
       'id': _fakeUserId,
       'full_name': 'Amar (sim)',
-      'primary_goal': 'muscle_gain',
+      'primary_goal': 'build_muscle',
       'fitness_experience': 'intermediate',
       'equipment_access': 'full_gym',
       'days_per_week': 4,
