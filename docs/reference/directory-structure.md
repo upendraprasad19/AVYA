@@ -167,8 +167,8 @@ lib/
   core/{theme, router, constants, services, utils, copy}/   # singletons, GoRouter, theme tokens, BMR
       utils/exercise_display.dart    # Experience-aware exercise labels
       copy/wardroom_copy.dart        # Single source for literal Wardroom handoff strings
-      copy/sign_out_copy.dart        # the two sign-out notices (OI-208 C2)
                                      #   (eyebrows, CTA labels, onboarding copy, notifications)
+      copy/sign_out_copy.dart        # the two sign-out notices (OI-208 C2)
   features/{auth, onboarding, home, train, nutrition, ai_coach, profile}/
     each: screens/, widgets/, providers/, repositories/, models/
       onboarding/screens/

@@ -1193,7 +1193,12 @@ class AuthNotifier extends Notifier<AuthState2> {
     // and the screen they are on (the confirm-email "already signed in" card
     // renders from this state) must keep its SIGN OUT button for the second tap
     // the notice asks for.
-    if (outcome != SignOutOutcome.notSignedOut) {
+    //
+    // Only the run that still owns the statics writes the reset: a first run
+    // whose recovery outlasts a second run's start must not stamp idle over
+    // whatever that second run (or a concurrent flow) left in the state
+    // (B-pass seat 1, PR 403).
+    if (identical(_activeRun, token) && outcome != SignOutOutcome.notSignedOut) {
       state = const AuthState2(status: AuthStatus.idle);
     }
     return outcome;

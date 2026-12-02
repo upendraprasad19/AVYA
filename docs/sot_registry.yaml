@@ -3108,7 +3108,7 @@ concepts:
       defect this concept exists to fix.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1608-1613
+        line_range: 1613-1618
         method: terms-write block inside _ensureLocalUser (not itself a named method)
         semantic: hive-write
         notes: |
@@ -7663,7 +7663,7 @@ concepts:
           failure -> upsert_coach_chat_cleared_at (a swept push), except
           fromSignOut, which only logs coach_chat_cleared_at_push_failed.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1214-1278
+        line_range: 1219-1283
         method: _teardown
         notes: |
           2 s best-effort push (fromSignOut) BEFORE clearAllData wipes userBox.
@@ -8973,7 +8973,7 @@ concepts:
         notes: Bumped only where a NEW owner is assigned, never on the same-owner early return.
     readers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1214-1278
+        line_range: 1219-1283
         method: _teardown
         semantic: pass-through
         fields_read: []
@@ -9029,7 +9029,7 @@ concepts:
           runner maps a throw to the ceiling path and calls onCeiling BEFORE the
           recovery.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1084-1200
+        line_range: 1084-1205
         method: signOut / _performSignOut
         semantic: pass-through
         fields_read: []
@@ -9061,6 +9061,16 @@ concepts:
         semantic: pass-through
         fields_read: []
         notes: Presence-pinned.
+      - file: lib/core/services/supabase_service.dart
+        line_range: 128
+        method: ownSignOutRunning (cross-tab sign-out reload)
+        semantic: pass-through
+        fields_read: []
+        notes: |
+          A second reader of AuthNotifier.signOutInProgress (found by the
+          B-pass): the web cross-tab reload ignores an own sign-out while the
+          flag is raised. The flag's lifetime is unchanged by C2 (lowered at
+          the ceiling or at the finish, by the owning run only).
     regression_test: test/contracts/sign_out_runner_test.dart
     behavioral_test_path: test/contracts/signout_outcome_behavioral_test.dart
     class_constraints: |
@@ -10464,8 +10474,8 @@ concepts:
       - file: lib/features/auth/providers/auth_provider.dart
         method: _ensureLocalUser (bind) / unbindSessionIdentity (release)
         notes: |
-          BIND: setUserIdentifier at :1666, OneSignal.login at :1690.
-          RELEASE: unbindSessionIdentity at :1306 — OneSignal.logout,
+          BIND: setUserIdentifier at :1671, OneSignal.login at :1695.
+          RELEASE: unbindSessionIdentity at :1311 — OneSignal.logout,
           setUserIdentifier(''), then all three callbacks nulled.
           Extracted from signOut() and marked @visibleForTesting because
           signOut() itself needs Supabase + Hive + GoRouter and is not
@@ -15433,7 +15443,7 @@ concepts:
         method: signOutInProgress
         semantic: teardown-window-flag
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1084-1200
+        line_range: 1084-1205
         method: signOut
         semantic: set-in-try-clear-in-finally
         notes: >-

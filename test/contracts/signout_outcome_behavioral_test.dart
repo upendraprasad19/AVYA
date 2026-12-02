@@ -361,9 +361,15 @@ void main() {
     };
     final run2 = signOut();
     expect(AuthNotifier.signOutInProgress, isTrue, reason: 'run 2 raised it');
+    // A concurrent flow leaves a state behind while run 1 is still recovering.
+    notifier().state = const AuthState2(
+        status: AuthStatus.error, errorMessage: 'left by a concurrent flow');
 
     expect(await run1, SignOutOutcome.unrecovered,
         reason: 'run 1 leaves its recovery at the bound');
+    expect(notifier().state.errorMessage, 'left by a concurrent flow',
+        reason: 'a run that no longer owns the statics must not reset the '
+            'auth state (only the owning run writes idle)');
     expect(AuthNotifier.signOutInProgress, isTrue,
         reason: 'run 1\'s recovery and finally must not lower run 2\'s flag');
 

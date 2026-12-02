@@ -30,14 +30,15 @@ sot_registry_entry: >
   cites auth_provider.dart or auth_session_epoch.dart, re-pointed by text after the
   last edit.
 writers:
-  - { file: lib/features/auth/providers/auth_provider.dart, method: "signOut / _performSignOut — returned void and swallowed the ceiling and every throw (now returns SignOutOutcome, owns the gate and the run token)", line: 1092 }
+  - { file: lib/features/auth/providers/auth_provider.dart, method: "signOut / _performSignOut — returned void and swallowed the ceiling and every throw (now returns SignOutOutcome, owns the gate and the run token)", line: 1122 }
   - { file: lib/features/auth/services/sign_out_runner.dart, method: "classifySignOut / runSignOutBounded (new) — the one decision and the ceiling + recovery", line: 1 }
-  - { file: lib/core/services/auth_session_epoch.dart, method: "TeardownGate.skippedSteps — written by _stepMayRun in production so the outcome can tell superseded from completed", line: 224 }
+  - { file: lib/core/services/auth_session_epoch.dart, method: "TeardownGate.skippedSteps — written by _stepMayRun in production so the outcome can tell superseded from completed", line: 238 }
 readers:
   - { file: lib/features/profile/screens/settings_screen.dart, method: "_SignOutButton onTap — assigns the outcome, shows the notice, leaves for /sign-in only if shouldLeaveForSignIn", line: 357 }
   - { file: lib/features/auth/screens/confirm_email_screen.dart, method: "SIGN OUT onTap — same", line: 244 }
   - { file: lib/features/profile/screens/profile/perform_sign_out.dart, method: "_performSignOut — same", line: 19 }
   - { file: lib/core/router/app_router.dart, method: "_authRedirect / postSessionRedirect — reads signOutInProgress on the authenticated branch only", line: 848 }
+  - { file: lib/core/services/supabase_service.dart, method: "ownSignOutRunning of the web cross-tab sign-out reload — second reader of signOutInProgress, lifetime unchanged", line: 128 }
 hive_key_prefix: none.
 hive_key_formula: none.
 sync_methods: none changed.
@@ -157,6 +158,31 @@ regression_test_planned: >
   completion (which runs `whenComplete`), so `_activeRun` is still the first run's token
   when `onCeiling` runs; the guard there is a belt, the `finally` and `whenComplete` guards
   carry the protection (A02 3 red, A05 now red).
+  B-PASS ROUND (two fresh seats, no P0/P1): the state reset `state = idle` was the one write
+  in `_performSignOut` that was NOT behind the run token, and the recovery had moved it up
+  to 3 s after the ceiling, so a first run still recovering could stamp idle over a state a
+  second run or a concurrent flow had left. It now writes only `if (identical(_activeRun,
+  token) && outcome != notSignedOut)`. Pin: test (f) of `signout_outcome_behavioral_test.dart`
+  sets a state while run 1 recovers and requires it to survive run 1's end. MUTANT M58: the
+  `identical(_activeRun, token) &&` term removed (grep -c 1 on the mutated line) => test (f)
+  red (1); restored and re-run green. Total 58 mutants, 54 red on the final tree, 3 killed
+  by round-two tests, 1 equivalent (A03), 0 survivors. The seat's "the `onCeiling` compare can
+  never be false" is the A03 argument above, agreed. A seat's suspected unused import in the
+  behavioral test was refuted by `flutter analyze` on the file (no issues). The `signOutInProgress`
+  flag has a second reader, `supabase_service.dart:128` (`ownSignOutRunning` of the web
+  cross-tab reload): its lifetime is unchanged (lowered at the ceiling or at the finish, by the
+  owning run only), so it is added to the registry readers and nothing else changes. The
+  `_safe` defaults (a throwing `authUidNow` reads "signed out", a throwing `supersededNow`
+  reads "not superseded") are permissive on purpose, the same fail-open choice as C1, and the
+  production reads cannot realistically throw (`SupabaseService.currentUser` is null when not
+  initialised, `TeardownGate` fails open itself); the runner test pins that outcome. A
+  `TimeoutException` thrown by the teardown itself is labelled `reason=ceiling`, which is the
+  same user-visible state; the old `StackTrace.current` in `onIncomplete` is inherited. Test
+  doubles: the spy overrides `unbindSessionIdentity` and `releaseIdentityForRecovery`, so the
+  real late unbind and the real recovery release never run together in a test; the real
+  recovery method is reached through the OneSignal channel by its own test, and the release is
+  idempotent. The sweep test also gained a tear-off scan and a one-navigation pin for settings
+  and the profile caller (seat 2).
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sign_out_outcome.dart, sign_out_runner.dart, sign_out_outcome_notice.dart, sign_out_copy.dart (new), auth_provider.dart, auth_session_epoch.dart, three callers; flutter analyze --no-fatal-infos on the whole project: 0 warnings, 0 errors; the C1 gate tests and the repointed pins pass." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "signout_outcome_behavioral_test (real Hive): a caller with no session, a wedge, a different user's rows untouched, the kill switch; no key or box changed." }

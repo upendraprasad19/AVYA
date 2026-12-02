@@ -109,6 +109,51 @@ void main() {
     }
   });
 
+  test('no tear-off or alias of the notifier signOut hides from the sweep', () {
+    // `onTap: ref.read(authNotifierProvider.notifier).signOut,` has no `()`, so
+    // the call-site enumerator above cannot see it and its outcome would be
+    // dropped by whatever invokes it (B-pass, PR 403). Doc-comment mentions are
+    // stripped by _strip; gotrue's `.auth.signOut` is not ours.
+    final hits = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      final src = _strip(f.readAsStringSync());
+      // A receiver that is a call result `...notifier).signOut,` or a
+      // `notifier.signOut` name; the text `AuthNotifier.signOut:` inside a
+      // string or the gotrue `.auth.signOut` are not tear-offs.
+      hits.addAll(RegExp(r'(?:\)|\bnotifier)\s*\.signOut\b(?!\s*\()')
+          .allMatches(src)
+          .map((_) => f.path));
+    }
+    expect(hits, isEmpty,
+        reason: 'a tear-off of signOut drops its SignOutOutcome:\n$hits');
+    // The scan's own mutant: it does flag a tear-off.
+    expect(
+        RegExp(r'(?:\)|\bnotifier)\s*\.signOut\b(?!\s*\()')
+            .hasMatch('onTap: ref.read(p.notifier).signOut,'),
+        isTrue);
+    expect(
+        RegExp(r'(?:\)|\bnotifier)\s*\.signOut\b(?!\s*\()')
+            .hasMatch("debugPrint('x AuthNotifier.signOut: \$e');"),
+        isFalse,
+        reason: 'a mention inside a string is not a tear-off');
+  });
+
+  test('settings and profile navigate to /sign-in only through the guard', () {
+    // Each of these two files has exactly one /sign-in navigation and it is the
+    // outcome-guarded one (confirm-email has a second, unrelated one and is
+    // proven behaviourally in confirm_email_screen_test.dart).
+    for (final path in [
+      'lib/features/profile/screens/settings_screen.dart',
+      'lib/features/profile/screens/profile/perform_sign_out.dart',
+    ]) {
+      final src = _strip(File(path).readAsStringSync());
+      expect(RegExp(r"go\('/sign-in'\)").allMatches(src).length, 1,
+          reason: '$path: one /sign-in navigation');
+      expect(src, contains("if (outcome.shouldLeaveForSignIn) context.go('/sign-in');"));
+    }
+  });
+
   test('the enumerator sees a multiline call and rejects the lazy shapes', () {
     // The enumerator's own mutants, so the sweep above cannot go vacuous.
     final multiline = _strip('''
