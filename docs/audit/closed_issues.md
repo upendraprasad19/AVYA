@@ -7666,3 +7666,19 @@ change, identical to `pending_exlog_deletes.dart`'s own fix, in each of `add`/`r
   the old prompt and reply byte for byte); its removal is OI-555. Diagnose `e5e737`. Device check (founder): a PRO
   Cart Auditor run shows a score ring, green / amber icons and swap lines.
 
+
+## OI-559 — Re-sent client error reports lose their original time and error type, and a report that fails again on re-send is dropped
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `food-logging-observations`
+- **Path** (`lib/core/services/sync_service.dart`, code read 2026-12-01 at `2c881b4d`): when the `log-client-error` post fails, `_reportSyncFailure` calls `_enqueueTelemetryFailure`, which keeps `op_type`, the error TEXT and `queued_at` in `syncBox['pending_telemetry_failures']`. `drainTelemetryQueue` (from `checkAndSync`) sends each text back through `_reportSyncFailure`.
+- **(1) Time and type are lost.** `queued_at` is not sent, so `client_errors.created_at` is the send time. `error_code` is `error.runtimeType`, so a re-sent row reads `String` instead of the original type.
+- **(2) A report that fails again is dropped (from the code, not reproduced).** `_reportSyncFailure` does not throw when its post fails; it queues the entry again. `drainTelemetryQueue` then writes its own `remaining` list (empty, because nothing threw) over the queue.
+- **(3) Also from the code.** `UserRepository.clearAllData` clears `syncBox`, so reports still queued at sign-out are deleted. **Corrected 2026-12-01:** this entry also said a re-sent report counts as a new failure for the retry controller and the restore failure collector. That is wrong: `SyncRetryController.noteFailure` returns early for a `String` error (the re-send), and the collector acts only inside a restore, which the re-send is not.
+- **Seen 2026-12-01:** `restore_water_logs` and `restore_nutrition_logs` rows (`HiveUserSession not opened`, `error_code` `String`) were saved at 19:40:15 and 19:40:52 IST and first read as failures after a new sign-in. For these two call sites a `String` code can only come from the re-send. Inferred, not reproduced: the loads were still running during the sign-out at about 19:38 IST.
+- **Done when:** a re-sent report carries its original time and error type (or is marked as re-sent with the queued time), a report that fails again stays queued, and a test proves both.
+
+- **Outcome**: fixed in the app (no server change). A new queue (`lib/core/services/sync/telemetry_resend_queue.dart`) keeps each failed report with its original type, version, retry count, UTC queue time and account, and sends it again with `[re-sent; queued <UTC>]` appended to the text (`; signed out` when it was). An entry leaves the queue only when the server inserted it; a failed re-send stays; a failure queued during a pass survives; one pass at a time; another account's report is held until that account is live. The extra, always-refused subscription refresh post is removed (its `recordNonFatal` report remains). Kill switch `disable_telemetry_resend_fix`, removal OI-560. Sign-out still clears the queue (kept on purpose: keeping it would hold one account's error text while another is signed in). Accepted effects (at-least-once delivery, old reports dated at send time in the migration 147 alert, separate web tabs, a server rate limit ends a pass, a refused report stays until a wipe in practice): `docs/plans/oi559-error-resend.md` section 5. Diagnose `8c53f1`. Tests: `test/sync/telemetry_resend_queue_behavioral_test.dart`, `test/sync/telemetry_resend_sync_service_behavioral_test.dart` (59 mutations, all red). Device check (founder): see OI-560.
+

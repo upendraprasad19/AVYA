@@ -147,7 +147,8 @@ void main() {
 
     test('_reportSyncFailure catch calls _enqueueTelemetryFailure', () {
       final src = loadSyncServiceSource().readAsStringSync();
-      expect(src, contains('await _enqueueTelemetryFailure(opType, error)'),
+      expect(src,
+          contains('await _enqueueTelemetryFailure(opType, error, origin)'),
           reason: '_reportSyncFailure catch must enqueue instead of silently drop');
     });
 
