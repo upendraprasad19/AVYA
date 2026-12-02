@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 
 import '../constants/app_constants.dart';
+import '../utils/crashlytics_guard.dart';
 import 'supabase_service.dart';
 
 /// APK Test #12.6 — unified non-fatal error + event telemetry.
@@ -275,7 +276,7 @@ class ErrorTelemetry {
       return;
     }
     // Crashlytics leg.
-    if (!kDebugMode) {
+    if (crashlyticsAvailable) {
       try {
         if (extra != null) {
           for (final entry in extra.entries) {

@@ -25,6 +25,7 @@ import 'package:icanbefitter/core/services/body_fat_default_healer.dart';
 import 'package:icanbefitter/core/services/logging_type_repair_migrator.dart';
 import 'package:icanbefitter/core/services/wlog_type_backfill_migrator.dart';
 import 'package:icanbefitter/core/services/schedule_hybrid_repair_migrator.dart';
+import 'package:icanbefitter/core/utils/crashlytics_guard.dart';
 import 'package:icanbefitter/core/utils/step_timings.dart';
 import 'package:icanbefitter/features/ai_coach/services/induction_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -43,8 +44,8 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 ///     leaving account deletion uncovered inverted the intent. Crashlytics
 ///     would keep tagging crashes with the deleted user's id.
 ///
-/// Guards mirror the BIND sites in `_ensureLocalUser` exactly (`!kIsWeb`,
-/// `!kDebugMode`): an unbind running where the bind never did is a new failure
+/// Guards mirror the BIND sites in `_ensureLocalUser` exactly (`!kIsWeb` for
+/// OneSignal and RevenueCat, `crashlyticsAvailable` for Crashlytics): an unbind running where the bind never did is a new failure
 /// mode, not a fix. Each step is individually try/caught so a throwing SDK
 /// cannot block the rest — and so this is safe to call from a zone handler.
 ///
@@ -64,7 +65,7 @@ Future<void> releaseDeviceSessionIdentity() async {
   if (!kIsWeb) {
     await RevenueCatPlayStore.instance.releaseIdentity();
   }
-  if (!kDebugMode) {
+  if (crashlyticsAvailable) {
     try {
       await FirebaseCrashlytics.instance.setUserIdentifier('');
     } catch (e) {
@@ -1193,7 +1194,7 @@ class AuthNotifier extends Notifier<AuthState2> {
   /// against this method; the two plugin calls are platform channels and are
   /// pinned by source-grep + channel mocking.
   ///
-  /// Guards mirror the BIND sites exactly (`!kIsWeb` / `!kDebugMode`) — an
+  /// Guards mirror the BIND sites exactly (`!kIsWeb`, `crashlyticsAvailable`) — an
   /// unbind running where the bind never did would be a new failure mode. Each
   /// step keeps [signOut]'s per-step try/catch shape: sign-out must complete
   /// even if a third-party SDK throws.
@@ -1516,11 +1517,16 @@ class AuthNotifier extends Notifier<AuthState2> {
     // for privacy; enough to correlate crashes back to a user without
     // logging the full PII-bearing UUID). Fire-and-forget; failure must
     // never block the auth flow.
-    if (!kDebugMode) {
+    if (crashlyticsAvailable) {
       try {
-        unawaited(FirebaseCrashlytics.instance.setUserIdentifier(
-          user.id.length >= 8 ? user.id.substring(0, 8) : user.id,
-        ));
+        unawaited(FirebaseCrashlytics.instance
+            .setUserIdentifier(
+              user.id.length >= 8 ? user.id.substring(0, 8) : user.id,
+            )
+            .catchError((Object e) {
+          debugPrint(
+              '[auth/_ensureLocalUser] Crashlytics setUserIdentifier rejected: $e');
+        }));
       } catch (e) {
         debugPrint('[auth/_ensureLocalUser] Crashlytics setUserIdentifier failed: $e');
       }

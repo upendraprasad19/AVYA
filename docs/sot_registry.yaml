@@ -2311,15 +2311,19 @@ concepts:
       Canonical "today" provider invalidation list. Run on splash
       cold launch + once daily at IST midnight. Single source of
       truth for which providers must rebuild when the date flips.
+      No rollover without a session (OI-540, d5f1c8): `_doRolloverWithRef` and
+      `reckonAndNotifyAfterRestore` return before any await while
+      `HiveUserSession.currentOwnerFullId` is null and store nothing; behavioural
+      test `test/contracts/day_rollover_no_session_behavioral_test.dart`.
     writers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 119-128
+        line_range: 126-135
         method: runRolloverNow
         notes: "Class is DayRolloverObserver (not DayRolloverService — stale name in registry)"
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 228-400
+        line_range: 239-418
         method: _doRolloverWithRef (self-contained)
         semantic: pass-through
         fields_read: [<provider invalidation only — no Hive read>]
@@ -2352,7 +2356,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 35-75
+        line_range: 36-76
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -2392,7 +2396,7 @@ concepts:
       - usageWeeksProvider  # bug ff3131, 2026-09-28 — had write-time invalidation, missing rollover leg only
       - bodyMeasurementsProvider  # L2b Landing B, 2026-10-12 — "due" reads the clock; a no-op until built (flag OFF)
     ist_sites:
-      - { file: lib/core/services/day_rollover_service.dart, line: 123, fn: runRolloverNow }
+      - { file: lib/core/services/day_rollover_service.dart, line: 130, fn: runRolloverNow }
     class_constraints: |
       All "today"-derived providers (todayWorkoutProvider,
       dailyNutritionProvider, streakProvider, aiInsightProvider,
@@ -3104,7 +3108,7 @@ concepts:
       defect this concept exists to fix.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1464-1469
+        line_range: 1465-1470
         method: terms-write block inside _ensureLocalUser (not itself a named method)
         semantic: hive-write
         notes: |
@@ -4674,7 +4678,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 393-513
+        line_range: 394-514
         method: _ensureLocalUser / signOut hooks
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -5764,7 +5768,7 @@ concepts:
         semantic: pass-through
         fields_read: [healthBox keys starting with 'water_ml_']
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 161-166
+        line_range: 172-177
         method: runRolloverNow (invalidate waterIntakeProvider at IST midnight)
         semantic: pass-through
         fields_read: [waterIntakeProvider (invalidate only — no value read)]
@@ -6376,7 +6380,7 @@ concepts:
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 152-184
+        line_range: 159-195
         method: reckonAndNotifyAfterRestore
         notes: |
           Post-restore: reckon + persist (gated by the marker), ONE best-effort LOW
@@ -7369,7 +7373,7 @@ concepts:
           midnight is wrong east of IST; the streak moves over in Batch B
           (OI-397).
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 393-513
+        line_range: 394-514
         method: _ensureLocalUser (mid-onboarding resume)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -7659,7 +7663,7 @@ concepts:
           failure -> upsert_coach_chat_cleared_at (a swept push), except
           fromSignOut, which only logs coach_chat_cleared_at_push_failed.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1130-1173
+        line_range: 1131-1174
         method: _teardown
         notes: |
           2 s best-effort push (fromSignOut) BEFORE clearAllData wipes userBox.
@@ -8558,7 +8562,7 @@ concepts:
       the payload shape server-side — missing required fields → 400, row not written.
     writers:
       - file: lib/core/services/error_telemetry.dart
-        line_range: 165-265
+        line_range: 166-266
         method: recordNonFatal + logEvent
         notes: both methods POST to log-client-error Edge Function
     reader_manifest_complete: true
@@ -8574,7 +8578,7 @@ concepts:
           rate limit; LOW priority shares a 2000/day budget. Response
           carries rate_limited + next_window_at + priority_lane.
       - file: lib/core/services/error_telemetry.dart
-        line_range: 125-150
+        line_range: 126-151
         method: ErrorTelemetry._maybeHonorRateLimit (client cooldown)
         semantic: flag-check
         fields_read: [rate_limited, next_window_at]
@@ -8676,7 +8680,7 @@ concepts:
       UI errors. All calls are fire-and-forget (unawaited or void).
     writers:
       - file: lib/core/services/error_telemetry.dart
-        line_range: 19-423
+        line_range: 20-424
         method: ErrorTelemetry (whole class)
     reader_manifest_complete: true
     readers:
@@ -8707,7 +8711,7 @@ concepts:
           + subscription_refresh_* + subscription_verify_non_200 +
           subscription_refresh_grace_skip events.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 114-583
+        line_range: 115-584
         method: auth lifecycle events
         semantic: pass-through
         fields_read: []
@@ -8778,7 +8782,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 40-90
+        line_range: 41-91
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []
@@ -8884,7 +8888,7 @@ concepts:
           After the Edge Function succeeds it runs clearAllData, a global
           signOut and releaseDeviceSessionIdentity, then routes to /sign-in.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 114-583
+        line_range: 115-584
         method: signOut + _ensureLocalUser lifecycle
         semantic: pass-through
         fields_read: []
@@ -10090,7 +10094,7 @@ concepts:
           ErrorTelemetry.recordNonFatal. Wraps response into typed
           RedemptionResult (success / errorMessage / alreadyRedeemed).
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 429-453
+        line_range: 430-454
         method: AuthNotifier.signUpWithEmail(referralCode:)
         notes: |
           c7b4d2 (2026-09-26): the sign-up field's code is stored in auth
@@ -10289,8 +10293,14 @@ concepts:
         1. OneSignal `external_id` — bound by `OneSignal.login(user.id)`,
            released by `OneSignal.logout()`. Guarded `!kIsWeb` at BOTH ends.
         2. Firebase Crashlytics `userIdentifier` — bound to `user.id[0:8]`,
-           released by `setUserIdentifier('')`. Guarded `!kDebugMode` at BOTH
-           ends. (The 8-char prefix, not the full uuid, is deliberate.)
+           released by `setUserIdentifier('')`. Guarded by `crashlyticsAvailable`
+           (`lib/core/utils/crashlytics_guard.dart`: not web AND not debug) at
+           BOTH ends, and at the two other `FirebaseCrashlytics.instance` sites
+           outside `main.dart` (`app.dart`, `error_telemetry.dart`; OI-540,
+           d5f1c8): the SET of sites is derived by `crashlytics_guard_test.dart`
+           (presence-only: `kIsWeb` is a compile-time constant). The bind also
+           has a `.catchError`. (The 8-char prefix, not the full uuid, is
+           deliberate.)
         3. The three static `void Function()? onStateChanged` callbacks —
            SubscriptionService, NutritionWriteService, RankService — each of
            which captures the CURRENT session's Riverpod container in a
@@ -10321,8 +10331,8 @@ concepts:
       - file: lib/features/auth/providers/auth_provider.dart
         method: _ensureLocalUser (bind) / unbindSessionIdentity (release)
         notes: |
-          BIND: setUserIdentifier at :655, OneSignal.login at :675.
-          RELEASE: unbindSessionIdentity at :417 — OneSignal.logout,
+          BIND: setUserIdentifier at :1523, OneSignal.login at :1547.
+          RELEASE: unbindSessionIdentity at :1202 — OneSignal.logout,
           setUserIdentifier(''), then all three callbacks nulled.
           Extracted from signOut() and marked @visibleForTesting because
           signOut() itself needs Supabase + Hive + GoRouter and is not
@@ -15286,7 +15296,7 @@ concepts:
         method: signOutInProgress
         semantic: teardown-window-flag
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1080-1117
+        line_range: 1081-1118
         method: signOut
         semantic: set-in-try-clear-in-finally
         notes: >-
@@ -21925,11 +21935,11 @@ concepts:
       runTimed + StepTimings (lib/core/utils/step_timings.dart), laps through hydrateFromCloud.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1001-1028
+        line_range: 1002-1029
         method: AuthNotifier._performConfirmEmail (stage emit after verifyConfirmToken; skipped once the ceiling abandoned the attempt)
         semantic: pass-through
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 905-942
+        line_range: 906-943
         method: AuthNotifier.confirmEmailErrorState (verified -> confirmedButSlowMessage)
         semantic: pass-through
     reader_manifest_complete: true

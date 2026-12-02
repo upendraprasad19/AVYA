@@ -816,6 +816,7 @@ When two writers exist for the same concept (rare; should never be the goal), on
 ### `escapeLike` / `_shared/like_escape.ts` (OI-507, 2026-11-23)
 
 The one helper that escapes model- or user-supplied text before it goes into a PostgREST `ilike` pattern (`%`, `_`, backslash escaped, backslash first; `*` removed because PostgREST reads it as `%`). Used by `getFormCues.ts`, `getExerciseHistory.ts`, `getPRTimeline.ts`. A NEW `ilike` that takes caller text goes through it; a constant pattern does not need it (`future-prediction/index.ts:82`). Not a `like` for user-facing search in Dart.
+| **crashlyticsEnabled / crashlyticsAvailable / debugCheckAndRolloverForTests** (OI-540, d5f1c8) | `lib/core/utils/crashlytics_guard.dart`: the pure predicate `crashlyticsEnabled({isWeb, isDebug}) => !isWeb && !isDebug`, and the zero-argument getter `crashlyticsAvailable` every `FirebaseCrashlytics.instance` use outside `main.dart` sits behind; `DayRolloverObserver.debugCheckAndRolloverForTests` (awaitable seam over the resume / midnight-timer path). | NOT `kDebugMode` alone at a Crashlytics site (throws on web). |
 
 ---
 
