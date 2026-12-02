@@ -99,7 +99,7 @@ void main() {
     test('deleteAllFilesForCurrentUser wraps body in _sessionLock.synchronized',
         () {
       final marker =
-          'static Future<void> deleteAllFilesForCurrentUser() async {';
+          'static Future<void> deleteAllFilesForCurrentUser(';
       final start = src.indexOf(marker);
       expect(start, greaterThan(0),
           reason: 'deleteAllFilesForCurrentUser must exist');
@@ -125,7 +125,7 @@ void main() {
       );
       expect(
         src.contains(
-            'static Future<void> _deleteAllFilesForCurrentUserLocked()'),
+            'static Future<void> _deleteAllFilesForCurrentUserLocked('),
         isTrue,
         reason: '_deleteAllFilesForCurrentUserLocked must exist',
       );

@@ -114,6 +114,7 @@ paths:
   - { glob: "supabase/migrations/**", tier: platform }
   - { glob: "lib/core/services/sync/**", tier: platform }
   - { glob: "lib/core/services/hive_user_session.dart", tier: platform }
+  - { glob: "lib/core/services/auth_session_epoch.dart", tier: account }   # OI-526 gap 2: the late sign-out teardown gate (a wrong decision wipes or signs out the NEW session of one account)
   - { glob: "lib/core/services/guarded_box.dart", tier: platform }   # cross-account isolation primitive (Layer A) — failure = cross-account leak
   - { glob: "lib/core/services/hive_service.dart", tier: platform }
   - { glob: "lib/shared/repositories/plan_engine/**", tier: platform }

@@ -89,6 +89,20 @@ class HiveUserSession {
   /// ~120 `ensureOpenedForCurrentSession` call sites never read a box.
   static bool _hardeningOff = false;
 
+  /// The cached kill switch ([hardeningSwitchKey]): true = the teardown runs
+  /// every step as before, with no supersession gate (OI-526 gap 2). Refreshed
+  /// only inside the open and wipe locks, so a flip takes effect from the next
+  /// sign-in or wipe.
+  static bool get isSignOutHardeningOff => _hardeningOff;
+
+  static int _sessionOpenGeneration = 0;
+
+  /// Counts the NEW sessions this process opened: bumped only where
+  /// [_openForUserLocked] assigns a new owner, never on the same-owner early
+  /// return (routine `openForUser(A)` calls would otherwise make a legitimate
+  /// wipe look superseded). Read by `TeardownGate`.
+  static int get sessionOpenGeneration => _sessionOpenGeneration;
+
   /// root -> when its last repair open failed. A box in here is left alone for
   /// [_repairCooldown] so a box that cannot open does not make every
   /// `ensureOpenedForCurrentSession` call take the lock, retry and report.
@@ -305,6 +319,7 @@ class HiveUserSession {
 
     _currentOwnerHash = hash;
     _currentOwnerFullId = userId;
+    _sessionOpenGeneration++;
     // APK Test #15.4 / B1 Layer B — mirror static field into listenable
     // so Riverpod providers re-emit. Mutated under _sessionLock.
     currentOwnerListenable.value = userId;
@@ -605,14 +620,35 @@ class HiveUserSession {
   /// loop ends, so no reader sees "owner set, box gone".
   ///
   /// APK Test #15.1 / Bug C — public API serializes via [_sessionLock].
-  static Future<void> deleteAllFilesForCurrentUser() async {
-    await _sessionLock
-        .synchronized(_deleteAllFilesForCurrentUserLocked);
+  ///
+  /// OI-526 gap 2: [stillCurrent] (null = always proceed) is evaluated INSIDE
+  /// the lock, after the owner-null early return; false returns without wiping
+  /// (a sign-in that landed while this wipe waited for the lock owns the
+  /// session now). It takes no lock, so it cannot deadlock.
+  static Future<void> deleteAllFilesForCurrentUser(
+      {bool Function()? stillCurrent}) async {
+    await _sessionLock.synchronized(
+        () => _deleteAllFilesForCurrentUserLocked(stillCurrent));
   }
 
-  static Future<void> _deleteAllFilesForCurrentUserLocked() async {
+  static Future<void> _deleteAllFilesForCurrentUserLocked(
+      bool Function()? stillCurrent) async {
     if (_currentOwnerFullId == null) return;
     _refreshHardeningSwitch();
+    if (stillCurrent != null && !_hardeningOff) {
+      var proceed = true;
+      try {
+        proceed = stillCurrent();
+      } catch (_) {
+        proceed = true; // fail open: the teardown must still run
+      }
+      if (!proceed) {
+        // No uid in the message: the event is posted under whoever is signed
+        // in now, which is the user this wipe stood down for.
+        unawaited(ErrorTelemetry.logEvent('hive_session_wipe_superseded'));
+        return;
+      }
+    }
     final id = _currentOwnerFullId!;
     final wipeInPlace = _isWeb;
     // OI-526 gap 1: clear the owner, the hash and the listenable BEFORE the

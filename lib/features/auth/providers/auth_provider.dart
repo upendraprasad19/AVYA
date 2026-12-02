@@ -12,6 +12,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:icanbefitter/core/services/auth_session_bootstrapper.dart';
+import 'package:icanbefitter/core/services/auth_session_epoch.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/play_billing_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -1127,8 +1128,25 @@ class AuthNotifier extends Notifier<AuthState2> {
     state = const AuthState2(status: AuthStatus.idle);
   }
 
+  /// Test seam (OI-526 gap 2): awaited before each destructive step of
+  /// [_teardown], BEFORE its supersession check, so a test can move the
+  /// counters at a step boundary. Production leaves it null.
+  @visibleForTesting
+  static Future<void> Function(String step)? debugTeardownStepHook;
+
+  /// Test seam: when non-null, [_stepMayRun] appends `<step>:run` or
+  /// `<step>:skip` per decision. Production leaves it null.
+  @visibleForTesting
+  static List<String>? debugTeardownTrace;
+
   /// The teardown sequence itself. Order is load-bearing — see [signOut].
   Future<void> _teardown() async {
+    // OI-526 gap 2: `signOut()` abandons this future at its ceiling and it
+    // keeps running, possibly after the user signed in again. What the
+    // teardown was asked to tear down is captured FIRST, before any await, and
+    // every destructive step asks `_stepMayRun` (live values) before it runs.
+    final gate = TeardownGate.capture();
+    final gateOff = gate.off;
     // OI-479 (diagnose 5970aa) — best-effort push of the "Clear conversation"
     // marker BEFORE the wipe: `clearAllData` clears `userBox`, so a clear the
     // cloud has not seen yet would otherwise be lost and the next sign-in would
@@ -1154,23 +1172,37 @@ class AuthNotifier extends Notifier<AuthState2> {
         debugPrint('[auth/signOut] target-history push skipped: $e');
       }
     }
-    try {
-      await UserRepository.instance.clearAllData();
-    } catch (e) {
-      debugPrint('[auth/signOut] clearAllData failed: $e');
+    await debugTeardownStepHook?.call('clearAllData');
+    if (_stepMayRun(gate, 'clearAllData')) {
+      try {
+        await UserRepository.instance.clearAllData(
+            stillCurrent: gateOff ? null : gate.clearStillCurrent);
+      } catch (e) {
+        debugPrint('[auth/signOut] clearAllData failed: $e');
+      }
     }
-    try {
-      await HiveUserSession.deleteAllFilesForCurrentUser();
-    } catch (e) {
-      debugPrint('[auth/signOut] deleteAllFilesForCurrentUser failed: $e');
+    await debugTeardownStepHook?.call('wipe');
+    if (_stepMayRun(gate, 'wipe')) {
+      try {
+        await HiveUserSession.deleteAllFilesForCurrentUser(
+            stillCurrent: gateOff ? null : gate.wipeStillCurrent);
+      } catch (e) {
+        debugPrint('[auth/signOut] deleteAllFilesForCurrentUser failed: $e');
+      }
     }
-    try {
-      await _supabase.client.auth.signOut();
-    } catch (e) {
-      debugPrint('[auth/signOut] supabase signOut failed: $e');
+    await debugTeardownStepHook?.call('authSignOut');
+    if (_stepMayRun(gate, 'authSignOut')) {
+      try {
+        await _supabase.client.auth.signOut();
+      } catch (e) {
+        debugPrint('[auth/signOut] supabase signOut failed: $e');
+      }
     }
 
-    await unbindSessionIdentity();
+    await debugTeardownStepHook?.call('unbind');
+    if (_stepMayRun(gate, 'unbind')) {
+      await unbindSessionIdentity();
+    }
   }
 
   /// OI-51 — releases every per-user identity this device holds outside Hive.
@@ -1234,6 +1266,34 @@ class AuthNotifier extends Notifier<AuthState2> {
     // The genuine half of that sub-finding — that `RankService` had no clear
     // site ANYWHERE, not even at teardown — is fixed where it belongs, in
     // `app.dart:dispose()` alongside the other two.
+  }
+
+  /// OI-526 gap 2: may the teardown step [step] run? False = a sign-in started
+  /// after this teardown did (see `auth_session_epoch.dart`); the step is
+  /// skipped, never the whole teardown. Total and fail-open. Not a Future, and
+  /// kept AFTER the OI-51 method so no existing source slice picks it up.
+  bool _stepMayRun(TeardownGate gate, String step) {
+    var superseded = false;
+    try {
+      if (!gate.off) {
+        switch (step) {
+          case 'clearAllData':
+            superseded = gate.clearSuperseded();
+          case 'wipe':
+            superseded = gate.wipeSuperseded();
+          default:
+            superseded = gate.authOrUnbindSuperseded();
+        }
+      }
+    } catch (_) {
+      superseded = false;
+    }
+    debugTeardownTrace?.add('$step:${superseded ? 'skip' : 'run'}');
+    if (superseded) {
+      unawaited(ErrorTelemetry.logEvent('auth_signout_teardown_superseded',
+          message: 'step=$step'));
+    }
+    return !superseded;
   }
 
   /// Reset back to idle.
