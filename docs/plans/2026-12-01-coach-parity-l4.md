@@ -671,6 +671,84 @@ Anchors measured at `d22dedfa` (main after 4c).
   conflict do nothing returning` returns no row, delete), then `plateau-alert`; a dry-run invoke, then the next tick's
   `cron_call_log`. Anchors: `delete-account/index.ts:411-419` (the cascade comment and `deleteUser`); `docs/sot_registry.yaml` (the plateau-alert
   citation moves; ranges recomputed).
+- **Round 9 folds** [seat P, 2026-12-02: no P0/P1, 8 P2, 3 P3; claims spot-checked; these SUPERSEDE the bullets above
+  where they differ]:
+  - [R9-P1] **Prefs pin is RESTORED, not "stays green":** `notification_prefs_server_guard_test.dart:44-45` has
+    `'plateau_alert'` commented out of `_guardOwner` and plateau-alert out of `_sharedHelperAdopters` (`:51`); put both
+    back and update both comments. Mutant: delete the `isNotificationEnabled(... "plateau_alert")` call -> the pin reddens.
+  - [R9-P2] **Body = `plateauNoticeText(flatLift)`** (`_shared/plateau_scan.ts:417`, already parity-tested with the app's
+    rounding), the RAW stored name (no prompt sanitising; the claim key is the raw name too). There is no `message.ts`;
+    `index_test.ts` (today: "no client, no push, two imports") is rewritten wholesale. Pin: body equals
+    `plateauNoticeText(...)`, title "Plateau check".
+  - [R9-P3] **`screen: "/ai_coach"`** (the old job's tap target, `7bdb6e5b~5`); the handler test asserts the `sendPush`
+    args `{userId, title, message, screen}`.
+  - [R9-P4] **One PRO predicate:** split `_shared/subscription.ts` `fetchProUserIds` into an exported throwing core
+    `fetchProUserIdsOrThrow` and the existing swallowing wrapper (unchanged for its other callers); plateau-alert calls the
+    core. Source pin: `plateau-alert/index.ts` has no `.from("subscriptions")`. The core's test: a page error throws, the
+    wrapper still returns an empty set. (`subscription.ts` is a shared module: every bundle importing it is redeployed
+    or listed at build by grep.)
+  - [R9-P5] **Run status:** `failed` when the PRO read fails, the library read returns null (logged once, every user
+    counted `scan_unavailable`), every reached user is `scan_unavailable`, any chunk is `prefs_degraded` or
+    `notices_read_failed`, or PRO users > 0 and zero users were reached (not dry-run decisions; dry-run reports the
+    same status). Each user's turn runs in its own try/catch counted `user_failed`, never aborting the run. Tests:
+    library null -> row `failed`; a throw inside one user -> the other users are still processed.
+  - [R9-P6] **Re-arm after a break (option a):** cleanup also deletes a row whose lift's entry is NOT `evaluated`
+    (sessions fell below 3 or span below 28 days), except a row stamped today. Such a lift is not in `flat`, so it cannot
+    push in that state (quiet direction kept). Replaces "An entry that is not `evaluated` never deletes". The recency /
+    fatigue gates still never delete (they read the evaluated `flatRaw`). Test: pushed, the window then keeps 2 sessions
+    (row deleted), flat again -> pushes; mutant "not evaluated keeps the row" reddens it.
+  - [R9-P7] **Deletes one row at a time:** cleanup and claim release use `.delete().eq("user_id", u).eq("lift_key",
+    name)`, never `in.(...)`. Test: a lift named with `, ( ) "` deletes only that row; the fake records the encoded filter.
+  - [R9-P8] **Registry and naming:** new SoT concept `plateau_notices` (writer: plateau-alert claim + cleanup + release;
+    reader: plateau-alert day stamp + pick), `behavioral_test_path` = the claim / concurrency handler test;
+    `docs/naming_conventions.md` gains `plateau_notices`, `lift_key`, `pushed_at`; `docs/architecture/database.md`'s
+    table list if it has one.
+  - [R9-P9] **Cites:** `031_proactive_triggers_cron.sql:71` (not 73); `proactive_dedup.ts:53-75, 82-95` (not 51-72);
+    `notification_prefs_parity_test.dart:35-52` (not 40-60). `logCronStart(` and `await isAuthorizedCronCall(req)` stay
+    DIRECT calls (the adoption pins read the literals, as `streak-guardian`); the seams are `createAdmin`, `fetchPrefs`,
+    `sendPush`, `now`, `logCronEnd` (bound `deps.logCronEnd ?? logCronEndReal`).
+  - [R9-P10] **Rotation:** kept (offset by IST day ordinal); the "about r of every n days" figure goes into
+    `CRON_REGISTRY.md:30`.
+  - [R9-P11] **Order:** mint the migration, apply it live (its own go, under the standing authorisation), regenerate
+    `live_schema_columns.json` (the schema gate blocks a `.from("plateau_notices")` reader until the snapshot has it),
+    then commit with the code, PR, CI, B-pass, merge, deploy `plateau-alert` (+ the `subscription.ts` importers).
+    SUPERSEDED by R10-2.
+- **Round 10 folds** [seat Q, 2026-12-02: no P0/P1 (second converging round), 5 P2, 4 P3; SUPERSEDE everything above
+  where they differ]:
+  - [R10-1] The slug is `plateau_notices` (`mint_migration.sh:113` rejects a hyphen); file `<n>_plateau_notices.sql`.
+  - [R10-2] **Migration route** (`supabase/migrations/CLAUDE.md:74`): the SQL is the draft `test/sql/plateau_notices_draft.sql`
+    (four-tag header) -> rehearsed in local docker (applied twice; an in-file `has_table_privilege` self-check for anon
+    and authenticated; the claim race: insert, then `on conflict do nothing returning` returns no row; mutants: PK
+    dropped, revoke missing) -> reviewed in the B-pass with the code -> `mint_migration.sh plateau_notices`, copy, `cmp`
+    identical, rehearse once more -> live apply (its own go, standing authorisation) -> regenerate
+    `live_schema_columns.json`, ledger -> commit the migration with the code. The live check in `BEGIN ... ROLLBACK`
+    inserts for `(select id from public.users limit 1)` (the FK) and asserts `service_role` keeps SELECT / INSERT / DELETE.
+  - [R10-3] **Claim ordering pinned:** tests assert ZERO recorded POSTs to `plateau_notices` (not only zero pushes) for an
+    opted-out user, a degraded prefs chunk, and a day stamp == today; mutants "claim before prefs" and "claim before the
+    day rule" redden them.
+  - [R10-4] **Push failure releases in both shapes:** `sendPush` returning false OR throwing releases the claim (a local
+    try/catch around the send, inside the per-user turn); counted `push_failed`. Test: a throwing `sendPush` -> the row
+    is deleted.
+  - [R10-5] **Re-arm only after a real break (replaces R9-P6's rule):** a NOT-`evaluated` lift's row is deleted only when
+    its `lastDate` is older than the recency cut (14 days, the scan's `plateauRecentDays`); otherwise kept. So a sparse
+    trainer whose window dips below 3 sessions (sessions at -60, -35, -5) keeps the row and is not re-pushed for the same
+    plateau; a lift untrained for over 14 days that falls out of evaluation re-arms; no entry at all still deletes.
+    Tests: the sparse-trainer sequence -> no second push; a 3-week break then flat again -> pushes; mutants "delete on any
+    not-evaluated" and "never delete not-evaluated" each redden one.
+  - [R10-6] Rotation: the PRO ids are sorted (code-unit) before rotating; n = 0 -> no rotation, nothing to do.
+    `CRON_REGISTRY.md:30`: "when the budget cuts, a user is reached on r consecutive days, then skipped for n-r".
+  - [R10-7] **dry_run follows streak-guardian** (`streak-guardian/index.ts:466`): a dry-run row is `success`, its
+    `error_summary` starts `dry_run`, the counters (and the would-be status) go in the response. Replaces R9-P5's
+    "dry-run reports the same status".
+  - [R10-8] Handler layout: `realDeps` is defined AFTER the handler (the auth-order pin reads `await
+    isAuthorizedCronCall(req)` before the first service-role `createClient(`); the local const is `logCronEnd` and the id
+    `logId` (the telemetry pin reads `logCronEnd(logId, "failed"`); the dry-run zero-writes test asserts through the
+    `deps.logCronEnd` spy and the spy `createAdmin` client (the telemetry rows go through `cron_telemetry.ts`'s own
+    client, invisible to the fake fetch).
+  - [R10-9] Superseded bullets above are edited in place at build when the section is rewritten for the record (the
+    folds win meanwhile); Docs add `supabase/functions/CLAUDE.md` (plateau-alert mentions, the SoT row) and
+    `docs/architecture/functions-detail.md`; Deploy: `plateau-alert` with `verify_jwt=false` (read from the live function
+    first; `runbook_deploy_verify_jwt_test.dart:68`).
 
 ---
 

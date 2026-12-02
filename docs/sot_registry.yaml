@@ -1422,7 +1422,7 @@ concepts:
         semantic: pass-through
         fields_read: [store, auto_renew, store_expires_at]
       - file: supabase/functions/_shared/subscription.ts
-        line_range: 295-322
+        line_range: 306-333
         method: fetchRenewingPlayUserIds (expiry-reminder skips a renewing Play subscriber)
         semantic: flag-check
         fields_read: [store, auto_renew, status, end_date]
@@ -10427,7 +10427,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/subscription.ts
-        line_range: 236-262
+        line_range: 247-273
         method: fetchLatestActiveEndByUser
         semantic: derived-latest-end-per-user
         fields_read: [subscriptions.user_id, subscriptions.end_date, subscriptions.status]
@@ -15066,7 +15066,7 @@ concepts:
         notes: |
           THE server-side helper, and the canonical implementation of
           ABSENT => SEND. Consumed by SIX functions: morning-alert (:52),
-          plateau-alert (:44), pr-detection (:28), proactive-coach-promotion
+          plateau-alert (:38), pr-detection (:28), proactive-coach-promotion
           (:39), protein-gap-alert (:43), re-engagement (:53) — line numbers are
           each function's `from "../_shared/notification_prefs.ts"` line
           (re-derived 2026-12-02).
@@ -15426,7 +15426,7 @@ concepts:
         semantic: filter-before-send
       - file: supabase/functions/_shared/subscription.ts
         line_range: 59
-        method: fetchProUserIds
+        method: fetchProUserIds (the empty-set wrapper of fetchProUserIdsOrThrow at 81, which holds the predicate since OI-538 Landing 4d-iii)
         semantic: canonical-pro-predicate
     readers:
       - file: supabase/functions/streak-guardian/index.ts
@@ -19352,7 +19352,8 @@ concepts:
       scan). ONE fixture (_shared/testdata/plateau_scan_fixture.json) is run by the Deno port and by the app's own
       restore and scan (server_plateau_scan_parity_test.dart). Readers: weekly-report's STRATEGIC tone (plateauToneLine:
       the first flat lift, never STRATEGIC on an unavailable scan; toneInstructionFor runs the scan only when neither
-      CEREMONIAL nor MIRROR applies); plateau-alert in Landing 4d-iii. B-pass round: the app's exercise box also holds
+      CEREMONIAL nor MIRROR applies); plateau-alert since Landing 4d-iii (diagnose 4d3a1f; concept
+      server_plateau_notices). B-pass round: the app's exercise box also holds
       the approved community rows (no exercise_type), so a name an approved user_custom_exercises row carries is never
       compound on the server (equal to the app or quieter; loadActiveLibrary reads both tables, either failing is
       unavailable); a library read with no cloud row is unavailable.
@@ -19383,6 +19384,12 @@ concepts:
         semantic: derived
         fields_read: [via loadPlateauScan]
         notes: Called from weekly-report/index.ts 378-388 (the scan inside the plateauTone thunk at 381-387; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
+      - file: supabase/functions/plateau-alert/index.ts
+        line_range: 171-380
+        method: handler
+        semantic: derived
+        fields_read: [via loadActiveLibrary / loadPlateauScan (deps.loadLibrary / deps.scan); lifts, flat, status]
+        notes: Landing 4d-iii. The library once per run; per user the scan's lifts (cleanup) and flat (the pick, the app's insight order); an unavailable scan cleans nothing and pushes nothing. The push body is plateauNoticeText with the RAW stored name.
     cloud:
       table: workout_log_exercises
       columns: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at]
@@ -19393,6 +19400,50 @@ concepts:
       1. A server plateau goes through _shared/plateau_scan.ts; it never reads coach_memory.plateau_risk_score (NULL since migration 197).
       2. The compound test reads exercise_types, never exercise_type.
       3. An unavailable scan makes every reader quieter (no STRATEGIC tone, no push), never louder.
+  - concept: server_plateau_notices
+    domain: ai_coach
+    behavioral_test_path: supabase/functions/plateau-alert/index_test.ts
+    additional_tests:
+      - supabase/functions/_shared/subscription_test.ts
+      - test/contracts/notification_prefs_server_guard_test.dart
+    description: |
+      OI-538 Landing 4d-iii (diagnose 4d3a1f; plan docs/plans/2026-12-01-coach-parity-l4.md 4d-iii and its round 9 / 10
+      folds; founder decision 5: the plateau push fires once per lift per plateau). public.plateau_notices (migration
+      plateau_notices: PK (user_id, lift_key), cascade from users, RLS on with no policy, service role only) holds one
+      row per lift plateau-alert has told. Writer and reader are the same function: it reads a user's rows, takes the
+      day stamp (newest pushed_at; one push per user per IST day), clears rows whose lift re-armed (no session in the
+      window, evaluated and not flat, not evaluated and last trained more than 14 days ago; never a row stamped today),
+      picks the first flat lift with no row, claims it (insert ignoring duplicates on the PK; only a returned row may
+      push) and releases the claim when the push fails or throws. The behavioural tests run the REAL supabase-js client
+      over plateau-alert/fake_postgrest.ts, which models the PK; test/sql/plateau_notices_local.sh proves the table, the
+      claim, the grants and the cascade in docker.
+    writers:
+      - file: supabase/functions/plateau-alert/index.ts
+        line_range: 114-168
+        method: noticeClears / deleteNotice
+        notes: The cleanup rule and the one-row delete (cleanup and claim release).
+      - file: supabase/functions/plateau-alert/index.ts
+        line_range: 214-289
+        method: handler oneUser (claim, send, release)
+        notes: The claim (upsert, onConflict user_id,lift_key, ignoreDuplicates, select) before the send; release on a failed or throwing send.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/plateau-alert/index.ts
+        line_range: 291-343
+        method: handler (notices read per chunk; day stamp and pick in oneUser)
+        semantic: derived
+        fields_read: [user_id, lift_key, pushed_at]
+        notes: Paged fetchAllByIds ordered by the PK; a failed read skips the chunk and fails the run.
+    cloud:
+      table: plateau_notices
+      columns: [user_id, lift_key, pushed_at]
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. The plateau push claims its row BEFORE it sends; only a returned row may push.
+      2. A failed push releases the claim; a failed release leaves the lift silent (quiet direction).
+      3. A row is deleted by its exact key (eq user_id, eq lift_key), never by an in.(...) list of names.
+      4. plateau-alert never reads or writes coach_memory.last_proactive_type (proactive_dedup).
   - concept: partial_day_reminder_count
     domain: ai_coach
     behavioral_test_path: supabase/functions/_shared/partial_day_loader_test.ts
@@ -19660,7 +19711,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/subscription.ts
-        line_range: 368-406
+        line_range: 379-417
         method: readProState
         semantic: three-state-pro-read
         fields_read: [subscriptions.user_id, subscriptions.status, subscriptions.end_date]
@@ -20457,7 +20508,7 @@ concepts:
         notes: ON assigns endDate (returned as expires_at) and alreadyProcessed = !inserted; OFF is today's insert and 23505 arms, and sets offInserted only on its own successful insert (the alarm's precondition, consumed after the promo).
     readers:
       - file: supabase/functions/_shared/subscription.ts
-        line_range: 236-276
+        line_range: 247-287
         method: fetchLatestActiveEndByUser
         semantic: latest-active-end
         notes: The existing reduction of many active rows to one end per user; it already reads a longer-than-plan row correctly.

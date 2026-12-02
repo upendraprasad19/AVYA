@@ -11,6 +11,8 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   fetchLatestActiveEndByUser,
+  fetchProUserIds,
+  fetchProUserIdsOrThrow,
   readProState,
   reduceLatestEndByUser,
   usersWithLatestEndIn,
@@ -535,4 +537,44 @@ Deno.test("readProState: an invalid `now` is unknown (toISOString throws), not f
     readProState(makeProClient([row("2026-11-01T00:00:00.000Z")], newProRec()), U, new Date(NaN))
   );
   assertEquals(result, "unknown");
+});
+
+// ── fetchProUserIdsOrThrow (OI-538 Landing 4d-iii): the ONE predicate, throwing ────────────────────────────────────
+// A failed page THROWS from the core (plateau-alert ends its run `failed`), while the wrapper keeps its empty-set
+// fail-safe for every other caller. Both run the same query (status active, end_date after a cutoff).
+
+function pagedProClient(pages: Array<{ data: unknown; error: unknown }>, seen: string[]) {
+  let call = 0;
+  // deno-lint-ignore no-explicit-any
+  const b: any = {
+    select: (c: string) => (seen.push(`select:${c}`), b),
+    eq: (k: string, v: unknown) => (seen.push(`eq:${k}=${v}`), b),
+    gt: (k: string) => (seen.push(`gt:${k}`), b),
+    order: () => b,
+    range: () => Promise.resolve(pages[Math.min(call++, pages.length - 1)]),
+  };
+  return { from: (t: string) => (seen.push(`from:${t}`), b) };
+}
+
+Deno.test("fetchProUserIdsOrThrow: the predicate's rows; a failed page throws; the wrapper still returns an empty set", async () => {
+  const seen: string[] = [];
+  const ok = pagedProClient([{ data: [{ user_id: "a" }, { user_id: "b" }], error: null }, { data: [], error: null }], seen);
+  assertEquals([...await fetchProUserIdsOrThrow(ok)].sort(), ["a", "b"]);
+  assertEquals(seen.slice(0, 4), ["from:subscriptions", "select:user_id", "eq:status=active", "gt:end_date"]);
+
+  const failing = () => pagedProClient([{ data: null, error: { message: "boom" } }], []);
+  let threw = false;
+  try {
+    await fetchProUserIdsOrThrow(failing());
+  } catch {
+    threw = true;
+  }
+  assertEquals(threw, true);
+  const o = console.error;
+  console.error = () => {};
+  try {
+    assertEquals((await fetchProUserIds(failing())).size, 0);
+  } finally {
+    console.error = o;
+  }
 });

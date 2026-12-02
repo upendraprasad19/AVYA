@@ -41,15 +41,17 @@ const _guardOwner = <String, String>{
   'weekly_recap': 'weekly-recap-ready',
   'subscription_reminders': 'expiry-reminder',
   'protein_alerts': 'protein-gap-alert',
-  // 'plateau_alert': plateau-alert SENDS NOTHING since OI-538 Landing 4d-i (diagnose 65d0a1): no read, no push, so no
-  // guard to honour. Landing 4d-iii rebuilds the push and puts this key (and the helper below) back.
+  // plateau-alert sent nothing between OI-538 Landing 4d-i (diagnose 65d0a1) and 4d-iii; 4d-iii (diagnose 4d3a1f)
+  // rebuilds the push on the app's scan and the key is guarded again.
+  'plateau_alert': 'plateau-alert',
   'pr_celebration': 'pr-detection',
   'rank_promotion': 'proactive-coach-promotion',
   're_engagement': 're-engagement',
 };
 
-/// The functions moved onto the shared helper by Unit E (plateau-alert out until OI-538 Landing 4d-iii, above).
+/// The functions moved onto the shared helper by Unit E (plateau-alert back since OI-538 Landing 4d-iii).
 const _sharedHelperAdopters = <String>[
+  'plateau-alert',
   'pr-detection',
   're-engagement',
   'proactive-coach-promotion',

@@ -68,7 +68,7 @@ Telemetry: per-tool-call records written to `ai_coach_interactions.tool_calls` J
 
 ## Proactive triggers (8 of 8 brainstorm §5 triggers, since 2026-04-20)
 
-All 8 cron-driven Edge Functions in prod. Each uses `_shared/proactive_dedup.ts` (`shouldSendProactive` + `markProactiveSent`) to prevent same-type push twice per IST day, writing `coach_memory.last_proactive_type` after successful send.
+All 8 cron-driven Edge Functions in prod. The ones that dedup through `_shared/proactive_dedup.ts` (`shouldSendProactive` + `markProactiveSent`) send one push of a type per IST day and write `coach_memory.last_proactive_type` after a send; **plateau-alert does not** (OI-538 Landing 4d-iii, diagnose 4d3a1f): one slot cannot say which lift was told, so it keeps its own `plateau_notices` rows (once per lift per plateau, one push per IST day) and it never writes the slot, so the coach prompt's "Last proactive nudge" line never shows a NEW `plateau_alert` (a value written before 4d-i may linger in a test account's row).
 
 | # | Trigger | Edge Function | Cron (UTC → IST) | Tier |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ All 8 cron-driven Edge Functions in prod. Each uses `_shared/proactive_dedup.ts`
 | 7 | Weekly Recap | `weekly-recap-ready` | (existing) → Sunday | both |
 | 8 | Re-engagement | `re-engagement` | `30 06 * * *` → 12:00 IST | both |
 
-**Re-engagement** reads `coach_memory.dropout_risk_score` (computed nightly by `compute-coach-signals` → `compute_coach_signals_for_user(user_id)` RPC; its day windows are IST dates since migration 197). `plateau_risk_score` is NULL for every user since migration 197 (OI-538 Landing 4d-i, diagnose 65d0a1: the old score was flat body weight + calories over target, not the app's lift plateau), **plateau-alert** reads nothing and sends nothing (cron auth gate and telemetry row only) until Landing 4d-iii rebuilds it on the app's e1RM scan, and the coach prompt has no plateau line (`renderCoachMemoryBlock` nulls the field on entry). Re-engagement has a fallback path that scans `workout_logs/nutrition_logs/weight_logs` directly for users without `coach_memory` rows yet.
+**Re-engagement** reads `coach_memory.dropout_risk_score` (computed nightly by `compute-coach-signals` → `compute_coach_signals_for_user(user_id)` RPC; its day windows are IST dates since migration 197). `plateau_risk_score` is NULL for every user since migration 197 (OI-538 Landing 4d-i, diagnose 65d0a1: the old score was flat body weight + calories over target, not the app's lift plateau), **plateau-alert** (since Landing 4d-iii, diagnose 4d3a1f) pushes a PRO user the app's own plateau notice text for the first flat compound lift of `_shared/plateau_scan.ts` (ruling (g)) not yet told, once per lift per plateau (founder decision 5): `plateau_notices` (service role only) holds one row per told lift, claimed before the send and cleared when the lift is evaluated and no longer flat, has no session in the window, or is not evaluated after a break of more than 14 days; at most one plateau push per user per IST day. The coach prompt has no plateau line (`renderCoachMemoryBlock` nulls the field on entry). Re-engagement has a fallback path that scans `workout_logs/nutrition_logs/weight_logs` directly for users without `coach_memory` rows yet.
 
 Cron registrations live in `supabase/migrations/031_proactive_triggers_cron.sql`. Each uses `private.morning_alert_get_service_key()` for the Bearer token (consistent with `compute_coach_signals` cron pattern).
 
