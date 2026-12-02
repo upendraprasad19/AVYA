@@ -236,4 +236,33 @@ Mutations, every one red, each file restored after its run:
 
 ## Live apply and deploy record
 
-(Filled at landing: the dry run's counts, the four deploy versions and the post-deploy check.)
+**Merge.** PR #392 merged 2026-12-02 (main `1b8a80c0`) after CI was green on `28843ca9` with the sweeps run. The
+plan-review gate passed at the platform tier.
+
+**Edge Function deploys (2026-12-02, about 16:00 IST).** The source was the `l4b1-rank-rules` tree, whose
+`supabase/functions` equalled `origin/main` `1b8a80c0` (`git diff` empty). Every deploy used the live `verify_jwt`,
+answered HTTP 201, and the smoke call reached the function:
+
+| Function | Version | `verify_jwt` |
+|---|---|---|
+| `evaluate-rank-promotions` | v31 | false |
+| `future-prediction` | v27 | true |
+| `proactive-coach-promotion` | v25 | false |
+| `ai-proxy` | v124 | false |
+
+`future-prediction` was boot-verified with an anon-key Bearer: the module answered `{"error":"Invalid or expired
+token"}`, its own 401 rather than the gateway's `UNAUTHORIZED_NO_AUTH_HEADER`. `ai-proxy` was deployed again at v125
+in 4d-i's deploy round, from a `main` that contains this landing.
+
+**Dry run (right after the deploy).** It was sent the way the cron sends it (`net.http_post` with
+`private.cron_get_secret()`), with body `{"dry_run": true}`. The answer was HTTP 200: `status: success`,
+`evaluated: 50`, `streak_read: 0`, `streak_fresh: 0`, `would_promote_users: 0`, `would_promote_by_rank: {}`.
+
+It is consistent with the data (counts only):
+- 0 of 40 progress rows hold a streak of 7 or more, so nobody needed a streak read;
+- every one of the 50 users already has rank rows, and the floor rung is never counted;
+- 2 users trained in the last 14 days;
+- 1 profile has no onboarding stamp;
+- the run wrote its one cron log row.
+
+The nightly tick (00:00 IST) is the first real run.

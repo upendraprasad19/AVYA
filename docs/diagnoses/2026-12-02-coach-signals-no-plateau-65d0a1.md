@@ -259,3 +259,33 @@ with exactly one `.remove(`. Mutation: a second `..remove('locked_field_conflict
   0 of 50 rows hold a plateau score; 0 dropout scores outside 0..1.
 - The second counts-only check (before 19:00 IST, hermes HA F5) and the Edge Function deploys are recorded below as
   they happen.
+
+**Merge.** PR #390 merged 2026-12-02 (main `63d0234d`) after CI was green on `fbaad882` with the sweeps run. The
+plan-review gate passed at the catastrophic tier, forced by migration 197's SECURITY DEFINER content. The local full
+suite on the staged apply tree passed (18,668 tests, 0 failures, 151 min).
+
+**Edge Function deploys (2026-12-02, about 16:20 IST).** The source was the `l4d1-coach-signals` tree, whose
+`supabase/functions` equalled `origin/main` `63d0234d` (`git diff` empty). Every deploy used the live `verify_jwt`,
+answered HTTP 201, and the smoke call reached the function. All values are `verify_jwt=false` unless marked:
+
+| Function | Version |
+|---|---|
+| `plateau-alert` | v22 |
+| `compute-coach-signals` | v23 |
+| `ai-proxy` | v125 |
+| `daily-snapshot` (`verify_jwt=true`) | v39 |
+| `expiry-reminder` | v32 |
+| `i-see-you-callout` | v21 |
+| `morning-alert` | v44 |
+| `pr-detection` | v26 |
+| `protein-gap-alert` | v26 |
+| `re-engagement` | v25 |
+| `streak-guardian` | v38 |
+| `weekly-recap-ready` | v33 |
+| `workout-window-closing` | v28 |
+
+`daily-snapshot` was boot-verified with an anon-key Bearer: the module answered `{"error":"Invalid or expired token"}`
+(its own 401, not the gateway's), so it boots. The previous payloads are in `backups/edge_function_payloads/`.
+
+**Second counts-only check, 16:22 IST (before the 19:00 IST plateau-alert tick):** 0 of 50 `coach_memory` rows hold a
+plateau score.
