@@ -24,7 +24,7 @@ Facts behind 2: `onboarding_completed_at` is never overwritten once set (`auth_s
 after; an account with local evidence and no stamp is stamped "now" by the self-heal (pre-launch test accounts only).
 
 ## Method (every piece)
-- **Execution: inline**, one worktree and one PR per piece, one writer. **Order: 4a, 4c, 4d, 4b-i, 4b-ii, 4e-i, 4e-ii, 4e-iii, 4f.**
+- **Execution: inline**, one worktree and one PR per piece, one writer. **Order: 4a, 4c, 4d-i, 4d-ii, 4d-iii, 4b-i, 4b-ii, 4e-i, 4e-ii, 4e-iii, 4f.**
 - **Ports:** in `_shared/`, ONE fixture under `_shared/testdata/`, a Deno test over the port and a Dart test over the
   APP's own code on the same file. Hive-bound app code is fed through the app's real writer or restore path:
   schedule rows through `WorkoutWriteService.upsertScheduled` (`workout_write_service.dart:718`) under `setUpHiveForTests`; nutrition rows through the slot engine harness (`nutrition_slot_harness.dart` / `NslotRemote`) [R3-4c P3]; exercise rows through
@@ -402,104 +402,275 @@ excluded); re-engagement at 19:00 UTC. Mutants.
 
 ---
 
-## 4d One plateau rule (server, one migration)
+## 4d One plateau rule (server, two migrations) — three sub-pieces
 
-### Defects
-- **P1** `plateau-alert` pushes on `plateau_risk_score >= 0.7` (`index.ts:61,100-102`) from flat body weight AND
-  calories over target (migration 028 `:181-226`).
-- **P2** `weekly-report` `isOnPlateau` = no `is_pr` AND flat weight (`index.ts:429-435,457-459`).
-- **P3** the coach prompt's `plateau_risk` line at >= 0.5 (`coach_memory.ts:163`).
-- **P4** migration 028 windows are UTC dates; `days_no_weigh` uses a UTC `::timestamptz` cast.
+**Split (CLAUDE.md 4.12.1, 2026-12-02):** rounds 3-6 kept finding P1s in the push half (round 6: the repeat guard rested
+on a row written after the push). 4d is now three sub-pieces, each with its own worktree, PR, record and reviews, built in
+the order 4d-i, 4d-ii, 4d-iii. Each new write has its reader in the same sub-piece (the cue columns excepted, read by 4e-iii
+in this landing). Rounds 1-6 are summarised in the folds named `[R2..R6-4d]`; the text below is the one design.
+Anchors measured at `d22dedfa` (main after 4c).
 
-### Design
-- **Compound flag in the cloud** [R2-B P1]: the cloud `exercise_library.exercise_type` is TEXT holding only the first
-  element of the asset's list (`191_reseed_exercise_library.sql:11,:472`); 23 asset rows are compound but not first
-  (Tricep Dip, Burpee, ...). A backfill-only migration [R3-4d P1] adds `exercise_types text[]` and fills it from the
-  asset keyed by the deterministic v5 id; the seed generator and the seed-migration tests
-  (`exercise_library_cloud_tuples_match_test.dart`, `exercise_library_cloud_seeded_test.dart`, tied to the newest SEED
-  migration 191) are untouched. Guard test: the migration's embedded mapping equals the asset's `exercise_type` lists
-  for every asset row, so an asset change reddens it until a new backfill is minted. The port reads `exercise_types`
-  of `is_active` rows only (56 retired rows in the cloud; all 872 asset rows are active). Community rows the app's box
-  holds are not in the cloud library: a lift known only from a community row is never compound on the server (stated;
-  4f row).
+### Defects (all of 4d)
+- **P1** `plateau-alert` pushes on `coach_memory.plateau_risk_score >= 0.7` (`plateau-alert/index.ts:96-103`), a
+  score made from flat body weight AND calories over target (live `compute_coach_signals_for_user`, = migration 028
+  `:180-229` without comments), never from lifts.
+- **P2** `weekly-report` `isOnPlateau` = no `is_pr` this week AND flat weight (`weekly-report/index.ts:369`), tone line
+  "No PRs this week, weight stable" (`:391-393`).
+- **P3** the coach prompt's `plateau_risk` line at >= 0.5 (`_shared/coach_memory.ts:163-164`).
+- **P4** the signal function's windows are UTC dates (`(now() - interval 'N days')::date`); `days_no_weigh` uses a UTC
+  `date::timestamptz` cast.
+
+### 4d-i The old plateau score goes (one migration, the coach prompt)
+- **Migration** (number 197 by `mint_migration.sh coach_signals_no_plateau`): `CREATE OR REPLACE` of
+  `compute_coach_signals_for_user(uuid)` from the LIVE definition (saved before apply as the rollback,
+  `pg_get_functiondef`, md5 recorded; the live body is 028's logic with comments stripped). The return shape is kept
+  (`plateau_risk_score real`, so `compute-coach-signals/index.ts:125-148` and the Dart model are untouched); the whole
+  plateau block (weight 10-day spread, calorie target, 10-day calorie average, components) and its nine variables are
+  deleted and the function returns `NULL::real` for the plateau column on BOTH paths (the early return for a missing
+  `users` row today returns `0`). The windows become IST day arithmetic: `v_today date := (now() at time zone
+  'Asia/Kolkata')::date`, `date >= v_today - 7` / `- 35` (integer day subtraction gives a date; `- interval` would give a
+  timestamp); `days_no_weigh` = `v_today - max(date)` as whole days (was a fractional UTC difference); the 7-day
+  message count `created_at >= now() - interval '7 days'` stays an instant window (not a day window). The `count(*)` from
+  `ai_coach_interactions` becomes `count(id)` so `check_usage_counter_source.dart` passes with no allowlist entry (named in
+  the gate loop). `SECURITY DEFINER`, `SET search_path TO 'public'` and the ACL (`postgres`, `service_role` EXECUTE only)
+  are re-asserted (`REVOKE ... FROM PUBLIC, anon, authenticated`; `GRANT EXECUTE ... TO service_role`).
+  Then `update public.coach_memory set plateau_risk_score = null where plateau_risk_score is not null` (users the
+  nightly job no longer touches keep a stale score otherwise; `trg_coach_memory_touch` bumps `updated_at` on those rows
+  only: the proactive day dedup of those users reads that stamp, so on apply day one proactive push type may wait a day:
+  stated). The old `(user_id, score)` pairs are NOT exported to the repo (public): a count only goes in the record.
+  [R7-4d-i] The trigger side effect is small: `compute-coach-signals` already upserts every active user nightly, so
+  the extra `updated_at` bump reaches only users outside `active_users_for_signals`. Nine plateau-only variables go
+  (`v_weight_min_10d`, `v_weight_max_10d`, `v_weight_logs_10d`, `v_avg_calories_10d`, `v_daily_calorie_target`,
+  `v_weight_unchanged`, `v_calorie_surplus`, `v_plateau_components`, `v_plateau`). The converted day windows are the
+  two workout windows, the `sleep_logs` window and `days_no_weigh`. The four migration header tags; the live body is
+  committed as `test/sql/fixtures/compute_coach_signals_for_user_before_4d.sql` (a function body, no data; the
+  rehearsal installs it as the old function, and the rollback is re-applying it).
+  Before apply: a live `pg_proc` / `pg_views` search for `plateau_risk_score` (readers outside the repo). After apply:
+  `prosecdef`, `proconfig`, `proacl`, `has_function_privilege` for anon and authenticated (false), `md5(prosrc)` = the file's
+  body, and a counts-only check that no `coach_memory` row has a non-null score.
+  **Rehearsal (local docker)** [R7-4d-i P2]: the saved live body is installed as `compute_coach_signals_old` beside the
+  new one; on a seeded matrix (no weigh-in, a weigh-in today IST, one 20 days ago, no `users` row, a paid and a free user,
+  0 / 11 messages a day, streak 0 / 3, a sleep average under 6) the upgrade value is equal on every row, the dropout value
+  is equal except where `days_no_weigh` differs (asserted within that term's own delta), the plateau value is NULL on
+  both returns. Mutants killed: plateau block back, a UTC window, `count(*)`, the early return's 0, a dropped revoke, each
+  dropout weight, each upgrade threshold, the `coalesce(..., 14)` default. `applied_migrations.json`; the column snapshot
+  is unchanged (no column change).
+- **Effect on the old push, stated:** with every score NULL the current `plateau-alert` selects no user and sends nothing
+  until 4d-iii. Quieter, never louder (D-1); the push it sent was the defect P1.
+- **Dropout score:** the workout and sleep windows move by up to 5.5 hours of a day (UTC to IST dates);
+  `days_no_weigh` becomes whole days (it was a fractional difference), moving that term by at most 0.2/14 = 0.0143;
+  `re-engagement` reads it (stated, no threshold change). [R8-4d-i P2]
+- **The app's copy of the row** [R8-4d-i P2]: `daily-snapshot` returns the whole `coach_memory` row
+  (`daily-snapshot/index.ts:820-828`), the app mirrors it into Hive (`sync_service.dart:1367-1368`) and the AI snapshot
+  sends `mem.toJson()` (`ai_snapshot_builder.dart:985-988`; `coach_memory.dart:93` includes a non-null score). A stale
+  score reaches the coach as snapshot data until the device's next mirror carries the NULL row (self-heals; stated).
+- **Rollback:** re-apply the fixture body; the scores come back only at the next nightly tick (the reset has no data
+  rollback; the old pairs are deliberately not exported).
+- **Coach prompt:** the `plateau_risk` line removed from `coach_memory.ts`; a new Deno test
+  `_shared/coach_memory_render_test.ts` over `renderCoachMemoryBlock`: a plateau score of 0.9 renders no plateau text AND a
+  dropout score of 0.9 still renders the `dropout_risk` line (an over-deletion reddens it) [R7-4d-i P2];
+  `docs/architecture/ai.md:84` rewritten (plateau-alert no longer reads a score; until 4d-iii it sends nothing); stale
+  comments at `plateau-alert/index.ts:11-13,58` and `compute-coach-signals/index.ts:2` updated.
+- **Tests:** SQL rehearsal script `test/sql/coach_signals_no_plateau_local.sh` (the matrix and mutants above), a Dart
+  contract pin on the migration (plateau column NULL on both returns, no `interval ... )::date` day window, `count(id)`),
+  the prompt-line test.
+- **Deploy:** the migration, then every bundle that includes `coach_memory.ts` (13: ai-proxy, compute-coach-signals,
+  daily-snapshot, expiry-reminder, i-see-you-callout, morning-alert, plateau-alert, pr-detection, protein-gap-alert,
+  re-engagement, streak-guardian, weekly-recap-ready, workout-window-closing; re-derived with `deno info` at deploy).
+  Only `ai-proxy` calls `renderCoachMemoryBlock`, but all 13 are deployed (one rule: a bundle that includes a changed
+  file is deployed), each `verify_jwt` read from the live function.
+  `compute-coach-signals` smoke: the next nightly tick's `cron_call_log` row and a counts-only check that no row has a
+  non-null score. `CRON_REGISTRY.md:27` and `:30` (the plateau-alert row says "flags weight/lift plateaus").
+
+### 4d-ii One plateau scan on the server; weekly-report uses it (one backfill migration)
+- **Compound flag in the cloud** [R2-B P1, R3-4d P1]: the cloud `exercise_library.exercise_type` is TEXT holding only
+  the first element of the asset's list (`191_reseed_exercise_library.sql`); 23 asset rows are compound but not first
+  (Tricep Dip, Burpee, ...). A backfill migration (`<n>_exercise_library_types_cues_backfill.sql`; the name must not match
+  `\d+_\w*seed_exercise_library\.sql$`, which two seed contract tests use to find the newest seed) adds
+  `exercise_types text[]`, `breathing_cue text`, `warmup_protocol text` and fills them from the asset keyed by
+  the deterministic v5 id. [R7-4d-ii P2] ONE file: `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (under `SET LOCAL
+  lock_timeout`) then one idempotent `UPDATE` per asset row (measured ~184 KB), applied in ONE POST by
+  `.claude/apply_migration_via_api.js` (it POSTs a whole file; migration 191, 518 KB, went this way; the ~10 KB limit is
+  MCP `execute_sql`'s, not this tool's), one ledger hash. An empty warmup is NULL (139 non-empty of 872; `breathing_cue`
+  on all 872; no apostrophes in the cue text, measured). The cue columns' reader is 4e-iii (same landing; `getFormCues`
+  deploys only after this migration is live). Guard test: the LATEST backfill migration's embedded mapping equals the
+  asset's `exercise_type` lists (and cues) for every asset row; `seed_exercise_library.js` does not write the new
+  columns, so a future library change reddens the guard until a new backfill is minted (intended). A source pin that the
+  scan selects `exercise_types`, never `exercise_type`. Rollback: redeploy the previous `weekly-report` payload FIRST,
+  then drop the three columns. `live_schema_columns.json` regenerated in the same commit.
 - **`_shared/set_rows.ts`**: the app's `rankedSetRows` cut (`exlog_restore_rules.dart:115-128`) and the cloud-to-app
   mapping (`duration_secs`); used by 4d and 4e.
-- **`_shared/plateau_scan.ts`**: `flatCompoundLifts(recentWithinDays: 14)` as the coach insight calls it, with the
-  scan constants of `plateau_scan.dart` (window 63 days = 64 dates, min 3 sessions, span 28, flat 5 %, `isFlat`;
-  insufficient data returns early, before the flatness test), `sessionMaxE1rm` and its fallback (no positive set load
-  -> top-level weight with CUMULATIVE reps), `pickPlateauLift` (tie-break by plain code-unit compare, never
-  `localeCompare`), the readiness gate (`plateau_scan.dart:202-228`: >= 3 check-ins in the trailing 14 IST days, a
-  strict majority not green; `readinessLevelFor` on raw `readiness_daily` axes coerced as `ReadinessCheckin.fromMap`,
-  null axis = 1; switch default ON), the compound test = an exact case-insensitive ELEMENT match of "compound" in the
-  types list of the library row found by the app's `getByExactName` rule (exact, then `name_aliases`) [R3-4d P3].
-  Rows and keys [R3-4d P2, R4-4d P2]: one row per (day, exercise) chosen by the APP's restore rules
-  (`selectLiveSummaries`, `exlog_restore_rules.dart:77-100`): within a `workout_log_id|exercise_id` group the highest
-  `set_number`, then `completed_at`, `created_at`, `id`; across groups sharing one Hive key (the lower-cased name of a
-  day) the first group in read order (`completed_at desc, created_at desc, id desc`) wins. NOT `liveSummaryRows`'
-  rule. Set rows joined on the winner's exact `exercise_id`, cut by `set_rows.ts` (`:121-128`); lifts grouped across
-  days by the winner's exact stored `exercise_name` (case-sensitive, `e1rm_history.dart:33`). Summary rows whose day
-  cannot be resolved (the app's missing-date bucket, grouped across days on one id) are left out by the server: a
-  stated divergence, 4f row. Selects carry `exercise_name` and `created_at` (weekly-report's select gains both).
-  The app has no upper date bound (a log moved to a future date counts there): the server reads up to today (stated).
-  Reads: `fetchWleWindow` (63 days); a truncated or failed summary OR set-row read skips the user (counted; the app
-  instead falls back to summary-only on a per-set fetch failure: the server is quieter, stated); the library through
-  `fetchAllPages` (active rows are near the 1000 cap) [R4-4d P3].
-  Fixture `plateau_scan_fixture.json`: cloud-shaped summary + set rows (stale set rows, a tombstone, a same-day
-  name-case pair, a cross-day case pair, a pair with opposite `set_number` and `completed_at` order, a `completed_at`
-  tie), library rows as the cloud holds them after the migration, readiness rows (with a null axis), `today`;
-  boundaries (64 dates, 15 for the recency, 28 / 27 span, 5.0 % / 5.01 %, tie on span). Dart side: one Hive set-up
-  (`setUpHiveForTests` + the exercise box seeded explicitly), then `restoreExerciseLogsForSyncDomain` and
-  `restoreReadinessForSyncDomain` (both public) from a `SyncHarness` stub serving the fixture, then the app's scan as
-  `coach_plateau_insight_behavioral_test.dart` calls it; a test asserts the fixture's library rows equal the asset
-  entries' name and types.
-- **plateau-alert (decision 5)** [R2-B]: cron seam + `dry_run`; PRO users; only the PICKED lift; state in a new table
-  `plateau_notices(user_id uuid references public.users(id) on delete cascade, lift_key text, e1rm_at_push, pushed_at,
-  primary key (user_id, lift_key))`, `lift_key` = the exact stored `exercise_name` the scan groups by [R4-4d P2] (the
-  cascade `delete-account` relies on) [R3-4d P2], RLS on, no policies, `revoke all ... from anon, authenticated`
-  (service role only), so `coach_memory.updated_at` is never touched by it. Order per user [R4-4d P2]: scan and row
-  cleanup for EVERY PRO user first (so an opted-out or dedup-blocked user's rows still clear), then the prefs gate,
-  then the day dedup, then the row check, push, and the row write only AFTER the push succeeds [R3-4d P3] (a failed
-  row write after a sent push is logged and counted `notice_write_failed`; the day dedup stops a same-day repeat, a
-  later day may repeat once: stated). A row is deleted when, on a COMPLETE read, that lift was EVALUATED (>= 3 sessions
-  spanning >= 28 days in the window) and is NOT flat [R3-4d P2], or has NO session in the window (a lift dropped for
-  63 days re-arms) [R4-4d P2]; insufficient data, readiness fatigue, the recency cut and a skipped read never delete.
-  Run budget [R4-4d P2]: users in bounded concurrency (4), a per-run time budget (45 s); users not reached are counted
-  `users_not_reached` in the response and `cron_call_log.error_summary` (nothing pushed or cleaned for them). Message = the app's notice text exactly
-  ("<lift>: no real progress over your last N weeks (est. 1RM ~X kg). Time to adjust!"; the app has no separate advice
-  line; the push title keeps today's greeting, the body is the app's text). The per-type day dedup stays (it reads
-  `coach_memory.updated_at`, bumped by the nightly compute through `trg_coach_memory_touch`: a second lift waits a day;
-  stated). `plateau-alert/index_test.ts` pins of the old text and the first-name body rewritten.
-- **weekly-report** [R2-B, R3-4d P2]: runs the SAME scan (recency cut and readiness gate included) over its own
-  63-day `fetchWleWindow` read; a pure `plateauToneLine(scan)` replaces "No PRs this week, weight stable"; a failed or
-  truncated scan -> the default tone, never STRATEGIC.
-- **coach prompt:** the `plateau_risk` line removed; a test pins its absence; `docs/architecture/ai.md:84` updated.
-- **Pins** [R3-4d P2]: `plateau-alert/index_test.ts` (old `buildPlateauMessage` text), and on the rewritten handler the
-  source contracts `notification_prefs_server_guard_test`, `cron_auth_adoption_test`, `cron_telemetry_adoption_test`,
-  `runbook_deploy_verify_jwt_test` stay green.
-- **Migration** (`mint_migration.sh coach-signals-one-plateau`): `compute_coach_signals_for_user`'s whole plateau
-  block (`028:180-229`) deleted and `plateau_risk_score = NULL` written (early return too), windows as integer day
-  arithmetic `(now() at time zone 'Asia/Kolkata')::date - N` (a date; `- interval` would give a timestamp), the
-  `days_no_weigh` cast fixed the same way, the copied `count(*) ... from ai_coach_interactions` select rewritten as
-  `count(id)` so `check_usage_counter_source.dart` (`usage_counter_source_lib.dart:138-144`, closed allowlist
-  `:196-208`) stays green without an allowlist entry; that gate is named in 4d's gate loop [R4-4d P1];
-  `SECURITY DEFINER`, the live `proconfig` (`SET search_path`) and grants copied from the live definition
-  (`pg_get_functiondef` saved before apply as the rollback); `update coach_memory set plateau_risk_score = null where
-  plateau_risk_score is not null` (stale scores of inactive users; the old `(user_id, score)` pairs exported to
-  `backups/` before apply; the `updated_at` trigger fires only on those rows) [R4-4d P2]; `plateau_notices`. The
-  library backfill (~70 KB: `exercise_types`, plus 4e-iii's `breathing_cue` and `warmup_protocol`, all from the asset by
-  v5 id; rollback = drop the three columns) is its OWN migration of idempotent `UPDATE` chunks (each under the ~10 KB
-  execute limit), applied chunk by chunk, ledger entry after the last; the guard test compares the asset with the
-  LATEST backfill migration [R4-4d P3]. Rehearsed in local docker. The dropout windows
-  `re-engagement` reads move to IST (stated). `live_schema_columns.json`, `applied_migrations.json`.
+- **`_shared/plateau_scan.ts`**: `flatCompoundLifts(recentWithinDays: 14)` as the coach insight calls it, with the scan
+  constants of `plateau_scan.dart` (window 63 days = 64 dates, min 3 sessions, span 28, flat 5 %, `isFlat`; insufficient
+  data returns early, before the flatness test), `sessionMaxE1rm` and its fallback (no positive set load -> top-level
+  weight with CUMULATIVE reps), `pickPlateauLift` order (span desc, then plain code-unit name compare, never
+  `localeCompare`; `pattern_detector.dart:167-172`), the readiness gate (`plateau_scan.dart:202-228`: >= 3 check-ins in
+  the trailing 14 IST days, a strict majority not green; `readinessLevelFor` on raw `readiness_daily` axes coerced as
+  `ReadinessCheckin.fromMap`, null axis = 1; switch default ON), the compound test = an exact case-insensitive ELEMENT match
+  of "compound" in `exercise_types` of the ACTIVE library row found by the app's `getByExactName` rule
+  (`exercise_repository.dart:51-62`: `trim().toLowerCase()` exact name, then `name_aliases`; two active rows with one
+  name -> the lowest `id`, an approximation of the app's box order, stated: the asset has no duplicate names). A lift
+  known only from a community row is never compound on the server (4f row). The library is read ONCE per run, not per
+  user.
+  **Return contract** [R7-4d-ii P2, R7-4d-iii P2]: `{ status: "ok" | "unavailable", fatigue: boolean, lifts: [...],
+  flat: [...] }`. `lifts` has one entry per exact `exercise_name` with >= 1 e1RM session in the window: `{ name,
+  sessions, spanDays, evaluated (sessions >= 3 AND spanDays >= 28), flatRaw (evaluated AND isFlat, BEFORE the recency
+  cut and the readiness gate), lastDate, compound, bestE1rm }`. `flat` = the app's insight list [R8-4d-iii P2]: the
+  entries of `flatCompoundLifts(recentWithinDays: 14)` (`plateau_scan.dart:150-165`: compound, flatRaw, the recency
+  cut), each `{ name, sessions, spanDays, bestE1rm (the highest per-session best Epley e1RM in the window), lastDate }`
+  as `FlatLift` (`plateau_scan.dart:232-250`), EMPTY when the readiness gate finds fatigue (the gate sits in the
+  insight, `pattern_detector.dart:155-158`, not in the scan), in `pickPlateauLift` order. weekly-report and 4d-iii's
+  message read `flat` (`name`, `sessions`, `spanDays`, `bestE1rm`: `plateauInsightFor`, `pattern_detector.dart:178-190`);
+  4d-iii's cleanup reads `lifts` (`name`, `evaluated`, `flatRaw`; a lift absent from `lifts` had no e1RM session in
+  the window).
+  Rows and keys [R3/R4/R5-4d]: one row per (day, exercise) chosen by the APP's restore rules (`selectLiveSummaries`,
+  `exlog_restore_rules.dart:77-93`): inside a `workout_log_id|exercise_id` group the winner by `_beats` (`:95-103`:
+  highest `set_number`, then `completed_at`, `created_at`, `id`); across groups sharing one Hive key (the lower-cased,
+  trimmed name of a day) the group whose FIRST-SEEN live row comes first in read order wins (`:85-88`). [R7-4d-ii P2]
+  The read order is the sync-domain restore's (`sync_service.dart:3303`: `completed_at desc, created_at desc, id desc`,
+  a null `created_at` last as Dart's desc order puts it); the sign-in single-call bundle reads oldest first
+  (`restore-user-snapshot/paged_reads.ts:125-135`), so on a cross-group collision the app's winner can depend on the
+  restore path: the server follows the sync-domain order and the cross-group fixture case pins only that path (stated).
+  Timestamps compare at microsecond precision (Dart's `_instant`), never `Date.parse` (milliseconds): a hand parse of
+  the stored text. NOT `liveSummaryRows`' rule. Set rows joined on the winner's exact `exercise_id` (a null
+  `exercise_id` never joins, as the app), cut by `set_rows.ts`; lifts grouped across days by the winner's exact stored
+  `exercise_name` (case-sensitive, `e1rm_history.dart:33`); a row with no positive load is no e1RM session
+  (`e1rm_history.dart:19-23,35-36`).
+  **Days, as the app** [R7-4d-ii P2]: a missing-date bucket row (the only unresolved id `fetchWleWindow` reads:
+  `wle_window_read.ts:27-36` selects the window ids plus the bucket id; a far id is never read, stated) is dated by the
+  IST date of its `completed_at`, as the app's restore does (`sync_workout.dart:1067-1076`), through `exercise_day.ts`
+  `resolveDay` (`:115-123`), never left out. The app's scan has no upper date bound
+  (`plateau_scan.dart:139-156`) and a coach reschedule moves logs forward, so the server's date list runs from today-63
+  through today + `DAY_MAP_FUTURE_DAYS` (400), the day map's own reach (dropping a forward-dated higher session could make
+  the server call a lift flat that the app does not: louder). Span arithmetic uses IST calendar dates (the app parses at
+  local midnight under `TZ=Asia/Kolkata`, which has no DST). Reads: `fetchWleWindow` over that date list (selects carry
+  `exercise_name` and `created_at`), set rows paged, the library through `fetchAllPages` (active rows are near the 1000
+  cap); a truncated or failed summary, set-row, library or readiness read -> `status: "unavailable"` (the app falls back
+  to summary-only on a per-set failure: the server is quieter, stated). [R8-4d-ii P2] The scan does its OWN read; the
+  report's existing 7-day week read (`weekly-report/index.ts:246-253`) is unchanged.
+- **Fixture `_shared/testdata/plateau_scan_fixture.json`**: cloud-shaped summary + set rows (stale set rows, a tombstone,
+  a same-day name-case pair, a cross-day case pair, a pair with opposite `set_number` and `completed_at` order, a
+  `completed_at` tie, two same-key groups whose winner is not the newest row), library rows as the cloud holds them after
+  the backfill, readiness rows, `today`; boundaries: 64 dates, 15 days for the recency, span 28 vs 27, sessions 3 vs 2,
+  5.0 % vs 5.01 %, a tie on span; readiness today-14 (counts) vs today-15 (does not), 2 vs 3 check-ins, exactly half vs a
+  strict majority, null / string / float axes; library: an alias-only compound, an exact name beating an alias, an
+  inactive row, null `exercise_types`, a compound that is not the first type; e1RM fallback: no set rows (top-level
+  weight, cumulative reps), all-zero-weight sets; stub rows carry `created_at`, `date`, `id` (the paged stub answers 400
+  without them) and `user_id` = `kTestUserId`; a bucket row dated by `completed_at`; a forward-dated session that keeps a
+  lift from flat; a lift flat but gated (stale: last session 15+ days ago; and one under fatigue). Dart side: `SyncHarness`
+  (its `setUp` already calls `setUpHiveForTests`) + the exercise box seeded explicitly, then
+  `restoreExerciseLogsForSyncDomain` and `restoreReadinessForSyncDomain` from its stub serving the fixture,
+  then the app's scan as `coach_plateau_insight_behavioral_test.dart` calls it; a test asserts the fixture's library
+  rows that mirror asset entries equal those entries' name and types (the synthetic rows: inactive, null types,
+  alias-only, are exempt and named in the test); a canary derives the EVALUATED set from `buildE1rmByDate` + the session /
+  span thresholds and asserts the server's evaluated / flat sets equal it.
+- **weekly-report** [R2-B, R3-4d P2, R8-4d-ii P2]: calls the same scan (its own read, above; the week read is
+  unchanged) and reads its `flat` list; a pure `plateauToneLine(scan)` replaces the `isOnPlateau` / "No PRs this week,
+  weight stable" branch (`noPrsThisWeek` and `weightStalled`, `index.ts:362-369`, are then unused and removed; `prs`
+  stays): a flat compound lift -> the STRATEGIC tone naming the lift with
+  the app's notice text; an `unavailable` scan -> the default tone, never STRATEGIC. Other tone branches unchanged. The
+  lift name enters a prose literal, so it goes in as data (a `${}` value), never into a literal that
+  `server_text_snapshot_paths_test.dart` scans for snake_case words.
+- **Tests:** fixture parity (Deno + Dart, the `lifts` entries too), set-row cut, `plateauToneLine` (flat, none,
+  unavailable; no existing test pins the tone text, so these are new); mutants. SoT: a new concept
+  `server_plateau_scan` (writer: the app's exercise logs via the restore; readers: weekly-report now, plateau-alert in
+  4d-iii) with `behavioral_test_path` = the Dart fixture-parity test. **Deploy:** the backfill (one POST), then a
+  counts-only live check [R8-4d-ii P2]: active rows whose id is an asset v5 id = 872, rows with a non-null
+  `exercise_types` = 872, and the 23 compound-but-not-first names carry "compound" in `exercise_types` (an `UPDATE ...
+  WHERE id = <v5>` that matched no row would show here); then `weekly-report`. Docs: `docs/architecture/ai.md:112,198`, `docs/architecture/functions-detail.md:127-134`
+  (weekly-report has no `CRON_REGISTRY.md` row: it is client-invoked).
 
-### Tests
-Fixture parity; set-row cut; plateau-alert handler (flat bench -> push; next day -> none; not-flat complete read ->
-row deleted, stalls again -> push; fatigue / recency / skipped read -> row kept; flat weight + rising lifts -> none;
-free -> none; dry-run); `plateauToneLine` incl. failure; prompt line absent; SQL rehearsal. Mutants.
-
-### Deploy
-Migration apply; `plateau-alert`, `weekly-report`, `compute-coach-signals`, `ai-proxy` and every `coach_memory.ts`
-importer (13 bundles). `CRON_REGISTRY.md:27,30`.
+### 4d-iii The plateau push: once per lift per plateau (decision 5)
+- **Why not the proactive slot** [R5-4d, verified round 6]: `shouldSendProactive` / `markProactiveSent`
+  (`_shared/proactive_dedup.ts:51-72`) keep ONE `last_proactive_type` slot judged against `coach_memory.updated_at`,
+  which the nightly compute bumps for every active user (`trg_coach_memory_touch`); after one plateau push every later
+  day is blocked until another type overwrites the slot, and "only the picked lift" never reaches a second flat lift.
+  plateau-alert stops reading and writing the slot. Effects, stated: the coach prompt's "Last proactive nudge" line never
+  shows `plateau_alert`; the old slot overwrite that let a same-day `pr_celebration` repeat is gone for this job. The
+  `ProactiveType` union keeps `"plateau_alert"` (the prefs key, `notification_prefs_parity_test.dart:40-60`).
+- **Table** (`mint_migration.sh plateau-notices`): `plateau_notices(user_id uuid not null references public.users(id) on
+  delete cascade, lift_key text not null, pushed_at timestamptz not null default now(), primary key (user_id, lift_key))`;
+  `lift_key` = the exact stored `exercise_name` the scan groups by; RLS on, no policies, `revoke all ... from anon,
+  authenticated` (and `REVOKE ALL ... FROM PUBLIC`; service role only; a live `has_table_privilege` check for anon and
+  authenticated after apply); `delete-account` relies on the cascade (`delete-account/index.ts:411-419`).
+  `live_schema_columns.json`, `applied_migrations.json`.
+- **Run, per invocation:** cron seam auth + `dry_run`; PRO users read through `fetchAllByIds`/`fetchAllPages` (throwing
+  on failure -> run `failed`; not `fetchProUserIds`, which returns an empty set on error); the PRO count goes in the
+  response and `cron_call_log.error_summary`. Users are processed with concurrency 4 and a 45 s budget; the start offset
+  rotates by the IST day ordinal (whole days since 1970-01-01 of `istDateStr()`, a new pure helper in the
+  handler, `mod n`), so a budget cut reaches a different tail each day; users not
+  reached are counted `users_not_reached` (response + `error_summary`), nothing pushed or cleaned for them.
+- **Per user, in this order:**
+  1. Read the user's notice rows (paged by the PK `[user_id, lift_key]` with `fetchAllByIds`; one read per chunk of
+     users before the per-user loop). A failed or truncated notices read -> skip the user (or the chunk), counted
+     `notices_read_failed`; nothing pushed, nothing cleaned.
+  2. Day stamp = the IST date of `max(pushed_at)` over the rows just read (BEFORE any cleanup or claim).
+  3. Scan (4d-ii, the library read once per run). `status: "unavailable"` -> skip, counted `scan_unavailable`; no
+     cleanup.
+  4. Cleanup (runs for every PRO user, before the prefs gate, so an opted-out user's rows still clear), reading the
+     scan's `lifts` [R7-4d-iii P2]: delete a row when its lift's entry is `evaluated` AND NOT `flatRaw` (flatness before
+     the recency cut and the readiness gate, so a lift that is flat but stale or under fatigue is never "not flat"), or
+     its lift has NO entry in `lifts` (no e1RM session in the window: a lift dropped for 63 days re-arms); never delete a
+     row whose `pushed_at` is today (IST). An entry that is not `evaluated` never deletes. A failed delete is counted
+     `cleanup_failed` (the lift stays silent: quiet direction). Re-arming on e1RM noise (a lift that wobbles above 5 %
+     and back) matches the app's own insight (stated).
+  5. Prefs [R7-4d-iii P2]: `fetchNotificationPrefsDetailed` (as `workout-window-closing`), ONE read per chunk of users
+     (the same chunk as the notices read, before the per-user loop); a `degraded` read -> no push for that chunk's users, counted `prefs_degraded` (cleanup still ran); then `isNotificationEnabled(...,
+     "plateau_alert")` (the literal stays in `index.ts` for the pins); then the day rule: day stamp == today -> no push.
+  6. Pick: the scan's `flat` list (compound, recency cut and readiness gate applied, `pickPlateauLift` order); the FIRST
+     lift with no notice row. None -> no push.
+  7. Claim before send: `upsert({user_id, lift_key}, { onConflict: "user_id,lift_key", ignoreDuplicates: true })
+     .select()`; push only when the claim returned a row (the PK arbitrates two overlapping runs). A lost claim (no row
+     returned) ENDS the user's turn: no fall-through to the next lift. A failed claim write -> no push, counted
+     `claim_failed`. A failed push -> delete the claim; a failed release -> that lift stays silent, counted
+     `claim_release_failed`.
+  Silent paths, stated: a 2xx push to a user with no device spends the lift; a lost claim response or a process kill
+  between claim and push leaves the lift silent until its row clears; a lapsed PRO user gets no cleanup (rows wait for the
+  next PRO run). With the day rotation each user is reached on about r of every n days when the budget cuts (r users
+  reached per run of n).
+  The app's coach insight names `pickPlateauLift`'s lift; on a day the push names a second lift the two differ (stated).
+  First deploy: a PRO user with N flat lifts gets N pushes on N consecutive days (one per day; stated).
+- **Handler shape** [R7-4d-iii P2]: `export const handler = (req, deps = realDeps())` with `if (import.meta.main)
+  serve((req) => handler(req))` (as `streak-guardian/index.ts`); the logic stays in `index.ts` (the auth, telemetry and
+  prefs pins read that file); the body through `readCronRunBody` (the live job sends `'{}'`,
+  `031_proactive_triggers_cron.sql:73`).
+- **dry_run** writes nothing (no cleanup, no claim, no push, no slot) and returns the counters; the handler test asserts
+  zero writes on every table except the run's own `cron_call_log` row, and zero pushes (a spy client).
+- **Message:** title "Plateau check"; body = the app's notice text exactly (`pattern_detector.dart:187-188`: "<lift>: no
+  real progress over your last N weeks (est. 1RM ~X kg). Time to adjust!", `weeks = spanDays ~/ 7`, `(e1rm*2).round()/2`),
+  no greeting prefix. `plateau-alert/index_test.ts` pins of the old text and the first-name body rewritten;
+  `message.ts` follows.
+- **Docs:** `plateau-alert/index.ts` header, `docs/architecture/ai.md:71,80-84`, `docs/architecture/functionality-flow.md`
+  COACH-19 (it says plateau dedups through `proactive_dedup`), `CRON_REGISTRY.md:30`.
+- **Pins that stay green:** `notification_prefs_server_guard_test.dart` (needs `isNotificationEnabled(` and
+  `"plateau_alert"` in `index.ts`), `cron_auth_adoption_test.dart`, `cron_telemetry_adoption_test.dart`,
+  `runbook_deploy_verify_jwt_test.dart` (`plateau-alert: false`); `check_unbounded_cron_reads.dart` (paged helpers).
+- **Tests (each with a mutant):** two flat lifts -> day 1 the first in `pickPlateauLift` order, day 2 the second, day 3
+  none; a second flat lift the same day -> none; order tie on span -> code-unit name; pushed and still flat 30 days later
+  -> no repeat; evaluated-not-flat deletes only that lift's row, stalls again -> push; no e1RM session in the window ->
+  row deleted; recency / fatigue / insufficient / unavailable scan -> rows kept; a row stamped today is never deleted;
+  failed notices read -> nothing; claim write failure -> zero pushes; push failure -> claim released; two concurrent
+  handler calls -> one push; the mutant "push first, claim after" reddens one of them; opted-out user's row still cleared;
+  free user -> none; dry_run -> zero writes and zero pushes; budget cut on two consecutive days reaches different tails;
+  a flat-but-gated lift (stale, fatigue) keeps its row; a degraded prefs read -> no push; a lost claim -> no second lift;
+  a source pin that `plateau_risk_score` and `proactive_dedup` are not read by plateau-alert.
+  **Claim tests run the real client** [R7-4d-iii P2]: `createClient` (the version the functions import) over a
+  `FakeServer` with an intercept that models the primary key (a second insert of a key returns `[]` only under
+  `Prefer: resolution=ignore-duplicates`); the test asserts the recorded `Prefer` (`resolution=ignore-duplicates`,
+  `return=representation`) and `on_conflict=user_id,lift_key`, so `ignoreDuplicates: false` (which returns the row on a
+  conflict) reddens it; the concurrency test holds both runs at a barrier after their reads, before either claims.
+  [R8-4d-iii P2] `_shared/postgrest_fake_fetch.ts` cannot carry this today (no headers on `RecordedRequest`, DELETE
+  answers 405, GET knows only `eq/neq/gt/is`, `offset` is ignored, POST ignores `on_conflict` / `Prefer` and answers 201
+  with no body), so the plateau-alert tests use their OWN purpose-built fake fetch in `plateau-alert/` (headers
+  recorded; GET with `in`, `gte`, `order`, `offset`/`limit` honoured; POST with `on_conflict` + `Prefer` modelling the
+  PK and returning the representation; DELETE with filters); the shared fake and its other users are untouched. Seams:
+  `deps` = `{ createAdmin, fetchPrefs, sendPush, now, logCronStart, logCronEnd }`.
+  Accepted and stated: two overlapping runs whose scans differ (a log written between them) can push two DIFFERENT lifts
+  the same day (each claim is per lift; the day rule reads rows before either claims).
+- **Deploy:** the table migration, then a live check of the claim in `BEGIN ... ROLLBACK` (insert, a second insert `on
+  conflict do nothing returning` returns no row, delete), then `plateau-alert`; a dry-run invoke, then the next tick's
+  `cron_call_log`. Anchors: `delete-account/index.ts:411-419` (the cascade comment and `deleteUser`); `docs/sot_registry.yaml` (the plateau-alert
+  citation moves; ranges recomputed).
 
 ---
 

@@ -99,8 +99,12 @@ const _TONE_GUIDANCE = new Map<string, string>([
  * of the 7-block context layout). Returns empty string when row is null
  * or private_mode is on.
  */
-export function renderCoachMemoryBlock(mem: CoachMemory | null): string {
-  if (!mem || mem.private_mode) return "";
+export function renderCoachMemoryBlock(stored: CoachMemory | null): string {
+  if (!stored || stored.private_mode) return "";
+  // The plateau score is dropped HERE, before anything below (or any helper it calls) can see it (OI-538 Landing 4d-i,
+  // diagnose 65d0a1; hermes HD F1: a line built in a helper and gated on another field passed every pin). The stored
+  // score was flat body weight + calories over target, not the app's lift plateau; migration 197 stores NULL.
+  const mem: CoachMemory = { ...stored, plateau_risk_score: null };
 
   // OI-47 P0 (review round 1, 2026-07-27). THIS BLOCK IS CONCATENATED INTO THE
   // SYSTEM PROMPT of every ai-proxy chat turn (ai-proxy/index.ts:645 -> :741),
@@ -160,9 +164,9 @@ export function renderCoachMemoryBlock(mem: CoachMemory | null): string {
   if (mem.dropout_risk_score !== null && mem.dropout_risk_score >= 0.5) {
     lines.push(`- Risk: dropout_risk=${mem.dropout_risk_score.toFixed(2)} (be encouraging, do not pile on demands).`);
   }
-  if (mem.plateau_risk_score !== null && mem.plateau_risk_score >= 0.5) {
-    lines.push(`- Risk: plateau_risk=${mem.plateau_risk_score.toFixed(2)} (acknowledge if user mentions weight stuck).`);
-  }
+  // No plateau line (OI-538 Landing 4d-i, diagnose 65d0a1): the stored score was flat body weight + calories over
+  // target, not the app's plateau (the e1RM scan, founder ruling (g)); migration 197 stores NULL. The field stays in
+  // the type because the row shape keeps the column.
   if (mem.injuries && Array.isArray(mem.injuries) && mem.injuries.length > 0) {
     // Also AI-written (daily-snapshot extracts `injuries` from chat text), so
     // the raw JSON.stringify left U+2028/U+2029 live at system trust.
