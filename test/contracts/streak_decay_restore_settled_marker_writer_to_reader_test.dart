@@ -110,6 +110,11 @@ void main() {
         // for THIS account settled, so a cloud value is never overwritten by
         // the device one (a seventh deciding reader, on purpose).
         'lib/core/services/units_pref_adopter.dart',
+        // Rank promotion write (OI-538 Landing 4b-i, 4b1e7d, 2026-12-02):
+        // `evaluateAndPromote` writes no promotion while the restore for THIS
+        // account is unsettled and `last_workout_date` is absent (an eighth
+        // deciding reader, on purpose; `shouldSkipRankWrite`).
+        'lib/core/services/rank_service.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');

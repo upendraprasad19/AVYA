@@ -127,6 +127,7 @@ Deno.test("generateLocalPrediction falls back to the static formulas when there 
     "u1",
     { current_weight_kg: 80, target_weight_kg: 75, primary_goal: "lose_fat", days_per_week: 4 },
     { detected_experience_level: "intermediate" },
+    { retryDelayMs: 0 },
   );
   assertEquals(result.predicted_weight_kg, 78.5); // 80 + (75-80)*0.3
   assertEquals(result.source, "local");
@@ -146,19 +147,8 @@ Deno.test("generateLocalPrediction is now async and calls the trend helpers (sou
   if (!src.includes("predictWeight(") || !src.includes("predictLift(") || !src.includes("predictStreakWeeks(")) {
     throw new Error("expected generateLocalPrediction to call all three trend.ts helpers");
   }
-  if (!src.includes("completionRateOverWindow(")) {
-    throw new Error("expected generateLocalPrediction to reuse the existing completionRateOverWindow helper, not reimplement adherence-rate math");
-  }
-});
-
-Deno.test("the schedule-existence probe reuses windowSinceDateUtc (raw-UTC), not istDateStr, so its window cutoff can never drift from completionRateOverWindow's own", async () => {
-  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  if (!src.includes("windowSinceDateUtc(4)")) {
-    throw new Error(
-      "expected the schedule-existence probe to compute its cutoff via windowSinceDateUtc(4), " +
-        "the same raw-UTC helper completionRateOverWindow uses internally — an istDateStr()-shifted " +
-        "cutoff here would disagree with completionRateOverWindow's raw-UTC one by up to a day",
-    );
+  if (!src.includes("adherenceOverFourWeeks(")) {
+    throw new Error("expected generateLocalPrediction to read adherence through adherenceOverFourWeeks (the app's rule)");
   }
 });
 
@@ -193,7 +183,7 @@ Deno.test("generateLocalPrediction: PRs on two live days feed the bench trend (n
   const { sb } = fakeSb({
     workout_log_exercises: [await benchRow("2026-09-01", 1), await benchRow("2026-09-20", 20)],
   });
-  const r = await generateLocalPrediction(sb as unknown as Parameters<typeof generateLocalPrediction>[0], "u1", profile, progress);
+  const r = await generateLocalPrediction(sb as unknown as Parameters<typeof generateLocalPrediction>[0], "u1", profile, progress, { retryDelayMs: 0 });
   const lifts = r.predicted_lifts as { bench_kg: number };
   assertEquals(lifts.bench_kg !== 64, true); // 64 = round(80 * 0.8) fallback
 });
@@ -207,7 +197,7 @@ Deno.test("generateLocalPrediction: a stale PR on a superseded row does NOT ente
       await benchRow("2026-09-20", 21, { set_number: 4, is_pr: false }),
     ],
   });
-  const r = await generateLocalPrediction(sb as unknown as Parameters<typeof generateLocalPrediction>[0], "u1", profile, progress);
+  const r = await generateLocalPrediction(sb as unknown as Parameters<typeof generateLocalPrediction>[0], "u1", profile, progress, { retryDelayMs: 0 });
   const lifts = r.predicted_lifts as { bench_kg: number };
   assertEquals(lifts.bench_kg, 64);
 });

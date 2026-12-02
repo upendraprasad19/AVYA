@@ -799,6 +799,125 @@ constants (mutate a GATE); ceremony Lt. Mutants.
 `rank_engine.ts`), + the deploy rule; APK. 4b-ii: `ai-proxy`, `ai-media-proxy` and `weekly-report` (import
 `captainManual()`) [R4-4b P3], + the deploy rule; APK (the snapshot).
 
+### 4b-i round 5 folds (2026-12-02; two seats on `e656314d`: S server, A app; these SUPERSEDE the bullets above where they differ)
+- **[R5-S1 P1] The cron's streak gate needs the cloud last-day read.** `streakIsCurrent` (`streak_fresh.ts:86-91`) treats
+  a last day the week row still reads `planned` / blank as stale unless `lastDayCompletedInCloud` is passed; the week row
+  lags until the next plan push, so without it the cron would zero most active users' streaks and every higher rung.
+  The cron calls `loadDayVetoes` (`_shared/schedule_vetoes.ts`) for the fresh candidates with `dates: [last_workout_date]`
+  and passes `completedInCloud(vetoes, uid, last)`, as streak-guardian does (`streak-guardian/index.ts:285-296`). A user
+  in `vetoes.failedUsers` fails the streak gates CLOSED (`veto_read_failed`, response + `error_summary`). Tests: a user
+  whose last-day week row reads `planned` and whose cloud status is `completed` IS promoted (the rule deleted reddens
+  it), a stale idle user with a cached 30 is not, a failed veto read withholds.
+- **[R5-S2 P2] No change to 4a's reader.** `loadScheduleRequests` already slices every span into calls of <= 70 days
+  (`schedule_rows.ts:58-70,188-191`); `loadScheduleDays` is a thin wrapper. The "4a change" wording above is void.
+  Budget: the longest window (Capt, 104 weeks = 729 dates) is ~11 slices, ~22 calls per user (each slice ends on an
+  empty page), at most 4 in flight; the cron has no tool deadline; `future-prediction` reads 4 weeks (2 calls).
+- **[R5-S3 P2] Completion reads: lazy, memoised, one export.** `schedule_completion.ts` gains
+  `loadCompletionInputs(db, userIds, todayIST, windowWeeks)` returning `{rows, bounds, failedUsers}` (the reads
+  `loadCompletionRates` already makes, now exported; `loadCompletionRates` calls it, golden-equal). The cron's
+  completion provider reads LAZILY, only when the walk reaches a completion rung, memoised per user and window, and
+  each rung's rate is `completionRateOverWindow` over the memoised rows; a failed read maps to the existing -1.0
+  sentinel (`rank_engine.ts:88`, fails the gate). Test: a user stopped at a streak rung makes zero `schedule_day_rows`
+  calls.
+- **[R5-S4 P2] Ceremony.** `congrats.ts` already has Lt (`:16`): that item is void. The gap is `ceremony_text.ts`
+  `RANK_ADDRESS` / `RANK_DISPLAY` (`:19-43`): add Lt (display "Lieutenant", address "Lieutenant"). Tests on
+  `formatPromotionCeremony`: SubLt -> Lt (no "Address change" line), Lt -> LtCdr (old address "Lieutenant", not
+  "Sailor").
+- **[R5-S5 P2] Deploy `ai-proxy` in 4b-i too.** `getPromotionStatus.ts` imports `rank_engine.ts` and `ceremony_text.ts`
+  (`:11-12`) and reaches only `ai-proxy` (`tools/registry.ts`). It imports only `LADDER` / `GATES` from `rank_engine.ts`,
+  so moving completion out does not break it (pinned by `deno check` of `ai-proxy`). 4b-i deploys
+  `evaluate-rank-promotions`, `future-prediction`, `proactive-coach-promotion`, `ai-proxy`.
+- **[R5-S6 P2] Clock seam, dry run, run status.** `EvaluateRankPromotionsDeps` gains `todayIST` and `now` (as
+  streak-guardian's deps); every gate test uses a 2031 clock. `{"dry_run": true}` (`readCronRunBody`; the cron sends
+  `{}`, migration 040, safe) computes and returns the would-be promotions and writes NONE of: the `rank_promotions`
+  upsert, the `ai_coach_interactions` ceremony insert (its trigger, migration 073, sends the congrats push), the
+  `user_profile` update; the cron row is still written. Test: the same data promotes without `dry_run` and writes
+  nothing with it (`fake.writes` empty for the three tables); the guard removed reddens it. Run status: a failed
+  schedule or veto read for some users = `success` with `error_summary`; for every user = `failed` (it pages), as 4a.
+- **[R5-S7 P2] Weeks on the server never promote on a bad value.** The TS weeks reader requires a finite result: the
+  stamp through a strict ISO regex, else `users.created_at`, else not eligible; `qualifies` returns false on a
+  non-finite weeks value (`NaN < x` is false, which would pass every weeks gate). Both sides clamp a future stamp to 0
+  days (Dart `~/` and `Math.floor` differ on negatives). The pre-fetch selects `onboarding_completed_at` beside
+  `current_rank_code` (`index.ts:197`) and a new map carries it. Fixture `rank_weeks_fixture.json` adds a string both
+  parsers reject, a future stamp, and the elapsed boundaries.
+- **[R5-S8 P2, A-Q1] The gap rule is new in the app.** The app has no `daysSinceLastWorkout`: its gate reads
+  `longest_gap_days`, which nothing writes (`rank_service.dart:452-453`, `user_repository.dart:427-433`), so it never
+  blocks today; the app becomes stricter (intended, stated in the diagnose). One pure Dart
+  `daysSinceLastWorkoutIst(lastKey, todayKey)` over IST date keys (`utcDateOfIstDateStr`, `ist_date.dart:119`; today from
+  `istTodayStr()`), reading `progress['last_workout_date']` through a new typed `UserRepository` accessor; null,
+  malformed or future -> null (passes). Never `DateTime.now().difference`, never the snapshot's device-local helper or
+  `WorkoutRepository.getDaysSinceLastWorkout`. The TS twin replaces `rank_engine.ts:84` with IST date keys. Fixture
+  `rank_gap_fixture.json`: 14 / 15 days, null, malformed, future.
+- **[R5-A1 P2, A-F2, A-F3] When the app may write a promotion.** The one signal is
+  `SyncService.instance.restoreSettledForCurrentUser` (`sync_service.dart:1972`; per account, cleared on a user change):
+  never `restoreCompletedTickProvider` (needs a ref) or the tick (process-lifetime, the 2026-09-17 class). A pure
+  `shouldSkipRankWrite({stampAbsent, restoreSettled, lastWorkoutAbsent})` = `stampAbsent || (!restoreSettled &&
+  lastWorkoutAbsent)`: with no onboarding stamp the app never writes a promotion (weeks from `createdAt` are larger, so
+  louder; the cron reads the cloud stamp and promotes those accounts), and while the restore is unsettled a missing
+  `last_workout_date` (null passes the gap) does not promote either. The early return sits after the inputs are built,
+  before the `rank_promotions` upsert, the profile update and the celebration stamp; one LOW telemetry event names the
+  skip. Measured at build and stated: when the settled marker is set on a normal cold start, and that a stamp-absent
+  account is promoted by the cron, never by the splash catch-up.
+- **[R5-A4 P2] The `testQualify` callers are:** `test/services/rank_service_test.dart`,
+  `test/contracts/rank_year_simulation_test.dart`, `test/rank_service/officer_completion_rate_test.dart`,
+  `test/rank_service/sd1_wed_joiner_unlocks_day_8_test.dart`, `test/sim/lt_journey_plan_export.dart`; plus
+  `test/contracts/rank_sequential_no_skip_test.dart` through `testQualifiedRankCode` (6 calls). The hand-copied
+  `_qualifies` mirror in `rank_service_test.dart` is deleted and its cases call `testQualify`. The new gap parameter
+  defaults to null (passes).
+- **[R5-A5 P2] The gate text.** `rank_service.dart:380` renders "no >14-day gap", false under ruling (e); it becomes
+  "trained in the last 14 days" (Wardroom copy check at build); the pin `test/profile/rank_ladder_gate_text_test.dart:85`
+  changes with it.
+- **[R5-A6 P2] The dev year-sim.** `resetJourney` (`simulation_service.dart`) stamps `onboarding_completed_at` to the
+  sim start (dev code only), so the journey's weeks run from the sim start; the sim writes `last_workout_date`
+  (`:537`) before each `evaluateAndPromote`, so the skip does not fire. One behavioural test over the sim path.
+- **[R5-A7 P3] Display surfaces** (`rank_ladder_screen.dart:358-373`, `service_record_section.dart:194-201`) call
+  `rankServiceDaysOf(..., nowWall())`; both use one base after the change.
+- **[R5-A8 P3] Anchors.** The splash call is `splash_screen.dart:271` (not `:206`). The `evaluateAndPromote` pins only
+  constrain layout: `rank_service_idempotent_test.dart:15-19` reads the first 4000 characters (keep `.upsert(` and
+  `onConflict` inside them), `splash_post_auth_session_gate_test.dart:40-52`, `rank_floor_never_announced_test.dart`
+  (two literals kept). Registry `line_range`s on `rank_service.dart` are re-derived from the hunks.
+- **[R5-A9 P3] Not rank weeks:** `UsageWeeksNotifier` (`profile_provider.dart:794-798`) and
+  `referral_eligibility_provider.dart:39` mean "member since" and keep `createdAt`.
+- **Round 6 (2026-12-02, seats S6 / A6 on the folded plan): CONVERGED, no P0 / P1.** Folds:
+  - [R6-S1 P2] The veto ask is two-step, never "fresh candidates" (freshness needs it): (1) read the week rows of
+    every user whose `last_workout_date` is inside the 56-day clamp; (2) ask `loadDayVetoes({userId, dates:[last]})`
+    only for users whose last-day row is absent or `planned` / null (the `staleCopy` case, `streak_fresh.ts:87`); then
+    `streakIsCurrent(..., {lastDayCompletedInCloud: completedInCloud(...)})`. A user in `failedUsers` gets streak 0; no
+    veto read when that user's schedule read failed; "failed for every user" counts the users asked
+    (`vetoAllFailed`, `streak-guardian:298`). A dry run ends `success` whatever failed, as streak-guardian (`:466`).
+  - [R6-S2 P2] The no-completion-read test asserts zero `schedule_day_bounds` calls and zero `schedule_day_rows` calls
+    with `p_from` before today-56 for that user (the freshness read uses the same RPC). Mirror: a user reaching MCPO
+    makes exactly one 12-week completion read; SubLt then Lt (both 26 weeks) reuse one memo. Budget: a lazy memo per
+    window (12, 26, 52, 104), ~40 calls for a user who reaches Capt (few); the "read the longest window once" bullet
+    above is void.
+  - [R6-S3 / A6-F2 / A6-F3 P2] Stamps. A stamp that is PRESENT but rejected by the server's parse makes that user not
+    eligible on the server (no fallback; the parse accepts every form Dart `tryParse` accepts for a stored timestamptz:
+    `Z`, `+00:00`, fractional digits, a space separator; fixture rows for each); an ABSENT cloud stamp falls back to
+    `users.created_at` (the approved plan's "today's rule"; test accounts only pre-launch, stated in the diagnose as
+    the one accepted case where the server can be louder than the app). In the app `stampAbsent` = the stamp is null
+    OR `DateTime.tryParse` rejects it (the predicate `rankServiceDaysOf` uses).
+  - [A6-F1 P2] The guard is behavioural at the call site: `rankEvaluationInputs(...)` returns `{state, skipReason}`,
+    `skipReason` computed inside the builder from the Hive profile stamp, `progress['last_workout_date']` and an
+    injected `restoreSettled`; Hive-fixture tests for the four combinations plus a malformed stamp; a source-order pin
+    that the skip return precedes the first `.upsert(` and the `user_profile` update in `evaluateAndPromote`; mutants:
+    the return deleted, `stampAbsent` dropped, `||` / `&&` swapped, the `!` dropped.
+  - [A6-F4 P3] The Dart gap function puts the strict `^\d{4}-\d{2}-\d{2}$` key regex in front of
+    `utcDateOfIstDateStr`, the TS twin the same; `2026-1-5`, `2026-+1-05` are fixture rows (malformed, null, passes).
+  - [R6-S4 P3] The "Address change" line is left out ONLY for SubLt -> Lt (both "Lieutenant"); SD1 -> LS keeps
+    "Address change: Sailor" (pinned, `ceremony_text_test.ts:61`).
+  - [R6-S5 P3] The congrats push is sent by the trigger on `rank_promotions` (migration 073:109-110), not by the
+    `ai_coach_interactions` insert; the dry-run test asserts no `rank_promotions` upsert first.
+  - [R6-S6 P3] `lapseGapPolicyOn` (`rank_engine.ts:190`) is exported for the cron's `completionRateOverWindow` call;
+    `completion_read_failed=N` joins the run summary; `loadCompletionInputs` keeps the `b.skipped` -> `failedUsers` rule
+    (`schedule_completion.ts:367-369`) so `loadCompletionRates` stays golden-equal; a handler test at 18:30 UTC tells an
+    IST gap from a UTC floor.
+  - [A6-F5 P3] The sim's first weekly eval can hit `lastWorkoutAbsent` (only SD2 is reachable then: harmless, stated);
+    `resetJourney`'s stamp is dev-only and may reach the dev account's cloud row (accepted, stated). The doc comment
+    `rank_service.dart:338` changes with the gate text.
+- **[R5-S9 P3] Stated residuals and wording.** `future-prediction`'s history probe becomes "the loaded week rows hold a
+  row whose status is not rest" (status, not type); an all-moved / dropped window is history with rate 0, as today; its
+  4-week adherence adopts the blank-day rule (a user-facing number: stated, a blank-day test).
+
 ---
 
 ## 4e PRs, volume, adherence and form cues (app + server) [OI-548] — three sub-pieces

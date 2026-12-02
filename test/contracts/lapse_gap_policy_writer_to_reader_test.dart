@@ -1,7 +1,7 @@
 // d7a3e5 (Piece B) - presence-only manifest for the `lapse_gap_policy` SoT
 // concept (Gate 9 file name). The behavior lives in
 // lapse_gap_policy_behavioral_test.dart, lapse_gap_freeze_reset_advance_test.dart,
-// test/core/gap_policy_test.dart and supabase/functions/_shared/rank_engine_blank_days_test.ts.
+// test/core/gap_policy_test.dart and supabase/functions/_shared/schedule_completion_test.ts.
 //
 // Pins WHO writes and WHO reads, by name, so a rename or a second door shows up:
 //   writers: phaseStartAfterGap (gap_policy.dart), resetFreezesAfterGap
@@ -48,7 +48,13 @@ void main() {
     expect(
         File('supabase/functions/evaluate-rank-promotions/index.ts')
             .readAsStringSync()
-            .contains('windowWeeks, true)'),
+            .contains('const lapseGap = lapseGapPolicyOn();'),
+        isTrue);
+    // OI-538 4b-i: the switch reaches the week-row rate as its lapseGap argument.
+    expect(
+        File('supabase/functions/evaluate-rank-promotions/index.ts')
+            .readAsStringSync()
+            .contains('              lapseGap,\n'),
         isTrue);
   });
 }
