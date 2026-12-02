@@ -18,16 +18,25 @@
 //   subscription              — {tier, expires_at, plan, auto_renew, purchase_mode,
 //                               list_price_inr? (razorpay only)}
 //   current_rank              — {code, display, earned_at, total_workouts}
-//   next_rank                 — {code, display, requirements, remaining, binding_constraint} or null
-//   eta_next_promotion        — {at_current_cadence, at_plan_cadence} or null
+//                               (total_workouts = RankService.totalWorkoutsDone(),
+//                               the rank rule's count, OI-538 Landing 4b-ii-a)
+//   next_rank                 — {code, display, requirements, current_state,
+//                               remaining, binding_constraint} or null (top);
+//                               {inputs_not_ready: 'read_failed'} on a read failure
+//   eta_next_promotion        — {other_gates_open, days_until_eligible,
+//                               days_capped? (only true), inputs_not_ready}
+//                               or null (top); the chip's number (nextRankEta)
 //   cadence                   — {workouts_per_week_4w, plan_target}
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/rank_ladder_data.dart';
+import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
+import 'package:icanbefitter/features/ai_coach/services/ai_snapshot_builder.dart';
 import 'package:icanbefitter/features/train/services/active_workout_persistence.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -469,17 +478,35 @@ void main() {
       expect(r['display'], 'Petty Officer');
     });
 
-    test('includes total_workouts count', () async {
-      for (int i = 0; i < 5; i++) {
+    test('total_workouts is the rank rule\'s count (progress), not a wlog_ '
+        'key count (OI-538 Landing 4b-ii-a)', () async {
+      // Two wlog_ decoys: the old reader counted keys and would say 2.
+      for (int i = 0; i < 2; i++) {
         final d = DateTime.now().subtract(Duration(days: i));
         await HiveService.instance.workoutBox.put(
           'wlog_${d.millisecondsSinceEpoch}',
           {'date': d.toIso8601String().substring(0, 10), 'workout_name': 'PUSH A'},
         );
       }
+      await HiveService.instance.userBox
+          .put('progress', {'total_workouts_done': 5});
       final ctx = AiCoachRepository.instance.buildAiContext();
       final r = ctx['current_rank'] as Map;
       expect(r['total_workouts'], 5);
+      // next_rank's count is the same read (the rank rule's own input).
+      expect(((ctx['next_rank'] as Map)['current_state'] as Map)['workouts'], 5);
+    });
+
+    test('the snapshot hands its walked streak to the rank view (presence: '
+        'the view\'s default reads the same walk, so the hand-off keeps the '
+        'two reads one, not a different number)', () {
+      final src = File('lib/features/ai_coach/services/ai_snapshot_builder.dart')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), '');
+      expect(
+          src.contains('finalstreakDays=WorkoutRepository.instance.currentStreak();'
+              'finalrankView=RankService.instance.nextRankView(streakDays:streakDays);'),
+          isTrue);
     });
 
     test(
@@ -622,7 +649,9 @@ void main() {
     });
   });
 
-  group('eta_next_promotion', () {
+  group('eta_next_promotion (OI-538 Landing 4b-ii-a: the chip\'s number)', () {
+    tearDown(() => RankService.debugDisplayStreakOverride = null);
+
     test('returns null at top rank Capt', () async {
       await HiveService.instance.userBox.put('profile', {
         'current_rank_code': 'Capt',
@@ -631,90 +660,139 @@ void main() {
       expect(ctx['eta_next_promotion'], isNull);
     });
 
-    test(
-        'returns "cannot estimate" (not a false 0-days-today) when '
-        'streak_days is the binding constraint (OI-230)', () async {
-      // Pre-fix: eta_next_promotion read ONLY remaining['workouts'], which
-      // kRankGates never populates for ANY rank (no rank ever sets
-      // totalWorkoutsAtLeast — see rank_service.dart:18-19) — so this
-      // UNCONDITIONALLY fell into the "0 days, today" branch regardless of
-      // the real binding constraint. SD2 → SD1 with no streak/history
-      // seeded binds on streak_days (7 remaining > 1 remaining weeks);
-      // streak progress can't be reliably forecast from a cadence figure,
-      // so the honest answer is "cannot estimate", not a fabricated
-      // "today".
+    test('equals the rank chip (getNextRank) for the same inputs', () async {
       await HiveService.instance.userBox.put('profile', {
         'current_rank_code': 'SD2',
-        'days_per_week': 4,
+        'onboarding_completed_at': DateTime.now()
+            .toUtc()
+            .subtract(const Duration(days: 3))
+            .toIso8601String(),
+      });
+      // A last workout day: with the restore unsettled and none, the flag
+      // would say restore_unsettled (asserted in next_rank_view_test).
+      await HiveService.instance.userBox.put('progress', {
+        'last_workout_date': istDateStr(
+            DateTime.now().toUtc().subtract(const Duration(days: 1))),
       });
       final ctx = AiCoachRepository.instance.buildAiContext();
-      final next = ctx['next_rank'] as Map;
-      expect(next['binding_constraint'], 'streak_days');
       final eta = ctx['eta_next_promotion'] as Map;
-      final atPlan = eta['at_plan_cadence'] as Map;
-      final atCurrent = eta['at_current_cadence'] as Map;
-      expect(atPlan['days'], isNull);
-      expect(atPlan['date'], isNull);
-      expect(atCurrent['days'], isNull);
-      expect(atCurrent['date'], isNull);
+      // No streak seeded: SD1 needs 7 streak days = ceil(7 * 1.75).
+      expect(eta['days_until_eligible'], 13);
+      RankService.debugDisplayStreakOverride = 0;
+      expect(eta['days_until_eligible'],
+          RankService.instance.getNextRank()!.daysUntilEligible);
+      expect(eta['other_gates_open'], isEmpty);
+      expect(eta.containsKey('days_capped'), isFalse);
+      expect(eta['inputs_not_ready'], isNull);
+      expect((ctx['next_rank'] as Map)['binding_constraint'], 'streak_days');
     });
 
-    test(
-        'computes a deterministic day count when weeks is the binding '
-        'constraint (OI-230)', () async {
-      // Satisfy SD1's streak gate (7) via a real schedule-based streak, so
-      // remaining['streak_days'] drops to 0 and 'weeks' (still unmet)
-      // becomes the binding constraint — weeks is calendar-bound, not
-      // cadence-dependent, so the ETA is deterministic and identical at
-      // both cadences.
-      await HiveService.instance.userBox.put('profile', {
-        'current_rank_code': 'SD2',
-        'days_per_week': 4,
-      });
-      final today = DateTime.now();
-      for (int i = 0; i < 7; i++) {
-        final d = today.subtract(Duration(days: i));
-        final key = istDateStr(d);
-        await HiveService.instance.workoutBox.put('schedule_$key', {
-          'type': 'workout',
-          'status': 'completed',
-          'date': key,
-        });
-      }
-      final ctx = AiCoachRepository.instance.buildAiContext();
-      final next = ctx['next_rank'] as Map;
-      expect(next['binding_constraint'], 'weeks');
-      final remainingWeeks = (next['remaining'] as Map)['weeks'] as int;
-      final eta = ctx['eta_next_promotion'] as Map;
-      final atPlan = eta['at_plan_cadence'] as Map;
-      final atCurrent = eta['at_current_cadence'] as Map;
-      expect(atPlan['days'], remainingWeeks * 7);
-      expect(atCurrent['days'], remainingWeeks * 7);
-      expect(atPlan['date'], isA<String>());
-      expect(atPlan['date'], atCurrent['date']);
-    });
-
-    test(
-        'returns "cannot estimate" for a completion-rate-gated rank even '
-        'though binding_constraint would otherwise resolve (officer/MCPO '
-        'track)', () async {
-      // MCPO (and every officer-track rank above it) is gated primarily by
-      // completionRateMinimum, which _getNextRankFromLadder does not model
-      // in `remaining`/`binding_constraint` at all (filed separately).
-      // CPO → MCPO's ONLY other requirement is minWeeksSinceSignup, so
-      // WITHOUT the completionRateMinimum guard this would confidently
-      // resolve binding_constraint to 'weeks' and return a deterministic
-      // (but silently wrong — ignores the real completion-rate gate)
-      // day count. Confirms the guard fires before that can happen.
+    test('a capped number says so; inputs_not_ready names the reason',
+        () async {
+      // CPO -> MCPO from no stamp: 52 weeks = 364 days (not capped), and
+      // the stamp is absent.
       await HiveService.instance.userBox.put('profile', {
         'current_rank_code': 'CPO',
-        'days_per_week': 4,
       });
       final ctx = AiCoachRepository.instance.buildAiContext();
       final eta = ctx['eta_next_promotion'] as Map;
-      final atPlan = eta['at_plan_cadence'] as Map;
-      expect(atPlan['days'], isNull);
-      expect(atPlan['date'], isNull);
+      expect(eta['days_until_eligible'], 364);
+      expect(eta.containsKey('days_capped'), isFalse);
+      expect(eta['inputs_not_ready'], 'stamp_absent');
+      expect(eta.keys.first, 'other_gates_open');
+      // MCPO -> SubLt: 104 weeks out, capped at 365.
+      await HiveService.instance.userBox.put('profile', {
+        'current_rank_code': 'MCPO',
+      });
+      final capped = AiCoachRepository.instance.buildAiContext()[
+          'eta_next_promotion'] as Map;
+      expect(capped['days_until_eligible'], 365);
+      expect(capped['days_capped'], isTrue);
+    });
+  });
+
+  group('nextRankSnapshotOf / etaNextPromotionOf (every view state)', () {
+    test('top: both null', () {
+      expect(AiSnapshotBuilder.nextRankSnapshotOf(const NextRankTop()), isNull);
+      expect(
+          AiSnapshotBuilder.etaNextPromotionOf(const NextRankTop()), isNull);
+    });
+
+    test('failed: both say read_failed, never null', () {
+      expect(AiSnapshotBuilder.nextRankSnapshotOf(const NextRankFailed()),
+          {'inputs_not_ready': 'read_failed'});
+      expect(AiSnapshotBuilder.etaNextPromotionOf(const NextRankFailed()),
+          {'inputs_not_ready': 'read_failed'});
+    });
+
+    NextRankReady ready(String code,
+            {int? weeks = 13,
+            int walkWeeks = 13,
+            int streak = 10,
+            int deployments = 1,
+            int? days,
+            bool capped = false,
+            List<String> open = const [],
+            String? binding,
+            String? reason}) =>
+        NextRankReady(
+          entry: rankByCode(code)!,
+          daysUntilEligible: days,
+          daysCapped: capped,
+          otherGatesOpen: open,
+          weeks: weeks,
+          walkWeeks: walkWeeks,
+          streak: streak,
+          totalWorkouts: 40,
+          deployments: deployments,
+          bindingConstraint: binding,
+          inputsNotReady: reason != null,
+          inputsNotReadyReason: reason,
+        );
+
+    test('ready (PO): requirements and remaining carry the set gates only',
+        () {
+      final m = AiSnapshotBuilder.nextRankSnapshotOf(ready('PO',
+          days: 35, binding: 'streak_days', open: ['deployments']))!;
+      expect(m['code'], 'PO');
+      expect(m['requirements'],
+          {'streak_days': 30, 'weeks': 12, 'deployments': 2});
+      expect(m['remaining'], {'streak_days': 20, 'weeks': 0, 'deployments': 1});
+      expect(m['current_state'], {'workouts': 40, 'weeks': 13});
+      expect(m['binding_constraint'], 'streak_days');
+      final e = AiSnapshotBuilder.etaNextPromotionOf(ready('PO',
+          days: 35, binding: 'streak_days', open: ['deployments']))!;
+      expect(e, {
+        'other_gates_open': ['deployments'],
+        'days_until_eligible': 35,
+        'inputs_not_ready': null,
+      });
+    });
+
+    test('ready (MCPO): no streak or deployments key; weeks null shown as '
+        'null, remaining from the walk', () {
+      final v = ready('MCPO',
+          weeks: null,
+          walkWeeks: 0,
+          days: 364,
+          binding: 'weeks',
+          open: ['completion'],
+          reason: 'stamp_absent');
+      final m = AiSnapshotBuilder.nextRankSnapshotOf(v)!;
+      expect(m['requirements'], {'weeks': 52});
+      expect(m['remaining'], {'weeks': 52});
+      expect(m['current_state'], {'workouts': 40, 'weeks': null});
+      final e = AiSnapshotBuilder.etaNextPromotionOf(v)!;
+      expect(e['other_gates_open'], ['completion']);
+      expect(e['inputs_not_ready'], 'stamp_absent');
+      expect(e.containsKey('days_capped'), isFalse);
+    });
+
+    test('ready, capped: days_capped true', () {
+      final e = AiSnapshotBuilder.etaNextPromotionOf(
+          ready('Capt', days: 365, capped: true, binding: 'weeks'))!;
+      expect(e['days_capped'], isTrue);
+      expect(e['days_until_eligible'], 365);
     });
   });
 

@@ -1,0 +1,28 @@
+{
+ "_comment": "OI-538 Landing 4b-ii-a: the rank rule's open gates (RankService._unmetGates, the walk the promotion and the coach both use), in the rule's order weeks, streak, total_workouts, deployments, gap, completion. completion is the rate the rule would read (-1 = the server's failed-read sentinel). Rows with synthetic: true use synthetic_gates in place of the real table (no real rung sets totalWorkoutsAtLeast, and the two week fields are equal on every real rung). Integer or null weeks only: non-finite weeks are a TS-only case (rank_rules_test.ts). Read by test/contracts/server_rank_rules_parity_test.dart now and by the 4b-ii-b TS port.",
+ "synthetic_gates": {
+  "SD1": {"streakAtLeast": null, "totalWorkoutsAtLeast": 10, "deploymentsCompleteAtLeast": null, "minWeeksSinceSignup": 3, "maxGapDays": null, "completionRateMinimum": null, "completionRateWindowWeeks": null},
+  "LS": {"streakAtLeast": null, "totalWorkoutsAtLeast": null, "deploymentsCompleteAtLeast": null, "minWeeksSinceSignup": 2, "maxGapDays": null, "completionRateMinimum": null, "completionRateWindowWeeks": null}
+ },
+ "cases": [
+  {"name": "SD1 from zero", "code": "SD1", "weeks": 0, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": null, "completion": null, "expect_unmet": ["weeks", "streak"]},
+  {"name": "SD1 met", "code": "SD1", "weeks": 1, "streak": 7, "total_workouts": 0, "deployments": 0, "gap": null, "completion": null, "expect_unmet": []},
+  {"name": "LS one streak day short", "code": "LS", "weeks": 4, "streak": 13, "total_workouts": 0, "deployments": 0, "gap": null, "completion": null, "expect_unmet": ["streak"]},
+  {"name": "PO one deployment short", "code": "PO", "weeks": 12, "streak": 30, "total_workouts": 0, "deployments": 1, "gap": null, "completion": null, "expect_unmet": ["deployments"]},
+  {"name": "PO one week short", "code": "PO", "weeks": 11, "streak": 30, "total_workouts": 0, "deployments": 2, "gap": null, "completion": null, "expect_unmet": ["weeks"]},
+  {"name": "CPO met", "code": "CPO", "weeks": 26, "streak": 50, "total_workouts": 0, "deployments": 3, "gap": null, "completion": null, "expect_unmet": []},
+  {"name": "MCPO gap 14 and completion at the minimum pass", "code": "MCPO", "weeks": 52, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": 14, "completion": 0.8, "expect_unmet": []},
+  {"name": "MCPO gap 15 blocks", "code": "MCPO", "weeks": 52, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": 15, "completion": 0.8, "expect_unmet": ["gap"]},
+  {"name": "MCPO no last workout passes the gap; completion below the minimum", "code": "MCPO", "weeks": 52, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": null, "completion": 0.79, "expect_unmet": ["completion"]},
+  {"name": "MCPO gap and completion both open", "code": "MCPO", "weeks": 52, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": 20, "completion": 0.5, "expect_unmet": ["gap", "completion"]},
+  {"name": "MCPO failed completion read (-1) is open", "code": "MCPO", "weeks": 52, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": 15, "completion": -1, "expect_unmet": ["gap", "completion"]},
+  {"name": "SubLt one week short", "code": "SubLt", "weeks": 103, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": null, "completion": 0.9, "expect_unmet": ["weeks"]},
+  {"name": "Capt met at 0.85", "code": "Capt", "weeks": 260, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": null, "completion": 0.85, "expect_unmet": []},
+  {"name": "an unknown code is never qualified", "code": "XX", "weeks": 999, "streak": 999, "total_workouts": 999, "deployments": 9, "gap": null, "completion": 1, "expect_unmet": ["unknown_rank"]},
+  {"name": "synthetic: one workout short", "code": "SD1", "synthetic": true, "weeks": 3, "streak": 0, "total_workouts": 9, "deployments": 0, "gap": null, "completion": null, "expect_unmet": ["total_workouts"]},
+  {"name": "synthetic: workouts met", "code": "SD1", "synthetic": true, "weeks": 3, "streak": 0, "total_workouts": 10, "deployments": 0, "gap": null, "completion": null, "expect_unmet": []},
+  {"name": "synthetic: the gate's weeks above the rung's (2 < 3)", "code": "SD1", "synthetic": true, "weeks": 2, "streak": 0, "total_workouts": 10, "deployments": 0, "gap": null, "completion": null, "expect_unmet": ["weeks"]},
+  {"name": "synthetic: both week checks fail, listed once", "code": "SD1", "synthetic": true, "weeks": 0, "streak": 0, "total_workouts": 10, "deployments": 0, "gap": null, "completion": null, "expect_unmet": ["weeks"]},
+  {"name": "synthetic: the rung's weeks above the gate's (3 < 4)", "code": "LS", "synthetic": true, "weeks": 3, "streak": 0, "total_workouts": 0, "deployments": 0, "gap": null, "completion": null, "expect_unmet": ["weeks"]}
+ ]
+}

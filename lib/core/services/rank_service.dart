@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -253,41 +254,124 @@ class RankService {
     if (nextOrdinal >= kRankLadder.length) return null;
     final nextEntry = kRankLadder[nextOrdinal];
 
-    // Compute how many days / workouts away the user is.
+    // How many days away the user is: the ONE rule `nextRankEta`
+    // (rank_rules.dart; weeks and streak only, the streak at ~1.75 days per
+    // workout, capped at 365). The coach snapshot reads the same function
+    // (OI-538 Landing 4b-ii-a). F18 (2026-06-07): no kRankGates entry sets
+    // `totalWorkoutsAtLeast`, so there is no "in ~N workouts" term.
     final state = _readEvaluationState();
-    final gate = kRankGates[nextEntry.code]!;
-
-    int? daysOut;
-    if (gate.minWeeksSinceSignup != null) {
-      final weeksOut = gate.minWeeksSinceSignup! - state.weeksSinceSignup;
-      if (weeksOut > 0) daysOut = weeksOut * 7;
-    }
-    // F18 (2026-06-07): the "in ~N workouts" path was dead — NO kRankGates
-    // entry sets `totalWorkoutsAtLeast`, so the gate value was always null and
-    // workoutsOut/workoutsRemaining always null. The ladder is gated on
-    // streak / weeks-since-signup / completion-rate, not raw workout count.
-    // Removed the computation + the RankInfo.workoutsRemaining field.
-    if (gate.streakAtLeast != null) {
-      final streakOut = gate.streakAtLeast! - state.streakDays;
-      // Convert "10 streak workouts away" into a soft "days away"
-      // estimate by assuming workout cadence ~ 4/week → 1.75d/workout.
-      // Surfaces in chip copy as "NEXT IN 18 DAYS" — a hint, not a
-      // promise.
-      if (streakOut > 0) {
-        final streakDays = (streakOut * 1.75).ceil();
-        daysOut = (daysOut == null)
-            ? streakDays
-            : (streakDays > daysOut ? streakDays : daysOut);
-      }
-    }
-
-    // B4: clamp to non-negative as a defense-in-depth measure. Individual
-    // paths already guard with > 0, but this ensures callers that skip the
-    // guard (e.g. chip headers) never render a negative number.
-    return RankInfo(
-      entry: nextEntry,
-      daysUntilEligible: daysOut?.clamp(0, 365),
+    final eta = nextRankEta(
+      nextCode: nextEntry.code,
+      weeksSinceSignup: state.weeksSinceSignup,
+      streakDays: state.streakDays,
     );
+    return RankInfo(entry: nextEntry, daysUntilEligible: eta?.days);
+  }
+
+  /// The next rank as the coach is told it (OI-538 Landing 4b-ii-a): the
+  /// chip's number ([nextRankEta]), the gates still open beside it (the rule's
+  /// own walk, [_unmetGates]), and whether the promotion write guard holds.
+  /// ONE [rankEvaluationInputs] call (the real restore marker); the current
+  /// code is read here, never through [getCurrentRank] (which swallows a read
+  /// failure into SD2): a throw gives [NextRankFailed], never [NextRankTop].
+  /// [streakDays] = the snapshot's walked streak (null = the repo's).
+  NextRankView nextRankView({int? streakDays}) {
+    try {
+      debugBeforeNextRankViewRead?.call();
+      final profile = UserRepository.instance.getProfile() ?? const {};
+      final rawCode = profile['current_rank_code'];
+      final current = (rawCode is String ? rankByCode(rawCode) : null) ??
+          rankByCode('SD2')!;
+      final nextOrdinal = current.ordinal + 1;
+      if (current.isTerminal || nextOrdinal >= kRankLadder.length) {
+        return const NextRankTop();
+      }
+      final next = kRankLadder[nextOrdinal];
+      final gate = kRankGates[next.code]!;
+      // `weeks` is filtered out of the open list below because the weeks
+      // term of the ETA uses the gate's weeks, and the two week fields are
+      // equal on every rung (rank_ladder_fixture.json asserts it).
+      assert(gate.minWeeksSinceSignup == null ||
+          gate.minWeeksSinceSignup == next.minWeeks);
+
+      final raw = SupabaseService.instance.currentUser?.createdAt;
+      final inputs = rankEvaluationInputs(
+        createdAt: raw == null ? null : DateTime.tryParse(raw),
+        streakDays: streakDays,
+      );
+      final s = inputs._state;
+      final eta = nextRankEta(
+        nextCode: next.code,
+        weeksSinceSignup: s.weeksSinceSignup,
+        streakDays: s.streakDays,
+      );
+      final open = _unmetGates(next.code, s, catchCompletion: true)
+          .where((g) => g != 'weeks' && g != 'streak')
+          .toList();
+      final weeksOut = gate.minWeeksSinceSignup == null
+          ? 0
+          : math.max(0, gate.minWeeksSinceSignup! - s.weeksSinceSignup);
+      final streakOut = gate.streakAtLeast == null
+          ? 0
+          : math.max(0, gate.streakAtLeast! - s.streakDays);
+      final reason = inputsNotReadyReasonOf(inputs.skipReason);
+      return NextRankReady(
+        entry: next,
+        daysUntilEligible: eta?.days,
+        daysCapped: eta?.capped ?? false,
+        otherGatesOpen: open,
+        weeks: inputs.viewWeeks,
+        walkWeeks: s.weeksSinceSignup,
+        streak: s.streakDays,
+        totalWorkouts: s.totalWorkouts,
+        deployments: s.deploymentsComplete,
+        bindingConstraint: nextRankBindingConstraint(
+          weeksOut: weeksOut,
+          streakOut: streakOut,
+          otherGatesOpen: open,
+          hasEta: eta != null,
+        ),
+        inputsNotReady: reason != null,
+        inputsNotReadyReason: reason,
+      );
+    } catch (e, st) {
+      debugPrint('[RankService.nextRankView] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'rank_service_next_rank_view'));
+      return const NextRankFailed();
+    }
+  }
+
+  /// Test seam: runs first inside [nextRankView]'s try (a throw there gives
+  /// [NextRankFailed]). Reset it in `tearDown`.
+  @visibleForTesting
+  static void Function()? debugBeforeNextRankViewRead;
+
+  /// Test seam: the streak [getNextRank] (the chip) uses; null = the repo's.
+  /// Reset it in `tearDown`.
+  @visibleForTesting
+  static int? debugDisplayStreakOverride;
+
+  /// Test seam: the completion read [rankEvaluationInputs] gives the rule
+  /// (null = the repo's `completionRateOverWindow`). Lets a test make that
+  /// read throw on the view's path. Reset it in `tearDown`.
+  @visibleForTesting
+  static double Function(int window)? debugCompletionRateProvider;
+
+  /// `progress['total_workouts_done']`, the rank rule's workout count and the
+  /// one read of it for the rank keys (OI-538 Landing 4b-ii-a): a stored
+  /// number of any kind is truncated to an int, anything else (or a read that
+  /// throws) is 0, so a malformed value never throws out of the snapshot.
+  int totalWorkoutsDone() {
+    try {
+      final v = UserRepository.instance.getProgress()?['total_workouts_done'];
+      return v is num ? v.toInt() : 0;
+    } catch (e, st) {
+      debugPrint('[RankService.totalWorkoutsDone] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'rank_service_total_workouts_done'));
+      return 0;
+    }
   }
 
   /// Days until the user reaches the next rank.
@@ -421,6 +505,7 @@ class RankService {
     return rankEvaluationInputs(
       createdAt: raw == null ? null : DateTime.tryParse(raw),
       restoreSettled: true,
+      streakDays: debugDisplayStreakOverride,
     )._state;
   }
 
@@ -436,12 +521,15 @@ class RankService {
   /// (the write path passes nothing, so the guard reads the real marker:
   /// 4b-i B-pass seat B F3); `_readEvaluationState` passes `true` (display).
   /// [now] / [todayIst] default to the seam-aware wall clock (`nowWall()`,
-  /// `istTodayStr()`), so the dev year-sim fast-forwards them.
+  /// `istTodayStr()`), so the dev year-sim fast-forwards them. [streakDays]
+  /// is a streak the caller already walked (the coach snapshot's); null = the
+  /// repo's `currentStreak()`.
   RankEvaluationInputs rankEvaluationInputs({
     required DateTime? createdAt,
     bool? restoreSettled,
     DateTime? now,
     String? todayIst,
+    int? streakDays,
   }) {
     final repo = WorkoutRepository.instance;
     final users = UserRepository.instance;
@@ -450,9 +538,8 @@ class RankService {
     // C-14 (audit-2026-05-11) — rank-gate evaluation is a READ.
     // Must not consume freezes as a side effect of cron / splash
     // / post-workout fire-and-forget evaluation.
-    final streakDays = repo.currentStreak();
-    final totalWorkouts =
-        (progress['total_workouts_done'] as int?) ?? 0;
+    final streak = streakDays ?? repo.currentStreak();
+    final totalWorkouts = totalWorkoutsDone();
     final days = rankServiceDaysOf(stamp, createdAt, now ?? nowWall());
     final gap = daysSinceLastWorkoutIst(
         users.getLastWorkoutDateKey(), todayIst ?? istTodayStr());
@@ -471,18 +558,20 @@ class RankService {
     );
     return RankEvaluationInputs._(
       _EvalState(
-        streakDays: streakDays,
+        streakDays: streak,
         totalWorkouts: totalWorkouts,
         weeksSinceSignup: days == null ? 0 : days ~/ 7,
         deploymentsComplete: deployments,
         daysSinceLastWorkout: gap,
         workoutRepo: repo,
+        completionRateProvider: debugCompletionRateProvider,
       ),
       !skip
           ? null
           : stampAbsent
               ? 'stamp_absent'
               : 'restore_unsettled_no_last_workout',
+      days == null ? null : days ~/ 7,
     );
   }
 
@@ -511,38 +600,115 @@ class RankService {
     return winner;
   }
 
-  bool _qualifies(String code, _EvalState s) {
+  bool _qualifies(String code, _EvalState s) =>
+      _unmetGates(code, s, firstOnly: true).isEmpty;
+
+  /// The rank rule itself (OI-538 Landing 4b-ii-a): the gates of [code] that
+  /// [s] does not meet, in the rule's order (`weeks`, `streak`,
+  /// `total_workouts`, `deployments`, `gap`, `completion`; completion LAST, so
+  /// the lazy Hive scan runs only when everything before it passed or
+  /// [firstOnly] is false). `weeks` is listed once even when both week checks
+  /// fail. An unknown code is `['unknown_rank']` (never empty, which would
+  /// read as qualified). [firstOnly] returns at the first unmet gate (the
+  /// promotion walk). [catchCompletion] (the coach view only) lists a
+  /// completion read that throws as open; the promotion walk lets it
+  /// propagate to `evaluateAndPromote`'s catch, so nothing is written.
+  /// [gates] defaults to [kRankGates] (tests pass a synthetic table).
+  List<String> _unmetGates(
+    String code,
+    _EvalState s, {
+    bool firstOnly = false,
+    bool catchCompletion = false,
+    Map<String, RankGate>? gates,
+  }) {
     final entry = rankByCode(code);
-    if (entry == null) return false;
-    if (s.weeksSinceSignup < entry.minWeeks) return false;
-    final gate = kRankGates[code]!;
+    if (entry == null) return const ['unknown_rank'];
+    final out = <String>[];
+    bool add(String g) {
+      if (!out.contains(g)) out.add(g);
+      return firstOnly;
+    }
+
+    if (s.weeksSinceSignup < entry.minWeeks && add('weeks')) return out;
+    final gate = (gates ?? kRankGates)[code]!;
     if (gate.streakAtLeast != null &&
-        s.streakDays < gate.streakAtLeast!) {
-      return false;
+        s.streakDays < gate.streakAtLeast! &&
+        add('streak')) {
+      return out;
     }
     if (gate.totalWorkoutsAtLeast != null &&
-        s.totalWorkouts < gate.totalWorkoutsAtLeast!) {
-      return false;
+        s.totalWorkouts < gate.totalWorkoutsAtLeast! &&
+        add('total_workouts')) {
+      return out;
     }
     if (gate.minWeeksSinceSignup != null &&
-        s.weeksSinceSignup < gate.minWeeksSinceSignup!) {
-      return false;
+        s.weeksSinceSignup < gate.minWeeksSinceSignup! &&
+        add('weeks')) {
+      return out;
     }
     if (gate.deploymentsCompleteAtLeast != null &&
-        s.deploymentsComplete < gate.deploymentsCompleteAtLeast!) {
-      return false;
+        s.deploymentsComplete < gate.deploymentsCompleteAtLeast! &&
+        add('deployments')) {
+      return out;
     }
     // Ruling (e): whole IST days since the last workout; null passes.
     final gap = s.daysSinceLastWorkout;
-    if (gate.maxGapDays != null && gap != null && gap > gate.maxGapDays!) {
-      return false;
+    if (gate.maxGapDays != null &&
+        gap != null &&
+        gap > gate.maxGapDays! &&
+        add('gap')) {
+      return out;
     }
     if (gate.completionRateMinimum != null) {
       final window = gate.completionRateWindowWeeks ?? 26;
-      final rate = s.completionRate(window);
-      if (rate < gate.completionRateMinimum!) return false;
+      double rate;
+      if (catchCompletion) {
+        try {
+          rate = s.completionRate(window);
+        } catch (e, st) {
+          debugPrint('[RankService._unmetGates] completion read: $e');
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'rank_service_next_rank_view_completion'));
+          add('completion');
+          return out;
+        }
+      } else {
+        rate = s.completionRate(window);
+      }
+      if (rate < gate.completionRateMinimum!) add('completion');
     }
-    return true;
+    return out;
+  }
+
+  /// Test-only: [_unmetGates] over explicit inputs (the shared fixture
+  /// `rank_unmet_gates_fixture.json`). [completionRateProvider] is counted by
+  /// the test; it wins over [completionRateOverride].
+  @visibleForTesting
+  List<String> testUnmetGates({
+    required String code,
+    int streak = 0,
+    int totalWorkouts = 0,
+    int weeksSinceSignup = 0,
+    int deploymentsComplete = 0,
+    int? daysSinceLastWorkout,
+    double? completionRateOverride,
+    double Function(int window)? completionRateProvider,
+    bool firstOnly = false,
+    bool catchCompletion = false,
+    Map<String, RankGate>? gates,
+  }) {
+    final state = _EvalState(
+      streakDays: streak,
+      totalWorkouts: totalWorkouts,
+      weeksSinceSignup: weeksSinceSignup,
+      deploymentsComplete: deploymentsComplete,
+      daysSinceLastWorkout: daysSinceLastWorkout,
+      workoutRepo: WorkoutRepository.instance,
+      completionRateOverride: completionRateOverride,
+      completionRateProvider: completionRateProvider,
+    );
+    return _unmetGates(code, state,
+        firstOnly: firstOnly, catchCompletion: catchCompletion, gates: gates);
   }
 
   /// Test-only entry point: builds an `_EvalState` from explicit inputs
@@ -585,6 +751,7 @@ class RankService {
     int deploymentsComplete = 0,
     int? daysSinceLastWorkout,
     double? completionRateOverride,
+    double Function(int window)? completionRateProvider,
   }) {
     final state = _EvalState(
       streakDays: streak,
@@ -594,9 +761,68 @@ class RankService {
       daysSinceLastWorkout: daysSinceLastWorkout,
       workoutRepo: WorkoutRepository.instance,
       completionRateOverride: completionRateOverride,
+      completionRateProvider: completionRateProvider,
     );
     return _qualifiedRankCode(state);
   }
+}
+
+/// The next rank as the coach snapshot shows it ([RankService.nextRankView]).
+sealed class NextRankView {
+  const NextRankView();
+}
+
+/// No next rank (the top rank). The snapshot sends `null` for both rank keys.
+final class NextRankTop extends NextRankView {
+  const NextRankTop();
+}
+
+/// A read threw: the snapshot says `inputs_not_ready` / `read_failed`, never
+/// "top rank".
+final class NextRankFailed extends NextRankView {
+  const NextRankFailed();
+}
+
+/// The next rank and the numbers the coach may quote.
+final class NextRankReady extends NextRankView {
+  final RankLadderEntry entry;
+
+  /// The chip's own number ([nextRankEta]); null when weeks and streak are met.
+  final int? daysUntilEligible;
+  final bool daysCapped;
+
+  /// The rule's open gates other than weeks and streak, in its order.
+  final List<String> otherGatesOpen;
+
+  /// Weeks of service shown to the coach; null when neither the stamp nor the
+  /// account's `createdAt` is readable ("weeks unknown").
+  final int? weeks;
+
+  /// The weeks the rule and the chip use (0 when unknown).
+  final int walkWeeks;
+  final int streak;
+  final int totalWorkouts;
+  final int deployments;
+  final String? bindingConstraint;
+
+  /// The app's promotion write guard holds (`shouldSkipRankWrite`).
+  final bool inputsNotReady;
+  final String? inputsNotReadyReason;
+
+  const NextRankReady({
+    required this.entry,
+    required this.daysUntilEligible,
+    required this.daysCapped,
+    required this.otherGatesOpen,
+    required this.weeks,
+    required this.walkWeeks,
+    required this.streak,
+    required this.totalWorkouts,
+    required this.deployments,
+    required this.bindingConstraint,
+    required this.inputsNotReady,
+    required this.inputsNotReadyReason,
+  });
 }
 
 /// What [RankService.rankEvaluationInputs] built: the gate inputs and, when the
@@ -606,7 +832,11 @@ class RankEvaluationInputs {
   final _EvalState _state;
   final String? skipReason;
 
-  const RankEvaluationInputs._(this._state, this.skipReason);
+  /// Weeks of service for display; null when neither the onboarding stamp nor
+  /// `createdAt` is readable (the walk uses 0 then).
+  final int? viewWeeks;
+
+  const RankEvaluationInputs._(this._state, this.skipReason, this.viewWeeks);
 
   int get weeksSinceSignup => _state.weeksSinceSignup;
   int? get daysSinceLastWorkout => _state.daysSinceLastWorkout;
@@ -622,6 +852,7 @@ class _EvalState {
   final int? daysSinceLastWorkout;
   final WorkoutRepository workoutRepo;
   final double? completionRateOverride;
+  final double Function(int window)? completionRateProvider;
 
   const _EvalState({
     required this.streakDays,
@@ -631,12 +862,16 @@ class _EvalState {
     required this.daysSinceLastWorkout,
     required this.workoutRepo,
     this.completionRateOverride,
+    this.completionRateProvider,
   });
 
   /// Lazy completion-rate accessor; only invoked when a gate sets
-  /// `completionRateMinimum`. Test code can supply
-  /// `completionRateOverride` to skip the Hive scan.
+  /// `completionRateMinimum`. Test code can supply a counting
+  /// `completionRateProvider` (wins) or `completionRateOverride` to skip the
+  /// Hive scan.
   double completionRate(int windowWeeks) {
+    final provider = completionRateProvider;
+    if (provider != null) return provider(windowWeeks);
     final override = completionRateOverride;
     if (override != null) return override;
     return workoutRepo.completionRateOverWindow(windowWeeks);

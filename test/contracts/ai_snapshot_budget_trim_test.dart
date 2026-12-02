@@ -215,5 +215,31 @@ void main() {
           reason: 'a decoy field must be the one that shrank/was removed, '
               'not week_lookahead or swaps_left');
     });
+  
+    test('OI-538 Landing 4b-ii-a: eta_next_promotion survives a tight trim '
+        'whole, among mid-size decoys', () {
+      final eta = <String, dynamic>{
+        'other_gates_open': ['deployments', 'gap', 'completion'],
+        'days_until_eligible': 365,
+        'days_capped': true,
+        'inputs_not_ready': 'restore_unsettled',
+      };
+      // The trim loop stops once the biggest field is under 60 characters:
+      // the ETA map must be bigger than that, or it is never a candidate.
+      expect(jsonEncode(eta).length, greaterThanOrEqualTo(60));
+      final snapshot = <String, dynamic>{
+        for (var i = 0; i < 40; i++)
+          'decoy_$i': {'a': 'x' * 40, 'b': i, 'c': 'y' * 30},
+        'eta_next_promotion': eta,
+      };
+      // The trimmer edits its argument in place: measure first.
+      final before = jsonEncode(snapshot).length;
+      final trimmed =
+          AiSnapshotBuilder.trimSnapshotToBudget(snapshot, budget: 600);
+      // The decoys were cut, the ETA is whole, every key.
+      expect(jsonEncode(trimmed).length, lessThan(before - 1000));
+      expect(trimmed['eta_next_promotion'], eta);
+      expect(AiSnapshotBuilder.trimKeepKeys, contains('eta_next_promotion'));
+    });
   });
 }
