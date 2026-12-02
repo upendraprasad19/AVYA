@@ -5,8 +5,8 @@
 
 batch: l4d3-plateau-push
 plan_review_record: docs/plan-reviews/l4d3-plateau-push.md
-total_findings: 14
-closed_count: 14
+total_findings: 15
+closed_count: 15
 
 findings:
   - id: D3-PLATEAU-PUSH-ONCE-PER-LIFT
@@ -78,3 +78,8 @@ findings:
     title: "the migration self-check cannot see a column-level grant or MAINTAIN"
     terminal_state: verified_clean
     evidence: "migration 199 is applied and immutable; live has_any_column_privilege (SELECT, INSERT, UPDATE) and has_table_privilege MAINTAIN for anon and authenticated all false, read 2026-12-02 after the apply; stated in the diagnose"
+  - id: CI-DELETER-TIER
+    title: "CI on PR 398: the derived deleting-paths scan found plateau-alert/index.ts at platform tier"
+    terminal_state: closed_in_commit
+    commit: "d45cccd0"
+    verification: "plateau-alert on the allowlist of test/contracts/blast_radius_data_deleting_paths_catastrophic_test.dart (its deletes are the job's own plateau_notices dedup rows, not user data); red without the entry (CI run 46908913383), 20 pass with it"
