@@ -18,6 +18,7 @@ function rowsOf(raw: Record<string, Record<string, string>>): Map<string, Schedu
       completed_at: null,
       reason: r.reason ?? null,
       workout_name: null,
+      template_id: null,
     });
   }
   return m;

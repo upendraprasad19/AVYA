@@ -183,5 +183,6 @@ Each mutant applied (marker confirmed), run, restored (cmp):
 | re-engagement: the UTC date back | 1 |
 | nutrition_block: judged against targets on a failed profile read | 1 (the targets-only variant is equivalent: `targetState` and `judged` both short-circuit on the failed read; stated) |
 | getNutritionHistory: failed target read ignored / averages over zero complete days / per-day status dropped / on_target dropped / complete = logged | 1 / 1 / 3 / 2 / 2 (the zero-day averages SURVIVED first; killed by a new test, a partial-only window) |
+| `weekOnTargetProvider` without its `<anon>` guard (review CI found the provider missing from `signed_out_provider_rebuild_behavioral_test.dart`; now a guarded + seeded case) | 3 (sign-out windows A, B, C) |
 | Reports card M1-M6 (window, judged incl. no-target, hasTarget, null pct -> 0, zero target judges, lowProtein counted) | all red |
 | SQL 195 (local docker, `test/sql/schedule_day_bounds_local.sh`): B1-B8, B10-B22 | 21 killed; B9 (days-object guard), plans ANY, GRANT stated equivalent |
