@@ -114,7 +114,7 @@ class AppRouter {
         name: 'splash',
         pageBuilder: (context, state) => CustomTransitionPage(
           key: state.pageKey,
-          child: const SplashScreen(),
+          child: SplashScreen(next: state.uri.queryParameters['next']),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(opacity: animation, child: child);
           },
@@ -654,9 +654,69 @@ class AppRouter {
   /// encoding MUST round-trip back to `/admin` so
   /// `RestoringScreen.resolveRestoreDestination` allowlists it — the writer
   /// (this) and reader (that) are pinned together to prevent encoding drift.
-  @visibleForTesting
+  ///
+  /// NOT `@visibleForTesting` since OI-545: `SplashScreen.destinationFor`
+  /// (another library) calls it in production, and an annotated cross-library
+  /// call is an analyzer warning that aborts the push.
   static String restoringRedirectFor(String matchedLocation) =>
       matchedLocation == '/admin' ? '/restoring?next=%2Fadmin' : '/restoring';
+
+  /// OI-545 kill switch, read by [_authRedirect]: TRUE (the fix is enabled)
+  /// unless `configBox['disable_cold_start_via_splash']` is a stored `true`.
+  /// Any throw or missing box also means enabled, the safe direction: with
+  /// the fix off, a cold load on an inner address reads "signed out" because
+  /// nothing started Supabase. Mirrors [_signOutGuardEnabled]. Device-local,
+  /// no field lever (OI-95); removal OI-561.
+  @visibleForTesting
+  static bool get coldStartViaSplashEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_cold_start_via_splash') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Test seam for the web-only `/admin` branch (`kIsWeb` is false in a VM).
+  /// Null in production.
+  @visibleForTesting
+  static bool? debugIsWebForTests;
+
+  /// OI-545 (diagnose in `docs/diagnoses/`): a web load or refresh on an inner
+  /// address (`/#/home`, `/#/restoring`, ...) never visits the splash, and the
+  /// splash plus `AuthNotifier.ensureSupabaseReady` are the only things that
+  /// start Supabase, so `SupabaseService.isAuthenticated` reads false and a
+  /// saved sign-in lands on `/sign-in`. Returns `/splash` (and
+  /// `/splash?next=%2Fadmin` for `/admin`, the one destination kept, same
+  /// allowlist as [restoringRedirectFor]) while nobody has started the client,
+  /// else null.
+  ///
+  /// The ONE decider; it carries NO exempt list. `/splash`, `/reset` and
+  /// `/confirm` are exempt because [_authRedirect] returns for them BEFORE it
+  /// calls this (`/confirm` starts the client itself and a redirect would drop
+  /// its `token_hash`). A legitimate arrival at `/restoring` or `/sign-in`
+  /// always has [SupabaseService.initStarted] true (the splash, or
+  /// `ensureSupabaseReady`, started it), so those need no exemption and a cold
+  /// `/restoring` is covered. No loop: the splash starts the client
+  /// synchronously, so `initStarted` is true before it can navigate, whether
+  /// the start succeeds, fails or hangs.
+  @visibleForTesting
+  static String? coldStartRedirectFor({
+    required String matchedLocation,
+    required bool hiveReady,
+    required bool initStarted,
+    required bool enabled,
+  }) {
+    if (!enabled || !hiveReady || initStarted) return null;
+    return matchedLocation == '/admin' ? '/splash?next=%2Fadmin' : '/splash';
+  }
+
+  /// [_authRedirect] under a name a test can pass to its own `GoRouter`
+  /// (the static [router] keeps its location across tests).
+  @visibleForTesting
+  static String? authRedirect(BuildContext context, GoRouterState state) =>
+      _authRedirect(context, state);
 
   /// Auth redirect logic.
   ///
@@ -689,13 +749,12 @@ class AppRouter {
     // in every build (see routes above), so on a non-web platform (Android)
     // bounce to /home before it ever renders. Real access control is
     // server-side; this is a platform guard, not the security boundary.
-    if (!kIsWeb && state.matchedLocation == '/admin') return '/home';
+    if (!(debugIsWebForTests ?? kIsWeb) && state.matchedLocation == '/admin') {
+      return '/home';
+    }
 
     // Let splash screen handle its own navigation.
     if (isOnSplash) return null;
-
-    // Let the post-auth gate handle its own branching.
-    if (isOnRestoring) return null;
 
     // Password reset screen — always passthrough. User has no normal session
     // during recovery; the screen itself guards against accidental access.
@@ -703,6 +762,23 @@ class AppRouter {
 
     // Signup-confirmation screen — always passthrough for the same reason.
     if (isOnConfirm) return null;
+
+    // OI-545 — a cold load on any other address (including /restoring) goes
+    // through the splash first, which starts Supabase; see
+    // [coldStartRedirectFor]. Placed AFTER the splash / reset / confirm
+    // returns (those stay exempt by order, not by a second list) and BEFORE
+    // the /restoring return, because a cold /restoring has the same bug.
+    // Kill switch off: this returns null and the original returns decide.
+    final coldStart = coldStartRedirectFor(
+      matchedLocation: state.matchedLocation,
+      hiveReady: HiveService.instance.isInitialized,
+      initStarted: SupabaseService.instance.initStarted,
+      enabled: coldStartViaSplashEnabled,
+    );
+    if (coldStart != null) return coldStart;
+
+    // Let the post-auth gate handle its own branching.
+    if (isOnRestoring) return null;
 
     // Guard against Hive not yet initialized (startup race).
     if (!HiveService.instance.isInitialized) return null;

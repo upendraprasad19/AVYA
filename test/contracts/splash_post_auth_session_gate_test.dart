@@ -114,12 +114,18 @@ void main() {
         final body = splashSrc.substring(mIdx,
             mEnd > mIdx ? mEnd : (mIdx + 6000).clamp(0, splashSrc.length));
         expect(
-          body.contains('advanceProPhaseIfExpired'),
+          body.contains('advanceProPhaseIfExpiredIn(_container)'),
           isTrue,
           reason:
-              '_autoGenerateNextPhaseForPro delegates to the shared '
-              'advanceProPhaseIfExpired helper so the splash auto-path and '
-              'the Home/Train retry CTA run one code path.',
+              '_autoGenerateNextPhaseForPro delegates to the shared advance '
+              '(advanceProPhaseIfExpiredIn since OI-542: one lock and '
+              'bootstrap body with the WidgetRef entry the Home/Train retry '
+              'CTA uses).',
+        );
+        expect(
+          body.contains('advanceProPhaseIfExpired(ref)'),
+          isTrue,
+          reason: 'the kill-switch arm keeps the old ref path (OI-561)',
         );
         final helperSrc =
             _src('lib/shared/services/pro_phase_advance.dart');

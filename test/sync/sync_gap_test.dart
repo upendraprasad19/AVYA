@@ -328,13 +328,14 @@ void main() {
       final hasSingletonForm = src
           .contains('unawaited(SyncService.instance.checkAndSync())');
       final hasProviderForm = RegExp(
-              r'unawaited\(\s*ref\.read\(\s*syncServiceProvider\s*\)\.checkAndSync\(\s*\)\s*\)')
+              r'unawaited\(\s*(?:ref\.read|_read)\(\s*syncServiceProvider\s*\)\.checkAndSync\(\s*\)\s*\)')
           .hasMatch(src);
       expect(hasSingletonForm || hasProviderForm, isTrue,
           reason: 'splash_screen must fire checkAndSync as fire-and-forget '
               '(unawaited(...)) via either SyncService.instance.checkAndSync() '
-              '(legacy) or ref.read(syncServiceProvider).checkAndSync() '
-              '(post-A7). Without unawaited, splash blocks on cloud round-trip.');
+              '(legacy) or ref.read / _read(syncServiceProvider).checkAndSync() '
+              '(post-A7; `_read` since OI-542, the container read). Without '
+              'unawaited, splash blocks on cloud round-trip.');
     });
   });
 }

@@ -72,8 +72,11 @@ void main() {
 
   group('Splash auto-advance no longer swallows failures (REG-1)', () {
     test('delegates to the shared advance + records failures via telemetry', () {
+      expect(splash.contains('advanceProPhaseIfExpiredIn(_container)'), isTrue,
+          reason: 'the splash advances through the captured container '
+              '(OI-542): its late init outlives its own ref');
       expect(splash.contains('advanceProPhaseIfExpired(ref)'), isTrue,
-          reason: 'splash + the card share one code path');
+          reason: 'the kill-switch arm keeps the old ref path (removal OI-561)');
       expect(splash.contains("reason: 'splash_auto_advance_phase'"), isTrue,
           reason: 'the fire-and-forget catch must record the failure');
       expect(

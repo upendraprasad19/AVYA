@@ -1006,6 +1006,23 @@ void main() {
         reason: 'the bootstrap must stay on the production entry point — the '
             'test-drivable core deliberately does not have it',
       );
+      // OI-542: ONE lock-and-bootstrap body, two entries (the WidgetRef one and
+      // the container one the splash's late init uses), both between the first
+      // `advanceProPhaseIfExpired` and the core.
+      final slice = s.substring(wrapperStart, coreStart);
+      expect(slice.contains('Future<bool> _advanceBootstrapped('), isTrue);
+      expect(slice.contains('withPhaseAdvanceLock<bool>('), isTrue,
+          reason: 'the shared body holds the lock');
+      expect(
+          RegExp(r'advanceProPhaseIfExpired\(WidgetRef ref\) async =>\s*_advanceBootstrapped\(')
+              .hasMatch(slice),
+          isTrue,
+          reason: 'the WidgetRef entry goes through the shared body');
+      expect(
+          RegExp(r'advanceProPhaseIfExpiredIn\(ProviderContainer c\) async =>\s*_advanceBootstrapped\(')
+              .hasMatch(slice),
+          isTrue,
+          reason: 'the container entry goes through the same body');
     });
   });
 }
