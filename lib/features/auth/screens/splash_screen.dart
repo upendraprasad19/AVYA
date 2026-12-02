@@ -96,6 +96,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   /// `ref.read` bytes.
   bool _lateInitDisabled = false;
 
+  // AUTH_INVALIDATION_EXEMPT: the splash DECLARES no provider; `Provider<T>`
+  // below is only a parameter type, and the file reads no user-scoped data
+  // before a session opens (auth_invalidation_contract_test).
   T _read<T>(Provider<T> p) =>
       _lateInitDisabled ? ref.read(p) : _container.read(p);
 

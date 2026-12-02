@@ -41,6 +41,9 @@ void main() {
       // Auth provider itself + invalidation provider — can't self-watch.
       'lib/features/auth/providers/auth_provider.dart',
       'lib/features/auth/providers/auth_invalidation_provider.dart',
+      // The splash declares no provider: `Provider<T>` is a parameter type of
+      // its `_read` helper (OI-542), which trips the text scan below.
+      'lib/features/auth/screens/splash_screen.dart',
     };
 
     // Scan all of lib/features for files that contain provider declarations
@@ -109,6 +112,7 @@ void main() {
       'lib/features/auth/providers/referral_code_stash_provider.dart',
       'lib/features/auth/providers/auth_provider.dart',
       'lib/features/auth/providers/auth_invalidation_provider.dart',
+      'lib/features/auth/screens/splash_screen.dart',
     ];
     final missing = <String>[];
     for (final path in exemptions) {

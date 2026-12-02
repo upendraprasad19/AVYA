@@ -23,9 +23,9 @@ concept: >
   12 s ceiling skipped everything after the first read.
 sot_registry_entry: splash_late_init_container_reads
 writers:
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_initAndNavigate: captures the kill switch before _runDeferredInit; initState captures the container", line: 154 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_initAndNavigate: captures the kill switch before _runDeferredInit; initState captures the container", line: 157 }
 readers:
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the five _read(...) calls, and _autoGenerateNextPhaseForPro", line: 178 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the five _read(...) calls, and _autoGenerateNextPhaseForPro", line: 181 }
   - { file: lib/shared/services/pro_phase_advance.dart, method: "advanceProPhaseIfExpiredIn: the three provider reads of the advance, through the container", line: 194 }
 hive_key_prefix: "none (configBox['disable_splash_container_reads'] is a kill switch)"
 hive_key_formula: "constant"

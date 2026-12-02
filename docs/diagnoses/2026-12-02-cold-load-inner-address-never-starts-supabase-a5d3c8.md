@@ -25,11 +25,11 @@ concept: >
 sot_registry_entry: web_cold_start_via_splash
 writers:
   - { file: lib/core/services/supabase_service.dart, method: "initialize: _initFuture is assigned synchronously, _initialized set after Supabase.initialize", line: 52 }
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the first statement starts the client", line: 178 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the first statement starts the client", line: 181 }
   - { file: lib/features/auth/providers/auth_provider.dart, method: "ensureSupabaseReady (the sign-in and sign-up actions)", line: 164 }
 readers:
   - { file: lib/core/router/app_router.dart, method: "_authRedirect: the isAuthenticated read that said signed out; now preceded by the cold-start call", line: 725 }
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_navigateNext via SplashScreen.destinationFor", line: 352 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_navigateNext via SplashScreen.destinationFor", line: 355 }
   - { file: lib/features/auth/screens/restoring_screen.dart, method: "_kickoffRestore: currentUser null sends to /", line: 107 }
 hive_key_prefix: "none (configBox['disable_cold_start_via_splash'] is a kill switch, not data)"
 hive_key_formula: "constant"

@@ -1184,7 +1184,7 @@ concepts:
         method: evaluateEntitlement (explicit public enforcement entry point)
         notes: |
           Called at the two moments local state can BECOME cross-account:
-          boot (splash_screen.dart:290) and account swap (_onUserChanged, :56).
+          boot (splash_screen.dart:293) and account swap (_onUserChanged, :56).
           Pre-split this was covered incidentally by every isPro() read;
           refreshFromSupabase does NOT cover it (it decides from the SERVER
           response and never compares Hive profile.id against the session).
@@ -1310,7 +1310,7 @@ concepts:
           (gateAndVerify) and the server caps a free caller at one photo per IST week (the free weekly cap migration);
           the repository makes no PRO decision.
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 289-353
+        line_range: 292-356
         method: _autoGenerateNextPhaseForPro
         semantic: flag-check
         fields_read: [isPro]
@@ -2362,7 +2362,7 @@ concepts:
           short-lived ref is honored only on cold launch via
           `_ref ??= ref` (never overwrites).
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 186-193
+        line_range: 189-196
         method: SplashScreen _runDeferredInit (cold-launch trigger)
         semantic: pass-through
         fields_read: []

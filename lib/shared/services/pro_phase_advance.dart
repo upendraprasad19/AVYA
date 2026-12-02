@@ -386,7 +386,7 @@ Future<void> markPhaseRepeatNudgePending() async {
 /// BEFORE a real, slow plan-generation `await` and writes it after, so a
 /// concurrent advancer landing inside that window gets overwritten by a stale,
 /// LOWER number. Concurrent higher-phase writers that reach it:
-/// [advanceProPhaseIfExpired] / [advanceProPhaseIfExpiredIn] (from `splash_screen.dart:309`'s
+/// [advanceProPhaseIfExpired] / [advanceProPhaseIfExpiredIn] (from `splash_screen.dart:312`'s
 /// `unawaited(_autoGenerateNextPhaseForPro())`, and on tap from
 /// `phase_generating_card.dart`), `PhaseProgressReconciler.reconcile` (called
 /// from `restoring_screen.dart`, can jump more than +1),
