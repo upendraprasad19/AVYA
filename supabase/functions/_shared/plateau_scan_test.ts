@@ -12,7 +12,9 @@ import {
   isCompoundByExactName,
   isFlat,
   type LibraryRow,
+  loadActiveLibrary,
   loadPlateauScan,
+  readLabelOf,
   plateauNoticeText,
   plateauScanDates,
   plateauScanOf,
@@ -44,8 +46,14 @@ async function cloudRows<T extends Record<string, unknown>>(rows: T[]): Promise<
   return await Promise.all(rows.map(async (r) => ({ ...r, workout_log_id: await mapLogId(r.workout_log_id) })));
 }
 
-/** The active rows, as `loadActiveLibrary` reads them (`.eq("is_active", true)`). */
-const activeLibrary: LibraryRow[] = (fixture.library as Json[]).filter((r) => r.is_active === true);
+/**
+ * What `loadActiveLibrary` returns: the active rows (`.eq("is_active", true)`), then the approved community rows as
+ * `{id, name, community: true}`.
+ */
+const activeLibrary: LibraryRow[] = [
+  ...(fixture.library as Json[]).filter((r) => r.is_active === true),
+  ...((fixture.community ?? []) as Json[]).map((r) => ({ id: r.id, name: r.name, community: true })),
+];
 
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
@@ -249,6 +257,12 @@ async function caseTables(c: Json): Promise<Record<string, Row[]>> {
     workout_log_exercises: await cloudRows(c.summaries),
     workout_log_sets: await cloudRows(c.sets),
     readiness_daily: c.readiness.map((r: Row) => ({ ...r })),
+    exercise_library: (fixture.library as Row[]).map((r) => ({ ...r })),
+    user_custom_exercises: [
+      ...((fixture.community ?? []) as Row[]).map((r) => ({ ...r })),
+      // an unapproved custom exercise is never read
+      { id: "0bbbbbbb-0000-4000-8000-000000000002", name: "Bench Press", approved_for_library: false },
+    ],
   };
 }
 
@@ -296,4 +310,69 @@ Deno.test("loadPlateauScan: a read cut by its page budget is unavailable", async
   }));
   const res = await loadPlateauScan(fakeDb(tables), fixture.user_id, today, activeLibrary, { maxPages: 1 });
   assertEquals(res, { status: "unavailable", reason: "sets_truncated" });
+});
+
+Deno.test("loadPlateauScan: a summary read cut by its page budget is unavailable (B-pass 4d-ii seat A F1)", async () => {
+  const c = (fixture.cases as Json[])[0];
+  const tables = await caseTables(c);
+  const wl = await workoutLogIdForDate("2026-11-27");
+  tables.workout_log_exercises = Array.from({ length: 1001 }, (_, i) => ({
+    id: `w${String(i).padStart(5, "0")}`, user_id: fixture.user_id, workout_log_id: wl, exercise_id: "Bench",
+    exercise_name: "Bench Press", logging_type: "weight_reps", set_number: 1, reps: 5, weight_kg: 50, is_pr: false,
+    completed_at: "2026-11-27T10:00:00+05:30", created_at: "2026-11-27T10:00:00+05:30", deleted_at: null,
+  }));
+  const res = await loadPlateauScan(fakeDb(tables), fixture.user_id, today, activeLibrary, { maxPages: 1 });
+  assertEquals(res, { status: "unavailable", reason: "summaries_truncated" });
+});
+
+Deno.test("loadPlateauScan: a readiness read over its two pages is unavailable (B-pass 4d-ii seat A F1)", async () => {
+  const c = (fixture.cases as Json[])[0];
+  const tables = await caseTables(c);
+  tables.readiness_daily = Array.from({ length: 2001 }, () => ({
+    user_id: fixture.user_id, date: today, sleep: 3, soreness: 3, energy: 3,
+  }));
+  const res = await loadPlateauScan(fakeDb(tables), fixture.user_id, today, activeLibrary);
+  assertEquals(res, { status: "unavailable", reason: "readiness_truncated" });
+});
+
+Deno.test("loadPlateauScan: a library with no cloud row (empty, or only community names) is unavailable", async () => {
+  const c = (fixture.cases as Json[])[0];
+  for (const lib of [[], [{ id: "0aaa", name: "Bench Press", community: true }]] as LibraryRow[][]) {
+    const res = await loadPlateauScan(fakeDb(await caseTables(c)), fixture.user_id, today, lib);
+    assertEquals(res, { status: "unavailable", reason: "library" });
+  }
+});
+
+Deno.test("loadActiveLibrary: the active cloud rows, then the approved community names; null on any failed read", async () => {
+  const c = (fixture.cases as Json[])[0];
+  const lib = await loadActiveLibrary(fakeDb(await caseTables(c)));
+  assertEquals(lib, activeLibrary, "inactive rows and unapproved custom exercises are not read");
+  assert((fixture.library as Json[]).some((r) => r.is_active === false), "the fixture holds an inactive row");
+  for (const t of ["exercise_library", "user_custom_exercises"]) {
+    assertEquals(await loadActiveLibrary(fakeDb(await caseTables(c), { failTable: t })), null, t);
+  }
+});
+
+Deno.test("isCompoundByExactName: a name an approved community row carries is never compound (B-pass 4d-ii seat A F2)", () => {
+  // Cloud library ids are the seed's v5 UUIDs, so a community UUID can sort AFTER the library row: the id-ordered
+  // lookup alone would then pick the compound library row. The rule must answer false on its own.
+  const lib: LibraryRow[] = [
+    { id: "0e1b0000-0000-5000-8000-000000000001", name: "Shadow Press", exercise_types: ["compound"] },
+    { id: "0e1b0000-0000-5000-8000-000000000002", name: "Other Press", exercise_types: ["compound"], name_aliases: ["Alias Press"] },
+  ];
+  assertEquals(isCompoundByExactName("Shadow Press", lib), true);
+  const withCommunity = [...lib, { id: "f0000000-0000-4000-8000-000000000001", name: "  shadow PRESS ", community: true }];
+  assertEquals(isCompoundByExactName("Shadow Press", withCommunity), false, "trimmed, any case");
+  assertEquals(isCompoundByExactName("Other Press", withCommunity), true, "another name keeps its answer");
+  // a name that is a library ALIAS and a community name is not compound either
+  const aliasCommunity = [...lib, { id: "f0000000-0000-4000-8000-000000000002", name: "Alias Press", community: true }];
+  assertEquals(isCompoundByExactName("Alias Press", lib), true);
+  assertEquals(isCompoundByExactName("Alias Press", aliasCommunity), false);
+});
+
+Deno.test("readLabelOf: the read's label from a paged-fetch error, never its message", () => {
+  assertEquals(readLabelOf(new Error("paged_fetch[plateau_scan:library]: page 0 (rows 0-999) failed: secret row")), "plateau_scan:library");
+  assertEquals(readLabelOf(new Error("paged_fetch_bounded[plateau_scan:sets#2]: failed: x")), "plateau_scan:sets#2");
+  assertEquals(readLabelOf(new TypeError("row data [x]")), "TypeError");
+  assertEquals(readLabelOf("string"), "error");
 });

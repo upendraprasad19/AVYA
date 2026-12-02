@@ -9,6 +9,25 @@
 import { type PlateauScanResult, plateauNoticeText } from "../_shared/plateau_scan.ts";
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 
+export const TONE_CEREMONIAL =
+  "TONE: CEREMONIAL. User earned a rank promotion this week. Acknowledge it in the header or closing. Brief but distinguished — this is a milestone.";
+export const TONE_MIRROR =
+  "TONE: MIRROR. Adherence is below 80%. State the count plainly. No comfort. No soft-peddling. Ask one pointed question at the close: why the gap.";
+export const TONE_BRIEFING = "TONE: BRIEFING (default). Standard weekly debrief. Specific numbers, no filler.";
+
+/**
+ * The report's tone, in order: CEREMONIAL (a promotion this week), MIRROR (adherence under 80 %), STRATEGIC (the app's
+ * plateau), else BRIEFING. `plateauTone` is called only when the first two do not apply, so the scan's reads run only
+ * when their answer can be used (B-pass 4d-ii seat A F3).
+ */
+export async function toneInstructionFor(
+  input: { hadRankPromotion: boolean; adherencePct: number; plateauTone: () => Promise<string | null> },
+): Promise<string> {
+  if (input.hadRankPromotion) return TONE_CEREMONIAL;
+  if (input.adherencePct < 80) return TONE_MIRROR;
+  return (await input.plateauTone()) ?? TONE_BRIEFING;
+}
+
 /** The STRATEGIC tone line for the first flat lift in the app's order, or `null` (no flat lift, or no scan). */
 export function plateauToneLine(scan: PlateauScanResult): string | null {
   if (scan.status !== "ok" || scan.flat.length === 0) return null;

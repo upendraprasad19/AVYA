@@ -66,6 +66,8 @@ export interface LibraryRow {
   name?: string | null;
   name_aliases?: unknown;
   exercise_types?: unknown;
+  /** An approved community exercise (`user_custom_exercises`): a name only, no type (B-pass 4d-ii seat A F2). */
+  community?: boolean;
 }
 
 export interface ReadinessRow {
@@ -314,8 +316,19 @@ export function libraryRowByExactName(name: string, library: LibraryRow[]): Libr
   return null;
 }
 
-/** `ExerciseRepository.isCompoundByExactName`. */
+/**
+ * `ExerciseRepository.isCompoundByExactName`. The app's exercise box also holds the approved community rows (keyed by
+ * their UUID, no `exercise_type`), and its exact-name lookup takes the first row in key order: a community row whose
+ * UUID starts with a digit is read before the bundled `E...` row and makes the lift not compound. The server cannot see
+ * a device's key order, so a name an approved community row carries is never compound here: equal to the app, or
+ * quieter (B-pass 4d-ii seat A F2).
+ */
 export function isCompoundByExactName(name: string, library: LibraryRow[]): boolean {
+  const target = name.trim().toLowerCase();
+  if (library.some((r) => r.community === true && typeof r.name === "string" && r.name.trim().toLowerCase() === target)) {
+    return false;
+  }
+  // A community row past this point names another lift and carries no aliases: the lookup cannot pick it.
   const row = libraryRowByExactName(name, library);
   return row !== null && fieldContains(row.exercise_types, "compound");
 }
@@ -418,15 +431,34 @@ const SET_COLUMNS = "id, workout_log_id, exercise_id, set_number, weight_kg, rep
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
-/** The active cloud library rows the compound test reads. Read ONCE per run; `null` on a failed read. */
+/**
+ * The read's own label from a paged-fetch error (`paged_fetch_bounded[plateau_scan:sets#2]: ...`), never the message:
+ * a PostgREST message can echo row data (B-pass 4d-ii seat A F4).
+ */
+export function readLabelOf(e: unknown): string {
+  if (!(e instanceof Error)) return "error";
+  return /^paged_fetch(?:_bounded)?\[(plateau_scan:[\w:#-]+)\]:/.exec(e.message)?.[1] ?? e.name;
+}
+
+/**
+ * The rows the compound test reads: the active cloud library, and the approved community exercises' names (the app's
+ * exercise box holds both). Read ONCE per run; `null` on a failed read.
+ */
 export async function loadActiveLibrary(db: Db): Promise<LibraryRow[] | null> {
   try {
-    return await fetchAllPages<LibraryRow>(
-      () => db.from("exercise_library").select("id, name, name_aliases, exercise_types").eq("is_active", true),
-      { orderBy: "id", label: "plateau_scan:library" },
-    );
+    const [library, community] = await Promise.all([
+      fetchAllPages<LibraryRow>(
+        () => db.from("exercise_library").select("id, name, name_aliases, exercise_types").eq("is_active", true),
+        { orderBy: "id", label: "plateau_scan:library" },
+      ),
+      fetchAllPages<{ id: string; name?: string | null }>(
+        () => db.from("user_custom_exercises").select("id, name").eq("approved_for_library", true),
+        { orderBy: "id", label: "plateau_scan:community" },
+      ),
+    ]);
+    return [...library, ...community.map((r) => ({ id: r.id, name: r.name, community: true }))];
   } catch (e) {
-    console.error(`[plateau_scan] library read failed: ${e instanceof Error ? e.name : "error"}`);
+    console.error(`[plateau_scan] library read failed: ${readLabelOf(e)}`);
     return null;
   }
 }
@@ -447,7 +479,9 @@ export async function loadPlateauScan(
   library: LibraryRow[] | null,
   opts: { maxPages?: number } = {},
 ): Promise<PlateauScanResult> {
-  if (library === null) return { status: "unavailable", reason: "library" };
+  // An empty library cannot be a correct answer (every lift would read "not compound"): unavailable, so the caller's
+  // warn line fires (B-pass 4d-ii seat A F5).
+  if (library === null || !library.some((r) => r.community !== true)) return { status: "unavailable", reason: "library" };
   const maxPages = opts.maxPages ?? 10;
   const dates = plateauScanDates(today);
   try {
@@ -492,7 +526,7 @@ export async function loadPlateauScan(
     const logs = restoredExerciseLogs(summaries.rows, setParts.flatMap((p) => p.rows), dayMap, today);
     return plateauScanOf({ logs, library, readiness: readiness.rows, today });
   } catch (e) {
-    console.error(`[plateau_scan] read failed: ${e instanceof Error ? e.name : "error"}`);
+    console.error(`[plateau_scan] read failed: ${readLabelOf(e)}`);
     return { status: "unavailable", reason: "read_failed" };
   }
 }

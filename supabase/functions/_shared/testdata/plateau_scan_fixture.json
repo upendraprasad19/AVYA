@@ -230,6 +230,33 @@
    "name_aliases": null,
    "exercise_types": null,
    "is_active": true
+  },
+  {
+   "id": "Z906",
+   "name": "Zercher Squat Z",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "Z907",
+   "name": "chin Row Z",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
+  },
+  {
+   "id": "Z908",
+   "name": "Shadow Press Z",
+   "name_aliases": null,
+   "exercise_types": [
+    "compound"
+   ],
+   "is_active": true
   }
  ],
  "cases": [
@@ -3005,6 +3032,537 @@
     "flat": [],
     "notices": {}
    }
+  },
+  {
+   "name": "F set-row cut, unknown count, null exercise id, the 63-day boundary, name order, a community name",
+   "summaries": [
+    {
+     "id": "00000000-0000-4000-8000-f00000000001",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Gap Set Lift",
+     "exercise_name": "Gap Set Lift",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 5,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000002",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-13",
+     "exercise_id": "Zero Count Lift",
+     "exercise_name": "Zero Count Lift",
+     "logging_type": "weight_reps",
+     "set_number": 0,
+     "reps": 10,
+     "weight_kg": 40,
+     "is_pr": false,
+     "completed_at": "2026-11-13T10:00:00+05:30",
+     "created_at": "2026-11-13T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000003",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-14",
+     "exercise_id": null,
+     "exercise_name": "Null Id Lift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 30,
+     "is_pr": false,
+     "completed_at": "2026-11-14T10:00:00+05:30",
+     "created_at": "2026-11-14T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000004",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-30",
+     "exercise_id": "Boundary Lift",
+     "exercise_name": "Boundary Lift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-09-30T10:00:00+05:30",
+     "created_at": "2026-09-30T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000005",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-14",
+     "exercise_id": "Boundary Lift",
+     "exercise_name": "Boundary Lift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-14T10:00:00+05:30",
+     "created_at": "2026-10-14T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000006",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-28",
+     "exercise_id": "Boundary Lift",
+     "exercise_name": "Boundary Lift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 60,
+     "is_pr": false,
+     "completed_at": "2026-10-28T10:00:00+05:30",
+     "created_at": "2026-10-28T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000007",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-28",
+     "exercise_id": "Zercher Squat Z",
+     "exercise_name": "Zercher Squat Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-28T10:00:00+05:30",
+     "created_at": "2026-10-28T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000008",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-11",
+     "exercise_id": "Zercher Squat Z",
+     "exercise_name": "Zercher Squat Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-11T10:00:00+05:30",
+     "created_at": "2026-11-11T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000009",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-25",
+     "exercise_id": "Zercher Squat Z",
+     "exercise_name": "Zercher Squat Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-25T10:00:00+05:30",
+     "created_at": "2026-11-25T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000010",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-28",
+     "exercise_id": "chin Row Z",
+     "exercise_name": "chin Row Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-28T10:00:00+05:30",
+     "created_at": "2026-10-28T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000011",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-11",
+     "exercise_id": "chin Row Z",
+     "exercise_name": "chin Row Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-11T10:00:00+05:30",
+     "created_at": "2026-11-11T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000012",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-25",
+     "exercise_id": "chin Row Z",
+     "exercise_name": "chin Row Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-25T10:00:00+05:30",
+     "created_at": "2026-11-25T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000013",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-28",
+     "exercise_id": "Shadow Press Z",
+     "exercise_name": "Shadow Press Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-10-28T10:00:00+05:30",
+     "created_at": "2026-10-28T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000014",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-11",
+     "exercise_id": "Shadow Press Z",
+     "exercise_name": "Shadow Press Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-11T10:00:00+05:30",
+     "created_at": "2026-11-11T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-f00000000015",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-25",
+     "exercise_id": "Shadow Press Z",
+     "exercise_name": "Shadow Press Z",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 10,
+     "weight_kg": 50,
+     "is_pr": false,
+     "completed_at": "2026-11-25T10:00:00+05:30",
+     "created_at": "2026-11-25T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "00000000-0000-4000-8000-e00000000001",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Gap Set Lift",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 5,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000002",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Gap Set Lift",
+     "set_number": 2,
+     "weight_kg": 50,
+     "reps": 5,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000003",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Gap Set Lift",
+     "set_number": 4,
+     "weight_kg": 80,
+     "reps": 5,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000004",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-12",
+     "exercise_id": "Gap Set Lift",
+     "set_number": 5,
+     "weight_kg": 100,
+     "reps": 5,
+     "completed_at": "2026-11-12T10:00:00+05:30",
+     "created_at": "2026-11-12T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000005",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-13",
+     "exercise_id": "Zero Count Lift",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 5,
+     "completed_at": "2026-11-13T10:00:00+05:30",
+     "created_at": "2026-11-13T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000006",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-13",
+     "exercise_id": "Zero Count Lift",
+     "set_number": 2,
+     "weight_kg": 70,
+     "reps": 5,
+     "completed_at": "2026-11-13T10:00:00+05:30",
+     "created_at": "2026-11-13T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000007",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-14",
+     "exercise_id": null,
+     "set_number": 1,
+     "weight_kg": 90,
+     "reps": 5,
+     "completed_at": "2026-11-14T10:00:00+05:30",
+     "created_at": "2026-11-14T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000008",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-30",
+     "exercise_id": "Boundary Lift",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-09-30T10:00:00+05:30",
+     "created_at": "2026-09-30T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000009",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-14",
+     "exercise_id": "Boundary Lift",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-10-14T10:00:00+05:30",
+     "created_at": "2026-10-14T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000010",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-28",
+     "exercise_id": "Boundary Lift",
+     "set_number": 1,
+     "weight_kg": 60,
+     "reps": 10,
+     "completed_at": "2026-10-28T10:00:00+05:30",
+     "created_at": "2026-10-28T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000011",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-28",
+     "exercise_id": "Zercher Squat Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-10-28T10:00:00+05:30",
+     "created_at": "2026-10-28T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000012",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-11",
+     "exercise_id": "Zercher Squat Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-11T10:00:00+05:30",
+     "created_at": "2026-11-11T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000013",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-25",
+     "exercise_id": "Zercher Squat Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-25T10:00:00+05:30",
+     "created_at": "2026-11-25T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000014",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-28",
+     "exercise_id": "chin Row Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-10-28T10:00:00+05:30",
+     "created_at": "2026-10-28T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000015",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-11",
+     "exercise_id": "chin Row Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-11T10:00:00+05:30",
+     "created_at": "2026-11-11T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000016",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-25",
+     "exercise_id": "chin Row Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-25T10:00:00+05:30",
+     "created_at": "2026-11-25T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000017",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-28",
+     "exercise_id": "Shadow Press Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-10-28T10:00:00+05:30",
+     "created_at": "2026-10-28T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000018",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-11",
+     "exercise_id": "Shadow Press Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-11T10:00:00+05:30",
+     "created_at": "2026-11-11T10:00:00+05:30"
+    },
+    {
+     "id": "00000000-0000-4000-8000-e00000000019",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-25",
+     "exercise_id": "Shadow Press Z",
+     "set_number": 1,
+     "weight_kg": 50,
+     "reps": 10,
+     "completed_at": "2026-11-25T10:00:00+05:30",
+     "created_at": "2026-11-25T10:00:00+05:30"
+    }
+   ],
+   "readiness": [],
+   "expect": {
+    "fatigue": false,
+    "lifts": [
+     {
+      "name": "Boundary Lift",
+      "sessions": 3,
+      "spanDays": 28,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-10-28",
+      "compound": false,
+      "bestE1rm": 80
+     },
+     {
+      "name": "Zercher Squat Z",
+      "sessions": 3,
+      "spanDays": 28,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-25",
+      "compound": true,
+      "bestE1rm": 66.6667
+     },
+     {
+      "name": "Shadow Press Z",
+      "sessions": 3,
+      "spanDays": 28,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-25",
+      "compound": false,
+      "bestE1rm": 66.6667
+     },
+     {
+      "name": "chin Row Z",
+      "sessions": 3,
+      "spanDays": 28,
+      "evaluated": true,
+      "flatRaw": true,
+      "lastDate": "2026-11-25",
+      "compound": true,
+      "bestE1rm": 66.6667
+     },
+     {
+      "name": "Gap Set Lift",
+      "sessions": 1,
+      "spanDays": 0,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-12",
+      "compound": false,
+      "bestE1rm": 93.3333
+     },
+     {
+      "name": "Zero Count Lift",
+      "sessions": 1,
+      "spanDays": 0,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-13",
+      "compound": false,
+      "bestE1rm": 81.6667
+     },
+     {
+      "name": "Null Id Lift",
+      "sessions": 1,
+      "spanDays": 0,
+      "evaluated": false,
+      "flatRaw": false,
+      "lastDate": "2026-11-14",
+      "compound": false,
+      "bestE1rm": 40
+     }
+    ],
+    "flat": [
+     "Zercher Squat Z",
+     "chin Row Z"
+    ],
+    "notices": {
+     "Zercher Squat Z": "Zercher Squat Z: no real progress over your last 4 weeks (est. 1RM ~66.5 kg). Time to adjust!"
+    }
+   }
+  }
+ ],
+ "community": [
+  {
+   "id": "0aaaaaaa-0000-4000-8000-000000000001",
+   "name": "Shadow Press Z",
+   "approved_for_library": true
   }
  ]
 }

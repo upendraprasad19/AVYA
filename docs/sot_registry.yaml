@@ -1878,7 +1878,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 466-479
+        line_range: 458-471
         method: "prompt line 'Diet preference:' via dietPreferenceLine (presence pin: the handler builds the prompt inline under serve(); DISABLE_FOOD_TYPE_MANUAL_RULES restores the raw line)"
         semantic: pass-through
         fields_read: [diet_preference]
@@ -16725,7 +16725,7 @@ concepts:
         semantic: cloud-read
         notes: |
           Must carry .order("end_date", {ascending:false}).limit(1) — the
-          sibling query at weekly-report/index.ts:74-84 already does — and must
+          sibling query at weekly-report/index.ts:106-115 already does — and must
           log the downgrade, which was silent pre-f2b9d4.
     hive:
       box: "n/a — server-side entitlement read, no Hive surface"
@@ -19324,7 +19324,11 @@ concepts:
       exercise_type that holds only the first type. Any failed or cut read is status "unavailable" (never a partial
       scan). ONE fixture (_shared/testdata/plateau_scan_fixture.json) is run by the Deno port and by the app's own
       restore and scan (server_plateau_scan_parity_test.dart). Readers: weekly-report's STRATEGIC tone (plateauToneLine:
-      the first flat lift, never STRATEGIC on an unavailable scan); plateau-alert in Landing 4d-iii.
+      the first flat lift, never STRATEGIC on an unavailable scan; toneInstructionFor runs the scan only when neither
+      CEREMONIAL nor MIRROR applies); plateau-alert in Landing 4d-iii. B-pass round: the app's exercise box also holds
+      the approved community rows (no exercise_type), so a name an approved user_custom_exercises row carries is never
+      compound on the server (equal to the app or quieter; loadActiveLibrary reads both tables, either failing is
+      unavailable); a library read with no cloud row is unavailable.
     writers:
       - file: lib/core/services/workout_write_service.dart
         line_range: 136-350
@@ -19341,21 +19345,21 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/plateau_scan.ts
-        line_range: 139-498
-        method: restoreReadOrder / selectLiveSummaries / restoredExerciseLogs / sessionMaxE1rm / buildE1rmByDate / isFlat / isCompoundByExactName / fatiguePresent / plateauScanOf / plateauNoticeText / loadActiveLibrary / loadPlateauScan
+        line_range: 140-531
+        method: restoreReadOrder / selectLiveSummaries / restoredExerciseLogs / sessionMaxE1rm / buildE1rmByDate / isFlat / isCompoundByExactName / fatiguePresent / plateauScanOf / plateauNoticeText / readLabelOf / loadActiveLibrary / loadPlateauScan
         semantic: aggregated
-        fields_read: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, duration_secs, distance_km, exercise_types, name_aliases, sleep, soreness, energy]
+        fields_read: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, duration_secs, distance_km, exercise_types, name_aliases, sleep, soreness, energy, approved_for_library]
         notes: The port; plateau_scan.dart, e1rm_history.dart, exlog_restore_rules.dart selectLiveSummaries, pattern_detector.dart pickPlateauLift / plateauInsightFor, exercise_repository.dart getByExactName.
       - file: supabase/functions/weekly-report/plateau_tone.ts
-        line_range: 1-20
-        method: plateauToneLine
+        line_range: 1-39
+        method: toneInstructionFor / plateauToneLine
         semantic: derived
         fields_read: [via loadPlateauScan]
-        notes: Called from weekly-report/index.ts 365-366; the tone branch at 391-392. The lift name enters the prompt through sanitizeIdentifier.
+        notes: Called from weekly-report/index.ts 378-388 (the scan inside the plateauTone thunk at 381-386). The lift name enters the prompt through sanitizeIdentifier.
     cloud:
       table: workout_log_exercises
       columns: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at]
-      also_reads: "workout_log_sets (sets), exercise_library (name, name_aliases, exercise_types, is_active), readiness_daily (date, sleep, soreness, energy)"
+      also_reads: "workout_log_sets (sets), exercise_library (name, name_aliases, exercise_types, is_active), user_custom_exercises (id, name, approved_for_library), readiness_daily (date, sleep, soreness, energy)"
     sync_methods: []
     restore_methods: [restoreExerciseLogsForSyncDomain, restoreReadinessForSyncDomain]
     class_constraints: |

@@ -32,8 +32,10 @@ import '../sync/sync_domain_skip_harness.dart';
 const _fixturePath = 'supabase/functions/_shared/testdata/plateau_scan_fixture.json';
 
 /// Synthetic library rows (no asset twin): an alias-only compound, an isolation row whose name another row lists as
-/// an alias, the alias holder, an inactive row (never seeded: the app's box holds no retired row), null types.
-const _syntheticLibraryIds = {'Z901', 'Z902', 'Z903', 'Z904', 'Z905'};
+/// an alias, the alias holder, an inactive row (never seeded: the app's box holds no retired row), null types; and
+/// (B-pass round, case F) two compound lifts whose names order differently by code unit and by locale, and a compound
+/// lift that an approved community row also names.
+const _syntheticLibraryIds = {'Z901', 'Z902', 'Z903', 'Z904', 'Z905', 'Z906', 'Z907', 'Z908'};
 
 Object? _mapLogId(Object? v) {
   if (v is! String || !v.startsWith('wl:')) return v;
@@ -58,6 +60,14 @@ void main() {
   final cases = (fixture['cases'] as List).cast<Map<String, dynamic>>();
   // 12:00 IST on the fixture's day, whatever the host zone.
   final noonIst = DateTime.parse('${today}T06:30:00Z');
+
+  // The bucket row in case A carries a zone-less `completed_at`, which the app (and the port) read as local time =
+  // IST. On a host in another zone that row lands on another day: say so instead of failing on a lift's numbers
+  // (B-pass seat B F6). Run with TZ=Asia/Kolkata, as CI does.
+  test('the host runs in IST (the zone-less fixture row needs it)', () {
+    expect(DateTime(2026, 12, 2).timeZoneOffset, const Duration(hours: 5, minutes: 30),
+        reason: 'run this file with TZ=Asia/Kolkata');
+  });
 
   test('the fixture library mirrors the asset (name and exercise_type list)', () {
     final asset = {
@@ -90,6 +100,12 @@ void main() {
             if (r['name_aliases'] != null) 'name_aliases': r['name_aliases'],
             'exercise_type': r['exercise_types'],
           });
+        }
+        // Approved community rows, as `sync_community.dart` stores them: keyed by their UUID, `source: community`,
+        // no `exercise_type` (the cloud table has none). A UUID starting with a digit sorts before the bundled
+        // `E...` / `Z...` keys, so the app's exact-name lookup reads it first.
+        for (final r in (fixture['community'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+          await exBox.put(r['id'], {'id': r['id'], 'name': r['name'], 'source': 'community'});
         }
         h.server.pagedTables['workout_log_exercises'] = _cloudRows(c['summaries'] as List);
         h.server.pagedTables['workout_log_sets'] = _cloudRows(c['sets'] as List);

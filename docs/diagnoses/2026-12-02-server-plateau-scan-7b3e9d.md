@@ -3,7 +3,7 @@ bug_id: 7b3e9d
 date: 2026-12-02
 batch: coach-parity-l4d-ii
 status: fixed
-blast_radius: catastrophic
+blast_radius: platform
 symptom: >
   Found by audit (OI-538, the coach/app one-rule initiative), not reported by a user. The weekly report's STRATEGIC
   tone ("No PRs this week, weight stable") fired on a plateau the app never shows: no PR in the 7-day week and the
@@ -26,15 +26,16 @@ writers:
   - { file: lib/core/services/health_write_service.dart, method: "logReadiness — readiness_daily, the fatigue gate's input", line: 118 }
   - { file: supabase/migrations/198_exercise_library_types_cues_backfill.sql, method: "exercise_types / breathing_cue / warmup_protocol backfill by the seed's v5 ids (reviewed as the draft test/sql/exercise_library_types_cues_backfill_draft.sql, never committed; applied 2026-12-02)", line: 23 }
 readers:
-  - { file: supabase/functions/_shared/plateau_scan.ts, method: "selectLiveSummaries / restoredExerciseLogs / plateauScanOf / loadPlateauScan — the port", line: 165 }
+  - { file: supabase/functions/_shared/plateau_scan.ts, method: "selectLiveSummaries / restoredExerciseLogs / plateauScanOf / loadPlateauScan — the port", line: 167 }
   - { file: supabase/functions/weekly-report/plateau_tone.ts, method: "plateauToneLine — STRATEGIC names the first flat lift", line: 13 }
-  - { file: supabase/functions/weekly-report/index.ts, method: "the tone branch reads plateauToneLine(loadPlateauScan(...))", line: 365 }
+  - { file: supabase/functions/weekly-report/plateau_tone.ts, method: "toneInstructionFor — CEREMONIAL, MIRROR, then the scan (called only then), else BRIEFING", line: 23 }
+  - { file: supabase/functions/weekly-report/index.ts, method: "toneInstructionFor({..., plateauTone: () => plateauToneLine(loadPlateauScan(...))})", line: 378 }
   - { file: lib/shared/repositories/plan_engine/plateau_scan.dart, method: "PlateauScan.flatCompoundLifts — the app's rule the port must equal", line: 150 }
 hive_key_prefix: exlog_ / readiness_ (the app's boxes the parity test restores into; the server reads none)
 hive_key_formula: "exlog: '<IST date>|<lower(trim(exercise_name))>' (the restore's key); readiness: 'readiness_<IST date>'."
 sync_methods: none changed.
 restore_methods: none changed (the port mirrors restoreExerciseLogsForSyncDomain, sync_workout.dart:2919, and restoreReadinessForSyncDomain, sync_health.dart:694).
-cloud_table: exercise_library (three new columns), and the scan's reads (workout_log_exercises, workout_log_sets, readiness_daily, exercise_library).
+cloud_table: exercise_library (three new columns), and the scan's reads (workout_log_exercises, workout_log_sets, readiness_daily, exercise_library, user_custom_exercises where approved_for_library).
 cloud_columns: exercise_library.exercise_types (text[]), exercise_library.breathing_cue (text), exercise_library.warmup_protocol (text); all nullable, read-only to clients through the existing public-read policy.
 contract_test_path: test/contracts/server_plateau_scan_parity_test.dart
 related_bugs: [65d0a1, 4c7e1a, 85e99f]
@@ -82,7 +83,9 @@ touched_layers_checked:
   - { tier: 11, name: external_services, status: not_applicable, evidence: "No push or external call changes; Gemini receives a different tone line only." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "The weekly report's response shape is unchanged; only the tone instruction inside the prompt changes. The shared fixture binds the server scan to the app's (Dart and Deno run it)." }
 impact_analysis: >
-  Catastrophic tier by the migration's path class (schema on a shared table) and the AI prompt change. Effects: the
+  Platform tier (scripts/blast_radius_from_diff.dart over the branch's paths; migration 198 carries no SECURITY
+  DEFINER and matches no catastrophic glob; an earlier draft of this doc said catastrophic, inherited from the 4d-i
+  base, corrected in the B-pass round). Effects: the
   weekly report says STRATEGIC only for a lift the app would also call a plateau, naming it; users the old rule caught
   (no PR + flat weight) get the default or adherence tone. The library gains three columns no app build reads (the
   cue columns are read by 4e-iii). Rollback: redeploy the previous weekly-report payload first, then drop the columns.
@@ -105,6 +108,10 @@ the e1RM history (`plateau_scan.dart` `flatCompoundLifts(recentWithinDays: 14)`,
   restore, then the app's scan, returning `{status, fatigue, lifts, flat}` or `unavailable` on any failed or cut read.
 - `weekly-report/plateau_tone.ts` `plateauToneLine`: STRATEGIC names the first flat lift with the app's notice text
   (the name through `sanitizeIdentifier`); `noPrsThisWeek` / `weightStalled` / `isOnPlateau` are removed.
+- B-pass round: the tone order lives in `toneInstructionFor` (CEREMONIAL, MIRROR under 80 %, STRATEGIC, BRIEFING; the
+  texts byte-identical to `origin/main`), and the scan's reads run only when the first two tones do not apply. A failed
+  read logs its label (`plateau_scan:wle#0`, `plateau_scan:library`, ...), never the error message (a PostgREST
+  message can echo row data). Tests added for the summaries and readiness cuts and the library reads.
 
 ## Stated divergences
 - Two active library rows with one name: the server takes the lowest `id`, an approximation of the app's box order
@@ -114,6 +121,17 @@ the e1RM history (`plateau_scan.dart` `flatCompoundLifts(recentWithinDays: 14)`,
   sync-domain path only.
 - A failed per-set read makes the server scan unavailable; the app falls back to summary-only (the server is quieter).
 - A lift known only from a community row is never compound on the server.
+- **Community names (B-pass seat A F2).** The app's exercise box also holds the approved community rows
+  (`sync_community.dart`: keyed by their UUID, no `exercise_type`), and `getByExactName` takes the first row in key
+  order, so a community row whose UUID sorts before the bundled row makes a library lift NOT compound in the app (the
+  parity test shows it: case F, "Shadow Press Z"). The cloud library's ids are the seed's v5 UUIDs, not the app's box
+  keys, so the server cannot reproduce that order. Rule: a name an approved community row carries (trimmed, any case)
+  is never compound on the server. Equal to the app when the community key sorts first, quieter when it sorts after.
+  `loadActiveLibrary` reads `user_custom_exercises` `approved_for_library = true` beside the library; either read failing
+  is unavailable.
+- A library with no cloud row (an empty read) is unavailable, never "nothing is compound" (B-pass seat A F5).
+- The fixture's zone-less `completed_at` row is IST wall time; the Dart test asserts the host zone is IST first and
+  says so instead of failing on a lift's numbers (seat B F6).
 
 ## Mutations (rule 21)
 | Test | Mutation | Result |
@@ -123,6 +141,8 @@ the e1RM history (`plateau_scan.dart` `flatCompoundLifts(recentWithinDays: 14)`,
 | `test/contracts/server_plateau_scan_parity_test.dart` | the app side: a tombstone kept in `exlog_restore_rules.dart` | red |
 | `weekly-report/plateau_tone_test.ts` | an unavailable scan returns a line; the last flat lift instead of the first; the name without `sanitizeIdentifier`; the tone branch removed from `index.ts` | red each (1 of 4 tests each) |
 | `test/contracts/exercise_library_types_backfill_guard_test.dart` | E005's types order swapped; a NULL warmup written `''`; E002's UPDATE dropped; the scan selecting `exercise_type` | red each |
+| B-pass round (`plateau_scan_test.ts`, `set_rows`, `weekly-report/`; fixture case F) | rank cut -> `set_number <= count` filter; `count <= 0` keeps-all removed; community rule off; community match case-sensitive; `is_active` filter dropped; `approved_for_library` filter dropped; community rows not read; summaries cut ignored; readiness cut ignored; empty library accepted; the read label replaced by the error message; tone MIRROR before CEREMONIAL; MIRROR at `<= 80`; the scan run eagerly | 14 of 14 red. Two survived the first run and showed test gaps, fixed before the second: case F's gapped set list had exactly `count` rows, so `rankedSetRows` returned before its cut (a fifth, heavier set added: the cut must drop it); the community fixture's UUID sorted before the library id, so the id-ordered lookup answered false without the rule (the unit test now uses v5-shaped ids where the community UUID sorts after). An equivalent line (`library.filter(community !== true)` before the lookup) was removed rather than kept unkillable |
+| `server_plateau_scan_parity_test.dart` | run under `TZ=UTC` | the IST guard test fails first with "run this file with TZ=Asia/Kolkata" |
 | `test/sql/exercise_library_types_backfill_local.sh` | M1 a wrong id, M2 a row dropped, M3 an empty warmup, M4 a compound lost, M5 a cue NULL, M6 an asset row inactive (fixture) | 6 killed, each by the self-check leg it names; the migration applies twice (idempotent) and equals the asset row for row |
 
 ## Live apply and deploy record

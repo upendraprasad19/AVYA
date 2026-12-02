@@ -3,7 +3,38 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import type { FlatLift, PlateauScanResult } from "../_shared/plateau_scan.ts";
 import { plateauNoticeText } from "../_shared/plateau_scan.ts";
-import { plateauToneLine } from "./plateau_tone.ts";
+import { plateauToneLine, TONE_BRIEFING, TONE_CEREMONIAL, TONE_MIRROR, toneInstructionFor } from "./plateau_tone.ts";
+
+Deno.test("toneInstructionFor: CEREMONIAL, then MIRROR under 80 %, then the plateau, else BRIEFING; the scan only when used", async () => {
+  let scans = 0;
+  const strategic = async () => {
+    scans++;
+    return "TONE: STRATEGIC. x";
+  };
+  const none = async () => {
+    scans++;
+    return null;
+  };
+  assertEquals(await toneInstructionFor({ hadRankPromotion: true, adherencePct: 20, plateauTone: strategic }), TONE_CEREMONIAL);
+  assertEquals(await toneInstructionFor({ hadRankPromotion: true, adherencePct: 100, plateauTone: strategic }), TONE_CEREMONIAL);
+  assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 79, plateauTone: strategic }), TONE_MIRROR);
+  assertEquals(scans, 0, "the scan ran for a tone that cannot use it");
+  assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 80, plateauTone: strategic }), "TONE: STRATEGIC. x");
+  assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 80, plateauTone: none }), TONE_BRIEFING);
+  assertEquals(scans, 2);
+});
+
+Deno.test("the tone texts are the ones before 4d-ii (byte for byte)", () => {
+  assertEquals(
+    TONE_CEREMONIAL,
+    "TONE: CEREMONIAL. User earned a rank promotion this week. Acknowledge it in the header or closing. Brief but distinguished — this is a milestone.",
+  );
+  assertEquals(
+    TONE_MIRROR,
+    "TONE: MIRROR. Adherence is below 80%. State the count plainly. No comfort. No soft-peddling. Ask one pointed question at the close: why the gap.",
+  );
+  assertEquals(TONE_BRIEFING, "TONE: BRIEFING (default). Standard weekly debrief. Specific numbers, no filler.");
+});
 
 const squat: FlatLift = { name: "Back Squat", sessions: 4, spanDays: 35, bestE1rm: 101.3, lastDate: "2026-11-30" };
 const bench: FlatLift = { name: "Bench Press", sessions: 3, spanDays: 28, bestE1rm: 80, lastDate: "2026-11-29" };
@@ -38,8 +69,12 @@ Deno.test("weekly-report wires the scan into the tone and the old weight/PR plat
     code.includes("await loadPlateauScan(supabase, targetUserId, todayStr, await loadActiveLibrary(supabase))"),
     "the scan read is gone",
   );
-  assert(code.includes("const plateauTone = plateauToneLine(plateauScan);"), "the tone is not built from the scan");
-  assert(code.includes("} else if (plateauTone !== null) {\n      toneInstruction = plateauTone;"), "the branch is gone");
+  assert(code.includes("return plateauToneLine(plateauScan);"), "the tone is not built from the scan");
+  assert(code.includes("const toneInstruction = await toneInstructionFor({"), "the tone does not come from toneInstructionFor");
+  // The scan runs only inside the thunk: one call site, after the promotion read.
+  assertEquals((code.match(/loadPlateauScan\(/g) ?? []).length, 1, "a second scan call");
+  assert(code.indexOf("plateauTone: async () =>") > code.indexOf("const hadRankPromotion ="), "the scan runs before the promotion read");
+  assertEquals((code.match(/TONE: (CEREMONIAL|MIRROR|BRIEFING)/g) ?? []).length, 0, "a tone literal back in index.ts");
   for (const old of ["isOnPlateau", "noPrsThisWeek", "weightStalled", "weight stable"]) {
     assert(!code.includes(old), `the old plateau rule is back: ${old}`);
   }
