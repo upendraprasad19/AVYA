@@ -41,6 +41,9 @@ void main() {
       // Auth provider itself + invalidation provider — can't self-watch.
       'lib/features/auth/providers/auth_provider.dart',
       'lib/features/auth/providers/auth_invalidation_provider.dart',
+      // The splash declares no provider: `Provider<T>` is a parameter type of
+      // its `_read` helper (OI-542), which trips the text scan below.
+      'lib/features/auth/screens/splash_screen.dart',
     };
 
     // Scan all of lib/features for files that contain provider declarations
@@ -109,6 +112,7 @@ void main() {
       'lib/features/auth/providers/referral_code_stash_provider.dart',
       'lib/features/auth/providers/auth_provider.dart',
       'lib/features/auth/providers/auth_invalidation_provider.dart',
+      'lib/features/auth/screens/splash_screen.dart',
     ];
     final missing = <String>[];
     for (final path in exemptions) {
@@ -130,5 +134,34 @@ void main() {
             '`// AUTH_INVALIDATION_EXEMPT: <reason>` so the exemption is '
             'visible at the file itself, not just in the test exemption '
             'list. Missing:\n${missing.join("\n")}');
+  });
+
+  test('the splash exemption stays as narrow as its reason (OI-542 B-pass)',
+      () {
+    // The splash is exempt because `Provider<T>` is only the parameter type of
+    // `_read`. A provider DECLARED in that file would pass the scan unseen, so
+    // the exemption holds only while that one signature is the sole mention.
+    final src = File('lib/features/auth/screens/splash_screen.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'//[^\n]*'), '');
+    // The SAME trigger set as the scan's `hasProvider` above, counted as
+    // occurrences: the only one allowed is `Provider<` inside `_read`.
+    const triggers = [
+      'Provider<',
+      'Provider((',
+      'Provider.family<',
+      'NotifierProvider<',
+      'extends Notifier<',
+      'extends AsyncNotifier<',
+      'extends StateNotifier<',
+    ];
+    final found = <String, int>{
+      for (final t in triggers) t: t.allMatches(src).length,
+    }..removeWhere((_, n) => n == 0);
+    expect(found, {'Provider<': 1},
+        reason: 'the splash may mention a provider trigger only as the '
+            'parameter type of `_read`; a declared provider or notifier '
+            'belongs in a provider file the scan covers. Found: $found');
+    expect(src.contains('T _read<T>(Provider<T> p)'), isTrue);
   });
 }

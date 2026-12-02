@@ -7164,29 +7164,6 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 **Preconditions, 2026-12-01:** both founder checks passed as far as the founder checked (details under OI-526, "Device checks of piece 1"). The removal itself is not started.
 
 
-## OI-542 — A splash start slower than 12 s makes the rest of deferred init fail with 'Using ref when a widget has been unmounted', so seeding, first sync and the boot entitlement check are skipped
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap`
-
-**Seen 2026-11-30** in a local run of the built web app (branch `oi526-teardown-gap`) with every Supabase host blocked, tab never signed in: `[Splash] deferred init exceeded 12s — navigating anyway` at 15.8 s, then `[Splash] deferred init error: Bad state: Using "ref" when a widget is about to or has been unmounted is unsafe.` at 18.6 s. The same run with a saved sign-in did not print the error line. Cause read from the code, not isolated further: `_initAndNavigate` (`lib/features/auth/screens/splash_screen.dart`) navigates when `_runDeferredInit` passes the 12 s limit, but the future keeps running and its next `ref.read` (the seed step, sync, `evaluateEntitlementAtBoot`, the subscription refresh) throws on the unmounted widget, and `catchError` swallows it. Not established: which of those reads threw in this run, and whether a real slow network skips first-launch seeding. Same class as diagnose `c4b8d2` (capture the provider container before the first await). **Done when:** a test holds init past the limit and every later init step still runs.
-
-
-## OI-545 — Web: refreshing on an inner screen skips the splash, so Supabase never starts and a saved sign-in lands on the sign-in screen
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-11-30 · local release build of the web app, backend unreachable, fabricated saved sign-in
-- **Identified**: 2026-11-30 · filed via mint_oi.sh from branch `oi526-teardown-gap` (suspected by the second code review of PR #371, then reproduced)
-
-**What happens (measured):** with a saved sign-in, loading `/#/home` landed on `#/sign-in` and the start screen never appeared; the same saved sign-in loaded at `/` went on to `#/restoring`. A cross-tab sign-out message then caused no reload on the `/#/home` tab, while it did on tabs loaded at `/`: the listener is attached when the Supabase client starts, so by this signal the client never started.
-
-**Cause (read from the code):** go_router takes a non-root address over `initialLocation: '/splash'` (`lib/core/router/app_router.dart`), and only the splash (`splash_screen.dart:122`) and `AuthNotifier.ensureSupabaseReady` (`auth_provider.dart:164`) start the client. PR #371 does not change the router, `main.dart` or the splash; its own cross-tab reload goes to the bare pathname, so it does not hit this.
-
-**Not established:** what the live site does with a real saved sign-in (not tried), and whether any user report, including the 28 November iPhone hang, came from this. **Done when:** a web load or refresh on any route starts the client before the router decides on sign-in, shown on the built app with a saved sign-in; the confirmation and password-recovery links keep working.
-
 ## OI-552 — Remove the DISABLE_COACH_PARITY_TEXT_RULES switch once the Landing 3d-iii device checks pass (OI-538)
 
 - **Status**: OPEN
@@ -7258,8 +7235,44 @@ CLAUDE.md 4.6 step 4: OI-538 Landing 3d-v (diagnose c5e3a9) wired `captainPrompt
 ## OI-560 — Remove the telemetry re-send kill switch disable_telemetry_resend_fix and the old queue and drain bodies
 
 - **Status**: OPEN
-- **Blocked on**: the founder's device check of OI-559 (queue a failure offline, reopen online, read the `client_errors` row: original type, `[re-sent; queued ...]` suffix, queue time) and one week of production telemetry without a `telemetry_resend_pass` / `telemetry_resend_entry` row. Status stays OPEN.
+- **Blocked on**: one week of production telemetry without a `telemetry_resend_pass` / `telemetry_resend_entry` row. The founder skipped the airplane-mode device check of OI-559 on 2026-12-02 ("in real scenario nobody is going to turn their phone on airplane"), so it is no longer a blocker. Status stays OPEN.
 - **Verified**: never
 - **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `oi559-error-resend`
 - **What**: OI-559 shipped its fix behind `configBox['disable_telemetry_resend_fix']` (`SyncFlags.telemetryResendFixEnabled`, opt-out polarity). The switch can only be set from a debug build (OI-95), so it is not a field lever; the field rollback is a revert of the merge. Remove the switch, `SyncService._enqueueTelemetryFailure`'s and `drainTelemetryQueue`'s old bodies (the code after the "Kill switch engaged" comments), the two old-shape tests in `test/sync/telemetry_resend_sync_service_behavioral_test.dart` ('kill switch' group), its row in `docs/naming_conventions.md`, and the pins in `closeout_maintenance_test.dart` that name the old constants only if they are left unused.
 - **Done when**: the switch and the old bodies are gone and the full suite is green. Record the ×2 review for the removal (CLAUDE.md 4.12.4 does not apply here, the fix was not shipped dark; 4.6 step 4 does).
+
+## OI-561 — Remove the disable_cold_start_via_splash and disable_splash_container_reads switches once the OI-545/OI-542 device checks pass
+
+- **Status**: OPEN
+- **Blocked on**: the founder's device checks of the app-start fix (programme step 2, plan `docs/plans/oi545-web-start.md` section 6: iPhone Safari, Android Chrome and desktop, a saved sign-in opened at `/#/home` and `/#/restoring`, the friend's reopen-several-times flow), listed with the programme's other device checks at its end. Status stays OPEN.
+- **Verified**: never
+- **Identified**: 2026-12-02 · filed via mint_oi.sh from branch `oi545-web-start`
+- **What**: OI-545 and OI-542 shipped behind two `configBox` switches, both opt-out polarity (fix enabled unless the key is `true`): `disable_cold_start_via_splash` (`AppRouter.coldStartViaSplashEnabled`, read in `_authRedirect`) and `disable_splash_container_reads` (`SplashScreen.splashContainerReadsEnabled`, read once in `_initAndNavigate`). Both can only be set from a debug build (OI-95): they are not field levers, the field rollback is a revert of the merge. Remove, in one batch (CLAUDE.md 4.6 step 4): both switches and their getters, the new block in `_authRedirect` guarded by the first (the original early-return order stays), `_lateInitDisabled` and the `ref.read` arm of `_read` and of the advance call in `splash_screen.dart`, the switch-engaged cases of the tests (T2-5 kill-switch case, T4 case B), their rows in `docs/naming_conventions.md`, and the switch mentions in `lib/features/auth/CLAUDE.md` and `lib/core/services/CLAUDE.md`.
+- **Done when**: both switches and the old arms are gone and the full suite is green. The removal batch gets its own record.
+
+## OI-562 — A refresh on the password-reset address with no recovery flag throws in ResetPasswordScreen.initState because Supabase was never started
+
+- **Status**: OPEN
+- **Blocked on**: the founder's device check of both password-recovery link shapes (the implicit-flow fragment and the PKCE `?code=` form) on the live site, listed with the programme's device checks at its end (upstream_blocked; reopen_when: that check is done). Status stays OPEN.
+- **Verified**: 2026-12-02 · read from the code, not run: `ResetPasswordScreen.initState` (`lib/features/auth/screens/reset_password_screen.dart:50`) reads `Supabase.instance.client` and `AppRouter._authRedirect` returns null for `/reset` before anything starts the client, so a load or refresh on `/#/reset` with no recovery flag set throws there; the screen would have sent that user to `/sign-in` a frame later anyway (`:43-45`).
+- **Identified**: 2026-12-02 · filed via mint_oi.sh from branch `oi545-web-start` while planning OI-545 (found by a plan reviewer)
+- **What**: OI-545's fix leaves `/reset` and `/confirm` exempt from the cold-start redirect on purpose (a redirect would drop the `token_hash` of a confirm link, and the recovery link shapes cannot be device-checked in that batch). Fix options once the links can be checked: send a `/reset` with no recovery flag through the splash, or start the client in the screen as `ConfirmEmailScreen` does (`42a98d`).
+- **Done when**: a refresh on `/#/reset` neither throws nor strands, and both recovery link shapes still reach the reset screen with a session, shown on the built app.
+
+## OI-563 — The splash's late init tail opens the Hive session for a user parked on /sign-in after a start slower than 12 s, so a later address-bar navigation skips the /restoring gate (OI-542 B-pass)
+
+- **Status**: OPEN
+- **Blocked on**: none (it is the next step of the programme's app-start line; tier L, so it takes its own plan review x2)
+- **Verified**: 2026-12-02 · read from the code, not run (B-pass seat B of PR #389, re-read by the author): `_runDeferredInit` keeps running after the 12 s ceiling; its first awaited step `SubscriptionService.evaluateEntitlementAtBoot` calls `HiveUserSession.ensureOpenedForCurrentSession()` (`subscription_service.dart` ~592) and the sync, advance and rank steps do the same, which sets `HiveUserSession.currentOwnerFullId`. At that point the user was sent to `/sign-in` (the ceiling fired while `isAuthenticated` was still false). `_authRedirect` then sees an authenticated user with an OPEN owner, so `shouldGateOnSessionOpen` is false (`app_router.dart:637-647`, call at `:805`); there is no `refreshListenable` on auth state, so nothing re-routes the parked user, and `AuthNotifier` does not follow the late start either.
+- **Identified**: 2026-12-02 · filed via mint_oi.sh from branch `oi545-web-start` (found by a B-pass reviewer)
+- **What**: before OI-542's fix the late tail died at its first `ref.read`, so the session stayed unopened and any later navigation to a gated address went through `/restoring` (b8e3f1). After it, the tail opens the session with no restore. Reach: a start that hangs or crawls past 12 s, AND a saved sign-in, AND a local store that holds no onboarding flag (cleared site data, a new browser profile on a signed-in account), AND the user then navigates by address bar or Back to a gated address: the redirect reads the empty `onboarding_completed` and returns `/onboarding` (the c2e9f4 / 1bfeed misroute class). A returning user with local data is not affected. Two fixes, each a design change: (a) when the late start completes with a session while the router sits on `/sign-in`, route as `SplashScreen.destinationFor` would (to `/restoring`); (b) skip the session-opening steps (entitlement, advance, sync, rank) of the tail once the splash has unmounted with no owner open (they run at the next launch or at `/restoring`, which is today's behaviour for them). Option (a) needs the router from `initState` and a private-router test with the late release.
+- **Done when**: with a start held past 12 s and released with a saved sign-in on an empty store, a later navigation to a gated address ends at `/restoring`, not `/onboarding`, pinned by a behavioural test in the OI-542 harness (mutated), and the diagnose `e2f6b9` `cross_account_guard` field names the outcome.
+
+## OI-564 — pushSnapshotNow sends a snapshot compiled for user A under user B's token when the account swaps between the compile and the send (pre-existing window; OI-542 B-pass)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-02 · read from the code, not run (B-pass seat B of PR #389, `grep -c ownerChangedSince` over `sync_service.dart:1305-1358` prints 0): `SyncService.pushSnapshotNow` does `_ensureSessionOpen()`, a synchronous `compileDailySnapshot()` from the open owner's Hive, then `await _supabase.callFunction('daily-snapshot', ...)`, which refreshes the token first. The only owner check is on the RESPONSE mirror (`:1357`, `currentUser?.id != userId`), which guards the `coach_memory` write-back, not the send.
+- **Identified**: 2026-12-02 · filed via mint_oi.sh from branch `oi545-web-start` (found by a B-pass reviewer)
+- **What**: if the signed-in account changes to B between the compile and the send, A's compiled snapshot is posted with B's token and lands in B's `user_daily_snapshots`. The window exists for every `pushSnapshot` caller, before OI-542 too (the late splash tail adds one more reachable instance: the push fires about one seed-length after a late start while the user can sign in as B on `/sign-in`). A check after the compile does not close it (the swap can land inside `callFunction`'s token refresh): the owner must be re-checked at the sink, after the refreshed token is read, or the body bound to the uid that compiled it (a server-side check of `snapshot_json` against the token's uid is the other half). Catastrophic-tier file (sync), so its own plan.
+- **Done when**: a swap between compile and send sends nothing under the new account, pinned by a behavioural test with a fake `callFunction` that swaps the owner mid-flight (mutated), and the other `await _supabase.callFunction` push callers are listed as checked or fixed.

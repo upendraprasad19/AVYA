@@ -51,8 +51,33 @@ class SupabaseService {
   /// Safe to call concurrently — only one actual init will run.
   Future<void> initialize() async {
     if (_initialized) return;
-    _initFuture ??= _doInitialize();
+    _initFuture ??= (initializerForTest ?? _doInitialize)();
     await _initFuture;
+  }
+
+  /// True once anyone has ASKED for the client: it started, failed, or is
+  /// still starting (OI-545, diagnose in `docs/diagnoses/`). Sticky on
+  /// purpose. `_initFuture` is assigned synchronously inside [initialize] and
+  /// a failed future is never cleared, so a failed or hung start keeps this
+  /// true. The router's cold-start redirect (`AppRouter.coldStartRedirectFor`)
+  /// reads it to send a load on an inner address through the splash exactly
+  /// once; clearing `_initFuture` on failure later would re-arm that redirect
+  /// on every navigation (a loop), so a retry must not do it.
+  bool get initStarted => _initialized || _initFuture != null;
+
+  /// Test seam: replaces the real start. Always null in production. An
+  /// `async` closure (or one wrapped in `Future<void>.sync`) so a throwing
+  /// seam still leaves a failed future in [_initFuture], like the real start.
+  @visibleForTesting
+  static Future<void> Function()? initializerForTest;
+
+  /// Test seam: back to "never asked" (clears the start, its future and the
+  /// seam). Production never calls it.
+  @visibleForTesting
+  void resetForTest() {
+    _initialized = false;
+    _initFuture = null;
+    initializerForTest = null;
   }
 
   Future<void> _doInitialize() async {
