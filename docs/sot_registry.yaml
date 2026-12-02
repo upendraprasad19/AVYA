@@ -19351,11 +19351,11 @@ concepts:
         fields_read: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, duration_secs, distance_km, exercise_types, name_aliases, sleep, soreness, energy, approved_for_library]
         notes: The port; plateau_scan.dart, e1rm_history.dart, exlog_restore_rules.dart selectLiveSummaries, pattern_detector.dart pickPlateauLift / plateauInsightFor, exercise_repository.dart getByExactName.
       - file: supabase/functions/weekly-report/plateau_tone.ts
-        line_range: 1-39
+        line_range: 1-45
         method: toneInstructionFor / plateauToneLine
         semantic: derived
         fields_read: [via loadPlateauScan]
-        notes: Called from weekly-report/index.ts 378-388 (the scan inside the plateauTone thunk at 381-386). The lift name enters the prompt through sanitizeIdentifier.
+        notes: Called from weekly-report/index.ts 378-388 (the scan inside the plateauTone thunk at 381-387; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
     cloud:
       table: workout_log_exercises
       columns: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at]

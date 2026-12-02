@@ -22,6 +22,25 @@ Deno.test("toneInstructionFor: CEREMONIAL, then MIRROR under 80 %, then the plat
   assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 80, plateauTone: strategic }), "TONE: STRATEGIC. x");
   assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 80, plateauTone: none }), TONE_BRIEFING);
   assertEquals(scans, 2);
+  const throwing = () => Promise.reject(new TypeError("row data"));
+  assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 90, plateauTone: throwing }), TONE_BRIEFING);
+});
+
+Deno.test("weekly-report passes the promotion read and the adherence it computes, unchanged (fix-round seat P2)", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  const code = src.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+  // The two inputs, defined exactly as on origin/main (a polarity or arithmetic change must edit these on purpose).
+  assert(code.includes("const hadRankPromotion = rankPromoThisWeek != null;"), "the promotion flag changed");
+  assert(
+    code.includes("const adherencePct = plannedDays > 0 ? Math.round((workoutDays / plannedDays) * 100) : 0;"),
+    "the adherence changed",
+  );
+  // And handed over by name, as shorthand properties, inside the one call.
+  const call = code.slice(code.indexOf("const toneInstruction = await toneInstructionFor({"));
+  const body = call.slice(0, call.indexOf("plateauTone: async () =>"));
+  assert(/^\s*hadRankPromotion,\s*$/m.test(body), "hadRankPromotion is not passed as itself");
+  assert(/^\s*adherencePct,\s*$/m.test(body), "adherencePct is not passed as itself");
+  assertEquals((body.match(/,/g) ?? []).length, 2, "an extra argument in the call");
 });
 
 Deno.test("the tone texts are the ones before 4d-ii (byte for byte)", () => {

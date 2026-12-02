@@ -127,6 +127,11 @@ the e1RM history (`plateau_scan.dart` `flatCompoundLifts(recentWithinDays: 14)`,
   parity test shows it: case F, "Shadow Press Z"). The cloud library's ids are the seed's v5 UUIDs, not the app's box
   keys, so the server cannot reproduce that order. Rule: a name an approved community row carries (trimmed, any case)
   is never compound on the server. Equal to the app when the community key sorts first, quieter when it sorts after.
+  One case is louder (fix-round seat): a device keeps a community row it pulled after that row is un-approved or
+  deleted in the cloud (the pull adds, never removes), so for that name the app may say "not compound" while the server,
+  no longer seeing the row, says compound. Rare (approval is an admin action) and not reproducible from the cloud;
+  accepted and stated. The opposite drift (a row approved after a device's last pull, which the app's `created_at >=
+  since` pull never fetches) makes the server quieter.
   `loadActiveLibrary` reads `user_custom_exercises` `approved_for_library = true` beside the library; either read failing
   is unavailable.
 - A library with no cloud row (an empty read) is unavailable, never "nothing is compound" (B-pass seat A F5).
@@ -142,6 +147,7 @@ the e1RM history (`plateau_scan.dart` `flatCompoundLifts(recentWithinDays: 14)`,
 | `weekly-report/plateau_tone_test.ts` | an unavailable scan returns a line; the last flat lift instead of the first; the name without `sanitizeIdentifier`; the tone branch removed from `index.ts` | red each (1 of 4 tests each) |
 | `test/contracts/exercise_library_types_backfill_guard_test.dart` | E005's types order swapped; a NULL warmup written `''`; E002's UPDATE dropped; the scan selecting `exercise_type` | red each |
 | B-pass round (`plateau_scan_test.ts`, `set_rows`, `weekly-report/`; fixture case F) | rank cut -> `set_number <= count` filter; `count <= 0` keeps-all removed; community rule off; community match case-sensitive; `is_active` filter dropped; `approved_for_library` filter dropped; community rows not read; summaries cut ignored; readiness cut ignored; empty library accepted; the read label replaced by the error message; tone MIRROR before CEREMONIAL; MIRROR at `<= 80`; the scan run eagerly | 14 of 14 red. Two survived the first run and showed test gaps, fixed before the second: case F's gapped set list had exactly `count` rows, so `rankedSetRows` returned before its cut (a fifth, heavier set added: the cut must drop it); the community fixture's UUID sorted before the library id, so the id-ordered lookup answered false without the rule (the unit test now uses v5-shaped ids where the community UUID sorts after). An equivalent line (`library.filter(community !== true)` before the lookup) was removed rather than kept unkillable |
+| Fix-round seat (fresh, on `b5c393a2`; `plateau_tone_test.ts`, `plateau_scan_test.ts`) | the seat's survivor `hadRankPromotion = ... == null`; `adherencePct: 100` and `hadRankPromotion: false` passed in the call; a throwing scan no longer caught (it aborted the report; now BRIEFING); `readLabelOf` returning the message, now checked against the REAL paged-fetch errors of each read | 4 of 4 red after the fix (the first survived on `b5c393a2`: the wiring had only string pins); the 14 earlier mutants re-run, all red |
 | `server_plateau_scan_parity_test.dart` | run under `TZ=UTC` | the IST guard test fails first with "run this file with TZ=Asia/Kolkata" |
 | `test/sql/exercise_library_types_backfill_local.sh` | M1 a wrong id, M2 a row dropped, M3 an empty warmup, M4 a compound lost, M5 a cue NULL, M6 an asset row inactive (fixture) | 6 killed, each by the self-check leg it names; the migration applies twice (idempotent) and equals the asset row for row |
 

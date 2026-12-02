@@ -25,7 +25,13 @@ export async function toneInstructionFor(
 ): Promise<string> {
   if (input.hadRankPromotion) return TONE_CEREMONIAL;
   if (input.adherencePct < 80) return TONE_MIRROR;
-  return (await input.plateauTone()) ?? TONE_BRIEFING;
+  try {
+    return (await input.plateauTone()) ?? TONE_BRIEFING;
+  } catch (e) {
+    // A throw in the scan never aborts the report: the default tone, quieter (fix-round seat P3).
+    console.warn(`[weekly-report] plateau tone failed: ${e instanceof Error ? e.name : "error"}`);
+    return TONE_BRIEFING;
+  }
 }
 
 /** The STRATEGIC tone line for the first flat lift in the app's order, or `null` (no flat lift, or no scan). */

@@ -353,6 +353,26 @@ Deno.test("loadActiveLibrary: the active cloud rows, then the approved community
   }
 });
 
+Deno.test("a real failed read logs its label from the real paged-fetch error, never the error text", async () => {
+  const c = (fixture.cases as Json[])[1];
+  const logged: string[] = [];
+  const orig = console.error;
+  console.error = (...a: unknown[]) => logged.push(a.map(String).join(" "));
+  try {
+    const db = fakeDb(await caseTables(c), { failTable: "exercise_library" });
+    assertEquals(await loadActiveLibrary(db), null);
+    for (const [t, label] of [["workout_log_exercises", "plateau_scan:wle#0"], ["workout_log_sets", "plateau_scan:sets#0"],
+      ["readiness_daily", "plateau_scan:readiness"]]) {
+      await loadPlateauScan(fakeDb(await caseTables(c), { failTable: t }), fixture.user_id, today, activeLibrary);
+      assert(logged.at(-1)!.endsWith(`read failed: ${label}`), logged.at(-1));
+    }
+  } finally {
+    console.error = orig;
+  }
+  assertEquals(logged[0], "[plateau_scan] library read failed: plateau_scan:library");
+  for (const l of logged) assert(!/XX000|page \d|rows \d/.test(l), `the error text reached the log: ${l}`);
+});
+
 Deno.test("isCompoundByExactName: a name an approved community row carries is never compound (B-pass 4d-ii seat A F2)", () => {
   // Cloud library ids are the seed's v5 UUIDs, so a community UUID can sort AFTER the library row: the id-ordered
   // lookup alone would then pick the compound library row. The rule must answer false on its own.
