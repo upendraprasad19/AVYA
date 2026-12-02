@@ -41,15 +41,15 @@ const _guardOwner = <String, String>{
   'weekly_recap': 'weekly-recap-ready',
   'subscription_reminders': 'expiry-reminder',
   'protein_alerts': 'protein-gap-alert',
-  'plateau_alert': 'plateau-alert',
+  // 'plateau_alert': plateau-alert SENDS NOTHING since OI-538 Landing 4d-i (diagnose 65d0a1): no read, no push, so no
+  // guard to honour. Landing 4d-iii rebuilds the push and puts this key (and the helper below) back.
   'pr_celebration': 'pr-detection',
   'rank_promotion': 'proactive-coach-promotion',
   're_engagement': 're-engagement',
 };
 
-/// The six functions moved onto the shared helper by Unit E.
+/// The functions moved onto the shared helper by Unit E (plateau-alert out until OI-538 Landing 4d-iii, above).
 const _sharedHelperAdopters = <String>[
-  'plateau-alert',
   'pr-detection',
   're-engagement',
   'proactive-coach-promotion',
@@ -140,7 +140,7 @@ void main() {
               'way to tell.\nMissing:\n  ${missing.join("\n  ")}');
     });
 
-    test('the six Unit-E functions use the shared helper', () {
+    test('the Unit-E functions use the shared helper', () {
       final notAdopted = _sharedHelperAdopters
           .where((fn) => !_code(fn).contains('isNotificationEnabled('))
           .toList();

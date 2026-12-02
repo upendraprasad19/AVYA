@@ -111,7 +111,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "New function public.schedule_day_bounds (migration 195). No table or column change; backups/live_schema_columns.json unchanged." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "No row written by the new code beyond the existing weekly-recalc upsert (fewer users on a failed read) and the morning-alert snapshot upsert (skipped on a dry run)." }
   - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "Migration 195 is applied after the review rounds, with the ledger entry and the draft's deletion in the same commit (recorded in the retrospective)." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "weekly-report, morning-alert, protein-gap-alert, re-engagement, weekly-recalc and ai-proxy are redeployed from main after the merge; versions and dry runs are recorded in the retrospective." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "weekly-report, morning-alert, protein-gap-alert, re-engagement, weekly-recalc and ai-proxy are redeployed from main after the merge; versions and dry runs are in the section "Deploy record" below (weekly-recalc v35, morning-alert v43, protein-gap-alert v25, re-engagement v24, weekly-report v48, ai-proxy v123)." }
   - { tier: 7, name: cron_jobs, status: verified, evidence: "morning-alert jobs 5 ({\"mode\":\"generate\"}), 16 and 17 ({\"mode\":\"deliver\"}) read 2026-12-01 (read-only cron.job); the strict body accepts them through the modes option. weekly-recalc, protein-gap-alert and re-engagement bodies unchanged." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "No policy touched; the new function is SECURITY DEFINER callable by service_role only (self-check)." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "None touched." }
@@ -303,3 +303,14 @@ Three P3, all folded in the same commit: `getProgressSummary` now judges nothing
 log read was cut (`LOGS_TRUNCATED_NOTE`, both aggregations; header and registry notes; two mutants red); the closure
 ledger's duplicate old-builds id merged. Local full suite (`sh scripts/run_full_suite.sh`) on the staged tree before
 these three folds: exit 0, 18600 tests, 6352 s.
+
+## Deploy record (2026-12-02, from `main` `d22dedfa`, after PR #388 merged)
+- Migration 195 applied 09:05:19 IST (cloud version 20261202033519); stored statement md5 = file md5.
+- Deployed with `emit_payload.js --auto` + `deploy_via_api.js` (deno check first): weekly-recalc v35, morning-alert
+  v43, protein-gap-alert v25, re-engagement v24, weekly-report v48 (anon boot check: not 503), ai-proxy v123.
+  weekly-recalc's live bundle carries `loadCompletionRates(... 4, true)` and
+  `BOUNDS_ISOLATION_MAX_CONSECUTIVE_FAILURES` (the old deadline is absent).
+- Dry runs (cron auth, `dry_run: true`), 11:2x IST: morning-alert generate -> 200 `users_processed 3`, `would_write 3`,
+  `errors 0`, `schedule_read_failed 0`, `nutrition_read_failed 0`; deliver -> 200 `would_send 0`.
+- protein-gap-alert, re-engagement and weekly-recalc have no dry-run mode: their next real ticks are read in
+  `cron_call_log` (recorded in diagnose 65d0a1, section "Live apply and deploy record", when 4d-i lands).

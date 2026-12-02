@@ -983,13 +983,22 @@ class AiSnapshotBuilder {
 
   Map<String, dynamic>? _getCoachMemoryForContext() {
     try {
-      final mem = CoachMemory.readFromBox(_hive.coachBox);
-      if (mem == null || mem.privateMode) return null;
-      return mem.toJson();
+      return coachMemoryForContext(CoachMemory.readFromBox(_hive.coachBox));
     } catch (e) {
       debugPrint('[AiSnapshotBuilder] coach_memory read failed: $e');
       return null;
     }
+  }
+
+  /// The `coach_memory` object the snapshot sends the coach: the row as this device holds it, never with
+  /// `plateau_risk_score` (OI-538 Landing 4d-i, diagnose 65d0a1). That score was flat body weight plus calories over
+  /// target, not the app's lift plateau; the server now stores NULL, but a device that has not mirrored the row since
+  /// keeps the old value in Hive, and the coach prompt carries this object (hermes HB F3). `null` for no row or
+  /// private mode.
+  @visibleForTesting
+  static Map<String, dynamic>? coachMemoryForContext(CoachMemory? mem) {
+    if (mem == null || mem.privateMode) return null;
+    return mem.toJson()..remove('plateau_risk_score');
   }
 
   String _getFitnessSummary() {

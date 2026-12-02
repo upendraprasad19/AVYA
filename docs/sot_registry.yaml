@@ -15051,10 +15051,11 @@ concepts:
         fields_read: [enabled]
         notes: |
           THE server-side helper, and the canonical implementation of
-          ABSENT => SEND. Consumed by SIX functions: morning-alert (:56),
-          plateau-alert (:44), pr-detection (:24), proactive-coach-promotion
-          (:27), protein-gap-alert (:46), re-engagement (:55) — line numbers are
-          each function's import site.
+          ABSENT => SEND. Consumed by SIX functions: morning-alert (:52),
+          plateau-alert (:44), pr-detection (:28), proactive-coach-promotion
+          (:39), protein-gap-alert (:43), re-engagement (:53) — line numbers are
+          each function's `from "../_shared/notification_prefs.ts"` line
+          (re-derived 2026-12-02).
       - file: supabase/functions/weekly-recap-ready/index.ts
         line_range: 54-60
         method: inline snapshot read
@@ -18871,6 +18872,9 @@ concepts:
       CoachMemory.readFromBox(...).toJson() WHOLESALE into the AI's prompt
       context (subject to private_mode), so any field added to the
       CoachMemory schema is live in the prompt with no further plumbing.
+      Since OI-538 Landing 4d-i (diagnose 65d0a1) it goes through
+      coachMemoryForContext, which removes exactly one key, the retired
+      plateau_risk_score.
 
       Diet plan Unit 2b (2026-11-14, diagnose c9bc6a): the extraction no
       longer proposes diet_preference at all (prompt line removed,
@@ -18958,13 +18962,17 @@ concepts:
         fields_read: [coach_extraction_locked_fields]
         notes: the only reader of the lock list itself
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 984-993
+        line_range: 984-1003
         method: _getCoachMemoryForContext
         semantic: pass-through
         fields_read: [locked_field_conflicts]
         notes: |
           Wholesale toJson() pass-through, subject to private_mode —
           reaches the AI's prompt context with no field-specific plumbing.
+          OI-538 Landing 4d-i (diagnose 65d0a1, hermes HB F3): through the
+          pure coachMemoryForContext, which removes plateau_risk_score (the
+          retired weight-plateau score a device may still hold in Hive);
+          test/ai_coach/coach_memory_context_no_plateau_test.dart.
 
   - concept: wle_live_summary_read_contract
     domain: workout
