@@ -17,7 +17,7 @@
  * `nutritionWindow`) are pure and type-guard every field they read.
  */
 import { fetchAllByIds } from "../_shared/paged_fetch.ts";
-import { nutritionWindow } from "../_shared/on_target.ts";
+import { NSLOT_MEAL_TYPES, nutritionWindow } from "../_shared/on_target.ts";
 import { partialDayWorkoutName } from "../_shared/partial_day_count.ts";
 import {
   addDaysToKey,
@@ -169,7 +169,8 @@ export async function loadMorningFacts(
         (c) =>
           supabase.from("nutrition_logs")
             .select("id, user_id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber")
-            .in("user_id", c).eq("date", yesterdayIST),
+            // The four slots the restore admits only (hermes 4c HA F3).
+            .in("user_id", c).eq("date", yesterdayIST).in("meal_type", [...NSLOT_MEAL_TYPES]),
         ids,
         { orderBy: "id", label: "morning-alert nutrition" },
       )),

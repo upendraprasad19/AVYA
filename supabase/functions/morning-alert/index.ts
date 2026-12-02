@@ -738,8 +738,10 @@ export const handler = async (
         `${counts.successCount} success, ${counts.proLightAlerts} pro_light, ${counts.freeAlerts} free, ${counts.errorCount} errors`,
     );
 
-    // A failed facts read only drops lines (no day, streak or nutrition claim), so the run stays a success; the
-    // summary names it (the hold_read_failed precedent).
+    // A failed facts read only drops lines (no day, streak or nutrition claim); the summary names it. A WHOLE read that
+    // failed (that read failed on every page, or the veto read for every user) ends the cron row `failed` so it pages
+    // (migration 139), as 4a's evening pushes do (H-5; hermes 4c delta F6); a dry run stays `success`. The snapshots
+    // written by the run are kept and the response is unchanged.
     const summary = [
       dryRun ? "dry_run" : null,
       progressFailed > 0 ? `progress_read_failed pages=${progressFailed}` : null,
@@ -747,7 +749,12 @@ export const handler = async (
       vetoFailedUsers > 0 ? `veto_read_failed users=${vetoFailedUsers}` : null,
       nutritionFailed > 0 ? `nutrition_read_failed pages=${nutritionFailed}` : null,
     ].filter((x): x is string => x !== null).join("; ");
-    await logCronEnd(logId, "success", { httpStatus: 200, ...(summary ? { errorSummary: summary } : {}) });
+    const wholeFactsFailed = batchNum > 0 && (
+      progressFailed === batchNum || scheduleFailed === batchNum || nutritionFailed === batchNum ||
+      (totalUsers > 0 && vetoFailedUsers >= totalUsers)
+    );
+    const runStatus = !dryRun && wholeFactsFailed ? "failed" : "success";
+    await logCronEnd(logId, runStatus, { httpStatus: 200, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
         status: "success",

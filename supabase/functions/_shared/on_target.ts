@@ -291,6 +291,19 @@ export function parseTargetHistory(raw: unknown): TargetEntry[] {
     .map((x) => x.e);
 }
 
+/** The app's history cap (`TargetHistoryService.maxEntries`). */
+export const TARGET_HISTORY_MAX_ENTRIES = 400;
+
+/**
+ * The history the app holds after a restore (`TargetHistoryService.mergedHistories`, hermes 4c HB F4): entries dated
+ * after `todayKey` dropped (a clock-ahead device's entry is not the app's yet), the newest `maxEntries` kept. Input is
+ * `parseTargetHistory`'s sorted list.
+ */
+export function historyAsOf(entries: ReadonlyArray<TargetEntry>, todayKey: string): TargetEntry[] {
+  const kept = entries.filter((e) => e.from <= todayKey);
+  return kept.length > TARGET_HISTORY_MAX_ENTRIES ? kept.slice(kept.length - TARGET_HISTORY_MAX_ENTRIES) : kept;
+}
+
 /** `targetFor`: the last entry with `from <= day`; before the first, the first with `assumed`. */
 export function targetFor(day: string, entries: ReadonlyArray<TargetEntry>): { entry: TargetEntry; assumed: boolean } | null {
   if (entries.length === 0) return null;
@@ -415,7 +428,7 @@ export function nutritionWindow(
   if (targetsUnavailable) {
     return { logged, judged: null, completeDays: null, averages: null, compliance: null, targetsUnavailable: true };
   }
-  const judged = judgeDays(days, parseTargetHistory(targetHistory), todayKey);
+  const judged = judgeDays(days, historyAsOf(parseTargetHistory(targetHistory), todayKey), todayKey);
   const averages = completeDayAverages(judged);
   return {
     logged,

@@ -21,6 +21,7 @@ import {
   mealEntriesOfCloudRows,
   nutritionDays,
   onTargetShare,
+  historyAsOf,
   parseTargetHistory,
 } from "../_shared/on_target.ts";
 
@@ -98,7 +99,7 @@ export function weeklyNutritionBlock(
   todayIST: string,
 ): WeeklyNutritionBlock {
   const from = weekDates[0];
-  const targets = reads.profileFailed ? [] : parseTargetHistory(reads.targetHistory);
+  const targets = reads.profileFailed ? [] : historyAsOf(parseTargetHistory(reads.targetHistory), todayIST);
   const targetState: TargetState = reads.profileFailed
     ? "unavailable"
     : dayTargetOf(todayIST, targets) === null

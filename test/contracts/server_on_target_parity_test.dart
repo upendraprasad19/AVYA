@@ -104,7 +104,9 @@ void main() {
           waterByDay: const <String, int>{},
           trainingDays: const <String>{},
           onboardingDay: s['from'] as String,
-          targets: TargetHistoryService.parse(s['target_history']),
+          // What a restore leaves on the phone: the cloud merge over an empty local list (hermes 4c HB F4).
+          targets: TargetHistoryService.mergedHistories(
+              const [], TargetHistoryService.parse(s['target_history']), today),
         ),
         todayKey: today,
         waterTargetMl: 0,

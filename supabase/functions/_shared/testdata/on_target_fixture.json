@@ -777,6 +777,206 @@
         "avg_fat": 62.5,
         "avg_fiber": 258.5
       }
+    },
+    {
+      "name": "E: an entry id reused on two dates counts on each; logged_at fractions compare as milliseconds (.5 is newer than .25, no fraction is .000)",
+      "from": "2026-11-27",
+      "target_history": [
+        {
+          "from": "2026-11-01",
+          "calories": 2000,
+          "protein": 150,
+          "carbs": 200,
+          "fat": 60,
+          "strategy": "balanced",
+          "at_ms": 1
+        }
+      ],
+      "rows": [
+        {
+          "id": "e-b27",
+          "date": "2026-11-27",
+          "meal_type": "breakfast",
+          "rev": 1,
+          "updated_at": "2026-11-27T03:00:00Z",
+          "entries": [
+            {
+              "id": "e2",
+              "la": "2026-11-27T03:00:00.000Z",
+              "t": {
+                "calories": 1000,
+                "protein": 80,
+                "carbs": 100,
+                "fat": 30,
+                "fiber": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "e-l27",
+          "date": "2026-11-27",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-27T08:00:01Z",
+          "entries": [
+            {
+              "id": "e1",
+              "la": "2026-11-27T08:00:00.5Z",
+              "t": {
+                "calories": 1000,
+                "protein": 70,
+                "carbs": 100,
+                "fat": 30,
+                "fiber": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "e-d27",
+          "date": "2026-11-27",
+          "meal_type": "dinner",
+          "rev": 1,
+          "updated_at": "2026-11-27T08:00:01Z",
+          "entries": [
+            {
+              "id": "e1",
+              "la": "2026-11-27T08:00:00.25Z",
+              "t": {
+                "calories": 600,
+                "protein": 40,
+                "carbs": 60,
+                "fat": 20,
+                "fiber": 6
+              }
+            }
+          ]
+        },
+        {
+          "id": "e-s27",
+          "date": "2026-11-27",
+          "meal_type": "snacks",
+          "rev": 1,
+          "updated_at": "2026-11-27T08:00:01Z",
+          "entries": [
+            {
+              "id": "e1",
+              "la": "2026-11-27T08:00:00Z",
+              "t": {
+                "calories": 500,
+                "protein": 30,
+                "carbs": 50,
+                "fat": 15,
+                "fiber": 5
+              }
+            }
+          ]
+        },
+        {
+          "id": "e-l28",
+          "date": "2026-11-28",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-28T08:00:00Z",
+          "entries": [
+            {
+              "id": "e2",
+              "la": "2026-11-28T08:00:00.000Z",
+              "t": {
+                "calories": 2000,
+                "protein": 150,
+                "carbs": 200,
+                "fat": 60,
+                "fiber": 20
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "days": {
+          "2026-11-27": {
+            "status": "onTarget",
+            "calories": 2000,
+            "protein": 150,
+            "carbs": 200,
+            "fat": 60,
+            "fiber": 20,
+            "assumed": false
+          },
+          "2026-11-28": {
+            "status": "onTarget",
+            "calories": 2000,
+            "protein": 150,
+            "carbs": 200,
+            "fat": 60,
+            "fiber": 20,
+            "assumed": false
+          }
+        },
+        "share": {
+          "onTarget": 2,
+          "judged": 2
+        },
+        "complete_days": 2,
+        "avg_calories": 2000,
+        "avg_protein": 150,
+        "avg_carbs": 200,
+        "avg_fat": 60,
+        "avg_fiber": 20
+      }
+    },
+    {
+      "name": "F: a target dated after today is not the app's yet (a clock-ahead device): the restore drops it, so the day is logged, never judged",
+      "from": "2026-11-30",
+      "target_history": [
+        {
+          "from": "2026-12-05",
+          "calories": 2000,
+          "protein": 150,
+          "carbs": 200,
+          "fat": 60,
+          "strategy": "balanced",
+          "at_ms": 1
+        }
+      ],
+      "rows": [
+        {
+          "id": "f-l",
+          "date": "2026-11-30",
+          "meal_type": "lunch",
+          "rev": 1,
+          "updated_at": "2026-11-30T08:00:00Z",
+          "entries": [
+            {
+              "id": "f1",
+              "la": "2026-11-30T08:00:00.000Z",
+              "t": {
+                "calories": 2000,
+                "protein": 150,
+                "carbs": 200,
+                "fat": 60,
+                "fiber": 20
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "days": {
+          "2026-11-30": {
+            "status": "logged",
+            "calories": 2000,
+            "protein": 150,
+            "assumed": null
+          }
+        },
+        "share": null,
+        "complete_days": 1,
+        "avg_calories": 2000,
+        "avg_protein": 150
+      }
     }
   ]
 }

@@ -23,7 +23,8 @@ import { istDateStr } from "../../ist_date.ts";
 /** per_day attaches items only up to this many days (B5); longer ranges return totals only. */
 export const MAX_ITEM_RANGE_DAYS = 31;
 export const ITEMS_OMITTED_NOTE = "items omitted for ranges over 31 days";
-/** The app's History never builds more than ten years (`kHistoryMaxDays`); days before are listed, not judged. */
+/** The app's History never builds more than ten years (`kHistoryMaxDays`); days before the floor are neither read nor
+ * listed (the answer names `judged_from`). */
 export const MAX_JUDGED_DAYS = 3653;
 
 function rangeDays(from: string, to: string): number {
@@ -154,6 +155,12 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
   maxLatencyMs: 3000,
   handler: async (ctx: ToolContext, args: Args): Promise<Result> => {
     const { sb, userId } = ctx;
+    // At most MAX_JUDGED_DAYS days are read, built and judged (B-pass seat B F4: one object per calendar day, so an
+    // unbounded range from the model would build millions); the last ones of the range, as the app's History stops at
+    // ten years. The READ starts at the floor too (hermes 4c delta F5): ascending pages from an older start would fill
+    // the page budget with rows that are never judged and cut the judged ones.
+    const floor = addDays(args.date_to, -(MAX_JUDGED_DAYS - 1));
+    const judgeFrom = args.date_from < floor ? floor : args.date_from;
     // Paged (B4): a wide range of logs exceeds PostgREST's 1,000-row cap.
     const logsRes = await fetchPagesBounded<NutritionLogRow>(
       (withCount) =>
@@ -164,7 +171,7 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
             withCount ? { count: "exact" } : undefined,
           )
           .eq("user_id", userId)
-          .gte("date", args.date_from)
+          .gte("date", judgeFrom)
           .lte("date", args.date_to),
       {
         orderBy: [{ column: "date" }, { column: "id" }],
@@ -178,10 +185,6 @@ export const getNutritionHistoryTool: ToolDefinition<Args, Result> = {
     // The targets in force on each day (`target_history`); a failed read judges nothing.
     const profileRes = await sb.from("user_profile").select("target_history").eq("user_id", userId).maybeSingle();
     const targetsUnavailable = !!profileRes.error;
-    // At most MAX_JUDGED_DAYS days are built and judged (B-pass seat B F4: one object per calendar day, so an unbounded
-    // range from the model would build millions); the last ones of the range, as the app's History stops at ten years.
-    const floor = addDays(args.date_to, -(MAX_JUDGED_DAYS - 1));
-    const judgeFrom = args.date_from < floor ? floor : args.date_from;
     const win = nutritionWindow(
       logs,
       targetsUnavailable ? null : profileRes.data?.target_history ?? null,

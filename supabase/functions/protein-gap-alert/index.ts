@@ -42,7 +42,9 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
-import { buildProteinGapMessage, proteinGapNeeded, proteinTargetOf, todayProteinByUser } from "./message.ts";
+import { buildProteinGapMessage, proteinGapDecisionOf, todayProteinByUser } from "./message.ts";
+import { istDateStr } from "../_shared/ist_date.ts";
+import { NSLOT_MEAL_TYPES } from "../_shared/on_target.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -54,13 +56,6 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-/** Returns today's date in IST (UTC+5:30) as YYYY-MM-DD. */
-function getTodayIST(): string {
-  const now = new Date();
-  const istOffset = 330 * 60 * 1000;
-  const istDate = new Date(now.getTime() + istOffset);
-  return istDate.toISOString().split("T")[0];
-}
 
 // Audit C-4 (2026-05-11, closes-diagnose 7ad0c4): added CRON_SECRET / service-role-key gate.
 serve(async (req: Request) => {
@@ -86,7 +81,8 @@ serve(async (req: Request) => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const todayIST = getTodayIST();
+    // Today's IST date from the one shared helper (hermes 4c: the local copy's offset was unpinned).
+    const todayIST = istDateStr();
 
     // 1. All active PRO users (status='active' AND end_date > now()).
     //    Mirrors weekly-report's PRO gate.
@@ -146,6 +142,9 @@ serve(async (req: Request) => {
           // OI-538 4c B-pass: every field the restore reads, so today's protein is the app's (todayProteinByUser).
           .select("id, user_id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber")
           .eq("date", todayIST)
+          // Only the four slots the restore admits (hermes 4c HA F3): a direct insert with any other meal_type is never
+          // read, so it cannot grow this read.
+          .in("meal_type", [...NSLOT_MEAL_TYPES])
           .in("user_id", chunk),
       proUserIds,
       { orderBy: "id", label: "protein-gap-alert nutrition" },
@@ -190,15 +189,13 @@ serve(async (req: Request) => {
 
       // Today's target from the app's target history only (D-4; OI-538 4c B-pass seat B F6): no protein_grams or
       // snapshot fallback. No entry = no push.
-      const target = proteinTargetOf(profile.target_history, todayIST);
-
-      if (target === null) {
+      // The per-user decision is one pure, tested function (hermes 4c): no target / on track / send with the gap.
+      const decision = proteinGapDecisionOf(profile.target_history, proteinByUser.get(userId), todayIST);
+      if (decision.kind === "no_target") {
         noTarget++;
         continue;
       }
-
-      const consumed = proteinByUser.get(userId) ?? 0;
-      if (!proteinGapNeeded(consumed, target)) {
+      if (decision.kind === "on_track") {
         onTrack++;
         continue;
       }
@@ -243,8 +240,7 @@ serve(async (req: Request) => {
           : null;
       const diet = (profile.diet_preference as string | null) ?? null;
 
-      const gap = Math.round(target - consumed);
-      const message = buildProteinGapMessage(firstName, gap, diet);
+      const message = buildProteinGapMessage(firstName, decision.gap, diet);
 
       try {
         const ok = await sendPushNotification({

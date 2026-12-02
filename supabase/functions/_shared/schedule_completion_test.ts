@@ -100,15 +100,18 @@ function fakeDb(opts: { failRowsFor?: string; failBoundsFor?: string; boundsShap
   }
 }
 
-Deno.test("loadCompletionRates: a failed chunk leaves exactly its own users failed", async () => {
+Deno.test("loadCompletionRates: a failed bounds chunk is retried per user; only the user whose own call fails is failed", async () => {
   const ids = Array.from({ length: 150 }, (_, i) => `u${String(i).padStart(3, "0")}`);
   const r = await loadCompletionRates(fakeDb({ failBoundsFor: "u120" }), ids, "2026-12-02", 4, true);
-  assertEquals(r.failedUsers.size, 50);
-  assert(r.failedUsers.has("u100") && r.failedUsers.has("u149") && !r.failedUsers.has("u099"));
-  assertEquals(r.rates.size, 100);
+  // hermes 4c HA F1: one account must not fail the other 99 of its chunk.
+  assertEquals([...r.failedUsers], ["u120"]);
+  assertEquals(r.rates.size, 149);
+  assert(r.rates.has("u100") && r.rates.has("u149"));
   // 11-20 .. 11-30 blank (11 misses) + 12-01 completed.
   assertEquals(r.rates.get("u000"), 1 / 12);
+  assertEquals(r.rates.get("u121"), 1 / 12);
   assert(!r.rates.has("u120"));
+  assertEquals(r.deadlineHit, false);
 
   const rowsFail = await loadCompletionRates(fakeDb({ failRowsFor: "u005" }), ids, "2026-12-02", 4, true);
   assertEquals(rowsFail.failedUsers.size, 100);
@@ -191,4 +194,42 @@ Deno.test("loadBounds: a malformed answer is a failure, never empty bounds", asy
     ]),
     null,
   );
+});
+
+Deno.test("loadCompletionRates (hermes 4c HA F2): at most 4 chunks in flight, every chunk read", async () => {
+  let inFlight = 0, peak = 0, calls = 0;
+  const base = fakeDb({});
+  // deno-lint-ignore no-explicit-any
+  const slow: any = {
+    rpc(name: string, args: Record<string, unknown>) {
+      const p = (async () => {
+        if (name === "schedule_day_rows" && (args.p_offset as number) === 0) {
+          calls++;
+          inFlight++;
+          peak = Math.max(peak, inFlight);
+          await new Promise((res) => setTimeout(res, 5));
+          inFlight--;
+        }
+        return await base.rpc(name, args);
+      })();
+      return Object.assign(p, { limit: () => p });
+    },
+  };
+  const ids = Array.from({ length: 1000 }, (_, i) => `u${String(i).padStart(4, "0")}`);
+  const r = await loadCompletionRates(slow, ids, "2026-12-02", 4, true);
+  assertEquals(r.rates.size, 1000);
+  assertEquals(calls, 10);
+  assertEquals(peak, 4);
+});
+
+Deno.test("loadCompletionRates (hermes 4c HA F2): past the deadline no new chunk starts; its users are failed", async () => {
+  const ids = Array.from({ length: 250 }, (_, i) => `u${String(i).padStart(3, "0")}`);
+  let t = 0;
+  const r = await loadCompletionRates(fakeDb({}), ids, "2026-12-02", 4, true, { deadlineMs: 1, now: () => t++ });
+  // now() reads 0 for the first chunk (started), then 1, 2: those chunks are past the deadline.
+  assertEquals(r.deadlineHit, true);
+  assertEquals(r.rates.size, 100);
+  assertEquals(r.failedUsers.size, 150);
+  const none = await loadCompletionRates(fakeDb({}), ids, "2026-12-02", 4, true);
+  assertEquals([none.deadlineHit, none.rates.size], [false, 250]);
 });

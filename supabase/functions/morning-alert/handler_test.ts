@@ -197,7 +197,7 @@ function baseTables() {
 
 interface Seen { pushes: string[]; ends: Array<{ status: string; opts: any }>; created: number }
 
-interface DepOpts { scheduleFailed?: boolean }
+interface DepOpts { scheduleFailed?: boolean; vetoFailed?: boolean }
 
 function depsFor(
   fake: ReturnType<typeof makeFake>,
@@ -211,7 +211,11 @@ function depsFor(
       days: new Map([["u1", new Map(Object.entries(days))]]),
       failed: o.scheduleFailed ?? false,
     })) as any,
-    loadDayVetoes: (async () => ({ statuses: new Map(), deletedTemplates: new Map(), failedUsers: new Set() })) as any,
+    loadDayVetoes: (async () => ({
+      statuses: new Map(),
+      deletedTemplates: new Map(),
+      failedUsers: new Set(o.vetoFailed ? ["u1"] : []),
+    })) as any,
     sendPushNotification: (async (p: { userId: string }) => { seen.pushes.push(p.userId); return true; }) as any,
     logCronEnd: (async (_id: unknown, status: string, opts: any) => { seen.ends.push({ status, opts }); }) as any,
     now: () => NOW,
@@ -336,7 +340,28 @@ Deno.test("generate: failed schedule and nutrition reads say less, and the cron 
   assertEquals(r.body.schedule_read_failed, 1);
   assertEquals(r.body.nutrition_read_failed, 1);
   const end = r.seen.ends.at(-1)!;
-  assertEquals(end.status, "success");
+  // A whole read that failed pages (H-5 as in 4a; hermes 4c delta F6); the response is unchanged.
+  assertEquals(end.status, "failed");
+  assertEquals(r.body.status, "success");
   assertStringIncludes(end.opts.errorSummary, "schedule_read_failed pages=1");
   assertStringIncludes(end.opts.errorSummary, "nutrition_read_failed pages=1");
+});
+
+Deno.test("generate (hermes 4c HC F3): a failed progress read and a failed veto read are named and page; a dry run stays success", async () => {
+  const tables = baseTables();
+  const prog = await run('{"mode": "generate"}', makeFake(tables, [], (q) => q.table === "user_progress"), { [TODAY]: dayRow({}) });
+  const pe = prog.seen.ends.at(-1)!;
+  assertStringIncludes(pe.opts.errorSummary, "progress_read_failed pages=1");
+  assertEquals(pe.status, "failed");
+  assertEquals((prog.stored[0].payload.snapshot_json.morning_alert as string).includes("streak"), false);
+
+  const veto = await run('{"mode": "generate"}', makeFake(baseTables()), { [TODAY]: dayRow({}) }, { vetoFailed: true });
+  const ve = veto.seen.ends.at(-1)!;
+  assertStringIncludes(ve.opts.errorSummary, "veto_read_failed users=1");
+  assertEquals(ve.status, "failed");
+  assertEquals((veto.stored[0].payload.snapshot_json.morning_alert as string).includes("Push Day"), false);
+
+  const dry = await run('{"mode": "generate", "dry_run": true}', makeFake(baseTables()), { [TODAY]: dayRow({}) }, { vetoFailed: true });
+  assertEquals(dry.seen.ends.at(-1)!.status, "success");
+  assertStringIncludes(dry.seen.ends.at(-1)!.opts.errorSummary, "veto_read_failed users=1");
 });

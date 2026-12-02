@@ -12,3 +12,11 @@ Deno.test("the cutoff is the IST date three days back, also between 18:30 and 24
   assertEquals(reengagementCutoffDate(Date.parse("2026-12-01T18:29:00Z"), 3), "2026-11-28");
   assertEquals(reengagementCutoffDate(Date.parse("2026-12-01T18:30:00Z"), 3), "2026-11-29");
 });
+
+Deno.test("the handler passes the IST cutoff, never a UTC slice (hermes 4c HC F1; presence, read as text)", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
+  assertEquals(code.includes("const cutoffDate = reengagementCutoffDate(nowMs, SILENCE_DAYS_FALLBACK);"), true);
+  assertEquals(/cutoffIso\.(slice|substring|split)\(/.test(code), false, "no UTC date taken from the ISO cutoff");
+  assertEquals(code.includes("p_cutoff_date: cutoffDate,"), true, "the rpc gets that date");
+});

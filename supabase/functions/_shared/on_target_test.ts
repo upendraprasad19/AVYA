@@ -7,7 +7,10 @@ import {
   dayStatusOf,
   isDayKey,
   judgeDays,
+  historyAsOf,
   mealEntriesOfCloudRows,
+  normLoggedAt,
+  nutritionWindow,
   nutritionDays,
   onTargetShare,
   parseTargetHistory,
@@ -24,7 +27,8 @@ for (const s of fixture.scenarios) {
   Deno.test(`on_target fixture: ${s.name}`, () => {
     const today: string = fixture.today;
     const days = nutritionDays(mealEntriesOfCloudRows(s.rows), s.from, today);
-    const judged = judgeDays(days, parseTargetHistory(s.target_history), today);
+    // The history the app holds after a restore (historyAsOf = mergedHistories with an empty local list).
+    const judged = judgeDays(days, historyAsOf(parseTargetHistory(s.target_history), today), today);
     assertEquals(judged[0].day.date, s.from);
     assertEquals(judged[judged.length - 1].day.date, today);
     for (const j of judged) {
@@ -118,4 +122,32 @@ Deno.test("on_target (the port's STATED tie rule, not parity): an exact logged_a
     assertEquals(e.length, 1);
     assertEquals(e[0].protein, 70); // "1000|70|..." > "1000|60|...", in either order
   }
+});
+
+Deno.test("historyAsOf (hermes 4c HB F4): the app's restore drops entries after today and keeps the newest 400", () => {
+  const e = (from: string) => ({ from, calories: 2000, protein: 150, carbs: 200, fat: 60 });
+  assertEquals(historyAsOf([e("2026-12-01"), e("2026-12-03")], "2026-12-02").map((x) => x.from), ["2026-12-01"]);
+  assertEquals(historyAsOf([e("2026-12-02")], "2026-12-02").length, 1); // today itself is kept
+  const many = Array.from({ length: 405 }, (_, i) => e(addDays("2025-01-01", i)));
+  const kept = historyAsOf(many, "2026-12-31");
+  assertEquals(kept.length, 400);
+  assertEquals(kept[0].from, addDays("2025-01-01", 5));
+});
+
+Deno.test("nutritionWindow judges against the history as of today: a future-only history judges nothing", () => {
+  const rows = [{ id: "r", date: "2026-11-30", rev: 1, meal_type: "lunch", entries: [{ id: "e", t: { calories: 2000, protein: 150 } }] }];
+  const future = [{ from: "2026-12-05", calories: 2000, protein: 150, carbs: 200, fat: 60 }];
+  const w = nutritionWindow(rows, future, false, "2026-11-30", "2026-11-30", "2026-12-02");
+  assertEquals(w.judged!.map((j) => j.status), ["logged"]);
+  assertEquals(w.compliance, null);
+});
+
+Deno.test("normLoggedAt mirrors nslotNormLoggedAt (nutrition_slot_merge.dart): pad, cut, offset ignored, short = empty", () => {
+  assertEquals(normLoggedAt("2026-11-25T05:00:00.5Z"), "2026-11-25T05:00:00.500");
+  assertEquals(normLoggedAt("2026-11-25T05:00:00.25Z"), "2026-11-25T05:00:00.250");
+  assertEquals(normLoggedAt("2026-11-25T05:00:00.123456Z"), "2026-11-25T05:00:00.123");
+  assertEquals(normLoggedAt("2026-11-25T05:00:00Z"), "2026-11-25T05:00:00.000");
+  assertEquals(normLoggedAt("2026-11-25T05:00:00+05:30"), "2026-11-25T05:00:00.000");
+  assertEquals(normLoggedAt("2026-11-25T05:00"), "");
+  assertEquals(normLoggedAt(17), "");
 });

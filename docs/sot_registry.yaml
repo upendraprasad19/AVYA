@@ -19152,19 +19152,19 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/on_target.ts
-        line_range: 138-428
-        method: normLoggedAt / mealEntriesOfCloudRows / nutritionDays / parseTargetHistory / targetFor / dayStatusOf / nutritionWindow
+        line_range: 138-441
+        method: normLoggedAt / mealEntriesOfCloudRows / nutritionDays / historyAsOf / parseTargetHistory / targetFor / dayStatusOf / nutritionWindow
         semantic: aggregated
         fields_read: [date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber, target_history]
         notes: The port; nutrition_history.dart buildNutritionDays 129, dayStatusOf 236; target_history_service.dart targetFor 195. B-pass seat B F1 - one copy per entry id (inside a row the last wins; across rows of a date the newer la wins; a tie keeps the larger totals, a stated divergence).
       - file: supabase/functions/weekly-report/nutrition_block.ts
-        line_range: 38-207
+        line_range: 39-208
         method: weeklyNutritionReadsOf / weeklyNutritionBlock
         semantic: aggregated
         fields_read: [via nutritionWindow]
         notes: Called from weekly-report/index.ts 313-314 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
       - file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts
-        line_range: 178-208
+        line_range: 145-215
         method: handler (nutritionWindow, summary)
         semantic: aggregated
         fields_read: [via nutritionWindow]
@@ -19176,17 +19176,17 @@ concepts:
         fields_read: [via nutritionWindow]
         notes: avg_daily_calories over complete days, complete_nutrition_days, targets_unavailable.
       - file: supabase/functions/morning-alert/today_facts.ts
-        line_range: 195-196
+        line_range: 196-197
         method: loadMorningFacts (yesterday)
         semantic: flag-check
         fields_read: [via nutritionWindow]
         notes: yesterdayOnTarget = yesterday's status is onTarget; a failed read is false.
       - file: supabase/functions/protein-gap-alert/message.ts
-        line_range: 70-92
-        method: todayProteinByUser / proteinTargetOf
+        line_range: 70-114
+        method: todayProteinByUser / proteinTargetOf / proteinGapDecisionOf
         semantic: aggregated
         fields_read: [via mealEntriesOfCloudRows, via dayTargetOf]
-        notes: B-pass seat B F6 - today's protein from the restore's entries (one copy per entry id) and the protein target in force today from target_history (none or <= 0 = no push); called from protein-gap-alert/index.ts 154 and 193. The snapshot protein_grams fallback is gone.
+        notes: B-pass seat B F6 - today's protein from the restore's entries (one copy per entry id) and the protein target in force today from target_history (none or <= 0 = no push); called from protein-gap-alert/index.ts 153 and 193; targets through historyAsOf. The snapshot protein_grams fallback is gone.
     regression_test: test/contracts/server_on_target_parity_test.dart
     hive:
       box: null
@@ -19235,13 +19235,13 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/schedule_completion.ts
-        line_range: 48-155
+        line_range: 48-206
         method: completionRateOverWindow / loadCompletionRates / loadBounds
         semantic: aggregated
         fields_read: [status, reason, first_day, last_day, skipped_weeks, manifest_skipped]
-        notes: The port and its loader; the bounds rpc carries a literal .limit(100) (check_unbounded_cron_reads.dart). loadBounds fails the chunk on a row for a user not asked or one user twice (B-pass seat A F7).
+        notes: The port and its loader; the bounds rpc carries a literal .limit(100) (check_unbounded_cron_reads.dart). loadBounds fails the chunk on a row for a user not asked or one user twice (B-pass seat A F7); a failed bounds chunk is retried per user, at most 4 chunks in flight, a deadline stops new chunks (hermes 4c).
       - file: supabase/functions/weekly-recalc/index.ts
-        line_range: 276-283
+        line_range: 281-290
         method: handler (loadCompletionRates, calculateExperienceLevel 47)
         semantic: aggregated
         fields_read: [via loadCompletionRates]
@@ -19358,8 +19358,8 @@ concepts:
         fields_read: [date]
         notes: A truncated read fails that user only; the others are promoted.
       - file: supabase/functions/weekly-recalc/index.ts
-        line_range: 300-300
-        method: handler (completedDayCounts; floor merged by mergeMonotonicTotal at 418)
+        line_range: 304-304
+        method: handler (completedDayCounts; floor merged by mergeMonotonicTotal at 363)
         semantic: aggregated
         fields_read: [date]
         notes: The helper completedDayCounts is weekly-recalc/completed_days.ts:12-23, mergeMonotonicTotal 30-35.

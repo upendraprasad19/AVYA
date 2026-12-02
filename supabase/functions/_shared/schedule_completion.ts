@@ -75,15 +75,29 @@ export function completionRateOverWindow(
 export interface CompletionRates {
   /** user id -> rate in [0, 1]; users whose read failed are absent (see `failedUsers`). */
   rates: Map<string, number>;
-  /** Users whose chunk's rows or bounds could not be read. The CALLER owns the direction. */
+  /** Users whose rows or bounds could not be read (or were not reached before the deadline). The CALLER owns the
+   * direction. */
   failedUsers: Set<string>;
+  /** The deadline stopped the read before every chunk was started; the users of the chunks not started are failed. */
+  deadlineHit: boolean;
 }
+
+export interface CompletionReadOptions {
+  /** Wall-clock ms (by `now`) after which no NEW chunk is started (hermes 4c HA F2). Absent = no deadline. */
+  deadlineMs?: number;
+  now?: () => number;
+}
+
+/** Chunks read at once (hermes 4c HA F2: 50 000 users are 500 chunks; one at a time took minutes). */
+export const COMPLETION_CHUNK_CONCURRENCY = 4;
 
 const DAY = /^\d{4}-\d{2}-\d{2}/;
 
 /**
- * Reads rows and bounds per chunk of at most 100 users, so a failed chunk leaves exactly its own users failed, and
- * returns each user's rate over the window ending `todayIST`. Never throws.
+ * Reads rows and bounds per chunk of at most 100 users, at most `COMPLETION_CHUNK_CONCURRENCY` chunks at once, so a
+ * failed chunk leaves exactly its own users failed, and returns each user's rate over the window ending `todayIST`.
+ * A chunk whose BOUNDS call failed is retried one user at a time (hermes 4c HA F1: one account whose stored rows make
+ * the call fail or time out must not fail the other 99), and only the users still failing are failed. Never throws.
  */
 export async function loadCompletionRates(
   // deno-lint-ignore no-explicit-any
@@ -92,20 +106,35 @@ export async function loadCompletionRates(
   todayIST: string,
   windowWeeks: number,
   lapseGap: boolean,
+  opts: CompletionReadOptions = {},
 ): Promise<CompletionRates> {
   const rates = new Map<string, number>();
   const failedUsers = new Set<string>();
+  const now = opts.now ?? Date.now;
+  let deadlineHit = false;
   const ids = [...new Set(userIds.filter((u) => typeof u === "string" && u.length > 0))];
   const from = addDaysToKey(todayIST, -Math.max(0, windowWeeks) * 7);
-  for (let i = 0; i < ids.length; i += SCHEDULE_ROWS_MAX_USERS) {
-    const chunk = ids.slice(i, i + SCHEDULE_ROWS_MAX_USERS);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += SCHEDULE_ROWS_MAX_USERS) chunks.push(ids.slice(i, i + SCHEDULE_ROWS_MAX_USERS));
+
+  const readChunk = async (chunk: string[]): Promise<void> => {
     const rows = await loadScheduleDays(supabase, chunk, from, todayIST);
-    const bounds = rows.failed ? null : await loadBounds(supabase, chunk);
-    if (rows.failed || bounds === null) {
+    if (rows.failed) {
       for (const u of chunk) failedUsers.add(u);
-      continue;
+      return;
+    }
+    let bounds = await loadBounds(supabase, chunk);
+    if (bounds === null) {
+      // Isolate: one call per user; a user whose own call fails is failed, the others are read.
+      bounds = new Map();
+      for (const u of chunk) {
+        const one = await loadBounds(supabase, [u]);
+        if (one === null) failedUsers.add(u);
+        else for (const [k, v] of one) bounds.set(k, v);
+      }
     }
     for (const u of chunk) {
+      if (failedUsers.has(u)) continue;
       const b = bounds.get(u);
       if (b?.skipped) {
         failedUsers.add(u);
@@ -113,8 +142,30 @@ export async function loadCompletionRates(
       }
       rates.set(u, completionRateOverWindow(rows.days.get(u), b?.bounds ?? null, todayIST, windowWeeks, lapseGap));
     }
-  }
-  return { rates, failedUsers };
+  };
+
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < chunks.length) {
+      const chunk = chunks[next++];
+      if (opts.deadlineMs !== undefined && now() >= opts.deadlineMs) {
+        deadlineHit = true;
+        for (const u of chunk) failedUsers.add(u);
+        continue;
+      }
+      try {
+        await readChunk(chunk);
+      } catch (e) {
+        console.error(`[schedule-completion] chunk read threw: ${e instanceof Error ? e.name : "unknown"}`);
+        for (const u of chunk) {
+          failedUsers.add(u);
+          rates.delete(u);
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(COMPLETION_CHUNK_CONCURRENCY, chunks.length) }, worker));
+  return { rates, failedUsers, deadlineHit };
 }
 
 /**

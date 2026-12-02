@@ -238,3 +238,9 @@ Deno.test("vetoes: a veto loader that THROWS says nothing about today or the str
   assertEquals(r.facts.get("u")!.today, null);
   assertEquals(r.facts.get("u")!.streakDays, null);
 });
+
+Deno.test("the nutrition read keeps only the four slots the restore admits (hermes 4c HA F3; presence)", async () => {
+  const src = await Deno.readTextFile(new URL("./today_facts.ts", import.meta.url));
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
+  if (!code.includes('.eq("date", yesterdayIST).in("meal_type", [...NSLOT_MEAL_TYPES])')) throw new Error("meal_type filter missing");
+});

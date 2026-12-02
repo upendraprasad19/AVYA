@@ -1,5 +1,5 @@
 import { type FoodTypeKey, normalizeFoodType } from "../_shared/food_types.ts";
-import { dayTargetOf, mealEntriesOfCloudRows, parseTargetHistory } from "../_shared/on_target.ts";
+import { dayTargetOf, historyAsOf, mealEntriesOfCloudRows, parseTargetHistory } from "../_shared/on_target.ts";
 
 /**
  * The quick fix by food type (diet plan Unit 2b, 2026-11-14, plan
@@ -87,6 +87,28 @@ export function todayProteinByUser(rows: ReadonlyArray<Record<string, unknown>>,
  * (`dayTargetOf`); null when there is none (no push: quieter, never a guessed target). A zero target is none.
  */
 export function proteinTargetOf(targetHistory: unknown, todayIST: string): number | null {
-  const t = dayTargetOf(todayIST, parseTargetHistory(targetHistory));
+  const t = dayTargetOf(todayIST, historyAsOf(parseTargetHistory(targetHistory), todayIST));
   return t !== null && t.protein > 0 ? t.protein : null;
+}
+
+/**
+ * The per-user decision of one run (hermes 4c: the handler's own arithmetic was unpinned). `consumed` is the
+ * user's entry in `todayProteinByUser`, absent when the user logged nothing today (that is 0 g, so a user with a
+ * target and no meal is pushed, as the app's rule says). `gap` is the grams short, rounded.
+ */
+export type ProteinGapDecision =
+  | { kind: "no_target" }
+  | { kind: "on_track" }
+  | { kind: "send"; target: number; consumed: number; gap: number };
+
+export function proteinGapDecisionOf(
+  targetHistory: unknown,
+  consumed: number | undefined,
+  todayIST: string,
+): ProteinGapDecision {
+  const target = proteinTargetOf(targetHistory, todayIST);
+  if (target === null) return { kind: "no_target" };
+  const c = consumed ?? 0;
+  if (!proteinGapNeeded(c, target)) return { kind: "on_track" };
+  return { kind: "send", target, consumed: c, gap: Math.round(target - c) };
 }

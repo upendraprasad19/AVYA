@@ -150,3 +150,25 @@ Deno.test("weeklyNutritionReadsOf: a failed profile read judges nothing and name
   assertEquals(b.calorieTarget, null);
   assertEquals(b.targetState, "unavailable");
 });
+
+// ── hermes 4c folds ─────────────────────────────────────────────────────────────────────────────────────────────
+Deno.test("weeklyNutritionReadsOf: no profile row (data null, no error) is 'not set', never 'unavailable'", () => {
+  const r = weeklyNutritionReadsOf({ data: [], error: null }, { data: null, error: null });
+  assertEquals(r.profileFailed, false);
+  assertEquals(weeklyNutritionBlock(r, WEEK, TODAY).targetState, "none");
+});
+
+Deno.test("compliance percent is rounded half up: 2 of 3 judged days is 67", () => {
+  const rows = [meal("2026-11-26", "lunch", 2000, 150), meal("2026-11-27", "lunch", 2000, 150), meal("2026-11-28", "lunch", 2400, 150)];
+  const b = weeklyNutritionBlock({ nutritionRows: rows, targetHistory: T2000, profileFailed: false }, WEEK, TODAY);
+  assertEquals(b.compliance, { onTarget: 2, judged: 3 });
+  assertEquals(b.compliancePercent, 67);
+});
+
+Deno.test("a target dated after today is not the app's yet: no target set, nothing judged (historyAsOf)", () => {
+  const future = [{ from: "2026-12-05", calories: 2000, protein: 150, carbs: 200, fat: 60 }];
+  const b = weeklyNutritionBlock({ nutritionRows: [meal("2026-11-26", "lunch", 2000, 150)], targetHistory: future, profileFailed: false }, WEEK, TODAY);
+  assertEquals(b.targetState, "none");
+  assertEquals(b.compliance, null);
+  assertEquals(b.calorieTarget, null);
+});

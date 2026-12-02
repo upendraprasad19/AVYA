@@ -162,12 +162,18 @@ Deno.test("4c: the description says complete-day averages; the switch OFF restor
 });
 
 Deno.test("4c B-pass F4: a range longer than ten years judges only its last MAX_JUDGED_DAYS days, and says so", async () => {
-  const { sb } = fakeSb({ ...profile(T2000), nutrition_logs: [slot("a", D(0), "lunch", 2000, 150)] });
+  // A row before the floor (2010) is never read: it neither fills the page budget nor counts in meal_count (hermes 4c).
+  const { sb } = fakeSb({
+    ...profile(T2000),
+    nutrition_logs: [slot("old", "2010-06-01", "lunch", 900, 40), slot("a", D(0), "lunch", 2000, 150)],
+  });
   const t0 = performance.now();
   const r = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: "0001-01-01", date_to: D(5), aggregation: "total" });
   assert(performance.now() - t0 < 2000, "bounded work");
   assertEquals(r.summary.judged_from, istDateStr(new Date(Date.UTC(2026, 0, 15) - (MAX_JUDGED_DAYS - 1) * 86_400_000)));
   assertEquals(r.summary.on_target, { days: 1, judged: 1 });
+  assertEquals(r.total!.meal_count, 1);
+  assertEquals(r.total!.total_calories, 2000);
   // A range inside the bound names no judged_from.
   const short = await getNutritionHistoryTool.handler!(mkCtx(sb), { date_from: D(0), date_to: D(5), aggregation: "total" });
   assertEquals(short.summary.judged_from, undefined);

@@ -220,3 +220,47 @@ Each mutant applied (marker confirmed), run, restored (cmp):
 | getNutritionHistory: no clamp / clamp off by one | 1 / 1 |
 | protein-gap: every day's rows / zero target pushes / select without entries / raw `protein_grams` target | 1 each (4/4) |
 | Reports card: `readFailed` shows "Not judged yet" / `earlierRule` labelled judged | red (16 tests in the file) |
+
+## Hermes folds (a delta seat and three hermes seats on `72000726`; record `docs/audit/2026-12-02-hermes-l4c-on-target.md`)
+
+- **One entry id on two dates; `logged_at` fractions** (delta F1/F2, HB F1): fixture scenario E (both sides pass; an
+  id reused on two dates counts on each; `.5` is newer than `.25`, no fraction is `.000`); `normLoggedAt` edge cases
+  pinned (it is `nslotNormLoggedAt` line for line).
+- **A target dated after today** (HB F4): the app's restore (`mergedHistories`) drops it and keeps the newest 400;
+  `historyAsOf` does the same in `nutritionWindow`, weekly-report and protein-gap; fixture scenario F; the Dart parity
+  test now builds the targets through `mergedHistories` (what a restore leaves on the phone).
+- **protein-gap** (delta F3, HC F2): the per-user decision is one pure function, `proteinGapDecisionOf` (no target /
+  on track / send with the gap; no row today = 0 g, so a user with a target who logged nothing is pushed); today is
+  the shared `istDateStr()`; both pinned. Its read keeps only the four slot meal types (HA F3), as does
+  morning-alert's.
+- **weekly-report** (delta F4, HB F2): no profile row is "not set", never "unavailable"; 2 of 3 judged days is 67 %.
+- **getNutritionHistory** (delta F5, HB F6): the log READ starts at the judged floor (an older start filled the
+  10-page budget with rows never judged and cut the judged ones); the comment corrected.
+- **Reports card** (HB F3): a zero target from mid-window keeps `hasTarget` true (earlier days judged).
+- **morning-alert** (HC F3, delta F6): failed progress / veto reads are named in the cron row by handler tests; a
+  WHOLE facts read that failed (every page, or the veto read for every user) ends the row `failed` so it pages, as
+  4a's evening pushes do (a dry run stays `success`; the response is unchanged).
+- **re-engagement** (HC F1): the handler's IST cutoff call and the rpc argument pinned.
+- **The completion loader** (HA F1/F2): a chunk whose bounds call fails is retried one user at a time (one account
+  cannot fail the other 99); at most 4 chunks in flight; no new chunk after `COMPLETION_READ_BUDGET_MS` (90 s) of the
+  run, the users not reached keep their level and the row says `completion_deadline_hit` and pages.
+- **Recorded, not changed:** HA F1's decompression cost was not measured (no local case stores a compressible value;
+  the isolation bounds the damage to the account itself, and a stalled call holds one of the four workers until the
+  deadline). HA F4: the loader's `data.length > chunk.length` check is redundant with the per-row checks (an equivalent
+  mutant). HC F4 / HB F5: an app build from before this change reads a null `compliance_percent` as 0 % and prints
+  "null" in the old nutrition line; every account is a testing account before the store launch, and the new build
+  ships with this change.
+
+### Hermes fold mutations (marker confirmed, restored by cmp)
+
+| Mutant | Red |
+|---|---|
+| on_target: one dedupe map for every date / `padStart` | 1 / 1 |
+| historyAsOf dropped in nutritionWindow / weekly-report / protein-gap | 1 / 1 / 1 |
+| weekly-report: no profile row read as failed / percent `Math.floor` | 1 / 1 |
+| getNutritionHistory: the read from `date_from` again | 1 |
+| weekOnTarget `hasTarget` any -> every | 1 |
+| morning-alert: progress count dropped / veto count 0 / always success / dry run pages / veto-all leg false | 1 / 1 / 2 / 1 / 1 |
+| re-engagement: the rpc date from the UTC slice / the cutoff from the UTC slice | 1 / 1 |
+| protein-gap: no row today read as the target / today from the UTC date / the meal_type filter dropped (also morning-alert's) | 1 / 1 / 1 (1) |
+| completion loader: isolation fails the whole chunk / no isolation / 1 worker / unbounded workers / no deadline / a failed user still scored | 1 / 2 / 1 / 1 / 1 / 2 |

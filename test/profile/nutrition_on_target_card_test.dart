@@ -106,6 +106,14 @@ void main() {
       }
     });
 
+    test('a zero target from mid-window: earlier days judged, later ones not, hasTarget still true (hermes 4c)', () {
+      final w = weekOnTarget(
+          _inputs([_meal('2026-11-27', 2000, 150), _meal('2026-11-30', 2000, 150)],
+              [_target('2026-11-01', 2000, 150), _target('2026-11-29', 0, 0)]),
+          _today);
+      expect((w.onTarget, w.judged, w.completeDays, w.hasTarget), (1, 1, 2, true));
+    });
+
     test('a day before the first recorded target is judged against that first one (as History does)', () {
       final w = weekOnTarget(
           _inputs([_meal('2026-11-27', 2000, 150)], [_target('2026-11-30', 2000, 150)]),
