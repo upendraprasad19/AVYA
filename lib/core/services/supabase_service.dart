@@ -10,7 +10,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'coach_call_budget.dart';
 import 'cross_tab_sign_out.dart';
 import 'error_telemetry.dart';
-import 'hive_user_session.dart';
 
 /// Reads the `issue_referral_code` RPC answer (migration 186): a `List` with
 /// one row `{out_code, out_expires_at}`. Anything else (null, an empty list, a
@@ -108,7 +107,6 @@ class SupabaseService {
         auth.onAuthStateChange,
         initiallyHeld: auth.currentSession != null,
         isWeb: kIsWeb,
-        disabled: () => HiveUserSession.isWebWipeKillSwitchOn,
         ownSignOutRunning: () => AuthNotifier.signOutInProgress,
         reload: reloadCurrentPage,
       );
