@@ -33,7 +33,8 @@ import {
 } from "../_shared/notification_prefs.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { loadExerciseValues } from "../_shared/pr_value.ts";
-import { planUserPushes, unvaluedTotal, valueCelebratable } from "./pr_values.ts";
+import { planUserPushes, readLabelsLine, unvaluedTotal, valueCelebratable, valuingFailed } from "./pr_values.ts";
+import { RUN_MODES, runModeOf } from "./run_mode.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -55,9 +56,6 @@ interface PRRow {
   is_pr: boolean | null;
 }
 
-/** The hours a dry run in `mode: "week"` reads, and the IST days it counts as recent. */
-const WEEK_HOURS = 168;
-const WEEK_RECENT_DAYS = 8;
 
 // Audit C-4 (2026-05-11, closes-diagnose 7ad0c4): added CRON_SECRET / service-role-key gate.
 export async function handler(req: Request): Promise<Response> {
@@ -84,9 +82,9 @@ export async function handler(req: Request): Promise<Response> {
   const requestId = crypto.randomUUID().split("-")[0];
   const logId = await logCronStart("pr-detection");
 
-  const body = await readCronRunBody(req, { modes: ["hour", "week"] });
-  if (!body.ok || (body.mode === "week" && !body.dryRun)) {
-    const why = body.ok ? "mode week is a dry run only" : `bad body keys=${body.keys}`;
+  const run = runModeOf(await readCronRunBody(req, { modes: RUN_MODES }));
+  if (run.refused !== null) {
+    const why = run.refused;
     console.warn(`[pr-detection] request_id=${requestId} refused: ${why}`);
     await logCronEnd(logId, "failed", { httpStatus: 400, requestId, errorSummary: `refused: ${why}` });
     return new Response(JSON.stringify({ error: "bad request body", request_id: requestId }), {
@@ -94,8 +92,7 @@ export async function handler(req: Request): Promise<Response> {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-  const dryRun = body.dryRun;
-  const week = body.mode === "week";
+  const { dryRun, week, recentDays, windowHours } = run;
 
   try {
     const supabase = createClient(
@@ -110,7 +107,7 @@ export async function handler(req: Request): Promise<Response> {
     const now = new Date();
     const tick = prWindow(now);
     const until = tick.until;
-    const since = week ? new Date(Date.parse(until) - WEEK_HOURS * 3_600_000).toISOString() : tick.since;
+    const since = windowHours !== null ? new Date(Date.parse(until) - windowHours * 3_600_000).toISOString() : tick.since;
     const dayMap = await buildDayMap(now);
 
     // OI-79: paged. `completed_at` alone is NOT a safe page key (a whole
@@ -172,7 +169,7 @@ export async function handler(req: Request): Promise<Response> {
       now,
       since,
       until,
-      week ? WEEK_RECENT_DAYS : 2,
+      recentDays,
     );
 
     if (!rows || rows.length === 0) {
@@ -198,7 +195,7 @@ export async function handler(req: Request): Promise<Response> {
     if (dryRun) {
       const wouldSend = [...plan.values()].map((p) => ({ title: p.title, prs: p.prs.map((x) => `${x.exercise_id} ${x.text}`) }));
       console.log(
-        `[pr-detection] request_id=${requestId} dry_run mode=${week ? "week" : "hour"} pr_rows=${rows.length} valued=${valued.length} users=${plan.size} unvalued=${unvaluedTotal(unvalued)} failed_reads=${failedReads.join(",") || "none"}`,
+        `[pr-detection] request_id=${requestId} dry_run mode=${week ? "week" : "hour"} pr_rows=${rows.length} valued=${valued.length} users=${plan.size} unvalued=${unvaluedTotal(unvalued)} failed_reads=${readLabelsLine(failedReads)}`,
       );
       await logCronEnd(logId, "success", { httpStatus: 200, requestId });
       return new Response(
@@ -270,10 +267,20 @@ export async function handler(req: Request): Promise<Response> {
     }
 
     console.log(
-      `[pr-detection] request_id=${requestId} pr_rows=${rows.length} valued=${valued.length} users=${plan.size} sent=${sent} prefs_off=${prefsOff} dedup_skipped=${dedupSkipped} errors=${errors} unvalued=${unvaluedTotal(unvalued)} unvalued_failed=${unvalued.failed} unvalued_unavailable=${unvalued.unavailable} unvalued_no_log=${unvalued.no_log} unvalued_no_value=${unvalued.no_value} failed_reads=${failedReads.join(",") || "none"}`,
+      `[pr-detection] request_id=${requestId} pr_rows=${rows.length} valued=${valued.length} users=${plan.size} sent=${sent} prefs_off=${prefsOff} dedup_skipped=${dedupSkipped} errors=${errors} unvalued=${unvaluedTotal(unvalued)} unvalued_failed=${unvalued.failed} unvalued_unavailable=${unvalued.unavailable} unvalued_no_log=${unvalued.no_log} unvalued_no_value=${unvalued.no_value} failed_reads=${readLabelsLine(failedReads)}`,
     );
 
-    await logCronEnd(logId, "success", { httpStatus: 200, requestId });
+    // B-pass B5: nothing could be stated and a load failed twice: the row ends `failed` (it pages, migration 139), since
+    // the hourly windows are disjoint and these PRs are never announced later. A dry run stays `success` (as 4a).
+    if (valuingFailed({ valued, unvalued })) {
+      await logCronEnd(logId, "failed", {
+        httpStatus: 200,
+        requestId,
+        errorSummary: `pr values unreadable: failed=${unvalued.failed} reads=${readLabelsLine(failedReads)}`,
+      });
+    } else {
+      await logCronEnd(logId, "success", { httpStatus: 200, requestId });
+    }
     return new Response(
       JSON.stringify({
         pr_rows: rows.length,

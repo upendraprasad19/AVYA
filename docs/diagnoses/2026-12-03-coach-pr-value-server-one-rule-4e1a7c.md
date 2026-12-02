@@ -35,7 +35,7 @@ readers:
   - { file: supabase/functions/_shared/tools/progress/getPRTimeline.ts, method: "handler — each PR valued, the range best, the app's PR", line: 1 }
   - { file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts, method: "handler — each session valued, the window best, the app's PR", line: 1 }
   - { file: supabase/functions/pr-detection/pr_values.ts, method: "valueCelebratable / planUserPushes — the push from valued rows only", line: 1 }
-  - { file: supabase/functions/i-see-you-callout/pr_moment.ts, method: "firstValuedPr — the first PR that can be stated", line: 1 }
+  - { file: supabase/functions/i-see-you-callout/pr_moment.ts, method: "prAfterBadSleep — the first PR after a bad night that can be stated", line: 1 }
   - { file: supabase/functions/future-prediction/index.ts, method: "isLiftTrendPr — only a weighted lift's PR is a kg point", line: 16 }
 hive_key_prefix: none (server only; the port reproduces the exlog_ row the restore writes).
 hive_key_formula: none.
@@ -75,7 +75,7 @@ proposed_fix: >
 regression_test_planned: >
   supabase/functions/_shared/pr_value_test.ts (fixture + branches); supabase/functions/_shared/pr_value_load_test.ts;
   test/contracts/server_pr_value_parity_test.dart; getPRTimeline_test.ts; getExerciseHistory_test.ts;
-  pr-detection/pr_values_test.ts and index_test.ts; i-see-you-callout/pr_moment_test.ts and index_test.ts;
+  pr-detection/pr_values_test.ts, run_mode_test.ts and index_test.ts; i-see-you-callout/pr_moment_test.ts and index_test.ts;
   future-prediction/index_test.ts; parity_text_rules_test.ts; server_text_snapshot_paths_test.dart.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "No app code changes; the app's own restore, exercisePrValueOfRow, formattedValue and loadAllExercisePRs run over the shared fixture (server_pr_value_parity_test.dart, 12 of 12 green)." }
@@ -144,6 +144,14 @@ folded in the plan's "Round-2 folds" block.
 - `future-prediction` keeps the summary's `weight_kg`, which is the writer's max weight and equal to the app's
   `bestPerSetWeight`. It is a forecast input, never a number shown.
 - `DISABLE_COACH_PARITY_TEXT_RULES=true` restores the two descriptions, not the output shapes.
+- A load that RETURNS unavailable values (a failed or cut set read inside `loadExerciseValues`) is not retried by
+  `pr-detection`; only a load that throws is (spec F-R2: a cut read repeats deterministically). It is counted
+  `unavailable`.
+- The callout now walks every recent PR for one after a night under 6 hours that can be valued. Before, the first
+  valued PR decided alone, so a PR after a good night hid a later one after a bad night. A sleep row whose
+  `duration_hrs` is null is no log (it used to read as "0.0h").
+- The name key is `trim().toLowerCase()` in both languages. Dart's `trim` also strips U+0085 and a few letters lower
+  differently; only exotic names are affected.
 
 ## Mutations
 35 mutants were run, each confirmed applied and each red by an assertion:
@@ -171,6 +179,33 @@ The harness mutants:
 - **`pr-detection`:** the retry; the `no_value` skip; the plan's one-PR title; the handler's title from the plan.
 - **`i-see-you-callout`:** stopping at the first PR; rethrowing a failed load.
 - **Recency:** `recentLivePrs`' default window widened to 3 days.
+
+## B-pass (seats A and B, on 4e2f847c, CI green)
+No P0 or P1. Every finding was folded in the fix commit:
+- **A1, A2 (P2):** the set read's distinct ids and its `completed_at >= 2020` bound had no test. Two load tests now pin
+  them; each mutant is red.
+- **A3 (P2):** the restored row's `is_pr`, `created_at` and `set_number` were unpinned. The fixture now carries
+  `expect.meta`, derived from each log's winning summary; case I names its winner by hand. Both the Deno test and the
+  app's restore must match it. The `created_at: ""` mutant reddens 11 tests, `is_pr: false` reddens 1.
+- **A5 (P3):** the asked name is trimmed before the `ilike` (test).
+- **A6 (P3):** a set chunk that throws stops the other workers from starting more. The test fails chunk 0 and delays
+  the rest; the mutant is red.
+- **A4 (P3):** formatting.
+- **A7 (P3):** stated above.
+- **B1 (P2):** the week recency and the week-real-run refusal were unpinned. Both now live in
+  `pr-detection/run_mode.ts` `runModeOf` (pure, `run_mode_test.ts`, which also covers a 6-day-old PR through
+  `celebratablePrsInWindow`), and the handler's wiring is pinned. The five mutants are red.
+- **B2, B3, B6 (P2, P2, P3):** the callout picked its sleep date and name from the valued row only through a pin, ran
+  a full-history load before the cheap sleep check, and dropped a failed load silently. The whole decision moved into
+  `pr_moment.ts` `prAfterBadSleep` (`sleepNightOf`, `prMomentMessage`): sleep first, then value, all from one row; a
+  failed load logs its label. The four mutants are red.
+- **B4 (P2):** a cut read said "No PR records found" / "No history". It now says the read limit was reached and not to
+  tell the user there are none. "older" became "some", since pages are not in date order. Both mutants are red.
+- **B5 (P2):** a run that valued nothing and had a load fail twice now ends its cron row `failed`, so it pages
+  (`valuingFailed`); a dry run stays `success`. The mutants are red.
+- **B7 (P3):** registry wording: the recency rule's week exception, and constraint 1's future-prediction exception.
+- **B8 (P3):** at most 10 read labels per log line (`readLabelsLine`); the no-retry-on-unavailable choice is stated
+  above.
 
 ## Live record
 Recorded after the merge.

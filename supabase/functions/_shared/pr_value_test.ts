@@ -54,6 +54,12 @@ for (const c of fixture.cases as Json[]) {
       got[`${l.day}|${l.nameKey}`] = l.value === null ? null : { value: l.value.value, unit: l.value.unit, text: l.text };
     }
     assertEquals(got, c.expect.logs);
+    // B-pass A3: the restored row's own fields (the readers sort by created_at and filter by is_pr).
+    const meta: Record<string, unknown> = {};
+    for (const l of logs) {
+      meta[`${l.day}|${l.nameKey}`] = { is_pr: l.log.is_pr, created_at: l.log.created_at, set_number: l.log.set_number ?? null };
+    }
+    assertEquals(meta, c.expect.meta);
     for (const [key, want] of Object.entries(c.expect.pr as Record<string, Json>)) {
       const pr = exercisePr(logs, key);
       assertEquals(pr === null ? null : { value: pr.value, unit: pr.unit, text: pr.text, day: pr.day }, want, key);

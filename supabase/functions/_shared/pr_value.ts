@@ -350,13 +350,20 @@ export function prReadLabelOf(e: unknown): string {
   return /^paged_fetch(?:_bounded)?\[(pr_value:[\w:#-]+)\]:/.exec(e.message)?.[1] ?? e.name;
 }
 
+/** At most `limit` calls in flight; the first throw stops every worker from starting another call (B-pass A6). */
 async function inPool<T, R>(items: T[], limit: number, fn: (t: T, i: number) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);
   let next = 0;
+  let failed = false;
   const worker = async () => {
-    while (next < items.length) {
+    while (!failed && next < items.length) {
       const i = next++;
-      out[i] = await fn(items[i], i);
+      try {
+        out[i] = await fn(items[i], i);
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
@@ -376,7 +383,8 @@ export async function loadExerciseValues(
 ): Promise<ExerciseValues> {
   const now = opts.now ?? new Date();
   const maxPages = opts.maxPages ?? 10;
-  const pattern = escapeLike(name);
+  // The app keys a name by `trim().toLowerCase()`: an asked name with outer spaces reads the same rows (B-pass A5).
+  const pattern = escapeLike(name.trim());
   const summaries = await fetchPagesBounded<SummaryRow>(
     (withCount) =>
       db.from("workout_log_exercises")

@@ -468,7 +468,7 @@ export function plateauNoticeText(lift: FlatLift): string {
 
 export const SUMMARY_COLUMNS =
   "id, workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at";
-export const SET_COLUMNS ="id, workout_log_id, exercise_id, set_number, weight_kg, reps, duration_secs, distance_km";
+export const SET_COLUMNS = "id, workout_log_id, exercise_id, set_number, weight_kg, reps, duration_secs, distance_km";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;

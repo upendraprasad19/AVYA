@@ -210,3 +210,15 @@ Deno.test("getPRTimeline — % and _ in the exercise name are escaped before the
   assertEquals(values.length > 0, true, "no ilike on exercise_id was recorded");
   for (const v of values) assertEquals(v, "\\%");
 });
+
+Deno.test("getPRTimeline — B-pass B4: a cut read with no PR in what it read never says there are none", async () => {
+  const rows = [];
+  for (let i = 1; i <= 10; i++) rows.push(await row(`2025-01-${String(i).padStart(2, "0")}`, { id: i, is_pr: false }));
+  rows.push(await row("2026-09-01", { id: 11, is_pr: true })); // beyond the 10 one-row pages
+  const { sb } = fakeSb({ workout_log_exercises: rows }, { pageCap: 1 });
+  const r = await getPRTimelineTool.handler!(mkCtx(sb), { exerciseId: "Deadlift" });
+  assertEquals([r.pr_count, r.truncated, r.pr_values_unavailable], [0, true, true]);
+  assertEquals(r.notes.length, 1);
+  assertEquals(r.notes[0].startsWith('The read limit was reached before every log of "Deadlift" was read'), true);
+  assertEquals(r.notes.some((x) => x.startsWith("No PR records")), false);
+});

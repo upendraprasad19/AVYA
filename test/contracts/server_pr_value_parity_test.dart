@@ -107,6 +107,17 @@ void main() {
                 : {...(v as Map<String, dynamic>), 'value': (v['value'] as num).toDouble()}));
         expect(got, wantLogs);
 
+        // B-pass A3: the restored row's own fields, the ones the server readers sort and filter by.
+        final meta = <String, Object?>{
+          for (final log in rows)
+            '${exercisePrDayOfRow(log)}|${exercisePrNameKey(log['exercise_name'] as String? ?? '')}': {
+              'is_pr': log['is_pr'],
+              'created_at': log['created_at'],
+              'set_number': log['set_number'],
+            },
+        };
+        expect(meta, expect_['meta']);
+
         final prs = {for (final p in WorkoutRepository.instance.loadAllExercisePRs()) p.exerciseName.toLowerCase(): p};
         for (final e in (expect_['pr'] as Map<String, dynamic>).entries) {
           final want = e.value as Map<String, dynamic>?;

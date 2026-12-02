@@ -223,3 +223,15 @@ Deno.test("getExerciseHistory — an empty window still reports the app's PR", a
   assertEquals(r.total_sessions, 0);
   assertEquals([r.best_in_window_value, r.pr_text], [null, "120 kg"]);
 });
+
+Deno.test("getExerciseHistory — B-pass B4: a cut read with no session in the window never says there is none", async () => {
+  const rows = [];
+  for (let i = 1; i <= 10; i++) rows.push(await row(`2025-01-${String(i).padStart(2, "0")}`, { id: i }));
+  rows.push(await row(W[27], { id: 11 })); // beyond the 10 one-row pages
+  const { sb } = fakeSb({ workout_log_exercises: rows }, { pageCap: 1 });
+  const r = await getExerciseHistory(sb);
+  assertEquals([r.total_sessions, r.pr_values_unavailable], [0, true]);
+  assertEquals(r.notes.length, 1);
+  assertEquals(r.notes[0].startsWith('The read limit was reached before every log of "Bench Press" was read'), true);
+  assertEquals(r.notes.some((x) => x.startsWith("No history")), false);
+});

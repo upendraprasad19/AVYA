@@ -133,10 +133,13 @@ async function handler(
       ...unavailable,
       truncated: values.truncated,
       prs: [],
-      notes: [
-        `No PR records found for "${name}"${args.from || args.to ? " in the specified date range" : ""}. Check the exercise name against snapshot.personal_records[].exercise or try getExerciseHistory to see all logged sets.`,
-        ...(values.valuesAvailable ? [] : [unavailableNote]),
-      ],
+      // B-pass B4: a cut read cannot say there are none; it says the history could not be read in full.
+      notes: values.truncated
+        ? [`The read limit was reached before every log of "${name}" was read: PRs may exist that are not listed. Do not tell the user there are none.`]
+        : [
+          `No PR records found for "${name}"${args.from || args.to ? " in the specified date range" : ""}. Check the exercise name against snapshot.personal_records[].exercise or try getExerciseHistory to see all logged sets.`,
+          ...(values.valuesAvailable ? [] : [unavailableNote]),
+        ],
     };
   }
 
@@ -157,7 +160,7 @@ async function handler(
   if (!values.valuesAvailable) notes.push(unavailableNote);
   if (truncated) {
     notes.push(
-      `Showing the ${prs.length} most recent of ${allCount} PRs${values.truncated ? " (read limit reached; older history may be missing)" : ""}; pr_count and first_pr_date cover every PR found.`,
+      `Showing the ${prs.length} most recent of ${allCount} PRs${values.truncated ? " (read limit reached; some history may be missing)" : ""}; pr_count and first_pr_date cover every PR found.`,
     );
   }
   if (allCount === 1) {

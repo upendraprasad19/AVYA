@@ -7,7 +7,14 @@ import { workoutLogIdForDate } from "../_shared/uuid_v5.ts";
 import { type ExerciseValues, loadExerciseValues } from "../_shared/pr_value.ts";
 import { fakeSb } from "../_shared/tools/__tests__/fake_sb.ts";
 import { composeMessage } from "./message.ts";
-import { type CelebratableRow, planUserPushes, unvaluedTotal, valueCelebratable } from "./pr_values.ts";
+import {
+  type CelebratableRow,
+  planUserPushes,
+  readLabelsLine,
+  unvaluedTotal,
+  valueCelebratable,
+  valuingFailed,
+} from "./pr_values.ts";
 
 const NOW = new Date("2026-12-02T12:00:00+05:30");
 const DAY = "2026-12-02";
@@ -124,4 +131,21 @@ Deno.test("planUserPushes: the title and message follow the VALUED rows; a user 
   assertEquals(composeMessage("Ana", plan.get("u2")!.prs), "Ana — new PRs: Squat 110 kg, Plank 2m +1 more. Strong session.");
   assert(!plan.has("u3"));
   assertEquals(planUserPushes([]).size, 0);
+});
+
+Deno.test("B-pass B5: a run ends failed only when nothing was valued and a load failed twice", () => {
+  const u = (o: Partial<Record<"failed" | "unavailable" | "no_log" | "no_value", number>>) =>
+    ({ failed: 0, unavailable: 0, no_log: 0, no_value: 0, ...o });
+  const v = [{ user_id: "u1", exercise_id: "Squat", text: "120 kg" }];
+  assertEquals(valuingFailed({ valued: [], unvalued: u({ failed: 1 }) }), true);
+  assertEquals(valuingFailed({ valued: v, unvalued: u({ failed: 3 }) }), false);
+  assertEquals(valuingFailed({ valued: [], unvalued: u({ no_value: 2 }) }), false);
+  assertEquals(valuingFailed({ valued: [], unvalued: u({}) }), false);
+});
+
+Deno.test("B-pass B8: at most 10 read labels in a log line", () => {
+  assertEquals(readLabelsLine([]), "none");
+  assertEquals(readLabelsLine(["a", "b"]), "a,b");
+  const many = Array.from({ length: 13 }, (_, i) => `l${i}`);
+  assertEquals(readLabelsLine(many), "l0,l1,l2,l3,l4,l5,l6,l7,l8,l9,+3 more");
 });

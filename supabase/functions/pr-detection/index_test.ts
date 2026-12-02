@@ -125,7 +125,7 @@ Deno.test("pr-detection: valued rows are planned BEFORE the preference and dedup
   if (src.includes("prs.length === 1 ?")) throw new Error("the title comes from the plan, never from an unfiltered list");
 });
 
-// PRESENCE-ONLY pin (index.ts calls Deno.serve at import; the window arithmetic itself is
+// PRESENCE-ONLY pin (the handler builds its own client, so no test reaches it; the window arithmetic itself is
 // behaviourally tested in window_test.ts): the read is bounded by the tick-aligned half-open
 // window — `>= since` and `< until`, never `<= until`, which would let two ticks read one row.
 Deno.test("pr-detection: the read is bounded by [since, until) from prWindow(now)", async () => {
@@ -136,4 +136,27 @@ Deno.test("pr-detection: the read is bounded by [since, until) from prWindow(now
   if (!src.includes('.lt("completed_at", until)')) throw new Error("expected the half-open .lt(completed_at, until)");
   if (src.includes('.lte("completed_at"')) throw new Error("until must be exclusive");
   if (src.includes('.eq("is_pr", true)')) throw new Error("is_pr must not be filtered server-side (dedupe first)");
+});
+
+// PRESENCE-ONLY pin (B-pass seat B findings 1 and 5; the rules are behavioural in run_mode_test.ts and
+// pr_values_test.ts): the handler takes every run decision from runModeOf, refuses with a 400 and a failed row, reads
+// the run's own window and recency days, and ends a run whose PRs could not be valued `failed`.
+Deno.test("pr-detection: the run mode and the failed-valuing row are wired from their pure rules", async () => {
+  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url)))
+    .replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((l) => l.replace(/\/\/.*$/, "")).join("\n");
+  for (const needle of [
+    "const run = runModeOf(await readCronRunBody(req, { modes: RUN_MODES }));",
+    "if (run.refused !== null) {",
+    "const { dryRun, week, recentDays, windowHours } = run;",
+    "const since = windowHours !== null ? new Date(Date.parse(until) - windowHours * 3_600_000).toISOString() : tick.since;",
+    "      recentDays,\n    );",
+    "if (valuingFailed({ valued, unvalued })) {",
+  ]) {
+    if (!src.includes(needle)) throw new Error(`expected ${JSON.stringify(needle)} in pr-detection/index.ts`);
+  }
+  if (/\bWEEK_(HOURS|RECENT_DAYS)\b/.test(src)) throw new Error("the week constants live in run_mode.ts only");
+  const refused = src.slice(src.indexOf("if (run.refused !== null) {"), src.indexOf("const { dryRun, week"));
+  if (!refused.includes('logCronEnd(logId, "failed"') || !refused.includes("status: 400")) {
+    throw new Error("a refused body ends the row failed and answers 400");
+  }
 });

@@ -128,3 +128,18 @@ export function planUserPushes(valued: readonly ValuedPr[]): Map<string, UserPus
 export function unvaluedTotal(u: Record<UnvaluedCause, number>): number {
   return u.failed + u.unavailable + u.no_log + u.no_value;
 }
+
+/**
+ * B-pass B5: nothing could be stated and at least one load failed twice. The real run ends its cron row `failed` (it
+ * pages): the hourly windows are disjoint, so these PRs are never announced later.
+ */
+export function valuingFailed(r: Pick<ValuedResult, "valued" | "unvalued">): boolean {
+  return r.valued.length === 0 && r.unvalued.failed > 0;
+}
+
+/** The failed-read labels for a log line: at most 10, then `+N more` (B-pass B8); `none` when empty. */
+export function readLabelsLine(labels: readonly string[]): string {
+  if (labels.length === 0) return "none";
+  const head = labels.slice(0, 10).join(",");
+  return labels.length > 10 ? `${head},+${labels.length - 10} more` : head;
+}

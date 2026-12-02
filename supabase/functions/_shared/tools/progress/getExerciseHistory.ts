@@ -94,10 +94,13 @@ async function handler(
       ...appPrFields(values.pr),
       ...unavailable,
       history: [],
-      notes: [
-        `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
-        ...(values.valuesAvailable ? [] : [unavailableNote]),
-      ],
+      // B-pass B4: a cut read cannot say there is none; it says the history could not be read in full.
+      notes: values.truncated
+        ? [`The read limit was reached before every log of "${args.exerciseId}" was read: sessions in this window may exist that are not listed. Do not tell the user there are none.`]
+        : [
+          `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
+          ...(values.valuesAvailable ? [] : [unavailableNote]),
+        ],
     };
   }
 
@@ -131,7 +134,7 @@ async function handler(
   const notes: string[] = [];
   if (!values.valuesAvailable) notes.push(unavailableNote);
   if (values.truncated) {
-    notes.push("History was truncated at the read limit; older sessions may be missing.");
+    notes.push("History was truncated at the read limit; some sessions may be missing (the read is not in date order).");
   }
   if (history.length === 1) {
     notes.push(

@@ -19070,7 +19070,8 @@ concepts:
       `workout_<IST date>`, `_shared/uuid_v5.ts`); `completed_at` is the WRITE time. Day-window readers select
       by `workout_log_id IN (v5 of each window date + the missing-date bucket)` (chunks <= 100), never by
       `completed_at`; recency readers (pr-detection, i-see-you-callout) require the resolved day = IST
-      yesterday/today (`_shared/recent_prs.ts`).
+      yesterday/today (`_shared/recent_prs.ts`, `days` = 2), except pr-detection's dry run in `mode: "week"`
+      (`pr-detection/run_mode.ts`: 168 hours of rows, the last 8 IST days; a real run in that mode is refused).
 
       `reps` is CUMULATIVE across sets: volume = weight x reps; the tool field is `total_reps`.
     writers:
@@ -19530,9 +19531,10 @@ concepts:
         notes: Called from pr-detection/index.ts before the preference and dedup gates; an unvalued row is counted by cause, never pushed.
       - file: supabase/functions/i-see-you-callout/pr_moment.ts
         line_range: 1-9999
-        method: firstValuedPr
+        method: prAfterBadSleep / sleepNightOf
         semantic: derived
-        fields_read: [via loadExerciseValues; logs.day, logs.nameKey, logs.text]
+        fields_read: [via loadExerciseValues; logs.day, logs.nameKey, logs.text; sleep_logs.duration_hrs via the caller's SleepHoursOn]
+        notes: B-pass seat B (2, 3, 6) — the sleep check first, then the value; the date, name and value from one row.
     cloud:
       table: workout_log_exercises
       columns: [id, workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, logging_type, duration_seconds, distance_km, is_pr]
@@ -19540,8 +19542,10 @@ concepts:
     sync_methods: [_syncExerciseLogs]
     restore_methods: [restoreExerciseLogsForSyncDomain]
     class_constraints: |
-      1. A server PR value goes through _shared/pr_value.ts over the restored logs; never a row's own weight_kg or a
-         total of reps.
+      1. A server PR value that is STATED (a tool field, a push, a callout) goes through _shared/pr_value.ts over the
+         restored logs; never a row's own weight_kg or a total of reps. The one exception is future-prediction's
+         lift trend (isLiftTrendPr): an internal forecast input, never shown, kept on the summary's weight_kg (the
+         writer's max weight, equal to the app's bestPerSetWeight) for weighted lifts only.
       2. A row that cannot be valued gives no number (null, skipped, or counted unvalued), never a fallback.
       3. A change to the app's PR rule changes pr_value_fixture.json and both sides.
 

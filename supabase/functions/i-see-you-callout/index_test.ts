@@ -19,12 +19,13 @@ Deno.test("PR-after-bad-sleep never renders `weight × N reps` from the cumulati
   assertEquals(pr.includes("${pr.reps} reps"), false, "cumulative reps are never a per-set count");
 });
 
-// OI-538 Landing 4e-i-a (behaviour in pr_moment_test.ts): the PR is stated by the app's own value text, from the
-// first recent PR that can be valued; the row's weight / reps are never the value.
-Deno.test("PR-after-bad-sleep states the PR through firstValuedPr, never the row's weight or reps", () => {
-  assert(pr.includes("firstValuedPr(userId, prs, dayMap,"), "the moment comes from pr_moment.ts");
-  assert(pr.includes("if (valued === null) return null;"), "no value -> no moment");
-  assert(pr.includes("const liftStr = valued.text;"));
+// OI-538 Landing 4e-i-a + B-pass (behaviour in pr_moment_test.ts): the moment, its sleep date, name and value all
+// come from prAfterBadSleep; the row's weight / reps are never the value.
+Deno.test("PR-after-bad-sleep takes the whole moment from prAfterBadSleep, never the row's weight or reps", () => {
+  assert(pr.includes("const moment = await prAfterBadSleep("), "the moment comes from pr_moment.ts");
+  assert(pr.includes("if (moment === null) return null;"), "no moment -> nothing");
+  assert(pr.includes("text: moment.message,"));
+  assertEquals(pr.includes("prs[0]"), false, "no row is picked outside pr_moment.ts");
   assertEquals(pr.includes("pr.weight_kg"), false);
   assertEquals(pr.includes("total reps"), false);
 });

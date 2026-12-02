@@ -288,6 +288,8 @@ cases.append({
     "sets": [
         T("2026-06-01", "Squat", 1, w=120, r=5, at=(18, 0)), T("2026-06-01", "squat", 1, w=140, r=5, at=(9, 0)),
     ],
+    # The app's row is the 18:00 "Squat" (the first in the restore's read order): named by hand for `meta`.
+    "winner": {"2026-06-01|squat": 0},
     "expect": {
         "logs": {"2026-06-01|squat": V(120, "kg", "120 kg")},
         "pr": {"squat": {**V(120, "kg", "120 kg"), "day": "2026-06-01"}},
@@ -323,6 +325,29 @@ cases.append({
         "pr": {"deadlift": {**V(150, "kg", "150 kg"), "day": "2026-04-03"}},
     },
 })
+
+# B-pass A3: the restored row's own fields the readers sort and filter by (is_pr, created_at = the winner's
+# completed_at, set_number), from the ONE summary each log comes from. A key with several live candidates names its
+# winner by hand (`winner`, an index into `summaries`); otherwise exactly one candidate is required.
+def _day_of(row):
+    wl = row.get("workout_log_id")
+    return wl[3:] if isinstance(wl, str) and wl.startswith("wl:") else row["completed_at"][:10]
+
+
+for c in cases:
+    meta = {}
+    for key in c["expect"]["logs"]:
+        day, name = key.split("|", 1)
+        if key in c.get("winner", {}):
+            w = c["summaries"][c["winner"][key]]
+        else:
+            cand = [r for r in c["summaries"] if r["deleted_at"] is None and _day_of(r) == day
+                    and (r["exercise_name"] or "").strip().lower() == name]
+            assert len(cand) == 1, (c["name"], key, len(cand))
+            w = cand[0]
+        meta[key] = {"is_pr": w["is_pr"], "created_at": w["completed_at"], "set_number": w["set_number"]}
+    c["expect"]["meta"] = meta
+    c.pop("winner", None)
 
 out = {
     "_note": "OI-538 Landing 4e-i-a (diagnose 4e1a7c). Expected values written by hand from the app's Dart rules; "
