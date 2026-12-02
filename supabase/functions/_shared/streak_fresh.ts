@@ -54,6 +54,15 @@ function isSkippedWithNoDecision(row: ScheduleDayRow | undefined): boolean {
   return row.type === "rest" || row.type === "off" || row.status === "moved" || row.status === "dropped";
 }
 
+/**
+ * The `last_workout_date` row is one the week row may still lag on (absent, or `planned` / null status and not a
+ * no-decision day): only then does `lastDayCompletedInCloud` matter. Exported so a caller asks the cloud status for
+ * exactly these users (OI-538 Landing 4b-i, the rank cron).
+ */
+export function lastDayIsStaleCopy(lastRow: ScheduleDayRow | undefined): boolean {
+  return !lastRow || ((lastRow.status === "planned" || lastRow.status === null) && !isSkippedWithNoDecision(lastRow));
+}
+
 /** Whole days from `from` to `to` (both `YYYY-MM-DD`). */
 export function daysBetweenKeys(from: string, to: string): number {
   const a = Date.parse(`${from}T00:00:00Z`);
@@ -84,7 +93,7 @@ export function streakIsCurrent(
   }
 
   const lastRow = rawDays.get(last);
-  const staleCopy = !lastRow || ((lastRow.status === "planned" || lastRow.status === null) && !isSkippedWithNoDecision(lastRow));
+  const staleCopy = lastDayIsStaleCopy(lastRow);
   if (!(staleCopy && opts.lastDayCompletedInCloud === true)) {
     if (!lastRow) return false;
     if (lastRow.status !== "completed" && !isSkippedWithNoDecision(lastRow)) return false;

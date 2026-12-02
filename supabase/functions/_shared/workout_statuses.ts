@@ -5,7 +5,7 @@
 // by the caller (`status !== null`).
 //
 // Parity (pinned by workout_statuses_test.ts):
-//   this set  ⊇  rank_engine.ts `completionRateOverWindow` skip set (rest, moved, dropped)
+//   this set  ⊇  schedule_completion.ts `SKIPPED_STATUSES` (the rank rate) (rest, moved, dropped)
 //             ⊇  client `invisibleScheduleStatuses`
 //                (lib/core/services/workout_schedule_read_service.dart = moved, dropped).
 // `skipped` and null are deliberate tool-only additions.

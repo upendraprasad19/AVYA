@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { istDateStr } from "../_shared/ist_date.ts";
 import { predictLift, predictStreakWeeks, predictWeight } from "./trend.ts";
-import { completionRateOverWindow, windowSinceDateUtc } from "../_shared/rank_engine.ts";
+import { adherenceOverFourWeeks, type AdherenceOptions } from "./adherence.ts";
 import { buildDayMap, resolveDay } from "../_shared/exercise_day.ts";
 import { liveSummaryRows, type SummaryRow } from "../_shared/live_exercise_rows.ts";
 import { fetchAllPages } from "../_shared/paged_fetch.ts";
@@ -27,6 +27,7 @@ export async function generateLocalPrediction(
   userId: string,
   profile: Record<string, unknown>,
   progress: Record<string, unknown>,
+  opts: AdherenceOptions = {},
 ): Promise<Record<string, unknown>> {
   const currentWeight = (profile.current_weight_kg as number) ?? 70;
   const targetWeight = (profile.target_weight_kg as number) ?? currentWeight;
@@ -100,36 +101,13 @@ export async function generateLocalPrediction(
     liftPrediction("deadlift", liftFallback.deadlift),
   ]);
 
-  // completionRateOverWindow returns 0.0 for BOTH "zero scheduled rows in
-  // the window" (no history — should fall back) AND "real 0% completion on
-  // a non-empty schedule" (a genuine signal). It only distinguishes a query
-  // ERROR via the -1.0 sentinel, so a bare `adherenceRate < 0` check reads a
-  // brand-new user's empty schedule as "0% adherence" and predicts 0
-  // streak-weeks instead of falling back. Probe for schedule-row existence
-  // directly to tell the two apart, without changing the shared helper's
-  // contract (also used by evaluate-rank-promotions). Uses
-  // windowSinceDateUtc — the SAME raw-UTC cutoff completionRateOverWindow
-  // computes internally — rather than istDateStr, so the probe's window and
-  // completionRateOverWindow's window can never disagree about which rows
-  // are "in the last 4 weeks" (an IST-shifted cutoff here would drift from
-  // completionRateOverWindow's raw-UTC one by up to a day near the
-  // IST-midnight boundary).
-  const streakWindowSince = windowSinceDateUtc(4);
-  const { data: scheduleProbeRows } = await supabase
-    .from("scheduled_workouts")
-    .select("status")
-    .eq("user_id", userId)
-    .gte("scheduled_date", streakWindowSince)
-    .order("scheduled_date", { ascending: true });
-  const hasScheduleHistory = (scheduleProbeRows ?? []).some(
-    (r: Record<string, unknown>) => r.status !== "rest",
-  );
-
-  const adherenceRate = await completionRateOverWindow(supabase, userId, 4);
-  const predictedStreak = predictStreakWeeks(
-    !hasScheduleHistory || adherenceRate < 0 ? null : adherenceRate,
-    streakFallback,
-  );
+  // 4-week adherence (OI-538 Landing 4b-i): the app's completion rule over the app's week rows
+  // (`_shared/schedule_completion.ts`, the rank cron's function), IST, blank days counted as the app counts them.
+  // History = the loaded rows hold a row whose status is not `rest` (an all-moved / dropped window is history with
+  // rate 0, as before); no such row -> the flat fallback (a new user's empty schedule is not "0 % adherence"); a
+  // failed read -> the fallback too (as the old -1.0 sentinel did).
+  const adherenceRate = await adherenceOverFourWeeks(supabase, userId, opts);
+  const predictedStreak = predictStreakWeeks(adherenceRate, streakFallback);
 
   const taglines: Record<string, string[]> = {
     build_muscle: [

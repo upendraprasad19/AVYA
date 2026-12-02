@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/rank_rules.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -191,16 +193,14 @@ class _ServiceRecordSectionState extends ConsumerState<ServiceRecordSection> {
     final progress = UserRepository.instance.getProgress() ?? {};
     final repo = WorkoutRepository.instance;
 
-    int serviceDays = 0;
-    if (user != null) {
-      final createdAt = DateTime.tryParse(user.createdAt);
-      if (createdAt != null) {
-        // B4: clamp to non-negative — createdAt can be a UTC timestamp
-        // that, when compared to device local time, produces a negative
-        // inDays value (clock skew or timezone mismatch).
-        serviceDays = DateTime.now().difference(createdAt).inDays.clamp(0, 36500);
-      }
-    }
+    // SERVICE DAYS = the rank rule's base (OI-538 4b-i, decision 2): the
+    // onboarding stamp, else the account's created_at; never negative.
+    final serviceDays = (rankServiceDaysOf(
+                UserRepository.instance.getProfile()?['onboarding_completed_at'],
+                user == null ? null : DateTime.tryParse(user.createdAt),
+                nowWall()) ??
+            0)
+        .clamp(0, 36500);
 
     final deployments = (progress['deployments_complete'] as int?) ?? 0;
 
