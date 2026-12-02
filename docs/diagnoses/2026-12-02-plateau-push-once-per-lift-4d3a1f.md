@@ -158,4 +158,12 @@ overwrote the slot, and a second flat lift was never named. Founder decision 5 w
   across anon / authenticated / service_role only `service_role` SELECT, INSERT, DELETE; FK on delete cascade; 0 rows.
   The claim in `BEGIN ... ROLLBACK` as `service_role` for one real `users.id`: first insert 1 row, the `ON CONFLICT DO
   NOTHING` repeat 0, delete 1; 0 rows afterwards. Ledger and `live_schema_columns.json` in the same commit.
-- **Deploy** of plateau-alert: recorded after the merge.
+- **Deploy** 2026-12-02 about 21:57 IST from `main` ed2d7a8a (the PR 398 merge, CI green), host-shell
+  `emit_payload.js` / `deploy_via_api.js`, each `verify_jwt` read from the live function first: plateau-alert v22 -> v23
+  (its own 401 to the unauthenticated smoke: booted), and the nine other functions whose import graph holds
+  `_shared/subscription.ts` (from `deno info`, not the importer grep): telegram-admin-bot v17, weekly-recap-ready v34,
+  morning-alert v45, admin-dashboard-data v16, expiry-reminder v33, consume-day-swap v9, alert-critical-notify v12,
+  clean-orphan-media v21, founder-digest v20. Each answered with its own body (the two `verify_jwt` true ones and
+  alert-critical-notify checked with an anon Bearer: "Authentication required", "Admin only", "Unauthorized").
+- **Live dry run** (`{"dry_run": true}` from SQL with the cron's own key helper): HTTP 200, pro_users 2, reached 2,
+  scan_unavailable 0, no_new_lift 2, would_send 0, would_status success; nothing written.

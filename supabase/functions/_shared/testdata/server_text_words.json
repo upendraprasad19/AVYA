@@ -9,6 +9,14 @@
   "category": "value",
   "file": "lib/features/ai_coach/services/coach_action_log.dart"
  },
+ "at_current_cadence": {
+  "category": "old_build_key",
+  "reason": "a key an older app build sends in eta_next_promotion (removed by 4b-ii-a, 3d3788fa); the manual tells the coach to ignore it (OI-538 4b-ii-b)"
+ },
+ "at_plan_cadence": {
+  "category": "old_build_key",
+  "reason": "a key an older app build sends in eta_next_promotion (removed by 4b-ii-a, 3d3788fa); the manual tells the coach to ignore it (OI-538 4b-ii-b)"
+ },
  "basic_gym": {
   "category": "value",
   "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
@@ -65,6 +73,10 @@
  "completed_at": {
   "category": "db"
  },
+ "completion_unavailable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
  "confirm_workout_log": {
   "category": "value",
   "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
@@ -97,11 +109,18 @@
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts"
  },
+ "days_capped": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
+ },
  "days_since_last_workout": {
   "category": "value",
   "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
  },
  "deleted_at": {
+  "category": "db"
+ },
+ "deployments_complete": {
   "category": "db"
  },
  "difficulty_level": {
@@ -110,6 +129,10 @@
  },
  "distance_km": {
   "category": "db"
+ },
+ "distinct_workout_days": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
  },
  "duration_hrs": {
   "category": "db"
@@ -207,6 +230,9 @@
  "is_vegan": {
   "category": "db"
  },
+ "last_workout_date": {
+  "category": "db"
+ },
  "log_food": {
   "category": "icbf_action",
   "reason": "the ICBF_LOG action name inside the JSON example of write_claim_prompt.ts (a string inside a string, so the value check cannot see it); the app parses it in ai_coach_provider.dart"
@@ -253,10 +279,6 @@
  "matched_via": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
- },
- "max_gap": {
-  "category": "value",
-  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
  },
  "meal_name": {
   "category": "value",
@@ -337,6 +359,10 @@
   "category": "value",
   "file": "supabase/functions/_shared/day_swap_routing.ts"
  },
+ "profile_missing": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
  "promotion_ceremony": {
   "category": "value",
   "file": "supabase/functions/evaluate-rank-promotions/index.ts"
@@ -355,6 +381,10 @@
   "category": "value",
   "file": "lib/features/ai_coach/services/coach_meal_log.dart"
  },
+ "read_failed": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
+ },
  "regenerate_plan_block": {
   "category": "value",
   "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
@@ -366,6 +396,14 @@
  "reschedule_week": {
   "category": "value",
   "file": "supabase/functions/_shared/tools/workout/rescheduleWeek.ts"
+ },
+ "restore_unsettled": {
+  "category": "value",
+  "file": "lib/core/services/rank_rules.dart"
+ },
+ "scenario_cadence": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
  },
  "schedule_template": {
   "category": "value",
@@ -399,6 +437,14 @@
  "snapshot_json": {
   "category": "db"
  },
+ "stamp_absent": {
+  "category": "value",
+  "file": "lib/core/services/rank_rules.dart"
+ },
+ "stamp_readable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
  "standard_serving_desc": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
@@ -406,6 +452,14 @@
  "standard_serving_g": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "streak_confirmed": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "streak_stored": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
  },
  "swap_exercise": {
   "category": "value",
@@ -478,6 +532,10 @@
  "value_cm": {
   "category": "value",
   "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "weeks_since_signup": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
  },
  "weight_logs": {
   "category": "db"

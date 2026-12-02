@@ -15,9 +15,29 @@ function cmp(a: unknown, b: unknown): number {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-export function fakeSb(tables: Record<string, any[]>, opts: { pageCap?: number; failTables?: string[] } = {}) {
+/**
+ * One answer of the `rpc` hook (OI-538 Landing 4b-ii-b): rows, an error, or "hang" (a promise that never settles).
+ * A function answer receives the call's name, args and its 0-based index among calls to that name.
+ */
+export type FakeRpcAnswer = { data: unknown; error: unknown } | "hang";
+export type FakeRpc = (name: string, args: Record<string, unknown>, nth: number) => FakeRpcAnswer;
+
+export function fakeSb(
+  tables: Record<string, any[]>,
+  opts: { pageCap?: number; failTables?: string[]; hangTables?: string[]; rpc?: FakeRpc } = {},
+) {
   const calls: FakeCall[] = [];
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const client = {
+    rpc(name: string, args: Record<string, unknown>) {
+      const nth = rpcCalls.filter((c) => c.name === name).length;
+      rpcCalls.push({ name, args });
+      const answer: FakeRpcAnswer = opts.rpc
+        ? opts.rpc(name, args, nth)
+        : { data: null, error: { message: `no rpc hook for ${name}` } };
+      const p: Promise<unknown> = answer === "hang" ? new Promise(() => {}) : Promise.resolve(answer);
+      return Object.assign(p, { limit: () => p });
+    },
     from(table: string) {
       const call: FakeCall = { table, filters: [] };
       calls.push(call);
@@ -44,6 +64,7 @@ export function fakeSb(tables: Record<string, any[]>, opts: { pageCap?: number; 
               case "gt": return v !== null && v !== undefined && cmp(v, val) > 0;
               case "lte": return v !== null && v !== undefined && cmp(v, val) <= 0;
               case "lt": return v !== null && v !== undefined && cmp(v, val) < 0;
+              case "not_is": return val === null ? !(v === null || v === undefined) : v !== val;
               default: return true;
             }
           })
@@ -66,17 +87,20 @@ export function fakeSb(tables: Record<string, any[]>, opts: { pageCap?: number; 
       for (const op of ["eq", "neq", "in", "is", "ilike", "gte", "gt", "lte", "lt"]) {
         b[op] = (col: string, val: unknown) => { call.filters.push([op, col, val]); return b; };
       }
+      // `.not(col, "is", null)` only (the deleted-template read); other forms are recorded and ignored.
+      b.not = (col: string, op: string, val: unknown) => { call.filters.push(["not_" + op, col, val]); return b; };
       b.order = (c: string, o?: { ascending?: boolean }) => { orderCols.push([c, o?.ascending ?? true]); return b; };
       b.range = (f: number, t: number) => { rangeFrom = f; rangeTo = t; return b; };
       b.limit = (n: number) => { limitN = n; return b; };
       b.maybeSingle = () => {
+        if (opts.hangTables?.includes(table)) return new Promise(() => {});
         const r: any = run();
         return Promise.resolve({ data: r.data?.[0] ?? null, error: r.error });
       };
       b.then = (resolve: (r: unknown) => void, reject?: (e: unknown) => void) =>
-        Promise.resolve(run()).then(resolve, reject);
+        opts.hangTables?.includes(table) ? new Promise(() => {}) : Promise.resolve(run()).then(resolve, reject);
       return b;
     },
   };
-  return { sb: client, calls };
+  return { sb: client, calls, rpcCalls };
 }

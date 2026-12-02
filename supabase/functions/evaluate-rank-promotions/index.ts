@@ -37,9 +37,7 @@ import {
   rankServiceWeeksOf,
 } from "../_shared/rank_engine.ts";
 import { completionRateOverWindow, loadCompletionInputs } from "../_shared/schedule_completion.ts";
-import { addDaysToKey, loadScheduleRequests, SCHEDULE_ROWS_MAX_USERS } from "../_shared/schedule_rows.ts";
-import { completedInCloud, loadDayVetoes } from "../_shared/schedule_vetoes.ts";
-import { lastDayIsStaleCopy, STREAK_FRESH_MAX_SPAN_DAYS, streakIsCurrent } from "../_shared/streak_fresh.ts";
+import { freshnessCandidate, loadStreakFreshness } from "../_shared/streak_fresh_read.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { istDateStr } from "../_shared/ist_date.ts";
 import {
@@ -167,53 +165,27 @@ export async function freshStreaks(
   vetoAsked: number;
   vetoFailed: number;
 }> {
-  const streaks = new Map<string, number>();
-  const floorKey = addDaysToKey(todayIST, -STREAK_FRESH_MAX_SPAN_DAYS);
-  const readable = progress
-    .filter((p) => p.streak >= MIN_STREAK_GATE)
-    .map((p) => ({ ...p, last: typeof p.lastWorkoutDate === "string" ? p.lastWorkoutDate.slice(0, 10) : "" }))
-    .filter((p) => DATE_KEY.test(p.last) && p.last >= floorKey && p.last <= todayIST)
-    .sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : 0));
-  const requests = [];
-  for (let i = 0; i < readable.length; i += SCHEDULE_ROWS_MAX_USERS) {
-    const chunk = readable.slice(i, i + SCHEDULE_ROWS_MAX_USERS);
-    requests.push({ userIds: chunk.map((x) => x.userId), fromIST: chunk[0].last, toIST: todayIST });
+  const entries: Array<{ userId: string; streak: number; last: string }> = [];
+  for (const p of progress) {
+    if (p.streak < MIN_STREAK_GATE) continue;
+    const last = freshnessCandidate({ last: p.lastWorkoutDate }, todayIST);
+    if (last !== null) entries.push({ userId: p.userId, streak: p.streak, last });
   }
-  const opts = retryDelayMs === undefined ? {} : { retryDelayMs };
-  const schedule = requests.length === 0
-    ? { days: new Map(), failed: false }
-    : await loadScheduleRequests(supabase, requests, opts);
-  if (schedule.failed) {
-    return { streaks, asked: readable.length, scheduleFailed: true, vetoAsked: 0, vetoFailed: 0 };
-  }
-  const stale = readable.filter((x) => {
-    const days = schedule.days.get(x.userId);
-    return days !== undefined && lastDayIsStaleCopy(days.get(x.last));
+  const read = await loadStreakFreshness(supabase, entries, todayIST, {
+    label: "evaluate-rank-promotions",
+    ...(retryDelayMs === undefined ? {} : { retryDelayMs }),
   });
-  const vetoes = await loadDayVetoes(
-    supabase,
-    stale.map((x) => ({ userId: x.userId, dates: [x.last] })),
-    { label: "evaluate-rank-promotions", ...opts },
-  );
-  // A failed veto read needs no skip of its own: only stale users are asked, a failed one has no status, so
-  // `completedInCloud` is false and `streakIsCurrent` refuses the stale last row (B-pass 4b-i seat A F4: the old
-  // explicit skip was an equivalent mutant). It still counts in `vetoFailed`.
-  for (const x of readable) {
-    const fresh = streakIsCurrent(x.last, todayIST, schedule.days.get(x.userId) ?? null, {
-      lastDayCompletedInCloud: completedInCloud(vetoes, x.userId, x.last),
-    });
-    if (fresh) streaks.set(x.userId, x.streak);
-  }
+  // Fresh -> the stored streak; stale or unknown -> absent (0): the gate is not met, the next fresh run decides.
+  const streaks = new Map<string, number>();
+  for (const e of entries) if (read.states.get(e.userId) === "fresh") streaks.set(e.userId, e.streak);
   return {
     streaks,
-    asked: readable.length,
-    scheduleFailed: false,
-    vetoAsked: stale.length,
-    vetoFailed: vetoes.failedUsers.size,
+    asked: read.asked,
+    scheduleFailed: read.scheduleFailed,
+    vetoAsked: read.vetoAsked,
+    vetoFailed: read.vetoFailed,
   };
 }
-
-const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 export const handler = async (
   req: Request,

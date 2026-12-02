@@ -1,7 +1,6 @@
 export interface CongratsContext {
   full_name: string | null;
   total_workouts_done: number;
-  current_streak_weeks: number;
   primary_goal: string | null;
 }
 
@@ -37,21 +36,22 @@ function firstNameOf(fullName: string | null): string {
   return raw && raw.length > 0 ? raw.slice(0, 32) : "soldier";
 }
 
+// OI-538 Landing 4b-ii-b (diagnose 4b2b9e): the session count is a record of the journey, never the cause (no gate
+// counts workouts or streak weeks), and no variant promises a next rank (Capt is terminal and is pushed too).
 function variant(
   idx: number,
   name: string,
   rank: string,
   workouts: number,
-  weeks: number,
   goal: string,
 ): string {
   switch (idx) {
     case 0:
-      return `${name} — you've been promoted to ${rank}. ${workouts} sessions and a ${weeks}-week streak got you here. Every rung on this ladder is earned, not given. Keep training toward ${goal} — the next rank is already waiting.`;
+      return `${name} — you've been promoted to ${rank}. ${workouts} sessions logged on the way here. Every rung on this ladder is earned, not given. Keep training toward ${goal}.`;
     case 1:
-      return `Well earned, ${name}. ${rank} now — ${workouts} workouts and ${weeks} weeks of showing up don't lie. Stay locked on ${goal} and the next promotion takes care of itself.`;
+      return `Well earned, ${name}. ${rank} now, with ${workouts} workouts on the record. Stay locked on ${goal}.`;
     default:
-      return `${name}, your new rank: ${rank}. ${workouts} sessions logged, ${weeks}-week streak — that's the record that earned it. Keep pushing toward ${goal}. There's more ground to cover.`;
+      return `${name}, your new rank: ${rank}. ${workouts} sessions logged — that's the record. Keep pushing toward ${goal}.`;
   }
 }
 
@@ -76,5 +76,5 @@ export function composeCongrats(
   // workout in between CAN select a different (equally-approved) variant.
   // Cosmetic only: never a duplicate/incorrect send, just a different copy.
   const idx = variantIndex ?? (rankCode.length + ctx.total_workouts_done) % 3;
-  return variant(idx, name, rankLabel, ctx.total_workouts_done, ctx.current_streak_weeks, goal);
+  return variant(idx, name, rankLabel, ctx.total_workouts_done, goal);
 }
