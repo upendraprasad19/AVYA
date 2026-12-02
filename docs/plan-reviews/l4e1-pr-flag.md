@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/l4e1-pr-flag-bpass.md
 ---
 
@@ -29,4 +29,4 @@ bpass_review: docs/reviews/l4e1-pr-flag-bpass.md
   and P3 findings are the folds in the plan.
 - **Ground truth:** the seats read every cited app line on `main`; the live row counts per (user, exercise) and the two
   cron bodies (`{}`) were read live (read-only) before the spec was final.
-- **B-pass:** pending (filled in at the B-pass).
+- **B-pass:** seats A and B on `4e2f847c` (PR CI green), each in its own detached worktree; seat C on the fold commit `f2d449c2`; 19 findings, one P1 (seat C: the callout's night), all closed with tests and red mutants; verdict accepted (`docs/reviews/l4e1-pr-flag-bpass.md`, ledger `docs/audit/l4e1-pr-flag.closure.yaml`).
