@@ -283,7 +283,7 @@ void main() {
       // bound; the push itself is proven above.
       final src = File('lib/features/auth/providers/auth_provider.dart')
           .readAsStringSync();
-      final start = src.indexOf('Future<void> _teardown()');
+      final start = src.indexOf('Future<void> _teardown(TeardownGate gate)');
       final wipe = src.indexOf('clearAllData(', start);
       final pushAt = src.indexOf('pushTargetHistory(', start);
       expect(start, greaterThan(0));

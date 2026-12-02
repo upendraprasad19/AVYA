@@ -171,7 +171,7 @@ Per CLAUDE.md rules 21 + 22:
 | 2.60 | A validator SKIPS its real check when a field is unparseable, and r... | a citation, path, or symbol is flat wrong, and a gate that exists precisely to verify t... | - |
 | 2.63 | A test bounded by something it does not control — no explicit budge... | CI fails with a bare TimeoutException after 0:00:30.000000: Test timed out after 30 sec... | test/edge_functions/ |
 | 2.64 | Measuring a failure's frequency against a sink the failure never re... | you are about to answer *"how often does X actually happen?"* with a query — select cou... | - |
-| 2.65 | A shared helper's own swallow-without-rethrow defeats EVERY caller'... | three separate call sites all wrap the same shared method (AuthNotifier.signOut()) in a... | - |
+| 2.65 | A shared helper's own swallow-without-rethrow defeats EVERY caller'... | three separate call sites all wrap the same shared method (AuthNotifier.signOut()) in a... | test/contracts/signout_outcome_behavioral_test.dart |
 | 2.66 | A NEW site reaches for the "more correct" IST helper where it actua... | two call sites are meant to agree on "the same window" (the same now - N days cutoff),... | - |
 | 2.67 | A fail-closed capability/policy filter applied to a population that... | after a safety flag flips ON, a whole class of user-authored items (customs, templates)... | - |
 | 2.68 | A display classifier GUESSES from a free-text name when the authori... | a category-tagged DISPLAY surface (quote/tagline/color/filter chip) shows a category th... | - |

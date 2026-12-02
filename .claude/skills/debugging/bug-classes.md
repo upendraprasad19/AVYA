@@ -1196,6 +1196,19 @@ added, false of the flip being performed.
   whether an exception occurred. That is a change to the shared contract
   every caller depends on, not a per-call-site fix — filed as its own OI
   rather than folded into whichever call site happened to surface it.
+- **Applied (OI-208 piece C2, diagnose `d9c4f1`, 2026-12-03):** the shared
+  contract changed. `AuthNotifier.signOut()` returns a `SignOutOutcome`
+  (`completed`, `recovered`, `unrecovered`, `superseded`, `notSignedOut`),
+  decided by one pure classifier from what is TRUE afterwards (is the departing
+  user still authenticated, did the OI-526 gate skip a step, did a ceiling or a
+  throw happen), not from whether anything threw. The signal is re-read from the
+  session, never inferred from the exception path: gotrue removes the session
+  only INSIDE `auth.signOut()`, so a ceiling BEFORE that step leaves the user
+  signed in while a wedged network call leaves the session gone. A bounded
+  wait that ABANDONS work (2.180) needs a bounded RECOVERY gated by the same
+  supersession rule, and a notice whose words stay true whatever the abandoned
+  work does next. The derived sweep `signout_callers_use_outcome_test.dart`
+  makes a caller that drops the outcome fail the build.
 - **Class rule:** *a defensive catch block, however many times correctly
   copied, cannot exceed the exception vocabulary of the method it wraps.*
   Before trusting N identical try/catch guards around one shared call,
@@ -1205,9 +1218,9 @@ added, false of the flip being performed.
   release gap) → an undocumented `settings_screen.dart` round-2 (comment:
   "the DERIVED gate found this site — no reviewer did, and neither did I")
   → this instance (3rd recurrence of the base gap, in new code) → OI-208
-  (the timeout residual, found while fixing the 3rd recurrence, not yet
-  fixed). See `docs/reviews/a558ff1b978b-review.md` for the B-pass that
-  found it.
+  (the timeout residual, found while fixing the 3rd recurrence; fixed by C2,
+  `d9c4f1`, see "Applied" above). See `docs/reviews/a558ff1b978b-review.md`
+  for the B-pass that found it.
 
 ### 2.66 A NEW site reaches for the "more correct" IST helper where it actually needed to MATCH an existing raw-UTC site instead (NEW 2026-09-16)
 

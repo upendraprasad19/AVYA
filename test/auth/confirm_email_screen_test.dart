@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/copy/sign_out_copy.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
+import 'package:icanbefitter/features/auth/models/sign_out_outcome.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/screens/confirm_email_screen.dart';
 
@@ -57,6 +59,9 @@ class _DeferredThenSucceedingAuthNotifier extends AuthNotifier {
 class _AlreadyAuthenticatedAuthNotifier extends AuthNotifier {
   bool signOutCalled = false;
 
+  /// What the fake `signOut()` reports (OI-208 C2).
+  SignOutOutcome outcome = SignOutOutcome.completed;
+
   @override
   AuthState2 build() {
     ref.onDispose(cancelOAuthWatch);
@@ -73,9 +78,11 @@ class _AlreadyAuthenticatedAuthNotifier extends AuthNotifier {
   }
 
   @override
-  Future<void> signOut() async {
+  Future<SignOutOutcome> signOut() async {
     signOutCalled = true;
-    state = const AuthState2();
+    // Mirrors the real notifier: `notSignedOut` leaves the state alone.
+    if (outcome != SignOutOutcome.notSignedOut) state = const AuthState2();
+    return outcome;
   }
 }
 
@@ -427,6 +434,68 @@ void main() {
       expect(find.text('SIGN-IN-SCREEN-STUB'), findsOneWidget);
     },
   );
+
+  // OI-208 piece C2: what the SIGN OUT button does with the outcome.
+  for (final c in <({SignOutOutcome outcome, String? notice, bool leaves})>[
+    (outcome: SignOutOutcome.completed, notice: null, leaves: true),
+    (outcome: SignOutOutcome.recovered, notice: null, leaves: true),
+    (outcome: SignOutOutcome.superseded, notice: null, leaves: true),
+    (
+      outcome: SignOutOutcome.unrecovered,
+      notice: SignOutCopy.unrecovered,
+      leaves: true
+    ),
+    (
+      outcome: SignOutOutcome.notSignedOut,
+      notice: SignOutCopy.notSignedOut,
+      leaves: false
+    ),
+  ]) {
+    testWidgets('SIGN OUT with outcome ${c.outcome.name}: '
+        '${c.notice == null ? 'no notice' : 'the notice'}, '
+        '${c.leaves ? 'goes to /sign-in' : 'stays on the screen'}',
+        (tester) async {
+      final notifier = _AlreadyAuthenticatedAuthNotifier()..outcome = c.outcome;
+      final router = GoRouter(
+        initialLocation: '/confirm',
+        routes: [
+          GoRoute(
+            path: '/confirm',
+            builder: (_, _) =>
+                const ConfirmEmailScreen(tokenHash: 'real-token-hash'),
+          ),
+          GoRoute(
+            path: '/sign-in',
+            builder: (_, _) =>
+                const Scaffold(body: Text('SIGN-IN-SCREEN-STUB')),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authNotifierProvider.overrideWith(() => notifier)],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('SIGN OUT'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(notifier.signOutCalled, isTrue);
+      if (c.notice == null) {
+        expect(find.byType(SnackBar), findsNothing);
+      } else {
+        expect(find.text(c.notice!), findsOneWidget);
+      }
+      expect(find.text('SIGN-IN-SCREEN-STUB'),
+          c.leaves ? findsOneWidget : findsNothing);
+      expect(find.text('SIGN OUT'), c.leaves ? findsNothing : findsOneWidget,
+          reason: 'notSignedOut keeps the user where they are');
+    });
+  }
 }
 
 /// OI-348 Landing 3a (B6): a notifier parked in a given loading state.

@@ -156,18 +156,23 @@ void main() {
       // REACH the unbind. Asserting the chain link-by-link keeps that true —
       // a call sitting in a method nobody invokes is exactly the dead code
       // this test exists to prevent.
-      final signOutIdx = src.indexOf('Future<void> signOut()');
+      // OI-208 C2: the three signatures now carry the outcome and the run
+      // token / gate (repointed, not loosened).
+      final signOutIdx = src.indexOf('Future<SignOutOutcome> signOut()');
       expect(signOutIdx, greaterThan(0), reason: 'signOut must exist');
-      final performIdx = src.indexOf('Future<void> _performSignOut()');
+      final performIdx =
+          src.indexOf('Future<SignOutOutcome> _performSignOut(Object token)');
       expect(performIdx, greaterThan(0),
           reason: 'signOut delegates to _performSignOut');
-      final teardownIdx = src.indexOf('Future<void> _teardown()');
+      final teardownIdx =
+          src.indexOf('Future<void> _teardown(TeardownGate gate)');
       expect(teardownIdx, greaterThan(0),
           reason: '_performSignOut delegates to _teardown');
 
-      expect(src.substring(signOutIdx, performIdx), contains('_performSignOut()'),
+      expect(src.substring(signOutIdx, performIdx),
+          contains('_performSignOut(token)'),
           reason: 'signOut() must actually invoke _performSignOut');
-      expect(src.substring(performIdx, teardownIdx), contains('_teardown()'),
+      expect(src.substring(performIdx, teardownIdx), contains('_teardown(gate)'),
           reason: '_performSignOut must actually invoke _teardown');
 
       final end = src.indexOf('\n  Future<', teardownIdx + 10);
@@ -296,6 +301,15 @@ void main() {
               (lines[i].contains('.signOut(') && lines[i].contains('auth'))) {
             sites.putIfAbsent(f.path, () => []).add(i + 1);
           }
+        }
+        // OI-208 C2: the per-line scan above is blind to a call split over
+        // lines (`ref\n.read(authNotifierProvider.notifier)\n.signOut()` puts
+        // `.signOut(` and `auth` on different lines). The same statement,
+        // whitespace collapsed, is the superset: an `auth` token and then
+        // `.signOut(` with no `;` between.
+        final collapsed = lines.join(' ').replaceAll(RegExp(r'\s+'), ' ');
+        if (RegExp(r'auth[^;]*\.signOut\(').hasMatch(collapsed)) {
+          sites.putIfAbsent(f.path, () => []).add(0);
         }
       }
 

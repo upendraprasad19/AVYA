@@ -286,7 +286,7 @@ void main() {
         final src = File(
           'lib/features/auth/providers/auth_provider.dart',
         ).readAsStringSync();
-        final start = src.indexOf('Future<void> _teardown()');
+        final start = src.indexOf('Future<void> _teardown(TeardownGate gate)');
         final end = src.indexOf('\n  /// OI-51', start);
         expect(start, greaterThan(0));
         expect(end, greaterThan(start));
