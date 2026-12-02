@@ -1,0 +1,56 @@
+# Closure ledger - library v31 (media-codex-95). Gate 40. One terminal_state per item; no `deferred:` key.
+# `media-codex-95@branch` is the in-branch commit form.
+
+batch: media-codex-95
+plan_review_record: docs/plan-reviews/media-codex-95.md
+bpass_review: docs/reviews/media-codex-95-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-02-media-codex-95-b7c3e1.md
+total_findings: 9
+closed_count: 9
+
+findings:
+  - id: C1-INGEST
+    title: "95 reviewed Codex animations and thumbnails added to the Wardroom folder with 95 ledger entries"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "build_library_media_v16.js --check reproduces the committed table"
+  - id: C2-LIBRARY
+    title: "76 E rows (repicks) and 19 N rows (map _gif) gain media keys; library 860 rows with media"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "test/contracts/library_media_codex_95_contract_test.dart; add_library_batch_c_v15.js --check"
+  - id: C3-P4
+    title: "rule P4 allows an entries row with the removal-slated shape only with a non-blank released_by"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "library_media_table_test.dart P4 mirrors; mutation in diagnose b7c3e1"
+  - id: C4-SCOPE
+    title: "scope script C4/C6 for the five N rows; inputs_sha256 re-pinned"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "library_batch_c_scope.js --check prints OK (C1 to C6)"
+  - id: C5-STILLS
+    title: "95 stills bundled (859 files)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "bundle_exercise_stills.js --check"
+  - id: C6-SEED
+    title: "seed version 30 to 31 and the v16 to v30 upgrade tests"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "test/contracts/library_seed_v31_upgrade_behavioral_test.dart; mutation in diagnose b7c3e1"
+  - id: C7-DOCS
+    title: "EXERCISE_MEDIA, GO_LIVE_CHECKLIST, naming conventions, library reference, plate_flags comment, four SoT line ranges"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "dart run scripts/check_sot_registry_parity.dart"
+  - id: L1-UPLOAD
+    title: "upload the 95 animation objects to live storage and verify"
+    terminal_state: blocked_on_user
+    reason: "runs after CI green and the B-pass; founder go given in chat 2026-12-02; this entry is rewritten with the result"
+  - id: W1-WAITING
+    title: "12 rows still at Codex (E132, N22, E090, E282, E246, E270, E080, E181, E263, E283, N05, E208)"
+    terminal_state: upstream_blocked
+    blocker: "animations not yet produced or reviewed"
+    reopen_when: "founder hands over the next reviewed set"
