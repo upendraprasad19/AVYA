@@ -14,6 +14,9 @@
     { "name": "stamp null: created_at", "onboarding_completed_at": null, "created_at": "2031-05-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 45, "app_days": 45, "app_stamp_absent": true },
     { "name": "stamp empty: created_at", "onboarding_completed_at": "", "created_at": "2031-05-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": 45, "app_days": 45, "app_stamp_absent": true },
     { "name": "stamp both parsers reject: server not eligible, app display from created_at and no write", "onboarding_completed_at": "not-a-date", "created_at": "2031-05-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": null, "app_days": 45, "app_stamp_absent": true },
+    { "name": "padded stamp: both parsers reject (no trim on either side), server not eligible, app no write", "onboarding_completed_at": " 2031-06-08T12:00:00Z ", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": null, "app_days": 165, "app_stamp_absent": true },
+    { "name": "date-only stamp: the app reads it (local midnight), the server does not (no zone): server quieter", "onboarding_completed_at": "2031-06-08", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": null, "app_days": 7, "app_stamp_absent": false },
+    { "name": "zoneless stamp: the app reads it as device-local, the server does not: server quieter", "onboarding_completed_at": "2031-06-08T12:00:00", "created_at": "2031-01-01T00:00:00+00:00", "now": "2031-06-15T12:00:00Z", "server_days": null, "app_days": 7, "app_stamp_absent": false },
     { "name": "nothing readable", "onboarding_completed_at": null, "created_at": "garbage", "now": "2031-06-15T12:00:00Z", "server_days": null, "app_days": null, "app_stamp_absent": true }
   ]
 }

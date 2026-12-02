@@ -84,9 +84,8 @@ class RankService {
       // silently swallow it → users miss rank promotions.
       await HiveUserSession.ensureOpenedForCurrentSession();
 
-      final inputs = rankEvaluationInputs(
-          createdAt: DateTime.tryParse(user.createdAt),
-          restoreSettled: SyncService.instance.restoreSettledForCurrentUser);
+      final inputs =
+          rankEvaluationInputs(createdAt: DateTime.tryParse(user.createdAt));
       if (inputs.skipReason != null) {
         unawaited(ErrorTelemetry.logEvent('rank_write_skipped',
             message: 'reason=${inputs.skipReason}'));
@@ -433,11 +432,14 @@ class RankService {
   ///   (ruling e; [daysSinceLastWorkoutIst], null passes);
   /// - `skipReason` non-null when [shouldSkipRankWrite] holds:
   ///   `stamp_absent` or `restore_unsettled_no_last_workout`.
+  /// [restoreSettled] defaults to `SyncService.restoreSettledForCurrentUser`
+  /// (the write path passes nothing, so the guard reads the real marker:
+  /// 4b-i B-pass seat B F3); `_readEvaluationState` passes `true` (display).
   /// [now] / [todayIst] default to the seam-aware wall clock (`nowWall()`,
   /// `istTodayStr()`), so the dev year-sim fast-forwards them.
   RankEvaluationInputs rankEvaluationInputs({
     required DateTime? createdAt,
-    required bool restoreSettled,
+    bool? restoreSettled,
     DateTime? now,
     String? todayIst,
   }) {
@@ -463,7 +465,8 @@ class RankService {
     final stampAbsent = rankStampOf(stamp) == null;
     final skip = shouldSkipRankWrite(
       stampAbsent: stampAbsent,
-      restoreSettled: restoreSettled,
+      restoreSettled:
+          restoreSettled ?? SyncService.instance.restoreSettledForCurrentUser,
       lastWorkoutAbsent: gap == null,
     );
     return RankEvaluationInputs._(

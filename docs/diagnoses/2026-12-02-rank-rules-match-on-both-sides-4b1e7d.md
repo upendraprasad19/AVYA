@@ -193,6 +193,47 @@ future base not clamped; D10 the old gate text; D11 the stamp parse bypassed (th
 removed, was equivalent: `DateTime.tryParse('')` is null, so the redundant check was deleted); the sim's stamp line
 removed. 12 of 12 red.
 
+## B-pass fix round (review `docs/reviews/l4b1-rank-rules-bpass.md`)
+
+Two seats, no P0 or P1. Fixed here:
+
+- **Catch-up after a restore (seat B F1).** The splash's evaluation runs before the restore. On a fresh device it is
+  skipped (`restore_unsettled_no_last_workout`), and nothing ran it again until the next workout. Writer: the restore
+  settles the marker (`sync_service.dart` `_settleRestoreMarker`). Reader: `rank_service.dart` `rankEvaluationInputs`.
+  `day_rollover_service.dart` now fires `evaluateAndPromote` unawaited, after the tick, in two places:
+  - `reckonAndNotifyAfterRestore` (the background heal and CONTINUE);
+  - `_doRolloverWithRef` (it runs after a foreground restore).
+  It is idempotent, and it still skips while the restore is unsettled.
+- **The write guard's argument (seat B F3).** The call site passed the marker in an argument that only a source
+  pin checked, so `|| true` stayed green. `rankEvaluationInputs` now reads the marker itself when no argument is
+  given, and `evaluateAndPromote` passes none. A behavioral test covers the default read, and a whole-statement pin
+  (whitespace-insensitive) covers the call.
+- **Padded stamp (seat A F2).** `parseStampMs` trimmed its input but Dart's `tryParse` does not, so the cron could
+  count weeks for a stamp the app reads as absent. The trim is removed. The weeks fixture gains three cases (padded,
+  date-only, zoneless); in the last two only the app reads the stamp, so the server is the quieter side.
+- **The 56-day clamp (seat A F3).** A test now checks that a user past the clamp is not asked and does not widen the
+  read for the other users in its chunk.
+- **Dry-run counters (seat A F5).** They now count only announced rows; the floor rung is left out.
+- **Dead guard (seat A F4).** The explicit veto-failure skip in `freshStreaks` is removed. It was an equivalent mutant:
+  after a failed read `completedInCloud` is false, and `streakIsCurrent` refuses the stale row anyway. It still
+  counts in `vetoFailed`, and the existing veto-failure test covers it.
+- **Registry (seat A F1, seat B F2).** Every structured cite of every diffed file was mapped through the diff hunks:
+  22 in the first pass, then 21 more after this round's edits. One cite was already stale on `main` and is fixed
+  here: the streak gate input pointed at `_humanGateText` and now points at `rankEvaluationInputs`.
+- **Wording (seat B F4).** Two comments in `rank_ladder_data.dart` still said `phase_started_at`. The TS comment named
+  the wrong Dart file for the twin.
+
+Mutations, every one red, each file restored after its run:
+- **Server:**
+  - the clamp filter removed;
+  - the dry-run floor filter removed;
+  - the trim restored.
+- **App** (each 1 failed with the other 9 run, so none is a load failure):
+  - the default read turned into `?? true`;
+  - `restoreSettled: true` passed at the call site;
+  - the heal's catch-up cut off by an early return;
+  - the rollover's catch-up deleted.
+
 ## Live apply and deploy record
 
 (Filled at landing: the dry run's counts, the four deploy versions and the post-deploy check.)

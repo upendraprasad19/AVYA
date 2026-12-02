@@ -150,7 +150,7 @@ function utcMidnightOfKey(key: string): number | null {
 /**
  * Ruling (e): whole IST days from the last workout day to today, both IST date keys (`YYYY-MM-DD`). Null when the
  * last day is absent, not exactly a date key, not a real day, or after today: null PASSES the MCPO gap gate. Twin of
- * the Dart `daysSinceLastWorkoutIst` (lib/core/services/rank_service.dart).
+ * the Dart `daysSinceLastWorkoutIst` (lib/core/services/rank_rules.dart).
  */
 export function daysSinceLastWorkoutIst(lastKey: unknown, todayKey: string): number | null {
   if (typeof lastKey !== "string") return null;
@@ -172,7 +172,9 @@ const STAMP =
 /** Epoch milliseconds of a stored timestamptz, or null when the form is not one `STAMP` accepts. */
 export function parseStampMs(v: unknown): number | null {
   if (typeof v !== "string") return null;
-  const m = STAMP.exec(v.trim());
+  // No trim: Dart `DateTime.tryParse` reads a padded stamp as null, so the app treats it as absent and writes
+  // nothing; trimming here would let the cron count weeks the app never would (B-pass 4b-i, seat A F2).
+  const m = STAMP.exec(v);
   if (!m) return null;
   const [, y, mo, d, h, mi, s, frac, zone] = m;
   if (utcMidnightOfKey(`${y}-${mo}-${d}`) === null) return null;

@@ -195,8 +195,10 @@ export async function freshStreaks(
     stale.map((x) => ({ userId: x.userId, dates: [x.last] })),
     { label: "evaluate-rank-promotions", ...opts },
   );
+  // A failed veto read needs no skip of its own: only stale users are asked, a failed one has no status, so
+  // `completedInCloud` is false and `streakIsCurrent` refuses the stale last row (B-pass 4b-i seat A F4: the old
+  // explicit skip was an equivalent mutant). It still counts in `vetoFailed`.
   for (const x of readable) {
-    if (vetoes.failedUsers.has(x.userId)) continue;
     const fresh = streakIsCurrent(x.last, todayIST, schedule.days.get(x.userId) ?? null, {
       lastDayCompletedInCloud: completedInCloud(vetoes, x.userId, x.last),
     });
@@ -458,9 +460,12 @@ export const handler = async (
         }));
 
       if (dryRun) {
-        if (toInsert.length > 0) {
+        // Only an announced promotion counts: the floor rung is history, never a ceremony or a push (8b1f3d; B-pass
+        // 4b-i seat A F5).
+        const announced = toInsert.filter((row) => !isFloorRank(row.rank_code));
+        if (announced.length > 0) {
           wouldPromoteUsers++;
-          for (const row of toInsert) {
+          for (const row of announced) {
             wouldPromoteByRank[row.rank_code] = (wouldPromoteByRank[row.rank_code] ?? 0) + 1;
           }
         }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/deload_evaluator.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
@@ -175,6 +176,35 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // unrelated kill switch must not disable it); fire-and-forget so the
     // repaint never waits on generation or a network push.
     unawaited(_runEnsure(site: 'heal'));
+    // Rank catch-up (OI-538 Landing 4b-i B-pass, seat B F1): the splash's
+    // evaluation runs before the restore and is skipped on a fresh device
+    // (`restore_unsettled_no_last_workout`); re-run it once the restore has
+    // settled, fire-and-forget, after the tick.
+    unawaited(_runRankCatchUp());
+  }
+
+  /// Test seam: replaces the rank catch-up call (default
+  /// `RankService.instance.evaluateAndPromote`). Null in production.
+  @visibleForTesting
+  static Future<void> Function()? debugRankCatchUp;
+
+  /// Test seam: the last fire-and-forget rank catch-up.
+  @visibleForTesting
+  static Future<void>? debugLastRankCatchUp;
+
+  Future<void> _runRankCatchUp() {
+    final run = _runRankCatchUpBody();
+    debugLastRankCatchUp = run;
+    return run;
+  }
+
+  Future<void> _runRankCatchUpBody() async {
+    try {
+      await (debugRankCatchUp ?? RankService.instance.evaluateAndPromote)();
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'rollover_rank_catch_up'));
+    }
   }
 
   /// Test seam: the last fire-and-forget ensure, so a test can await
@@ -388,6 +418,10 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // Train rebuild still lands after the ensure has started: Train's plan
     // repair waits on phaseAdvanceInFlight for that (B-pass finding 1, d9b3e7).
     unawaited(_runEnsure(site: 'rollover'));
+    // Rank catch-up (4b-i B-pass seat B F1): the foreground restore runs this
+    // rollover after the restore settled; evaluateAndPromote is idempotent and
+    // skips itself while the restore is unsettled.
+    unawaited(_runRankCatchUp());
   }
 
   // ── Foreground midnight-timer backstop ───────────────────────────

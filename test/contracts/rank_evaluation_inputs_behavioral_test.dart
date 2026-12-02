@@ -8,8 +8,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/day_rollover_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/dev/simulation_service.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -110,8 +112,55 @@ void main() {
     expect(body.indexOf('rankEvaluationInputs('), lessThan(skip));
     expect(ret, lessThan(body.indexOf('.upsert(')));
     expect(ret, lessThan(body.indexOf(".from('user_profile').update(")));
-    expect(body.contains('restoreSettled: SyncService.instance.restoreSettledForCurrentUser'),
-        isTrue);
+    // The write path passes NO restoreSettled, so the builder reads the real
+    // marker (behavioral test below). The whole statement is pinned,
+    // whitespace-insensitive: an added argument or `|| true` reddens it.
+    final norm = body.replaceAll(RegExp(r'\s+'), '');
+    expect(
+        norm.contains('finalinputs=rankEvaluationInputs('
+            'createdAt:DateTime.tryParse(user.createdAt));'),
+        isTrue,
+        reason: 'evaluateAndPromote must call the builder with createdAt only');
+    expect(RegExp(r'rankEvaluationInputs\(').allMatches(body).length, 1);
+  });
+
+  test('B-pass seat B F3: with no restoreSettled argument the builder reads the '
+      'real marker; unset + no last day = skipped', () async {
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+    final box = HiveService.instance.userBox;
+    await box.put('profile', {
+      'name': 'T',
+      'onboarding_completed_at': '2031-06-01T12:00:00Z',
+    });
+    await box.put('progress', {'total_workouts_done': 3});
+    final r = RankService.instance.rankEvaluationInputs(
+        createdAt: createdAt, now: now, todayIst: today);
+    expect(SyncService.instance.restoreSettledForCurrentUser, isFalse);
+    expect(r.skipReason, 'restore_unsettled_no_last_workout');
+  });
+
+  test('B-pass seat B F1: the post-restore heal re-runs the rank evaluation '
+      'once (fresh device: the splash run was skipped before the restore)',
+      () async {
+    var calls = 0;
+    DayRolloverObserver.debugRankCatchUp = () async => calls++;
+    addTearDown(() => DayRolloverObserver.debugRankCatchUp = null);
+    DayRolloverObserver.instance.reckonAndNotifyAfterRestore();
+    await DayRolloverObserver.debugLastEnsure;
+    await DayRolloverObserver.debugLastRankCatchUp;
+    expect(calls, 1);
+  });
+
+  test('B-pass seat B F1: the rollover (run after a foreground restore) fires '
+      'the catch-up unawaited, after the phase ensure (presence)', () {
+    final src = File('lib/core/services/day_rollover_service.dart')
+        .readAsStringSync();
+    final body = src.substring(src.indexOf('Future<void> _doRolloverWithRef('));
+    final ensure = body.indexOf("unawaited(_runEnsure(site: 'rollover'))");
+    final rank = body.indexOf('unawaited(_runRankCatchUp())');
+    expect(ensure, isNonNegative);
+    expect(rank, greaterThan(ensure));
+    expect(src.contains('await _runRankCatchUp('), isFalse);
   });
 
   test('R5-A6: the dev year-sim stamps the journey start, so its weeks run from it '

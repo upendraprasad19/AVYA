@@ -538,8 +538,9 @@ Deno.test("dry_run: the same data promotes without it and writes nothing with it
   assertEquals(status, 200);
   assertEquals(dry.writes.filter((w) => ["rank_promotions", "ai_coach_interactions", "user_profile"].includes(w.table)), []);
   assertEquals(body.dry_run, true);
+  // The floor rung SD2 is history, never announced, so it is not a would-be promotion (B-pass seat A F5).
   assertEquals(body.would_promote_users, 3);
-  assertEquals(body.would_promote_by_rank, { SD2: 3, SD1: 3 });
+  assertEquals(body.would_promote_by_rank, { SD1: 3 });
   assertStringIncludes(ends.at(-1)!.opts.errorSummary, "dry_run");
 });
 
@@ -623,6 +624,35 @@ Deno.test("R6-S2: a user stopped at a streak rung makes no completion read and n
   for (const c of fake.rpcCalls.filter((c) => c.name === "schedule_day_rows")) {
     assert((c.args.p_from as string) >= floor, String(c.args.p_from));
   }
+});
+
+Deno.test("dry_run: a new user who earns only the floor rung is not a would-be promotion", async () => {
+  const fake = makeFake(oneUser({ stamp: "2031-06-14T10:00:00Z" })); // 0 weeks: SD2 only
+  const { body } = await run(fake, { dry_run: true });
+  assertEquals(body.would_promote_users, 0);
+  assertEquals(body.would_promote_by_rank, {});
+  const live = makeFake(oneUser({ stamp: "2031-06-14T10:00:00Z" }));
+  await run(live);
+  assertEquals(codesFor(live, "A"), ["SD2"]);
+});
+
+Deno.test("a last workout day past the 56-day clamp is not asked and never widens a chunk's read (B-pass seat A F3)", async () => {
+  const t = oneUser({ last: "2031-04-19" }); // TODAY - 57
+  t.users.push({ id: "B", created_at: "2031-05-01T00:00:00+00:00" });
+  t.user_progress.push({ id: 2, user_id: "B", current_streak_days: 8, deployments_complete: 0, last_workout_date: "2031-06-14" });
+  t.user_profile.push({ id: 2, user_id: "B", current_rank_code: null, onboarding_completed_at: "2031-05-20T10:00:00+00:00" });
+  t.__week_rows.push({ user_id: "B", day: "2031-06-14", type: "workout", status: "completed" });
+  const fake = makeFake(t);
+  const { body } = await run(fake);
+  const reads = fake.rpcCalls.filter((c) => c.name === "schedule_day_rows");
+  assert(reads.length > 0);
+  for (const c of reads) {
+    assertEquals(c.args.p_from, "2031-06-14", JSON.stringify(c.args));
+    assert(!(c.args.p_user_ids as string[]).includes("A"), JSON.stringify(c.args));
+  }
+  assertEquals(body.streak_read, 1);
+  assertEquals(codesFor(fake, "A"), ["SD2"]);
+  assertEquals(codesFor(fake, "B"), ["SD2", "SD1"]);
 });
 
 Deno.test("a streak below the smallest gate (7) is not read at all", async () => {
