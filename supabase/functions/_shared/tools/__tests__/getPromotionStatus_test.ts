@@ -362,3 +362,28 @@ Deno.test("withDeadline clears its own timer whichever side wins (no timer outli
     globalThis.clearTimeout = origClear;
   }
 });
+
+Deno.test("a log read that never resolves: distinct_workout_days null, the ladder answers inside the budget (B-pass A F1)", async () => {
+  const { c } = ctx(base({ profile: { current_rank_code: "SD1" } }), { hangTables: ["workout_logs"] }, {
+    softDeadlineMs: { logs: 200, completion: 200, freshness: 200 },
+  });
+  const t0 = Date.now();
+  const out = await run(c);
+  assert(Date.now() - t0 < 2000);
+  assertEquals(out.distinct_workout_days, null);
+  assertEquals(out.next_rank.code, "LS");
+});
+
+// B-pass A F2. The handler maps a REJECTED completion branch to "unavailable" (not null, which judges the gate
+// open). With today's loaders that rejection is not reachable: loadCompletionInputs catches a throwing rpc and
+// fails the user, so this test pins the observable outcome (a throwing bounds rpc reads unavailable) and the
+// mapping itself is defensive; the mutant that maps a rejection to null survives as equivalent (diagnose 4b2b9e).
+Deno.test("a completion read whose bounds rpc throws is unavailable, never judged open (B-pass A F2)", async () => {
+  const throwing: FakeRpc = (name, args, nth) => {
+    if (name === "schedule_day_bounds") throw new Error("boom");
+    return scheduleRpc([])(name, args, nth);
+  };
+  const out = await run(ctx(base({ profile: { current_rank_code: "CPO" } }), { rpc: throwing }).c);
+  assertEquals(rung(out, "SubLt").completion_unavailable, true);
+  assertEquals(gateOf(rung(out, "SubLt"), "completion").met, null);
+});

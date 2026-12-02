@@ -137,6 +137,15 @@ differently, with no rank time left to use it).
 - A missing cloud `last_workout_date` passes the gap gate (ruling e).
 - The cron's `totalWorkouts` gate input is distinct log days where the app's is `total_workouts_done`: inert while no
   rung sets `totalWorkoutsAtLeast` (ledgered upstream_blocked, reopen_when a rung sets that gate).
+- The app's `other_gates_open` (`nextRankView`) lists only the NEXT rung's open gates. Promotion walks the ladder
+  bottom-up and stops at the first rung that fails (`RankService._qualifiedRankCode`, `rank_engine.ts
+  highestQualified`), so for a user who holds MCPO and has a gap of more than 14 days, the MCPO gap blocks SubLt
+  even though SubLt's `other_gates_open` is empty. This is app-side behaviour and is not changed here. The manual
+  says so in step (4) and in the gap sentence (B-pass seat B F1).
+- `unmetGates` treats a gate field as set with `!= null`, so a field the table sets to `undefined` is unset, as Dart's
+  null is (B-pass seat A F4; the table holds no `undefined`).
+- `rankGateWords` throws on an unknown gate key when the module loads (B-pass seat B F3). This is deliberate: a new
+  gate must get its words before the manual can be built, and the rank manual test pins the throw.
 - The congrats push's session count is `total_workouts_done`; the ceremony row's is the cron's distinct days.
 - OFF restores the old manual and tool text, which promise ETAs the tool no longer returns (founder ruling (c): the old
   shape was the defect; removal OI-552).
@@ -159,6 +168,16 @@ loaded badly:
 - captain_manual.ts (6): the gate table parameter ignored, an unknown gate key accepted, officer weeks not in years,
   `>= 104` to `> 104` on the window, the SD2 ceremony weeks, "or rank" on every group.
 - the cron wrapper (3): the smallest-gate filter dropped, unknown counted as fresh, the raw date passed as `last`.
+
+B-pass fold round (`docs/reviews/l4b2b-rank-server-bpass.md`), 6 more mutants:
+- a1, the log read's soft deadline removed (the read hangs): RED.
+- a3, the cron's `!(streak >= 7)` filter put back as `streak < 7`: RED (a NaN streak is asked).
+- a2, a rejected completion branch mapped to `null` instead of `"unavailable"`: SURVIVED. It is equivalent today:
+  `loadCompletionInputs` catches a throwing rpc and fails the user, so the branch does not reject. The mapping is
+  defensive, and the test pins the observable outcome (a throwing bounds rpc reads unavailable).
+- b1 (two mutants): the gap sentence reverted to "blocks MCPO while it lasts", and step (4) reverted to "every gate
+  holds and the app promotes at its next check". b2: the both-null, non-Capt clause dropped from step (1). All three
+  RED: the rank manual test and the ON golden each fail.
 
 ## Live record
 Recorded after the merge.

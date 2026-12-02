@@ -19,7 +19,7 @@ Deno.test("the ladder passage words each rung's gates as the app does", () => {
     "7. Sub Lieutenant (SubLt) — 2 years of service + 80% completion over the last 26 weeks",
     "8. Lieutenant (Lt) — 2.5 years of service + 80% completion over the last 26 weeks",
     "11. Captain (Capt) — 5 years of service + 85% completion over the last 2 years",
-    "A gap of more than 14 IST days since the last workout blocks MCPO while it lasts; training again clears that gate, but 80% completion over the last 12 weeks must also hold, so a long break can take weeks to recover from. Nothing is lost; no rank is ever taken back.",
+    "A gap of more than 14 IST days since the last workout blocks MCPO and every rung above it while it lasts (the ladder is earned in order, so MCPO is re-checked before any higher rung); training again clears that gate, but 80% completion over the last 12 weeks must also hold, so a long break can take weeks to recover from. Nothing is lost; no rank is ever taken back.",
   ]) assertStringIncludes(p, line);
   assertEquals(p.split("\n").filter((l) => /^\d+\. /.test(l)).length, LADDER.length);
 });
@@ -88,6 +88,10 @@ Deno.test("the reading order and the beyond-the-next-rank rule are pinned", () =
     "(0) No snapshot to read (a report, a trimmed context), or either key absent: the next rank is unknown here. Say nothing about it and never call it the top rank",
   );
   assertStringIncludes(t, "(1) Both keys present and null, with snapshot.current_rank.code Capt: the user holds the top rank");
+  // B-pass seat B F2: both null with a non-Capt code is unknown, never the top rank.
+  assertStringIncludes(t, "Both null with any other current_rank.code (or none): read it as (0), the next rank is unknown here.");
+  // B-pass seat B F1: an empty other_gates_open does not promise a promotion while a held gap rung is open.
+  assertStringIncludes(t, "the app promotes at its next check unless the ladder's gap rule blocks it (a gap rung the user already holds is re-checked first; other_gates_open does not show that gap).");
   assertStringIncludes(t, "ignore its at_current_cadence and at_plan_cadence");
   assertStringIncludes(
     t,

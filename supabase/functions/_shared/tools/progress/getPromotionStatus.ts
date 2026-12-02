@@ -47,6 +47,7 @@ type Args = z.infer<typeof schema>;
 export const COMPLETION_DEADLINE_MS = 2500;
 export const FRESHNESS_DEADLINE_MS = 3000;
 export const FRESHNESS_AFTER_PROGRESS_MS = 2500;
+export const LOGS_DEADLINE_MS = 3000;
 const RETRY_DELAY_MS = 300;
 
 /** The widest completion window any gate reads (one read serves every rung). */
@@ -140,12 +141,17 @@ async function handler(ctx: ToolContext, _args: Args): Promise<PromotionStatusRe
       .eq("user_id", userId)
       .maybeSingle(),
   );
-  // Soft: distinct log days are shown as themselves only (no gate reads them); an error or a cut read is null.
-  const logsP: Promise<number | null> = fetchPagesBounded<{ date: string | null }>(
-    (withCount) =>
-      sb.from("workout_logs").select("date", withCount ? { count: "exact" } : undefined).eq("user_id", userId),
-    { orderBy: [{ column: "date", ascending: false }, { column: "id" }], maxPages: 20, label: "getPromotionStatus:all-time" },
-  ).then((r) => (r.truncated ? null : countDistinctDates(r.rows)), () => null);
+  // Soft: distinct log days are shown as themselves only (no gate reads them); an error, a cut read or a read past
+  // its deadline is null (B-pass 4b-ii-b seat A F1: an unbounded paged read could take the whole tool past 4,000 ms).
+  const logsP: Promise<number | null> = withDeadline(
+    fetchPagesBounded<{ date: string | null }>(
+      (withCount) =>
+        sb.from("workout_logs").select("date", withCount ? { count: "exact" } : undefined).eq("user_id", userId),
+      { orderBy: [{ column: "date", ascending: false }, { column: "id" }], maxPages: 20, label: "getPromotionStatus:all-time" },
+    ).then((r) => (r.truncated ? null : countDistinctDates(r.rows)), () => null),
+    left(soft.logs ?? LOGS_DEADLINE_MS),
+    null,
+  );
 
   // Completion: after the profile read resolved without error (it needs the rank); skipped at Capt and with no
   // profile row. One read of the widest window serves every rung.
@@ -197,7 +203,8 @@ async function handler(ctx: ToolContext, _args: Args): Promise<PromotionStatusRe
   const userRow = (usersS as PromiseFulfilledResult<ReadResult>).value.data;
   const progress = (progressS as PromiseFulfilledResult<ReadResult>).value.data;
   const distinctDays = logsS.status === "fulfilled" ? logsS.value : null;
-  const completion = completionS.status === "fulfilled" ? completionS.value : null;
+  // A rejected completion branch is unavailable, never "not read" (B-pass seat A F2: null would judge the gate open).
+  const completion = completionS.status === "fulfilled" ? completionS.value : "unavailable";
   const freshness = freshnessS.status === "fulfilled" ? freshnessS.value : "unknown";
 
   const profileMissing = profile === null;
