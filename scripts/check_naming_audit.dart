@@ -19,7 +19,7 @@ import 'dart:io';
 import 'forbidden_patterns_lib.dart';
 
 void main(List<String> args) async {
-  final projectRoot = Directory.current.path;
+  final projectRoot = Directory.current.path.replaceAll(r'\', '/');
   final registryFile = File('$projectRoot/docs/sot_registry.yaml');
 
   if (!registryFile.existsSync()) {

@@ -45,12 +45,30 @@ Future<void> _ensureHive() async {
   // Since the OI-149 repair (Batch A, 2026-10-22) no bundled row carries a
   // numeric breathing_cue, so the guard is exercised on a synthetic copy of
   // Surya Namaskar that differs ONLY in that field.
+  // Since library v31 (docs/plans/2026-12-02-media-codex-95.md) the real Surya Namaskar and Wall Sit carry an animation too, so
+  // every assertion below that needs a row WITHOUT one uses a synthetic copy with its media keys removed (the E001 precedent
+  // below). The mirror (the real rows resolve an animation) is pinned in exercise_media_fallback_chain_test.dart.
   final surya = lib.firstWhere((e) => e['name'] == 'Surya Namaskar');
+  Map<String, dynamic> noMedia(Map<String, dynamic> row) => {
+        for (final e in row.entries)
+          if (!e.key.startsWith('media_')) e.key: e.value,
+      };
   await HiveService.instance.exerciseBox.put('TEST_NUMERIC_BREATHING', {
-    ...surya,
+    ...noMedia(surya),
     'id': 'TEST_NUMERIC_BREATHING',
     'name': 'Synthetic Numeric Breathing',
     'breathing_cue': '12',
+  });
+  await HiveService.instance.exerciseBox.put('TEST_NO_ART', {
+    ...noMedia(surya),
+    'id': 'TEST_NO_ART',
+    'name': _noArt,
+  });
+  final wallSit = lib.firstWhere((e) => e['name'] == 'Wall Sit');
+  await HiveService.instance.exerciseBox.put('TEST_PLATE_ONLY_HOLD', {
+    ...noMedia(wallSit),
+    'id': 'TEST_PLATE_ONLY_HOLD',
+    'name': _plateOnlyHold,
   });
   // Since the OI-443 data step (seed v17) the real Barbell Bench Press (E001) carries an animation, and the sheet then shows the
   // animation box instead of the START / END drawings (and needs a ProviderScope this harness does not give). The plate-only
@@ -67,6 +85,8 @@ Future<void> _ensureHive() async {
 }
 
 const _plateOnlyPair = 'Synthetic Plate Only Pair';
+const _plateOnlyHold = 'Synthetic Plate Only Hold';
+const _noArt = 'Synthetic No Art';
 
 List<Map<String, dynamic>> _library() =>
     (jsonDecode(File('assets/data/exercise_library.json').readAsStringSync())
@@ -147,14 +167,14 @@ void main() {
   });
 
   testWidgets('a hold shows ONE plate and never says END', (t) async {
-    await open(t, 'Wall Sit');
+    await open(t, _plateOnlyHold);
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(find.text('END'), findsNothing);
     expect(find.text('HOLD THIS POSITION'), findsOneWidget);
   });
 
   testWidgets('no artwork shows the monogram, not a broken box', (t) async {
-    await open(t, 'Surya Namaskar');
+    await open(t, _noArt);
     expect(find.byType(SvgPicture), findsNothing);
     expect(find.text('NO DRAWING YET'), findsOneWidget);
   });
@@ -181,8 +201,8 @@ void main() {
 
   testWidgets("Surya Namaskar's repaired breathing cue renders", (t) async {
     // The mirror of the test above: the same row with its repaired text shows
-    // BREATHING, so the suppression is caused by the number and nothing else.
-    await open(t, 'Surya Namaskar');
+    // BREATHING, so the suppression is caused by the number and nothing else (the no-media copy of the real row).
+    await open(t, _noArt);
     expect(find.text('BREATHING'), findsOneWidget);
   });
 

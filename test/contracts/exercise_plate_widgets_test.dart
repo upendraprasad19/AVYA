@@ -62,7 +62,19 @@ Future<void> _ensureHive() async {
           .cast<Map<String, dynamic>>();
   await HiveService.instance.exerciseBox
       .putAll({for (final e in lib) e['id'] as String: e});
+  // Library v31 (docs/plans/2026-12-02-media-codex-95.md) gave the real Wall Sit an animation, so its tile shows the bundled
+  // still. The plate cases below use a COPY of the row without its media keys; the real row is pinned in
+  // exercise_media_fallback_chain_test.dart.
+  final wallSit = lib.firstWhere((e) => e['name'] == 'Wall Sit');
+  await HiveService.instance.exerciseBox.put('TEST_PLATE_ONLY_HOLD', {
+    for (final e in wallSit.entries)
+      if (!e.key.startsWith('media_')) e.key: e.value,
+    'id': 'TEST_PLATE_ONLY_HOLD',
+    'name': _plateOnlyHold,
+  });
 }
+
+const _plateOnlyHold = 'Synthetic Plate Only Hold';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -127,10 +139,10 @@ void main() {
     // which reads the WIDGET not the resolved plate — so deleting
     // didUpdateWidget entirely would still pass.
     await t.pumpWidget(
-        _host(const ExercisePlateThumb(exerciseName: 'Wall Sit', size: 44)));
+        _host(const ExercisePlateThumb(exerciseName: _plateOnlyHold, size: 44)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
-    expect(find.byType(SvgPicture), findsOneWidget, reason: 'Wall Sit has art');
+    expect(find.byType(SvgPicture), findsOneWidget, reason: 'the plate-only hold has art');
 
     await t.pumpWidget(_host(const ExercisePlateThumb(
         exerciseName: 'Totally Invented Exercise', size: 44)));
@@ -154,18 +166,18 @@ void main() {
     // would pass on a thumb that never rendered a plate for any reason.
     expect(PlateFlags.platesEnabled, isTrue);
     await t.pumpWidget(
-        _host(const ExercisePlateThumb(exerciseName: 'Wall Sit', size: 44)));
+        _host(const ExercisePlateThumb(exerciseName: _plateOnlyHold, size: 44)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byType(SvgPicture), findsOneWidget,
-        reason: 'precondition: Wall Sit has artwork and plates are enabled');
+        reason: 'precondition: the plate-only hold has artwork and plates are enabled');
 
     await t.runAsync(() async => HiveService.instance.configBox
         .put('disable_exercise_plates', true));
     expect(PlateFlags.platesEnabled, isFalse);
 
     await t.pumpWidget(
-        _host(const ExercisePlateThumb(exerciseName: 'Wall Sit', size: 44)));
+        _host(const ExercisePlateThumb(exerciseName: _plateOnlyHold, size: 44)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byType(SvgPicture), findsNothing,

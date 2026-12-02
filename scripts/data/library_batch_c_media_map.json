@@ -79,7 +79,9 @@
     "_gif": "1365",
     "_folder": "Upper Back Stretch"
   },
-  "N10": {},
+  "N10": {
+    "_gif": "9112"
+  },
   "G1473": {
     "_gif": "1473",
     "_folder": "Backward Jump"
@@ -204,7 +206,9 @@
     "_gif": "0524",
     "_folder": "Kettlebell Bent Press"
   },
-  "N12": {},
+  "N12": {
+    "_gif": "9131"
+  },
   "G0968": {
     "_gif": "0968",
     "_folder": "Band Alternating Bicep Curl"
@@ -253,7 +257,9 @@
     "_gif": "1683",
     "_folder": "Smith Machine Bicep Curl"
   },
-  "N01": {},
+  "N01": {
+    "_gif": "9102"
+  },
   "G0262": {
     "_gif": "0262",
     "_folder": "Cross Body Crunch"
@@ -442,7 +448,9 @@
     "_gif": "0253",
     "_folder": "Narrow Neutral Grip Chinup"
   },
-  "N09": {},
+  "N09": {
+    "_gif": "9114"
+  },
   "G0295": {
     "_gif": "0295",
     "_folder": "Dumbbell Clean"
@@ -486,7 +494,9 @@
     "_gif": "3643",
     "_folder": "Weighted Cossack Squats"
   },
-  "N04": {},
+  "N04": {
+    "_gif": "9167"
+  },
   "G1419": {
     "_gif": "1419",
     "_folder": "Iron Cross Stretch"
@@ -1003,7 +1013,9 @@
     "_gif": "1576",
     "_folder": "Leg Up Hamstring Stretch"
   },
-  "N08": {},
+  "N08": {
+    "_gif": "9123"
+  },
   "G0408": {
     "_gif": "0408",
     "_folder": "Dumbbell Side Lying One Hand Raise"
@@ -1865,7 +1877,9 @@
     "_gif": "0084",
     "_folder": "Barbell Rollout"
   },
-  "N11": {},
+  "N11": {
+    "_gif": "9111"
+  },
   "G0200": {
     "_gif": "0200",
     "_folder": "Cable Rope Pushdown"
@@ -2190,7 +2204,9 @@
     "_gif": "0776",
     "_folder": "Snatch Pull"
   },
-  "N02": {},
+  "N02": {
+    "_gif": "9181"
+  },
   "G0101": {
     "_gif": "0101",
     "_folder": "Barbell Speed Squat"
@@ -2403,7 +2419,9 @@
     "_gif": "0550",
     "_folder": "Kettlebell Thruster"
   },
-  "N03": {},
+  "N03": {
+    "_gif": "9182"
+  },
   "G1389": {
     "_gif": "1389",
     "_folder": "Posterior Tibialis Stretch"
@@ -2792,16 +2810,36 @@
     "_gif": "1545",
     "_folder": "Barbell Full Zercher Squat"
   },
-  "N07": {},
-  "N13": {},
-  "N14": {},
-  "N15": {},
-  "N16": {},
-  "N17": {},
-  "N18": {},
-  "N19": {},
-  "N20": {},
-  "N21": {},
+  "N07": {
+    "_gif": "9194"
+  },
+  "N13": {
+    "_gif": "9149"
+  },
+  "N14": {
+    "_gif": "9120"
+  },
+  "N15": {
+    "_gif": "9118"
+  },
+  "N16": {
+    "_gif": "9121"
+  },
+  "N17": {
+    "_gif": "9117"
+  },
+  "N18": {
+    "_gif": "9116"
+  },
+  "N19": {
+    "_gif": "9115"
+  },
+  "N20": {
+    "_gif": "9119"
+  },
+  "N21": {
+    "_gif": "9124"
+  },
   "N22": {},
   "G0592": {
     "_gif": "0592",

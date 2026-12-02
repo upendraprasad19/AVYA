@@ -35,6 +35,7 @@ import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_thumb.
 const _mediaOnly = 'M2 Fixture Media Only';
 const _both = 'M2 Fixture Media And Plate';
 const _plateOnlyPair = 'M2 Fixture Plate Only Pair';
+const _plateOnlyHold = 'M2 Fixture Plate Only Hold';
 const _mediaOnlyMedia = ExerciseMedia(slug: '0001-three-quarter-situp', version: 1);
 const _bothMedia = ExerciseMedia(slug: '0002-45-degree-side-bend', version: 1);
 
@@ -76,6 +77,14 @@ Future<void> _ensureHive() async {
       if (!e.key.startsWith('media_')) e.key: e.value,
     'id': 'M2_PLATE_ONLY_PAIR',
     'name': _plateOnlyPair,
+  });
+  // A plate-only HOLD: a copy of the real Wall Sit without its media keys (library v31 gave the real row an animation).
+  final wallSit = lib.firstWhere((e) => e['name'] == 'Wall Sit');
+  await HiveService.instance.exerciseBox.put('M2_PLATE_ONLY_HOLD', {
+    for (final e in wallSit.entries)
+      if (!e.key.startsWith('media_')) e.key: e.value,
+    'id': 'M2_PLATE_ONLY_HOLD',
+    'name': _plateOnlyHold,
   });
 }
 
@@ -226,7 +235,7 @@ void main() {
     });
 
     testWidgets('a plate-only row is unchanged, and a row with neither shows the monogram', (t) async {
-      await _pumpThumb(t, 'Wall Sit');
+      await _pumpThumb(t, _plateOnlyHold);
       expect(find.byType(SvgPicture), findsOneWidget);
       expect(find.byType(Image), findsNothing);
 
@@ -308,6 +317,26 @@ void main() {
       expect(find.text('START'), findsNothing);
       expect(find.text('END'), findsNothing);
       expect(repo.ensured, hasLength(1), reason: 'the animation is asked for once, when the sheet opens');
+    });
+
+    // Library v31 (docs/plans/2026-12-02-media-codex-95.md): the real Wall Sit (plate AND animation) and the real Surya Namaskar
+    // (animation only) are mapped now. Their plate-only / no-art cases moved to synthetic copies; these two pin the REAL rows.
+    testWidgets('the REAL Wall Sit shows its bundled still on the tile and ONE animation view, no plate, in the sheet', (t) async {
+      await _pumpThumb(t, 'Wall Sit');
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.byType(SvgPicture), findsNothing);
+      final repo = await _openSheet(t, 'Wall Sit');
+      expect(find.byType(ExerciseAnimationView), findsOneWidget);
+      expect(find.byType(SvgPicture), findsNothing);
+      expect(find.text('HOLD THIS POSITION'), findsNothing);
+      expect(repo.ensured, ['9130-wall-sit_v1.webp']);
+    });
+
+    testWidgets('the REAL Surya Namaskar shows ONE animation view, not NO DRAWING YET', (t) async {
+      final repo = await _openSheet(t, 'Surya Namaskar');
+      expect(find.byType(ExerciseAnimationView), findsOneWidget);
+      expect(find.text('NO DRAWING YET'), findsNothing);
+      expect(repo.ensured, ['9172-surya-namaskar_v1.webp']);
     });
 
     testWidgets('disable_exercise_plates: show() returns without opening the sheet', (t) async {
