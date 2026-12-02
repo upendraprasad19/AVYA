@@ -135,6 +135,11 @@ the e1RM history (`plateau_scan.dart` `flatCompoundLifts(recentWithinDays: 14)`,
   `loadActiveLibrary` reads `user_custom_exercises` `approved_for_library = true` beside the library; either read failing
   is unavailable.
 - A library with no cloud row (an empty read) is unavailable, never "nothing is compound" (B-pass seat A F5).
+- Unreachable with today's column types (B-pass seat A F7), stated rather than ported: JS `trim` / `toLowerCase` differ
+  from Dart's on a few code points (U+0085, U+180E, a dotted capital I); "Infinity" / "NaN" strings parse differently
+  (the set columns are numeric); the app's restore leaves out rows with `completed_at` before 2020-01-01 (its `since`
+  filter) and readiness rows with a null `created_at`, which the port reads. The last two can only make the server
+  quieter (an older row adds a session, a readiness row adds fatigue), never call a plateau the app would not.
 - The fixture's zone-less `completed_at` row is IST wall time; the Dart test asserts the host zone is IST first and
   says so instead of failing on a lift's numbers (seat B F6).
 
