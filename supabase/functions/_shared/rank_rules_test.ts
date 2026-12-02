@@ -4,6 +4,8 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   daysSinceLastWorkoutIst,
+  kRankGates,
+  kRankLadder,
   type EvalState,
   parseStampMs,
   qualifies,
@@ -57,4 +59,29 @@ Deno.test("qualifies: MCPO gap 15 blocks, 14 and null pass; a failed completion 
   assertEquals(await qualifies("MCPO", { ...base, lastWorkoutDaysAgo: 14 }), true);
   assertEquals(await qualifies("MCPO", { ...base, lastWorkoutDaysAgo: null }), true);
   assertEquals(await qualifies("MCPO", { ...base, completionRateProvider: () => -1 }), false);
+});
+
+// OI-538 Landing 4b-ii-a: the ladder and every gate field against the fixture the Dart test reads
+// against kRankLadder / kRankGates (replaces the hand mirror test/rank_service/server_client_parity_test.dart).
+const ladder = JSON.parse(await Deno.readTextFile(new URL("./testdata/rank_ladder_fixture.json", import.meta.url)));
+
+Deno.test("rank_ladder_fixture: kRankLadder and kRankGates, every field", () => {
+  const fields = [
+    "streakAtLeast",
+    "totalWorkoutsAtLeast",
+    "deploymentsCompleteAtLeast",
+    "minWeeksSinceSignup",
+    "maxGapDays",
+    "completionRateMinimum",
+    "completionRateWindowWeeks",
+  ];
+  assertEquals(kRankLadder.map((e) => e.code), ladder.rungs.map((r: { code: string }) => r.code));
+  assertEquals(Object.keys(kRankGates).sort(), ladder.rungs.map((r: { code: string }) => r.code).sort());
+  for (const r of ladder.rungs) {
+    const e = kRankLadder.find((x) => x.code === r.code)!;
+    assertEquals([e.ordinal, e.minWeeks, e.isTerminal], [r.ordinal, r.min_weeks, r.is_terminal], r.code);
+    const g = kRankGates[r.code] as Record<string, number | undefined>;
+    for (const f of fields) assertEquals(g[f] ?? null, r.gate[f], `${r.code}.${f}`);
+    assertEquals(Object.keys(g).filter((k) => !fields.includes(k)), [], `${r.code}: a gate field the fixture does not know`);
+  }
 });

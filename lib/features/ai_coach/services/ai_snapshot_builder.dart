@@ -112,6 +112,7 @@ class AiSnapshotBuilder {
     // N1: Home's streak (`StreakNotifier` -> `currentStreak()`, a pure walk),
     // walked once and reused by the rank block.
     final streakDays = WorkoutRepository.instance.currentStreak();
+    final rankView = RankService.instance.nextRankView(streakDays: streakDays);
 
     // N3: the targets every screen shows, from the ONE resolver (stored pack,
     // else the recompute from the profile's inputs, then the diet strategy).
@@ -257,8 +258,11 @@ class AiSnapshotBuilder {
       'streak_freezes_refill_date': _getStreakFreezesRefillDate(),
       'subscription': _getSubscriptionState(isPro),
       'current_rank': _getCurrentRankFromLadder(),
-      'next_rank': _getNextRankFromLadder(streakDays),
-      'eta_next_promotion': _getEtaNextPromotion(streakDays),
+      // OI-538 Landing 4b-ii-a: both rank keys from ONE view of the app's own
+      // rank rule (the chip's number, the rule's open gates), with Home's
+      // walked streak.
+      'next_rank': nextRankSnapshotOf(rankView),
+      'eta_next_promotion': etaNextPromotionOf(rankView),
       'cadence': {
         'workouts_per_week_4w': _computeWorkoutsPerWeekLast4Weeks(),
         'plan_target': ((_hive.userBox.get('profile') as Map?)?['days_per_week'] as int?) ?? 4,
@@ -303,7 +307,39 @@ class AiSnapshotBuilder {
       'recent_actions': ?_getRecentActions(),
     };
     _proactiveTrimLowSignalSeries(snapshot);
+    capKeptSessionExercises(snapshot);
     return trimSnapshotToBudget(snapshot);
+  }
+
+  /// The kept set's size rule (OI-538 Landing 3a plan, "Size rule"; applied
+  /// at run time since Landing 4b-ii-a, B-pass seat B F3): the never-trimmed
+  /// keys ([trimKeepKeys]) must stay at or under [keptSetLimit] characters,
+  /// 1,000 below the 8,500 trim budget. Above it, `weekly_sessions` keeps its
+  /// exercise lists for the first two sessions only (each later session keeps
+  /// its name and dates). A snapshot under the limit is left as it is.
+  static const int keptSetLimit = 7500;
+
+  @visibleForTesting
+  static void capKeptSessionExercises(Map<String, dynamic> snapshot) {
+    int keptChars() => jsonEncode(<String, dynamic>{
+          for (final k in trimKeepKeys)
+            if (snapshot.containsKey(k)) k: snapshot[k],
+        }).length;
+    if (keptChars() <= keptSetLimit) return;
+    final summary = snapshot['current_plan_summary'];
+    if (summary is! Map) return;
+    final sessions = summary['weekly_sessions'];
+    if (sessions is! List) return;
+    summary['weekly_sessions'] = [
+      for (var i = 0; i < sessions.length; i++)
+        if (i < 2 || sessions[i] is! Map)
+          sessions[i]
+        else
+          <String, dynamic>{
+            for (final e in (sessions[i] as Map).entries)
+              if (e.key != 'exercises') e.key as String: e.value,
+          },
+    ];
   }
 
   /// Unit 3 — proactively drop the pure 7-day daily-series ([proactiveTrimKeys])
@@ -362,6 +398,10 @@ class AiSnapshotBuilder {
     // write time (CoachActionLog.maxChars); trimming it would let the coach
     // claim a change it was told had failed.
     'recent_actions',
+    // OI-538 Landing 4b-ii-a: the time to the next rank and the gates it does
+    // not cover. Halving the map (first keys kept) could leave a number with
+    // no `inputs_not_ready` beside it; it is a handful of short keys.
+    'eta_next_promotion',
   };
 
   /// Caps the serialized snapshot under the server's 10K-char limit
@@ -1539,84 +1579,97 @@ class AiSnapshotBuilder {
     // `current_rank_earned_at`, which nothing has ever written — the real
     // writer (rank_service.dart evaluateAndPromote) uses
     // `current_rank_achieved_at`, which is what getCurrentRank() reads.
+    // OI-538 Landing 4b-ii-a: the workout count is the rank rule's own
+    // (`totalWorkoutsDone()`, the Profile number), not a `wlog_` key count.
     final current = RankService.instance.getCurrentRank();
-    final totalWorkouts = _hive.workoutBox.keys
-        .where((k) => k.toString().startsWith('wlog_'))
-        .length;
     return {
       'code': current.entry.code,
       'display': current.entry.displayName,
       'earned_at': current.achievedAt?.toIso8601String(),
-      'total_workouts': totalWorkouts,
+      'total_workouts': RankService.instance.totalWorkoutsDone(),
     };
   }
 
-  Map<String, dynamic>? _getNextRankFromLadder(int currentStreak) {
-    final currentCode = RankService.instance.getCurrentRank().entry.code;
-    final currentIdx = kRankLadder.indexWhere((r) => r.code == currentCode);
-    if (currentIdx == -1 || currentIdx >= kRankLadder.length - 1) return null;
+  /// The pair the snapshot sends when the rank view could not be read: never
+  /// `null` (that means "top rank").
+  static const Map<String, dynamic> _rankReadFailed = {
+    'inputs_not_ready': 'read_failed',
+  };
 
-    final next = kRankLadder[currentIdx + 1];
-    final gate = kRankGates[next.code];
-
-    final totalWorkouts = _hive.workoutBox.keys
-        .where((k) => k.toString().startsWith('wlog_'))
-        .length;
-    final grounding = _computeDataWindowGrounding();
-    final weeksElapsed = ((grounding['data_window_days'] as int) / 7).floor();
-
-    final reqs = <String, int>{};
-    if ((gate?.totalWorkoutsAtLeast ?? 0) > 0) {
-      reqs['workouts'] = gate!.totalWorkoutsAtLeast!;
+  /// `next_rank` (OI-538 Landing 4b-ii-a, plan "4b-ii-a normative spec"):
+  /// the next rung, the gates that apply to it (`requirements` / `remaining`
+  /// carry exactly the keys whose gate is set) and what binds. The time and
+  /// the not-ready flag live in [etaNextPromotionOf] only (both maps are
+  /// never trimmed, so repeating them only spent the kept-set budget). Null
+  /// only for the top rank; a read failure sends `{inputs_not_ready:
+  /// 'read_failed'}`.
+  @visibleForTesting
+  static Map<String, dynamic>? nextRankSnapshotOf(NextRankView view) {
+    switch (view) {
+      case NextRankTop():
+        return null;
+      case NextRankFailed():
+        return Map<String, dynamic>.of(_rankReadFailed);
+      case NextRankReady():
+        final gate = kRankGates[view.entry.code];
+        final reqs = <String, int>{};
+        final current = <String, int>{};
+        if ((gate?.totalWorkoutsAtLeast ?? 0) > 0) {
+          reqs['workouts'] = gate!.totalWorkoutsAtLeast!;
+          current['workouts'] = view.totalWorkouts;
+        }
+        if ((gate?.streakAtLeast ?? 0) > 0) {
+          reqs['streak_days'] = gate!.streakAtLeast!;
+          current['streak_days'] = view.streak;
+        }
+        if ((gate?.minWeeksSinceSignup ?? 0) > 0) {
+          reqs['weeks'] = gate!.minWeeksSinceSignup!;
+          current['weeks'] = view.walkWeeks;
+        }
+        if ((gate?.deploymentsCompleteAtLeast ?? 0) > 0) {
+          reqs['deployments'] = gate!.deploymentsCompleteAtLeast!;
+          current['deployments'] = view.deployments;
+        }
+        final remaining = <String, int>{
+          for (final e in reqs.entries)
+            e.key: (e.value - current[e.key]!).clamp(0, e.value),
+        };
+        return {
+          'code': view.entry.code,
+          'display': view.entry.displayName,
+          'requirements': Map<String, dynamic>.from(reqs),
+          'current_state': {
+            'workouts': view.totalWorkouts,
+            'weeks': view.weeks,
+          },
+          'remaining': remaining,
+          'binding_constraint': view.bindingConstraint,
+        };
     }
-    if ((gate?.streakAtLeast ?? 0) > 0) {
-      reqs['streak_days'] = gate!.streakAtLeast!;
-    }
-    if ((gate?.minWeeksSinceSignup ?? next.minWeeks) > 0) {
-      reqs['weeks'] = gate?.minWeeksSinceSignup ?? next.minWeeks;
-    }
-    if ((gate?.deploymentsCompleteAtLeast ?? 0) > 0) {
-      reqs['deployments'] = gate!.deploymentsCompleteAtLeast!;
-    }
+  }
 
-    final remaining = <String, int>{};
-    String binding = 'workouts';
-    int maxRemaining = -1;
-
-    reqs.forEach((k, required) {
-      // `current` for 'deployments' stays 0 (never computed here) to match
-      // RankService.getNextRank()'s own documented tradeoff
-      // (rank_service.dart:439-444): an accurate count needs a network
-      // call to count rank_promotions rows, so the client-side fast path
-      // deliberately approximates it as 0 rather than risk a stale/wrong
-      // signal flipping the gate early. Not fixed here — same call.
-      int current = 0;
-      if (k == 'workouts') {
-        current = totalWorkouts;
-      } else if (k == 'weeks') {
-        current = weeksElapsed;
-      } else if (k == 'streak_days') {
-        current = currentStreak;
-      }
-      final rem = (required - current).clamp(0, required);
-      remaining[k] = rem;
-      if (rem > maxRemaining) {
-        maxRemaining = rem;
-        binding = k;
-      }
-    });
-
-    return {
-      'code': next.code,
-      'display': next.displayName,
-      'requirements': Map<String, dynamic>.from(reqs),
-      'current_state': {
-        'workouts': totalWorkouts,
-        'weeks': weeksElapsed,
-      },
-      'remaining': remaining,
-      'binding_constraint': binding,
-    };
+  /// `eta_next_promotion` (OI-538 Landing 4b-ii-a): the chip's days to the
+  /// next rank ([nextRankEta]; null when weeks and streak are met),
+  /// `days_capped: true` only when the number is the 365 cap, the rule's other
+  /// open gates (`other_gates_open`, first), and `inputs_not_ready`: null when
+  /// the app's promotion write guard does not hold, else why
+  /// (`stamp_absent`, `restore_unsettled`, `read_failed`). Null only for the
+  /// top rank.
+  @visibleForTesting
+  static Map<String, dynamic>? etaNextPromotionOf(NextRankView view) {
+    switch (view) {
+      case NextRankTop():
+        return null;
+      case NextRankFailed():
+        return Map<String, dynamic>.of(_rankReadFailed);
+      case NextRankReady():
+        return {
+          'other_gates_open': List<String>.of(view.otherGatesOpen),
+          'days_until_eligible': view.daysUntilEligible,
+          if (view.daysCapped) 'days_capped': true,
+          'inputs_not_ready': view.inputsNotReadyReason,
+        };
+    }
   }
 
   double _computeWorkoutsPerWeekLast4Weeks() {
@@ -1726,84 +1779,4 @@ class AiSnapshotBuilder {
         .map((m) => Map<String, dynamic>.from(m))
         .toList();
   }
-
-  /// Computes ETA to the next rank from the SAME binding constraint
-  /// `_getNextRankFromLadder()` selected — not hardcoded to 'workouts'.
-  /// OI-230: the old code read only `remaining['workouts']`, which
-  /// `kRankGates` never populates (no rank sets `totalWorkoutsAtLeast` —
-  /// see rank_service.dart:18-19), so that branch was unconditionally
-  /// dead and every user with a next rank saw a false "promotion today."
-  ///
-  /// Officer/MCPO ranks are gated primarily by `completionRateMinimum`,
-  /// which `_getNextRankFromLadder` does not model in `remaining` at all
-  /// (filed separately — see docs/audit/open_issues.md). For those, any
-  /// computed `binding_constraint` could be hiding a real, unmodeled
-  /// blocker, so this returns an honest "cannot estimate" instead of a
-  /// confident-looking but possibly-wrong number.
-  Map<String, dynamic>? _getEtaNextPromotion(int currentStreak) {
-    final next = _getNextRankFromLadder(currentStreak);
-    if (next == null) return null;
-
-    final nextGate = kRankGates[next['code']];
-    if (nextGate?.completionRateMinimum != null) {
-      return _unknownEta();
-    }
-
-    final remaining = next['remaining'] as Map<String, int>;
-    final binding = next['binding_constraint'] as String;
-    final remainingForBinding = remaining[binding] ?? 0;
-
-    if (remainingForBinding == 0) {
-      final today = istDateStr(DateTime.now());
-      return {
-        'at_current_cadence': {'days': 0, 'date': today},
-        'at_plan_cadence': {'days': 0, 'date': today},
-      };
-    }
-
-    if (binding == 'weeks') {
-      // Calendar-bound, not cadence-dependent — the same answer either way.
-      final days = remainingForBinding * 7;
-      final date = istDateStr(DateTime.now().add(Duration(days: days)));
-      return {
-        'at_current_cadence': {'days': days, 'date': date},
-        'at_plan_cadence': {'days': days, 'date': date},
-      };
-    }
-
-    if (binding == 'workouts') {
-      // Currently unreachable (see class doc comment above) — kept correct
-      // in case a future rank ever sets totalWorkoutsAtLeast again.
-      final currentCadence = _computeWorkoutsPerWeekLast4Weeks();
-      final profile = _hive.userBox.get('profile') as Map?;
-      final planCadence = (profile?['days_per_week'] as int?) ?? 4;
-
-      final daysAtCurrent = currentCadence > 0
-          ? (remainingForBinding * 7 / currentCadence).ceil()
-          : 999;
-      final daysAtPlan = (remainingForBinding * 7 / planCadence).ceil();
-
-      return {
-        'at_current_cadence': {
-          'days': daysAtCurrent,
-          'date':
-              istDateStr(DateTime.now().add(Duration(days: daysAtCurrent))),
-        },
-        'at_plan_cadence': {
-          'days': daysAtPlan,
-          'date': istDateStr(DateTime.now().add(Duration(days: daysAtPlan))),
-        },
-      };
-    }
-
-    // binding == 'streak_days' or 'deployments' — depends on future
-    // adherence, not just a count remaining; not reliably estimable from
-    // a cadence figure. Honest "cannot estimate" beats a fabricated date.
-    return _unknownEta();
-  }
-
-  Map<String, dynamic> _unknownEta() => {
-        'at_current_cadence': {'days': null, 'date': null},
-        'at_plan_cadence': {'days': null, 'date': null},
-      };
 }

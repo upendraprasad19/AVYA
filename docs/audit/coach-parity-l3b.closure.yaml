@@ -3,8 +3,8 @@
 
 batch: coach-parity-l3b
 plan_review_record: docs/plan-reviews/coach-parity-l3b.md
-total_findings: 17
-closed_count: 17
+total_findings: 18
+closed_count: 18
 
 findings:
   - id: L3B-S1-ONE-PRO-READ
@@ -83,10 +83,15 @@ findings:
     blocker: "Landing 3d (server manual and tool texts), next on the board"
     reopen_when: "Landing 3d"
   - id: L3B-RANK-KEYS
-    title: "cadence, current_rank.total_workouts, next_rank and eta_next_promotion"
+    title: "current_rank.total_workouts, next_rank and eta_next_promotion"
+    terminal_state: closed_in_commit
+    commit: "3d3788fa"
+    verification: "OI-538 Landing 4b-ii-a (diagnose 4b2a7c): both rank keys from one RankService.nextRankView (the chip's number, the rule's open gates); total_workouts = totalWorkoutsDone(); test/rank_service/next_rank_view_test.dart, test/ai_coach/snapshot_keys_test.dart"
+  - id: L3B-CADENCE
+    title: "cadence (workouts_per_week_4w, plan_target)"
     terminal_state: upstream_blocked
-    blocker: "Landing 4 (rulings (e) and (f) change the rank rule)"
-    reopen_when: "Landing 4"
+    blocker: "Split out of L3B-RANK-KEYS at Landing 4b-ii-a: no rank key reads cadence any more; whether the coach keeps it is the one-rule review of Landing 4f"
+    reopen_when: "Landing 4f"
   - id: L3B-RAW-FACTS
     title: "total_workouts_done, current_streak_weeks, today_exercises, urine_status, water_ml named as raw facts"
     terminal_state: verified_clean

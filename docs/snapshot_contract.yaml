@@ -61,7 +61,7 @@ prompt_passthrough_consumers:
 keys:
   - key: is_first_ever_message
     type: scalar
-    writer_line: 126
+    writer_line: 127
     readers: []
     prompt_passthrough: true
     notes: |
@@ -71,7 +71,7 @@ keys:
 
   - key: profile
     type: map
-    writer_line: 127
+    writer_line: 128
     shape:
       - name: string
       - age: int (calculated from date_of_birth)
@@ -116,7 +116,7 @@ keys:
 
   - key: progress
     type: map
-    writer_line: 169
+    writer_line: 170
     shape:
       - current_phase: int
       - current_week: int
@@ -133,7 +133,7 @@ keys:
 
   - key: targets_are_default
     type: scalar
-    writer_line: 219
+    writer_line: 220
     readers: []
     prompt_passthrough: true
     notes: |
@@ -146,7 +146,7 @@ keys:
 
   - key: this_week_workouts
     type: map
-    writer_line: 220
+    writer_line: 221
     readers: []
     prompt_passthrough: true
     notes: |
@@ -159,7 +159,7 @@ keys:
 
   - key: today_nutrition
     type: map
-    writer_line: 221
+    writer_line: 222
     readers: []
     prompt_passthrough: true
     notes: |
@@ -172,7 +172,7 @@ keys:
 
   - key: today_steps
     type: scalar
-    writer_line: 223
+    writer_line: 224
     readers:
       - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 91 }
     notes: |
@@ -185,7 +185,7 @@ keys:
 
   - key: step_history_7d
     type: list
-    writer_line: 224
+    writer_line: 225
     readers: []
     prompt_passthrough: true
     notes: |
@@ -197,7 +197,7 @@ keys:
 
   - key: latest_weight
     type: map
-    writer_line: 225
+    writer_line: 226
     readers: []
     prompt_passthrough: true
     notes: |
@@ -208,7 +208,7 @@ keys:
 
   - key: personal_records
     type: list
-    writer_line: 226
+    writer_line: 227
     readers: []
     prompt_passthrough: true
     notes: |
@@ -221,7 +221,7 @@ keys:
 
   - key: coaching_notes
     type: list
-    writer_line: 227
+    writer_line: 228
     readers: []
     prompt_passthrough: true
     notes: |
@@ -231,7 +231,7 @@ keys:
 
   - key: coach_memory
     type: map
-    writer_line: 228
+    writer_line: 229
     readers: []
     prompt_passthrough: true
     notes: |
@@ -239,7 +239,7 @@ keys:
 
   - key: fitness_summary
     type: scalar
-    writer_line: 230
+    writer_line: 231
     readers: []
     prompt_passthrough: true
     notes: |
@@ -251,7 +251,7 @@ keys:
 
   - key: motivational_style
     type: scalar
-    writer_line: 231
+    writer_line: 232
     readers: []
     prompt_passthrough: true
     notes: |
@@ -259,7 +259,7 @@ keys:
 
   - key: coach_notices
     type: list
-    writer_line: 232
+    writer_line: 233
     readers: []
     prompt_passthrough: true
     notes: |
@@ -267,7 +267,7 @@ keys:
 
   - key: custom_exercises
     type: list
-    writer_line: 234
+    writer_line: 235
     readers: []
     prompt_passthrough: true
     notes: |
@@ -276,7 +276,7 @@ keys:
 
   - key: saved_templates
     type: list
-    writer_line: 235
+    writer_line: 236
     readers: []
     prompt_passthrough: true
     notes: |
@@ -285,7 +285,7 @@ keys:
 
   - key: meals_today
     type: list
-    writer_line: 237
+    writer_line: 238
     readers: []
     prompt_passthrough: true
     notes: |
@@ -296,7 +296,7 @@ keys:
 
   - key: nutrition_trend_7d
     type: list
-    writer_line: 238
+    writer_line: 239
     readers: []
     prompt_passthrough: true
     notes: |
@@ -306,7 +306,7 @@ keys:
 
   - key: data_window_days
     type: scalar
-    writer_line: 1008
+    writer_line: 1086
     readers: []
     prompt_passthrough: true
     notes: |
@@ -316,7 +316,7 @@ keys:
 
   - key: first_workout_date
     type: scalar
-    writer_line: 1009
+    writer_line: 1087
     readers: []
     prompt_passthrough: true
     notes: |
@@ -324,7 +324,7 @@ keys:
 
   - key: workout_logs_count
     type: scalar
-    writer_line: 1010
+    writer_line: 1088
     readers: []
     prompt_passthrough: true
     notes: |
@@ -332,19 +332,19 @@ keys:
 
   - key: nutrition_logs_count_7d
     type: scalar
-    writer_line: 241
+    writer_line: 242
     readers: []
     prompt_passthrough: true
 
   - key: sleep_logs_count_7d
     type: scalar
-    writer_line: 242
+    writer_line: 243
     readers: []
     prompt_passthrough: true
 
   - key: today_workout
     type: map
-    writer_line: 244
+    writer_line: 245
     readers: []
     prompt_passthrough: true
     notes: |
@@ -362,7 +362,7 @@ keys:
 
   - key: yesterday_workout
     type: map
-    writer_line: 245
+    writer_line: 246
     readers: []
     prompt_passthrough: true
     notes: |
@@ -370,7 +370,7 @@ keys:
 
   - key: week_lookahead
     type: list
-    writer_line: 246
+    writer_line: 247
     readers: []
     prompt_passthrough: true
     notes: |
@@ -382,7 +382,7 @@ keys:
 
   - key: swaps_left
     type: map
-    writer_line: 247
+    writer_line: 248
     readers: []
     prompt_passthrough: true
     notes: |
@@ -394,11 +394,15 @@ keys:
 
   - key: current_plan_summary
     type: map
-    writer_line: 249
+    writer_line: 250
     readers: []
     prompt_passthrough: true
     notes: |
       {phase, week, days_per_week, weekly_sessions[]}. APK Test #4 / A5.
+      Size rule (Landing 3a plan, applied at run time since 4b-ii-a,
+      `capKeptSessionExercises`): when the never-trimmed keys exceed 7,500
+      chars, weekly_sessions[] keeps `exercises` for its first two entries
+      only (name and dates stay).
       Since OI-538 Landing 3a (5b8e3d): weekly_sessions[] = one entry per
       distinct day (the same title AND the same exercise list, so two days
       titled alike with different exercises are two entries) over the next 7 IST days the Home strip draws as
@@ -408,7 +412,7 @@ keys:
 
   - key: sleep_7d
     type: list
-    writer_line: 251
+    writer_line: 252
     readers: []
     prompt_passthrough: true
     notes: |
@@ -418,7 +422,7 @@ keys:
 
   - key: water_7d
     type: list
-    writer_line: 252
+    writer_line: 253
     readers: []
     prompt_passthrough: true
     notes: |
@@ -429,7 +433,7 @@ keys:
 
   - key: streak_freezes_available
     type: scalar
-    writer_line: 255
+    writer_line: 256
     readers: []
     prompt_passthrough: true
     notes: |
@@ -438,7 +442,7 @@ keys:
 
   - key: streak_freezes_max
     type: scalar
-    writer_line: 256
+    writer_line: 257
     readers: []
     prompt_passthrough: true
     notes: |
@@ -447,13 +451,13 @@ keys:
 
   - key: streak_freezes_refill_date
     type: scalar
-    writer_line: 257
+    writer_line: 258
     readers: []
     prompt_passthrough: true
 
   - key: subscription
     type: map
-    writer_line: 258
+    writer_line: 259
     readers: []
     prompt_passthrough: true
     notes: |
@@ -467,33 +471,48 @@ keys:
 
   - key: current_rank
     type: map
-    writer_line: 259
-    readers: []
-    prompt_passthrough: true
-    notes: |
-      {code, display, earned_at, total_workouts}. Identity-bearing —
-      excluded from trim.
-
-  - key: next_rank
-    type: map
     writer_line: 260
     readers: []
     prompt_passthrough: true
     notes: |
-      {code, display, requirements, current_state, remaining,
-      binding_constraint}. Null at terminal rank.
+      {code, display, earned_at, total_workouts}. Identity-bearing —
+      excluded from trim. total_workouts = RankService.totalWorkoutsDone()
+      (progress.total_workouts_done, the rank rule's count and the Profile
+      number; OI-538 Landing 4b-ii-a), never a wlog_ key count.
 
-  - key: eta_next_promotion
+  - key: next_rank
     type: map
-    writer_line: 261
+    writer_line: 264
     readers: []
     prompt_passthrough: true
     notes: |
-      {at_current_cadence, at_plan_cadence}. Null at terminal rank.
+      {code, display, requirements, current_state, remaining,
+      binding_constraint} from ONE RankService.nextRankView (OI-538 Landing
+      4b-ii-a): requirements / remaining carry exactly the keys whose gate is
+      set (workouts, streak_days, weeks, deployments); current_state.weeks is
+      null when weeks of service are unknown (remaining.weeks then uses the
+      rule's 0); binding_constraint = nextRankBindingConstraint (weeks /
+      streak_days, else the first open gate of total_workouts, deployments,
+      gap, completion, else null). Null at terminal rank;
+      {inputs_not_ready: 'read_failed'} when the read threw.
+
+  - key: eta_next_promotion
+    type: map
+    writer_line: 265
+    readers: []
+    prompt_passthrough: true
+    notes: |
+      {other_gates_open, days_until_eligible, days_capped (only when true),
+      inputs_not_ready} (OI-538 Landing 4b-ii-a): days_until_eligible is the
+      rank chip's number (nextRankEta, capped at 365), other_gates_open the
+      rule's open gates the number does not cover, inputs_not_ready the
+      reason the promotion write guard holds (stamp_absent /
+      restore_unsettled) or null. In trimKeepKeys. Null at terminal rank;
+      {inputs_not_ready: 'read_failed'} when the read threw.
 
   - key: cadence
     type: map
-    writer_line: 262
+    writer_line: 266
     readers: []
     prompt_passthrough: true
     notes: |
@@ -501,7 +520,7 @@ keys:
 
   - key: active_workout
     type: map
-    writer_line: 267
+    writer_line: 271
     readers: []
     prompt_passthrough: true
     notes: |
@@ -510,7 +529,7 @@ keys:
 
   - key: committed_at
     type: scalar
-    writer_line: 654
+    writer_line: 694
     readers: []
     prompt_passthrough: true
     notes: |
@@ -519,19 +538,19 @@ keys:
 
   - key: committed_to_lt_cdr
     type: scalar
-    writer_line: 655
+    writer_line: 695
     readers: []
     prompt_passthrough: true
 
   - key: days_since_commitment
     type: scalar
-    writer_line: 656
+    writer_line: 696
     readers: []
     prompt_passthrough: true
 
   - key: why_now
     type: scalar
-    writer_line: 657
+    writer_line: 697
     readers: []
     prompt_passthrough: true
     notes: |
@@ -541,7 +560,7 @@ keys:
 
   - key: definition_of_winning
     type: scalar
-    writer_line: 658
+    writer_line: 698
     readers: []
     prompt_passthrough: true
     notes: |
@@ -550,7 +569,7 @@ keys:
 
   - key: known_injuries
     type: list
-    writer_line: 659
+    writer_line: 699
     readers: []
     prompt_passthrough: true
     notes: |
@@ -565,7 +584,7 @@ keys:
 
   - key: typical_wake_time
     type: scalar
-    writer_line: 661
+    writer_line: 701
     readers: []
     prompt_passthrough: true
     notes: |
@@ -577,7 +596,7 @@ keys:
 
   - key: preferred_workout_time
     type: scalar
-    writer_line: 662
+    writer_line: 702
     readers: []
     prompt_passthrough: true
     notes: |
@@ -587,7 +606,7 @@ keys:
 
   - key: body_part_priorities
     type: list
-    writer_line: 663
+    writer_line: 703
     readers: []
     prompt_passthrough: true
     notes: |
@@ -600,7 +619,7 @@ keys:
 
   - key: pr_timeline_summary
     type: map
-    writer_line: 292
+    writer_line: 296
     readers: []
     prompt_passthrough: true
     notes: |
@@ -608,7 +627,7 @@ keys:
 
   - key: goal_changed_at
     type: scalar
-    writer_line: 293
+    writer_line: 297
     readers: []
     prompt_passthrough: true
     notes: |
@@ -616,7 +635,7 @@ keys:
 
   - key: body_measurements
     type: map
-    writer_line: 294
+    writer_line: 298
     readers: []
     prompt_passthrough: true
     notes: |
@@ -629,7 +648,7 @@ keys:
 
   - key: onboarding_completed_at
     type: scalar
-    writer_line: 295
+    writer_line: 299
     readers: []
     prompt_passthrough: true
     notes: |
@@ -637,7 +656,7 @@ keys:
 
   - key: phase_transitions
     type: list
-    writer_line: 296
+    writer_line: 300
     readers: []
     prompt_passthrough: true
     notes: |
@@ -646,7 +665,7 @@ keys:
 
   - key: recent_meal_deletes
     type: list
-    writer_line: 297
+    writer_line: 301
     readers: []
     prompt_passthrough: true
     notes: |
