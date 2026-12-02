@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/oi541-web-switch-removal-bpass.md
 ---
 
 # Plan Review - OI-541: remove the web sign-out kill switch and its OFF path (programme step 8)
@@ -27,4 +29,22 @@ verdict: converged
 - **Ground truth:** every reference (`git grep` over the whole tree), the callers of both functions, the import use, the test file,
   `hive_service.dart` / `setUpHiveForTests` behaviour for T5' and T9', the commit-msg rule (`refactor(` is outside the diagnose
   rule), the blast-radius yaml and the registry cites were re-read by the reviewers against the code at `d22dedfa`.
-- **Build-time evidence:** to be added with the B-pass.
+- **Build-time evidence:**
+  - New tests written first and run against the unchanged code: T5' (a stored legacy `true` is ignored), T9' (the wipe does not
+    depend on `migrationBox`), the absence pin (nothing under `lib/` names the switch) and the `disabled`-token pin: all four red.
+  - Mutants applied one at a time to a single file (match count 1, original bytes restored after each), each run on
+    `hive_web_signout_wipe_behavioral_test.dart`; a load error does not count:
+    K1 the old decision re-added (`_isWeb && migrationBox.get(old key) != true`): 4 red (the absence pin, T5', T8, T9');
+    K2 `wipeInPlace = false` (always delete): 7 red (T1, T2, T3a, T3b, T5', T8, T9');
+    K3 `wipeInPlace = true` (native wipes too): 2 red (T4, T8);
+    K4 the wipe path reads `migrationBox` again: 1 red (T9');
+    K5 the reload ignores `ownSignOutRunning`: 2 red (T10 "each condition alone says no", T11 own-sign-out flag);
+    K6 the reload ignores `isWeb`: 2 red (T10, T11 "off the web the listener never reloads");
+    K7 a `disabled: () => true` argument re-added: a LOAD ERROR (compile), so it does not count; redone as K7b, a leftover
+    `disabled` local in the wiring (compiles): 2 red (T12, the `disabled` pin).
+  - Whole-project `flutter analyze --no-fatal-infos`: 0 warnings, 0 errors. Registry parity gate: pass. Review CI green on
+    `c6b3f3b1` (full suite, plan-generator sweeps ran).
+- **B-pass (CLAUDE.md 4.3, self-initiated):** two fresh Sonnet seats on `c6b3f3b1` (`docs/reviews/oi541-web-switch-removal-bpass.md`),
+  5 findings, all P3, none in the code: three informational (the removed per-event read and telemetry reason, the pins are
+  presence-only by design, `wipeInPlace` is a one-use alias) and two doc items fixed here (a stale sentence in the closed entry,
+  this record's missing evidence and `bpass` fields). The folds are text only, so no delta seat; a self-consistency read.
