@@ -1184,7 +1184,7 @@ concepts:
         method: evaluateEntitlement (explicit public enforcement entry point)
         notes: |
           Called at the two moments local state can BECOME cross-account:
-          boot (splash_screen.dart:220) and account swap (_onUserChanged, :56).
+          boot (splash_screen.dart:297) and account swap (_onUserChanged, :56).
           Pre-split this was covered incidentally by every isPro() read;
           refreshFromSupabase does NOT cover it (it decides from the SERVER
           response and never compares Hive profile.id against the session).
@@ -1310,7 +1310,7 @@ concepts:
           (gateAndVerify) and the server caps a free caller at one photo per IST week (the free weekly cap migration);
           the repository makes no PRO decision.
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 231-291
+        line_range: 296-360
         method: _autoGenerateNextPhaseForPro
         semantic: flag-check
         fields_read: [isPro]
@@ -2361,14 +2361,16 @@ concepts:
           lifecycle. Passes the long-lived app-root ref; splash
           short-lived ref is honored only on cold launch via
           `_ref ??= ref` (never overwrites).
-      - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 128-135
-        method: SplashScreen _runDeferredInit (cold-launch trigger)
+      - file: lib/features/auth/screens/restoring_screen.dart
+        line_range: 354-578
+        method: _ensureOwnershipBeforeHome (cold-launch trigger)
         semantic: pass-through
         fields_read: []
         notes: |
-          Cold-launch entry point — calls runRolloverNow with the
-          splash ref. Resume-time path runs via WidgetsBindingObserver
+          Cold-launch entry point: calls runRolloverNow (`:537`) once the
+          Hive session is open. The splash used to hold this entry and no
+          longer calls it (dc52a4 moved the call here); re-pointed by the
+          OI-545 B-pass. Resume-time path runs via WidgetsBindingObserver
           inside DayRolloverObserver itself.
     regression_test: test/contracts/day_rollover_provider_invalidation_writer_to_reader_test.dart
     # ⚠ Corrected 2026-09-28 — this previously cited
@@ -6474,9 +6476,9 @@ concepts:
         method: nextPhaseStartDate
         notes: delegates to phaseStartAfterGap (gapStart false = the original rule, used by the graduation unlock).
       - file: lib/shared/services/pro_phase_advance.dart
-        line_range: 188-313
+        line_range: 227-352
         method: _runAdvanceWith
-        notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~895-902.
+        notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~943-948 (`runGraduationPhaseAdvance`).
       - file: lib/core/services/streak_progress_service.dart
         line_range: 466-477
         method: resetFreezesAfterGap
@@ -13531,7 +13533,7 @@ concepts:
       generateAndSchedule stamps last_phase_profile at generation (flag-gated) as the next
       advance's baseline. repeatContent is wired by BOTH Unit 3-a2 (pro_phase_advance.dart's
       automatic low-adherence repeat) and Unit 3-b (graduation_screen's choice sheet); the
-      flag is checked TWICE on the 3-a2 path (pro_phase_advance.dart:168 AND this file's
+      flag is checked TWICE on the 3-a2 path (pro_phase_advance.dart `_runAdvanceWith`, the `repeatContent` read AND this file's
       autoGenerateNextPhaseIfNeeded call site immediately above _buildRepeatPins) — redundant
       re-checks of the SAME flag, confirmed by mutation (neutering either alone left the OFF
       case green; only neutering both reddened it, 2026-09-16). Flag OFF → no extraction, no
@@ -15303,14 +15305,15 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 797-808
+        line_range: 873-884
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 616-708
+        line_range: 725-839
         method: _authRedirect
         semantic: delegates-to-pure-fn
+        notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
         line_range: 2937-2980
         method: _safeRestoreOp
@@ -15509,24 +15512,24 @@ concepts:
       Precedent it mirrors: AuthNotifier._inFlightSignOut and SyncCoalescer.
     writers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 239
+        line_range: 264
         method: _inFlightRefresh
         semantic: the-shared-in-flight-future
       - file: lib/core/services/supabase_service.dart
-        line_range: 278
+        line_range: 303
         method: coalescedRefresh
         semantic: join-never-race-injectable-test-seam
       - file: lib/core/services/supabase_service.dart
-        line_range: 359
+        line_range: 384
         method: ensureFreshToken
         semantic: expiry-branch-delegates-to-the-join
       - file: lib/core/services/supabase_service.dart
-        line_range: 387
+        line_range: 412
         method: _refreshToken
         semantic: the-refresh-itself-single-call-site
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 283
+        line_range: 308
         method: disableRefreshJoin
         semantic: kill-switch-read
     hive:
@@ -19932,7 +19935,7 @@ concepts:
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/core/services/supabase_service.dart
-        line_range: 150-215
+        line_range: 175-240
         method: getOrCreateReferralCode + regenerateReferralCode -> _issueReferralCode -> issueReferralCodeVia (signed out -> no call; token refresh, then one RPC with a 15 s timeout; every failure reported as supabase_service_issue_referral_code; an unusable answer as referral_code_issue_empty)
         semantic: decision
         fields_read: [out_code, out_expires_at]
@@ -22264,3 +22267,102 @@ concepts:
       columns: []
     sync_methods: []
     regression_test: test/ai_coach/schedule_template_pairs_test.dart
+
+  - concept: web_cold_start_via_splash
+    domain: auth_profile
+    behavioral_test_path: test/router/cold_start_redirect_behavioral_test.dart
+    description: |
+      diagnose a5d3c8 (OI-545) - a web load or refresh on an inner address
+      (`/#/home`, `/#/restoring`) never visits the splash, and only the splash
+      and `AuthNotifier.ensureSupabaseReady` start Supabase, so
+      `SupabaseService.isAuthenticated` read false and a saved sign-in landed
+      on the sign-in screen. `_authRedirect` now sends a location through
+      `/splash` while nobody has asked for the client (`initStarted`, sticky).
+      `/splash`, `/reset` and `/confirm` are exempt by the ORDER of the early
+      returns, not by a second list. `/admin` keeps its destination through
+      `/splash?next=%2Fadmin` and `SplashScreen.destinationFor`.
+
+      Sibling of 42a98d (a deep-link screen reached before the client starts)
+      and b8e3f1 (cold-boot deep link before the Hive session opens).
+    writers:
+      - file: lib/core/services/supabase_service.dart
+        line_range: 1-9999
+        method: initialize
+        semantic: starts-the-client-and-sets-the-future-synchronously
+    readers:
+      - file: lib/core/router/app_router.dart
+        line_range: 1-9999
+        method: _authRedirect
+        semantic: sends-an-unstarted-cold-load-through-the-splash
+      - file: lib/features/auth/screens/splash_screen.dart
+        line_range: 1-9999
+        method: _navigateNext
+        semantic: routes-by-destinationFor-with-the-live-next
+      - file: lib/features/auth/screens/restoring_screen.dart
+        line_range: 1-9999
+        method: _kickoffRestore
+        semantic: assumes-the-client-was-started
+    hive:
+      box: configBox
+      key: disable_cold_start_via_splash
+      shape: "A stored true engages the kill switch (device-local, OI-95)."
+    cloud:
+      table: null
+      columns: []
+    forbidden_legacy_patterns:
+      - "isInitialized as the redirect's started test (a failed or hung start would loop or strand)"
+      - "clearing the start's future on failure (re-arms the redirect on every navigation)"
+      - "a second exempt-route list beside the early returns of _authRedirect"
+    class_constraints: |
+      A new exempt route goes ABOVE the cold-start call in `_authRedirect`; a
+      new cold-load destination goes through `SplashScreen.destinationFor`.
+      The `next` hop of the `/splash` route and the call of `destinationFor`
+      from `_navigateNext` are pinned by test/auth/splash_destination_test.dart
+      (the call is a source presence pin: a VM cannot make `isAuthenticated`
+      true).
+
+  - concept: splash_late_init_container_reads
+    domain: auth_profile
+    behavioral_test_path: test/auth/splash_late_init_container_test.dart
+    behavioral_test_path_advance: test/contracts/advance_pro_phase_in_container_behavioral_test.dart
+    behavioral_test_path_seed: test/contracts/seed_overlap_behavioral_test.dart
+    description: |
+      diagnose e2f6b9 (OI-542) - the splash navigates away at the 12 s
+      ceiling while `_runDeferredInit` keeps running, and a `ref` of an
+      unmounted widget throws on every read, so seeding, the snapshot push,
+      the first sync, the boot entitlement check and the PRO phase advance
+      were skipped on a slow start. Every provider read after the first await
+      now goes through a `ProviderContainer` captured in `initState` (the
+      c4b8d2 pattern), and the advance through `advanceProPhaseIfExpiredIn`.
+
+      The call-site text pins (`_read(...)` at the five reads and
+      `advanceProPhaseIfExpiredIn(_container)` in `_autoGenerateNextPhaseForPro`)
+      are presence-only; the behaviour is T4.
+    writers:
+      - file: lib/features/auth/screens/splash_screen.dart
+        line_range: 1-9999
+        method: _initAndNavigate
+        semantic: captures-the-container-and-reads-the-kill-switch-first
+    readers:
+      - file: lib/features/auth/screens/splash_screen.dart
+        line_range: 1-9999
+        method: _runDeferredInit
+        semantic: reads-seed-sync-and-subscription-through-the-container
+      - file: lib/shared/services/pro_phase_advance.dart
+        line_range: 1-9999
+        method: advanceProPhaseIfExpiredIn
+        semantic: runs-the-advance-with-no-widget-ref
+    hive:
+      box: configBox
+      key: disable_splash_container_reads
+      shape: "A stored true engages the kill switch (device-local, OI-95)."
+    cloud:
+      table: null
+      columns: []
+    forbidden_legacy_patterns:
+      - "ref.read after an await in splash_screen.dart _runDeferredInit"
+      - "a second copy of the advance lock-and-bootstrap body (one _advanceBootstrapped)"
+    class_constraints: |
+      A NEW provider read in `_runDeferredInit` after an await uses `_read`,
+      never `ref`. Two overlapping seeds lose nothing (the late splash seed can
+      overlap another caller's): pinned by seed_overlap_behavioral_test.dart.

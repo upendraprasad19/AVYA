@@ -54,6 +54,12 @@ void main() {
   final restoringStripped = _stripComments(restoringSrc);
 
   group('Splash must not touch userBox before HiveUserSession opens', () {
+    test('the two method bodies were FOUND (a moved signature must not turn '
+        'every isFalse below into a vacuous pass)', () {
+      expect(splashRunDeferredInit.length, greaterThan(500));
+      expect(splashInitState.length, greaterThan(200));
+    });
+
     test('_runDeferredInit does not call UserRepository.getProgress', () {
       expect(
         splashRunDeferredInit.contains('UserRepository.instance.getProgress()'),

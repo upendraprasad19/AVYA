@@ -163,10 +163,23 @@ void main() {
     });
 
     test('routes to /reset when recovery flag is set', () {
+      // Since OI-545 the decision is `SplashScreen.destinationFor` (pure, with a
+      // behavioural table in test/auth/splash_destination_test.dart): recovery
+      // is its FIRST branch, and `_navigateNext` routes by it.
       expect(
         splashScreen,
-        contains("context.go('/reset')"),
-        reason: '_navigateNext must route to /reset when recovery detected',
+        contains("if (isRecovery) return '/reset';"),
+        reason: 'destinationFor must route to /reset when recovery detected',
+      );
+      expect(
+        splashScreen,
+        contains('isRecovery: AppRouter.isPasswordRecovery'),
+        reason: '_navigateNext must hand destinationFor the recovery flag',
+      );
+      expect(
+        splashScreen,
+        contains('context.go(SplashScreen.destinationFor('),
+        reason: '_navigateNext must route by destinationFor',
       );
     });
   });

@@ -31,7 +31,49 @@ import 'package:onesignal_flutter/onesignal_flutter.dart';
 ///   - Authenticated + not onboarded -> /onboarding
 ///   - Not authenticated -> /sign-in
 class SplashScreen extends ConsumerStatefulWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.next});
+
+  /// The one destination kept across a cold load (OI-545): `/splash?next=%2Fadmin`
+  /// (the router's cold-start redirect) lands here as `/admin`. Only `/admin`
+  /// is honoured, through [AppRouter.restoringRedirectFor]'s own allowlist.
+  /// Read LIVE by `_navigateNext` (go_router keys the page by path, so a second
+  /// `/splash?next=...` reuses the State and does not rebuild `initState`).
+  final String? next;
+
+  /// Where the splash goes once init is done. Pure so the order is testable
+  /// without a session: password recovery first (`next` never overrides it),
+  /// then signed-out, else the post-auth gate with the allowlisted `next`.
+  @visibleForTesting
+  static String destinationFor({
+    required bool isRecovery,
+    required bool isAuthenticated,
+    String? next,
+  }) {
+    if (isRecovery) return '/reset';
+    if (!isAuthenticated) return '/sign-in';
+    return AppRouter.restoringRedirectFor(next ?? '');
+  }
+
+  /// Test seam: skips the native-only plugin block and `pruneOld` (they throw
+  /// unawaited in a VM). Always false in production.
+  @visibleForTesting
+  static bool skipPluginBootForTest = false;
+
+  /// OI-542 kill switch: TRUE (the container-read fix is enabled) unless
+  /// `configBox['disable_splash_container_reads']` is a stored `true`; any
+  /// throw or missing box also means enabled. Engaged, the splash reads its
+  /// services through `ref` exactly as before. Device-local, no field lever
+  /// (OI-95); removal OI-561.
+  @visibleForTesting
+  static bool get splashContainerReadsEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_splash_container_reads') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
 
   @override
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
@@ -44,9 +86,26 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   late final Animation<double> _taglineFade;
   late final AnimationController _dotController;
 
+  /// OI-542 (diagnose c4b8d2 pattern): the provider container, captured before
+  /// the first await. A `ref` of an unmounted widget throws on every read, and
+  /// the splash navigates away at the 12 s ceiling while `_runDeferredInit`
+  /// keeps running; the container outlives the widget.
+  late final ProviderContainer _container;
+
+  /// Set at the top of `_initAndNavigate` from the kill switch; true = the old
+  /// `ref.read` bytes.
+  bool _lateInitDisabled = false;
+
+  // AUTH_INVALIDATION_EXEMPT: the splash DECLARES no provider; `Provider<T>`
+  // below is only a parameter type, and the file reads no user-scoped data
+  // before a session opens (auth_invalidation_contract_test).
+  T _read<T>(Provider<T> p) =>
+      _lateInitDisabled ? ref.read(p) : _container.read(p);
+
   @override
   void initState() {
     super.initState();
+    _container = ProviderScope.containerOf(context, listen: false);
 
     // Bug 2026-05-22 (diagnose dc52a4) — the previous `onRestoreComplete`
     // listener lived here and was DEAD CODE: splash disposes when it
@@ -96,8 +155,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   static const Duration _kInitTimeout = Duration(seconds: 12);
 
   Future<void> _initAndNavigate() async {
+    // OI-542 kill switch, read BEFORE `_runDeferredInit()` is invoked below.
+    _lateInitDisabled = !SplashScreen.splashContainerReadsEnabled;
     Future<void> guardedInit = _runDeferredInit().catchError((err, stack) {
       debugPrint('[Splash] deferred init error: $err');
+      // Release builds print nothing: without this sink a throw skips every
+      // later step of the tail and nobody hears of it (B-pass, OI-542).
+      unawaited(ErrorTelemetry.recordNonFatal(err, stack,
+          reason: 'splash_deferred_init'));
     });
     final timeoutDisabled = HiveService.instance.configBox
             .get('disable_splash_init_timeout') ==
@@ -157,7 +222,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // Seed exercise + food databases on first launch only.
     // compute() keeps JSON parsing off the main thread.
     // A7 / B5 D9-D10 — canonical provider path.
-    await ref.read(seedServiceProvider).seedIfNeeded();
+    await _read(seedServiceProvider).seedIfNeeded();
 
     // Bug 2026-05-22 (diagnose dc52a4) — the just_used clear AND the
     // DayRolloverObserver.runRolloverNow(ref) call previously lived here.
@@ -186,7 +251,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // today's state (covers Bug #6 — "no workout planned today" hallucination
     // when snapshot was last pushed yesterday).
     // A7 / B5 D9-D10 — canonical provider path.
-    unawaited(ref.read(syncServiceProvider).pushSnapshot());
+    unawaited(_read(syncServiceProvider).pushSnapshot());
 
     // APK Test #14 / Bug B.3 — one-shot resync of any local
     // 'completed' schedule rows that diverged from cloud during the
@@ -200,7 +265,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // Trigger background sync check (weekly full sync, cross-channel pull).
     // Fire-and-forget — checkAndSync() has its own try-catch.
     // A7 / B5 D9-D10 — canonical provider path.
-    unawaited(ref.read(syncServiceProvider).checkAndSync());
+    unawaited(_read(syncServiceProvider).checkAndSync());
     // APK Test #3 / Obs 1: catch-up promotions for users who passed a
     // milestone while the app was uninstalled / signed out.
     unawaited(RankService.instance.evaluateAndPromote());
@@ -229,13 +294,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     //      branch would short-circuit and the Home "your PRO expired" banner
     //      would never surface (round-2 P1).
     // Cost is one Hive session-open that the very next line pays anyway.
-    await ref.read(subscriptionServiceProvider).evaluateEntitlementAtBoot();
+    await _read(subscriptionServiceProvider).evaluateEntitlementAtBoot();
 
     // F1 · Refresh subscription state on every app launch so PRO survives
     // logout/login and cross-device sessions without requiring a PRO-feature
     // tap to trigger verifyFromServer().
     // A7 / B5 D9-D10 — canonical provider path.
-    unawaited(ref.read(subscriptionServiceProvider).refreshFromSupabase());
+    unawaited(_read(subscriptionServiceProvider).refreshFromSupabase());
 
     // Audit H9 · PRO auto-generate next Phase on expiry (REG-1 hardened,
     // a4e2d9).
@@ -257,10 +322,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     // Prune stale msg_count_* keys from userBox (older than 7 IST days).
     // Fire-and-forget — keeps userBox tidy without blocking navigation.
-    unawaited(MessageLimitNotifier.pruneOld());
+    if (!SplashScreen.skipPluginBootForTest) {
+      unawaited(MessageLimitNotifier.pruneOld());
+    }
 
     // OneSignal — fire and forget; don't block navigation on OS permission dialog.
-    if (!kIsWeb) {
+    if (!kIsWeb && !SplashScreen.skipPluginBootForTest) {
       unawaited(OneSignal.initialize(AppConstants.oneSignalAppId));
       unawaited(OneSignal.Notifications.requestPermission(true));
       // Wire the in-app inbox — foreground/click listeners mirror every
@@ -280,7 +347,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   /// failure that stranded a PRO on the free PlanExpiredCard).
   Future<void> _autoGenerateNextPhaseForPro() async {
     try {
-      await advanceProPhaseIfExpired(ref);
+      await (_lateInitDisabled
+          ? advanceProPhaseIfExpired(ref)
+          : advanceProPhaseIfExpiredIn(_container));
     } catch (e, st) {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'splash_auto_advance_phase'));
@@ -290,26 +359,22 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   void _navigateNext() {
     if (!mounted) return;
 
-    // Password recovery flow — route to reset screen instead of normal
-    // post-auth gate. Set by main() via URL fragment capture before runApp().
-    if (AppRouter.isPasswordRecovery) {
-      context.go('/reset');
-      return;
-    }
-
-    final isAuthenticated = SupabaseService.instance.isAuthenticated;
-
-    if (!isAuthenticated) {
-      context.go('/sign-in');
-      return;
-    }
-
-    // Authenticated user — RestoringScreen is the canonical post-auth
-    // gate (introduced in Test #4 / Q1). It owns the cloud profile
-    // lookup, the onboarding-completion check, the Plan A self-heal
-    // reconciliation (relocated from splash during the merge), and
-    // the restore-from-cloud kickoff. Splash just routes there.
-    context.go('/restoring');
+    // Where to go is `SplashScreen.destinationFor` (pure, tested):
+    //  - Password recovery flow — the reset screen instead of the normal
+    //    post-auth gate. Set by main() via URL fragment capture before
+    //    runApp(); `next` never overrides it.
+    //  - Not authenticated — /sign-in.
+    //  - Authenticated user — RestoringScreen is the canonical post-auth
+    //    gate (introduced in Test #4 / Q1). It owns the cloud profile
+    //    lookup, the onboarding-completion check, the Plan A self-heal
+    //    reconciliation (relocated from splash during the merge), and
+    //    the restore-from-cloud kickoff. Splash just routes there, and keeps
+    //    `/admin` from a cold-load `/splash?next=%2Fadmin` (OI-545).
+    context.go(SplashScreen.destinationFor(
+      isRecovery: AppRouter.isPasswordRecovery,
+      isAuthenticated: SupabaseService.instance.isAuthenticated,
+      next: widget.next,
+    ));
   }
 
   @override

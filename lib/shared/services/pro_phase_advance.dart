@@ -120,11 +120,24 @@ Future<T> withPhaseAdvanceLock<T>(
   } finally {
     _advanceInFlight = false;
     _advanceDone = null;
-    done.complete();
+    // The test seam below may already have completed this completer.
+    if (!done.isCompleted) done.complete();
   }
 }
 
 Completer<void>? _advanceDone;
+
+/// Test seam: clears the advance lock state ([_advanceInFlight], [_advanceDone]).
+/// `debugResetProPhaseEnsureState` clears only the ensure path's event keys, and
+/// nothing else can undo a lock a test left held (a splash unmount can land
+/// mid-advance). Production never calls it.
+@visibleForTesting
+void debugResetAdvanceLockForTests() {
+  _advanceInFlight = false;
+  final done = _advanceDone;
+  _advanceDone = null;
+  if (done != null && !done.isCompleted) done.complete();
+}
 
 /// Completes when the phase advance now holding [withPhaseAdvanceLock] ends;
 /// null when none is running (or the lock is switched off). Train's plan repair
@@ -142,6 +155,16 @@ bool get planWindowPinnedByAdvance =>
     phaseAdvanceInFlight != null;
 
 Future<bool> advanceProPhaseIfExpired(WidgetRef ref) async =>
+    _advanceBootstrapped(() => runProPhaseAdvance(ref));
+
+/// The ONE lock-and-bootstrap body of the two public entries (the `WidgetRef`
+/// one above, [advanceProPhaseIfExpiredIn] below): same lock
+/// ([withPhaseAdvanceLock], `ifBusy: false`), same session bootstrap, then
+/// [run]. Kept between the two entries and [runProPhaseAdvance] on purpose:
+/// `pro_phase_advance_behavioral_test.dart` slices the source from the first
+/// `advanceProPhaseIfExpired` to `runProPhaseAdvance` and requires the
+/// bootstrap text there.
+Future<bool> _advanceBootstrapped(Future<bool> Function() run) =>
     withPhaseAdvanceLock<bool>(
       () async {
         // C-7 (audit-2026-05-11) — defensive HiveUserSession bootstrap. The
@@ -159,9 +182,25 @@ Future<bool> advanceProPhaseIfExpired(WidgetRef ref) async =>
         // coverage did not exist.
         final uid = await HiveUserSession.ensureOpenedForCurrentSession();
         if (uid == null) return false;
-        return runProPhaseAdvance(ref);
+        return run();
       },
       ifBusy: false,
+    );
+
+/// [advanceProPhaseIfExpired] for a caller that holds no `WidgetRef` that is
+/// still alive: the splash's late init (OI-542, diagnose c4b8d2 pattern) keeps
+/// running after the splash navigated away, and a `ref` of an unmounted widget
+/// throws on every read. Reads the same three providers, through [c], after the
+/// same lock and bootstrap.
+Future<bool> advanceProPhaseIfExpiredIn(ProviderContainer c) async =>
+    _advanceBootstrapped(
+      () async => (await _runAdvanceWith(
+        subscription: c.read(subscriptionServiceProvider),
+        // ignore: deprecated_member_use — the facade the advance has always used
+        schedule: c.read(workoutScheduleServiceProvider),
+        sync: c.read(syncServiceProvider),
+      ))
+          .generated,
     );
 
 /// The advance itself, minus the session bootstrap. Public + `@visibleForTesting`
@@ -348,7 +387,7 @@ Future<void> markPhaseRepeatNudgePending() async {
 /// BEFORE a real, slow plan-generation `await` and writes it after, so a
 /// concurrent advancer landing inside that window gets overwritten by a stale,
 /// LOWER number. Concurrent higher-phase writers that reach it:
-/// [advanceProPhaseIfExpired] (reached from `splash_screen.dart:225`'s
+/// [advanceProPhaseIfExpired] / [advanceProPhaseIfExpiredIn] (from `splash_screen.dart:316`'s
 /// `unawaited(_autoGenerateNextPhaseForPro())`, and on tap from
 /// `phase_generating_card.dart`), `PhaseProgressReconciler.reconcile` (called
 /// from `restoring_screen.dart`, can jump more than +1),
