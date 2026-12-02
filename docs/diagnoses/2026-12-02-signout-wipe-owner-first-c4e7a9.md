@@ -9,7 +9,8 @@ symptom: >
   a Google sign-in produced about 30 `HiveError: Box not found` rows from restore
   writers and providers (`restore_workout_templates`, `restore_user_profile`,
   `restore_user_progress`, `migrated_key_read_user_box`,
-  `profile_screen_build_failed`) and two `HiveUserSession not opened` rows. The
+  `profile_screen_build_failed`). (The two `HiveUserSession not opened` rows
+  belong to the 2026-12-01 session, not to that run: OI-540.) The
   mechanism of THAT run is not established (see "Not established"). The code
   window it points at is real and reproduced here by test: the sign-out wipe
   closes or deletes the 7 user boxes in a loop and clears the Hive owner and
@@ -26,13 +27,13 @@ sot_registry_entry: >
   hive_deletion_and_session_helpers (writer note and ranges updated);
   singleton_lifecycle_registry (three single-line cites re-pointed).
 writers:
-  - { file: lib/core/services/hive_user_session.dart, method: "_deleteAllFilesForCurrentUserLocked — clears the owner, hash and listenable only after the 7-box loop (now before it, with isSessionWipeRunning)", line: 608 }
-  - { file: lib/core/services/hive_user_session.dart, method: "_closeAllLocked — account-swap close, no try/catch around close(), owner cleared after the loop (now per-box catch + finally)", line: 551 }
+  - { file: lib/core/services/hive_user_session.dart, method: "_deleteAllFilesForCurrentUserLocked — clears the owner, hash and listenable only after the 7-box loop (now before it, with isSessionWipeRunning)", line: 613 }
+  - { file: lib/core/services/hive_user_session.dart, method: "_closeAllLocked — account-swap close, no try/catch around close(), owner cleared after the loop (now per-box catch + finally)", line: 556 }
   - { file: lib/core/services/hive_user_session.dart, method: "_openForUserLocked — same-owner early return without a box check (now repairs closed boxes)", line: 241 }
 readers:
   - { file: lib/core/services/guarded_box.dart, method: "wrapUserScopedBox — Hive.box(name) throws 'Box not found' with the owner set; the auto-open fallback wraps a closing box once the owner is null", line: 229 }
   - { file: lib/core/services/hive_user_session.dart, method: "ensureOpenedForCurrentSession — fast path returned the uid on owner == userId alone", line: 199 }
-  - { file: lib/core/services/migrated_key.dart, method: "MigratedKey.write — with the owner null falls to the shared configBox", line: 68 }
+  - { file: lib/core/services/migrated_key.dart, method: "MigratedKey.write — with the owner null falls to the shared configBox", line: 80 }
   - { file: lib/core/router/app_router.dart, method: "_authRedirect — shouldGateOnSessionOpen ownerOpen and the postSessionRedirect sign-out argument", line: 818 }
   - { file: lib/features/auth/providers/auth_invalidation_provider.dart, method: "authUserIdTokenProvider — flips to '<anon>' only when hiveSessionOwnerProvider goes null", line: 48 }
 hive_key_prefix: "<root>_<8 hex of the user id>, the seven per-user boxes"
@@ -98,9 +99,25 @@ regression_test_planned: >
   unchanged behaviour: T1 (owner/hash/listenable still set, rows served), T1b, T2
   (ensureOpened returned the uid), T3 (MigratedKey wrote the user box), T4 and T8b
   (no finally), T6 (the provider read a closed box: expected 0, got null/error),
-  T7, T8, T9, T11, T13, T14, and the router and presence pins all failed on
-  assertions. (An unwired hook made the probe tests green with zero probes, so
+  T8, T9, T11, T13, T14, and the router and presence pins all failed on
+  assertions. T7 and T7b describe the UNCHANGED behaviour (switch set, owner kept
+  until after the loop) and pass against the old code on purpose: their protection
+  is the switch mutants below, not a red-first run. (An unwired hook made the probe tests green with zero probes, so
   every probe test now asserts the hook ran at all 7 steps.)
+  B-PASS FOLD ROUND (2026-12-02, seats 1 and 2), tests T14 (59 s and 61 s steps),
+  T14b (clock stepped back), T14c (a swap clears the rest map), T16 / T16b (the
+  first open still deletes and reopens a corrupt box, parallel and sequential),
+  T1c (the flag is up when the listenable first turns null), T8b (hash). Mutants,
+  each applied once (count 1), all five test files run: flag set after the
+  listenable 2 red; negative age blocks the retry 1; cool-down 45 s 1 and 69 s 2;
+  swap clears neither rest map 1; first open stops recovering 1 (parallel) and 1
+  (sequential, T16b); `_closeAllLocked` finally keeps the hash 1; repair runs with
+  the switch set 2. NOT proven, said plainly: `_repairFailedAt.remove(root)` after
+  a successful repair is unobservable (a repair can only succeed after the rest has
+  already expired, so a kept stamp is always older than 60 s), so that mutant
+  survives as an equivalent one and no test claims it; the T14d that tried died of
+  exactly this and was deleted. The two `_repairFailedAt.clear()` calls on a swap
+  are redundant with each other; only both together are pinned (T14c).
   MUTATIONS, 23, each applied to one source file (match count checked to be
   exactly 1), the new tests run, the original bytes restored; none a compile error
   after M3 and M14 were redone (their first versions left a `try` with no
@@ -142,12 +159,23 @@ impact_analysis: >
 ## Writer / reader map
 
 See the front matter. The wipe is the single writer of the owner state at sign-out
-(`hive_user_session.dart:608`, called from `AuthNotifier._teardown` and from
+(`hive_user_session.dart:613`, called from `AuthNotifier._teardown` and from
 `main.dart:176`); the readers are the five listed. The OI board's two cautions were
 checked against the code: "production getters use `GuardedBox.rawBox`, which throws
-on the empty stub" is true but beside the point (the raw readers throw today as
-well; the guarded providers are the ones that matter and they stop reading when the
-token flips), and "nulling the owner early lets the router's gate and `openForUser`
+on the empty stub" is true, and the raw readers do throw today as well. The B0
+inventory (`HiveService.instance.<box>Box` read from a screen or widget, 29
+sites) shows what stays exposed: almost all are sheets and handlers opened by a
+user action. Three are read in a `build` or a first-frame path that can run in the
+gap: `ai_coach/screen.dart:88` (`filterVisibleIntents`, coachBox),
+`your_foods_section.dart:32` (customBox) and `your_exercises_section.dart:13`
+(customBox). They threw at the end of the old loop too; now the owner is already null at the
+first close, so a rebuild in the gap reads the same closed box a few milliseconds
+earlier within one wipe. The exposure is unchanged in kind and its window does not
+grow. The sign-out redirect (`postSessionRedirect`, which now honours the wipe flag)
+navigates away from those tabs during the wipe, which is the only reason none of
+them is expected to rebuild in the gap; that is NOT proven, and the device check
+reads the console for `Box not found` from these three sites. The guarded
+providers (token-flipped) are what this fix protects. And "nulling the owner early lets the router's gate and `openForUser`
 callers reopen the session" is true as a mechanism, which is why each reader above
 gets the flag term.
 
@@ -161,8 +189,15 @@ owner guard. After the wipe starts each hits a closed box (before this fix
 op catches its own error (`_safeRestoreOp`, `sync_service.dart:2975-3017`) and
 reports it (`restore_<op>`, `client_errors` noise). The restore then reaches its
 next inter-step check, which is true because `auth.signOut` removed the session
-(gotrue does it synchronously), and returns `cancelled`; the restoring screen then
-skips the heal. Nothing is persisted for the signed-out user (the boxes are cleared
+(gotrue does it synchronously), and returns `cancelled` UNLESS its last check lands inside the wipe window:
+`restoreAbortedFor` follows the live Supabase uid, which stays set until
+`auth.signOut` runs after the wipe, and the final check has no await before
+`RestoreResult.success()` (`sync_service.dart:2266-2294`, `:2525-2544`). So a
+restore whose subscription refresh returns during the wipe can end `success` with
+failed ops. On a slow iPhone IndexedDB wipe that window is not provably
+negligible. `_restoreCancelled` is set by `cancelRestore` (`sync_service.dart:662`) and reset
+at each restore's start (`:2083`) and on a user change (`:250`). Watch `client_errors` volume at the device
+check. Nothing is persisted for the signed-out user (the boxes are cleared
 or deleted) and nothing can reach another account (a closed or stub write throws).
 An earlier draft of this fix also made `restoreAbortedFor` / `ownerChangedSince`
 true during the wipe; plan review round 2 showed it changes only a check that lands
@@ -172,10 +207,11 @@ so it was dropped. No per-row guard was added.
 ## Not established
 
 That the 28 November iPhone `restore_completed status=success` plus about 30
-`Box not found` rows is explained by this window. A sign-out during a restore ends
-`cancelled`, not `success`; the shape needs a restore that ran to completion while
-its boxes were gone, for example a same-account sign-in while an earlier wipe was
-unfinished (the late-teardown case: OI-208 / piece C). Which trigger produced the
+`Box not found` rows is explained by this window. A sign-out during a restore usually ends
+`cancelled`, but can end `success` when the last check lands inside the wipe window
+(see the answer above), so this window is NOT ruled out as the 28 November trigger;
+the other candidate is a same-account sign-in while an earlier wipe was unfinished
+(the late-teardown case: OI-208 / piece C, which owns the epoch gate). Which trigger produced the
 two `HiveUserSession not opened` rows of 2026-12-01 is also not established
 (OI-540 / piece A).
 

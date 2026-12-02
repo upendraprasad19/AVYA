@@ -5,7 +5,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/oi526-teardown-gaps-bpass.md
 ---
 
 # Plan Review - OI-526 gaps 1 and 3: owner-first session wipe (programme step 9, piece B)
@@ -40,7 +41,7 @@ bpass: pending
   router truth tables, the source-grep pins around the edited files) was re-read by the reviewers against the code at `e656314d`.
 - **Build-time evidence:**
   - New tests written first: hook seams wired with no behaviour change, then run against the unchanged behaviour: T1, T1b, T2, T3,
-    T4, T6, T7, T7b, T8, T8b (both modes), T9, T11, T13, T14, the router and presence tests all failed on ASSERTIONS. An earlier run with
+    T4, T6, T8, T8b (both modes), T9, T11, T13, T14, the router and presence tests all failed on ASSERTIONS (T7 and T7b describe the unchanged behaviour and pass against the old code by design; the switch mutants are their protection). An earlier run with
     the hook unwired showed several probe tests green with zero probes, so every probe test now asserts the hook ran at all 7 steps.
   - 23 mutants applied one at a time to one source file (match count 1, original bytes restored), the five test files run; a load
     error does not count: owner cleared after the loop 13 red; flag never set 6; plain clear instead of finally 2 (first version

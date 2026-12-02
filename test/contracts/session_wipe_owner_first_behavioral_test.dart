@@ -16,7 +16,7 @@ library;
 // between boxes by `debugTeardownStepHookForTests`, inside the held
 // `_sessionLock`, so each reader is exercised at the exact moment of the gap.
 //
-// Diagnose: docs/diagnoses/2026-12-02-signout-wipe-owner-first-oi526-gap1.md
+// Diagnose: docs/diagnoses/2026-12-02-signout-wipe-owner-first-c4e7a9.md
 // Run: flutter test test/contracts/session_wipe_owner_first_behavioral_test.dart
 
 import 'dart:async';
@@ -129,6 +129,28 @@ void main() {
         expect(ranAt, _roots, reason: 'the probe must run at every step');
         expect(steps, _roots.length);
         expect(HiveUserSession.isSessionWipeRunning, isFalse);
+      });
+
+      test(
+          'T1c a listener of the owner listenable already sees the wipe flag '
+          'when the owner turns null', () async {
+        await seedAll();
+        final flagAtNull = <bool>[];
+        void onOwner() {
+          if (HiveUserSession.currentOwnerListenable.value == null) {
+            flagAtNull.add(HiveUserSession.isSessionWipeRunning);
+          }
+        }
+
+        HiveUserSession.currentOwnerListenable.addListener(onOwner);
+        addTearDown(() =>
+            HiveUserSession.currentOwnerListenable.removeListener(onOwner));
+
+        await HiveUserSession.deleteAllFilesForCurrentUser();
+
+        expect(flagAtNull, isNotEmpty, reason: 'the listener must have run');
+        expect(flagAtNull.first, isTrue,
+            reason: 'the first null a listener sees is the wipe start');
       });
 
       test('T1b with no auth user the read takes the signed-out StateError',
@@ -343,6 +365,8 @@ void main() {
       expect(HiveUserSession.currentOwnerFullId, isNull,
           reason: 'owner left set over closed boxes = the S1 state');
       expect(HiveUserSession.currentOwnerListenable.value, isNull);
+      expect(HiveUserSession.currentOwnerHash, isNull,
+          reason: 'the finally clears the hash too');
     });
   });
 }

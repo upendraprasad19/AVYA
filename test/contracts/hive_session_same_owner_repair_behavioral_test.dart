@@ -13,7 +13,7 @@ library;
 // whose reopen keeps failing is left alone for 60 s so the ~120 `ensureOpened`
 // call sites cannot flood the lock and the telemetry.
 //
-// Diagnose: docs/diagnoses/2026-12-02-signout-wipe-owner-first-oi526-gap1.md
+// Diagnose: docs/diagnoses/2026-12-02-signout-wipe-owner-first-c4e7a9.md
 // Run: flutter test test/contracts/hive_session_same_owner_repair_behavioral_test.dart
 
 import 'dart:io';
@@ -149,8 +149,7 @@ void main() {
     expect(HiveUserSession.currentOwnerFullId, kTestUserId);
   });
 
-  test('T14 inside the 60 s cool-down there is no new attempt and no report',
-      () async {
+  test('T14 the 60 s rest: 59 s still rests, 61 s retries', () async {
     const broken = HiveService.customBoxName;
     await seedAndClose(broken);
     var attempts = 0;
@@ -173,22 +172,133 @@ void main() {
     expect(attempts, 1, reason: 'cool-down: no retry, no lock, no report');
     expect(reported.where((r) => r == _repairOpenReason), hasLength(1));
 
-    now = now.add(const Duration(seconds: 40));
+    now = DateTime(2026, 12, 2, 10).add(const Duration(seconds: 59));
+    await HiveUserSession.ensureOpenedForCurrentSession();
+    expect(attempts, 1, reason: '59 s is still inside the rest');
+
+    now = DateTime(2026, 12, 2, 10).add(const Duration(seconds: 61));
     await HiveUserSession.ensureOpenedForCurrentSession();
     expect(attempts, 2, reason: 'after 60 s the box is tried again');
   });
 
-  test('T15 a switch-off session never sets the cool-down map', () async {
+  test('T14b a clock stepped back does not block the retry', () async {
+    const broken = HiveService.customBoxName;
+    await seedAndClose(broken);
+    var attempts = 0;
+    HiveUserSession.debugOpenBoxForTests = (boxName) async {
+      if (boxName == nameOf(broken)) {
+        attempts++;
+        throw HiveError('still broken');
+      }
+    };
+    var now = DateTime(2026, 12, 2, 10);
+    setTestClock(() => now);
+
+    await HiveUserSession.ensureOpenedForCurrentSession();
+    expect(attempts, 1);
+
+    now = now.subtract(const Duration(hours: 1));
+    await HiveUserSession.ensureOpenedForCurrentSession();
+    expect(attempts, 2,
+        reason: 'a negative age means the rest is over, not "wait an hour"');
+  });
+
+  test('T14c after a swap a failure stamped for user A does not rest B\'s same box',
+      () async {
+    const broken = HiveService.customBoxName;
+    await seedAndClose(broken);
+    HiveUserSession.debugOpenBoxForTests = (boxName) async {
+      if (boxName == nameOf(broken)) throw HiveError('A broken');
+    };
+    var now = DateTime(2026, 12, 2, 10);
+    setTestClock(() => now);
+    await HiveUserSession.ensureOpenedForCurrentSession();
+    expect(reported.where((r) => r == _repairOpenReason), hasLength(1));
+
+    // swap to B 5 s later (both the first-open and the close path clear the
+    // map, so only their removal TOGETHER is pinned), close B's custom box
+    // and ask again
+    const userB = '6a0a13b2-aaaa-bbbb-cccc-dddddddddddd';
+    HiveUserSession.debugCurrentUidResolverForTests = () => userB;
+    HiveUserSession.debugOpenBoxForTests = null;
+    now = now.add(const Duration(seconds: 5));
+    await HiveUserSession.openForUser(userB);
+    await Hive.box(HiveUserSession.namespacedBoxName(broken, userB)).close();
+    await HiveUserSession.ensureOpenedForCurrentSession();
+
+    expect(
+        Hive.isBoxOpen(HiveUserSession.namespacedBoxName(broken, userB)), isTrue,
+        reason: 'the swap cleared the rest map: B is repaired at once');
+  });
+
+  test(
+      'T15 with the switch set no repair runs, and the rest map stays empty '
+      '(a stamp would suppress the repair once the switch is cleared)',
+      () async {
     const closed = HiveService.notificationsBoxName;
     await seedAndClose(closed);
     await HiveService.instance.migrationBox
         .put(HiveUserSession.hardeningSwitchKey, true);
+    var attempts = 0;
     HiveUserSession.debugOpenBoxForTests = (boxName) async {
+      attempts++;
       throw StateError('must not be reached with the switch set');
     };
 
     await HiveUserSession.openForUser(kTestUserId);
-
+    expect(attempts, 0);
     expect(reported, isNot(contains(_repairOpenReason)));
+
+    await HiveService.instance.migrationBox
+        .delete(HiveUserSession.hardeningSwitchKey);
+    HiveUserSession.debugResetHardeningCacheForTests();
+    HiveUserSession.debugOpenBoxForTests = null;
+    await HiveUserSession.openForUser(kTestUserId);
+    expect(Hive.isBoxOpen(nameOf(closed)), isTrue,
+        reason: 'repair runs at once (the reset above clears the map, so this '
+            'pins only that the switch-set session did not repair)');
+  });
+
+  test(
+      'T16 the FIRST open still answers a corrupt box by deleting and '
+      'reopening it, and reports it', () async {
+    const userB = '6a0a13b2-aaaa-bbbb-cccc-dddddddddddd';
+    const corrupt = HiveService.healthBoxName;
+    final bName = HiveUserSession.namespacedBoxName(corrupt, userB);
+    var thrown = 0;
+    HiveUserSession.debugCurrentUidResolverForTests = () => userB;
+    HiveUserSession.debugOpenBoxForTests = (boxName) async {
+      if (boxName == bName && thrown++ == 0) throw HiveError('corrupt');
+    };
+
+    await HiveUserSession.openForUser(userB);
+
+    expect(thrown, 1);
+    expect(Hive.isBoxOpen(bName), isTrue);
+    expect(reported, contains('hive_user_session_open_box_corrupt'));
+    expect(reported, isNot(contains(_repairOpenReason)));
+    expect(HiveUserSession.currentOwnerFullId, userB);
+  });
+
+  test(
+      'T16b the sequential first open (disable_parallel_hive_box_open) '
+      'recovers a corrupt box too', () async {
+    const userB = '6a0a13b2-aaaa-bbbb-cccc-dddddddddddd';
+    const corrupt = HiveService.healthBoxName;
+    final bName = HiveUserSession.namespacedBoxName(corrupt, userB);
+    await HiveService.instance.configBox
+        .put('disable_parallel_hive_box_open', true);
+    var thrown = 0;
+    HiveUserSession.debugCurrentUidResolverForTests = () => userB;
+    HiveUserSession.debugOpenBoxForTests = (boxName) async {
+      if (boxName == bName && thrown++ == 0) throw HiveError('corrupt');
+    };
+
+    await HiveUserSession.openForUser(userB);
+
+    expect(thrown, 1);
+    expect(Hive.isBoxOpen(bName), isTrue);
+    expect(reported, contains('hive_user_session_open_box_corrupt'));
+    expect(HiveUserSession.currentOwnerFullId, userB);
   });
 }

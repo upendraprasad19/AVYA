@@ -5,9 +5,9 @@ Branch `oi526-teardown-gaps`, base `main` e656314d. Tier: L (session + guarded-b
 **Split (CLAUDE.md 4.12.1).** v1 held six items. Round 1 (two seats) found 5 P1 on the session/ceiling half alone and both seats said the unit is too large. Step 9 now ships as THREE pieces, each its own branch, plan review x2, B-pass, CI and merge, all inside this programme step (not deferred):
 - **A: `oi540-signed-out-rollover`** (OI-540 part 1 rollover guard, part 2 Crashlytics predicate): independent of B and C; its own plan `docs/plans/oi540-signed-out-rollover.md`.
 - **B (this plan):** gap 1 (owner cleared before the first close), gap 3 (same-owner open checks the boxes), and the programme's in-flight-load question, which this plan ANSWERS and does not change code for (section 4.3).
-- **C: `oi208-signout-ceiling`** (gap 2 + OI-208, the 20 s ceiling): its own plan `docs/plans/oi208-signout-ceiling.md`, written after B merges because it reuses B's flag. Round-1 findings that belong to C (late teardown wiping a new same-user sign-in, what the callers' catch blocks really do, recover design) are recorded in `docs/audit/oi526-teardown-gaps.closure.yaml` as C's inputs and are not lost.
+- **C: `oi208-signout-ceiling`** (gap 2 + OI-208, the 20 s ceiling): its own plan `docs/plans/oi208-signout-ceiling.md`, written after B merges because it reuses B's flag. Round-1 findings that belong to C (late teardown wiping a new same-user sign-in, what the callers' catch blocks really do, recover design) are recorded in this plan's round-1 notes (and in piece C's own plan when it is written) as C's inputs and are not lost.
 
-Order: A, B, C. The step-9 closure ledger (`docs/audit/oi526-teardown-gaps.closure.yaml`) is written when C lands and covers all three.
+Order: A, B, C. The step-9 closure ledger (`docs/audit/oi526-teardown-gaps.closure.yaml`) does not exist yet: it is written when C lands and covers all three.
 
 ## 1. Evidence and bug history
 - Founder device checks 2026-12-01 of piece 1 (OI-541 / 9d5d5e) passed. OI-526 board entry: 28 Nov iPhone web run, ~30 `HiveError: Box not found` rows from restore writers and providers; mechanism NOT established (9d5d5e says so; this plan does not claim it).

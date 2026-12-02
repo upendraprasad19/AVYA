@@ -623,16 +623,6 @@ class AppRouter {
     ],
   );
 
-  /// FIX-1 Part B (e2e-2026-06-21) — pure predicate for the session-open
-  /// routing guard, extracted so its truth table is unit-testable without a
-  /// live Supabase / Hive / BuildContext. Returns true when an authenticated
-  /// user has reached a session-gated route before `HiveUserSession.openForUser`
-  /// has run (Hive owner still null) and we must route through /restoring to
-  /// open the session first. Onboarding is exempt because it opens the session
-  /// itself: `completeOnboarding()` awaits
-  /// `HiveUserSession.ensureOpenedForCurrentSession()` before its first
-  /// user-scoped Hive write (Unit 1, diagnose d4e8a2). Do NOT weaken that
-  /// guard on the assumption this route gates for it — it does not.
   /// "Is the Hive session usable for the redirect decision tree": the owner is
   /// set, OR a sign-out wipe is running (owner already cleared first, OI-526
   /// gap 1). During the wipe the session gate must NOT send the signing-out
@@ -645,6 +635,16 @@ class AppRouter {
   }) =>
       owner || sessionWipeRunning;
 
+  /// FIX-1 Part B (e2e-2026-06-21) — pure predicate for the session-open
+  /// routing guard, extracted so its truth table is unit-testable without a
+  /// live Supabase / Hive / BuildContext. Returns true when an authenticated
+  /// user has reached a session-gated route before `HiveUserSession.openForUser`
+  /// has run (Hive owner still null) and we must route through /restoring to
+  /// open the session first. Onboarding is exempt because it opens the session
+  /// itself: `completeOnboarding()` awaits
+  /// `HiveUserSession.ensureOpenedForCurrentSession()` before its first
+  /// user-scoped Hive write (Unit 1, diagnose d4e8a2). Do NOT weaken that
+  /// guard on the assumption this route gates for it — it does not.
   @visibleForTesting
   static bool shouldGateOnSessionOpen({
     required bool isInitialized,

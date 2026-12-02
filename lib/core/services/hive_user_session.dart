@@ -408,12 +408,17 @@ class HiveUserSession {
   /// Roots of [userId] whose box is closed and not in its repair cool-down.
   /// A query: it never mutates (Gate `check_cqrs_query_naming`).
   static List<String> _closedRootsToRepair(String userId) {
-    final now = istNow();
+    final now = nowWall();
     final todo = <String>[];
     for (final root in userScopedBoxRoots) {
       if (Hive.isBoxOpen(namespacedBoxName(root, userId))) continue;
       final failed = _repairFailedAt[root];
-      if (failed != null && now.difference(failed) < _repairCooldown) continue;
+      if (failed != null) {
+        // A clock stepped back gives a negative age: the rest is over, never
+        // a block until the clock catches up.
+        final age = now.difference(failed);
+        if (!age.isNegative && age < _repairCooldown) continue;
+      }
       todo.add(root);
     }
     return todo;
@@ -431,7 +436,7 @@ class HiveUserSession {
         _repairFailedAt.remove(root);
         repaired++;
       } catch (e, st) {
-        _repairFailedAt[root] = istNow();
+        _repairFailedAt[root] = nowWall();
         debugPrint('[HiveUserSession] repair open of $root failed: $e');
         unawaited(ErrorTelemetry.recordNonFatal(e, st,
             reason: 'hive_user_session_repair_open'));
@@ -617,13 +622,16 @@ class HiveUserSession {
     // write to a shared box meanwhile consult [isSessionWipeRunning]. The
     // switch restores the old order (owner cleared after the loop).
     final ownerFirst = !_hardeningOff;
-    if (ownerFirst) {
-      _currentOwnerHash = null;
-      _currentOwnerFullId = null;
-      currentOwnerListenable.value = null;
-      _sessionWipeRunning = true;
-    }
     try {
+      if (ownerFirst) {
+        // The flag goes up FIRST: a listener of the listenable that runs
+        // synchronously on the null below must already see the wipe. It sits
+        // inside the try so a throw here can never leave the flag raised.
+        _sessionWipeRunning = true;
+        _currentOwnerHash = null;
+        _currentOwnerFullId = null;
+        currentOwnerListenable.value = null;
+      }
       for (final root in userScopedBoxRoots) {
         await debugTeardownStepHookForTests?.call(root);
         final boxName = namespacedBoxName(root, id);
