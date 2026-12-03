@@ -23,9 +23,9 @@ concept: >
   12 s ceiling skipped everything after the first read.
 sot_registry_entry: splash_late_init_container_reads
 writers:
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_initAndNavigate: captures the kill switch before _runDeferredInit; initState captures the container", line: 157 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_initAndNavigate: captures the kill switch before _runDeferredInit; initState captures the container", line: 203 }
 readers:
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the five _read(...) calls, and _autoGenerateNextPhaseForPro", line: 185 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the five _read(...) calls, and _autoGenerateNextPhaseForPro", line: 231 }
   - { file: lib/shared/services/pro_phase_advance.dart, method: "advanceProPhaseIfExpiredIn: the three provider reads of the advance, through the container", line: 195 }
 hive_key_prefix: "none (configBox['disable_splash_container_reads'] is a kill switch)"
 hive_key_formula: "constant"
@@ -48,7 +48,7 @@ cross_account_guard: >
   while the start was slow. Checked: evaluateEntitlementAtBoot and the advance
   open the session for the CURRENT account (ensureOpenedForCurrentSession; the
   advance returns false on a null uid); checkAndSync runs its own
-  _ensureSessionOpen and says it overlaps the restore (sync_service.dart:1067);
+  _ensureSessionOpen and says it overlaps the restore (sync_service.dart:1068);
   planWindowPinnedByAdvance pins a restore against the advance; checkAndSync's
   restore and sync legs carry ownerChangedSince guards, but pushSnapshotNow does
   NOT (it checks the owner only before mirroring the response: a swap between

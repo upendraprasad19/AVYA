@@ -89,6 +89,53 @@ void main() {
           greaterThan(src.indexOf('MessageLimitNotifier.pruneOld')));
     });
 
+    test('every session-opening step sits INSIDE the guarded block, none outside',
+        () {
+      // The behavioural cases see only the steps that log; two real openers
+      // are silent (the resync migrator and rank evaluation), `drain` and
+      // `pruneOld` open nothing but belong to the block, so a step hoisted
+      // above the `if` must fail HERE (OI-563 B-pass: mutants M15 / M16).
+      final src = _src();
+      final from = src.indexOf('Future<void> _runDeferredInit()');
+      final to = src.indexOf('Future<void> _autoGenerateNextPhaseForPro()');
+      expect(from, greaterThan(0));
+      expect(to, greaterThan(from));
+      final body = src.substring(from, to);
+      final open = body.indexOf('if (mayOpenSession) {');
+      expect(open, greaterThan(0));
+      var depth = 0;
+      var close = -1;
+      for (var i = body.indexOf('{', open); i < body.length; i++) {
+        if (body[i] == '{') depth++;
+        if (body[i] == '}') {
+          depth--;
+          if (depth == 0) {
+            close = i;
+            break;
+          }
+        }
+      }
+      expect(close, greaterThan(open), reason: 'the block closes');
+      final inside = body.substring(open, close);
+      final outside = body.substring(0, open) + body.substring(close);
+      const steps = <String>[
+        '.pushSnapshot()',
+        'ScheduledWorkoutsResyncMigrator.runIfNeeded()',
+        '.checkAndSync()',
+        'RankService.instance.evaluateAndPromote()',
+        'evaluateEntitlementAtBoot()',
+        '.refreshFromSupabase()',
+        '_autoGenerateNextPhaseForPro()',
+        'SyncQueue.instance.drain()',
+        'MessageLimitNotifier.pruneOld()',
+      ];
+      for (final s in steps) {
+        expect(inside, contains(s), reason: '$s is inside the guarded block');
+        expect(outside, isNot(contains(s)),
+            reason: '$s must not also run outside the guard');
+      }
+    });
+
     test('the enabled argument honours the old kill switch and the new one',
         () {
       expect(

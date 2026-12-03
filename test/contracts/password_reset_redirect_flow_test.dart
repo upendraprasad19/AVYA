@@ -179,13 +179,14 @@ void main() {
       // OI-563: the destination is held in a local so the late tail can learn
       // whether the splash routed to the gate; the route is still exactly
       // what destinationFor returned.
+      final code = splashScreen.replaceAll(RegExp(r'//[^\n]*'), '');
       expect(
-        splashScreen,
+        code,
         contains('final destination = SplashScreen.destinationFor('),
         reason: '_navigateNext must compute its route with destinationFor',
       );
       expect(
-        splashScreen,
+        code,
         contains('context.go(destination);'),
         reason: '_navigateNext must route to exactly what destinationFor said',
       );

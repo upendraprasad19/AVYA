@@ -18,7 +18,7 @@ verdict: converged
   `pushSnapshotNow` compile-to-send owner window), the 12 s ceiling itself.
 - **Founder decisions:** the programme of 2026-12-01 (each step merged once the required checks and reviews pass, short
   report after); the task of 2026-12-02: work OI-563 per CLAUDE.md, own worktree, plan reviewed twice before any code.
-- **Blast radius:** account (`lib/features/auth/**`, `docs/blast_radius.yaml:437`; `supabase_service.dart` falls to
+- **Blast radius:** account (`lib/features/auth/**`, `docs/blast_radius.yaml:438`; `supabase_service.dart` falls to
   `lib/core/services/**`, account). Tier L under CLAUDE.md 4.12.6 (auth): full x2 plan review plus the 4.12.8 loop.
 - **Execution mode (decided at batch start):** inline, one worktree (`oi563-late-tail-session`), reviewers fresh Sonnet.
 - **Plan rounds:** 3 context-blind Sonnet rounds, each on the plan after the previous round's folds.

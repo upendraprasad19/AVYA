@@ -160,12 +160,16 @@ class SplashBootHarness {
         subscriptionServiceProvider.overrideWithValue(subscription),
       ];
 
+  /// `opType:message` of every `ErrorTelemetry.logEvent` while `setUp(openSession: false)`
+  /// ran (the hook is set only then; the default leaves every other user alone).
+  final List<String> telemetry = <String>[];
+
   /// Call inside `tester.runAsync` (real disk I/O) for widget tests.
   ///
   /// [openSession] false (OI-563) closes the user session after the migrator
   /// flag is written, so the owner is null like a start that has not opened one
   /// yet; the default keeps every other user of this harness unchanged. It also
-  /// silences `ErrorTelemetry.logEvent` (the queued real openers log a
+  /// captures `ErrorTelemetry.logEvent` in [telemetry] (the queued real openers log a
   /// `hive_session_reopen_noop` event that would otherwise reach the network).
   Future<void> setUp({bool openSession = true}) async {
     _tempDir = await setUpHiveForTests();
@@ -174,7 +178,8 @@ class SplashBootHarness {
         .put('apk_test_14_completion_resync_done', true);
     SplashScreen.skipPluginBootForTest = true;
     if (!openSession) {
-      ErrorTelemetry.debugOnLogEventForTests = (opType, {message}) {};
+      ErrorTelemetry.debugOnLogEventForTests =
+          (opType, {message}) => telemetry.add('$opType:${message ?? ''}');
       await HiveUserSession.closeAll();
     }
   }

@@ -303,6 +303,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     );
     if (!mayOpenSession) {
       debugPrint('[Splash] late tail skipped session steps');
+      // The skip is a deliberate cost, so it must not be invisible in a
+      // release build (`debugPrint` prints nothing useful there): one LOW
+      // event, fire-and-forget, touching no session (OI-563 B-pass).
+      unawaited(ErrorTelemetry.logEvent(
+        'splash_late_tail_skipped',
+        message: 'routedToGate=$_routedToGate mounted=$mounted',
+      ));
     }
     if (mayOpenSession) {
       // Refresh AI coach context immediately so the next coach query reflects

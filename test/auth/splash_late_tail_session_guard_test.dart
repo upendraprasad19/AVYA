@@ -49,6 +49,21 @@ const _sessionSteps = <String>[
 
 bool _ownerOpen() => HiveUserSession.currentOwnerFullId != null;
 
+/// Lets real Hive I/O that a regression started finish (real delay plus a
+/// fake-zone pump), so a "no session opened" assertion is read AFTER an opener
+/// could have completed: `currentOwnerFullId` is set only after the real box
+/// opens (hive_user_session.dart:321), and two tail steps open the session
+/// WITHOUT a log witness (the resync migrator and rank evaluation). Without
+/// this a step hoisted out of the guard still reads "owner == null" at the
+/// instant the skip line is seen (OI-563 B-pass).
+Future<void> settleRealIo(WidgetTester tester) async {
+  for (var i = 0; i < 30; i++) {
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+  }
+}
+
 /// Waits (real delay + pump, so the fake-zone continuations of real I/O run)
 /// until [until] holds; THROWS at the deadline.
 Future<void> drain(
@@ -80,6 +95,11 @@ class _Ctx {
   final GoRouter router;
 
   bool get skipSeen => printed.contains(_skipLine);
+
+  /// The `splash_late_tail_skipped` events (`opType:message`), openSession:false only.
+  List<String> get skipEvents => h.telemetry
+      .where((e) => e.startsWith('splash_late_tail_skipped:'))
+      .toList();
 
   /// Elapse the splash's 3 s minimum and 12 s ceiling so no timer is pending.
   Future<void> elapseSplashTimers(WidgetTester tester) async {
@@ -167,9 +187,12 @@ void main() {
       c.hold.complete();
       await drain(tester, () => c.skipSeen || _ownerOpen(),
           what: 'the skip decision or an opened owner');
+      await settleRealIo(tester);
 
       expect(c.skipSeen, isTrue,
           reason: 'the tail decided to skip its session steps');
+      expect(c.skipEvents, ['splash_late_tail_skipped:routedToGate=false mounted=false'],
+          reason: 'the skip leaves one release-visible trace');
       expect(_ownerOpen(), isFalse,
           reason: 'nothing opened the Hive session for the parked user');
       expect(c.h.log.lines, ['seedIfNeeded'],
@@ -196,6 +219,7 @@ void main() {
       expect(c.h.log.lines.take(5), _sixSteps.take(5),
           reason: "the tail decided to run while the splash is mounted");
       expect(c.skipSeen, isFalse);
+      expect(c.skipEvents, isEmpty);
       // Unmount the splash BEFORE waiting on the real openers (a mounted splash
       // plus a real-I/O wait in this zone does not pump).
       await tester.pump(const Duration(seconds: 13));
@@ -226,6 +250,7 @@ void main() {
         expect(c.h.log.lines, _sixSteps);
         expect(_ownerOpen(), isTrue);
         expect(c.skipSeen, isFalse);
+        expect(c.skipEvents, isEmpty);
       },
       openSession: false,
       holdStart: false,
@@ -250,6 +275,7 @@ void main() {
             what: 'the last tail step');
         expect(c.h.log.lines, _sixSteps);
         expect(c.skipSeen, isFalse);
+        expect(c.skipEvents, isEmpty);
       },
       openSession: false,
       holdStart: false,
@@ -274,7 +300,9 @@ void main() {
         c.hold.complete();
         await drain(tester, () => c.skipSeen || _ownerOpen(),
             what: 'the skip decision or an opened owner');
+        await settleRealIo(tester);
         expect(c.skipSeen, isTrue);
+        expect(c.skipEvents, ['splash_late_tail_skipped:routedToGate=false mounted=false']);
         expect(_ownerOpen(), isFalse);
       },
       openSession: false,
@@ -318,7 +346,9 @@ void main() {
       c.hold.complete();
       await drain(tester, () => c.skipSeen || _ownerOpen(),
           what: 'the skip decision or an opened owner');
+      await settleRealIo(tester);
       expect(c.skipSeen, isTrue);
+      expect(c.skipEvents, ['splash_late_tail_skipped:routedToGate=null mounted=false']);
       expect(_ownerOpen(), isFalse);
       for (final s in _sessionSteps) {
         expect(c.h.log.lines, isNot(contains(s)), reason: 'no session step: $s');
@@ -339,6 +369,7 @@ void main() {
         c.hold.complete();
         await drain(tester, _ownerOpen, what: 'an opened owner');
         expect(c.skipSeen, isFalse);
+        expect(c.skipEvents, isEmpty);
 
         await gated(tester, c, '/home');
         expect(locationOf(c.router), '/onboarding',

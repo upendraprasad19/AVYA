@@ -26,9 +26,9 @@ concept: >
   is such a caller once it can run after the splash left.
 sot_registry_entry: splash_late_init_container_reads
 writers:
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_navigateNext: records _routedToGate from the destination it passes to context.go", line: 440 }
-  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the session-opening steps pushSnapshot .. pruneOld (the unawaited pushSnapshot is the first)", line: 312 }
-  - { file: lib/core/services/hive_user_session.dart, method: ensureOpenedForCurrentSession (sets the owner through openForUser), line: 199 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_navigateNext: records _routedToGate from the destination it passes to context.go", line: 446 }
+  - { file: lib/features/auth/screens/splash_screen.dart, method: "_runDeferredInit: the session-opening steps pushSnapshot .. pruneOld (the unawaited pushSnapshot is the first)", line: 319 }
+  - { file: lib/core/services/hive_user_session.dart, method: ensureOpenedForCurrentSession (sets the owner through openForUser), line: 213 }
 readers:
   - { file: lib/core/router/app_router.dart, method: "_authRedirect: shouldGateOnSessionOpen (call), then MigratedKey.readWithDefault('onboarding_completed')", line: 817 }
   - { file: lib/core/router/app_router.dart, method: postSessionRedirect (returns /onboarding for an unflagged owner-open user), line: 899 }
@@ -96,13 +96,28 @@ proposed_fix: >
   splash) waits for the next cold start, also if the user signs in right after
   on this launch; checkAndSync with the launch sweep, pushSnapshotNow and the
   health sync it carries (only the splash calls it) waits for the next cold
-  start; refreshFromSupabase also runs after a restore (sync_service.dart:2269
-  and :2520); the PRO phase advance also runs post-restore
+  start; refreshFromSupabase also runs after a restore (sync_service.dart:2276
+  and :2527); the PRO phase advance also runs post-restore
   (ensureProPhaseAfterRestore, day_rollover_service.dart:234); rank evaluation
-  also runs at rollover and after a workout; the resync migrator, SyncQueue.drain
-  and pruneOld are no-ops without an owner. Accepted: an authenticated user routed
-  to /restoring whose splash unmounted at 12 s (a slow seed after a fast start)
-  still runs the whole tail late (the OI-542 behaviour).
+  also runs at rollover and after a workout. The resync migrator and rank
+  evaluation are the two SILENT openers (each calls
+  ensureOpenedForCurrentSession itself, scheduled_workouts_resync_migrator.dart:60
+  and rank_service.dart:86, and neither logs), so they sit inside the guarded
+  block; SyncQueue.drain and pruneOld open no session but belong to the block.
+  Accepted: an authenticated user routed to /restoring whose splash unmounted at
+  12 s (a slow seed after a fast start) still runs the whole tail late (the
+  OI-542 behaviour). Accepted residual (B-pass seat A, P2): a SIGNED-IN user whose
+  splash was unmounted by another navigation BEFORE _navigateNext ran
+  (_routedToGate stays null, mounted false: a warm /confirm?token_hash= link, a
+  web Back in the 3-12 s window) is treated as parked, so the tail's session
+  steps are skipped for that cold start too. That user is not stranded: with the
+  owner null and authenticated the router's belt (shouldGateOnSessionOpen,
+  app_router.dart:817) sends them to /restoring on their next gated navigation,
+  which opens the session; only the boot-only steps wait for the next cold
+  start, the same cost as the parked user. Narrowing it needs the location the
+  splash was unmounted for, which the splash does not have. Every skip emits one
+  LOW event, splash_late_tail_skipped (routedToGate and mounted in the message),
+  so the real frequency of both cases is readable from client_errors.
 regression_test_planned: >
   test/auth/splash_late_tail_session_guard_test.dart (the real splash in a
   private GoRouter, the start held past 12 s: A held start released signed in
@@ -115,19 +130,33 @@ regression_test_planned: >
   /onboarding), test/auth/splash_late_tail_decider_test.dart (the 24-row
   decider table, named rows, the getter on an unreadable box, the source shape).
   RED BEFORE THE FIX: on the unchanged tail case A printed a log of all six
-  steps with the owner open (DIAG), and the if (true) mutant reddens A and C.
-  MUTATIONS, each applied (diff line counted) and the file restored (cmp) after
-  every run, all red: M1 decider forced true (4 tests: A, C and 2 table tests);
-  M2 ownerOpen term dropped (C2 and the table); M3 routedToGate == true dropped
-  (C and the table, 3 tests); M4 (routedToGate == null && mounted) without
-  mounted (B and the table); M5 flag recorded inverted (A, C); M6 startsWith
-  replaced by == (C-admin and a source pin); M7 /reset mapped as gate (C-reset);
-  M8 guard switch inverted (A, C, D and a source pin); M9 getter inverted (A, C,
-  D); M10 mounted passed as true (C3); M11 routedToGate passed as null (C); M12
-  if (true) in place of the guard (A, C and a source pin); M13 ownerOpen
-  inverted (A, C2); M14 the old switch ignored in enabled (a source pin). Not
-  mutated: moving the decider after evaluateEntitlementAtBoot (no case builds
-  that shape; the single call before pushSnapshot is pinned by the source pin).
+  steps with the owner open (DIAG); the if (true) mutant M12 is that unchanged
+  behaviour and reddens A, C-reset, C3 and two source pins.
+  MUTATIONS (18, final tree, both test files in one run per mutant, red sets
+  READ FROM THE RUN BY TEST NAME, not inferred): each applied (diff lines
+  counted), none a compile or load error, the file restored and compared with
+  cmp after every run. M1 decider forced true: A, C-reset, C3, the 24-row table
+  and the named rows (5). M2 ownerOpen term dropped: C2 and the table (2). M3
+  routedToGate == true dropped: C, C-admin, the table and the named rows (4).
+  M4 (routedToGate == null && mounted) without mounted: C3 and the table (2).
+  M5 flag recorded inverted: A, C, C-admin, C-reset (4). M6 startsWith replaced
+  by ==: C-admin and the _navigateNext source pin (2). M7 /reset mapped as gate:
+  C-reset (1). M8 guard switch inverted: A, C-reset, C3, D and the enabled
+  argument pin (5). M9 getter inverted: A, C-reset, C3, D (4). M10 mounted passed
+  as true: C3 (1). M11 routedToGate passed as null: C, C-admin (2). M12 if (true)
+  in place of the guard: A, C-reset, C3, the every-step-inside pin and the
+  called-once pin (5). M13 ownerOpen inverted: A, C-reset, C2, C3 (4). M14 the
+  old switch ignored in enabled: the enabled argument pin (1). Added by the
+  B-pass: M15 rank evaluation hoisted above the if: A, C-reset, C3 and the
+  every-step-inside pin (4); M16 the resync migrator hoisted the same way: the
+  same four; M17 the skip event removed: A, C-reset, C3 (3); M18 the skip event
+  emitted on every run: B, C, C-admin, D (4). B-pass P1 behind M15 and M16: A,
+  C-reset and C3 read owner == null at the instant the skip line printed, and
+  the two silent openers finish only after real I/O, so the committed test
+  stayed GREEN under M15 (run against it); each case now waits for real I/O
+  (settleRealIo) before asserting. Not mutated: moving the decider after
+  evaluateEntitlementAtBoot (no case builds that shape; the single call before
+  pushSnapshot is pinned by the source pin).
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "splash_screen.dart, supabase_service.dart (one test seam); whole-project flutter analyze --no-fatal-infos before commit." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "The tests open and close the real Hive session (openForUser, closeAll); case A reads HiveUserSession.currentOwnerFullId after the release, case D reads the empty onboarding_completed through the real router redirect." }
