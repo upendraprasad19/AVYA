@@ -2566,6 +2566,604 @@ The plan is converged after this fold; the build starts from it.
 - **Tests.** The oracle asserts the yielding form equals `prFlagsOf` on all 300 histories; a unit case pins one pause
   between groups and none inside one.
 
+### 4e-i-b2 split at plan time (2026-12-03): b2a device readers, b2b OI-567
+b2 as routed (the device readers plus OI-567, the twin rows) is two changes of different risk:
+- **b2a, the readers** (this spec): every device reader of a PR derives from the one rule. No row is written or
+  deleted; the risk is a reader showing the wrong thing.
+- **b2b, OI-567:** two device rows of one exercise on one workout day become one (a merge that DELETES rows and queues
+  cloud tombstones). It is a data-deleting path, so it gets its own plan, tier and review rounds after b2a merges.
+Survey at `9f9242c0` (one read-only seat, 2026-12-03): every b2 reader still reads the stored `is_pr` or its own
+valuation; `prFlagsOf` returns only `Map<String, bool>` (the round-2 S1 `PrFlag` was never built);
+`getExercisePRHistory` has one live caller (`PatternDetector` does not call it, so S6's "keep it for PatternDetector"
+is wrong and round-2 R3's "delete it" stands); the receipt values a PR by top-level `weight_kg` or the SUM of reps;
+no reader output is pinned for the receipt's PR lines or `exercise_history`. OI-567's sentence "case twins are not
+merged anywhere" is stale: `ExlogKeyMigrator` (v8) merges case and whitespace twins that share a `date`, once per
+device (b2a corrects the OI text).
+
+### 4e-i-b2a normative spec, round 1 (every device reader of a PR derives from the one rule)
+- **A. The rule's details (`lib/features/train/services/exercise_pr_flags.dart`).**
+  - `class PrFlag { final bool isPr; final bool beaten; final ExercisePrRowValue? value; final String? day;
+    final String text; final PrEarlier? earlierBest; }` and `PrEarlier { double value; String unit; String
+    loggingType; String text; String? day; }` (immutable, `const PrFlag.none`).
+  - `Map<String, PrFlag> prFlagDetailsOf(keyedRows)`: the SAME body as `prFlagsOf` (`_PrFlagsRun` records the details
+    while it walks; no second walk, no second rule). `prFlagsOf` and `prFlagsOfYielding` keep their signatures and
+    results (b1's push is unchanged; the oracle `pr_flag_one_rule_behavioral_test.dart` gains "the bool map equals the
+    details' `isPr`").
+  - `value` / `day` are the row's own (`exercisePrValueOfRow`, `exercisePrDayOfRow`); `text` is
+    `ExercisePR(...).formattedValue` built from the row's value exactly as `loadAllExercisePRs` builds it (one
+    formatter, no new one); a row with no value has `text: ''`.
+  - `earlierBest` = what the row had to beat: the greater of the undated floor and the best dated value on a strictly
+    earlier day (the row that set it, `day: null` for the floor). `beaten` = `isPr && earlierBest != null &&
+    earlierBest.value > 0` (S1's badge/banner rule, for b3; b2a does not read it).
+  - Malformed, nameless or valueless rows: `PrFlag.none` (`isPr: false`). Total: never throws.
+- **B. One keyed provider (`lib/features/train/providers/home_provider.dart`, beside `allExercisePRsProvider`).**
+  - `exercisePrFlagsProvider` (a `Notifier<Map<String, PrFlag>>`): watches `authUserIdTokenProvider` (`'<anon>'` gives
+    `const {}`), `restoreCompletedTickProvider` and `allExercisePRsProvider` (so every existing invalidation of the PR
+    list rebuilds it: `train_provider.dart:2720`, `edit_workout_log_sheet.dart:147`, `graduation_screen.dart:480`,
+    `day_rollover_service.dart:341`, `day_swap_provider.dart:86`, `workoutSurfaceProviders`); returns
+    `prFlagDetailsOf(WorkoutReadService.keyedExlogRows(box))`. One whole-box pass per rebuild, never per widget build.
+  - **Freshness (round-2 R4):** every writer of an `exlog_` row must leave the provider fresh before a reader shows it.
+    The build names each writer and where the PR list (hence this provider) is invalidated after it: `logExercise`
+    (active workout, coach log), `editLog`, `deleteLog`, `moveExerciseLogs`, the restore (tick), `ExlogKeyMigrator`
+    and the heal (before the UI / the tick). A writer with no invalidation today gets one (the Train rows read the
+    STORED flag today, which `logExercise` writes synchronously, so a missing invalidation would be a regression the
+    stored flag never had).
+- **C. Keyed day reads.** `WorkoutReadService.exerciseLogEntriesForIstDate(istDate)` returns the same rows as
+  `exerciseLogsForIstDate` (same index-then-scan order) as `MapEntry(key, row)`; `exerciseLogsForIstDate` becomes
+  `.map((e) => e.value)` of it (byte-identical output, pinned). `WorkoutRepository.getExerciseLogsForDate` already
+  injects `id` = the Hive key on both paths.
+- **D. Kill switch `configBox['disable_device_pr_rule']`** (`SyncFlags`-style getter, default ON = the rule; a stored
+  `true` = today's readers byte for byte, the old code paths kept). It governs every reader below and nothing in the
+  push (b1 keeps `disable_exlog_push_pr_rule`). b3 deletes both switches with the rescans (b3 table row "b1 round 3
+  Q5" extended).
+- **E. The readers (each reads the provider, or the details computed once by its caller).**
+  - **Receipt** (`WorkoutReceiptData.fromExerciseLogs`, `workout_receipt_card.dart:320`, PR lines `:428-487`): a new
+    optional `Map<String, PrFlag>? prFlags`. ON: a PR line is a session row whose key's `isPr`, printed
+    `<name> — <flag.text>`; when the receipt merges same-name rows (`mergedWith`), the line uses the merged rows' PR
+    with the highest value. The three call sites (`home_screen.dart:873`, `day_detail_sheet.dart:395`,
+    `completion_sheet.dart:127`) pass `ref.watch`/`ref.read(exercisePrFlagsProvider)`. The receipt's rows need their
+    keys: the index path has them; the scan fallback is moved onto `exerciseLogEntriesForIstDate`'s keyed rows. OFF:
+    today's lines. `fromActiveWorkout`'s `detectedPRs` (the banner, b3) is untouched.
+  - **Train rows** (`expanded_exercises.dart:44`, `:114`; `exercise_preview_sheet.dart:44`, `:259`): `isPr =
+    flags[key]?.isPr ?? false`, the key from `log['id']` (`getExerciseLogsForDate`) or the keyed day read.
+  - **Snapshot exercise rows** (`ai_snapshot_builder.dart:1283`, `snapshotLoggedExercise`): an optional `bool? isPr`
+    argument; `_buildWorkoutSnapshotForDate` passes `details[key]?.isPr` (it already walks the day's index keys). Null
+    (OFF) keeps `log['is_pr'] ?? false`.
+  - **Snapshot PR summary (S5)**: `buildAiContext` computes `prFlagDetailsOf` ONCE (OFF: not at all) and passes it to
+    `_getPRTimelineSummary(details)` and the top-level fields (today the summary walks the box three times per build,
+    `:296`, `:201`, `:202`).
+    - `total_prs` = the count of `isPr` rows.
+    - `recent_prs[]` = per name key, the newest `isPr` row (by `day`, then the name), at most 5, newest first, each
+      `{exercise, set_date, pr_value, pr_unit, text, weight, reps}`: `exercise` the row's stored name; `set_date` =
+      `flag.day`; `pr_value` / `pr_unit` / `text` from the flag; `weight` = `pr_value` for `weight_reps` /
+      `weighted_bodyweight`, else null; `reps` = `AiCoachRepository.prSetRepsForExlog(row)` for those types, else null.
+    - Top level: `recent_pr_exercise`, `recent_pr_weight` (the entry's `weight`), NEW `recent_pr_text`,
+      `recent_pr_date`; each an explicit null with no PR. The two new keys go into `ai_coach_repository.dart:299-300`
+      (null map and `_snapshotContractKeyManifest`), `docs/snapshot_contract.yaml` (with the stale cites fixed),
+      `closeout_snapshot_keys_test`, `snapshot_contract_consolidated_test.dart:316-328`.
+    - OFF: today's summary and fields (the two new keys stay null).
+  - **`exercise_history` (S6, `ai_snapshot_builder.dart:484`)**: a new `WorkoutRepository.exerciseValueHistory(name,
+    {int days = 90})`: every name key that CONTAINS the detected name (round-2 R3: `_detectExerciseName` returns
+    "bench press"; today's substring match is kept), per name key and IST day the day's best row (the rule's day
+    value), within `days` of today (IST), newest first, cap 20 per answer; each record `{exercise, date, value, unit,
+    text, is_pr}` (`is_pr` from the details). `records` keeps its name. OFF: `getExercisePRHistory`, kept verbatim
+    until b3 removes the switch (no other caller).
+  - `personal_records`, `PrSnapshot`, `pr_series_provider` and `graduationStatsProvider` already read the app's PR list
+    (`loadAllExercisePRs`); unchanged.
+- **F. Cost.** The provider: one whole-box pass per rebuild (the PR list's own rebuilds); the snapshot: one pass
+  replacing three. Measure the provider's build on 2,000 rows (expected the same order as the rule's 10 ms) and state
+  it; it runs on rebuild, not per frame.
+- **G. Tests (each behavioural, each with the old output as its mutant).**
+  - Details: per-row fields against hand-built histories (ties, undated floor, same-day pairs, cardio with and
+    without km); `earlierBest` / `beaten`; the oracle: `prFlagsOf == details.isPr` on the 300 generated histories,
+    and the newest `isPr` detail of each name equals `loadAllExercisePRs()`'s value, text and day when the app's PR is
+    dated.
+  - Provider: rebuilds after each writer of B; `'<anon>'` gives `{}`; a restore tick rebuilds.
+  - Each reader (receipt, Train rows, preview, snapshot rows, summary, top-level fields, `exercise_history`): a fixture
+    whose stored `is_pr` contradicts the rule (a stored `true` on a non-PR and a stored `false` on a PR, plus a
+    non-weight PR); ON shows the rule; OFF shows today's output byte for byte.
+  - Pins to repoint (survey section 5): `snapshot_cardio_fields_test`, `today_workout_reads_logged_contract_test:89-162`,
+    `snapshot_keys_test:99`, `closeout_snapshot_keys_test:33-130`, `pr_snapshot_uses_pr_set_reps_test`,
+    `snapshot_contract_consolidated_test.dart:316-328`; the provider joins every invalidation-list test that lists
+    `allExercisePRsProvider` (`workout_surface_invalidation_test`, `cold_start_day_rollover_test`,
+    `pr_list_follows_restore_tick_behavioral_test`, `signed_out_provider_rebuild_behavioral_test`).
+- **H. Records.** SoT concept `device_pr_rule_readers` (writers: the rule; readers: each of E), naming row, nested
+  `lib/features/train/CLAUDE.md` and `lib/features/ai_coach/CLAUDE.md` rows, the OI-567 text fix.
+- **Out of scope:** b2b (OI-567 twin merge); b3 (badge, banner, morning alert, deleting the rescans, the read ban and
+  both switches); 4e-ii, 4e-iii, 4f.
+
+### 4e-i-b2a normative spec, v2 (after round 1; SUPERSEDES "round 1" above)
+Round 1 (seats 1 and 2, 2026-12-03): no P0; P1s on the receipt's rows, freshness, the two day reads, the snapshot
+plumbing, reps against weight, the details' semantics and how a reader knows the switch is off. Each is answered
+below (`[1.n]` = seat 1 finding n, `[2.n]` = seat 2).
+
+- **A. The rule's details (`lib/features/train/services/exercise_pr_flags.dart`).**
+  - `Map<String, PrFlag> prFlagDetailsOf(keyedRows)` runs the SAME `_PrFlagsRun` walk with a `recordDetails` switch;
+    `prFlagsOf` / `prFlagsOfYielding` pass `false` and are unchanged in output and work (no `ExercisePR`, no text, no
+    extra record on the push path) [2.3.5]. Pinned: `prFlagsOf(h) == {k: details[k].isPr}` on the oracle's 300
+    histories, plus b1's push tests unchanged.
+  - `PrFlag {bool isPr; ExercisePrRowValue? value; String? day; double? repsAtValue; PrEarlier? earlierBest; bool
+    beaten; String get text}`; `PrEarlier {double value; String unit; String loggingType; String? day; String get
+    text}`; `PrFlag.none`. Determinate [2.3]:
+    - every row with a value carries `value`, `day` (null when undated) and `repsAtValue`; a row with no value, no name
+      or a malformed shape is `PrFlag.none`;
+    - `earlierBest` is set ONLY on an `isPr` row: the greater of the undated floor row (the first walked on equal
+      values) and the best row of a strictly earlier day; on a tie between the floor and an earlier day's best, the
+      floor wins ("before everything"); null when neither exists;
+    - `beaten = isPr && earlierBest != null && earlierBest.value < value.value` (a row that only TIES the floor is a PR,
+      not a beaten one) [1.6, 2.3.4];
+    - `text` is a getter: `ExercisePR(exerciseName: '', loggingType, bestValue, date: <day or epoch>, unit:
+      statedUnit).formattedValue` inside its own try; a throw (NaN, infinity) gives `''` and never changes `isPr`
+      [2.3.6]; computed only when read;
+    - `repsAtValue` = the reps of the set at the flag's own value for `weight_reps` / `weighted_bodyweight` (the
+      helper `_repsAtWeight` in `exercise_pr_series.dart` made public as `exercisePrRepsAtValue`), null otherwise or
+      with no per-set detail [2.2].
+- **B. One provider, fresh from the box itself (`lib/features/home/providers/home_provider.dart`, declared at EOF so
+  no registry range shifts) [1.7, 2.7].**
+  - `devicePrFlagsProvider`: a `Notifier<DevicePrFlags>`; `DevicePrFlags {bool ruleOn; Map<String, PrFlag> byKey}`.
+    OFF (switch engaged): `ruleOn: false`, `byKey: {}` and every reader uses today's code. ON: `byKey =
+    prFlagDetailsOf(keyedExlogRows(box))`. `'<anon>'`: `ruleOn` as the switch says, `byKey: {}` [2.4].
+  - Freshness without a writer list [1.2, 2.10]: the build watches `authUserIdTokenProvider` and
+    `restoreCompletedTickProvider`, and subscribes to `workoutBox.watch()` filtered to `exlog_` keys; events are
+    coalesced (one `Timer(Duration.zero)` per burst) into ONE `ref.invalidateSelf()`; the subscription is cancelled in
+    `onDispose`; a stream that ends (the box closed) also invalidates once. Every writer, the unawaited
+    `_healMismatchedExerciseLogs` (`auth_session_bootstrapper.dart:1139`) and `dev/simulation_service.dart` included,
+    is covered by construction. Residue stated: a box reopened under the same owner with no token or tick change is
+    picked up at the next tick or auth change.
+  - The writer table seat 1 built (round 1 F2) goes into the diagnose doc as the audit; the box subscription makes it
+    a check, not a dependency.
+- **C. Keys.** The receipt keeps its own row selection and takes the key from its `logId` (index or synthesized `ks`
+  list; nothing moves) [1.1, 2.1]. The DONE-day Train row and the preview chip read
+  `WorkoutRepository.getExerciseLogsForDate` (`id` = the Hive key on both paths). The rest-day rows and the not-done
+  preview rows read `exerciseLogsForIstDate`, which carries no key: a keyed sibling
+  `WorkoutReadService.exerciseLogEntriesForIstDate` (same index-then-scan order, the same rows), and
+  `exerciseLogsForIstDate` returns its values (output pinned byte for byte) [1.3].
+- **D. Kill switch `configBox['disable_device_pr_rule']`**, its getter in a new
+  `lib/features/train/services/device_pr_rule_flag.dart`; read ONCE, synchronously, at the top of each entry point
+  (the provider build, `buildAiContext`, `enrichContextForQuery`), never per row or per widget [1.4, 2.4, 2.11]. It
+  does not touch b1's push (the push path is unchanged by A). b3 deletes it with `disable_exlog_push_pr_rule` and the
+  rescans.
+- **E. The readers.**
+  - **Receipt** (`WorkoutReceiptData.fromExerciseLogs`, `workout_receipt_card.dart:320`; PR lines `:428-487`): new
+    optional `DevicePrFlags? prFlags`; null or `ruleOn: false` = today. ON: rows keep today's selection and merge; PR
+    lines are grouped by the receipt's own `seen` name key: one line per name, the receipt's flagged row of that name
+    with the highest value, `<name> — <flag.text>`. A name with no flagged row in this receipt gets no line, also when
+    its twin outside the receipt's `workoutLogId` scope is flagged (stated; b2b) [1.1]. Callers [1.1, 2.10]:
+    `day_detail_sheet.dart:395` and `completion_sheet.dart:127` (its `_showWorkoutReceipt` gets the caller's `ref`;
+    the sheet runs after `completeWorkout`'s writes and the box subscription) pass `ref.read(devicePrFlagsProvider)`;
+    `home_screen.dart:873` uses only `volume` / `bestLift` and passes nothing.
+  - **Train rows** (`expanded_exercises.dart:44`, `:114`; `exercise_preview_sheet.dart:44`, `:259`): ON: `isPr =
+    flags.byKey[key]?.isPr ?? false`; OFF: `log['is_pr'] == true`. Watched once per `_TrainScreenState` build.
+  - **Snapshot** (`ai_snapshot_builder.dart`). `buildAiContext` reads the switch once and, ON, computes `final details
+    = prFlagDetailsOf(keyedExlogRows(box))` once, then the PR summary ONCE (`_prTimelineSummary(details)`), and hands
+    both down as PARAMETERS (no mutable field) [2.5]: `pr_timeline_summary` and the two old plus two new top-level
+    fields read the one summary (today three walks, `:201`, `:202`, `:296`); `_getTodayWorkout` /
+    `_getYesterdayWorkout` / `_buildWorkoutSnapshotForDate` take an optional `details`.
+    `_topLevelTodayWorkoutName()` keeps its signature (it needs no PR; pins `snapshot_contract_consolidated_test:317,
+    351` stay). OFF: today's calls verbatim.
+    - Exercise rows: `snapshotLoggedExercise(log, {cardioFields, bool? isPr})`; ON passes `details[key]?.isPr ??
+      false` (never null, so the stored flag cannot leak for a non-`exlog_` index entry); OFF passes null = today
+      [2.4].
+    - `pr_timeline_summary` ON: `total_prs` = the count of `isPr`; `recent_prs[]` = per name key the newest `isPr` row
+      (by `day` descending, then name ASCENDING, the PR list's order), at most 5, each `{exercise, set_date, pr_value,
+      pr_unit, text, weight, reps}`: `exercise` the row's stored name, trimmed (the PR list trims) [2.12]; `set_date`
+      `= day`; `weight = pr_value` for `weight_reps` / `weighted_bodyweight`, else null; `reps = repsAtValue` (null with
+      no per-set detail) [2.2].
+    - Top level: `recent_pr_exercise`, `recent_pr_weight` (the entry's `weight`), NEW `recent_pr_text`,
+      `recent_pr_date`; explicit null with no PR (OFF: the two new keys null). One edit to `_snapshotContractKeyManifest`
+      (`ai_coach_repository.dart:289-300`; there is no separate null map) and a `keys:` entry per new key in
+      `docs/snapshot_contract.yaml` (`readers: []`), which `check_snapshot_contract.dart` checks; the drift-section
+      cites for `recent_pr_*` are corrected as documentation [2.6]. The new keys are under 60 characters, never
+      trimmed.
+    - Live server reader: only `morning-alert/message.ts:28-29` (`recent_pr_exercise`, `recent_pr_weight` truthy for
+      the kg part). ON, bodyweight / timed / cardio PRs start to produce its "You hit a new PR on X recently!" line
+      without a kg part; true, and b3 (S7) adds the date window. No server reader of `pr_timeline_summary`,
+      `recent_prs`, `total_prs` or `exercise_history` (grep of `supabase/functions` empty) [1.8, 2 live].
+  - **`exercise_history`** (`enrichContextForQuery`, `:470-489`) ON [1.4, 2.8]: when an exercise is detected,
+    `prFlagDetailsOf` runs once for that call (one whole-box pass per detected-exercise query, stated) and
+    `exerciseValueHistory(details, rows, detected, {days: 90})` (a pure function beside the rule) builds the records:
+    name keys = the exact name key when it exists in the box, else every name key that contains the detected name
+    (today's substring match); per name key and IST day the day's best row (highest value, first walked on a tie);
+    window: `day >= istDateStr(istNow - 90 days)`; newest first (today's reader returned the OLDEST 20, stated as an
+    intended change); at most 10 per name key and 20 in all; each record `{exercise, date, value, unit, text,
+    is_pr}`. Shape change is safe: no server reader. OFF: `getExercisePRHistory` verbatim (deleted by b3 with the
+    switch).
+  - Twins: the device shows each row's own flag; the cloud's twin OR (`exlogTwinPrFlags`) can flag a twin the device
+    does not, until b2b merges twins (stated residue) [1.5].
+  - Unchanged: `personal_records`, `PrSnapshot`, `pr_series_provider`, `graduationStatsProvider` (the PR list).
+- **F. Cost.** Provider: one whole-box pass per coalesced burst of exlog writes, auth change or restore tick; measured
+  on 2,000 rows and stated. Snapshot: one details pass and one summary replace three summary walks (other walks of
+  `buildAiContext` unchanged); `exercise_history`: one pass per detected-exercise query.
+- **G. Tests (behavioural; the old output is each one's mutant).**
+  - `test/train/exercise_pr_flag_details_test.dart`: every field on hand-built histories (floor ties, same-day pairs,
+    a non-flagged day row, cardio with and without km, a NaN weight: `isPr` kept, text empty); `beaten` on a floor tie
+    is false.
+  - `pr_flag_one_rule_behavioral_test.dart`: `prFlagsOf == details.isPr`; the newest `isPr` detail of each name equals
+    the PR list's value, text and day when the app's PR is dated.
+  - `test/contracts/device_pr_rule_readers_behavioral_test.dart` (the SoT test name): one fixture where the stored flag
+    contradicts the rule (a stored `true` on a non-PR, a stored `false` on a PR, a timed and a cardio PR, a 82.5 kg
+    PR), for each reader ON (the rule) and OFF (today byte for byte): receipt (also a twin and a `workoutLogId`-scoped
+    case), Train rows, preview, snapshot rows, summary, top-level fields, `exercise_history` (window edge days, the cap,
+    a substring name, newest first).
+  - Provider: a put, an edit and a delete of an `exlog_` row each rebuild it once per burst (a 50-row burst rebuilds
+    once); a non-`exlog_` put does not; `'<anon>'`; the tick; OFF.
+  - Pins repointed (each with its reason): `snapshot_cardio_fields_test`, `today_workout_reads_logged_contract_test:
+    89-162`, `snapshot_keys_test:99`, `closeout_snapshot_keys_test:33-130` (a lone first `is_pr: false` Squat IS a PR
+    under the rule: the fixture's expectation changes, not the code), `pr_snapshot_uses_pr_set_reps_test`,
+    `snapshot_contract_consolidated_test:316-328`, `server_text_snapshot_paths_test:283` (the bench fixture inside the
+    window). Train row widget tests that now build the provider (`train_past_week_in_place_behavioral_test`,
+    `train_logged_so_far_behavioral_test`, `past_week_scale_guard_test` with its 3,700-row budget) get a Hive-backed
+    provider or an override, and the budget is re-measured [2.9]. The provider joins the invalidation-list tests that
+    list `allExercisePRsProvider` where they enumerate PR providers.
+- **H. Records and tier.** Tier platform (`exercise_pr_flags.dart` is platform; ai_coach and core/services account):
+  full pipeline, record `docs/plan-reviews/<branch>.md` with `bpass: accepted` [2.11]. SoT: new concept
+  `device_pr_rule_readers`; `exercise_personal_records` re-ranged and its `class_constraints` amended
+  ("allExercisePRsProvider is the only UI read path for the PR LIST; per-row PR flags come from
+  devicePrFlagsProvider"); naming rows; nested `lib/features/train/CLAUDE.md` and `lib/features/ai_coach/CLAUDE.md`;
+  the OI-567 text fix (the v8 migrator merges same-`date` case twins once per device).
+- **Out of scope:** b2b (OI-567 merge); b3 (badge, banner, morning-alert window, rescans, the read ban, both switches);
+  4e-ii, 4e-iii, 4f.
+
+### 4e-i-b2a v3 (after round 2; SUPERSEDES v2 where it differs, v2 stands elsewhere)
+Round 2 (seats 3 and 4, 2026-12-03): no P0. Seat 3's P1s 1, 4 and seat 4's P1 2 (a closed-box rebuild throwing during
+a sign-out, one whole-box pass per restored row, a timer pending at dispose) all come from v2's box subscription, a
+mechanism added in v2 to cover writers with no invalidation. It is REMOVED (memory: remove the mechanism when rounds
+chase its symptoms). The other points are folded (`[3.n]` / `[4.n]`).
+
+- **B (replaces v2's B).** `devicePrFlagsProvider` (`Notifier<DevicePrFlags>`, at EOF of
+  `lib/features/home/providers/home_provider.dart`) watches `authUserIdTokenProvider`, `restoreCompletedTickProvider`
+  and `allExercisePRsProvider` (every existing synchronous invalidation of the PR list reaches it: `train_provider.dart:
+  2720`, `edit_workout_log_sheet.dart:147`, `graduation_screen.dart:480`, `day_rollover_service.dart:341`,
+  `day_swap_provider.dart:86`, `workoutSurfaceProviders` for every coach write) [3.5, 4.3]. No box subscription, no
+  timer.
+  - **Total build [3.1]:** the read is inside a try; `'<anon>'`, `HiveUserSession.isSessionWipeRunning`, or any throw
+    (a closed or guarded-empty box) give `DevicePrFlags.unavailable` = `ruleOn: false`, so every reader falls back to
+    today's stored-flag code, never to "no PR anywhere". OFF also gives `ruleOn: false`.
+  - **Writers the PR list's invalidations do not cover (stated, no regression):** `_healMismatchedExerciseLogs`
+    (unawaited at session start) and `dev/simulation_service.dart`: the PR list is equally stale after them today, and
+    the stored flag was never recomputed by them either. Seat 1's round-1 writer table goes into the diagnose doc.
+  - `DevicePrFlags` has value equality on `ruleOn` and the `isPr` map; rebuilds are rare (invalidations), stated.
+- **D (replaces v2's D) [3.8, 4.11]:** the switch getter `SyncFlags.devicePrRuleEnabled`
+  (`configBox['disable_device_pr_rule']`, a stored `true` = OFF) sits beside `exlogPushPrRuleEnabled` in
+  `lib/core/services/sync_flags.dart` (platform); no new file. Read once per provider build, per `buildAiContext`, per
+  `enrichContextForQuery`; a flip reaches the provider readers at their next rebuild (stated).
+- **A amendments [4.4, 4.5]:** `repsAtValue` is `int?`; it is computed inside the same per-row try as the value. It is
+  `exercisePrRepsAtValue(row, value)`: the reps of the set at the flag's value; for a row with no `sets[]` and a set
+  count of at most 1, `reps_completed` (the legacy fallback `prSetRepsForExlog` and
+  `pr_snapshot_uses_pr_set_reps_test.dart:46-58` already define); null otherwise. Two earlier days at the same best:
+  the earliest day is `earlierBest` (the walk's order, the PR list's rule). The walk extends `dayBest` and the floor to
+  the row's value only when `recordDetails` is true. NaN: a NaN-valued row is never flagged (b1's existing behaviour,
+  unchanged here); `text` is built in a try and `''` on a throw (+Infinity); the test says exactly that.
+- **E receipt (replaces v2's receipt callers and adds the rule's details) [3.2, 3.3, 3.9, 3.11]:**
+  `fromExerciseLogs(..., {DevicePrFlags? prFlags})`; the key is `logId.toString()`. ON: during the row loop collect,
+  per the receipt's own `seen` name key, the flagged rows; after the loop, one line per name in the order of the first
+  flagged appearance: the flagged row with the highest value among rows of the same unit as the first flagged row
+  (other units ignored), printed `<that row's stored name, trimmed> — <its flag.text>`. Callers:
+  - `home_screen.dart:873` (`_buildTodayRow` has `ref`): passes `ref.read(devicePrFlagsProvider)`; its "View Card"
+    sheet shows `data.prs` (seat 3 F2: v2 was wrong that Home shows no PR lines);
+  - `DayDetailSheet` is a `StatelessWidget`: `DayDetailSheet.show` takes an optional `DevicePrFlags? prFlags` from its
+    host (`home_screen.dart:519`, which has `ref`); null = today's lines (its existing test pumps no `ProviderScope`);
+  - `completion_sheet.dart:127`: the top-level `_showWorkoutReceipt` takes the flags from its caller's `ref`.
+  - Stated until b3: the completion sheet's "NEW PERSONAL RECORDS!" banner (`detectedPRs`, `completion_sheet.dart:76`)
+    and the `fromActiveWorkout` fallback receipt stay on today's path, so the banner and the receipt in one sheet can
+    differ.
+- **E Train rows [3.10]:** `ref.watch(devicePrFlagsProvider)` inside the part helpers that build the rows (not in
+  `screen.dart`'s `build`); keys `log['id'].toString()` / the keyed day read's key.
+- **E snapshot [4.6, 4.10, 4.11]:** the snapshot helpers take a non-null `DevicePrFlags` (built once per
+  `buildAiContext`: ON = `ruleOn: true` with the details, OFF = `unavailable`), never a nullable map, so a caller cannot
+  silently fall to the stored flag; `_topLevelTodayWorkoutName()` keeps its signature (reads only the name) and passes
+  `DevicePrFlags.unavailable` explicitly. `_topLevelRecentPrField` takes the one summary (its signature pin
+  `snapshot_contract_consolidated_test:351-355` is repointed). The two new keys' yaml `keys:` entries carry
+  `readers: []` and `prompt_passthrough: true` (the coverage test requires a signal). `recent_pr_exercise` can be
+  trimmed by the budget like today when long (v2's "never trimmed" was false for it).
+- **E exercise_history [4.1, 4.9]:** window `day >= istDateStr(nowWall().subtract(const Duration(days: 90)))` (never
+  `istNow()`, OI-494); undated rows excluded; order newest day first, ties by name ascending, then at most 10 per name
+  key and 20 in all; the embedded `workout_log.exercise_logs[]` scan of the old reader is not carried (those are the
+  pre-exlog legacy copies; the exlog rows are the PR rule's input; stated); the records shape change is safe (no
+  server reader).
+- **S7 pulled into b2a (morning-alert date window) [4.8, 1.8].** With the rule ON nearly every user has a
+  `recent_pr_exercise` (a lone first dated row is a PR), and the morning push would say "You hit a new PR on X
+  recently!" about months-old rows. b2a adds `recent_pr_date`, so the window lands with it, as round 2's S7 specifies:
+  `generateFreeAlert(name, snap, facts, yesterdayIST)` takes the date from `generateAndStoreAlert`; the PR line needs
+  `recent_pr_exercise` and `recent_pr_text` (non-empty strings; the text cut to 40 characters and cleaned like
+  `sanitizeIdentifier`) and a valid `recent_pr_date` within `[addDaysToKey(yesterdayIST, -6), yesterdayIST]`
+  (`_shared/schedule_rows.ts`); text `You hit a new PR on ${exercise} (${text}) recently!`; `recent_pr_weight` is not
+  read; an old-build snapshot (no date) gets no PR line. `index_test.ts` rewritten for both edge days, one day outside
+  each and each missing field; `deno check` on the function and its tests; deploy `morning-alert` after the merge.
+- **G amendments [3.7, 4.7, 4.10]:** add `signed_out_provider_rebuild_behavioral_test` (the `home_provider.dart`
+  token-watch count 18 to 19 and a case row: `'<anon>'` gives `unavailable`), `finisher_sections_test` and
+  `coach_chat_log_train_refresh_behavioral_test` (they pump `TrainScreen`: the total build makes them fall back, and
+  the coach-log test asserts the flag follows the coach write), `day_detail_sheet_start_behavioral_test` (unchanged
+  call, null flags). Remove `snapshot_cardio_fields_test` and `snapshot_keys_test:99` from the repoint list (the
+  optional parameter keeps them compiling and they assert stored values only). Provider tests: each explicit
+  invalidation rebuilds it; a closed box and the wipe flag give `unavailable`; `'<anon>'`.
+- **H amendment:** tier platform (plus `supabase/functions/morning-alert/**`); the SoT `exercise_personal_records`
+  `provider_invalidation_set` gains `devicePrFlagsProvider`; Live record for the morning-alert deploy in the diagnose
+  doc.
+
+### 4e-i-b2a split after round 3 (2026-12-03, CLAUDE.md 4.12.1): b2a-i UI readers, b2a-ii coach readers
+Rounds 1-3 each found new P1s, in both halves (round 3: seat 5 three on the UI half, seat 6 one on the coach half).
+b2a is split at its seam; each part gets its own review rounds, and every round-3 point goes to the part that owns it:
+- **b2a-i (spec below):** the rule's details, the device provider, the switch, the keyed day read, and the UI
+  readers (receipt, Train rows, preview sheet). Round-3 seat 5 F1-F6 and seat 6 F6-F7 are folded.
+- **b2a-ii (next, after b2a-i merges):** the coach snapshot (exercise rows, `pr_timeline_summary`, `recent_pr_*`,
+  `trimKeepKeys`), `exercise_history`, `exercisePrRepsAtValue` (seat 6 F1), the registry re-range of
+  `ai_snapshot_builder.dart` (seat 6 F2), and the morning-alert window S7 (seat 6 F3, F5). v2/v3's snapshot,
+  `exercise_history` and S7 texts plus seat 6 F1-F5 and F8 are its starting point. The morning-alert line is not
+  changed by b2a-i (the snapshot is untouched), so splitting creates no window.
+
+### 4e-i-b2a-i normative spec, v4 (self-contained; supersedes round 1, v2 and v3 for the UI half)
+- **A. The rule's details (`lib/features/train/services/exercise_pr_flags.dart`).**
+  - ONE body: `_PrFlagsRun` takes an optional details sink (null on `prFlagsOf` / `prFlagsOfYielding`, so their work
+    and output are unchanged; b1's push untouched). `Map<String, PrFlag> prFlagDetailsOf(keyedRows)` passes a sink.
+    The `isPr` decision stays in the shared walk [6.6.3].
+  - Key set: every input key, seeded `PrFlag.none` exactly as `out` is seeded `false` today (empty-name and
+    non-String-name rows included) [6.6.1].
+  - `PrFlag {bool isPr; ExercisePrRowValue? value; String? day; PrEarlier? earlierBest; bool beaten; String get
+    text}`; `PrEarlier {double value; String unit; String loggingType; String? day; String get text}`.
+  - With the sink, the walk records for EVERY valued row its `value` and `day`, keeps the floor as a ROW (the first
+    walked undated row at the floor value) and `dayBest` as rows [6.6.2].
+  - `earlierBest` only on an `isPr` row: the greater of the floor row and the best row of a strictly earlier day; a tie
+    between the floor and an earlier day's best: the floor; two earlier days at the same best: the earliest day.
+  - `beaten = isPr && earlierBest != null && earlierBest.value < value.value`.
+  - `text`: `ExercisePR(exerciseName: '', loggingType, bestValue: value, date: <day parsed, else epoch>, unit:
+    statedUnit).formattedValue`, built lazily in a try; a throw gives `''`.
+  - NaN / Infinity (b1's walk, unchanged): a NaN-valued row is never flagged (and, walked first on a day, it masks
+    that day: existing behaviour, stated); a +Infinity row can be flagged and its `text` is `''` (formattedValue
+    throws). Fixtures prove exactly these two [6.6.5].
+  - Oracle: on the 300 generated histories `prFlagsOf(h) == {k: details[k].isPr}`, and the newest `isPr` detail of
+    each name equals the PR list's value, text and day when the app's PR is dated.
+- **B. The provider (`lib/features/home/providers/home_provider.dart`, at EOF).**
+  - `devicePrFlagsProvider`: `Notifier<DevicePrFlags>`; `DevicePrFlags {bool ruleOn; Map<String, PrFlag> byKey}`
+    with `==`/`hashCode` = `ruleOn` plus a DEEP compare of the keys' `isPr` (`mapEquals` over a derived bool map)
+    [5.5]; `DevicePrFlags.unavailable` = `ruleOn: false, byKey: {}`.
+  - Build: first `ref.watch(authUserIdTokenProvider)`; `'<anon>'` gives `unavailable`. Then ONE try that holds the
+    other two watches (`restoreCompletedTickProvider`, `allExercisePRsProvider`) AND the box read; the switch OFF,
+    `HiveUserSession.isSessionWipeRunning`, or any throw (a watched provider in error, a closed or guarded box) give
+    `unavailable` [5.2]. A watch registers its dependency before it reads, so the provider rebuilds when a failed PR
+    list recovers. Stated coupling: a row that makes the PR list throw also turns the rule off for these readers
+    (they fall back to today's stored flag).
+  - Rebuilds: once per PR-list invalidation (every Train, Home and coach write; the list is a new object each time)
+    [5.5]; a `ref.read` after an invalidation always computes fresh details; the deep equality only spares watchers a
+    notify. Cost: one whole-box pass per rebuild, measured on 2,000 rows and stated.
+  - The token watch is the only mention of the token provider in the new code (the tripwire
+    `signed_out_provider_rebuild_behavioral_test` counts mentions: 18 to 19, plus a case row) [5.6].
+- **C. Freshness and the fallback [5.1].**
+  - **UI readers fall back to the stored flag for a key the provider has not seen:** `isPr = byKey.containsKey(key)
+    ? byKey[key]!.isPr : (log['is_pr'] == true)`. A row written with no PR-list invalidation yet (a completion whose
+    `afterCompletion` threw, a coach write whose dispatcher returned early) shows today's stored flag, never "no PR".
+  - **Edit sheet** (`edit_workout_log_sheet.dart:134-147`): the invalidations move BEFORE `if (!mounted) return;`
+    (they need only `ref`, valid until dispose), so an edit saved while the sheet is dismissed still refreshes the PR
+    list and the provider.
+  - **`_persistCompletion`** (`train_provider.dart` ~2660-2720): the `ref.invalidate(allExercisePRsProvider)` moves
+    into a `finally` around the writes and `afterCompletion`, so a throw after rows were written still refreshes it.
+  - Stated residue (no regression): `_healMismatchedExerciseLogs` and the dev simulation change rows with no
+    invalidation; a key the provider already knows keeps its last flag until the next invalidation, as the PR list
+    does today. The writer table (round 1 seat 1 F2, round 3 seat 5 F1) goes into the diagnose doc.
+- **D. Kill switch.** `SyncFlags.devicePrRuleEnabled` (`configBox['disable_device_pr_rule']`, a stored `true` = OFF)
+  beside `exlogPushPrRuleEnabled` in `lib/core/services/sync_flags.dart`; its catch returns ON like b1's [6.7]; read in
+  the provider build only (b2a-ii adds the snapshot's reads). A flip reaches the UI at the next PR-list invalidation
+  or restart (stated). OFF: every reader below runs today's code.
+- **E. Keys.** The receipt uses its own `logId.toString()` (index or synthesized list; row selection untouched).
+  DONE-day Train rows and the preview's done rows use `getExerciseLogsForDate`'s `log['id'].toString()` (the Hive key on
+  both paths). Rest-day rows and the preview's not-done rows read a keyed sibling,
+  `WorkoutReadService.exerciseLogEntriesForIstDate(istDate)` (same index-then-scan order and rows);
+  `exerciseLogsForIstDate` returns its values (output pinned byte for byte).
+- **F. The readers.**
+  - **Receipt** (`WorkoutReceiptData.fromExerciseLogs`, `workout_receipt_card.dart:320`; PR lines `:428-487`): new
+    optional `DevicePrFlags? prFlags`; null or `ruleOn: false` = today. ON: in the loop, a row's PR state is C's rule;
+    collect flagged rows per the receipt's `seen` key (`name.toLowerCase().trim()`); after the loop, one line per name
+    in order of first flagged appearance: among that name's flagged rows of the SAME unit as the first, the highest
+    value; text `<its stored name, trimmed> — <its flag.text>`, or, for a key the provider has not seen, today's line
+    for that row. Selection, merging and every other field unchanged.
+  - Callers: `home_screen.dart:873` (`_buildTodayRow`, has `ref`; its "View Card" sheet shows `prs`) passes
+    `ref.read(devicePrFlagsProvider)`. `DayDetailSheet.show` takes an optional GETTER `DevicePrFlags Function()?
+    prFlags`, called inside each "View Workout Card" tap (so a receipt reopened after an edit gets fresh flags) [5.4];
+    the host (`home_screen.dart:519`) passes `() => ref.read(devicePrFlagsProvider)` guarded by the host's `mounted`
+    (a disposed host gives null = today's lines); null = today (its test pumps no `ProviderScope`).
+    `completion_sheet.dart:127`: `_showWorkoutReceipt` takes the flags from its caller's `ref`, read after
+    `completeWorkout` returned.
+  - Stated until b3: the completion sheet's "NEW PERSONAL RECORDS!" banner (`detectedPRs`) and the `fromActiveWorkout`
+    receipt stay on today's path, so the banner and the receipt in one sheet can differ.
+  - **Train rows** (`expanded_exercises.dart:44`, `:114`; the planned expansion): `ref.watch(devicePrFlagsProvider)`
+    inside the build-chain helpers (reached from `week_rows.dart:88-105`), not in `screen.dart`'s `build`; C's rule per
+    row.
+  - **Preview sheet** (`exercise_preview_sheet.dart`, opened from a tap at `week_rows.dart:230`): ONE
+    `ref.read(devicePrFlagsProvider)` in `_showExercisePreviewSheet` before `showModalBottomSheet`, used for the
+    not-done rows (`:44`) and the done chip (`:259`); the sheet shows the flags at open, as it shows its rows at open
+    [5.3].
+- **G. Tests (behavioural; each with the old output or the removed guard as its mutant).**
+  - `test/train/exercise_pr_flag_details_test.dart`: every field; floor tie (`beaten` false); the earliest-day tie;
+    same-day pairs; a non-flagged day row (value and day, no `earlierBest`); cardio with and without km; a NaN row (never
+    flagged, masks the day); a +Infinity row (flagged, `text` empty); the key set (every input key, `none` for nameless).
+  - `pr_flag_one_rule_behavioral_test.dart`: the two oracle clauses of A.
+  - `test/contracts/device_pr_rule_readers_behavioral_test.dart` (the SoT test name): a box where the stored flag
+    contradicts the rule (a stored `true` on a non-PR, a stored `false` on a PR, a timed and a cardio PR, an 82.5 kg PR):
+    for the receipt (also: a twin pair, a `workoutLogId`-scoped receipt, mixed units under one name), the Train rows, the
+    preview sheet: ON = the rule, OFF = today byte for byte, an unseen key = the stored flag.
+  - Provider: each listed invalidation rebuilds it; the deep equality (an invalidation that changes no `isPr` notifies
+    no watcher, and `ref.read` still sees fresh details); `'<anon>'`, the wipe flag, a closed box and a PR list in error
+    give `unavailable`, and the provider recovers when the list does; OFF.
+  - Freshness: the edit sheet dismissed mid-save refreshes; a completion whose `afterCompletion` throws refreshes.
+  - Pins and harness: `signed_out_provider_rebuild_behavioral_test` (count 19 + case row), `finisher_sections_test`,
+    `coach_chat_log_train_refresh_behavioral_test` (the Train row follows a coach write),
+    `train_past_week_in_place_behavioral_test`, `train_logged_so_far_behavioral_test`, `past_week_scale_guard_test` (its
+    3,700-row budget re-measured), `day_detail_sheet_start_behavioral_test` (unchanged call), the receipt tests
+    (null default), the invalidation-list tests that enumerate PR providers.
+- **H. Records and tier.** Tier platform (`exercise_pr_flags.dart`, `sync_flags.dart`); record
+  `docs/plan-reviews/<branch>.md` with `bpass: accepted`. SoT: new concept `device_pr_rule_readers` (writer: the rule
+  and the provider; readers: receipt, Train rows, preview), `exercise_personal_records`' `class_constraints` amended
+  (the PR LIST's only UI read path is `allExercisePRsProvider`; per-row flags come from `devicePrFlagsProvider`) and
+  its `provider_invalidation_set` gaining the provider; every registry range of a touched file recomputed from anchors
+  at the final state; naming rows; nested `lib/features/train/CLAUDE.md`; the OI-567 text fix (the v8 migrator merges
+  same-`date` case twins once per device).
+- **Out of scope:** b2a-ii (coach), b2b (OI-567 merge), b3.
+
+### 4e-i-b2a-i normative spec, v5 (after round 4; SUPERSEDES v4 where it differs, v4 stands elsewhere)
+Round 4 (seats 7 and 8, 2026-12-03): no P0. Both seats found the same P1: v4 moved the edit sheet's invalidations
+above `if (!mounted) return;` on the claim that `ref` is valid until dispose. That claim is false. In flutter_riverpod
+3.3.1 `ConsumerStatefulElement.invalidate` / `read` start with `_assertNotDisposed()`, which throws a `StateError`
+whenever `!context.mounted`, in release builds as well as debug (`consumer.dart:454-461`, `:563-566`). Seat 7's second
+P1: a key the provider already knows goes stale when a row changes with no invalidation, so v4's "no regression" was
+false (the stored flag is written at write time). The other points are folded below (`[7.n]` / `[8.n]`).
+
+- **A (narrowed) [8.3, 8.5, 8.6].**
+  - `PrFlag {bool isPr; ExercisePrRowValue? value; String get text}` only. `earlierBest`, `PrEarlier`, `beaten` and
+    `day` have no b2a-i reader, so they move to b2a-ii, where the coach reads them; the v4 tie rules go with them.
+  - With the sink, the walk records `value` for every valued row. A row whose value or day throws stays
+    `PrFlag.none`, as the walk `continue`s today.
+  - `text` is built lazily in a try (`''` on a throw).
+  - Stated NaN divergence: the walk never flags a NaN row. The PR list can pick one, because `exercisePrRowReplaces`
+    falls through to the day comparison when `NaN > best` and `NaN < best` are both false. The oracle's second clause
+    (the newest `isPr` row's value and text equal the PR list's, the newest found in the TEST via `exercisePrDayOfRow`)
+    is over the generator's histories, which emit no NaN; the NaN fixtures pin the walk's side only. A non-flagged
+    NaN row's `text` is `'NaN kg'` (never read).
+- **B amendments [7.wording, 8.6].**
+  - `devicePrFlagsProvider` is a `NotifierProvider<DevicePrFlagsNotifier, DevicePrFlags>`.
+  - `DevicePrFlags {bool ruleOn; int builtAtMs; Map<String, PrFlag> byKey; Map<String, bool> _isPrByKey}`. The bool
+    map is computed once in the constructor. `==` / `hashCode` = `ruleOn` + `mapEquals(_isPrByKey)`; `builtAtMs` is
+    NOT in `==`, so a rebuild that changes no flag notifies nobody.
+  - Build watches `authUserIdTokenProvider` and `allExercisePRsProvider` only. The restore tick is dropped: the PR
+    list already watches it, so it was a redundant third watch.
+  - `builtAtMs = DateTime.now().millisecondsSinceEpoch`, read before the box read. That is the same clock the exlog
+    writers stamp `updated_at_ms` with (`workout_write_service.dart:296`, `:773`, `:909`, `:1234`, `:1260`, `:1319`,
+    `:1472`).
+  - The switch is a `configBox` key. `configBox` is per account, so a flip applies to the account it was set on and
+    a new account starts ON (stated).
+- **C (replaces v4's C): freshness by construction [7.P1-2].**
+  - **The reader rule (one helper, `DevicePrFlags.isPrOf(String key, Map row)`)**:
+    - `ruleOn == false` returns `row['is_pr'] == true`, which is today.
+    - The key is absent from `byKey`, or the row's `updated_at_ms` (an int) is `>= builtAtMs`: return
+      `row['is_pr'] == true`. That is the stored flag, which the row's writer set at write time, exactly as today.
+    - Otherwise: `byKey[key]!.isPr`.
+    - So a row written after the provider last built never shows an older rule result. The rule takes over at the next
+      invalidation, which the writer paths below fire right after the write.
+  - **Residue that remains (stated, measured in the diagnose doc's writer table):** a row whose rule result changes
+    WITHOUT its own write, while no invalidation has happened yet.
+    - Case: a sibling's PR state moves because another row of the same name was edited, deleted or moved.
+    - Every UI writer of that kind invalidates the PR list (hence this provider) right after it: the edit sheet (fixed
+      below), `_persistCompletion` (fixed below), graduation, day rollover, day swap, and the coach dispatcher.
+    - The dispatcher's `if (!result.success) return result;` returns before `_invalidateWorkoutProviders`. Per the
+      Landing 2a rule (`lib/features/ai_coach/CLAUDE.md`, `_settle`), a handler that changed rows returns SUCCESS. The
+      one failure that wrote (injury, all swaps failed) already invalidates at `tool_dispatcher.dart:223-225`. A
+      failed `logSet` / `editLog` result wrote nothing. So no dispatcher `finally` is added; the builder pins the
+      claim with one test: a failed coach `logSet` leaves the box unchanged.
+    - Writers with no invalidation: `_healMismatchedExerciseLogs` (`auth_session_bootstrapper.dart:1265`, session
+      start, before the UI's first read in practice; it changes `sets`, not the stored flag) and the dev simulation.
+      For these the provider stays stale until the next invalidation, as the PR list does today.
+    - The restore rewrites rows and then ticks; the PR list watches the tick, so the provider rebuilds.
+    - The rekey (`:1041`, not stamped) produces a NEW key, which is absent, so it gets the stored flag.
+    - A device clock set backwards between a build and a write makes that write read the rule (stated).
+  - **Edit sheet (replaces v4) [7.P1-1, 8.1].** In `_save` (`edit_workout_log_sheet.dart:91`), before the first
+    `await`, capture `final container = ProviderScope.containerOf(context, listen: false);` (the repo pattern,
+    `lib/features/profile/CLAUDE.md:72`). The five invalidations run on `container`, which has no mounted check, and
+    move above `if (!mounted) return;` (`:136`). The snackbar code below stays behind the mounted check. Test: the
+    sheet is disposed mid-`editLog`; nothing throws; the PR list and the provider rebuild.
+  - **`_persistCompletion` [7, 8.1 P3].** The `allExercisePRsProvider` invalidation moves into a `finally`, wrapped in
+    its own `try { ref.invalidate(...) } catch (e, st) { recordNonFatal(reason: 'persist_completion_pr_invalidate') }`.
+    A disposed notifier (an account switch mid-completion) therefore never replaces the original exception. The other
+    invalidations stay where they are.
+- **F amendments.**
+  - **Receipt [7, 8.2] (replaces v4's line rule).** ON: per the receipt's `seen` name key, in loop order:
+    - The line comes from the FIRST row of that name for which `isPrOf` is true. A seen row and an unseen row are
+      treated alike: `isPrOf` already decides between the rule and the stored flag for each row, so one rule covers
+      both.
+    - Text: `<that row's stored name, trimmed> — <text>`. The text is the row's `PrFlag.text` when the rule decided,
+      else today's per-row metric. When it is empty (+Infinity), it is the name alone, as today's no-metric branch
+      does.
+    - One line per name. Lines are ordered by first appearance. There is no same-unit or highest-value clause.
+    - Twins (two rows of one name in one session) show one line. Today they can show two, so this is the one stated
+      output change beyond the flag itself.
+  - **Getter [8.6].** `DayDetailSheet.show(..., DevicePrFlags? Function()? prFlags)`. The host's getter returns null
+    when the host is unmounted. Null means today's lines.
+  - **Home [7].** `_buildTodayRow` (`home_screen.dart:800`) uses `ref.watch(devicePrFlagsProvider)`, because it builds
+    the receipt during build. That replaces v4's `ref.read`.
+  - **Train rows [7].** `_loggedExerciseRows` has three callers: `expanded_exercises.dart:114`, `:127` and
+    `planned_expansion.dart:28`. The watch goes inside `_loggedExerciseRows` and `_buildExpandedExercises`, so every
+    caller is covered.
+- **G additions [8.4].**
+  - One case per receipt caller (Home `_buildTodayRow`, the `DayDetailSheet` getter at open and on a reopen after an
+    edit, `completion_sheet`). Each shows that a stored-true non-PR has no PR line when ON. A case shows that a
+    disposed host gives today's lines.
+  - Preview: separate cases for the not-done rows (`:44`) and the done chip (`:259`).
+  - `isPrOf`: absent key, `updated_at_ms` at `builtAtMs` and at `builtAtMs - 1`, a non-int `updated_at_ms`, and OFF.
+    Mutants: `>=` to `>`; the absent-key arm removed.
+  - Freshness end to end: build the provider; write a row through `logExercise` with no invalidation; the reader shows
+    the stored flag. Invalidate, and the reader shows the rule.
+  - Pins added: `test/contracts/exercise_logs_read_path_behavioral_test.dart` (the byte-for-byte
+    `exerciseLogsForIstDate` pin), `workout_surface_invalidation_test`, `receipt_scoping_test`,
+    `workout_receipt_rendering_behavioral_test`.
+  - The token tripwire stays at 18 to 19 (one watch line).
+- **H amendment.** The SoT ranges seat 8 listed (receipt, day detail sheet, `train_provider`, edit sheet, Home,
+  `exercise_pr_flags`) are recomputed from anchors at the final state; `sync_flags.dart` and `workout_read_service.dart`
+  cites sit before the insertion points.
+
+### 4e-i-b2a-i v5.1 (after round 5; amends v5; CONVERGED)
+Round 5 (seats 9 and 10, 2026-12-03): no P0 and no P1 from either seat. Their P2 and P3 points are folded here as
+written, so the builder does not have to invent behaviour (`[9.n]` / `[10.n]`).
+
+- **The provider lives in its own file [10.1].**
+  - File: `lib/features/home/providers/device_pr_flags_provider.dart` (feature tier, like `home/**`).
+  - Why: appending to `home_provider.dart` would add imports at the top and shift its 26 registry ranges.
+  - The token tripwire `signed_out_provider_rebuild_behavioral_test` gains a NEW `_kTokenWatchSites` row (the new
+    file: 1). `home_provider.dart` stays at 18.
+- **No equality override [9.1, 10.6].**
+  - `DevicePrFlags` keeps identity equality, so every rebuild notifies its watchers.
+  - The v5 deep `==` let a widget that rebuilt between a write and the invalidation keep an object with an old
+    `builtAtMs`. That widget would show the stored flag until an unrelated rebuild.
+  - The PR list's watchers already rebuild on every invalidation, so the saving was nil.
+  - The v5 test "an invalidation that changes no isPr notifies no watcher" is replaced. The new test: after a
+    same-`isPr` edit (100 to 105 kg), a watcher shows the new text, and Home's receipt reads 105.
+- **The coach's early returns refresh too [9.2, 9.3].**
+  - `tool_dispatcher.dart`: for `intent.type == 'log_set'`, a failed result calls `_invalidateWorkoutProviders(ref)`
+    before `if (!result.success) return result;`. `logExercise` can write the row and still return a failure when a
+    later step throws (the index append, the pending-delete cancel).
+  - `conversational_log_handler.dart` `submitWorkoutDraft`: each early return that follows at least one saved row
+    calls `invalidateWorkoutSurfaces(container.invalidate, source: 'chat_draft')`, the same call as `:543`. These
+    are the returns on `!stillCurrent()` and on an owner change.
+  - Tests: an injected `_appendToIndex` throw (the row exists, the result is a failure, and the PR list rebuilds); a
+    draft stopped after one save rebuilds it.
+  - The remaining residue is only the heal and the dev simulation (v5 C), plus a row stamped in the future (the device
+    clock moved forward and was then reset). Such a row reads its stored flag until its next write [9.7].
+- **Receipt text, stated as an intended change [9.4, 10.2].**
+  - ON, a rule-decided line is `<stored name, trimmed> — <PrFlag.text>`, where the text is
+    `ExercisePR.formattedValue`.
+  - Today's line is `82kg` (`toStringAsFixed(0)`), `N reps` (the row's TOTAL reps), or the name alone.
+  - Under the rule it becomes `82 kg`, `82.5 kg`, the best set's reps, `2m 30s` (timed) or the distance or duration
+    (cardio), the same text as the PR list.
+  - A line decided by the stored flag (an absent or fresh key) keeps today's text.
+  - Fixtures: an 82.5 kg PR, an integer kg PR, a reps PR, a timed PR and a cardio PR. Each asserts the exact string.
+- **Twin choice, stated [9.5].**
+  - The line comes from the first row of that name, in the receipt's index order, for which `isPrOf` is true. Lines
+    are ordered by the index position of their chosen row.
+  - A lower-valued twin can therefore be the one shown. This is accepted: twins are OI-567, and b2b merges them.
+- **`isPrOf` details [9.7, 10.4].**
+  - `updated_at_ms` is read as `num` (`is num`, then `.toInt()`); anything else counts as absent.
+  - The `>=` compare and the `row['is_pr']` read sit on DIFFERENT lines, so the Gate 50 forbidden pattern
+    `is_pr.*>=` stays clear. The builder runs `dart run scripts/check_reader_manifest_complete.dart`.
+  - The test rows say "non-numeric".
+- **`_persistCompletion` [9.8, 10.3].**
+  - The original `ref.invalidate(allExercisePRsProvider)` (`train_provider.dart:~2720`) is REMOVED. ONE call remains,
+    in the `finally`.
+  - Intended new order: the PR list is invalidated before `isComplete` is set and before the four other
+    invalidations, which stay where they are.
+  - Test seam: `WorkoutCompletionBookkeeping.debugOnCall` throwing (called outside any try, `:112`), or
+    `debugBeforeMarkGate` completed with an error. `afterCompletion`'s own steps catch their throws, so
+    `debugThrowAtStep` cannot reach the `finally`.
+  - The test also asserts that `_completing` resets on the rethrow.
+- **Cost case [10.5].** A timed provider-build case on a 2,000-row box, with an ABSOLUTE budget (memory: CI sweep
+  lessons). `past_week_scale_guard_test` stays pinned for the `exerciseLogsForIstDate` split only.
+- **Cites corrected [9.6].**
+  - The exlog writers that stamp `updated_at_ms`: `workout_write_service.dart:296` (`logExercise`), `:1234` (merge),
+    `:1260` (move) and `:1472` (`editLog`). `:773`, `:909` and `:1319` are schedule-row code.
+  - `_loggedExerciseRows` has TWO callers, `expanded_exercises.dart:127` and `planned_expansion.dart:28`. `:114` is the
+    `is_pr` read inside it.
+- **Records.**
+  - Touched tiers: `tool_dispatcher.dart` and `conversational_log_handler.dart` (check `docs/blast_radius.yaml`), plus
+    the files in H. The batch stays at platform.
+  - The ranges seat 10 listed are recomputed from anchors at the final state.
+  - Naming rows go beside `prFlagsOf` (`naming_conventions.md:812`) for every new name.
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,

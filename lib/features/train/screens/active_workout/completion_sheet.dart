@@ -92,7 +92,10 @@ Widget _buildCompleteScreen(
               WardButton(
                 label: 'SHARE YOUR SESSION',
                 variant: WardButtonVariant.outline,
-                onPressed: () => _showWorkoutReceipt(context, data),
+                onPressed: () => _showWorkoutReceipt(context, data,
+                    // OI-538 4e-i-b2a-i: read at the tap, after
+                    // completeWorkout returned and invalidated the PR list.
+                    prFlags: ref.read(devicePrFlagsProvider)),
               ),
               const SizedBox(height: AppSpacing.inlineGap),
 
@@ -114,7 +117,8 @@ Widget _buildCompleteScreen(
   );
 }
 
-void _showWorkoutReceipt(BuildContext context, ActiveWorkoutData data) {
+void _showWorkoutReceipt(BuildContext context, ActiveWorkoutData data,
+    {DevicePrFlags? prFlags}) {
   // APK Test #12.6 — prefer the Hive-backed receipt builder when
   // [completeWorkout] has already persisted the logs. It populates
   // perSetBreakdown (giving WardSetChips real per-set chips) and
@@ -124,7 +128,8 @@ void _showWorkoutReceipt(BuildContext context, ActiveWorkoutData data) {
   final workoutDate = data.workoutDay?.date;
   WorkoutReceiptData? receiptData;
   if (workoutDate != null) {
-    receiptData = WorkoutReceiptData.fromExerciseLogs(workoutDate);
+    receiptData =
+        WorkoutReceiptData.fromExerciseLogs(workoutDate, prFlags: prFlags);
   }
   receiptData ??= WorkoutReceiptData.fromActiveWorkout(
     data,

@@ -413,16 +413,26 @@ class WorkoutReadService {
   /// Agent A defence for rogue restore-writer rows).
   ///
   /// Each returned map is a defensive copy — callers may mutate freely.
-  List<Map<String, dynamic>> exerciseLogsForIstDate(String istDate) {
+  List<Map<String, dynamic>> exerciseLogsForIstDate(String istDate) => [
+        for (final e in exerciseLogEntriesForIstDate(istDate)) e.value,
+      ];
+
+  /// [exerciseLogsForIstDate] with each row's Hive key (OI-538 4e-i-b2a-i:
+  /// the device PR readers look a row's flag up by its key). Same rows, same
+  /// order (the index first, else the scan), each value a defensive copy.
+  List<MapEntry<String, Map<String, dynamic>>> exerciseLogEntriesForIstDate(
+      String istDate) {
     final box = HiveService.instance.workoutBox;
-    final out = <Map<String, dynamic>>[];
+    final out = <MapEntry<String, Map<String, dynamic>>>[];
 
     final indexKey = 'exercise_log_index_$istDate';
     final indexRaw = box.get(indexKey);
     if (indexRaw is List && indexRaw.isNotEmpty) {
       for (final k in indexRaw) {
         final v = box.get(k);
-        if (v is Map) out.add(Map<String, dynamic>.from(v));
+        if (v is Map) {
+          out.add(MapEntry(k.toString(), Map<String, dynamic>.from(v)));
+        }
       }
       if (out.isNotEmpty) return out;
     }
@@ -435,7 +445,7 @@ class WorkoutReadService {
       final raw = entry.value;
       if (raw is! Map) continue;
       final log = Map<String, dynamic>.from(raw);
-      if (istDateForExlogRow(log) == istDate) out.add(log);
+      if (istDateForExlogRow(log) == istDate) out.add(MapEntry(keyStr, log));
     }
     return out;
   }

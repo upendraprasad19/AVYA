@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,6 +36,11 @@ class EditWorkoutLogSheet extends ConsumerStatefulWidget {
   final DateTime date;
 
   const EditWorkoutLogSheet({super.key, required this.date});
+
+  /// Test seam (OI-538 4e-i-b2a-i): when set, `_save` awaits it before its
+  /// first write, so a test can dismiss the sheet mid-save.
+  @visibleForTesting
+  static Completer<void>? debugSaveGate;
 
   /// Convenience: show as a modal bottom sheet.
   static void show(BuildContext context, DateTime date) {
@@ -91,6 +98,11 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
+    // OI-538 4e-i-b2a-i: captured before the first await. A sheet dismissed
+    // mid-save is disposed, and its `ref` then throws (`_assertNotDisposed`,
+    // release builds too); the container has no mounted check, so the saved
+    // rows still refresh every reader (the PR list and the device PR rule).
+    final container = ProviderScope.containerOf(context, listen: false);
 
     // OI-389 U7: a row that is refused (a bound, or minutes that do not parse)
     // is named, and the sheet stays open with the typed values instead of
@@ -101,6 +113,8 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     String? firstRaw;
     var savedCount = 0;
     try {
+      final gate = EditWorkoutLogSheet.debugSaveGate;
+      if (gate != null) await gate.future;
       for (final row in _rows) {
         final built = editSheetUpdatesFor(row);
         if (built.errorCode != null) {
@@ -134,17 +148,18 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
       if (mounted) setState(() => _saving = false);
     }
 
-    if (!mounted) return;
-
     // Invalidate every provider the completion flow invalidates. Riverpod
     // batches these within the same frame. Service already fired
     // syncWorkoutData + pushSnapshot fire-and-forget per row. Runs on a
-    // partial failure too, so the rows that did save show at once.
-    ref.invalidate(currentPlanProvider);
-    ref.invalidate(calendarWeekProvider);
-    ref.invalidate(streakProvider);
-    ref.invalidate(todayWorkoutProvider);
-    ref.invalidate(allExercisePRsProvider);
+    // partial failure too, so the rows that did save show at once, and on a
+    // dismissed sheet (through the captured container, OI-538 4e-i-b2a-i).
+    container.invalidate(currentPlanProvider);
+    container.invalidate(calendarWeekProvider);
+    container.invalidate(streakProvider);
+    container.invalidate(todayWorkoutProvider);
+    container.invalidate(allExercisePRsProvider);
+
+    if (!mounted) return;
 
     if (failedNames.isNotEmpty) {
       final text = savedCount == 0

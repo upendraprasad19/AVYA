@@ -1,0 +1,333 @@
+// OI-538 Landing 4e-i-b2a-i (plan docs/plans/2026-12-01-coach-parity-l4.md
+// "4e-i-b2a-i", v4 + v5 + v5.1): every device reader of a row's PR state reads
+// the app's ONE PR rule through `devicePrFlagsProvider`, with the stored
+// `is_pr` as the fallback for a key the provider has not seen, a row written
+// at or after the provider's build, the rule switched off, or the rule
+// unavailable. This file pins the provider, the reader rule (`isPrOf`) and the
+// receipt's PR lines over a real Hive box whose stored flags CONTRADICT the
+// rule; the widget readers (Train rows, preview sheet, the receipt's callers)
+// are in device_pr_rule_widget_readers_behavioral_test.dart.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/workout_write_service.dart';
+import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
+import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
+
+import '../sync/sync_domain_skip_harness.dart';
+
+const _d1 = '2026-10-01';
+const _d2 = '2026-10-02';
+
+/// One exlog row with an OLD write stamp (so a built provider decides it).
+Map<String, dynamic> _row(String name, String date, double kg,
+        {required bool storedPr, int stamp = 1, String? wid}) =>
+    {
+      'exercise_name': name,
+      'date': date,
+      'logging_type': 'weight_reps',
+      'weight_kg': kg,
+      'reps_completed': 5,
+      'set_number': 1,
+      'is_pr': storedPr,
+      'updated_at_ms': stamp,
+      'workout_log_id': ?wid,
+      'sets': [
+        {'weight_kg': kg, 'reps': 5},
+      ],
+    };
+
+Future<void> _put(String key, Map<String, dynamic> row) async {
+  final box = HiveService.instance.workoutBox;
+  await box.put(key, row);
+  final date = row['date'] as String;
+  final indexKey = 'exercise_log_index_$date';
+  final index = List<String>.from((box.get(indexKey) as List?) ?? const []);
+  if (!index.contains(key)) index.add(key);
+  await box.put(indexKey, index);
+}
+
+/// The contradicting box: by the rule, d1 bench (100) is a PR and d2 bench
+/// (90) is not; the STORED flags say the opposite. d2 squat 82.5 is a first
+/// log (a PR) stored false.
+Future<void> _seedContradiction() async {
+  await _put('exlog_${_d1}_bench', _row('Bench Press', _d1, 100, storedPr: false));
+  await _put('exlog_${_d2}_bench', _row('Bench Press', _d2, 90, storedPr: true));
+  await _put('exlog_${_d2}_squat', _row('Squat', _d2, 82.5, storedPr: false));
+}
+
+void main() {
+  final h = SyncHarness();
+  setUp(() async {
+    await h.setUp();
+    h.server.clear();
+  });
+  tearDown(() => h.tearDown());
+
+  group('the provider', () {
+    test('builds the rule for every exlog key, with a build instant', () async {
+      await _seedContradiction();
+      final before = DateTime.now().millisecondsSinceEpoch;
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final f = c.read(devicePrFlagsProvider);
+      expect(f.ruleOn, isTrue);
+      expect(f.builtAtMs, greaterThanOrEqualTo(before));
+      expect(f.byKey.keys.toSet(),
+          {'exlog_${_d1}_bench', 'exlog_${_d2}_bench', 'exlog_${_d2}_squat'});
+      expect(f.byKey['exlog_${_d1}_bench']!.isPr, isTrue);
+      expect(f.byKey['exlog_${_d2}_bench']!.isPr, isFalse);
+      expect(f.byKey['exlog_${_d2}_squat']!.text, '82.5 kg');
+    });
+
+    test("'<anon>' gives unavailable", () async {
+      await _seedContradiction();
+      final c = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWithValue('<anon>'),
+      ]);
+      addTearDown(c.dispose);
+      expect(c.read(devicePrFlagsProvider), same(DevicePrFlags.unavailable));
+    });
+
+    test('the kill switch gives unavailable; clearing it and an invalidation '
+        'bring the rule back', () async {
+      await _seedContradiction();
+      await HiveService.instance.configBox.put('disable_device_pr_rule', true);
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      expect(c.read(devicePrFlagsProvider).ruleOn, isFalse);
+      await HiveService.instance.configBox.delete('disable_device_pr_rule');
+      c.invalidate(allExercisePRsProvider);
+      expect(c.read(devicePrFlagsProvider).ruleOn, isTrue);
+    });
+
+    test('a closed workout box gives unavailable, never a throw', () async {
+      await _seedContradiction();
+      await HiveService.instance.workoutBox.close();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      expect(c.read(devicePrFlagsProvider).ruleOn, isFalse);
+    });
+
+    test('every PR-list invalidation rebuilds it and notifies a watcher, even '
+        'when no flag changed (identity equality, round 5 seat 9 F1)', () async {
+      await _seedContradiction();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final seen = <DevicePrFlags>[];
+      c.listen(devicePrFlagsProvider, (_, next) => seen.add(next));
+      final first = c.read(devicePrFlagsProvider);
+      c.invalidate(allExercisePRsProvider);
+      final second = c.read(devicePrFlagsProvider);
+      expect(identical(first, second), isFalse);
+      expect(seen, hasLength(1));
+      expect(seen.single, same(second));
+    });
+
+    test('a same-isPr edit shows the new text after the invalidation', () async {
+      await _seedContradiction();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      expect(c.read(devicePrFlagsProvider).byKey['exlog_${_d2}_squat']!.text,
+          '82.5 kg');
+      await _put('exlog_${_d2}_squat', _row('Squat', _d2, 105, storedPr: true));
+      c.invalidate(allExercisePRsProvider);
+      expect(c.read(devicePrFlagsProvider).byKey['exlog_${_d2}_squat']!.text,
+          '105 kg');
+    });
+  });
+
+  test('cost: one build over 2,000 rows stays inside an absolute budget',
+      () async {
+    final box = HiveService.instance.workoutBox;
+    final rows = <String, Map<String, dynamic>>{};
+    for (var n = 0; n < 20; n++) {
+      for (var d = 0; d < 100; d++) {
+        final day = DateTime.utc(2026, 1, 1).add(Duration(days: d));
+        final ds = day.toIso8601String().substring(0, 10);
+        rows['exlog_${ds}_n$n'] =
+            _row('Lift $n', ds, 40.0 + (d * 7 + n) % 50, storedPr: false);
+      }
+    }
+    await box.putAll(rows);
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final sw = Stopwatch()..start();
+    final f = c.read(devicePrFlagsProvider);
+    sw.stop();
+    expect(f.byKey, hasLength(2000));
+    // Measured on the 4-core VPS: printed below. The budget is absolute and
+    // wide (CI runners are slower), a regression guard, not a benchmark.
+    // ignore: avoid_print
+    print('devicePrFlagsProvider build over 2000 rows: ${sw.elapsedMilliseconds} ms');
+    expect(sw.elapsedMilliseconds, lessThan(2000));
+  });
+
+  group('isPrOf', () {
+    final flag = DevicePrFlags(
+      ruleOn: true,
+      builtAtMs: 1000,
+      byKey: {'k': const PrFlag(isPr: true)},
+    );
+
+    test('a decided key reads the rule', () {
+      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 999}), isTrue);
+      expect(flag.isPrOf('k', {'is_pr': false}), isTrue,
+          reason: 'no stamp (a restored row): the rule decides');
+      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 'x'}), isTrue,
+          reason: 'a non-numeric stamp is no stamp');
+      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 999.9}),
+          isTrue, reason: 'a double stamp is read as a number');
+    });
+
+    test('a row written at or after the build reads its stored flag', () {
+      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 1000}),
+          isFalse);
+      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 5000}),
+          isFalse);
+    });
+
+    test('an unseen key reads its stored flag', () {
+      expect(flag.isPrOf('other', {'is_pr': true}), isTrue);
+      expect(flag.isPrOf('other', {'is_pr': false}), isFalse);
+    });
+
+    test('off: the stored flag, whatever the map holds', () {
+      final off = DevicePrFlags(
+          ruleOn: false, builtAtMs: 0, byKey: {'k': const PrFlag(isPr: true)});
+      expect(off.isPrOf('k', {'is_pr': false}), isFalse);
+      expect(DevicePrFlags.unavailable.isPrOf('k', {'is_pr': true}), isTrue);
+    });
+  });
+
+  group('freshness end to end', () {
+    test('a row written after the build shows its stored flag until the '
+        'next invalidation, then the rule', () async {
+      await _seedContradiction();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final built = c.read(devicePrFlagsProvider);
+      // A later write to a KNOWN key: d1 bench lowered to 80 and stored as no
+      // PR at write time (its writer's stamp is now).
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final rewritten = _row('Bench Press', _d1, 80,
+          storedPr: false, stamp: now + 1);
+      await _put('exlog_${_d1}_bench', rewritten);
+      expect(built.isPrOf('exlog_${_d1}_bench', rewritten), isFalse,
+          reason: 'the stored flag, not the old rule answer (true)');
+      c.invalidate(allExercisePRsProvider);
+      final rebuilt = c.read(devicePrFlagsProvider);
+      final row = Map<String, dynamic>.from(
+          HiveService.instance.workoutBox.get('exlog_${_d1}_bench') as Map);
+      // A first dated log is a PR by the rule (80 is the earliest day's best).
+      expect(rebuilt.isPrOf('exlog_${_d1}_bench', row), isTrue);
+    });
+
+    test('a logExercise write is a new key or a fresh stamp: the stored flag',
+        () async {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final built = c.read(devicePrFlagsProvider);
+      final res = await WorkoutWriteService.instance.logExercise(
+        date: DateTime.utc(2026, 10, 3),
+        exerciseName: 'Deadlift',
+        sets: const [ExerciseSet(weightKg: 120, reps: 5)],
+        source: WriteSource.activeWorkout,
+      );
+      expect(res.success, isTrue);
+      final key = res.logKey!;
+      final row = Map<String, dynamic>.from(
+          HiveService.instance.workoutBox.get(key) as Map);
+      expect(built.byKey.containsKey(key), isFalse);
+      expect(built.isPrOf(key, row), row['is_pr'] == true);
+    });
+  });
+
+  group('the receipt', () {
+    List<String> prs(DevicePrFlags? f, {String? wid}) =>
+        WorkoutReceiptData.fromExerciseLogs(DateTime.parse(_d2),
+                workoutLogId: wid, prFlags: f)!
+            .prs;
+
+    test('null and OFF: today\'s lines, byte for byte (the stored flag)',
+        () async {
+      await _seedContradiction();
+      expect(prs(null), ['Bench Press — 90kg']);
+      expect(prs(DevicePrFlags.unavailable), ['Bench Press — 90kg']);
+    });
+
+    test('ON: the rule, with the PR list text', () async {
+      await _seedContradiction();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      expect(prs(c.read(devicePrFlagsProvider)), ['Squat — 82.5 kg']);
+    });
+
+    test('ON, an unseen key: its stored flag and today\'s text', () async {
+      await _seedContradiction();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final f = c.read(devicePrFlagsProvider);
+      await _put('exlog_${_d2}_row',
+          _row('Row', _d2, 70, storedPr: true, stamp: 1));
+      expect(prs(f), ['Squat — 82.5 kg', 'Row — 70kg']);
+    });
+
+    test('ON, twins: one line per name, from the first PR row', () async {
+      await _put('exlog_${_d2}_a', _row('Lunge', _d2, 40, storedPr: false));
+      await _put('exlog_${_d2}_b', _row(' lunge', _d2, 50, storedPr: false));
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final f = c.read(devicePrFlagsProvider);
+      // By the rule the day's best (50) is the PR row; the receipt names it
+      // with its own stored name, trimmed.
+      expect(prs(f), ['lunge — 50 kg']);
+      // Today, two flagged twins give two lines.
+      await _put('exlog_${_d2}_a', _row('Lunge', _d2, 40, storedPr: true));
+      await _put('exlog_${_d2}_b', _row(' lunge', _d2, 50, storedPr: true));
+      expect(prs(null), ['Lunge — 40kg', ' lunge — 50kg']);
+    });
+
+    test('ON, a workoutLogId-scoped receipt drops the other session\'s line',
+        () async {
+      await _put('exlog_${_d2}_s1',
+          _row('Curl', _d2, 20, storedPr: false, wid: 'wlog_a'));
+      await _put('exlog_${_d2}_s2',
+          _row('Press', _d2, 30, storedPr: false, wid: 'wlog_b'));
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final f = c.read(devicePrFlagsProvider);
+      expect(prs(f, wid: 'wlog_a'), ['Curl — 20 kg']);
+      expect(prs(f, wid: 'wlog_b'), ['Press — 30 kg']);
+    });
+
+    test('ON, a timed and a cardio PR print the PR list text', () async {
+      await _put('exlog_${_d2}_plank', {
+        'exercise_name': 'Plank', 'date': _d2, 'logging_type': 'timed',
+        'is_pr': false, 'updated_at_ms': 1,
+        'sets': [
+          {'duration_sec': 150},
+        ],
+      });
+      await _put('exlog_${_d2}_bike', {
+        'exercise_name': 'Bike', 'date': _d2, 'logging_type': 'cardio',
+        'is_pr': false, 'updated_at_ms': 1,
+        'sets': [
+          {'duration_sec': 1200},
+        ],
+      });
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final lines = prs(c.read(devicePrFlagsProvider));
+      expect(lines.first, 'Plank — 2m 30s');
+      expect(lines.last, startsWith('Bike — '));
+      expect(lines.last, isNot('Bike — '));
+    });
+  });
+}

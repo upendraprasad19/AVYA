@@ -18,6 +18,11 @@ extension _ExercisePreviewSheet on _TrainScreenState {
           '${dayNames[day.date!.weekday - 1]}, ${monthNames[day.date!.month - 1]} ${day.date!.day}';
     }
 
+    // OI-538 4e-i-b2a-i: ONE read of the device PR rule when the sheet opens
+    // (it is a tap handler, never a build): the sheet shows the flags at open,
+    // as it shows its rows at open.
+    final prFlags = ref.read(devicePrFlagsProvider);
+
     // Load actual exercise logs if this day is completed
     final actualLogs = day.isDone && day.date != null
         ? WorkoutRepository.instance.getExerciseLogsForDate(day.date!)
@@ -29,19 +34,19 @@ extension _ExercisePreviewSheet on _TrainScreenState {
     // (decision F); today completes from its row.
     final notDoneLogs = !day.isDone && day.date != null
         ? WorkoutReadService.instance
-            .exerciseLogsForIstDate(istDateStr(day.date!))
-        : const <Map<String, dynamic>>[];
+            .exerciseLogEntriesForIstDate(istDateStr(day.date!))
+        : const <MapEntry<String, Map<String, dynamic>>>[];
     // A restored, never-completed day stores no exercises: its logs ARE the content, so the empty
     // `PLANNED EXERCISES` label and the "No exercises scheduled" line under them are left out
     // (docs/plans/train-past-week-in-place.md D7).
     final logsOnly = notDoneLogs.isNotEmpty && day.exercises.isEmpty;
     final notDoneLogRows = <Widget>[
       if (notDoneLogs.isNotEmpty) ...[
-        for (final log in notDoneLogs)
+        for (final entry in notDoneLogs)
           ExpandedExerciseLogRow(
-            name: log['exercise_name'] as String? ?? 'Exercise',
-            detail: exerciseLogDetail(log),
-            isPr: log['is_pr'] == true,
+            name: entry.value['exercise_name'] as String? ?? 'Exercise',
+            detail: exerciseLogDetail(entry.value),
+            isPr: prFlags.isPrOf(entry.key, entry.value),
           ),
         if (!logsOnly) ...[
           const SizedBox(height: 10),
@@ -256,7 +261,9 @@ extension _ExercisePreviewSheet on _TrainScreenState {
                                               fontSize: 9,
                                             ),
                                           ),
-                                          if (log['is_pr'] == true) ...[
+                                          if (prFlags.isPrOf(
+                                              log['id']?.toString() ?? '',
+                                              log)) ...[
                                             const SizedBox(width: 6),
                                             const WardChip(
                                                 label: 'PR',
