@@ -3832,6 +3832,80 @@ v2 round 2 (seats 13 and 14, 2026-12-03): no P0, no P1 from either seat; converg
   `lib/core/services/sync_flags.dart` (platform, `:668`). The 872-name / no-lowercase-collision fact is re-run at
   build time with a command recorded in the diagnose doc.
 
+### 4e-i-b2b-ii normative spec, v1 (OI-567's remaining scope after b2b, board row l4-4b)
+b2b (PR 411, `00b2eae4f`, diagnose `b2b6c1`) made `logExercise` store the canonical spelling of a KNOWN exercise
+(`canonicalExerciseSpelling` over non-community `exerciseBox` names and own custom-exercise names). Its stated
+residuals: (a) unknown names (an unresolved coach id, a retired library name, a custom exercise not yet restored)
+keep today's rename; (b) mixed builds; (c) the one rename on upgrade. v2.1 removed a sticky step for unknown names
+because a plan can hold a RETIRED library name (seat 12). This piece closes (a) on one device and decides (b).
+
+- **Measured.** The retired names live on: `SeedService.pruneRetired` deletes retired rows by id (`merged_ids`) and
+  the surviving row lists the old name in `name_aliases` (`seed_service.dart:105-106, 341-377`;
+  `ExerciseRepository.getByExactName` falls back to aliases, `exercise_repository.dart:58-71, 143-160`). The bundled
+  library has 13 alias strings on 13 rows, none with outer spaces, none equal under lowercase to any name or other
+  alias (a `python3` scan of `assets/data/exercise_library.json`, 2026-12-03).
+- **A1. Alias spellings are known spellings.** `storedExerciseNameFor` adds every String in `name_aliases` of every
+  non-community `exerciseBox` row to the known names. Matching stays within one `exerciseNameKey` (an alias string is
+  a spelling of ITS OWN key, not of the row's name), so the Hive key never changes; the stored spelling of a retired
+  name is the alias text, which is the spelling a plan generated before the retirement carries. Ambiguity rule
+  unchanged.
+- **A2. Sticky for UNKNOWN names only.** A new pure `hasKnownExerciseSpelling(callerName, knownNames)` (true when any
+  known name shares the caller's `exerciseNameKey`). In `logExercise`, when it is FALSE (no library, alias or custom
+  spelling of that key: unknown, not ambiguous) and the existing row's `exercise_name` is a non-blank String, store the
+  existing name (sticky); else today's rule (the canonical spelling, or the caller's name when none or ambiguous). Why
+  it is now safe: the exact-name readers seat 4 found (progression, e1RM) are keyed by plan names; plan names come
+  from the library (generator) or a template / custom row; a retired name is now known through A1; a custom name is
+  known once `customBox` holds it. What stays: a plan carrying a CUSTOM name logged by the coach before the custom
+  row was restored on that device (the restore runs at sign-in) freezes the coach's spelling for that day.
+  - The sticky step reads `existing` inside the lock (as W3.3's sticky `exercise_id` does, `workout_write_service.dart`).
+  - Kill switch `configBox['disable_exlog_unknown_name_sticky']` (`SyncFlags.exlogUnknownNameStickyEnabled`, closed box
+    = ON). A1 rides b2b's `disable_exlog_canonical_name` (it widens the known names).
+- **B. (b) mixed builds: verified_clean for real users.** Every build without b2b is pre-launch; the first store build
+  carries b2b (CLAUDE.md 1: not live in any store; every account is a test account), so no store user ever runs a
+  build that writes a non-canonical spelling of a known name. Recorded in OI-567, not built.
+- **C. Residuals stated.** Cross-device unknown names (two devices, two spellings of a name no library knows, one day):
+  two cloud rows (the cloud key is the spelling; no device-side fix, b2b's v1.x history). The custom-not-yet-restored
+  window above. The one rename on upgrade (b2b, 0 live rows today).
+- **D. Tests.** Pure: `hasKnownExerciseSpelling` (match, none, alias text, blank). Behavioural (real Hive, through
+  `logExercise`): a library row with alias "Dip (Parallel Bars)": a coach log "dip (parallel bars)" stores the alias
+  text; an unknown name logged "zercher carry" then "Zercher Carry" keeps "zercher carry" (sticky); a known name is
+  NEVER sticky (a legacy lowercase row of "Squat" is renamed to "Squat", as b2b); an ambiguous name is not sticky
+  (caller's name); sticky OFF = b2b's behaviour; the canonical switch OFF disables A1 too; a closed configBox reads ON.
+  Mutants: alias source removed; sticky applied to known names; sticky applied to ambiguous names; the switch
+  ignored / polarity; the blank guard on the existing name removed.
+- **E. Records.** Tier: platform (`sync_flags.dart`). Diagnose (new id, grep first); SoT `hive_field_name_exlog`;
+  naming row; the train and services CLAUDE.md rows; OI-567: (a) closed on one device, (b) verified_clean, (c) and
+  cross-device unknown names stated; OI-567's status decided in the build (close with stated residuals, or keep OPEN
+  only if a reviewer shows a real-user path). Board l4-4b. Switch removal joins b3.
+
+### 4e-i-b2b-ii v1.1 (after round 1) — DECISION: no build; OI-567 (a) goes to the founder
+Round 1 (seats 15 and 16, 2026-12-03), both independently: A2 (sticky for unknown names) is unsafe. 56 retired
+library ids carry NO alias (`lib/core/services/library_retired_ids.dart` `kRetiredLibraryIdsNoTwin`, pruned by
+`seed_service.dart`), so old plans and templates hold names nothing knows; templates can hold the coach's raw text
+(`workout_repository.dart:1662`); the community copies PR 408 deletes leave names behind; and a box that cannot be read
+turns every known name into an "unknown" one. Sticky would freeze the coach's first spelling against the plan's in the
+exact-name readers (`progression_resolver.dart:100,157`, `e1rm_history.dart:33`, `ai_snapshot_builder.dart:845,1835,1915`),
+where today the plan's own log corrects it. A1 (aliases as known spellings) is a small gain with its own regression
+(a custom exercise differing only in case from an alias makes a b2b-canonical name ambiguous; several aliases are
+synonyms, not retirements; seed v28 already had to remove a wrong one). Both are DROPPED: this is the second
+mechanism after b2b's v1.x to fail review for the same reason (no device can tell which spelling the other surfaces
+hold), so no third device-side attempt is planned.
+
+- **(b) Mixed builds: verified_clean for real users.** Every build without b2b is pre-launch; the first store build
+  carries b2b. The web app (app.icanbefitter.com) serves b2b from its next deploy; a stale web tab on an older bundle
+  is a test account today (CLAUDE.md 1).
+- **(a) Unknown names: blocked on the founder.** What remains: a name no library row, alias or custom row knows (a
+  no-twin retired name in an old plan, a coach-text template name, an unresolved coach id) logged the same IST day in
+  two case or outer-space spellings (coach first, then Train, or two devices). The row is renamed and the old
+  spelling's cloud row stays live (two cloud rows for that day; a restore keeps one). Live today: 0 such groups (289
+  rows). The only fix that does not reach other devices' rows is a server-side canonical cloud key (the server
+  decides one spelling per (user, day, lower(trim(name))) at write time), a catastrophic-tier change to the exercise-log
+  table, its triggers and every device's drain and restore matching. Founder decision, asked in the final report:
+  accept (record at launch) or build the server key as its own landing.
+- **(c) The one rename on upgrade:** b2b's stated residual, unchanged (0 live rows).
+- **Records:** OI-567 stays OPEN, "Blocked on: founder decision (accept, or a server-side canonical cloud key)";
+  board row l4-4b done with this decision; no code, no switch.
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,
