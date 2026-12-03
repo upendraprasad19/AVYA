@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/custom-food-delete-bpass.md
 ---
 
@@ -18,4 +18,4 @@ bpass_review: docs/reviews/custom-food-delete-bpass.md
 - **Execution mode (decided at batch start):** inline, one worktree (`custom-food-delete`), fresh Sonnet reviewers.
 - **Plan rounds:** round 1 (v1): 1 P1 (the drain judged a half-done delete without the writer's lock: a delete silently lost), 7 P2, 10 P3, all folded in v2. Round 2 (v2, told to assume round 1 missed things): 0 P0/P1, 8 P2, 3 P3, folded in v3. Round 3 (v3, a short re-read of the amended text): converged, 0 P0/P1, 5 P2, 12 P3, folded in v4. Findings by round are in section 6 of the plan; every fold was verified against code by me.
 - **Ground truth:** live `pg_policies` (own-only delete policy), the DELETE grant to `authenticated`, no foreign key referencing `user_custom_foods`, 2 rows (read 2026-12-03); the sibling drains and queues read in full; `SerialSlot`, `SyncSkipIndex.commit`, G1 and its allowlist, `kNotSweptOpTypes` and its forcing test, the blast-radius engine and data-deleting tests, the postgrest builder (`PostgrestBuilder implements Future`) all read by reviewers.
-- **Build-time evidence:** recorded at the merge (tests, mutation proof, B-pass, analyze, CI).
+- **Build-time evidence:** 76 mutants, 76 red (66 first, 10 after the B-pass; two survivors were test gaps, fixed); B-pass `docs/reviews/custom-food-delete-bpass.md` (two seats, no P0/P1, all findings folded in `40275c85a`); whole-project analyze 0 warnings; CI on the PR head recorded by `land_pr.sh` at the merge.
