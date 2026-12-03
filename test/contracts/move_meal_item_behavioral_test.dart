@@ -79,6 +79,15 @@ String _snapshot() {
 Map<String, num> _day5() =>
     NutritionReadService.instance.totalMacrosForDate(_dayDate);
 
+/// What the sheet shows and sends: calories, or the Atwater fallback when 0.
+double _shownKcal(Map<String, dynamic> it) {
+  final cal = (it['calories'] as num).toDouble();
+  if (cal > 0) return cal;
+  return 4 * (it['protein'] as num).toDouble() +
+      4 * (it['carbs'] as num).toDouble() +
+      9 * (it['fat'] as num).toDouble();
+}
+
 Future<WriteResult> _move(
   String key,
   int idx,
@@ -91,7 +100,7 @@ Future<WriteResult> _move(
       newMealType: slot,
       expectedName: item['name'] as String,
       expectedQuantityG: (item['quantity_g'] as num).toDouble(),
-      expectedKcal: (item['calories'] as num).toDouble(),
+      expectedKcal: _shownKcal(item),
     );
 
 void main() {
@@ -100,6 +109,7 @@ void main() {
   setUp(nwsTestSetup);
   tearDown(() async {
     NutritionWriteService.debugMoveItemFramesForTests = null;
+    NutritionWriteService.debugAfterMoveItemPutForTests = null;
     NutritionWriteService.onStateChanged = null;
     await nwsTestTeardown();
   });
@@ -147,6 +157,14 @@ void main() {
           _item('Banana', 100, 90, 1, 23, 0, 3),
         ],
         totals: {'cal': 410, 'p': 14, 'c': 63, 'f': 9, 'fib': 7},
+      ),
+      'a zero-calorie item with macros (Atwater fallback 185) under an override':
+          (
+        items: [
+          _item('Rice', 150, 0, 4, 40, 1, 1),
+          _item('Dal', 100, 100, 10, 12, 2, 1),
+        ],
+        totals: {'cal': 300, 'p': 14, 'c': 52, 'f': 3, 'fib': 2},
       ),
       'absent total_calories and a stored zero protein': (
         items: [
@@ -260,6 +278,31 @@ void main() {
       final r2 = await _move(srcKey, 1, 'dinner', rice);
       expect((box.get(r2.logKey) as Map)['total_calories'], 317);
       expect((box.get(srcKey) as Map)['total_calories'], 83);
+    });
+
+    test('an item with calories 0 takes its Atwater-fallback share, and the '
+        'identity guard accepts the fallback kcal the sheet shows', () async {
+      final rice = _item('Rice', 150, 0, 4, 40, 1, 1); // 4*4 + 4*40 + 9*1 = 185
+      final dal = _item('Dal', 100, 100, 10, 12, 2, 1);
+      await HiveService.instance.nutritionBox.put(
+          srcKey,
+          _row(
+              key: srcKey,
+              items: [rice, dal],
+              totals: {'cal': 300, 'p': 14, 'c': 52, 'f': 3, 'fib': 2}));
+      final r = await NutritionWriteService.instance.moveMealItem(
+        logKey: srcKey,
+        itemIndex: 0,
+        newMealType: 'lunch',
+        expectedName: 'Rice',
+        expectedQuantityG: 150,
+        expectedKcal: 185, // what the sheet shows and sends
+      );
+      expect(r.success, isTrue, reason: '${r.code} ${r.errorMessage}');
+      final box = HiveService.instance.nutritionBox;
+      // round(300 * 185 / 285) = 195; the source keeps 105.
+      expect((box.get(r.logKey) as Map)['total_calories'], 195);
+      expect((box.get(srcKey) as Map)['total_calories'], 105);
     });
 
     test('an absurd row is the stated non-conserving case (the FC6 clamp wins)',
@@ -439,6 +482,38 @@ void main() {
       expect(HiveService.instance.nutritionBox.keys, hasLength(1));
     });
 
+    test('two un-awaited splits of IDENTICAL twin foods move ONE (the writer '
+        'claims the row, the identity guard alone cannot tell twins apart)',
+        () async {
+      final egg = _item('Egg', 50, 70, 6);
+      final items = [egg, Map<String, dynamic>.from(egg), _item('Toast', 30, 80, 3)];
+      await HiveService.instance.nutritionBox.put(
+          srcKey,
+          _row(key: srcKey, items: items, totals: {'cal': 220, 'p': 15}));
+      final res = await Future.wait([
+        _move(srcKey, 0, 'lunch', egg),
+        _move(srcKey, 0, 'lunch', egg),
+      ]);
+      expect(res.where((r) => r.success), hasLength(1));
+      expect(res.map((r) => r.code), contains('move_in_progress'));
+      final src = HiveService.instance.nutritionBox.get(srcKey) as Map;
+      expect((src['items'] as List), hasLength(2));
+    });
+
+    test('an un-awaited moveMealLog (Edit Macros) during a split is refused: '
+        'it must not act on the already-shrunk row', () async {
+      final items = [_item('A', 100, 100, 5), _item('B', 100, 200, 10)];
+      await HiveService.instance.nutritionBox.put(
+          srcKey, _row(key: srcKey, items: items, totals: {'cal': 300}));
+      final split = _move(srcKey, 1, 'lunch', items[1]);
+      final whole = NutritionWriteService.instance
+          .moveMealLog(logKey: srcKey, newMealType: 'dinner');
+      final res = await Future.wait([split, whole]);
+      expect(res[0].success, isTrue);
+      expect(res[1].code, 'move_in_progress');
+      expect(HiveService.instance.nutritionBox.containsKey(srcKey), isTrue);
+    });
+
     test('two un-awaited moveMealLog calls on one row: the second is refused '
         '(the claim lives in moveMealLog itself, not only in moveMealItem)',
         () async {
@@ -484,8 +559,8 @@ void main() {
           isTrue);
     });
 
-    test('two un-awaited moves of two DIFFERENT foods into one slot write '
-        'two rows', () async {
+    test('a second split of the SAME row while one is in flight is refused; '
+        'issued one after the other, both land (no lost write)', () async {
       final items = [
         _item('A', 100, 100, 5),
         _item('B', 100, 200, 10),
@@ -494,12 +569,15 @@ void main() {
       await HiveService.instance.nutritionBox.put(
           srcKey,
           _row(key: srcKey, items: items, totals: {'cal': 600, 'p': 30}));
-      // After A leaves, B is at index 0: the second call reads it there.
       final f1 = _move(srcKey, 0, 'lunch', items[0]);
       final f2 = _move(srcKey, 0, 'lunch', items[1]);
       final res = await Future.wait([f1, f2]);
-      expect(res.where((r) => r.success), hasLength(2),
-          reason: res.map((r) => '${r.code} ${r.errorMessage}').join('|'));
+      expect(res[0].success, isTrue);
+      expect(res[1].code, 'move_in_progress');
+      // The user (or the sheet) tries again once the first write finished.
+      final again = await _move(srcKey, 0, 'lunch', items[1]);
+      expect(again.success, isTrue,
+          reason: '${again.code} ${again.errorMessage}');
       final lunchKeys = HiveService.instance.nutritionBox.keys
           .where((k) => k.toString().contains('_lunch_'));
       expect(lunchKeys, hasLength(2));
@@ -517,7 +595,8 @@ void main() {
     ];
 
     test('destinationKeyFor is byte-identical to computeLogKey on the stored '
-        'IST date, in every process time zone', () {
+        'IST date (checked in the zone the suite runs in; the source ban below '
+        'is the guard against the DateTime.parse pair)', () {
       for (final items in goldens) {
         final foods = [for (final m in items) FoodItem.fromMap(m)];
         for (final slot in ['breakfast', 'lunch', 'dinner', 'snacks']) {
@@ -623,6 +702,22 @@ void main() {
       final r2 = await NutritionWriteService.instance
           .moveMealLog(logKey: srcKey, newMealType: 'lunch');
       expect(r2.success, isTrue, reason: 'the in-flight claim was released');
+    });
+
+    test('(e) Hive throwing AFTER the commit (compaction) is still a success: '
+        'rows written, UI refreshed once', () async {
+      await seed();
+      var invalidations = 0;
+      NutritionWriteService.onStateChanged = () => invalidations++;
+      NutritionWriteService.debugAfterMoveItemPutForTests =
+          () => throw StateError('compaction failed after commit');
+      final r = await _move(srcKey, 0, 'lunch', items[0]);
+      NutritionWriteService.debugAfterMoveItemPutForTests = null;
+      expect(r.success, isTrue, reason: '${r.code} ${r.errorMessage}');
+      final box = HiveService.instance.nutritionBox;
+      expect(box.containsKey(r.logKey), isTrue);
+      expect(((box.get(srcKey) as Map)['items'] as List), hasLength(1));
+      expect(invalidations, 1);
     });
 
     test('a successful split invalidates once', () async {

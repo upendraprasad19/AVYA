@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -12,18 +15,18 @@ import '../services/meal_slot_inference.dart';
 
 /// Moves ONE food of a combined entry (programme step 5b, OI-558 item 6).
 /// The screen supplies the writer calls (the sheet never touches a singleton).
-typedef MoveMealItemFn = Future<WriteResult> Function({
-  required int itemIndex,
-  required String newMealType,
-  required String expectedName,
-  required double expectedQuantityG,
-  required double expectedKcal,
-});
+typedef MoveMealItemFn =
+    Future<WriteResult> Function({
+      required int itemIndex,
+      required String newMealType,
+      required String expectedName,
+      required double expectedQuantityG,
+      required double expectedKcal,
+    });
 
 /// Moves the WHOLE entry (the `moveMealLog` path, no macro changes).
-typedef MoveMealFn = Future<WriteResult> Function({
-  required String newMealType,
-});
+typedef MoveMealFn =
+    Future<WriteResult> Function({required String newMealType});
 
 /// Result codes that mean "the row is not what the sheet showed": the sheet
 /// closes with a message instead of retrying.
@@ -34,6 +37,12 @@ const Set<String> kMoveMealStaleCodes = {
   'move_in_progress',
   'owner_changed',
 };
+
+/// True when the signed-in Hive owner is no longer the one the sheet opened
+/// for (L15). A null owner at open counts as changed: with no owner there is
+/// no box to move rows in. Pure, so the screen's closures and a test share it.
+bool moveMealOwnerChanged(String? atOpen, String? current) =>
+    atOpen == null || current != atOpen;
 
 /// Opens the move sheet for [meal] (a nutrition row map). [perFoodEnabled]
 /// is `MoveMealFlags.perFoodEnabled` (read by the caller: a widget never reads
@@ -48,6 +57,9 @@ Future<void> showMoveMealSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    // A drag-dismiss would bypass the in-flight guard below (PopScope blocks a
+    // back press and a barrier tap, not a drag).
+    enableDrag: false,
     backgroundColor: Colors.transparent,
     builder: (_) => MoveMealSheet(
       meal: meal,
@@ -84,9 +96,9 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
   String? _error;
 
   List<Map<String, dynamic>> get _items => [
-        for (final e in (widget.meal['items'] as List? ?? const []))
-          if (e is Map) Map<String, dynamic>.from(e),
-      ];
+    for (final e in (widget.meal['items'] as List? ?? const []))
+      if (e is Map) Map<String, dynamic>.from(e),
+  ];
 
   bool get _showScope => widget.perFoodEnabled && _items.length > 1;
 
@@ -97,7 +109,24 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
   static double _kcalOf(Map<String, dynamic> it) {
     final cal = _num(it['calories']);
     if (cal > 0) return cal;
-    return 4 * _num(it['protein']) + 4 * _num(it['carbs']) + 9 * _num(it['fat']);
+    return 4 * _num(it['protein']) +
+        4 * _num(it['carbs']) +
+        9 * _num(it['fat']);
+  }
+
+  bool _closing = false;
+  bool _closeQueued = false;
+
+  /// Pops the sheet ONCE and only while it is the current route: a route that
+  /// is already animating out is not current, so a second close (a late write
+  /// result after an account change, two token flips) can never pop the page
+  /// underneath.
+  void _close() {
+    if (_closing || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    _closing = true;
+    Navigator.of(context).pop();
   }
 
   Future<void> _move() async {
@@ -109,34 +138,44 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
     });
     // Taken before the await: the sheet's context is gone after the pop.
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final WriteResult result;
-    if (_showScope && _scope >= 0) {
-      final it = _items[_scope];
-      result = await widget.moveItem(
-        itemIndex: _scope,
-        newMealType: slot,
-        expectedName: (it['name'] as String?) ?? '',
-        expectedQuantityG: _num(it['quantity_g']),
-        expectedKcal: _kcalOf(it),
-      );
-    } else {
-      result = await widget.moveWhole(newMealType: slot);
+    WriteResult result;
+    try {
+      if (_showScope && _scope >= 0) {
+        final it = _items[_scope];
+        result = await widget.moveItem(
+          itemIndex: _scope,
+          newMealType: slot,
+          expectedName: (it['name'] as String?) ?? '',
+          expectedQuantityG: _num(it['quantity_g']),
+          expectedKcal: _kcalOf(it),
+        );
+      } else {
+        result = await widget.moveWhole(newMealType: slot);
+      }
+    } catch (e, st) {
+      // A throw (a malformed row in the whole-entry path, a closure that
+      // failed) must not leave the latch set: MOVE would stay dead with no
+      // message.
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'move_meal_sheet_move'));
+      result = WriteResult.fail('move_threw');
     }
     if (!mounted) return;
     if (result.success) {
-      navigator.pop();
-      messenger.showSnackBar(SnackBar(
-        content: Text('Moved to ${mealSlotLabel(slot)}'),
-        duration: const Duration(seconds: 3),
-      ));
+      _close();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Moved to ${mealSlotLabel(slot)}'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
       return;
     }
     if (kMoveMealStaleCodes.contains(result.code)) {
-      navigator.pop();
-      messenger.showSnackBar(const SnackBar(
-        content: Text('That meal changed. Open it again.'),
-      ));
+      _close();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('That meal changed. Open it again.')),
+      );
       return;
     }
     setState(() {
@@ -150,78 +189,98 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
     // L15: a sheet left open across an account change closes itself.
     final owner = ref.watch(authUserIdTokenProvider);
     final openedFor = _openedFor ??= owner;
-    if (owner != openedFor) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.of(context).maybePop();
-      });
+    if (owner != openedFor && !_closeQueued) {
+      _closeQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _close());
     }
 
     final items = _items;
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-          20, 16, 20, 20 + MediaQuery.of(context).viewPadding.bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('MOVE',
+    return PopScope(
+      // A write is in flight: a back press or barrier tap must not drop its
+      // result (the success / "changed" message needs a live sheet).
+      canPop: !_busy,
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.card),
+          ),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          20 + MediaQuery.of(context).viewPadding.bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'MOVE',
                 style: AppTypography.mono.copyWith(
-                    fontSize: 11,
-                    color: AppColors.accent,
-                    letterSpacing: 2.5,
-                    fontWeight: FontWeight.w700)),
-            if (_showScope) ...[
-              const SizedBox(height: 14),
-              Text('WHAT TO MOVE',
-                  style: AppTypography.monoXs
-                      .copyWith(color: AppColors.textMute, letterSpacing: 2)),
-              const SizedBox(height: 6),
-              _scopeRow(
-                key: const ValueKey('move_scope_all'),
-                label: 'All ${items.length} foods together',
-                selected: _scope == -1,
-                onTap: () => setState(() => _scope = -1),
-              ),
-              for (var i = 0; i < items.length; i++)
-                _scopeRow(
-                  key: ValueKey('move_scope_$i'),
-                  label:
-                      '${items[i]['name'] ?? 'Food'} · ${_kcalOf(items[i]).round()} kcal',
-                  selected: _scope == i,
-                  onTap: () => setState(() => _scope = i),
+                  fontSize: 11,
+                  color: AppColors.accent,
+                  letterSpacing: 2.5,
+                  fontWeight: FontWeight.w700,
                 ),
-            ],
-            const SizedBox(height: 14),
-            Text('MOVE TO',
-                style: AppTypography.monoXs
-                    .copyWith(color: AppColors.textMute, letterSpacing: 2)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in mealSlotKeys) _slotChip(s),
+              ),
+              if (_showScope) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'WHAT TO MOVE',
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.textMute,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                _scopeRow(
+                  key: const ValueKey('move_scope_all'),
+                  label: 'All ${items.length} foods together',
+                  selected: _scope == -1,
+                  onTap: () => setState(() => _scope = -1),
+                ),
+                for (var i = 0; i < items.length; i++)
+                  _scopeRow(
+                    key: ValueKey('move_scope_$i'),
+                    label:
+                        '${items[i]['name'] ?? 'Food'} · ${_kcalOf(items[i]).round()} kcal',
+                    selected: _scope == i,
+                    onTap: () => setState(() => _scope = i),
+                  ),
               ],
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Text(_error!,
+              const SizedBox(height: 14),
+              Text(
+                'MOVE TO',
+                style: AppTypography.monoXs.copyWith(
+                  color: AppColors.textMute,
+                  letterSpacing: 2,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [for (final s in mealSlotKeys) _slotChip(s)],
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
                   key: const ValueKey('move_error'),
-                  style: AppTypography.bodySm.copyWith(color: AppColors.bad)),
+                  style: AppTypography.bodySm.copyWith(color: AppColors.bad),
+                ),
+              ],
+              const SizedBox(height: 16),
+              WardButton(
+                key: const ValueKey('move_confirm'),
+                label: 'MOVE',
+                onPressed: (_slot == null || _busy) ? null : _move,
+              ),
             ],
-            const SizedBox(height: 16),
-            WardButton(
-              key: const ValueKey('move_confirm'),
-              label: 'MOVE',
-              onPressed: (_slot == null || _busy) ? null : _move,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -249,11 +308,15 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.body.copyWith(
-                      fontSize: 13, color: AppColors.textPrimary)),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.body.copyWith(
+                  fontSize: 13,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
           ],
         ),
@@ -278,9 +341,7 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
             color: selected ? AppColors.accentSoft : Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.sharp),
             border: Border.all(
-              color: selected
-                  ? AppColors.accent
-                  : AppColors.line2,
+              color: selected ? AppColors.accent : AppColors.line2,
             ),
           ),
           child: Text(

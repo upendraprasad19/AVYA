@@ -118,6 +118,51 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
+/// Like [_open], but the sheet is opened from a page PUSHED on top of the
+/// home route, so a stray extra pop (the sheet closing twice) would pop that
+/// page and the test can see it.
+Future<void> _openOnPage(
+  WidgetTester tester,
+  Map<String, dynamic> meal,
+  _Calls calls,
+  ValueNotifier<String> who,
+) async {
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      authUserIdTokenProvider.overrideWith((ref) => who.value),
+    ],
+    child: MaterialApp(
+      home: Builder(
+        builder: (home) => Scaffold(
+          body: TextButton(
+            key: const ValueKey('home'),
+            onPressed: () => Navigator.of(home).push(MaterialPageRoute<void>(
+              builder: (page) => Scaffold(
+                body: TextButton(
+                  key: const ValueKey('page'),
+                  onPressed: () => showMoveMealSheet(
+                    page,
+                    meal,
+                    moveItem: calls.itemFn,
+                    moveWhole: calls.wholeFn,
+                    perFoodEnabled: true,
+                  ),
+                  child: const Text('page'),
+                ),
+              ),
+            )),
+            child: const Text('home'),
+          ),
+        ),
+      ),
+    ),
+  ));
+  await tester.tap(find.byKey(const ValueKey('home')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('page')));
+  await tester.pumpAndSettle();
+}
+
 bool _moveEnabled(WidgetTester tester) {
   final btn = find.byKey(const ValueKey('move_confirm'));
   // WardButton renders InkWell/GestureDetector with a null callback when off.
@@ -224,7 +269,7 @@ void main() {
   });
 
   for (final code in ['not_found', 'item_changed', 'move_in_progress',
-      'owner_changed']) {
+      'owner_changed', 'bad_index']) {
     testWidgets('a stale result ($code) closes with the message',
         (tester) async {
       final calls = _Calls();
@@ -238,6 +283,55 @@ void main() {
       expect(find.text('That meal changed. Open it again.'), findsOneWidget);
     });
   }
+
+  testWidgets('a stale result on the ONE-FOOD path closes with the message too',
+      (tester) async {
+    final calls = _Calls();
+    calls.onItem = () async => WriteResult.invalid('item_changed', 'x');
+    await _open(tester, _meal(), calls);
+    await tester.tap(find.byKey(const ValueKey('move_scope_0')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('move_slot_lunch')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('move_confirm')));
+    await tester.pumpAndSettle();
+    expect(calls.items, hasLength(1));
+    expect(find.byKey(const ValueKey('move_confirm')), findsNothing);
+    expect(find.text('That meal changed. Open it again.'), findsOneWidget);
+  });
+
+  testWidgets('a writer call that THROWS leaves the sheet usable: message '
+      'shown, MOVE enabled again', (tester) async {
+    final calls = _Calls();
+    calls.onWhole = () async => throw StateError('boom');
+    await _open(tester, _meal(), calls);
+    await tester.tap(find.byKey(const ValueKey('move_slot_lunch')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('move_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not move. Try again.'), findsOneWidget);
+    expect(_moveEnabled(tester), isTrue,
+        reason: 'the latch must be released after a throw');
+  });
+
+  testWidgets('a barrier tap while a write is in flight does NOT dismiss '
+      'the sheet (the result would be lost)', (tester) async {
+    final calls = _Calls();
+    final gate = Completer<WriteResult>();
+    calls.onWhole = () => gate.future;
+    await _open(tester, _meal(), calls);
+    await tester.tap(find.byKey(const ValueKey('move_slot_lunch')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('move_confirm')));
+    await tester.pump();
+    await tester.tapAt(const Offset(5, 5)); // the barrier
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('move_confirm')), findsOneWidget);
+    gate.complete(WriteResult.ok('k'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('move_confirm')), findsNothing);
+    expect(find.text('Moved to LUNCH'), findsOneWidget);
+  });
 
   testWidgets('any other failure keeps the sheet open with one line',
       (tester) async {
@@ -303,6 +397,36 @@ void main() {
     expect(calls.whole + calls.items.length, 0);
   });
 
+  testWidgets('two account flips and a late write result close the sheet '
+      'ONCE: the page underneath is never popped', (tester) async {
+    final calls = _Calls();
+    final gate = Completer<WriteResult>();
+    calls.onWhole = () => gate.future;
+    final who = ValueNotifier<String>('u1');
+    await _openOnPage(tester, _meal(), calls, who);
+    expect(find.byKey(const ValueKey('move_confirm')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('move_slot_lunch')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('move_confirm')));
+    await tester.pump();
+
+    final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const ValueKey('move_confirm'))));
+    who.value = '<anon>';
+    container.invalidate(authUserIdTokenProvider);
+    await tester.pump(const Duration(milliseconds: 20));
+    who.value = 'u2';
+    container.invalidate(authUserIdTokenProvider);
+    await tester.pump(const Duration(milliseconds: 20));
+    // The write result arrives while the sheet is animating out.
+    gate.complete(WriteResult.ok('k'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('move_confirm')), findsNothing);
+    expect(find.byKey(const ValueKey('page')), findsOneWidget,
+        reason: 'a second pop would have taken the page with it');
+  });
+
   group('MOVE chip on a logged row', () {
     Widget host({
       void Function(Map<String, dynamic>)? onMove,
@@ -337,6 +461,34 @@ void main() {
       await tester.pump();
       expect(moved, ['nlog_2026-12-04_breakfast_aaaaaaaa']);
       expect(edited, isEmpty, reason: 'the inner detector wins the tap');
+    });
+
+    testWidgets('with the swipe-to-delete in place the chip still taps and the '
+        'row still swipes', (tester) async {
+      final moved = <String>[];
+      final deleted = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TodaysMealsCard(
+              meals: [_meal()],
+              onMove: (m) => moved.add(m['id'] as String),
+              onEdit: (_) {},
+              onDelete: deleted.add,
+            ),
+          ),
+        ),
+      ));
+      const id = 'nlog_2026-12-04_breakfast_aaaaaaaa';
+      await tester.tap(find.byKey(const ValueKey('move_chip_$id')));
+      await tester.pump();
+      expect(moved, [id]);
+      expect(deleted, isEmpty);
+
+      await tester.drag(find.byKey(const ValueKey('meal_item_$id')),
+          const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(deleted, [id]);
     });
 
     testWidgets('hidden without onMove, and without a row id', (tester) async {

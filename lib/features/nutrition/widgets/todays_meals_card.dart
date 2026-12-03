@@ -269,6 +269,7 @@ class _PopulatedSlotCard extends StatelessWidget {
               // the tap over the row's edit tap; a drag stays the swipe's.
               Semantics(
                 button: true,
+                excludeSemantics: true,
                 label: 'Move to another meal',
                 child: GestureDetector(
                   key: ValueKey('move_chip_$logId'),

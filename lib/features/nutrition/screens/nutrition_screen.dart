@@ -593,11 +593,10 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     final logKey = (meal['id'] as String?) ?? (meal['log_key'] as String?);
     if (logKey == null) return;
     final ownerAtOpen = HiveUserSession.currentOwnerHash;
-    WriteResult? ownerGuard() =>
-        (ownerAtOpen != null && HiveUserSession.currentOwnerHash == ownerAtOpen)
-            ? null
-            : WriteResult.invalid(
-                'owner_changed', 'The signed-in account changed');
+    WriteResult? ownerGuard() => moveMealOwnerChanged(
+            ownerAtOpen, HiveUserSession.currentOwnerHash)
+        ? WriteResult.invalid('owner_changed', 'The signed-in account changed')
+        : null;
     await showMoveMealSheet(
       context,
       meal,

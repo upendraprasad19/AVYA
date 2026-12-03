@@ -1673,6 +1673,11 @@ class NutritionWriteService {
   static void Function(Map<String, dynamic> frames)?
       debugMoveItemFramesForTests;
 
+  /// Test seam (T6): called right after [moveMealItem]'s `putAll` returned;
+  /// a throw here stands for "Hive threw after committing" (compaction).
+  @visibleForTesting
+  static void Function()? debugAfterMoveItemPutForTests;
+
   /// The key rule both moves share (diagnose 5b2d71): the first free
   /// occurrence of `nlog_<date>_<slot>_<hash>` for [itemMaps] on the stored IST
   /// [dateStr]. Pure, no `DateTime`.
@@ -1783,6 +1788,9 @@ class NutritionWriteService {
     required double expectedQuantityG,
     required double expectedKcal,
   }) async {
+    // Set once the new key is chosen: lets the catch tell "the write failed"
+    // from "Hive threw AFTER the commit" (compaction runs after it).
+    String? splitKey;
     try {
       if (!isAllowedMealType(newMealType)) {
         return WriteResult.invalid('bad_slot',
@@ -1818,7 +1826,9 @@ class NutritionWriteService {
       }
       if (row['meal_type'] == newMealType) return WriteResult.ok(logKey);
       if (items.length == 1) {
-        return moveMealLog(logKey: logKey, newMealType: newMealType);
+        // `await`: moveMealLog's code before its own try can throw (a NaN
+        // total in the clamp); un-awaited that would skip this catch.
+        return await moveMealLog(logKey: logKey, newMealType: newMealType);
       }
 
       final nowIso = DateTime.now().toUtc().toIso8601String();
@@ -1845,22 +1855,53 @@ class NutritionWriteService {
         logKey: split.sourceRow,
       };
       debugMoveItemFramesForTests?.call(frames);
-      await box.putAll(frames);
-      _invalidateNutritionProviders();
+      splitKey = newKey;
+      // B-pass seat A: claim the row for the length of the write, so an
+      // un-awaited moveMealLog (the Edit Macros save) or a second split of an
+      // identical twin food is refused (`move_in_progress`) instead of acting
+      // on the already-shrunk row; a failed write would then lose the food.
+      // Nothing sits between the add and the try.
+      _movesInFlight.add(logKey);
       try {
-        unawaited(SyncService.instance.syncNutritionData());
-        unawaited(SyncService.instance.pushSnapshot());
-      } catch (e, st) {
-        debugPrint('[NutritionWriteService] sync skipped (non-fatal): $e');
-        unawaited(ErrorTelemetry.recordNonFatal(e, st,
-            reason: 'nutrition_write_service_sync_skipped'));
+        await box.putAll(frames);
+        debugAfterMoveItemPutForTests?.call();
+      } finally {
+        _movesInFlight.remove(logKey);
       }
+      _afterMoveItemWrite();
       return WriteResult.ok(newKey);
     } catch (e, st) {
       debugPrint('[NutritionWriteService] moveMealItem failed: $e\n$st');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'nutrition_write_service_move_meal_item'));
+      // Hive threw AFTER committing (compaction runs after the commit): both
+      // rows are written and correct, so the move happened. Refresh the UI
+      // and sync instead of reporting a failure the user would retry into
+      // `item_changed`.
+      final k = splitKey;
+      if (k != null) {
+        try {
+          if (HiveService.instance.nutritionBox.containsKey(k)) {
+            _afterMoveItemWrite();
+            return WriteResult.ok(k);
+          }
+        } catch (_) {}
+      }
       return WriteResult.fail('moveMealItem failed: $e');
+    }
+  }
+
+  /// Provider invalidation and the two unawaited fan-outs after a split (the
+  /// same pair every sibling writer fires).
+  void _afterMoveItemWrite() {
+    _invalidateNutritionProviders();
+    try {
+      unawaited(SyncService.instance.syncNutritionData());
+      unawaited(SyncService.instance.pushSnapshot());
+    } catch (e, st) {
+      debugPrint('[NutritionWriteService] sync skipped (non-fatal): $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'nutrition_write_service_sync_skipped'));
     }
   }
 

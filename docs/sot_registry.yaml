@@ -721,8 +721,8 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 109-134
-        method: _PopulatedSlotCard.build
+        line_range: 142-215
+        method: build (of _PopulatedSlotCard: slot total, earliest created_at)
         semantic: aggregated
         fields_read: [total_calories, created_at]
         notes: |
@@ -745,12 +745,12 @@ concepts:
           lowercased name, top 8); relogs the stored item (0 g -> 100 g).
           Was a read of a top-level food_name the writer never writes.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 704-802
+        line_range: 703-801
         method: _confirmAndDeleteLog (delete confirmation chip)
         semantic: display-only
         fields_read: [total_calories, total_protein]
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 974-1139
+        line_range: 973-1138
         method: _showEditMacrosSheet (edit macros bottom sheet)
         semantic: display-only
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber]
@@ -905,7 +905,7 @@ concepts:
       disable_move_meal_item (MoveMealFlags) removes the per-food scope list.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1766-1865
+        line_range: 1771-1892
         method: moveMealItem
         notes: |
           Identity-guarded (name, quantity, kcal of items[itemIndex]) so a
@@ -914,7 +914,7 @@ concepts:
           bad_slot / bad_date / not_found / bad_index / item_changed /
           move_in_progress. Test seam debugMoveItemFramesForTests.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1687-1764
+        line_range: 1692-1769
         method: splitMealRows
         notes: |
           Pure: per field moved = clamp(round(S * v / V), 0, S), source = S -
@@ -922,7 +922,7 @@ concepts:
           logged_at (slot-sync merge clock). The slot-sync test harness
           (test/sync/nutrition_slot_harness.dart splitItem) calls it too.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1676-1685
+        line_range: 1681-1690
         method: destinationKeyFor
         notes: |
           The key rule moveMealLog and moveMealItem share: firstFreeLogKey of
@@ -938,7 +938,7 @@ concepts:
           Sums the STORED entry totals: why the split allocates them rather
           than recomputing from items.
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 122-370
+        line_range: 122-371
         method: _PopulatedSlotCard
         semantic: aggregated
         fields_read: [meal_type, total_calories, created_at, items, id, log_key]
@@ -971,14 +971,14 @@ concepts:
       directly from a widget.
     writers:
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 905-970
+        line_range: 904-969
         method: _confirmAndDeleteFoodLog
         notes: |
           Legacy 5s-undo path. Reads the Hive row before delete, stashes
           it locally, then calls FoodLogNotifier.deleteFoodLog and shows
           a 5-second SnackBar with UNDO → FoodLogNotifier.restoreFoodLog.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 704-802
+        line_range: 703-801
         method: _confirmAndDeleteLog
         notes: |
           Plan C-14 path. Confirm sheet → NutritionWriteService.deleteLog
@@ -1561,7 +1561,7 @@ concepts:
         semantic: display-only
         fields_read: [waterTargetProvider]
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 345-346
+        line_range: 346-347
         method: self-contained
         semantic: display-only
         fields_read: [waterTargetProvider]
@@ -1656,7 +1656,7 @@ concepts:
           planStrategyFor(effective, foodType) (savedPlanMatchesStrategy;
           unstamped = Balanced). No watch, no check with the flag off.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 281-293
+        line_range: 282-300
         method: nutrition tab (TODAY'S MEALS section)
         semantic: pass-through
         fields_read: [via ref.watch(dietPlanProvider)]
@@ -2848,7 +2848,7 @@ concepts:
           union (no item lost; separate entries and per-row total
           overrides are not kept; accepted residual, B-pass seat A F3).
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 229-241
+        line_range: 232-322
         method: TodaysMealsCard dismissible / edit (row id)
         semantic: pass-through
         fields_read: [id, log_key]
@@ -2887,7 +2887,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 137-260
+        line_range: 31-371
         method: TodaysMealsCard + _PopulatedSlotCard
         semantic: aggregated
         fields_read: [total_calories, total_protein, items[], meal_type, log_key, id, created_at]
@@ -3097,7 +3097,7 @@ concepts:
           cancelFor does NOT swallow an error (a failed cancel fails a create before its put).
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 1310-1316
-        method: _cancelQueuedCustomFoodDelete (called by create at 1189 and by edit at 1269, BEFORE their put)
+        method: _cancelQueuedCustomFoodDelete (called by create at 1212 and by edit at 1292, BEFORE their put)
         semantic: cancels a queued delete of the id being written, clears its drained mark
         notes: |
           cancelFor does not swallow: a failed cancel fails the create or edit before the
@@ -6220,7 +6220,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 345-345
+        line_range: 346-346
         method: self-contained
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
