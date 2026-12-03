@@ -13,12 +13,15 @@
 //    ends with an awaited real Hive `put` whose continuation lands in the fake
 //    zone), and `SplashScreen.skipPluginBootForTest` on.
 //  * A complete tearDown of every static the splash tests touch.
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/seed_service.dart';
@@ -28,6 +31,7 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/auth/screens/splash_screen.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'hive_test_setup.dart';
 
@@ -40,8 +44,17 @@ class FakeSeedService implements SeedService {
   FakeSeedService(this._log);
   final SplashBootLog _log;
 
+  /// OI-563: when set, `seedIfNeeded` waits on it before it logs, so a test can
+  /// hold the SEED (not the start) past the 12 s ceiling. Null = the old
+  /// immediate return.
+  Completer<void>? seedGate;
+
   @override
-  Future<void> seedIfNeeded() async => _log.lines.add('seedIfNeeded');
+  Future<void> seedIfNeeded() async {
+    final gate = seedGate;
+    if (gate != null) await gate.future;
+    _log.lines.add('seedIfNeeded');
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -118,6 +131,7 @@ GoRouter buildSplashTestRouter({
       stub('/reset'),
       stub('/confirm'),
       stub('/onboarding/goal'),
+      stub('/onboarding'),
     ],
   );
 }
@@ -146,16 +160,76 @@ class SplashBootHarness {
         subscriptionServiceProvider.overrideWithValue(subscription),
       ];
 
+  /// `opType:message` of every `ErrorTelemetry.logEvent` while `setUp(openSession: false)`
+  /// ran (the hook is set only then; the default leaves every other user alone).
+  final List<String> telemetry = <String>[];
+
+  /// Calls of `HiveUserSession.ensureOpenedForCurrentSession` since the end of
+  /// [setUp] (the uid resolver runs synchronously on its entry): zero means no
+  /// opener was even started.
+  int uidResolverCalls = 0;
+
   /// Call inside `tester.runAsync` (real disk I/O) for widget tests.
-  Future<void> setUp() async {
+  ///
+  /// [openSession] false (OI-563) closes the user session after the migrator
+  /// flag is written, so the owner is null like a start that has not opened one
+  /// yet; the default keeps every other user of this harness unchanged. It also
+  /// captures `ErrorTelemetry.logEvent` in [telemetry] (the queued real openers log a
+  /// `hive_session_reopen_noop` event that would otherwise reach the network).
+  Future<void> setUp({bool openSession = true}) async {
     _tempDir = await setUpHiveForTests();
-    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    HiveUserSession.debugCurrentUidResolverForTests = () {
+      uidResolverCalls++;
+      return kTestUserId;
+    };
     await HiveService.instance.userBox
         .put('apk_test_14_completion_resync_done', true);
     SplashScreen.skipPluginBootForTest = true;
+    if (!openSession) {
+      ErrorTelemetry.debugOnLogEventForTests =
+          (opType, {message}) => telemetry.add('$opType:${message ?? ''}');
+      await HiveUserSession.closeAll();
+    }
+    uidResolverCalls = 0; // count only what happens after the harness is up
+  }
+
+  SupabaseClient? _signedInClient;
+
+  /// OI-563: makes `SupabaseService.isAuthenticated` true with a saved sign-in
+  /// for [kTestUserId] (call it when the held start is released; marking it
+  /// earlier would make `initialize()` return at once and defeat the hold).
+  /// Call inside `tester.runAsync` (GoTrue starts a timer). Cleaned up by
+  /// [tearDown].
+  Future<void> signIn() async {
+    final c = SupabaseClient('http://127.0.0.1:1', 'stub-anon-key');
+    final expiresAt =
+        DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
+            1000;
+    await c.auth.setInitialSession(jsonEncode(<String, dynamic>{
+      'access_token': 'REAL-SESSION-TOKEN',
+      'token_type': 'bearer',
+      'expires_in': 3600,
+      'expires_at': expiresAt,
+      'refresh_token': 'stub-refresh-token',
+      'user': <String, dynamic>{
+        'id': kTestUserId,
+        'aud': 'authenticated',
+        'app_metadata': <String, dynamic>{},
+        'user_metadata': <String, dynamic>{},
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    }));
+    _signedInClient = c;
+    SupabaseService.clientOverrideForTest = c;
+    SupabaseService.instance.markInitializedForTest();
   }
 
   Future<void> tearDown() async {
+    ErrorTelemetry.debugOnLogEventForTests = null;
+    SupabaseService.clientOverrideForTest = null;
+    final c = _signedInClient;
+    _signedInClient = null;
+    if (c != null) await c.dispose();
     SplashScreen.skipPluginBootForTest = false;
     HiveUserSession.debugCurrentUidResolverForTests = null;
     SupabaseService.instance.resetForTest();

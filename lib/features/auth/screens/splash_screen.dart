@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_queue.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/scheduled_workouts_resync_migrator.dart';
@@ -75,6 +76,46 @@ class SplashScreen extends ConsumerStatefulWidget {
     }
   }
 
+  /// OI-563 kill switch: TRUE (the late-tail session guard is enabled) unless
+  /// `configBox['disable_late_tail_session_guard']` is a stored `true`; any
+  /// throw or missing box also means enabled. Engaged, the late tail opens the
+  /// Hive session exactly as OI-542 left it. Device-local, no field lever
+  /// (OI-95); removal OI-561.
+  @visibleForTesting
+  static bool get lateTailGuardEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_late_tail_session_guard') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// OI-563 (diagnose in `docs/diagnoses/`): whether the splash's late init
+  /// tail may run its session-OPENING steps. The tail keeps running after the
+  /// 12 s ceiling unmounts the splash (OI-542); for a user the splash parked on
+  /// `/sign-in` (or `/reset`) those steps would open the Hive session, and a
+  /// later address-bar navigation would skip the `/restoring` gate and read an
+  /// empty store as "not onboarded". Pure so its table is testable.
+  ///
+  /// Skips (returns false) only when the guard is [enabled], no owner is open,
+  /// and EITHER the splash routed away from the gate ([routedToGate] false,
+  /// even while [mounted] still reads true for the frame before dispose) OR it
+  /// never routed and is gone ([routedToGate] null and not [mounted]). A splash
+  /// routed to `/restoring` runs on (a slow seed after a fast start unmounts it
+  /// too), and so does a still-mounted splash that has not routed yet.
+  static bool lateTailMayOpenSession({
+    required bool enabled,
+    required bool mounted,
+    required bool? routedToGate,
+    required bool ownerOpen,
+  }) =>
+      !enabled ||
+      ownerOpen ||
+      routedToGate == true ||
+      (routedToGate == null && mounted);
+
   @override
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
@@ -95,6 +136,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   /// Set at the top of `_initAndNavigate` from the kill switch; true = the old
   /// `ref.read` bytes.
   bool _lateInitDisabled = false;
+
+  /// OI-563: where `_navigateNext` sent the user. True = the `/restoring` gate,
+  /// false = somewhere else (`/sign-in`, `/reset`), null = it never routed
+  /// (still mounted, or unmounted by another navigation first).
+  bool? _routedToGate;
 
   // AUTH_INVALIDATION_EXEMPT: the splash DECLARES no provider; `Provider<T>`
   // below is only a parameter type, and the file reads no user-scoped data
@@ -247,83 +293,103 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       }
     }
 
-    // Refresh AI coach context immediately so the next coach query reflects
-    // today's state (covers Bug #6 — "no workout planned today" hallucination
-    // when snapshot was last pushed yesterday).
-    // A7 / B5 D9-D10 — canonical provider path.
-    unawaited(_read(syncServiceProvider).pushSnapshot());
+    // OI-563: decided ONCE, before the first session-opening step (`pushSnapshot`
+    // is the first, unawaited). `mounted` is read once into a local.
+    final mayOpenSession = SplashScreen.lateTailMayOpenSession(
+      enabled: !_lateInitDisabled && SplashScreen.lateTailGuardEnabled,
+      mounted: mounted,
+      routedToGate: _routedToGate,
+      ownerOpen: HiveUserSession.currentOwnerFullId != null,
+    );
+    if (!mayOpenSession) {
+      debugPrint('[Splash] late tail skipped session steps');
+      // The skip is a deliberate cost, so it must not be invisible in a
+      // release build (`debugPrint` prints nothing useful there): one LOW
+      // event, fire-and-forget, touching no session (OI-563 B-pass).
+      unawaited(ErrorTelemetry.logEvent(
+        'splash_late_tail_skipped',
+        message: 'routedToGate=$_routedToGate mounted=$mounted',
+      ));
+    }
+    if (mayOpenSession) {
+      // Refresh AI coach context immediately so the next coach query reflects
+      // today's state (covers Bug #6 — "no workout planned today" hallucination
+      // when snapshot was last pushed yesterday).
+      // A7 / B5 D9-D10 — canonical provider path.
+      unawaited(_read(syncServiceProvider).pushSnapshot());
 
-    // APK Test #14 / Bug B.3 — one-shot resync of any local
-    // 'completed' schedule rows that diverged from cloud during the
-    // pre-fix FK-violation window. Idempotent (gated by per-user flag
-    // in userBox); subsequent launches short-circuit. Fires before
-    // checkAndSync so the migrator's syncWorkoutData() call uses the
-    // hardened lookup-by-name path. See
-    // docs/diagnoses/2026-05-10-resync-migrator-e3f7a8.md.
-    unawaited(ScheduledWorkoutsResyncMigrator.runIfNeeded());
+      // APK Test #14 / Bug B.3 — one-shot resync of any local
+      // 'completed' schedule rows that diverged from cloud during the
+      // pre-fix FK-violation window. Idempotent (gated by per-user flag
+      // in userBox); subsequent launches short-circuit. Fires before
+      // checkAndSync so the migrator's syncWorkoutData() call uses the
+      // hardened lookup-by-name path. See
+      // docs/diagnoses/2026-05-10-resync-migrator-e3f7a8.md.
+      unawaited(ScheduledWorkoutsResyncMigrator.runIfNeeded());
 
-    // Trigger background sync check (weekly full sync, cross-channel pull).
-    // Fire-and-forget — checkAndSync() has its own try-catch.
-    // A7 / B5 D9-D10 — canonical provider path.
-    unawaited(_read(syncServiceProvider).checkAndSync());
-    // APK Test #3 / Obs 1: catch-up promotions for users who passed a
-    // milestone while the app was uninstalled / signed out.
-    unawaited(RankService.instance.evaluateAndPromote());
+      // Trigger background sync check (weekly full sync, cross-channel pull).
+      // Fire-and-forget — checkAndSync() has its own try-catch.
+      // A7 / B5 D9-D10 — canonical provider path.
+      unawaited(_read(syncServiceProvider).checkAndSync());
+      // APK Test #3 / Obs 1: catch-up promotions for users who passed a
+      // milestone while the app was uninstalled / signed out.
+      unawaited(RankService.instance.evaluateAndPromote());
 
-    // OI-44 Unit 6 · Enforce local entitlement invariants at boot, BEFORE the
-    // server refresh. `refreshFromSupabase` decides from the SERVER response
-    // and never compares the Hive `profile.id` against the session, so it does
-    // NOT cover the cross-account case: an Android Auto Backup restore of
-    // another account's Hive leaves a PRO entitlement that only this guard
-    // catches. Pre-split that guard fired incidentally inside every `isPro()`
-    // read (including `SubscriptionInfoNotifier.build()`, which renders the PRO
-    // pill); build methods now use the pure `proStateSnapshot()`, so boot is
-    // one of the two explicit invocation points (the other is an account swap,
-    // via `SingletonLifecycleRegistry.notifyUserChanged` → `_onUserChanged`).
-    // AWAITED, and it opens the session itself (round-2 P0). Two reasons:
-    //   1. At cold start no `openForUser` has run yet — the C-6 note at :127
-    //      documents that a guard placed here without the session preamble is
-    //      a NO-OP. `evaluateEntitlementAtBoot` awaits
-    //      `ensureOpenedForCurrentSession()` exactly like every sibling
-    //      initializer fired from this point.
-    //   2. Awaiting makes the ordering against `refreshFromSupabase` below
-    //      DETERMINISTIC rather than a microtask race. That order matters:
-    //      only the enforcement path stamps `pro_lapsed_at`, and
-    //      `_downgradeLocally` (which `refreshFromSupabase` calls) does not —
-    //      so if the server refresh wiped `isPro` first, the local-expiry
-    //      branch would short-circuit and the Home "your PRO expired" banner
-    //      would never surface (round-2 P1).
-    // Cost is one Hive session-open that the very next line pays anyway.
-    await _read(subscriptionServiceProvider).evaluateEntitlementAtBoot();
+      // OI-44 Unit 6 · Enforce local entitlement invariants at boot, BEFORE the
+      // server refresh. `refreshFromSupabase` decides from the SERVER response
+      // and never compares the Hive `profile.id` against the session, so it does
+      // NOT cover the cross-account case: an Android Auto Backup restore of
+      // another account's Hive leaves a PRO entitlement that only this guard
+      // catches. Pre-split that guard fired incidentally inside every `isPro()`
+      // read (including `SubscriptionInfoNotifier.build()`, which renders the PRO
+      // pill); build methods now use the pure `proStateSnapshot()`, so boot is
+      // one of the two explicit invocation points (the other is an account swap,
+      // via `SingletonLifecycleRegistry.notifyUserChanged` → `_onUserChanged`).
+      // AWAITED, and it opens the session itself (round-2 P0). Two reasons:
+      //   1. At cold start no `openForUser` has run yet — the C-6 note at :127
+      //      documents that a guard placed here without the session preamble is
+      //      a NO-OP. `evaluateEntitlementAtBoot` awaits
+      //      `ensureOpenedForCurrentSession()` exactly like every sibling
+      //      initializer fired from this point.
+      //   2. Awaiting makes the ordering against `refreshFromSupabase` below
+      //      DETERMINISTIC rather than a microtask race. That order matters:
+      //      only the enforcement path stamps `pro_lapsed_at`, and
+      //      `_downgradeLocally` (which `refreshFromSupabase` calls) does not —
+      //      so if the server refresh wiped `isPro` first, the local-expiry
+      //      branch would short-circuit and the Home "your PRO expired" banner
+      //      would never surface (round-2 P1).
+      // Cost is one Hive session-open that the very next line pays anyway.
+      await _read(subscriptionServiceProvider).evaluateEntitlementAtBoot();
 
-    // F1 · Refresh subscription state on every app launch so PRO survives
-    // logout/login and cross-device sessions without requiring a PRO-feature
-    // tap to trigger verifyFromServer().
-    // A7 / B5 D9-D10 — canonical provider path.
-    unawaited(_read(subscriptionServiceProvider).refreshFromSupabase());
+      // F1 · Refresh subscription state on every app launch so PRO survives
+      // logout/login and cross-device sessions without requiring a PRO-feature
+      // tap to trigger verifyFromServer().
+      // A7 / B5 D9-D10 — canonical provider path.
+      unawaited(_read(subscriptionServiceProvider).refreshFromSupabase());
 
-    // Audit H9 · PRO auto-generate next Phase on expiry (REG-1 hardened,
-    // a4e2d9).
-    //
-    // Free users hit the 3-door PlanExpiredCard on day 29. PRO users should
-    // never see that card — if their Phase has run out, silently generate the
-    // next one so Home + Train just show fresh workouts. This is fire-and-
-    // forget and is NOT awaited, so it CAN fail or still be in flight when
-    // Home/Train build. When it does, those screens now render the PRO
-    // `PhaseGeneratingCard` (a one-tap regenerate) instead of the free
-    // "go PRO" card — so a slow/errored pass no longer strands a paying user.
-    // A failure here is recorded via ErrorTelemetry (never swallowed).
-    unawaited(_autoGenerateNextPhaseForPro());
+      // Audit H9 · PRO auto-generate next Phase on expiry (REG-1 hardened,
+      // a4e2d9).
+      //
+      // Free users hit the 3-door PlanExpiredCard on day 29. PRO users should
+      // never see that card — if their Phase has run out, silently generate the
+      // next one so Home + Train just show fresh workouts. This is fire-and-
+      // forget and is NOT awaited, so it CAN fail or still be in flight when
+      // Home/Train build. When it does, those screens now render the PRO
+      // `PhaseGeneratingCard` (a one-tap regenerate) instead of the free
+      // "go PRO" card — so a slow/errored pass no longer strands a paying user.
+      // A failure here is recorded via ErrorTelemetry (never swallowed).
+      unawaited(_autoGenerateNextPhaseForPro());
 
-    // Drain any persisted sync-queue ops left over from a previous session
-    // (app killed while offline, JWT expired mid-flight, etc.). Cheap when
-    // sync_reliability_v1 feature flag is off — the queue is empty then.
-    unawaited(SyncQueue.instance.drain());
+      // Drain any persisted sync-queue ops left over from a previous session
+      // (app killed while offline, JWT expired mid-flight, etc.). Cheap when
+      // sync_reliability_v1 feature flag is off — the queue is empty then.
+      unawaited(SyncQueue.instance.drain());
 
-    // Prune stale msg_count_* keys from userBox (older than 7 IST days).
-    // Fire-and-forget — keeps userBox tidy without blocking navigation.
-    if (!SplashScreen.skipPluginBootForTest) {
-      unawaited(MessageLimitNotifier.pruneOld());
+      // Prune stale msg_count_* keys from userBox (older than 7 IST days).
+      // Fire-and-forget — keeps userBox tidy without blocking navigation.
+      if (!SplashScreen.skipPluginBootForTest) {
+        unawaited(MessageLimitNotifier.pruneOld());
+      }
     }
 
     // OneSignal — fire and forget; don't block navigation on OS permission dialog.
@@ -370,11 +436,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     //    reconciliation (relocated from splash during the merge), and
     //    the restore-from-cloud kickoff. Splash just routes there, and keeps
     //    `/admin` from a cold-load `/splash?next=%2Fadmin` (OI-545).
-    context.go(SplashScreen.destinationFor(
+    final destination = SplashScreen.destinationFor(
       isRecovery: AppRouter.isPasswordRecovery,
       isAuthenticated: SupabaseService.instance.isAuthenticated,
       next: widget.next,
-    ));
+    );
+    // OI-563: the late tail reads this to tell a user on the gate path from
+    // one parked elsewhere. `/restoring?next=%2Fadmin` is the gate too.
+    _routedToGate = destination.startsWith('/restoring');
+    context.go(destination);
   }
 
   @override
