@@ -12,6 +12,32 @@ library;
 /// to one log row. Pinned by `exercise_name_unique_in_day_behavioral_test.dart`.
 String exerciseNameKey(String name) => name.toLowerCase().trim();
 
+/// The one spelling an exercise-log row stores for [callerName] (OI-567,
+/// diagnose `b2b6c1`): among [knownNames] (the library's and the user's custom
+/// exercises' own names), the names that share [callerName]'s [exerciseNameKey]
+/// (the same key `exlogKey` hashes, so the log row's key never changes). Exactly
+/// one distinct spelling among them -> that spelling, RAW (untrimmed: the cloud
+/// key is the exact stored text, and Train passes the plan's raw copy of it).
+/// None, or two or more distinct spellings (ambiguous) -> null: the caller keeps
+/// its own name. Aliases are not names here: an alias is a different key.
+String? canonicalExerciseSpelling(
+  String callerName,
+  Iterable<String?> knownNames,
+) {
+  final key = exerciseNameKey(callerName);
+  if (key.isEmpty) return null;
+  String? found;
+  for (final name in knownNames) {
+    if (name == null || exerciseNameKey(name) != key) continue;
+    if (found == null) {
+      found = name;
+    } else if (found != name) {
+      return null;
+    }
+  }
+  return found;
+}
+
 /// The key for "is this name already taken" when a custom exercise is created:
 /// [exerciseNameKey], with every run of spaces (non-breaking ones too) read as
 /// one space and curly apostrophes read as straight ones, so neither "Barbell
