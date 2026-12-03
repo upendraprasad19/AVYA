@@ -5,7 +5,9 @@
 //   * "Alpha <n>": a first log of its name, stored false; by the rule a PR.
 //   * "Beta": 200 kg on 2025-01-06, then 50 kg on every seeded day, stored
 //     true; by the rule never a PR after the first.
-// ON shows the rule; the kill switch shows the stored flags (today).
+// Every reader shows the rule. Since 4e-i-b3-ii-a there is no switch: a
+// stored `disable_device_pr_rule` value is ignored (the second run below), and
+// no reader shows a stored flag (no getter, or a null one: no PR line).
 // The provider, isPrOf and the receipt's lines:
 // device_pr_rule_readers_behavioral_test.dart.
 //
@@ -74,11 +76,11 @@ Future<void> _putLog(String key, Map<String, dynamic> row) async {
 /// Last week Mon = a completed workout (DONE, expands inline); Tue = a rest
 /// row with logs (expands); Wed = a planned workout never done (the preview
 /// sheet); today = a planned workout with logs (LOGGED SO FAR).
-Future<void> _seed({bool ruleOff = false}) async {
+Future<void> _seed({bool staleSwitch = false}) async {
   final wb = HiveService.instance.workoutBox;
   await wb.clear();
   await HiveService.instance.coachBox.clear();
-  if (ruleOff) {
+  if (staleSwitch) {
     await HiveService.instance.configBox.put('disable_device_pr_rule', true);
   } else {
     await HiveService.instance.configBox.delete('disable_device_pr_rule');
@@ -197,21 +199,23 @@ void main() {
     if (_dir != null) await tearDownHiveForTests(_dir!);
   });
 
-  Future<void> open(WidgetTester tester, {bool ruleOff = false}) async {
+  Future<void> open(WidgetTester tester, {bool staleSwitch = false}) async {
     _dir ??= await tester.runAsync(setUpHiveForTests);
-    await tester.runAsync(() => _seed(ruleOff: ruleOff));
+    await tester.runAsync(() => _seed(staleSwitch: staleSwitch));
   }
 
-  for (final off in [false, true]) {
-    final mode = off ? 'OFF (stored flags)' : 'ON (the rule)';
-    // ON: Alpha is a PR and Beta is not; OFF: the stored flags, the opposite.
-    final alpha = !off;
-    final beta = off;
+  for (final staleSwitch in [false, true]) {
+    final mode = staleSwitch
+        ? 'the rule, a stored disable_device_pr_rule ignored (4e-i-b3-ii-a)'
+        : 'the rule';
+    // Alpha is a PR and Beta is not, whatever the stored flags say.
+    const alpha = true;
+    const beta = false;
 
     group(mode, () {
       testWidgets('the DONE day expansion (getExerciseLogsForDate rows)',
           (tester) async {
-        await open(tester, ruleOff: off);
+        await open(tester, staleSwitch: staleSwitch);
         final c = await _pumpTrain(tester);
         c.read(selectedWeekProvider.notifier).select(1);
         await tester.pump();
@@ -224,7 +228,7 @@ void main() {
 
       testWidgets('the logged REST day expansion (keyed day read)',
           (tester) async {
-        await open(tester, ruleOff: off);
+        await open(tester, staleSwitch: staleSwitch);
         final c = await _pumpTrain(tester);
         c.read(selectedWeekProvider.notifier).select(1);
         await tester.pump();
@@ -236,7 +240,7 @@ void main() {
       });
 
       testWidgets('today\'s LOGGED SO FAR (planned expansion)', (tester) async {
-        await open(tester, ruleOff: off);
+        await open(tester, staleSwitch: staleSwitch);
         final c = await _pumpTrain(tester);
         c.read(expandedDayProvider.notifier).toggle(_todayNoon.weekday - 1);
         await tester.pump();
@@ -246,7 +250,7 @@ void main() {
       });
 
       testWidgets('the preview sheet\'s not-done rows', (tester) async {
-        await open(tester, ruleOff: off);
+        await open(tester, staleSwitch: staleSwitch);
         final c = await _pumpTrain(tester);
         c.read(selectedWeekProvider.notifier).select(1);
         await tester.pump();
@@ -358,16 +362,17 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('no getter, or a getter answering null: today\'s lines',
-        (tester) async {
+    testWidgets('no getter, or a getter answering null: no PR line, never the '
+        'stored flags (4e-i-b3-ii-a)', (tester) async {
       await open(tester);
       await openSheet(tester, null);
-      expect(find.textContaining('Beta — 50kg'), findsOneWidget);
+      expect(find.textContaining('Beta — 50'), findsNothing);
       expect(find.textContaining('Alpha done — 40'), findsNothing);
       await _done(tester);
 
       await openSheet(tester, () => null);
-      expect(find.textContaining('Beta — 50kg'), findsOneWidget);
+      expect(find.textContaining('Beta — 50'), findsNothing);
+      expect(find.textContaining('Alpha done — 40'), findsNothing);
       await _done(tester);
     });
   });

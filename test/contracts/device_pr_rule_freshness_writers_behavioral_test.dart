@@ -141,13 +141,27 @@ void main() {
     final n = c.read(activeWorkoutProvider.notifier);
     n.logSets(0, {0});
     n.recordSetValues(0, 0, const SetInputValues(weight: 80, reps: 5));
+    // 4e-i-b3-ii-a (25-F9): the flags are built BEFORE FINISH, as on a
+    // screen that watched them; the completion sheet reads at the tap, after
+    // FINISH's invalidation, so it gets the rule's answer for the new row
+    // (never "not a PR" from the old build, which never saw the key).
+    final beforeFinish = c.read(devicePrFlagsProvider);
     final before = _prBuilds;
     await n.completeWorkout();
     expect(c.read(activeWorkoutProvider).isSaved, isTrue);
     c.read(allExercisePRsProvider);
     expect(_prBuilds, before + 1);
     final key = WorkoutWriteService.exlogKey(DateTime.now(), 'Bench Press');
+    final row = Map<String, dynamic>.from(
+        HiveService.instance.workoutBox.get(key) as Map);
+    expect(beforeFinish.isPrOf(key, row), isFalse,
+        reason: 'the old build never saw the key');
+    // A tap comes later than the write; a same-millisecond build would read
+    // the row as not yet decided (the stamp rule), which is not this case.
+    await Future<void>.delayed(const Duration(milliseconds: 5));
     final f = c.read(devicePrFlagsProvider);
     expect(f.byKey[key]!.isPr, isTrue, reason: 'a first log is a PR');
+    expect(f.isPrOf(key, row), isTrue,
+        reason: 'the read at the tap is the rebuilt rule');
   });
 }

@@ -429,8 +429,9 @@ future-prediction, the coach's getExerciseHistory and getProgressSummary) is no 
    completes on a microtask, so today's loop walks a mostly-unchanged history in one block (about 200 ms for 2,000
    rows on the VPS). Measured longest ON gap: about 6-9 ms. After the rule and after each yield, a pass whose owner
    changed returns before any box read.
-6. **Kill switch** `configBox['disable_exlog_push_pr_rule']`: today's loop and the stored flag; restores do not
-   enter the tracker and nothing fires.
+6. **No kill switch** since 4e-i-b3-ii-a: `disable_exlog_push_pr_rule` and its stored-flag loop were removed (a
+   stored value is ignored); every pass and every restore row loop enters the tracker. A pass that skips for a live
+   restore still commits its index (the prune of rows no longer live).
 
 The device's own stored `is_pr` and its readers are untouched in b1 (b2 moves the readers, b3 deletes the rescans
 and the switch). Untracked writers (`ExlogKeyMigrator`, the heal) rely on the trailing `syncWorkoutData()` their

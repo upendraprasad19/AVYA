@@ -17,7 +17,7 @@
 //
 //  2. UNBOUNDED "RECENTLY". The `recent_pr_exercise` title branch had NO
 //     recency check at all. The field comes from
-//     ai_snapshot_builder._getPRTimelineSummary, which scans every exlog row
+//     ai_snapshot_builder._prTimelineSummary (the rule; the stored-flag walk was removed in 4e-i-b3-ii-a), which scans every exlog row
 //     ever with no date cutoff — so "recently" could mean months ago. Removed
 //     rather than date-bounded: `pr-detection` is a separate cron with a
 //     correct 20-minute lookback that already owns "you just hit a PR" in real

@@ -1,7 +1,8 @@
 // OI-538 Landing 4e-i-b2a-ii (plan docs/plans/2026-12-01-coach-parity-l4.md
 // "4e-i-b2a-ii", v6 + v6.1 + v6.2): the coach's PR reads follow the app's ONE
-// PR rule (`prFlagDetailsOf`) instead of the stored `is_pr` flag, and the
-// switch `disable_device_pr_rule` gives today's code back.
+// PR rule (`prFlagDetailsOf`) instead of the stored `is_pr` flag. Since
+// 4e-i-b3-ii-a there is no switch and no stored-flag fallback: an unavailable
+// rule sends no PR key at all (no row `is_pr`, no summary keys).
 //
 // Behavioural, on real Hive, with the test clock on Friday 2026-11-27 10:00
 // IST (a day the real `DateTime.now()` is not). The box's stored flags
@@ -85,9 +86,6 @@ Future<void> _seedContradiction() async {
       _weighted('Squat', _today, 82.5, storedPr: false, reps: 6));
 }
 
-Future<void> _ruleOff() =>
-    HiveService.instance.configBox.put('disable_device_pr_rule', true);
-
 Map<String, bool> _rowPrs(Map<String, dynamic> ctx, String slot) => {
       for (final e in ((ctx[slot] as Map)['exercises'] as List))
         (e as Map)['name'] as String: e['is_pr'] as bool,
@@ -121,13 +119,36 @@ void main() {
       expect(_rowPrs(ctx, 'yesterday_workout'), {'Bench Press': true});
     });
 
-    test('OFF: the stored flags, as before', () async {
+    test('4e-i-b3-ii-a: a stored disable_device_pr_rule is ignored (no switch)',
+        () async {
       await _seedContradiction();
-      await _ruleOff();
+      await HiveService.instance.configBox.put('disable_device_pr_rule', true);
       final ctx = _b.buildAiContext();
       expect(_rowPrs(ctx, 'today_workout'),
-          {'Bench Press': true, 'Squat': false});
-      expect(_rowPrs(ctx, 'yesterday_workout'), {'Bench Press': false});
+          {'Bench Press': false, 'Squat': true});
+      expect(_rowPrs(ctx, 'yesterday_workout'), {'Bench Press': true});
+    });
+
+    test('4e-i-b3-ii-a: an unavailable rule sends no row is_pr and no PR '
+        'summary keys (never the stored flags, never an empty summary)',
+        () async {
+      await _seedContradiction();
+      AiSnapshotBuilder.debugPrFlagsBuildOverride =
+          () => throw StateError('box closed');
+      try {
+        final ctx = _b.buildAiContext();
+        for (final slot in ['today_workout', 'yesterday_workout']) {
+          for (final e in ((ctx[slot] as Map)['exercises'] as List)) {
+            expect((e as Map).containsKey('is_pr'), isFalse,
+                reason: '$slot ${e['name']}');
+          }
+        }
+        expect(ctx.containsKey('pr_timeline_summary'), isFalse);
+        expect(ctx.containsKey('recent_pr_exercise'), isFalse);
+        expect(ctx.containsKey('recent_pr_weight'), isFalse);
+      } finally {
+        AiSnapshotBuilder.debugPrFlagsBuildOverride = null;
+      }
     });
 
     test('ON: an index key the rule did not see is not a PR (no stored leak)',
@@ -157,19 +178,12 @@ void main() {
       await box.put('exercise_log_index_$_today', ['legacy_curl']);
       expect(_rowPrs(_b.buildAiContext(), 'today_workout'),
           {'Legacy Curl': false});
-      await _ruleOff();
-      expect(_rowPrs(_b.buildAiContext(), 'today_workout'),
-          {'Legacy Curl': true});
     });
 
-    test('the rule read: off or a throw gives unavailable, never a failed build',
+    test('the rule read: a throw gives unavailable, never a failed build',
         () {
       var calls = 0;
-      final off = AiSnapshotBuilder.snapshotPrFlagsOf(
-          enabled: false, build: () => throw StateError('never called'));
-      expect(off.ruleOn, isFalse);
       final thrown = AiSnapshotBuilder.snapshotPrFlagsOf(
-          enabled: true,
           build: () {
             calls++;
             throw StateError('box closed');
@@ -177,17 +191,17 @@ void main() {
       expect(calls, 1);
       expect(identical(thrown, DevicePrFlags.unavailable), isTrue);
       final on = AiSnapshotBuilder.snapshotPrFlagsOf(
-          enabled: true, build: () => {'exlog_x': PrFlag.none});
+          build: () => {'exlog_x': PrFlag.none});
       expect(on.ruleOn, isTrue);
       expect(on.byKey.keys, ['exlog_x']);
     });
 
-    test('the static with no flag reads the stored is_pr (null = today)', () {
+    test('the static with no flag sends no is_pr (never the stored one)', () {
       final row = _weighted('Bench Press', _today, 90, storedPr: true);
       expect(
-          AiSnapshotBuilder.snapshotLoggedExercise(row,
-              cardioFields: true)['is_pr'],
-          true);
+          AiSnapshotBuilder.snapshotLoggedExercise(row, cardioFields: true)
+              .containsKey('is_pr'),
+          isFalse);
       expect(
           AiSnapshotBuilder.snapshotLoggedExercise(row,
               cardioFields: true, isPr: false)['is_pr'],
@@ -229,18 +243,10 @@ void main() {
       expect(ctx.containsKey('recent_pr_date'), isFalse);
     });
 
-    test('OFF: the old walk over the stored flags', () async {
+    test('unavailable flags give no summary (null), never the stored flags',
+        () async {
       await _seedContradiction();
-      await _ruleOff();
-      final ctx = _b.buildAiContext();
-      expect(ctx['pr_timeline_summary'], {
-        'total_prs': 1,
-        'recent_prs': [
-          {'exercise': 'Bench Press', 'weight': 90.0, 'reps': 7, 'set_date': _today},
-        ],
-      });
-      expect(ctx['recent_pr_exercise'], 'Bench Press');
-      expect(ctx['recent_pr_weight'], 90.0);
+      expect(_b.prTimelineSummaryForTest(DevicePrFlags.unavailable), isNull);
     });
 
     test('ON: no PR at all gives explicit nulls on top and an empty list',
@@ -311,7 +317,7 @@ void main() {
       final s = _b.prTimelineSummaryForTest(DevicePrFlags(
           ruleOn: true,
           builtAtMs: 1,
-          byKey: {'exlog_a': f(70), 'exlog_b': f(80)}));
+          byKey: {'exlog_a': f(70), 'exlog_b': f(80)}))!;
       final e = (s['recent_prs'] as List).single as Map;
       expect(e['exercise'], 'Squat');
       expect(e['pr_value'], 70.0);
@@ -334,13 +340,14 @@ void main() {
         'exlog_ok': const PrFlag(isPr: true, value: v),
         'exlog_absent': const PrFlag(isPr: true, value: v),
       });
-      final s = _b.prTimelineSummaryForTest(flags);
+      final s = _b.prTimelineSummaryForTest(flags)!;
       expect(s['total_prs'], 4);
       expect([for (final e in s['recent_prs'] as List) (e as Map)['exercise']],
           ['Squat']);
     });
 
-    test('a throw in the ON summary falls back to the old walk for that build',
+    test('a throw in the summary gives no summary for that build (never the '
+        'stored flags)',
         () async {
       final box = HiveService.instance.workoutBox;
       // A flagged row whose map has a non-String key: the copy throws.
@@ -357,13 +364,7 @@ void main() {
           ruleOn: true,
           builtAtMs: 1,
           byKey: {'exlog_bad': const PrFlag(isPr: true, value: v)});
-      final s = _b.prTimelineSummaryForTest(flags);
-      expect(s, {
-        'total_prs': 1,
-        'recent_prs': [
-          {'exercise': 'Bench Press', 'weight': 90.0, 'reps': 5, 'set_date': _yday},
-        ],
-      });
+      expect(_b.prTimelineSummaryForTest(flags), isNull);
     });
 
     test('+Infinity: the build does not throw, the numbers are null', () async {
@@ -511,18 +512,6 @@ void main() {
           'is_pr': true,
         },
       ]);
-    });
-
-    test('OFF: the old reader verbatim', () async {
-      await _seedContradiction();
-      await _ruleOff();
-      final ctx = _b.enrichContextForQuery(
-          'how is my bench press lately', <String, dynamic>{});
-      final h = ctx['exercise_history'] as Map;
-      expect(h['records'],
-          WorkoutRepository.instance.getExercisePRHistory('bench press').take(20).toList());
-      expect(((h['records'] as List).first as Map).containsKey('weight_kg'),
-          isTrue);
     });
 
     for (final (label, utc) in [
@@ -793,12 +782,8 @@ void main() {
 
       final onCold = timeIt();
       final onWarm = timeIt();
-      await _ruleOff();
-      final offCold = timeIt();
-      final offWarm = timeIt();
       // ignore: avoid_print
-      print('[cost] 2000 rows: ON cold ${onCold}ms warm ${onWarm}ms; '
-          'OFF cold ${offCold}ms warm ${offWarm}ms');
+      print('[cost] 2000 rows: cold ${onCold}ms warm ${onWarm}ms');
       expect(onWarm, lessThan(2000));
       expect(onCold, lessThan(2000));
     });

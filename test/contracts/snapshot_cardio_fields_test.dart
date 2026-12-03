@@ -42,8 +42,13 @@ Map<String, dynamic> _distance() => {
       ],
     };
 
+// The caller resolves `isPr` from the app's PR rule (4e-i-b2a-ii); these
+// cases pass `false`, as the builder does for a row the rule does not flag.
+// With no `isPr` the row has no `is_pr` key (4e-i-b3-ii-a: never the stored
+// flag), pinned below.
 Map<String, dynamic> _row(Map<String, dynamic> log, {required bool on}) =>
-    AiSnapshotBuilder.snapshotLoggedExercise(log, cardioFields: on);
+    AiSnapshotBuilder.snapshotLoggedExercise(log,
+        cardioFields: on, isPr: false);
 
 void main() {
   group('T17 snapshotLoggedExercise (pure)', () {
@@ -147,7 +152,7 @@ void main() {
       expect(ex['duration_min'], 12.5);
     });
 
-    test('weight_reps rows are unchanged by the switch', () {
+    test('weight_reps rows are unchanged by the cardio switch', () {
       final log = {
         'exercise_name': 'Bench Press',
         'logging_type': 'weight_reps',
@@ -159,6 +164,21 @@ void main() {
       };
       expect(_row(log, on: true), equals(_row(log, on: false)));
       expect(_row(log, on: true)['top_set_weight_kg'], 65.0);
+    });
+
+    test('no isPr: no is_pr key, whatever the row stores (4e-i-b3-ii-a)', () {
+      final log = {
+        'exercise_name': 'Bench Press',
+        'logging_type': 'weight_reps',
+        'is_pr': true,
+        'sets': [
+          {'reps': 8, 'weight_kg': 60.0},
+        ],
+      };
+      expect(
+          AiSnapshotBuilder.snapshotLoggedExercise(log, cardioFields: true)
+              .containsKey('is_pr'),
+          isFalse);
     });
   });
 

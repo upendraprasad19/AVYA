@@ -322,12 +322,6 @@ class WorkoutReceiptData {
   }
 
   /// Today's PR line for a row whose stored flag decides it.
-  static String _storedPrLine(String name, double weightKg, int reps) {
-    if (weightKg > 0) return '$name — ${weightKg.toStringAsFixed(0)}kg';
-    if (reps > 0) return '$name — $reps reps';
-    return name;
-  }
-
   static WorkoutReceiptData? fromExerciseLogs(
     DateTime date, {
     String? workoutLogId,
@@ -335,10 +329,10 @@ class WorkoutReceiptData {
     DevicePrFlags? prFlags,
   }) {
     _ensureDedupeLifecycleRegistered();
-    // OI-538 4e-i-b2a-i: with the device rule on, a row's PR state is the
-    // app's one rule (`DevicePrFlags.ruleFlagOf`, else the stored flag) and a
+    // OI-538 4e-i-b2a-i / 4e-i-b3-ii-a: a row's PR state is the app's one
+    // rule (`DevicePrFlags.ruleFlagOf`; never the row's stored flag) and a
     // name gets ONE line, from its first PR row in the receipt's order. Null
-    // or off: today's lines, byte for byte.
+    // or unavailable: no PR line (an unreadable rule claims nothing).
     final rule = (prFlags != null && prFlags.ruleOn) ? prFlags : null;
     final prNameKeys = <String>{};
     final Box wb = HiveService.instance.workoutBox;
@@ -443,7 +437,6 @@ class WorkoutReceiptData {
       }
       // OI-389: per-set sum first, then the top level (restored rows).
       final distance = WorkoutReadService.aggregateDistanceKm(typedLog);
-      final isPr = log['is_pr'] as bool? ?? false;
 
       // F13 · Volume math — prefer exact sum of per-set volumes over the
       // misleading `max_weight × total_reps` fallback. Priority order:
@@ -494,22 +487,13 @@ class WorkoutReceiptData {
       final effectiveDuration =
           WorkoutReadService.aggregateDurationSeconds(typedLog) ?? 0;
 
-      if (rule == null) {
-        if (isPr) {
-          prs.add(_storedPrLine(name, weightKg, reps));
-        }
-      } else {
-        final ruleFlag = rule.ruleFlagOf(logId.toString(), log);
-        final rowIsPr = ruleFlag != null ? ruleFlag.isPr : isPr;
-        if (rowIsPr && prNameKeys.add(name.toLowerCase().trim())) {
-          if (ruleFlag == null) {
-            prs.add(_storedPrLine(name, weightKg, reps));
-          } else {
-            final shown = name.trim();
-            final text = ruleFlag.text;
-            prs.add(text.isEmpty ? shown : '$shown — $text');
-          }
-        }
+      final ruleFlag = rule?.ruleFlagOf(logId.toString(), log);
+      if (ruleFlag != null &&
+          ruleFlag.isPr &&
+          prNameKeys.add(name.toLowerCase().trim())) {
+        final shown = name.trim();
+        final text = ruleFlag.text;
+        prs.add(text.isEmpty ? shown : '$shown — $text');
       }
 
       totalVolume += exerciseVolume;

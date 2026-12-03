@@ -1,9 +1,9 @@
 // OI-538 Landing 4e-i-b2a-i (plan docs/plans/2026-12-01-coach-parity-l4.md
 // "4e-i-b2a-i", v4 + v5 + v5.1): every device reader of a row's PR state reads
-// the app's ONE PR rule through `devicePrFlagsProvider`, with the stored
-// `is_pr` as the fallback for a key the provider has not seen, a row written
-// at or after the provider's build, the rule switched off, or the rule
-// unavailable. This file pins the provider, the reader rule (`isPrOf`) and the
+// the app's ONE PR rule through `devicePrFlagsProvider`. Since 4e-i-b3-ii-a
+// the stored `is_pr` is never read: a key the provider has not seen, a row
+// written at or after the provider's build, or an unavailable rule reads "not
+// a PR" (no PR line) until the next rebuild. This file pins the provider, the reader rule (`isPrOf`) and the
 // receipt's PR lines over a real Hive box whose stored flags CONTRADICT the
 // rule; the widget readers (Train rows, preview sheet, the receipt's callers)
 // are in device_pr_rule_widget_readers_behavioral_test.dart.
@@ -101,20 +101,18 @@ void main() {
       expect(c.read(devicePrFlagsProvider), same(DevicePrFlags.unavailable));
     });
 
-    test('the kill switch gives unavailable; clearing it and an invalidation '
-        'bring the rule back', () async {
+    test('4e-i-b3-ii-a: a stored disable_device_pr_rule is ignored (the '
+        'switch is gone)', () async {
       await _seedContradiction();
       await HiveService.instance.configBox.put('disable_device_pr_rule', true);
       final c = ProviderContainer();
       addTearDown(c.dispose);
-      expect(c.read(devicePrFlagsProvider).ruleOn, isFalse);
-      await HiveService.instance.configBox.delete('disable_device_pr_rule');
-      c.invalidate(allExercisePRsProvider);
-      expect(c.read(devicePrFlagsProvider).ruleOn, isTrue);
+      final f = c.read(devicePrFlagsProvider);
+      expect(f.ruleOn, isTrue);
+      expect(f.byKey['exlog_${_d1}_bench']!.isPr, isTrue);
     });
 
-    test('an unreadable kill switch (config box closed) leaves the rule ON '
-        '(B-pass N46)', () async {
+    test('a closed config box leaves the rule ON (B-pass N46)', () async {
       await _seedContradiction();
       await HiveService.instance.configBox.close();
       final c = ProviderContainer();
@@ -231,32 +229,34 @@ void main() {
           isTrue, reason: 'a double stamp is read as a number');
     });
 
-    test('a row written at or after the build reads its stored flag', () {
-      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 1000}),
+    test('a row written at or after the build is not decided: not a PR, '
+        'whatever it stores (4e-i-b3-ii-a)', () {
+      expect(flag.isPrOf('k', {'is_pr': true, 'updated_at_ms': 1000}),
           isFalse);
-      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 5000}),
+      expect(flag.isPrOf('k', {'is_pr': true, 'updated_at_ms': 5000}),
           isFalse);
       // A double stamp (a JSON restore) is a stamp, not "no stamp" (N4).
-      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 5000.0}),
+      expect(flag.isPrOf('k', {'is_pr': true, 'updated_at_ms': 5000.0}),
           isFalse);
     });
 
-    test('an unseen key reads its stored flag', () {
-      expect(flag.isPrOf('other', {'is_pr': true}), isTrue);
+    test('an unseen key is not a PR, whatever it stores (4e-i-b3-ii-a)', () {
+      expect(flag.isPrOf('other', {'is_pr': true}), isFalse);
       expect(flag.isPrOf('other', {'is_pr': false}), isFalse);
     });
 
-    test('off: the stored flag, whatever the map holds', () {
+    test('unavailable or off: not a PR, whatever the row or the map holds '
+        '(4e-i-b3-ii-a)', () {
       final off = DevicePrFlags(
           ruleOn: false, builtAtMs: 0, byKey: {'k': const PrFlag(isPr: true)});
-      expect(off.isPrOf('k', {'is_pr': false}), isFalse);
-      expect(DevicePrFlags.unavailable.isPrOf('k', {'is_pr': true}), isTrue);
+      expect(off.isPrOf('k', {'is_pr': true}), isFalse);
+      expect(DevicePrFlags.unavailable.isPrOf('k', {'is_pr': true}), isFalse);
     });
   });
 
   group('freshness end to end', () {
-    test('a row written after the build shows its stored flag until the '
-        'next invalidation, then the rule', () async {
+    test('a row written after the build reads not a PR (never its stored '
+        'flag) until the next invalidation, then the rule', () async {
       await _seedContradiction();
       final c = ProviderContainer();
       addTearDown(c.dispose);
@@ -267,10 +267,11 @@ void main() {
       final now = DateTime.now().millisecondsSinceEpoch;
       expect(now, greaterThanOrEqualTo(built.builtAtMs));
       final rewritten = _row('Bench Press', _d1, 80,
-          storedPr: false, stamp: now);
+          storedPr: true, stamp: now);
       await _put('exlog_${_d1}_bench', rewritten);
       expect(built.isPrOf('exlog_${_d1}_bench', rewritten), isFalse,
-          reason: 'the stored flag, not the old rule answer (true)');
+          reason: 'not decided until the rebuild: neither the stored flag '
+              '(true) nor the old rule answer (true)');
       // The next build must be strictly later than the write (a fast runner
       // can rebuild inside the same millisecond: then the row still reads its
       // stored flag, which is the rule working, not this case).
@@ -283,8 +284,8 @@ void main() {
       expect(rebuilt.isPrOf('exlog_${_d1}_bench', row), isTrue);
     });
 
-    test('a logExercise write to a new key reads the stored flag (an unseen key)',
-        () async {
+    test('a logExercise write to a new key reads not a PR (an unseen key), '
+        'then the rule after the PR list is invalidated', () async {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final built = c.read(devicePrFlagsProvider);
@@ -299,7 +300,11 @@ void main() {
       final row = Map<String, dynamic>.from(
           HiveService.instance.workoutBox.get(key) as Map);
       expect(built.byKey.containsKey(key), isFalse);
-      expect(built.isPrOf(key, row), row['is_pr'] == true);
+      expect(built.isPrOf(key, row), isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      c.invalidate(allExercisePRsProvider);
+      // A first-ever Deadlift is a PR by the rule.
+      expect(c.read(devicePrFlagsProvider).isPrOf(key, row), isTrue);
     });
   });
 
@@ -309,15 +314,15 @@ void main() {
                 workoutLogId: wid, prFlags: f)!
             .prs;
 
-    test('null and OFF: today\'s lines, byte for byte (the stored flag)',
-        () async {
+    test('null and unavailable: no PR line, never the stored flag '
+        '(4e-i-b3-ii-a)', () async {
       await _seedContradiction();
-      expect(prs(null), ['Bench Press — 90kg']);
-      expect(prs(DevicePrFlags.unavailable), ['Bench Press — 90kg']);
+      expect(prs(null), isEmpty);
+      expect(prs(DevicePrFlags.unavailable), isEmpty);
     });
 
-    test('null and OFF: a reps line, a name-only line and two flagged twins '
-        'print today\'s lines (B-pass N14, N15, N17)', () async {
+    test('null and unavailable: stored reps, name-only and twin flags print '
+        'nothing (4e-i-b3-ii-a; was B-pass N14, N15, N17)', () async {
       await _put('exlog_${_d2}_pushup', {
         'exercise_name': 'Push Up', 'date': _d2,
         'logging_type': 'bodyweight_reps', 'weight_kg': 0,
@@ -335,24 +340,18 @@ void main() {
       });
       await _put('exlog_${_d2}_a', _row('Lunge', _d2, 40, storedPr: true));
       await _put('exlog_${_d2}_b', _row(' lunge', _d2, 50, storedPr: true));
-      const today = [
-        'Push Up — 12 reps',
-        'Plank',
-        'Lunge — 40kg',
-        ' lunge — 50kg',
-      ];
-      expect(prs(null), today);
-      expect(prs(DevicePrFlags.unavailable), today);
+      expect(prs(null), isEmpty);
+      expect(prs(DevicePrFlags.unavailable), isEmpty);
       // A flags object that is OFF but still holds answers changes nothing.
       final offWithAnswers = DevicePrFlags(
           ruleOn: false,
           builtAtMs: 1 << 50,
           byKey: {'exlog_${_d2}_a': const PrFlag(isPr: false)});
-      expect(prs(offWithAnswers), today);
+      expect(prs(offWithAnswers), isEmpty);
     });
 
-    test('ON, two flagged twins the rule has not seen: one line, whatever '
-        'the case or padding (B-pass N10, N11)', () async {
+    test('ON, flagged twins the rule has not seen: no line, whatever they '
+        'store (4e-i-b3-ii-a; was B-pass N10, N11)', () async {
       await _seedContradiction();
       final c = ProviderContainer();
       addTearDown(c.dispose);
@@ -360,7 +359,7 @@ void main() {
       await _put('exlog_${_d2}_r1', _row('Row', _d2, 70, storedPr: true));
       await _put('exlog_${_d2}_r2', _row('ROW', _d2, 60, storedPr: true));
       await _put('exlog_${_d2}_r3', _row(' row ', _d2, 65, storedPr: true));
-      expect(prs(f), ['Squat — 82.5 kg', 'Row — 70kg']);
+      expect(prs(f), ['Squat — 82.5 kg']);
     });
 
     test('ON, a rule PR with no printable value (+Infinity): the bare name, '
@@ -383,14 +382,15 @@ void main() {
       expect(prs(c.read(devicePrFlagsProvider)), ['Squat — 82.5 kg']);
     });
 
-    test('ON, an unseen key: its stored flag and today\'s text', () async {
+    test('ON, an unseen key: no line, whatever it stores (4e-i-b3-ii-a)',
+        () async {
       await _seedContradiction();
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final f = c.read(devicePrFlagsProvider);
       await _put('exlog_${_d2}_row',
           _row('Row', _d2, 70, storedPr: true, stamp: 1));
-      expect(prs(f), ['Squat — 82.5 kg', 'Row — 70kg']);
+      expect(prs(f), ['Squat — 82.5 kg']);
     });
 
     test('ON, twins: one line per name, from the first PR row', () async {
@@ -402,10 +402,11 @@ void main() {
       // By the rule the day's best (50) is the PR row; the receipt names it
       // with its own stored name, trimmed.
       expect(prs(f), ['lunge — 50 kg']);
-      // Today, two flagged twins give two lines.
+      // Two stored-true twins and no flags print nothing (4e-i-b3-ii-a; they
+      // printed two lines before).
       await _put('exlog_${_d2}_a', _row('Lunge', _d2, 40, storedPr: true));
       await _put('exlog_${_d2}_b', _row(' lunge', _d2, 50, storedPr: true));
-      expect(prs(null), ['Lunge — 40kg', ' lunge — 50kg']);
+      expect(prs(null), isEmpty);
     });
 
     test('ON, a workoutLogId-scoped receipt drops the other session\'s line',
