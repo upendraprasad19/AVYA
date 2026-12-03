@@ -321,7 +321,8 @@ class WorkoutReceiptData {
     );
   }
 
-  /// Today's PR line for a row whose stored flag decides it.
+  /// Builds the receipt; PR lines come only from [prFlags] (the app's PR
+  /// rule; null or unavailable = no PR lines, OI-538 4e-i-b3-ii-a).
   static WorkoutReceiptData? fromExerciseLogs(
     DateTime date, {
     String? workoutLogId,

@@ -136,7 +136,8 @@ series. The edit sheet's comments no longer name the deleted helpers.
 - Audited unchanged (seed a stored `is_pr` as setup, 29-F4): every other file the grep lists; they all run green.
 
 ## Mutation proof (rule 21)
-11 mutants (`b3iib_mutate.py`, the b3a2f7 runner: each applied once after a count check, run against the files that
+9 mutants in 11 runs (P1 and P2 each ran once against the new strict-`>` cases and once against the rule's
+own tests) (`b3iib_mutate.py`, the b3a2f7 runner: each applied once after a count check, run against the files that
 cover it, restored from a copy and checked by sha256; a file that does not compile is never counted red). Each writer
 mutant restores a write the way a regression re-enters (a stored flag on the row).
 
@@ -152,4 +153,22 @@ mutant restores a write the way a regression re-enters (a stored flag on the row
 | P2 `:280` `v.value >= cur.value` (the new same-day case) | red (1); with the rule's own tests red (2) |
 | P3 `:305` the running-best update `>=` | survived at first: the tie test checked only the value. A new case in `exercise_pr_flags_earlier_best_test.dart` (a tie of equal values, different logging types; the "was" text is the FIRST day's) makes it red (1) |
 
-11 of 11 red. Run: the 237 test files naming a changed symbol or key (3,214 tests, plus the P3 case added after), green after the parity repoint.
+9 of 9 red (P3 after its new case). Run: the 237 test files naming a changed symbol or key (3,214 tests, plus the P3 case added after), green after the parity repoint.
+
+### B-pass fold (seats 30-32, no P0/P1)
+The B-pass (`docs/reviews/l4e1b3ii-stored-flag-readers-bpass.md`) found two latent holes in the bans (31-F1: a `/*`
+inside a `//` comment, e.g. `lib/features/*/`, blinded the line scanner for the rest of the file, in about ten
+`lib/` files and in `exlog_type_field_read_ban_test.dart` too; 31-F2: an allowed line was matched by text, not
+count). Both bans now use the shared string-aware `stripDartComments` (`test/helpers/dart_source_scan.dart`, which
+now keeps a multi-line comment's newlines) and the `is_pr` allowlist carries an exact count. Six mutants
+(`bpass_mutate.py`), all red:
+
+| Mutant | Result |
+|---|---|
+| G1 a `{'is_pr': true}` map below `sync_flags.dart`'s `lib/core/services/sync_domains/*.dart` comment (a file the old scanner skipped) | red (1) |
+| G2 the same with `'exercise_log'` for the type ban | red (1) |
+| G3 a second `'is_pr': isPr,` line (a Hive write spelled like the payload key) | red (1) |
+| G4 the allowlist count raised to 2 | red (1) |
+| G5 `deleteLog` stamping `is_pr` on the remaining rows through `String.fromCharCodes` (invisible to the literal ban) | red (1, the new deleteLog case) |
+| G6 the coach's `personal_records` reader unwired (31-F3: the old pin was an OR of three substrings) | red (1) |
+

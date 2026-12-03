@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 
+import '../helpers/dart_source_scan.dart';
+
 /// Source-of-truth contract: writer/reader pairs for `exercise_personal_records`
 /// from docs/sot_registry.yaml.
 ///
@@ -39,17 +41,19 @@ void main() {
     expect(hf.existsSync(), isTrue, reason: 'home_provider.dart must exist');
     homeProvSrc = hf.readAsStringSync();
 
+    // The coach's personal_records reader lives in the snapshot builder
+    // (extracted from ai_coach_repository, audit 2026-05-20 / A10).
     final af =
-        File('lib/features/ai_coach/repositories/ai_coach_repository.dart');
-    expect(af.existsSync(), isTrue, reason: 'ai_coach_repository.dart must exist');
-    aiRepoSrc = af.readAsStringSync();
+        File('lib/features/ai_coach/services/ai_snapshot_builder.dart');
+    expect(af.existsSync(), isTrue, reason: 'ai_snapshot_builder.dart must exist');
+    aiRepoSrc = stripDartComments(af.readAsStringSync());
   });
 
   group('exercise_personal_records writer↔reader source contract', () {
     test('no writer stores is_pr: the rescans are gone (4e-i-b3-ii-b)', () {
       expect(wwsSrc.contains('_rescanPrFor'), isFalse);
       expect(wwsSrc.contains('_rescanAllPrsFor'), isFalse);
-      expect(RegExp(r"""['"]is_pr['"]""").hasMatch(wwsSrc), isFalse,
+      expect(RegExp(r"""['"]is_pr['"]""").hasMatch(stripDartComments(wwsSrc)), isFalse,
           reason: 'workout_write_service writes no is_pr literal');
       expect(editLogSrc.contains('_recomputePrFlagsForExercise'), isFalse,
           reason: 'the edit sheet delegates to WorkoutWriteService.editLog');
@@ -93,15 +97,15 @@ void main() {
               'for UI PR display per sot_registry.class_constraints');
     });
 
-    test('reader _getPersonalRecords exists in ai_coach_repository', () {
+    // B-pass 31-F3: was an OR of three substrings (true of almost any file).
+    test('reader _getPersonalRecords feeds the snapshot personal_records', () {
+      expect(aiRepoSrc, contains("'personal_records': _getPersonalRecords(),"),
+          reason: 'the coach snapshot must read personal records for AI '
+              'context (coach can congratulate user on new PRs)');
       expect(
-          aiRepoSrc.contains('_getPersonalRecords') ||
-              aiRepoSrc.contains('personal_records') ||
-              aiRepoSrc.contains('is_pr'),
-          isTrue,
-          reason:
-              'ai_coach_repository must read personal records for AI context '
-              '(coach can congratulate user on new PRs)');
+          RegExp(r'List<Map<String, dynamic>>\s+_getPersonalRecords\(\)')
+              .hasMatch(aiRepoSrc),
+          isTrue);
     });
 
     test('Home and Train render the ONE PR card, read from allExercisePRsProvider (83e031)', () {

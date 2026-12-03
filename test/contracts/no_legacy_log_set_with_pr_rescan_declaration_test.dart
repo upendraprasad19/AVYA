@@ -10,7 +10,7 @@
 // This test pins that the method declaration does not reappear.
 //
 // (The AI coach `logPR` tool that previously logged PRs was removed
-// entirely on 2026-05-31 — PRs are derived from logSet's auto-rescan.
+// entirely on 2026-05-31 — PRs are derived from the logged rows (the app's PR rule).
 // See `test/contracts/derive_only_tool_surface_test.dart`.)
 //
 // Strips block + line comments per

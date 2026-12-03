@@ -22,66 +22,53 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/dart_source_scan.dart';
+
 final RegExp _isPrLiteral = RegExp(r"""['"]is_pr['"]""");
 
-/// (file, exact trimmed line). Rule values and the cloud row's flag, never a
-/// device row's stored flag.
-const Map<String, Set<String>> _allowed = {
+/// (file, exact trimmed line) -> how many times that line may appear (B-pass
+/// 31-F2: a second copy of an allowed line, e.g. a new Hive write spelled like
+/// the payload key, is an offender). Rule values and the cloud row's flag,
+/// never a device row's stored flag.
+const Map<String, Map<String, int>> _allowed = {
   // Permanent: the push payload key; the restore fingerprint (the CLOUD row's
   // own flag, `map` = the cloud row).
   'lib/core/services/sync/sync_workout.dart': {
-    "'is_pr': isPr,",
-    "isPr: map['is_pr'] ?? false);",
+    "'is_pr': isPr,": 1,
+    "isPr: map['is_pr'] ?? false);": 1,
   },
   // Permanent: two snapshot OUTPUT keys holding the rule's answer.
   'lib/features/ai_coach/services/ai_snapshot_builder.dart': {
-    "'is_pr': ?isPr,",
-    "'is_pr': hit.flag.isPr,",
+    "'is_pr': ?isPr,": 1,
+    "'is_pr': hit.flag.isPr,": 1,
   },
 };
 
 /// The comment-stripped, trimmed text of every line of [source] holding the
-/// literal.
-List<String> findIsPrLiterals(String source) {
-  final hits = <String>[];
-  var inBlock = false;
-  for (var line in source.split('\n')) {
-    if (inBlock) {
-      final end = line.indexOf('*/');
-      if (end < 0) continue;
-      line = line.substring(end + 2);
-      inBlock = false;
-    }
-    while (true) {
-      final start = line.indexOf('/*');
-      if (start < 0) break;
-      final end = line.indexOf('*/', start + 2);
-      if (end < 0) {
-        line = line.substring(0, start);
-        inBlock = true;
-        break;
-      }
-      line = line.substring(0, start) + line.substring(end + 2);
-    }
-    final slashes = line.indexOf('//');
-    if (slashes >= 0) line = line.substring(0, slashes);
-    if (_isPrLiteral.hasMatch(line)) hits.add(line.trim());
-  }
-  return hits;
-}
+/// literal. Comments are removed by the shared string-aware scanner
+/// (`stripDartComments`): a `/*` inside a `//` comment or a string no longer
+/// blinds the rest of the file (B-pass 31-F1).
+List<String> findIsPrLiterals(String source) => [
+      for (final line in stripDartComments(source).split('\n'))
+        if (_isPrLiteral.hasMatch(line)) line.trim(),
+    ];
 
 /// The offending lines of one file: every hit not allowed for that file
 /// (a whole-line match, never a substring).
 List<String> offendersIn(String path, String source) {
   final normalized = path.replaceAll('\\', '/');
-  final allowedHere = _allowed.entries
-      .where((e) => normalized.endsWith(e.key))
-      .expand((e) => e.value)
-      .toSet();
-  return [
-    for (final hit in findIsPrLiterals(source))
-      if (!allowedHere.contains(hit)) hit,
-  ];
+  final allowedHere = <String, int>{
+    for (final e in _allowed.entries)
+      if (normalized.endsWith(e.key)) ...e.value,
+  };
+  final seen = <String, int>{};
+  final offenders = <String>[];
+  for (final hit in findIsPrLiterals(source)) {
+    final n = (seen[hit] ?? 0) + 1;
+    seen[hit] = n;
+    if (n > (allowedHere[hit] ?? 0)) offenders.add(hit);
+  }
+  return offenders;
 }
 
 void main() {
@@ -101,6 +88,26 @@ void main() {
       expect(findIsPrLiterals("/*\n log['is_pr']\n*/\nfinal x = 1;"), isEmpty);
     });
 
+    // B-pass 31-F1: the old line scanner opened a block at the `/*` of
+    // `lib/features/*/x` inside a `//` comment and skipped the rest of the
+    // file; a `/*` inside a string did the same.
+    test('a /* inside a line comment or a string does not hide later lines',
+        () {
+      expect(
+          findIsPrLiterals(
+              "// see lib/features/*/providers/\nfinal p = log['is_pr'];"),
+          hasLength(1));
+      expect(
+          findIsPrLiterals(
+              "final g = 'lib/*';\nfinal p = log['is_pr'];"),
+          hasLength(1));
+      expect(
+          findIsPrLiterals(
+              "/* a\n b */ final p = log['is_pr'];\nfinal q = 1;"),
+          ["final p = log['is_pr'];"],
+          reason: 'a multi-line block keeps the line structure');
+    });
+
     test('an allowed line passes only in its own file, and only whole', () {
       const file = 'lib/core/services/sync/sync_workout.dart';
       expect(offendersIn(file, "      'is_pr': isPr,"), isEmpty);
@@ -111,6 +118,9 @@ void main() {
           hasLength(1));
       // A read hidden on an allowed line's prefix is not the whole line.
       expect(offendersIn(file, "'is_pr': isPr, x = log['is_pr'];"),
+          hasLength(1));
+      // B-pass 31-F2: a second copy of an allowed line is an offender.
+      expect(offendersIn(file, "'is_pr': isPr,\nx = {'is_pr': isPr,"),
           hasLength(1));
       // The pre-v1.3 fingerprint read of the HIVE row is an offender.
       expect(offendersIn(file, "isPr: logMap['is_pr']);"), hasLength(1));
@@ -137,9 +147,10 @@ void main() {
 
   test('every allowed line still exists (a stale allowlist is a finding)', () {
     for (final e in _allowed.entries) {
-      final hits = findIsPrLiterals(File(e.key).readAsStringSync()).toSet();
-      for (final line in e.value) {
-        expect(hits, contains(line), reason: '${e.key}: $line');
+      final hits = findIsPrLiterals(File(e.key).readAsStringSync());
+      for (final a in e.value.entries) {
+        expect(hits.where((h) => h == a.key).length, a.value,
+            reason: '${e.key}: ${a.key} (exact count)');
       }
     }
   });

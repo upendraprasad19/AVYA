@@ -619,7 +619,7 @@ keys:
 
   - key: pr_timeline_summary
     type: map
-    writer_line: 308
+    writer_line: 310
     readers:
       - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 27 }
     prompt_passthrough: true

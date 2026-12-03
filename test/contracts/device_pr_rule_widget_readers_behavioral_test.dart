@@ -347,7 +347,7 @@ void main() {
       addTearDown(c.dispose);
       var calls = 0;
       // The getter answers OFF until the sheet is open: a getter read at
-      // open (not at the tap) would show today's lines (B-pass N26).
+      // open (not at the tap) would show stale flags (B-pass N26).
       var armed = false;
       await openSheet(tester, () {
         calls++;

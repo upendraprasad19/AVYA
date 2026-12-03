@@ -29,7 +29,8 @@ class DayDetailSheet extends StatelessWidget {
   final VoidCallback? onStart;
 
   /// OI-538 4e-i-b2a-i: called at each "View Workout Card" tap for the
-  /// device PR rule's flags; null (or a null answer) shows today's lines.
+  /// device PR rule's flags; null (or a null answer) shows no PR lines
+  /// (never the stored flag, OI-538 4e-i-b3-ii-a).
   final DevicePrFlags? Function()? prFlags;
 
   const DayDetailSheet({

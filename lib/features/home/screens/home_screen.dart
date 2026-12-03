@@ -526,8 +526,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 // the sheet (diagnose 7c3e91).
                 onStart: workoutDayForDate(DateTime.now()) == null ? null : () => _startTodayWorkout(context, ref),
                 // OI-538 4e-i-b2a-i: read at each "View Workout Card" tap, so a
-                // receipt reopened after an edit gets fresh flags; null (today's
-                // lines) once this screen is gone (`ref` throws after unmount).
+                // receipt reopened after an edit gets fresh flags; null (no PR
+                // lines, 4e-i-b3-ii-a) once this screen is gone (`ref` throws
+                // after unmount).
                 prFlags: () => mounted ? ref.read(devicePrFlagsProvider) : null,
               );
             },

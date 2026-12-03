@@ -97,6 +97,9 @@ impact_analysis: >
 
 # No reader reads the stored PR flag (OI-538 Landing 4e-i-b3-ii-a)
 
+> Written at the b3-ii-a commit (9cd0ccd46). Superseded at the PR 415 head by `b3b2c9` (b3-ii-b): no writer
+> stores the flag either, and the ban's allowlist holds only the four permanent lines.
+
 ## What was wrong
 See the symptom. The stored `is_pr` is written by its own rescans (`workout_write_service.dart:311`, `:1586`) and the
 restore (`sync_workout.dart:1198`); five readers fell back to it. Plan: "4e-i-b3-ii split and 4e-i-b3-ii-a normative

@@ -68,4 +68,41 @@ void main() {
           reason: '$k: no stored PR flag is written (4e-i-b3-ii-b)');
     }
   });
+
+  // B-pass 31-F5: deleteLog used to rescan every remaining row of the name.
+  test('deleteLog: deleting the PR moves the rule\'s PR; the remaining rows '
+      'hold no stored is_pr', () async {
+    final apr1 = DateTime(2026, 4, 1);
+    final apr8 = DateTime(2026, 4, 8);
+    final apr15 = DateTime(2026, 4, 15);
+    for (final (d, w) in [(apr1, 80.0), (apr8, 100.0), (apr15, 90.0)]) {
+      await WorkoutWriteService.instance.logExercise(
+        date: d,
+        exerciseName: 'Bench Press',
+        sets: [
+          ExerciseSet(
+              weightKg: w, reps: 5, loggedAtMs: d.millisecondsSinceEpoch),
+        ],
+        source: WriteSource.activeWorkout,
+      );
+    }
+    final box = HiveService.instance.workoutBox;
+    final apr1Key = WorkoutWriteService.exlogKey(apr1, 'Bench Press');
+    final apr8Key = WorkoutWriteService.exlogKey(apr8, 'Bench Press');
+    final apr15Key = WorkoutWriteService.exlogKey(apr15, 'Bench Press');
+    expect(rule()[apr15Key], isFalse);
+
+    final r = await WorkoutWriteService.instance.deleteLog(
+        logKey: apr8Key, allowUndo: false, source: WriteSource.editSheet);
+    expect(r.success, isTrue);
+    expect(box.get(apr8Key), isNull, reason: 'the row is really gone');
+
+    final after = rule();
+    expect(after[apr1Key], isTrue);
+    expect(after[apr15Key], isTrue, reason: '90 now beats every earlier day');
+    for (final k in [apr1Key, apr15Key]) {
+      expect((box.get(k) as Map).containsKey('is_pr'), isFalse,
+          reason: '$k: deleteLog writes no stored PR flag (4e-i-b3-ii-b)');
+    }
+  });
 }
