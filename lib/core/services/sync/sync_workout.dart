@@ -1168,9 +1168,6 @@ extension SyncServiceWorkout on SyncService {
                 '${map['workout_log_id'] ?? ''}|${map['exercise_id'] ?? map['exercise_name'] ?? ''}')) {
           continue;
         }
-        // A put, a re-key or a local row that won: other rows' flags may
-        // have changed.
-        processed++;
         final completedAt = map['completed_at'] as String? ?? '';
         final name = map['exercise_name'] as String? ?? '';
         // APK Test #16.1 / Agent A — single SoT for exlog key. The
@@ -1311,12 +1308,18 @@ extension SyncServiceWorkout on SyncService {
             if (staleKey != logId &&
                 stale is Map &&
                 stale['workout_log_id'] == map['workout_log_id']) {
+              // A re-key or a put changes the box, so other rows' flags may
+              // have changed: counted BEFORE the await (a throw mid-write
+              // still owes the follow-up). A local row that won writes
+              // nothing and is not counted (B-pass seat A F2).
+              processed++;
               await WorkoutWriteService.instance.rekeyRestoredExerciseLog(
                   oldKey: staleKey, newKey: logId, newDate: dateStr);
             }
           }
         }
         if (_hive.workoutBox.get(logId) == null) {
+          processed++;
           await _hive.workoutBox.put(logId, logMap);
           // D2e: the row now equals the cloud's, so record the push
           // fingerprint of what we wrote -- only when the put RAN (a local
@@ -3173,10 +3176,15 @@ extension SyncServiceWorkout on SyncService {
   /// The follow-up pass [_maybeFireExlogFollowUp] fires for tracker [t]: the
   /// exercise-log push only (never the fan-out), with the [contested] keys
   /// force-pushed. A null session or a user change during the session await
-  /// hands the keys back to [t] (and, for a null session, the debt).
+  /// hands the keys back to [t] (and, for a null session, the debt). So does
+  /// a throw before the pass starts (B-pass seat A F1): the claim already
+  /// cleared them, and nothing else would hand them back. A throw from inside
+  /// the pass is the pass's own `finally`'s to hand back.
   Future<void> _runExlogFollowUp(
       ExlogPushTracker t, Set<String> contested) async {
+    var passStarted = false;
     try {
+      await ExlogPushState.debugFollowUpStartHook?.call();
       final uid = await _ensureSessionOpen();
       if (uid == null) {
         t.recontest(contested);
@@ -3187,9 +3195,14 @@ extension SyncServiceWorkout on SyncService {
         t.recontest(contested);
         return;
       }
+      passStarted = true;
       await _syncExerciseLogs(uid,
           forcePush: contested, followUp: true, tracker: t);
     } catch (e, st) {
+      if (!passStarted) {
+        t.recontest(contested);
+        t.markDirty();
+      }
       debugPrint('[SyncService._runExlogFollowUp] $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'sync_exlog_follow_up'));

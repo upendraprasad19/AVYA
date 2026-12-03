@@ -105,9 +105,16 @@ void main() {
       'workout_log_id': 'wlog_$_day',
     });
     await restore();
-    // OI-538 4e-i-b1: a local row that won counts as touched, so the restore
-    // fires a follow-up pass; it pushes the local row only because the
-    // restore recorded no fingerprint for it (a fingerprint would skip it).
+    // OI-538 4e-i-b1 (B-pass seat A F2): a local row that won writes nothing,
+    // so the restore owes no follow-up; the next ordinary pass pushes it only
+    // because the restore recorded no fingerprint for it.
+    expect(
+        SyncSkipIndex.readIndex(
+            HiveService.instance.workoutBox, SyncSkipDomain.exlog.indexKey),
+        isNot(contains(key)));
+    expect(exlogUpserts(), 0, reason: 'no follow-up for a local row that won');
+    h.server.clear();
+    await push();
     expect(exlogUpserts(), 1, reason: 'the local edit still reaches the cloud');
     expect(
         h.server

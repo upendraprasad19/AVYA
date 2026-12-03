@@ -2232,7 +2232,8 @@ future-prediction `isLiftTrendPr`) read the cloud flag. b1 changes only what the
       exit)
       `_maybeFireExlogFollowUp(t)` in its own try/catch.
     - `processed` counts the loop iterations that passed the `deleted_at` and queued-delete filters: a put, a re-key
-      or a local row that won.
+      or a local row that won. **Superseded at the B-pass (seat A F2, diagnose 4e1b1a):** it counts a put or a re-key
+      only, before the await; a local row that won writes nothing and owes no follow-up.
     - The new code adds no `Future<void> ` declaration at two-space indent inside the method, and keeps the
       `if (_hive.workoutBox.get(logId) == null)` line, so the restore's source slices hold.
     - Under the kill switch the restore still enters and exits; nothing fires.
@@ -2307,13 +2308,13 @@ future-prediction `isLiftTrendPr`) read the cloud flag. b1 changes only what the
     - termination: a follow-up that enters while nothing else is live and exits leaves `dirty` false.
   - **Push** `test/sync/exlog_push_pr_flag_behavioral_test.dart`, on `SyncHarness`.
     - **Holding upserts (round 8 J4).** The stub server's awaited `beforeWrite` per-table hook
-      (`sync_stub_server.dart:126`), wrapped by a small ONE-SHOT helper.
+      (`sync_stub_server.dart:126` on main at the time), wrapped by a small ONE-SHOT helper.
       - It matches method POST, the table and a predicate on the body (an `is_pr` value, or a counter over POSTs
         only; the drain's PATCH to the same table never counts), and holds only the first match.
       - It returns a `Completer` to release that write.
       - Rows that edit a row first write the Hive row directly, or await the edit's coalesced pass, and then drive
         passes with `syncWorkoutDataNow`, so no coalesced pass starts at an uncontrolled moment.
-    - **Apply order (round 7 H1).** The stub records requests on ARRIVAL, before the hold (`sync_stub_server.dart:422-427`)
+    - **Apply order (round 7 H1).** The stub records requests on ARRIVAL, before the hold (`sync_stub_server.dart:422-427` on main at the time)
       and keeps no row state, so "the final row" is undefined. b1 adds to the stub:
       - an apply-order log, appended only once a write's status is decided and is 2xx (rejected or responder-served
         writes are not applied), recording the table, the `on_conflict` columns from the query, the rows (a Map or a

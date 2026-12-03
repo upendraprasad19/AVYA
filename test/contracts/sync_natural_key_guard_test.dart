@@ -65,6 +65,28 @@ void main() {
     return syncSrc.substring(start, idx);
   }
 
+  /// The body of `_buildExlogPushBundle` (comment-stripped): from its
+  /// signature to the push loop's signature that follows it.
+  String bundleBody() {
+    final start = syncSrc.indexOf('_buildExlogPushBundle(String userId');
+    expect(start, greaterThan(0), reason: '_buildExlogPushBundle must exist');
+    final end = syncSrc.indexOf('Future<void> _syncExerciseLogs(', start);
+    expect(end, greaterThan(start),
+        reason: '_syncExerciseLogs must follow _buildExlogPushBundle');
+    return syncSrc.substring(start, end);
+  }
+
+  /// The push loop from its bundle call to the upsert [marker] after it.
+  String pushSite(String marker) {
+    final start =
+        syncSrc.indexOf('final bundle = _buildExlogPushBundle(userId, key, log');
+    expect(start, greaterThan(0), reason: 'the push loop must build a bundle');
+    final end = syncSrc.indexOf(marker, start);
+    expect(end, greaterThan(start),
+        reason: 'the upsert $marker must follow the bundle call');
+    return syncSrc.substring(start, end);
+  }
+
   group('sync_skipped_null_natural_key guard — workout_logs', () {
     // day-swapper+sync-load Task 16: the payload moved into a named
     // `payload` variable (feeds a SyncSkipIndex fingerprint), so the upsert
@@ -136,23 +158,32 @@ void main() {
     // via a scratch grep before landing.
     final marker =
         "from('workout_log_exercises').upsert(\n";
-    // OI-538 4e-i-b1: the push pass's snapshot / tracker / follow-up code now
-    // sits between the bundle builder's guards and this upsert. Measured with
-    // this file's comment strip: the farthest required string
-    // ('workout_log_exercises') is 6707 chars back (4982 on main); 8000 keeps
-    // the ~1.3K margin.
+    // OI-538 4e-i-b1 (B-pass seats A F3 / C F6): the guards live in
+    // `_buildExlogPushBundle` (L1a-3) while this upsert lives in the push
+    // loop, with the snapshot / tracker / follow-up code between them, so a
+    // character window before the upsert had to keep growing and accepted
+    // any text in that span. Repointed to structure: the guard is asserted
+    // inside the bundle builder's own body, and the push call site is
+    // asserted to skip a null bundle before this upsert.
     test('guard validates workout_log_id + exercise_id', () {
-      final pre = windowBefore(marker, windowChars: 8000);
-      // Guard pulls workoutLogId / exerciseId into local guards.
+      final body = bundleBody();
+      final guardAt = body.indexOf('table=workout_log_exercises');
+      expect(guardAt, greaterThan(0),
+          reason: 'the summary guard must sit inside _buildExlogPushBundle');
+      final guard = body.substring(guardAt);
       expect(
-        pre.contains('workout_log_exercises') &&
-            pre.contains("'sync_skipped_null_natural_key'"),
+        body.contains("'sync_skipped_null_natural_key'") &&
+            guard.trimLeft().startsWith('table=workout_log_exercises') &&
+            guard.indexOf('return null;') >= 0 &&
+            guard.indexOf('return null;') < guard.indexOf('final rawReps'),
         isTrue,
-        reason: 'workout_log_exercises summary upsert must be preceded by a '
-            "'sync_skipped_null_natural_key' telemetry emission",
+        reason: 'workout_log_exercises summary guard must emit '
+            "'sync_skipped_null_natural_key' and return null before the "
+            'payload is built',
       );
-      expect(pre.contains('continue;'), isTrue,
-          reason: 'workout_log_exercises guard must `continue` on null key');
+      final site = pushSite(marker);
+      expect(site.contains('if (bundle == null) continue;'), isTrue,
+          reason: 'the push loop must skip a null bundle before the upsert');
     });
   });
 
@@ -161,31 +192,28 @@ void main() {
     final marker =
         "from('workout_log_sets')";
     test('guard validates workout_log_id + exercise_id + set_number', () {
-      // windowChars spans the wls_reps_out_of_range clamp now sitting between
-      // the set_number guard and the upsert (diagnose d9a4f2); the guard still
-      // `continue`s past the upsert, it is just further from the marker now.
-      // OI-204 widened further: the restructure moved the summary upsert
-      // call AND the fingerprint-compute-and-skip-check block to run BETWEEN
-      // this per-set guard and the (now later) workout_log_sets upsert call
-      // — ~3.2K chars (comment-stripped) measured via the same scratch
-      // script as the summary group above. 2600 was already stale; 4200
-      // leaves ~1K margin.
-      // OI-538 4e-i-b1: measured again after the push pass grew: the guard's
-      // emission is 5174 chars back (3453 on main); 6200 keeps ~1K margin.
-      final pre = windowBefore(marker, windowChars: 6200);
+      // OI-538 4e-i-b1 (B-pass seats A F3 / C F6): repointed from a
+      // character window to the bundle builder's body (see the group above).
+      final body = bundleBody();
       expect(
-        pre.contains('workout_log_sets') &&
-            pre.contains("'sync_skipped_null_natural_key'"),
+        body.contains('table=workout_log_sets') &&
+            body.contains("'sync_skipped_null_natural_key'"),
         isTrue,
-        reason: 'workout_log_sets per-set upsert must be preceded by a '
-            "'sync_skipped_null_natural_key' telemetry emission",
+        reason: 'workout_log_sets per-set guard must emit '
+            "'sync_skipped_null_natural_key' inside _buildExlogPushBundle",
       );
       // Per-set rows already skip when setNum is null; the explicit
       // telemetry on the set_number_null path makes it auditable.
-      expect(pre.contains('set_number_null=true'), isTrue,
+      final nullSet = body.indexOf('set_number_null=true');
+      expect(nullSet, greaterThan(0),
           reason: 'workout_log_sets guard must telemetry-flag '
               'set_number_null=true when individual per-set rows are '
               'dropped for a missing set_number');
+      expect(body.indexOf('continue;', nullSet), greaterThan(nullSet),
+          reason: 'a set with no set_number must be skipped (continue)');
+      final site = pushSite(marker);
+      expect(site.contains('final pendingSetRows = bundle.sets;'), isTrue,
+          reason: 'the per-set upsert must send the bundle\'s guarded rows');
     });
   });
 

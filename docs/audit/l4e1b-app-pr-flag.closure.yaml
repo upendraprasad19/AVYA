@@ -1,0 +1,125 @@
+# Closure ledger - OI-538 Landing 4e-i-b1 (the exercise-log push sends the app's PR rule), B-pass of PR #404.
+# Gate 40. One terminal_state per item; no `deferred:` key. `l4e1b-app-pr-flag@branch` is the in-branch commit form
+# for this landing's own fold commit (its merge sha is unknown while this file is written).
+
+batch: l4e1b-app-pr-flag
+plan_review_record: docs/plan-reviews/l4e1b-app-pr-flag.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-03-exlog-push-pr-flag-one-rule-4e1b1a.md
+review: docs/reviews/l4e1b-app-pr-flag-bpass.md
+total_findings: 19
+closed_count: 19
+
+findings:
+  - id: A1
+    title: "A follow-up that throws before its pass started lost the debt its claim had cleared"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "_runExlogFollowUp hands back contested + markDirty when passStarted is false; row 14c in test/sync/exlog_push_pr_flag_behavioral_test.dart; mutants A1, A1b, A1c red"
+
+  - id: A2
+    title: "A restore counted a local row that won, so every restore fired an extra full-history follow-up"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "processed counts a put or a re-key, before the await; rows 7c, 22, 22b; mutants A2, A2b, A2c red"
+
+  - id: A3
+    title: "The natural-key guard test's character windows were widened instead of repointed"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "test/contracts/sync_natural_key_guard_test.dart slices _buildExlogPushBundle's body and the push site; three guard mutants red"
+
+  - id: A4
+    title: "The workout_read_service.dart decline reason understated what keyedExlogRows decides"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "test/contracts/blast_radius_sync_engine_platform_test.dart reason names the exlog_ predicate as a disclosed borderline call and its pinning test; the file's tests green"
+
+  - id: B1
+    title: "No test pinned the hand-back of a follow-up that stops between rows (Z5; Z11)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "row 13b reddens Z5; Z11 argued equivalent in the diagnose doc (an abort means the owner changed and the tracker was replaced)"
+
+  - id: B2
+    title: "No test pinned the old-tracker check in _runExlogFollowUp (Z6, Q5, QZ)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "row 11b (seam ExlogPushState.debugFollowUpStartHook) reddens Z6 and QZ; Q5 argued equivalent in the diagnose doc"
+
+  - id: B3
+    title: "No test pinned the fire-time simulation-pause and kill-switch returns (Z7, Z8)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "rows 12b and 12c; Z8 and Z7 red"
+
+  - id: B4
+    title: "No test pinned processed > 0 (Y10a) or the null-session recontest (Z15)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "Y10a red by rows 7c and 22b; Z15 red by row 21b"
+
+  - id: B5
+    title: "Row 24c (the OFF loop never yields) is a source-grep pin"
+    terminal_state: verified_clean
+    evidence: "Answered in the diagnose doc: a behavioral pin needs a seam inside the OFF loop, whose contract is today's loop byte for byte; the ON cadence is behavioral (row 24) and seat A compared the OFF loop with main by reading"
+
+  - id: B6
+    title: "Unpinned helper guards: stub apply log (Y15b/c/e), the rule's group-pause seam (Z2), harness teardown (Y16a-c)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "stub self-test 2 reddens Y15b, Y15c, Y15e; row 23f reddens Z2; Y16a-c answered in the diagnose doc (leak guards for the next test, not observable in a passing suite)"
+
+  - id: B7
+    title: "Registry prose cite of _runExlogFollowUp loosely placed"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "docs/sot_registry.yaml now cites 3176-3210; check_sot_registry_parity.dart PASS"
+
+  - id: C1
+    title: "The diagnose doc stated blast_radius account; the diff is platform"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "diagnose front matter blast_radius: platform; validate_diagnose_doc.dart OK"
+
+  - id: C2
+    title: "Registry range of the blast_radius.yaml paths list was not extended"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "39-720 (the last rule); parity gate PASS"
+
+  - id: C3
+    title: "Three cites on touched files were already stale on main"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "compileDailySnapshot 1221, _registerLifecycle() 170, week_number 2434, each re-read at the cited line"
+
+  - id: C4
+    title: "_syncExerciseLogs and _restoreExerciseLogs ranges started mid-body"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "551-757 and 1078-1379, doc comment to closing brace, re-read"
+
+  - id: C5
+    title: "Stale test count and prFlagsOf cite in the diagnose doc"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "47 cases; line 22 (the doc comment start)"
+
+  - id: C6
+    title: "Natural-key window margins thinner than the comments stated"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "superseded by A3: the test has no character window for the exercise-log groups any more"
+
+  - id: C7
+    title: "Plan prose cites of the stub and push described the pre-change files"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "docs/plans/2026-12-01-coach-parity-l4.md labels them 'on main at the time'"
+
+  - id: F1
+    title: "Row 17 raced the push's note against the restore's exit (found while re-running)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b-app-pr-flag@branch"
+    verification: "the push finishes while the restore is held; 4 of 4 runs green"

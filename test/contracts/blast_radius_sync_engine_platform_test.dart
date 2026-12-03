@@ -333,10 +333,13 @@ const _declined = <String, String>{
       'declined-eligible (d9b3e7)',
   'lib/core/services/workout_read_service.dart':
       'a domain read: sync_workout.dart calls WorkoutReadService.keyedExlogRows '
-      '(and exercise_pr_series.dart calls istDateForExlogRow) to COPY the '
-      'exercise-log rows the push snapshot is taken from; which row is a PR is '
-      'decided by prFlagsOf in exercise_pr_flags.dart (engine code) and what is '
-      'pushed by sync_workout.dart. Declined on cost: every Train and Home read '
+      '(and exercise_pr_series.dart calls istDateForExlogRow) to copy the '
+      'exercise-log rows the push snapshot is taken from. Its exlog_ key '
+      'predicate defines which rows are in the snapshot (a borderline call, '
+      'disclosed: it is the one exlog_ predicate every whole-box reader uses, '
+      'pinned by exlog_type_filter_reader_drift_behavioral_test); which row is '
+      'a PR is decided by prFlagsOf in exercise_pr_flags.dart (engine code) '
+      'and what is pushed by sync_workout.dart. Declined on cost: every Train and Home read '
       'goes through it (9 commits in the 60 days to 2026-12-03), so platform '
       'would turn them all into full pipeline runs; it keeps its account-tier '
       'catch-all. If the engine ever lets it decide a pushed value or write a '

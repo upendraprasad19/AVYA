@@ -5,7 +5,8 @@
 // tracker. Nothing ever waits for anything:
 // - a pass that meets a live restore loop (or a restore that entered since its
 //   snapshot) SKIPS and marks the tracker dirty;
-// - overlap of any two entries, or a restore that touched a row, marks it
+// - overlap of any two entries, or a restore that wrote a row (a put or a
+//   re-key; a local row that won writes nothing), marks it
 //   dirty;
 // - a key pushed while another entry is live is CONTESTED: the follow-up
 //   force-pushes it (`SyncSkipIndex.forcePushKeys`), so a stale pass that
@@ -133,6 +134,10 @@ class ExlogPushState {
   /// window between the snapshot and the first row.
   static Future<void> Function()? debugRulePauseHook;
 
+  /// Awaited first inside a follow-up pass's try, before its session await
+  /// (B-pass seat A F1): a test makes the follow-up throw before its pass.
+  static Future<void> Function()? debugFollowUpStartHook;
+
   /// Snapshots taken by ON push passes (a test reads it to see whether a pass
   /// got past the restore skip).
   static int debugSnapshotCount = 0;
@@ -176,6 +181,7 @@ class ExlogPushState {
     debugBetweenRowsHook = null;
     debugRestoreEnteredHook = null;
     debugRulePauseHook = null;
+    debugFollowUpStartHook = null;
     debugSnapshotCount = 0;
     debugFollowUpCount = 0;
   }

@@ -3,7 +3,7 @@ bug_id: 4e1b1a
 date: 2026-12-03
 batch: coach-parity-l4e-i-b1
 status: fixed
-blast_radius: account
+blast_radius: platform
 symptom: >
   Found by audit (OI-538, the coach/app one-rule initiative), not reported by a user. The cloud
   workout_log_exercises.is_pr flag, which the hourly PR push, the bad-sleep callout, the weekly report,
@@ -23,7 +23,7 @@ sot_registry_entry: >
   the tracker, the follow-up (_runExlogFollowUp) and the contested force-push.
 writers:
   - { file: lib/core/services/sync/sync_workout.dart, method: "_syncExerciseLogs — the snapshot, the flags, the tracker", line: 561 }
-  - { file: lib/features/train/services/exercise_pr_flags.dart, method: "prFlagsOf — the app's PR rule per row", line: 32 }
+  - { file: lib/features/train/services/exercise_pr_flags.dart, method: "prFlagsOf — the app's PR rule per row", line: 22 }
   - { file: lib/core/services/sync/exlog_push_rules.dart, method: "exlogTwinPrFlags — the OR over the reader's twin key", line: 92 }
   - { file: lib/core/services/workout_read_service.dart, method: "keyedExlogRows — the keyed snapshot walk", line: 367 }
   - { file: lib/core/services/workout_write_service.dart, method: "_rescanPrFor — the device's stored flag (unchanged in b1)", line: 479 }
@@ -73,7 +73,7 @@ regression_test_planned: >
   test/contracts/pr_flag_one_rule_behavioral_test.dart; test/sync/exlog_push_tracker_test.dart;
   test/sync/exlog_twin_pr_flags_test.dart.
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sync_workout.dart push and restore, exercise_pr_flags.dart, exlog_push_tracker.dart, exlog_push_rules.dart, workout_read_service.dart; flutter analyze clean; the push behavioral test green (34 cases)." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sync_workout.dart push and restore, exercise_pr_flags.dart, exlog_push_tracker.dart, exlog_push_rules.dart, workout_read_service.dart; flutter analyze clean; the push behavioral test green (47 cases after the B-pass folds)." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "No Hive write added; the push reads one snapshot of the exlog_ rows; the stored is_pr is untouched (b2/b3)." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "is_pr is a live column of workout_log_exercises (backups/live_schema_columns.json); expectWritesMatchLiveSchema unchanged." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "No data change by this batch; the first pass after the update re-pushes each row whose rule flag differs from its stored flag, once (pre-launch: test accounts only)." }
@@ -86,7 +86,8 @@ touched_layers_checked:
   - { tier: 11, name: external_services, status: not_applicable, evidence: "OneSignal pushes are decided by pr-detection, unchanged." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "The twin OR groups by the server reader's key (pushed day, lower(exercise_id), untrimmed: liveSummaryRows); twin cases in exlog_twin_pr_flags_test.dart and rows 20/20b." }
 impact_analysis: >
-  Account tier (the exercise-log push). Every server reader of the cloud PR flag now agrees with the app's PR card. The
+  Platform tier: sync_workout.dart and the rest of lib/core/services/sync/** are platform, and the two rule files
+  (exercise_pr_flags.dart, exercise_pr_series.dart) are classed as sync engine in docs/blast_radius.yaml. Every server reader of the cloud PR flag now agrees with the app's PR card. The
   device's own flag and its readers are unchanged (b2, b3). OFF (configBox disable_exlog_push_pr_rule) restores
   today's loop byte for byte. Rollback: the switch, or revert the merge.
 ---
@@ -125,7 +126,7 @@ by the exercise's type.
 
 ## Mutations
 Each mutant was applied by a script that refuses a text matching 0 or 2+ places, the file restored after each run;
-no mutant failed to compile. Push behavioral file (29 tests at the time):
+no mutant failed to compile. Push behavioral file (29 tests at the time; 47 after the B-pass folds):
 - **Red, with the row each targets:** M1 the ON path pushes the stored flag (16 red); M3 the start-of-pass restore
   skip dropped (row 3); M4 the in-loop seq check removed (rows 4, 4b); M6 dirty only on puts (rows 6, 22); M7 the
   restore fingerprints a rule-like flag (rows 5, 7); M7b the restore never fires (10 red); M8b `notePushed` never
@@ -151,6 +152,56 @@ reads the live box after the pause (row 9); the row-loop yield removed (row 24).
 check removed (row 24b), a yield only at index 25 (rows 24, 24c), the stride 100 (rows 24, 24b), the OFF loop yielding
 (row 24c, a presence pin), the post-snapshot pause removed (row 23e), the in-group pause removed (the 600-row unit
 case).
+
+## B-pass (final review, three seats)
+No P0 or P1. Folded:
+- **Seat A F1 (P2): a follow-up that throws before its pass loses its debt.** `takeFollowUp` clears the contested keys
+  and `dirty`; a throw in `_runExlogFollowUp` before `_syncExerciseLogs` started (the session open) reached a catch
+  that only logged, so a contested key whose fingerprint already matched was never force-pushed. The catch now hands
+  the keys and the debt back when the pass had not started (`passStarted`); a throw from inside the pass stays the
+  pass's own `finally`'s to hand back. Seam `ExlogPushState.debugFollowUpStartHook`; row 14c.
+- **Seat A F2 (P2): every restore owed a follow-up.** `processed` counted a local row that won, which writes nothing,
+  so every restore that saw a cloud row fired one extra full-history pass. It now counts a put or a re-key, before the
+  await (a throw mid-write still owes). Rows 7c (all local rows win: no follow-up), 22 (a good row written, then the
+  throw: one follow-up), 22b (a throw before any write: none). The round-9 spec text "or a local row that won" is
+  superseded.
+- **Row 17 race (found while re-running).** It released the held push and the held restore back to back, so the
+  restore could exit before the push noted Bench, leaving Bench uncontested (2 red of 4 runs). The push now finishes
+  while the restore is held; 4 of 4 green after.
+- **Seats A F3 / C F6: the natural-key guard test.** Its two exercise-log groups were character windows before the
+  upsert, widened twice by this batch. Repointed to structure: the guards are asserted inside `_buildExlogPushBundle`'s
+  body and the push site is asserted to skip a null bundle and send `bundle.sets`.
+- **Records:** this doc's tier (seat C F1), the `prFlagsOf` cite, the test count, nine stale registry cites (seat C F2
+  to F4), the `workout_read_service.dart` decline wording (seat A F4).
+
+Fold mutants, each red by the case written for it (behavioral file, 40 tests): A1 the catch hands nothing back (14c);
+A1b the guard inverted (14c); A1c recontest dropped, `markDirty` kept (14c); A2 a local row that won counted again
+(7c, 22b); A2b the put not counted (rows 7, 7b and more); A2c the re-key not counted (row 6). Natural-key test: the
+summary guard's `return null` dropped, the push's `if (bundle == null) continue;` dropped, the per-set `continue`
+dropped: each reddens its group.
+
+Seat B (56 mutants of its own over seven test files, 98 tests; no compile error, no timeout) found no wrong flag,
+lost push or broken reader. Its green mutants and what answers each:
+- **Pinned now, each red by the test written for it (behavioral file, 47 tests):** Z5 a follow-up that STOPS between
+  rows keeps `loopDone` (13b: the follow-up meets a restore after its first row, R must be back in `contested` and the
+  next follow-up force-pushes it); Z6 and QZ the `identical` check in `_runExlogFollowUp` dropped (11b: a user change
+  while the follow-up waits before its session; nothing is pushed and the old tracker keeps R); Z8 / Z7 the fire-time
+  simulation pause / kill switch return dropped (12b / 12c: a restore that wrote a row exits under the guard; no
+  follow-up, the debt stays); Z15 the null-session `recontest` dropped (21b); Z2 the rule's group pauses not routed
+  through the test seam (23f: three names, three hook calls); Y10a `markDirty` made unconditional (7c, 22b); Y15b /
+  Y15e / Y15c the stub's last-row order, conflict-target filter and representation-branch log (stub self-test 2).
+- **Equivalent, argued:** Z11 (`stopped = true` on an abort dropped): `SyncSkipIndex` aborts only when the Hive owner
+  changed, and `_onUserChanged` replaces the tracker as its first statement, so the hand-back would land on a tracker
+  nothing reads again (handing an old user's keys to a NEW tracker would be wrong). Q5 (`tracker ??` dropped): with the
+  `identical` check present, the follow-up passes `t` synchronously after confirming `t` is current, so the static
+  read equals `t`. Z4, Y12b and Y14d as the seat argued (M9b class; `is_pr` is always a bool there; the bundle guards
+  blank ids on `trim()`).
+- **Kept as a presence pin:** row 24c (the OFF loop never yields). A behavioral pin needs a seam inside the OFF loop,
+  and the kill switch's contract is today's loop byte for byte; the ON cadence is behavioral (row 24), and seat A
+  compared the OFF loop with main by reading.
+- **Test hygiene, no state to observe:** the harness teardown wait, `releaseAllHolds` and the setUp `debugReset`
+  (Y16a-c) stay green because every test already leaves nothing behind; they guard the NEXT test against a leak, which
+  a passing suite cannot show. Y16d (the teardown wait without its fast path) is red.
 
 ## Cost
 VPS (aarch64, 4 cores), 2,000 synthetic rows over 10 names, JIT test runner, steady state; the 5x factor is the

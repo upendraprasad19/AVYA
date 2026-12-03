@@ -237,6 +237,25 @@ void main() {
     expect(h.server.finalUpsertRow('t', {'k': 1})!['n'], 1);
   });
 
+  // B-pass seat B F6: the apply log's own guards.
+  test('stub self-test 2: the last row of a multi-row upsert wins; another '
+      'conflict target and a representation upsert are logged as such',
+      () async {
+    final client = h.server.client();
+    await client.from('t').upsert([
+      {'k': 1, 'n': 1},
+      {'k': 1, 'n': 2},
+    ], onConflict: 'k');
+    expect(h.server.finalUpsertRow('t', {'k': 1})!['n'], 2,
+        reason: 'rows of one request apply in order: the last wins');
+    await client.from('t').upsert({'k': 1, 'n': 3}, onConflict: 'other');
+    expect(h.server.finalUpsertRow('t', {'k': 1})!['n'], 2,
+        reason: 'a request on another conflict target is not this key');
+    await client.from('t').upsert({'k': 1, 'n': 4}, onConflict: 'k').select();
+    expect(h.server.finalUpsertRow('t', {'k': 1})!['n'], 4,
+        reason: 'a return=representation upsert is applied too');
+  });
+
   test('1: the pushed flag is the rule, not the stored flag', () async {
     // A first-ever bodyweight log stored false; a lower later log stored true.
     await put(_k(_d1, 'pu'), _row('Push Up', _d1, 0, reps: 10, isPr: false,
@@ -587,6 +606,63 @@ void main() {
     await a;
   }
 
+  // B-pass seat B F2: a follow-up whose session await ends after a user
+  // change must not push the old user's force-push keys.
+  test('11b: a follow-up that resumes after a user change pushes nothing; '
+      'the old tracker keeps R', () async {
+    final gate = Completer<void>();
+    var armed = false;
+    ExlogPushState.debugFollowUpStartHook = () async {
+      if (armed) await gate.future;
+    };
+    await contestR(beforeReleaseA: () => armed = true);
+    // The follow-up is now waiting in its start hook (before its session).
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (ExlogPushState.debugFollowUpCount < 1 &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(ExlogPushState.debugFollowUpCount, 1);
+    final oldT = ExlogPushState.tracker;
+    ExlogPushState.replaceTracker();
+    h.server.clear();
+    gate.complete();
+    await wait();
+    expect(upsertsOf('Row', _d2), isEmpty,
+        reason: "the old user's key is not pushed under the new tracker");
+    expect(oldT.contested, contains(_k(_d2, 'z')),
+        reason: 'R is handed back to the tracker it was claimed from');
+    expect(ExlogPushState.tracker.contested, isEmpty);
+  });
+
+  // B-pass seat B F3: the fire-time guards leave the debt in place.
+  for (final guard in ['simulation pause', 'kill switch']) {
+    test('12${guard == 'kill switch' ? 'c' : 'b'}: a restore that exits under '
+        'the $guard fires nothing; the debt stays', () async {
+      seedCloud([_cloud('Squat', _d1, 100, isPr: false)]);
+      held.install();
+      final r = restore();
+      await held.entered(0);
+      if (guard == 'kill switch') {
+        await HiveService.instance.configBox
+            .put('disable_exlog_push_pr_rule', true);
+      } else {
+        SyncService.pausedForSimulation = true;
+      }
+      try {
+        held.release(0);
+        await r;
+        await wait();
+        expect(ExlogPushState.debugFollowUpCount, 0);
+        expect(ExlogPushState.tracker.dirty, isTrue,
+            reason: 'the restore wrote a row: the debt is kept, not claimed');
+        expect(upserts(), isEmpty);
+      } finally {
+        SyncService.pausedForSimulation = false;
+      }
+    });
+  }
+
   test('13: a follow-up skipped by a restore hands R back; the next '
       'follow-up still force-pushes it', () async {
     late StubHold holdP;
@@ -608,6 +684,38 @@ void main() {
     h.server.clear();
     held.release(0);
     await r;
+    await wait();
+    expect(ExlogPushState.debugFollowUpCount, 2);
+    expect(upsertsOf('Row', _d2), hasLength(1),
+        reason: 'force-pushed (its fingerprint is already current)');
+  });
+
+  // B-pass seat B F1: a follow-up that STOPS between rows (a restore entered)
+  // did not finish its loop: it hands its force-push keys back.
+  test('13b: a follow-up stopped between rows by a restore hands R back; the '
+      'next follow-up force-pushes it', () async {
+    var armed = false;
+    var fired = false;
+    ExlogPushState.debugBetweenRowsHook = () async {
+      if (!armed || fired) return;
+      fired = true; // the follow-up, after its first row (Bench)
+      seedCloud([]);
+      held.install();
+      unawaited(restore());
+      await held.entered(0);
+    };
+    await contestR(beforeReleaseA: () => armed = true);
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (ExlogPushState.followUps.isNotEmpty &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(fired, isTrue);
+    expect(ExlogPushState.debugFollowUpCount, 1);
+    expect(ExlogPushState.tracker.contested, contains(_k(_d2, 'z')),
+        reason: 'the stopped follow-up handed R back');
+    h.server.clear();
+    held.release(0);
     await wait();
     expect(ExlogPushState.debugFollowUpCount, 2);
     expect(upsertsOf('Row', _d2), hasLength(1),
@@ -651,6 +759,30 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 500));
       expect(ExlogPushState.debugFollowUpCount, 2, reason: 'no loop');
     });
+  });
+
+  // B-pass seat A F1: a follow-up that throws BEFORE its pass started (the
+  // claim had already cleared the debt) hands the keys and the debt back.
+  test('14c: a follow-up that throws before its pass hands R back',
+      () async {
+    var throwing = false;
+    ExlogPushState.debugFollowUpStartHook = () async {
+      if (throwing) throw StateError('test: session open fails');
+    };
+    await contestR(beforeReleaseA: () => throwing = true);
+    await wait();
+    expect(ExlogPushState.debugFollowUpCount, 1);
+    expect(ExlogPushState.tracker.contested, contains(_k(_d2, 'z')),
+        reason: 'the claim cleared R; the catch must hand it back');
+    expect(ExlogPushState.tracker.dirty, isTrue,
+        reason: 'and the debt the follow-up was fired for');
+    throwing = false;
+    h.server.clear();
+    await push(); // skips R by fingerprint, then claims {R}
+    await wait();
+    expect(ExlogPushState.debugFollowUpCount, 2);
+    expect(upsertsOf('Row', _d2), hasLength(1),
+        reason: 'force-pushed by the second follow-up');
   });
 
   test('15: a user change during the drain: the pass exits the OLD tracker',
@@ -698,8 +830,11 @@ void main() {
     final r = restore();
     await held.entered(0);
     holdA.release();
-    held.release(0);
+    // A finishes (and notes Bench as pushed) while the restore is still
+    // held: releasing both at once raced A's note against the restore's exit
+    // and left Bench uncontested in some runs.
     await a;
+    held.release(0);
     await r;
     final sw = Stopwatch()..start();
     await wait(const Duration(seconds: 2));
@@ -754,6 +889,23 @@ void main() {
     });
   });
 
+  // B-pass seat A F2: a restore whose every cloud row lost to a local row
+  // wrote nothing, so it owes no follow-up.
+  test('7c: a restore where every local row wins owes no follow-up',
+      () async {
+    seedCloud([_cloud('Squat', _d1, 100, isPr: true)]);
+    await restore(); // a put: one follow-up
+    await wait();
+    expect(ExlogPushState.debugFollowUpCount, 1);
+    h.server.clear();
+    await restore(); // the row is now local: it wins, nothing is written
+    await wait();
+    expect(ExlogPushState.debugFollowUpCount, 1,
+        reason: 'no box write, no follow-up');
+    expect(ExlogPushState.tracker.dirty, isFalse);
+    expect(upserts(), isEmpty);
+  });
+
   test('21: no session when the follow-up resolves the user: the debt stays',
       () async {
     seedCloud([_cloud('Squat', _d1, 100, isPr: false)]);
@@ -774,12 +926,51 @@ void main() {
     expect(upsertsOf('Squat', _d1).single['is_pr'], isTrue);
   });
 
+  // B-pass seat B F4: the null-session branch hands the contested keys back.
+  test('21b: no session when the follow-up resolves the user: R is handed '
+      'back and the next follow-up force-pushes it', () async {
+    await contestR(beforeReleaseA: () {
+      HiveUserSession.debugCurrentUidResolverForTests = () => null;
+    });
+    await wait();
+    expect(ExlogPushState.debugFollowUpCount, 1);
+    expect(ExlogPushState.tracker.contested, contains(_k(_d2, 'z')));
+    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    h.server.clear();
+    await push();
+    await wait();
+    expect(ExlogPushState.debugFollowUpCount, 2);
+    expect(upsertsOf('Row', _d2), hasLength(1));
+  });
+
   test('22: a throw inside the restore loop still exits and fires', () async {
+    // One good row is written first (it owes the follow-up), then the bad
+    // row throws (seat A F2: a restore that wrote nothing owes nothing). The
+    // restore walks the newer day first, so the good row is on d2.
+    seedCloud([
+      _cloud('Squat', _d2, 100, isPr: true),
+      _cloud('Bench', _d0, 60, isPr: true, weightOverride: 'bad'),
+    ]);
+    await restore();
+    await wait();
+    expect(ExlogPushState.tracker.active, 0);
+    expect(ExlogPushState.debugFollowUpCount, 1);
+    expect(box().get(WorkoutWriteService.exlogKey(
+            DateTime.utc(2026, 9, 2).subtract(
+                const Duration(hours: 5, minutes: 30)),
+            'Squat')),
+        isNotNull,
+        reason: 'the good row was written before the throw');
+  });
+
+  test('22b: a restore that throws before any write owes no follow-up',
+      () async {
     seedCloud([_cloud('Squat', _d1, 100, isPr: true, weightOverride: 'bad')]);
     await restore();
     expect(ExlogPushState.tracker.active, 0);
     await wait();
-    expect(ExlogPushState.debugFollowUpCount, 1);
+    expect(ExlogPushState.debugFollowUpCount, 0);
+    expect(ExlogPushState.tracker.dirty, isFalse);
   });
 
   // Round 10 cost fold, seat M F3: the window between the snapshot and the
@@ -880,6 +1071,20 @@ void main() {
       await put(_k(d, 'b'), _row('Bench', d, 50.0 + k));
     }
   }
+
+  // B-pass seat B F6 (Z2): the rule's pauses between name groups go through
+  // the same seam as the pause after the copy, so a test can land work there.
+  test('23f: the pause hook runs after the copy and between name groups',
+      () async {
+    await put(_k(_d1, 'a'), _row('Bench', _d1, 60));
+    await put(_k(_d1, 'b'), _row('Row', _d1, 50));
+    await put(_k(_d1, 'c'), _row('Squat', _d1, 100));
+    var calls = 0;
+    ExlogPushState.debugRulePauseHook = () async => calls++;
+    await push();
+    await wait();
+    expect(calls, 3, reason: 'one after the copy, two between three names');
+  });
 
   test('24: a long unchanged history: the row loop yields to the event loop '
       'exactly every kExlogPushYieldEvery (25) rows', () async {
