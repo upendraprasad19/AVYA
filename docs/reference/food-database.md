@@ -14,6 +14,6 @@ status: scaffold
 
 Categories cover staples, street food, restaurant dishes, dairy, pulses, protein, fruits/veg, beverages, sweets, supplements.
 
-Community growth: User adds custom food → Hive (the per-user `customBox`) + Supabase. Admin approves → promoted to global DB. Other users get it via periodic sync + app updates. (Until OI-568 lands the client's community pull can still write the user's OWN approved food into `foodBox`: under own-only RLS that is all it can read; every reader ignores such a row.)
+Community growth: User adds custom food → Hive (the per-user `customBox`) + Supabase. Admin approves → promoted to global DB. Other users get it via periodic sync + app updates. (The client's community pull no longer runs, OI-568: under own-only RLS it could only read the user's OWN approved rows and copied them into the device-wide `foodBox`. Delivery of other users' approved items to the app is OI-96's product decision.)
 
 **Re-seeding:** if the bundled JSON is updated, regenerate migration via `node .claude/gen_migration_041.js` (V2 generator) or `node scripts/seed_food_database.js` (legacy 93-item generator), then apply. Idempotent (deterministic v5 UUID per docs/architecture/database.md namespace).

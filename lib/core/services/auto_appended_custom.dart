@@ -40,7 +40,9 @@ bool isAutoAppendedCustom(
 /// row of a name (`ExerciseRepository.hasExactNameWhere`, which does not stop
 /// at the first row: a community row can share a bundled row's name): a real
 /// library row, not a community-approved custom (`source: 'community'`,
-/// written by the community pull). Community rows have no `movement_pattern`,
+/// written by the community pull, which is OFF by default since OI-568: a copy
+/// already on a device is deleted once, and this branch stays for a rollback).
+/// Community rows have no `movement_pattern`,
 /// so the generator never picks one; a community name in a generated row came
 /// from L2.
 bool isLibraryRow(Map row) => row['source'] != 'community';

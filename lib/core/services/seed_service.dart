@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:hive_flutter/hive_flutter.dart' show Box;
 
+import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
 
 import 'error_telemetry.dart';
@@ -268,6 +269,7 @@ class SeedService {
     // Before the fast path below, so every caller (splash, onboarding, train,
     // the schedule readers) runs it; one flag read once it has finished.
     await _removeOwnFoodCopies();
+    await _removePulledCommunityCopies();
     final configBox = _hive.configBox;
 
     // Fast path: both already seeded (or legacy flag from previous version).
@@ -426,6 +428,59 @@ class SeedService {
   /// `seedIfNeeded` calls).
   @visibleForTesting
   Future<void> removeOwnFoodCopiesForTests() => _removeOwnFoodCopies();
+
+  /// `migrationBox` flag that says [_removePulledCommunityCopies] has finished.
+  /// Its own key: step 3's [_ownCopiesFlag] is already set on devices that ran
+  /// that build, and the pull kept writing after it.
+  static const String _pulledCopiesFlag =
+      'community_pulled_copies_removed_v1_done';
+
+  /// OI-568 (diagnose ac8d4a): deletes what the community pull copied into the
+  /// device-wide boxes, once per device: every account-owned `foodBox` row
+  /// ([FoodRepository.isAccountOwnedRow], the rows pulled after step 3's
+  /// delete) and every account-owned `exerciseBox` row
+  /// ([ExerciseRepository.isAccountOwnedExerciseRow]: `source == 'community'`
+  /// with a `user_id`). A `source: 'community'` row with no `user_id` is shared
+  /// data and stays, and so does any bundled row (the delete keys on the row's
+  /// shape, never its name). The owner's own copy lives in `customBox` and
+  /// `user_custom_*` and is untouched. NOT gated by the pull's kill switch: a
+  /// rollback re-enables the pull, not these copies. One try/catch around the
+  /// flag read, both deletes and the flag write: the flag is set only after
+  /// both deletes finished; a throw is reported and leaves it unset (the next
+  /// launch retries) and nothing escapes. Idempotent, so no single-flight. An
+  /// old-build tab that pulls AFTER this ran is not cleaned (plan section
+  /// 3.3 (i)).
+  Future<void> _removePulledCommunityCopies() async {
+    try {
+      final migration = _hive.migrationBox;
+      if (migration.get(_pulledCopiesFlag) == true) return;
+      final foodBox = _hive.foodBox;
+      final foodKeys = <dynamic>[
+        for (final key in foodBox.keys.toList())
+          if (foodBox.get(key) case final Map row
+              when FoodRepository.isAccountOwnedRow(row))
+            key,
+      ];
+      if (foodKeys.isNotEmpty) await foodBox.deleteAll(foodKeys);
+      final exerciseBox = _hive.exerciseBox;
+      final exerciseKeys = <dynamic>[
+        for (final key in exerciseBox.keys.toList())
+          if (exerciseBox.get(key) case final Map row
+              when ExerciseRepository.isAccountOwnedExerciseRow(row))
+            key,
+      ];
+      if (exerciseKeys.isNotEmpty) await exerciseBox.deleteAll(exerciseKeys);
+      await migration.put(_pulledCopiesFlag, true);
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'seed_service_remove_pulled_community_copies'));
+    }
+  }
+
+  /// Test entry for [_removePulledCommunityCopies].
+  @visibleForTesting
+  Future<void> removePulledCommunityCopiesForTests() =>
+      _removePulledCommunityCopies();
 
   /// Reads [_foodAssetPath] from the asset bundle, parses it in a
   /// background isolate, then writes every food item into foodBox keyed

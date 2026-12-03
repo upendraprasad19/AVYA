@@ -61,7 +61,7 @@ ExercisePlate resolvePlate(String exerciseName) {
   final row = ExerciseRepository.instance.getByExactName(exerciseName);
 
   // `is String`, never `as String?` — this box also holds community rows
-  // written from Postgres (lib/core/services/sync/sync_community.dart:502),
+  // written from Postgres by the old community pull (off by default since OI-568, lib/core/services/sync/sync_community.dart),
   // where any field can be any JSON type. A hard cast red-screens the sheet.
   final rawSlug = row?['demo_slug'];
   final slug = rawSlug is String ? rawSlug.trim() : '';

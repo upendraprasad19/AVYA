@@ -100,7 +100,7 @@ bool isOutageShapedFailure(Object error) {
 /// behaviour they had before e5b2a9 (next write / next launch).
 const Set<String> kNotSweptOpTypes = {
   'sync_fitness_summary', // READ
-  'sync_community_items', // READ (pulls approved community rows)
+  'sync_community_items', // READ (the community pull; off by default since OI-568)
   'sync_custom_items', // pushed by checkAndSync / writers, not the sweep
   'upsert_custom_exercise',
   'upsert_custom_food',

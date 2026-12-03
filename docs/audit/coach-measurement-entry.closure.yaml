@@ -36,7 +36,7 @@ findings:
   - id: KILL-SWITCH
     title: "disable_measurement_merge_safe_push keeps the old, null-carrying body reachable (CLAUDE.md section 4.6 step 4 says delete the old path in the batch that rolls the gate)"
     terminal_state: verified_clean
-    evidence: "kept permanently BY DECISION on the exlogRestoreDedupeEnabled (oi83) precedent, lib/core/services/sync_flags.dart:255-256 ('An on-by-default emergency switch kept permanently, not a ship-dark flag'), accepted at plan review R1-A8; a local configBox lever reachable only in debug and test builds (OI-95, ADR-0020), default ON, catch -> ON; the negative-control and toggle tests need the old arm. The founder can order the old arm deleted: a one-line change plus those tests"
+    evidence: "kept permanently BY DECISION on the exlogRestoreDedupeEnabled (oi83) precedent, lib/core/services/sync_flags.dart:371-372 ('An on-by-default emergency switch kept permanently, not a ship-dark flag'), accepted at plan review R1-A8; a local configBox lever reachable only in debug and test builds (OI-95, ADR-0020), default ON, catch -> ON; the negative-control and toggle tests need the old arm. The founder can order the old arm deleted: a one-line change plus those tests"
   - id: SIBLING-PUSHES
     title: "_syncWeightLogs (notes) and _syncSleepLogs (quality, bed_time, wake_time, notes) send explicit nulls too - the class of bug 2.100 outside body_measurements"
     terminal_state: verified_clean

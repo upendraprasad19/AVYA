@@ -151,6 +151,11 @@ void main() {
     // restore loop, which is now the LEGACY-mode body (kill switch). The
     // new mode reads by keyset (nutrition_slot_sync_behavioral_test).
     await HiveService.instance.configBox.put(kDisableNutritionSlotSyncKey, true);
+    // OI-568: the community pull is removed by default (early return). The pull
+    // tests below pin the OLD body's paging, which stays behind this switch until
+    // its removal OI; the removal itself is pinned by
+    // test/contracts/community_pull_own_rows_behavioral_test.dart.
+    await HiveService.instance.configBox.put('disable_community_pull_removal', true);
   });
   tearDown(() async {
     ErrorTelemetry.debugOnLogEventForTests = null;
