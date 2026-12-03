@@ -10,11 +10,13 @@ import '../../features/home/providers/home_provider.dart'
     show aiInsightProvider, nutritionSummaryProvider, recentFoodLogsProvider;
 import '../../features/nutrition/providers/nutrition_provider.dart'
     show dailyNutritionProvider, foodLogProvider, macroTargetsProvider;
+import 'custom_food_rules.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'hive_user_session.dart';
 import 'nutrition_read_service.dart';
 import 'nutrition_write_source.dart';
+import 'supabase_service.dart';
 import 'sync/nutrition_slot_engine.dart'
     show kDisableNutritionSlotSyncKey, nslotUndoRefusal;
 import 'sync_service.dart';
@@ -1042,6 +1044,237 @@ class NutritionWriteService {
       case NutritionWriteSource.prelog:
         return null; // free unlimited
     }
+  }
+
+  // ── Custom foods (programme step 4a, OI-558 item 1, plan
+  //    docs/plans/custom-food-manage.md) ───────────────────────────────────
+
+  /// ONE lock for every custom-food write (a per-id lock would let a rename
+  /// race a create of the old name: both read the same box, different locks).
+  Future<void> _customFoodTail = Future<void>.value();
+
+  Future<T> _withCustomFoodLock<T>(Future<T> Function() body) {
+    final prev = _customFoodTail;
+    final done = Completer<void>();
+    _customFoodTail = done.future;
+    return prev.then((_) => body()).whenComplete(done.complete);
+  }
+
+  /// The ONE writer of a custom food (create AND edit), the only place that
+  /// puts a `custom_food_*` key by hand. [id] null creates; non-null edits the
+  /// food the user tapped (the id as the repository shows it: the stored one,
+  /// or, for an id-less row, the key suffix it injects; the writer re-reads the
+  /// box and takes the id ONLY from the stored row).
+  ///
+  /// Create: a name another own food holds is refused (`duplicate_name`); the
+  /// id is the v5 of (user, name) unless a renamed food already holds it, then
+  /// a random v4 ([mintCustomFoodId]). Edit: the edited row is written to the
+  /// SORTED-LAST key among the keys holding the id (the repository's collapse
+  /// takes the later key on a created_at tie), carrying the winning row's
+  /// `created_at`, and the other keys of the id are then removed; a rename
+  /// keeps the id. Fires the custom-items sync and the snapshot push after the
+  /// lock is released.
+  Future<WriteResult> upsertCustomFood({
+    String? id,
+    required String name,
+    required double caloriesPer100g,
+    required double proteinPer100g,
+    required double carbsPer100g,
+    required double fatPer100g,
+    double fiberPer100g = 0,
+    String? servingDesc,
+    double? servingG,
+    bool submittedToDb = false,
+  }) async {
+    final result = await _withCustomFoodLock<WriteResult>(() async {
+      try {
+        return await _upsertCustomFoodLocked(
+          id: id,
+          name: name,
+          caloriesPer100g: caloriesPer100g,
+          proteinPer100g: proteinPer100g,
+          carbsPer100g: carbsPer100g,
+          fatPer100g: fatPer100g,
+          fiberPer100g: fiberPer100g,
+          servingDesc: servingDesc,
+          servingG: servingG,
+          submittedToDb: submittedToDb,
+        );
+      } catch (e, st) {
+        debugPrint('[NutritionWriteService.upsertCustomFood] $e\n$st');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'nutrition_write_service_upsert_custom_food'));
+        return WriteResult.fail(e.toString());
+      }
+    });
+    if (result.success) {
+      // Sync (Plan D Task 1): the batch sync covers the single-item upsert.
+      unawaited(SyncService.instance.syncCustomItemsNow());
+      unawaited(SyncService.instance.pushSnapshot());
+    }
+    return result;
+  }
+
+  Future<WriteResult> _upsertCustomFoodLocked({
+    required String? id,
+    required String name,
+    required double caloriesPer100g,
+    required double proteinPer100g,
+    required double carbsPer100g,
+    required double fatPer100g,
+    required double fiberPer100g,
+    required String? servingDesc,
+    required double? servingG,
+    required bool submittedToDb,
+  }) async {
+    final box = HiveService.instance.customBox;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      return WriteResult.invalid('name_required', 'A food needs a name.');
+    }
+
+    // Own food rows by key, in Hive's sorted key order.
+    final entries = <String, Map<String, dynamic>>{};
+    for (final k in box.keys) {
+      if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
+      final raw = box.get(k);
+      if (raw is! Map) continue;
+      entries[k] = Map<String, dynamic>.from(raw);
+    }
+    // The id the repository shows for a row: the stored `id`, else the key
+    // suffix it injects (`FoodRepository._ownFoods`).
+    String shownId(String k, Map r) =>
+        (r['id'] ?? k.substring(kCustomFoodKeyPrefix.length)).toString();
+
+    final mine = customFoodNameKey(trimmed);
+    final now = DateTime.now();
+    final userId = SupabaseService.instance.currentUser?.id ?? 'anon';
+    final std = customFoodStdFields(
+      caloriesPer100g: caloriesPer100g,
+      proteinPer100g: proteinPer100g,
+      carbsPer100g: carbsPer100g,
+      fatPer100g: fatPer100g,
+      servingG: servingG,
+    );
+    final fields = <String, dynamic>{
+      'name': trimmed,
+      'calories_per_100g': caloriesPer100g,
+      'protein_per_100g': proteinPer100g,
+      'carbs_per_100g': carbsPer100g,
+      'fat_per_100g': fatPer100g,
+      'fiber_per_100g': fiberPer100g,
+      'standard_serving_desc': servingDesc ?? '100g',
+      'standard_serving_g': servingG ?? 100,
+      ...std,
+    };
+
+    if (id == null) {
+      // CREATE.
+      final taken = entries.values.any((r) => customFoodNameKey(r['name']) == mine);
+      if (taken) {
+        return WriteResult.invalid(
+            'duplicate_name', 'You already have a food with this name.');
+      }
+      final newId = mintCustomFoodId(
+          userId: userId, name: trimmed, rows: entries.values);
+      var ms = now.millisecondsSinceEpoch;
+      while (box.containsKey('$kCustomFoodKeyPrefix$ms')) {
+        ms++;
+      }
+      final key = '$kCustomFoodKeyPrefix$ms';
+      final row = <String, dynamic>{
+        'id': newId,
+        ...fields,
+        'times_logged': 0,
+        'type': 'food',
+        'is_custom': true,
+        'submitted_to_db': submittedToDb,
+        'approved': false,
+        'created_at': now.toIso8601String(),
+      };
+      await box.put(key, row);
+      // NOT into foodBox (OI-557, diagnose a59977): foodBox is the device-wide
+      // library every account on this device reads and sign-out never clears.
+      return WriteResult.ok(key);
+    }
+
+    // EDIT. Every key holding the food (several after old same-name re-saves).
+    final keys = entries.keys
+        .where((k) => shownId(k, entries[k]!) == id)
+        .toList();
+    if (keys.isEmpty) return WriteResult.fail('not_found');
+
+    // Another food (a different id) already holding the name.
+    for (final e in entries.entries) {
+      if (shownId(e.key, e.value) != id &&
+          customFoodNameKey(e.value['name']) == mine) {
+        return WriteResult.invalid(
+            'duplicate_name', 'You already have a food with this name.');
+      }
+    }
+
+    // The winning row: the newest created_at, the later key on a tie (the
+    // repository's collapse).
+    // A nameless row is not a candidate (the repository drops it before it
+    // collapses the keys of one id); only when every key is nameless are they.
+    final named = keys
+        .where((k) =>
+            (entries[k]!['name'] as String?)?.trim().isNotEmpty ?? false)
+        .toList();
+    final candidates = named.isEmpty ? keys : named;
+    var winKey = candidates.first;
+    for (final k in candidates.skip(1)) {
+      final a = (entries[k]!['created_at'] ?? '').toString();
+      final b = (entries[winKey]!['created_at'] ?? '').toString();
+      if (a.compareTo(b) >= 0) winKey = k;
+    }
+    final winning = entries[winKey]!;
+
+    // The id comes from the STORED row; an id-less (or non-uuid) row is minted
+    // with the held-id check, against the OTHER foods' rows.
+    var storedId = storedUuidOf(winning);
+    storedId ??= mintCustomFoodId(
+      userId: userId,
+      name: trimmed,
+      rows: entries.entries
+          .where((e) => !keys.contains(e.key))
+          .map((e) => e.value),
+    );
+
+    final changed = customFoodContentChanged(winning, fields);
+    final row = <String, dynamic>{
+      ...winning,
+      'id': storedId,
+      ...fields,
+      'type': 'food',
+      'submitted_to_db': submittedAfterEdit(
+        wasSubmitted: winning['submitted_to_db'] == true,
+        approved: winning['approved'] == true,
+        contentChanged: changed,
+        requestedShare: submittedToDb,
+      ),
+      'created_at': (winning['created_at'] ?? '').toString().isEmpty
+          ? now.toIso8601String()
+          : winning['created_at'],
+      'updated_at': now.toIso8601String(),
+    };
+
+    final writeKey = keys.last; // sorted-last: the edit wins a created_at tie
+    await box.put(writeKey, row);
+    // The edit is stored once the put returned: a stale key that cannot be
+    // removed (the next edit removes it) must not turn a saved edit into a
+    // failure that skips the sync.
+    for (final k in keys) {
+      if (k == writeKey) continue;
+      try {
+        await box.delete(k);
+      } catch (e, st) {
+        debugPrint('[NutritionWriteService.upsertCustomFood] stale key $k: $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'nutrition_write_service_custom_food_stale_key'));
+      }
+    }
+    return WriteResult.ok(writeKey);
   }
 
   /// APK Test #12.4 / Task #3 — reactivity hook (same pattern as

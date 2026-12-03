@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'custom_food_sheet.dart';
 
@@ -13,17 +14,20 @@ import 'custom_food_sheet.dart';
 /// Mirrors `_buildYourExercisesSection` from `train_screen.dart` (APK
 /// Test #1 D6). Header has a mono `YOUR FOODS` eyebrow + a `+ ADD
 /// CUSTOM` `WardChip` pill on the right. Body is a horizontal scroll
-/// of `WardChip` rows, one per `custom_food_*` key in `customBox`,
-/// sorted newest-first.
+/// of `WardChip` rows, one per own food, read through
+/// `FoodRepository.getCustomFoods()` (the ONE reader: it takes the
+/// `custom_food_` key prefix alone, collapses the keys of one id to the newest
+/// `created_at` and sorts newest first); `customBox.listenable()` is only the
+/// rebuild trigger.
 ///
 /// Status pill rules:
 ///   * `approved == true`               → APPROVED (ok)
 ///   * `submitted_to_db == true` only   → PENDING  (warn)
 ///   * neither                           → DRAFT    (textMute)
 ///
-/// Tap any chip → existing `CustomFoodSheet` opens for edit/submit/
-/// delete. Same sheet opens in create mode from the `+ ADD CUSTOM`
-/// pill.
+/// Tap a chip → `CustomFoodSheet` opens PREFILLED with that food, to view and
+/// edit it (programme step 4a). Delete is step 4b (OI-577). The same sheet opens
+/// in create mode from the `+ ADD CUSTOM` pill.
 class YourFoodsSection extends ConsumerWidget {
   const YourFoodsSection({super.key});
 
@@ -60,7 +64,7 @@ class YourFoodsSection extends ConsumerWidget {
           ValueListenableBuilder<Box<dynamic>>(
             valueListenable: customBox.listenable(),
             builder: (context, box, _) {
-              final foods = _collectCustomFoods(box);
+              final foods = FoodRepository.instance.getCustomFoods();
               if (foods.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -106,24 +110,6 @@ class YourFoodsSection extends ConsumerWidget {
       ),
     );
   }
-
-  /// Reads every `custom_food_*` entry from `customBox` newest-first.
-  /// Filters out malformed entries.
-  List<Map<String, dynamic>> _collectCustomFoods(Box<dynamic> box) {
-    final out = <Map<String, dynamic>>[];
-    for (final key in box.keys) {
-      if (key is! String || !key.startsWith('custom_food_')) continue;
-      final raw = box.get(key);
-      if (raw is! Map) continue;
-      final map = Map<String, dynamic>.from(raw);
-      map['_key'] = key;
-      out.add(map);
-    }
-    // Newest first. Hive keys are `custom_food_<ms>` so descending
-    // string sort == recency order.
-    out.sort((a, b) => (b['_key'] as String).compareTo(a['_key'] as String));
-    return out;
-  }
 }
 
 class _CustomFoodChip extends StatelessWidget {
@@ -144,7 +130,7 @@ class _CustomFoodChip extends StatelessWidget {
             : ('DRAFT', AppColors.textMute);
 
     return GestureDetector(
-      onTap: () => showCustomFoodSheet(context),
+      onTap: () => showCustomFoodSheet(context, existing: food),
       child: Container(
         constraints: const BoxConstraints(minWidth: 140, maxWidth: 200),
         padding:

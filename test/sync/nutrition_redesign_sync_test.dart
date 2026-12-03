@@ -37,17 +37,34 @@ void main() {
     );
   });
 
-  test('CustomFoodNotifier.addCustomFood fires syncCustomItemsNow', () {
-    final addStart = source.indexOf('Future<void> addCustomFood(');
+  test('addCustomFood routes through the ONE writer, which fires '
+      'syncCustomItemsNow + pushSnapshot', () {
+    // Step 4a (docs/plans/custom-food-manage.md): the notifier no longer
+    // touches Hive or fires the sync itself; NutritionWriteService
+    // .upsertCustomFood is the one writer of a custom food and fires both
+    // calls once the lock is released. REPOINTED, not loosened: the same two
+    // calls must still follow every custom food write.
+    final addStart = source.indexOf('Future<WriteResult> addCustomFood(');
     expect(addStart, isNot(-1), reason: 'addCustomFood must exist');
-    final body = source.substring(addStart, addStart + 3000);
+    final notifierBody = source.substring(addStart, addStart + 900);
+    expect(
+      notifierBody.contains('NutritionWriteService.instance.upsertCustomFood'),
+      isTrue,
+      reason: 'create must go through the one writer (no raw customBox.put).',
+    );
+    expect(source.contains('customBox.put'), isFalse,
+        reason: 'the provider must not write the custom box (rule 4).');
 
+    final writer = File('lib/core/services/nutrition_write_service.dart')
+        .readAsStringSync();
+    final w = writer.indexOf('Future<WriteResult> upsertCustomFood(');
+    expect(w, isNot(-1), reason: 'the writer must exist');
+    final body = writer.substring(w, w + 2500);
     expect(
       body.contains('SyncService.instance.syncCustomItemsNow'),
       isTrue,
-      reason: 'addCustomFood must fire syncCustomItemsNow so the custom '
-          'food projection reaches user_custom_foods on cloud (mirror of '
-          'the Train custom-exercise path closed in APK Test #1 D6).',
+      reason: 'the custom food projection must reach user_custom_foods on '
+          'cloud (mirror of the Train custom-exercise path).',
     );
     expect(
       body.contains('SyncService.instance.pushSnapshot'),
@@ -115,7 +132,8 @@ void main() {
     ).readAsStringSync();
     expect(body.contains('customBox.put'), isFalse,
         reason: 'YourFoodsSection is read-only. Writes go through the '
-            'CustomFoodSheet -> CustomFoodNotifier.addCustomFood path, '
-            'which fires syncCustomItemsNow + pushSnapshot.');
+            'CustomFoodSheet -> CustomFoodNotifier -> NutritionWriteService'
+            '.upsertCustomFood path, which fires syncCustomItemsNow + '
+            'pushSnapshot.');
   });
 }

@@ -16,8 +16,12 @@ void main() {
             'created custom food appears immediately as a chip.');
     expect(source.contains('customBox.listenable()'), isTrue,
         reason: 'Listenable must come from HiveService.instance.customBox');
-    expect(source.contains("'custom_food_'"), isTrue,
-        reason: 'Must filter customBox keys by the custom_food_ prefix');
+    // Step 4a: the strip no longer filters keys itself; it reads through the
+    // ONE own-food reader, which selects by the custom_food_ prefix alone.
+    expect(source.contains('FoodRepository.instance.getCustomFoods()'), isTrue,
+        reason: 'Must read the own foods through FoodRepository');
+    expect(source.contains("startsWith('custom_food_')"), isFalse,
+        reason: 'no second hand-rolled reader of the custom_food_ keys');
 
     // Three status states required
     expect(source.contains("'DRAFT'"), isTrue,
@@ -39,5 +43,8 @@ void main() {
         reason: 'Tap on chip / + ADD CUSTOM must call '
             'showCustomFoodSheet(context) — the existing sheet is the '
             'single edit/create surface.');
+    expect(source.contains('showCustomFoodSheet(context, existing: food)'),
+        isTrue,
+        reason: 'a chip tap must open the sheet PREFILLED with that food');
   });
 }

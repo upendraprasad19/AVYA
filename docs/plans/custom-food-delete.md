@@ -1,0 +1,23 @@
+# Custom food delete (programme step 4b, OI-577)
+
+Status: design carried over from `docs/plans/custom-food-manage.md` v2 plus the round-2 review of it; NOT yet a plan: it takes its own two review rounds after step 4a merges (CLAUDE.md 4.12.1: the unit was split because two rounds in a row produced P1s from the delete mechanism). The legs are listed in OI-577; this file holds the detail so nothing is lost.
+
+## Carried design (v2)
+- `NutritionWriteService.deleteCustomFood(id)`: queue the entry FIRST (`PendingCustomFoodDeletes`, userBox `pending_custom_food_deletes`, growable copy on every write, OI-270), then remove every local key of the id, then `unawaited(syncCustomItemsNow())`.
+- The drain lives in `SyncService._syncCustomItems`, before the push loop: a re-check right before each DELETE that no local key holds the id (drop the entry and send nothing); `ownerChangedSince` at the sink; `DELETE FROM user_custom_foods WHERE id = <id> AND user_id = <uid>` (RLS `user_custom_foods_delete_own` and the DELETE privilege verified live 2026-12-03, no migration); the entry leaves only on success (a delete that matches no row succeeds); the id goes into the per-user `drainedCustomFoodIds` set before the entry is removed.
+- `_syncCustomItems` becomes single-flight per user (`SerialSlot`, release in `finally`) because `syncCustomItemsNow` is a bare call and two overlapping passes could apply an upsert before an older DELETE.
+- Restore: `_restoreCustomFoods` skips a queued id and a `drainedCustomFoodIds` id, the queue read FRESH inside the loop (so a restore whose rows were fetched before the drain finished, incl. the single-call pre-fetched path, still skips); a create or edit of a queued id cancels the entry and the set (same v5 id on a same-name re-create).
+- Switch `disable_custom_food_delete` (opt-out, debug-only): no delete button, no drain, restore as before.
+- Copy by status in the confirm dialog (shared and not approved: withdrawn from the review queue and votes already cast stay; approved: the library copy already in `food_database` stays; all: logged meals keep it).
+
+## Round-2 findings that belong here (all must be answered by the plan)
+1. The drain reports a failure with `unawaited(_reportSyncFailure(...))` (it awaits `ensureFreshToken` and `functions.invoke`, so an awaited report while holding the slot pins the slot and delays the snapshot push behind `checkAndSync`), has its own try/catch so a drain failure never skips the push loop, and reads `_liveUserId` after `await ticket.turn`; the `_onUserChanged` reset lets a stale holder overlap the new user's pass: pin the overlap with a test (the `ownerChangedSince` guards cover it).
+2. The switch claim is exact: the slot, the id rules and the `cancelFor` are outside it unless the slot is put behind it too.
+3. The new queue file needs the `_engine` list of `test/contracts/blast_radius_sync_engine_platform_test.dart:95-125` as well as the `docs/blast_radius.yaml` rule near line 672 (platform, beside the two sibling queues); check the "one newly-platform commit per 60 days" rule (yaml lines 647-650).
+4. `deleteCustomFood` resolves the id from the STORED row (stored id, else minted v5 with the held-id check); a repository-injected millisecond id would make `DELETE ... WHERE id = '17...'` raise 22P02 on every pass; the drain drops an entry whose id is not a uuid.
+5. The drain drops the `food:<id>` fingerprint itself after a confirmed DELETE (`index.commit(liveKeys)` does it only when the pass completes).
+6. Read the queue inside the restore loop only while it is non-empty (the paging test restores 1,500 rows).
+7. Optional: a bounded best-effort drain at the sign-out teardown (`auth_provider.dart:1227-1249` already does best-effort pre-wipe pushes) would turn "lost at sign-out" into "rare"; it touches the L-tier teardown and `TeardownGate`.
+8. Stated residuals, each with an OI row: no cross-device delete (no tombstone column), an edit or re-push from another device re-creating the cloud row, votes surviving a delete and a same-name re-create inheriting them, the undrained delete lost at sign-out (OI-253).
+9. `delete_custom_food` has no push prefix so `isPushFailureOpType` is false for it; it goes in `kNotSweptOpTypes` for the forcing test (`sync_retry_controller_test.dart:544-591`), and a failed delete is retried only at the next launch or custom write: say so.
+10. Unverified by the reviewers, to check at build: the saved diet plan reads `food_id` back only for a pre-Unit-2a plan (a deleted own food then stops that plan loading: a test); supabase-dart `.delete()` with no matching row is a success.
