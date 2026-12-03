@@ -134,7 +134,7 @@ class NutritionRepository {
   /// Aggregates all nutrition logs by date: sum calories, protein, carbs, fat.
   /// Returns `[{date, calories, protein, carbs, fat}]` ordered by date ascending.
   List<Map<String, dynamic>> getDailyMacros({int days = 30}) {
-    final now = DateTime.now();
+    final now = nowWall();
     final cutoff = now.subtract(Duration(days: days));
     final dateMap = <String, Map<String, double>>{};
 
@@ -251,7 +251,7 @@ class NutritionRepository {
     if (proteinTarget <= 0) return 0;
 
     final threshold = proteinTarget * 0.8;
-    final now = DateTime.now();
+    final now = nowWall();
     int streak = 0;
 
     // Build a map of date -> total protein.
@@ -331,7 +331,7 @@ class NutritionRepository {
   ///
   /// Returns `[{date, weight_kg}]` ordered by date ascending.
   List<Map<String, dynamic>> getWeightHistory({int days = 90}) {
-    final now = DateTime.now();
+    final now = nowWall();
     final cutoff = now.subtract(Duration(days: days));
     final entries = <Map<String, dynamic>>[];
 
@@ -363,7 +363,7 @@ class NutritionRepository {
   /// Returns `{avg_hours, nights_below_7h, avg_quality_score}`.
   /// Quality scoring: good=3, fair=2, poor=1. Default 0 if no data.
   Map<String, dynamic> getSleepStats({int days = 7}) {
-    final now = DateTime.now();
+    final now = nowWall();
     final cutoff = now.subtract(Duration(days: days));
     double totalHours = 0;
     int count = 0;
@@ -413,7 +413,7 @@ class NutritionRepository {
 
   /// Consecutive days hydration below 2000ml (counting backwards from today).
   int getHydrationDeficitStreak() {
-    final now = DateTime.now();
+    final now = nowWall();
     int streak = 0;
 
     for (int i = 0; i < 90; i++) {

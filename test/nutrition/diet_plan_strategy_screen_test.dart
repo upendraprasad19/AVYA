@@ -992,10 +992,17 @@ void main() {
       final tiles = find.descendant(
           of: find.byType(BottomSheet), matching: find.byType(ListTile));
       expect(tiles, findsWidgets);
-      final altName = tester
-          .widget<Text>(find.descendant(
-              of: tiles.first, matching: find.byType(Text)).first)
-          .data!;
+      // Every alternative the open sheet lists, by name. The plan seed is the
+      // DAY (`dietPlanSeed(DateTime.now(), ...)`), so on some days the regenerated
+      // plan holds the sheet's FIRST alternative already; the stale pick below is
+      // the first alternative the regenerated plan does not hold (diagnose f6c1d8).
+      final altNames = [
+        for (var i = 0; i < tiles.evaluate().length; i++)
+          tester
+              .widget<Text>(find.descendant(
+                  of: tiles.at(i), matching: find.byType(Text)).first)
+              .data!,
+      ];
       await tester.runAsync(() async {
         await c.read(userProfileProvider.notifier)
             .setDietStrategy(DietStrategy.lowCarb);
@@ -1004,9 +1011,11 @@ void main() {
       await _settle(tester);
       expect(debugDietPlanGenerations, 2);
       final regenerated = shown();
-      expect(regenerated, isNot(contains(altName)),
-          reason: 'precondition: the stale pick is not already in the plan');
-      await tester.tap(tiles.first);
+      final pick = altNames.indexWhere((n) => !regenerated.contains(n));
+      expect(pick, isNonNegative,
+          reason: 'precondition: some alternative of the open sheet is not '
+              'already in the regenerated plan');
+      await tester.tap(tiles.at(pick));
       await _settle(tester);
       expect(find.byType(BottomSheet), findsNothing);
       expect(shown(), regenerated,
