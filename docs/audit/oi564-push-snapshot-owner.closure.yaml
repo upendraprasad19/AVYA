@@ -1,0 +1,115 @@
+# Closure ledger - oi564-push-snapshot-owner (OI-564: the owner token pin at the snapshot push and the
+# notification-preferences RPC). Gate 40. One terminal_state per finding; no `deferred:` key.
+# `oi564-push-snapshot-owner@branch` is the in-branch commit form (the fix lands in the commit that carries this file).
+# Scope: the founder chose design Y (2026-12-03, "Yes, simpler design") and then added exactly one sibling sink
+# (asked "Add the notification-preferences fix to this batch?", answered "Yes, add it"). Every other sibling of
+# the same class is on the board with its own OI; their scheduling is the founder's (blocked_on_user below).
+
+batch: oi564-push-snapshot-owner
+plan: docs/plans/oi564-push-snapshot-owner.md
+plan_review_record: docs/plan-reviews/oi564-push-snapshot-owner.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-03-owner-token-pin-c5e8a2.md
+total_findings: 19
+closed_count: 19
+
+findings:
+  - id: S1-DAILY-SNAPSHOT
+    title: "pushSnapshotNow posted A's snapshot under B's token on a mid-flight swap (both the callFunction branch and the raw-invoke twin)"
+    terminal_state: closed_in_commit
+    commit: "oi564-push-snapshot-owner@branch"
+    verification: "test/sync/owner_token_pin_behavioral_test.dart T1-T5, T7a, T7b, T8, T9 green; mutants M1-M7 killed (diagnose c5e8a2)"
+
+  - id: S15-NOTIFICATION-PREFS
+    title: "_syncUserPreferences merge_notification_preferences RPC had no owner check; a swap after the upsert merged A's prefs into B's row"
+    terminal_state: closed_in_commit
+    commit: "oi564-push-snapshot-owner@branch"
+    verification: "test/sync/owner_token_pin_behavioral_test.dart P1-P4 green; mutants M1, M6, M7, M8 redden P tests (diagnose c5e8a2)"
+
+  - id: S2-RESTORE-USER-SNAPSHOT
+    title: "restore-user-snapshot (sync_service) response written into user state"
+    terminal_state: verified_clean
+    evidence: "The restore core owner-checks the response before writing it (plan section 3 row 2, re-verified in review round 2 of design X)."
+
+  - id: S6-NUTRITION-AI
+    title: "food-AI calls in nutrition_provider.dart"
+    terminal_state: verified_clean
+    evidence: "Payload is the form input on screen and the reply is shown in the UI only; a swap spends one food-AI unit of whoever is signed in, writes nothing into another account (plan section 3 row 6)."
+
+  - id: S9-RAZORPAY-VERIFY
+    title: "razorpay_service verify paths"
+    terminal_state: verified_clean
+    evidence: "The 906 path re-checks the owner before writing (918-925 at review time); the retry path (payment_retry_attempt.dart) checks currentUserId before the send and before the write; verify-payment rejects a notes.user_id that differs from the token's user, so no entitlement crosses accounts (plan section 3 row 9). The order call is in OI-573."
+
+  - id: S13-TELEMETRY-ADMIN
+    title: "log-client-error posts, submissions, admin dashboard calls"
+    terminal_state: verified_clean
+    evidence: "Attribution only (telemetry rows, server-allowlisted admin calls); no user data is filed into another account (plan section 3 row 13)."
+
+  - id: S14-VIDEO-RENDER
+    title: "video_render_provider calls"
+    terminal_state: verified_clean
+    evidence: "Dormant: no live entry point reaches them (plan section 3 row 14)."
+
+  - id: R-PUSH-PROGRESS-RPCS
+    title: "update_user_progress_snapshot x3, raise_streak_week_marker, update_streak_progress x2"
+    terminal_state: verified_clean
+    evidence: "Each passes p_user_id and the SQL raises when it differs from auth.uid() (migrations 156, 157, 115), so a swapped token fails closed (plan section 3b)."
+
+  - id: R-READ-ONLY-RPCS
+    title: "nutrition_server_now, email_is_registered, referrer_summary"
+    terminal_state: verified_clean
+    evidence: "Read-only or pre-auth lookups; they write nothing (plan section 3b)."
+
+  - id: OI-571-RPC-FAMILY
+    title: "merge_target_history, raise_coach_chat_cleared_at, nutrition_slot_put/delete, lock_coach_extraction_fields: owner checked, then the getSession window"
+    terminal_state: blocked_on_user
+    reason: "Founder scope call 2026-12-03: asked 'Add the notification-preferences fix to this batch?', answered 'Yes, add it' (that one sink only). Filed as OI-571 with its mechanism and done-when; it runs when the founder schedules it."
+
+  - id: OI-572-COACH
+    title: "coach chat / chatWithMedia / predict (rows 4-5)"
+    terminal_state: blocked_on_user
+    reason: "Same founder scope call as OI-571-RPC-FAMILY; filed as OI-572."
+
+  - id: OI-573-SUBSCRIPTION-QUOTA
+    title: "verifyFromServer, Play Billing / paywall / referral / onboarding redeem, issue_referral_code, assessBodyComposition (rows 7, 8, 10)"
+    terminal_state: blocked_on_user
+    reason: "Same founder scope call as OI-571-RPC-FAMILY; filed as OI-573."
+
+  - id: OI-574-DAYSWAP-REPORT-DELETE
+    title: "consume-day-swap, weekly report, delete account (rows 3, 11, 12)"
+    terminal_state: blocked_on_user
+    reason: "Same founder scope call as OI-571-RPC-FAMILY; filed as OI-574."
+
+  - id: OI-575-SERVER-BINDING
+    title: "daily-snapshot server owner binding (owner_uid + 409), Part B"
+    terminal_state: upstream_blocked
+    blocker: "An Edge Function deploy needs its own founder go (CLAUDE.md 4.3); filed as OI-575 with the design."
+    reopen_when: "The founder schedules OI-575 and gives the deploy go."
+
+  - id: OI-575-OWNER-UID-REQUIRED
+    title: "make owner_uid required (reject a body without it)"
+    terminal_state: upstream_blocked
+    blocker: "Old builds without the field would be refused; pre-launch every account is a test account (CLAUDE.md 1)."
+    reopen_when: "store launch (part of OI-575's done-when)"
+
+  - id: OI-576-KILL-SWITCH
+    title: "remove disable_owner_token_pin and its unpinned branches (CLAUDE.md 4.6 step 4)"
+    terminal_state: blocked_on_user
+    reason: "Needs the founder's phone check (sign out and in as a second account while sync runs); filed as OI-576."
+
+  - id: P-STAMP-GUARD
+    title: "owner guard before _setTimestamp(last_snapshot_sync) (proposed by the X-vs-Y review)"
+    terminal_state: verified_clean
+    evidence: "Dropped in review round 1 of Y: syncBox is ONE shared device box (HiveService._sharedBoxNames), the key has no reader in lib/, and the stamp only follows a push sent under the right token."
+
+  - id: P-EXPIRY-MARGIN
+    title: "expired-token rule used gotrue isExpired (30 s margin)"
+    terminal_state: closed_in_commit
+    commit: "oi564-push-snapshot-owner@branch"
+    verification: "Review round 2 of Y: replaced by a no-margin exp check; T9 + mutant M5."
+
+  - id: P-EXPIRED-HARD-REFRESH-DELTA
+    title: "a token past exp after a failed refresh no longer reaches callFunction's hard refresh"
+    terminal_state: verified_clean
+    notes: "Accepted delta, stated in the plan and the diagnose doc: that push waits for the next trigger (the snapshot is recompiled every push, no data loss), reported as push_snapshot like any failed push; never a stale-token send."
