@@ -1,0 +1,59 @@
+# Closure ledger - coach/app one rule, Landing 4e-ii-a2-ii-b (the coach snapshot weight_trend) B-pass (three
+# context-blind Sonnet seats), PR 423. Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head
+# 4dc3ca4d5; review file docs/reviews/l4e2a2iib-snapshot-weight-bpass.md; fold mutants in diagnose a2e9b7, section
+# "B-pass fold".
+
+batch: coach-parity-l4e2a2iib-bpass
+plan_review_record: docs/plan-reviews/l4e2a2iib-snapshot-weight.md
+total_findings: 10
+closed_count: 10
+
+findings:
+  - id: A-F1-QUERY-GATE-UNPINNED
+    title: "the weight branch's query gate had no test (every test asked a question passing both halves)"
+    terminal_state: closed_in_commit
+    commit: "750a27a58"
+    verification: "test 'the branch runs only on a historical weight question'; mutants gate-history-half (1 red), gate-keyword-half (1 red)"
+  - id: A-F2-NAN-AND-TIMED-DATE-AT-CALL-SITE
+    title: "no NaN weight or timed date seeded at the snapshot call site"
+    terminal_state: closed_in_commit
+    commit: "750a27a58"
+    verification: "test 'a non-finite weight is dropped; a timed date counts as its day'; mutant raw weightEntriesOf list (2 red)"
+  - id: A-F3-BEFORE-IST-MIDNIGHT
+    title: "no clock just before IST midnight"
+    terminal_state: closed_in_commit
+    commit: "750a27a58"
+    verification: "test at 23:59 IST (18:29 UTC): a weigh-in on the next IST day is not an entry"
+  - id: B-F1-WEEKLY-REPORT-INERT-LINE
+    title: "weekly-report bundles the new manual line but has no snapshot or tool loop"
+    terminal_state: verified_clean
+    evidence: "the line is conditional ('when present'); the report states the change from weight_block.ts by the same rule; the older whatTheAppSends lines are inert there the same way; stated in diagnose a2e9b7"
+  - id: B-F2-OFF-MANUAL-MEETS-NEW-MAP
+    title: "with DISABLE_COACH_PARITY_TEXT_RULES=true the new map meets the OFF manual"
+    terminal_state: verified_clean
+    evidence: "the model may then work a change out of entries, the behaviour before this diff, not a new failure; stated in diagnose a2e9b7"
+  - id: C-F1-AI-COACH-DETAIL-STALE-CITE
+    title: "docs/architecture/ai-coach-detail.md cited _getCoachNotices at a stale line"
+    terminal_state: closed_in_commit
+    commit: "750a27a58"
+    verification: "cited by method name"
+  - id: C-F2-SYNC-SERVICE-COMMENT-STALE-CITE
+    title: "a sync_service.dart comment cited trimSnapshotToBudget at a stale line"
+    terminal_state: closed_in_commit
+    commit: "750a27a58"
+    verification: "cited by method (enrichContextForQuery)"
+  - id: C-F3-RECORD-ROUND-COUNT
+    title: "the plan-review record said review_rounds 3 without a round 3 of its own"
+    terminal_state: closed_in_commit
+    commit: "750a27a58"
+    verification: "review_rounds 4 (rounds 1, 2, 4, 5 reviewed this spec) with a Round count section; bpass accepted"
+  - id: C-F4-PRESENCE-PIN-WEIGHTCHANGELINE
+    title: "the weight_logs presence pin did not assert weightChangeLine( (plan section D)"
+    terminal_state: closed_in_commit
+    commit: "750a27a58"
+    verification: "weight_logs_writer_to_reader_test asserts weightChangeLine( in the builder; 8 tests green"
+  - id: C-F5-MANUAL-CITE-LINE
+    title: "the diagnose cited the manual at its declaration line"
+    terminal_state: closed_in_commit
+    commit: "750a27a58"
+    verification: "cites the edited line 212 (inferFrom 198)"
