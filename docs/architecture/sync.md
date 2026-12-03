@@ -420,7 +420,10 @@ future-prediction, the coach's getExerciseHistory and getProgressSummary) is no 
    exercise-log-only follow-up pass that force-pushes the contested keys, so a stale pass that committed last cannot
    make the follow-up skip a row by its fingerprint. A follow-up never re-fires itself for a contested-only debt.
 4. **Restore.** The restore records the fingerprint of the CLOUD flag (what the cloud row holds); the follow-up
-   recomputes and re-pushes a row only when the rule's flag differs, once.
+   recomputes and re-pushes a row only when the rule's flag differs, once. A restore owes the follow-up only when it
+   WROTE a row (a put or a re-key, counted before the await); a local row that won writes nothing and owes nothing
+   (B-pass seat A F2). A follow-up that fails before its pass starts (the session open) hands its claimed keys and the
+   debt back, as a null session or a user change does; a failure inside the pass is the pass's own `finally`'s.
 5. **Cost (round 10).** The rule runs on the snapshot copy with pauses (after the copy, between name groups and
    every 250 rows inside one), and the ON row loop lets the event loop run every 25 rows: a fingerprint skip
    completes on a microtask, so today's loop walks a mostly-unchanged history in one block (about 200 ms for 2,000
