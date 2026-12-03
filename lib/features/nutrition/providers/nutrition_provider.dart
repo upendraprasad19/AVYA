@@ -28,7 +28,6 @@ import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import '../services/meal_slot_inference.dart' show inferMealSlot;
 import '../services/nutrition_history.dart' show parseDayKey, weekIndexOfDateKey;
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
-import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -1344,13 +1343,10 @@ class CustomFoodNotifier extends Notifier<void> {
     // the `id` field is the stable deterministic uuid used for cloud sync).
     await HiveService.instance.customBox.put(hiveKey, food);
 
-    // Also add to foodBox so it appears in search (keyed by stable id for
-    // dedupe against future imports of the same food).
-    await HiveService.instance.foodBox.put(id, food);
-
-    // Invalidate diet plan generator index so the new food is visible on
-    // the next plan generation (indices are rebuilt lazily on next call).
-    DietPlanGenerator.instance.clearCache();
+    // NOT into foodBox (OI-557, diagnose a59977): foodBox is the device-wide
+    // library every account on this device reads and sign-out never clears, so
+    // a copy there was found by the next account. The food search reads this
+    // box through FoodRepository.search, newest-per-id, first.
 
     // Sync (Plan D Task 1): batch sync covers single-item upsert.
     //

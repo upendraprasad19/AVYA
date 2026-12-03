@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:hive_flutter/hive_flutter.dart' show Box;
 
+import 'package:icanbefitter/shared/repositories/food_repository.dart';
+
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'library_retired_ids.dart';
@@ -263,6 +265,9 @@ class SeedService {
   /// Partial failures are handled: if exercises succeed but foods fail,
   /// exercises won't be re-seeded on the next launch.
   Future<void> seedIfNeeded() async {
+    // Before the fast path below, so every caller (splash, onboarding, train,
+    // the schedule readers) runs it; one flag read once it has finished.
+    await _removeOwnFoodCopies();
     final configBox = _hive.configBox;
 
     // Fast path: both already seeded (or legacy flag from previous version).
@@ -382,6 +387,45 @@ class SeedService {
       // Will retry on next launch since _exercisesSeededKey stays false.
     }
   }
+
+  /// `migrationBox` flag (device-lifetime: it survives sign-out, `configBox`
+  /// does not) that says [_removeOwnFoodCopies] has finished.
+  static const String _ownCopiesFlag = 'food_box_own_copies_removed_v1_done';
+
+  /// OI-557 (diagnose a59977): deletes every account-owned row
+  /// (`FoodRepository.isAccountOwnedRow`) from the device-wide `foodBox`, once
+  /// per device. `addCustomFood` used to write a copy of the user's own food
+  /// there, which the next account on the device could search; nothing reads
+  /// such a row any more (the repository ignores it), so this is hygiene on top
+  /// of a permanent read filter. The food is NOT lost: the owner's `customBox`
+  /// and `user_custom_foods` hold it (the one exception, a food never pushed
+  /// whose owner's `customBox` was cleared at sign-out, is named in the diagnose
+  /// doc). The flag is set only after the delete finished; any throw (an
+  /// unopened `migrationBox` included) is reported and leaves it unset, so the
+  /// next launch retries, and nothing escapes. Idempotent, so no single-flight.
+  Future<void> _removeOwnFoodCopies() async {
+    try {
+      final migration = _hive.migrationBox;
+      if (migration.get(_ownCopiesFlag) == true) return;
+      final foodBox = _hive.foodBox;
+      final keys = <dynamic>[
+        for (final key in foodBox.keys.toList())
+          if (foodBox.get(key) case final Map row
+              when FoodRepository.isAccountOwnedRow(row))
+            key,
+      ];
+      if (keys.isNotEmpty) await foodBox.deleteAll(keys);
+      await migration.put(_ownCopiesFlag, true);
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'seed_service_remove_own_food_copies'));
+    }
+  }
+
+  /// Test entry for [_removeOwnFoodCopies] (the private name stays the one
+  /// `seedIfNeeded` calls).
+  @visibleForTesting
+  Future<void> removeOwnFoodCopiesForTests() => _removeOwnFoodCopies();
 
   /// Reads [_foodAssetPath] from the asset bundle, parses it in a
   /// background isolate, then writes every food item into foodBox keyed
