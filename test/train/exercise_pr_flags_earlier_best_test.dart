@@ -63,6 +63,32 @@ void main() {
     expect(d['k1']!.earlierBest!.value, 90);
   });
 
+  test('B-pass F1: a middle day below the running best never becomes the '
+      'earlier best (100, 80, 120 -> was 100)', () {
+    final d = details([
+      kg('Bench', '2026-03-01', 100),
+      kg('Bench', '2026-03-02', 80),
+      kg('Bench', '2026-03-03', 120),
+    ]);
+    expect(d['k2']!.beaten, isTrue);
+    expect(d['k2']!.earlierBest!.value, 100);
+    expect(d['k2']!.earlierBestText, '100 kg');
+  });
+
+  test('B-pass F4: the yielding walk pauses between groups and every '
+      'kPrFlagsRowsPerStep rows inside a group', () async {
+    final keyed = [
+      for (var i = 0; i < 3 * kPrFlagsRowsPerStep; i++)
+        MapEntry('b$i', kg('Bench', '2026-03-${(i % 28 + 1).toString().padLeft(2, '0')}', 50.0 + i % 70)),
+      MapEntry('s0', kg('Squat', '2026-03-01', 100)),
+    ];
+    var pauses = 0;
+    await prFlagDetailsOfYielding(keyed, yieldNow: () async => pauses++);
+    // Bench: 750 rows -> pauses after rows 250 and 500 inside the group; one
+    // pause between the two groups.
+    expect(pauses, 3);
+  });
+
   test('an undated row above every earlier day is the "was" value', () {
     final d = details([
       kg('Bench', '2026-03-01', 100),

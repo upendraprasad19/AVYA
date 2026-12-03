@@ -4158,8 +4158,21 @@ Amends v1 to v1.2; where they differ, v1.3 wins.
   so per v1.2 its two scans use a new `prFlagDetailsOfYielding` (the same run and the same `_detailsOf` build as
   `prFlagDetailsOf`, pausing like `prFlagsOfYielding`) over row snapshots taken synchronously (`.toList()`): the
   before-snapshot before the first await, the after-snapshot right after the owner check. The seam
-  `debugFinishPrScan` is that async walk. CI pins a 500 ms ceiling for two synchronous walks of that box (measured
-  107-125 ms here).
+  `debugFinishPrScan` is that async walk. CI pins a 2,000 ms ceiling for two synchronous and two yielding walks of
+  that box (the B-pass fold below raised it from 500 ms, which flaked under load; measured 107-125 ms alone).
+
+### 4e-i-b3-i B-pass fold (PR 414, three seats, 16 findings; review `docs/reviews/l4e1b3-badge-banner-bpass.md`)
+- **[A1, P1] The snapshot read stays outside any try.** v1.2 put the before-snapshot read inside the banner's catch, so
+  an unreadable box no longer failed the completion before any write (`log_exercise_flip_behavioral_test.dart`
+  "completeWorkout throws (no Hive)" went red). The read is synchronous at FINISH start, outside any try.
+- **[A2] Both walks run after the saves.** The before-walk awaited before the save loop, which reads the live session
+  "before any await" (a cancel during it saved nothing and still marked the day). The snapshot holds copies, so
+  walking it after the saves gives the same answer; nothing awaits before the loop.
+- **[A4] The owner is checked again after both walks** (they yield); a switch at any point gives no lines.
+- **[A3] Stated:** a same-day write between the snapshot and the save is the session's in the banner (the old scan's
+  window); test F3 pins the synchronous read.
+- **[B1-B4] Tests** for the survivors: a middle day below the running best, one name flagged on two days, a microtask
+  write not in the before-snapshot, the yield cadence. **[C1-C6]** records and pre-existing cites.
 
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`

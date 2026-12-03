@@ -174,8 +174,73 @@ void main() {
     });
     expect(HiveUserSession.currentOwnerFullId, _userB);
     expect(c.read(activeWorkoutProvider).detectedPRs, isEmpty);
-    expect(calls, 1, reason: 'the after-scan does not read account B\'s box');
+    expect(calls, 0,
+        reason: 'no walk runs once the owner changed (both walk after the saves)');
     expect(events, isNot(contains('finish_pr_scan_failed')));
+  });
+
+  test('an account switch during the after-walk gives no lines (the owner is '
+      'checked again after both walks)', () async {
+    await deviceLog('Bench Press', past(), 100);
+    var calls = 0;
+    ActiveWorkoutNotifier.debugFinishPrScan = (rows) async {
+      calls++;
+      final flags = await prFlagDetailsOfYielding(rows);
+      if (calls == 2) await HiveUserSession.openForUser(_userB);
+      return flags;
+    };
+    final c = await finish('Bench Press', 110);
+    expect(calls, 2);
+    expect(HiveUserSession.currentOwnerFullId, _userB);
+    expect(c.read(activeWorkoutProvider).detectedPRs, isEmpty);
+    expect(events, isNot(contains('finish_pr_scan_failed')));
+  });
+
+  test('a box that cannot be read fails the completion before any write, as '
+      'before (the snapshot is outside the banner\'s try)', () async {
+    await HiveService.instance.workoutBox.close();
+    final c = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWithValue('u'),
+      activeWorkoutProvider.overrideWith(() => _SeededNotifier(
+            ActiveWorkoutData(
+              exercises: [
+                ExerciseData(name: 'Bench Press', loggingType: 'weight_reps')
+              ],
+              checkedSets: const {'0-0': true},
+              setInputValues: {'0-0': SetInputValues(weight: 110, reps: 8)},
+            ),
+          )),
+    ]);
+    addTearDown(c.dispose);
+    await expectLater(
+        c.read(activeWorkoutProvider.notifier).completeWorkout(),
+        throwsA(anything));
+    expect(c.read(activeWorkoutProvider).isComplete, isFalse);
+    expect(events, isNot(contains('finish_pr_scan_failed')));
+  });
+
+  test('B-pass F3: the before-snapshot is read synchronously when FINISH '
+      'starts: a write queued as a microtask is not in it', () async {
+    // Stated race (diagnose b3e1a7): a row written after the snapshot and
+    // before the save is the session's in this banner. This pins WHEN the
+    // snapshot is read: moved after any await, the queued coach row would be
+    // in `before` and P4 would skip the line.
+    await deviceLog('Bench Press', past(), 100);
+    final today = istTodayStr();
+    scheduleMicrotask(() {
+      HiveService.instance.workoutBox
+          .put(WorkoutWriteService.exlogKey(utcDateFromIstDateStr(today)!,
+              'Bench Press'), {
+        'exercise_name': 'Bench Press',
+        'date': today,
+        'logging_type': 'weight_reps',
+        'sets': [
+          {'weight_kg': 110.0, 'reps': 8},
+        ],
+      });
+    });
+    expect(await lines('Bench Press', 105),
+        ['Bench Press: 110 kg (was 100 kg)']);
   });
 
   test('cost: before + after walks over a 3,000-row box stay under a loose '
@@ -205,9 +270,17 @@ void main() {
       prFlagDetailsOf(WorkoutReadService.keyedExlogRows(box).toList());
     }
     sw.stop();
+    final yw = Stopwatch()..start();
+    for (var i = 0; i < 2; i++) {
+      await prFlagDetailsOfYielding(
+          WorkoutReadService.keyedExlogRows(box).toList());
+    }
+    yw.stop();
     // ignore: avoid_print
     print('finish_pr_cost: two walks of ${rows.length} rows took '
-        '${sw.elapsedMilliseconds} ms');
-    expect(sw.elapsedMilliseconds, lessThan(500));
+        '${sw.elapsedMilliseconds} ms, the two yielding walks '
+        '${yw.elapsedMilliseconds} ms');
+    expect(sw.elapsedMilliseconds, lessThan(2000));
+    expect(yw.elapsedMilliseconds, lessThan(2000));
   });
 }

@@ -1,7 +1,7 @@
 // Behavioral contract: readers of `exlog_*` rows must not filter on the `type`
 // field. Only the cloud-restore writer stamps `type: 'exercise_log'`;
 // `WorkoutWriteService.logExercise` (the device writer) never does. Three
-// readers filtered on it (FINISH PR scan, BadgeService PR count, lifetime
+// readers filtered on it (the old FINISH PR scan, BadgeService PR count, lifetime
 // volume) and so never saw a device-logged row. Same drift class as
 // graduationStatsProvider (diagnose 89d56c).
 //
@@ -192,7 +192,9 @@ void main() {
           1);
     });
 
-    test('a row without a date is skipped', () {
+    test('an undated row above the dated row raises the bar: 0 (the companion '
+        'case below pins that a lower undated row is read and counted as earlier)',
+        () {
       expect(
           count([
             {'exercise_name': 'Bench', 'weight_kg': 200.0},
@@ -245,7 +247,7 @@ void main() {
     });
 
     test('4e-i-b3-i: a row whose date does not parse is undated, never '
-        'counted', () {
+        'counted (the old raw-string compare counted 2026-3-5 as later: 1)', () {
       expect(
           count([
             row('Bench', '2026-03-01', 100),

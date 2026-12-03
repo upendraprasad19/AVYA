@@ -192,6 +192,20 @@ void main() {
         isEmpty);
   });
 
+  test('B-pass F2: one name flagged on two days; the saved row is on the '
+      'earlier day: that day\'s line, not the later day\'s', () {
+    expect(
+        finishPrLines(
+          before: const {},
+          after: {
+            'K': flag(110, day: '2026-03-05', earlier: v(100)),
+            'L': flag(130, day: '2026-03-09', earlier: v(110)),
+          },
+          saved: saved,
+        ),
+        ['Bench Press: 110 kg (was 100 kg)']);
+  });
+
   test('the name is trimmed', () {
     expect(
         finishPrLines(

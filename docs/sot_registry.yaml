@@ -5364,7 +5364,7 @@ concepts:
       so partial-failure recovery is row-level instead of template-level.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2805-2818
+        line_range: 2800-2813
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
@@ -5416,7 +5416,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2781-2803
+        line_range: 2776-2798
         method: TemplatesNotifier.build
         semantic: pass-through
         fields_read: [type, name, exercises, assigned_days, exercise_count, last_used_at, created_at, updated_at]
@@ -6323,7 +6323,7 @@ concepts:
       while the clamp reports 4. See a3f8d1.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 554-659
+        line_range: 592-707
         method: resolveStreakWeekState (pure extraction — week identity + row key + day counts, both arms; a3f8d1)
       - file: lib/features/train/services/workout_completion_bookkeeping.dart
         method: WorkoutCompletionBookkeeping.afterCompletion (step 5, the streak row upsert; calls resolveStreakWeekState in step 3. Moved out of Active Workout's completeWorkout by coach workout parity 1a, diagnose 0ebfcb, so every completion door writes it)
@@ -6996,9 +6996,9 @@ concepts:
         method: WorkoutCompletionBookkeeping.afterCompletion
         notes: the ONLY production writer of both keys (coach workout parity 1a, diagnose 0ebfcb; was Active Workout's completeWorkout alone, so a coach completion never counted a week). Every completion door calls it after a successful markCompleted; step 3 calls weeklyStreakAfterCompletion and step 4 writes weekly.weeks / weekly.marker (last_counted_week_key), only once this user's restore has settled.
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 739-746
+        line_range: 728-756
         method: weeklyStreakAfterCompletion
-        notes: the pure rule; counts when planned > 0, completedCount >= ceil(0.8 * planned) and the calendar-week key differs from the marker. calendarWeekKey (645) is the key; weekIsCurrent (from resolveStreakWeekState) must be true or nothing counts.
+        notes: the pure rule; counts when planned > 0, completedCount >= ceil(0.8 * planned) and the calendar-week key differs from the marker. calendarWeekKey (722) is the key; weekIsCurrent (from resolveStreakWeekState) must be true or nothing counts.
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/badge_service.dart
@@ -13302,7 +13302,7 @@ concepts:
           (B-pass P2). Pinned by the phase-1-cap + phase≥2 test cases.
           ⚠ 2026-08-25 / FOB-7(a): the mirror is now DELIBERATELY IMPERFECT and "EXACTLY" was struck.
           The ACCUMULATOR drops `is_hold` rows via _withoutHoldRows; the card
-          (train_provider.dart:767-777) does NOT. Asymmetry is intentional — what the Train screen
+          (train_provider.dart `workoutDayForDate`, 769-799) does NOT. Asymmetry is intentional — what the Train screen
           renders during a hold is FOB-6 → OI-125, a feature that explicitly does not gate the
           hold flip (Unit 3D-b), so filtering the card here would ship half of OI-125 by accident.
           The SCAN loop deliberately keeps walking the RAW week: filtering it too made a fully-hold
@@ -15143,7 +15143,7 @@ concepts:
       stored counter. The Hive progress['current_week'] field remains a frozen
       constant 1 (six literal-1 writers, no incrementer) and is deliberately
       vestigial: it is re-hydrated by the restore merge but read by nobody (the
-      two Train fallbacks train_provider.dart:531/760 are dead code because
+      two Train fallbacks train_provider.dart:958/1206 (the `progress['current_week']` reads) are dead code because
       getCurrentWeekNumber() floors at 1). SAME-NAME divergence is intentional:
       the cloud column = program week 1..12; the Hive field = frozen 1.
       Kill-switch disable_program_week_projection (default-ON) restores the
@@ -22399,7 +22399,7 @@ concepts:
         semantic: per-row
         fields_read: [key prefix exlog_]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2507-2666
+        line_range: 2507-2661
         method: ActiveWorkoutNotifier FINISH banner (row snapshots before the saves and after the owner check, prFlagDetailsOfYielding, finishPrLines)
         semantic: max
         fields_read: [via prFlagDetailsOf - exercise_name, logging_type, sets, weight_kg, reps_completed, distance_km, date]

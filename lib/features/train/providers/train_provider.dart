@@ -2505,22 +2505,15 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     final now = nowWall();
 
     // OI-538 Landing 4e-i-b3-i: the FINISH banner reads the app's one PR rule
-    // (`prFlagDetailsOfYielding`) over a snapshot of the rows taken before
-    // the saves and one taken after the last write, and lists the records
-    // this session raised (`finishPrLines`). The before-snapshot is read
-    // here, synchronously, before the first await, so it is the session
-    // owner's box as it was; the walk over it may yield. A throwing scan
-    // gives no banner, never a failed completion.
-    Map<String, PrFlag>? prBefore;
-    try {
-      final beforeRows =
-          WorkoutReadService.keyedExlogRows(hive.workoutBox).toList();
-      prBefore = await debugFinishPrScan(beforeRows);
-    } catch (e) {
-      prBefore = null;
-      unawaited(ErrorTelemetry.logEvent('finish_pr_scan_failed',
-          message: e.runtimeType.toString()));
-    }
+    // (`prFlagDetailsOfYielding`) over a snapshot of the rows taken here and
+    // one taken after the last write, and lists the records this session
+    // raised (`finishPrLines`). The snapshot is read synchronously, before
+    // the first await, outside any try: a box that cannot be read fails the
+    // completion before any write, as the old scan's read did. Both walks run
+    // after the saves (the snapshot holds copies), so nothing awaits before
+    // the save loop reads the live session.
+    final prBeforeRows =
+        WorkoutReadService.keyedExlogRows(hive.workoutBox).toList();
     final prSaved = <FinishSavedRow>[];
 
     // A session is dated by WHEN IT WAS PERFORMED — never by the plan-day being
@@ -2641,21 +2634,23 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
           message: mark.errorMessage ?? ''));
     }
 
-    // The banner (OI-538 4e-i-b3-i): only for the session owner's box (an
-    // account switch during the awaits above gives no lines), and never when
-    // the before-scan failed (nothing to tell a raised record from an old
-    // one; the after-scan is then skipped). The after-snapshot is read right
-    // after the owner check, with no await between them.
+    // The banner (OI-538 4e-i-b3-i): only for the session owner's box. The
+    // after-snapshot is read right after the owner check, with no await
+    // between them; the owner is checked again after both walks (they
+    // yield), so an account switch at any point gives no lines. A throwing
+    // walk gives no banner (the after-walk is skipped when the before-walk
+    // threw), never a failed completion.
     var prDescriptions = const <String>[];
-    if (prBefore != null && HiveUserSession.currentOwnerFullId == owner) {
+    if (HiveUserSession.currentOwnerFullId == owner) {
       try {
         final afterRows =
             WorkoutReadService.keyedExlogRows(hive.workoutBox).toList();
-        prDescriptions = finishPrLines(
-          before: prBefore,
-          after: await debugFinishPrScan(afterRows),
-          saved: prSaved,
-        );
+        final prBefore = await debugFinishPrScan(prBeforeRows);
+        final prAfter = await debugFinishPrScan(afterRows);
+        if (HiveUserSession.currentOwnerFullId == owner) {
+          prDescriptions =
+              finishPrLines(before: prBefore, after: prAfter, saved: prSaved);
+        }
       } catch (e) {
         prDescriptions = const <String>[];
         unawaited(ErrorTelemetry.logEvent('finish_pr_scan_failed',

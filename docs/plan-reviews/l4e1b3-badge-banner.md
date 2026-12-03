@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/l4e1b3-badge-banner-bpass.md
 ---
 
@@ -37,4 +37,5 @@ bpass_review: docs/reviews/l4e1b3-badge-banner-bpass.md
 - **Ground truth:** every cite re-read against the tree at `ea0e20431`; the old banner tests run by hand through the
   new rule (round 3); the cost measured on this VPS (new badge walk 22-30 ms vs old 49-152 ms on 3,000 rows, both 156;
   the banner's walk over 16 ms, so its scans yield, per the v1.2 rule).
-- **Mutation proof:** 16 mutants, all red (diagnose `b3e1a7`).
+- **Mutation proof:** 16 mutants, all red (diagnose `b3e1a7`); after the B-pass fold the whole table (re-pointed) plus 6 fold mutants was re-run on the final code.
+- **B-pass:** three seats on `e40cf1505`, 16 findings (one P1: the snapshot read was swallowed by the banner's try; confirmed by the existing flip test), all folded or answered (`docs/reviews/l4e1b3-badge-banner-bpass.md`, `docs/audit/l4e1b3-badge-banner.closure.yaml`).

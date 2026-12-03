@@ -52,8 +52,8 @@ ist_handling: >
 cross_account_guard: >
   The before-snapshot is read synchronously before the first await (the session owner's box). The after-snapshot is
   read only when `HiveUserSession.currentOwnerFullId` still equals the owner captured at the start, with no await
-  between the check and the read; an account switch during the saves gives no lines (tested through
-  debugBeforeMarkGate).
+  between the check and the read, and the owner is checked again after both walks; an account switch during the saves
+  or during a walk gives no lines (tested through debugBeforeMarkGate and inside the seam).
 provider_invalidations: >
   None new (completeWorkout's existing invalidations; the PR list in _persistCompletion's finally).
 telemetry_op_types: >
@@ -73,7 +73,7 @@ regression_test_planned: >
   test/train/exercise_pr_flags_earlier_best_test.dart; test/train/finish_pr_lines_test.dart;
   test/contracts/finish_pr_banner_one_rule_behavioral_test.dart; test/contracts/exlog_type_filter_reader_drift_behavioral_test.dart (repointed).
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "banner and badge read prFlagDetailsOf; 62 targeted tests green (12 walk, 14 lines, 6 banner end to end, 30 drift incl. repointed badge and banner cases); flutter analyze clean on the touched code; mutants below." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "banner and badge read prFlagDetailsOf; 63 targeted tests green (12 walk, 13 lines, 8 banner end to end, 30 drift incl. repointed badge and banner cases); test/contracts/log_exercise_flip_behavioral_test.dart (a box that cannot be read still fails the completion) green; flutter analyze clean on the touched code; mutants below." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "Read-only change: no Hive write added or changed; the rows the readers walk are the ones logExercise writes (merged per name per IST day)." }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "No cloud read or write." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "No cloud read or write." }
@@ -106,10 +106,12 @@ and per-exercise loop (`train_provider.dart`), and `countBeatenPrs` (`badge_serv
    `nameKey`, `day`, `earlierBest`, `earlierBestText` and `beaten` (`isPr && earlierBest != null && value >
    earlierBest`). The push's walk allocates nothing new and its output is unchanged.
 2. `badge_service.dart`: `countBeatenPrs(keyedRows)` counts `beaten`; `checkAll` passes `keyedExlogRows(box).toList()`.
-3. `train_provider.dart`: the old maps and loop are deleted. A row snapshot is taken synchronously before the first
-   await and walked (`debugFinishPrScan`, production `prFlagDetailsOfYielding`); each successful save adds `(logKey,
-   exercise.name)`; after the bookkeeping, if the before-scan succeeded and the owner is unchanged, a second snapshot
-   is walked and `finishPrLines` gives the lines. Any throw: no banner, one `finish_pr_scan_failed`.
+3. `train_provider.dart`: the old maps and loop are deleted. A row snapshot is taken synchronously at FINISH start,
+   before the first await and outside any try (an unreadable box fails the completion before any write, as before);
+   each successful save adds `(logKey, exercise.name)`; after the bookkeeping, if the owner is unchanged, a second
+   snapshot is read and BOTH are walked (`debugFinishPrScan`, production `prFlagDetailsOfYielding`), then the owner is
+   checked again and `finishPrLines` gives the lines. Any throw in the walks: no banner, one `finish_pr_scan_failed`
+   (a throwing before-walk skips the after-walk).
 4. `finish_pr_lines.dart` (new, pure): per (name key, day) of the saved rows, once, in session order: the day's
    flagged row after the session must be `beaten`; P4 skips it when the day's flagged row before the session had the
    same unit and a value at least as high; the line is `<name trimmed>: <text>` plus ` (was <earlier>)` when both are
@@ -118,8 +120,9 @@ and per-exercise loop (`train_provider.dart`), and `countBeatenPrs` (`badge_serv
 ## Measured
 On this VPS (test VM, warmed), a 3,000-row box (four lifts, 750 days, three sets a row): the new badge walk 22-30 ms
 against 49-152 ms for the old `countBeatenPrs` on the same rows (both count 156). The banner's walk is over 16 ms, so
-its two scans use the yielding variant over synchronous snapshots (plan v1.2 rule). CI pins a 500 ms ceiling for two
-synchronous walks of that box (measured 107-125 ms).
+its two scans use the yielding variant over synchronous snapshots (plan v1.2 rule). CI pins a 2,000 ms ceiling for two
+synchronous walks and for two yielding walks of that box (an order-of-magnitude guard: measured 107-125 ms alone,
+471 ms synchronous and 327 ms yielding with other test files running).
 
 ## Stated (CLAUDE.md 1: every account is a test account)
 - One rule, two questions: the receipt (and every PR count) lists rows that ARE a PR, first-ever logs included; the
@@ -144,3 +147,23 @@ M15 the badge counts `isPr` (14); M16 the before-scan's result dropped (10). Run
 scratch `b3i_mutate.py` (not committed). A first run mis-classified failing tests as compile errors (its pattern
 matched the `loading ... [E]` line every failing file prints); it was stopped, the one file it left mutated was
 restored from its copy (sha256 equal), and the classifier was fixed before the run above.
+
+## B-pass (PR 414) and its fold
+Three fresh seats on `e40cf1505` (review `docs/reviews/l4e1b3-badge-banner-bpass.md`, closure
+`docs/audit/l4e1b3-badge-banner.closure.yaml`, 16 findings). The one P1 (seat A1): the before-snapshot read sat
+inside the banner's catch, so an unreadable box no longer failed the completion before any write; the existing
+`log_exercise_flip_behavioral_test.dart` "completeWorkout throws (no Hive)" went red when run. Fold: the read is
+outside any try again; both walks run after the saves (no await before the save loop, A2); the owner is checked again
+after both walks (A4); four survivors of seat B's 16 mutants got tests (a middle day below the running best, one name
+flagged on two days, a write queued as a microtask is not in the before-snapshot, the yield cadence); records (C1-C6:
+counts and five pre-existing cites into `train_provider.dart`). The cost ceiling went from 500 ms to 2,000 ms (it
+flaked at 471-568 ms under load; it guards an order of magnitude).
+
+Final table on the fold's code (the same runner, anchors re-pointed where the fold moved the code): all 22 RED.
+M1 (21 failing), M2 (1), M3 (6), M4 (3), M5 (5), M6 (5), M7 (2), M8 (1), M9 (2), M10 (1), M11 (1), M12 the first
+owner guard removed (1), M13 a throwing before-walk still runs the after-walk (1), M14 the catch around the walks
+rethrows (2), M15 (14), M16 the before-walk reads the after-snapshot (8); F1 the dated best key moves on a
+non-improving day (1), F2 the day dropped from the (name, day) key (1), F3 the before-snapshot read after an await (1),
+F4 no pause inside a group (1), F5 the snapshot read inside a swallowing try (2, incl. the flip test), F6 the owner not
+re-checked after the walks (1).
+
