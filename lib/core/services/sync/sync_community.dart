@@ -462,23 +462,20 @@ extension SyncServiceCommunity on SyncService {
       'id': src['id'],
       'user_id': userId,
       if (src['name'] != null) 'name': src['name'],
-      if (src['calories_per_100g'] != null)
-        'calories_per_100g': src['calories_per_100g'],
-      if (src['protein_per_100g'] != null)
-        'protein_per_100g': src['protein_per_100g'],
-      if (src['carbs_per_100g'] != null)
-        'carbs_per_100g': src['carbs_per_100g'],
-      if (src['fat_per_100g'] != null) 'fat_per_100g': src['fat_per_100g'],
-      if (src['fiber_per_100g'] != null)
-        'fiber_per_100g': src['fiber_per_100g'],
+      // Programme step 6a (switch `disable_custom_food_unknown_values`, removal
+      // OI-586): the five per-100 g values and the four serving values go
+      // whenever the row HAS the key, a null included, so a blank saved over a
+      // known value CLEARS the cloud column (an omitted key leaves it alone:
+      // diagnoses e4a1b7 / d8a2f6). A row that lacks a key (restored, legacy)
+      // still omits it. Engaged: a null key is omitted again, as before.
+      for (final k in _kCustomFoodValueKeys)
+        if (src.containsKey(k) &&
+            (src[k] != null || SyncFlags.customFoodUnknownValuesEnabled))
+          k: src[k],
       if (src['standard_serving_desc'] != null)
         'standard_serving_desc': src['standard_serving_desc'],
       if (src['standard_serving_g'] != null)
         'standard_serving_g': src['standard_serving_g'],
-      if (src['calories_std'] != null) 'calories_std': src['calories_std'],
-      if (src['protein_std'] != null) 'protein_std': src['protein_std'],
-      if (src['carbs_std'] != null) 'carbs_std': src['carbs_std'],
-      if (src['fat_std'] != null) 'fat_std': src['fat_std'],
       if (src['times_logged'] != null) 'times_logged': src['times_logged'],
       if (src['submitted_to_db'] != null)
         'submitted_to_db': src['submitted_to_db'],
@@ -793,3 +790,17 @@ extension SyncServiceCommunity on SyncService {
     await _restoreCustomFoods(userId);
   }
 }
+
+/// The nine value columns of `user_custom_foods` the push may CLEAR with a null
+/// (programme step 6a): five per-100 g and four serving values (no `fiber_std`).
+const List<String> _kCustomFoodValueKeys = [
+  'calories_per_100g',
+  'protein_per_100g',
+  'carbs_per_100g',
+  'fat_per_100g',
+  'fiber_per_100g',
+  'calories_std',
+  'protein_std',
+  'carbs_std',
+  'fat_std',
+];

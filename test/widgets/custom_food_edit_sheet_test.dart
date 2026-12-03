@@ -155,7 +155,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Programme step 6a: the fields are found by KEY (the sheet's order is now
+    // name, serving description, serving weight, then the nutrition for ONE
+    // serving), and the numbers are per serving.
     TextField field(int i) => tester.widget<TextField>(find.byType(TextField).at(i));
+    TextField byKey(String k) => tester.widget<TextField>(find.byKey(Key(k)));
+    Finder keyed(String k) => find.byKey(Key(k));
 
     // 1. Open Amla Juice: PREFILLED, titled Edit.
     await tester.tap(find.text('Amla Juice'));
@@ -164,9 +169,10 @@ void main() {
         reason: 'a chip tap must not open the blank "Add Custom Food" form');
     expect(find.text('Save changes'), findsOneWidget);
     expect(field(0).controller!.text, 'Amla Juice');
-    expect(field(1).controller!.text, '55');
-    expect(field(6).controller!.text, '1 glass');
-    expect(field(7).controller!.text, '200');
+    // 55 per 100 g at a 200 g serving is 110 for ONE serving.
+    expect(byKey('custom_food_calories').controller!.text, '110');
+    expect(byKey('custom_food_serving_desc').controller!.text, '1 glass');
+    expect(byKey('custom_food_serving_g').controller!.text, '200');
     expect(find.byKey(const Key('custom_food_review_notice')), findsNothing,
         reason: 'a plain food has no review to leave');
     expect(find.text('Share with AVYA community'), findsOneWidget,
@@ -174,7 +180,7 @@ void main() {
             '(M: toggle hidden for every edit)');
 
     // 2. Edit the calories and save: the SAME food changes, the count holds.
-    await tester.enterText(find.byType(TextField).at(1), '60');
+    await tester.enterText(keyed('custom_food_calories'), '120'); // per serving
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save changes'));
     await tester.runAsync(
@@ -188,11 +194,14 @@ void main() {
     expect(foodKeys, hasLength(4), reason: 'saving added no second entry');
     final edited = Map<String, dynamic>.from(box.get('custom_food_$_u1') as Map);
     expect(edited['id'], _u1);
-    expect(edited['calories_per_100g'], 60);
+    expect(edited['calories_per_100g'], 60,
+        reason: '120 for a 200 g serving is 60 per 100 g');
     expect(edited['calories_std'], 120, reason: '60 per 100 g x 200 g');
     // Every other field survives the save (M: a dropped argument in the
     // notifier or the sheet zeroes or resets it).
-    expect(edited['fiber_per_100g'], 0.4);
+    expect(edited['fiber_per_100g'], 0.4,
+        reason: 'a field the user did not touch keeps its STORED per-100 g value');
+    expect(edited['protein_per_100g'], 1);
     expect(edited['standard_serving_desc'], '1 glass');
     expect(edited['standard_serving_g'], 200);
     expect(find.text('Edit Custom Food'), findsNothing, reason: 'sheet closed');
@@ -264,10 +273,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add Custom Food'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(0), 'Brand New Food');
-    await tester.enterText(find.byType(TextField).at(1), '101');
-    await tester.enterText(find.byType(TextField).at(5), '2.5');
-    await tester.enterText(find.byType(TextField).at(6), '1 bowl');
-    await tester.enterText(find.byType(TextField).at(7), '55');
+    await tester.enterText(keyed('custom_food_calories'), '101');
+    await tester.enterText(keyed('custom_food_protein'), '5');
+    await tester.enterText(keyed('custom_food_carbs'), '10');
+    await tester.enterText(keyed('custom_food_fat'), '2');
+    await tester.enterText(keyed('custom_food_fiber'), '2.5');
+    await tester.enterText(keyed('custom_food_serving_desc'), '1 bowl');
+    await tester.enterText(keyed('custom_food_serving_g'), '55');
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save Custom Food'));
@@ -279,9 +291,12 @@ void main() {
         .map((k) => Map<String, dynamic>.from(box.get(k) as Map))
         .firstWhere((r) => r['name'] == 'Brand New Food');
     expect(created['submitted_to_db'], isTrue, reason: 'the share toggle');
-    expect(created['fiber_per_100g'], 2.5);
+    // Typed for ONE 55 g serving, stored per 100 g (x 100 / 55, 4 decimals).
+    expect(created['fiber_per_100g'], 4.5455);
+    expect(created['calories_per_100g'], 183.6364);
     expect(created['standard_serving_desc'], '1 bowl');
     expect(created['standard_serving_g'], 55);
-    expect(created['calories_std'], 56, reason: '101 x 0.55 = 55.55, rounded');
+    expect(created['calories_std'], 101,
+        reason: 'the serving value is the number typed for the serving');
   });
 }

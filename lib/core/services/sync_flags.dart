@@ -175,6 +175,26 @@ class SyncFlags {
     }
   }
 
+  /// Programme step 6a (plan `docs/plans/custom-food-values.md`, removal
+  /// OI-586): a blank custom-food value is UNKNOWN (null). Opt-OUT polarity:
+  /// live by default. `configBox['disable_custom_food_unknown_values'] = true`
+  /// restores the old stored shape in exactly TWO places: the writer
+  /// (`upsertCustomFood` coerces an unknown macro to 0 before the serving
+  /// values and the share check, and `customFoodContentChanged` reads null as 0)
+  /// and the push projection (`_projectCustomFood` omits a null key again). The
+  /// sheet's per-serving layout and the readers are not behind it. An unreadable
+  /// box means ON. It can only be set from a debug build (OI-95), so a field
+  /// rollback is a revert of the merge.
+  static bool get customFoodUnknownValuesEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_custom_food_unknown_values') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Programme step 4b (OI-577, plan `docs/plans/custom-food-delete.md`):
   /// deleting a custom food. Opt-OUT polarity: live by default.
   /// `configBox['disable_custom_food_delete'] = true` removes the whole

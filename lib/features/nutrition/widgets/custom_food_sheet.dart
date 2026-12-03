@@ -5,7 +5,15 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
-    show customFoodEditWithdrawsReview;
+    show
+        customFoodEditWithdrawsReview,
+        kCustomFoodServingMax,
+        kCustomFoodServingMin,
+        kCustomFoodTypedMax,
+        kCustomFoodValueFields,
+        parseCustomFoodNumber,
+        perHundredFromServing,
+        servingTextFor;
 import '../providers/nutrition_provider.dart';
 
 /// Bottom sheet to add a custom food, or (with [existing]) to view and edit
@@ -22,25 +30,36 @@ void showCustomFoodSheet(BuildContext context,
   );
 }
 
-/// The one validation of the sheet's numbers, shared by create and edit:
-/// the message to show, or null when every value is in range.
+/// The one validation of the sheet's numbers, shared by create and edit: the
+/// message to show, or null when every value is in range. The values are the
+/// PER-100 g ones (after the sheet converted what was typed for one serving);
+/// an unknown (null) macro is not range checked. The serving weight is checked
+/// FIRST by the caller, before any division (programme step 6a).
 String? customFoodValidationError({
   required double calories,
-  required double protein,
-  required double carbs,
-  required double fat,
-  required double fiber,
+  required double? protein,
+  required double? carbs,
+  required double? fat,
+  required double? fiber,
   required double servingG,
 }) {
-  if (calories < 0.1 || calories > 2000) {
-    return 'Calories must be 0.1–2000 kcal per 100g';
-  }
-  if (protein < 0 || protein > 100) return 'Protein must be 0–100 g per 100g';
-  if (carbs < 0 || carbs > 100) return 'Carbs must be 0–100 g per 100g';
-  if (fat < 0 || fat > 100) return 'Fat must be 0–100 g per 100g';
-  if (fiber < 0 || fiber > 50) return 'Fiber must be 0–50 g per 100g';
-  if (servingG < 1 || servingG > 10000) {
+  if (servingG < kCustomFoodServingMin || servingG > kCustomFoodServingMax) {
     return 'Serving weight must be 1–10,000 g';
+  }
+  if (calories < 0.1 || calories > 2000) {
+    return 'Check the calories and the serving weight.';
+  }
+  if (protein != null && (protein < 0 || protein > 100)) {
+    return 'Check the protein and the serving weight.';
+  }
+  if (carbs != null && (carbs < 0 || carbs > 100)) {
+    return 'Check the carbs and the serving weight.';
+  }
+  if (fat != null && (fat < 0 || fat > 100)) {
+    return 'Check the fat and the serving weight.';
+  }
+  if (fiber != null && (fiber < 0 || fiber > 50)) {
+    return 'Check the fiber and the serving weight.';
   }
   return null;
 }
@@ -57,13 +76,27 @@ class _CustomFoodSheet extends ConsumerStatefulWidget {
 
 class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
   final _nameController = TextEditingController();
-  final _caloriesController = TextEditingController();
-  final _proteinController = TextEditingController();
-  final _carbsController = TextEditingController();
-  final _fatController = TextEditingController();
-  final _fiberController = TextEditingController();
   final _servingDescController = TextEditingController(text: '1 serving');
   final _servingGController = TextEditingController(text: '100');
+
+  /// The five number fields, by the name in [kCustomFoodValueFields].
+  final Map<String, TextEditingController> _ctl = {
+    for (final f in kCustomFoodValueFields) f: TextEditingController(),
+  };
+
+  /// The text the CODE last wrote into each number field (the prefill, or a
+  /// re-derive after a weight change). A field is CLEAN iff its text still
+  /// equals this: typing and deleting, or retyping the seed, leaves it clean
+  /// (programme step 6a, plan `docs/plans/custom-food-values.md`).
+  final Map<String, String> _seed = {
+    for (final f in kCustomFoodValueFields) f: '',
+  };
+
+  /// The STORED per-100 g value of each field (edit mode; all null on create).
+  /// A clean field keeps it exactly: no round trip through the 1-decimal text.
+  final Map<String, double?> _stored = {
+    for (final f in kCustomFoodValueFields) f: null,
+  };
 
   bool _shareWithCommunity = false;
   String? _error;
@@ -74,6 +107,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
   bool _deleting = false;
 
   bool get _isEdit => widget.existing != null;
+
+  static double? _storedNum(Object? v) =>
+      v is num ? v.toDouble() : (v is String ? double.tryParse(v.trim()) : null);
 
   @override
   void initState() {
@@ -87,30 +123,79 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     }
 
     _nameController.text = (e['name'] ?? '').toString();
-    _caloriesController.text = shown(e['calories_per_100g']);
-    _proteinController.text = shown(e['protein_per_100g']);
-    _carbsController.text = shown(e['carbs_per_100g']);
-    _fatController.text = shown(e['fat_per_100g']);
-    _fiberController.text = shown(e['fiber_per_100g']);
     final desc = (e['standard_serving_desc'] ?? '').toString();
     _servingDescController.text = desc.isEmpty ? '1 serving' : desc;
-    final sg = shown(e['standard_serving_g']);
+    // A stored weight of null or 0 or less is shown (and saved) as 100.
+    final storedWeight = _storedNum(e['standard_serving_g']);
+    final sg = storedWeight == null || storedWeight <= 0 ? '' : shown(storedWeight);
     _servingGController.text = sg.isEmpty ? '100' : sg;
+    final w = _servingAmount() ?? 100;
+    for (final f in kCustomFoodValueFields) {
+      final v = _storedNum(e['${f}_per_100g']);
+      _stored[f] = v;
+      final text = servingTextFor(v, w);
+      _seed[f] = text;
+      _ctl[f]!.text = text;
+    }
     _shareWithCommunity = e['submitted_to_db'] == true;
   }
 
-  bool get _isValid =>
-      _nameController.text.trim().isNotEmpty &&
-      (double.tryParse(_caloriesController.text) ?? 0) > 0;
+  /// The serving weight when it is a usable number (finite, 1 to 10,000), else
+  /// null: nothing is converted or re-derived while it is null.
+  double? _servingAmount() {
+    final w = double.tryParse(_servingGController.text.trim());
+    if (w == null ||
+        !w.isFinite ||
+        w < kCustomFoodServingMin ||
+        w > kCustomFoodServingMax) {
+      return null;
+    }
+    return w;
+  }
+
+  bool _clean(String f) => _ctl[f]!.text == _seed[f];
+
+  /// Whether field [f] holds a value: a clean field holds its stored one, a
+  /// typed one holds what was typed (a blank or lone `.` is unknown).
+  bool _known(String f) => _clean(f)
+      ? _stored[f] != null
+      : parseCustomFoodNumber(_ctl[f]!.text) != null;
+
+  /// The weight text changed: when it is a usable weight, every seed moves to
+  /// the value for the new serving and the TEXT of the clean fields follows
+  /// (derived from the stored per-100 g, never from the text). A programmatic
+  /// `controller.text =` does not fire `onChanged`.
+  void _onWeightChanged() {
+    final w = _servingAmount();
+    if (w == null) return;
+    for (final f in kCustomFoodValueFields) {
+      final next = servingTextFor(_stored[f], w);
+      if (_clean(f)) _ctl[f]!.text = next;
+      _seed[f] = next;
+    }
+  }
+
+  bool get _isValid {
+    if (_nameController.text.trim().isEmpty) return false;
+    // Calories must be above 0: the stored value while clean (a tiny one
+    // displays as 0), else what was typed.
+    final c = _clean('calories')
+        ? _stored['calories']
+        : parseCustomFoodNumber(_ctl['calories']!.text);
+    return (c ?? 0) > 0;
+  }
+
+  /// Protein, carbs and fat are all known (and calories): the share toggle is
+  /// offered only then (`customFoodShareable`); fiber is optional.
+  bool get _allShareValuesKnown => const ['calories', 'protein', 'carbs', 'fat']
+      .every(_known);
 
   @override
   void dispose() {
     _nameController.dispose();
-    _caloriesController.dispose();
-    _proteinController.dispose();
-    _carbsController.dispose();
-    _fatController.dispose();
-    _fiberController.dispose();
+    for (final c in _ctl.values) {
+      c.dispose();
+    }
     _servingDescController.dispose();
     _servingGController.dispose();
     super.dispose();
@@ -174,48 +259,6 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                 const SizedBox(height: 12),
 
                 Text(
-                  'NUTRITION PER 100g',
-                  style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textDim, letterSpacing: 1.2),
-                ),
-                const SizedBox(height: 8),
-
-                Row(
-                  children: [
-                    Expanded(
-                        child: _buildNumberField(
-                            'Calories *', _caloriesController, 'kcal')),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child: _buildNumberField(
-                            'Protein', _proteinController, 'g')),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                        child: _buildNumberField(
-                            'Carbs', _carbsController, 'g')),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child:
-                            _buildNumberField('Fat', _fatController, 'g')),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                        child: _buildNumberField(
-                            'Fiber', _fiberController, 'g')),
-                    const SizedBox(width: 8),
-                    const Expanded(child: SizedBox()),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-
-                Text(
                   'STANDARD SERVING',
                   style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textDim, letterSpacing: 1.2),
                 ),
@@ -225,20 +268,89 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     Expanded(
                         child: _buildField(
                             'Description', _servingDescController,
-                            hint: '1 bowl')),
+                            hint: '1 bowl',
+                            fieldKey: const Key('custom_food_serving_desc'))),
                     const SizedBox(width: 8),
                     Expanded(
                         child: _buildNumberField(
-                            'Weight', _servingGController, 'g')),
+                            'Weight', _servingGController, 'g',
+                            fieldKey: const Key('custom_food_serving_g'),
+                            onChangedText: (_) => _onWeightChanged(),
+                            hint: '100')),
                   ],
+                ),
+
+                const SizedBox(height: 16),
+
+                Text(
+                  _nutritionHeading(),
+                  key: const Key('custom_food_nutrition_heading'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textDim, letterSpacing: 1.2),
+                ),
+                const SizedBox(height: 8),
+
+                Row(
+                  children: [
+                    Expanded(
+                        child: _buildNumberField(
+                            'Calories *', _ctl['calories']!, 'kcal',
+                            fieldKey: const Key('custom_food_calories'),
+                            hint: '0')),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: _buildNumberField(
+                            'Protein', _ctl['protein']!, 'g',
+                            fieldKey: const Key('custom_food_protein'),
+                            hint: 'unknown')),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                        child: _buildNumberField(
+                            'Carbs', _ctl['carbs']!, 'g',
+                            fieldKey: const Key('custom_food_carbs'),
+                            hint: 'unknown')),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: _buildNumberField('Fat', _ctl['fat']!, 'g',
+                            fieldKey: const Key('custom_food_fat'),
+                            hint: 'unknown')),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                        child: _buildNumberField(
+                            'Fiber', _ctl['fiber']!, 'g',
+                            fieldKey: const Key('custom_food_fiber'),
+                            hint: 'optional')),
+                    const SizedBox(width: 8),
+                    const Expanded(child: SizedBox()),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Leave a value blank if you do not know it. It shows as '
+                  'unknown and counts as 0 in your day. Fiber is optional.',
+                  key: const Key('custom_food_unknown_help'),
+                  style: AppTypography.bodySm
+                      .copyWith(fontSize: 12, color: AppColors.textDim),
                 ),
               ],
             ),
           ),
 
           // Share with community toggle (hidden once the food is submitted:
-          // an edit cannot withdraw it, only a content change does, below).
-          if (!(_isEdit && widget.existing!['submitted_to_db'] == true))
+          // an edit cannot withdraw it, only a content change does, below; and
+          // hidden while calories, protein, carbs or fat is blank: a library
+          // copy must not carry an unknown value, programme step 6a).
+          if (!(_isEdit && widget.existing!['submitted_to_db'] == true) &&
+              _allShareValuesKnown)
             Padding(
               padding:
                   const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
@@ -258,6 +370,18 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     activeTrackColor: AppColors.accent.withValues(alpha: 0.3),
                   ),
                 ],
+              ),
+            ),
+          if (!(_isEdit && widget.existing!['submitted_to_db'] == true) &&
+              !_allShareValuesKnown)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screenPadding),
+              child: Text(
+                'Add protein, carbs and fat to share this food',
+                key: const Key('custom_food_share_hint'),
+                style: AppTypography.bodySm
+                    .copyWith(fontSize: 12, color: AppColors.textDim),
               ),
             ),
           if (_isEdit && customFoodEditWithdrawsReview(widget.existing!))
@@ -338,21 +462,52 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     );
   }
 
+  /// The heading over the number fields: "NUTRITION FOR (description) (w) g".
+  String _nutritionHeading() {
+    final d = _servingDescController.text.trim();
+    final w = _servingAmount();
+    final what = d.isEmpty ? '1 serving' : d;
+    return 'NUTRITION FOR ${what.toUpperCase()}'
+        '${w == null ? '' : ' · ${w == w.roundToDouble() ? w.toInt() : w} g'}';
+  }
+
   Future<void> _save() async {
-    final calories = double.tryParse(_caloriesController.text) ?? 0;
-    final protein = double.tryParse(_proteinController.text) ?? 0;
-    final carbs = double.tryParse(_carbsController.text) ?? 0;
-    final fat = double.tryParse(_fatController.text) ?? 0;
-    final fiber = double.tryParse(_fiberController.text) ?? 0;
-    final servingG = double.tryParse(_servingGController.text) ?? 0;
+    // The serving weight is validated FIRST: nothing is converted (divided)
+    // with a blank, 0 or out-of-range weight (NaN would pass every range guard).
+    final servingG = _servingAmount();
+    if (servingG == null) {
+      setState(() => _error = 'Serving weight must be 1–10,000 g');
+      return;
+    }
+    // Per-100 g value of each field: a clean one keeps the STORED value exactly
+    // (no round trip through the shown text), a typed one is converted from
+    // "for one serving" to per 100 g; blank is unknown (null).
+    final per100 = <String, double?>{};
+    for (final f in kCustomFoodValueFields) {
+      if (_clean(f)) {
+        per100[f] = _stored[f];
+        continue;
+      }
+      final typed = parseCustomFoodNumber(_ctl[f]!.text);
+      if (typed != null && (!typed.isFinite || typed > kCustomFoodTypedMax)) {
+        setState(() => _error = 'Check the $f and the serving weight.');
+        return;
+      }
+      per100[f] = perHundredFromServing(typed, servingG);
+    }
+    final calories = per100['calories'];
+    if (calories == null) {
+      setState(() => _error = 'Check the calories and the serving weight.');
+      return;
+    }
 
     // Range validation — prevents nonsensical data from reaching Hive/Supabase.
     final problem = customFoodValidationError(
       calories: calories,
-      protein: protein,
-      carbs: carbs,
-      fat: fat,
-      fiber: fiber,
+      protein: per100['protein'],
+      carbs: per100['carbs'],
+      fat: per100['fat'],
+      fiber: per100['fiber'],
       servingG: servingG,
     );
     if (problem != null) {
@@ -374,10 +529,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             id: widget.existing!['id'].toString(),
             name: name,
             caloriesPer100g: calories,
-            proteinPer100g: protein,
-            carbsPer100g: carbs,
-            fatPer100g: fat,
-            fiberPer100g: fiber,
+            proteinPer100g: per100['protein'],
+            carbsPer100g: per100['carbs'],
+            fatPer100g: per100['fat'],
+            fiberPer100g: per100['fiber'],
             servingDesc: desc,
             servingG: servingG,
             submittedToDb: _shareWithCommunity,
@@ -385,10 +540,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
         : await notifier.addCustomFood(
             name: name,
             caloriesPer100g: calories,
-            proteinPer100g: protein,
-            carbsPer100g: carbs,
-            fatPer100g: fat,
-            fiberPer100g: fiber,
+            proteinPer100g: per100['protein'],
+            carbsPer100g: per100['carbs'],
+            fatPer100g: per100['fat'],
+            fiberPer100g: per100['fiber'],
             servingDesc: desc,
             servingG: servingG,
             submittedToDb: _shareWithCommunity,
@@ -495,7 +650,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
   }
 
   Widget _buildField(String label, TextEditingController controller,
-      {String? hint}) {
+      {String? hint, Key? fieldKey}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -512,6 +667,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             border: Border.all(color: AppColors.border),
           ),
           child: TextField(
+            key: fieldKey,
             controller: controller,
             onChanged: (_) => setState(() {}),
             style: AppTypography.body.copyWith(color: AppColors.textPrimary),
@@ -529,7 +685,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
   }
 
   Widget _buildNumberField(
-      String label, TextEditingController controller, String suffix) {
+      String label, TextEditingController controller, String suffix,
+      {Key? fieldKey,
+      String hint = '0',
+      void Function(String)? onChangedText}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -549,8 +708,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             children: [
               Expanded(
                 child: TextField(
+                  key: fieldKey,
                   controller: controller,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (v) => setState(() => onChangedText?.call(v)),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
@@ -559,7 +719,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                   ],
                   style: AppTypography.body.copyWith(color: AppColors.textPrimary),
                   decoration: InputDecoration(
-                    hintText: '0',
+                    hintText: hint,
                     hintStyle: AppTypography.body.copyWith(color: AppColors.textDisabled),
                     border: InputBorder.none,
                     isDense: true,
