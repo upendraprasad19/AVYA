@@ -809,11 +809,30 @@ extension SyncServiceProfile on SyncService {
       // give this one the upsert's wholesale replace. It also creates the row
       // when none exists, which is what makes the write reach the ~12 of 18
       // users who have no `user_preferences` row at all.
+      //
+      // OI-564 — the RPC keys the row on the TOKEN's user, and the SDK reads
+      // the token at the last moment: a swap after the Hive read above (the
+      // upsert is awaited in between) merged [userId]'s preferences into the
+      // new account's row. Pin [userId]'s token to the request, or skip when
+      // the live session is not theirs. Kill switch `disable_owner_token_pin`.
       if (notificationPrefs.isNotEmpty) {
-        await _supabase.client.rpc(
+        final rpc = _supabase.client.rpc(
           'merge_notification_preferences',
           params: <String, dynamic>{'p_prefs': notificationPrefs},
         );
+        if (_ownerTokenPinDisabled) {
+          await rpc;
+        } else {
+          final bearer = await _ownerBearerFor(userId);
+          if (bearer == null) {
+            _logOwnerPinSkip('merge_notification_preferences');
+          } else {
+            final pinned = rpc.setHeader('Authorization', bearer);
+            final afterPin = SyncService.debugAfterOwnerPinForTests;
+            if (afterPin != null) await afterPin();
+            await pinned;
+          }
+        }
       }
     } catch (e, st) {
       debugPrint('[SyncService._syncUserPreferences] $e');

@@ -415,6 +415,19 @@ class SyncService {
     }
   }
 
+  /// OI-564 — kill-switch for the owner token pin ([_ownerBearerFor]) at its
+  /// two sinks, [pushSnapshotNow] and `_syncUserPreferences`'s
+  /// `merge_notification_preferences` call. Set => no pin and no owner check,
+  /// so both sends are byte-identical to the pre-OI-564 calls (`headers: null`,
+  /// no `setHeader`). Defensive read: an unreadable box keeps the pin ON.
+  bool get _ownerTokenPinDisabled {
+    try {
+      return _hive.configBox.get('disable_owner_token_pin') == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// H1b Part B1 — kill-switch reverting [pushSnapshot] to the verbatim
   /// pre-H1b direct (un-coalesced) [pushSnapshotNow]. Defensive read (see
   /// [_syncDebounceDisabled]).
@@ -743,6 +756,68 @@ class SyncService {
       // ignore: invalid_use_of_visible_for_testing_member
       HiveUserSession.debugCurrentUidResolverForTests?.call() ??
       _supabase.currentUser?.id;
+
+  /// OI-564 — the Authorization value to PIN on a push that carries [userId]'s
+  /// own data to an endpoint that takes the user from the token (the
+  /// `daily-snapshot` Edge Function, the `merge_notification_preferences` RPC,
+  /// both keyed on the token's user).
+  ///
+  /// The supabase SDK picks the token at the last moment (`AuthHttpClient.send`
+  /// awaits `getSession()`, then `putIfAbsent('Authorization', ...)`), after the
+  /// payload was built from [userId]'s Hive. An account swap in between sent
+  /// [userId]'s data under the NEW account's token. A caller-supplied header
+  /// wins over that `putIfAbsent`, so the token is read here, once, and bound
+  /// to the payload: every send of the push (cold-start re-sends included)
+  /// carries it whatever session is current by then.
+  ///
+  /// Returns null when the live auth session is not [userId]'s (none, or
+  /// another account): the caller skips the push. Throws [StateError] when the
+  /// token has less than [_kOwnerPinMinTokenLife] left (only possible when the
+  /// refresh above failed: a fresh token has an hour): the caller's catch
+  /// reports it like any failed push, and nothing is sent. Why a margin: the
+  /// pinned token is reused for every cold-start re-send (~20 s of backoff), so
+  /// a shorter-lived one would go out dead on a re-send; and inside gotrue's own
+  /// 30 s margin the SDK's `getSession()` (awaited by every send) refreshes,
+  /// and aborts the request when that refresh fails, pinned header or not.
+  /// Never read `ensureFreshToken`'s return value here: its own owner check
+  /// reads `currentUser`, which is null in a unit test.
+  Future<String?> _ownerBearerFor(String userId) async {
+    await _supabase.ensureFreshToken();
+    // No await from here to the return: the session read, the owner check and
+    // the token capture happen in one synchronous step.
+    final s = _supabase.client.auth.currentSession;
+    if (s == null || s.user.id != userId) return null;
+    final exp = s.expiresAt;
+    if (exp != null &&
+        DateTime.now().add(_kOwnerPinMinTokenLife).millisecondsSinceEpoch >=
+            exp * 1000) {
+      throw StateError('owner token pin: the session token expires within '
+          '${_kOwnerPinMinTokenLife.inSeconds} s and the refresh failed');
+    }
+    return 'Bearer ${s.accessToken}';
+  }
+
+  /// OI-564 — the least life a token must have left to be pinned: gotrue's
+  /// 30 s `expiryMargin` (inside it the SDK refreshes on every send) + the
+  /// ~20 s cold-start backoff of `SupabaseService.callFunction` + slack.
+  static const Duration _kOwnerPinMinTokenLife = Duration(seconds: 60);
+
+  /// OI-564 — a push skipped because the live session is not the pushing
+  /// user's. LOW priority on purpose: a guard that regressed to always
+  /// skipping shows up as a stream of these, never as quiet health.
+  void _logOwnerPinSkip(String sink) {
+    debugPrint('[SyncService] owner token pin: the live session is not the '
+        'pushing user; $sink skipped');
+    unawaited(
+        ErrorTelemetry.logEvent('owner_token_pin_skip', message: 'sink=$sink'));
+  }
+
+  /// OI-564 test seam: awaited right after the owner token was pinned, before
+  /// the send, at both sinks. Lets a test swap the account in exactly that
+  /// window and assert the wire still carries the pinned token. Always null in
+  /// production.
+  @visibleForTesting
+  static FutureOr<void> Function()? debugAfterOwnerPinForTests;
 
   // ── Hive syncBox Keys ───────────────────────────────────────
 
@@ -1319,6 +1394,23 @@ class SyncService {
 
       final snapshot = compileDailySnapshot();
 
+      // OI-564 — bind [userId]'s token to [userId]'s snapshot. The server files
+      // the snapshot under the TOKEN's user, and the SDK reads the token at the
+      // last moment, so a swap during the refresh, the cold-start backoff or
+      // the send itself used to post this snapshot into the new account. Kill
+      // switch `disable_owner_token_pin` => `ownerAuth` stays null (old call).
+      Map<String, String>? ownerAuth;
+      if (!_ownerTokenPinDisabled) {
+        final bearer = await _ownerBearerFor(userId);
+        if (bearer == null) {
+          _logOwnerPinSkip('daily-snapshot');
+          return;
+        }
+        ownerAuth = {'Authorization': bearer};
+        final afterPin = debugAfterOwnerPinForTests;
+        if (afterPin != null) await afterPin();
+      }
+
       // H3 (Unit H, 2026-06-27) — route through callFunction so a transient
       // cold-start 502/503/504 retries with backoff instead of failing on the
       // first attempt (was a raw `functions.invoke` with NO retry). callFunction
@@ -1333,11 +1425,13 @@ class SyncService {
         await _supabase.ensureFreshToken();
         response = await _supabase.client.functions.invoke(
           'daily-snapshot',
+          headers: ownerAuth,
           body: {'snapshot_json': snapshot},
         );
       } else {
         response = await _supabase.callFunction(
           'daily-snapshot',
+          headers: ownerAuth,
           body: {'snapshot_json': snapshot},
         );
       }
