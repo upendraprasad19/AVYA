@@ -40,7 +40,7 @@ related_bugs: [c7d4e2, a9c3e2, 4e2a5c]
 recurrence: >
   The initiative's class ("a coach or server value must use the app's own rule"; founder standing rule 2026-11-30),
   not a recurrence of a fixed bug. c7d4e2 (Landing 3b) moved the snapshot's latest weight onto weightEntriesOf;
-  a9c3e2 is the snapshot's weight_trend read, whose move is 4e-ii-a2-ii. Known-good fix (4e2a5c, 4e1a7c): one rule,
+  a9c3e2 is the snapshot size bound that covers weight_trend (its move is 4e-ii-a2-ii). Known-good fix (4e2a5c, 4e1a7c): one rule,
   one fixture both sides run, every reader through it.
 ist_handling: >
   The period is IST day keys (getProgressSummary's sinceDate..today, the report's istDatesEnding(7)); weight_logs.date
@@ -115,7 +115,8 @@ no date bound.
   test covers NaN / Infinity).
 - The app's monthly rows use month keys (keyLength 7), the tools use day keys (10): one function, the key length is
   the period's unit.
-- The snapshot's `weight_trend`, the weight alert, the nudge and the comparison text are 4e-ii-a2-ii.
+- The snapshot's `weight_trend`, the weight alert, the nudge (`bodyweightTrendSignal`, a 28-day-mean metric) and the
+  comparison screen (`stat_snapshot_service.dart` `weightDeltaKg`, a snapshot-to-snapshot difference) are 4e-ii-a2-ii.
 
 ## Mutations
 21 mutants (`a2_mutate.py`: each applied by an exact single-occurrence replace, the file restored from a copy and its
@@ -128,3 +129,27 @@ sha256 checked). Every one is red by an assertion (failures in the summary, no l
   window's `.eq(user_id)` removed (T12-T15).
 - **Dart:** the "within" note lost; the previous-month note condition; `>= 2` as `>= 1`; keyLength 10 in weightFor;
   the anchor `<=`; same day first wins (D1-D6).
+
+## B-pass fold (3 seats, no P0/P1; ledger `docs/audit/coach-parity-l4e2a2i-bpass.closure.yaml`)
+- A-F1: `readWeekWeights` counts a read that returns no error and no list as failed ("unavailable", never an empty
+  week). Test in `weight_block_test.ts`.
+- A-F2: a cut window read keeps `weight_logs_count` as the days read (a lower bound) while the change is null. It needs
+  more than 5,000 weigh-in days in one period (unique per day, 365-day maximum): no change.
+- B-F1: the a2-ii scope names `bodyweightTrendSignal` and `stat_snapshot_service.dart` `weightDeltaKg` (plan header).
+- B-F2: three fixture cases: rows out of date order, a day period with weigh-ins on `from` and `to`, an anchor the day
+  before and a row after `to`, and a no-anchor weigh-in on `from`. The Dart side of the sort case passes through
+  `weightEntriesOf`, which sorts first; the TS side pins `weighIns`' sort.
+- B-F3: `weightChangeOver`'s doc says `ins` must come from `weighIns`.
+- C-F1: two registry prose cites of `weekly-report/index.ts` re-mapped (316 -> 313; 378-388 / 381-387 -> 368-378 /
+  371-377), read at head.
+- C-F2: the `## Live` placeholder below.
+- C-F3: the a1 Live section names the archive file the deploy actually wrote.
+- C-F4: `related_bugs` a9c3e2 worded as the size bound.
+
+Fold mutants (`a2_mutate_fold.py`, each applied by an exact single replace, restored from a copy, sha256 checked):
+the non-list read counted as ok (1 red, the A-F1 test); the TS sort removed (1 red, the out-of-order case); the TS
+`<= to` as `<` (7 red); the TS `>= from` as `>` (3 red, including the new on-`from` case). 4 of 4 red.
+
+## Live (after the merge)
+To be filled after the merge: PR 418's merge commit, the `ai-proxy` and `weekly-report` deploys (versions,
+`verify_jwt`, boot check, archived payload file names), rollback commands.

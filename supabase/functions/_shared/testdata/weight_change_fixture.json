@@ -1,5 +1,5 @@
 {
- "_comment": "OI-538 Landing 4e-ii-a2-i: the ONE weight-change rule. Read by supabase/functions/_shared/weight_change_test.ts and test/contracts/weight_change_rule_parity_test.dart (the app's own weighIns / weightChangeOver / weightChangeText, rows fed through weightEntriesOf). Change values come from the same IEEE subtraction (compare within 1e-9); texts compare exactly. Each expected change is the plain subtraction of the two weights (later minus earlier), never a hand-rounded number.",
+ "_comment": "OI-538 Landing 4e-ii-a2-i: the ONE weight-change rule. Read by supabase/functions/_shared/weight_change_test.ts and test/contracts/weight_change_rule_parity_test.dart (the app's own weighIns / weightChangeOver / weightChangeText, rows fed through weightEntriesOf). Change values come from the same IEEE subtraction (compare within 1e-9); texts compare exactly. Regenerate with the build script, never by hand.",
  "cases": [
   {
    "name": "anchor: the last inside minus the last weigh-in before the period",
@@ -332,6 +332,120 @@
     [
      "2026-03-20",
      78.0
+    ]
+   ],
+   "expected": {
+    "change": -1.0,
+    "anchorKey": null
+   }
+  },
+  {
+   "name": "rows out of date order: sorted by day (B-pass B-F2)",
+   "rows": [
+    {
+     "date": "2026-11-28",
+     "weight_kg": 78.6
+    },
+    {
+     "date": "2026-11-01",
+     "weight_kg": 80.0
+    },
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-01",
+     80.0
+    ],
+    [
+     "2026-11-20",
+     79.0
+    ],
+    [
+     "2026-11-28",
+     78.6
+    ]
+   ],
+   "expected": {
+    "change": -1.4000000000000057,
+    "anchorKey": "2026-11-01"
+   }
+  },
+  {
+   "name": "day keys: weigh-ins ON from and ON to count, the day before from is the anchor, a day after to is ignored (B-pass B-F2)",
+   "rows": [
+    {
+     "date": "2026-11-14",
+     "weight_kg": 81.0
+    },
+    {
+     "date": "2026-11-15",
+     "weight_kg": 80.5
+    },
+    {
+     "date": "2026-11-30",
+     "weight_kg": 79.5
+    },
+    {
+     "date": "2026-12-01",
+     "weight_kg": 70.0
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-14",
+     81.0
+    ],
+    [
+     "2026-11-15",
+     80.5
+    ],
+    [
+     "2026-11-30",
+     79.5
+    ],
+    [
+     "2026-12-01",
+     70.0
+    ]
+   ],
+   "expected": {
+    "change": -1.5,
+    "anchorKey": "2026-11-14"
+   }
+  },
+  {
+   "name": "day keys, no anchor: a weigh-in ON from is the first inside (B-pass B-F2)",
+   "rows": [
+    {
+     "date": "2026-11-15",
+     "weight_kg": 80.5
+    },
+    {
+     "date": "2026-11-30",
+     "weight_kg": 79.5
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-15",
+     80.5
+    ],
+    [
+     "2026-11-30",
+     79.5
     ]
    ],
    "expected": {

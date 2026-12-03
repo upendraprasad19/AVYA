@@ -19753,7 +19753,7 @@ concepts:
         method: weeklyNutritionReadsOf / weeklyNutritionBlock
         semantic: aggregated
         fields_read: [via nutritionWindow]
-        notes: Called from weekly-report/index.ts 316 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
+        notes: Called from weekly-report/index.ts 313 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
       - file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts
         line_range: 145-220
         method: handler (nutritionWindow, summary)
@@ -19917,7 +19917,7 @@ concepts:
         method: toneInstructionFor / plateauToneLine
         semantic: derived
         fields_read: [via loadPlateauScan]
-        notes: Called from weekly-report/index.ts 378-388 (the scan inside the plateauTone thunk at 381-387; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
+        notes: Called from weekly-report/index.ts 368-378 (the scan inside the plateauTone thunk at 371-377; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
       - file: supabase/functions/plateau-alert/index.ts
         line_range: 171-380
         method: handler

@@ -73,6 +73,19 @@ Deno.test("a read that throws is unavailable", async () => {
   );
 });
 
+Deno.test("a read answering no error and no list is unavailable, never an empty week (B-pass A-F1)", async () => {
+  // deno-lint-ignore no-explicit-any
+  const b: any = {};
+  for (const m of ["from", "select", "eq", "gte", "lte", "lt", "gt", "order", "limit"]) b[m] = () => b;
+  b.then = (resolve: (v: unknown) => void) => resolve({ data: null, error: null });
+  const w = await readWeekWeights(b, "u1", FROM, TO);
+  assertEquals(w.windowFailed && w.anchorFailed, true);
+  assertEquals(
+    weeklyWeightLine({ ...w, from: FROM, to: TO }),
+    "Weight change over the last 7 days: unavailable (the weigh-in read failed)",
+  );
+});
+
 Deno.test("a non-positive earlier row is never the anchor", async () => {
   assertEquals(
     await lineFor([row(1, "2026-11-10", 81), row(2, "2026-11-20", 0), row(3, "2026-11-28", 80)]),

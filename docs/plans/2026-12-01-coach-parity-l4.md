@@ -4909,7 +4909,10 @@ Round 2 (seats 40, 41) on v2: seat 41 converged (3 P2, 5 P3); seat 40 not conver
 Round 1 (seats 38, 39) on a2 v1: not converged (38: 2 P0, 4 P1; 39: 3 P1). a2 is split (CLAUDE.md 4.12.1):
 **a2-i (this spec): the rule written once per language, and the two SERVER surfaces** (getProgressSummary,
 weekly-report). **a2-ii (next, its own spec): the DEVICE surfaces** (snapshot `weight_trend` + its manual text,
-`_weightTrendAlert` notice AND userMessage, the nudge's row source, the comparison screen text, deleting
+`_weightTrendAlert` notice AND userMessage, the nudge's row source (`TrainingHistoryAnalyzer.bodyweightTrendSignal`,
+a 28-day-mean metric: move its rows onto the one weigh-in list, or state why it stays a different quantity), the
+comparison screen text AND its source line (`stat_snapshot_service.dart` `weightDeltaKg` and the `X kg -> Y kg` line,
+a snapshot-to-snapshot difference: state it as such or move its text; a2-i B-pass B-F1), deleting
 `getWeightHistory`, registry rows for those): findings 38-F1, 38-F10 (comparison), 38-F11 (manual text), 39-F1..F7,
 39-F10 belong to a2-ii and are carried there verbatim. Base: main 00c72aec3. Branch / worktree `l4e2a2-weight-change`.
 Own PR, record, B-pass. Tier: L (ai-proxy tool + weekly-report EF + a Dart helper moved). Fold map at the end.

@@ -24,8 +24,9 @@ async function readRows(build: () => PromiseLike<{ data: unknown; error: unknown
 > {
   try {
     const { data, error } = await build();
-    if (error) return { rows: [], failed: true };
-    return { rows: Array.isArray(data) ? (data as WeightRow[]) : [], failed: false };
+    // A list is the only answer that can say "no weigh-in"; anything else (an error, null data) is a failed read.
+    if (error || !Array.isArray(data)) return { rows: [], failed: true };
+    return { rows: data as WeightRow[], failed: false };
   } catch {
     return { rows: [], failed: true };
   }

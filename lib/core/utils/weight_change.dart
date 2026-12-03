@@ -40,7 +40,8 @@ typedef WeightChange = ({double change, String? anchorKey});
 
 /// The change over the weigh-ins [ins] (from [weighIns]: one per day, sorted)
 /// whose key's first [keyLength] characters lie in [from]..[to] inclusive
-/// (`keyLength` 7 = months, 10 = days):
+/// (`keyLength` 7 = months, 10 = days). [ins] must come from [weighIns]
+/// (every key exactly ten characters; a shorter key would throw here):
 /// - none inside: null;
 /// - an anchor (the last weigh-in whose key prefix is before [from], any age):
 ///   the last inside minus the anchor;
