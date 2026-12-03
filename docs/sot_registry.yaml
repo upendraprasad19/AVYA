@@ -1054,7 +1054,7 @@ concepts:
           Rebuilds the context via buildAiContext() between retry
           rounds so the snapshot reflects post-mutation Hive state.
       - file: lib/core/services/sync_service.dart
-        line_range: 1284-1409
+        line_range: 1285-1410
         method: pushSnapshot (coalesced) -> pushSnapshotNow (body)
         semantic: pass-through
         fields_read: [<full context map>]
@@ -1108,7 +1108,7 @@ concepts:
     writers:
       - { file: supabase/functions/_shared/snapshot_merge.ts, line_range: 16-28, method: mergeSnapshotJson, notes: "Pure merge — existing row spread first, incoming client payload layered on top so it wins on any shared key. Mutation-proven: reverting to `return incoming;` reddens 2 of 4 tests in snapshot_merge_test.ts." }
       - { file: supabase/functions/daily-snapshot/index.ts, line_range: 689-754, method: "serve handler", notes: "Reads the existing row via .maybeSingle() at :719 (never .single() — a first-ever snapshot of the day has no existing row, which is a legitimate empty merge base, not an error; a genuine query error is logged at :728 (the console.error call itself, not the surrounding comment — a pre-existing imprecision in this note, corrected while re-deriving the other citations here) rather than silently degrading), merges via mergeSnapshotJson at :734, upserts the MERGED result at :743. Gated behind DISABLE_SNAPSHOT_MERGE_SAFE_UPSERT (:708, code-review finding 2 — platform tier's feature_flag requirement) which falls back to the verbatim pre-fix blind-replace. Wiring pinned by index_test.ts (source-grep — importing this module boots a real server, no import.meta.main guard, so the test reads source text rather than importing). Line numbers shifted +1 by the observation-batch-and-digest-redesign merge (PR #32, 2026-09-22) inserting one unrelated line earlier in the same file — re-verify by grep, not by citation. Re-derived from anchors 2026-11-14 (diet plan Unit 2b) after its insertions earlier in the file, and again after its B-pass fixes (+24); the previous range had already drifted." }
-      - { file: lib/core/services/sync_service.dart, line: 1221, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
+      - { file: lib/core/services/sync_service.dart, line: 1222, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
       - { file: supabase/functions/morning-alert/index.ts, line: 455, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
@@ -1858,7 +1858,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/core/services/sync_service.dart
-        line_range: 1507-1570
+        line_range: 1508-1571
         method: _replayPendingOnboardingSync (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2970,15 +2970,15 @@ concepts:
         method: addCustomFood
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 400-445
+        line_range: 402-447
         method: _restoreCustomFoods
         semantic: hive-write (customBox['custom_food_<id>'], the whole cloud row)
         notes: |
           Unchanged. The OI-212 half is fixed on the READ side: the row has
           `user_id` and no `type` / `is_custom`.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 460-567
-        method: syncCommunityItems (food leg, put at 501-503)
+        line_range: 462-569
+        method: syncCommunityItems (food leg, put at 503-505)
         semantic: hive-write into the SHARED foodBox (source community), ONLY behind disable_community_pull_removal
         notes: |
           Since OI-568 the method returns first thing (concept
@@ -3041,7 +3041,7 @@ concepts:
       items is OI-96.
     writers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 460-567
+        line_range: 462-569
         method: syncCommunityItems (the early return, then the old body)
         semantic: no-op by default (hive-write into foodBox / exerciseBox only behind the switch)
       - file: lib/core/services/sync_flags.dart
@@ -3804,7 +3804,7 @@ concepts:
         line_range: 1070-1117
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 2700-2748
+        line_range: 2701-2749
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4061,7 +4061,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2315-2563
+        line_range: 2316-2564
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4131,7 +4131,8 @@ concepts:
       (user_id, date) and which has NO id column), each term with an explicit
       ascending: false. The 50,000-row ceiling now emits one restore_row_ceiling_hit
       event (the table name only) from _fetchAllRows and from the nutrition loop.
-      The community-catalogue pull (syncCommunityItems, the same offset-paging
+      The community-catalogue pull (syncCommunityItems, OFF by default since OI-568,
+      its old body kept behind disable_community_pull_removal; the same offset-paging
       defect, not a restore) takes the same id term. Kill switch
       disable_restore_paging_fix reverts every read to its pre-fix chain verbatim.
       The loop still stops on a SHORT page, which is right only while
@@ -4139,7 +4140,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3281-3352
+        line_range: 3282-3353
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -4156,7 +4157,7 @@ concepts:
           on purpose (a 4000-character source-grep window and a Future<void> slice
           boundary in two existing tests).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 317-330
+        line_range: 319-332
         method: _readCustomRows
         notes: |
           Shared by _restoreCustomExercises and _restoreCustomFoods: kill switch off -> the
@@ -4168,7 +4169,7 @@ concepts:
           Its own paging loop (a nested embed read) gets the same explicit-direction id
           term behind the same kill switch, and the same restore_row_ceiling_hit event.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 460-567
+        line_range: 462-569
         method: syncCommunityItems
         notes: |
           The community-catalogue pull (500 per page, created_at ascending): an id tie
@@ -4190,7 +4191,7 @@ concepts:
           Writes schedule_<date> (and an additive wlog_<date>) per row; order-independent
           per date, so the fix changes WHICH rows arrive, not how they are applied.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 334-445
+        line_range: 336-447
         method: _restoreCustomExercises / _restoreCustomFoods
         semantic: aggregated
         fields_read: [id, name]
@@ -4459,7 +4460,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 1927-2142
+        line_range: 1928-2143
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -4478,7 +4479,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 1866-1872
+        line_range: 1867-1873
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -6486,14 +6487,14 @@ concepts:
       before the legacy fan-out re-runs the ops.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2022-2040
+        line_range: 2023-2041
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2053-2071
+        line_range: 2054-2072
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
@@ -6517,7 +6518,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3108-3183
+        line_range: 3109-3184
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -8770,7 +8771,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3126-3126
+        line_range: 3127-3127
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -8788,7 +8789,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3078-3107
+        line_range: 3079-3108
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -8826,7 +8827,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3108-3183
+        line_range: 3109-3184
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -10147,7 +10148,7 @@ concepts:
           id/created_at/equipment_needed/approved_for_library
           (buildEditPayload — round-2 P1-1/P1-2).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 334-396
+        line_range: 336-398
         method: _restoreCustomExercises
         notes: cloud → Hive restore at sign-in
     reader_manifest_complete: true
@@ -14990,7 +14991,7 @@ concepts:
           at :969 (the cloud progress row; both cites re-derived 2026-11-14 from
           the 'current_week': 1 literal, the old 473 / 786 had drifted). NOT routed through the projection (no need).
       - file: lib/core/services/sync_service.dart
-        line_range: 1500-1511
+        line_range: 1501-1512
         method: _replayPendingOnboardingSync (NO LONGER writes current_week)
         notes: |
           B-pass F1: this boot-replay used to pass the frozen Hive current_week
@@ -15247,7 +15248,7 @@ concepts:
           Never throws: an escape here would kill the user's ENTIRE daily
           snapshot via compileDailySnapshot -> pushSnapshotNow, not just prefs.
       - file: lib/core/services/sync_service.dart
-        line_range: 1221-1282
+        line_range: 1222-1283
         method: compileDailySnapshot
         semantic: pass-through
         notes: >
@@ -15604,7 +15605,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 2922-2922
+        line_range: 2923-2923
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -15615,7 +15616,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 2945-2949
+        line_range: 2946-2950
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -15625,7 +15626,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 2961-2963
+        line_range: 2962-2964
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -15641,7 +15642,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 2944-2987
+        line_range: 2945-2988
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -16187,7 +16188,7 @@ concepts:
       Keys on EXACT name (`getByExactName` - never `search`, which is substring:
       "Push Up" would resolve to "Pike Push Up"). Reads both fields with
       `is String` / `== true`, never a cast, because this box also holds
-      community rows written from Postgres (`sync_community.dart:502`).
+      community rows written from Postgres by the old community pull (off by default since OI-568, `sync_community.dart`).
 
       WARNING: `demo_pair` is in the DATA deliberately. It is read by BOTH the
       Dart renderer and the Python asset pipeline
@@ -16257,7 +16258,7 @@ concepts:
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/exercise_media_resolver.dart
-        line_range: 19-32
+        line_range: 18-33
         method: resolveMedia
         semantic: pass-through
         fields_read: [media_slug, media_version]

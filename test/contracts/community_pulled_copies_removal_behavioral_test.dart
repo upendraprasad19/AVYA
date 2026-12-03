@@ -20,7 +20,9 @@
 // (also reddens step 3's tests); the food leg skipped; the exercise leg skipped;
 // the exercise delete keyed on the name; the flag set before the deletes; the flag
 // set despite a throw; step 3's flag reused; the flag in configBox; the call moved
-// below the fast path; no flag.
+// below the fast path; no flag; (B-pass) the flag set only when something was deleted;
+// a silent catch; a dropped await on either delete or on the call; the food leg on the
+// exercise predicate; a non-String `user_id` accepted.
 //
 // A plain test(), not testWidgets (real file I/O hangs in a testWidgets body).
 library;
@@ -30,6 +32,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/seed_service.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
@@ -81,6 +84,10 @@ void main() {
     final hive = HiveService.instance;
     await hive.foodBox.put('F1', _bundledFood('F1'));
     await hive.foodBox.put('P1', _pulledFood('P1'));
+    // the old addCustomFood copy: `is_custom`, no `user_id`, no `source`. Only the FOOD
+    // predicate takes it, so the food leg cannot borrow the exercise predicate.
+    await hive.foodBox
+        .put('L1', {'id': 'L1', 'name': 'Own L1', 'is_custom': true, 'type': 'food'});
     await hive.foodBox.put('G1', _sharedCommunity('G1'));
     await hive.exerciseBox.put('E1', _bundledExercise('E1'));
     // a bundled row that SHARES the pulled row's name: the delete never keys on it
@@ -152,8 +159,14 @@ void main() {
     await hive.foodBox.put('P1', _pulledFood('P1'));
     await hive.exerciseBox.put('PX', _pulledExercise('PX'));
     await Hive.box('exerciseBox').close(); // HiveService.exerciseBox now throws
+    final reasons = <String>[];
+    ErrorTelemetry.debugOnRecordNonFatalForTests =
+        (error, stack, {required reason, extra}) => reasons.add(reason);
+    addTearDown(() => ErrorTelemetry.debugOnRecordNonFatalForTests = null);
 
     await SeedService.instance.removePulledCommunityCopiesForTests(); // no throw
+    expect(reasons, ['seed_service_remove_pulled_community_copies'],
+        reason: 'a throw is REPORTED once, with this function\'s own reason');
 
     expect(hive.migrationBox.get(_flag), isNot(true),
         reason: 'set only after BOTH deletes finished');
@@ -213,6 +226,8 @@ void main() {
     bool owned(Map<String, dynamic> row) =>
         ExerciseRepository.isAccountOwnedExerciseRow(row);
     expect(owned({'source': 'community', 'user_id': 'u1'}), isTrue);
+    expect(owned({'source': 'community', 'user_id': 7}), isTrue,
+        reason: 'any present user_id marks an account row, not only a String');
     expect(owned({'source': 'community', 'user_id': ''}), isTrue,
         reason: 'a present user_id, even empty, marks an account row (as foods)');
     expect(owned({'source': 'community'}), isFalse, reason: 'shared data');
@@ -223,6 +238,68 @@ void main() {
     expect(owned({'source': 'Community', 'user_id': 'u1'}), isFalse,
         reason: 'exact spelling: the pull writes the lower-case literal');
     expect(owned(<String, dynamic>{}), isFalse);
+  });
+
+  test('NOTHING TO DELETE (the common state: the live project has no approved row): '
+      'the flag is still set, and no row is touched', () async {
+    final hive = HiveService.instance;
+    await hive.migrationBox.put(_step3Flag, true);
+    await hive.foodBox.put('F1', _bundledFood('F1'));
+    await hive.foodBox.put('G1', _sharedCommunity('G1'));
+    await hive.exerciseBox.put('E1', _bundledExercise('E1'));
+    await hive.exerciseBox.put('GX', _sharedCommunity('GX'));
+
+    await SeedService.instance.removePulledCommunityCopiesForTests();
+
+    expect(hive.migrationBox.get(_flag), isTrue,
+        reason: 'set whether or not anything was deleted, or every launch rescans');
+    expect(foodKeys(), {'F1', 'G1'});
+    expect(exerciseKeys(), {'E1', 'GX'});
+  });
+
+  test('the SLOW path of the real seedIfNeeded (a version-bump re-seed) also removes '
+      'the pulled copies and keeps the shared row', () async {
+    final hive = HiveService.instance;
+    await hive.migrationBox.put(_step3Flag, true);
+    for (final k in const ['seeded', 'seeded_exercises', 'seeded_foods']) {
+      await hive.configBox.put(k, true);
+    }
+    await hive.configBox.put('exercise_library_version', 1); // stale: re-seeds
+    await hive.configBox.put('food_library_version', 9999);
+    await hive.exerciseBox.put('PX', _pulledExercise('PX'));
+    await hive.exerciseBox.put('GX', _sharedCommunity('GX'));
+
+    await SeedService.instance.seedIfNeeded();
+
+    expect(hive.exerciseBox.containsKey('PX'), isFalse);
+    expect(hive.exerciseBox.containsKey('GX'), isTrue);
+    expect(hive.exerciseBox.length, greaterThan(800),
+        reason: 'the bundled library was really re-seeded on this path');
+    expect(hive.migrationBox.get(_flag), isTrue);
+  });
+
+  test('SOURCE PIN (the awaits and the order are unobservable at runtime: Hive applies '
+      'deleteAll in memory before its first await, and the flag lives in another '
+      'box): the function awaits food delete, then exercise delete, then the flag, and '
+      'seedIfNeeded awaits the call right after step 3\'s', () {
+    final src = File('lib/core/services/seed_service.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '')
+        .replaceAll(RegExp(r'//.*'), '');
+    final fn = src.substring(src.indexOf('Future<void> _removePulledCommunityCopies() async'));
+    final food = fn.indexOf('await foodBox.deleteAll(foodKeys)');
+    final exercise = fn.indexOf('await exerciseBox.deleteAll(exerciseKeys)');
+    final flag = fn.indexOf('await migration.put(_pulledCopiesFlag, true)');
+    expect(food, greaterThan(-1));
+    expect(exercise, greaterThan(food));
+    expect(flag, greaterThan(exercise));
+    final own = src.indexOf('await _removeOwnFoodCopies();');
+    final pulled = src.indexOf('await _removePulledCommunityCopies();');
+    expect(own, greaterThan(-1));
+    expect(pulled, greaterThan(own));
+    expect(src.indexOf('await _removePulledCommunityCopies();'),
+        lessThan(src.indexOf('final configBox = _hive.configBox;')),
+        reason: 'before the fast path, so every caller runs it');
   });
 
   test('GUARD: the bundled assets hold no row either predicate would delete (the '

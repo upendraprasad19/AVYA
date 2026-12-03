@@ -22,6 +22,8 @@ library;
 //
 // A plain test(), not testWidgets (real file I/O hangs in a testWidgets body).
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -97,8 +99,9 @@ void main() {
     expect(HiveService.instance.syncBox.get('last_community_sync'), isNull);
   });
 
-  test('another account on the device never sees the first account\'s food or '
-      'exercise: the shared boxes hold bundled rows only', () async {
+  test('the shared pool holds no row of the account after the pull, which is all '
+      'another account on the device could read (no real sign-out in this '
+      'harness)', () async {
     // The pull is account-agnostic and the boxes are shared, so the whole
     // two-account claim is "after the pull the shared pool holds none of the
     // account's rows" (the harness has no real sign-out).
@@ -139,6 +142,22 @@ void main() {
     expect(gets('user_custom_exercises'), isEmpty);
     expect(foodKeys(), {'F1'});
     expect(exerciseKeys(), {'E1'});
+  });
+
+  test('SOURCE PIN: the getter\'s catch returns true (a release build has no debug-only '
+      'direction: tests run in debug, so a kDebugMode-style catch would pass them)', () {
+    final src = File('lib/core/services/sync_flags.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '')
+        .replaceAll(RegExp(r'//.*'), '');
+    final start = src.indexOf('static bool get communityPullRemovedEnabled');
+    expect(start, greaterThan(-1));
+    final body = src.substring(start, src.indexOf('static bool get', start + 10));
+    expect(body, contains("disable_community_pull_removal"));
+    expect(RegExp(r'catch \(_\) \{\s*return true;\s*\}').hasMatch(body), isTrue);
+    expect(RegExp(r"get\('disable_community_pull_removal'\)\s*!=\s*true").hasMatch(body),
+        isTrue,
+        reason: 'opt-out polarity, like every sibling switch');
   });
 
   test('KILL SWITCH ON: the old pull runs verbatim; the food stays hidden by the '

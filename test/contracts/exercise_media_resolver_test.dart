@@ -2,7 +2,7 @@
 //
 // Batch M2a (plan Task 4): `resolveMedia(exerciseName)` reads a library row's `media_slug` and `media_version` and returns the
 // object name and the bundled still of its animation, or null. The row's fields are untrusted: the exerciseBox also holds
-// community rows written from Postgres (`sync_community.dart:502`) where any field can be any JSON type, and the slug becomes a
+// community rows written from Postgres by the old community pull (off by default since OI-568, `sync_community.dart`) where any field can be any JSON type, and the slug becomes a
 // URL path segment, a file name and an asset path, so its SHAPE is checked here, once, before anything downstream sees it.
 import 'dart:convert';
 import 'dart:io';

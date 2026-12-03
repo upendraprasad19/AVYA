@@ -99,7 +99,7 @@ See "Outage resilience" below.
 | Every app launch | user_daily_snapshot (AI context) via pushSnapshot() | → Supabase |
 | Daily 11PM IST | coaching_notes extraction — watermark-bounded (conversations since the last successful extraction, NOT "that day's"; single-owner a2b-1, 2026-09-27) + metered 1/6h via `consume_quota` | → Hive + Supabase |
 | Daily (app launch if >1d) | Full sync: all logs, progress, preferences | → Supabase |
-| Periodically | Check for new approved community items | ← Supabase → Hive |
+| (removed by default, OI-568; old body behind `disable_community_pull_removal` until OI-570) | Check for new approved community items (own-only access rules: it could only read the user's own rows) | ← Supabase → Hive |
 | On restore | Pull full history (all users) | ← Supabase → Hive |
 
 ### Fire-and-Forget Sync Pattern

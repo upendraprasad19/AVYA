@@ -5,7 +5,9 @@ part of '../sync_service.dart';
 /// Sync direction: local custom items pushed to cloud immediately on
 /// create (community contribution); approved community items pulled
 /// periodically into local exerciseBox / foodBox so the seeded library
-/// grows over time.
+/// grows over time. That pull (`syncCommunityItems`) is REMOVED by default
+/// since OI-568: own-only access rules let it read only the user's own
+/// approved rows, and it copied them into boxes every account reads.
 ///
 /// Static `_customEntityId` namespace helper stays on the SyncService
 /// class — extension methods reference it via `SyncService._customEntityId(...)`.

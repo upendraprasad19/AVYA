@@ -6,7 +6,7 @@
 // removes it.
 //
 // The seam itself (`SyncService.syncCommunityItems` download loop,
-// sync_community.dart:499-506) reads live Supabase, so it is not unit-testable
+// sync_community.dart, the exercise download loop) reads live Supabase, so it is not unit-testable
 // directly. Slice B2 therefore extracts the transform as the PURE, PUBLIC
 // `EquipmentVocab.normalizedEquipmentRow` and this test exercises it directly —
 // every `equipment_needed` shape a cloud `user_custom_exercises` row can carry,

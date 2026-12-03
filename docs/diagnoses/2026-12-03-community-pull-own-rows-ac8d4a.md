@@ -30,7 +30,7 @@ sot_registry_entry: >
   seed_service.dart, sync_flags.dart, exercise_repository.dart and sync_community.dart shifted
   through the `git diff -U0` hunks by script.
 writers:
-  - { file: lib/core/services/sync/sync_community.dart, method: "syncCommunityItems — the only writer of `source: 'community'` rows into foodBox (put at 501) and exerciseBox (put at 539 after the shift); now returns first thing unless disable_community_pull_removal is set", line: 460 }
+  - { file: lib/core/services/sync/sync_community.dart, method: "syncCommunityItems — the only writer of `source: 'community'` rows into foodBox (put at 505) and exerciseBox (put at 541); now returns first thing unless disable_community_pull_removal is set", line: 462 }
   - { file: lib/core/services/seed_service.dart, method: "_removePulledCommunityCopies (new, top of seedIfNeeded after step 3's _removeOwnFoodCopies) — the one-shot delete of what the pull already copied", line: 453 }
   - { file: lib/core/services/sync_flags.dart, method: "communityPullRemovedEnabled — the opt-out switch read", line: 148 }
 readers:
@@ -92,22 +92,24 @@ proposed_fix: >
   step is not authorised to make, and its readers would have to treat a community row as shared
   data, which no reader is verified for.
 regression_test_planned: >
-  test/contracts/community_pull_own_rows_behavioral_test.dart (5, real SyncService against the
+  test/contracts/community_pull_own_rows_behavioral_test.dart (6, real SyncService against the
   paging stub server: no request, no write and no stamp by default even with approved rows
   in the stub; the shared pool holds bundled rows only, asserted on RAW keys because step 3's
   filter hides a pulled food at FoodRepository; an explicit false keeps the removal ON; an
   unreadable configBox keeps it ON; with the switch ON the old pull runs, the pulled food stays
   hidden by the read filter and the exercise leak is back, pinned as the stated rollback-only
-  residual), test/contracts/community_pulled_copies_removal_behavioral_test.dart (9: deletes
+  residual; a source pin of the getter's catch direction and opt-out polarity),
+  test/contracts/community_pulled_copies_removal_behavioral_test.dart (12: deletes
   account-owned rows only in both boxes with shared and same-name bundled rows surviving, the
   flag surviving a configBox clear; step 3's flag does not suppress it and step 3's delete
   running first gives the same end state; once; a failing exercise delete leaves the flag unset
   while the food rows already went, then retries; an unopened migrationBox; the FAST path of the
-  real seedIfNeeded; two overlapping calls; the predicate's shape table; a permanent guard that
-  both bundled assets hold no row either predicate would delete),
+  real seedIfNeeded; the SLOW path (a version-bump re-seed); nothing to delete still sets the flag;
+  two overlapping calls; a source pin of the awaits and the order; the predicate's shape table; a
+  permanent guard that both bundled assets hold no row either predicate would delete),
   test/sync/restore_legacy_paging_behavioral_test.dart (repointed: its setUp sets the switch, so
   the pull's paging tests keep pinning the old body).
-  MUTATION PROOF: 17 mutants, each applied once to one source file with the match count checked
+  MUTATION PROOF: 25 mutants (17 at build time, 8 more proposed by the B-pass seat B, N18 to N25), each applied once to one source file with the match count checked
   to be exactly 1 (harness `mutate_pull.py` in the session scratchpad), run against the test
   files that can see it, the five lib files checksummed before and verified byte-identical
   after. Result: 17 red, 0 survivors, every failure a real assertion (progress lines show failing
@@ -120,7 +122,13 @@ regression_test_planned: >
   the exercise delete keyed on the name (4); N11 the flag set before the deletes (1); N12 the
   flag set despite a throw (1); N13 step 3's flag reused (6); N14 the flag in configBox (5); N15
   the call removed from seedIfNeeded (3); N16 no flag check (1); N17 the food leg deleting by
-  `source == 'community'` alone (4).
+  `source == 'community'` alone (4); N18 the flag set only when something was deleted (1: the
+  nothing-to-delete test); N19 a silent catch (1: the report assertion); N20 / N21 the food /
+  exercise delete not awaited (1 each: the source pin; Hive applies deleteAll in memory before its
+  first await, so no runtime test can see it); N22 the call not awaited (1: the source pin); N23 the
+  food leg on the exercise predicate (3: the legacy `is_custom` food fixture); N24 a release-mode
+  catch value in the getter (1: the source pin); N25 a non-String user_id accepted as String only
+  (1: the shape table). All 25 red, the five lib files checksummed before and byte-identical after.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sync_community.dart (one early return), sync_flags.dart, seed_service.dart, exercise_repository.dart; targeted tests green (14 new, the paging file's 40, the four seed upgrade tests, step 3's tests, the engine-tier and public-API contracts)." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "foodBox / exerciseBox no longer receive a pulled row by default; the ones already there are deleted once per device (migrationBox flag); real-Hive tests including a failing delete, an unopened migrationBox and both seedIfNeeded paths." }
@@ -134,7 +142,10 @@ impact_analysis: >
   earlier approval loses that SECOND copy at the next launch; the author's own row is in
   customBox and user_custom_exercises and is untouched; the author's own approved custom
   exercise now behaves like an unapproved custom for exerciseBox readers (no copy there).
-  (4) The readers' `source == 'community'` branches (swap, pickers, `isLibraryRow`) become
+  (3b) Id-keyed readers (`tool_confirm_card.dart:403`, `tool_dispatcher.dart:2187`,
+  `swap_exercise_diff.dart:105`) read `exerciseBox.get(id)` and then fall back to `customBox` by id or by
+  scan, so a plan row that held the pulled copy's cloud id still resolves to the owner's own custom
+  (checked by the author after the B-pass). (4) The readers' `source == 'community'` branches (swap, pickers, `isLibraryRow`) become
   unreachable after the delete and are kept for a rollback; OI-570 removes them. (5) The
   restore-complete broadcast in checkAndSync now follows the call sooner (it no longer waits
   for two paged GETs). (6) Delivery of other users' approved items does not exist on the client
