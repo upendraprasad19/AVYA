@@ -1360,7 +1360,7 @@ class SyncService {
       // Unit D — notification preferences, emitted AFTER the spread ON PURPOSE.
       //
       // buildAiContext() returns an ALREADY-TRIMMED map (it ends in
-      // `trimSnapshotToBudget(context, budget: 9500)`, ai_snapshot_builder.dart:420),
+      // `trimSnapshotToBudget(context, budget: 9500)`, ai_snapshot_builder.dart enrichContextForQuery),
       // and that trimmer keeps only a fixed allowlist and halves the largest
       // remaining map. Emitting inside buildAiContext would put this key at the
       // mercy of that trim — a silently dropped key reads to the server as

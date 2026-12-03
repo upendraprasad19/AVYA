@@ -202,7 +202,7 @@ class AiService {
   /// A9 — Spec §7.3 priority order (APK Test #4):
   ///   1. step_history_7d      ← pedometer history, cheapest to lose
   ///   2. water_7d             ← hydration trend, not needed per-turn
-  ///   3. weight_trend         ← 30-day weight series
+  ///   3. weight_trend         ← 90-day weight change + weigh-ins (a map)
   ///   4. nutrition_trend_7d   ← macro trend (keep meals_today — it's load-bearing)
   ///   5. exercise_history     ← past lift data
   ///   6. personal_records     ← PRs
@@ -232,7 +232,7 @@ class AiService {
     const trimSteps = [
       'step_history_7d',   // 1 — pedometer history
       'water_7d',          // 2 — hydration trend series
-      'weight_trend',      // 3 — 30-day weight series
+      'weight_trend',      // 3 — 90-day weight change + weigh-ins
       'nutrition_trend_7d', // 4 — 7-day macro trend (meals_today kept)
       'nutrition_trend',   // 4b — legacy key (same domain, remove if present)
       'exercise_history',  // 5 — past lift data

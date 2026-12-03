@@ -578,6 +578,10 @@ void main() {
             reason: "branch '${e.key}' did not run ('${_branchMessages[e.key]}'), "
                 'or the fixture has no data for it');
       }
+      // 4e-ii-a2-ii-b: the manual names weight_trend.change; the fixture's
+      // weigh-ins must build it, or path (a) resolves only `entries`.
+      final wt = b.branches['weight_trend']!['weight_trend'] as Map;
+      expect(wt['change'], isA<String>());
     });
 
     test('(a)+(b) every snapshot path in the input set resolves', () async {

@@ -11,7 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 ///   HealthWriteService.instance.logWeight — it is NOT the real writer.)
 /// Also-writer: health_sync_service (Health Connect import).
 /// Readers: home_provider.weightHistoryProvider (filters type=='weight_log'),
-///          ai_coach_repository.buildAiContext (weight_trend),
+///          ai_snapshot_builder enrichContextForQuery (weight_trend, the
+///          weight_change_rule over deviceWeighIns; behavioral test
+///          test/contracts/snapshot_weight_trend_test.dart),
 ///          weekly_report_data_provider (weight series, forward-filled).
 ///
 /// Key: `weight_<IST-date>`, type='weight_log'.
@@ -51,8 +53,8 @@ void main() {
     homeProvSrc = _stripComments(hf.readAsStringSync());
 
     final af =
-        File('lib/features/ai_coach/repositories/ai_coach_repository.dart');
-    expect(af.existsSync(), isTrue, reason: 'ai_coach_repository.dart must exist');
+        File('lib/features/ai_coach/services/ai_snapshot_builder.dart');
+    expect(af.existsSync(), isTrue, reason: 'ai_snapshot_builder.dart must exist');
     aiRepoSrc = _stripComments(af.readAsStringSync());
 
     final wf = File(
@@ -115,12 +117,16 @@ void main() {
               'weight history');
     });
 
-    test('reader buildAiContext includes weight_trend data', () {
-      expect(aiRepoSrc.contains('weight_trend') || aiRepoSrc.contains('weight_'),
-          isTrue,
-          reason:
-              'AiCoachRepository.buildAiContext must include weight data '
-              '(weight_trend)');
+    test('reader: the snapshot builds weight_trend from the weigh-ins', () {
+      // Presence only; the behaviour is pinned by
+      // test/contracts/snapshot_weight_trend_test.dart.
+      expect(aiRepoSrc.contains("context['weight_trend'] = "), isTrue,
+          reason: 'enrichContextForQuery must write weight_trend');
+      expect(aiRepoSrc.contains('weightChangeLine('), isTrue,
+          reason: 'weight_trend.change must be the rule\'s own text');
+      expect(aiRepoSrc.contains('deviceWeighIns('), isTrue,
+          reason: 'weight_trend must read the weigh-ins through '
+              'deviceWeighIns (weightEntriesOf, type==weight_log)');
     });
 
     test('weekly report forward-fills weight (not zero-fills)', () {
