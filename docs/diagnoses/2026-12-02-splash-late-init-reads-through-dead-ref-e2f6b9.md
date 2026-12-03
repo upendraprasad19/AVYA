@@ -48,7 +48,7 @@ cross_account_guard: >
   while the start was slow. Checked: evaluateEntitlementAtBoot and the advance
   open the session for the CURRENT account (ensureOpenedForCurrentSession; the
   advance returns false on a null uid); checkAndSync runs its own
-  _ensureSessionOpen and says it overlaps the restore (sync_service.dart:1068);
+  _ensureSessionOpen and says it overlaps the restore (sync_service.dart:1143);
   planWindowPinnedByAdvance pins a restore against the advance; checkAndSync's
   restore and sync legs carry ownerChangedSince guards, but pushSnapshotNow does
   NOT (it checks the owner only before mirroring the response: a swap between
