@@ -3906,6 +3906,261 @@ hold), so no third device-side attempt is planned.
 - **Records:** OI-567 stays OPEN, "Blocked on: founder decision (accept, or a server-side canonical cloud key)";
   board row l4-4b done with this decision; no code, no switch.
 
+### 4e-i-b3 split and 4e-i-b3-i normative spec, v1 (board row l4-2)
+b3 as written (badge S8, banner S9, morning-alert S7, deleting the rescans, the `is_pr` read ban S3, three switches) is
+split before round 1 (CLAUDE.md 4.12.1: b2 needed four sub-landings; b3 touches the writer, the push, four readers and
+three switches). S7 is already live (b2a-ii, PR 410: `morning-alert/message.ts` reads `recent_prs[0]` with the
+`[yesterday-6, yesterday]` window, sanitised name, optional `yesterdayIST`); nothing of R8 remains.
+- **b3-i (this spec): the badge and the FINISH banner read the rule.** Two readers, no deletions. Feature tier plus
+  `lib/core/services/badge_service.dart`.
+- **b3-ii (next): the stored flag dies.** Delete `_rescanPrFor` / `_rescanAllPrsFor` and every write of `is_pr` to
+  Hive (logExercise, the edit sheet, the restore writer); delete the three switches `disable_exlog_push_pr_rule`,
+  `disable_device_pr_rule`, `disable_exlog_canonical_name` with their OFF paths (b1 round 3 Q5); move the last
+  fallback readers (`DevicePrFlags.isPrOf`'s stored read for an unseen or newer key, `ai_snapshot_builder.dart:1315`
+  `isPr ?? log['is_pr']`, `_getPRTimelineSummary`, the receipt's `log['is_pr']` at `workout_receipt_card.dart:446`,
+  `sync_workout.dart:674` OFF) to the rule; the ban test (S3: `log['is_pr']`, `m["is_pr"]`, a const) allowing only
+  the push payload key (`sync_workout.dart:460`); repoint the R7/R11 writer pins. Own spec and two rounds.
+
+**b3-i, measured (2026-12-03, branch base main `ea0e20431`).**
+- Badge: `BadgeService.checkAll` (`badge_service.dart:125-145`) calls `countBeatenPrs(WorkoutReadService.exlogRows
+  (box))` (`:96-121`): per name key, a row counts when its best per-set WEIGHT is > the max weight of every strictly
+  earlier IST date and that max is > 0. Weight only; every row (two rows of one day both count); no undated floor.
+- Banner: `ActiveWorkoutNotifier._persistCompletion` (`train_provider.dart:2495-2613`) builds three maps (best weight,
+  best reps, best duration; the duration map is built and never read) over every exlog row NOT dated the session's
+  save day, then a per-exercise loop compares the session's checked working sets: weight types by max weight, and
+  `bodyweight_reps` by max reps; every other type gets no line. Lines `Name: 110.0kg (was 100.0kg)` /
+  `Name: 13 reps (was 12 reps)`. The scan runs BEFORE the saves; `state.copyWith(detectedPRs:)` at `:2730`, after
+  `markCompleted` and `afterCompletion`. Reader: the completion sheet (`completion_sheet.dart:76`).
+- `logExercise` MERGES into the day's row (same `exlog_<date>_<hash>` key; sets appended after the 60 s dedup,
+  `workout_write_service.dart:200-260`), so a second same-day session and a coach log of that day share one row and
+  one value (the day's best). `WriteResult.logKey` carries the key.
+- The rule: `prFlagDetailsOf` (`exercise_pr_flags.dart:107`), one walk shared with the push and the device readers.
+
+**A. `PrFlag` carries the earlier best (pure, one walk).**
+- `PrFlag` gains `earlierBest` (`ExercisePrRowValue?`): for a flagged row, the value of the best row of the strictly
+  earlier resolved days of its name (the day-best row the walk already holds), else null. Filled only in the details
+  run (`values != null`); `prFlagsOf` / `prFlagsOfYielding` (the push) are unchanged in output.
+- `bool get beaten => isPr && earlierBest != null` (a first-ever log, or a first dated log over only undated rows, is a
+  PR and not beaten). `String get earlierBestText` = the same formatter as `text` over `earlierBest`.
+- Invariant pinned: `prFlagDetailsOf(rows)[k].isPr == prFlagsOf(rows)[k]` stays (the existing oracle test).
+
+**B. S8 badge.** `countBeatenPrs(Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows)` = the number of
+`beaten` values of `prFlagDetailsOf(keyedRows)`; `checkAll` passes `WorkoutReadService.keyedExlogRows(box)`. Stated
+changes: non-weight PRs count (reps, time, distance, by the rule's value); one row per name per day (the day's best);
+an undated row raises the floor as the PR list does; `firstPr` / `prs5` unlock one way, so a test account may unlock
+on the next `checkAll` (pre-launch, CLAUDE.md 1). Repoint `exlog_type_filter_reader_drift_behavioral_test.dart:104-
+242` to the new signature; keep the weight-only rule and the "every row counts" rule as mutants.
+
+**C. S9 FINISH banner.**
+- Delete the three maps and the per-exercise PR loop (`train_provider.dart:2495-2613`; keep `now` and anything else
+  the save path reads).
+- BEFORE the first `logExercise`: `before = _finishPrScan(keyedExlogRows(box))` in a try; a throw sets `before = null`.
+- Collect `saved` = the `(logKey, exercise.name)` pairs of every `logExercise` that returned `success` with a logKey,
+  in session order, first occurrence per key.
+- AFTER `afterCompletion` (or after the failed-mark telemetry), immediately before the `state = state.copyWith(...)`
+  assignment: `lines = finishPrLines(before: before, after: _finishPrScan(rows), saved: saved)` inside a try/catch;
+  any throw (either scan, or `before == null`) gives `lines = []` and one `ErrorTelemetry.logEvent(
+  'finish_pr_scan_failed')`. A throwing scan never stops completion, bookkeeping or the state assignment.
+- Seam (R9 a): `@visibleForTesting static Map<String, PrFlag> Function(List<MapEntry<String, Map<String, dynamic>>>)
+  debugFinishPrScan = prFlagDetailsOf;` on `ActiveWorkoutNotifier`; `_finishPrScan` calls it.
+- `finishPrLines` is a new pure function (`lib/features/train/services/finish_pr_lines.dart`): for each saved pair
+  `(k, name)`: `a = after[k]`; skip unless `a != null && a.beaten`; `b = before[k]`; P4: skip when `b != null &&
+  b.isPr && b.value != null && a.value != null && a.value!.value <= b.value!.value` (the day's PR was already there
+  before this session and this session did not raise it); else add `'$name: ${a.text} (was ${a.earlierBestText})'`.
+- Stated: the saved row of a day includes a coach log and an earlier session of that day (same key), so the value is
+  the day's best, which is the flag's rule. The old mirror case (earlier day 100 kg, a same-day 110 kg coach row,
+  session 105) now reads `110 kg (was 100 kg)` (R9 b). The `Dip` average fallback (a multi-set row with no `sets[]`)
+  has no value under the rule and is removed. Strings change to `formattedValue` (`110 kg (was 100 kg)`,
+  `13 reps (was 12 reps)`). Every logging type now gets a line, not only weight and bodyweight reps.
+
+**D. Tests (each mutated red).**
+- Pure `PrFlag.earlierBest` / `beaten`: first-ever, beaten, tie (not a PR), an undated floor only (PR, not beaten),
+  same-day pair, two names; the oracle test still green. Mutants: `beaten` = `isPr`; earlierBest taken from the
+  undated floor; earlierBest the row's own day.
+- Badge: repointed pure cases plus a non-weight case (reps) and a same-day pair counting once; `checkAll` with real
+  Hive. Mutants: weight-only value; counting `isPr` instead of `beaten`.
+- `finishPrLines`: beaten new row; not beaten; P4 (before flagged, same value: none; before flagged, raised: a line;
+  before not flagged: a line; before missing key: a line); duplicate saved key once; order kept. Mutants: P4 dropped;
+  `<=` to `<`; `before == null` treated as empty.
+- Banner behavioural (real Hive, `completeWorkout`): the 110-after-100 line in the new text; a second same-day
+  session at the same weight gives no line (P4 end to end); `debugFinishPrScan` throwing gives no banner,
+  `isComplete == true`, the day completed and `finish_pr_scan_failed` recorded. Mutants: scan moved before the saves;
+  the try removed.
+- Records: tier `platform` (badge_service is under core/services); diagnose (new id, grep first); SoT
+  `exercise_personal_records` reader rows; train CLAUDE.md row text (FINISH scan, badge); plan-review record; B-pass.
+- **Out of scope:** b3-ii (above), 4e-ii, 4e-iii, 4f.
+
+### 4e-i-b3-i v1.1 (after round 1: seats 17 and 18, no P0, 3 P1, 10 P2)
+Amends v1; where they differ, v1.1 wins.
+
+- **[17 P1-1 / 18 P1-1] The mirror case prints NO line.** Earlier day 100 kg, a same-day 110 kg coach row, session
+  105 kg: the session merges into the coach row (one key), which was already the day's flagged PR at 110 before the
+  session; the session did not raise it, so P4 skips. v1's "`110 kg (was 100 kg)`" was wrong. Tests: this case
+  expects `[]` (mutant: P4 dropped prints `110 kg (was 100 kg)`); a 110 kg coach row then a 115 kg session expects
+  `115 kg (was 100 kg)`.
+- **[18 P1-2] Owner guard.** The after-scan runs after awaits. Immediately before it, `HiveUserSession.
+  currentOwnerFullId != owner` (the owner captured at `train_provider.dart:2486`) gives `lines = []` with no scan and
+  no telemetry. The before-scan runs synchronously before the first await, as the old scan did. Test: switch the
+  owner before the after-scan, expect no lines; mutant: the guard removed.
+- **[17 P2-1 / 18 P2-4] P4 by (name, day), not by saved key.** Twin same-day rows of one name (legacy keys, b2 G1)
+  make the flag sit on whichever equal-value row is walked first, so a saved key alone is not the record. `PrFlag`
+  (details run only) also carries `nameKey` (`exercisePrNameKey`) and `day` (`exercisePrDayOfRow`, null when
+  undated). `finishPrLines` works per saved pair `(k, name)`: `dk = (after[k].nameKey, after[k].day)`; skip when
+  `after[k]` is missing, has no `day`, or `dk` was already handled. `a` = the one row of `after` with `isPr` and that
+  `(nameKey, day)` (at most one per name per day, the rule's (c)); skip unless `a != null && a.beaten`. `b` = the
+  `isPr` row of `before` with the same `(nameKey, day)` (none when the day had no PR before). P4: skip when `b != null`
+  and `b.value.unit == a.value.unit` and `a.value.value <= b.value.value`. Tests: twin rows (legacy L flagged before,
+  the session's K equal and walked first: no line); the saved row losing the equal tie after the session (line
+  printed from the flagged twin when it is beaten and raised).
+- **[17 P2-2] `earlierBest` includes the undated floor.** "Was" is what the PR list showed before that day: the row
+  with the larger value of (the best row of the strictly earlier resolved days, the largest undated row), the dated
+  one on a tie. The walk tracks the key of each (the running dated best's key where `best.value > earlierBest`
+  updates, `exercise_pr_flags.dart:202`; the undated floor's key where `undatedFloor` updates, `:184`) and records
+  `earlierBests[best.key]` only when the `values` sink is present (`values?[e.key] = v` runs before the day check, so
+  both keys have values). `beaten = isPr && earlierBest != null && value.value > earlierBest.value` (strict, so a
+  dated row tying the undated floor is a PR and not beaten). `prFlagsOf` output unchanged (the oracle test).
+  Stated: a first dated log above an undated row is now beaten (v1 said not).
+- **[17 P2-5] Cardio unit flip.** P4 compares only when `before` and `after` values have the same `unit` (`ExercisePr
+  RowValue.statedUnit`); otherwise the session counts as raising. Test: seconds-only history, a same-day 1800 s row,
+  the session adds km.
+- **[18 P2-1] Mixed types.** Values compare raw across types (the PR list does too). When `earlierBest`'s
+  `statedUnit` differs from the value's, the line omits the "was" part: `Name: 120 reps`. Pure case added.
+- **[17 P2-3] Banner vs receipt, one rule, two questions (ruling (c)).** Both read the same walk. The receipt (Hive,
+  `fromExerciseLogs(prFlags:)`, `completion_sheet.dart:127-133`) lists rows that ARE a PR by the rule (`isPr`,
+  first-ever logs included). The banner lists records THIS session RAISED (`beaten` plus P4), a subset of the
+  receipt's rows. So a first-ever log or an unraised same-day PR appears on the receipt and not on the banner: stated,
+  same rule, not a second rule (the plan's S1 already split `isPr` / `beaten`, lines 1895-1900). The
+  `fromActiveWorkout` fallback (`workout_receipt_card.dart:282`, only when Hive lacks the logs) prints the banner
+  lines; stated.
+- **[18 P2-2] Badge: stated changes completed.** The day is the normalised `exercisePrDayOfRow`; a row whose date
+  does not parse (`2026-3-5`) is now undated (raises the floor, never counted), where the old raw string compare
+  counted it. Test with such a row.
+- **[17 P2-4 / 18 P2-3] Cost.** `checkAll` stays synchronous (`badge_service_synchronous_invariant_test.dart`) and
+  makes one rule walk (the old code walked the box with an O(n^2) loop per name; the walk is O(n log n) per name).
+  Callers measured: `slim_achievements_card.dart:27`, `badges_grid.dart:30`, `home_provider.dart:934`,
+  `nutrition_provider.dart:1092`, `coach_meal_log.dart:58`, `workout_completion_bookkeeping.dart:293`. Completion now
+  makes three walks (before, after, `checkAll`). The build measures the walk on a generated 3,000-row box (about two
+  years of daily logs of four lifts) with a `Stopwatch` in a test and records the number in the diagnose doc; above
+  16 ms per walk the banner scans move to `prFlagsOfYielding`-style yielding (an async details variant) before review.
+- **[18 P2-5] Tests.** The seam throws on call 1 (before) and, separately, on call 2 (after); both give no banner,
+  `isComplete`, the day completed and one `finish_pr_scan_failed`. `tearDown` restores `debugFinishPrScan =
+  prFlagDetailsOf`. Mutants added: owner guard removed; `saved` taking a failed `logExercise`; `before == null` treated
+  as "nothing before" end to end; the day normalisation (unparsable date) in the badge.
+- **P3.** The past-day session is unreachable (`resolveSessionDate`, `train_provider.dart:580-587`, returns today
+  unless the scheduled date is today); not tested. The line's name is the saved pair's `exercise.name`, trimmed
+  (pinned: `Push Up ` prints `Push Up: ...`). Tie across days takes the first day's row and type. The coach's
+  `total_prs` counts `isPr` rows (`ai_snapshot_builder.dart:1774`), the badge `beaten`: same split as receipt/banner,
+  stated. Whole-project analyze for the unused locals the deletion leaves.
+- **Tier (18 P3).** Platform because A edits `exercise_pr_flags.dart` (`blast_radius.yaml:564`, above the feature
+  glob); `badge_service.dart` is account (`lib/core/services/**`). B-pass required.
+- **Records (18 P3).** SoT concept `exlog_rows_read_path` (`sot_registry.yaml` ~22380-22414: the FINISH reader row,
+  `countBeatenPrs`, `checkAll`) plus every other `badge_service.dart` range (~2278, 2682, 5309, 6256, 7004),
+  recomputed from anchors after the edit; `docs/naming_conventions.md` ~693, ~709 (`countBeatenPrs` signature);
+  `lib/core/services/CLAUDE.md:44`; `lib/features/train/CLAUDE.md:66` (badge and FINISH sentences only).
+  Old banner test group `exlog_type_filter_reader_drift_behavioral_test.dart:244-360` repointed case by case (the
+  `Dip` average case removed, stated); badge pure group `:104-190` mints unique keys.
+- **b3-ii keeps the R7/R11 list verbatim:** `edit_log_pr_rescan_test`, `workout_write_to_read_contract_test:141-209`,
+  `exercise_personal_records_writer_to_reader_test` (all cites), `hive_field_name_exlog_writer_to_reader_test:57`,
+  `restore_round_trip_field_coverage_test:85`, `check_hive_map_field_drift.dart:66-67`, the docs list; plus
+  `disable_device_pr_rule` and `disable_exlog_canonical_name` added to b1 round 3 Q5's switch.
+
+### 4e-i-b3-i v1.2 (after round 2: seats 19 and 20, no P0, 1 P1 found by both, 9 P2)
+Amends v1 and v1.1; where they differ, v1.2 wins, then v1.1. The older S8 / S9 bullets (around 1974-1990) are
+superseded for b3-i by v1, v1.1 and v1.2.
+
+- **[19 F2 / 20 P1-1] One unit field: the effective `unit`.** `ExercisePrRowValue.statedUnit` is null for every
+  weight, bodyweight-reps and timed row (`exercise_pr_series.dart:44-49, 100`), so v1.1's "statedUnit differs" never
+  fired for kg vs reps. Both the P4 guard and the "was" omission compare `value.unit` (always set: the stated unit,
+  else `ExercisePR.defaultUnitFor(loggingType)`). Pure case: day 1 `weight_reps` 80 kg, day 2 `bodyweight_reps` 120
+  reps prints `Name: 120 reps` (mutant: `statedUnit` as the comparator prints `(was 80 kg)`). `beaten` still compares
+  raw across types, as the PR list does.
+- **[19 F1 / 20 P2-1] The cardio flip prints nothing.** The session's first km makes `cardioHasKm` true for the whole
+  name (`exercise_pr_flags.dart:156-165`), so every km-less cardio row of that name has no value
+  (`exercise_pr_series.dart:84-97`): `earlierBest` is null, the row is a PR and not beaten, `[]`. The test expects
+  `[]` and says why. The same flip can drop the badge count (old seconds PRs lose their flags); unlocks are one-way,
+  so nothing is taken back: stated. P4's unit check is mutated with the kg-vs-reps fixture, not a cardio one.
+- **[19 F3 / 20 P2-4] The walk's additions, exactly.** All are sinks filled only when the run has `values != null`
+  (the push's `prFlagsOf` / `prFlagsOfYielding` allocate nothing new and their output is unchanged, pinned by the
+  existing oracle test):
+  - `nameKeyOf[e.key]` and `dayOf[e.key]` for every valued row (the group key; the resolved day or null);
+  - in the group walk: `floorKey` (the key of the row that last raised `undatedFloor`, `:184`, strictly greater; null
+    while there is none) and `datedBestKey` (set where `best.value > earlierBest` updates, `:202`, strictly greater,
+    so the first day wins a tie);
+  - at flag time (`:199-200`), before `datedBestKey` moves: `earlierKeyOf[best.key]` = the dated key when its value
+    is >= the floor's (the dated row wins a tie), else the floor key; null when both are null.
+  - `PrFlag` gets nullable `nameKey`, `day`, `earlierBest` with null defaults; `PrFlag.none` stays `const` and
+    nameless or valueless rows stay `PrFlag.none`; `prFlagDetailsOf` builds `earlierBest` from `values[earlierKeyOf
+    [k]]`. `finishPrLines` treats a null `nameKey` or `day` as "skip".
+  - Mutants: the floor key taken when the dated value ties it; `earlierKey` read after `datedBestKey` moves (the
+    row's own day); `>=` for the dated key.
+- **[19 F4] v1 section D, overridden.** The undated cases are two: a floor at or above the day's best gives a PR and
+  not beaten (or no PR); a dated row above the floor gives `beaten` with "was" the floor's value. v1's mutant
+  "earlierBest taken from the undated floor" is withdrawn. Every `finishPrLines` case is stated by (nameKey, day):
+  "nothing flagged that day before: a line"; "two saved pairs of one (name, day): one line".
+- **[20 P2-2] Cost, decided now.** The badge walk is no slower than today's O(n^2) loop; it needs no fallback. The
+  build records, in the diagnose doc, the measured time of `keyedExlogRows(box).toList()` plus `prFlagDetailsOf` on a
+  generated 3,000-row box whose rows carry `sets[]` (four lifts, two years). CI pins only a loose ceiling (under 250
+  ms for that box) to catch an order-of-magnitude regression, never a 16 ms bound. If the recorded time is over 16 ms
+  on this VPS, the banner's before-snapshot stays synchronous (`.toList()`) and the walks move to a yielding details
+  variant (one walk body, as `prFlagsOfYielding`) before review; under it, no variant is added.
+- **[20 P2-3] The before-scan input.** `final beforeRows = WorkoutReadService.keyedExlogRows(hive.workoutBox).
+  toList();` runs synchronously after the owner capture and before the first `await`; `before` is computed from that
+  list (no lazy iterator held). The seam's parameter type is `List<MapEntry<String, Map<String, dynamic>>>`.
+- **[20 P2-6] Old banner tests, case by case** (`exlog_type_filter_reader_drift_behavioral_test.dart`):
+  `:267-271` 110 after 100 prints `Bench Press: 110 kg (was 100 kg)`; `:273-277` (same-day coach 100 kg, no history,
+  session 105) stays `[]` (both rows are first-ever days: PR, not beaten); `:279-285` (earlier 100, same-day coach
+  100, session 105) prints `Bench Press: 105 kg (was 100 kg)` (the coach row was not a PR before); `:287-293`
+  (mirror) becomes `[]`; `:295-298` (100 after 100) stays `[]`; `:301-305` trailing space prints
+  `Bench Press: 110 kg (was 100 kg)` (trimmed name); `:308-322` (per-set weight) stays `[]` (the rule values a weight
+  row by best per-set weight, `exercise_pr_series.dart:66`); `:325-335` (12 reps) stays `[]`; `:337-347` prints
+  `Push Up: 13 reps (was 12 reps)`; `:349-361` (`Dip` average fallback) is removed.
+  The file header `:10-11` is rewritten. The owner-switch test uses the existing `debugBeforeMarkGate`
+  (`train_provider.dart:1670`, awaited at `:2702`) to switch the owner between the saves and the after-scan.
+- **[20 ruling (c)] Counts mean `isPr`.** Every count of PRs in the app means `isPr`: the coach's `total_prs`
+  (`ai_snapshot_builder.dart:1774`), the server's `getProgressSummary.pr_count` and `getExerciseHistory.pr_count`, the
+  push's `is_pr`, the receipt, the Train rows, the PR list. Only two things use `beaten`: the badge unlock count and
+  the FINISH banner (a record raised over an earlier one). Stated in the diagnose doc and the train CLAUDE.md row.
+- **[19 F8, P3] Midnight.** A session that crosses midnight IST saves to the session date (`resolveSessionDate`), and
+  the (name, day) lookup uses the saved row's day, so nothing changes.
+- **[20 P3] Records added.** Comments that describe the old scan go (`train_provider.dart:2492-2496`, the
+  `prDescriptions` note at `:2634-2643`; the "chronological is_pr rescan" mention stays for b3-ii);
+  `badge_service.dart:93-95` doc rewritten; `docs/naming_conventions.md`: the new file and symbols (`finish_pr_lines.
+  dart`, `finishPrLines`, `PrFlag.earlierBest` / `beaten` / `nameKey` / `day`, `debugFinishPrScan`); the 4e2a1d
+  diagnose's "Until b3" line (`docs/diagnoses/2026-12-03-device-pr-readers-one-rule-4e2a1d.md:125`) gets a pointer to
+  this landing's diagnose (a dated note, not a rewrite).
+
+### 4e-i-b3-i v1.3 (after round 3: seat 21, no P0, no P1, 3 P2; converged) and the build's measurement
+Amends v1 to v1.2; where they differ, v1.3 wins.
+
+- **[21 P2-1] The twin cases, reachable ones only.** A session changes one row per (name, day), its saved key K; a
+  legacy twin L is untouched. K can lose the tie only when L >= K, and then the day's best did not rise, so P4 skips.
+  Whenever the day's best rises, K is the unique maximum and the flagged row. So "a line printed from the flagged
+  twin" never occurs end to end and is not tested. Tests: L flagged before and K equal, walked first (no line; kills
+  "P4 by saved key"); L larger, K lower (no line). Both are pure `finishPrLines` cases on hand-built maps.
+- **[21 P2-2] A non-finite value prints no line.** `PrFlag.text` is `''` for a value the PR list cannot print (a
+  coach `1e999`); the line is skipped. A "was" whose text is `''` is omitted.
+- **[21 P2-3] Three exact points.** (a) The after-snapshot is `WorkoutReadService.keyedExlogRows(hive.workoutBox).
+  toList()`, read right after the owner check, with no await between them. (b) When the before-scan failed
+  (`before == null`) the after-scan is SKIPPED: no lines, one `finish_pr_scan_failed`. (c) Test paths:
+  `test/train/exercise_pr_flags_earlier_best_test.dart` (the walk), `test/train/finish_pr_lines_test.dart` (pure
+  lines), `test/contracts/finish_pr_banner_one_rule_behavioral_test.dart` (end to end: P4 across sessions, a scan
+  throwing on call 1 and on call 2, the owner switch through `debugBeforeMarkGate`, the cost ceiling), and the
+  repointed `test/contracts/exlog_type_filter_reader_drift_behavioral_test.dart`.
+- **[21 P3] Wording.** P4's unit check has no end-to-end fixture (a cardio flip leaves no earlier valued row; a same-
+  day type change needs a custom exercise whose type the library cannot fix); it is pinned by the pure kg-vs-reps
+  cases. v1 B's mutant "every row counts" is "a same-day pair counted twice". The badge case "a row without a date"
+  (undated 200, dated 110) now gives 0 because of the floor, not because the row is skipped; a new case (undated 100,
+  dated 110) gives 1 and pins that the undated row is read. The `detectedPRs` read is `completion_sheet.dart:12`
+  (`:76` renders it).
+- **The build's measurement (v1.2 cost rule applied).** On this VPS, in the test VM, warmed: the new badge walk
+  takes 22-30 ms on a 3,000-row box (four lifts, 750 days, three sets a row) against 49-152 ms for the old
+  `countBeatenPrs` on the same rows (both count 156), so the badge needs no fallback. The banner walk is over 16 ms,
+  so per v1.2 its two scans use a new `prFlagDetailsOfYielding` (the same run and the same `_detailsOf` build as
+  `prFlagDetailsOf`, pausing like `prFlagsOfYielding`) over row snapshots taken synchronously (`.toList()`): the
+  before-snapshot before the first await, the after-snapshot right after the owner check. The seam
+  `debugFinishPrScan` is that async walk. CI pins a 500 ms ceiling for two synchronous walks of that box (measured
+  107-125 ms here).
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,

@@ -7,7 +7,9 @@
 //
 // Writers: WorkoutWriteService.logExercise (real Hive) + hand-built rows.
 // Readers: WorkoutReadService.exlogRows, BadgeService.checkAll /
-//          countBeatenPrs, ActiveWorkoutNotifier.completeWorkout (PR scan ->
+//          countBeatenPrs (the rule's `beaten` rows, OI-538 4e-i-b3-i),
+//          ActiveWorkoutNotifier.completeWorkout (the FINISH banner:
+//          `finishPrLines` over the rule before and after the saves ->
 //          state.detectedPRs), WorkoutRepository.getAllExerciseLogKeysForLifetimeSum.
 //
 // Run: TZ=Asia/Kolkata flutter test test/contracts/exlog_type_filter_reader_drift_behavioral_test.dart
@@ -101,12 +103,19 @@ void main() {
     });
   });
 
+  // OI-538 4e-i-b3-i: the badge counts the rule's `beaten` rows over keyed
+  // rows (`keyedExlogRows`); each fixture row gets its own Hive key.
+  int count(List<Map<String, dynamic>> rows) => BadgeService.countBeatenPrs([
+        for (var i = 0; i < rows.length; i++)
+          MapEntry('exlog_fixture_$i', rows[i]),
+      ]);
+
   group('BadgeService.countBeatenPrs (pure)', () {
     test('first-ever log gives 0; a later heavier log gives 1', () {
       expect(
-          BadgeService.countBeatenPrs([row('Bench', '2026-03-01', 100)]), 0);
+          count([row('Bench', '2026-03-01', 100)]), 0);
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             row('Bench', '2026-03-01', 100),
             row('Bench', '2026-03-02', 110),
           ]),
@@ -117,14 +126,14 @@ void main() {
       final restored = row('Bench', '2026-03-02', 110)
         ..['type'] = 'exercise_log';
       expect(
-          BadgeService.countBeatenPrs(
+          count(
               [row('Bench', '2026-03-01', 100), restored]),
           1);
     });
 
     test('an earlier 0 kg row then a weighted row gives 0', () {
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             row('Pushup', '2026-03-01', 0),
             row('Pushup', '2026-03-02', 20),
           ]),
@@ -133,7 +142,7 @@ void main() {
 
     test('two different names do not earn each other an earlier row', () {
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             row('Bench', '2026-03-01', 100),
             row('Squat', '2026-03-02', 140),
           ]),
@@ -142,7 +151,7 @@ void main() {
 
     test('a same-date earlier row does not count', () {
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             row('Bench', '2026-03-02', 100),
             row('Bench', '2026-03-02', 110),
           ]),
@@ -151,7 +160,7 @@ void main() {
 
     test('a later LIGHTER log gives 0', () {
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             row('Bench', '2026-03-01', 100),
             row('Bench', '2026-03-02', 90),
           ]),
@@ -161,13 +170,13 @@ void main() {
     test('stale is_pr: flagged row with an earlier heavier row gives 0; '
         'unflagged row heavier than every earlier row gives 1', () {
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             row('Bench', '2026-03-01', 120),
             row('Bench', '2026-03-02', 100, isPr: true),
           ]),
           0);
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             row('Bench', '2026-03-01', 100),
             row('Bench', '2026-03-02', 110, isPr: false),
           ]),
@@ -176,7 +185,7 @@ void main() {
 
     test('the name key trims and lower-cases', () {
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             row('bench press', '2026-03-01', 100),
             row('Bench Press ', '2026-03-02', 110),
           ]),
@@ -185,9 +194,62 @@ void main() {
 
     test('a row without a date is skipped', () {
       expect(
-          BadgeService.countBeatenPrs([
+          count([
             {'exercise_name': 'Bench', 'weight_kg': 200.0},
             row('Bench', '2026-03-02', 110),
+          ]),
+          0);
+    });
+
+    test('4e-i-b3-i: a reps PR counts (every logging type, not weight only)',
+        () {
+      Map<String, dynamic> reps(String date, int n) => {
+            'exercise_name': 'Push Up',
+            'date': date,
+            'logging_type': 'bodyweight_reps',
+            'sets': [
+              {'reps': n, 'weight_kg': 0.0},
+            ],
+          };
+      expect(count([reps('2026-03-01', 12), reps('2026-03-02', 13)]), 1);
+    });
+
+    test('4e-i-b3-i: two heavier rows of one later day count once', () {
+      expect(
+          count([
+            row('Bench', '2026-03-01', 100),
+            row('Bench', '2026-03-02', 110),
+            row('Bench', '2026-03-02', 115),
+          ]),
+          1);
+    });
+
+    test('4e-i-b3-i: a dated row above an undated best counts (the floor is '
+        'an earlier record)', () {
+      expect(
+          count([
+            {'exercise_name': 'Bench', 'weight_kg': 100.0},
+            row('Bench', '2026-03-02', 110),
+          ]),
+          1);
+    });
+
+    test('4e-i-b3-i: a dated row only tying the undated best does not count',
+        () {
+      expect(
+          count([
+            {'exercise_name': 'Bench', 'weight_kg': 110.0},
+            row('Bench', '2026-03-02', 110),
+          ]),
+          0);
+    });
+
+    test('4e-i-b3-i: a row whose date does not parse is undated, never '
+        'counted', () {
+      expect(
+          count([
+            row('Bench', '2026-03-01', 100),
+            row('Bench', '2026-3-5', 110),
           ]),
           0);
     });
@@ -268,7 +330,7 @@ void main() {
         () async {
       await deviceLog('Bench Press', past(), [set_(100, 8)]);
       expect(await finish('Bench Press', 'weight_reps', 8, 110),
-          ['Bench Press: 110.0kg (was 100.0kg)']);
+          ['Bench Press: 110 kg (was 100 kg)']);
     });
 
     test('a same-day coach row is not "earlier": today 100 kg, no history, '
@@ -278,19 +340,27 @@ void main() {
     });
 
     test('earlier-day 100 kg plus a same-day 100 kg coach row, session 105 '
-        'kg -> PR (was 100.0kg)', () async {
+        'kg -> PR (was 100 kg): the coach row was not a record', () async {
       await deviceLog('Bench Press', past(), [set_(100, 8)]);
       await deviceLog('Bench Press', istTodayStr(), [set_(100, 8)]);
       expect(await finish('Bench Press', 'weight_reps', 8, 105),
-          ['Bench Press: 105.0kg (was 100.0kg)']);
+          ['Bench Press: 105 kg (was 100 kg)']);
     });
 
-    test('mirror: earlier-day 100 kg plus a same-day 110 kg row, session 105 '
-        'kg -> PR (was 100.0kg); the same-day row is ignored', () async {
+    test('4e-i-b3-i mirror: earlier-day 100 kg plus a same-day 110 kg coach '
+        'row, session 105 kg -> no line (the day\'s record was already 110; '
+        'P4)', () async {
       await deviceLog('Bench Press', past(), [set_(100, 8)]);
       await deviceLog('Bench Press', istTodayStr(), [set_(110, 8)]);
-      expect(await finish('Bench Press', 'weight_reps', 8, 105),
-          ['Bench Press: 105.0kg (was 100.0kg)']);
+      expect(await finish('Bench Press', 'weight_reps', 8, 105), isEmpty);
+    });
+
+    test('4e-i-b3-i: earlier-day 100 kg plus a same-day 110 kg coach row, '
+        'session 115 kg -> 115 kg (was 100 kg)', () async {
+      await deviceLog('Bench Press', past(), [set_(100, 8)]);
+      await deviceLog('Bench Press', istTodayStr(), [set_(110, 8)]);
+      expect(await finish('Bench Press', 'weight_reps', 8, 115),
+          ['Bench Press: 115 kg (was 100 kg)']);
     });
 
     test('100 kg after a logged 100 kg yields none', () async {
@@ -302,7 +372,7 @@ void main() {
         () async {
       await deviceLog('bench press', past(), [set_(100, 8)]);
       expect(await finish('Bench Press ', 'weight_reps', 8, 110),
-          ['Bench Press : 110.0kg (was 100.0kg)']);
+          ['Bench Press: 110 kg (was 100 kg)']);
     });
 
     test('per-set weight: hand-built row whose row-level weight is lower '
@@ -344,20 +414,6 @@ void main() {
       }).toList(), hint: 'bodyweight_reps');
       expect(await finish('Push Up', 'bodyweight_reps', 13, 0),
           ['Push Up: 13 reps (was 12 reps)']);
-    });
-
-    test('a row with no per-set list still uses the stored-best / average '
-        'fallbacks', () async {
-      await HiveService.instance.workoutBox
-          .put('exlog_${past()}_cafebabe', {
-        'exercise_name': 'Dip',
-        'date': past(),
-        'set_number': 3,
-        'reps_completed': 30,
-      });
-      // average 30 ~/ 3 = 10: 11 reps beats it.
-      expect(await finish('Dip', 'bodyweight_reps', 11, 0),
-          ['Dip: 11 reps (was 10 reps)']);
     });
   });
 

@@ -73,7 +73,13 @@ Future<Map<String, bool>> prFlagsOfYielding(
 /// 4e-i-b2a-i): what the device readers show. [value] is null for a row the
 /// walk could not value (no name, no positive value, a malformed field).
 class PrFlag {
-  const PrFlag({required this.isPr, this.value});
+  const PrFlag({
+    required this.isPr,
+    this.value,
+    this.nameKey,
+    this.day,
+    this.earlierBest,
+  });
 
   /// A row with no PR and no value.
   static const PrFlag none = PrFlag(isPr: false);
@@ -81,23 +87,51 @@ class PrFlag {
   final bool isPr;
   final ExercisePrRowValue? value;
 
+  /// OI-538 4e-i-b3-i: the row's name key (`exercisePrNameKey`), null for a
+  /// row with no value.
+  final String? nameKey;
+
+  /// OI-538 4e-i-b3-i: the row's resolved day (`exercisePrDayOfRow`), null for
+  /// an undated row or a row with no value.
+  final String? day;
+
+  /// OI-538 4e-i-b3-i: for a flagged row, the value the PR list showed before
+  /// its day: the larger of the best row of the strictly earlier resolved
+  /// days and the largest undated row (the dated row on a tie); null when the
+  /// name had neither, or the row is not flagged.
+  final ExercisePrRowValue? earlierBest;
+
+  /// A PR that raised an earlier record: flagged, with an earlier best, and
+  /// strictly above it (the badge count and the FINISH banner). A first-ever
+  /// log, or a dated row that only ties the undated best, is a PR and not
+  /// beaten.
+  bool get beaten {
+    final v = value;
+    final e = earlierBest;
+    return isPr && v != null && e != null && v.value > e.value;
+  }
+
   /// The value as the PR list prints it (`ExercisePR.formattedValue`: "82.5
   /// kg", "12 reps", "2m 30s", a distance); `''` with no value, or when the
   /// formatter throws (a +Infinity value).
-  String get text {
-    final v = value;
-    if (v == null) return '';
-    try {
-      return ExercisePR(
-        exerciseName: '',
-        loggingType: v.loggingType,
-        bestValue: v.value,
-        date: DateTime.fromMillisecondsSinceEpoch(0),
-        unit: v.statedUnit,
-      ).formattedValue;
-    } catch (_) {
-      return '';
-    }
+  String get text => _formatPrValue(value);
+
+  /// [earlierBest] printed as [text] prints [value].
+  String get earlierBestText => _formatPrValue(earlierBest);
+}
+
+String _formatPrValue(ExercisePrRowValue? v) {
+  if (v == null) return '';
+  try {
+    return ExercisePR(
+      exerciseName: '',
+      loggingType: v.loggingType,
+      bestValue: v.value,
+      date: DateTime.fromMillisecondsSinceEpoch(0),
+      unit: v.statedUnit,
+    ).formattedValue;
+  } catch (_) {
+    return '';
   }
 }
 
@@ -111,13 +145,55 @@ Map<String, PrFlag> prFlagDetailsOf(
   for (final group in run.groups) {
     for (final _ in run.flagGroupSteps(group)) {}
   }
+  return _detailsOf(run);
+}
+
+/// [prFlagDetailsOf] with [yieldNow] awaited between name groups and every
+/// [kPrFlagsRowsPerStep] rows inside a group (OI-538 4e-i-b3-i: the FINISH
+/// banner's two walks, measured at 22-30 ms each on a 3,000-row box, so they
+/// never block the UI isolate in one piece). Same rule, same body, same
+/// result: [keyedRows] must be a snapshot the caller owns.
+Future<Map<String, PrFlag>> prFlagDetailsOfYielding(
+  Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows, {
+  Future<void> Function()? yieldNow,
+}) async {
+  final pause = yieldNow ?? () => Future<void>.delayed(Duration.zero);
+  final run = _PrFlagsRun(keyedRows, values: <String, ExercisePrRowValue>{});
+  var first = true;
+  for (final group in run.groups) {
+    if (!first) await pause();
+    first = false;
+    for (final _ in run.flagGroupSteps(group)) {
+      await pause();
+    }
+  }
+  return _detailsOf(run);
+}
+
+Map<String, PrFlag> _detailsOf(_PrFlagsRun run) {
   final values = run.values!;
+  final details = run.details!;
   return <String, PrFlag>{
     for (final e in run.out.entries)
       e.key: e.value || values.containsKey(e.key)
-          ? PrFlag(isPr: e.value, value: values[e.key])
+          ? PrFlag(
+              isPr: e.value,
+              value: values[e.key],
+              nameKey: details.nameKeyOf[e.key],
+              day: details.dayOf[e.key],
+              earlierBest: e.value
+                  ? values[details.earlierKeyOf[e.key]]
+                  : null,
+            )
           : PrFlag.none,
   };
+}
+
+/// The details run's extra sinks (OI-538 4e-i-b3-i). Null for the push.
+class _PrDetailSinks {
+  final nameKeyOf = <String, String>{};
+  final dayOf = <String, String>{};
+  final earlierKeyOf = <String, String>{};
 }
 
 /// One evaluation of the rule: the output (every key `false` to start) and
@@ -125,7 +201,8 @@ Map<String, PrFlag> prFlagDetailsOf(
 /// sink the walk fills with every valued row's value (null for the push).
 class _PrFlagsRun {
   _PrFlagsRun(Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows,
-      {this.values}) {
+      {this.values})
+      : details = values == null ? null : _PrDetailSinks() {
     final entries = keyedRows is List<MapEntry<String, Map<String, dynamic>>>
         ? keyedRows
         : keyedRows.toList();
@@ -146,6 +223,9 @@ class _PrFlagsRun {
   late final List<List<MapEntry<String, Map<String, dynamic>>>> groups;
   final Map<String, ExercisePrRowValue>? values;
 
+  /// The details run's name / day / earlier-best sinks; null for the push.
+  final _PrDetailSinks? details;
+
   /// Flags [group] into [out]. Yields (a pause point, nothing else) every
   /// [kPrFlagsRowsPerStep] rows of the value walk; draining it without
   /// pausing is [prFlagsOf].
@@ -163,7 +243,10 @@ class _PrFlagsRun {
       } catch (_) {}
     }
 
+    final sinks = details;
     var undatedFloor = 0.0;
+    // The key of the row that last raised [undatedFloor] (details run only).
+    String? floorKey;
     // day -> the day's best value and the key of the first row walked at it.
     final dayBest = <String, ({double value, String key})>{};
     var walked = 0;
@@ -180,8 +263,17 @@ class _PrFlagsRun {
         continue; // a malformed row has no value
       }
       values?[e.key] = v;
+      if (sinks != null) {
+        final rawName = e.value['exercise_name'];
+        sinks.nameKeyOf[e.key] =
+            exercisePrNameKey(rawName is String ? rawName : '');
+        if (day != null) sinks.dayOf[e.key] = day;
+      }
       if (day == null) {
-        if (v.value > undatedFloor) undatedFloor = v.value;
+        if (v.value > undatedFloor) {
+          undatedFloor = v.value;
+          floorKey = e.key;
+        }
         continue;
       }
       final cur = dayBest[day];
@@ -194,12 +286,26 @@ class _PrFlagsRun {
     // every earlier day and reaches the undated floor.
     final days = dayBest.keys.toList()..sort();
     var earlierBest = 0.0;
+    // The key of the best row of the earlier days (details run only; the
+    // first day wins a tie).
+    String? datedBestKey;
     for (final day in days) {
       final best = dayBest[day]!;
       if (best.value > earlierBest && best.value >= undatedFloor) {
         out[best.key] = true;
+        if (sinks != null) {
+          // What the PR list showed before this day: the dated best when it
+          // reaches the floor (it wins a tie), else the floor's row.
+          final earlierKey = datedBestKey != null && earlierBest >= undatedFloor
+              ? datedBestKey
+              : floorKey;
+          if (earlierKey != null) sinks.earlierKeyOf[best.key] = earlierKey;
+        }
       }
-      if (best.value > earlierBest) earlierBest = best.value;
+      if (best.value > earlierBest) {
+        earlierBest = best.value;
+        datedBestKey = best.key;
+      }
     }
   }
 }

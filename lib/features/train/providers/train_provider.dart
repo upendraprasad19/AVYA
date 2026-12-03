@@ -42,6 +42,8 @@ import '../services/chat_logged_exercises.dart';
 import '../services/coach_day_completion.dart';
 import '../services/log_exercise_flags.dart';
 import '../services/past_week_days.dart';
+import '../services/exercise_pr_flags.dart';
+import '../services/finish_pr_lines.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
@@ -1669,6 +1671,16 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   @visibleForTesting
   static Completer<void>? debugBeforeMarkGate;
 
+  /// Test seam (OI-538 4e-i-b3-i): the PR walk the FINISH banner runs over
+  /// the row snapshot taken before the saves and the one taken after the last
+  /// write. A test makes it throw on one call to prove a failed scan gives no
+  /// banner and never a failed completion. Always [prFlagDetailsOfYielding]
+  /// in production.
+  @visibleForTesting
+  static Future<Map<String, PrFlag>> Function(
+          List<MapEntry<String, Map<String, dynamic>>> rows)
+      debugFinishPrScan = prFlagDetailsOfYielding;
+
   @override
   ActiveWorkoutData build() {
     ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
@@ -2492,125 +2504,24 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // (simulation_service.dart:444/452), driving dates via setTestClockTo.
     final now = nowWall();
 
-    // PR detection: single-scan cache of exercise → best weight + best per-set reps
-    // (O(n) once, then O(1) per exercise).
-    // For reps: use best_single_set_reps when available (new logs), else
-    // estimate per-set average from cumulative reps/sets (old logs).
-    final bestWeightMap = <String, double>{};
-    final bestRepsMap = <String, int>{};
-    final bestDurationMap = <String, int>{};
-    // Rows come from the shared `exlog_` key predicate, NOT a `type` filter
-    // (only the restore writer stamps `type`). Per-set maxima throughout, and
-    // the maps are keyed by `exerciseNameKey` on both the write and lookup side.
-    // A PR beats the best from STRICTLY EARLIER IST dates (the same rule as the
-    // badge count, `BadgeService.countBeatenPrs`): rows dated on the session's
-    // own save date (a coach log earlier today) are skipped. The date is the
-    // one `_persistCompletion` saves to, computed before the scan.
-    final scanSessionIstDate = istDateStr(resolveSessionDate(
-      scheduledDate: state.workoutDay?.date,
-      now: now,
-    ));
-    for (final log in WorkoutReadService.exlogRows(hive.workoutBox)) {
-      if (WorkoutReadService.istDateForExlogRow(log) == scanSessionIstDate) {
-        continue;
-      }
-      final name = exerciseNameKey(log['exercise_name'] as String? ?? '');
-      if (name.isEmpty) continue;
-      final w = WorkoutReadService.bestPerSetWeight(log);
-      if (w > (bestWeightMap[name] ?? 0)) bestWeightMap[name] = w;
-      // Per-set best reps: per-set max first, then stored best, then the old
-      // average for rows with no per-set list.
-      final perSetReps = WorkoutReadService.bestPerSetReps(log);
-      final bestSetReps = perSetReps > 0
-          ? perSetReps
-          : (log['best_single_set_reps'] as num?)?.toInt();
-      // Drift-fix 2026-05-24 / T16 orphan — WorkoutWriteService.logExercise
-      // emits canonical `set_number`; legacy `sets_completed` lingers on
-      // older rows only. Dual-name read with canonical-first preference
-      // (same pattern as line 86 + ExerciseSet.fromMap duration_sec/_seconds).
-      // Unit 7 / OI-50 B-pass F1 — the divisor was a hand-rolled FIRST-NON-NULL
-      // of set_number/sets_completed, blind to the per-set array length. For the
-      // documented APK Test #12.1 shape (BOTH count keys present AND 0 while
-      // `sets[]` is populated) `??` never fires, the divisor is 0, the `> 0`
-      // gate fails, and `r` collapses to 0 — silently suppressing a genuine PR
-      // from the workout-finish banner. `best_single_set_reps` is written ONLY
-      // by the edit sheet, so this fallback is the COMMON path, not an edge
-      // case. Now the same shared reader every other surface uses.
-      final setCount = WorkoutReadService.aggregateSetCount(log);
-      final totalReps = (log['reps_completed'] as int?) ?? 0;
-      final r = bestSetReps ??
-          (totalReps > 0 && setCount > 0 ? totalReps ~/ setCount : 0);
-      if (r > (bestRepsMap[name] ?? 0)) bestRepsMap[name] = r;
-      // Per-set best duration: canonical helper reads `sets[].duration_sec`
-      // first, falls back to top-level `duration_seconds` for single-set
-      // legacy rows only.
-      //
-      // Drift-fix 2026-05-24 / T6 — pre-fix this read fictional
-      // `best_single_set_duration` (writer never emits) with a fallback
-      // to top-level `duration_seconds` (also never emitted on exlog
-      // rows). Both were dead reads silently returning 0 for every
-      // modern row. Same class as the PR-cumulative bug fixed in
-      // loadAllExercisePRs (closes-diagnose 2026-05-16-pr-cumulative-bug).
-      final d = WorkoutReadService.bestPerSetDuration(log);
-      if (d > (bestDurationMap[name] ?? 0)) bestDurationMap[name] = d;
+    // OI-538 Landing 4e-i-b3-i: the FINISH banner reads the app's one PR rule
+    // (`prFlagDetailsOfYielding`) over a snapshot of the rows taken before
+    // the saves and one taken after the last write, and lists the records
+    // this session raised (`finishPrLines`). The before-snapshot is read
+    // here, synchronously, before the first await, so it is the session
+    // owner's box as it was; the walk over it may yield. A throwing scan
+    // gives no banner, never a failed completion.
+    Map<String, PrFlag>? prBefore;
+    try {
+      final beforeRows =
+          WorkoutReadService.keyedExlogRows(hive.workoutBox).toList();
+      prBefore = await debugFinishPrScan(beforeRows);
+    } catch (e) {
+      prBefore = null;
+      unawaited(ErrorTelemetry.logEvent('finish_pr_scan_failed',
+          message: e.runtimeType.toString()));
     }
-
-    final prDescriptions = <String>[];
-    for (int exIdx = 0; exIdx < state.exercises.length; exIdx++) {
-      final exercise = state.exercises[exIdx];
-
-      // Scan checkedSets keys for this exercise to handle dynamically added sets.
-      int maxSet = int.tryParse(exercise.sets) ?? 3;
-      for (final key in state.checkedSets.keys) {
-        if (key.startsWith('$exIdx-')) {
-          final s = int.tryParse(key.split('-').last) ?? 0;
-          if (s + 1 > maxSet) maxSet = s + 1;
-        }
-      }
-
-      // Weight PR (weight_reps, weighted_bodyweight)
-      if (exercise.loggingType == 'weight_reps' ||
-          exercise.loggingType == 'weighted_bodyweight') {
-        double currentWeight = 0;
-        for (int s = 0; s < maxSet; s++) {
-          final key = '$exIdx-$s';
-          if (state.checkedSets.containsKey(key) && !state.warmUpSets.containsKey(key)) {
-            final vals = state.setInputValues[key];
-            if (vals?.weight != null && vals!.weight! > currentWeight) {
-              currentWeight = vals.weight!;
-            }
-          }
-        }
-        if (currentWeight <= 0) continue;
-
-        final bestPrevious = bestWeightMap[exerciseNameKey(exercise.name)] ?? 0;
-        if (currentWeight > bestPrevious && bestPrevious > 0) {
-          prDescriptions.add(
-              '${exercise.name}: ${currentWeight.toStringAsFixed(1)}kg (was ${bestPrevious.toStringAsFixed(1)}kg)');
-        }
-      }
-
-      // Rep PR (bodyweight_reps — e.g. push-ups, pull-ups, dips)
-      if (exercise.loggingType == 'bodyweight_reps') {
-        int currentReps = 0;
-        for (int s = 0; s < maxSet; s++) {
-          final key = '$exIdx-$s';
-          if (state.checkedSets.containsKey(key) && !state.warmUpSets.containsKey(key)) {
-            final vals = state.setInputValues[key];
-            if (vals?.reps != null && vals!.reps! > currentReps) {
-              currentReps = vals.reps!;
-            }
-          }
-        }
-        if (currentReps <= 0) continue;
-
-        final bestPrevious = bestRepsMap[exerciseNameKey(exercise.name)] ?? 0;
-        if (currentReps > bestPrevious && bestPrevious > 0) {
-          prDescriptions.add(
-              '${exercise.name}: $currentReps reps (was $bestPrevious reps)');
-        }
-      }
-    }
+    final prSaved = <FinishSavedRow>[];
 
     // A session is dated by WHEN IT WAS PERFORMED — never by the plan-day being
     // performed. `state.workoutDay.date` can be a PAST date: `todayWorkout`
@@ -2631,8 +2542,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // Plan A Task A-13: route per-exercise saves through WorkoutWriteService.
     // The service handles exlog_<date>_<hash> Hive write, exercise_log_index_<date>
     // append, chronological is_pr rescan, and fire-and-forget sync. The
-    // pre-loop `prDescriptions` list above stays — it drives the success-state
-    // UI; the service's internal rescan is what persists is_pr to Hive.
+    // banner's lines come from the rule after the saves (below).
     for (int exIdx = 0; exIdx < state.exercises.length; exIdx++) {
       final exercise = state.exercises[exIdx];
 
@@ -2689,6 +2599,10 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         // Don't pass ref here — we trigger our own provider invalidations
         // at the end of completeWorkout (broader than the service default).
       );
+      final savedKey = result.logKey;
+      if (result.success && savedKey != null) {
+        prSaved.add((key: savedKey, name: exercise.name));
+      }
       if (!result.success) {
         // Non-fatal: log and continue. The user has still seen the success
         // state via `state.isComplete=true` below; a stuck save would be
@@ -2725,6 +2639,28 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     } else {
       unawaited(ErrorTelemetry.logEvent('active_workout_mark_completed_failed',
           message: mark.errorMessage ?? ''));
+    }
+
+    // The banner (OI-538 4e-i-b3-i): only for the session owner's box (an
+    // account switch during the awaits above gives no lines), and never when
+    // the before-scan failed (nothing to tell a raised record from an old
+    // one; the after-scan is then skipped). The after-snapshot is read right
+    // after the owner check, with no await between them.
+    var prDescriptions = const <String>[];
+    if (prBefore != null && HiveUserSession.currentOwnerFullId == owner) {
+      try {
+        final afterRows =
+            WorkoutReadService.keyedExlogRows(hive.workoutBox).toList();
+        prDescriptions = finishPrLines(
+          before: prBefore,
+          after: await debugFinishPrScan(afterRows),
+          saved: prSaved,
+        );
+      } catch (e) {
+        prDescriptions = const <String>[];
+        unawaited(ErrorTelemetry.logEvent('finish_pr_scan_failed',
+            message: e.runtimeType.toString()));
+      }
     }
 
     state = state.copyWith(isComplete: true, isSaved: true, detectedPRs: prDescriptions);
