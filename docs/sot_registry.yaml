@@ -690,7 +690,7 @@ concepts:
       read result['total_calories'] at top level of an AI response.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 63-204
+        line_range: 65-206
         method: mealTotals + logMeal
         notes: |
           Computes totalCals/Protein/Carbs/Fat/Fiber from items[].
@@ -770,12 +770,12 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, date]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1665-1725
+        line_range: 1652-1712
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1102-1126
+        line_range: 1100-1124
         method: FoodLogNotifier.deleteFoodLog (delegates to NutritionWriteService.deleteLog, OI-36)
         semantic: display-only
         fields_read: [total_calories, calories, items[], food_name (legacy flat row), name, meal_type, date]
@@ -860,7 +860,7 @@ concepts:
       old slot's cloud row is not explicitly tombstoned.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 411-513
+        line_range: 413-515
         method: moveMealLog
         notes: |
           Reads the row at the old key, recomputes the key via
@@ -909,7 +909,7 @@ concepts:
           with allowUndo: true → 10s SnackBar UNDO → restoreLastDeleted.
           Service handles both Hive write + cloud delete projection.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 523-677
+        line_range: 525-679
         method: deleteLog + restoreLastDeleted (in-memory stash)
         notes: |
           Canonical writer for the new path. deleteLog stashes the deleted
@@ -920,7 +920,7 @@ concepts:
           meanwhile, on a copy (OI-493 Landing B, diagnose 4cb58f). Fires
           provider invalidation + cloud delete projection.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 983-1025
+        line_range: 985-1027
         method: restoreFoodLog (Map-based restore for legacy snackbar)
         notes: |
           OI-493 Landing B: same owner rule and first-free-occurrence
@@ -931,7 +931,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1102-1139
+        line_range: 1100-1137
         method: FoodLogNotifier.deleteFoodLog + restoreFoodLog
         semantic: pass-through
         fields_read: [via box.get(logId), Hive nlog_* full map]
@@ -941,7 +941,7 @@ concepts:
           to NutritionWriteService.restoreFoodLog. Same provider also
           delegates DeleteNutritionLogNotifier.delete to WriteService.deleteLog.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1734-1749
+        line_range: 1721-1736
         method: DeleteNutritionLogNotifier.delete
         semantic: pass-through
         fields_read: [via NutritionWriteService.deleteLog(allowUndo: true)]
@@ -1458,7 +1458,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1766-1773
+        line_range: 1753-1760
         method: waterTargetProvider (Provider<int>)
         semantic: pass-through
         fields_read: [via WaterTargetService.instance.currentTargetMl()]
@@ -1466,7 +1466,7 @@ concepts:
           Canonical Riverpod entry. Rebuilds on authUserIdTokenProvider
           change (c4055a cross-account guard).
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1775-1778
+        line_range: 1762-1765
         method: waterGoalMetProvider (Provider<bool>)
         semantic: derived
         fields_read: [waterIntakeProvider, waterTargetProvider]
@@ -2243,7 +2243,7 @@ concepts:
         line_range: 1-277
         method: logExercise (workout series)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 85-204
+        line_range: 87-206
         method: logMeal (calorie + protein series)
     reader_manifest_complete: true
     readers:
@@ -2708,19 +2708,19 @@ concepts:
       in-flight map by action id.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 62-204
+        line_range: 64-206
         method: logMeal (first free occurrence; override only when > 0)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 428-513
+        line_range: 430-515
         method: moveMealLog (first free occurrence at the destination)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 614-722
+        line_range: 616-724
         method: restoreLastDeleted + owner record + _restoreTargetKey / _withLogKey
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 971-1025
+        line_range: 973-1027
         method: restoreFoodLog (same owner rule and target)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1139-1161
+        line_range: 1353-1375
         method: kNlogKeyShape / baseLogKey / firstFreeLogKey
       - file: lib/core/services/nlog_key_migrator.dart
         line_range: 1-179
@@ -2771,7 +2771,7 @@ concepts:
           Acts on the row's own id / log_key, which every writer stamps
           with the chosen occurrence key; never recomputes a key.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 922-957
+        line_range: 926-961
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, items[], total_calories]
@@ -2791,7 +2791,7 @@ concepts:
       WriteService output keys are a contract with every consumer.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 85-204
+        line_range: 87-206
         method: logMeal
       - file: lib/features/ai_coach/services/coach_meal_log.dart
         line_range: 34-238
@@ -2812,12 +2812,12 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, date, is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 284-345
+        line_range: 282-343
         method: DailyNutritionNotifier.build (per-slot bucketing)
         semantic: aggregated
         fields_read: [date, meal_type, is_saved_meal, items[]]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1665-1725
+        line_range: 1652-1712
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -2893,34 +2893,58 @@ concepts:
   # write path is correct but had no drift-detection contract. Registered here.
   - concept: custom_food_mutations
     domain: nutrition
-    behavioral_test_path: test/contracts/custom_food_mutations_writer_to_reader_test.dart
-    presence_only: true  # audit-fixwave B-pass — source-grep drift detector, NOT a Hive round-trip (rule 21 honesty)
+    behavioral_test_path: test/contracts/custom_food_edit_behavioral_test.dart
     description: |
-      User-created custom foods. Written to customBox under `custom_food_<ms>`
-      (and to NOTHING shared: the foodBox copy it used to add was the cross-account
-      leak OI-557, removed 2026-12-03) and synced immediately to user_custom_foods
-      (onConflict `id`). Read by the custom-food list and, since OI-557 / OI-212
-      (concept `food_search_own_foods`), by the food search, which lists the
-      signed-in user's own foods before the bundled DB. (Before 2026-12-03 this
-      text said the search already read them; it did not: a restored food was not
-      searchable.)
+      User-created custom foods: create AND edit (programme step 4a, diagnose d3b7e1).
+      ONE writer, `NutritionWriteService.upsertCustomFood`, under one lock for every
+      custom-food write: customBox `custom_food_<ms>` (a restored row is
+      `custom_food_<cloud id>`), NOTHING shared (the foodBox copy was the cross-account
+      leak OI-557). Create refuses a held name (`duplicate_name`; trimmed, lower-cased,
+      the cloud index is on (user_id, lower(name))) and mints the v5 id unless another
+      food holds it under another name (then a v4); an edit takes the id only from the
+      STORED row, writes the sorted-last key of the id with the winner's created_at,
+      removes the other keys, keeps the id on a rename. The push projection sends
+      `approved` only when true (the cloud trigger owns that column); the restore skips
+      a held id and stamps `type: food`; the coach snapshot reader skips `custom_food_`
+      keys. Synced to user_custom_foods (onConflict `id`) by syncCustomItemsNow. Read by
+      the custom-food list and the food search (concept `food_search_own_foods`).
     writers:
-      - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1299-1362
-        method: addCustomFood
-        semantic: hive-write + immediate sync
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1052-1259
+        method: upsertCustomFood + _upsertCustomFoodLocked
+        semantic: hive-write (create and edit) + immediate sync
         notes: |
-          CustomFoodNotifier.addCustomFood writes customBox['custom_food_<ms>']
-          ONLY, then unawaited(SyncService.instance.syncCustomItemsNow()).
+          The only place that puts a custom_food_* key by hand. Fires
+          syncCustomItemsNow and pushSnapshot after a success.
+      - file: lib/features/nutrition/providers/nutrition_provider.dart
+        line_range: 1296-1455
+        method: addCustomFood + editCustomFood
+        semantic: thin delegates to the writer (no Hive access)
+        notes: |
+          CustomFoodNotifier never touches Hive; both return the WriteResult
+          (`duplicate_name`, `not_found`).
+      - file: lib/core/services/sync/sync_community.dart
+        line_range: 277-325
+        method: _projectCustomFood
+        semantic: cloud push projection
+        notes: |
+          approved goes only when true (behind disable_custom_food_edit_sync the old
+          body sends it as stored).
+      - file: lib/core/services/sync/sync_community.dart
+        line_range: 408-469
+        method: _restoreCustomFoods
+        semantic: hive-write (restore)
+        notes: |
+          Skips a cloud row whose id a local key holds (the stored id, or the key
+          suffix the repository injects) and stamps type food.
     readers:
       - file: lib/features/nutrition/widgets/your_foods_section.dart
-        line_range: 110-126
-        method: _collectCustomFoods
-        semantic: hive-read
+        line_range: 12-113
+        method: YourFoodsSection (chip opens the prefilled sheet)
+        semantic: hive-read through FoodRepository.getCustomFoods
         notes: |
-          The "Your foods" list reads customBox by the `custom_food_` prefix
-          (customFoodProvider is a void notifier and reads nothing). A re-saved
-          food is listed twice there until the step-4 edit/delete unit.
+          The "Your foods" list; one chip per food id (the repository collapses the
+          keys of one id). The chip opens showCustomFoodSheet(existing: food).
       - file: lib/shared/repositories/food_repository.dart
         line_range: 51-104
         method: getCustomFoods + _ownFoods
@@ -2930,14 +2954,22 @@ concepts:
           `custom_food_` key prefix ALONE (a cloud-restored row has no `type` /
           `is_custom`), through the GUARDED box, newest `created_at` per id.
           Test test/nutrition/diet_plan_food_search_restored_custom_test.dart.
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
+        line_range: 722-772
+        method: _readCustomExercises
+        semantic: hive-read (coach snapshot)
+        notes: |
+          Walks the whole customBox; skips `custom_food_` keys (a restored food has
+          no type and used to be read as a custom exercise).
     hive:
       box: customBox
       key_prefix: "custom_food_"
       key_formula: "'custom_food_' + DateTime.now().millisecondsSinceEpoch"
     cloud:
       table: user_custom_foods
-      columns: [id, user_id, name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, fiber_per_100g, serving_size_g, submitted_to_db, approved]
+      columns: [id, user_id, name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, fiber_per_100g, standard_serving_desc, standard_serving_g, calories_std, protein_std, carbs_std, fat_std, times_logged, submitted_to_db, approved, created_at]
     sync_methods: [syncCustomItemsNow]
+
 
   # OI-557 + OI-212 (2026-12-03, docs/plans/foodsearch-own-foods.md, diagnose a59977).
   # Two faces of one fault: addCustomFood also put the user's food into the
@@ -2966,18 +2998,18 @@ concepts:
       is REMOVED by default since OI-568 (concept community_pull_removed).
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1299-1362
+        line_range: 1296-1322
         method: addCustomFood
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 402-447
+        line_range: 410-469
         method: _restoreCustomFoods
         semantic: hive-write (customBox['custom_food_<id>'], the whole cloud row)
         notes: |
           Unchanged. The OI-212 half is fixed on the READ side: the row has
           `user_id` and no `type` / `is_custom`.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 462-569
+        line_range: 484-591
         method: syncCommunityItems (food leg, put at 503-505)
         semantic: hive-write into the SHARED foodBox (source community), ONLY behind disable_community_pull_removal
         notes: |
@@ -3041,11 +3073,11 @@ concepts:
       items is OI-96.
     writers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 462-569
+        line_range: 484-591
         method: syncCommunityItems (the early return, then the old body)
         semantic: no-op by default (hive-write into foodBox / exerciseBox only behind the switch)
       - file: lib/core/services/sync_flags.dart
-        line_range: 140-156
+        line_range: 140-176
         method: communityPullRemovedEnabled
         semantic: kill-switch read (configBox)
       - file: lib/core/services/seed_service.dart
@@ -3814,7 +3846,7 @@ concepts:
         semantic: latest
         fields_read: [user_id, date, meal_type, items, is_saved_meal, source]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 310-310
+        line_range: 308-308
         method: whole-box walk by date (the day total that doubled)
         semantic: latest
         fields_read: [date, total_calories]
@@ -3860,7 +3892,7 @@ concepts:
       after pullRecentCrossChannelLogs in checkAndSync.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 91-204
+        line_range: 93-206
         method: logMeal (stamps entry_id = uuid v4 on every new meal row)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
         line_range: 469-623
@@ -3893,7 +3925,7 @@ concepts:
         semantic: latest
         fields_read: [id, date, meal_type, rev, legacy_rev, updated_at, created_at, entries, items]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 310-310
+        line_range: 308-308
         method: whole-box walk by date (day total; nslot_ store values carry no date/meal_type, so the walk is unaffected: store_readers test)
         semantic: latest
         fields_read: [date, total_calories]
@@ -4157,7 +4189,7 @@ concepts:
           on purpose (a 4000-character source-grep window and a Future<void> slice
           boundary in two existing tests).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 319-332
+        line_range: 327-340
         method: _readCustomRows
         notes: |
           Shared by _restoreCustomExercises and _restoreCustomFoods: kill switch off -> the
@@ -4169,7 +4201,7 @@ concepts:
           Its own paging loop (a nested embed read) gets the same explicit-direction id
           term behind the same kill switch, and the same restore_row_ceiling_hit event.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 462-569
+        line_range: 484-591
         method: syncCommunityItems
         notes: |
           The community-catalogue pull (500 per page, created_at ascending): an id tie
@@ -4177,7 +4209,7 @@ concepts:
           never be refetched, because the pull stamps last_community_sync. A pull that
           fills its 10 x 500-row cap emits restore_row_ceiling_hit (community_pull:<table>).
       - file: lib/core/services/sync_flags.dart
-        line_range: 345-365
+        line_range: 365-385
         method: restorePagingFixEnabled
         notes: Opt-out polarity; with the box not open the fix stays ON.
     reader_manifest_complete: false
@@ -4191,7 +4223,7 @@ concepts:
           Writes schedule_<date> (and an additive wlog_<date>) per row; order-independent
           per date, so the fix changes WHICH rows arrive, not how they are applied.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 336-447
+        line_range: 344-469
         method: _restoreCustomExercises / _restoreCustomFoods
         semantic: aggregated
         fields_read: [id, name]
@@ -5739,22 +5771,22 @@ concepts:
         fields_read: [is_pr, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1728-1751
+        line_range: 1732-1755
         method: _snapshotPrFlags / snapshotPrFlagsOf (the one rule read per buildAiContext; off or a throw = unavailable)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1182-1248
+        line_range: 1186-1252
         method: _buildWorkoutSnapshotForDate (rows' is_pr by the index entry's key via snapshotLoggedExercise isPr)
         semantic: derived
         fields_read: [is_pr]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1756-1820
+        line_range: 1760-1824
         method: _prTimelineSummary / _rulePrTimelineSummary (pr_timeline_summary; a throw falls back to the old walk)
         semantic: derived
         fields_read: [exercise_name, date, sets, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1830-1902
+        line_range: 1834-1906
         method: _ruleExerciseHistory (exercise_history, called from enrichContextForQuery)
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
@@ -5959,7 +5991,7 @@ concepts:
       the same key. Synced to water_logs cloud table with UNIQUE(user_id, date).
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 412-435
+        line_range: 410-433
         method: WaterIntakeNotifier.addWater + increment + decrement
         notes: Routes through HealthWriteService.setWaterMl (audit-2026-05-16 E.7).
       - file: lib/core/services/health_write_service.dart
@@ -5977,7 +6009,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 396-439
+        line_range: 394-437
         method: WaterIntakeNotifier.build (waterIntakeProvider)
         semantic: latest
         fields_read: [healthBox['water_ml_<istToday>'] (raw int)]
@@ -6065,7 +6097,7 @@ concepts:
     sync_methods: [_syncWaterLogs]
     restore_methods: [_restoreWaterLogs]
     ist_sites:
-      - { file: lib/features/nutrition/providers/nutrition_provider.dart, line: 396, fn: WaterIntakeNotifier.build }
+      - { file: lib/features/nutrition/providers/nutrition_provider.dart, line: 394, fn: WaterIntakeNotifier.build }
       - { file: lib/core/services/health_write_service.dart, line: 336, fn: setWaterMl }
     telemetry:
       failure_op_types: [upsert_water_log]
@@ -6082,13 +6114,13 @@ concepts:
       Hive restore uses same hash key so cross-device restores don't duplicate.
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1215-1285
+        line_range: 1213-1283
         method: SavedMealsNotifier.saveMealPreset + relogSavedMeal + deleteSavedMeal (delegators — relogSavedMeal no longer bumps times_used, a8e3f1)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 875-1025
+        line_range: 877-1027
         method: saveMealPreset (keys Hive via savedMealKey(name) — diagnose b8d5c2) + deleteSavedMeal + restoreFoodLog (sole writers post-C-12)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 738-865
+        line_range: 740-867
         method: relogSavedMeal (owns the times_used bump for BOTH formats — a8e3f1) + saveMealAsTemplate (meal_<hash> templates; a re-save keeps times_used)
       - file: lib/core/services/saved_meal_key_migrator.dart
         line_range: 1-100
@@ -6104,7 +6136,7 @@ concepts:
       - { file: lib/features/auth/screens/restoring_screen.dart, reason: "checks SavedMealKeyMigrator flag (config.get('saved_meal_key_migration_v1')) — not a saved_meal_* row reader; diagnose b8d5c2" }
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1177-1212
+        line_range: 1175-1210
         method: SavedMealsNotifier.build (savedMealsProvider)
         semantic: aggregated
         fields_read: [nutritionBox entries with is_saved_meal=true OR meal_*+is_template=true, times_used]
@@ -6117,7 +6149,7 @@ concepts:
         semantic: pass-through
         fields_read: [via savedMealsProvider — name, total_calories, items[], id, times_used]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 284-345
+        line_range: 282-343
         method: DailyNutritionNotifier.build (skip-filter)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -6130,7 +6162,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1689-1689
+        line_range: 1676-1676
         method: WeeklyNutritionNotifier (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -6784,7 +6816,7 @@ concepts:
         fields_read: [schedule_<date> presence]
         notes: feeds RankService._qualifies (MCPO, officer track).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1406-1449
+        line_range: 1410-1453
         method: _getPlanStatus
         semantic: pass-through
         notes: the coach prompt rule is a separate Edge Function change.
@@ -8338,7 +8370,7 @@ concepts:
         semantic: pass-through
         fields_read: [stripWeek(getScheduleForDate, nowWall()) -> calendarDayStatusOf(row, isPast, isToday)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 834-858
+        line_range: 838-862
         method: _getThisWeekWorkouts (this_week_workouts, OI-538 Landing 3b)
         semantic: transformed
         fields_read: [stripWeek(getScheduleForDate, nowWall()) status; counts isStripTrainingDay days as planned, completed days as completed, completed_today]
@@ -8348,7 +8380,7 @@ concepts:
         semantic: pass-through
         fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1457-1524
+        line_range: 1461-1528
         method: _getCurrentPlanSummary (weekly_sessions)
         semantic: pass-through
         fields_read: [isStripTrainingDay(calendarDayStatusOf(getScheduleForDate(date), isPast false, isToday)), workout_name via DaySwapCopy.titleOf, exercises[].exercise_name, sets, reps]
@@ -8481,7 +8513,7 @@ concepts:
         semantic: pass-through
         fields_read: [HealthReadService.latestWeightKg()]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 984-992
+        line_range: 988-996
         method: _getLatestWeight (latest_weight)
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()) last two entries]
@@ -8505,7 +8537,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 284-345
+        line_range: 282-343
         method: DailyNutritionNotifier.build (meals groups)
         semantic: pass-through
         fields_read: [mealCardSlotOf(log), 'snack' -> 'snacks']
@@ -8515,7 +8547,7 @@ concepts:
         semantic: pass-through
         fields_read: [mealCardSlotOf(meal)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 922-957
+        line_range: 926-961
         method: _getMealsToday (meals_today)
         semantic: transformed
         fields_read: [NutritionReadService.loggedRowsForDate(nowWall()), mealCardSlotOf(log)]
@@ -9076,7 +9108,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 987-1001
+        line_range: 985-999
         method: "AiBreakdownNotifier.saveMeal catch block"
         semantic: pass-through
         fields_read: []
@@ -9197,7 +9229,7 @@ concepts:
         method: deleteLog
         notes: removes an exlog_* entry + updates exercise_log_index; fires cloud delete
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 523-613
+        line_range: 525-615
         method: deleteLog
         notes: removes nlog_* entry from nutritionBox + fires cloud delete (shifted by the moveMealLog insertion, obs 1 2026-09-20 batch — see nutrition_log_retag)
     reader_manifest_complete: true
@@ -10036,7 +10068,7 @@ concepts:
           legacy list — see sleep_logs concept dual-key hazard). Save
           path delegates to HealthWriteService.logSleep at line 502.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 396-530
+        line_range: 394-528
         method: WaterIntakeNotifier + UrineColorNotifier + HydrationSaveNotifier
         semantic: latest
         fields_read: [water_ml, urine_color, hydration]
@@ -10330,7 +10362,7 @@ concepts:
           id/created_at/equipment_needed/approved_for_library
           (buildEditPayload — round-2 P1-1/P1-2).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 336-398
+        line_range: 344-406
         method: _restoreCustomExercises
         notes: cloud → Hive restore at sign-in
     reader_manifest_complete: true
@@ -10821,7 +10853,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1061-1061
+        line_range: 1275-1275
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -19444,7 +19476,7 @@ concepts:
         fields_read: [coach_extraction_locked_fields]
         notes: the only reader of the lock list itself
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1038-1057
+        line_range: 1042-1061
         method: _getCoachMemoryForContext
         semantic: pass-through
         fields_read: [locked_field_conflicts]
@@ -19677,7 +19709,7 @@ concepts:
       (server_on_target_parity_test.dart). Stated: cached AI reports keep their old number until their next refresh.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 91-204
+        line_range: 93-206
         method: logMeal
         notes: Every meal row; pushed per slot by NslotEngine.push (nutrition_slot_engine.dart 629, _pushSlot 697).
       - file: lib/core/services/sync/sync_profile.dart
@@ -23254,7 +23286,7 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. The rank rule's gate walk; the promotion's _qualifies is _unmetGates(firstOnly true).isEmpty. rank_unmet_gates_fixture.json pins it.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1631-1705
+        line_range: 1635-1709
         method: nextRankSnapshotOf / etaNextPromotionOf
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]

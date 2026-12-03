@@ -311,7 +311,15 @@ extension SyncServiceCommunity on SyncService {
       if (src['times_logged'] != null) 'times_logged': src['times_logged'],
       if (src['submitted_to_db'] != null)
         'submitted_to_db': src['submitted_to_db'],
-      if (src['approved'] != null) 'approved': src['approved'],
+      // Programme step 4a: `approved` goes only when TRUE. The local value is
+      // a default (`false` at create) that nothing writes back from the cloud,
+      // whose trigger `trg_auto_approve_community` owns the transition; sending
+      // the stale `false` on an edit would overwrite an approved row and make
+      // `promote-community-item` fail on its duplicate-id insert every tick.
+      // The switch restores the old body (sent as stored).
+      if (src['approved'] != null &&
+          (src['approved'] == true || !SyncFlags.customFoodEditSyncEnabled))
+        'approved': src['approved'],
       if (src['created_at'] != null) 'created_at': src['created_at'],
     };
   }
@@ -416,13 +424,24 @@ extension SyncServiceCommunity on SyncService {
       // _restoreCustomExercises above. Local key uses cloud row's
       // `id` so repeated restores don't duplicate.
       final customBox = _hive.customBox;
+      // Programme step 4a (switch `disable_custom_food_edit_sync`): a row whose
+      // id ANY local food key already holds is skipped too (after a rename the
+      // old-name cloud row of the same id would otherwise be written as a
+      // second key), and a restored row is stamped `type: 'food'` (the
+      // exercise twin stamps `type: 'exercise'`; without it the coach snapshot
+      // read a restored food as a custom exercise).
+      final editSync = SyncFlags.customFoodEditSyncEnabled;
       final existingNames = <String>{};
+      final existingIds = <String>{};
       for (final k in customBox.keys) {
         if (k is! String || !k.startsWith('custom_food_')) continue;
         final v = customBox.get(k);
         if (v is Map) {
           final n = (v['name'] as String? ?? '').toLowerCase().trim();
           if (n.isNotEmpty) existingNames.add(n);
+          // The id the repository shows: the stored one, else the key suffix.
+          existingIds.add((v['id'] ?? k.substring('custom_food_'.length))
+              .toString());
         }
       }
 
@@ -432,8 +451,11 @@ extension SyncServiceCommunity on SyncService {
         if (existingNames.contains(name)) continue;
         final id = (item['id'] as String?) ??
             'restore_${DateTime.now().microsecondsSinceEpoch}';
-        await customBox.put('custom_food_$id', item);
+        if (editSync && existingIds.contains(id)) continue;
+        await customBox.put(
+            'custom_food_$id', editSync ? {...item, 'type': 'food'} : item);
         existingNames.add(name);
+        existingIds.add(id);
       }
     } catch (e, st) {
       debugPrint('[SyncService._restoreCustomFoods] $e');

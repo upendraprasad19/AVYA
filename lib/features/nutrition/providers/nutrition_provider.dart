@@ -16,7 +16,6 @@ import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
-import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/meal_card_slot.dart';
 import 'package:icanbefitter/core/utils/effective_macro_targets.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -28,7 +27,6 @@ import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import '../services/meal_slot_inference.dart' show inferMealSlot;
 import '../services/nutrition_history.dart' show parseDayKey, weekIndexOfDateKey;
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
-import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show restoreCompletedTickProvider;
@@ -1295,8 +1293,12 @@ class CustomFoodNotifier extends Notifier<void> {
   @override
   void build() {}
 
-  /// Add a custom food to customBox and sync to Supabase (background).
-  Future<void> addCustomFood({
+  /// Add a custom food (customBox + background sync) through the ONE writer,
+  /// `NutritionWriteService.upsertCustomFood`: this notifier never touches Hive
+  /// (CLAUDE.md 4.4 rule 4; programme step 4a, plan
+  /// `docs/plans/custom-food-manage.md`). The result carries `duplicate_name`
+  /// when another food of the user's already has the name.
+  Future<WriteResult> addCustomFood({
     required String name,
     required double caloriesPer100g,
     required double proteinPer100g,
@@ -1306,60 +1308,45 @@ class CustomFoodNotifier extends Notifier<void> {
     String? servingDesc,
     double? servingG,
     bool submittedToDb = false,
-  }) async {
-    final now = DateTime.now();
-    // Stable id (F22): deterministic v5 from (user_id, 'food', lower(name)).
-    // Cloud upserts now dedupe correctly instead of inserting a new row on
-    // every sync from every device.
-    const customNs = '5a1f0b0c-9dad-11d1-80b4-00c04fd430c8';
-    final userId = SupabaseService.instance.currentUser?.id ?? 'anon';
-    final id = const Uuid().v5(customNs, '$userId|food|${name.toLowerCase()}');
-    final hiveKey = 'custom_food_${now.millisecondsSinceEpoch}';
-    final factor = (servingG ?? 100) / 100.0;
+  }) =>
+      NutritionWriteService.instance.upsertCustomFood(
+        name: name,
+        caloriesPer100g: caloriesPer100g,
+        proteinPer100g: proteinPer100g,
+        carbsPer100g: carbsPer100g,
+        fatPer100g: fatPer100g,
+        fiberPer100g: fiberPer100g,
+        servingDesc: servingDesc,
+        servingG: servingG,
+        submittedToDb: submittedToDb,
+      );
 
-    final food = {
-      'id': id,
-      'name': name,
-      'calories_per_100g': caloriesPer100g,
-      'protein_per_100g': proteinPer100g,
-      'carbs_per_100g': carbsPer100g,
-      'fat_per_100g': fatPer100g,
-      'fiber_per_100g': fiberPer100g,
-      'standard_serving_desc': servingDesc ?? '100g',
-      'standard_serving_g': servingG ?? 100,
-      'calories_std': (caloriesPer100g * factor).round(),
-      'protein_std': (proteinPer100g * factor).round(),
-      'carbs_std': (carbsPer100g * factor).round(),
-      'fat_std': (fatPer100g * factor).round(),
-      'times_logged': 0,
-      'type': 'food',
-      'is_custom': true,
-      'submitted_to_db': submittedToDb,
-      'approved': false,
-      'created_at': now.toIso8601String(),
-    };
-
-    // Save to customBox (keyed by timestamp for chronological iteration;
-    // the `id` field is the stable deterministic uuid used for cloud sync).
-    await HiveService.instance.customBox.put(hiveKey, food);
-
-    // NOT into foodBox (OI-557, diagnose a59977): foodBox is the device-wide
-    // library every account on this device reads and sign-out never clears, so
-    // a copy there was found by the next account. The food search reads this
-    // box through FoodRepository.search, newest-per-id, first.
-
-    // Sync (Plan D Task 1): batch sync covers single-item upsert.
-    //
-    // Audit 2026-05-20 / A8: removed the parallel
-    // `NutritionRepository.syncCustomFoodToSupabase(...)` call here.
-    // It was a fire-and-forget INSERT into `user_custom_foods` that
-    // duplicated `syncCustomItemsNow()` (which performs the same upsert
-    // through the canonical telemetry-aware sync path). The static
-    // method swallowed errors via `debugPrint` and bypassed the
-    // rate-limit-aware `ErrorTelemetry` sink (silent-drop class).
-    unawaited(SyncService.instance.syncCustomItemsNow());
-    unawaited(SyncService.instance.pushSnapshot());
-  }
+  /// Edit the custom food [id] (the id as `FoodRepository.getCustomFoods`
+  /// shows it) through the same writer.
+  Future<WriteResult> editCustomFood({
+    required String id,
+    required String name,
+    required double caloriesPer100g,
+    required double proteinPer100g,
+    required double carbsPer100g,
+    required double fatPer100g,
+    double fiberPer100g = 0,
+    String? servingDesc,
+    double? servingG,
+    bool submittedToDb = false,
+  }) =>
+      NutritionWriteService.instance.upsertCustomFood(
+        id: id,
+        name: name,
+        caloriesPer100g: caloriesPer100g,
+        proteinPer100g: proteinPer100g,
+        carbsPer100g: carbsPer100g,
+        fatPer100g: fatPer100g,
+        fiberPer100g: fiberPer100g,
+        servingDesc: servingDesc,
+        servingG: servingG,
+        submittedToDb: submittedToDb,
+      );
 }
 
 final customFoodProvider =

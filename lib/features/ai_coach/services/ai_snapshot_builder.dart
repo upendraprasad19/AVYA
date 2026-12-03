@@ -752,6 +752,10 @@ class AiSnapshotBuilder {
     }
 
     for (final key in box.keys) {
+      // A custom FOOD is never an exercise (step 4a): select by the key prefix
+      // alone, as `FoodRepository` does, because a food restored from the cloud
+      // carries no `type` and `addExercise` accepts a null one.
+      if (key is String && key.startsWith('custom_food_')) continue;
       final v = box.get(key);
       if (v is Map) {
         addExercise(Map<String, dynamic>.from(v), key);

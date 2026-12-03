@@ -19,15 +19,26 @@ void main() {
   final prov = _strip(File(
           'lib/features/nutrition/providers/nutrition_provider.dart')
       .readAsStringSync());
+  // Step 4a: the ONE writer of a custom food is NutritionWriteService
+  // .upsertCustomFood (rules in custom_food_rules.dart); the notifier delegates.
+  final writer = _strip(
+      File('lib/core/services/nutrition_write_service.dart').readAsStringSync());
+  final rules = _strip(
+      File('lib/core/services/custom_food_rules.dart').readAsStringSync());
 
   group('custom_food_mutations writer→cloud contract', () {
     test('addCustomFood writes a custom_food_ Hive key', () {
       expect(prov.contains('addCustomFood'), isTrue);
-      expect(prov.contains("'custom_food_"), isTrue,
+      expect(prov.contains('NutritionWriteService.instance.upsertCustomFood'),
+          isTrue,
+          reason: 'the notifier must delegate to the one writer');
+      expect(rules.contains("'custom_food_'"), isTrue,
+          reason: 'the key prefix lives in the rules file');
+      expect(writer.contains(r"'$kCustomFoodKeyPrefix$ms'"), isTrue,
           reason: 'writer must key customBox under custom_food_<ms>');
     });
     test('addCustomFood triggers immediate custom-items sync', () {
-      expect(prov.contains('syncCustomItemsNow'), isTrue,
+      expect(writer.contains('syncCustomItemsNow'), isTrue,
           reason: 'custom food must sync to user_custom_foods immediately');
     });
     test('cloud table is user_custom_foods with onConflict id', () {
