@@ -38,6 +38,7 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/utils/gap_policy.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/weight_change.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -524,9 +525,9 @@ class AiSnapshotBuilder {
       if (_containsAny(lower, ['weight', 'scale', 'kg', 'lost', 'gained']) &&
           _isHistoricalQuery(lower)) {
         try {
-          final weights = NutritionRepository.instance.getWeightHistory(days: 90);
-          if (weights.isNotEmpty) {
-            context['weight_trend'] = weights;
+          final block = _weightTrendBlock(nowWall());
+          if (block != null) {
+            context['weight_trend'] = block;
           }
         } catch (e) {
           debugPrint('[AiSnapshotBuilder.enrichContextForQuery] weightTrend: $e');
@@ -981,6 +982,36 @@ class AiSnapshotBuilder {
           };
         }(),
     ];
+  }
+
+  /// OI-538 4e-ii-a2-ii-b: the snapshot's `weight_trend` by the app's ONE
+  /// weight-change rule (Nutrition History's; `weightChangeOver` over every
+  /// device weigh-in, so the anchor may be of any age) for the 90 IST days
+  /// ending today. Keys in this order: `change` (the whole statement,
+  /// [weightChangeLine], first so a trim's map halving keeps it), `change_kg`,
+  /// `since` (the day the change is measured from), `entries` (the period's
+  /// weigh-ins, one per day, oldest first). No change (one weigh-in in the
+  /// period and none before it): `{entries}` only. None in the period: null.
+  Map<String, dynamic>? _weightTrendBlock(DateTime now) {
+    final ins = deviceWeighIns(_hive.healthBox.toMap());
+    final from = istDateStr(now.subtract(const Duration(days: 89)));
+    final to = istDateStr(now);
+    final inPeriod = [
+      for (final e in ins)
+        if (e.$1.compareTo(from) >= 0 && e.$1.compareTo(to) <= 0) e,
+    ];
+    if (inPeriod.isEmpty) return null;
+    final wc = weightChangeOver(ins, from, to, keyLength: 10);
+    return {
+      if (wc != null) ...{
+        'change': weightChangeLine(wc),
+        'change_kg': roundChange(wc.change),
+        'since': wc.fromKey,
+      },
+      'entries': [
+        for (final (day, kg) in inPeriod) {'date': day, 'weight_kg': kg},
+      ],
+    };
   }
 
   /// OI-538 Landing 3b (N9): the last two entries of the ONE weigh-in list
