@@ -2292,7 +2292,6 @@ concepts:
         fields_read: [weight_kg, date]
         notes: Reads every healthBox weight_* row to compute weekly rate + ETA for the profile dossier.
     reader_allow_files:
-      - { file: lib/shared/repositories/plan_engine/training_history_analyzer.dart, reason: "TrainingHistoryAnalyzer (Track E L7 bodyweight-trend) scans weight_* READ-ONLY for volume/deload autoregulation cues" }
       - { file: lib/features/profile/screens/profile/journey_timeline.dart, reason: "profile journey timeline reads weight_* keys for milestone overlay" }
       - { file: lib/core/services/sync/sync_health.dart, reason: "cloud sync writer scans healthBox weight_* prefix" }
       - { file: lib/core/services/health_read_service.dart, reason: "OI-02 canonical READ service — latestWeightKg scans healthBox weight_* prefix" }
@@ -6388,14 +6387,16 @@ concepts:
           weight_kg non-null. Sorts by date ascending. Pre-fix was
           named weightSparklineProvider — current provider name is
           weightHistoryProvider.
-      - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
         line_range: 1-9999
         method: enrichContextForQuery weight_trend branch
         semantic: historical-series
         fields_read: [weight_kg, date]
         notes: |
           Calls NutritionRepository.instance.getWeightHistory(days:90)
-          to satisfy historical "did I lose weight" queries.
+          to satisfy historical "did I lose weight" queries: the one caller
+          of getWeightHistory until OI-538 4e-ii-a2-ii-b (the weight alert
+          moved to the weight_change_rule in 4e-ii-a2-ii-a).
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
         line_range: 67-84
         method: WeeklyReportDataNotifier weight series
@@ -6416,7 +6417,6 @@ concepts:
         semantic: historical-series
         fields_read: [weight_kg, date]
     reader_allow_files:
-      - { file: lib/shared/repositories/plan_engine/training_history_analyzer.dart, reason: "TrainingHistoryAnalyzer (Track E L7) reads weight_* logs READ-ONLY for bodyweight-trend autoregulation + calorie cue" }
       - { file: lib/features/profile/screens/profile/journey_timeline.dart, reason: "profile journey timeline reads weight_* logs for milestone overlay" }
       - { file: lib/core/services/sync/sync_health.dart, reason: "cloud sync writer scans healthBox weight_* prefix" }
       - { file: lib/core/services/health_read_service.dart, reason: "OI-02 canonical READ service — latestWeightKg" }
@@ -7159,7 +7159,7 @@ concepts:
         fields_read: [current_streak_weeks]
         notes: the 4/8/12-week streak badges.
       - file: lib/features/ai_coach/services/pattern_detector.dart
-        line_range: 112-129
+        line_range: 121-138
         method: _streakRisk
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -8644,6 +8644,24 @@ concepts:
         method: _getLatestWeight (latest_weight)
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()) last two entries]
+      - file: lib/core/utils/weight_change.dart
+        line_range: 35-41
+        method: deviceWeighIns
+        semantic: transformed
+        fields_read: [weightEntriesOf(healthBoxMap) date / weight, a non-finite weight dropped, through weighIns]
+        notes: OI-538 4e-ii-a2-ii-a; the device weigh-in list of the alert and the nudge signal below.
+      - file: lib/features/ai_coach/services/pattern_detector.dart
+        line_range: 238-288
+        method: _weightTrendAlert
+        semantic: aggregated
+        fields_read: [deviceWeighIns(healthBox.toMap())]
+        notes: OI-538 4e-ii-a2-ii-a; the weight_change_rule over the last 28 IST days.
+      - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
+        line_range: 418-462
+        method: bodyweightTrendSignal
+        semantic: aggregated
+        fields_read: [deviceWeighIns(healthBox.toMap())]
+        notes: OI-538 4e-ii-a2-ii-a; 28-day IST-day mean vs the prior 28 (was its own weight_* key scan).
   - concept: meal_card_slot
     domain: nutrition
     behavioral_test_path: test/contracts/coach_snapshot_numbers_behavioral_test.dart
@@ -12645,16 +12663,16 @@ concepts:
     writers:
       - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
         method: bodyweightTrendSignal
-        notes: computes the signed 28d-vs-prior-28d mean bodyweight delta from healthBox weight_* rows (was dead — zero callers until W2.6)
+        notes: computes the signed mean delta of the IST days [today-27, today] vs [today-55, today-28] over deviceWeighIns (OI-538 4e-ii-a2-ii-a; it scanned weight_* keys by instant before; was dead — zero callers until W2.6)
       - file: lib/features/ai_coach/services/pattern_detector.dart
         method: _bodyweightTrendNudge + _bodyweightTrendMessage (analyze list)
-        notes: kill-switch + dedup-on-outcome(_weightTrendAlert) + abs(signal)>=0.8 gate + goal-aware copy; emits low-severity CoachingInsight bodyweight_trend_up/down
+        notes: kill-switch + dedup-on-outcome(_weightTrendAlert, the weight_change_rule since 4e-ii-a2-ii-a, so an anchor up to 27 days back hides the nudge more often) + abs(signal)>=0.8 gate + goal-aware copy; emits low-severity CoachingInsight bodyweight_trend_up/down
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/widgets/insight_card.dart
         method: build (via topInsightProvider -> AiCoachRepository.getTopInsight)
         semantic: pass-through
-        notes: renders insight.userMessage; a low nudge only surfaces as insights.first when it is the highest-severity insight
+        notes: renders insight.userMessage; a low nudge only surfaces as insights.first when it is the highest-severity insight. Not mounted today (OI-390 check, 2026-10-23), so the nudge has no live surface; the coach snapshot drops low insights.
     contract_test_path: test/contracts/bodyweight_trend_nudge_test.dart
 
   - concept: cardio_goal_default
@@ -20210,6 +20228,8 @@ concepts:
     behavioral_test_path: test/contracts/weight_change_rule_parity_test.dart
     additional_tests:
       - supabase/functions/_shared/weight_change_test.ts
+      - test/contracts/bodyweight_trend_nudge_test.dart
+      - test/profile/weight_delta_view_test.dart
       - supabase/functions/_shared/tools/__tests__/getProgressSummary_test.ts
       - supabase/functions/weekly-report/weight_block_test.ts
       - test/features/nutrition/weight_change_golden_test.dart
@@ -20220,8 +20240,10 @@ concepts:
       inside minus anchor; no anchor and at least 2 inside = last minus first; else null. Text: one decimal half away from
       zero, "0.0 kg", U+2212 minus, a dash for null. Device: lib/core/utils/weight_change.dart (weighIns, weightChangeOver,
       weightChangeText). Server: _shared/weight_change.ts (a port; drops a weight that is not a finite number > 0, roundChange
-      never -0). ONE fixture (_shared/testdata/weight_change_fixture.json) is run by both sides. The device half of 4e-ii-a2
-      (snapshot weight_trend, the weight alert, the nudge, the comparison text) is 4e-ii-a2-ii.
+      never -0). ONE fixture (_shared/testdata/weight_change_fixture.json, written by capture_weight_change_fixture.ts; the
+      Deno test checks they agree) is run by both sides. 4e-ii-a2-ii-a added roundChange, fromKey (the day a change is
+      measured from), weightChangeLine and deviceWeighIns, and moved the weight alert, the nudge signal's list and the
+      comparison text onto them; the snapshot weight_trend is 4e-ii-a2-ii-b.
     writers:
       - file: lib/core/services/health_write_service.dart
         line_range: 1-9999
@@ -20247,6 +20269,27 @@ concepts:
         semantic: aggregated
         fields_read: [weight_logs.date, weight_logs.weight_kg]
         notes: a failed or thrown read is "unavailable", never an empty week.
+      - file: lib/features/ai_coach/services/pattern_detector.dart
+        line_range: 238-288
+        method: _weightTrendAlert (weight_trend_up / weight_trend_down)
+        semantic: aggregated
+        fields_read: [deviceWeighIns, weightChangeOver, roundChange, weightChangeLine]
+        notes: |
+          OI-538 4e-ii-a2-ii-a. weigh-ins of the last kWeightAlertLookbackDays (28) IST days; period today-13..today
+          (keyLength 10); fires on the ROUNDED change (lose_fat > 1.0, build_muscle < -1.0); coachNotice and userMessage
+          "Weight <weightChangeLine>. ...". No longer calls getWeightHistory.
+      - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
+        line_range: 418-462
+        method: bodyweightTrendSignal
+        semantic: aggregated
+        fields_read: [deviceWeighIns]
+        notes: OI-538 4e-ii-a2-ii-a. The rule's weigh-in list (one per IST day); its metric stays a 28-day mean comparison, not a change.
+      - file: lib/features/profile/screens/progress_comparison_screen.dart
+        line_range: 524-530
+        method: weightDeltaView (the Weight _DiffLine)
+        semantic: transformed
+        fields_read: [UserStatSnapshot weight difference -> weightChangeText, roundChange]
+        notes: OI-538 4e-ii-a2-ii-a. The app's change text and colour sign; the quantity stays the snapshot-to-snapshot difference.
     cloud:
       table: weight_logs
       columns: [user_id, date, weight_kg]
@@ -21357,7 +21400,7 @@ concepts:
           prompt provider. build() makes no provider call, so a flag-OFF sheet is
           today's tree verbatim.
       - file: lib/features/profile/screens/progress_comparison_screen.dart
-        line_range: 161-161
+        line_range: 162-162
         method: body (MeasurementsCardFrame(child: _buildBody()))
         notes: L2b Landing C, E3. One line; the frame owns the flag and the height cap, so a flag-OFF screen returns its own body instance.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart

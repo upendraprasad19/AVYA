@@ -5,8 +5,8 @@
  * fixture `_shared/testdata/weight_change_fixture.json` (also read by test/contracts/weight_change_rule_parity_test.dart).
  *
  * Stated differences (the app never stores these): the Dart day check accepts a year 0-99 and a signed part
- * (`int.tryParse`), the TS one (`isRealCalendarDate`) does not; the Dart list (`weightEntriesOf`) keeps a NaN or
- * Infinity `num`, this port drops any weight that is not a finite number > 0 (a server row is not pre-filtered).
+ * (`int.tryParse`), the TS one (`isRealCalendarDate`) does not. Both drop a weight that is not a finite number > 0
+ * (Dart: `weightEntriesOf` drops <= 0, `weighIns` a non-finite one since 4e-ii-a2-ii-a).
  */
 import { isRealCalendarDate } from "./tools/iso_date.ts";
 
@@ -15,6 +15,8 @@ export interface WeightChange {
   change: number;
   /** The full day key (10 chars) of the last weigh-in BEFORE the period, or null (first to last inside). */
   anchorKey: string | null;
+  /** The day the change is measured from: the anchor, else the first weigh-in inside the period (4e-ii-a2-ii-a). */
+  fromKey: string;
 }
 
 /**
@@ -51,9 +53,11 @@ export function weightChangeOver(
   let anchor: WeighIn | null = null;
   for (const e of ins) if (e[0].slice(0, keyLength) < from) anchor = e;
   if (anchor === null) {
-    return inside.length >= 2 ? { change: inside[inside.length - 1][1] - inside[0][1], anchorKey: null } : null;
+    return inside.length >= 2
+      ? { change: inside[inside.length - 1][1] - inside[0][1], anchorKey: null, fromKey: inside[0][0] }
+      : null;
   }
-  return { change: inside[inside.length - 1][1] - anchor[1], anchorKey: anchor[0] };
+  return { change: inside[inside.length - 1][1] - anchor[1], anchorKey: anchor[0], fromKey: anchor[0] };
 }
 
 /** The app's rounding: one decimal, half away from zero (Dart `(x * 10).round() / 10`); never -0. */

@@ -2,6 +2,7 @@
 // runs the same file in test/contracts/weight_change_rule_parity_test.dart).
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { roundChange, weighIns, weightChangeOver, weightChangeText } from "./weight_change.ts";
+import { fixtureText } from "./testdata/capture_weight_change_fixture.ts";
 
 interface FixtureCase {
   name: string;
@@ -10,11 +11,17 @@ interface FixtureCase {
   to: string;
   keyLength: number;
   ins: Array<[string, number]>;
-  expected: { change: number; anchorKey: string | null } | null;
+  expected: { change: number; anchorKey: string | null; fromKey: string } | null;
 }
-const fixture = JSON.parse(
-  await Deno.readTextFile(new URL("./testdata/weight_change_fixture.json", import.meta.url)),
-) as { cases: FixtureCase[]; text_cases: Array<{ x: number | null; round: number | null; text: string }> };
+const fixtureRaw = await Deno.readTextFile(new URL("./testdata/weight_change_fixture.json", import.meta.url));
+const fixture = JSON.parse(fixtureRaw) as {
+  cases: FixtureCase[];
+  text_cases: Array<{ x: number | null; round: number | null; text: string }>;
+};
+
+Deno.test("the committed fixture is exactly what capture_weight_change_fixture.ts writes (4e-ii-a2-ii-a)", () => {
+  assertEquals(fixtureRaw, fixtureText());
+});
 
 Deno.test("the fixture holds every branch", () => {
   assert(fixture.cases.length >= 10);
@@ -34,6 +41,7 @@ for (const c of fixture.cases) {
       assert(wc !== null);
       assert(Math.abs(wc.change - c.expected.change) < 1e-9, `${wc.change} vs ${c.expected.change}`);
       assertEquals(wc.anchorKey, c.expected.anchorKey);
+      assertEquals(wc.fromKey, c.expected.fromKey);
     }
   });
 }

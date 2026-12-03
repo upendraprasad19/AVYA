@@ -5,6 +5,7 @@ import '../../../core/services/stat_snapshot_service.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/weight_change.dart';
 import '../widgets/measurements_card_frame.dart';
 
 /// Reports row destination — Progress Comparison.
@@ -400,11 +401,9 @@ class _DiffSheet extends StatelessWidget {
             label: 'Weight',
             from: _fmtKg(diff.from.weightKg),
             to: _fmtKg(diff.to.weightKg),
-            delta: diff.weightDeltaKg == null
-                ? null
-                : '${diff.weightDeltaKg! >= 0 ? '+' : ''}${diff.weightDeltaKg!.toStringAsFixed(1)} kg',
+            delta: weightDeltaView(diff.weightDeltaKg).text,
             isPositiveDeltaGood: false,
-            deltaSign: diff.weightDeltaKg,
+            deltaSign: weightDeltaView(diff.weightDeltaKg).sign,
           ),
           _DiffLine(
             label: 'Body fat',
@@ -521,6 +520,14 @@ class _DiffLine extends StatelessWidget {
     );
   }
 }
+
+/// The weight line's change text and colour sign, by the app's ONE
+/// weight-change text (OI-538 4e-ii-a2-ii-a): [weightChangeText] and
+/// [roundChange] ("+1.3 kg", "−0.4 kg", "0.0 kg" with sign 0, neutral);
+/// null stays null.
+({String? text, double? sign}) weightDeltaView(double? kg) => kg == null
+    ? (text: null, sign: null)
+    : (text: weightChangeText(kg), sign: roundChange(kg));
 
 String _fmtKg(double? v) => v == null ? '—' : '${v.toStringAsFixed(1)} kg';
 String _fmtPct(double? v) => v == null ? '—' : '${v.toStringAsFixed(1)}%';

@@ -49,6 +49,8 @@ void main() {
       final ins = weighIns([
         for (final e in weightEntriesOf(box)) (e.date, e.weight),
       ]);
+      // The device readers' list (4e-ii-a2-ii-a) is the same list here.
+      expect(deviceWeighIns(box), ins);
       expect(
           [for (final (d, kg) in ins) [d, kg]],
           [
@@ -64,14 +66,74 @@ void main() {
         expect(wc, isNotNull);
         expect(wc!.change, closeTo((exp['change'] as num).toDouble(), 1e-9));
         expect(wc.anchorKey, exp['anchorKey']);
+        expect(wc.fromKey, exp['fromKey']);
       }
     });
   }
 
   for (final t in textCases) {
-    test('weightChangeText: ${t['x']}', () {
+    test('roundChange / weightChangeText: ${t['x']}', () {
       final x = (t['x'] as num?)?.toDouble();
       expect(weightChangeText(x), t['text']);
+      if (x != null) {
+        final r = roundChange(x);
+        expect(r, (t['round'] as num).toDouble());
+        expect(r.isNegative && r == 0, isFalse, reason: 'never -0');
+      }
     });
   }
+
+  // 4e-ii-a2-ii-a: the device pieces.
+  test('weightChangeLine names the change and the day it is measured from', () {
+    const minus = '−';
+    expect(
+        weightChangeLine(
+            (change: 78.6 - 80.0, anchorKey: '2026-11-01', fromKey: '2026-11-01')),
+        '${minus}1.4 kg since 2026-11-01');
+    expect(
+        weightChangeLine(
+            (change: 0.04, anchorKey: null, fromKey: '2026-11-20')),
+        '0.0 kg since 2026-11-20');
+  });
+
+  test('deviceWeighIns drops a weight that is not a finite number', () {
+    final box = <String, dynamic>{
+      'weight_2026-11-20': {
+        'type': 'weight_log',
+        'date': '2026-11-20',
+        'weight_kg': double.nan,
+      },
+      'weight_2026-11-21': {
+        'type': 'weight_log',
+        'date': '2026-11-21',
+        'weight_kg': double.infinity,
+      },
+      'weight_2026-11-22': {
+        'type': 'weight_log',
+        'date': '2026-11-22',
+        'weight_kg': 79.0,
+      },
+      'not_a_weight': {'type': 'readiness', 'date': '2026-11-22'},
+    };
+    expect(deviceWeighIns(box), [('2026-11-22', 79.0)]);
+  });
+
+  test('weighIns itself drops a non-finite weight (every reader, B-pass B-F3)',
+      () {
+    expect(
+        weighIns([
+          ('2026-11-20', double.nan),
+          ('2026-11-21', double.infinity),
+          ('2026-11-22', 79.0),
+        ]),
+        [('2026-11-22', 79.0)]);
+  });
+
+  test('roundChange never returns a signed zero', () {
+    for (final x in [-0.04, -0.0, 0.04, -0.049]) {
+      final r = roundChange(x);
+      expect(r, 0.0, reason: '$x');
+      expect(r.isNegative, isFalse, reason: '$x');
+    }
+  });
 }

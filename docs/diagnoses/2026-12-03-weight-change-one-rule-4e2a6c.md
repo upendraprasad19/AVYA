@@ -150,6 +150,18 @@ Fold mutants (`a2_mutate_fold.py`, each applied by an exact single replace, rest
 the non-list read counted as ok (1 red, the A-F1 test); the TS sort removed (1 red, the out-of-order case); the TS
 `<= to` as `<` (7 red); the TS `>= from` as `>` (3 red, including the new on-`from` case). 4 of 4 red.
 
-## Live (after the merge)
-To be filled after the merge: PR 418's merge commit, the `ai-proxy` and `weekly-report` deploys (versions,
-`verify_jwt`, boot check, archived payload file names), rollback commands.
+## Live
+- PR 418 merged 2026-12-04 (merge 0a2aba3a6; CI green on the head 5ff484ae1, sweeps ran; main CI green on the merge).
+  The merge waited on diagnose d4c7a1 (two tests rotted at IST midnight; not this change).
+- Deployed 2026-12-04 about 00:30 IST from the tree equal to `origin/main` for `supabase/functions`
+  (`emit_payload.js --auto`, `deploy_via_api.js`):
+  - `ai-proxy` version 129, `verify_jwt=false`, HTTP 201; the smoke POST got the module's own 401: booted. Previous
+    payload archived in the primary checkout (uncommitted) as `backups/edge_function_payloads/ai-proxy/v4_50c779e.json`.
+  - `weekly-report` version 52, `verify_jwt=true`, HTTP 201; an anon-key Bearer got the module's own 401 "Invalid or
+    expired token" (`weekly-report/index.ts:89`): booted. Previous payload archived as
+    `backups/edge_function_payloads/weekly-report/v4_nosha.json` (the tool names it so when `--functions-dir` is
+    another worktree).
+  - Rollback: `node .claude/deploy_via_api.js --rollback ai-proxy previous` / `... --rollback weekly-report previous`.
+- No coach call or report was made with a user token (no test-account sign-in); the outputs are covered by the Deno
+  tests above.
+- The device half (`weightFor` on the shared rule) reaches phones with the next app build (output unchanged, golden).
