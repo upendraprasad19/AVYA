@@ -4,7 +4,14 @@
 
 import 'dart:math' as math;
 
+import 'package:icanbefitter/core/utils/weight_change.dart';
+
 import 'nutrition_history.dart';
+
+// The weight-change rule moved to lib/core/utils/weight_change.dart (OI-538
+// 4e-ii-a2-i); re-exported so this file's importers are unchanged.
+export 'package:icanbefitter/core/utils/weight_change.dart'
+    show weighIns, weightChangeText;
 
 // ── Header (U1) ──────────────────────────────────────────────────
 
@@ -302,28 +309,6 @@ const List<String> kMonthNames = [
   'Dec',
 ];
 
-/// A weigh-in as (IST-ish day key as stored, kg). The day key is the stored
-/// date's first ten characters (pre-existing convention); unparseable dates are
-/// dropped. Same-day duplicates: the last one wins (input is oldest first).
-List<(String, double)> weighIns(Iterable<(String, double)> raw) {
-  final byDay = <String, double>{};
-  for (final (date, kg) in raw) {
-    if (date.length < 10) continue;
-    final day = date.substring(0, 10);
-    if (parseDayKey(day) == null) continue;
-    byDay[day] = kg;
-  }
-  final keys = byDay.keys.toList()..sort();
-  return [for (final k in keys) (k, byDay[k]!)];
-}
-
-/// "+1.2 kg", "−0.4 kg", "0.0 kg" (never a signed zero), or "—".
-String weightChangeText(double? w) {
-  if (w == null) return '—';
-  final r = (w * 10).round() / 10;
-  if (r == 0) return '0.0 kg';
-  return '${r > 0 ? '+' : '−'}${r.abs().toStringAsFixed(1)} kg';
-}
 
 class MonthRow {
   /// `yyyy-MM` for a month, `yyyy` for a folded year.
@@ -415,30 +400,19 @@ List<MonthRow> monthlyRows(
     );
   }
 
-  /// Change for the weigh-ins inside [from]..[to] (yyyy-MM, inclusive).
+  /// Change for the weigh-ins inside [from]..[to] (yyyy-MM, inclusive), by the
+  /// app's one rule (`weightChangeOver`, lib/core/utils/weight_change.dart);
+  /// the label and the note stay here.
   (double?, String?) weightFor(String from, String to, String label) {
-    final inside = [
-      for (final e in w)
-        if (e.$1.substring(0, 7).compareTo(from) >= 0 &&
-            e.$1.substring(0, 7).compareTo(to) <= 0)
-          e,
-    ];
-    if (inside.isEmpty) return (null, null);
-    (String, double)? anchor;
-    for (final e in w) {
-      if (e.$1.substring(0, 7).compareTo(from) < 0) anchor = e;
-    }
-    if (anchor == null) {
-      if (inside.length >= 2) {
-        return (inside.last.$2 - inside.first.$2, 'within $label');
-      }
-      return (null, null);
-    }
-    final am = anchor.$1.substring(0, 7);
+    final wc = weightChangeOver(w, from, to, keyLength: 7);
+    if (wc == null) return (null, null);
+    final anchorKey = wc.anchorKey;
+    if (anchorKey == null) return (wc.change, 'within $label');
+    final am = anchorKey.substring(0, 7);
     final note = am == _prevMonth(from)
         ? null
         : 'since ${_monthLabel(am, am.substring(0, 4) != from.substring(0, 4))}';
-    return (inside.last.$2 - anchor.$2, note);
+    return (wc.change, note);
   }
 
   final spanYears = months.first.substring(0, 4) != months.last.substring(0, 4);

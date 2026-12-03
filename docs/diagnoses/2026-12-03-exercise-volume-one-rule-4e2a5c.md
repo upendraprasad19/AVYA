@@ -200,4 +200,14 @@ named):
   estimated (the `set_rows_volume_test.ts` case). 3 of 3 red, 1 failing test each.
 
 ## Live
-(after the merge)
+- PR 417 merged 2026-12-03 (merge 00c72aec3; CI green on the head e6d994bab, sweeps ran).
+- `ai-proxy` deployed 2026-12-03 about 22:25 IST from the tree equal to `origin/main` 00c72aec3 for
+  `supabase/functions` (`emit_payload.js --auto`, `deploy_via_api.js`): version 128, `verify_jwt=false`, HTTP 201.
+  Smoke POST answered the module's own 401 (the gateway does not answer for `verify_jwt=false`): booted. Rollback:
+  `node .claude/deploy_via_api.js --rollback ai-proxy previous` (the previous payload is archived in the primary checkout, uncommitted, as
+  `backups/edge_function_payloads/ai-proxy/v4_f0f4c3c.json`: `emit_payload.js` names it by the deploying checkout's
+  HEAD at deploy time, f0f4c3c, not by the merge 00c72aec3; a2-i B-pass C-F3).
+- No coach call was made with a user token (no test-account sign-in); the tool's output shapes are covered by the
+  Deno tests above.
+- The device half (the five writer folds, the receipt, both lifetime totals, Train's live total) reaches phones with
+  the next app build.

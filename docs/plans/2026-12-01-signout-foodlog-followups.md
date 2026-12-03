@@ -53,6 +53,8 @@ Closed items whose code is merged keep a check here, so the check has one home:
   library (set `approved_for_library` on its own row); after A's launch and sign-out, account B's exercise
   library and swap picker never list it. (Live today: 0 approved rows, so the check needs one test row.)
 - Step 4a (OI-558 item 1, OI-578): tap a custom food in Your foods: the sheet opens prefilled; change the calories, save, restart the app: the Search tab shows the new value; rename it and create a food with the old name: both exist. A shared food whose number is changed shows the review notice before saving.
+- Step 4b (OI-577, OI-583): delete a custom food from its edit sheet, close and reopen the app: it is gone from Your foods and from the Search tab; after the next sync the cloud row is gone too.
+- Step 5a (OI-558 item 5, diagnose `c5a9e3`): Log Food, SEARCH, All: the LOGGING TO chip shows the slot; change it, log a food, and the food lands in the chosen slot of today's meals.
 - Steps 9 and 2 (OI-526, OI-208, OI-540, OI-545, OI-542): kept OPEN until their checks pass.
 
 ## Each step
