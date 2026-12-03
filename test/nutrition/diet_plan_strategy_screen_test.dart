@@ -978,6 +978,13 @@ void main() {
 
     testWidgets('a swap sheet opened before a regeneration changes nothing',
         (tester) async {
+      // The plan's picks follow the day's seed (dietPlanSeed(DateTime.now())),
+      // so the precondition below (the sheet's first alternative is not in the
+      // regenerated plan) held on some days and not others: it failed from
+      // 2026-12-04 IST. Pin the seed to the one it was written against
+      // (2026-12-03, the same formula: a day's DateTime hashCode).
+      debugDietPlanSeedOverride = DateTime(2026, 12, 3).hashCode;
+      addTearDown(() => debugDietPlanSeedOverride = null);
       await seed(tester);
       final c = await pumpScreen(tester);
       // The screen's own texts: the open swap sheet (a route above it, with

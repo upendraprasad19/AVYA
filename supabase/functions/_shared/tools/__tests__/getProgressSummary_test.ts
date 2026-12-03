@@ -35,6 +35,7 @@ Deno.test("getProgressSummary — metadata", () => {
 import { fakeSb } from "./fake_sb.ts";
 import { workoutLogIdForDate } from "../../uuid_v5.ts";
 import { istDatesEnding } from "../../exercise_day.ts";
+import { istDateStr } from "../../ist_date.ts";
 
 // deno-lint-ignore no-explicit-any
 const mkCtx = (sb: any) => ({ userId: "u1", isPro: false, sb, requestId: "t" });
@@ -467,4 +468,92 @@ Deno.test("4e-ii-a1 B-pass A-F2: a throw inside the volume fold is volume unavai
   assertEquals(r.total_volume_kg, null);
   assertEquals(r.volume_unavailable, true);
   assertEquals(r.workouts_completed, 1);
+});
+
+// ── OI-538 Landing 4e-ii-a2-i: weight change by the app's rule (Nutrition History `weightChangeOver`) ──
+
+const daysBefore = (day: string, n: number) => {
+  const t = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) - n * 86400000;
+  return istDateStr(new Date(t)); // 00:00 UTC of a day is 05:30 IST of the same day
+};
+const wlog = (id: number, date: string, weight_kg: unknown, user_id = "u1") => ({ id, user_id, date, weight_kg });
+
+Deno.test("4e-ii-a2-i: the change is measured from the last weigh-in BEFORE the period (any age), named by its day", async () => {
+  const anchorDay = daysBefore(D[0], 40);
+  const { sb } = fakeSb({
+    weight_logs: [wlog(1, daysBefore(D[0], 90), 90), wlog(2, anchorDay, 80), wlog(3, D[2], 79.2), wlog(4, today, 78.6)],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.weight_change_kg, -1.4); // 78.6 - 80, one decimal
+  assertEquals(r.weight_change_text, "−1.4 kg");
+  assertEquals(r.weight_change_since, anchorDay);
+  assertEquals(r.weight_logs_count, 2); // the anchor is never counted
+});
+
+Deno.test("4e-ii-a2-i: no earlier weigh-in: first to last inside, no since day", async () => {
+  const { sb } = fakeSb({ weight_logs: [wlog(1, D[1], 80), wlog(2, today, 79.75)] });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.weight_change_kg, -0.3); // -0.25 rounds away from zero, as the app does
+  assertEquals(r.weight_change_text, "−0.3 kg");
+  assertEquals(r.weight_change_since, undefined);
+});
+
+Deno.test("4e-ii-a2-i: one weigh-in and none earlier: no change can be stated (null, a dash)", async () => {
+  const { sb } = fakeSb({ weight_logs: [wlog(1, today, 79)] });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.weight_change_kg, null);
+  assertEquals(r.weight_change_text, "—");
+  assertEquals(r.weight_logs_count, 1);
+});
+
+Deno.test("4e-ii-a2-i: an exact 0 is 0 and 0.0 kg (never -0)", async () => {
+  const { sb } = fakeSb({ weight_logs: [wlog(1, daysBefore(D[0], 3), 80), wlog(2, today, 79.96)] });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.weight_change_kg, 0);
+  assertEquals(Object.is(r.weight_change_kg, -0), false);
+  assertEquals(r.weight_change_text, "0.0 kg");
+});
+
+Deno.test("4e-ii-a2-i: same-day rows count as one weigh-in day", async () => {
+  const { sb } = fakeSb({ weight_logs: [wlog(1, D[1], 80), wlog(2, D[1], 79.5), wlog(3, today, 79)] });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.weight_logs_count, 2);
+});
+
+Deno.test("4e-ii-a2-i: a non-positive earlier row is never the anchor; the next valid one is", async () => {
+  const good = daysBefore(D[0], 20);
+  const { sb } = fakeSb({ weight_logs: [wlog(1, good, 81), wlog(2, daysBefore(D[0], 2), 0), wlog(3, today, 80)] });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.weight_change_since, good);
+  assertEquals(r.weight_change_kg, -1);
+});
+
+Deno.test("4e-ii-a2-i: another user's earlier weigh-in is never the anchor", async () => {
+  const { sb } = fakeSb({ weight_logs: [wlog(1, daysBefore(D[0], 1), 95, "u2"), wlog(2, today, 80)] });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.weight_change_kg, null);
+  assertEquals(r.weight_change_since, undefined);
+});
+
+Deno.test("4e-ii-a2-i: a failed anchor read throws (Unit C), never a change measured without it", async () => {
+  const { sb } = fakeSb(
+    { weight_logs: [wlog(1, D[1], 80), wlog(2, today, 79)] },
+    { failIf: (c) => c.table === "weight_logs" && c.filters.some(([op]) => op === "lt") },
+  );
+  let threw = false;
+  try {
+    await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  } catch (e) {
+    threw = e instanceof Error && e.message.includes("weight anchor query failed");
+  }
+  assertEquals(threw, true);
+});
+
+Deno.test("4e-ii-a2-i: a window read cut by its page budget states no change", async () => {
+  const rows = Array.from({ length: 6 }, (_, i) => wlog(i + 1, D[i], 70 + i));
+  const { sb } = fakeSb({ weight_logs: rows }, { pageCap: 1 });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.truncated, true);
+  assertEquals(r.weight_change_kg, null);
+  assertEquals(r.weight_change_text, "—");
 });

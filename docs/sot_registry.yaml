@@ -1882,7 +1882,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 458-471
+        line_range: 448-461
         method: "prompt line 'Diet preference:' via dietPreferenceLine (presence pin: the handler builds the prompt inline under serve(); DISABLE_FOOD_TYPE_MANUAL_RULES restores the raw line)"
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2011,7 +2011,7 @@ concepts:
         semantic: transformed
         fields_read: [diet_strategy]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 208-227
+        line_range: 209-228
         method: "handler profile read (Unit 3b-3 B-pass: selects diet_strategy; dietStrategyOn = DISABLE_DIET_STRATEGY_MANUAL_RULES not exactly 'true', read once; the line goes under the protein target in the user message, empty with the switch off; source pins weekly-report/index_test.ts)"
         semantic: pass-through
         fields_read: [diet_strategy]
@@ -15376,7 +15376,7 @@ concepts:
         fields_read: [current_week, current_phase]
         notes: "push copy via recapMessage (_shared/hold_week.ts): 'Week ${currentWeek} debrief ready', or 'Hold H${n} debrief ready' for a Phase-I user in a hold week (Unit 3D-a, FOB-4; concept hold_week_server_signal). Re-derived 2026-11-16 from the progressMap anchor (the old 172-190 had drifted). The old note 'Pure interpolation, no EF redeploy needed' was the framing FOB-4 called false: a hold week needs the hold branch and a redeploy."
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 229-239
+        line_range: 230-240
         method: weekly brief userMessage (progress read + week line)
         semantic: pass-through
         fields_read: [current_week, current_phase]
@@ -15406,7 +15406,7 @@ concepts:
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
       - { file: supabase/functions/weekly-recap-ready/index.ts, line_range: 262-290, method_or_widget: "batch loop: recapHoldsForBatch (Phase-I holds over the IST Monday-Sunday of the run) -> holdMap -> processUser", semantic: latest, notes: "Skipped when the progress read failed; hold_read_failed in the response, the summary line and cron_call_log.error_summary. The call and the map hand-off are pinned by source (weekly-recap-ready/index_test.ts); the helper is behavioural." }
-      - { file: supabase/functions/weekly-report/index.ts, line_range: 236-239, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
+      - { file: supabase/functions/weekly-report/index.ts, line_range: 237-240, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
     cloud:
       table: scheduled_workouts
       columns: [user_id, scheduled_date, week_number]
@@ -17379,7 +17379,7 @@ concepts:
         semantic: cloud-read
         notes: |
           Must carry .order("end_date", {ascending:false}).limit(1) — the
-          sibling query at weekly-report/index.ts:106-115 already does — and must
+          sibling query at weekly-report/index.ts:107-116 already does — and must
           log the downgrade, which was silent pre-f2b9d4.
     hive:
       box: "n/a — server-side entitlement read, no Hive surface"
@@ -19852,13 +19852,13 @@ concepts:
         method: normLoggedAt / mealEntriesOfCloudRows / nutritionDays / historyAsOf / parseTargetHistory / targetFor / dayStatusOf / nutritionWindow
         semantic: aggregated
         fields_read: [date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber, target_history]
-        notes: The port; nutrition_history.dart buildNutritionDays 129, dayStatusOf 236; target_history_service.dart targetFor 195. B-pass seat B F1 - one copy per entry id (inside a row the last wins; across rows of a date the newer la wins; a tie keeps the larger totals, a stated divergence).
+        notes: The port; nutrition_history.dart buildNutritionDays 120, dayStatusOf 227; target_history_service.dart targetFor 195. B-pass seat B F1 - one copy per entry id (inside a row the last wins; across rows of a date the newer la wins; a tie keeps the larger totals, a stated divergence).
       - file: supabase/functions/weekly-report/nutrition_block.ts
         line_range: 39-208
         method: weeklyNutritionReadsOf / weeklyNutritionBlock
         semantic: aggregated
         fields_read: [via nutritionWindow]
-        notes: Called from weekly-report/index.ts 316 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
+        notes: Called from weekly-report/index.ts 313 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
       - file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts
         line_range: 145-220
         method: handler (nutritionWindow, summary)
@@ -19866,7 +19866,7 @@ concepts:
         fields_read: [via nutritionWindow]
         notes: Per-day status; averages over complete days; on_target {days, judged}; targets_unavailable on a failed read; at most MAX_JUDGED_DAYS (3653) days read and judged, judged_from when clamped; a log read cut by its page budget judges nothing (logs_truncated + a model-facing note).
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 300-326
+        line_range: 315-343
         method: handler (nutrition part)
         semantic: aggregated
         fields_read: [via nutritionWindow]
@@ -20022,7 +20022,7 @@ concepts:
         method: toneInstructionFor / plateauToneLine
         semantic: derived
         fields_read: [via loadPlateauScan]
-        notes: Called from weekly-report/index.ts 378-388 (the scan inside the plateauTone thunk at 381-387; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
+        notes: Called from weekly-report/index.ts 368-378 (the scan inside the plateauTone thunk at 371-377; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
       - file: supabase/functions/plateau-alert/index.ts
         line_range: 171-380
         method: handler
@@ -20092,7 +20092,7 @@ concepts:
         fields_read: [is_pr]
         notes: pr-detection (live_pr_filter.ts) and i-see-you-callout (index.ts) announce the recent rows flagged is_pr.
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 320-335
+        line_range: 317-332
         method: handler (the week's PR list, w.is_pr === true)
         semantic: latest
         fields_read: [is_pr]
@@ -20112,7 +20112,7 @@ concepts:
         semantic: derived
         fields_read: [is_pr]
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 166-334
+        line_range: 172-351
         method: handler (PR days)
         semantic: derived
         fields_read: [is_pr]
@@ -20205,6 +20205,51 @@ concepts:
     cloud:
       table: workout_log_sets
       columns: [workout_log_id, exercise_id, set_number, weight_kg, reps]
+  - concept: weight_change_rule
+    domain: health
+    behavioral_test_path: test/contracts/weight_change_rule_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/weight_change_test.ts
+      - supabase/functions/_shared/tools/__tests__/getProgressSummary_test.ts
+      - supabase/functions/weekly-report/weight_block_test.ts
+      - test/features/nutrition/weight_change_golden_test.dart
+    description: |
+      OI-538 Landing 4e-ii-a2-i (plan docs/plans/2026-12-01-coach-parity-l4.md "4e-ii-a2-i" v3.1; founder ruling (c)).
+      The ONE weight-change rule, Nutrition History's: weigh-ins one per day (first 10 chars a real day, same day the last
+      wins, sorted); over a period: none inside = null; an anchor (the last weigh-in before the period, any age) = last
+      inside minus anchor; no anchor and at least 2 inside = last minus first; else null. Text: one decimal half away from
+      zero, "0.0 kg", U+2212 minus, a dash for null. Device: lib/core/utils/weight_change.dart (weighIns, weightChangeOver,
+      weightChangeText). Server: _shared/weight_change.ts (a port; drops a weight that is not a finite number > 0, roundChange
+      never -0). ONE fixture (_shared/testdata/weight_change_fixture.json) is run by both sides. The device half of 4e-ii-a2
+      (snapshot weight_trend, the weight alert, the nudge, the comparison text) is 4e-ii-a2-ii.
+    writers:
+      - file: lib/core/services/health_write_service.dart
+        line_range: 1-9999
+        method: logWeight
+        notes: weight_<istDate> Hive row, one per IST day; pushed to weight_logs (sync_health.dart, onConflict user_id,date).
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/nutrition/services/nutrition_history_views.dart
+        line_range: 1-9999
+        method: monthlyRows / weightFor
+        semantic: aggregated
+        fields_read: [via weightEntriesOf + weighIns]
+        notes: weightChangeOver(keyLength 7); the anchor's month names the note.
+      - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
+        line_range: 1-9999
+        method: handler (weightAnchor, weight_change_kg / weight_change_text / weight_change_since)
+        semantic: aggregated
+        fields_read: [weight_logs.date, weight_logs.weight_kg]
+        notes: a failed anchor read throws (Unit C); a cut window read gives no change.
+      - file: supabase/functions/weekly-report/weight_block.ts
+        line_range: 1-9999
+        method: readWeekWeights / weeklyWeightLine
+        semantic: aggregated
+        fields_read: [weight_logs.date, weight_logs.weight_kg]
+        notes: a failed or thrown read is "unavailable", never an empty week.
+    cloud:
+      table: weight_logs
+      columns: [user_id, date, weight_kg]
   - concept: server_pr_value
     domain: workout
     behavioral_test_path: test/contracts/server_pr_value_parity_test.dart

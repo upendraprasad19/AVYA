@@ -16,6 +16,7 @@ import { reportWeekLineFor } from "../_shared/hold_week.ts";
 import { weeklyNutritionBlock, weeklyNutritionReadsOf } from "./nutrition_block.ts";
 import { loadActiveLibrary, loadPlateauScan } from "../_shared/plateau_scan.ts";
 import { plateauToneLine, toneInstructionFor } from "./plateau_tone.ts";
+import { readWeekWeights, weeklyWeightLine } from "./weight_block.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
 } from "../_shared/sanitize_for_prompt.ts";
@@ -301,13 +302,9 @@ serve(async (req: Request) => {
 
     const workoutError = exerciseError || summaryError;
 
-    // 5. Weight logs for trend
-    const { data: weightLogs } = await supabase
-      .from("weight_logs")
-      .select("date, weight_kg")
-      .eq("user_id", targetUserId)
-      .order("date", { ascending: false })
-      .limit(14);
+    // 5. Weight (OI-538 4e-ii-a2-i): the window's weigh-ins and the last one before it, by the app's rule
+    //    (weight_block.ts); a failed read is "unavailable", never an empty week.
+    const weekWeights = await readWeekWeights(supabase, targetUserId, sevenDaysAgoStr, todayStr);
 
     // ── Nutrition (OI-538 Landing 4c, founder decision 3) ───────
     // The app's own rule over the app's own day totals: weeklyNutritionBlock (nutrition_block.ts). A failed read is
@@ -345,15 +342,8 @@ serve(async (req: Request) => {
     const goal = (userProfile?.primary_goal as string) || "general_fitness";
     const weight = (userProfile?.current_weight_kg as number) || 70;
 
-    // ── Weight trend ───────────────────────────────────────────
-    const weights = weightLogs ?? [];
-    let weightChange = "N/A";
-    if (weights.length >= 2) {
-      const latest = (weights[0].weight_kg as number) || 0;
-      const oldest = (weights[weights.length - 1].weight_kg as number) || 0;
-      const diff = latest - oldest;
-      weightChange = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)} kg over ${weights.length} entries`;
-    }
+    // ── Weight trend (the app's rule, weight_block.ts) ──────────
+    const weightChange = weeklyWeightLine({ ...weekWeights, from: sevenDaysAgoStr, to: todayStr });
 
     // ── Build AI prompt ────────────────────────────────────────
     // Determine adherence for tone scaling

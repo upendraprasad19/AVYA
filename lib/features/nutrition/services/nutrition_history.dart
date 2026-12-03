@@ -6,20 +6,11 @@
 // day the rest of the app shows. All calendar maths runs on IST date KEYS
 // parsed as UTC calendar dates, never on a device-local `DateTime`.
 
-/// A strict `yyyy-MM-dd` day key -> a UTC calendar date, or null. Exactly ten
-/// characters, `-` separators, and a real calendar date (`2026-13-45` and
-/// `2026-11-25T10:00` are not day keys): the shape every writer produces and
-/// the only one `totalMacrosForDate` can match.
-DateTime? parseDayKey(String key) {
-  if (key.length != 10 || key[4] != '-' || key[7] != '-') return null;
-  final y = int.tryParse(key.substring(0, 4));
-  final m = int.tryParse(key.substring(5, 7));
-  final d = int.tryParse(key.substring(8, 10));
-  if (y == null || m == null || d == null) return null;
-  final date = DateTime.utc(y, m, d);
-  if (date.year != y || date.month != m || date.day != d) return null;
-  return date;
-}
+// `parseDayKey` lives in lib/core/utils/day_key.dart since OI-538 4e-ii-a2-i (the
+// weight-change rule in lib/core needs it); re-exported so callers are unchanged.
+import 'package:icanbefitter/core/utils/day_key.dart';
+
+export 'package:icanbefitter/core/utils/day_key.dart' show parseDayKey;
 
 String dayKeyOf(DateTime utcDate) {
   String p(int n) => n.toString().padLeft(2, '0');

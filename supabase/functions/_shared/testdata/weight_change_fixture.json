@@ -1,0 +1,509 @@
+{
+ "_comment": "OI-538 Landing 4e-ii-a2-i: the ONE weight-change rule. Read by supabase/functions/_shared/weight_change_test.ts and test/contracts/weight_change_rule_parity_test.dart (the app's own weighIns / weightChangeOver / weightChangeText, rows fed through weightEntriesOf). Change values come from the same IEEE subtraction (compare within 1e-9); texts compare exactly. Regenerate with the build script, never by hand.",
+ "cases": [
+  {
+   "name": "anchor: the last inside minus the last weigh-in before the period",
+   "rows": [
+    {
+     "date": "2026-11-01",
+     "weight_kg": 80.0
+    },
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    },
+    {
+     "date": "2026-11-28",
+     "weight_kg": 78.6
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-01",
+     80.0
+    ],
+    [
+     "2026-11-20",
+     79.0
+    ],
+    [
+     "2026-11-28",
+     78.6
+    ]
+   ],
+   "expected": {
+    "change": -1.4000000000000057,
+    "anchorKey": "2026-11-01"
+   }
+  },
+  {
+   "name": "no anchor, two inside: first to last",
+   "rows": [
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    },
+    {
+     "date": "2026-11-28",
+     "weight_kg": 78.6
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-20",
+     79.0
+    ],
+    [
+     "2026-11-28",
+     78.6
+    ]
+   ],
+   "expected": {
+    "change": -0.4000000000000057,
+    "anchorKey": null
+   }
+  },
+  {
+   "name": "no anchor, one inside: null",
+   "rows": [
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-20",
+     79.0
+    ]
+   ],
+   "expected": null
+  },
+  {
+   "name": "none inside: null (an earlier weigh-in alone states nothing)",
+   "rows": [
+    {
+     "date": "2026-11-01",
+     "weight_kg": 80.0
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-01",
+     80.0
+    ]
+   ],
+   "expected": null
+  },
+  {
+   "name": "the anchor may be of any age",
+   "rows": [
+    {
+     "date": "2025-05-01",
+     "weight_kg": 90.0
+    },
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2025-05-01",
+     90.0
+    ],
+    [
+     "2026-11-20",
+     79.0
+    ]
+   ],
+   "expected": {
+    "change": -11.0,
+    "anchorKey": "2025-05-01"
+   }
+  },
+  {
+   "name": "same day: the last in input order wins",
+   "rows": [
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    },
+    {
+     "date": "2026-11-20",
+     "weight_kg": 78.0
+    },
+    {
+     "date": "2026-11-28",
+     "weight_kg": 77.5
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-20",
+     78.0
+    ],
+    [
+     "2026-11-28",
+     77.5
+    ]
+   ],
+   "expected": {
+    "change": -0.5,
+    "anchorKey": null
+   }
+  },
+  {
+   "name": "unreadable rows are dropped: a malformed, short or non-calendar date; a weight 0, negative, text or null",
+   "rows": [
+    {
+     "date": "garbage-date",
+     "weight_kg": 70.0
+    },
+    {
+     "date": "2026-11",
+     "weight_kg": 71.0
+    },
+    {
+     "date": "2026-02-30",
+     "weight_kg": 72.0
+    },
+    {
+     "date": "2026-11-16",
+     "weight_kg": 0
+    },
+    {
+     "date": "2026-11-17",
+     "weight_kg": -5.0
+    },
+    {
+     "date": "2026-11-18",
+     "weight_kg": "72"
+    },
+    {
+     "date": "2026-11-19",
+     "weight_kg": null
+    },
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    },
+    {
+     "date": "2026-11-28",
+     "weight_kg": 78.0
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-20",
+     79.0
+    ],
+    [
+     "2026-11-28",
+     78.0
+    ]
+   ],
+   "expected": {
+    "change": -1.0,
+    "anchorKey": null
+   }
+  },
+  {
+   "name": "a longer date counts by its first ten characters and, written later, wins its day",
+   "rows": [
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    },
+    {
+     "date": "2026-11-28",
+     "weight_kg": 78.5
+    },
+    {
+     "date": "2026-11-28T10:00:00",
+     "weight_kg": 78.2
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-20",
+     79.0
+    ],
+    [
+     "2026-11-28",
+     78.2
+    ]
+   ],
+   "expected": {
+    "change": -0.7999999999999972,
+    "anchorKey": null
+   }
+  },
+  {
+   "name": "month keys: an anchor two months back",
+   "rows": [
+    {
+     "date": "2026-01-05",
+     "weight_kg": 80.0
+    },
+    {
+     "date": "2026-01-25",
+     "weight_kg": 79.0
+    },
+    {
+     "date": "2026-03-20",
+     "weight_kg": 78.0
+    }
+   ],
+   "from": "2026-03",
+   "to": "2026-03",
+   "keyLength": 7,
+   "ins": [
+    [
+     "2026-01-05",
+     80.0
+    ],
+    [
+     "2026-01-25",
+     79.0
+    ],
+    [
+     "2026-03-20",
+     78.0
+    ]
+   ],
+   "expected": {
+    "change": -1.0,
+    "anchorKey": "2026-01-25"
+   }
+  },
+  {
+   "name": "month keys: no anchor, two inside the month",
+   "rows": [
+    {
+     "date": "2026-01-05",
+     "weight_kg": 80.0
+    },
+    {
+     "date": "2026-01-25",
+     "weight_kg": 79.0
+    },
+    {
+     "date": "2026-03-20",
+     "weight_kg": 78.0
+    }
+   ],
+   "from": "2026-01",
+   "to": "2026-01",
+   "keyLength": 7,
+   "ins": [
+    [
+     "2026-01-05",
+     80.0
+    ],
+    [
+     "2026-01-25",
+     79.0
+    ],
+    [
+     "2026-03-20",
+     78.0
+    ]
+   ],
+   "expected": {
+    "change": -1.0,
+    "anchorKey": null
+   }
+  },
+  {
+   "name": "rows out of date order: sorted by day (B-pass B-F2)",
+   "rows": [
+    {
+     "date": "2026-11-28",
+     "weight_kg": 78.6
+    },
+    {
+     "date": "2026-11-01",
+     "weight_kg": 80.0
+    },
+    {
+     "date": "2026-11-20",
+     "weight_kg": 79.0
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-01",
+     80.0
+    ],
+    [
+     "2026-11-20",
+     79.0
+    ],
+    [
+     "2026-11-28",
+     78.6
+    ]
+   ],
+   "expected": {
+    "change": -1.4000000000000057,
+    "anchorKey": "2026-11-01"
+   }
+  },
+  {
+   "name": "day keys: weigh-ins ON from and ON to count, the day before from is the anchor, a day after to is ignored (B-pass B-F2)",
+   "rows": [
+    {
+     "date": "2026-11-14",
+     "weight_kg": 81.0
+    },
+    {
+     "date": "2026-11-15",
+     "weight_kg": 80.5
+    },
+    {
+     "date": "2026-11-30",
+     "weight_kg": 79.5
+    },
+    {
+     "date": "2026-12-01",
+     "weight_kg": 70.0
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-14",
+     81.0
+    ],
+    [
+     "2026-11-15",
+     80.5
+    ],
+    [
+     "2026-11-30",
+     79.5
+    ],
+    [
+     "2026-12-01",
+     70.0
+    ]
+   ],
+   "expected": {
+    "change": -1.5,
+    "anchorKey": "2026-11-14"
+   }
+  },
+  {
+   "name": "day keys, no anchor: a weigh-in ON from is the first inside (B-pass B-F2)",
+   "rows": [
+    {
+     "date": "2026-11-15",
+     "weight_kg": 80.5
+    },
+    {
+     "date": "2026-11-30",
+     "weight_kg": 79.5
+    }
+   ],
+   "from": "2026-11-15",
+   "to": "2026-11-30",
+   "keyLength": 10,
+   "ins": [
+    [
+     "2026-11-15",
+     80.5
+    ],
+    [
+     "2026-11-30",
+     79.5
+    ]
+   ],
+   "expected": {
+    "change": -1.0,
+    "anchorKey": null
+   }
+  }
+ ],
+ "text_cases": [
+  {
+   "x": 0.05,
+   "round": 0.1,
+   "text": "+0.1 kg"
+  },
+  {
+   "x": -0.05,
+   "round": -0.1,
+   "text": "−0.1 kg"
+  },
+  {
+   "x": 0.25,
+   "round": 0.3,
+   "text": "+0.3 kg"
+  },
+  {
+   "x": -0.25,
+   "round": -0.3,
+   "text": "−0.3 kg"
+  },
+  {
+   "x": -0.04,
+   "round": 0,
+   "text": "0.0 kg"
+  },
+  {
+   "x": 0.0,
+   "round": 0,
+   "text": "0.0 kg"
+  },
+  {
+   "x": 1.25,
+   "round": 1.3,
+   "text": "+1.3 kg"
+  },
+  {
+   "x": 0.04999999999999716,
+   "round": 0,
+   "text": "0.0 kg"
+  },
+  {
+   "x": -1.4000000000000057,
+   "round": -1.4,
+   "text": "−1.4 kg"
+  },
+  {
+   "x": null,
+   "round": null,
+   "text": "—"
+  }
+ ]
+}
