@@ -1,5 +1,5 @@
 import { assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/testing/asserts.ts";
-import { generateFreeAlert, generateProLightAlert } from "./message.ts";
+import { generateFreeAlert, generateProLightAlert, recentPrLine } from "./message.ts";
 import { type MorningFacts, NO_FACTS } from "./today_facts.ts";
 
 // OI-538 Landing 4c: the streak and today's workout come from the facts (today_facts.ts), never the snapshot.
@@ -21,9 +21,85 @@ Deno.test("generateFreeAlert: 100 total workouts milestone", () => {
   assertStringIncludes(msg, "100 WORKOUTS, Rahul!");
 });
 
-Deno.test("generateFreeAlert: recent PR with weight", () => {
-  const msg = generateFreeAlert("Rahul", { recent_pr_exercise: "Bench Press", recent_pr_weight: 82.5 });
-  assertStringIncludes(msg, "You hit a new PR on Bench Press (82.5kg) recently!");
+// OI-538 Landing 4e-i-b2a-ii (S7): the PR line reads pr_timeline_summary.recent_prs[0] (one value under the
+// day's key-by-key merge), within the 7 days ending yesterday (IST).
+const YDAY = "2026-12-02";
+const prSnap = (entry: unknown, extra: Record<string, unknown> = {}) => ({
+  pr_timeline_summary: { total_prs: 1, recent_prs: [entry] },
+  ...extra,
+});
+const bench = (setDate: unknown, over: Record<string, unknown> = {}) => ({
+  exercise: "Bench Press", set_date: setDate, text: "82.5 kg", pr_value: 82.5, pr_unit: "kg", weight: 82.5, reps: 5,
+  ...over,
+});
+
+Deno.test("generateFreeAlert: recent PR names the exercise and the PR list text", () => {
+  const msg = generateFreeAlert("Rahul", prSnap(bench(YDAY)), NO_FACTS, YDAY);
+  assertStringIncludes(msg, "You hit a new PR on Bench Press (82.5 kg) recently!");
+});
+
+Deno.test("recentPrLine: both window edges are in, one day outside each is out", () => {
+  assertEquals(recentPrLine(prSnap(bench(YDAY)), YDAY), { exercise: "Bench Press", text: "82.5 kg" });
+  assertEquals(recentPrLine(prSnap(bench("2026-11-26")), YDAY)?.exercise, "Bench Press");
+  assertEquals(recentPrLine(prSnap(bench("2026-11-25")), YDAY), null);
+  assertEquals(recentPrLine(prSnap(bench("2026-12-03")), YDAY), null);
+});
+
+Deno.test("recentPrLine: a timed and a cardio PR print their text", () => {
+  assertEquals(recentPrLine(prSnap(bench(YDAY, { exercise: "Plank", text: "2m 30s" })), YDAY)?.text, "2m 30s");
+  assertEquals(recentPrLine(prSnap(bench(YDAY, { exercise: "Run", text: "5.0 km" })), YDAY)?.text, "5.0 km");
+});
+
+Deno.test("recentPrLine: no line for a missing, malformed or impossible field", () => {
+  const cases: unknown[] = [
+    {},
+    { pr_timeline_summary: null },
+    { pr_timeline_summary: "x" },
+    { pr_timeline_summary: [] },
+    { pr_timeline_summary: { recent_prs: "x" } },
+    { pr_timeline_summary: { recent_prs: [] } },
+    prSnap(null),
+    prSnap([bench(YDAY)]),
+    prSnap(bench(YDAY, { exercise: 42 })),
+    prSnap(bench(YDAY, { text: null })),
+    prSnap(bench(YDAY, { text: "" })),
+    prSnap(bench(YDAY, { text: "\u0000\u0001" })),
+    prSnap(bench(YDAY, { exercise: "   " })),
+    prSnap(bench(undefined)),
+    prSnap(bench("2026-12-99")),
+    prSnap(bench("2026-11-31")),
+    prSnap(bench("2026-12-2")),
+  ];
+  for (const c of cases) {
+    assertEquals(recentPrLine(c as Record<string, unknown>, YDAY), null, JSON.stringify(c));
+  }
+});
+
+Deno.test("recentPrLine: an absent or invalid yesterdayIST gives no line", () => {
+  assertEquals(recentPrLine(prSnap(bench(YDAY))), null);
+  assertEquals(recentPrLine(prSnap(bench(YDAY)), "2026-02-30"), null);
+  assertEquals(recentPrLine(prSnap(bench(YDAY)), "yesterday"), null);
+});
+
+Deno.test("generateFreeAlert: the old top-level PR keys and an old-build summary give no PR line", () => {
+  const old = generateFreeAlert("Rahul", { recent_pr_exercise: "Bench Press", recent_pr_weight: 82.5 }, NO_FACTS, YDAY);
+  assertEquals(old.includes("new PR"), false);
+  const oldBuild = generateFreeAlert(
+    "Rahul",
+    prSnap({ exercise: "Bench Press", weight: 82.5, reps: 5, set_date: YDAY }),
+    NO_FACTS,
+    YDAY,
+  );
+  assertEquals(oldBuild.includes("new PR"), false);
+  // The 2- and 3-argument calls (no yesterdayIST) never name a PR.
+  assertEquals(generateFreeAlert("Rahul", prSnap(bench(YDAY))).includes("new PR"), false);
+  assertEquals(generateFreeAlert("Rahul", prSnap(bench(YDAY)), NO_FACTS).includes("new PR"), false);
+});
+
+Deno.test("recentPrLine: the exercise is cleaned and capped", () => {
+  const long = "A".repeat(80);
+  assertEquals(recentPrLine(prSnap(bench(YDAY, { exercise: long })), YDAY)?.exercise.length, 60);
+  assertEquals(recentPrLine(prSnap(bench(YDAY, { exercise: "Bench\nPress" })), YDAY)?.exercise, "Bench Press");
 });
 
 Deno.test("generateFreeAlert: near goal weight", () => {

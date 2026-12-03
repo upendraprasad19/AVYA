@@ -1,6 +1,46 @@
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 import { istDayOfWeek } from "../_shared/ist_date.ts";
 import { type MorningFacts, NO_FACTS } from "./today_facts.ts";
+import { addDaysToKey } from "../_shared/schedule_rows.ts";
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A `YYYY-MM-DD` day that exists (round-trips: `2026-02-30` and `2026-12-99` do not). */
+function isDayKey(d: unknown): d is string {
+  return typeof d === "string" && DAY_KEY.test(d) && addDaysToKey(d, 0) === d;
+}
+
+/**
+ * OI-538 Landing 4e-i-b2a-ii (S7): the PR the morning push may name, or null.
+ *
+ * Read from `pr_timeline_summary.recent_prs[0]`, which the day's key-by-key
+ * snapshot merge replaces as ONE value, so the exercise, text and date always
+ * come from the same push (an old build's entry has no `text`: no line). The PR
+ * must be dated within the 7 days ending yesterday (IST); an absent or invalid
+ * `yesterdayIST` gives no line.
+ */
+export function recentPrLine(
+  snap: Record<string, unknown>,
+  yesterdayIST?: string,
+): { exercise: string; text: string } | null {
+  if (!isDayKey(yesterdayIST)) return null;
+  const summary = snap.pr_timeline_summary;
+  // An array has no `recent_prs` (JSON cannot give it one): the next check refuses it.
+  if (!summary || typeof summary !== "object") return null;
+  const recent = (summary as Record<string, unknown>).recent_prs;
+  if (!Array.isArray(recent)) return null;
+  const first = recent[0];
+  if (!first || typeof first !== "object" || Array.isArray(first)) return null;
+  const entry = first as Record<string, unknown>;
+  if (typeof entry.exercise !== "string" || typeof entry.text !== "string") return null;
+  const exercise = sanitizeIdentifier(entry.exercise, { maxLen: 60, fallback: "" });
+  const text = sanitizeIdentifier(entry.text, { maxLen: 40, fallback: "" });
+  if (!exercise || !text) return null;
+  const day = entry.set_date;
+  if (!isDayKey(day)) return null;
+  if (day < addDaysToKey(yesterdayIST, -6) || day > yesterdayIST) return null;
+  return { exercise, text };
+}
 
 /**
  * Generate a FREE template-based morning alert (no AI cost).
@@ -15,6 +55,7 @@ export function generateFreeAlert(
   name: string,
   snapshotJson: Record<string, unknown> | null,
   facts: MorningFacts = NO_FACTS,
+  yesterdayIST?: string,
 ): string {
   const firstName = sanitizeIdentifier(name?.split(" ")[0], {
     fallback: "Champion",
@@ -25,8 +66,7 @@ export function generateFreeAlert(
   const todayWorkout = facts.today?.kind === "workout" ? facts.today.name : null;
   const restDay = facts.today?.kind === "rest";
   const totalWorkouts = (snap.total_workouts_done as number) ?? 0;
-  const recentPR = snap.recent_pr_exercise as string | null;
-  const recentPRWeight = snap.recent_pr_weight as number | null;
+  const recentPR = recentPrLine(snap, yesterdayIST);
   const weight = snap.current_weight_kg as number | null;
   const targetWeight = snap.target_weight_kg as number | null;
 
@@ -58,8 +98,7 @@ export function generateFreeAlert(
 
   // PR celebration
   if (recentPR) {
-    const prDetail = recentPRWeight ? ` (${recentPRWeight}kg)` : "";
-    return `Good morning ${firstName}! You hit a new PR on ${recentPR}${prDetail} recently! Momentum is real. ${todayWorkout ? `${todayWorkout} today — keep pushing.` : "Ride that wave!"}`;
+    return `Good morning ${firstName}! You hit a new PR on ${recentPR.exercise} (${recentPR.text}) recently! Momentum is real. ${todayWorkout ? `${todayWorkout} today — keep pushing.` : "Ride that wave!"}`;
   }
 
   // Weight milestone — close to target

@@ -322,11 +322,16 @@ class WorkoutReadService {
     var sum = 0.0;
     for (final s in perSetList(log)) {
       final km = (s['distance_km'] as num?)?.toDouble() ?? 0;
-      if (km > 0) sum += km;
+      if (km > 0 && km.isFinite) sum += km;
     }
-    if (sum > 0) return (sum * 1000).round() / 1000;
+    // A non-finite distance (past double range) is no distance: `round()`
+    // throws on one, which failed every reader of the row (OI-538
+    // 4e-i-b2a-ii); a sum that overflows is the same.
+    if (sum > 0 && (sum * 1000).isFinite) return (sum * 1000).round() / 1000;
     final topLevel = (log['distance_km'] as num?)?.toDouble() ?? 0;
-    if (topLevel > 0) return (topLevel * 1000).round() / 1000;
+    if (topLevel > 0 && (topLevel * 1000).isFinite) {
+      return (topLevel * 1000).round() / 1000;
+    }
     return 0;
   }
 

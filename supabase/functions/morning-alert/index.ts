@@ -289,7 +289,7 @@ async function generateAndStoreAlert(
     } else {
       // Everyone else — including a PRO user WITH a snapshot, now that there
       // is no AI path left to prefer for them.
-      const baseFree = generateFreeAlert(userName, snapshotJson, facts);
+      const baseFree = generateFreeAlert(userName, snapshotJson, facts, yesterdayIST);
       alertMessage = applyTone(baseFree, userName, tone, snapshotJson);
       msgType = "free";
       counts.freeAlerts++;
