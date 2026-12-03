@@ -145,6 +145,9 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/nutrition/providers/nutrition_history_provider.dart': 2,
   'lib/features/nutrition/providers/nutrition_provider.dart': 11,
   'lib/features/nutrition/screens/diet_plan_screen.dart': 4,
+  // Step 5b: the Move sheet only CLOSES itself when the account changes (it
+  // reads no box in build; the writer calls are injected closures).
+  'lib/features/nutrition/widgets/move_meal_sheet.dart': 2,
   'lib/features/onboarding/providers/onboarding_provider.dart': 1,
   'lib/features/profile/providers/body_measurements_provider.dart': 3,
   'lib/features/profile/providers/measurement_flag_provider.dart': 1,

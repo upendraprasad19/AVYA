@@ -38,6 +38,11 @@ class TodaysMealsCard extends StatelessWidget {
   /// Edit / Delete / Save-as-template action menu.
   final void Function(Map<String, dynamic> meal)? onLongPressMeal;
 
+  /// Step 5b (OI-558 item 6): invoked by the visible MOVE chip on a logged row
+  /// (the same sheet the long-press menu opens). Receives the full meal map.
+  /// The chip shows only with this callback AND a row id, like the swipe.
+  final void Function(Map<String, dynamic> meal)? onMove;
+
   /// Invoked when the `+ LOG` CTA on an empty slot is tapped. The string is
   /// the DISPLAY slot key from [_slotOrder] (`breakfast` / `lunch` /
   /// `dinner` / `snack` — note the singular `snack`). Pass it straight to
@@ -58,6 +63,7 @@ class TodaysMealsCard extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.onLongPressMeal,
+    this.onMove,
     this.onLogSlot,
     this.plannedSlots,
   });
@@ -102,6 +108,7 @@ class TodaysMealsCard extends StatelessWidget {
               onEdit: onEdit,
               onDelete: onDelete,
               onLongPressMeal: onLongPressMeal,
+              onMove: onMove,
             ),
           if (slot != _slotOrder.last) const SizedBox(height: 6),
         ],
@@ -120,6 +127,7 @@ class _PopulatedSlotCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onLongPressMeal,
+    required this.onMove,
   });
 
   final String slot;
@@ -128,6 +136,7 @@ class _PopulatedSlotCard extends StatelessWidget {
   final void Function(Map<String, dynamic> meal)? onEdit;
   final void Function(String logId)? onDelete;
   final void Function(Map<String, dynamic> meal)? onLongPressMeal;
+  final void Function(Map<String, dynamic> meal)? onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -253,6 +262,36 @@ class _PopulatedSlotCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (onMove != null && logId != null)
+              // Step 5b: an obvious Move control. 40 px wide, 8 px of vertical
+              // padding (the row grows to ~33 px, below 48 dp: accepted, the
+              // long-press menu is the second route). The inner detector wins
+              // the tap over the row's edit tap; a drag stays the swipe's.
+              Semantics(
+                button: true,
+                excludeSemantics: true,
+                label: 'Move to another meal',
+                child: GestureDetector(
+                  key: ValueKey('move_chip_$logId'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onMove!(item),
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 40),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 8),
+                    child: Text(
+                      'MOVE',
+                      style: AppTypography.monoXs.copyWith(
+                        fontSize: 10,
+                        color: AppColors.accent,
+                        letterSpacing: 1.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (onEdit != null) ...[
               const SizedBox(width: 8),
               Icon(

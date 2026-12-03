@@ -144,6 +144,26 @@ class Dev {
     return nk;
   }
 
+  /// moveMealItem (step 5b): splits item [idx] of [key] into a NEW entry in
+  /// [newMeal], through the SAME pure functions the writer uses
+  /// (`splitMealRows`, `destinationKeyFor`), then one `putAll`, new row first.
+  Future<String> splitItem(String key, int idx, String newMeal) async {
+    final src = Map<String, dynamic>.from(nut.get(key) as Map);
+    final item = Map<String, dynamic>.from((src['items'] as List)[idx] as Map);
+    final nk = NutritionWriteService.destinationKeyFor(
+        src['date'] as String, newMeal, [item], nut.containsKey);
+    final out = NutritionWriteService.splitMealRows(
+      sourceRow: src,
+      itemIndex: idx,
+      newSlot: newMeal,
+      newEntryId: const Uuid().v4(),
+      newKey: nk,
+      nowIso: nowIso(),
+    );
+    await nut.putAll(<String, dynamic>{nk: out.newRow, key: out.sourceRow});
+    return nk;
+  }
+
   Future<void> delete(String key) => nut.delete(key);
 
   // ---- sync -------------------------------------------------------------
