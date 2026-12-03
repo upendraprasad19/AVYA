@@ -218,14 +218,25 @@ void main() {
     });
   });
 
-  group('sync gap — nutrition_provider CustomFoodNotifier.addCustomFood', () {
+  group('sync gap — custom food writer (CustomFoodNotifier.addCustomFood)', () {
     test('fires pushSnapshot after custom food write', () {
-      final src = _src(
+      // Step 4a: the notifier delegates to NutritionWriteService
+      // .upsertCustomFood, which fires the snapshot push (REPOINTED, not
+      // loosened: the push must still follow the write, and the notifier must
+      // still route through the writer).
+      final prov = _src(
           'lib/features/nutrition/providers/nutrition_provider.dart');
-      final addFoodIdx = src.indexOf('Future<void> addCustomFood(');
-      final pushIdx =
-          src.indexOf('unawaited(SyncService.instance.pushSnapshot())', addFoodIdx);
+      final addFoodIdx = prov.indexOf('Future<WriteResult> addCustomFood(');
       expect(addFoodIdx, isNot(-1));
+      expect(
+          prov.indexOf('NutritionWriteService.instance.upsertCustomFood',
+              addFoodIdx),
+          isNot(-1));
+      final src = _src('lib/core/services/nutrition_write_service.dart');
+      final writerIdx = src.indexOf('Future<WriteResult> upsertCustomFood(');
+      final pushIdx = src.indexOf(
+          'unawaited(SyncService.instance.pushSnapshot())', writerIdx);
+      expect(writerIdx, isNot(-1));
       expect(pushIdx, isNot(-1));
     });
   });

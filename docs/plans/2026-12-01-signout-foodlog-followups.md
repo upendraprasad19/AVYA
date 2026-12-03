@@ -16,7 +16,8 @@ one-rule board (founder, 2026-12-03); step 7 edits `ai-proxy` and is checked aga
 | 2 | Web start on any address; a slow start no longer skips steps. Also investigate the iPhone report below | OI-545, OI-542 | account |
 | 3 | Food search reads the signed-in user's own foods; no other account's (the community pull is split out as 3b, plan review round 2) | OI-557, OI-212 | account |
 | 3b | The community pull stops copying the user's own approved food (into `foodBox`) and exercise (into `exerciseBox`, still visible to another account until this lands) into shared boxes; DECIDED (plan `docs/plans/community-pull-own-rows.md`, two review rounds): the pull is REMOVED by default behind `disable_community_pull_removal` and the copies already on devices are deleted once (OI-570 removes the switch and the old body); delivery of other users' approved items stays OI-96's decision. Runs right after step 3, before step 4 | OI-568 | platform |
-| 4 | View, edit and delete a custom food (a delete must reach the cloud; no delete path exists today) | part of OI-558 | platform |
+| 4a | View and edit a custom food (the chip opens a prefilled sheet; one writer for create and edit; plan `docs/plans/custom-food-manage.md`, diagnose `d3b7e1`; split from step 4 under CLAUDE.md 4.12.1 so review rounds converge; switch removal OI-578) | part of OI-558 | platform |
+| 4b | Delete a custom food, and the delete reaches the cloud (queue-first, design carried in `docs/plans/custom-food-delete.md`) | OI-577, part of OI-558 | platform |
 | 5 | Meal picker on food search; a Move action on a logged row | part of OI-558 | feature |
 | 6 | Unknown nutrition values; g or ml; values entered per serving | part of OI-558 | platform |
 | 7 | AI food log and Coach use the user's saved food values | OI-558 | platform |
@@ -51,6 +52,7 @@ Closed items whose code is merged keep a check here, so the check has one home:
 - Step 3b (OI-568, OI-570): on one device with two accounts, account A has a custom exercise approved for the
   library (set `approved_for_library` on its own row); after A's launch and sign-out, account B's exercise
   library and swap picker never list it. (Live today: 0 approved rows, so the check needs one test row.)
+- Step 4a (OI-558 item 1, OI-578): tap a custom food in Your foods: the sheet opens prefilled; change the calories, save, restart the app: the Search tab shows the new value; rename it and create a food with the old name: both exist. A shared food whose number is changed shows the review notice before saving.
 - Steps 9 and 2 (OI-526, OI-208, OI-540, OI-545, OI-542): kept OPEN until their checks pass.
 
 ## Each step

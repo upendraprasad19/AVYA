@@ -155,6 +155,26 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for programme step 4a (custom food view and edit, plan
+  /// `docs/plans/custom-food-manage.md`), covering ONLY its two sync-side
+  /// changes. Opt-OUT polarity: live by default. `configBox
+  /// ['disable_custom_food_edit_sync'] = true` makes the push projection and the
+  /// restore behave exactly as before: `_projectCustomFood` sends `approved` as
+  /// stored (including `false`), `_restoreCustomFoods` dedupes by name only and
+  /// stamps no `type`. The writer, the edit sheet, the duplicate-name refusal,
+  /// the id rules and the coach-snapshot reader skip are local and not behind it.
+  /// An unreadable box means ON. It can only be set from a debug build (OI-95),
+  /// so a field rollback is a revert of the merge.
+  static bool get customFoodEditSyncEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_custom_food_edit_sync') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill-switch for spec sec 5.7 L1 (day-swapper-sync-load): "never refill a
   /// rest row with workout content" in `PlanIntegrityReconciler
   /// .mergeScheduleEntry`. Opt-OUT polarity, same reasoning as

@@ -8,6 +8,8 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/completed_title_healer.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show kCustomFoodKeyPrefix;
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';

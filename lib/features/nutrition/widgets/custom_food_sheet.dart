@@ -4,21 +4,52 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show customFoodEditWithdrawsReview;
 import '../providers/nutrition_provider.dart';
 
-/// Bottom sheet for adding a custom food item.
-/// Saves to customBox + syncs to Supabase (background).
-void showCustomFoodSheet(BuildContext context) {
+/// Bottom sheet to add a custom food, or (with [existing]) to view and edit
+/// one. [existing] is a row as `FoodRepository.getCustomFoods()` returns it.
+/// Saves through `NutritionWriteService.upsertCustomFood` (customBox, then a
+/// background sync to Supabase).
+void showCustomFoodSheet(BuildContext context,
+    {Map<String, dynamic>? existing}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => const _CustomFoodSheet(),
+    builder: (_) => _CustomFoodSheet(existing: existing),
   );
 }
 
+/// The one validation of the sheet's numbers, shared by create and edit:
+/// the message to show, or null when every value is in range.
+String? customFoodValidationError({
+  required double calories,
+  required double protein,
+  required double carbs,
+  required double fat,
+  required double fiber,
+  required double servingG,
+}) {
+  if (calories < 0.1 || calories > 2000) {
+    return 'Calories must be 0.1–2000 kcal per 100g';
+  }
+  if (protein < 0 || protein > 100) return 'Protein must be 0–100 g per 100g';
+  if (carbs < 0 || carbs > 100) return 'Carbs must be 0–100 g per 100g';
+  if (fat < 0 || fat > 100) return 'Fat must be 0–100 g per 100g';
+  if (fiber < 0 || fiber > 50) return 'Fiber must be 0–50 g per 100g';
+  if (servingG < 1 || servingG > 10000) {
+    return 'Serving weight must be 1–10,000 g';
+  }
+  return null;
+}
+
 class _CustomFoodSheet extends ConsumerStatefulWidget {
-  const _CustomFoodSheet();
+  const _CustomFoodSheet({this.existing});
+
+  /// The food being edited, or null to create one.
+  final Map<String, dynamic>? existing;
 
   @override
   ConsumerState<_CustomFoodSheet> createState() => _CustomFoodSheetState();
@@ -35,6 +66,34 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
   final _servingGController = TextEditingController(text: '100');
 
   bool _shareWithCommunity = false;
+  String? _error;
+  bool _saving = false;
+
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    if (e == null) return;
+    String shown(Object? v) {
+      final d = v is num ? v.toDouble() : double.tryParse('$v');
+      if (d == null) return '';
+      return d == d.roundToDouble() ? d.toInt().toString() : d.toString();
+    }
+
+    _nameController.text = (e['name'] ?? '').toString();
+    _caloriesController.text = shown(e['calories_per_100g']);
+    _proteinController.text = shown(e['protein_per_100g']);
+    _carbsController.text = shown(e['carbs_per_100g']);
+    _fatController.text = shown(e['fat_per_100g']);
+    _fiberController.text = shown(e['fiber_per_100g']);
+    final desc = (e['standard_serving_desc'] ?? '').toString();
+    _servingDescController.text = desc.isEmpty ? '1 serving' : desc;
+    final sg = shown(e['standard_serving_g']);
+    _servingGController.text = sg.isEmpty ? '100' : sg;
+    _shareWithCommunity = e['submitted_to_db'] == true;
+  }
 
   bool get _isValid =>
       _nameController.text.trim().isNotEmpty &&
@@ -88,7 +147,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             child: Row(
               children: [
                 Text(
-                  'Add Custom Food',
+                  _isEdit ? 'Edit Custom Food' : 'Add Custom Food',
                   style: AppTypography.body.copyWith(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
                 ),
                 const Spacer(),
@@ -173,26 +232,53 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             ),
           ),
 
-          // Share with community toggle
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Share with AVYA community',
-                    style: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim),
+          // Share with community toggle (hidden once the food is submitted:
+          // an edit cannot withdraw it, only a content change does, below).
+          if (!(_isEdit && widget.existing!['submitted_to_db'] == true))
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Share with AVYA community',
+                      style: AppTypography.body
+                          .copyWith(fontSize: 13, color: AppColors.textDim),
+                    ),
                   ),
-                ),
-                Switch(
-                  value: _shareWithCommunity,
-                  onChanged: (v) => setState(() => _shareWithCommunity = v),
-                  activeThumbColor: AppColors.accent,
-                  activeTrackColor: AppColors.accent.withValues(alpha: 0.3),
-                ),
-              ],
+                  Switch(
+                    value: _shareWithCommunity,
+                    onChanged: (v) => setState(() => _shareWithCommunity = v),
+                    activeThumbColor: AppColors.accent,
+                    activeTrackColor: AppColors.accent.withValues(alpha: 0.3),
+                  ),
+                ],
+              ),
             ),
-          ),
+          if (_isEdit && customFoodEditWithdrawsReview(widget.existing!))
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screenPadding),
+              child: Text(
+                'Changing this food takes it out of the community review '
+                'until you share it again. Votes already cast stay.',
+                key: const Key('custom_food_review_notice'),
+                style: AppTypography.bodySm
+                    .copyWith(fontSize: 12, color: AppColors.warn),
+              ),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screenPadding, vertical: 4),
+              child: Text(
+                _error!,
+                key: const Key('custom_food_error'),
+                style: AppTypography.bodySm
+                    .copyWith(fontSize: 12, color: AppColors.red),
+              ),
+            ),
           const SizedBox(height: 4),
 
           // Save button
@@ -205,7 +291,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isValid ? _save : null,
+                onPressed: _isValid && !_saving ? _save : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.accent,
                   disabledBackgroundColor: AppColors.input,
@@ -216,7 +302,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                   ),
                 ),
                 child: Text(
-                  'Save Custom Food',
+                  _isEdit ? 'Save changes' : 'Save Custom Food',
                   style: AppTypography.body.copyWith(fontWeight: FontWeight.w900, color: _isValid ? Colors.black : AppColors.textDim),
                 ),
               ),
@@ -227,84 +313,79 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     );
   }
 
-  void _save() {
+  Future<void> _save() async {
     final calories = double.tryParse(_caloriesController.text) ?? 0;
     final protein = double.tryParse(_proteinController.text) ?? 0;
     final carbs = double.tryParse(_carbsController.text) ?? 0;
     final fat = double.tryParse(_fatController.text) ?? 0;
     final fiber = double.tryParse(_fiberController.text) ?? 0;
+    final servingG = double.tryParse(_servingGController.text) ?? 0;
 
     // Range validation — prevents nonsensical data from reaching Hive/Supabase.
-    if (calories < 0.1 || calories > 2000) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Calories must be 0.1–2000 kcal per 100g',
-            style: AppTypography.body.copyWith(fontSize: 13)),
-        backgroundColor: AppColors.red,
-      ));
-      return;
-    }
-    if (protein < 0 || protein > 100) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Protein must be 0–100 g per 100g',
-            style: AppTypography.body.copyWith(fontSize: 13)),
-        backgroundColor: AppColors.red,
-      ));
-      return;
-    }
-    if (carbs < 0 || carbs > 100) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Carbs must be 0–100 g per 100g',
-            style: AppTypography.body.copyWith(fontSize: 13)),
-        backgroundColor: AppColors.red,
-      ));
-      return;
-    }
-    if (fat < 0 || fat > 100) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Fat must be 0–100 g per 100g',
-            style: AppTypography.body.copyWith(fontSize: 13)),
-        backgroundColor: AppColors.red,
-      ));
-      return;
-    }
-    if (fiber < 0 || fiber > 50) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Fiber must be 0–50 g per 100g',
-            style: AppTypography.body.copyWith(fontSize: 13)),
-        backgroundColor: AppColors.red,
-      ));
+    final problem = customFoodValidationError(
+      calories: calories,
+      protein: protein,
+      carbs: carbs,
+      fat: fat,
+      fiber: fiber,
+      servingG: servingG,
+    );
+    if (problem != null) {
+      setState(() => _error = problem);
       return;
     }
 
-    final servingG = double.tryParse(_servingGController.text) ?? 0;
-    if (servingG < 1 || servingG > 10000) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Serving weight must be 1–10,000 g',
-            style: AppTypography.body.copyWith(fontSize: 13)),
-        backgroundColor: AppColors.red,
-      ));
+    final name = _nameController.text.trim();
+    final desc = _servingDescController.text.trim().isEmpty
+        ? null
+        : _servingDescController.text.trim();
+    final notifier = ref.read(customFoodProvider.notifier);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final result = _isEdit
+        ? await notifier.editCustomFood(
+            id: widget.existing!['id'].toString(),
+            name: name,
+            caloriesPer100g: calories,
+            proteinPer100g: protein,
+            carbsPer100g: carbs,
+            fatPer100g: fat,
+            fiberPer100g: fiber,
+            servingDesc: desc,
+            servingG: servingG,
+            submittedToDb: _shareWithCommunity,
+          )
+        : await notifier.addCustomFood(
+            name: name,
+            caloriesPer100g: calories,
+            proteinPer100g: protein,
+            carbsPer100g: carbs,
+            fatPer100g: fat,
+            fiberPer100g: fiber,
+            servingDesc: desc,
+            servingG: servingG,
+            submittedToDb: _shareWithCommunity,
+          );
+    if (!mounted) return;
+    if (!result.success) {
+      setState(() {
+        _saving = false;
+        _error = result.code == 'duplicate_name'
+            ? 'You already have a food named "$name". Tap it in YOUR FOODS to edit it.'
+            : result.errorMessage == 'not_found'
+                ? 'This food is no longer in your list. Close this sheet and open it again.'
+                : 'Could not save this food. Try again.';
+      });
       return;
     }
-
-    ref.read(customFoodProvider.notifier).addCustomFood(
-          name: _nameController.text.trim(),
-          caloriesPer100g: calories,
-          proteinPer100g: protein,
-          carbsPer100g: carbs,
-          fatPer100g: fat,
-          fiberPer100g: fiber,
-          servingDesc: _servingDescController.text.trim().isEmpty
-              ? null
-              : _servingDescController.text.trim(),
-          servingG: double.tryParse(_servingGController.text),
-          submittedToDb: _shareWithCommunity,
-        );
 
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Added "${_nameController.text.trim()}" to your foods',
+          _isEdit ? 'Saved "$name"' : 'Added "$name" to your foods',
           style: AppTypography.body.copyWith(fontSize: 13),
         ),
         backgroundColor: AppColors.card,

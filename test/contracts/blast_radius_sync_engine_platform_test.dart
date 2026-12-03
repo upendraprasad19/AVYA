@@ -195,6 +195,17 @@ const _declined = <String, String>{
       'above ("a computation applied to the winners after a merge"); one commit '
       'so far. If it ever reads cloud data or touches status it stops being '
       'declined-eligible',
+  '${_services}custom_food_rules.dart':
+      'the pure rules of a custom food (id mint, one-name-once key, share rule, '
+      'the key prefix). sync_service.dart imports ONLY `kCustomFoodKeyPrefix` '
+      '(step 4a, so the restore scan, the backfill and the coach reader share '
+      'one literal): a string constant the engine compares a Hive key against. '
+      'The id mint, the name key and the share rule are applied by '
+      'NutritionWriteService.upsertCustomFood (an account-tier writer), never by '
+      'the push or the restore. Declined on cost: every change to those rules '
+      'would become a full pipeline run. If the push or the restore ever calls '
+      'mintCustomFoodId, customFoodNameKey or submittedAfterEdit, it stops being '
+      'declined-eligible',
   '${_services}day_swap/day_swap_result.dart':
       'the day-swap engine\'s value types (refusal reasons, origin), pure with no '
       'I/O: day_swap_rules.dart imports them, as do the Train, Home and coach '
