@@ -3,7 +3,7 @@ bug_id: c5e8a2
 date: 2026-12-03
 batch: oi564-push-snapshot-owner
 status: fixed
-blast_radius: catastrophic
+blast_radius: platform
 symptom: >
   OI-564. `SyncService.pushSnapshotNow` compiled user A's daily snapshot from A's local
   Hive, then sent it to the `daily-snapshot` Edge Function, which files it under the
@@ -75,15 +75,17 @@ forbidden_patterns_checked: >
   rounds; rejected for Y: it edited the shared auth path of ~25 callers for one bug).
   No reading of `ensureFreshToken`'s return value for the decision (its owner check reads
   `currentUser`, null in unit tests, so tests and app would take different branches).
-  No gotrue `Session.isExpired` (its margin is 30 s, it would refuse working tokens).
+  No gotrue `Session.isExpired` (its 30 s margin is shorter than the pin needs: the pinned token must outlive the ~20 s cold-start backoff, so the rule uses its own 60 s minimum).
   No stamp guard before `_setTimestamp(last_snapshot_sync)`: `syncBox` is ONE shared
   device box, and the stamp follows a push that went out under the right token. No token
   in any debugPrint. No `deleteBoxFromDisk`, no global owner lock (deadlock class c4e7a9).
 proposed_fix: >
   One helper `SyncService._ownerBearerFor(userId)`: `await _supabase.ensureFreshToken()`,
   then synchronously `final s = _supabase.client.auth.currentSession;` -> null when
-  `s == null || s.user.id != userId`; `throw StateError` when `now >= s.expiresAt * 1000`
-  (no margin; null expiresAt = not expired); else `'Bearer ${s.accessToken}'`.
+  `s == null || s.user.id != userId`; `throw StateError` when the token has under 60 s left
+  (`_kOwnerPinMinTokenLife`: gotrue's 30 s margin, inside which the SDK's own
+  `getSession()` refreshes on every send and aborts when that fails, + the ~20 s
+  backoff + slack; null expiresAt = not expired); else `'Bearer ${s.accessToken}'`.
   `pushSnapshotNow`: after `compileDailySnapshot()`, null -> `_logOwnerPinSkip` and
   return; else `ownerAuth = {'Authorization': bearer}` passed as `headers:` to both
   `callFunction('daily-snapshot', ...)` and the raw-invoke twin (which keeps its own
@@ -93,14 +95,15 @@ proposed_fix: >
   runs between the pin and the send at both sinks. Kill switch
   `configBox['disable_owner_token_pin']` (one key for both sinks; set -> `headers: null`
   and the plain `await rpc`, byte-identical to the old calls); removal OI-576.
-  Accepted deltas (stated in the plan): a token already past exp after a failed refresh
-  no longer reaches `callFunction`'s hard refresh, so that push waits for the next
-  trigger (no data loss, the snapshot is recompiled each push); a token that expires
-  inside the ~20 s backoff answers 401 under the RIGHT user (no leak), reported once;
+  Accepted deltas (stated in the plan): a token with under 60 s left after a failed
+  refresh no longer reaches `callFunction`'s hard refresh (snapshot) or the SDK's
+  `getSession()` refresh (RPC), so that push waits for the next trigger (no data loss,
+  the snapshot is recompiled each push; inside 30 s the SDK aborted it anyway); the
+  60 s minimum means a pinned token cannot die during the ~20 s backoff;
   signed out with the Hive session still open is now a skip, not a "No active session"
   failure report.
 regression_test_planned: >
-  test/sync/owner_token_pin_behavioral_test.dart, 13 tests over real HTTP against a
+  test/sync/owner_token_pin_behavioral_test.dart, 17 tests over real HTTP against a
   loopback server that records the Authorization each request arrived with; the swap
   lever is the real supabase auth session (setInitialSession, or a refresh answer for
   another user); tokens are minted unsigned JWTs because gotrue reads expiresAt from the
@@ -109,10 +112,14 @@ regression_test_planned: >
   503 backoff (both sends under A), T4 swap after the pin (A), T5 no auth session (skip,
   no report), T7a/T7b the raw-invoke twin (T2's and T4's swaps), T8 kill switch (the
   re-send goes out under B: the old behaviour), T9 token past exp after the refresh (no
-  send, `push_snapshot` StateError reported, no skip event). Preferences, through the
+  send, `push_snapshot` StateError reported, no skip event), T10 the Hive-side uid follows
+  the session as in production (the check must compare with the captured userId), T11a a
+  token with 45 s left after a failed refresh (refused, reported), T11b 90 s left (sent
+  under A). Preferences, through the
   public pushUserPreferencesForSyncDomain: P1 steady (one RPC under A), P2 swap while
   the user_preferences upsert is in flight (the upsert went out, no RPC, skip event), P3
-  swap after the pin (A), P4 kill switch (the RPC under B).
+  swap after the pin (A), P4 kill switch (the RPC under B), P5 a dead token after the
+  refresh (the upsert went out, no RPC, `upsert_user_preferences` StateError).
   MUTATION PROOF (scratchpad runner: restore both files from a backup, one perl edit,
   `grep -c` of the mutation marker = 1 for every mutant, run the file, restore, `cmp`
   byte-identical at the end): M1 owner check removed (`if (s == null) return null`) ->
@@ -120,10 +127,17 @@ regression_test_planned: >
   from the raw-invoke twin -> T7b; M4 the session read and owner check moved BEFORE the
   refresh -> T2 T7a T9; M5 expiry rule disabled -> T9; M6 kill switch inverted -> P2 P4
   T2 T3 T5 T7a T8 T9; M7 helper always returns null -> P1 P3 T1 T2 T3 T4 T7b T9; M8
-  `setHeader` dropped from the RPC -> P3. 8 mutants, 8 killed, 0 survivors. The code was
-  written before the tests (no red-first run): the protection is the mutation proof.
+  `setHeader` dropped from the RPC -> P3. 8 mutants, 8 killed. B-PASS ROUND: seat B ran 4
+  mutants and found 2 survivors of the 13-test file: the owner check against `_liveUserId`
+  (the harness held the Hive-side uid at A) and a 30 s expiry margin (T9 sat far from the
+  threshold); seats A and B also showed a pinned token could die during the backoff. Fold:
+  the 60 s minimum life, T10, T11a, T11b, P5. Second runner (same protocol, loadErr=0 for
+  every mutant): MA margin 30 s -> T11a red; MA0 margin 0 -> T11a; MT margin 300 s -> T11b;
+  MB check against `_liveUserId` -> T10; M5 expiry rule off -> P5 T11a T9. 13 author
+  mutants, 13 killed; seat B's M-C (`await rpc`) and M-E (refresh removed) killed too. The
+  code was written before the tests (no red-first run): the protection is the mutation proof.
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sync_service.dart (helper, pin, kill switch, hook) and sync/sync_profile.dart (the pinned RPC); flutter analyze --no-fatal-infos on the whole project: 0 errors, 0 warnings; the new test file 13/13 green; 8/8 mutants killed." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sync_service.dart (helper, pin, kill switch, hook) and sync/sync_profile.dart (the pinned RPC); flutter analyze --no-fatal-infos on the whole project: 0 errors, 0 warnings; the new test file 17/17 green; 13/13 author mutants killed plus the two B-pass seat mutants that survived the first file." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "No key or box changed. The tests run on real Hive (setUpHiveForTests): the snapshot is compiled from A's boxes and the preferences read from A's userBox, as in the app." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "No Edge Function changed or deployed; the server binding is OI-575 and needs its own deploy go." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "merge_notification_preferences is SECURITY INVOKER and inserts auth.uid() (migration 123 line 79): the pinned token decides the row, which is the point of the pin. The user_preferences upsert carries user_id and is protected by user_preferences_insert_own / _update_own (auth.uid() = user_id), so it is not this class." }

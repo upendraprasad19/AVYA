@@ -8,10 +8,11 @@
 batch: oi564-push-snapshot-owner
 plan: docs/plans/oi564-push-snapshot-owner.md
 plan_review_record: docs/plan-reviews/oi564-push-snapshot-owner.md
+bpass_review: docs/reviews/oi564-push-snapshot-owner-bpass.md
 diagnose_docs:
   - docs/diagnoses/2026-12-03-owner-token-pin-c5e8a2.md
-total_findings: 19
-closed_count: 19
+total_findings: 22
+closed_count: 22
 
 findings:
   - id: S1-DAILY-SNAPSHOT
@@ -83,9 +84,8 @@ findings:
 
   - id: OI-575-SERVER-BINDING
     title: "daily-snapshot server owner binding (owner_uid + 409), Part B"
-    terminal_state: upstream_blocked
-    blocker: "An Edge Function deploy needs its own founder go (CLAUDE.md 4.3); filed as OI-575 with the design."
-    reopen_when: "The founder schedules OI-575 and gives the deploy go."
+    terminal_state: blocked_on_user
+    reason: "An Edge Function deploy needs its own founder go (CLAUDE.md 4.3), and the founder schedules it; filed as OI-575 with the design. (B-pass seat A: was upstream_blocked, but the blocker is a founder action.)"
 
   - id: OI-575-OWNER-UID-REQUIRED
     title: "make owner_uid required (reject a body without it)"
@@ -104,12 +104,30 @@ findings:
     evidence: "Dropped in review round 1 of Y: syncBox is ONE shared device box (HiveService._sharedBoxNames), the key has no reader in lib/, and the stamp only follows a push sent under the right token."
 
   - id: P-EXPIRY-MARGIN
-    title: "expired-token rule used gotrue isExpired (30 s margin)"
+    title: "the expiry rule: no margin (plan review round 2) left a pinned token able to die during the cold-start backoff, and B-pass seat B showed a 30 s margin survived every test"
     terminal_state: closed_in_commit
     commit: "oi564-push-snapshot-owner@branch"
-    verification: "Review round 2 of Y: replaced by a no-margin exp check; T9 + mutant M5."
+    verification: "B-pass round: the rule now requires 60 s of life (gotrue's 30 s expiryMargin, inside which the SDK's getSession refreshes on every send and aborts the request when that fails, verified in supabase 2.16.0 SupabaseClient._getAccessToken; + the ~20 s backoff; + slack). Boundary tests T11a (45 s left, refresh fails: no send, StateError reported) and T11b (90 s left: sent under A); mutants margin 0, 30 and 300 s each killed (diagnose c5e8a2)."
+
+  - id: P-OWNER-CHECK-LIVE-UID
+    title: "B-pass seat B: comparing the session with _liveUserId instead of the captured userId survived every test (the harness pinned the Hive uid at A)"
+    terminal_state: closed_in_commit
+    commit: "oi564-push-snapshot-owner@branch"
+    verification: "T10: the resolver follows the auth session as in production; mutant MB (s.user.id != _liveUserId) killed."
+
+  - id: P-PREFS-EXPIRY-UNTESTED
+    title: "B-pass seat A: the expiry path of the merge_notification_preferences sink had no test"
+    terminal_state: closed_in_commit
+    commit: "oi564-push-snapshot-owner@branch"
+    verification: "P5: a dead token after the refresh: the upsert went out, no RPC, StateError reported as upsert_user_preferences."
+
+  - id: P-PREFS-OPTYPE-LABEL
+    title: "B-pass seat A: an RPC failure (now including the pin's StateError) is reported as upsert_user_preferences after the upsert succeeded"
+    terminal_state: verified_clean
+    notes: "Pre-existing label, unchanged on purpose: a new _reportSyncFailure opType literal needs its own push/not-swept decision in SyncRetryController (CLAUDE.md services row sync_failure_retry_sweep), and the report's error text names the cause (the StateError message, or the PostgrestException). Not a misattribution of user data."
 
   - id: P-EXPIRED-HARD-REFRESH-DELTA
-    title: "a token past exp after a failed refresh no longer reaches callFunction's hard refresh"
-    terminal_state: verified_clean
-    notes: "Accepted delta, stated in the plan and the diagnose doc: that push waits for the next trigger (the snapshot is recompiled every push, no data loss), reported as push_snapshot like any failed push; never a stale-token send."
+    title: "a token under 60 s of life after a failed refresh no longer reaches callFunction's hard refresh, and the RPC no longer falls back on the SDK's getSession refresh"
+    terminal_state: closed_in_commit
+    commit: "oi564-push-snapshot-owner@branch"
+    verification: "Accepted delta, stated in the plan and the diagnose doc: that push waits for the next trigger (the snapshot is recompiled every push, no data loss), reported like any failed push; never a stale-token send. Within gotrue's 30 s margin the SDK aborted that send anyway when its own refresh failed. T9, T11a, P5."

@@ -772,11 +772,15 @@ class SyncService {
   ///
   /// Returns null when the live auth session is not [userId]'s (none, or
   /// another account): the caller skips the push. Throws [StateError] when the
-  /// token is already past its `exp` (the refresh failed): the caller's catch
-  /// reports it like any failed push, and nothing is sent. No margin on that
-  /// check: gotrue's `Session.isExpired` adds 30 s and would refuse tokens that
-  /// still work. Never read `ensureFreshToken`'s return value here: its own
-  /// owner check reads `currentUser`, which is null in a unit test.
+  /// token has less than [_kOwnerPinMinTokenLife] left (only possible when the
+  /// refresh above failed: a fresh token has an hour): the caller's catch
+  /// reports it like any failed push, and nothing is sent. Why a margin: the
+  /// pinned token is reused for every cold-start re-send (~20 s of backoff), so
+  /// a shorter-lived one would go out dead on a re-send; and inside gotrue's own
+  /// 30 s margin the SDK's `getSession()` (awaited by every send) refreshes,
+  /// and aborts the request when that refresh fails, pinned header or not.
+  /// Never read `ensureFreshToken`'s return value here: its own owner check
+  /// reads `currentUser`, which is null in a unit test.
   Future<String?> _ownerBearerFor(String userId) async {
     await _supabase.ensureFreshToken();
     // No await from here to the return: the session read, the owner check and
@@ -784,12 +788,19 @@ class SyncService {
     final s = _supabase.client.auth.currentSession;
     if (s == null || s.user.id != userId) return null;
     final exp = s.expiresAt;
-    if (exp != null && DateTime.now().millisecondsSinceEpoch >= exp * 1000) {
-      throw StateError(
-          'owner token pin: the session token expired and the refresh failed');
+    if (exp != null &&
+        DateTime.now().add(_kOwnerPinMinTokenLife).millisecondsSinceEpoch >=
+            exp * 1000) {
+      throw StateError('owner token pin: the session token expires within '
+          '${_kOwnerPinMinTokenLife.inSeconds} s and the refresh failed');
     }
     return 'Bearer ${s.accessToken}';
   }
+
+  /// OI-564 — the least life a token must have left to be pinned: gotrue's
+  /// 30 s `expiryMargin` (inside it the SDK refreshes on every send) + the
+  /// ~20 s cold-start backoff of `SupabaseService.callFunction` + slack.
+  static const Duration _kOwnerPinMinTokenLife = Duration(seconds: 60);
 
   /// OI-564 — a push skipped because the live session is not the pushing
   /// user's. LOW priority on purpose: a guard that regressed to always

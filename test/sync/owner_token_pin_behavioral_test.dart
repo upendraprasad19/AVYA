@@ -19,9 +19,15 @@
 // service is never initialised), so `ensureFreshToken` returns null after ANY
 // real refresh. The pin never reads that return value (it decides on
 // `currentSession`), so these tests and the app take the same branch.
+// `callFunction` DOES read it: after a failed refresh it would see null and
+// hard-refresh (and throw), where the app gets the old, still-valid token back.
+// T11a/T11b, which need that production answer, set
+// `SupabaseService.disableRefreshJoinForTest` (the join and its owner check
+// are bypassed, so the refresh path's own answer comes back; no swap happens
+// in those tests, so the bypassed owner check would have passed).
 //
 // Run: flutter test test/sync/owner_token_pin_behavioral_test.dart
-@Timeout(Duration(seconds: 90))
+@Timeout(Duration(seconds: 120))
 library;
 
 import 'dart:convert';
@@ -85,6 +91,7 @@ void main() {
   // Per-test behaviour of the loopback server.
   late Future<void> Function(_Req r) beforeAnswer;
   late Map<String, dynamic> Function() refreshAnswer;
+  late int refreshStatus;
   late List<int> snapshotStatuses;
 
   final tokenA = _jwt(_userA, const Duration(hours: 1), 'A');
@@ -107,6 +114,7 @@ void main() {
     nonFatalReasons = [];
     beforeAnswer = (_) async {};
     refreshAnswer = () => _session(_userA, tokenA);
+    refreshStatus = 200;
     snapshotStatuses = [];
     ErrorTelemetry.debugOnLogEventForTests = (opType, {message}) {
       events.add('$opType:$message');
@@ -130,8 +138,10 @@ void main() {
       await beforeAnswer(r);
       final res = req.response..headers.contentType = ContentType.json;
       if (r.path.endsWith('/auth/v1/token')) {
-        res.statusCode = 200;
-        res.write(jsonEncode(refreshAnswer()));
+        res.statusCode = refreshStatus;
+        res.write(refreshStatus == 200
+            ? jsonEncode(refreshAnswer())
+            : '{"message":"refresh unavailable"}');
       } else if (r.path.endsWith('/functions/v1/daily-snapshot')) {
         final n = to('/functions/v1/daily-snapshot').length;
         final status =
@@ -162,6 +172,7 @@ void main() {
     SyncService.debugAfterOwnerPinForTests = null;
     ErrorTelemetry.debugOnLogEventForTests = null;
     ErrorTelemetry.debugOnRecordNonFatalForTests = null;
+    SupabaseService.disableRefreshJoinForTest = null;
     SupabaseService.clientOverrideForTest = null;
     SupabaseService.resetRefreshJoinForTest();
     HiveUserSession.debugCurrentUidResolverForTests = null;
@@ -305,6 +316,56 @@ void main() {
           reason: 'an expired token is an auth failure, not an owner skip');
       expect(stamped(), isFalse);
     });
+
+    test(
+        'T10 the Hive-side uid follows the swap too: the check compares with '
+        'the user the snapshot was compiled for, not the live uid', () async {
+      // In the app `_liveUserId` IS the session's user, so a check against it
+      // compares the session with itself. Here the resolver follows the auth
+      // session (as production does), so only the captured `userId` differs.
+      HiveUserSession.debugCurrentUidResolverForTests =
+          () => client.auth.currentSession?.user.id;
+      await seatSession(
+          _userA, _jwt(_userA, const Duration(minutes: 2), 'A-near'));
+      refreshAnswer = () => _session(_userB, tokenB);
+      await SyncService.instance.pushSnapshotNow();
+      expect(client.auth.currentSession?.user.id, _userB);
+      expect(to('/functions/v1/daily-snapshot'), isEmpty);
+      expect(events, ['owner_token_pin_skip:sink=daily-snapshot']);
+    });
+
+    test(
+        'T11a a token with 45 s left after a failed refresh is NOT pinned '
+        '(it would die during the ~20 s backoff; gotrue aborts inside 30 s)',
+        () async {
+      await seatSession(
+          _userA, _jwt(_userA, const Duration(seconds: 45), 'A-45s'));
+      refreshStatus = 503;
+      SupabaseService.disableRefreshJoinForTest = true; // header: harness note
+      await SyncService.instance.pushSnapshotNow();
+      expect(to('/auth/v1/token'), isNotEmpty,
+          reason: 'the lever: a refresh was tried and failed');
+      expect(client.auth.currentSession?.user.id, _userA,
+          reason: 'a 5xx refresh failure keeps the session');
+      expect(to('/functions/v1/daily-snapshot'), isEmpty);
+      expect(nonFatalReasons, contains('push_snapshot:StateError'));
+      expect(events.where((e) => e.startsWith('owner_token_pin_skip')), isEmpty);
+    });
+
+    test('T11b a token with 90 s left after a failed refresh IS pinned and sent',
+        () async {
+      final token90 = _jwt(_userA, const Duration(seconds: 90), 'A-90s');
+      await seatSession(_userA, token90);
+      refreshStatus = 503;
+      SupabaseService.disableRefreshJoinForTest = true; // header: harness note
+      await SyncService.instance.pushSnapshotNow();
+      expect(to('/auth/v1/token'), isNotEmpty);
+      final sent = to('/functions/v1/daily-snapshot');
+      expect(sent, hasLength(1),
+          reason: 'the minimum life must not refuse a token that lasts the '
+              'backoff');
+      expect(sent.single.auth, 'Bearer $token90');
+    });
   });
 
   group('merge_notification_preferences (pushUserPreferencesForSyncDomain)',
@@ -367,6 +428,21 @@ void main() {
       final sent = to(rpcPath);
       expect(sent, hasLength(1));
       expect(sent.single.auth, 'Bearer $tokenB');
+    });
+
+    test('P5 token past exp after the refresh: no RPC, reported', () async {
+      await seatSession(
+          _userA, _jwt(_userA, const Duration(minutes: 2), 'A-near'));
+      final expired = _jwt(_userA, const Duration(seconds: -60), 'A-dead');
+      refreshAnswer = () => _session(_userA, expired);
+      await SyncService.instance.pushUserPreferencesForSyncDomain();
+      expect(client.auth.currentSession?.accessToken, expired,
+          reason: 'the lever: the refresh answered a dead token for A');
+      expect(to('/rest/v1/user_preferences'), hasLength(1),
+          reason: 'the upsert carries user_id and is not pinned');
+      expect(to(rpcPath), isEmpty);
+      expect(nonFatalReasons, contains('upsert_user_preferences:StateError'));
+      expect(events.where((e) => e.startsWith('owner_token_pin_skip')), isEmpty);
     });
   });
 }
