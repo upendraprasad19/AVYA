@@ -15,6 +15,17 @@ class ExerciseRepository {
 
   final HiveService _hive = HiveService.instance;
 
+  /// True for a row the community pull copied into the device-wide
+  /// `exerciseBox` from an ACCOUNT's own cloud row (OI-568, diagnose ac8d4a):
+  /// `source == 'community'` AND a `user_id`. Own-only access rules mean the
+  /// pull only reads the caller's own approved rows, and it stores the whole
+  /// cloud row, so every such row carries the owner's `user_id`. A
+  /// `source: 'community'` row with NO `user_id` is shared data (a future
+  /// service-role feed) and is NOT account-owned: `SeedService` keeps it, as it
+  /// keeps the same shape in `foodBox`. The bundled library has neither key.
+  static bool isAccountOwnedExerciseRow(Map row) =>
+      row['source'] == 'community' && row['user_id'] != null;
+
   /// Returns all exercises as a list of maps.
   List<Map<String, dynamic>> getAll() {
     final box = _hive.exerciseBox;

@@ -2961,9 +2961,9 @@ concepts:
       in total; getById falls back to the own food. SeedService removes the
       account-owned rows already in foodBox once per device
       (migrationBox `food_box_own_copies_removed_v1_done`); the read filter is
-      permanent. STILL OPEN (OI-568, step 3b): the community pull
-      (sync_community.dart) writes the user's own APPROVED row into a shared box
-      (RLS is own-only on both tables); for foods every reader ignores it.
+      permanent. The community pull (sync_community.dart) that also wrote the
+      user's own APPROVED row into a shared box (RLS is own-only on both tables)
+      is REMOVED by default since OI-568 (concept community_pull_removed).
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
         line_range: 1299-1362
@@ -2977,14 +2977,16 @@ concepts:
           Unchanged. The OI-212 half is fixed on the READ side: the row has
           `user_id` and no `type` / `is_custom`.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 451-557
-        method: syncCommunityItems (food leg, put at 491-493)
-        semantic: hive-write into the SHARED foodBox (source community)
+        line_range: 460-567
+        method: syncCommunityItems (food leg, put at 501-503)
+        semantic: hive-write into the SHARED foodBox (source community), ONLY behind disable_community_pull_removal
         notes: |
-          NOT changed here: OI-568 (step 3b). Own-only RLS means every row it can
-          read is the caller's own approved food; the read filter hides it.
+          Since OI-568 the method returns first thing (concept
+          community_pull_removed); this leg runs only with the debug-build switch
+          set. Own-only RLS means every row it can read is the caller's own
+          approved food; the read filter hides it.
       - file: lib/core/services/seed_service.dart
-        line_range: 391-428
+        line_range: 393-430
         method: _removeOwnFoodCopies
         semantic: hive-delete (account-owned foodBox rows, once per device)
     readers:
@@ -3012,6 +3014,59 @@ concepts:
       table: user_custom_foods
       columns: [id, user_id, name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, fiber_per_100g, standard_serving_desc, standard_serving_g, calories_std, protein_std, carbs_std, fat_std, times_logged, submitted_to_db, approved, created_at]
     sync_methods: [syncCustomItemsNow]
+
+  # OI-568 (2026-12-03, docs/plans/community-pull-own-rows.md, diagnose ac8d4a).
+  # Step 3's mirror probe: the community pull was a SECOND writer of an account's
+  # own approved row into the device-wide foodBox and, for exercises, exerciseBox.
+  # Own-only RLS on both tables means it could only read the caller's own rows, so
+  # it fetched nothing the user did not hold in customBox. Removed (not filtered).
+  - concept: community_pull_removed
+    domain: nutrition
+    behavioral_test_path: test/contracts/community_pulled_copies_removal_behavioral_test.dart
+    description: |
+      SyncService.syncCommunityItems returns first thing unless the debug-build
+      switch `disable_community_pull_removal` is set (SyncFlags
+      .communityPullRemovedEnabled, opt-out polarity, unreadable box = removal ON):
+      no request, no write into foodBox / exerciseBox, no last_community_sync
+      stamp (test/contracts/community_pull_own_rows_behavioral_test.dart). The old
+      body stays behind the switch until OI-570. SeedService
+      ._removePulledCommunityCopies (top of seedIfNeeded, once per device behind
+      migrationBox `community_pulled_copies_removed_v1_done`) deletes what the pull
+      already copied: foodBox rows FoodRepository.isAccountOwnedRow, exerciseBox
+      rows ExerciseRepository.isAccountOwnedExerciseRow (source == 'community' AND a
+      user_id; a community row with NO user_id is shared data and stays, a bundled
+      row of the same name stays). Stated residuals: an old-build tab that pulls
+      after the delete re-writes a row that stays (exercises have no read filter);
+      the switch re-opens the exercise leak. Delivery of other users' approved
+      items is OI-96.
+    writers:
+      - file: lib/core/services/sync/sync_community.dart
+        line_range: 460-567
+        method: syncCommunityItems (the early return, then the old body)
+        semantic: no-op by default (hive-write into foodBox / exerciseBox only behind the switch)
+      - file: lib/core/services/sync_flags.dart
+        line_range: 140-156
+        method: communityPullRemovedEnabled
+        semantic: kill-switch read (configBox)
+      - file: lib/core/services/seed_service.dart
+        line_range: 432-483
+        method: _removePulledCommunityCopies (+ its test entry)
+        semantic: hive-delete (account-owned foodBox rows and exerciseBox rows, once per device)
+    readers:
+      - file: lib/shared/repositories/exercise_repository.dart
+        line_range: 18-27
+        method: isAccountOwnedExerciseRow
+        semantic: the one exercise-row predicate (source community AND user_id)
+      - file: lib/shared/repositories/food_repository.dart
+        line_range: 31-49
+        method: isAccountOwnedRow (shared with food_search_own_foods)
+        semantic: the one food-row predicate
+    hive:
+      box: foodBox + exerciseBox (device-wide shared rows)
+    cloud:
+      table: user_custom_foods + user_custom_exercises
+      columns: [id, user_id, name, approved, approved_for_library, created_at]
+    sync_methods: [syncCommunityItems]
 
   # Diet chart v3 (2026-11-17, docs/plans/diet-chart-v3.md). The plan on screen
   # provides a day's numbers (totals row) and the day's carbs decide which diet
@@ -4113,7 +4168,7 @@ concepts:
           Its own paging loop (a nested embed read) gets the same explicit-direction id
           term behind the same kill switch, and the same restore_row_ceiling_hit event.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 451-557
+        line_range: 460-567
         method: syncCommunityItems
         notes: |
           The community-catalogue pull (500 per page, created_at ascending): an id tie
@@ -4121,7 +4176,7 @@ concepts:
           never be refetched, because the pull stamps last_community_sync. A pull that
           fills its 10 x 500-row cap emits restore_row_ceiling_hit (community_pull:<table>).
       - file: lib/core/services/sync_flags.dart
-        line_range: 327-347
+        line_range: 345-365
         method: restorePagingFixEnabled
         notes: Opt-out polarity; with the box not open the fix stays ON.
     reader_manifest_complete: false
@@ -10098,7 +10153,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 553-573
+        line_range: 564-584
         method: isNameTaken
         semantic: filter
         fields_read: [name, name_aliases, type]
@@ -10110,7 +10165,7 @@ concepts:
           found by search (founder 2026-11-28; the 2026-11-26 exception for a
           row no list could show is gone).
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 530-551
+        line_range: 541-562
         method: getCustomExercises
         semantic: filter
         fields_read: [name, category, logging_type, type]
@@ -11053,7 +11108,7 @@ concepts:
       - { file: lib/core/services/usage_counter_service.dart, line: 13, method: "UsageCounterService._() constructor → _registerLifecycle()", notes: "Counters live in per-user userBox; reset hook is a no-op placeholder." }
       - { file: lib/core/services/ai_service.dart, line: 76, method: "AiService._() constructor → _registerLifecycle()", notes: "Reset closes + drops the cached http.Client via dispose()." }
       - { file: lib/core/services/razorpay_service.dart, line: 30, method: "RazorpayService._() constructor → _registerLifecycle()", notes: "Reset nulls _onSuccess / _onFailure / _pendingPlan and clears _pendingCheckouts (OI-341 B2b)." }
-      - { file: lib/core/services/seed_service.dart, line: 41, method: "SeedService._() constructor → _registerLifecycle()", notes: "Seeds are shared-box; reset is a no-op placeholder." }
+      - { file: lib/core/services/seed_service.dart, line: 42, method: "SeedService._() constructor → _registerLifecycle()", notes: "Seeds are shared-box; reset is a no-op placeholder." }
       - { file: lib/core/services/prediction_service.dart, line: 1, method: "PredictionService._() constructor → SingletonLifecycleRegistry.register", notes: "Added 2026-09-26 (B-pass round 2, single-owner-a): PredictionService was the one singleton in this family never registered, so a device-level account switch never cleared PredictionAttemptGate's in-flight Future — the new account's own tap could join the old account's stale request via PredictionAttemptGate.run's `if (running != null) return running;`. Reset hook (`_onUserChanged`) calls `_gate.clearInFlightForAccountChange()`, which nulls `_inFlight` so the next call starts fresh rather than joining." }
     reader_manifest_complete: true
     readers:
@@ -12217,7 +12272,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 422-432
+        line_range: 433-443
         method: queryV4 injury match
         semantic: flag-check
         fields_read: [injury_contraindications]
@@ -14412,7 +14467,7 @@ concepts:
         method: scripts/repair_exercise_library_v12.js (repairText, mergeDuplicates, relabel, dropPlates)
         notes: v12 (Batch A) — 136 un-shifted text rows, cues one per item, 7 duplicates retired (name_aliases + merged_ids on the kept row), E172/E163 labels, E207/E179 plate keys dropped
       - file: lib/core/services/seed_service.dart
-        line_range: 339-389
+        line_range: 341-391
         method: _exerciseLibraryVersion (11→12) + retiredLibraryIds + pruneRetired after putAll in _seedExercises
         notes: putAll never deletes, so the prune is what removes a retired row from an existing install
       - file: supabase/migrations/162_reseed_exercise_library.sql
@@ -14439,7 +14494,7 @@ concepts:
         semantic: a missing injury field = never excluded; muscle_primary was invisible
         notes: the E252 knee safety hole + muscle-invisibility
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 50-124
+        line_range: 61-135
         method: getByExactName / hasExactNameWhere (exact loop, then name_aliases) + search (name or alias substring)
         semantic: a retired name resolves to its kept twin; an exact name always wins over an alias
       - file: supabase/functions/_shared/tools/exercise/getFormCues.ts
@@ -14697,8 +14752,8 @@ concepts:
         semantic: EquipmentVocab.normalize([equipment])
         notes: the OWNED custom-exercise write (AI createCustomExercise tool sink, tool_dispatcher.dart:527) — caller free-text → canonical; may be [] (no requirement)
       - file: lib/core/services/sync/sync_community.dart
-        method: syncCommunityItems download loop → EquipmentVocab.normalizedEquipmentRow (⑥ slice B2, :510; put :508)
-        semantic: flag-gated write-normalize (fromProfile) at the community-download seam
+        method: syncCommunityItems download loop → EquipmentVocab.normalizedEquipmentRow (⑥ slice B2, the exerciseBox.put after the early return)
+        semantic: flag-gated write-normalize (fromProfile) at the community-download seam, ONLY behind disable_community_pull_removal (OI-568: the pull is off by default, this seam has no live caller until OI-570 removes it)
         notes: |
           ⑥ slice B2 — approved `user_custom_exercises` rows downloaded into
           exerciseBox get `equipment_needed` normalized to canonical so STORED
@@ -14707,7 +14762,8 @@ concepts:
           (the pure public helper, both flag branches × every shape) + a
           comment-stripped seam source-grep. Kill-switch
           `disable_community_equipment_normalize` (default ON → normalize;
-          == true → verbatim raw store = pre-B2 behavior). CONSISTENCY / defense-
+          == true → verbatim raw store = pre-B2 behavior), reachable only when
+          the pull itself is switched back on (`disable_community_pull_removal`). CONSISTENCY / defense-
           in-depth only: the sole LIVE selection reader (queryV4) already
           fromProfile-normalizes on read (⑥ B1), and community rows lack
           `movement_pattern` so queryV4 never selects them (swap/display only).
@@ -16153,7 +16209,7 @@ concepts:
         line_range: 1-2
         method: demo_slug + demo_pair fields
       - file: lib/core/services/seed_service.dart
-        line_range: 205-205
+        line_range: 206-206
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/plate_resolver.dart
@@ -16197,7 +16253,7 @@ concepts:
         line_range: 199-220
         method: applyMedia
       - file: lib/core/services/seed_service.dart
-        line_range: 205-205
+        line_range: 206-206
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/exercise_media_resolver.dart
@@ -16283,7 +16339,7 @@ concepts:
         line_range: 1-2
         method: coaching_cues + common_mistakes + breathing_cue + warmup_protocol fields
       - file: lib/core/services/seed_service.dart
-        line_range: 205-205
+        line_range: 206-206
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/exercise_cues.dart

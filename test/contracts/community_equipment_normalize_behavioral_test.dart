@@ -1,6 +1,10 @@
 // ⑥ slice B2 — community-download `equipment_needed` write-normalize, PRODUCTION
 // behavioral test (platform behavioral_test_path, §4.4 rule 21).
 //
+// OI-568: the seam below only runs behind `disable_community_pull_removal` (the
+// community pull is removed by default); this test pins the old body until OI-570
+// removes it.
+//
 // The seam itself (`SyncService.syncCommunityItems` download loop,
 // sync_community.dart:499-506) reads live Supabase, so it is not unit-testable
 // directly. Slice B2 therefore extracts the transform as the PURE, PUBLIC

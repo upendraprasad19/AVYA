@@ -448,7 +448,17 @@ extension SyncServiceCommunity on SyncService {
 
   /// Pulls approved community foods/exercises from Supabase into local Hive.
   /// Called on app launch to keep the local database growing.
+  ///
+  /// OI-568 (diagnose ac8d4a): REMOVED by default. Own-only access rules mean
+  /// this pull only ever reads the signed-in user's OWN approved rows, so it
+  /// fetched nothing the user did not already hold in `customBox`, and copied
+  /// the row into the device-wide `foodBox` / `exerciseBox`, where the next
+  /// account on the device could see it. The early return makes no request, no
+  /// write and no `last_community_sync` stamp. The old body below is kept
+  /// verbatim behind `disable_community_pull_removal` (CLAUDE.md 4.6; its
+  /// removal is tracked on the OI board) and re-opens the exercise leak.
   Future<void> syncCommunityItems() async {
+    if (SyncFlags.communityPullRemovedEnabled) return;
     // H-14 (audit-2026-05-11) — paginate + apply a hard ceiling.
     // Pre-fix the queries had no `.limit()` or `.range()` so every
     // app launch downloaded the FULL approved community library

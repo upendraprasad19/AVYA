@@ -137,6 +137,24 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for OI-568 (the community pull is removed, diagnose ac8d4a).
+  /// Opt-OUT polarity: the removal is live by default, so
+  /// `SyncService.syncCommunityItems` returns before any request or write;
+  /// `configBox['disable_community_pull_removal'] = true` runs the old pull
+  /// (both legs) verbatim, which re-opens the exercise leak (the food leg stays
+  /// hidden by `FoodRepository`'s read filter). An unreadable box means ON. It
+  /// can only be set from a debug build (OI-95), so a field rollback is a revert
+  /// of the merge. The old body is removed by its own OI.
+  static bool get communityPullRemovedEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_community_pull_removal') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill-switch for spec sec 5.7 L1 (day-swapper-sync-load): "never refill a
   /// rest row with workout content" in `PlanIntegrityReconciler
   /// .mergeScheduleEntry`. Opt-OUT polarity, same reasoning as
@@ -332,8 +350,8 @@ class SyncFlags {
   /// it could be skipped or duplicated across a page seam. With the fix on
   /// those three reads page through `_fetchAllRows` and every paged read adds
   /// its unique tie-break column; the community-catalogue pull
-  /// (`syncCommunityItems`, the same offset-paging defect, not a restore) takes
-  /// the same `id` term. Opt-OUT polarity:
+  /// (`syncCommunityItems`, the same offset-paging defect, not a restore; it is
+  /// itself OFF by default since OI-568) takes the same `id` term. Opt-OUT polarity:
   /// `configBox['disable_restore_paging_fix'] = true` reverts every read to its
   /// pre-fix chain VERBATIM. With the box not open the fix stays ON.
   static bool get restorePagingFixEnabled {

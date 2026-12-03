@@ -289,7 +289,8 @@ const _declined = <String, String>{
       'calendar helper: sync_workout.dart falls back to dayOfWeekFromDate(date) '
       'when a restored schedule row carries no day_of_week; it chooses no copy',
   'lib/core/utils/equipment_vocab.dart':
-      'vocabulary normaliser: syncCommunityItems (sync_community.dart) passes a '
+      'vocabulary normaliser: syncCommunityItems (sync_community.dart), only '
+      'behind the OI-568 switch disable_community_pull_removal, passes a '
       'pulled community exercise row through EquipmentVocab.'
       'normalizedEquipmentRow before storing it; it rewrites spelling, it does '
       'not choose between copies',
