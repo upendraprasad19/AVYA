@@ -48,7 +48,7 @@ cross_account_guard: >
   while the start was slow. Checked: evaluateEntitlementAtBoot and the advance
   open the session for the CURRENT account (ensureOpenedForCurrentSession; the
   advance returns false on a null uid); checkAndSync runs its own
-  _ensureSessionOpen and says it overlaps the restore (sync_service.dart:1062);
+  _ensureSessionOpen and says it overlaps the restore (sync_service.dart:1067);
   planWindowPinnedByAdvance pins a restore against the advance; checkAndSync's
   restore and sync legs carry ownerChangedSince guards, but pushSnapshotNow does
   NOT (it checks the owner only before mirroring the response: a swap between
@@ -59,8 +59,10 @@ cross_account_guard: >
   (OI-563): the late tail opens the Hive session while the user is parked on
   /sign-in, which the dead ref used to prevent by accident; a later address-bar
   navigation on an EMPTY local store then skips the /restoring gate. Narrow
-  reach (a start past 12 s, a saved sign-in, no local onboarding flag), filed
-  with both fixes as OI-563.
+  reach (a start past 12 s, a saved sign-in, no local onboarding flag). Fixed by
+  OI-563 (diagnose b9d3f7): the late tail now skips its session-opening steps
+  when the splash routed away from /restoring and no owner is open, so the
+  parked user opens no session and a later navigation ends at /restoring.
 provider_invalidations: none.
 telemetry_op_types: none new (splash_auto_advance_phase is the existing sink).
 forbidden_patterns_checked: >

@@ -1310,7 +1310,7 @@ concepts:
           (gateAndVerify) and the server caps a free caller at one photo per IST week (the free weekly cap migration);
           the repository makes no PRO decision.
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 296-360
+        line_range: 399-416
         method: _autoGenerateNextPhaseForPro
         semantic: flag-check
         fields_read: [isPro]
@@ -22911,7 +22911,19 @@ concepts:
     behavioral_test_path: test/auth/splash_late_init_container_test.dart
     behavioral_test_path_advance: test/contracts/advance_pro_phase_in_container_behavioral_test.dart
     behavioral_test_path_seed: test/contracts/seed_overlap_behavioral_test.dart
+    behavioral_test_path_late_tail: test/auth/splash_late_tail_session_guard_test.dart
     description: |
+      OI-563 (diagnose b9d3f7): the late tail keeps running after the splash
+      unmounts, and its steps open the Hive session. For a user the splash
+      parked on /sign-in or /reset that skips the /restoring gate on a later
+      address-bar navigation. `_navigateNext` records `_routedToGate`;
+      `SplashScreen.lateTailMayOpenSession` (pure, 24-row table in
+      test/auth/splash_late_tail_decider_test.dart) skips the session-opening
+      steps (`pushSnapshot` through `pruneOld`) when the guard is on, no owner
+      is open, and the splash routed away from the gate or never routed and is
+      gone. Kill switch configBox['disable_late_tail_session_guard'] (removal
+      OI-561). The behaviour is test/auth/splash_late_tail_session_guard_test.dart.
+
       diagnose e2f6b9 (OI-542) - the splash navigates away at the 12 s
       ceiling while `_runDeferredInit` keeps running, and a `ref` of an
       unmounted widget throws on every read, so seeding, the snapshot push,
@@ -22940,12 +22952,13 @@ concepts:
     hive:
       box: configBox
       key: disable_splash_container_reads
-      shape: "A stored true engages the kill switch (device-local, OI-95)."
+      shape: "A stored true engages the kill switch (device-local, OI-95). disable_late_tail_session_guard (OI-563) is a second key of the same shape in the same box."
     cloud:
       table: null
       columns: []
     forbidden_legacy_patterns:
       - "ref.read after an await in splash_screen.dart _runDeferredInit"
+      - "a second call of lateTailMayOpenSession, or a session-opening step of the late tail outside the if (mayOpenSession) block"
       - "a second copy of the advance lock-and-bootstrap body (one _advanceBootstrapped)"
     class_constraints: |
       A NEW provider read in `_runDeferredInit` after an await uses `_read`,
