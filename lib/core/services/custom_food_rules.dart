@@ -146,10 +146,11 @@ const List<String> kCustomFoodValueFields = [
 
 /// True when [row] holds the value [field] (one of [kCustomFoodValueFields]):
 /// the per-100 g value is a number, or the serving value `<field>_std` is
-/// (exactly `freePickItem.macro()`'s test in `diet_plan_free_item.dart`).
+/// (exactly `freePickItem.macro()`'s test in `diet_plan_free_item.dart`: a
+/// `num`, so a numeric String is NOT known, the B-pass of step 6a).
 bool customFoodValueKnown(Map row, String field) {
-  if (_numOrNull(row['${field}_per_100g']) != null) return true;
-  return field != 'fiber' && _numOrNull(row['${field}_std']) != null;
+  if (row['${field}_per_100g'] is num) return true;
+  return field != 'fiber' && row['${field}_std'] is num;
 }
 
 /// The macros (protein, carbs, fat) of [row] that are UNKNOWN, in that order.

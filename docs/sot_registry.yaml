@@ -736,7 +736,7 @@ concepts:
         fields_read: [total_calories]
         notes: Reads saved-meal preset rows (is_saved_meal=true), not pure nlog_*.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 245-409
+        line_range: 288-436
         method: _RecentLogs (recentLoggedItems tile) + relogItem / _relogFromHistory
         semantic: display-only
         fields_read: [created_at, logged_at, items[] (name, quantity_g, calories, protein, carbs, fat, fiber)]
@@ -952,7 +952,7 @@ concepts:
         semantic: aggregated
         fields_read: [meal_type, total_calories, total_protein, items]
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 327-360
+        line_range: 354-387
         method: recentLoggedItems
         semantic: derived
         fields_read: [items, created_at, logged_at]
@@ -1034,7 +1034,7 @@ concepts:
           acknowledge corrections like "you removed your lunch Biryani"
           without the user re-explaining.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 245-360
+        line_range: 288-345
         method: _RecentLogs recent-foods scan (recentLoggedItems)
         semantic: historical-series
         fields_read: [created_at, logged_at, items[]]
@@ -2867,7 +2867,7 @@ concepts:
         notes: |
           One entry per row: two servings are listed twice (residual).
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 327-360
+        line_range: 354-387
         method: recentLoggedItems
         semantic: aggregated
         fields_read: [items[], logged_at]
@@ -2938,7 +2938,7 @@ concepts:
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 245-360
+        line_range: 288-345
         method: _RecentLogs recent-foods scan (recentLoggedItems)
         semantic: historical-series
         fields_read: [created_at, logged_at, items[]]
@@ -3110,7 +3110,7 @@ concepts:
           cancelFor does NOT swallow an error (a failed cancel fails a create before its put).
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 1330-1336
-        method: _cancelQueuedCustomFoodDelete (called by create at 1212 and by edit at 1292, BEFORE their put)
+        method: _cancelQueuedCustomFoodDelete (called by create at 1222 and by edit at 1312, BEFORE their put)
         semantic: cancels a queued delete of the id being written, clears its drained mark
         notes: |
           cancelFor does not swallow: a failed cancel fails the create or edit before the
@@ -3244,7 +3244,7 @@ concepts:
         method: getById + search
         semantic: hive-read (own first, shared second)
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 149-243
+        line_range: 178-286
         method: _SearchResultsList (the Yours tag)
         semantic: render
     hive:
@@ -3371,7 +3371,7 @@ concepts:
         method: _swapItem + _planItemOf (opens the sheet, builds the search closure, hands the pick to _applyPick)
     readers:
       - file: lib/features/nutrition/services/diet_plan_food_search.dart
-        line_range: 1-239
+        line_range: 1-244
         method: searchDietPlanFoods + searchFamilyOf + isProteinPowderRow
       - file: lib/shared/repositories/food_repository.dart
         line_range: 51-104

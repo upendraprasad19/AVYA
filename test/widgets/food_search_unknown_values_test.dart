@@ -14,7 +14,9 @@
 // Mutants (each reddens a test below): the subtitle drops the unknown tag / tags
 // a library row / counts fiber; the snackbar shown for a failed log, for a skipped
 // tap, for a library row, for a fiber-only blank; the snackbar names the wrong
-// fields; the snackbar captured from the sheet's own context.
+// fields. NOT mutable here: the "capture the messenger before the await" rule
+// (the await is a real write inside runAsync; its guard is the analyzer's
+// `use_build_context_synchronously`, stated in diagnose 6a7e2c).
 //
 // ⚠ TWO testWidgets, ORDER LOAD-BEARING (root CLAUDE.md section 4.9).
 import 'dart:async';
@@ -275,7 +277,7 @@ void main() {
     await tapFirstResult();
     expect(find.byType(LogFoodSheet), findsNothing);
     expect(notice, findsOneWidget,
-        reason: 'M: captured from the sheet context: drawn behind it');
+        reason: 'the snackbar is on screen once the sheet has popped');
     expect(tester.widget<Text>(notice).data,
         'Protein and fat are unknown for Mystery Dal and count as 0.');
     final logged = HiveService.instance.nutritionBox.keys

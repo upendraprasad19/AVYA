@@ -161,7 +161,14 @@ void main() {
       expect(customFoodValueKnown({'protein_std': 4}, 'protein'), isTrue,
           reason: 'M: the serving value ignored');
       expect(customFoodValueKnown({'protein_per_100g': '7.5'}, 'protein'),
-          isTrue);
+          isFalse,
+          reason: 'M: a numeric String counts as known: freePickItem.macro() '
+              'tests `is num`, so the chart would count it as 0 silently');
+      expect(
+          customFoodValueKnown(
+              {'protein_per_100g': '7.5', 'protein_std': 4}, 'protein'),
+          isTrue,
+          reason: 'the serving number still makes it known, as macro() reads it');
       expect(customFoodValueKnown({'protein_per_100g': ''}, 'protein'), isFalse);
       expect(customFoodValueKnown({'fiber_std': 3}, 'fiber'), isFalse,
           reason: 'there is no fiber_std column');
@@ -374,6 +381,13 @@ void main() {
       expect(_row('custom_food_$_idA')['protein_per_100g'], 0);
       expect(_row('custom_food_$_idA')['submitted_to_db'], isTrue,
           reason: '0 against 0 is no change');
+      // 6 -> 0 IS a change: a different known value withdraws the food.
+      await HiveService.instance.customBox.put(
+          'custom_food_$_idA', _stored(protein: 6, submitted: true));
+      await _edit(protein: 0);
+      expect(_row('custom_food_$_idA')['protein_per_100g'], 0);
+      expect(_row('custom_food_$_idA')['submitted_to_db'], isFalse,
+          reason: '6 -> 0 changes a shared value: withdrawn for review');
     });
 
     test('a submitted food whose protein 0 is edited to UNKNOWN is withdrawn '

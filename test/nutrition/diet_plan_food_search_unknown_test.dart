@@ -116,6 +116,10 @@ void main() {
     // The query changes what is shown, never the count.
     expect(_ids(own, query: 'zzz'), isEmpty);
     expect(hiddenOwnFoodCount(own), 1);
+    // A food already in the plan is left out for THAT reason, not counted
+    // (M: excludeIds ignored: the line overstates).
+    expect(hiddenOwnFoodCount(own, excludeIds: {'p'}), 0);
+    expect(hiddenOwnFoodCount(own, excludeIds: {'other'}), 1);
   });
 
   testWidgets('the sheet says how many foods are hidden, also with an empty '
@@ -156,7 +160,10 @@ void main() {
     final src =
         File('lib/features/nutrition/screens/diet_plan_screen_swap.dart')
             .readAsStringSync();
-    expect(src, contains('hiddenCount: hiddenOwnFoodCount(custom)'),
+    expect(
+        src,
+        contains(
+            'hiddenCount: hiddenOwnFoodCount(custom, excludeIds: others.toSet())'),
         reason: 'M: the screen drops the count: the sheet shows no line');
   });
 }

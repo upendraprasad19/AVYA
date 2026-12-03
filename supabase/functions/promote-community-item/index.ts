@@ -102,6 +102,13 @@ export async function handler(req: Request): Promise<Response> {
     // ── Promote exercises ────────────────────────────────────────
     const exercisePromotions = await promoteExercises(admin);
 
+    if (foodPromotions.skipped > 0) {
+      // Not a cron_call_log column: the function log is where a food that keeps
+      // its votes but is withdrawn or incomplete shows up (re-skipped daily).
+      console.log(
+        `promote-community-item: skipped ${foodPromotions.skipped} food(s) that are withdrawn or have an unknown calories/protein/carbs/fat`,
+      );
+    }
     await logCronEnd(logId, "success", { httpStatus: 200 });
     return ok({
       ok: true,
@@ -126,7 +133,11 @@ if (import.meta.main) serve(handler);
  * (programme step 6a, plan docs/plans/custom-food-values.md W4): a food the user
  * withdrew and blanked can still get its last vote from a stale review list, and
  * the copy would carry the nulls into `food_database`. Fiber is optional.
- * Mirrors the client's `customFoodShareable`.
+ * Stricter than the client's `customFoodShareable`: only the per-100 g columns
+ * count here (the client also accepts a serving value), the safe direction.
+ * This guards the CRON path only: the live trigger `trg_auto_approve_community`
+ * sets `approved = true` on the 10th approve vote with no such check (step 4c,
+ * OI-588, a migration that needs the founder's go).
  */
 export function isPromotableFood(source: Record<string, unknown>): boolean {
   if (source.submitted_to_db !== true) return false;

@@ -118,13 +118,18 @@ Map<String, Map<String, dynamic>> _newestOwnById(
 
 /// How many of the user's own foods [searchDietPlanFoods] leaves out because a
 /// protein, carbs or fat value is unknown (programme step 6a), whatever the
-/// query: the sheet says so instead of letting a food silently vanish.
-int hiddenOwnFoodCount(List<Map<String, dynamic>> customFoods) {
+/// query: the sheet says so instead of letting a food silently vanish. A food
+/// already in the plan ([excludeIds]) is left out for that reason, not counted.
+int hiddenOwnFoodCount(
+  List<Map<String, dynamic>> customFoods, {
+  Set<String> excludeIds = const {},
+}) {
   var n = 0;
-  for (final c in _newestOwnById(customFoods).values) {
-    final name = c['name'] as String? ?? '';
+  for (final e in _newestOwnById(customFoods).entries) {
+    if (excludeIds.contains(e.key)) continue; // already in the plan
+    final name = e.value['name'] as String? ?? '';
     if (name.isEmpty) continue;
-    if (customFoodUnknownFields(c).isNotEmpty) n++;
+    if (customFoodUnknownFields(e.value).isNotEmpty) n++;
   }
   return n;
 }

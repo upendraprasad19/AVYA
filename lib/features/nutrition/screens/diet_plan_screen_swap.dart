@@ -96,7 +96,7 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
           sheetContext,
           role: role,
           view: servingView,
-          hiddenCount: hiddenOwnFoodCount(custom),
+          hiddenCount: hiddenOwnFoodCount(custom, excludeIds: others.toSet()),
           search: (q) => searchDietPlanFoods(
             query: q,
             foods: foods,

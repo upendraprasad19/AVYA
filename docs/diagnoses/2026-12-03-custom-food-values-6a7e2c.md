@@ -25,18 +25,18 @@ sot_registry_entry: >
   custom_food_mutations (description extended; ranges recomputed by anchor; behavioral_test_path
   unchanged, the 6a tests are named in the description).
 writers:
-  - { file: lib/features/nutrition/widgets/custom_food_sheet.dart, method: "_save + the seed / clean rule + _onWeightChanged — per-serving entry, blank = null, a clean field keeps the STORED per-100 g value", line: 341 }
+  - { file: lib/features/nutrition/widgets/custom_food_sheet.dart, method: "_save + the seed / clean rule + _onWeightChanged — per-serving entry, blank = null, a clean field keeps the STORED per-100 g value", line: 474 }
   - { file: lib/core/services/nutrition_write_service.dart, method: "upsertCustomFood / _upsertCustomFoodLocked — nullable macros stored as PRESENT null keys, serving values null, submitted_to_db = shareable && ..., the switch coercion", line: 1102 }
   - { file: lib/core/services/custom_food_rules.dart, method: "perHundredFromServing, servingTextFor, parseCustomFoodNumber, customFoodValueKnown / UnknownFields / Shareable, customFoodStdFields (nullable), customFoodContentChanged (null vs 0, nullIsZero)", line: 69 }
   - { file: lib/core/services/sync/sync_community.dart, method: "_projectCustomFood — the nine value keys go whenever the row HAS the key, a null included", line: 456 }
   - { file: lib/core/services/sync_flags.dart, method: "customFoodUnknownValuesEnabled — opt-out switch disable_custom_food_unknown_values (debug builds only, OI-95; removal OI-586)", line: 178 }
-  - { file: supabase/functions/promote-community-item/index.ts, method: "isPromotableFood + promoteFoods — skips a food that is not submitted or has a null calories / protein / carbs / fat; handler exported, serve under import.meta.main", line: 126 }
+  - { file: supabase/functions/promote-community-item/index.ts, method: "isPromotableFood + promoteFoods — skips a food that is not submitted or has a null calories / protein / carbs / fat; handler exported, serve under import.meta.main", line: 131 }
 readers:
-  - { file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart, method: "Search row subtitle 'some values unknown' (own foods) + the log-tap snackbar naming the unknown values (root messenger, only for a SAVED log)", line: 213 }
-  - { file: lib/features/nutrition/services/diet_plan_food_search.dart, method: "searchDietPlanFoods skips an own food with an unknown protein / carbs / fat; hiddenOwnFoodCount", line: 100 }
-  - { file: lib/features/nutrition/widgets/diet_plan_food_search_sheet.dart, method: "hiddenCount line", line: 62 }
-  - { file: lib/features/nutrition/providers/nutrition_provider.dart, method: "FoodLogNotifier.logFood — UNCHANGED: a null still counts as 0 in the logged entry (step 6d, OI-587)", line: 1036 }
-  - { file: lib/shared/repositories/food_repository.dart, method: "_ownFoods — returns the row as stored, nulls included", line: 51 }
+  - { file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart, method: "Search row subtitle 'some values unknown' (own foods) + the log-tap snackbar naming the unknown values (root messenger, only for a SAVED log)", line: 223 }
+  - { file: lib/features/nutrition/services/diet_plan_food_search.dart, method: "searchDietPlanFoods skips an own food with an unknown protein / carbs / fat; hiddenOwnFoodCount", line: 122 }
+  - { file: lib/features/nutrition/widgets/diet_plan_food_search_sheet.dart, method: "hiddenCount line", line: 123 }
+  - { file: lib/features/nutrition/providers/nutrition_provider.dart, method: "FoodLogNotifier.logFood — UNCHANGED: a null still counts as 0 in the logged entry (step 6d, OI-587)", line: 1025 }
+  - { file: lib/shared/repositories/food_repository.dart, method: "_ownFoods — returns the row as stored, nulls included", line: 69 }
 hive_key_prefix: custom_food_
 hive_key_formula: "unchanged (custom_food_<ms> or custom_food_<cloud id>)."
 sync_methods: [syncCustomItemsNow (fired after a successful write; unchanged)]
@@ -79,7 +79,7 @@ regression_test_planned: >
   page, through showLogFoodSheet), test/nutrition/diet_plan_food_search_unknown_test.dart,
   supabase/functions/promote-community-item/index_test.ts. Existing tests repointed, never loosened:
   test/widgets/custom_food_edit_sheet_test.dart (fields by Key, per-serving numbers).
-  MUTATION PROOF: 53 mutants (harness `mutate6a.py` / `mutate6a_b.py` in the session scratchpad), each applied once with
+  MUTATION PROOF: 53 mutants (SELF-ATTESTED; the harness `mutate6a.py` / `mutate6a_b.py` lived in the session scratchpad and is not committed), each applied once with
   the match count checked to be exactly 1, the lib files restored and verified (grep of the unmutated lines) after.
   First run: 50 applied, 48 red, 2 survivors. R6 (a lone dot parsed as 0) is EQUIVALENT by construction: the guard
   `t.isEmpty || t == '.'` returns before the changed line, and `double.tryParse('.')` is null anyway; replaced by R6b
@@ -98,7 +98,7 @@ touched_layers_checked:
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "real-Hive tests: a null stored as a present key with null serving values, the edit overwrites a known value with null, a known 0 stays 0." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "Live 2026-12-03 (MCP execute_sql, project dedsavbjuwgarrhphgnl): calories/protein/carbs/fat/fiber_per_100g and the four *_std columns are nullable numeric, no check constraints, only the pkey and the users FK; one trigger trg_suppress_redundant_updates (drops byte-identical updates, so null over null is harmless)." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "Live 2026-12-03: 2 rows, 0 approved, none with a null protein." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "promote-community-item guard in the tree; deno check --node-modules-dir=none passes; 3 Deno tests. The LIVE deploy is a separate step needing the founder's go (ledger: blocked_on_user). auto_approve_community_item() exists but no live trigger uses it (pg_trigger read 2026-12-03), so the cron is the only approval path." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "promote-community-item guard in the tree; deno check --node-modules-dir=none passes; 3 Deno tests. The LIVE deploy is a separate step needing the founder's go (ledger: blocked_on_user). CORRECTED by the B-pass: the live trigger trg_auto_approve_community (AFTER INSERT on community_reviews) sets approved = true on the 10th approve vote with NO submitted_to_db / null check (pg_trigger + pg_get_functiondef, 2026-12-04), so the cron guard is reachable only for a row the trigger did not flip. The trigger guard is a catastrophic-tier migration that needs the founder go: step 4c, OI-588." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "user_custom_foods update policy is own-row with no column restriction (4a diagnose d3b7e1): a client can already PATCH its own row; unchanged by 6a." }
   - { tier: 12, name: client_to_server_contract, status: fixed_in_this_batch, evidence: "the second push after blanking a known value carries the key with a null (stub server body), and that body served back to a NEW device restores the null; the cloud clearing a column on a null is PostgREST merge-duplicates behaviour the stub does not emulate: the device check is that proof." }
 impact_analysis: >
@@ -109,7 +109,7 @@ impact_analysis: >
   skips a held id (pre-existing last-write-wins for numbers; stated, not changed; proven for a NEW device only).
   (4) Votes persist across content edits (pre-existing, 4a). (5) A restored row with a per-100 g null and a serving
   number is a shape no writer in this app produces; an untouched save of it would null the serving value (unreachable,
-  verified_clean). (6) The switch removal is OI-586. The live deploy of promote-community-item needs the founder's go.
+  verified_clean). (6) The switch removal is OI-586. (7) The live trigger `trg_auto_approve_community` approves a withdrawn or blanked food on its 10th vote with no guard (B-pass seat B, verified live): step 4c / OI-588 adds the guard to the trigger (a migration, the founder's go to apply); 6a's client rule (`customFoodShareable`) and the cron guard do not cover that path. The live deploy of promote-community-item needs the founder's go.
   Device check added to the programme's end list: a food with a blank protein reads unknown in the sheet and Search,
   the log tap names it, it is still unknown after a restore on a NEW device, and blanking a known value reads null in
   the cloud column.
@@ -139,3 +139,7 @@ plan review round 3; the first draft of the plan had three).
 W6 survived: the engaged-switch fixture coerced the unknown to 0 before the comparison, so whether `nullIsZero` was passed
 could not matter. The case that needs it is a restored row whose stored fiber is null (the coerced 0 against the stored
 null): added as a test. The same review found that the share guard on the edit path of an UNSHARED food had no test.
+
+## B-pass fold (platform, two seats, docs/reviews/custom-food-values-bpass.md)
+
+No P0. Defects folded with their own mutants (A1 numeric String known, A2/A3 hidden count ignored excludeIds: all red, `mutate6a_c.py`). One ground-truth sentence of the plan and of this doc was FALSE and is corrected above: the live trigger `trg_auto_approve_community` approves a food on its 10th vote with no guard, so the cron guard is reachable only for a row the trigger did not flip; the trigger guard is step 4c (OI-588), a migration needing the founder go. Lesson: a negative live claim is checked by joining `pg_trigger` to `pg_proc` on the FUNCTION name.
