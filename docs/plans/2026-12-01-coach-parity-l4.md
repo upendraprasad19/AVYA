@@ -3177,6 +3177,202 @@ Where the build differs from v5.1, or v5.1 left a case unbuilt (B-pass seats A a
 - **A cached `unavailable`.** A build that failed (the box not open yet) shows the stored flag until the next PR-list
   invalidation or token change. It never shows "no PR".
 
+### 4e-i-b2a-ii normative spec, v6 (self-contained; the coach half of b2a, after b2a-i merged as PR 407)
+Starting point: v2/v3's snapshot, `exercise_history` and S7 texts, round-3 seat 6 F1-F5 and F8 (`[6.n]`). b2a-i
+shipped `prFlagDetailsOf` (`PrFlag {isPr, value, text}`), `DevicePrFlags`, `SyncFlags.devicePrRuleEnabled` and the
+keyed day read; this piece reuses them and adds NO field to the rule's walk: a row's day is `exercisePrDayOfRow(row)`
+and its reps are read by the reader from the row itself (below). `earlierBest` / `beaten` go to b3 with the banner.
+
+- **A. One rule read per entry point (`ai_snapshot_builder.dart`).**
+  - `buildAiContext` (synchronous; called on every chat send and every snapshot push) reads
+    `SyncFlags.devicePrRuleEnabled` once (its catch returns ON, as b1's [6.7]). ON: inside a try, `flags =
+    DevicePrFlags(ruleOn: true, builtAtMs: <clock before the read>, byKey: prFlagDetailsOf(
+    WorkoutReadService.keyedExlogRows(box)))`; a throw (closed or guarded box) gives `DevicePrFlags.unavailable`, so
+    every helper below falls back to today's code. OFF: `unavailable`. Built ONCE and passed down as a parameter (no
+    mutable field); the snapshot reads `flags.byKey[key]` directly (it built from the same box in the same synchronous
+    call, so no freshness rule is needed).
+  - The PR summary is computed ONCE from `flags` and handed to `pr_timeline_summary` and the top-level fields (today
+    three whole-box walks, `:201`, `:202`, `:296`).
+  - Cost: measured on 2,000 rows (the build's `buildAiContext` before / after, warm and cold) and stated in the
+    diagnose doc; the snapshot already pays one whole-box value pass for `personal_records` (`loadAllExercisePRs`).
+- **B. Snapshot exercise rows [6.4].** `snapshotLoggedExercise(log, {required bool cardioFields, bool? isPr})`: the one
+  deliberate nullable (the static has no Hive key, and its test passes none); null = `log['is_pr'] ?? false` (today).
+  `_buildWorkoutSnapshotForDate(dateStr, flags)` resolves `isPr: flags.ruleOn ? (flags.byKey[key]?.isPr ?? false) :
+  null` with the index entry's key (`key.toString()`), so ON never leaks the stored flag. `_getTodayWorkout(flags)`,
+  `_getYesterdayWorkout(flags)`; `_topLevelTodayWorkoutName()` keeps its signature and passes
+  `DevicePrFlags.unavailable` (it reads only the name).
+- **C. `exercisePrRepsAtValue(row, value)` [6.1]** (a NEW pure function in `exercise_pr_flags.dart`; `_repsAtWeight`
+  and the PR chart are untouched): for `weight_reps` / `weighted_bodyweight` only (else null): the MOST reps among the
+  row's `sets[]` entries whose `weight_kg == value` and `reps > 0`; when `sets[]` is absent or empty AND
+  `WorkoutReadService.aggregateSetCount(row) <= 1`, `reps_completed` when > 0; otherwise null. Total (any throw gives
+  null). Stated ON/OFF difference: today's `prSetRepsForExlog` takes the FIRST set at the TOP-LEVEL weight and falls
+  back to the SUM; ON takes the most reps at the flag's own value and never a sum. `prSetRepsForExlog` stays for OFF.
+- **D. `pr_timeline_summary` and the top-level fields.**
+  - ON: `total_prs` = the count of `isPr` keys. `recent_prs[]`: per name key (`exercisePrNameKey`) the `isPr` row with
+    the newest day (a flagged row always has a day: the rule flags dated rows only); on the same day the first walked.
+    Sorted by day descending, then name key ascending; at most 5. Each `{exercise, set_date, pr_value, pr_unit, text,
+    weight, reps}`: `exercise` the row's stored name, trimmed; `set_date` the day; `pr_value` / `pr_unit` the flag's
+    value and unit; `text` the flag's text; `weight = pr_value` for the two weighted types, else null; `reps =
+    exercisePrRepsAtValue(row, pr_value)`.
+  - Top level from `recent_prs[0]`: `recent_pr_exercise`, `recent_pr_weight` (its `weight`), NEW `recent_pr_text`,
+    NEW `recent_pr_date`; each an explicit null with no PR. OFF: the two old keys as today; the two new keys explicit
+    null (the server merges a day's pushes key by key, so a null clears an older ON push; stated: under OFF the morning
+    push has no PR line, because S7 needs the date).
+  - `trimKeepKeys` gains the four `recent_pr_*` keys [6.5] (a trimmed `recent_pr_exercise` would sit beside a newer
+    push's date and text after the key-by-key merge); pinned by a trim test with a 70-character exercise name.
+  - Contract: `_snapshotContractKeyManifest` (`ai_coach_repository.dart`) gains `'recent_pr_text': null` and
+    `'recent_pr_date': null`; `docs/snapshot_contract.yaml` gains two `keys:` entries citing their reader
+    `supabase/functions/morning-alert/message.ts` (not `readers: []`) [6.8]; the `orphan_readers:` cites for the old two
+    are corrected as documentation.
+- **E. `exercise_history` (`enrichContextForQuery`, synchronous, one detected-exercise query per chat message).**
+  - Read the switch once. ON: the detected name (a lowercase generic from `_detectExerciseName`) matches the name keys
+    of the box's exlog rows: the exact name key when one exists, else every name key that contains it (today:
+    substring always). The rule runs over the rows of the matched name keys ONLY (`prFlagDetailsOf` groups by name key
+    and `cardioHasKm` is per name, so each matched group's answers equal the whole-box run's; pinned).
+  - Records: per name key and IST day the day's best valued row (highest value; on a tie the first walked); window
+    `day >= istDateStr(nowWall().subtract(const Duration(days: 90)))` (inclusive, 91 calendar days; never `istNow()`,
+    OI-494); undated rows excluded; newest day first, then name key ascending; at most 10 per name key and 20 in all;
+    each `{exercise, date, value, unit, text, is_pr}`. Today's reader returned the OLDEST 20 with weight-only values
+    and the SUM of reps (stated intended change); the embedded `workout_log.exercise_logs[]` scan is not carried (one
+    writer, `saveWorkoutLog`, zero callers). No server reader of `exercise_history` (grep of `supabase/` empty). OFF:
+    `getExercisePRHistory` verbatim (b3 deletes it with the switch).
+  - A throw in the ON path is caught by the existing per-block try (the key is omitted, as today on a throw).
+- **F. S7, the morning push's PR line (`supabase/functions/morning-alert/message.ts`) [6.3].**
+  - `generateFreeAlert(name, snapshotJson, facts = NO_FACTS, yesterdayIST?: string)`: the fourth parameter is
+    OPTIONAL (seven tests call it with two or three); absent = no PR line. `generateAndStoreAlert` passes its
+    `yesterdayIST`.
+  - The PR line needs ALL of: `recent_pr_exercise` a string, cleaned `sanitizeIdentifier(x, {maxLen: 60, fallback:
+    ""})` and non-empty; `recent_pr_text` a string, cleaned `sanitizeIdentifier(x, {maxLen: 40, fallback: ""})` and
+    non-empty; `recent_pr_date` matching `^\d{4}-\d{2}-\d{2}$` and within `[addDaysToKey(yesterdayIST, -6),
+    yesterdayIST]` (`_shared/schedule_rows.ts`). Text: `You hit a new PR on ${exercise} (${text}) recently!` and the
+    rest of today's sentence. `recent_pr_weight` is no longer read. Otherwise the branch is skipped and the later
+    branches run as today. An old-build snapshot (no date) gets no PR line (every account is a test account, CLAUDE.md
+    1).
+  - `generateProLightAlert` reads no PR field (unchanged). No other server reader of `recent_pr_*` (grep).
+  - Tests (`index_test.ts`): both edge days, one day outside each, each missing or non-string field, an all-stripped
+    text (no line, never "(there)"), the 2- and 3-argument calls, a cardio text. `deno check` the function and its
+    tests; deploy `morning-alert` after the merge (founder standing go; Live record in the diagnose doc).
+- **G. Tests.**
+  - `test/contracts/device_pr_rule_coach_readers_behavioral_test.dart`: one box where the stored flags contradict the
+    rule (as b2a-i's), for the snapshot rows, `pr_timeline_summary`, the four top-level keys and `exercise_history`,
+    each ON (the rule) and OFF (today byte for byte); the matched-group equality; `exercise_history` edge day at
+    18:31 and 00:01 IST on the 90th day (the `nowWall` seam), the caps, a substring name, newest first; the trim test.
+  - `exercisePrRepsAtValue` fixtures: a tie (5 vs 8 at the value gives 8), `sets[]` with no set at the value (null), a
+    restored multi-set row with no `sets[]` (null), a legacy single-set row (`reps_completed`), a non-weighted type
+    (null), a String reps value (null, no throw).
+  - Pins repointed (each with its reason): `closeout_snapshot_keys_test` (a lone first `is_pr: false` Squat IS a PR
+    under the rule), `today_workout_reads_logged_contract_test` (asserts `is_pr` propagation),
+    `snapshot_contract_consolidated_test:351-355` (the `_topLevelRecentPrField` signature string),
+    `server_text_snapshot_paths_test` (its bench fixture). Every other failing test found at build is listed in the
+    diagnose doc with its reason; none is loosened.
+- **H. Records and tier.** Tier platform (`exercise_pr_flags.dart`, `supabase/functions/morning-alert/**`; ai_coach
+  account): full pipeline, record with `bpass: accepted`. Every `ai_snapshot_builder.dart` and
+  `ai_coach_repository.dart` cite in `docs/sot_registry.yaml` is recomputed from anchors at the final state, in the
+  same commit [6.2] (the parity gate checks the method inside the range). SoT: `device_pr_rule_readers` gains the
+  coach readers and the server reader; `exercise_personal_records` notes the snapshot. Naming rows for
+  `exercisePrRepsAtValue` and the new keys. `lib/features/ai_coach/CLAUDE.md` `ai_snapshot_building` row.
+- **Out of scope:** b2b (OI-567 twin merge), b3 (badge, banner, rescans, read ban, both switches), 4e-ii, 4e-iii, 4f.
+
+### 4e-i-b2a-ii v6.1 (after round 6; SUPERSEDES v6 where it differs, v6 stands elsewhere)
+Round 6 (seats 11 and 12, 2026-12-03): no P0, no P1. Seat 12 F1 changes the design: the server merges a day's pushes
+key by key (`_shared/snapshot_merge.ts`, a shallow spread), so separate top-level `recent_pr_*` keys can mix two pushes
+(an old build pushing after a new one names its own exercise beside the new push's text and date). The other points
+are folded as written (`[11.n]` / `[12.n]`).
+
+- **D (replaces v6's top-level and contract bullets) [12.1, 12.2, 11.1, 11.4].**
+  - NO new top-level keys. The morning push reads `pr_timeline_summary.recent_prs[0]`, which the merge replaces as ONE
+    value, so its `exercise`, `set_date` and `text` always come from the same push. An old build's entry has no
+    `text`, so it gives no line.
+  - `recent_pr_exercise` / `recent_pr_weight` stay: ON from the rule's summary (`recent_prs[0].exercise` /
+    `.weight`), OFF as today. After S7 no server code reads them (stated; their `orphan_readers:` yaml entries are
+    corrected as documentation: the `streak-guardian/index.ts:151` cite is removed, that branch is gone).
+  - The summary is built ONCE from `flags` (`_prTimelineSummary(flags)`; OFF = today's walk body, verbatim) and passed
+    to `_topLevelRecentPrField(String field, Map<String, dynamic> summary)` (new signature string; the call literals
+    `'recent_pr_exercise': _topLevelRecentPrField(` / `'recent_pr_weight': _topLevelRecentPrField(` are kept, so
+    `snapshot_contract_consolidated_test.dart:321-329` still match; its signature pin at `:353` is repointed).
+  - `trimKeepKeys` gains `pr_timeline_summary` (at most 5 entries of 7 short fields, about 600 characters; the size
+    test's kept-set limit is re-measured), not the `recent_pr_*` keys (no reader). OFF: today's VALUES; the one shape
+    difference is this keep-set entry (an over-budget snapshot no longer halves the summary) [11.4].
+  - `docs/snapshot_contract.yaml` `pr_timeline_summary` entry: `readers:` on its own line, then `- { fn:
+    morning-alert, file: supabase/functions/morning-alert/message.ts, line: <the line that reads
+    snap.pr_timeline_summary> }` [12.4]; no manifest change (no new key).
+  - Stated ON differences: a name whose app PR is undated, or below the undated floor, has no flagged row, so the coach
+    shows no recent PR for it while Home's PR list does [11.5]; the newest PR with an empty text (an infinite value)
+    hides an older one from the morning push, which then has no PR line [12.4].
+- **F amendments [12.3, 12.6].**
+  - The line reads `const pr = (snap.pr_timeline_summary as any)?.recent_prs?.[0]` guarded: `pr_timeline_summary` an
+    object, `recent_prs` an array, `[0]` an object; then `exercise` and `text` strings (cleaned as v6), `set_date` a
+    valid day.
+  - Valid day: matches `^\d{4}-\d{2}-\d{2}$` AND round-trips (`addDaysToKey(d, 0) === d`, so `2026-12-99` fails); the
+    same for `yesterdayIST` (absent or invalid = no PR line). Window as v6.
+  - `index_test.ts` has 15 `generateFreeAlert(` calls in 13 tests; the "(82.5kg)" test (`:24-27`) is REWRITTEN for
+    the new shape, the rest keep their arguments.
+- **A amendments (cost) [11.2, 11.9].**
+  - Budget: `buildAiContext` ON over a 2,000-row box under 2,000 ms in an absolute test (the b2a-i convention), and
+    the measured warm and cold numbers ON and OFF in the diagnose doc. The three old summary walks are removed.
+  - The builder constructs `DevicePrFlags` directly (a plain data class; no cycle: `home_provider.dart` imports nothing
+    from ai_coach).
+- **E amendments [11.2, 11.3, 11.8].**
+  - No whole-box copy: iterate the box's `exlog_` keys, read each row, compute `exercisePrNameKey(name is String ?
+    name : '')` (a non-String name is no group and no match, as the rule) and copy only rows of the matched name keys;
+    the rule runs on those.
+  - Caps: per name key keep its newest 10 days, then merge all, sort by day descending then name key ascending, take
+    20. `value` the raw double, `unit` the value's unit, `text` the flag's text, `is_pr` the flag's. The block keeps
+    `'exercise': <the detected lowercase name>`.
+  - Stated intended change: with an exact name key present ("squat"), the substring siblings ("front squat") drop out.
+  - The ON path assigns through the single existing literal `context['exercise_history'] =` (the
+    `server_text_snapshot_paths_test` scan reads that literal).
+  - The matched-group test includes a cardio name with km in one row and none in another.
+- **C amendments [11.7].** Fixtures add: `sets[]` all at weight 0 with a top-level weight (null), and exact double
+  equality stated.
+- **H amendments [12.6].** A pre-deploy rollback payload for `morning-alert` under `backups/edge_function_payloads/`;
+  stated: after the deploy and before the new app build, an old build's summary has no `text`, so the PR line is off
+  for it (every account is a test account).
+
+### 4e-i-b2a-ii v6.2 (after round 7; amends v6 and v6.1; CONVERGED)
+Round 7 (seats 13 and 14, 2026-12-03): no P0 and no P1 from either seat; seat 14 verified the same-day merge sequences
+(new ON then old build, ON then OFF or `unavailable`, a trimmed push, two ON pushes) and the impossible-date checks
+(`deno eval`). Their P2 and P3 points are decided here (`[13.n]` / `[14.n]`).
+
+- **The summary's rows [13.1, 14.5].** `_prTimelineSummary(flags)` ON walks the box's `exlog_` keys once more in the
+  same synchronous call (box order), reads `flags.byKey[key.toString()]`, keeps the keys whose flag `isPr` is true,
+  reads each row with `box.get(key)`, skips a non-Map row and a row whose `exercise_name` is not a non-empty String
+  after trim; the day is `exercisePrDayOfRow(row)` (a flagged row has one; a null day is skipped). One flagged row
+  per name and day exists, so no tie rule is needed.
+- **Guard [13.2].** The whole ON summary runs in a try; a throw gives today's OFF summary (the old walk body) for that
+  build. A malformed flagged row is a fixture.
+- **Non-finite numbers [14.1].** `pr_value`, `weight` (summary) and `value` (`exercise_history`) are null when the
+  value is not finite (`text` is already `''` then; the server line needs a non-empty text, so none). Found while
+  planning, same class: `snapshotLoggedExercise`'s `top_set_weight_kg` is omitted when not finite (today an infinite
+  set weight makes `jsonEncode` in `trimSnapshotToBudget` throw, so every chat send and push fails). Fixtures: a
+  +Infinity row through `buildAiContext`, which must not throw; each guard mutated.
+- **Keep set [14.2, 13.3] (replaces v6.1's trimKeepKeys bullet).** `pr_timeline_summary` is NOT added to
+  `trimKeepKeys` (the kept set is already at 7,555 on the PO rank case against `keptSetLimit` 7,500). A trimmed summary
+  is atomic: the trim halves the two-key map to `{total_prs}`, so the morning push has no PR line on that day (stated).
+  OFF is therefore today's output byte for byte.
+- **Wiring test [14.3].** `handler_test.ts`: a YDAY snapshot carrying a valid `pr_timeline_summary` inside the window
+  stores a `morning_alert` with the PR line; one dated outside the window stores none. Mutant: the fourth argument
+  dropped at `index.ts:292`.
+- **Records [13.4, 14.4, 14.5].**
+  - `docs/snapshot_contract.yaml`: the `pr_timeline_summary` `writer_line` and every other cite into the moved code
+    recomputed from anchors; the reader line must carry the literal `.pr_timeline_summary`; the `orphan_readers:` cites
+    `morning-alert/message.ts:28/29` and `streak-guardian/index.ts:151` for `recent_pr_*` are removed; the `summary:`
+    count updated.
+  - `scripts/check_hive_map_field_drift.dart`: run in the gate loop; an allowlist entry only if it fires on a summary
+    map key, with the reason.
+  - Deploy (`.claude/skills/edge-function-deploy-rollback/SKILL.md` 6.12-6.14): the rollback payload of the live
+    `morning-alert` captured from a scratch clone into `backups/edge_function_payloads/morning-alert/`; the forward
+    deploy states `verify_jwt=false`, with `--token-file` and `--yes`; smoke = the function's 401, then the next
+    `cron_call_log` run; a rollback is quoted `--rollback morning-alert <sha>` in the diagnose doc.
+  - The B-pass file `docs/reviews/l4e1b2-coach-readers-bpass.md` with its `## Tuning entry`.
+- **Wording [13.6, 14.5].** `index_test.ts` has 15 `generateFreeAlert(` calls in 10 tests. The import note: there is no
+  DIRECT import from `home_provider.dart` into ai_coach; a transitive cycle exists through `sync_service` (Dart allows
+  it; no gate). Stated ON differences also: `recent_pr_weight` and `reps` are null for a non-weighted PR (OFF: 0 and
+  `reps_completed`); a `sets_detail`-only multi-set row gives null reps (a C fixture).
+- **Tests [13.5].** Also confirm `snapshot_cardio_fields_test` and `snapshot_keys_test` stay green;
+  `today_workout_reads_logged_contract_test` is repointed at its `is_pr` assertion (`:162`) with a rule-consistent
+  fixture.
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,

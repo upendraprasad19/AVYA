@@ -7244,15 +7244,6 @@ CLAUDE.md 4.6 step 4: OI-538 Landing 3d-v (diagnose c5e3a9) wired `captainPrompt
 - **What**: OI-545's fix leaves `/reset` and `/confirm` exempt from the cold-start redirect on purpose (a redirect would drop the `token_hash` of a confirm link, and the recovery link shapes cannot be device-checked in that batch). Fix options once the links can be checked: send a `/reset` with no recovery flag through the splash, or start the client in the screen as `ConfirmEmailScreen` does (`42a98d`).
 - **Done when**: a refresh on `/#/reset` neither throws nor strands, and both recovery link shapes still reach the reset screen with a session, shown on the built app.
 
-## OI-564 — pushSnapshotNow sends a snapshot compiled for user A under user B's token when the account swaps between the compile and the send (pre-existing window; OI-542 B-pass)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-02 · read from the code, not run (B-pass seat B of PR #389, `grep -c ownerChangedSince` over `sync_service.dart:1305-1358` prints 0): `SyncService.pushSnapshotNow` does `_ensureSessionOpen()`, a synchronous `compileDailySnapshot()` from the open owner's Hive, then `await _supabase.callFunction('daily-snapshot', ...)`, which refreshes the token first. The only owner check is on the RESPONSE mirror (`:1357`, `currentUser?.id != userId`), which guards the `coach_memory` write-back, not the send.
-- **Identified**: 2026-12-02 · filed via mint_oi.sh from branch `oi545-web-start` (found by a B-pass reviewer)
-- **What**: if the signed-in account changes to B between the compile and the send, A's compiled snapshot is posted with B's token and lands in B's `user_daily_snapshots`. The window exists for every `pushSnapshot` caller, before OI-542 too (the late splash tail adds one more reachable instance: the push fires about one seed-length after a late start while the user can sign in as B on `/sign-in`). A check after the compile does not close it (the swap can land inside `callFunction`'s token refresh): the owner must be re-checked at the sink, after the refreshed token is read, or the body bound to the uid that compiled it (a server-side check of `snapshot_json` against the token's uid is the other half). Catastrophic-tier file (sync), so its own plan.
-- **Done when**: a swap between compile and send sends nothing under the new account, pinned by a behavioural test with a fake `callFunction` that swaps the owner mid-flight (mutated), and the other `await _supabase.callFunction` push callers are listed as checked or fixed.
-
 ## OI-565 — user_progress.longest_gap_days: no reader since OI-538 4b-i; drop the push (sync_profile p_longest_gap_days) and the column
 
 - **Status**: OPEN
@@ -7302,3 +7293,57 @@ Scope: carried into 4e-i-b2 (the device readers), where the device side's view o
 - **Effect**: account A's approved custom exercise (name, equipment, muscles) lands in the shared exercise library of the device, so account B on the same phone or browser can find it in the exercise library and swaps, and the plan engine's readers of `exerciseBox` can see it. All accounts are testing accounts today (CLAUDE.md section 1), so fix before the store launch.
 - **Fix shape (BOTH legs)**: same rule as OI-557 (`docs/plans/foodsearch-own-foods.md`). FOOD leg (`sync_community.dart:469-502`): the put at `:491-493` skips an account-owned row (`FoodRepository.isAccountOwnedRow`: `is_custom == true` or a `user_id`), and a second, VERSIONED one-shot delete (its own `migrationBox` flag, not step 3's) removes the pulled rows written after step 3's delete. EXERCISE leg (`:504-545`): the put at `:529` skips a row that carries a `user_id`, a one-shot delete removes the copies already in `exerciseBox`, and every reader of `exerciseBox` goes through one filter; the readers of `exerciseBox` (exercise library, swap, plan engine, `community_equipment_normalize_behavioral_test.dart`) must be inventoried first. NOTE for the plan: under own-only RLS every row either leg can read carries the caller's own `user_id`, so "skip a row with `user_id`" makes the WHOLE pull a no-op; the right fix may be to remove the pull (both legs) or to feed it from a service-role Edge Function that strips `user_id` (the `community_review_queue` pattern). Decide that in the 3b plan, do not rediscover it.
 - **Done when**: no account-owned row is written into `foodBox` OR `exerciseBox`; the pulled rows already there are removed (a versioned flag for each box); a test switches accounts for BOTH boxes and proves another account never sees the first one's custom food or exercise. **OI-557 and OI-212 close with step 3** (their done-when is the read side: every reader ignores an account-owned `foodBox` row, the search shows the signed-in user's own foods, a test switches accounts); the pull leak is NOT claimed closed by them, it stays OPEN here until this entry's done-when holds. Programme step "3b", before step 4.
+
+## OI-571 — Pin the owner token on the guarded RPC push sinks (merge_target_history, raise_coach_chat_cleared_at, nutrition_slot_put/delete, lock_coach_extraction_fields): getSession window after the owner check (OI-564 sibling)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's scheduling, no technical blocker (OI-564 scope call 2026-12-03: asked "Add the notification-preferences fix to this batch?", answered "Yes, add it"; only that one sink joined OI-564)
+- **Verified**: 2026-12-03 · read from the code (OI-564 plan section 3b; `grep -rn "\.rpc(" lib/` = 16 lines in 7 files): each SQL function keys the row on `auth.uid()` (latest definitions: migrations 190, 177, 181, 148), and each Dart caller checks the owner right before the send (`ownerChangedSince` in `sync_profile.dart`, `stale()` in `nutrition_slot_engine.dart`; none in `user_repository.dart` `lock_coach_extraction_fields`)
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `oi564-push-snapshot-owner`
+- **What**: the owner check passes, then the supabase SDK picks the token inside `AuthHttpClient.send` after `await getSession()` (which can itself refresh). An account swap landing in that await sends user A's payload (target history, chat-clear marker, a nutrition slot, coach lock flags) under user B's token, into B's row. Same class as OI-564 (diagnose `c5e8a2`). Fix: pin A's token on the request with postgrest `setHeader('Authorization', ...)`, read by a helper like `SyncService._ownerBearerFor`; `lock_coach_extraction_fields` also needs an owner check.
+- **Done when**: each of the five RPC sends carries the pinned token of the user whose data it holds (or skips), proven per sink by a loopback test that swaps the auth session after the pin and reads the `Authorization` the server received (mutated).
+
+## OI-572 — AI coach chat / chatWithMedia / predict send A's message under B's token and write B's reply into A's chat on a mid-flight account swap (OI-564 sibling)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's scheduling, no technical blocker (OI-564 scope call 2026-12-03, as OI-571)
+- **Verified**: 2026-12-03 · read from the code (OI-564 plan section 3, rows 4-5): `ai_service.dart` `chat`, `chatWithMedia` and `predict` go through `callFunction`, which takes the token at send time; the coach call can last up to ~75 s
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `oi564-push-snapshot-owner`
+- **What**: a swap during a coach call posts A's message and snapshot under B's token (B's quota, B's server-side history) and the reply is then written into whichever chat is open. Fix: pin the sender's token (`callFunction(..., headers: {'Authorization': ...})`, the OI-564 pattern) and re-check the owner before writing the reply.
+- **Done when**: a loopback test swaps the session mid-call and shows the request carried A's token and B's chat received nothing (mutated).
+
+## OI-573 — verifyFromServer, Play Billing / paywall promo / referral / onboarding redeem, issue_referral_code and assessBodyComposition act on whichever account's token is current at send (OI-564 sibling)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's scheduling, no technical blocker (OI-564 scope call 2026-12-03, as OI-571)
+- **Verified**: 2026-12-03 · read from the code (OI-564 plan section 3, rows 7, 8, 10, and 3b `issue_referral_code`)
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `oi564-push-snapshot-owner`
+- **What**: `subscription_service.dart` `verifyFromServer` can write A's PRO answer into B's store (or downgrade B); the redeem / promo / referral calls and `assessBodyComposition` (A's photo) spend or act on B's account after a swap. Fix: capture the owner at entry, pin its token on the send, re-check the owner before any write of the answer.
+- **Done when**: each call site carries the starting account's token or skips, and `verifyFromServer` never writes into another owner's store, each proven by a swap test (mutated).
+
+## OI-574 — consume-day-swap, the weekly report fetch and delete-account send under the token current at send, not the account that started them (OI-564 sibling)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's scheduling, no technical blocker (OI-564 scope call 2026-12-03, as OI-571)
+- **Verified**: 2026-12-03 · read from the code (OI-564 plan section 3, rows 3, 11, 12)
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `oi564-push-snapshot-owner`
+- **What**: `day_swap_allowance.dart` spends B's swap unit for A's swap; `reports_screen.dart` caches the report under a key in the shared configBox; `delete_account_screen.dart` relies on the server refusing (defence in depth). Fix: the OI-564 pin and an owner re-check before any local write of the answer.
+- **Done when**: each sends the starting account's token or skips, proven by a swap test per site (mutated).
+
+## OI-575 — daily-snapshot server owner binding: client sends owner_uid, the Edge Function answers 409 on a token mismatch; make owner_uid required at store launch (OI-564 Part B)
+
+- **Status**: OPEN
+- **Blocked on**: an Edge Function deploy needs its own founder go (CLAUDE.md 4.3); the "required" step reopens at store launch (old builds that omit the field are test accounts only until then)
+- **Verified**: 2026-12-03 · read from the code: `supabase/functions/daily-snapshot/index.ts` takes the user from `getUser(token)` and nothing in the body names the owner
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `oi564-push-snapshot-owner`
+- **What**: the server-side mirror of OI-564's client pin, the only protection against a future client path that omits the pin. Design (OI-564 plan section 2, Part B): the client adds `owner_uid: userId`; a pure exported `ownerMismatch(bodyOwnerUid, tokenUid)` (true only for a non-empty string that differs) runs right after the body parse and before the existing-row read and the upsert, answering `409 {"error":"owner_mismatch"}` with the CORS and JSON headers of the 400/401 branches; absent = accept until launch; env kill switch `DISABLE_SNAPSHOT_OWNER_BINDING`. Client: an `on FunctionException` 409 branch in `pushSnapshotNow` logs the skip and does not report a failure.
+- **Done when**: Deno tests of `ownerMismatch` (match, mismatch, absent, empty, non-string) plus a position pin; the client 409 branch tested and mutated; deployed with the founder's go (`deno check --node-modules-dir=none`, emit_payload + deploy_via_api); at store launch the field becomes required.
+
+## OI-576 — Remove the OI-564 kill switch disable_owner_token_pin and its unpinned branches
+
+- **Status**: OPEN
+- **Blocked on**: the founder's phone check of OI-564 (with sync running, sign out and sign in as a second account; the second account's coach and notification settings show none of the first account's data); blocked_on_user, reopen_when that check is done. Status stays OPEN.
+- **Verified**: never
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `oi564-push-snapshot-owner`
+- **What**: CLAUDE.md 4.6 step 4. OI-564 (diagnose `c5e8a2`) shipped `configBox['disable_owner_token_pin']`, default OFF (pin ON). Remove in one batch: `SyncService._ownerTokenPinDisabled`, the `if (!_ownerTokenPinDisabled)` wrapper in `pushSnapshotNow` (the pin always runs, `ownerAuth` non-null), the `if (_ownerTokenPinDisabled) { await rpc; }` branch in `sync_profile.dart` `_syncUserPreferences`, tests T8 and P4 of `test/sync/owner_token_pin_behavioral_test.dart`, and the switch's rows in `docs/naming_conventions.md`, `lib/core/services/CLAUDE.md` and the `owner_token_pin` registry concept.
+- **Done when**: `grep -rn disable_owner_token_pin lib/ test/ docs/` finds only history text, and the remaining tests of that file pass.

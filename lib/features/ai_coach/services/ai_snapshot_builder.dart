@@ -26,6 +26,7 @@ import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
@@ -44,6 +45,9 @@ import 'package:icanbefitter/features/nutrition/repositories/nutrition_repositor
 import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
 import 'package:icanbefitter/features/train/services/active_workout_persistence.dart';
+import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
+import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
+import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
 import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_allowance.dart';
@@ -108,6 +112,13 @@ class AiSnapshotBuilder {
     // depends on PRO (tier, freezes, swaps left, targets, supplements) gets
     // this one value, so no two keys can disagree mid-build.
     final isPro = SubscriptionService.instance.isPro();
+
+    // OI-538 Landing 4e-i-b2a-ii (plan "4e-i-b2a-ii" v6 / v6.1 / v6.2): the
+    // app's ONE PR rule, read once for every PR field below (the day rows,
+    // the PR summary and the two top-level PR keys). OFF or unreadable =
+    // `DevicePrFlags.unavailable`, and every reader runs today's code.
+    final prFlags = _snapshotPrFlags();
+    final prSummary = _prTimelineSummary(prFlags);
 
     // N1: Home's streak (`StreakNotifier` -> `currentStreak()`, a pure walk),
     // walked once and reused by the rank block.
@@ -198,8 +209,8 @@ class AiSnapshotBuilder {
       'current_weight_kg': profile['current_weight_kg'] ?? 0,
       'target_weight_kg': profile['target_weight_kg'] ?? 0,
       'today_workout_name': _topLevelTodayWorkoutName(),
-      'recent_pr_exercise': _topLevelRecentPrField('exercise_name'),
-      'recent_pr_weight': _topLevelRecentPrField('weight_kg'),
+      'recent_pr_exercise': _topLevelRecentPrField('exercise_name', prSummary),
+      'recent_pr_weight': _topLevelRecentPrField('weight_kg', prSummary),
       'yesterday_calories': _topLevelYesterdayCalories(),
       // OI-538 Landing 3b (N3): the targets the screens show, rounded as
       // every screen rounds them (goal-adjusted, never `tdee`; morning-alert
@@ -242,8 +253,8 @@ class AiSnapshotBuilder {
       'nutrition_logs_count_7d': _countNutritionLogsLast7Days(),
       'sleep_logs_count_7d': _countSleepLogsLast7Days(),
 
-      'today_workout': _getTodayWorkout(),
-      'yesterday_workout': _getYesterdayWorkout(),
+      'today_workout': _getTodayWorkout(prFlags),
+      'yesterday_workout': _getYesterdayWorkout(prFlags),
       'week_lookahead': _getWeekLookahead(),
       'swaps_left': _getSwapsLeftForLookahead(isPro),
 
@@ -293,7 +304,7 @@ class AiSnapshotBuilder {
       // separate Edge Function change.
       'plan_status': ?_getPlanStatus(),
 
-      'pr_timeline_summary': _getPRTimelineSummary(),
+      'pr_timeline_summary': prSummary,
       'goal_changed_at': _getGoalChangedAt(),
       'body_measurements': _getBodyMeasurements(),
       'onboarding_completed_at': _getOnboardingCompletedAt(),
@@ -480,8 +491,11 @@ class AiSnapshotBuilder {
       final exerciseName = _detectExerciseName(lower);
       if (exerciseName != null && _isHistoricalQuery(lower)) {
         try {
-          final history =
-              WorkoutRepository.instance.getExercisePRHistory(exerciseName);
+          // OI-538 4e-i-b2a-ii (plan v6 E): the app's PR rule over the
+          // matched exercises' rows; OFF = the old reader verbatim.
+          final history = SyncFlags.devicePrRuleEnabled
+              ? _ruleExerciseHistory(exerciseName)
+              : WorkoutRepository.instance.getExercisePRHistory(exerciseName);
           if (history.isNotEmpty) {
             context['exercise_history'] = {
               'exercise': exerciseName,
@@ -1123,22 +1137,22 @@ class AiSnapshotBuilder {
 
   // ── Workout schedule snapshot helpers ────────────────────────────────────
 
-  Map<String, dynamic>? _getTodayWorkout() {
+  Map<String, dynamic>? _getTodayWorkout(DevicePrFlags prFlags) {
     // OI-538 Landing 3b (N10): the wall-clock seam, as Home and the strip.
     final today = istDateStr(nowWall());
-    return _buildWorkoutSnapshotForDate(today);
+    return _buildWorkoutSnapshotForDate(today, prFlags);
   }
 
   String? _topLevelTodayWorkoutName() {
-    final tw = _getTodayWorkout();
+    // Reads only the day's name: no PR read (`unavailable`).
+    final tw = _getTodayWorkout(DevicePrFlags.unavailable);
     if (tw == null) return null;
     final name = tw['workout_name'] as String?;
     if (name != null && name.isNotEmpty) return name;
     return tw['type'] as String?;
   }
 
-  dynamic _topLevelRecentPrField(String field) {
-    final summary = _getPRTimelineSummary();
+  dynamic _topLevelRecentPrField(String field, Map<String, dynamic> summary) {
     final recent = summary['recent_prs'];
     if (recent is! List || recent.isEmpty) return null;
     final first = recent.first;
@@ -1159,13 +1173,14 @@ class AiSnapshotBuilder {
           .totalMacrosForDate(nowWall().subtract(const Duration(days: 1)))['calories']!
           .round();
 
-  Map<String, dynamic>? _getYesterdayWorkout() {
+  Map<String, dynamic>? _getYesterdayWorkout(DevicePrFlags prFlags) {
     final yesterday =
         istDateStr(nowWall().subtract(const Duration(days: 1)));
-    return _buildWorkoutSnapshotForDate(yesterday);
+    return _buildWorkoutSnapshotForDate(yesterday, prFlags);
   }
 
-  Map<String, dynamic>? _buildWorkoutSnapshotForDate(String dateStr) {
+  Map<String, dynamic>? _buildWorkoutSnapshotForDate(
+      String dateStr, DevicePrFlags prFlags) {
     final schedule = _hive.workoutBox.get('schedule_$dateStr');
     if (schedule is! Map) return null;
 
@@ -1179,6 +1194,11 @@ class AiSnapshotBuilder {
           Map<String, dynamic>.from(raw),
           cardioFields:
               _hive.configBox.get('disable_snapshot_cardio_fields') != true,
+          // OI-538 4e-i-b2a-ii: ON, the rule's answer for this key (never the
+          // stored flag, also for a key the rule did not see); OFF, null.
+          isPr: prFlags.ruleOn
+              ? (prFlags.byKey[key.toString()]?.isPr ?? false)
+              : null,
         ));
       }
     }
@@ -1238,10 +1258,16 @@ class AiSnapshotBuilder {
   /// same set list as the aggregates. [cardioFields] false (kill switch
   /// `disable_snapshot_cardio_fields`, no in-app writer: set by debug tooling)
   /// returns the pre-D4 map byte-identically.
+  ///
+  /// [isPr] (OI-538 4e-i-b2a-ii) is the app's PR rule for this row, resolved
+  /// by the caller, which holds the Hive key; null (the rule off, or a caller
+  /// with no key) reads the stored `is_pr`, as before. The one deliberate
+  /// nullable of the coach's PR reads (plan v6 B).
   @visibleForTesting
   static Map<String, dynamic> snapshotLoggedExercise(
     Map<String, dynamic> log, {
     required bool cardioFields,
+    bool? isPr,
   }) {
     final sets = (log['sets'] as List?) ?? const [];
     final totalReps = sets.fold<int>(
@@ -1278,11 +1304,17 @@ class AiSnapshotBuilder {
           ? WorkoutReadService.aggregateSetCount(log)
           : sets.length,
       'reps_total': totalReps,
-      'top_set_weight_kg': ?topWeight,
+      // A non-finite weight or distance (a value past double range, or a
+      // distance sum that overflows) is omitted: `jsonEncode` throws on one,
+      // which failed the whole snapshot (found while planning OI-538
+      // 4e-i-b2a-ii, v6.2).
+      'top_set_weight_kg': ?(topWeight != null && topWeight.isFinite
+          ? topWeight
+          : null),
       'logging_type': loggingType,
-      'is_pr': log['is_pr'] ?? false,
+      'is_pr': isPr ?? (log['is_pr'] ?? false),
       if (durationMin > 0) 'duration_min': durationMin,
-      if (km > 0) 'distance_km': km,
+      if (km > 0 && km.isFinite) 'distance_km': km,
     };
   }
 
@@ -1689,6 +1721,185 @@ class AiSnapshotBuilder {
   }
 
   // ── Closeout snapshot-key helpers ─────────────────────────────────────────
+
+  /// OI-538 4e-i-b2a-ii (plan v6 A): the app's PR rule over every exlog row,
+  /// built once per [buildAiContext]. The switch off, or a box that cannot be
+  /// read, gives [DevicePrFlags.unavailable]: today's code everywhere.
+  DevicePrFlags _snapshotPrFlags() => snapshotPrFlagsOf(
+        enabled: SyncFlags.devicePrRuleEnabled,
+        build: () => prFlagDetailsOf(
+            WorkoutReadService.keyedExlogRows(_hive.workoutBox).toList()),
+      );
+
+  /// The guard of [_snapshotPrFlags], pure so a test can make [build] throw
+  /// (no box state makes only the rule's read throw: the same row breaks the
+  /// PR list first). Off gives [DevicePrFlags.unavailable] without calling
+  /// [build]; a throw gives it too, so every reader runs today's code.
+  @visibleForTesting
+  static DevicePrFlags snapshotPrFlagsOf({
+    required bool enabled,
+    required Map<String, PrFlag> Function() build,
+  }) {
+    if (!enabled) return DevicePrFlags.unavailable;
+    try {
+      final builtAtMs = DateTime.now().millisecondsSinceEpoch;
+      return DevicePrFlags(ruleOn: true, builtAtMs: builtAtMs, byKey: build());
+    } catch (e) {
+      debugPrint('[AiSnapshotBuilder] PR rule unavailable: $e');
+      return DevicePrFlags.unavailable;
+    }
+  }
+
+  /// The PR summary the coach and the morning push read (plan v6 D, v6.1,
+  /// v6.2). OFF: today's walk ([_getPRTimelineSummary]). ON: the rule's
+  /// flagged rows; a throw falls back to today's walk for this build.
+  Map<String, dynamic> _prTimelineSummary(DevicePrFlags prFlags) {
+    if (!prFlags.ruleOn) return _getPRTimelineSummary();
+    try {
+      return _rulePrTimelineSummary(prFlags);
+    } catch (e) {
+      debugPrint('[AiSnapshotBuilder] PR summary fell back: $e');
+      return _getPRTimelineSummary();
+    }
+  }
+
+  /// The guarded summary ([_prTimelineSummary]: a throw falls back to the
+  /// old walk), for tests that pass hand-built flags.
+  @visibleForTesting
+  Map<String, dynamic> prTimelineSummaryForTest(DevicePrFlags prFlags) =>
+      _prTimelineSummary(prFlags);
+
+  Map<String, dynamic> _rulePrTimelineSummary(DevicePrFlags prFlags) {
+    final box = _hive.workoutBox;
+    final totalPrs = prFlags.byKey.values.where((f) => f.isPr).length;
+    // name key -> (entry, day): the flagged row with the newest day; on the
+    // same day the first walked (the rule flags one row per name and day).
+    final newest = <String, ({Map<String, dynamic> entry, String day})>{};
+    for (final key in box.keys) {
+      final k = key.toString();
+      if (!k.startsWith('exlog_')) continue;
+      final flag = prFlags.byKey[k];
+      final v = flag?.value;
+      if (flag == null || !flag.isPr || v == null) continue;
+      final raw = box.get(key);
+      if (raw is! Map) continue;
+      final row = Map<String, dynamic>.from(raw);
+      final rawName = row['exercise_name'];
+      final name = rawName is String ? rawName.trim() : '';
+      if (name.isEmpty) continue;
+      final day = exercisePrDayOfRow(row);
+      if (day == null) continue;
+      final nameKey = exercisePrNameKey(name);
+      final cur = newest[nameKey];
+      if (cur != null && cur.day.compareTo(day) >= 0) continue;
+      final finite = v.value.isFinite;
+      final weighted = v.loggingType == 'weight_reps' ||
+          v.loggingType == 'weighted_bodyweight';
+      newest[nameKey] = (
+        day: day,
+        entry: {
+          'exercise': name,
+          'set_date': day,
+          'pr_value': finite ? v.value : null,
+          'pr_unit': v.unit,
+          'text': flag.text,
+          'weight': weighted && finite ? v.value : null,
+          'reps': finite ? exercisePrRepsAtValue(row, v.value) : null,
+        },
+      );
+    }
+    final ordered = newest.entries.toList()
+      ..sort((a, b) {
+        final byDay = b.value.day.compareTo(a.value.day);
+        return byDay != 0 ? byDay : a.key.compareTo(b.key);
+      });
+    return {
+      'total_prs': totalPrs,
+      'recent_prs': [for (final e in ordered.take(5)) e.value.entry],
+    };
+  }
+
+  /// OI-538 4e-i-b2a-ii (plan v6 E, v6.1): the app's PR rule over the rows
+  /// of the exercises a coach question names, without copying the rest of
+  /// the box. [detected] is `_detectExerciseName`'s lowercase name: the exact
+  /// name key when the box holds one, else every name key containing it.
+  @visibleForTesting
+  List<Map<String, dynamic>> ruleExerciseHistoryForTest(String detected) =>
+      _ruleExerciseHistory(detected);
+
+  List<Map<String, dynamic>> _ruleExerciseHistory(String detected) {
+    final box = _hive.workoutBox;
+    final want = exercisePrNameKey(detected);
+    String nameKeyOf(Object? raw) {
+      if (raw is! Map) return '';
+      final n = raw['exercise_name'];
+      return exercisePrNameKey(n is String ? n : '');
+    }
+
+    final names = <String>{};
+    for (final key in box.keys) {
+      if (!key.toString().startsWith('exlog_')) continue;
+      final nk = nameKeyOf(box.get(key));
+      if (nk.isNotEmpty) names.add(nk);
+    }
+    final matched = names.contains(want)
+        ? {want}
+        : {for (final n in names) if (n.contains(want)) n};
+    if (matched.isEmpty) return const [];
+
+    final rows = <MapEntry<String, Map<String, dynamic>>>[];
+    for (final key in box.keys) {
+      final k = key.toString();
+      if (!k.startsWith('exlog_')) continue;
+      final raw = box.get(key);
+      if (!matched.contains(nameKeyOf(raw))) continue;
+      rows.add(MapEntry(k, Map<String, dynamic>.from(raw as Map)));
+    }
+    final details = prFlagDetailsOf(rows);
+    final cutoff = istDateStr(nowWall().subtract(const Duration(days: 90)));
+
+    // name key -> day -> the day's best valued row (first walked on a tie).
+    final best =
+        <String, Map<String, ({Map<String, dynamic> row, PrFlag flag})>>{};
+    for (final e in rows) {
+      final flag = details[e.key];
+      final v = flag?.value;
+      if (flag == null || v == null) continue;
+      final day = exercisePrDayOfRow(e.value);
+      if (day == null || day.compareTo(cutoff) < 0) continue;
+      final days = best[nameKeyOf(e.value)] ??= {};
+      final cur = days[day];
+      if (cur != null && !(v.value > cur.flag.value!.value)) continue;
+      days[day] = (row: e.value, flag: flag);
+    }
+
+    final records = <({String day, String nameKey, Map<String, dynamic> rec})>[];
+    for (final byName in best.entries) {
+      final days = byName.value.keys.toList()..sort((a, b) => b.compareTo(a));
+      for (final day in days.take(10)) {
+        final hit = byName.value[day]!;
+        final v = hit.flag.value!;
+        final rawName = hit.row['exercise_name'];
+        records.add((
+          day: day,
+          nameKey: byName.key,
+          rec: {
+            'exercise': rawName is String ? rawName.trim() : '',
+            'date': day,
+            'value': v.value.isFinite ? v.value : null,
+            'unit': v.unit,
+            'text': hit.flag.text,
+            'is_pr': hit.flag.isPr,
+          },
+        ));
+      }
+    }
+    records.sort((a, b) {
+      final byDay = b.day.compareTo(a.day);
+      return byDay != 0 ? byDay : a.nameKey.compareTo(b.nameKey);
+    });
+    return [for (final r in records.take(20)) r.rec];
+  }
 
   Map<String, dynamic> _getPRTimelineSummary() {
     final box = _hive.workoutBox;

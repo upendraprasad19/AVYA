@@ -17,6 +17,8 @@
 // one) has no value and is not flagged (the app's own PR walk would throw on
 // it; round 10 seat M F5).
 
+import 'package:icanbefitter/core/services/workout_read_service.dart';
+
 import '../repositories/workout_repository.dart' show ExercisePR;
 import 'exercise_pr_series.dart';
 
@@ -199,5 +201,40 @@ class _PrFlagsRun {
       }
       if (best.value > earlierBest) earlierBest = best.value;
     }
+  }
+}
+
+/// OI-538 4e-i-b2a-ii: the reps of a weighted PR at the flag's own [value],
+/// for the coach's PR summary (plan "4e-i-b2a-ii" v6 C).
+///
+/// `weight_reps` / `weighted_bodyweight` only (a missing `logging_type` is
+/// `weight_reps`, as [exercisePrValueOfRow]): the MOST reps among the row's
+/// `sets[]` entries whose `weight_kg == value` (exact double equality) and
+/// `reps > 0`. With no `sets[]` (absent or empty) and a set count of at most
+/// one ([WorkoutReadService.aggregateSetCount]), `reps_completed` when > 0.
+/// Otherwise null, never a sum across sets. Total: a throw gives null.
+int? exercisePrRepsAtValue(Map<String, dynamic> row, double value) {
+  try {
+    final type = row['logging_type'] as String? ?? 'weight_reps';
+    if (type != 'weight_reps' && type != 'weighted_bodyweight') return null;
+    final sets = row['sets'];
+    if (sets is List && sets.isNotEmpty) {
+      int? best;
+      for (final s in sets) {
+        if (s is! Map) continue;
+        final w = (s['weight_kg'] as num?)?.toDouble();
+        if (w != value) continue;
+        final r = (s['reps'] as num?)?.toInt() ?? 0;
+        if (r > 0 && (best == null || r > best)) best = r;
+      }
+      return best;
+    }
+    if (WorkoutReadService.aggregateSetCount(row) <= 1) {
+      final r = (row['reps_completed'] as num?)?.toInt();
+      return (r != null && r > 0) ? r : null;
+    }
+    return null;
+  } catch (_) {
+    return null;
   }
 }
