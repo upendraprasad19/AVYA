@@ -30,10 +30,10 @@ Deno.test("volumeOfLog: no sets (undefined or []) = weight x total reps, estimat
   assertEquals(volumeOfLog({ sets: [], weight_kg: 50, reps_completed: 30.9 }), { kg: 1500, estimated: true });
 });
 
-Deno.test("volumeOfLog: no sets and a missing, zero or non-number weight or reps = 0, estimated", () => {
-  assertEquals(volumeOfLog({}), { kg: 0, estimated: true });
-  assertEquals(volumeOfLog({ weight_kg: 0, reps_completed: 30 }), { kg: 0, estimated: true });
-  assertEquals(volumeOfLog({ weight_kg: 50, reps_completed: 0 }), { kg: 0, estimated: true });
-  assertEquals(volumeOfLog({ weight_kg: "50", reps_completed: 30 }), { kg: 0, estimated: true });
-  assertEquals(volumeOfLog({ weight_kg: -5, reps_completed: 30 }), { kg: 0, estimated: true });
+Deno.test("volumeOfLog: no sets and a missing, zero or non-number weight or reps = an exact 0, not estimated (B-pass A-F4)", () => {
+  assertEquals(volumeOfLog({}), { kg: 0, estimated: false });
+  assertEquals(volumeOfLog({ weight_kg: 0, reps_completed: 30 }), { kg: 0, estimated: false });
+  assertEquals(volumeOfLog({ weight_kg: 50, reps_completed: 0 }), { kg: 0, estimated: false });
+  assertEquals(volumeOfLog({ weight_kg: "50", reps_completed: 30 }), { kg: 0, estimated: false });
+  assertEquals(volumeOfLog({ weight_kg: -5, reps_completed: 30 }), { kg: 0, estimated: false });
 });

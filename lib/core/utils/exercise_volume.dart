@@ -22,13 +22,14 @@ double volumeOfSetMaps(Iterable<Object?> sets) {
   return v;
 }
 
-/// One `exlog_*` row's volume: the per-set sum when the row has a non-empty
-/// `sets` list; else its stored `volume_kg` when that is a number > 0; else
-/// `weight_kg x reps_completed` when both are > 0 (a restored row with no set
-/// rows stores no `volume_kg`); else 0.
+/// One `exlog_*` row's volume: the per-set sum when the row has per-set
+/// entries (the longer of `sets` / `sets_detail`, as
+/// `WorkoutReadService.perSetList` resolves them); else its stored `volume_kg`
+/// when that is a number > 0; else `weight_kg x reps_completed` when both are
+/// > 0 (a restored row with no set rows stores no `volume_kg`); else 0.
 double exlogRowVolume(Map row) {
-  final sets = row['sets'];
-  if (sets is List && sets.isNotEmpty) return volumeOfSetMaps(sets);
+  final sets = _perSetEntries(row);
+  if (sets.isNotEmpty) return volumeOfSetMaps(sets);
   final stored = row['volume_kg'];
   if (stored is num && stored > 0) return stored.toDouble();
   final w = row['weight_kg'];
@@ -37,4 +38,14 @@ double exlogRowVolume(Map row) {
     return w.toDouble() * r.toDouble();
   }
   return 0.0;
+}
+
+/// `WorkoutReadService.perSetList` (kept here so this file imports nothing):
+/// the Map entries of `sets`, else of `sets_detail`, whichever is longer.
+List<Map> _perSetEntries(Map row) {
+  final canonical = row['sets'];
+  final legacy = row['sets_detail'];
+  final a = canonical is List ? canonical.whereType<Map>().toList() : const <Map>[];
+  final b = legacy is List ? legacy.whereType<Map>().toList() : const <Map>[];
+  return a.length >= b.length ? a : b;
 }

@@ -1203,7 +1203,9 @@ class WorkoutWriteService {
 
           double sideVolume(Map r, List<Map<String, dynamic>> s) {
             if (s.isNotEmpty) return volumeOfSetMaps(s);
-            return (r['volume_kg'] as num?)?.toDouble() ?? 0.0;
+            // OI-538 4e-ii-a1 (B-pass B-F2): a side with no per-set entries is
+            // valued by the one row rule (a restored row stores no volume_kg).
+            return exlogRowVolume(r);
           }
 
           final existingMaxWeight = sideMaxWeight(existing, existingSets);

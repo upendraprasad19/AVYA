@@ -434,3 +434,37 @@ Deno.test("4e-ii-a1: a 365-day period with daily training (25 sets a day) reads 
   console.log(`[4e-ii-a1] 365-day set read: ${setCalls} calls`);
   assertEquals(setCalls <= 4 * 10, true); // 4 day-id chunks, 10 pages each at most
 });
+
+Deno.test("4e-ii-a1 B-pass A-F1: a bucket row with an unreadable completed_at is valued from its set rows", async () => {
+  // The restore places it on today; resolveDay leaves it out of the live rows, so the bucket keys must come from
+  // every summary row, else its set rows are never read and the row is valued weight x total reps (estimated).
+  const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
+  const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await wle(today, { id: 1, workout_log_id: bucket, exercise_id: "squat", set_number: 2, completed_at: "garbage" }),
+    ],
+    workout_log_sets: [await setRow(today, "squat", 1, 40, 10, bucket), await setRow(today, "squat", 2, 40, 8, bucket)],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, 720);
+  assertEquals(r.volume_estimated, undefined);
+});
+
+Deno.test("4e-ii-a1 B-pass A-F2: a throw inside the volume fold is volume unavailable, never the whole tool", async () => {
+  const bad = await setRow(today, "bench", 1, 10, 10);
+  Object.defineProperty(bad, "weight_kg", {
+    enumerable: true,
+    get() {
+      throw new Error("boom");
+    },
+  });
+  const { sb } = fakeSb({
+    workout_log_exercises: [await wle(today, { id: 1, set_number: 1 })],
+    workout_log_sets: [bad],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, null);
+  assertEquals(r.volume_unavailable, true);
+  assertEquals(r.workouts_completed, 1);
+});

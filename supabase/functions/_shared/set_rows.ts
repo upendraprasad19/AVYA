@@ -75,7 +75,7 @@ export interface VolumeLogLike {
 /**
  * One restored log's volume, the app's `exlogRowVolume` for a restored row: its sets' sum when it has sets (exact);
  * else `weight_kg x reps_completed` when both are numbers > 0 (a restored row with no set rows stores no `volume_kg`),
- * else 0, and `estimated` (the summary row's max weight x cumulative reps, not a per-set sum). The casts are inline
+ * marked `estimated` (the summary row's max weight x cumulative reps, not a per-set sum), else an exact 0. The casts are inline
  * (no import of `pr_value.ts`, which imports `plateau_scan.ts`, which imports this file).
  */
 export function volumeOfLog(log: VolumeLogLike): { kg: number; estimated: boolean } {
@@ -84,5 +84,6 @@ export function volumeOfLog(log: VolumeLogLike): { kg: number; estimated: boolea
   const r = typeof log.reps_completed === "number" && Number.isFinite(log.reps_completed)
     ? Math.trunc(log.reps_completed)
     : 0;
-  return { kg: w > 0 && r > 0 ? w * r : 0, estimated: true };
+  // B-pass A-F4: estimated only when the summary's weight x reps gave a number; no load is an exact 0 (the app too).
+  return w > 0 && r > 0 ? { kg: w * r, estimated: true } : { kg: 0, estimated: false };
 }

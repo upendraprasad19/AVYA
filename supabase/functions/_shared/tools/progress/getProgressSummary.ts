@@ -87,7 +87,13 @@ async function readSetChunks(
 
 /** The window days' set rows by their v5 day ids (no missing-date bucket). */
 async function readDaySets(sb: Db, userId: string, dates: string[]): Promise<CloudSetRow[] | null> {
-  const ids = await Promise.all(dates.map((d) => workoutLogIdForDate(d)));
+  let ids: string[];
+  try {
+    ids = await Promise.all(dates.map((d) => workoutLogIdForDate(d)));
+  } catch (e) {
+    console.error(`[getProgressSummary] set read failed: ${e instanceof Error ? e.name : "error"}`);
+    return null;
+  }
   return readSetChunks(chunkIds(ids), "getProgressSummary:sets", (chunk, i) =>
     fetchPagesBounded<CloudSetRow>(
       (withCount) =>
@@ -107,7 +113,6 @@ async function windowVolume(
   sb: Db,
   userId: string,
   summaries: RestoreSummaryRow[],
-  live: Array<{ workout_log_id?: string | null; exercise_id?: string | null; exercise_name?: string | null }>,
   daySets: CloudSetRow[] | null,
   dayMap: Map<string, string>,
   dates: string[],
@@ -116,9 +121,11 @@ async function windowVolume(
   if (daySets === null) return { kg: null, estimated: false };
   let sets = daySets;
   const bucketId = await MISSING_DATE_BUCKET_ID_PROMISE;
+  // B-pass A-F1: every bucket summary the restore may place in the window (a bucket row with an unreadable
+  // completed_at lands on today there, while resolveDay leaves it out of the live rows), not only the live ones.
   const bucketKeys = [
     ...new Set(
-      live
+      summaries
         .filter((r) => r.workout_log_id === bucketId)
         .map((r) => r.exercise_id ?? r.exercise_name)
         .filter((k): k is string => typeof k === "string" && k !== ""),
@@ -138,16 +145,22 @@ async function windowVolume(
     if (bucketSets === null) return { kg: null, estimated: false };
     sets = [...sets, ...bucketSets];
   }
-  const inWindowDates = new Set(dates);
-  let kg = 0;
-  let estimated = false;
-  for (const log of restoredExerciseLogs(summaries, sets, dayMap, today)) {
-    if (!inWindowDates.has(log.date)) continue;
-    const v = volumeOfLog(log);
-    kg += v.kg;
-    if (v.estimated) estimated = true;
+  // B-pass A-F2: a throw in the pure fold is volume unavailable, never the whole tool.
+  try {
+    const inWindowDates = new Set(dates);
+    let kg = 0;
+    let estimated = false;
+    for (const log of restoredExerciseLogs(summaries, sets, dayMap, today)) {
+      if (!inWindowDates.has(log.date)) continue;
+      const v = volumeOfLog(log);
+      kg += v.kg;
+      if (v.estimated) estimated = true;
+    }
+    return { kg, estimated };
+  } catch (e) {
+    console.error(`[getProgressSummary] volume fold failed: ${e instanceof Error ? e.name : "error"}`);
+    return { kg: null, estimated: false };
   }
-  return { kg, estimated };
 }
 
 async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
@@ -258,7 +271,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   //     exercise name, the set rows joined and cut), those whose day is in the window, each valued by `volumeOfLog`
   //     (the app's per-set sum; no set rows = weight x total reps, estimated). The bucket's set rows are read only
   //     when a live in-window summary carries the bucket id.
-  const volume = await windowVolume(sb, userId, wle.rows, live, daySets, dayMap, dates, today);
+  const volume = await windowVolume(sb, userId, wle.rows, daySets, dayMap, dates, today);
 
   // 2. Planned: B7 shared status set (rest days etc. are not workouts).
   const plannedDates = new Set(

@@ -25,13 +25,13 @@ sot_registry_entry: >
 writers:
   - { file: lib/core/services/workout_write_service.dart, method: "logExercise — volume_kg = volumeOfSetMaps(cleanedSets)", line: 265 }
   - { file: lib/core/services/workout_write_service.dart, method: "moveExerciseLogs sideVolume — the set branch", line: 1205 }
-  - { file: lib/core/services/workout_write_service.dart, method: "editLog — volume_kg from the new sets", line: 1486 }
+  - { file: lib/core/services/workout_write_service.dart, method: "editLog — volume_kg from the new sets", line: 1488 }
   - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreExerciseLogs — volume_kg inside the non-empty set join", line: 1271 }
   - { file: lib/core/services/exlog_key_migrator.dart, method: "migrate — merged twin rows", line: 130 }
 readers:
-  - { file: lib/features/train/widgets/workout_receipt_card.dart, method: "fromExerciseLogs — the with-sets sum", line: 472 }
+  - { file: lib/features/train/widgets/workout_receipt_card.dart, method: "fromExerciseLogs — each row by exlogRowVolume (B-pass)", line: 477 }
   - { file: lib/features/train/repositories/workout_repository.dart, method: "totalLifetimeVolumeKg — Rank Ladder", line: 923 }
-  - { file: lib/features/train/repositories/workout_repository.dart, method: "getAllExerciseLogKeysForLifetimeSum — Profile Service Record", line: 1868 }
+  - { file: lib/features/train/repositories/workout_repository.dart, method: "getAllExerciseLogKeysForLifetimeSum — Profile Service Record", line: 1794 }
   - { file: supabase/functions/_shared/set_rows.ts, method: "volumeOfSets / volumeOfLog — the server port", line: 62 }
   - { file: supabase/functions/_shared/tools/progress/getProgressSummary.ts, method: "readDaySets / windowVolume — the window's volume", line: 89 }
   - { file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts, method: "volumeFields — each session's volume", line: 73 }
@@ -127,7 +127,8 @@ See the symptom. In one line: four places computed volume four ways, and two of 
   logged" (legacy widened to the pre-3d-iii bytes, so the OFF golden is unchanged); `getExerciseHistory.values`'s
   parenthetical. The ON golden is re-captured. `volume_estimated`, `volume_unavailable` (tool fields) and
   `workout_log_sets` (db) are declared words.
-- 365 days of daily training (25 sets a day, 9,125 set rows) is read in 11 set calls in the Deno test.
+- 365 days of daily training (25 sets a day, 9,125 set rows) is read inside the budget: the Deno test asserts at most
+  40 set calls, and the run logged 11.
 
 ## Stated
 - Both tools use the restore port. They agree except where one (day, name) holds rows under different `exercise_id`
@@ -136,8 +137,8 @@ See the symptom. In one line: four places computed volume four ways, and two of 
 - The restore collapses missing-date-bucket summaries ACROSS days (one per `bucket|exercise_id`) and joins that
   exercise's bucket sets from every day, as on the device: volume counts that one winner, while `workouts_completed`
   counts each day. The two-day bucket test pins it.
-- A bucket row with an unparseable `completed_at` is volume TODAY (the restore's fallback) but no workout day
-  (`resolveDay` null). A summary with a non-v5 or null `workout_log_id` is never read. The window reads carry no
+- A bucket row with an unparseable `completed_at` is volume TODAY (the restore's fallback), valued from its set rows
+  (B-pass A-F1), but no workout day (`resolveDay` null). A summary with a non-v5 or null `workout_log_id` is never read. The window reads carry no
   `completed_at >= 2020` bound (the ids bound them).
 - A non-number weight in a set map is 0 on the device (it was a cast throw); every writer stores a double, so no
   stored row changes.
@@ -146,6 +147,10 @@ See the symptom. In one line: four places computed volume four ways, and two of 
 - `getAllExerciseLogKeysForLifetimeSum` now returns a 0.0 entry for a row with no volume (its one caller sums).
 - `DISABLE_COACH_PARITY_TEXT_RULES=true` restores the descriptions, not the output shapes: with it the history
   description says "best weight × total reps" while the value is the set sum.
+
+- A day-move merge where one side has sets and the other none stores the sum of both sides' volumes, while every
+  reader values the merged row by its sets (the set side only): the merged row keeps only the set side's sets. This is
+  the shape before 4e-ii-a1 too; the readers agree with each other.
 
 ## Gate-loop fixes before review
 - `blast_radius_sync_engine_platform_test.dart` found `exercise_volume.dart` reached by the sync engine below
@@ -165,6 +170,34 @@ error):
 - **set_rows.ts:** an empty `sets` list treated as having sets (1).
 - **Dart:** `volumeOfSetMaps` reps as a double (1); the Service Record back to stored `volume_kg` only (1); the Rank
   Ladder back to stored `volume_kg` only (1).
+
+## B-pass fold (3 seats, no P0/P1; ledger `docs/audit/coach-parity-l4e2a1-bpass.closure.yaml`)
+- A-F1: the bucket set read is keyed by every bucket summary row, not only the live ones (a bucket row with an
+  unreadable `completed_at` is placed on today by the restore while `resolveDay` leaves it out of the live rows).
+- A-F2: a throw inside the pure volume fold (and in the day-id computation) is volume unavailable, never the tool.
+- A-F3: the bucket step is one more serial read. Measured live (read-only SQL, 2026-12-03): 0 bucket summary rows,
+  0 bucket set rows, at most 823 set rows for one user. No change.
+- A-F4: a no-set log whose weight or reps is not > 0 is an exact 0, not `volume_estimated` (the app counts it 0 too).
+  `getExerciseHistory`'s per-session flag follows; its best is one of those flagged sessions.
+- B-F1: the receipt values each row by `exlogRowVolume` (a zeroed no-set row with weight and reps was 0 on the receipt
+  and 400 on Home / Profile); the session receipt sums `volumeOfSetMaps` per saved set.
+- B-F2: the day-move merge values a no-set side by `exlogRowVolume` (a restored row stores no `volume_kg`, so the
+  merge stored 0).
+- B-F3: `exlogRowVolume` reads the longer of `sets` / `sets_detail`, as `WorkoutReadService.perSetList`.
+- B-F4: `exercise_volume_hand_fold_ban_test.dart` (no weight x reps product under `lib/` outside the rule file, exact
+  allowlist with reasons); reader-level stored-vs-sets, receipt and merge tests; Train's live total
+  (`liveVolumeKg`) moved onto `volumeOfSetMaps`.
+- B-F5: `WorkoutRepository.getWeeklyVolume`, `_getWeekStart` and `WeeklyVolumeBar` had no caller: deleted.
+- C-F1..C-F6: the registry's edit-sheet note, the manifest (receipt, Train, ban test, `sets_detail`), the
+  `lib/features/train/CLAUDE.md` cites, the doc comment, this file's budget sentence.
+
+Fold mutations (each applied by an exact single replace, file restored from a copy, sha256 checked; the failing test
+named):
+- Dart: the receipt back to stored `volume_kg` (the receipt test); `sideVolume` back to `volume_kg ?? 0` (the merge
+  test); `sets_detail` ignored, and `sets` first when non-empty (the `sets_detail` test, 2 mutants); a hand fold put
+  back in the receipt and in `liveVolumeKg` (the ban test, 2 mutants). 6 of 6 red, 1 failing test each.
+- Deno: bucket keys from parseable rows only (A-F1 test); the fold's catch rethrowing (A-F2 test); the 0 marked
+  estimated (the `set_rows_volume_test.ts` case). 3 of 3 red, 1 failing test each.
 
 ## Live
 (after the merge)

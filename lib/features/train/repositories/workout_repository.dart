@@ -1077,69 +1077,6 @@ class WorkoutRepository {
     return DateTime.utc(p.year, p.month, p.day);
   }
 
-  // ── Weekly Volume ────────────────────────────────────────────────
-
-  /// Weekly volume totals (sum of weight x reps across all exercises).
-  ///
-  /// Returns `{weekStartDate: totalVolumeKg}` for the last [weeks] weeks.
-  /// Only counts `weight_reps` type entries.
-  Map<String, double> getWeeklyVolume({int weeks = 8}) {
-    final now = DateTime.now();
-    final cutoff = now.subtract(Duration(days: weeks * 7));
-    final volumeMap = <String, double>{};
-
-    // Initialize week buckets.
-    for (int w = 0; w < weeks; w++) {
-      final weekStart = _getWeekStart(
-        now.subtract(Duration(days: w * 7)),
-      );
-      volumeMap[_formatDate(weekStart)] = 0;
-    }
-
-    // Scan all exercise-level data.
-    for (final raw in _hive.workoutBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-
-      final dateStr = log['date'] as String?;
-      if (dateStr == null) continue;
-      final date = DateTime.tryParse(dateStr);
-      if (date == null || date.isBefore(cutoff)) continue;
-
-      // Direct exercise entries.
-      final weight = (log['weight_kg'] as num?)?.toDouble() ?? 0;
-      final reps = (log['reps_completed'] as num?)?.toInt() ?? 0;
-      if (weight > 0 && reps > 0) {
-        final weekKey = _formatDate(_getWeekStart(date));
-        volumeMap[weekKey] =
-            (volumeMap[weekKey] ?? 0) + (weight * reps);
-      }
-
-      // Embedded exercise_logs in workout_log entries.
-      if (log['type'] == 'workout_log') {
-        final exerciseLogs = log['exercise_logs'];
-        if (exerciseLogs is List) {
-          for (final eRaw in exerciseLogs) {
-            if (eRaw is! Map) continue;
-            final elog = Map<String, dynamic>.from(eRaw);
-            final eWeight =
-                (elog['weight_kg'] as num?)?.toDouble() ?? 0;
-            final eReps = (elog['reps_completed'] as num?)?.toInt() ??
-                (elog['reps'] as num?)?.toInt() ??
-                0;
-            if (eWeight > 0 && eReps > 0) {
-              final weekKey = _formatDate(_getWeekStart(date));
-              volumeMap[weekKey] =
-                  (volumeMap[weekKey] ?? 0) + (eWeight * eReps);
-            }
-          }
-        }
-      }
-    }
-
-    return volumeMap;
-  }
-
   // ── Workout Adherence ────────────────────────────────────────────
 
   /// Workout adherence stats for a date range (OI-390 U4).
@@ -1849,13 +1786,8 @@ class WorkoutRepository {
 
   String _formatDate(DateTime date) => formatDateKey(date);
 
-  /// Returns the Monday of the week containing [date].
-  DateTime _getWeekStart(DateTime date) {
-    final daysFromMonday = date.weekday - 1; // Monday=1 -> 0
-    return DateTime(date.year, date.month, date.day - daysFromMonday);
-  }
-
-  /// Sum of `volume_kg` across every exercise log in Hive. Returned
+  /// Every exercise log's volume by the one row rule (`exlogRowVolume`),
+  /// the rule [totalLifetimeVolumeKg] uses. Returned
   /// as a list of doubles so callers can sum / aggregate. Reads
   /// raw box once — O(n) over the workoutBox key set, called only
   /// from Profile Service Record on screen build (rare).

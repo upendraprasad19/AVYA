@@ -17,10 +17,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
+import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../workout_write_service/helpers/wws_test_setup.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +75,29 @@ void main() {
 
     test('no sets, no stored volume: weight x reps_completed', () {
       expect(exlogRowVolume({'weight_kg': 50, 'reps_completed': 30}), 1500.0);
+    });
+
+    test('legacy sets_detail counts as the per-set list (the longer of the two)', () {
+      // B-pass B-F3: WorkoutReadService.perSetList's resolution.
+      expect(
+          exlogRowVolume({
+            'volume_kg': 0.0,
+            'sets_detail': [
+              {'weight_kg': 50, 'reps': 10},
+            ],
+          }),
+          500.0);
+      expect(
+          exlogRowVolume({
+            'sets': [
+              {'weight_kg': 10, 'reps': 1},
+            ],
+            'sets_detail': [
+              {'weight_kg': 50, 'reps': 10},
+              {'weight_kg': 50, 'reps': 10},
+            ],
+          }),
+          1000.0);
     });
 
     test('nothing to value: 0', () {
@@ -137,6 +163,73 @@ void main() {
           .fold<double>(0, (a, b) => a + b);
       expect(ladder, 1100.0 + 1500.0 + 0.0 + 400.0);
       expect(record, ladder);
+    });
+
+    test('a stored volume_kg that disagrees with the sets: both readers follow the sets', () async {
+      // B-pass B-F4: the reader-level order (sets first), not only the pure helper.
+      final box = HiveService.instance.workoutBox;
+      await box.put('exlog_2026-03-05_55555555', {
+        'exercise_name': 'Deadlift',
+        'date': '2026-03-05',
+        'volume_kg': 9999.0,
+        'sets': [
+          {'weight_kg': 100.0, 'reps': 5},
+        ],
+      });
+      final ladder = WorkoutRepository.instance.totalLifetimeVolumeKg();
+      final record = WorkoutRepository.instance
+          .getAllExerciseLogKeysForLifetimeSum()
+          .fold<double>(0, (a, b) => a + b);
+      expect(ladder, 500.0);
+      expect(record, 500.0);
+    });
+  });
+
+  group('the receipt and the day-move merge use the row rule (B-pass B-F1, B-F2)', () {
+    setUp(wwsTestSetup);
+    tearDown(wwsTestTeardown);
+
+    test('the receipt values a zeroed no-set row with weight and reps as the lifetime totals do', () async {
+      final box = HiveService.instance.workoutBox;
+      final day = DateTime(2026, 3, 4);
+      await box.put(WorkoutWriteService.exlogKey(day, 'Row'), {
+        'exercise_name': 'Row',
+        'date': '2026-03-04',
+        'volume_kg': 0.0,
+        'weight_kg': 40.0,
+        'reps_completed': 10,
+        'set_number': 1,
+      });
+      final receipt = WorkoutReceiptData.fromExerciseLogs(day, phase: 1)!;
+      expect(receipt.totalVolumeKg, 400.0);
+      expect(WorkoutRepository.instance.totalLifetimeVolumeKg(), 400.0);
+    });
+
+    test('a day-move merge of two restored no-set rows keeps both sides\' volume', () async {
+      final box = HiveService.instance.workoutBox;
+      final from = DateTime(2026, 3, 4);
+      final to = DateTime(2026, 3, 5);
+      await box.put(WorkoutWriteService.exlogKey(to, 'Squat'), {
+        'exercise_name': 'Squat',
+        'date': '2026-03-05',
+        'weight_kg': 50.0,
+        'reps_completed': 30,
+        'set_number': 3,
+      });
+      await box.put(WorkoutWriteService.exlogKey(from, 'Squat'), {
+        'exercise_name': 'Squat',
+        'date': '2026-03-04',
+        'weight_kg': 40.0,
+        'reps_completed': 25,
+        'set_number': 3,
+      });
+      await WorkoutWriteService.instance
+          .moveExerciseLogs(fromDate: '2026-03-04', toDate: '2026-03-05');
+      final merged = Map<String, dynamic>.from(
+          box.get(WorkoutWriteService.exlogKey(to, 'Squat')) as Map);
+      // Before the fold each side gave `volume_kg ?? 0` = 0 (a restored row
+      // stores none), so the merge stored 0.
+      expect(merged['volume_kg'], 1500.0 + 1000.0);
     });
   });
 }
