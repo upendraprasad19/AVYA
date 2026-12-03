@@ -721,7 +721,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 103-126
+        line_range: 109-134
         method: _PopulatedSlotCard.build
         semantic: aggregated
         fields_read: [total_calories, created_at]
@@ -745,12 +745,12 @@ concepts:
           lowercased name, top 8); relogs the stored item (0 g -> 100 g).
           Was a read of a top-level food_name the writer never writes.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 650-748
+        line_range: 704-802
         method: _confirmAndDeleteLog (delete confirmation chip)
         semantic: display-only
         fields_read: [total_calories, total_protein]
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 920-1085
+        line_range: 974-1139
         method: _showEditMacrosSheet (edit macros bottom sheet)
         semantic: display-only
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber]
@@ -864,11 +864,12 @@ concepts:
       old slot's cloud row is not explicitly tombstoned.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 415-517
+        line_range: 415-540
         method: moveMealLog
         notes: |
-          Reads the row at the old key, recomputes the key via
-          computeLogKey with the new mealType, writes the FIRST FREE
+          Reads the row at the old key, builds the key with the shared
+          destinationKeyFor (stored IST date string, no DateTime; diagnose
+          5b2d71) for the new mealType, writes the FIRST FREE
           occurrence of it (firstFreeLogKey; OI-493 Landing B, diagnose
           4cb58f: a slot already holding the same meal keeps two entries,
           the collision merge is removed), deletes the old key. macroUpdates
@@ -878,7 +879,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 74-81
+        line_range: 80-87
         method: TodaysMealsCard.build (grouping by meal_type)
         semantic: aggregated
         fields_read: [meal_type, meal_type_label]
@@ -888,6 +889,77 @@ concepts:
           reads meal_type_label (falling back to meal_type) to bucket the
           row into a slot; id/log_key are read elsewhere in this same
           widget (rendering/dismissible keys), not by this grouping loop.
+
+  - concept: nutrition_item_move
+    domain: nutrition
+    behavioral_test_path: test/contracts/move_meal_item_behavioral_test.dart
+    description: |
+      Moving ONE food out of a combined logged entry into another meal slot of
+      the same day (programme step 5b, OI-558 item 6; plan
+      docs/plans/move-meal-item.md). The entry's STORED totals are allocated
+      to the two rows by item weight (the day total never changes, also for an
+      AI override or an Edit-Macros edit); the new row is its own entry (a new
+      entry_id, the source's date, source and created_at); both rows are
+      written by ONE putAll, new row first. The destination key is the shared
+      destinationKeyFor (no DateTime, diagnose 5b2d71). Kill switch
+      disable_move_meal_item (MoveMealFlags) removes the per-food scope list.
+    writers:
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1766-1865
+        method: moveMealItem
+        notes: |
+          Identity-guarded (name, quantity, kcal of items[itemIndex]) so a
+          stale index never moves another food; a one-food row delegates to
+          moveMealLog; whole body in one try/catch; WriteResult.invalid codes
+          bad_slot / bad_date / not_found / bad_index / item_changed /
+          move_in_progress. Test seam debugMoveItemFramesForTests.
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1687-1764
+        method: splitMealRows
+        notes: |
+          Pure: per field moved = clamp(round(S * v / V), 0, S), source = S -
+          moved, S the STORED total. Both rows carry the injected nowIso as
+          logged_at (slot-sync merge clock). The slot-sync test harness
+          (test/sync/nutrition_slot_harness.dart splitItem) calls it too.
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1676-1685
+        method: destinationKeyFor
+        notes: |
+          The key rule moveMealLog and moveMealItem share: firstFreeLogKey of
+          logKeyForMaps(stored IST date string, slot, item maps).
+    reader_manifest_complete: true
+    readers:
+      - file: lib/core/services/nutrition_read_service.dart
+        line_range: 129-151
+        method: totalMacrosForDate
+        semantic: aggregated
+        fields_read: [date, total_calories, total_protein, total_carbs, total_fat, total_fiber]
+        notes: |
+          Sums the STORED entry totals: why the split allocates them rather
+          than recomputing from items.
+      - file: lib/features/nutrition/widgets/todays_meals_card.dart
+        line_range: 122-370
+        method: _PopulatedSlotCard
+        semantic: aggregated
+        fields_read: [meal_type, total_calories, created_at, items, id, log_key]
+        notes: |
+          Slot total from total_calories; the slot time label is the earliest
+          created_at (the split keeps the source's created_at); the MOVE chip
+          shows with a row id.
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
+        line_range: 927-962
+        method: _getMealsToday
+        semantic: aggregated
+        fields_read: [meal_type, total_calories, total_protein, items]
+      - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
+        line_range: 303-336
+        method: recentLoggedItems
+        semantic: derived
+        fields_read: [items, created_at, logged_at]
+        notes: |
+          Ranks recents by created_at ?? logged_at: the new row keeping the
+          source's created_at is why a moved food does not become the newest
+          recent.
 
   - concept: food_log_delete_with_undo
     domain: nutrition
@@ -899,21 +971,21 @@ concepts:
       directly from a widget.
     writers:
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 851-916
+        line_range: 905-970
         method: _confirmAndDeleteFoodLog
         notes: |
           Legacy 5s-undo path. Reads the Hive row before delete, stashes
           it locally, then calls FoodLogNotifier.deleteFoodLog and shows
           a 5-second SnackBar with UNDO → FoodLogNotifier.restoreFoodLog.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 650-748
+        line_range: 704-802
         method: _confirmAndDeleteLog
         notes: |
           Plan C-14 path. Confirm sheet → NutritionWriteService.deleteLog
           with allowUndo: true → 10s SnackBar UNDO → restoreLastDeleted.
           Service handles both Hive write + cloud delete projection.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 527-681
+        line_range: 550-704
         method: deleteLog + restoreLastDeleted (in-memory stash)
         notes: |
           Canonical writer for the new path. deleteLog stashes the deleted
@@ -924,7 +996,7 @@ concepts:
           meanwhile, on a copy (OI-493 Landing B, diagnose 4cb58f). Fires
           provider invalidation + cloud delete projection.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 987-1029
+        line_range: 1010-1052
         method: restoreFoodLog (Map-based restore for legacy snackbar)
         notes: |
           OI-493 Landing B: same owner rule and first-free-occurrence
@@ -1489,7 +1561,7 @@ concepts:
         semantic: display-only
         fields_read: [waterTargetProvider]
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 340-341
+        line_range: 345-346
         method: self-contained
         semantic: display-only
         fields_read: [waterTargetProvider]
@@ -1584,7 +1656,7 @@ concepts:
           planStrategyFor(effective, foodType) (savedPlanMatchesStrategy;
           unstamped = Balanced). No watch, no check with the flag off.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 277-289
+        line_range: 281-293
         method: nutrition tab (TODAY'S MEALS section)
         semantic: pass-through
         fields_read: [via ref.watch(dietPlanProvider)]
@@ -2725,16 +2797,16 @@ concepts:
         line_range: 66-208
         method: logMeal (first free occurrence; override only when > 0)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 432-517
+        line_range: 432-540
         method: moveMealLog (first free occurrence at the destination)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 618-726
+        line_range: 641-749
         method: restoreLastDeleted + owner record + _restoreTargetKey / _withLogKey
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 975-1029
+        line_range: 998-1052
         method: restoreFoodLog (same owner rule and target)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1537-1559
+        line_range: 1560-1582
         method: kNlogKeyShape / baseLogKey / firstFreeLogKey
       - file: lib/core/services/nlog_key_migrator.dart
         line_range: 1-179
@@ -2777,7 +2849,7 @@ concepts:
           union (no item lost; separate entries and per-row total
           overrides are not kept; accepted residual, B-pass seat A F3).
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 220-232
+        line_range: 229-241
         method: TodaysMealsCard dismissible / edit (row id)
         semantic: pass-through
         fields_read: [id, log_key]
@@ -2816,7 +2888,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 129-251
+        line_range: 137-260
         method: TodaysMealsCard + _PopulatedSlotCard
         semantic: aggregated
         fields_read: [total_calories, total_protein, items[], meal_type, log_key, id, created_at]
@@ -2924,7 +2996,7 @@ concepts:
       the custom-food list and the food search (concept `food_search_own_foods`).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1054-1285
+        line_range: 1077-1308
         method: upsertCustomFood + _upsertCustomFoodLocked
         semantic: hive-write (create and edit) + immediate sync
         notes: |
@@ -3012,7 +3084,7 @@ concepts:
       skips a queued or drained id. Switch `disable_custom_food_delete` (removal OI-583).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1287-1443
+        line_range: 1310-1466
         method: deleteCustomFood + _syncAfterCustomFoodDelete + _deleteCustomFoodLocked + settleQueuedCustomFoodDelete
         semantic: hive-write (delete) + queue-first cloud delete
         notes: |
@@ -3025,7 +3097,7 @@ concepts:
         notes: |
           cancelFor does NOT swallow an error (a failed cancel fails a create before its put).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1287-1293
+        line_range: 1310-1316
         method: _cancelQueuedCustomFoodDelete (called by create at 1189 and by edit at 1269, BEFORE their put)
         semantic: cancels a queued delete of the id being written, clears its drained mark
         notes: |
@@ -3123,7 +3195,7 @@ concepts:
       is REMOVED by default since OI-568 (concept community_pull_removed).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1054-1285
+        line_range: 1077-1308
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
@@ -6149,7 +6221,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 340-340
+        line_range: 345-345
         method: self-contained
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
@@ -6244,10 +6316,10 @@ concepts:
         line_range: 1214-1284
         method: SavedMealsNotifier.saveMealPreset + relogSavedMeal + deleteSavedMeal (delegators — relogSavedMeal no longer bumps times_used, a8e3f1)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 879-1029
+        line_range: 902-1052
         method: saveMealPreset (keys Hive via savedMealKey(name) — diagnose b8d5c2) + deleteSavedMeal + restoreFoodLog (sole writers post-C-12)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 742-869
+        line_range: 765-892
         method: relogSavedMeal (owns the times_used bump for BOTH formats — a8e3f1) + saveMealAsTemplate (meal_<hash> templates; a re-save keeps times_used)
       - file: lib/core/services/saved_meal_key_migrator.dart
         line_range: 1-100
@@ -8669,7 +8741,7 @@ concepts:
         semantic: pass-through
         fields_read: [mealCardSlotOf(log), 'snack' -> 'snacks']
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 74-110
+        line_range: 80-117
         method: TodaysMealsCard.build (grouping)
         semantic: pass-through
         fields_read: [mealCardSlotOf(meal)]
@@ -9356,7 +9428,7 @@ concepts:
         method: deleteLog
         notes: removes an exlog_* entry + updates exercise_log_index; fires cloud delete
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 527-617
+        line_range: 550-640
         method: deleteLog
         notes: removes nlog_* entry from nutritionBox + fires cloud delete (shifted by the moveMealLog insertion, obs 1 2026-09-20 batch — see nutrition_log_retag)
     reader_manifest_complete: true
@@ -10980,7 +11052,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1459-1459
+        line_range: 1482-1482
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []

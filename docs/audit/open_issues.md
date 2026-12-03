@@ -7421,3 +7421,22 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: Step 4b ships behind `configBox['disable_custom_food_delete']` (`SyncFlags.customFoodDeleteEnabled`, opt-out polarity, debug builds only, OI-95): no delete action, no drain, no slot (the old unserialised `_syncCustomItems` body), restore and create/edit as before. Remove, in one batch (CLAUDE.md 4.6 step 4): the switch, its getter and its row in `docs/naming_conventions.md`; the old body behind it; the switch-set cases of the tests; the registry mention.
 - **Done when**: the switch and the old arm are gone and the full suite is green; the removal batch gets its own record.
 
+
+## OI-584 — Remove the disable_move_meal_item switch (per-food move) once the step 5b device check passes
+
+- **Status**: OPEN
+- **Blocked on**: the founder's device check of programme step 5b (log a two-food meal by AI, tap MOVE, move one food, the day total is exactly unchanged, relaunch unchanged)
+- **Verified**: never
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `move-meal-item`
+- **What**: step 5b (OI-558 item 6) shipped the per-food Move behind `configBox['disable_move_meal_item']` (`MoveMealFlags.perFoodEnabled`, `lib/features/nutrition/services/move_meal_flags.dart`, opt-out polarity, default ON). Set, the sheet shows no scope list and moves whole entries only through `moveMealLog`. The switch is local only (no remote lever, cleared at sign-out); the field rollback is a build whose getter returns false.
+- **Done when**: the switch, the flag class and the scope-list branch in `move_meal_sheet.dart` are gone, `moveMealItem` is the only per-food path, and the full suite is green. CLAUDE.md 4.6 step 4 applies: the removal batch carries its own record.
+
+## OI-585 — A split of a combined meal cannot be re-combined or undone in one step (product call: re-combine action or undo)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's product call (a re-combine action, an undo of a split, or leave as is)
+- **Verified**: never
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `move-meal-item`
+- **What**: step 5b (OI-558 item 6) moves ONE food out of a combined entry into a NEW entry of another slot (its own `entry_id`). Moving the food back creates another entry in the original slot (the OI-493 collision merge is gone, two entries stay two), so the user ends with two entries, not the original combined one. Both are valid and the day total is unchanged. Plan `docs/plans/move-meal-item.md` 3.5: an undo was designed in v2 and removed after plan review round 2 (every rule that made it safe was a new mechanism: compare both post-split rows whole, an expected key, the delete-undo owner pattern, an undo seam, a `clearUndoStash` edit); a design that is simpler than the v2 stash would be a merge of two same-day entries by id.
+- **Done when**: the founder decides; if a re-combine or an undo is wanted it gets its own plan with the x2 review.
+

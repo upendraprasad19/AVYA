@@ -439,6 +439,15 @@ class NutritionWriteService {
         'moveMealLog: mealType "$newMealType" not in {breakfast,lunch,dinner,snacks}',
       );
     }
+    // Step 5b (OI-558 item 6, round 3): a second un-awaited move of the same
+    // row would see the source still present and write a second row with the
+    // same `entry_id`. Claimed synchronously below, released in a `finally`.
+    if (_movesInFlight.contains(logKey)) {
+      return WriteResult.invalid(
+        'move_in_progress',
+        'moveMealLog: $logKey is already being moved',
+      );
+    }
     final box = HiveService.instance.nutritionBox;
     final raw = box.get(logKey);
     if (raw == null) {
@@ -453,16 +462,21 @@ class NutritionWriteService {
       return WriteResult.ok(logKey);
     }
 
-    final rawItems = ((row['items'] as List?) ?? const [])
-        .map((e) => FoodItem.fromMap(Map<String, dynamic>.from(e as Map)))
-        .toList();
     final dateStr = row['date'] as String?;
     if (dateStr == null || dateStr.isEmpty) {
       return WriteResult.fail('moveMealLog: source row has no date');
     }
-    final date = DateTime.parse(dateStr);
-    final baseKey =
-        computeLogKey(istDate: date, mealType: newMealType, items: rawItems);
+    // Step 5b: the key is built from the stored IST date STRING (never
+    // `DateTime.parse`: that is LOCAL midnight, and on a device whose offset is
+    // greater than +5:30 `computeLogKey` named the PREVIOUS day, diagnose
+    // 5b2d71). Byte-identical to the old key on IST for a canonical date.
+    if (!_kIstDateShape.hasMatch(dateStr)) {
+      return WriteResult.invalid(
+        'bad_date',
+        'moveMealLog: source row date "$dateStr" is not YYYY-MM-DD',
+      );
+    }
+    final keyItems = (row['items'] as List?) ?? const [];
 
     row['meal_type'] = newMealType;
     row['logged_at'] = DateTime.now().toUtc().toIso8601String();
@@ -488,19 +502,28 @@ class NutritionWriteService {
     _clampMealPayload(row);
 
     final String newKey;
+    // The claim is added directly before the try (nothing between them) and
+    // released in the `finally`. The write order stays `await put; await
+    // delete`: a failed put must never reach the delete (round 3 P1).
+    _movesInFlight.add(logKey);
     try {
-      // OI-493 Landing B (B3): the first free occurrence at the destination,
-      // chosen and put with no `await` between (same rule as logMeal).
-      newKey = firstFreeLogKey(box.containsKey, baseKey);
-      row['id'] = newKey;
-      row['log_key'] = newKey;
-      await box.put(newKey, row);
-      await box.delete(logKey);
-    } catch (e, st) {
-      debugPrint('[NutritionWriteService] moveMealLog put/delete failed: $e\n$st');
-      unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'nutrition_write_service_move_meal_log'));
-      return WriteResult.fail('Hive write failed: $e');
+      try {
+        // OI-493 Landing B (B3): the first free occurrence at the destination,
+        // chosen and put with no `await` between (same rule as logMeal).
+        newKey = destinationKeyFor(
+            dateStr, newMealType, keyItems, box.containsKey);
+        row['id'] = newKey;
+        row['log_key'] = newKey;
+        await box.put(newKey, row);
+        await box.delete(logKey);
+      } catch (e, st) {
+        debugPrint('[NutritionWriteService] moveMealLog put/delete failed: $e\n$st');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'nutrition_write_service_move_meal_log'));
+        return WriteResult.fail('Hive write failed: $e');
+      }
+    } finally {
+      _movesInFlight.remove(logKey);
     }
 
     _invalidateNutritionProviders();
@@ -1632,6 +1655,214 @@ class NutritionWriteService {
 
   static bool isAllowedMealType(String type) =>
       _allowedMealTypes.contains(type);
+
+  // ---- Step 5b (OI-558 item 6): move ONE food out of a combined entry ----
+
+  /// Rows being moved by [moveMealLog] right now (a synchronous claim, round 3
+  /// P1). Declared here with the step 5b code so no cited range shifts.
+  final Set<String> _movesInFlight = <String>{};
+
+  /// A canonical stored IST date (`YYYY-MM-DD`). A key is built from this
+  /// string, never from `DateTime.parse` (diagnose 5b2d71).
+  static final RegExp _kIstDateShape = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+  /// Test seam (T6): receives the ordered frames of [moveMealItem]'s one
+  /// `putAll` just before the put and MAY mutate them (inject an un-encodable
+  /// value to fail the write after Hive began its transaction).
+  @visibleForTesting
+  static void Function(Map<String, dynamic> frames)?
+      debugMoveItemFramesForTests;
+
+  /// The key rule both moves share (diagnose 5b2d71): the first free
+  /// occurrence of `nlog_<date>_<slot>_<hash>` for [itemMaps] on the stored IST
+  /// [dateStr]. Pure, no `DateTime`.
+  static String destinationKeyFor(
+    String dateStr,
+    String slot,
+    List itemMaps,
+    bool Function(String key) taken,
+  ) =>
+      firstFreeLogKey(taken, logKeyForMaps(dateStr, slot, itemMaps));
+
+  /// The two rows of a split, pure (the slot-sync test harness calls this too,
+  /// so it cannot drift from the writer). The STORED totals are allocated, not
+  /// recomputed from the items: per field `moved = clamp(round(S * v / V), 0,
+  /// S)` and `source = S - moved`, so the day total never changes (an AI
+  /// override, an Edit-Macros edit and rounding all survive). Items are copied
+  /// (the stored maps are never mutated); the new row keeps the source's
+  /// `created_at` (slot time label, Search recents); both rows carry [nowIso]
+  /// as `logged_at` (the slot-sync merge clock).
+  static ({Map<String, dynamic> newRow, Map<String, dynamic> sourceRow})
+      splitMealRows({
+    required Map<String, dynamic> sourceRow,
+    required int itemIndex,
+    required String newSlot,
+    required String newEntryId,
+    required String newKey,
+    required String nowIso,
+  }) {
+    final items = <Map<String, dynamic>>[
+      for (final e in (sourceRow['items'] as List? ?? const []))
+        Map<String, dynamic>.from(e as Map),
+    ];
+    if (itemIndex < 0 || itemIndex >= items.length) {
+      throw RangeError.index(itemIndex, items, 'itemIndex');
+    }
+    final foods = [for (final m in items) FoodItem.fromMap(m)];
+    final moved = items[itemIndex];
+    final remaining = <Map<String, dynamic>>[
+      for (var i = 0; i < items.length; i++)
+        if (i != itemIndex) items[i],
+    ];
+
+    int stored(String key) {
+      final v = sourceRow[key];
+      return v is num ? v.round() : 0;
+    }
+
+    int allocate(int s, double v, double all) {
+      if (s <= 0 || all <= 0) return 0;
+      final m = (s * v / all).round();
+      if (m < 0) return 0;
+      return m > s ? s : m;
+    }
+
+    final fields = <String, double Function(FoodItem)>{
+      'total_calories': (f) => f.kcalWithFallback,
+      'total_protein': (f) => f.protein,
+      'total_carbs': (f) => f.carbs,
+      'total_fat': (f) => f.fat,
+      'total_fiber': (f) => f.fiber,
+    };
+    final movedTotals = <String, int>{};
+    final restTotals = <String, int>{};
+    fields.forEach((key, pick) {
+      final s = stored(key);
+      final all = foods.fold<double>(0, (a, f) => a + pick(f));
+      final m = allocate(s, pick(foods[itemIndex]), all);
+      movedTotals[key] = m;
+      restTotals[key] = s - m;
+    });
+
+    final newRow = <String, dynamic>{
+      'id': newKey,
+      'log_key': newKey,
+      'date': sourceRow['date'],
+      'meal_type': newSlot,
+      ...movedTotals,
+      'items': <Map<String, dynamic>>[moved],
+      'source': sourceRow['source'],
+      'logged_at': nowIso,
+      'created_at': sourceRow['created_at'] ?? nowIso,
+      'entry_id': newEntryId,
+    };
+    final rest = Map<String, dynamic>.from(sourceRow)
+      ..addAll(restTotals)
+      ..['items'] = remaining
+      ..['logged_at'] = nowIso;
+    return (newRow: newRow, sourceRow: rest);
+  }
+
+  /// Moves ONE food of a combined entry to another meal slot of the same day.
+  ///
+  /// The food's identity ([expectedName], [expectedQuantityG],
+  /// [expectedKcal]) is checked against `items[itemIndex]` so a stale index
+  /// (double tap, a slot-sync pull, a coach edit) never moves another food:
+  /// `item_changed`, nothing written. A one-food entry delegates to
+  /// [moveMealLog]. Else ONE `putAll` writes the NEW row first, then the
+  /// shrunk source (Hive: all-or-nothing in memory; a torn disk write keeps
+  /// at most the leading frames, so the worst case is the food in BOTH
+  /// places, never in neither). Codes: `bad_slot`, `bad_date`, `not_found`,
+  /// `bad_index`, `item_changed`, `move_in_progress`. Plan:
+  /// `docs/plans/move-meal-item.md`.
+  Future<WriteResult> moveMealItem({
+    required String logKey,
+    required int itemIndex,
+    required String newMealType,
+    required String expectedName,
+    required double expectedQuantityG,
+    required double expectedKcal,
+  }) async {
+    try {
+      if (!isAllowedMealType(newMealType)) {
+        return WriteResult.invalid('bad_slot',
+            'moveMealItem: mealType "$newMealType" not in {breakfast,lunch,dinner,snacks}');
+      }
+      if (_movesInFlight.contains(logKey)) {
+        return WriteResult.invalid(
+            'move_in_progress', 'moveMealItem: $logKey is already being moved');
+      }
+      final box = HiveService.instance.nutritionBox;
+      final raw = box.get(logKey);
+      if (raw == null) {
+        return WriteResult.invalid('not_found', 'logKey $logKey not found');
+      }
+      final row = Map<String, dynamic>.from(raw as Map);
+      final dateStr = row['date'];
+      if (dateStr is! String || !_kIstDateShape.hasMatch(dateStr)) {
+        return WriteResult.invalid(
+            'bad_date', 'moveMealItem: source row date is not YYYY-MM-DD');
+      }
+      final items = (row['items'] as List?) ?? const [];
+      if (itemIndex < 0 || itemIndex >= items.length) {
+        return WriteResult.invalid(
+            'bad_index', 'moveMealItem: item $itemIndex of ${items.length}');
+      }
+      final food =
+          FoodItem.fromMap(Map<String, dynamic>.from(items[itemIndex] as Map));
+      if (food.name != expectedName ||
+          (food.quantityG - expectedQuantityG).abs() > 0.01 ||
+          food.kcalWithFallback.round() != expectedKcal.round()) {
+        return WriteResult.invalid(
+            'item_changed', 'moveMealItem: item $itemIndex is not the one shown');
+      }
+      if (row['meal_type'] == newMealType) return WriteResult.ok(logKey);
+      if (items.length == 1) {
+        return moveMealLog(logKey: logKey, newMealType: newMealType);
+      }
+
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      final newKey = destinationKeyFor(
+        dateStr,
+        newMealType,
+        [Map<String, dynamic>.from(items[itemIndex] as Map)],
+        box.containsKey,
+      );
+      final split = splitMealRows(
+        sourceRow: row,
+        itemIndex: itemIndex,
+        newSlot: newMealType,
+        newEntryId: _entryIdGen.v4(),
+        newKey: newKey,
+        nowIso: nowIso,
+      );
+      _clampMealPayload(split.newRow);
+      _clampMealPayload(split.sourceRow);
+      // NEW row first (see the doc comment); the choice of `newKey` and this
+      // put have no `await` between (OI-493).
+      final frames = <String, dynamic>{
+        newKey: split.newRow,
+        logKey: split.sourceRow,
+      };
+      debugMoveItemFramesForTests?.call(frames);
+      await box.putAll(frames);
+      _invalidateNutritionProviders();
+      try {
+        unawaited(SyncService.instance.syncNutritionData());
+        unawaited(SyncService.instance.pushSnapshot());
+      } catch (e, st) {
+        debugPrint('[NutritionWriteService] sync skipped (non-fatal): $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'nutrition_write_service_sync_skipped'));
+      }
+      return WriteResult.ok(newKey);
+    } catch (e, st) {
+      debugPrint('[NutritionWriteService] moveMealItem failed: $e\n$st');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'nutrition_write_service_move_meal_item'));
+      return WriteResult.fail('moveMealItem failed: $e');
+    }
+  }
 
   /// Returns the feature key that increments for [source], or `null` if
   /// no counter applies. Exposed for test verification.

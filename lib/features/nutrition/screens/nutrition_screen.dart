@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
@@ -22,6 +24,8 @@ import 'package:icanbefitter/shared/widgets/error_state.dart';
 import '../providers/nutrition_provider.dart';
 import '../providers/diet_plan_provider.dart';
 import '../services/meal_slot_inference.dart';
+import '../services/move_meal_flags.dart';
+import '../widgets/move_meal_sheet.dart';
 import '../widgets/food_type_tag.dart';
 import '../widgets/todays_meals_card.dart';
 import '../widgets/insights_section.dart';
@@ -288,6 +292,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
               onDelete: (logId) => _confirmAndDeleteFoodLog(logId),
               onEdit: (meal) => _showEditMacrosSheet(context, meal),
               onLongPressMeal: (meal) => _showLogActionMenu(context, meal),
+              onMove: (meal) => _showMoveSheet(context, meal),
               onLogSlot: (slot) =>
                   showLogFoodSheet(context, lockedSlot: slot),
             );
@@ -579,6 +584,47 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     );
   }
 
+  /// Step 5b (OI-558 item 6): the Move sheet for a logged row. The writer
+  /// calls are closures here (the sheet never touches a singleton); each
+  /// refuses when the signed-in owner is no longer the one the sheet opened
+  /// for (L15).
+  Future<void> _showMoveSheet(
+      BuildContext context, Map<String, dynamic> meal) async {
+    final logKey = (meal['id'] as String?) ?? (meal['log_key'] as String?);
+    if (logKey == null) return;
+    final ownerAtOpen = HiveUserSession.currentOwnerHash;
+    WriteResult? ownerGuard() =>
+        (ownerAtOpen != null && HiveUserSession.currentOwnerHash == ownerAtOpen)
+            ? null
+            : WriteResult.invalid(
+                'owner_changed', 'The signed-in account changed');
+    await showMoveMealSheet(
+      context,
+      meal,
+      perFoodEnabled: MoveMealFlags.perFoodEnabled,
+      moveItem: ({
+        required itemIndex,
+        required newMealType,
+        required expectedName,
+        required expectedQuantityG,
+        required expectedKcal,
+      }) async =>
+          ownerGuard() ??
+          await NutritionWriteService.instance.moveMealItem(
+            logKey: logKey,
+            itemIndex: itemIndex,
+            newMealType: newMealType,
+            expectedName: expectedName,
+            expectedQuantityG: expectedQuantityG,
+            expectedKcal: expectedKcal,
+          ),
+      moveWhole: ({required newMealType}) async =>
+          ownerGuard() ??
+          await NutritionWriteService.instance
+              .moveMealLog(logKey: logKey, newMealType: newMealType),
+    );
+  }
+
   // ── Long-press action menu (Plan C-14 / C-15) ─────────────────
 
   /// Long-press on a logged meal row -> Edit / Delete / Save-as-template
@@ -608,6 +654,11 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
             ),
             const SizedBox(height: 6),
             ListTile(
+              leading: Icon(Icons.swap_vert, color: AppColors.textPrimary),
+              title: Text('Move to another meal', style: AppTypography.body),
+              onTap: () => Navigator.pop(ctx, 'move'),
+            ),
+            ListTile(
               leading: Icon(Icons.edit_outlined, color: AppColors.textPrimary),
               title: Text('Edit', style: AppTypography.body),
               onTap: () => Navigator.pop(ctx, 'edit'),
@@ -633,6 +684,9 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     );
     if (!mounted) return;
     switch (action) {
+      case 'move':
+        await _showMoveSheet(context, meal);
+        break;
       case 'edit':
         _showEditMacrosSheet(context, meal);
         break;
