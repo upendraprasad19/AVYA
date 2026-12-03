@@ -365,6 +365,23 @@ class SyncFlags {
     }
   }
 
+  /// OI-538 Landing 4e-i-b1: the `is_pr` an exercise-log push sends is the
+  /// app's ONE PR rule (`prFlagsOf`) computed at push time, with the restore
+  /// skip and the follow-up pass (`ExlogPushTracker`). An on-by-default
+  /// emergency switch: `configBox['disable_exlog_push_pr_rule'] = true` runs
+  /// the old push VERBATIM (the stored `log['is_pr'] ?? false`, no tracker, no
+  /// follow-up). Removed by 4e-i-b3 together with the rescans that write the
+  /// stored flag. With the box not open the rule stays ON.
+  static bool get exlogPushPrRuleEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_exlog_push_pr_rule') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for the merge-safe body_measurements push (plan
   /// coach-measurement-entry-l2a U1, OI-297). On (default): the upsert body
   /// carries only the sites the device holds. `configBox[

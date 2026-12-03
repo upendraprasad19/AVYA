@@ -8,6 +8,7 @@ library;
 // hash-skip kill switch. Related bugs: e6a2d4.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/sync/exlog_push_tracker.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync/exlog_restore_rules.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
@@ -29,7 +30,8 @@ Map<String, dynamic> _summary() => {
       'weight_kg': 60.0,
       'reps': 16,
       'logging_type': 'weight_reps',
-      'is_pr': false,
+      // OI-538 4e-i-b1: the app's PR rule flags this first-ever log a PR.
+      'is_pr': true,
       'completed_at': '${_day}T10:00:00+00:00',
       'created_at': '${_day}T10:00:00+00:00',
       'deleted_at': null,
@@ -57,9 +59,15 @@ void main() {
   });
   tearDown(h.tearDown);
 
-  Future<void> restore() => SyncService.instance
-      .restoreExerciseLogsForSyncDomain(since: '2020-01-01T00:00:00Z')
-      .timeout(const Duration(minutes: 2));
+  // OI-538 4e-i-b1: a restore that touched a row fires one follow-up push
+  // pass; it finishes before the test clears the server and counts.
+  Future<void> restore() async {
+    await SyncService.instance
+        .restoreExerciseLogsForSyncDomain(since: '2020-01-01T00:00:00Z')
+        .timeout(const Duration(minutes: 2));
+    await ExlogPushState.debugAwaitExlogFollowUpsIfCreated(
+        timeout: const Duration(seconds: 5));
+  }
   Future<void> push() => SyncService.instance
       .pushExerciseLogsForSyncDomain()
       .timeout(const Duration(minutes: 2));
@@ -97,13 +105,23 @@ void main() {
       'workout_log_id': 'wlog_$_day',
     });
     await restore();
+    // OI-538 4e-i-b1 (B-pass seat A F2): a local row that won writes nothing,
+    // so the restore owes no follow-up; the next ordinary pass pushes it only
+    // because the restore recorded no fingerprint for it.
     expect(
         SyncSkipIndex.readIndex(
             HiveService.instance.workoutBox, SyncSkipDomain.exlog.indexKey),
         isNot(contains(key)));
+    expect(exlogUpserts(), 0, reason: 'no follow-up for a local row that won');
     h.server.clear();
     await push();
     expect(exlogUpserts(), 1, reason: 'the local edit still reaches the cloud');
+    expect(
+        h.server
+            .writesTo('workout_log_exercises')
+            .any((w) => '${w.body}'.contains('weight_kg: 100')),
+        isTrue,
+        reason: 'the pushed row is the local 100 kg edit, not the cloud row');
   });
 
   test('kill switch: nothing is recorded and the restored log pushes once',
@@ -124,10 +142,10 @@ void main() {
     await HiveService.instance.configBox
         .put('disable_exlog_restore_dedupe', true);
     await restore();
-    expect(
-        SyncSkipIndex.readIndex(
-            HiveService.instance.workoutBox, SyncSkipDomain.exlog.indexKey),
-        isEmpty);
+    // OI-538 4e-i-b1: the restore's follow-up pass then pushes the row; it
+    // pushes only because the restore recorded no fingerprint for it.
+    expect(exlogUpserts(), 1,
+        reason: 'nothing recorded, so the follow-up pushed the restored row');
   });
 
   String key0() => WorkoutWriteService.exlogKey(
@@ -154,10 +172,9 @@ void main() {
     ];
     h.server.pagedTables['workout_log_sets'] = [_set(1), _set(2), _set(4)];
     await restore();
-    expect(
-        SyncSkipIndex.readIndex(
-            HiveService.instance.workoutBox, SyncSkipDomain.exlog.indexKey),
-        isNot(contains(key0())));
+    // OI-538 4e-i-b1: a fingerprinted row would make the follow-up skip it.
+    expect(exlogUpserts(), 1,
+        reason: 'not fingerprinted, so the follow-up pushed the row');
   });
 
   test('sets above the summary count are trimmed and the row is still skipped',

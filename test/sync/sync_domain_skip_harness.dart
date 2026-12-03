@@ -7,6 +7,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/sync/exlog_push_tracker.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -18,6 +19,9 @@ class SyncHarness {
 
   Future<void> setUp() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    // OI-538 4e-i-b1: a fresh exercise-log push tracker, even after an earlier
+    // tear-down timed out.
+    ExlogPushState.debugReset();
     _hiveDir = await setUpHiveForTests();
     await server.start();
     SupabaseService.clientOverrideForTest = server.client();
@@ -27,7 +31,19 @@ class SyncHarness {
   /// Each cleanup step is isolated so one failing step cannot throw out of
   /// `tearDown()` and skip the rest (CLAUDE.md §4.9 — teardown must never
   /// throw).
+  ///
+  /// OI-538 4e-i-b1 (plan B1.6): holds are released and the exercise-log
+  /// follow-ups drained BEFORE the client and the uid are nulled, so a wanted
+  /// follow-up is never dropped. Every step is idempotent (some tests call
+  /// this in their body and again from the registered `tearDown`).
   Future<void> tearDown() async {
+    try {
+      server.releaseAllHolds();
+    } catch (_) {}
+    try {
+      await ExlogPushState.debugAwaitExlogFollowUpsIfCreated(
+          timeout: const Duration(seconds: 5));
+    } catch (_) {}
     try {
       SupabaseService.clientOverrideForTest = null;
     } catch (_) {}

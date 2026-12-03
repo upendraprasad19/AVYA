@@ -40,7 +40,7 @@ Tried and clean: the one-shot delete cannot remove a non-account row (bundled as
 
 1. **P2** nested `lib/features/nutrition/CLAUDE.md` said the pull's food AND exercise are ignored by every reader (false for exercises): fixed, the exercise leg now says NOT filtered.
 2. **P2** "the bunched device-check list" existed nowhere in the repo: fixed, `docs/plans/2026-12-01-signout-foodlog-followups.md` now has step 3b and a "Device checks" section naming the step 3 checks.
-3. **P2** no debugging-skill bug-class entry (CLAUDE.md 5.1): fixed, class 2.181 in `bug-classes.md` plus its index row.
+3. **P2** no debugging-skill bug-class entry (CLAUDE.md 5.1): fixed, class 2.182 in `bug-classes.md` plus its index row.
 4. **P3** `sot_registry.yaml` `SeedService._()` cite 38 should be 41: fixed.
 5. **P3** `diet_plan_free_pick` cited `food_repository.dart` `40-100` for `getCustomFoods`: now `51-104`.
 6. **P3** plan and diagnose cited `user_repository.dart:1280` / `:1279`; the `configBox` clear is 1279 and the `customBox` clear 1275: fixed.

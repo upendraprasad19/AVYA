@@ -7284,6 +7284,22 @@ CLAUDE.md 4.6 step 4: OI-526 piece B (diagnose `c4e7a9`, plan `docs/plans/oi526-
 
 **Added by OI-208 piece C2 (the same switch restores the old outcome-less path; the outcome machinery stays):** remove `hardeningOff` from `runSignOutBounded` and its early return, classifier rule 1 (`if (hardeningOff) return SignOutVerdict.completed;`) and the `hardeningOff` argument of `classifySignOut`, the `hardeningOff: gate.off` argument in `AuthNotifier._performSignOut`, the `h) the kill switch restores the old path` test in `signout_outcome_behavioral_test.dart`, the `1 the kill switch` row, the `hardeningOff` loop of the exhaustive test and the `the kill switch: the old path` flow in `sign_out_runner_test.dart`, and the switch sentence in the `sign_out_outcome` registry note. NOT removed: the outcome, the classifier, the runner, the recovery, the run token, `TeardownGate.skippedSteps`.
 
+## OI-567 — Twin exercise-log rows share one cloud row: content and PR flag (legacy-key and case twins, OI-538 4e-i-b2 scope)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-03 (IST; mint_oi.sh wrote the UTC day 2026-12-02) · filed via mint_oi.sh from branch `l4e1b-app-pr-flag`
+
+OI-538 Landing 4e-i-b1 (diagnose `4e1b1a`, plan `docs/plans/2026-12-01-coach-parity-l4.md` round 7 G1 and round 9 K3/K4/L6). Two device rows of one exercise on one workout day can reach the cloud as ONE row or as two rows the server reads as one:
+
+1. **One exact name under two Hive keys** (a legacy-formula key and the canonical `exlogKey`, same day, same set count): both push to the same natural key `(user_id, workout_log_id, exercise_id, set_number)`, so the last write wins and the cloud holds one twin's CONTENT, whichever pushed last. A different set count is a different natural key; migration 155's `single_live` trigger (exact-case `exercise_id`) then tombstones the other live sibling.
+2. **Case twins** ("Bench Press" / "bench press", or a trailing space): two natural keys (exact-case), but `liveSummaryRows` keys `(user, workout_log_id, lower(exercise_id))`, untrimmed, and picks the highest `set_number`, then the highest id, so the server reads one of them.
+
+b1 makes the FLAG agree: `exlogTwinPrFlags` ORs the rule's flag over every row of one reader key, so whichever twin the reader picks carries the day's flag. The CONTENT is still one twin's (the weights, reps and sets the coach and the weekly report read). `ExlogKeyMigrator` merges legacy-key twins once per device; case twins are not merged anywhere.
+
+Scope: carried into 4e-i-b2 (the device readers), where the device side's view of one exercise per day is decided. Pre-launch: every account is a test account.
+
 ## OI-568 — Community pull writes the signed-in user's own approved custom FOODS and EXERCISES into the shared foodBox / exerciseBox, visible to other accounts on the device (second writer of OI-557; sibling for exercises)
 
 - **Status**: OPEN
