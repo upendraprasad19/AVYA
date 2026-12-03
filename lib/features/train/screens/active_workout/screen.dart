@@ -29,6 +29,7 @@ import '../../services/log_exercise_flags.dart';
 import '../../services/log_exercise_logic.dart';
 import '../../services/move_mode_controller.dart';
 import '../../services/swap_move_hint.dart';
+import '../../../home/providers/device_pr_flags_provider.dart';
 import '../../../home/providers/home_provider.dart';
 import '../../widgets/create_custom_exercise_sheet.dart';
 import '../../widgets/log_undo_toast.dart';

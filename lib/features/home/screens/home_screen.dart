@@ -20,6 +20,7 @@ import 'package:icanbefitter/shared/widgets/error_state.dart';
 import 'package:icanbefitter/shared/widgets/sync_banner.dart';
 import '../widgets/completeness_nudge.dart';
 import '../providers/home_provider.dart';
+import '../providers/device_pr_flags_provider.dart';
 import '../../train/providers/train_provider.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dart';
@@ -524,6 +525,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 // Today card (`_startTodayWorkout`); it used to only close
                 // the sheet (diagnose 7c3e91).
                 onStart: workoutDayForDate(DateTime.now()) == null ? null : () => _startTodayWorkout(context, ref),
+                // OI-538 4e-i-b2a-i: read at each "View Workout Card" tap, so a
+                // receipt reopened after an edit gets fresh flags; null (today's
+                // lines) once this screen is gone (`ref` throws after unmount).
+                prFlags: () => mounted ? ref.read(devicePrFlagsProvider) : null,
               );
             },
             onDayLongPress: (date, schedule) {
@@ -870,7 +875,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       final durationSecs = (schedule?['duration_seconds'] as int?) ?? 0;
 
       // Compute best lift + volume from exercise logs
-      final receiptData = WorkoutReceiptData.fromExerciseLogs(DateTime.now());
+      // OI-538 4e-i-b2a-i: watched, so a PR-list invalidation rebuilds the
+      // card and its View Card receipt with the rule's flags.
+      final receiptData = WorkoutReceiptData.fromExerciseLogs(DateTime.now(),
+          prFlags: ref.watch(devicePrFlagsProvider));
       double? volume;
       String? bestLift;
       if (receiptData != null) {

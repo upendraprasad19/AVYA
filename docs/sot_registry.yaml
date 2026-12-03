@@ -96,7 +96,7 @@ concepts:
         fields_read: [sets, distance_km, duration_seconds]
         notes: OI-389 — ReceiptSet.distanceKm in both builders; km via aggregateDistanceKm; the cardio/distance fallback label through cardioDistanceDetail (no "0.0 km"). Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart (T4b, T6).
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 287-509
+        line_range: 291-535
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, is_pr, volume_kg, workout_log_id, updated_at_ms, logged_at_ms, date]
@@ -137,7 +137,7 @@ concepts:
         semantic: pass-through
         fields_read: [via WorkoutReceiptData.fromExerciseLogs(DateTime.now())]
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 370-385
+        line_range: 378-393
         method: DayDetailSheet "View Workout Card" calendar entry
         semantic: pass-through
         fields_read: [via WorkoutReceiptData.fromExerciseLogs(date)]
@@ -158,7 +158,7 @@ concepts:
         semantic: display-only
         fields_read: [receiptData.exercises, totalVolumeKg, totalSets, prs, sessionLabel, workoutName, tagline]
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 452-470
+        line_range: 461-479
         method: _hasExerciseLogsForDate (OI-05 cheap probe)
         semantic: flag-check
         fields_read: [exercise_log_index_<istDate>, date]
@@ -246,7 +246,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 287-509
+        line_range: 291-535
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, volume_kg, is_pr]
@@ -255,7 +255,7 @@ concepts:
           writes back; field names must match the WorkoutWriteService contract
           (set_number, sets[], reps_completed, weight_kg, volume_kg).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 976-1078
+        line_range: 991-1093
         method: EditLogExerciseRow.fromLog (aggregate reads at :1033 and :1042; save guards at :195 and :255)
         semantic: aggregated
         fields_read: [sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, distance_km, logging_type, exercise_name]
@@ -273,7 +273,7 @@ concepts:
           deliberately-typed 0.
           Behavioral: test/contracts/exlog_aggregate_read_behavioral_test.dart
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 44-65
+        line_range: 51-72
         method: _EditWorkoutLogSheetState._loadRows
         semantic: pass-through
         fields_read: [via WorkoutRepository.getExerciseLogsForDate(widget.date) → id, plus shape that EditLogExerciseRow.fromLog ingests]
@@ -282,7 +282,7 @@ concepts:
           Filters to `log['id'] is String` (Hive key injected by the
           repository) and constructs per-row EditLogExerciseRow models.
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 903-974
+        line_range: 918-989
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [exercise_name, logging_type, sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, duration_sec, distance_km]
@@ -301,7 +301,7 @@ concepts:
         semantic: pass-through
         fields_read: [routes through EditWorkoutLogSheet.show(day.date!)]
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 452-470
+        line_range: 461-479
         method: _hasExerciseLogsForDate
         semantic: flag-check
         fields_read: [date, exercise_log_index_<istDate>]
@@ -408,7 +408,7 @@ concepts:
           Hive key as `id` field on both paths (Bug F fix — required by
           EditWorkoutLogSheet's `log['id'] is String` filter).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 44-65
+        line_range: 51-72
         method: _EditWorkoutLogSheetState._loadRows
         semantic: pass-through
         fields_read: [via WorkoutRepository.getExerciseLogsForDate(widget.date)]
@@ -423,7 +423,7 @@ concepts:
         semantic: pass-through
         fields_read: [via WorkoutRepository.getExerciseLogsForDate(day.date!)]
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 452-470
+        line_range: 461-479
         method: _hasExerciseLogsForDate
         semantic: flag-check
         fields_read: [exercise_log_index_<istDate>]
@@ -2427,7 +2427,7 @@ concepts:
         fields_read: [sets, sets_detail, distance_km]
         notes: OI-389 — per-set distance_km sum when > 0, else the top-level distance_km (restored / F5 rows), rounded to 0.001. logExercise now writes sets[].distance_km and a top-level distance_km only for cardio/distance when the sum is > 0; gate test/contracts/no_top_level_distance_km_reads_test.dart. Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart.
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 287-509
+        line_range: 291-535
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, is_pr, volume_kg, workout_log_id, updated_at_ms, logged_at_ms, date]
@@ -2467,7 +2467,7 @@ concepts:
         semantic: display-only
         fields_read: [via getExerciseLogsForDate aggregator]
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 903-974
+        line_range: 918-989
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [sets (canonical) OR sets_detail (legacy)]
@@ -2513,7 +2513,7 @@ concepts:
         fields_read: [weight_kg, reps, duration_sec, duration_seconds, distance_km]
         notes: Dual-name reader added Test #15.3 Bug 4c.
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 452-470
+        line_range: 461-479
         method: _hasExerciseLogsForDate
         semantic: flag-check
         fields_read: [date]
@@ -5300,7 +5300,7 @@ concepts:
       so partial-failure recovery is row-level instead of template-level.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2850-2863
+        line_range: 2869-2882
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
@@ -5352,7 +5352,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2826-2848
+        line_range: 2845-2867
         method: TemplatesNotifier.build
         semantic: pass-through
         fields_read: [type, name, exercises, assigned_days, exercise_count, last_used_at, created_at, updated_at]
@@ -5489,7 +5489,7 @@ concepts:
         method: _rescanPrFor
         notes: called inside logExercise after every set commit
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 255-269
+        line_range: 270-284
         method: EditWorkoutLogSheet.save (also rescans is_pr on edit)
     # audit-2026-05-16 reader-side — full enumeration (was 3 sample
     # readers; live PR cumulative bug surfaced 2 more in widget code).
@@ -5537,13 +5537,13 @@ concepts:
           MAX). Does NOT handle non-weighted types — AI sees PRs only for
           weight_reps / weighted_bodyweight exercises.
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 305-340
+        line_range: 309-358
         method: WorkoutReceiptData.fromExerciseLogs (is_pr badge)
         semantic: flag-check
         fields_read: [is_pr, exercise_name]
         notes: Receipt scans exlog_* rows and includes PR-badged exercises in the receipt PNG.
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 452-470
+        line_range: 461-479
         method: _hasExerciseLogsForDate (probe)
         semantic: flag-check
         fields_read: [date]
@@ -5571,20 +5571,105 @@ concepts:
     hive:
       box: workoutBox
       key_prefix: "exlog_"
-    provider_invalidation_set: [allExercisePRsProvider, currentPlanProvider]
+    provider_invalidation_set: [allExercisePRsProvider, currentPlanProvider, devicePrFlagsProvider]
     forbidden_legacy_patterns:
       - { pattern: "is_pr.*>=", reason: "PR comparison must be strict >; >= creates false PRs on repeat-best sets" }
       # 2026-12-01 (c4e9a1): the pattern log\\['best_single_set_reps'\\] was retired: its premise ("Writer never produces this field") is stale; the edit sheet writes it from the same set rows, and train_provider.dart reads it only as a fallback after WorkoutReadService.bestPerSetReps.
       - { pattern: "log\\['best_single_set_duration'\\]", reason: "Read the per-set helper (WorkoutReadService.bestPerSetDuration), never this summary field: only the edit sheet writes it (2026-12-01, c4e9a1; it used to say the writer never produces this field, stale since the edit sheet writes it)" }
     class_constraints: |
       Strict > comparison for PR (not >=). allExercisePRsProvider is
-      the ONLY read path for UI PR display. EditWorkoutLogSheet MUST
-      rescan after any weight edit to keep is_pr flags accurate.
+      the ONLY read path for the UI PR LIST (one PR per name). A row's own
+      PR state on screen (the trophy, the receipt's PR lines) comes from
+      devicePrFlagsProvider (concept device_pr_rule_readers, OI-538
+      4e-i-b2a-i), never from log['is_pr'] directly. EditWorkoutLogSheet MUST
+      rescan after any weight edit to keep is_pr flags accurate (the stored
+      flag is the device rule's fallback and the push's OFF path until b3).
 
       Per-set semantic: bodyweight_reps + timed readers MUST iterate
       sets[] for per-set MAX. Top-level reps_completed / duration_seconds
       are SUM (Test #6 writer contract) and must NEVER be surfaced as
       "best per-set" value.
+
+  - concept: device_pr_rule_readers
+    domain: workout
+    behavioral_test_path: test/contracts/device_pr_rule_readers_behavioral_test.dart
+    additional_tests:
+      - test/contracts/device_pr_rule_widget_readers_behavioral_test.dart
+      - test/contracts/device_pr_rule_freshness_writers_behavioral_test.dart
+      - test/contracts/device_pr_rule_coach_refresh_behavioral_test.dart
+      - test/contracts/device_pr_rule_caller_wiring_test.dart
+      - test/train/exercise_pr_flag_details_test.dart
+      - test/features/train/edit_sheet_dismissed_mid_save_test.dart
+      - test/contracts/pr_flag_one_rule_behavioral_test.dart
+    description: |
+      OI-538 Landing 4e-i-b2a-i (diagnose 4e2a1d; plan docs/plans/2026-12-01-coach-parity-l4.md "4e-i-b2a-i", v4,
+      v5, v5.1; founder ruling (c): one rule for coach, pushes and app). Every device UI reader of a row's PR state
+      reads the app's ONE PR rule (prFlagDetailsOf, the same walk as prFlagsOf, which the push sends since b1) through
+      devicePrFlagsProvider: the receipt's PR lines (Home's Today row watches it, the day sheet takes a getter called
+      at each tap, the completion sheet reads it at the tap), the Train rows (done day, logged rest day, today's LOGGED
+      SO FAR) and the preview sheet. DevicePrFlags.isPrOf: a key the provider has seen, written before its build
+      (updated_at_ms < builtAtMs, the writers' clock), reads the rule; any other row reads its stored is_pr, which its
+      writer set at write time. The provider watches allExercisePRsProvider, so every PR-list invalidation rebuilds it;
+      the writers that could leave a seen key stale invalidate the PR list (the edit sheet through a container captured
+      before its first await, _persistCompletion's finally, a failed coach log_set, a chat draft that stops after a
+      saved row). '<anon>', the wipe flag, the kill switch or any throw give `unavailable` (the stored flag). Identity
+      equality: every rebuild notifies. Kill switch configBox disable_device_pr_rule. The coach snapshot is b2a-ii.
+    writers:
+      - file: lib/features/train/services/exercise_pr_flags.dart
+        line_range: 70-119
+        method: PrFlag / prFlagDetailsOf (the details sink of the one walk)
+      - file: lib/features/home/providers/device_pr_flags_provider.dart
+        line_range: 28-109
+        method: DevicePrFlags (isPrOf / ruleFlagOf) / DevicePrFlagsNotifier.build / devicePrFlagsProvider
+      - file: lib/core/services/workout_read_service.dart
+        line_range: 416-451
+        method: exerciseLogsForIstDate / exerciseLogEntriesForIstDate (the keyed day read)
+      - file: lib/features/train/widgets/edit_workout_log_sheet.dart
+        line_range: 98-197
+        method: _save (invalidates the PR list through a container captured before the first await)
+      - file: lib/features/train/providers/train_provider.dart
+        line_range: 2462-2481
+        method: _persistCompletion (the PR-list invalidation in a finally, after the writes and the other invalidations)
+      - file: lib/features/ai_coach/services/tool_dispatcher.dart
+        line_range: 227-234
+        method: execute (a failed log_set refreshes the workout surfaces)
+      - file: lib/features/ai_coach/services/conversational_log_handler.dart
+        line_range: 354-360
+        method: _refreshAfterEarlyStop (the draft submit's one early-stop tail, stopEarly)
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/train/widgets/workout_receipt_card.dart
+        line_range: 331-593
+        method: WorkoutReceiptData.fromExerciseLogs (prFlags; one PR line per name)
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+      - file: lib/features/train/screens/train/expanded_exercises.dart
+        line_range: 6-129
+        method: _buildExpandedExercises / _loggedExerciseRows
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+      - file: lib/features/train/screens/train/exercise_preview_sheet.dart
+        line_range: 6-365
+        method: _showExercisePreviewSheet (not-done rows; the done chip)
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+      - file: lib/features/home/screens/home_screen.dart
+        line_range: 805-953
+        method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 531)
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+        notes: presence-pinned (device_pr_rule_caller_wiring_test.dart); no test pumps HomeScreen.
+      - file: lib/features/home/widgets/day_detail_sheet.dart
+        line_range: 401-420
+        method: View Workout Card tap (calls the getter at the tap)
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+      - file: lib/features/train/screens/active_workout/completion_sheet.dart
+        line_range: 120-142
+        method: _showWorkoutReceipt (flags read at the SHARE YOUR SESSION tap)
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+        notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
 
   - concept: nutrition_target_history
     domain: nutrition
@@ -6506,7 +6591,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 201-206
+        line_range: 202-207
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -8471,7 +8556,7 @@ concepts:
         method: offerTileIfPartial
         notes: The decision and the reshow write (owner captured first, re-checked before the write); every non-shown outcome logs completion_tile_not_shown and writes nothing.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 600-625
+        line_range: 607-632
         method: _executeRequestCompletionTile
         notes: Computes hasPendingLogSet from pendingIntents (else the provider) and returns success for every CompletionTileOutcome. The post-step early branch skips invalidation, sync and pushSnapshot, refreshes the chat and stamps the marker.
       - file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart
@@ -10890,7 +10975,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 222-244
+        line_range: 223-245
         method: _maybeShowPendingPromotion
         semantic: read
         fields_read: [pending_promotion_rank_code]
@@ -11484,7 +11569,7 @@ concepts:
         semantic: latest
         fields_read: [selectedWeekProvider.picked, holdStatusProvider.todayHoldOrdinal]
       - file: lib/features/train/screens/train/screen.dart
-        line_range: 126-134
+        line_range: 127-135
         method: _buildContent — the week list reads selectedWeekProvider.week
         semantic: latest
         fields_read: [SelectedWeek.week]
@@ -12211,7 +12296,7 @@ concepts:
         method: attach (_moveInjuries + _moveIsContra)
         notes: U3 (d3f8a1) drop-not-substitute warmup/cooldown injury filter + non-empty floor; main-selectable moves defer to library tags; kill-switch warmupInjuryFilterEnabled. Threaded from plan_generator generateV4 + template_service. Behavioral test warmup_injury_filter_behavioral_test.dart.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 756-780
+        line_range: 763-787
         method: _saveCoachInjuryToProfile (via InjuryVocab.coachPartToken + coachInjuryProfilePatch)
         notes: Unit 3C (d77 / d78, diagnose f3c9a6) - a confirmed coach modifyWorkoutForInjury adds its canonical token to profile['injuries'] (quad -> knee, calf -> ankle, chest / upper_back -> shoulder), drops 'none', never twice, under ProfileWriteService.patchProfileWith with an owner re-check; then locks 'injuries'. Behavioral test coach_injury_profile_write_behavioral_test.dart.
     reader_manifest_complete: true
@@ -12909,7 +12994,7 @@ concepts:
           test/contracts/oi166_unit2_regen_content_cycling_behavioral_test.dart.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         method: "_executeRegeneratePlanBlock / _executeSwitchGoal — current_plan splice (OI-166 Unit 2, NEW writer; the second put is at line 1581)"
-        line: 1301
+        line: 1308
         notes: >
           The AI-coach regen path (RegeneratePlanPlanner.plan()) never wrote
           current_plan before this — the exact gap this concept's own
@@ -17664,7 +17749,7 @@ concepts:
         fields_read: [type]
         notes: "since OI-538 Landing 3a the week classifier is calendarDayStatusOf (lib/core/utils/calendar_day_status.dart, concept strip_training_day); its result feeds the streak-warning banner AND, since the 3a amendment, the visible calendar strip (weekly_calendar.dart draws it; it re-derived each day itself before)"
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 45-105
+        line_range: 53-113
         method: "build / _buildHeader (2 sites)"
         semantic: flag-check
         fields_read: [type]
@@ -19163,7 +19248,7 @@ concepts:
           Locks only fields that ACTUALLY changed this save (diet_preference /
           lifestyle_activity / injuries), never a field re-saved unchanged.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 756-780
+        line_range: 763-787
         method: _saveCoachInjuryToProfile (ToolDispatcher.lockFields(['injuries']), 4 s timeout)
         notes: |
           Unit 3C (d77, diagnose f3c9a6): after a confirmed coach injury
@@ -19671,7 +19756,7 @@ concepts:
         line_range: 3150-3210
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
-        line_range: 22-147
+        line_range: 23-203
         method: prFlagsOf / prFlagsOfYielding (the rule, one body _PrFlagsRun)
       - file: lib/core/services/sync/exlog_push_rules.dart
         line_range: 53-116
@@ -20018,7 +20103,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 246-270
+        line_range: 247-271
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -20822,11 +20907,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 155-191
+        line_range: 156-192
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 504-507
+        line_range: 505-508
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
@@ -22151,7 +22236,7 @@ concepts:
         semantic: per-row
         fields_read: [key prefix exlog_]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2480-2518
+        line_range: 2499-2537
         method: ActiveWorkoutNotifier FINISH PR scan
         semantic: max
         fields_read: [exercise_name, sets, weight_kg, reps_completed, date]

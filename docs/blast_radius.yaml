@@ -561,7 +561,7 @@ paths:
   # rows with exercise_pr_series.dart (exercisePrValueOfRow / exercisePrRowReplaces / cardioExercisesWithKm). Push
   # rules, so engine code (listed in _engine of the sync-engine completeness test). Declared ABOVE the
   # lib/features/train/** feature rule below (first match wins).
-  - { glob: "lib/features/train/services/exercise_pr_flags.dart", tier: platform }   # prFlagsOf / prFlagsOfYielding: the is_pr push rule
+  - { glob: "lib/features/train/services/exercise_pr_flags.dart", tier: platform }   # prFlagsOf / prFlagsOfYielding: the is_pr push rule; prFlagDetailsOf: the device readers' details (same walk)
   - { glob: "lib/features/train/services/exercise_pr_series.dart", tier: platform }   # the PR value and replace rules prFlagsOf applies
 
   # ----- feature (explicit overrides over default) -----
