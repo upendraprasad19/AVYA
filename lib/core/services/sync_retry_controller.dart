@@ -104,6 +104,9 @@ const Set<String> kNotSweptOpTypes = {
   'sync_custom_items', // pushed by checkAndSync / writers, not the sweep
   'upsert_custom_exercise',
   'upsert_custom_food',
+  // Step 4b (OI-577): the custom-food DELETE drain. No sweep re-sends it, so a
+  // failed delete is retried at the next relaunch or custom write (OI-582).
+  'delete_custom_food',
   'sync_freezes',
   'sync_saved_diet_plan',
   'sync_notifications_inbox_entry',

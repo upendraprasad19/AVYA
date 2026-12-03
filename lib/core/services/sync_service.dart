@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show FunctionResponse;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show FunctionResponse, PostgrestBuilder;
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
@@ -10,7 +11,7 @@ import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/completed_title_healer.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
-    show kCustomFoodKeyPrefix;
+    show isUuidShape, kCustomFoodKeyPrefix, shownCustomFoodId;
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
@@ -53,6 +54,7 @@ import 'package:icanbefitter/core/services/sync/telemetry_resend_queue.dart';
 import 'package:icanbefitter/core/services/sync_error.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
+import 'package:icanbefitter/core/services/pending_custom_food_deletes.dart';
 import 'package:icanbefitter/core/services/pending_exlog_deletes.dart';
 import 'package:icanbefitter/core/services/pending_template_deletes.dart';
 import 'package:icanbefitter/core/services/sync_queue.dart';
@@ -232,6 +234,10 @@ class SyncService {
     // the 2026-09-17 spurious debit.)
     _restoreSettledUserId = null;
     _lastRestoreWithheldReason = null;
+    // Step 4b (OI-577): per-account custom-food state; up here so nothing
+    // below can throw first (the slot reset only clears the tail).
+    PendingCustomFoodDeletes.resetForUser();
+    _customItemsSlot.reset();
     // OI-538 4e-i-b1: the exercise-log push tracker is per user. Up here with
     // the b4e7a1 marker for the same reason: nothing below may throw first and
     // leave the previous user's tracker (its debt, its contested keys) live.
@@ -827,6 +833,37 @@ class SyncService {
   static const String _lastSnapshotKey = 'last_snapshot_sync';
   static const String _lastFullSyncKey = 'last_full_sync';
   static const String _lastCustomSyncKey = 'last_custom_sync';
+
+  /// Step 4b (OI-577): the bound on EVERY request of a custom-items pass (the
+  /// drain's DELETE and both upserts), so a hung request cannot hold
+  /// [_customItemsSlot]. Same value as `SupabaseService.refreshTimeout`.
+  static const Duration kCustomItemRequestTimeout = Duration(seconds: 20);
+
+  /// Backstop over the SDK's own per-attempt abort: if the platform HTTP client
+  /// ignored the abort, the request would stay open, so the `Future` is also
+  /// cut this much later and the slot is freed either way.
+  static const Duration kCustomItemBackstop = Duration(seconds: 5);
+
+  /// Tests shorten the bound (and restore it); null in production.
+  @visibleForTesting
+  static Duration? customItemRequestTimeoutForTests;
+
+  static Duration get customItemRequestTimeout =>
+      customItemRequestTimeoutForTests ?? kCustomItemRequestTimeout;
+
+  /// Test seam: awaited by `_drainPendingCustomFoodDeletes` between the settle
+  /// and its synchronous pre-send checks, so a test can land a create or an
+  /// account swap in exactly that window. Null in production, and then there is
+  /// NO await there (the checks stay synchronous with the settle's return).
+  @visibleForTesting
+  static Future<void> Function()? debugAfterCustomFoodSettleForTests;
+
+  /// Step 4b: ONE custom-items pass at a time (`syncCustomItemsNow` is a bare
+  /// call, so two passes could otherwise overlap: an upsert of food X in flight
+  /// while a second pass sends X's DELETE would land AFTER it). Reset in
+  /// [_onUserChanged]. A field here because a part-file extension cannot
+  /// declare one.
+  final SerialSlot _customItemsSlot = SerialSlot();
 
   /// Duration between full syncs (1 day — safe because all upserts are idempotent).
   static const Duration _fullSyncInterval = Duration(days: 1); // daily full sync on app launch
