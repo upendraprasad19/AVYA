@@ -5634,7 +5634,7 @@ concepts:
         line_range: 28-109
         method: DevicePrFlags (isPrOf / ruleFlagOf) / DevicePrFlagsNotifier.build / devicePrFlagsProvider
       - file: lib/core/services/workout_read_service.dart
-        line_range: 421-456
+        line_range: 424-459
         method: exerciseLogsForIstDate / exerciseLogEntriesForIstDate (the keyed day read)
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
         line_range: 98-197
@@ -5683,8 +5683,8 @@ concepts:
         fields_read: [is_pr, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1728-1742
-        method: _snapshotPrFlags (the one rule read per buildAiContext)
+        line_range: 1728-1751
+        method: _snapshotPrFlags / snapshotPrFlagsOf (the one rule read per buildAiContext; off or a throw = unavailable)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
@@ -5693,12 +5693,12 @@ concepts:
         semantic: derived
         fields_read: [is_pr]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1747-1811
+        line_range: 1756-1820
         method: _prTimelineSummary / _rulePrTimelineSummary (pr_timeline_summary; a throw falls back to the old walk)
         semantic: derived
         fields_read: [exercise_name, date, sets, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1821-1893
+        line_range: 1830-1902
         method: _ruleExerciseHistory (exercise_history, called from enrichContextForQuery)
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
@@ -19862,7 +19862,7 @@ concepts:
         line_range: 1-188
         method: ExlogPushTracker / ExlogPushState
       - file: lib/core/services/workout_read_service.dart
-        line_range: 369-380
+        line_range: 372-383
         method: keyedExlogRows
     reader_manifest_complete: true
     readers:
@@ -22328,7 +22328,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/workout_read_service.dart
-        line_range: 353-366
+        line_range: 356-369
         method: exlogRows
         semantic: per-row
         fields_read: [key prefix exlog_]

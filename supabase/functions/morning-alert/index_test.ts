@@ -102,6 +102,22 @@ Deno.test("recentPrLine: the exercise is cleaned and capped", () => {
   assertEquals(recentPrLine(prSnap(bench(YDAY, { exercise: "Bench\nPress" })), YDAY)?.exercise, "Bench Press");
 });
 
+Deno.test("recentPrLine: the text is capped at 40 characters", () => {
+  const long = "9".repeat(100);
+  assertEquals(recentPrLine(prSnap(bench(YDAY, { text: long })), YDAY)?.text, "9".repeat(40));
+});
+
+Deno.test("recentPrLine: the FIRST entry (the newest PR) is named, never a later one", () => {
+  const two = (first: unknown, second: unknown) => ({ pr_timeline_summary: { total_prs: 2, recent_prs: [first, second] } });
+  // Both valid: the first is named.
+  assertEquals(
+    recentPrLine(two(bench(YDAY), bench("2026-11-28", { exercise: "Squat", text: "100 kg" })), YDAY)?.exercise,
+    "Bench Press",
+  );
+  // The first outside the window, a later one inside: no line (the push never reaches past the newest).
+  assertEquals(recentPrLine(two(bench("2026-11-20"), bench(YDAY, { exercise: "Squat" })), YDAY), null);
+});
+
 Deno.test("generateFreeAlert: near goal weight", () => {
   const msg = generateFreeAlert("Rahul", { current_weight_kg: 70, target_weight_kg: 71 });
   assertStringIncludes(msg, "you're within 2kg of your goal weight!");

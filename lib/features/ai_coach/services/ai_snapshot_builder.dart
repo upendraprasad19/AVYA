@@ -1258,12 +1258,12 @@ class AiSnapshotBuilder {
   /// same set list as the aggregates. [cardioFields] false (kill switch
   /// `disable_snapshot_cardio_fields`, no in-app writer: set by debug tooling)
   /// returns the pre-D4 map byte-identically.
-  @visibleForTesting
   ///
   /// [isPr] (OI-538 4e-i-b2a-ii) is the app's PR rule for this row, resolved
   /// by the caller, which holds the Hive key; null (the rule off, or a caller
   /// with no key) reads the stored `is_pr`, as before. The one deliberate
   /// nullable of the coach's PR reads (plan v6 B).
+  @visibleForTesting
   static Map<String, dynamic> snapshotLoggedExercise(
     Map<String, dynamic> log, {
     required bool cardioFields,
@@ -1304,17 +1304,17 @@ class AiSnapshotBuilder {
           ? WorkoutReadService.aggregateSetCount(log)
           : sets.length,
       'reps_total': totalReps,
-      // A non-finite weight (a value past double range) is omitted:
-      // `jsonEncode` throws on one, which failed the whole snapshot (found
-      // while planning OI-538 4e-i-b2a-ii, v6.2). `aggregateDistanceKm` is
-      // finite by construction.
+      // A non-finite weight or distance (a value past double range, or a
+      // distance sum that overflows) is omitted: `jsonEncode` throws on one,
+      // which failed the whole snapshot (found while planning OI-538
+      // 4e-i-b2a-ii, v6.2).
       'top_set_weight_kg': ?(topWeight != null && topWeight.isFinite
           ? topWeight
           : null),
       'logging_type': loggingType,
       'is_pr': isPr ?? (log['is_pr'] ?? false),
       if (durationMin > 0) 'duration_min': durationMin,
-      if (km > 0) 'distance_km': km,
+      if (km > 0 && km.isFinite) 'distance_km': km,
     };
   }
 
@@ -1725,16 +1725,25 @@ class AiSnapshotBuilder {
   /// OI-538 4e-i-b2a-ii (plan v6 A): the app's PR rule over every exlog row,
   /// built once per [buildAiContext]. The switch off, or a box that cannot be
   /// read, gives [DevicePrFlags.unavailable]: today's code everywhere.
-  DevicePrFlags _snapshotPrFlags() {
-    if (!SyncFlags.devicePrRuleEnabled) return DevicePrFlags.unavailable;
-    try {
-      final builtAtMs = DateTime.now().millisecondsSinceEpoch;
-      return DevicePrFlags(
-        ruleOn: true,
-        builtAtMs: builtAtMs,
-        byKey: prFlagDetailsOf(
+  DevicePrFlags _snapshotPrFlags() => snapshotPrFlagsOf(
+        enabled: SyncFlags.devicePrRuleEnabled,
+        build: () => prFlagDetailsOf(
             WorkoutReadService.keyedExlogRows(_hive.workoutBox).toList()),
       );
+
+  /// The guard of [_snapshotPrFlags], pure so a test can make [build] throw
+  /// (no box state makes only the rule's read throw: the same row breaks the
+  /// PR list first). Off gives [DevicePrFlags.unavailable] without calling
+  /// [build]; a throw gives it too, so every reader runs today's code.
+  @visibleForTesting
+  static DevicePrFlags snapshotPrFlagsOf({
+    required bool enabled,
+    required Map<String, PrFlag> Function() build,
+  }) {
+    if (!enabled) return DevicePrFlags.unavailable;
+    try {
+      final builtAtMs = DateTime.now().millisecondsSinceEpoch;
+      return DevicePrFlags(ruleOn: true, builtAtMs: builtAtMs, byKey: build());
     } catch (e) {
       debugPrint('[AiSnapshotBuilder] PR rule unavailable: $e');
       return DevicePrFlags.unavailable;

@@ -431,4 +431,9 @@ Deno.test("generate: a PR the app dated inside the window ending yesterday is na
   const outside = await run('{"mode": "generate"}', makeFake(tablesWithPr("2031-02-20")), { [TODAY]: dayRow({}) });
   assertEquals(outside.stored.length, 1);
   assertEquals((outside.stored[0].payload.snapshot_json.morning_alert as string).includes("new PR"), false);
+
+  // The window's upper edge: a PR dated after yesterday (today) is not named either.
+  const after = await run('{"mode": "generate"}', makeFake(tablesWithPr(TODAY)), { [TODAY]: dayRow({}) });
+  assertEquals(after.stored.length, 1);
+  assertEquals((after.stored[0].payload.snapshot_json.morning_alert as string).includes("new PR"), false);
 });

@@ -22,11 +22,11 @@ writers:
   - { file: lib/features/train/services/exercise_pr_flags.dart, method: "prFlagDetailsOf — the rule's per-row details (unchanged, b2a-i)", line: 107 }
   - { file: lib/features/train/services/exercise_pr_flags.dart, method: "exercisePrRepsAtValue — reps at the PR value (new)", line: 216 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_snapshotPrFlags — the one rule read per buildAiContext", line: 1728 }
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_rulePrTimelineSummary — pr_timeline_summary ON", line: 1763 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_rulePrTimelineSummary — pr_timeline_summary ON", line: 1772 }
 readers:
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_buildWorkoutSnapshotForDate / snapshotLoggedExercise(isPr:)", line: 1182 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_topLevelRecentPrField(field, summary)", line: 1155 }
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "enrichContextForQuery -> _ruleExerciseHistory", line: 1821 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "enrichContextForQuery -> _ruleExerciseHistory", line: 1830 }
   - { file: supabase/functions/morning-alert/message.ts, method: "recentPrLine — the free push's PR line", line: 22 }
 hive_key_prefix: exlog_ (read only)
 hive_key_formula: unchanged (WorkoutWriteService.exlogKey); the snapshot rows key the rule by the exercise_log_index entry's key.
@@ -115,10 +115,12 @@ type and any age.
 - **Non-finite numbers** (found while building, same class as the plan's `top_set_weight_kg` guard; producers per
   4e2a1d: a 309-digit typed entry or a coach `1e999`): `ExercisePR.formattedValue` returned a throw for a non-finite
   value (Home's PR card and `personal_records` in EVERY coach build); it now prints `''` (the convention `PrFlag.text`
-  already used). `WorkoutReadService.aggregateDistanceKm` threw in `round()` on a non-finite or overflowing distance; it
-  now skips a non-finite set and returns 0 for an overflowing sum, so the snapshot's own `distance_km` guard was not
-  needed (that line is back to main's). The summary's `pr_value` / `weight` / `reps` and the history's `value` are null
-  for a non-finite value; `top_set_weight_kg` is omitted.
+  already used). `WorkoutReadService.aggregateDistanceKm` threw in `round()` on a non-finite or overflowing distance,
+  and `round()` clamped a finite sum past 9.2e18 to the int64 maximum; it is now exactly the server port's rule
+  (`_shared/pr_value.ts`, ruling (c), B-pass seat A): a non-finite stored value is no value, the rounding is
+  `Math.round`'s (`roundToDouble`), and an overflowing sum is Infinity on both sides (pinned in the Dart test and in
+  `_shared/pr_value_test.ts`; no server change). The summary's `pr_value` / `weight` / `reps` and the history's
+  `value` are null for a non-finite value; `top_set_weight_kg` and `distance_km` are omitted.
 
 ## Stated
 - **Intended ON changes:** the coach's PR facts are the rule's (a first push-up, plank or run is a PR; a later lower
@@ -168,6 +170,23 @@ round-trip day check, T2 `yesterdayIST` unchecked, T3 / T4 the window one day wi
 T12 `recent_pr_weight` back in the text: all red. T9 (`Array.isArray(summary)` removed) stayed GREEN and is
 equivalent: a JSON array has no `recent_prs` property, so the next check refuses it; the clause was removed. The
 handler wiring case (`handler_test.ts`) reddened with the fourth argument dropped at `index.ts:292`.
+
+## B-pass (PR 410, three seats on `cd798d9ea`) and its fold
+No P0, P1 or P2 from seats A (client) and C (server, contract docs); seat B (22 mutants, 4 green) reported two P2 and
+three P3. Every finding is folded or closed in `docs/audit/l4e1b2-coach-readers.closure.yaml`:
+- **A1** the Dart / TS distance divergence above (folded: parity; mutants M30 `round()` back, M31 the top-level finite
+  check removed, M32 the snapshot's `distance_km` finite check removed, each red).
+- **B1 (P2)** the push could name the LAST entry (`recent[recent.length - 1]` green): a two-entry case pins the first
+  (T13 red). **B2** the 40-character text cap was unpinned (T14 red with a 100-character text).
+- **B3 (P2)** `_snapshotPrFlags`'s catch could rethrow unseen. No box state makes ONLY the rule's read throw (a row
+  with a non-String key breaks `loadAllExercisePRs` first, so the whole build fails before or after it either way), so
+  the guard was extracted into the pure `snapshotPrFlagsOf(enabled:, build:)` and pinned with a throwing builder (M33
+  rethrow red; M36 the switch ignored, 3 red).
+- **B4** the same-day tie in the summary (`>= 0` to `> 0` green): pinned with two hand-built flagged rows of one name
+  key on one day (M34 red). **B5** the reps fallback at exactly two sets (`<= 2` green): fixture added (M35 red).
+- **C1** the handler's upper window edge: a PR dated today stores no line. C2 ("recently" for a 7-day window) and C3
+  (the optional argument fails quiet, pinned at two and three arguments) need no change. A2 (the `isPr` doc paragraph
+  after `@visibleForTesting`) moved.
 
 ## Live
 The `morning-alert` deploy runs after the merge to `main` (founder standing go); its version, the rollback payload

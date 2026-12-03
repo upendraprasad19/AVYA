@@ -162,6 +162,26 @@ void main() {
           {'Legacy Curl': true});
     });
 
+    test('the rule read: off or a throw gives unavailable, never a failed build',
+        () {
+      var calls = 0;
+      final off = AiSnapshotBuilder.snapshotPrFlagsOf(
+          enabled: false, build: () => throw StateError('never called'));
+      expect(off.ruleOn, isFalse);
+      final thrown = AiSnapshotBuilder.snapshotPrFlagsOf(
+          enabled: true,
+          build: () {
+            calls++;
+            throw StateError('box closed');
+          });
+      expect(calls, 1);
+      expect(identical(thrown, DevicePrFlags.unavailable), isTrue);
+      final on = AiSnapshotBuilder.snapshotPrFlagsOf(
+          enabled: true, build: () => {'exlog_x': PrFlag.none});
+      expect(on.ruleOn, isTrue);
+      expect(on.byKey.keys, ['exlog_x']);
+    });
+
     test('the static with no flag reads the stored is_pr (null = today)', () {
       final row = _weighted('Bench Press', _today, 90, storedPr: true);
       expect(
@@ -277,6 +297,26 @@ void main() {
       expect(e['pr_value'], 85.0);
     });
 
+    test('two flagged rows of one name on one day: the first walked stays',
+        () async {
+      final box = HiveService.instance.workoutBox;
+      await box.put('exlog_a', _weighted('Squat', _yday, 70, storedPr: false));
+      await box.put('exlog_b', _weighted('squat ', _yday, 80, storedPr: false));
+      PrFlag f(double kg) => PrFlag(isPr: true, value: (
+            value: kg,
+            loggingType: 'weight_reps',
+            unit: 'kg',
+            statedUnit: null,
+          ));
+      final s = _b.prTimelineSummaryForTest(DevicePrFlags(
+          ruleOn: true,
+          builtAtMs: 1,
+          byKey: {'exlog_a': f(70), 'exlog_b': f(80)}));
+      final e = (s['recent_prs'] as List).single as Map;
+      expect(e['exercise'], 'Squat');
+      expect(e['pr_value'], 70.0);
+    });
+
     test('malformed flagged rows are skipped, not fatal', () async {
       final box = HiveService.instance.workoutBox;
       await box.put('exlog_s', 'not a map');
@@ -383,7 +423,8 @@ void main() {
           '82.5 kg');
     });
 
-    test('aggregateDistanceKm skips a non-finite or overflowing distance', () {
+    test('aggregateDistanceKm: a non-finite value is none, an overflow is '
+        'Infinity, the rounding is the server port\'s (pr_value.ts)', () {
       double km(Object sets, [Object? top]) =>
           WorkoutReadService.aggregateDistanceKm(
               {'sets': sets, 'distance_km': ?top});
@@ -393,13 +434,30 @@ void main() {
             {'distance_km': 2.5},
           ]),
           2.5);
+      // 1e308 km * 1000 overflows: Infinity, as `Math.round(Infinity)/1000`.
       expect(
           km([
             {'distance_km': 1e308},
           ]),
-          0);
+          double.infinity);
+      // Two finite sets whose SUM overflows.
+      expect(
+          km([
+            {'distance_km': 1.5e308},
+            {'distance_km': 1.5e308},
+          ]),
+          double.infinity);
+      // Past the int64 range: Math.round keeps the value; round() clamped it.
+      expect(
+          km([
+            {'distance_km': 1e19},
+          ]),
+          1e19);
       expect(km(const [], double.infinity), 0);
+      expect(km(const [], 1e300), 1e300);
+      expect(km(const [], 1e306), double.infinity);
       expect(km(const [], 3.25), 3.25);
+      expect(km(const [], 1.2346), 1.235);
     });
 
     test('snapshotLoggedExercise omits an infinite distance', () {
@@ -412,6 +470,17 @@ void main() {
       }, cardioFields: true);
       expect(row.containsKey('distance_km'), isFalse);
       expect(row.containsKey('top_set_weight_kg'), isFalse);
+      // A finite distance whose sum overflows is Infinity: omitted too.
+      final over = AiSnapshotBuilder.snapshotLoggedExercise({
+        'exercise_name': 'Sled',
+        'logging_type': 'distance',
+        'sets': [
+          {'distance_km': 1.5e308},
+          {'distance_km': 1.5e308},
+        ],
+      }, cardioFields: true);
+      expect(over.containsKey('distance_km'), isFalse);
+      expect(() => jsonEncode(over), returnsNormally);
       expect(() => jsonEncode(row), returnsNormally);
     });
   });
@@ -616,6 +685,10 @@ void main() {
                 {'weight_kg': 90, 'reps': 5},
               ], reps: 15),
               100),
+          isNull);
+    });
+    test('a two-set row with no sets[] is null (never one set\'s reps)', () {
+      expect(exercisePrRepsAtValue(r(null, reps: 8, setNumber: 2), 100),
           isNull);
     });
     test('a restored multi-set row with no sets[] is null', () {
