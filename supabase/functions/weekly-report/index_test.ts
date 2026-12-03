@@ -178,3 +178,15 @@ Deno.test("weekly-report passes both reads with their errors to weeklyNutritionR
   assert(stripComments(source).includes("const { data: nutritionLogs, error: nutritionError } = await supabase"), "the nutrition read");
   assert(stripComments(source).includes("const { data: userProfile, error: profileError } = await supabase"), "the profile read");
 });
+
+// OI-538 Landing 4e-ii-a2-i: the weight line by the app's rule. weight_block.ts holds both reads (its behavioral
+// tests are in weight_block_test.ts); these pins prove index.ts uses it and no longer has the old 14-row read.
+Deno.test("weekly-report reads weight only through weight_block.ts (the app's rule)", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assert(src.includes('import { readWeekWeights, weeklyWeightLine } from "./weight_block.ts";'));
+  assert(src.includes("readWeekWeights(supabase, targetUserId, sevenDaysAgoStr, todayStr)"));
+  assert(src.includes("weeklyWeightLine({ ...weekWeights, from: sevenDaysAgoStr, to: todayStr })"));
+  assert(!src.includes('from("weight_logs")'), "no weight read outside weight_block.ts");
+  assert(!src.includes("entries`"), "the old 'over N entries' line is gone");
+  assert(!src.includes(".limit(14)"), "the old 14-row read is gone");
+});

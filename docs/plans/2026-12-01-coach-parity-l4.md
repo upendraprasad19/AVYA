@@ -4605,7 +4605,7 @@ and B-pass. Base: main `f0f4c3c8b` (4e-i-b3-ii merged). Branch / worktree `l4e2-
   that is not `YYYY-MM-DD` dropped, same day: the last in input order wins). `getProgressSummary` reads the window's
   weigh-ins (today's read) plus ONE anchor row (`weight_logs` `date < sinceDate`, ordered `date desc, id desc`,
   `limit 1`, in the same `Promise.all`) and returns `weight_change_kg` = `weightChangeOver(weighIns([anchor?,
-  ...window]), sinceDate, today, keyLength 10)` rounded to 2 decimals, `weight_change_since` = the anchor's day when
+  ...window]), sinceDate, today, keyLength 10)` rounded to ONE decimal (superseded by the 4e-ii-a2-i v3.1 spec below: the app's rounding), `weight_change_since` = the anchor's day when
   an anchor was used (so the coach can say "since 12 Nov"), and `weight_logs_count` = distinct weigh-in DAYS inside the
   window. The anchor read failing throws like every other read (Unit C).
 - Shared fixture `_shared/testdata/weight_change_fixture.json` for the pure function both sides: month keys and day
@@ -4901,3 +4901,205 @@ store build stops reading them): remove `longest_gap_days` (4b) and `plateau_ris
 3. Profile rank: service days from onboarding; the coach's next-rank time = the rank chip's.
 4. Reports: "Nutrition on target" N of M complete days; no target set -> "Not judged yet".
 5. A free account asks the coach for an exercise's history: it answers.
+
+### 4e-ii-a2-i normative spec, v3.1 (board row l4-2): the server states weight change as the app computes it
+Round 2 (seats 40, 41) on v2: seat 41 converged (3 P2, 5 P3); seat 40 not converged (1 P0: a source pin, 40-F1;
+3 P2, 4 P3). v3 folds all 16 (round-2 fold map at the end). The golden (A2) is already captured on the base:
+`test/features/nutrition/weight_change_golden_test.dart`, 5 cases, green on 00c72aec3.
+Round 1 (seats 38, 39) on a2 v1: not converged (38: 2 P0, 4 P1; 39: 3 P1). a2 is split (CLAUDE.md 4.12.1):
+**a2-i (this spec): the rule written once per language, and the two SERVER surfaces** (getProgressSummary,
+weekly-report). **a2-ii (next, its own spec): the DEVICE surfaces** (snapshot `weight_trend` + its manual text,
+`_weightTrendAlert` notice AND userMessage, the nudge's row source, the comparison screen text, deleting
+`getWeightHistory`, registry rows for those): findings 38-F1, 38-F10 (comparison), 38-F11 (manual text), 39-F1..F7,
+39-F10 belong to a2-ii and are carried there verbatim. Base: main 00c72aec3. Branch / worktree `l4e2a2-weight-change`.
+Own PR, record, B-pass. Tier: L (ai-proxy tool + weekly-report EF + a Dart helper moved). Fold map at the end.
+
+**Measured (base 00c72aec3).**
+- The app's weigh-in list: `weightEntriesOf` (lib/core/utils/weight_entries.dart:21-57): a `weight_log` row or one
+  carrying `weight_kg`, a NUMBER weight > 0, a non-empty String date; oldest first, same day by `updated_at_ms`,
+  `created_at`, key.
+- The app's change rule (Nutrition History): `weighIns` (lib/features/nutrition/services/nutrition_history_views.dart:308-319:
+  length >= 10, day = first 10 chars, `parseDayKey` non-null (nutrition_history.dart:13-24), same day the last in input
+  order wins, sorted by day); `weightChangeText` (:321-326: null -> '—'; `r = (w*10).round()/10`; r == 0 -> '0.0 kg';
+  else sign '+' / U+2212 and `r.abs().toStringAsFixed(1)` + ' kg'); `monthlyRows.weightFor` (:419-441, a closure over
+  `w` and `_monthLabel` / `_prevMonth`): inside = weigh-ins whose key's first 7 chars lie in [from, to]; none -> null;
+  anchor = the last weigh-in whose key < from; no anchor: >= 2 inside -> last - first ("within <label>"), else null;
+  anchor -> last - anchor, note "since <month label>" unless the anchor's month is `_prevMonth(from)`.
+- Tests pinning `weightFor` today: nutrition_history_v2_test.dart:293-305 (three weigh-ins) and :309-313 (text), :279
+  (no weigh-ins). Not pinned: the month-right-before null note, a year-qualified label, a folded year row, same-day
+  duplicates, one inside with no anchor, a date longer than 10 chars, an unparseable date.
+- getProgressSummary (supabase/functions/_shared/tools/progress/getProgressSummary.ts): the window weight read at
+  :213-227 (`fetchPagesBounded`, maxPages 5, can be `truncated`), the change at :287-295 (`last - first` over >= 2 rows,
+  `toFixed(2)`), `weight_logs_count` = rows (:325). The description's span `getProgressSummary.completeDays` lives in
+  THREE places that must stay byte-identical: `parity_declarations.ts` (the ON text), the tool description
+  (getProgressSummary.ts:~341) and the ON golden `_shared/testdata/parity_texts_on_3d_iii.json`; OFF bytes in
+  `parity_text_legacy.ts:100` ("total volume lifted, weight change, average daily calories, days nutrition was
+  logged") with golden `parity_texts_pre_3d_iii.json` (unchanged).
+- `_shared/tools/__tests__/unit_c_read_hardening_test.ts:33-52` `failingSb` defines from/select/eq/gte/lte/in/is/
+  range/order/limit/upsert/insert only (no `lt`, no `gt`) and asserts the rejection message contains "query failed".
+  `fake_sb.ts` supports `lt`, `gt`, `order` desc, `limit` and `failIf`.
+- weekly-report (supabase/functions/weekly-report/index.ts): `weekDates = istDatesEnding(7, now)` (:186-188),
+  `sevenDaysAgoStr = weekDates[0]`, `todayStr` = last; the weight read (:305-310) is the LAST 14 `weight_logs` rows by
+  date, whatever their age, `error` discarded (a failed read = `[]` = "N/A"); the line (:349-356) "+X kg over N
+  entries" (`toFixed(1)`, "+0.0" possible) rendered under `**WEIGHT TREND:**` (:484-485). `serve(...)` runs at module
+  scope (no seam): index_test.ts is source-grep; pure parts live in their own modules (`nutrition_block.ts`,
+  `plateau_tone.ts`, `week_rows.ts`), each with a behavioral test. No test pins the old weight line.
+- Cloud: `weight_logs` unique (user_id, date) (migration 082); `weight_kg numeric NOT NULL`, no check (migration 004).
+- Other server readers of `weight_logs` (seat 38 F11): future-prediction (a regression forecast, not a stated change),
+  restore-user-snapshot / delete-account (storage), re-engagement (comment): none states a change.
+
+**A. One rule, written once per language.**
+1. Dart: NEW `lib/core/utils/weight_change.dart` holds the rule: `weighIns` and `weightChangeText` MOVE there
+   unchanged; NEW `typedef WeightChange = ({double change, String? anchorKey});` and `WeightChange?
+   weightChangeOver(List<(String, double)> ins, String from, String to, {required int keyLength})` (null or a record), with exactly `weightFor`'s
+   four branches (none inside -> null; no anchor and < 2 inside -> null; no anchor and >= 2 -> last - first, anchorKey
+   null; anchor -> last - anchor value, anchorKey = the anchor's day). `nutrition_history_views.dart` re-exports
+   `weighIns` / `weightChangeText` (existing importers unchanged: nutrition_history_v2_test.dart,
+   nutrition_history_screen_test.dart, history_sections.dart, history_more.dart) and `weightFor` becomes a thin caller
+   with `keyLength: 7` that keeps the label and the note (from `anchorKey`: `_monthLabel`, `_prevMonth`).
+   `weighIns` calls `parseDayKey` (lib/features/nutrition/services/nutrition_history.dart:13-22, pure): it MOVES to
+   NEW `lib/core/utils/day_key.dart` unchanged and `nutrition_history.dart` re-exports it (`export
+   'package:icanbefitter/core/utils/day_key.dart' show parseDayKey;`), so lib/core imports no feature (41-F1); its
+   other callers (history_sections, history_heatmap, history_common, nutrition_provider, nutrition_history_provider,
+   tests) compile unchanged through the re-export; no test pins its file of origin (grep before the move).
+2. Golden FIRST (DONE on the base; 41-F2 and 41-F6 added the folded year row with no anchor, "within Jan-Aug 2025",
+   and the January row whose anchor is in December, no note): a test captures `monthlyRows(...)`'s weight fields
+   (`weightChange`, label, note) over: the existing three-weigh-in case; an anchor two months back ("since <month>");
+   the anchor in the month right before (null note); a year-qualified label (anchor in another year); a folded year
+   row; same-day duplicates (last wins); one weigh-in inside and no anchor (null); none inside; a date longer than 10
+   chars; an unparseable date (dropped). Committed as `test/features/nutrition/weight_change_golden_test.dart` with
+   the expected values written in; it stays green after the refactor.
+3. TS: NEW `_shared/weight_change.ts`: `weighIns(rows: {date: unknown, weight_kg: unknown}[])` (a string date whose
+   first 10 chars pass `isRealCalendarDate` (`_shared/tools/iso_date.ts`) and whose length >= 10; a weight that is a
+   finite NUMBER > 0 (the Dart list is filtered by `weightEntriesOf`, the server row is not); same day the last in
+   input order wins; sorted by day), `weightChangeOver` (the same four branches, `keyLength`), `roundChange(x)` =
+   `Math.sign(x) * Math.round(Math.abs(x) * 10) / 10` normalised so -0 is 0, and `weightChangeText(x: number | null)`
+   (null -> "—", `roundChange` 0 -> "0.0 kg", else "+" / "−" + `abs.toFixed(1)` + " kg"). Imports nothing but
+   `iso_date.ts`.
+4. ONE fixture `_shared/testdata/weight_change_fixture.json`, read by `_shared/weight_change_test.ts` and
+   `test/contracts/weight_change_rule_parity_test.dart` (the Dart test feeds its rows through `weightEntriesOf`-shaped
+   maps, then `weighIns`): day keys and month keys; each of the four branches; the anchor two periods back;
+   same-day duplicates; a malformed, a shorter-than-10 and a non-calendar date (`2026-02-30`) dropped; a date longer
+   than 10 chars (`2026-11-25T10:00:00`) kept by its first 10; weight 0, negative, a string ("72"), null and NaN
+   dropped (TS checks a finite number; the Dart side feeds the rows through `weightEntriesOf`, which drops a non-num);
+   change values compared within 1e-9 (never hand-rounded), texts exactly (41-F5, 40-F7);
+   `weightChangeText` and `roundChange` at +-0.05, +-0.25, -0.04 (-> 0 / "0.0 kg"), 0.0, 1.25, and a
+   binary-representation case (72.45 - 72.4).
+5. Stated differences (38-F7): TS `Date.UTC` maps years 0-99 to the 1900s and its regex refuses a signed part, where
+   Dart `parseDayKey` accepts both; app dates are IST `YYYY-MM-DD`, so neither occurs; the fixture carries neither.
+
+**B. The two server surfaces.**
+1. getProgressSummary.
+   - The window read stays. ONE anchor read joins the same `Promise.all`: `weight_logs` `select("date, weight_kg")`
+     `.eq("user_id", userId).lt("date", sinceDate).gt("weight_kg", 0).order("date", { ascending: false }).limit(1)`
+     (38-F5: a non-positive row is never the anchor); `if (error) throw new Error("getProgressSummary: weight anchor
+     query failed")` (38-F2).
+   - `const wc = weights.truncated ? null : weightChangeOver(weighIns([...anchor, ...window]), sinceDate, today, 10);
+     const weight_change_kg = wc ? roundChange(wc.change) : null;` (a number, one decimal, -0 normalised; 38-F8; the
+     program doc's "2 decimals" line is corrected in the same commit; 40-F3), `weight_change_text =
+     weightChangeText(weight_change_kg)` ("—" for null), `weight_change_since` = `wc?.anchorKey` when set (else
+     absent). A truncated window read gives null / "—" (38-F5: a cut read drops the LAST weigh-ins). Tests pin an
+     exact 0 (`weight_change_kg === 0`, text "0.0 kg"). `weight_logs_count` = weigh-in DAYS inside the window (equal to rows on the server, unique per
+     day; 38-F9).
+   - The three new fields are declared on the `ProgressSummary` interface (literals for the words check).
+   - Description: inside the `getProgressSummary.completeDays` ON span, "weight change" becomes "weight change
+     (weight_change_text: the last weigh-in in the period minus the last one before it, or first to last when there
+     is none, as Nutrition History computes it; weight_change_since names the earlier day: say that day when you
+     quote the change; "—" means no change can be stated)"; edited in all three
+     ON places; OFF bytes and golden unchanged; ON golden re-captured with `capture_on_3d_iii_golden.ts`;
+     `weight_change_text`, `weight_change_since` declared `tool_field` for getProgressSummary.ts in
+     `server_text_words.json` (getExerciseHistory's lift `weight_change_kg` untouched).
+   - Tests: `failingSb` gains `lt` and `gt`; getProgressSummary_test.ts: anchor used (`weight_change_since`, the
+     value); none (first to last); one inside + no anchor -> null; anchor-read failure throws (fake `failIf` on the
+     `weight_logs` call with an `lt` filter); count = days with same-day rows; a non-positive older row is not the
+     anchor (the fake honours `gt`); a second user's earlier row is never the anchor (proves `.eq`); truncated ->
+     null; exact 0. The Dart pins `get_progress_summary_parallel_queries_test.dart` (>= 4 `.from(`) and the 6000 ms
+     latency pin stay green. The interface comment at getProgressSummary.ts:~39 ("first, <2 logs null") is rewritten.
+2. weekly-report.
+   - NEW module `weekly-report/weight_block.ts` (40-F1: both reads live here, so index.ts keeps its two
+     `.gte("date", sevenDaysAgoStr)` and `week_rows_test.ts`'s count pin of 2 stays true):
+     - `readWeekWeights(sb, userId, from, to)` -> `{ windowRows, anchorRows, windowFailed, anchorFailed }`: window
+       `weight_logs` `select("date, weight_kg").eq("user_id", userId).gte("date", from).lte("date", to)
+       .order("date").order("id").limit(7)` (one row per day); anchor `.eq("user_id", userId).lt("date", from)
+       .gt("weight_kg", 0).order("date", { ascending: false }).limit(1)`; each `{ data, error }` destructured, an error
+       or a throw sets its `Failed` flag (never an empty list read as no weigh-in). Never throws.
+     - `weeklyWeightLine({ windowRows, anchorRows, windowFailed, anchorFailed, from, to })` -> string, through
+       `_shared/weight_change.ts` (40-F2, 40-F5: the window is the trailing 7 IST days, `istDatesEnding(7)`, not
+       Mon-Sun; the number names its span):
+       - either read failed -> "Weight change over the last 7 days: unavailable (the weigh-in read failed)";
+       - no weigh-in in the window -> "Weight change over the last 7 days: no weigh-in in the last 7 days";
+       - one weigh-in and no earlier one -> "Weight change over the last 7 days: one weigh-in (<kg.toFixed(1)> kg),
+         none earlier to compare";
+       - anchor -> "Weight change since the last weigh-in before these 7 days (<anchor day>): <weightChangeText>";
+       - no anchor, >= 2 -> "Weight change over the last 7 days: <weightChangeText> (within the 7 days)".
+   - index.ts: the 14-row read and the old line go; `const weekWeights = await readWeekWeights(supabase,
+     targetUserId, sevenDaysAgoStr, todayStr)` (41-F7, 40-F6: the file's reads use `targetUserId`); the line under
+     `**WEIGHT TREND:**` is `weeklyWeightLine({ ...weekWeights, from: sevenDaysAgoStr, to: todayStr })`.
+   - Tests: `weekly-report/weight_block_test.ts` (behavioral, `fake_sb`): each line; the anchor read failing alone ->
+     "unavailable", never "within"; the window read failing alone -> "unavailable"; a thrown read -> "unavailable";
+     a non-positive older row is not the anchor; a second user's rows are never read (proves `.eq`); one row per day
+     at most 7. index_test.ts source pins (40-F8): index.ts calls `readWeekWeights(supabase, targetUserId,` and
+     `weeklyWeightLine(`, contains no `over ${weights.length} entries` and no `from("weight_logs")`;
+     `week_rows_test.ts` unchanged (its pin of 2 still holds; verified by running it).
+
+**C. Stated.**
+- Window semantics: the app's only weight-change screen is monthly; a day window uses the same branches over day keys,
+  the anchor being the last weigh-in BEFORE the period, any age, as the month rows do. The server returns the
+  anchor's DAY (`weight_change_since`), not the app's month note.
+- The server holds one row per day; the device may hold two same-day rows until the push (the last-written wins on
+  the device, the pushed one on the server; equal after the push).
+- `DISABLE_COACH_PARITY_TEXT_RULES` restores the description bytes only; the new fields stay in the output (38-F6).
+- a2-ii carries the device surfaces (header). Until a2-ii lands, three known differences remain, all pre-existing,
+  none made worse (41-F3): `PatternDetector._weightTrendAlert` states "Weight up X kg in 2 weeks" / "trending up by X
+  kg in 14 days" by first-to-last over 14 days with no anchor; the snapshot `weight_trend` is the raw 90-day series
+  the model computes from itself; the weekly line spans the trailing 7 days. a2-ii is the next step and moves them.
+
+**D. Mutants.** The anchor dropped (TS and Dart `weightChangeOver`); `< from` -> `<=`; same-day dedupe removed (both);
+`keyLength` ignored in `weightFor`'s call; JS half-up rounding (`Math.round(x*10)/10`); the -0 normalisation removed;
+the `> 0` filter removed in TS `weighIns`; the anchor `.gt` removed; the anchor `.eq("user_id")` removed; the anchor
+throw removed; the truncated -> null branch removed; the old 14-row read restored; the anchor-failed-alone branch
+reading "within"; `readWeekWeights` swallowing an error as `[]`; Dart (41-F8): `weightFor`'s
+`anchorKey == null` -> "within" mapping, the `am == _prevMonth(from)` note condition, `>= 2` -> `>= 1`. Each mutation
+confirmed applied (`grep -c`) before its run.
+
+**E. Pipeline.** Three plan rounds (converged at round 3, seat 42), the 4.12.8 loop, CI via `land_pr --ci-only`, B-pass (3
+seats), merge, deploy `ai-proxy` and `weekly-report` from main (standing go; read `verify_jwt` from live first),
+boot check. Registry: new concept `weight_change_rule` (writers: none, a rule; readers: `weightFor`, getProgressSummary,
+weekly-report weight_block; `behavioral_test_path: test/contracts/weight_change_rule_parity_test.dart`;
+`nutrition_history_views.dart` reader rows repointed where helpers moved). Every structured `line_range:` / `line:` cite of every diffed file (getProgressSummary.ts, weekly-report/index.ts,
+nutrition_history_views.dart, nutrition_history.dart, the moved helpers) is re-mapped through the diff hunks after the
+LAST edit of each commit, inline flow-map cites included, and checked by the text it points at (40-F4). Diagnose doc
+new id (grep first). Docs:
+ai.md (getProgressSummary fields), supabase/functions/CLAUDE.md table row, naming_conventions.
+
+**Fold map (round 1).** 38-F2 B1; 38-F3 B2 module; 38-F4 B2 reads and lines; 38-F5 B1 `.gt` + truncated; 38-F6 B1
+description + C; 38-F7 A5; 38-F8 A3 + B1 + program doc; 38-F9 B1; 38-F12 B1 tests (`.eq`) and the re-measured cites;
+39-F8 A1; 39-F9 A2 + D. To a2-ii: 38-F1, 38-F10, 38-F11 (manual text), 39-F1..F7, 39-F10.
+
+**Fold map (round 2).** 40-F1 B2 (`readWeekWeights` in the module); 40-F2 B1 description + B2 lines; 40-F3 B1 `wc`;
+40-F4 E; 40-F5 B2 one-weigh-in line; 40-F6 / 41-F7 B2 `targetUserId`; 40-F7 A4 + B1 description + A1 typedef;
+40-F8 B2 pins; 41-F1 A1 `day_key.dart`; 41-F2 / 41-F6 A2 (done); 41-F3 C; 41-F4 A1; 41-F5 A4; 41-F8 D.
+
+**v3.1 addendum (round 3, seat 42: converged, 0 P0/P1; 3 P2, 7 P3, each folded here).**
+- 42-F1: NaN and Infinity are NOT in the shared JSON fixture (JSON cannot hold them, and Dart `weightEntriesOf` keeps
+  a NaN `num` since `NaN <= 0` is false). The TS `weighIns` drops them (finite check); a TS-only inline test pins it;
+  A5 adds: the device never stores them (Hive holds JSON-able values).
+- 42-F2: the Dart parity test gives every fixture row an ascending `updated_at_ms` (input order), so
+  `weightEntriesOf`'s same-day order equals the TS input order; a longer-date row comes after its same-day sibling.
+- 42-F3: `nutrition_history.dart` does `import` AND `export ... show parseDayKey` of `core/utils/day_key.dart`;
+  `nutrition_history_views.dart` does `import` AND `export ... show weighIns, weightChangeText` of
+  `core/utils/weight_change.dart`.
+- 42-F4: the description span uses no double quotes and no `word.word` shape: "... say that day when you quote the
+  change; a dash means no change can be stated". The two new words are fields of the `ProgressSummary` interface.
+- 42-F5: `weight_logs_count` counts weigh-in days with keys in [sinceDate, today] only (never the anchor); test with an
+  anchor present; mutant: count the merged list.
+- 42-F6: `anchorKey` is the anchor's full stored day key (10 chars); `weightFor` takes `substring(0, 7)` of it for
+  `_prevMonth` / `_monthLabel`.
+- 42-F7: the "thrown read" weekly test uses a hand-rolled client whose builder rejects (fakeSb never throws).
+- 42-F8: E also re-maps the prose cite at `docs/sot_registry.yaml` (~19750, "nutrition_history.dart buildNutritionDays
+  129, dayStatusOf 236") and lists `lib/features/nutrition/CLAUDE.md` (it names where `parseDayKey` lives) in Docs;
+  re-baseline the context budget if the gate reacts.
+- 42-F9: header fixed. 42-F10: C states that an old anchor in the weekly line is deliberate (the line names its day).
+- Execution mode (4.12.7, decided now): inline, one worktree (`l4e2a2-weight-change`).
+- Bug history (4.1.5): related, not a recurrence: c7d4e2 (the coach's `latest_weight` onto `weightEntriesOf`, the same
+  one-rule class), a9c3e2 (the size bound of `weight_trend`, relevant to a2-ii).

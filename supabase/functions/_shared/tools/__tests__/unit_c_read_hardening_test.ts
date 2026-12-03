@@ -37,6 +37,8 @@ function failingSb(error: unknown): any {
       "eq",
       "gte",
       "lte",
+      "lt",
+      "gt",
       "in",
       "is",
       "range",
