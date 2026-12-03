@@ -103,6 +103,10 @@ void main() {
           reason: 'history $h: the yielding form agrees');
       expect(flags.keys.toSet(), entries.map((e) => e.key).toSet(),
           reason: 'history $h: one answer per key');
+      // OI-538 4e-i-b2a-i: the device readers' details are the same walk.
+      final details = prFlagDetailsOf(entries);
+      expect({for (final e in details.entries) e.key: e.value.isPr}, flags,
+          reason: 'history $h: the details agree with the bool map');
       final cardioWithKm = cardioExercisesWithKm(entries.map((e) => e.value));
 
       final prs = WorkoutRepository.instance.loadAllExercisePRs();
@@ -174,6 +178,12 @@ void main() {
             reason: 'history $h, "$name": the app PR is dated');
         expect(flagged.last.key, appRow!.key,
             reason: 'history $h, "$name": the newest PR row IS the app PR row');
+        // 4e-i-b2a-i: what a device reader prints for that row is what the
+        // PR list prints (one formatter, one value).
+        expect(details[flagged.last.key]!.text, pr!.formattedValue,
+            reason: 'history $h, "$name": the newest PR row text = the PR list');
+        expect(details[flagged.last.key]!.value!.value, pr.bestValue,
+            reason: 'history $h, "$name": the newest PR row value = the PR list');
       }
     }
     // The generator must actually reach both branches.

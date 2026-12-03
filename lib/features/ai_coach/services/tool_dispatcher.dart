@@ -224,6 +224,13 @@ class ToolDispatcher {
         if (!result.success) _invalidateWorkoutProviders(ref);
       }
 
+      // OI-538 4e-i-b2a-i: `logExercise` can write the row and still fail
+      // (a later step threw), so a failed `log_set` refreshes the workout
+      // surfaces too: the PR list, and through it the device PR rule.
+      if (!result.success && intent.type == 'log_set') {
+        _invalidateWorkoutProviders(ref);
+      }
+
       if (!result.success) return result;
 
       // Coach workout parity S3: the tile request changes only the LOCAL-only

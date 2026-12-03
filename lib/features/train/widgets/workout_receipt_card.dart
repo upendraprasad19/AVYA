@@ -12,6 +12,8 @@ import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/utils/cardio_format.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
+import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart'
+    show DevicePrFlags;
 import 'package:icanbefitter/shared/widgets/shareable_card.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/train_provider.dart';
@@ -176,7 +178,9 @@ class WorkoutReceiptData {
     return date.year * 10000 +
         date.month * 100 +
         date.day +
-        volume.round() +
+        // A non-finite volume (a weight past double range) must not throw:
+        // `round()` of Infinity/NaN does (found in the 4e-i-b2a-i B-pass).
+        (volume.isFinite ? volume.round() : 0) +
         totalSets * 31 +
         name.hashCode;
   }
@@ -317,12 +321,26 @@ class WorkoutReceiptData {
     );
   }
 
+  /// Today's PR line for a row whose stored flag decides it.
+  static String _storedPrLine(String name, double weightKg, int reps) {
+    if (weightKg > 0) return '$name — ${weightKg.toStringAsFixed(0)}kg';
+    if (reps > 0) return '$name — $reps reps';
+    return name;
+  }
+
   static WorkoutReceiptData? fromExerciseLogs(
     DateTime date, {
     String? workoutLogId,
     int? phase,
+    DevicePrFlags? prFlags,
   }) {
     _ensureDedupeLifecycleRegistered();
+    // OI-538 4e-i-b2a-i: with the device rule on, a row's PR state is the
+    // app's one rule (`DevicePrFlags.ruleFlagOf`, else the stored flag) and a
+    // name gets ONE line, from its first PR row in the receipt's order. Null
+    // or off: today's lines, byte for byte.
+    final rule = (prFlags != null && prFlags.ruleOn) ? prFlags : null;
+    final prNameKeys = <String>{};
     final Box wb = HiveService.instance.workoutBox;
     final dateKey = formatDateKey(date);
 
@@ -476,13 +494,21 @@ class WorkoutReceiptData {
       final effectiveDuration =
           WorkoutReadService.aggregateDurationSeconds(typedLog) ?? 0;
 
-      if (isPr) {
-        if (weightKg > 0) {
-          prs.add('$name — ${weightKg.toStringAsFixed(0)}kg');
-        } else if (reps > 0) {
-          prs.add('$name — $reps reps');
-        } else {
-          prs.add(name);
+      if (rule == null) {
+        if (isPr) {
+          prs.add(_storedPrLine(name, weightKg, reps));
+        }
+      } else {
+        final ruleFlag = rule.ruleFlagOf(logId.toString(), log);
+        final rowIsPr = ruleFlag != null ? ruleFlag.isPr : isPr;
+        if (rowIsPr && prNameKeys.add(name.toLowerCase().trim())) {
+          if (ruleFlag == null) {
+            prs.add(_storedPrLine(name, weightKg, reps));
+          } else {
+            final shown = name.trim();
+            final text = ruleFlag.text;
+            prs.add(text.isEmpty ? shown : '$shown — $text');
+          }
         }
       }
 

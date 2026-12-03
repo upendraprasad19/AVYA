@@ -302,6 +302,11 @@ class DraftSubmitDebug {
   /// Awaited after the writes, before the day-mark re-check.
   @visibleForTesting
   static Completer<void>? debugBeforeMarkGate;
+
+  /// Awaited at the end of each exercise of the write loop, with its index
+  /// (OI-538 4e-i-b2a-i B-pass: reaches the in-loop early stop).
+  @visibleForTesting
+  static Future<void> Function(int index)? debugAfterExercise;
 }
 
 /// What one CONFIRM of the chat workout card did, by exercise index.
@@ -346,6 +351,14 @@ int _draftExerciseDurationSec(DraftExercise e) {
   return 0;
 }
 
+/// OI-538 4e-i-b2a-i: a draft submit that stops early after it saved rows
+/// (the card was replaced, or the account changed) still refreshes the
+/// workout surfaces, so the PR list and the device PR rule see those rows.
+void _refreshAfterEarlyStop(ProviderContainer container, List<int> saved) {
+  if (saved.isEmpty) return;
+  invalidateWorkoutSurfaces(container.invalidate, source: 'chat_draft');
+}
+
 /// Submit a confirmed workout draft through [WorkoutWriteService].
 ///
 /// Called by [WorkoutLogConfirmCard] on CONFIRM. Every exercise is attempted
@@ -384,6 +397,13 @@ Future<DraftSubmitOutcome> submitWorkoutDraft(WorkoutDraft draft, WidgetRef ref)
   final saved = <int>[];
   final failed = <int>[];
   final skipped = <int>[];
+  // OI-538 4e-i-b2a-i: the ONE early-stop tail (every return after the writes
+  // began and before the day decision goes through it).
+  DraftSubmitOutcome stopEarly() {
+    _refreshAfterEarlyStop(container, saved);
+    return DraftSubmitOutcome(savedIndices: saved, failedIndices: failed);
+  }
+
   try {
     final gate = DraftSubmitDebug.debugSubmitGate;
     if (gate != null) await gate.future;
@@ -397,7 +417,7 @@ Future<DraftSubmitOutcome> submitWorkoutDraft(WorkoutDraft draft, WidgetRef ref)
         continue;
       }
       if (!stillCurrent()) {
-        return DraftSubmitOutcome(savedIndices: saved, failedIndices: failed);
+        return stopEarly();
       }
       final result = await WorkoutWriteService.instance.logExercise(
         date: now,
@@ -414,12 +434,14 @@ Future<DraftSubmitOutcome> submitWorkoutDraft(WorkoutDraft draft, WidgetRef ref)
       } else {
         failed.add(i);
       }
+      final afterExercise = DraftSubmitDebug.debugAfterExercise;
+      if (afterExercise != null) await afterExercise(i);
     }
 
     final markGate = DraftSubmitDebug.debugBeforeMarkGate;
     if (markGate != null) await markGate.future;
     if (!stillCurrent()) {
-      return DraftSubmitOutcome(savedIndices: saved, failedIndices: failed);
+      return stopEarly();
     }
     // Coach workout parity 1b: the day decision below READS the schedule row
     // and may write the prompt or the mark. After an account change it would
@@ -427,7 +449,7 @@ Future<DraftSubmitOutcome> submitWorkoutDraft(WorkoutDraft draft, WidgetRef ref)
     // any read (the 1a bookkeeping guard sits later, after the mark).
     if (HiveUserSession.currentOwnerFullId != owner) {
       unawaited(ErrorTelemetry.logEvent('chat_card_owner_changed'));
-      return DraftSubmitOutcome(savedIndices: saved, failedIndices: failed);
+      return stopEarly();
     }
 
     final savedNames = [for (final i in saved) draft.exercises[i].name];

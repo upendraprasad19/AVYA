@@ -29,6 +29,12 @@ extension _ExpandedExercises on _TrainScreenState {
       );
     }
 
+    // OI-538 4e-i-b2a-i: a row's PR state is the app's one rule
+    // (`DevicePrFlags.isPrOf`; its stored flag when the rule is off, the key
+    // is unseen or the row was written after the provider built). Keyed by
+    // `getExerciseLogsForDate`'s `id`, the Hive key on both of its paths.
+    final prFlags = ref.watch(devicePrFlagsProvider);
+
     // Build exercise log rows
     final logRows = logs.map((log) {
       final name = log['exercise_name'] as String? ?? 'Exercise';
@@ -41,7 +47,7 @@ extension _ExpandedExercises on _TrainScreenState {
       // Unit 7 / OI-50 — the 4-source MAX described above now lives in ONE
       // place (WorkoutReadService.aggregateSetCount). Semantics identical;
       // this was the third hand-rolled copy of it.
-      final isPr = log['is_pr'] == true;
+      final isPr = prFlags.isPrOf(log['id']?.toString() ?? '', log);
       // OI-389 U7: the detail line is the pure `exerciseLogDetail`
       // (`utils/exercise_log_detail.dart`), so it is testable on its own.
       final detail = exerciseLogDetail(log);
@@ -105,15 +111,22 @@ extension _ExpandedExercises on _TrainScreenState {
   /// one [ExpandedExerciseLogRow] each, read through the canonical
   /// `WorkoutReadService.exerciseLogsForIstDate` (the DONE expansion above
   /// keeps its own read).
-  List<Widget> _loggedExerciseRows(String istDate) => [
-        for (final log
-            in WorkoutReadService.instance.exerciseLogsForIstDate(istDate))
-          ExpandedExerciseLogRow(
-            name: log['exercise_name'] as String? ?? 'Exercise',
-            detail: exerciseLogDetail(log),
-            isPr: log['is_pr'] == true,
-          ),
-      ];
+  ///
+  /// OI-538 4e-i-b2a-i: called only from build (`_buildLoggedRestExpansion`,
+  /// `_buildPlannedExpansion`), so it watches the device PR rule; the rows
+  /// come keyed from `exerciseLogEntriesForIstDate` (same rows, same order).
+  List<Widget> _loggedExerciseRows(String istDate) {
+    final prFlags = ref.watch(devicePrFlagsProvider);
+    return [
+      for (final entry
+          in WorkoutReadService.instance.exerciseLogEntriesForIstDate(istDate))
+        ExpandedExerciseLogRow(
+          name: entry.value['exercise_name'] as String? ?? 'Exercise',
+          detail: exerciseLogDetail(entry.value),
+          isPr: prFlags.isPrOf(entry.key, entry.value),
+        ),
+    ];
+  }
 
   /// 1b: a not-done rest row with logs, expanded: the logs, the edit button
   /// and the line that a rest day is not a counted workout. No Complete.

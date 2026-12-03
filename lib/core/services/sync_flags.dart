@@ -382,6 +382,23 @@ class SyncFlags {
     }
   }
 
+  /// OI-538 Landing 4e-i-b2a-i: the device readers of a row's PR state (the
+  /// receipt's PR lines, the Train rows, the preview sheet) read the app's ONE
+  /// PR rule through `devicePrFlagsProvider`. An on-by-default emergency
+  /// switch: `configBox['disable_device_pr_rule'] = true` makes every reader
+  /// run today's code (the stored `log['is_pr']`). Per account (configBox is
+  /// per account); a flip reaches the readers at the provider's next rebuild.
+  /// Removed by 4e-i-b3 with the rescans. With the box not open the rule stays
+  /// ON.
+  static bool get devicePrRuleEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_device_pr_rule') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for the merge-safe body_measurements push (plan
   /// coach-measurement-entry-l2a U1, OI-297). On (default): the upsert body
   /// carries only the sites the device holds. `configBox[
