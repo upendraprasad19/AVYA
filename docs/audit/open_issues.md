@@ -7440,3 +7440,30 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: step 5b (OI-558 item 6) moves ONE food out of a combined entry into a NEW entry of another slot (its own `entry_id`). Moving the food back creates another entry in the original slot (the OI-493 collision merge is gone, two entries stay two), so the user ends with two entries, not the original combined one. Both are valid and the day total is unchanged. Plan `docs/plans/move-meal-item.md` 3.5: an undo was designed in v2 and removed after plan review round 2 (every rule that made it safe was a new mechanism: compare both post-split rows whole, an expected key, the delete-undo owner pattern, an undo seam, a `clearUndoStash` edit); a design that is simpler than the v2 stash would be a merge of two same-day entries by id.
 - **Done when**: the founder decides; if a re-combine or an undo is wanted it gets its own plan with the x2 review.
 
+
+## OI-586 — Remove the disable_custom_food_unknown_values switch (programme step 6a) and the old blank-saves-as-zero writer and omit-null projection bodies
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `custom-food-values`
+- **What**: programme step 6a (`docs/plans/custom-food-values.md`) ships behind `configBox['disable_custom_food_unknown_values']` (`SyncFlags.customFoodUnknownValuesEnabled`, opt-out polarity, debug-set only per OI-95: the field rollback is a revert of the merge). Remove, in one batch (CLAUDE.md 4.6 step 4): the switch and its getter, the writer's coercion of a null macro to 0, the projection's old `!= null` body, the engaged-switch cases of the tests, its row in `docs/naming_conventions.md` and the mentions in `lib/features/nutrition/CLAUDE.md` and `lib/core/services/CLAUDE.md`.
+- **Done when**: the switch and the old bodies are gone and the full suite is green; the removal batch gets its own plan-review record. Reopen trigger for starting: the founder's device check of 6a (a blank value reads unknown, survives a restore, clears the cloud column).
+
+## OI-587 — Programme step 6d: a logged meal entry remembers which values were unknown and shows them as unknown (stored marker on the meal item)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `custom-food-values`
+- **What**: founder decision 1 (2026-12-01): "A blank value is shown as unknown, never as zero." Programme step 6a covers the food's own surfaces (sheet, Search row, diet chart exclusion) and warns at the log tap, but `FoodLogNotifier.logFood` still counts an unknown value as 0 in the logged entry and the entry does not remember it. Step 6d: the meal item carries a marker of which values were unknown (written only when non-empty, so every other row stays byte-identical), the card and the entry sheet show those values as unknown, and every writer or reader that copies items keeps it (`splitMealRows` / `moveMealItem`, `editLog`, the slot sync payload and merge, restore, the coach `meals_today`). Own plan, x2 review, B-pass.
+- **Done when**: a food logged with an unknown protein shows protein as unknown on its card after a relaunch, a move or split, and a restore on a second device; the day total still counts 0 for it.
+
+## OI-588 — Programme step 4c: lock a community-approved custom food (founder decision 4): cloud approved reaching the device on restore, read-only sheet
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `custom-food-values`
+- **What**: founder decision 4 (2026-12-01): a community-approved food is locked (it is the same `user_custom_foods` row other users read). Step 4a keeps an approved food approved on an edit (`submittedAfterEdit`) but does not lock it, and the device does not reliably know a food is approved: the local `approved` is only true on a freshly restored row, `_restoreCustomFoods` skips a held id so the cloud `approved` never reaches an existing row, and the push omits `approved: false`. Step 4c: the restore merges the cloud `approved` (true only) into a held id, the sheet opens an approved food read-only (no Save, no blanking), and the writer refuses an edit of an approved row. Own plan, x2 review.
+- **Done when**: an approved food opens read-only on every device after a restore, and the writer refuses its edit.

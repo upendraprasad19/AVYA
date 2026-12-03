@@ -20,6 +20,7 @@ Future<DietPlanFoodItem?> showDietPlanFoodSearchSheet(
   required List<DietPlanSearchHit> Function(String query) search,
   required String? role,
   DietServingView view = DietServingView.portions,
+  int hiddenCount = 0,
 }) {
   // The route's own builder context has the top padding removed, so read it
   // from the caller's context.
@@ -46,7 +47,11 @@ Future<DietPlanFoodItem?> showDietPlanFoodSearchSheet(
         padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
         child: SizedBox(
           height: height,
-          child: DietPlanFoodSearchSheet(search: search, role: role, view: view),
+          child: DietPlanFoodSearchSheet(
+              search: search,
+              role: role,
+              view: view,
+              hiddenCount: hiddenCount),
         ),
       );
     },
@@ -58,11 +63,16 @@ class DietPlanFoodSearchSheet extends StatefulWidget {
       {super.key,
       required this.search,
       required this.role,
-      this.view = DietServingView.portions});
+      this.view = DietServingView.portions,
+      this.hiddenCount = 0});
 
   final List<DietPlanSearchHit> Function(String query) search;
   final String? role;
   final DietServingView view;
+
+  /// Own foods left out of every search because a protein, carbs or fat value
+  /// is unknown (`hiddenOwnFoodCount`); a line says so while it is above 0.
+  final int hiddenCount;
 
   @override
   State<DietPlanFoodSearchSheet> createState() =>
@@ -110,6 +120,16 @@ class _DietPlanFoodSearchSheetState extends State<DietPlanFoodSearchSheet> {
                   isDense: true, hintText: 'Type a food, e.g. oats'),
             ),
             const SizedBox(height: 8),
+            if (widget.hiddenCount > 0) ...[
+              Text(
+                widget.hiddenCount == 1
+                    ? '1 of your foods is hidden because some values are unknown'
+                    : '${widget.hiddenCount} of your foods are hidden because some values are unknown',
+                key: const ValueKey('diet_search_hidden_unknown'),
+                style: dim,
+              ),
+              const SizedBox(height: 8),
+            ],
             Expanded(
               child: hits.isEmpty
                   ? Text(

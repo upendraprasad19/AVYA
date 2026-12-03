@@ -1103,10 +1103,10 @@ class NutritionWriteService {
     String? id,
     required String name,
     required double caloriesPer100g,
-    required double proteinPer100g,
-    required double carbsPer100g,
-    required double fatPer100g,
-    double fiberPer100g = 0,
+    required double? proteinPer100g,
+    required double? carbsPer100g,
+    required double? fatPer100g,
+    double? fiberPer100g = 0,
     String? servingDesc,
     double? servingG,
     bool submittedToDb = false,
@@ -1144,10 +1144,10 @@ class NutritionWriteService {
     required String? id,
     required String name,
     required double caloriesPer100g,
-    required double proteinPer100g,
-    required double carbsPer100g,
-    required double fatPer100g,
-    required double fiberPer100g,
+    required double? proteinPer100g,
+    required double? carbsPer100g,
+    required double? fatPer100g,
+    required double? fiberPer100g,
     required String? servingDesc,
     required double? servingG,
     required bool submittedToDb,
@@ -1173,6 +1173,16 @@ class NutritionWriteService {
     final mine = customFoodNameKey(trimmed);
     final now = DateTime.now();
     final userId = SupabaseService.instance.currentUser?.id ?? 'anon';
+    // Programme step 6a (switch `disable_custom_food_unknown_values`, removal
+    // OI-586): a blank value is UNKNOWN (null). Engaged, an unknown is coerced
+    // to 0 BEFORE the serving values and the share check: the old stored shape.
+    final unknownOn = SyncFlags.customFoodUnknownValuesEnabled;
+    if (!unknownOn) {
+      proteinPer100g ??= 0;
+      carbsPer100g ??= 0;
+      fatPer100g ??= 0;
+      fiberPer100g ??= 0;
+    }
     final std = customFoodStdFields(
       caloriesPer100g: caloriesPer100g,
       proteinPer100g: proteinPer100g,
@@ -1216,7 +1226,9 @@ class NutritionWriteService {
         'times_logged': 0,
         'type': 'food',
         'is_custom': true,
-        'submitted_to_db': submittedToDb,
+        // A food with an unknown calories / protein / carbs / fat is never
+        // offered for review (`customFoodShareable`, plan 6a W1).
+        'submitted_to_db': submittedToDb && customFoodShareable(fields),
         'approved': false,
         'created_at': now.toIso8601String(),
       };
@@ -1269,18 +1281,26 @@ class NutritionWriteService {
           .map((e) => e.value),
     );
 
-    final changed = customFoodContentChanged(winning, fields);
+    final changed =
+        customFoodContentChanged(winning, fields, nullIsZero: !unknownOn);
+    final wasSubmitted = winning['submitted_to_db'] == true;
+    final approved = winning['approved'] == true;
+    final afterEdit = submittedAfterEdit(
+      wasSubmitted: wasSubmitted,
+      approved: approved,
+      contentChanged: changed,
+      requestedShare: submittedToDb,
+    );
     final row = <String, dynamic>{
       ...winning,
       'id': storedId,
       ...fields,
       'type': 'food',
-      'submitted_to_db': submittedAfterEdit(
-        wasSubmitted: winning['submitted_to_db'] == true,
-        approved: winning['approved'] == true,
-        contentChanged: changed,
-        requestedShare: submittedToDb,
-      ),
+      // An approved, already submitted food keeps 4a's rule (4c owns the lock);
+      // any other food with an unknown value is never submitted (plan 6a W1).
+      'submitted_to_db': (approved && wasSubmitted)
+          ? afterEdit
+          : afterEdit && customFoodShareable(fields),
       'created_at': (winning['created_at'] ?? '').toString().isEmpty
           ? now.toIso8601String()
           : winning['created_at'],

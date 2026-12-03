@@ -18,9 +18,13 @@ one-rule board (founder, 2026-12-03); step 7 edits `ai-proxy` and is checked aga
 | 3b | The community pull stops copying the user's own approved food (into `foodBox`) and exercise (into `exerciseBox`, still visible to another account until this lands) into shared boxes; DECIDED (plan `docs/plans/community-pull-own-rows.md`, two review rounds): the pull is REMOVED by default behind `disable_community_pull_removal` and the copies already on devices are deleted once (OI-570 removes the switch and the old body); delivery of other users' approved items stays OI-96's decision. Runs right after step 3, before step 4 | OI-568 | platform |
 | 4a | View and edit a custom food (the chip opens a prefilled sheet; one writer for create and edit; plan `docs/plans/custom-food-manage.md`, diagnose `d3b7e1`; split from step 4 under CLAUDE.md 4.12.1 so review rounds converge; switch removal OI-578) | part of OI-558 | platform |
 | 4b | Delete a custom food, and the delete reaches the cloud (queue-first, design carried in `docs/plans/custom-food-delete.md`) | OI-577, part of OI-558 | platform |
+| 4c | Lock a community-approved food (decision 4; the full lock 4a did not build; OI-588) | OI-588 | platform |
 | 5 | Meal picker on food search; a Move action on a logged row | part of OI-558 | feature |
-| 6 | Unknown nutrition values; g or ml; values entered per serving | part of OI-558 | platform |
-| 7 | AI food log and Coach use the user's saved food values | OI-558 | platform |
+| 6a | Values entered per serving; a blank value is unknown (sheet, Search row, diet chart exclusion, log-tap notice, community promotion guard); plan `docs/plans/custom-food-values.md` | part of OI-558 (item 2) | platform |
+| 6b | A food or drink is measured in g or ml (one nullable column on `user_custom_foods`; the live apply needs the founder's own go) | part of OI-558 (item 3) | platform |
+| 6c | "Estimate with AI" fills the blanks from name + serving, editable, counted as one AI text log | part of OI-558 (item 2) | account |
+| 6d | A logged entry remembers which values were unknown and shows them as unknown (OI-587; stored marker on the meal item; slot sync, restore, move/split, coach readers); added 2026-12-03 from the 6a plan review (decision 1 reaches the logged entry only here; 6a warns at the log tap) | part of OI-558 | platform |
+| 7 | AI food log and Coach use the user's saved food values (a stored null is UNKNOWN, the contract 6a introduces; never read as 0) | OI-558 | platform |
 | 8 | Remove the web sign-out kill switch and its OFF path | OI-541 | platform |
 | 9 | The three sign-out gaps, the sign-out console errors, and check whether a load still running at sign-out hits closed storage | OI-526, OI-208, OI-540 | platform |
 
@@ -55,6 +59,7 @@ Closed items whose code is merged keep a check here, so the check has one home:
 - Step 4a (OI-558 item 1, OI-578): tap a custom food in Your foods: the sheet opens prefilled; change the calories, save, restart the app: the Search tab shows the new value; rename it and create a food with the old name: both exist. A shared food whose number is changed shows the review notice before saving.
 - Step 4b (OI-577, OI-583): delete a custom food from its edit sheet, close and reopen the app: it is gone from Your foods and from the Search tab; after the next sync the cloud row is gone too.
 - Step 5a (OI-558 item 5, diagnose `c5a9e3`): Log Food, SEARCH, All: the LOGGING TO chip shows the slot; change it, log a food, and the food lands in the chosen slot of today's meals.
+- Step 6a (OI-558 item 2, OI-586): add a custom food with a blank protein: the sheet and the Search row say unknown, logging it names the unknown value; after a restore on a NEW device it is still unknown; blank a known value and the cloud column reads null (the stub server cannot prove that).
 - Steps 9 and 2 (OI-526, OI-208, OI-540, OI-545, OI-542): kept OPEN until their checks pass.
 
 ## Each step

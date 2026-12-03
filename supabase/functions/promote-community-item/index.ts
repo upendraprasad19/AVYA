@@ -42,7 +42,9 @@ const ADMIN_USER_IDS = (Deno.env.get("ADMIN_USER_IDS") ?? "")
 
 const APPROVAL_THRESHOLD = 10;
 
-serve(async (req: Request) => {
+// Exported with `serve` under `import.meta.main` so a test can import the module
+// (programme step 6a, W4); the handler body is unchanged.
+export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -103,7 +105,8 @@ serve(async (req: Request) => {
     await logCronEnd(logId, "success", { httpStatus: 200 });
     return ok({
       ok: true,
-      foods_promoted: foodPromotions,
+      foods_promoted: foodPromotions.promoted,
+      foods_skipped: foodPromotions.skipped,
       exercises_promoted: exercisePromotions,
     });
   } catch (err) {
@@ -113,15 +116,36 @@ serve(async (req: Request) => {
     });
     return serverError("promote-community-item", err);
   }
-});
+}
 
-async function promoteFoods(
+if (import.meta.main) serve(handler);
+
+/**
+ * A custom food may be copied into the library only while it is still shared
+ * (`submitted_to_db`) and its calories, protein, carbs and fat are all KNOWN
+ * (programme step 6a, plan docs/plans/custom-food-values.md W4): a food the user
+ * withdrew and blanked can still get its last vote from a stale review list, and
+ * the copy would carry the nulls into `food_database`. Fiber is optional.
+ * Mirrors the client's `customFoodShareable`.
+ */
+export function isPromotableFood(source: Record<string, unknown>): boolean {
+  if (source.submitted_to_db !== true) return false;
+  return [
+    source.calories_per_100g,
+    source.protein_per_100g,
+    source.carbs_per_100g,
+    source.fat_per_100g,
+  ].every((v) => v !== null && v !== undefined);
+}
+
+export async function promoteFoods(
   admin: SupabaseClient,
-): Promise<number> {
+): Promise<{ promoted: number; skipped: number }> {
   // Count approve votes per food item and pick those with ≥ threshold.
   const list = await countApproveVotes(admin, "food");
 
   let promoted = 0;
+  let skipped = 0;
   for (const row of list) {
     if (row.approves < APPROVAL_THRESHOLD) continue;
 
@@ -133,6 +157,10 @@ async function promoteFoods(
       .maybeSingle();
     if (sErr || !source) continue;
     if (source.approved === true) continue; // already promoted
+    if (!isPromotableFood(source)) {
+      skipped++;
+      continue;
+    }
 
     // Copy into food_database.
     const { error: copyErr } = await admin.from("food_database").insert({
@@ -168,7 +196,7 @@ async function promoteFoods(
     }
     promoted++;
   }
-  return promoted;
+  return { promoted, skipped };
 }
 
 async function promoteExercises(
