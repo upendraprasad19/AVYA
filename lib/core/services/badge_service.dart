@@ -1,7 +1,7 @@
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
-import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
+import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/shared/models/achievement_badge.dart';
 
 /// Tracks and unlocks achievement badges stored in Hive configBox.
@@ -89,36 +89,18 @@ class BadgeService {
 
   int get unlockedCount => _getUnlocked().length;
 
-  /// PURE, synchronous. Counts the exercise-log rows whose best per-set weight
-  /// beats the best per-set weight of every STRICTLY earlier-dated row of the
-  /// same exercise ([exerciseNameKey]). A first-ever log (no earlier row, or an
-  /// earlier max of 0) never counts. A row with no IST date is skipped.
-  static int countBeatenPrs(Iterable<Map> exlogRows) {
-    final groups = <String, List<MapEntry<String, double>>>{};
-    for (final raw in exlogRows) {
-      final row = Map<String, dynamic>.from(raw);
-      final key = exerciseNameKey(row['exercise_name']?.toString() ?? '');
-      if (key.isEmpty) continue;
-      final date = WorkoutReadService.istDateForExlogRow(row);
-      if (date == null) continue;
-      groups
-          .putIfAbsent(key, () => [])
-          .add(MapEntry(date, WorkoutReadService.bestPerSetWeight(row)));
-    }
-    var count = 0;
-    for (final rows in groups.values) {
-      for (final r in rows) {
-        var earlierMax = 0.0;
-        for (final other in rows) {
-          if (other.key.compareTo(r.key) < 0 && other.value > earlierMax) {
-            earlierMax = other.value;
-          }
-        }
-        final w = r.value;
-        if (earlierMax > 0 && w > earlierMax) count++;
-      }
-    }
-    return count;
+  /// PURE, synchronous. The number of exercise-log rows that RAISED an
+  /// earlier record by the app's one PR rule (`prFlagDetailsOf`,
+  /// `PrFlag.beaten`; OI-538 Landing 4e-i-b3-i): a row is counted when it is
+  /// its name's PR for its day and strictly above what the PR list showed
+  /// before that day (the earlier days' best or the undated best). Every
+  /// logging type counts, one row per name per day; a first-ever log never
+  /// counts; an undated row, or one whose date does not parse, is never
+  /// counted (it raises the bar, as the PR list does). [keyedRows] are
+  /// `WorkoutReadService.keyedExlogRows` (Hive key, row).
+  static int countBeatenPrs(
+      Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows) {
+    return prFlagDetailsOf(keyedRows).values.where((f) => f.beaten).length;
   }
 
   /// Convenience: gathers all stats from Hive and checks all badge conditions.
@@ -132,10 +114,9 @@ class BadgeService {
         WorkoutReadService.instance.completedWorkoutDayCount();
     // Rows come from the shared `exlog_` key predicate (the `type` field is
     // stamped only by the restore writer), and a PR is computed from the rows
-    // themselves, never from the stored `is_pr` (a back-filled earlier heavier
-    // row leaves a stale flag).
-    final int totalPrs =
-        countBeatenPrs(WorkoutReadService.exlogRows(hive.workoutBox));
+    // themselves by the app's one rule, never from the stored `is_pr`.
+    final int totalPrs = countBeatenPrs(
+        WorkoutReadService.keyedExlogRows(hive.workoutBox).toList());
     bool hasCustomExercise = false;
 
     for (final key in hive.customBox.keys) {
