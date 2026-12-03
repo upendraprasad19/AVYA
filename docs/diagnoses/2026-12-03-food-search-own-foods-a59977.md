@@ -32,7 +32,7 @@ writers:
   - { file: lib/core/services/sync/sync_community.dart, method: "syncCommunityItems food leg — the SECOND writer of an account's row into the shared foodBox (own approved rows only: RLS is own-only); NOT CHANGED here, OI-568 / step 3b", line: 491 }
   - { file: lib/core/services/seed_service.dart, method: "_removeOwnFoodCopies (new, top of seedIfNeeded) — the one-shot delete of the copies already on devices", line: 406 }
 readers:
-  - { file: lib/shared/repositories/food_repository.dart, method: "search / getById / getAll / getByCategory / getCategories / getIndianFoods / getCustomFoods — the ONE reader: own foods first through the guarded customBox, shared rows through _sharedRows which skips an account-owned row", line: 127 }
+  - { file: lib/shared/repositories/food_repository.dart, method: "search / getById / getAll / getByCategory / getCategories / getIndianFoods / getCustomFoods — the ONE reader: own foods first through the guarded customBox, shared rows through _sharedRows which skips an account-owned row", line: 133 }
   - { file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart, method: "_SearchResultsList — the ONLY lib reader of FoodRepository.search; now shows the trailing Yours tag", line: 170 }
   - { file: lib/features/nutrition/screens/diet_plan_screen_swap.dart, method: "swap 'Search any food' — getAll + getCustomFoods (its own is_custom skip stays as defence)", line: 88 }
   - { file: lib/features/nutrition/services/diet_plan_generator.dart, method: "legacy generator getAll (kill-switch path only) — no longer sees the user's custom foods as plan candidates (deliberate; they have no meal_fit)", line: 146 }
@@ -99,7 +99,7 @@ proposed_fix: >
   No kill switch (account tier needs none: `docs/blast_radius.yaml:20-25`; rollback is a
   revert; the filter, not the delete, is the safety).
 regression_test_planned: >
-  test/contracts/food_search_own_foods_writer_to_reader_test.dart (real Hive, 13 tests: a
+  test/contracts/food_search_own_foods_writer_to_reader_test.dart (real Hive, 17 tests (13 at build time, 4 added by the B-pass): a
   cloud-shaped own food found first, tagged, the stored row untouched; two accounts on one
   device, B never finds A's food whatever the old writer left in the shared box, A finds it
   again; every reader of `foodBox` ignoring a legacy copy and a pulled row, with the
@@ -117,10 +117,10 @@ regression_test_planned: >
   (the Search tab: own row first with the tag, library row of the same name untagged, a tap
   logs the OWN row's macros). The code was written before the tests, so there was no
   red-first run: the protection is the mutation proof.
-  MUTATION PROOF: 25 mutants, each applied once to one source file with the match count
+  MUTATION PROOF: 25 mutants at build time and 9 more after the B-pass (M24 to M32, 34 in all; the 25 are listed below, the 9 are in plan section 4), each applied once to one source file with the match count
   checked to be exactly 1 (`scripts` harness in the session scratchpad), run against the test
   files that can see it, the original bytes restored (diffed against a backup copy
-  afterwards: no difference). Result: 25 red, 0 survivors, every failure a real assertion,
+  afterwards: no difference). Result: 34 red (25 + 9), 0 survivors, every failure a real assertion,
   no load or compile error. Killed by: M1 search ignores own foods (8 red, incl. the widget);
   M2 getAll unfiltered (2); M3 getIndianFoods unfiltered (1); M3b getById serving a shared
   account-owned row (3); M4 `addCustomFood` writing foodBox again (1, ONLY the real-writer
@@ -152,7 +152,7 @@ impact_analysis: >
   user_id; the id is a v5 of user and name and cannot be inverted), so after this change it is
   invisible to everyone whether or not it is deleted. It was the ONLY surviving copy of that
   food only if the food was never pushed AND its owner's customBox was cleared at sign-out
-  (`user_repository.dart:1279`). Rare, every account is a testing account (CLAUDE.md section
+  (`user_repository.dart:1275`). Rare, every account is a testing account (CLAUDE.md section
   1), and the price of "never another account's food"; accepted. (2) The pull leak stays OPEN
   under OI-568 (cross_account_guard above): invisible for foods, VISIBLE for exercises. (3) A
   re-saved custom food is still listed twice in YOUR FOODS (`your_foods_section.dart` reads

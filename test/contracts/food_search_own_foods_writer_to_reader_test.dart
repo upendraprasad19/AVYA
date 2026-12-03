@@ -324,6 +324,85 @@ void main() {
     expect(hits.single['is_custom'], isTrue);
   });
 
+  test('the own-food read takes the custom_food_ prefix ALONE: a custom '
+      'EXERCISE row in the same box is never a food (B-pass P2-1)', () async {
+    final hive = HiveService.instance;
+    await hive.customBox.put('custom_food_f1', _cloudRow('f1', 'Probe Roti'));
+    await hive.customBox.put('custom_exercise_e1',
+        {..._cloudRow('e1', 'Probe Roti Row'), 'type': 'food'});
+    await hive.customBox.put('other_key', _cloudRow('o9', 'Probe Roti Other'));
+
+    expect(_ids(repo.getCustomFoods()), ['f1']);
+    expect(_ids(repo.search('probe roti')), ['f1']);
+    expect(repo.getById('e1'), isNull);
+    expect(repo.getById('o9'), isNull);
+  });
+
+  test('isAccountOwnedRow shapes: only is_custom == true or a non-null user_id '
+      'marks a row (B-pass P2-2, M13, M14)', () {
+    bool owned(Map<String, dynamic> m) => FoodRepository.isAccountOwnedRow(m);
+    expect(owned({'id': 'x'}), isFalse, reason: 'the bundled shape');
+    expect(owned({'is_custom': true}), isTrue);
+    expect(owned({'is_custom': false}), isFalse);
+    expect(owned({'is_custom': 'true'}), isFalse, reason: 'a string is not the bool');
+    expect(owned({'is_custom': null}), isFalse);
+    expect(owned({'user_id': 'u'}), isTrue);
+    expect(owned({'user_id': null}), isFalse, reason: 'a null user_id owns nothing');
+    expect(owned({'user_id': ''}), isTrue, reason: 'any non-null user_id marks it');
+    expect(owned({'source': 'community'}), isFalse,
+        reason: 'a library row from a service-role feed stays shared');
+    expect(FoodRepository.isOwnFoodResult({'is_custom': true}), isTrue);
+    expect(FoodRepository.isOwnFoodResult({'is_custom': false}), isFalse);
+    expect(FoodRepository.isOwnFoodResult({'user_id': 'u'}), isFalse);
+  });
+
+  test('a shared row with NEITHER key but source community stays visible to '
+      'every reader (B-pass seat 2 #9: the mirror of the filter)', () async {
+    final hive = HiveService.instance;
+    await hive.foodBox.put('G1', {
+      'id': 'G1',
+      'name': 'Probe Global Khichdi',
+      'source': 'community',
+      'category': 'zz_global',
+      'calories_per_100g': 90,
+    });
+    expect(_ids(repo.search('probe global')), ['G1']);
+    expect(repo.getById('G1'), isNotNull);
+    expect(_ids(repo.getAll()), ['G1']);
+    expect(repo.getCategories(), ['zz_global']);
+  });
+
+  test('own-food read rules: an id-less row takes the key suffix, a blank or '
+      'missing name is skipped, a tie keeps the later key, equal times sort by '
+      'name (B-pass P3)', () async {
+    final hive = HiveService.instance;
+    await hive.customBox.put('custom_food_noid', {
+      'name': 'Probe Zed Idless',
+      'calories_per_100g': 50,
+      'created_at': '2026-12-01T10:00:00',
+    });
+    await hive.customBox.put('custom_food_blank',
+        {..._cloudRow('blank', '   '), 'created_at': '2026-12-01T10:00:00'});
+    await hive.customBox.put('custom_food_noname', {
+      'id': 'noname',
+      'calories_per_100g': 10,
+      'created_at': '2026-12-01T10:00:00',
+    });
+    await hive.customBox.put('custom_food_t1',
+        _cloudRow('tie', 'Probe Tie', cal: 100, created: '2026-12-01T10:00:00'));
+    await hive.customBox.put('custom_food_t2',
+        _cloudRow('tie', 'Probe Tie', cal: 200, created: '2026-12-01T10:00:00'));
+
+    final foods = repo.getCustomFoods();
+    expect(_ids(foods), ['tie', 'noid'],
+        reason: 'equal created_at: name ascending (Probe Tie before Probe Zed), '
+            'which is the REVERSE of the key order; blank and missing names are '
+            'not foods');
+    expect(foods.first['calories_per_100g'], 200,
+        reason: 'a tie on created_at keeps the later key');
+    expect(repo.getById('noid')!['name'], 'Probe Zed Idless');
+  });
+
   test('GUARD: the bundled asset has no row with is_custom or user_id (the '
       'filter is permanent and the delete would remove one)', () {
     final rows = (jsonDecode(

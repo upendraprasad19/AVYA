@@ -11,7 +11,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 /// an ACCOUNT is never read from it ([isAccountOwnedRow]). A user's own food
 /// lives in `customBox` (per user) and is read from there; it is searched
 /// first. Every new member is private (eight test fakes
-/// `implements FoodRepository`); the one public addition is a static.
+/// `implements FoodRepository`) except the two statics that name the markers.
 class FoodRepository {
   FoodRepository._();
   static final FoodRepository _instance = FoodRepository._();
@@ -26,8 +26,8 @@ class FoodRepository {
   /// (`is_custom: true`) or a row projected from `user_custom_foods` by the
   /// community pull (it carries `user_id`; RLS is own-only, so every row that
   /// pull can read is the signed-in user's own). The bundled asset has neither
-  /// key (guard test), so the marker is exact. A future service-role community
-  /// food with neither key stays visible, which is the intent.
+  /// key (guard test), so the marker is exact. A row with neither key is shared
+  /// library data and stays visible (a test pins it, `source: 'community'` too).
   static bool isAccountOwnedRow(Map row) =>
       row['is_custom'] == true || row['user_id'] != null;
 
@@ -127,9 +127,9 @@ class FoodRepository {
   /// Full-text search across food name.
   ///
   /// Case-insensitive substring match. Returns up to [limit] results
-  /// (default 50): the user's OWN foods first (each a COPY tagged
-  /// `is_custom: true` so the list can mark it), then the shared library,
-  /// de-duplicated by `id`.
+  /// (default 50): the user's OWN foods first (each a COPY tagged `is_custom:
+  /// true`), then the shared library, de-duplicated by `id`. Own-first means
+  /// a user with `limit` or more matching own foods sees no library rows.
   List<Map<String, dynamic>> search(String query, {int limit = 50}) {
     final q = query.toLowerCase();
     bool matches(Map<String, dynamic> food) =>

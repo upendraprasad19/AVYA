@@ -56,10 +56,16 @@ void main() {
     await hive.foodBox.put('F1', _bundled('F1'));
     await hive.foodBox.put('L1', _legacy('L1'));
     await hive.foodBox.put('P1', _pulled('P1'));
+    // a library row from a service-role feed: source community, NO user_id, NO
+    // is_custom. It is shared data and must survive (a delete widened to
+    // `source == 'community'` would take it).
+    await hive.foodBox.put('G1',
+        {'id': 'G1', 'name': 'Global G1', 'source': 'community'});
 
     await SeedService.instance.removeOwnFoodCopiesForTests();
 
-    expect(foodKeys(), {'F1'}, reason: 'the bundled row stays, both copies go');
+    expect(foodKeys(), {'F1', 'G1'},
+        reason: 'the shared rows stay, both account-owned copies go');
     expect(hive.migrationBox.get(_flag), isTrue);
 
     await hive.configBox.clear(); // what every sign-out does

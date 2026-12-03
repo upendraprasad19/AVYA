@@ -2913,12 +2913,14 @@ concepts:
           CustomFoodNotifier.addCustomFood writes customBox['custom_food_<ms>']
           ONLY, then unawaited(SyncService.instance.syncCustomItemsNow()).
     readers:
-      - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1365-1366
-        method: customFoodProvider
+      - file: lib/features/nutrition/widgets/your_foods_section.dart
+        line_range: 110-126
+        method: _collectCustomFoods
         semantic: hive-read
         notes: |
-          Custom foods surface via customFoodProvider + the food-search merge.
+          The "Your foods" list reads customBox by the `custom_food_` prefix
+          (customFoodProvider is a void notifier and reads nothing). A re-saved
+          food is listed twice there until the step-4 edit/delete unit.
       - file: lib/shared/repositories/food_repository.dart
         line_range: 51-104
         method: getCustomFoods + _ownFoods
@@ -3076,7 +3078,7 @@ concepts:
         line_range: 1-212
         method: searchDietPlanFoods + searchFamilyOf + isProteinPowderRow
       - file: lib/shared/repositories/food_repository.dart
-        line_range: 40-100
+        line_range: 51-104
         method: getCustomFoods
       - file: lib/features/nutrition/services/diet_plan_free_item.dart
         line_range: 1-150
@@ -11046,7 +11048,7 @@ concepts:
       - { file: lib/core/services/usage_counter_service.dart, line: 13, method: "UsageCounterService._() constructor → _registerLifecycle()", notes: "Counters live in per-user userBox; reset hook is a no-op placeholder." }
       - { file: lib/core/services/ai_service.dart, line: 76, method: "AiService._() constructor → _registerLifecycle()", notes: "Reset closes + drops the cached http.Client via dispose()." }
       - { file: lib/core/services/razorpay_service.dart, line: 30, method: "RazorpayService._() constructor → _registerLifecycle()", notes: "Reset nulls _onSuccess / _onFailure / _pendingPlan and clears _pendingCheckouts (OI-341 B2b)." }
-      - { file: lib/core/services/seed_service.dart, line: 38, method: "SeedService._() constructor → _registerLifecycle()", notes: "Seeds are shared-box; reset is a no-op placeholder." }
+      - { file: lib/core/services/seed_service.dart, line: 41, method: "SeedService._() constructor → _registerLifecycle()", notes: "Seeds are shared-box; reset is a no-op placeholder." }
       - { file: lib/core/services/prediction_service.dart, line: 1, method: "PredictionService._() constructor → SingletonLifecycleRegistry.register", notes: "Added 2026-09-26 (B-pass round 2, single-owner-a): PredictionService was the one singleton in this family never registered, so a device-level account switch never cleared PredictionAttemptGate's in-flight Future — the new account's own tap could join the old account's stale request via PredictionAttemptGate.run's `if (running != null) return running;`. Reset hook (`_onUserChanged`) calls `_gate.clearInFlightForAccountChange()`, which nulls `_inFlight` so the next call starts fresh rather than joining." }
     reader_manifest_complete: true
     readers:
