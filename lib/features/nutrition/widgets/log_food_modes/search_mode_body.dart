@@ -199,6 +199,16 @@ class _SearchResultsList extends ConsumerWidget {
             style: AppTypography.bodySm
                 .copyWith(color: AppColors.textDim),
           ),
+          // OI-212 / OI-557: the user's own foods are searched with the library
+          // now; the same "Yours" tag the Diet chart search sheet shows keeps an
+          // own food apart from a library food of the same name. The repository
+          // tags the COPY it returns, never the stored row.
+          trailing: FoodRepository.isOwnFoodResult(item)
+              ? Text('Yours',
+                  key: ValueKey('food_search_tag_${item['id']}'),
+                  style: AppTypography.bodySm
+                      .copyWith(color: AppColors.accent))
+              : null,
           onTap: () async {
             final qty =
                 (item['standard_serving_g'] as num?)?.toDouble() ?? 100.0;

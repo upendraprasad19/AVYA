@@ -7,14 +7,15 @@ decisions and the rules of the run. Each step has its own plan, reviewed twice b
 fresh Sonnet agents.
 
 ## Order
-Steps 1, 2, 8 and 9 first. Steps 3 to 7 start after the current task board (the coach/app/server
-one-rule work) is finished.
+Steps 1, 2, 8 and 9 first. Steps 3 to 6 touch no coach file and do not wait for the coach/app/server
+one-rule board (founder, 2026-12-03); step 7 edits `ai-proxy` and is checked against the coach work when reached.
 
 | Step | Work | Closes | Tier by main paths |
 |---|---|---|---|
 | 1 | Re-sent error reports keep their time and type and are not lost | OI-559 | platform |
 | 2 | Web start on any address; a slow start no longer skips steps. Also investigate the iPhone report below | OI-545, OI-542 | account |
-| 3 | Food search reads the signed-in user's own foods; no other account's | OI-557, OI-212 | platform |
+| 3 | Food search reads the signed-in user's own foods; no other account's (the community pull is split out as 3b, plan review round 2) | OI-557, OI-212 | account |
+| 3b | The community pull stops copying the user's own approved food (into `foodBox`) and exercise (into `exerciseBox`, still visible to another account until this lands) into shared boxes; remove the pull or feed it from a service-role function; repoint `restore_legacy_paging_behavioral_test.dart`. Runs right after step 3, before step 4 | OI-568 | platform |
 | 4 | View, edit and delete a custom food (a delete must reach the cloud; no delete path exists today) | part of OI-558 | platform |
 | 5 | Meal picker on food search; a Move action on a logged row | part of OI-558 | feature |
 | 6 | Unknown nutrition values; g or ml; values entered per serving | part of OI-558 | platform |
@@ -41,6 +42,13 @@ Not in this programme: OI-539 and the slow server reads of 2026-12-01 (cause unk
 2026-12-01, a friend of the founder on iOS: opening the app again and again led to the sign-in page.
 Not reproduced. It may be OI-545 (a reload on an inner address) or something else (how the app was
 opened, browser storage). Step 2 investigates; it does not assume the cause.
+
+## Device checks (bunched, run at the end; founder, 2026-12-01)
+Closed items whose code is merged keep a check here, so the check has one home:
+- Step 3 (OI-557, OI-212): on a second device, sign in and restore: a custom food made on the first device
+  is found by the food search and marked "Yours". On one device with two accounts, account B's search never
+  lists account A's custom food.
+- Steps 9 and 2 (OI-526, OI-208, OI-540, OI-545, OI-542): kept OPEN until their checks pass.
 
 ## Each step
 Bug history and writer/reader by file:line, plan, two independent reviews (the second on the revised
