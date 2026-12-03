@@ -5322,3 +5322,116 @@ split; 53-F6 -> 0; 53-F7 -> B stated + test.
   `fromKey`.
 - 54-F6: stated: a date-only and a timed row of one day sort date-only first in `weightEntriesOf` (the timed row wins
   whatever the write time); production writers are date-only.
+
+### 4e-ii-a2-ii-b normative spec, v3 (the coach snapshot's weight_trend on the one rule; getWeightHistory deleted)
+
+Base: main after PR 421 (a2-ii-a: `roundChange`, `fromKey`, `weightChangeLine`, `deviceWeighIns`, the alert, the
+signal, the comparison). Branch / worktree `l4e2a2iib-snapshot-weight`. Execution: inline. Tier: L (ai_coach
+snapshot; a captain-manual parity text, so ai-proxy deploys after the merge; platform per docs/blast_radius.yaml).
+Starts from v2 section A (rounds 1 and 2: seats 50, 51 on v1; seat 52 converged on A) and folds seat 52's F1-F4.
+
+**A. Snapshot `weight_trend` (`ai_snapshot_builder.dart` `enrichContextForQuery`, the weight branch).**
+- Same trigger (`weight` / `scale` / `kg` / `lost` / `gained` and a historical query) and the same try/catch.
+- `final now = nowWall();` `ins = deviceWeighIns(HiveService.instance.healthBox.toMap())`; period
+  `from = istDateStr(now.subtract(const Duration(days: 89)))`, `to = istDateStr(now)` (90 IST days, today included);
+  `inPeriod` = the `ins` whose key lies in [from, to]. Absent (no key) when `inPeriod` is empty, as today.
+- `wc = weightChangeOver(ins, from, to, keyLength: 10)` over ALL `ins` (the anchor may be of any age: Nutrition
+  History's rule).
+- ONE map, keys in this order: `{change, change_kg, since, entries}`:
+  - `change` = `weightChangeLine(wc)` (for example "−1.4 kg since 2026-10-05"), the whole statement in the FIRST key,
+    so `trimSnapshotToBudget`'s map halving (keeps the first ceil(n/2) keys) keeps it: 4 keys -> 2 (`change`,
+    `change_kg`), a second halving -> 1 (`change`). Its minimum (biggestLen < 60 stops the loop) is not reached by the
+    2-key map (~54-58 chars, seat 52-F4): the loop stops on it.
+  - `change_kg` = `roundChange(wc.change)`; `since` = `wc.fromKey`; `entries` = `inPeriod` as `[{date, weight_kg}]`,
+    one per day, oldest first.
+  - No change (`wc == null`: one weigh-in in the period and no anchor): `{entries}` only.
+- Visible differences from the old list (stated): one entry per day (the old list kept a same-day pair twice); a
+  future-dated weigh-in is out (the old list had only a lower bound); a row with a time part is placed by its day;
+  a non-finite weight is dropped; the period is 90 IST days through today (was the instant `now - 90 days`).
+- `_compactContext` (ai_service.dart) drops `weight_trend` whole at step 3, unchanged; its two comments "30-day weight
+  series" become "the weight change and its weigh-ins (90 days)".
+
+**B. The manual (`_shared/captain_manual.ts`, parity texts ON only).**
+- ONE new element in `PARITY_MANUAL_NEW.whatTheAppSends`, inserted BEFORE its two trailing `""` (seat 52-F3): "-
+  weight_trend (when present): quote weight_trend.change as written (the change in weight since the day it names, the
+  app's own rule); never work a change out of weight_trend.entries; with no weight_trend.change there is no change to
+  state." OFF side unchanged (`parity_text_legacy.ts` `whatTheAppSends: ""`).
+- `inferFrom` NEW (seat 52-F1): "snapshot (cadence, latest_weight, today_workout, nutrition_trend_7d, and
+  weight_trend.change when present) and convert". OFF unchanged. `parity_text_rules_test.ts`'s ban on "(cadence,
+  weight_trend," still holds.
+- The ON golden `testdata/parity_texts_on_3d_iii.json` is recaptured with `capture_on_3d_iii_golden.ts`; the pair
+  containment and exactly-once rules apply; inert in weekly-report (no snapshot). An app build before this one sends a
+  list: the model finds no `weight_trend.change` and states no change (pre-launch: test accounts only).
+- Deploy: ai-proxy after the merge, from a tree equal to origin/main for supabase/functions; boot check; rollback
+  `--rollback ai-proxy previous`. weekly-report bundles the manual too but has no snapshot: redeploy it as well so the
+  two bundles carry one manual (stated), boot-checked with an anon-key Bearer.
+
+**C. Delete `NutritionRepository.getWeightHistory`** (its last caller is the branch above). Source pin: no
+`getWeightHistory` under lib/ (the a2-ii-a pin on pattern_detector.dart widens to lib/).
+
+**D. Tests.**
+- `test/contracts/snapshot_weight_trend_test.dart` (new, behavioral, real Hive and the real `enrichContextForQuery`,
+  clock pinned to a PAST instant inside each test): the shape and key order; an anchor of any age (since = the
+  anchor's day, 200 days back); no anchor (since = the first in-period day); one weigh-in (entries only); none (absent);
+  a future-dated row out; a same-day pair once; 90 entries plus a forced trim keeps `change` (and `change_kg`) and
+  drops `entries`; a double halving keeps `change`.
+- `ai_snapshot_budget_trim_test.dart`: the enriched fixture's `weight_trend` moves to the map shape; the assertion
+  becomes "change survives, entries gone or shrunk".
+- `server_text_snapshot_paths_test.dart`: its fixture (three in-period weigh-ins, no anchor) builds
+  `weight_trend.change`; test (a) asserts it is built, so the manual's paths resolve.
+- `weight_logs_writer_to_reader_test.dart:118-123` (reads ai_coach_repository.dart, vacuous) repointed at the builder:
+  the weight branch calls `deviceWeighIns(` and `weightChangeLine(`.
+- Deno: the golden recapture test, the pair rules.
+- Mutants: `change` not first (trim test); `since` = `anchorKey` (the no-anchor case); `wc` over `inPeriod` instead of
+  all `ins` (the 200-day anchor case); `<= to` dropped (the future row); the manual line removed (golden / pair
+  test); `getWeightHistory` restored (pin).
+
+**E. Registry and docs.** `weight_change_rule` readers += the snapshot builder's weight branch; `weight_entries` +=
+the same; `weight_logs`: the reader row (now through `deviceWeighIns`) rewritten, `getWeightHistory` gone;
+`ai_snapshot_building` notes (`weight_trend` map); lib/features/ai_coach/CLAUDE.md `ai_snapshot_building` row;
+supabase/functions/CLAUDE.md `coach_server_text_snapshot_paths` / `weight_change_rule` rows if they name the list;
+naming (`weight_trend` map keys); the diagnose (new id); context budget.
+
+**v3.1 fold, round 4 (seats 56, 57: no design flaw; 57-F1 / 57-F2 P1 mechanical, 56-F1..F3 P2, the rest P3).**
+- 57-F2: the weight branch's body moves to a private static helper OUTSIDE `enrichContextForQuery`,
+  `_weightTrendBlock(DateTime now)` returning the map or null; the branch keeps the literal form
+  `context['weight_trend'] = block;` (56-F5: `_derivedEnrichKeys` reads `context['<key>'] =`). The method body then
+  shrinks, so `ai_snapshot_budget_trim_test.dart`'s 6000-char window (the return measured at 5025) keeps its margin;
+  the margin is measured again after the edit and written in the diagnose.
+- 57-F1: section E adds "recompute every structured `line_range` / `line` that cites ai_snapshot_builder.dart,
+  nutrition_repository.dart or ai_service.dart from the merge's main parent through the diff hunks (anchored on the
+  method), then run check_sot_registry_parity.dart" (getWeightHistory's deletion moves getHydrationDeficitStreak and
+  getCaloriesForDate up ~31 lines; the builder's rows after the branch move).
+- 57-F3: the manual sentence is scoped to the snapshot: "- weight_trend (when present): quote weight_trend.change as
+  written (the change in weight since the day it names, the app's own rule); never work a change out of
+  weight_trend.entries; when weight_trend has no change, the snapshot states no weight change (getProgressSummary's
+  weight_change_text gives one for a period)." weekly-report is redeployed too (one manual in both bundles; the line is
+  about the snapshot, which it has none of), boot-checked.
+- 57-F4: the golden recapture's diff must touch only `manual_new.inferFrom` and `manual_new.whatTheAppSends`
+  (`git diff` read before commit).
+- 57-F5: weight_logs_writer_to_reader_test.dart's header (:14) and its setUpAll source load move to the builder with
+  :118-123; the registry row's `behavioral_test_path` is the new snapshot test (the pin is presence only);
+  supabase/functions/CLAUDE.md's `weight_change_rule` row names the snapshot reader.
+- 56-F1: the real-builder trim assertion is strict (a Map with `change` and `change_kg`, no `entries` key); the double
+  halving is a synthetic `trimSnapshotToBudget` call on a hand-built map with a long `change` value (the real 2-key map
+  is 52-58 chars, under the loop's 60 floor, so the loop never halves it); "54-58" corrected to 52-58.
+- 56-F2: a boundary test (today-89 in `entries`; a weigh-in on today-90 is the anchor: `since` = that day, absent from
+  `entries`) and an IST test (clock at 20:00 UTC = 01:30 IST next day: `from` / `to` are IST days). Mutants 89 -> 90,
+  89 -> 88, `istDateStr` -> a UTC date.
+- 56-F3: the real-builder forced trim pads with KEEP keys (or several non-keep keys each under 3.5 KB) so
+  `weight_trend` is the field halved; it asserts `entries` absent and `change` present. That test is the one that
+  catches "change not first". The budget_trim fixture keeps a 250-entry `entries` list and asserts
+  `wt is Map && wt['change'] != null && !wt.containsKey('entries')`.
+- 56-F4: the same-day pair is seeded with two direct `healthBox.put` rows (`type: 'weight_log'`) on one date under
+  different keys (`logWeight` keys by IST day); the future row and the 200-day anchor go through `logWeight`; harness
+  `setUpHiveForTests` + `setTestClockTo` (as device_pr_rule_coach_readers_behavioral_test.dart).
+
+**v3.2 fold, round 5 (seat 58: converged, no P0/P1; 58-F1 / 58-F2 P2, 58-F3 / 58-F4 P3).**
+- 58-F1: the real-builder forced trim pads ONLY with keep keys (`profile`, `progress`, `today_workout`,
+  `subscription` are in `trimKeepKeys`); the non-keep alternative is dropped. Before the trim call the test asserts the
+  encoded total exceeds 9500 and that `weight_trend` is the largest non-keep key.
+- 58-F2: the IST test builds the clock with `DateTime.utc(y, m, d, 20)` (a local `DateTime` under TZ=Asia/Kolkata is
+  14:30 UTC, the same IST day) and pre-asserts that `istDateStr(nowWall())` differs from the UTC date.
+- 58-F3: seeds through `logWeight` pass `utcDateOfIstDateStr(day)` so the key is that IST day on any host.
+- 58-F4: no change; the trim pin's window starts at `enrichContextForQuery(`, so the helper's placement does not
+  move it; the margin is measured after the edit and written in the diagnose.

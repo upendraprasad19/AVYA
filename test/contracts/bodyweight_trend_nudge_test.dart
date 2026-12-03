@@ -396,10 +396,15 @@ void main() {
     });
   });
 
-  test('pattern_detector.dart no longer calls getWeightHistory (4e-ii-a2-ii-a)',
-      () {
-    final src = File('lib/features/ai_coach/services/pattern_detector.dart')
-        .readAsStringSync();
-    expect(src.contains('getWeightHistory('), isFalse);
+  test('no Dart file under lib/ declares or calls getWeightHistory '
+      '(4e-ii-a2-ii-a pattern detector; 4e-ii-a2-ii-b snapshot, deleted)', () {
+    final hits = <String>[
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            f.readAsStringSync().contains('getWeightHistory'))
+          f.path,
+    ];
+    expect(hits, isEmpty);
   });
 }

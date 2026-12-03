@@ -195,7 +195,7 @@ export const PARITY_MANUAL_NEW = {
   protein:
     "protein delivery (the average of snapshot.nutrition_trend_7d[].protein_g over the days with food logged, where an unlogged day is 0 and today is partial, vs snapshot.daily_targets.protein; when snapshot.targets_are_default is true there is no target: say so)",
   inferFrom:
-    "snapshot (cadence, latest_weight, today_workout, nutrition_trend_7d, and weight_trend when present) and convert",
+    "snapshot (cadence, latest_weight, today_workout, nutrition_trend_7d, and weight_trend.change when present) and convert",
   todayNutrition:
     "PROVIDED IN YOUR SNAPSHOT under\n`meals_today` and `today_nutrition` (`calories_logged`, `protein_g`,\n`carbs_g`, `fat_g`). When",
   whatTheAppSends: [
@@ -209,6 +209,7 @@ export const PARITY_MANUAL_NEW = {
     "- personal_records[]: up to 8 records, one per exercise; the exercise's name is in exercise.",
     "- streak_freezes_available / streak_freezes_max: the freezes the user holds now / can hold.",
     "- saved_templates[].days_count: the number of weekdays the template is assigned to (1 when it is assigned to none).",
+    "- weight_trend (when present): quote weight_trend.change as written (the change in weight since the day it names, the app's own rule); never work a change out of weight_trend.entries; when weight_trend has no change, the snapshot states no weight change (getProgressSummary's weight_change_text gives one for a period).",
     "",
     "",
   ].join("\n"),

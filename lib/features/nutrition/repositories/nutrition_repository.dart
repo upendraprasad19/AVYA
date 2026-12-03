@@ -328,37 +328,6 @@ class NutritionRepository {
     };
   }
 
-  // ── Weight History ───────────────────────────────────────────────
-
-  /// Weight entries with date range (improvement over limit-only method).
-  ///
-  /// Returns `[{date, weight_kg}]` ordered by date ascending.
-  List<Map<String, dynamic>> getWeightHistory({int days = 90}) {
-    final now = nowWall();
-    final cutoff = now.subtract(Duration(days: days));
-    final entries = <Map<String, dynamic>>[];
-
-    for (final raw in _hive.healthBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      final weight = log['weight_kg'];
-      if (weight == null) continue;
-      final dateStr = log['date'] as String?;
-      if (dateStr == null) continue;
-      final date = DateTime.tryParse(dateStr);
-      if (date == null || date.isBefore(cutoff)) continue;
-
-      entries.add({
-        'date': dateStr,
-        'weight_kg': (weight as num).toDouble(),
-      });
-    }
-
-    entries.sort((a, b) =>
-        (a['date'] as String).compareTo(b['date'] as String));
-    return entries;
-  }
-
   // ── Sleep Stats ──────────────────────────────────────────────────
 
   /// Sleep averages for the last [days] days.

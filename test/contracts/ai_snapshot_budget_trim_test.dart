@@ -99,8 +99,15 @@ void main() {
         'today_workout': {'name': 'Push'},
         'subscription': {'is_pro': true},
         'current_rank': {'code': 'Lt'},
-        'weight_trend': List.generate(trendCount,
-            (i) => {'date': '2026-03-${(i % 28) + 1}', 'weight_kg': 70 + i * 0.1}),
+        // The builder's shape since 4e-ii-a2-ii-b: the change first, the
+        // weigh-ins last, so a halving keeps the change.
+        'weight_trend': {
+          'change': '+1.2 kg since 2026-01-02',
+          'change_kg': 1.2,
+          'since': '2026-01-02',
+          'entries': List.generate(trendCount,
+              (i) => {'date': '2026-03-${(i % 28) + 1}', 'weight_kg': 70 + i * 0.1}),
+        },
         'workout_adherence': List.generate(
             trendCount, (i) => {'date': '2026-03-${(i % 28) + 1}', 'done': i.isEven}),
         'nutrition_trend': List.generate(
@@ -120,8 +127,10 @@ void main() {
       expect(out['current_rank'], isNotNull);
       // The unbounded historical adds were shrunk (proves they are NON-keep).
       final wt = out['weight_trend'];
-      expect(wt is List && wt.length < trendCount, isTrue,
-          reason: 'weight_trend must be shrinkable (not in the keep allowlist)');
+      expect(wt is Map && wt['change'] != null && !wt.containsKey('entries'),
+          isTrue,
+          reason: 'weight_trend must be shrinkable (not in the keep allowlist), '
+              'and a halving drops the weigh-ins, never the change');
     });
   });
 
