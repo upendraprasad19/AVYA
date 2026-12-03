@@ -93,11 +93,13 @@ const row = async (date: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-Deno.test("getExerciseHistory — volume is best weight × TOTAL reps (not × sets) and the field is total_reps", async () => {
+// OI-538 4e-ii-a1: no set rows -> the summary row's weight x total reps (not x sets), marked estimated.
+Deno.test("getExerciseHistory — no set rows: volume is weight × TOTAL reps, estimated, and the field is total_reps", async () => {
   const { sb } = fakeSb({ workout_log_exercises: [await row(W[27], { id: 1 })] });
   const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "bench press", weeks: 4 });
   assertEquals(r.history[0].total_reps, 30);
   assertEquals(r.history[0].total_volume_kg, 1800);
+  assertEquals(r.history[0].volume_estimated, true);
   assertEquals("reps" in r.history[0], false);
 });
 
@@ -215,6 +217,10 @@ Deno.test("getExerciseHistory — a failed set read keeps the sessions, flags an
   assertEquals(r.history.map((h) => [h.date, h.is_pr, h.value, h.text]), [[W[26], true, null, null], [W[27], false, null, null]]);
   assertEquals([r.total_sessions, r.pr_count, r.best_in_window_value, r.pr_value], [2, 1, null, null]);
   assertEquals(r.current_weight_kg, 60);
+  // OI-538 4e-ii-a1: volume is not given either (never the summary fallback when the values could not be read).
+  assertEquals(r.history.map((h) => h.total_volume_kg), [null, null]);
+  assertEquals(r.best_volume_kg, null);
+  assertEquals(r.history.some((h) => "volume_estimated" in h), false);
 });
 
 Deno.test("getExerciseHistory — an empty window still reports the app's PR", async () => {
@@ -234,4 +240,43 @@ Deno.test("getExerciseHistory — B-pass B4: a cut read with no session in the w
   assertEquals(r.notes.length, 1);
   assertEquals(r.notes[0].startsWith('The read limit was reached before every log of "Bench Press" was read'), true);
   assertEquals(r.notes.some((x) => x.startsWith("No history")), false);
+});
+
+// ── OI-538 Landing 4e-ii-a1: the app's volume rule (the sum over the session's sets) ─────────────────────────────
+
+const setOf = async (date: string, set_number: number, weight_kg: number, reps: number) => ({
+  id: `${date}-${set_number}`,
+  user_id: "u1",
+  workout_log_id: await workoutLogIdForDate(date),
+  exercise_id: "Bench Press",
+  set_number,
+  weight_kg,
+  reps,
+  completed_at: `${date}T05:00:00Z`,
+});
+
+Deno.test("getExerciseHistory — 4e-ii-a1: a pyramid session's volume is the sum over its sets, exact; best_volume_kg the max", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row(W[26], { id: 1, set_number: 2, weight_kg: 100, reps: 15 }),
+      await row(W[27], { id: 2, set_number: 1, weight_kg: 80, reps: 10 }),
+    ],
+    workout_log_sets: [await setOf(W[26], 1, 100, 5), await setOf(W[26], 2, 60, 10), await setOf(W[27], 1, 80, 10)],
+  });
+  const r = await getExerciseHistory(sb);
+  assertEquals(r.history.map((h) => h.total_volume_kg), [1100, 800]); // the old rule gave 100 x 15 = 1500
+  assertEquals(r.history.some((h) => "volume_estimated" in h), false);
+  assertEquals(r.best_volume_kg, 1100);
+});
+
+Deno.test("getExerciseHistory — 4e-ii-a1: a cut summary read gives no volume (all null, best null)", async () => {
+  const rows = [];
+  for (let i = 1; i <= 10; i++) rows.push(await row(W[i], { id: i }));
+  rows.push(await row(W[27], { id: 11 }));
+  const { sb } = fakeSb({ workout_log_exercises: rows }, { pageCap: 1 });
+  const r = await getExerciseHistory(sb);
+  assertEquals(r.pr_values_unavailable, true);
+  assertEquals(r.history.length > 0, true);
+  assertEquals(r.history.every((h) => h.total_volume_kg === null), true);
+  assertEquals(r.best_volume_kg, null);
 });

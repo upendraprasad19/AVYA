@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'pending_exlog_deletes.dart';
@@ -126,12 +127,7 @@ class ExlogKeyMigrator {
               : a);
       final totalReps = mergedSets.fold<int>(
           0, (a, s) => a + ((s['reps'] as num?)?.toInt() ?? 0));
-      final volume = mergedSets.fold<double>(
-          0.0,
-          (a, s) =>
-              a +
-              (((s['weight_kg'] as num?)?.toDouble() ?? 0.0) *
-                  ((s['reps'] as num?)?.toInt() ?? 0)));
+      final volume = volumeOfSetMaps(mergedSets);
 
       // Everything the migrator would write, minus the new write stamp.
       final candidate = <String, dynamic>{

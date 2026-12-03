@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -1622,7 +1623,8 @@ class ActiveWorkoutData {
           ? exercises[exIdx].loggingType
           : 'weight_reps';
       final set = exerciseSetFromInput(vals, type, 0);
-      vol += set.weightKg * set.reps;
+      // OI-538 4e-ii-a1 (B-pass): the one volume rule (exercise_volume.dart).
+      vol += volumeOfSetMaps([set.toMap()]);
     }
     return vol;
   }

@@ -53,3 +53,37 @@ export function appSetOf(s: CloudSetRow): AppSet {
 export function setGroupKeyOf(s: CloudSetRow): string {
   return `${s.workout_log_id ?? ""}|${s.exercise_id ?? ""}`;
 }
+
+/**
+ * OI-538 Landing 4e-ii-a1: the app's volume of a set list (`volumeOfSetMaps`, lib/core/utils/exercise_volume.dart):
+ * the sum of `weight_kg x reps`, a missing weight or reps counting 0. `appSetOf` already keeps only a number weight
+ * and truncated reps (the Dart casts). Held to the Dart answers by `testdata/volume_fixture.json`.
+ */
+export function volumeOfSets(sets: AppSet[]): number {
+  let v = 0;
+  for (const s of sets) v += (s.weight_kg ?? 0) * (s.reps ?? 0);
+  return v;
+}
+
+/** The fields of a restored log (`plateau_scan.ts` `RestoredLog`) the volume rule reads. */
+export interface VolumeLogLike {
+  sets?: AppSet[];
+  weight_kg?: unknown;
+  reps_completed?: unknown;
+}
+
+/**
+ * One restored log's volume, the app's `exlogRowVolume` for a restored row: its sets' sum when it has sets (exact);
+ * else `weight_kg x reps_completed` when both are numbers > 0 (a restored row with no set rows stores no `volume_kg`),
+ * marked `estimated` (the summary row's max weight x cumulative reps, not a per-set sum), else an exact 0. The casts are inline
+ * (no import of `pr_value.ts`, which imports `plateau_scan.ts`, which imports this file).
+ */
+export function volumeOfLog(log: VolumeLogLike): { kg: number; estimated: boolean } {
+  if (Array.isArray(log.sets) && log.sets.length > 0) return { kg: volumeOfSets(log.sets), estimated: false };
+  const w = typeof log.weight_kg === "number" && Number.isFinite(log.weight_kg) ? log.weight_kg : 0;
+  const r = typeof log.reps_completed === "number" && Number.isFinite(log.reps_completed)
+    ? Math.trunc(log.reps_completed)
+    : 0;
+  // B-pass A-F4: estimated only when the summary's weight x reps gave a number; no load is an exact 0 (the app too).
+  return w > 0 && r > 0 ? { kg: w * r, estimated: true } : { kg: 0, estimated: false };
+}

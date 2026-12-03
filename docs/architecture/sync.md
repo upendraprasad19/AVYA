@@ -626,7 +626,7 @@ restore are Phase 2 (OI-280); meal deletes that never reach the cloud are OI-281
 - **Workout receipt:** `WorkoutReceiptData.fromExerciseLogs(date)` (in `workout_receipt_card.dart`) is the ONLY way to build receipt data after the fact. Reads from Hive `exlog_*` keys via `WorkoutRepository.getExerciseLogsForDate()`. Deduplicates by exercise name (sum sets, max weight). Never hand-build receipt data from a widget's in-memory state.
 - **Workout log edit:** `EditWorkoutLogSheet` (in `lib/features/train/widgets/edit_workout_log_sheet.dart`) is the ONLY edit surface. Every entry point (receipt sheet Edit button, Home "View Card", calendar day detail, Train expanded view) routes through it. Save:
   1. Rewrites the Hive log map in place
-  2. Recomputes `volume_kg = weight_kg × reps_completed`
+  2. Recomputes `volume_kg` from the sets by the ONE volume rule `volumeOfSetMaps` (`lib/core/utils/exercise_volume.dart`: the sum of `weight_kg x reps` over the sets, OI-538 4e-ii-a1)
   3. (No PR rescan since OI-538 4e-i-b3-ii-b: no `is_pr` is stored; every reader computes PRs with the app's PR rule `prFlagsOf`.)
   4. Invalidates: `currentPlanProvider`, `calendarWeekProvider`, `streakProvider`, `todayWorkoutProvider`, `allExercisePRsProvider`
   5. Fires `SyncService.instance.syncWorkoutData() + pushSnapshot()` (fire-and-forget)

@@ -52,6 +52,8 @@ const wle = async (date: string, over: Record<string, unknown> = {}) => ({
   weight_kg: 50,
   reps: 30,
   ...over,
+  // OI-538 4e-ii-a1: rows carry `exercise_name` (default: the row's `exercise_id`), which the restore port keys a log by.
+  exercise_name: over.exercise_name ?? over.exercise_id ?? "bench",
 });
 
 Deno.test("getProgressSummary — superseded summary rows are counted ONCE (volume, PR)", async () => {
@@ -63,6 +65,7 @@ Deno.test("getProgressSummary — superseded summary rows are counted ONCE (volu
   });
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   assertEquals(r.total_volume_kg, 50 * 40); // winner only
+  assertEquals(r.volume_estimated, true); // no set rows: the summary row's weight x total reps (4e-ii-a1)
   assertEquals(r.pr_count, 0); // stale PR on the superseded row is dropped
   assertEquals(r.workouts_completed, 1);
 });
@@ -93,7 +96,8 @@ Deno.test("getProgressSummary — more than 1,000 rows are all read (paging)", a
   }
   const { sb } = fakeSb({ workout_log_exercises: rows });
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
-  assertEquals(r.total_volume_kg, 1500);
+  assertEquals(r.total_volume_kg, 1500); // 1,500 different names: one log each (4e-ii-a1)
+  assertEquals(r.volume_estimated, true);
 });
 
 Deno.test("getProgressSummary — adherence counts only past/today non-rest days (future days excluded)", async () => {
@@ -119,9 +123,20 @@ Deno.test("getProgressSummary — issues exactly the four parallel reads' tables
   await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   const tables = new Set(calls.map((c) => c.table));
   // OI-538 Landing 4c: + user_profile (the target history the app judges a day against), in the same Promise.all.
+  // OI-538 4e-ii-a1: + workout_log_sets (the window days' set rows, in the same Promise.all).
   assertEquals([...tables].sort(), [
-    "nutrition_logs", "scheduled_workouts", "user_profile", "weight_logs", "workout_log_exercises",
+    "nutrition_logs", "scheduled_workouts", "user_profile", "weight_logs", "workout_log_exercises", "workout_log_sets",
   ]);
+  const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
+  const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const setCalls = calls.filter((c) => c.table === "workout_log_sets");
+  assertEquals(setCalls.length > 0, true);
+  for (const c of setCalls) {
+    assertEquals(c.filters.some(([op, col, v]) => op === "eq" && col === "user_id" && v === "u1"), true);
+    const ids = c.filters.find(([op, col]) => op === "in" && col === "workout_log_id")?.[2] as string[];
+    assertEquals(ids.length, 7); // the 7 window days' v5 ids
+    assertEquals(ids.includes(bucket), false); // never the missing-date bucket in the first step
+  }
   const wleCalls = calls.filter((c) => c.table === "workout_log_exercises");
   // every wle read selects by id list and tombstone filter, never completed_at
   for (const c of wleCalls) {
@@ -226,4 +241,230 @@ Deno.test("4c staged review F1: a cut nutrition read judges nothing (no complete
   assertEquals(r.truncated, true);
   assertEquals([r.avg_daily_calories, r.complete_nutrition_days], [null, null]);
   assertEquals(r.targets_unavailable, undefined);
+});
+
+// ── OI-538 Landing 4e-ii-a1: volume as the app computes it (the restore port + the per-set sum) ──
+
+const setRow = async (
+  date: string,
+  exercise_id: string,
+  set_number: number,
+  weight_kg: unknown,
+  reps: unknown,
+  wlid?: string,
+) => ({
+  id: `${date}-${exercise_id}-${set_number}-${Math.random()}`,
+  user_id: "u1",
+  workout_log_id: wlid ?? await workoutLogIdForDate(date),
+  exercise_id,
+  set_number,
+  weight_kg,
+  reps,
+});
+
+Deno.test("4e-ii-a1: a pyramid is the sum over its sets (1100), not the row max x total reps (1500)", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [await wle(today, { id: 1, set_number: 2, weight_kg: 100, reps: 15 })],
+    workout_log_sets: [await setRow(today, "bench", 1, 100, 5), await setRow(today, "bench", 2, 60, 10)],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, 1100);
+  assertEquals(r.volume_estimated, undefined);
+  assertEquals(r.volume_unavailable, undefined);
+});
+
+Deno.test("4e-ii-a1: stale set rows are cut to the summary's set count (3 of 5), as the restore does", async () => {
+  const sets = [];
+  for (let n = 1; n <= 5; n++) sets.push(await setRow(today, "bench", n, 10, 10));
+  const { sb } = fakeSb({ workout_log_exercises: [await wle(today, { id: 1, set_number: 3 })], workout_log_sets: sets });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, 300);
+});
+
+Deno.test("4e-ii-a1: twin rows of one exercise on one day (exercise_id spellings differ) count once, the restore's winner", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await wle(today, {
+        id: 1, exercise_id: "bench", exercise_name: "Bench Press", set_number: 1, completed_at: `${today}T04:00:00Z`,
+      }),
+      await wle(today, {
+        id: 2, exercise_id: "Bench", exercise_name: "bench press ", set_number: 1, completed_at: `${today}T06:00:00Z`,
+      }),
+    ],
+    workout_log_sets: [await setRow(today, "bench", 1, 40, 10), await setRow(today, "Bench", 1, 70, 10)],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, 700); // the later completed_at wins the (day, name) key; 400 + 700 would be twice
+  assertEquals(r.workouts_completed, 1);
+});
+
+Deno.test("4e-ii-a1: a missing-date-bucket row reads its set rows in a second step, keyed by its exercise_id", async () => {
+  const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
+  const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const { sb, calls } = fakeSb({
+    workout_log_exercises: [await wle(today, { id: 1, workout_log_id: bucket, exercise_id: "squat", set_number: 2 })],
+    workout_log_sets: [
+      await setRow(today, "squat", 1, 40, 10, bucket),
+      await setRow(today, "squat", 2, 40, 8, bucket),
+      await setRow(today, "deadlift", 1, 100, 5, bucket), // another exercise in the bucket: not asked for
+    ],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, 720);
+  assertEquals(r.volume_estimated, undefined);
+  const bucketCalls = calls.filter((c) =>
+    c.table === "workout_log_sets" &&
+    c.filters.some(([op, col, v]) => op === "eq" && col === "workout_log_id" && v === bucket)
+  );
+  assertEquals(bucketCalls.length > 0, true);
+  for (const c of bucketCalls) {
+    assertEquals(c.filters.find(([op, col]) => op === "in" && col === "exercise_id")?.[2], ["squat"]);
+  }
+});
+
+Deno.test("4e-ii-a1: no in-window bucket row -> no bucket read", async () => {
+  const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
+  const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const { sb, calls } = fakeSb({ workout_log_exercises: [await wle(today, { id: 1 })] });
+  await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(
+    calls.some((c) => c.table === "workout_log_sets" && c.filters.some(([op, , v]) => op === "eq" && v === bucket)),
+    false,
+  );
+});
+
+Deno.test("4e-ii-a1: a bucket row with no set rows is weight x total reps, estimated", async () => {
+  const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
+  const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await wle(today, { id: 1, workout_log_id: bucket, exercise_id: "squat", weight_kg: 20, reps: 10 }),
+    ],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, 200);
+  assertEquals(r.volume_estimated, true);
+});
+
+Deno.test("4e-ii-a1: bucket rows of one exercise on two days collapse to ONE log (as on the device), two workout days", async () => {
+  const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
+  const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await wle(D[4], { id: 1, workout_log_id: bucket, exercise_id: "squat", set_number: 1 }),
+      await wle(today, { id: 2, workout_log_id: bucket, exercise_id: "squat", set_number: 2 }),
+    ],
+    workout_log_sets: [
+      await setRow(D[4], "squat", 1, 30, 10, bucket),
+      await setRow(today, "squat", 1, 50, 10, bucket),
+      await setRow(today, "squat", 2, 50, 10, bucket),
+    ],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  // The restore keys bucket summaries by `bucket|squat` (one winner: today's, 2 sets) and joins the group's sets from
+  // both days, cut to 2 by set_number: the two set-1 rows, 300 + 500.
+  assertEquals(r.total_volume_kg, 800);
+  assertEquals(r.workouts_completed, 2);
+});
+
+Deno.test("4e-ii-a1: a failed first-step set read -> total_volume_kg null + volume_unavailable; every other number stands", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [await wle(today, { id: 1, is_pr: true })],
+    workout_log_sets: [await setRow(today, "bench", 1, 100, 5)],
+  }, {
+    failIf: (c) =>
+      c.table === "workout_log_sets" && c.filters.some(([op, col]) => op === "in" && col === "workout_log_id"),
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, null);
+  assertEquals(r.volume_unavailable, true);
+  assertEquals(r.volume_estimated, undefined);
+  assertEquals(r.workouts_completed, 1);
+  assertEquals(r.pr_count, 1);
+  assertEquals(r.truncated, false);
+});
+
+Deno.test("4e-ii-a1: a failed bucket-step set read -> total_volume_kg null + volume_unavailable", async () => {
+  const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
+  const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await wle(today, { id: 1, workout_log_id: bucket, exercise_id: "squat" }),
+      await wle(today, { id: 2, exercise_id: "bench" }),
+    ],
+  }, {
+    failIf: (c) =>
+      c.table === "workout_log_sets" &&
+      c.filters.some(([op, col, v]) => op === "eq" && col === "workout_log_id" && v === bucket),
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, null);
+  assertEquals(r.volume_unavailable, true);
+  assertEquals(r.workouts_completed, 1);
+});
+
+Deno.test("4e-ii-a1: a set read cut at its page budget -> volume unavailable (never a lower bound), truncated unchanged", async () => {
+  const sets = [];
+  for (let n = 1; n <= 11; n++) sets.push(await setRow(today, "bench", n, 10, 10));
+  const { sb } = fakeSb(
+    { workout_log_exercises: [await wle(today, { id: 1, set_number: 11 })], workout_log_sets: sets },
+    { pageCap: 1 },
+  );
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, null);
+  assertEquals(r.volume_unavailable, true);
+  assertEquals(r.truncated, false);
+});
+
+Deno.test("4e-ii-a1: a 365-day period with daily training (25 sets a day) reads every set inside the budget", async () => {
+  const days = istDatesEnding(365);
+  const summaries = [];
+  const sets = [];
+  for (const d of days) {
+    const wlid = await workoutLogIdForDate(d);
+    summaries.push(await wle(d, { id: `${d}-s`, set_number: 25, weight_kg: 10, reps: 250 }));
+    for (let n = 1; n <= 25; n++) sets.push(await setRow(d, "bench", n, 10, 10, wlid));
+  }
+  const { sb, calls } = fakeSb({ workout_log_exercises: summaries, workout_log_sets: sets });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 365 });
+  assertEquals(r.total_volume_kg, 365 * 25 * 100);
+  assertEquals(r.volume_unavailable, undefined);
+  assertEquals(r.volume_estimated, undefined);
+  const setCalls = calls.filter((c) => c.table === "workout_log_sets").length;
+  console.log(`[4e-ii-a1] 365-day set read: ${setCalls} calls`);
+  assertEquals(setCalls <= 4 * 10, true); // 4 day-id chunks, 10 pages each at most
+});
+
+Deno.test("4e-ii-a1 B-pass A-F1: a bucket row with an unreadable completed_at is valued from its set rows", async () => {
+  // The restore places it on today; resolveDay leaves it out of the live rows, so the bucket keys must come from
+  // every summary row, else its set rows are never read and the row is valued weight x total reps (estimated).
+  const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
+  const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await wle(today, { id: 1, workout_log_id: bucket, exercise_id: "squat", set_number: 2, completed_at: "garbage" }),
+    ],
+    workout_log_sets: [await setRow(today, "squat", 1, 40, 10, bucket), await setRow(today, "squat", 2, 40, 8, bucket)],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, 720);
+  assertEquals(r.volume_estimated, undefined);
+});
+
+Deno.test("4e-ii-a1 B-pass A-F2: a throw inside the volume fold is volume unavailable, never the whole tool", async () => {
+  const bad = await setRow(today, "bench", 1, 10, 10);
+  Object.defineProperty(bad, "weight_kg", {
+    enumerable: true,
+    get() {
+      throw new Error("boom");
+    },
+  });
+  const { sb } = fakeSb({
+    workout_log_exercises: [await wle(today, { id: 1, set_number: 1 })],
+    workout_log_sets: [bad],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.total_volume_kg, null);
+  assertEquals(r.volume_unavailable, true);
+  assertEquals(r.workouts_completed, 1);
 });

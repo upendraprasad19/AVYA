@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
+import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 
 import 'error_telemetry.dart';
@@ -260,8 +261,8 @@ class WorkoutWriteService {
       final totalReps = cleanedSets.fold<int>(0, (a, s) => a + s.reps);
       final maxWeight = cleanedSets.fold<double>(
           0.0, (a, s) => s.weightKg > a ? s.weightKg : a);
-      final volume = cleanedSets.fold<double>(
-          0.0, (a, s) => a + (s.weightKg * s.reps));
+      // OI-538 4e-ii-a1: the one volume rule (exercise_volume.dart).
+      final volume = volumeOfSetMaps(cleanedSets.map((s) => s.toMap()));
       final totalKm = roundKm(
           cleanedSets.fold<double>(0.0, (a, s) => a + (s.distanceKm ?? 0)));
 
@@ -1201,16 +1202,10 @@ class WorkoutWriteService {
           }
 
           double sideVolume(Map r, List<Map<String, dynamic>> s) {
-            if (s.isNotEmpty) {
-              var v = 0.0;
-              for (final s2 in s) {
-                final w = (s2['weight_kg'] as num?)?.toDouble() ?? 0.0;
-                final reps = (s2['reps'] as num?)?.toInt() ?? 0;
-                v += w * reps;
-              }
-              return v;
-            }
-            return (r['volume_kg'] as num?)?.toDouble() ?? 0.0;
+            if (s.isNotEmpty) return volumeOfSetMaps(s);
+            // OI-538 4e-ii-a1 (B-pass B-F2): a side with no per-set entries is
+            // valued by the one row rule (a restored row stores no volume_kg).
+            return exlogRowVolume(r);
           }
 
           final existingMaxWeight = sideMaxWeight(existing, existingSets);
@@ -1489,8 +1484,8 @@ class WorkoutWriteService {
             newSets.fold<int>(0, (a, s) => a + s.reps);
         updated['weight_kg'] = newSets.fold<double>(
             0, (a, s) => s.weightKg > a ? s.weightKg : a);
-        updated['volume_kg'] = newSets.fold<double>(
-            0.0, (a, s) => a + (s.weightKg * s.reps));
+        updated['volume_kg'] =
+            volumeOfSetMaps(newSets.map((s) => s.toMap()));
       }
 
       updated['source'] = source.code;

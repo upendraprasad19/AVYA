@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/utils/cardio_format.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
+import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart'
     show DevicePrFlags;
 import 'package:icanbefitter/shared/widgets/shareable_card.dart';
@@ -242,7 +243,9 @@ class WorkoutReceiptData {
         totalDuration += dur;
         totalDistance += dist;
         if (weight > bestWeight) bestWeight = weight;
-        totalVolume += reps * weight;
+        // OI-538 4e-ii-a1 (B-pass): the one volume rule over the set the
+        // session saves (exercise_volume.dart).
+        totalVolume += volumeOfSetMaps([set.toMap()]);
         perSetBreakdown.add(ReceiptSet(
           weightKg: weight > 0 ? weight : null,
           reps: reps > 0 ? reps : null,
@@ -444,13 +447,12 @@ class WorkoutReceiptData {
       //   1. `sets_detail` list (F4 per-set restore) — sum(weight × reps).
       //   2. `volume_kg` stored directly at log time (new logs since v4).
       //   3. Approximation `weight × reps` — only for legacy pre-v4 logs.
-      double exerciseVolume;
+      final double exerciseVolume;
       // Theme A · Test #8 — WorkoutWriteService writes `sets`; older logs use
       // `sets_detail`. Read new key first, fall back to legacy.
       final setsDetail = log['sets'] ?? log['sets_detail'];
       final perSetBreakdown = <ReceiptSet>[];
       if (setsDetail is List && setsDetail.isNotEmpty) {
-        double sum = 0;
         for (final s in setsDetail) {
           if (s is! Map) continue;
           final w = (s['weight_kg'] as num?)?.toDouble() ?? 0;
@@ -461,7 +463,6 @@ class WorkoutReceiptData {
               ?? (s['duration_seconds'] as num?)?.toInt()
               ?? 0;
           final km = (s['distance_km'] as num?)?.toDouble() ?? 0;
-          sum += w * r;
           perSetBreakdown.add(ReceiptSet(
             weightKg: w > 0 ? w : null,
             reps: r > 0 ? r : null,
@@ -469,11 +470,11 @@ class WorkoutReceiptData {
             distanceKm: km > 0 ? km : null,
           ));
         }
-        exerciseVolume = sum;
-      } else {
-        final storedVolume = (log['volume_kg'] as num?)?.toDouble();
-        exerciseVolume = storedVolume ?? (weightKg * reps);
       }
+      // OI-538 4e-ii-a1 (B-pass B-F1): the one per-row volume rule
+      // (exercise_volume.dart), the rule both lifetime totals use, so the
+      // receipt, the Home card and Profile agree for every row shape.
+      exerciseVolume = exlogRowVolume(log);
       // Unit 7 / OI-50 — this was `duration > 0 ? duration : perSetDurationSum`
       // with `duration` hardcoded to 0 by the 2026-05-24/T6 drift-fix. That
       // fix reasoned only about MODERN writer rows (which genuinely carry no
