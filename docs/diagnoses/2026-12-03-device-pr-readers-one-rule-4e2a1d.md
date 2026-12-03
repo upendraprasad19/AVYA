@@ -124,6 +124,8 @@ the PR card and (since b1) the cloud use the app's rule.
   shown (twins are OI-567; b2b merges them).
 - **Until b3:** the completion sheet's "NEW PERSONAL RECORDS!" banner (`detectedPRs`) and the in-memory
   `fromActiveWorkout` fallback receipt stay on today's path, so the banner and the receipt in one sheet can differ.
+  (2026-12-03, OI-538 4e-i-b3-i, diagnose `b3e1a7`: the banner now reads the same rule; it lists the records the
+  session RAISED (`beaten`), the receipt lists the rows that ARE a PR (`isPr`), one rule and two questions.)
 - **NaN:** the rule never flags a NaN-valued row (a NaN value comes only from a top-level weight on a type with no
   per-set read; a per-set NaN is skipped by the per-set max). The PR LIST can pick a NaN row
   (`exercisePrRowReplaces` falls through to the day when both comparisons are false). +Infinity can be flagged; its
