@@ -69,7 +69,13 @@ class ExercisePR {
   /// Human-readable best value label (e.g. "80 kg", "15 reps", "2m 30s",
   /// "12.5 min", "40 m"). One token before the unit for cardio / distance, so
   /// the Home PR tile's split on a space stays correct.
+  ///
+  /// A non-finite value (a weight past double range: a 309-digit entry or a
+  /// coach `1e999`) prints as `''`: every branch below would throw on it,
+  /// which failed Home's PR card and every coach snapshot build (OI-538
+  /// 4e-i-b2a-ii). `PrFlag.text` already printed such a value as `''`.
   String get formattedValue {
+    if (!bestValue.isFinite) return '';
     switch (unit) {
       case 'reps':
         return '${bestValue.toInt()} reps';

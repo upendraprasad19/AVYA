@@ -350,7 +350,9 @@ void main() {
       // — they're implementation details of buildAiContext.
       expect(src.contains('String? _topLevelTodayWorkoutName()'), isTrue);
       expect(
-        src.contains('dynamic _topLevelRecentPrField(String field)'),
+        src.contains(
+            // OI-538 4e-i-b2a-ii: the summary is built once and passed in.
+            'dynamic _topLevelRecentPrField(String field, Map<String, dynamic> summary)'),
         isTrue,
       );
       expect(src.contains('int _topLevelYesterdayCalories()'), isTrue);
