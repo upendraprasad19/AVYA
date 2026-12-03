@@ -7279,7 +7279,7 @@ CLAUDE.md 4.6 step 4: OI-526 piece B (diagnose `c4e7a9`, plan `docs/plans/oi526-
 ## OI-567 — Twin exercise-log rows share one cloud row: content and PR flag (legacy-key and case twins, OI-538 4e-i-b2 scope)
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: founder decision (2026-12-03, OI-538 4e-i-b2b-ii): accept the unknown-name residual (a) at launch, or build a server-side canonical cloud key as its own landing (catastrophic tier). Plan section "4e-i-b2b-ii v1.1".
 - **Verified**: never
 - **Identified**: 2026-12-03 (IST; mint_oi.sh wrote the UTC day 2026-12-02) · filed via mint_oi.sh from branch `l4e1b-app-pr-flag`
 
@@ -7293,6 +7293,13 @@ b1 makes the FLAG agree: `exlogTwinPrFlags` ORs the rule's flag over every row o
 Scope: carried into 4e-i-b2 (the device readers), where the device side's view of one exercise per day is decided. Pre-launch: every account is a test account.
 
 **4e-i-b2b (2026-12-03, diagnose `b2b6c1`, plan sections "4e-i-b2b v2" to "v2.2").** The case-twin PRODUCER for KNOWN exercises is removed: `logExercise` now stores the canonical spelling (the one library or own custom-exercise name equal under `exerciseNameKey`), so a coach-draft log and a Train log of one exercise keep one stored name and one cloud `exercise_id`, on one device and across devices (switch `disable_exlog_canonical_name`). No cloud delete was built: five plan-review rounds showed that a device-side tombstone of an old spelling reaches rows other devices pushed. Live at the build (2026-12-03): 289 live rows, 8 accounts, 0 twin groups, 0 ids with outer spaces, 0 rows differing only by case from `exercise_library`. Item 1 (legacy-key twins) needs a pre-v8 build: `verified_clean` for real users (no store build was ever pre-v8; CLAUDE.md section 1). **Still OPEN (scope now):** (a) names the library and the user's customs do not know (an unresolved coach id, a retired library name, a custom not yet restored): case variants logged the same day still rename the row and leave the old spelling's cloud row live; (b) a device on an older build logging a case variant the same day; (c) the one-time rename on upgrade of a row stored before the build in a non-canonical spelling (0 such rows live today). Decided on the board's b2b-ii row, before b3: a server-side canonical cloud key for those names, or a founder call to accept.
+
+**4e-i-b2b-ii (2026-12-03, plan section "4e-i-b2b-ii v1.1"):** decided with no build. (b) mixed builds:
+`verified_clean` for real users (the first store build carries b2b; stale web tabs are test accounts today). (a)
+unknown names: two device-side mechanisms (b2b v1.x, b2b-ii v1 sticky + aliases) failed review because no device can
+tell which spelling the other surfaces hold (56 retired library ids have no alias; templates can carry coach text; an
+unreadable box hides known names); the remaining fix is a server-side canonical cloud key, a founder decision. Live:
+0 twin groups of 289 rows.
 
 ## OI-571 — Pin the owner token on the guarded RPC push sinks (merge_target_history, raise_coach_chat_cleared_at, nutrition_slot_put/delete, lock_coach_extraction_fields): getSession window after the owner check (OI-564 sibling)
 
