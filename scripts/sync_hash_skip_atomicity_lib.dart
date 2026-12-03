@@ -27,9 +27,13 @@ import 'sync_no_now_fallback_lib.dart'
 /// `_drainPendingExlogDeletes` (OI-246, same batch as this merge) is the
 /// identical shape one domain over: drains `PendingExlogDeletes`, removing
 /// each entry once its tombstone upsert succeeds.
+/// `_drainPendingCustomFoodDeletes` (OI-577, programme step 4b): the same
+/// queue shape for custom foods, a real `DELETE ... WHERE id AND user_id`
+/// per entry, removed from `PendingCustomFoodDeletes` once it lands.
 const Set<String> kSyncWriteAllowlist = {
   '_drainPendingTemplateDeletes',
   '_drainPendingExlogDeletes',
+  '_drainPendingCustomFoodDeletes',
   '_executeUserProfileUpsert',
   '_syncUserProfile',
   '_syncUserPreferences',

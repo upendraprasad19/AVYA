@@ -175,6 +175,24 @@ class SyncFlags {
     }
   }
 
+  /// Programme step 4b (OI-577, plan `docs/plans/custom-food-delete.md`):
+  /// deleting a custom food. Opt-OUT polarity: live by default.
+  /// `configBox['disable_custom_food_delete'] = true` removes the whole
+  /// feature: no "Delete food" action, `deleteCustomFood` returns a failure,
+  /// no drain, no single-flight slot (the old unserialised `_syncCustomItems`
+  /// body runs), no queued-id restore skip and no cancel in create / edit. An
+  /// unreadable box means ON. It can only be set from a debug build (OI-95), so
+  /// a field rollback is a revert of the merge. Removal: OI-583.
+  static bool get customFoodDeleteEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_custom_food_delete') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill-switch for spec sec 5.7 L1 (day-swapper-sync-load): "never refill a
   /// rest row with workout content" in `PlanIntegrityReconciler
   /// .mergeScheduleEntry`. Opt-OUT polarity, same reasoning as

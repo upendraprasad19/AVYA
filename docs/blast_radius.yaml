@@ -671,6 +671,7 @@ paths:
   - { glob: "lib/core/services/paginate_all.dart", tier: platform }   # restore paginator: a row past 1000 was silently dropped
   - { glob: "lib/core/services/pending_exlog_deletes.dart", tier: platform }   # cloud-delete queue: a dropped entry lets a deleted log reappear on restore (OI-246)
   - { glob: "lib/core/services/pending_template_deletes.dart", tier: platform }   # cloud-delete queue for templates (OI-252)
+  - { glob: "lib/core/services/pending_custom_food_deletes.dart", tier: platform }   # cloud-delete queue for custom foods, plus the drained-id set the restore reads (OI-577)
   - { glob: "lib/core/services/sync_domains/**", tier: platform }   # the per-domain SyncDomain wrappers: a whole directory, like sync/**
   # Prong 1, the schedule restore MERGE the engine itself runs: it decides which copy of the user's data wins on a
   # cross-device conflict, and OI-285 already calls the schedule merge platform tier.

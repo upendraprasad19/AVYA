@@ -16,9 +16,11 @@ import 'hive_service.dart';
 import 'hive_user_session.dart';
 import 'nutrition_read_service.dart';
 import 'nutrition_write_source.dart';
+import 'pending_custom_food_deletes.dart';
 import 'supabase_service.dart';
 import 'sync/nutrition_slot_engine.dart'
     show kDisableNutritionSlotSyncKey, nslotUndoRefusal;
+import 'sync_flags.dart';
 import 'sync_service.dart';
 import 'write_result.dart';
 
@@ -1182,6 +1184,10 @@ class NutritionWriteService {
         ms++;
       }
       final key = '$kCustomFoodKeyPrefix$ms';
+      // Step 4b: a re-create of a just-deleted name mints the SAME v5 id, so a
+      // queued DELETE of that id must go BEFORE the put (not swallowed: a failed
+      // cancel fails the create, see PendingCustomFoodDeletes.cancelFor).
+      await _cancelQueuedCustomFoodDelete(newId);
       final row = <String, dynamic>{
         'id': newId,
         ...fields,
@@ -1260,6 +1266,8 @@ class NutritionWriteService {
     };
 
     final writeKey = keys.last; // sorted-last: the edit wins a created_at tie
+    // Step 4b: an edit of a half-deleted food keeps it (see create above).
+    await _cancelQueuedCustomFoodDelete(storedId);
     await box.put(writeKey, row);
     // The edit is stored once the put returned: a stale key that cannot be
     // removed (the next edit removes it) must not turn a saved edit into a
@@ -1276,6 +1284,168 @@ class NutritionWriteService {
     }
     return WriteResult.ok(writeKey);
   }
+
+  /// Step 4b: the food is written again, so a queued DELETE of its id and a
+  /// "drained in this run" mark must not survive it. Behind the delete switch.
+  Future<void> _cancelQueuedCustomFoodDelete(String id) async {
+    if (!SyncFlags.customFoodDeleteEnabled) return;
+    await PendingCustomFoodDeletes.cancelFor(id);
+    PendingCustomFoodDeletes.drained.remove(id);
+  }
+
+  /// Test seam (the `debugUpsertScheduledResultForTests` pattern): awaited
+  /// between the queue step and the key removal of [deleteCustomFood], while
+  /// the writer still holds `_withCustomFoodLock`.
+  @visibleForTesting
+  static Future<void> Function()? debugAfterCustomFoodDeleteQueuedForTests;
+
+  /// Test seam: called with a key INSIDE the removal's try, before its delete;
+  /// a throw takes the failed-removal branch.
+  @visibleForTesting
+  static void Function(String key)? debugRemoveCustomFoodKeyForTests;
+
+  /// Deletes a custom food (programme step 4b, OI-577, plan
+  /// `docs/plans/custom-food-delete.md`): every local key holding [id] goes
+  /// and, when the food has a STORED cloud uuid, the delete is QUEUED FIRST
+  /// (`PendingCustomFoodDeletes`), so a crash between the two leaves an entry
+  /// the next sync pass settles. `not_found` when no key holds the id. Under
+  /// the same lock as [upsertCustomFood]. A food with no stored uuid never
+  /// reached the cloud (the push skips an id-less row): nothing is queued.
+  Future<WriteResult> deleteCustomFood(String id) async {
+    if (!SyncFlags.customFoodDeleteEnabled) {
+      return WriteResult.fail('custom_food_delete_disabled');
+    }
+    final result = await _withCustomFoodLock<WriteResult>(() async {
+      try {
+        return await _deleteCustomFoodLocked(id);
+      } catch (e, st) {
+        debugPrint('[NutritionWriteService.deleteCustomFood] $e\n$st');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'nutrition_write_service_delete_custom_food'));
+        return WriteResult.fail(e.toString());
+      }
+    });
+    _syncAfterCustomFoodDelete(result);
+    return result;
+  }
+
+  void _syncAfterCustomFoodDelete(WriteResult result) {
+    if (!result.success) return;
+    unawaited(SyncService.instance.syncCustomItemsNow());
+    unawaited(SyncService.instance.pushSnapshot());
+  }
+
+  Future<WriteResult> _deleteCustomFoodLocked(String id) async {
+    final box = HiveService.instance.customBox;
+    final keys = <String>[];
+    String? cloudId;
+    var name = '';
+    for (final k in box.keys) {
+      if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
+      final raw = box.get(k);
+      if (raw is! Map) continue;
+      final shown = (raw['id'] ?? k.substring(kCustomFoodKeyPrefix.length))
+          .toString();
+      if (shown != id) continue;
+      keys.add(k);
+      cloudId ??= storedUuidOf(raw);
+      final n = raw['name'];
+      if (name.isEmpty && n is String) name = n.trim();
+    }
+    if (keys.isEmpty) return WriteResult.fail('not_found');
+
+    // Queue FIRST. The time is read here, inside the lock, after the keys were
+    // collected: a create queued ahead of this delete cannot carry a later
+    // reading than the entry it must be told apart from.
+    if (cloudId != null) {
+      await PendingCustomFoodDeletes.add(
+        id: cloudId,
+        name: name,
+        deletedAtMs: DateTime.now().millisecondsSinceEpoch,
+      );
+    }
+    await debugAfterCustomFoodDeleteQueuedForTests?.call();
+
+    try {
+      for (final k in keys) {
+        debugRemoveCustomFoodKeyForTests?.call(k);
+        await box.delete(k);
+      }
+    } catch (e, st) {
+      // The sheet will say it failed and the food must still be there at the
+      // next pass: cancel the entry BY ID (an older entry of the same id, kept
+      // by add's no-op, must go too), or settle would call the surviving keys a
+      // remainder and delete the food the user was told was kept.
+      if (cloudId != null) {
+        try {
+          await PendingCustomFoodDeletes.cancelFor(cloudId);
+        } catch (e2, st2) {
+          unawaited(ErrorTelemetry.recordNonFatal(e2, st2,
+              reason: 'nutrition_write_service_custom_food_delete_cancel'));
+        }
+      }
+      debugPrint('[NutritionWriteService.deleteCustomFood] removal: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'nutrition_write_service_delete_custom_food_remove'));
+      return WriteResult.fail(e.toString());
+    }
+    return WriteResult.ok(id);
+  }
+
+  /// What the drain does with a queued delete after [settleQueuedCustomFoodDelete].
+  /// `skip`: nothing to send now (the entry is gone, or the local state could
+  /// not be settled: the next pass retries). `recreated`: the user made the
+  /// food again; the entry was cancelled. `ready`: no local key holds the id.
+  /// (Plain strings, not an enum: the drain only compares them.)
+  static const String kCustomFoodSettleSkip = 'skip';
+  static const String kCustomFoodSettleRecreated = 'recreated';
+  static const String kCustomFoodSettleReady = 'ready';
+
+  /// The drain's view of one queued delete, decided UNDER `_withCustomFoodLock`
+  /// (the writer's queue-first order has a window in which the entry exists
+  /// while the original keys are still there; the drain must never judge that
+  /// itself). Each local key holding the id is classified BY THE KEY, with no
+  /// clock: a writer-minted key `custom_food_<digits>` (the whole suffix parses
+  /// as an int) whose digits are `>=` the entry's `deleted_at_ms` is a
+  /// RE-CREATE (entry cancelled, `recreated`); every other key (a restored
+  /// `custom_food_<uuid>` key, a smaller ms, any other shape) is the remainder
+  /// of THIS delete and is removed (this also heals a crash between the queue
+  /// step and the key removal). Total: never throws.
+  Future<String> settleQueuedCustomFoodDelete(String id) =>
+      _withCustomFoodLock<String>(() async {
+        try {
+          final entry = PendingCustomFoodDeletes.read()
+              .where((e) => e['id'] == id)
+              .toList();
+          if (entry.isEmpty) return kCustomFoodSettleSkip;
+          final deletedAtMs = entry.first['deleted_at_ms'] as int;
+          final box = HiveService.instance.customBox;
+          final remainder = <String>[];
+          for (final k in box.keys) {
+            if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
+            final raw = box.get(k);
+            if (raw is! Map) continue;
+            final suffix = k.substring(kCustomFoodKeyPrefix.length);
+            final shown = (raw['id'] ?? suffix).toString();
+            if (shown != id) continue;
+            final ms = int.tryParse(suffix);
+            if (ms != null && ms >= deletedAtMs) {
+              await PendingCustomFoodDeletes.cancelFor(id);
+              return kCustomFoodSettleRecreated;
+            }
+            remainder.add(k);
+          }
+          for (final k in remainder) {
+            await box.delete(k);
+          }
+          return kCustomFoodSettleReady;
+        } catch (e, st) {
+          debugPrint('[NutritionWriteService.settleQueuedCustomFoodDelete] $e');
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'nutrition_write_service_settle_custom_food_delete'));
+          return kCustomFoodSettleSkip;
+        }
+      });
 
   /// APK Test #12.4 / Task #3 — reactivity hook (same pattern as
   /// `SubscriptionService.onStateChanged`).

@@ -105,6 +105,7 @@ const _engine = <String>[
   '${_services}paginate_all.dart',
   '${_services}pending_exlog_deletes.dart',
   '${_services}pending_template_deletes.dart',
+  '${_services}pending_custom_food_deletes.dart',
   '${_services}plan_integrity_reconciler.dart',
   '${_services}plan_window_reanchor.dart',
   '${_services}streak_progress_service.dart',
@@ -228,9 +229,14 @@ const _declined = <String, String>{
       'declined on cost: clampRestoredNutritionRow (the restore path\'s entry '
       'point, called from sync_nutrition.dart) bounds absurd values on a '
       'restored row with the same clamp the local write path uses, which is a '
-      'borderline rule the restore shares; either way 5 commits touch the file '
-      'and 4 would be newly platform on their own, over the cap of 1, and it '
-      'keeps its own account rule',
+      'borderline rule the restore shares; and, since step 4b (OI-577), '
+      'settleQueuedCustomFoodDelete decides which local keys of a queued '
+      'custom-food delete are a remainder and which a re-create, i.e. what the '
+      'drain (sync_community.dart) sends. A writer the engine consults, not '
+      'engine machinery; either way 5+ commits touch the file and most would be '
+      'newly platform on their own, over the cap of 1, and it keeps its own '
+      'account rule. The declination ends if that settle moves into a file of '
+      'its own',
   '${_services}restore_telemetry_policy.dart':
       'decides which restore ops earn a client_errors row '
       '(shouldLogRestoreOpDone): telemetry policy, no data moves',
