@@ -176,10 +176,18 @@ void main() {
         contains('isRecovery: AppRouter.isPasswordRecovery'),
         reason: '_navigateNext must hand destinationFor the recovery flag',
       );
+      // OI-563: the destination is held in a local so the late tail can learn
+      // whether the splash routed to the gate; the route is still exactly
+      // what destinationFor returned.
       expect(
         splashScreen,
-        contains('context.go(SplashScreen.destinationFor('),
-        reason: '_navigateNext must route by destinationFor',
+        contains('final destination = SplashScreen.destinationFor('),
+        reason: '_navigateNext must compute its route with destinationFor',
+      );
+      expect(
+        splashScreen,
+        contains('context.go(destination);'),
+        reason: '_navigateNext must route to exactly what destinationFor said',
       );
     });
   });
