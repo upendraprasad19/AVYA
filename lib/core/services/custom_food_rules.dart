@@ -95,12 +95,27 @@ bool customFoodContentChanged(Map old, Map next) {
     'carbs_per_100g',
     'fat_per_100g',
     'fiber_per_100g',
-    'standard_serving_g',
   ]) {
     if ((_n(old[k]) - _n(next[k])).abs() > 1e-9) return true;
   }
-  return (old['standard_serving_desc'] ?? '').toString().trim() !=
-      (next['standard_serving_desc'] ?? '').toString().trim();
+  // A stored row with no serving weight or description (a restored or legacy
+  // row; both cloud columns are nullable) is shown by the sheet as the
+  // defaults, so saving it untouched is not a change a reviewer must judge.
+  double servingG(Map m) {
+    final v = m['standard_serving_g'];
+    return v == null || (v is String && v.trim().isEmpty) ? 100 : _n(v);
+  }
+
+  if ((servingG(old) - servingG(next)).abs() > 1e-9) return true;
+  return _servingDesc(old['standard_serving_desc']) !=
+      _servingDesc(next['standard_serving_desc']);
+}
+
+/// The serving description with the two placeholder defaults (the sheet's
+/// '1 serving', the writer's '100g') and empty folded to one value.
+String _servingDesc(Object? v) {
+  final s = (v ?? '').toString().trim();
+  return (s.isEmpty || s == '1 serving' || s == '100g') ? '' : s;
 }
 
 /// `submitted_to_db` after an edit. A food that is not yet submitted takes the

@@ -1215,8 +1215,15 @@ class NutritionWriteService {
 
     // The winning row: the newest created_at, the later key on a tie (the
     // repository's collapse).
-    var winKey = keys.first;
-    for (final k in keys.skip(1)) {
+    // A nameless row is not a candidate (the repository drops it before it
+    // collapses the keys of one id); only when every key is nameless are they.
+    final named = keys
+        .where((k) =>
+            (entries[k]!['name'] as String?)?.trim().isNotEmpty ?? false)
+        .toList();
+    final candidates = named.isEmpty ? keys : named;
+    var winKey = candidates.first;
+    for (final k in candidates.skip(1)) {
       final a = (entries[k]!['created_at'] ?? '').toString();
       final b = (entries[winKey]!['created_at'] ?? '').toString();
       if (a.compareTo(b) >= 0) winKey = k;
@@ -1246,14 +1253,26 @@ class NutritionWriteService {
         contentChanged: changed,
         requestedShare: submittedToDb,
       ),
-      'created_at': winning['created_at'] ?? now.toIso8601String(),
+      'created_at': (winning['created_at'] ?? '').toString().isEmpty
+          ? now.toIso8601String()
+          : winning['created_at'],
       'updated_at': now.toIso8601String(),
     };
 
     final writeKey = keys.last; // sorted-last: the edit wins a created_at tie
     await box.put(writeKey, row);
+    // The edit is stored once the put returned: a stale key that cannot be
+    // removed (the next edit removes it) must not turn a saved edit into a
+    // failure that skips the sync.
     for (final k in keys) {
-      if (k != writeKey) await box.delete(k);
+      if (k == writeKey) continue;
+      try {
+        await box.delete(k);
+      } catch (e, st) {
+        debugPrint('[NutritionWriteService.upsertCustomFood] stale key $k: $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'nutrition_write_service_custom_food_stale_key'));
+      }
     }
     return WriteResult.ok(writeKey);
   }

@@ -24,6 +24,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
@@ -108,8 +109,14 @@ void main() {
       expect(foodWrites().single['approved'], isFalse);
     });
 
-    test('an unreadable box means ON (the getter catches)', () {
-      expect(SyncFlags.customFoodEditSyncEnabled, isTrue);
+    test('an unreadable box means ON (the getter catches) (M: catch returns '
+        'false)', () async {
+      await Hive.box('configBox').close();
+      try {
+        expect(SyncFlags.customFoodEditSyncEnabled, isTrue);
+      } finally {
+        await Hive.openBox('configBox');
+      }
     });
 
     test('a rename keeps the id on the wire (the edit does not mint a new row)',
@@ -212,6 +219,14 @@ void main() {
       expect(
           (HiveService.instance.customBox.get('custom_food_$_idB') as Map)['name'],
           'Khichdi Home');
+    });
+
+    test('a custom EXERCISE row of the same name does not hold the food\'s '
+        'name or id (M: the restore scan widened to custom_)', () async {
+      await HiveService.instance.customBox.put('custom_exercise_x',
+          {'id': _idA, 'name': 'Plank', 'type': 'exercise'});
+      await restore([_cloud(_idA, 'Plank')]);
+      expect(keys(), ['custom_food_$_idA']);
     });
 
     test('an unheld id is restored; a held NAME is still skipped', () async {

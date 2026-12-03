@@ -31,7 +31,12 @@ extension SyncServiceCommunity on SyncService {
         final name = map['name'] as String?;
         if (name == null || name.isEmpty) continue;
         final type = map['type'] as String?;
-        final entityType = type == 'food' ? 'food' : 'exercise';
+        // A food is selected by its key prefix as well: a food restored by an
+        // older build (or with the edit switch set) carries no `type`.
+        final entityType =
+            (type == 'food' || (key is String && key.startsWith(kCustomFoodKeyPrefix)))
+                ? 'food'
+                : 'exercise';
 
         var mutated = false;
         // F8/F22 — stable id
@@ -434,14 +439,14 @@ extension SyncServiceCommunity on SyncService {
       final existingNames = <String>{};
       final existingIds = <String>{};
       for (final k in customBox.keys) {
-        if (k is! String || !k.startsWith('custom_food_')) continue;
+        if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
         final v = customBox.get(k);
         if (v is Map) {
           final n = (v['name'] as String? ?? '').toLowerCase().trim();
           if (n.isNotEmpty) existingNames.add(n);
           // The id the repository shows: the stored one, else the key suffix.
-          existingIds.add((v['id'] ?? k.substring('custom_food_'.length))
-              .toString());
+          existingIds.add(
+              (v['id'] ?? k.substring(kCustomFoodKeyPrefix.length)).toString());
         }
       }
 

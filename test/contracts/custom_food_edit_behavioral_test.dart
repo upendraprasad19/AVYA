@@ -392,6 +392,173 @@ void main() {
     });
   });
 
+  group('B-pass folds (guards and their mirrors)', () {
+    test('a custom EXERCISE row of the same name is not a food: create and '
+        'rename into its name both succeed (M: key prefix widened to custom_)',
+        () async {
+      await HiveService.instance.customBox.put('custom_exercise_1',
+          {'id': 'e1', 'name': 'Plank', 'type': 'exercise'});
+      expect((await _create('Plank')).success, isTrue);
+      await _create('Dal');
+      expect((await _edit(idOf('Dal'), 'plank ')).code, 'duplicate_name',
+          reason: 'the new FOOD Plank now holds the name');
+      expect((await _edit(idOf('Dal'), 'Plank Dal')).success, isTrue);
+      expect(HiveService.instance.customBox.get('custom_exercise_1'), isNotNull);
+    });
+
+    test('two keys of one id with an EQUAL created_at: the later key is the '
+        'base (the repository\'s tie rule) (M: > instead of >=)', () async {
+      await HiveService.instance.customBox.put('custom_food_100',
+          {..._cloudRow(_uuidA, 'Poha'), 'times_logged': 7});
+      await HiveService.instance.customBox.put('custom_food_200',
+          {..._cloudRow(_uuidA, 'Poha'), 'times_logged': 9});
+      expect(repo.getCustomFoods().single['times_logged'], 9,
+          reason: 'before: the repository shows the later key');
+      expect((await _edit(_uuidA, 'Poha', cal: 160)).success, isTrue);
+      expect(_row('custom_food_200')!['times_logged'], 9);
+      expect(_foodKeys(), ['custom_food_200']);
+    });
+
+    test('a NAMELESS key of the id with the newest created_at is not the base '
+        '(the repository drops it first)', () async {
+      await HiveService.instance.customBox.put('custom_food_100', {
+        ..._cloudRow(_uuidA, '', created: '2026-12-01T00:00:00+00:00'),
+        'times_logged': 99,
+      });
+      await HiveService.instance.customBox.put('custom_food_200', {
+        ..._cloudRow(_uuidA, 'Poha', created: '2026-01-01T00:00:00+00:00'),
+        'times_logged': 3,
+      });
+      expect((await _edit(_uuidA, 'Poha')).success, isTrue);
+      final row = _row('custom_food_200')!;
+      expect(row['times_logged'], 3);
+      expect(row['created_at'], '2026-01-01T00:00:00+00:00');
+    });
+
+    test('a stored id that is NOT a uuid is minted, never kept (a ms string '
+        'fails the uuid column on every push) (M: any non-empty id kept)',
+        () async {
+      await HiveService.instance.customBox.put('custom_food_1700000000001', {
+        'id': '1700000000001',
+        'name': 'Old Roti',
+        'calories_per_100g': 250,
+        'protein_per_100g': 8,
+        'carbs_per_100g': 50,
+        'fat_per_100g': 2,
+        'created_at': '2026-11-01T00:00:00+00:00',
+      });
+      expect((await _edit('1700000000001', 'Old Roti', cal: 260)).success,
+          isTrue);
+      expect(isUuidShape(_row('custom_food_1700000000001')!['id']), isTrue);
+    });
+
+    test('a row with no created_at (or an empty one) gets a valid ISO time '
+        '(M: an empty string stored)', () async {
+      final row = _cloudRow(_uuidA, 'Poha')..remove('created_at');
+      await HiveService.instance.customBox.put('custom_food_100', row);
+      expect((await _edit(_uuidA, 'Poha')).success, isTrue);
+      expect(DateTime.tryParse('${_row('custom_food_100')!['created_at']}'),
+          isNotNull);
+      await HiveService.instance.customBox
+          .put('custom_food_100', {...row, 'created_at': ''});
+      expect((await _edit(_uuidA, 'Poha')).success, isTrue);
+      expect(DateTime.tryParse('${_row('custom_food_100')!['created_at']}'),
+          isNotNull);
+    });
+
+    test('the serving values round to the nearest whole number, as the old '
+        'create did (M: floor); an empty name is refused (M: check removed)',
+        () async {
+      await HiveService.instance.customBox
+          .put('custom_food_100', _cloudRow(_uuidA, 'Poha'));
+      expect((await _edit(_uuidA, 'Poha', cal: 101, servingG: 55)).success,
+          isTrue);
+      expect(_row('custom_food_100')!['calories_std'], 56,
+          reason: '101 x 0.55 = 55.55');
+      final blank = await _create('   ');
+      expect(blank.success, isFalse);
+      expect(blank.code, 'name_required');
+      expect(_foodKeys(), ['custom_food_100']);
+    });
+
+    test('saving a submitted, not-approved food with NO serving columns '
+        'untouched does not withdraw it from review (the sheet shows the '
+        'defaults) (M: null compared as a change)', () async {
+      final row = _cloudRow(_uuidA, 'Poha', submitted: true)
+        ..remove('standard_serving_desc')
+        ..remove('standard_serving_g');
+      await HiveService.instance.customBox.put('custom_food_100', row);
+      expect(
+          (await _edit(_uuidA, 'Poha',
+                  cal: 150, protein: 6, carbs: 18, fat: 5, servingG: 100))
+              .success,
+          isTrue);
+      expect(_row('custom_food_100')!['submitted_to_db'], isTrue);
+      // A real change still withdraws it.
+      expect((await _edit(_uuidA, 'Poha',
+                  cal: 151, protein: 6, carbs: 18, fat: 5, servingG: 100))
+              .success,
+          isTrue);
+      expect(_row('custom_food_100')!['submitted_to_db'], isFalse);
+    });
+
+    test('the placeholder serving descriptions and a null weight equal the '
+        'defaults; a real description or weight is a change', () {
+      final base = {
+        ..._cloudRow(_uuidA, 'Dal'),
+        'standard_serving_g': null,
+        'standard_serving_desc': null,
+      };
+      final next = {
+        ...base,
+        'standard_serving_g': 100,
+        'standard_serving_desc': '1 serving',
+      };
+      expect(customFoodContentChanged(base, next), isFalse);
+      expect(
+          customFoodContentChanged(
+              {...base, 'standard_serving_desc': '100g'}, next),
+          isFalse);
+      expect(
+          customFoodContentChanged(
+              base, {...next, 'standard_serving_desc': '1 bowl'}),
+          isTrue);
+      expect(customFoodContentChanged(base, {...next, 'standard_serving_g': 150}),
+          isTrue);
+    });
+
+    test('the key prefix and the id namespace are the pinned literals, and '
+        'the new call sites use the constant (presence only)', () {
+      expect(kCustomFoodKeyPrefix, 'custom_food_');
+      expect(kCustomFoodNamespace, '5a1f0b0c-9dad-11d1-80b4-00c04fd430c8');
+      final snap = File('lib/features/ai_coach/services/ai_snapshot_builder.dart')
+          .readAsStringSync();
+      expect(snap, contains('key.startsWith(kCustomFoodKeyPrefix)'));
+      final sync = File('lib/core/services/sync/sync_community.dart')
+          .readAsStringSync();
+      expect(RegExp(r'key is String &&\s*key\.startsWith\(kCustomFoodKeyPrefix\)')
+          .hasMatch(sync), isTrue,
+          reason: 'the backfill classifies a food by its key prefix too');
+    });
+
+    test('a stale key that cannot be removed does not turn a stored edit into '
+        'a failure (source pin: Hive cannot be made to throw on delete here; '
+        'presence only)', () {
+      final src = File('lib/core/services/nutrition_write_service.dart')
+          .readAsStringSync();
+      expect(
+          RegExp(r'try \{\s*await box\.delete\(k\);\s*\} catch \(e, st\) \{')
+              .hasMatch(src),
+          isTrue);
+      expect(src, contains("reason: 'nutrition_write_service_custom_food_stale_key'"));
+      // The sync fires only for a stored write (a refusal starts no pass).
+      expect(
+          RegExp(r'if \(result\.success\) \{[^}]*syncCustomItemsNow\(\)[^}]*pushSnapshot\(\)')
+              .hasMatch(src),
+          isTrue);
+    });
+  });
+
   group('the pure rules', () {
     test('mintCustomFoodId: v5 unless held under another name; same name is '
         'not a collision', () {

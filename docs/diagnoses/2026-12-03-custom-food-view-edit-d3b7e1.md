@@ -98,6 +98,18 @@ regression_test_planned: >
   choice and cleanup (C4, C5, C26), derived fields (C6, C7), duplicate checks (C8, C9, C27),
   share rule (C10, C11, C12), lock (C13), projection (C15, C16), restore (C17, C18, C19, C20,
   C21), coach reader (C22, C23), UI (C24, C25), sync fan-out (C28, C29), id-less edit (C30).
+  B-pass fold (two fresh seats, 18 findings, no P0 or P1; `docs/reviews/custom-food-manage-bpass.md`):
+  19 more mutants N1-N19 (seat B's proposals and the fold's own code), each applied once with the
+  match count checked, the eight lib files checksummed before and after: 20 runs (N4b included),
+  20 red, every failure a real assertion, files byte-identical. Covered: prefix widening in the
+  writer and the restore (N1, N2), the tie direction (N3), notifier and sheet forwarding of fiber
+  and the share flag (N4, N4b), the sheet's retry, toggle, duplicate text and not_found message
+  (N5, N6, N7, N19), a non-uuid stored id (N8), an empty created_at (N9), rounding (N10), an
+  unreadable switch box (N11), the success gate of the sync (N12, source pin), the empty name
+  (N13), the nameless sibling (N14), the null serving columns (N15, N16), the stale-key delete
+  (N17, source pin: Hive cannot be made to throw on delete in a test), the backfill's key-prefix
+  classification (N18, source pin: the private backfill is not reachable without a full
+  checkAndSync). The two source pins are presence-only and say so in their test names.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "one writer, pure rules, projection, restore, coach reader, sheet and chip; targeted tests green." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "real-Hive tests: the edit key choice, key cleanup, an id-less row, a restored row with no type." }
@@ -112,7 +124,15 @@ impact_analysis: >
   next sync pass (tested). (3) A name held in the cloud by another device cannot be seen by the
   sheet, so a rename into it fails every pass until the user changes the name. (4) The switch
   re-opens defects (2) to (4) until OI-578 removes it. (5) Delete (step 4b, OI-577) is not
-  here. Device check added to the programme's end list: tap a custom food, the prefilled sheet
+  here. (6) A device that holds a food never adopts another device's rename or edit on restore
+  (the old restore overwrote it, and also overwrote an unpushed local edit, defect (4)); the
+  push is a whole-row upsert, so the older copy can later overwrite the newer one: OI-579
+  (founder's product call, with the delete/tombstone design). (7) Names that differ only in
+  Unicode whitespace or in how Dart and Postgres lower-case a letter (a non-breaking space,
+  the dotted capital I) can disagree between the writer's duplicate check and the cloud's
+  unique index; the cloud then answers 23505 on every pass until the name changes. (8) A food
+  whose stored row had no `created_at` is stamped `now` by its first edit, so it moves to the
+  top of Your foods (cosmetic). Device check added to the programme's end list: tap a custom food, the prefilled sheet
   opens, a changed calorie value survives an app restart and Search shows the new value.
 ---
 

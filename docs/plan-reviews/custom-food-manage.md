@@ -5,7 +5,7 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/custom-food-manage-bpass.md
 ---
 
@@ -21,4 +21,5 @@ bpass_review: docs/reviews/custom-food-manage-bpass.md
 - **Build-time evidence:**
   - Tests: `custom_food_edit_behavioral_test.dart` (real Hive, real writer and repository), `custom_food_edit_sync_test.dart` (paging stub), `custom_food_edit_sheet_test.dart`, `coach_snapshot_custom_food_not_exercise_test.dart`; five source-grep tests repointed, never loosened.
   - Mutation proof: 30 mutants, first run 28 red and 2 survivors (a lock test with no window; a restore test that could not see an overwrite), both fixed and re-run red; lib files byte-identical after (diagnose `d3b7e1`).
-  - B-pass and CI: recorded at the merge.
+  - B-pass (two fresh seats, 18 findings, no P0 or P1, all folded or recorded: OI-579 for the one residual; `docs/reviews/custom-food-manage-bpass.md`); 19 more mutants N1-N19, 50 mutant runs in all, every one red.
+  - Whole-project `flutter analyze --no-fatal-infos` and CI: recorded at the merge.

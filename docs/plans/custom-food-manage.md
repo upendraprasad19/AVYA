@@ -65,3 +65,6 @@ Diagnose doc (`touched_layers_checked`: tiers 1, 2, 3 (index, policies, trigger 
 
 ## 6. Folds
 Round 1 (15 findings): id collision after a rename (2.1), restore race and the delete half (moved to OI-577), id from the stored row (2.1), share semantics (2.1), type stamp (2.3), registry (4.5), lock helper and rule 4 (2.1). Round 2: `approved` clobber (0.4, 2.2), restore by id and the sorted-last key (2.1, 2.3), unique index and ONE lock (0.3, 2.1, 2.2), votes (2.1 limits, 2.5 notice), switch claim worded exactly (2.4), the delete-side items (single-flight hold-time, `_engine` list, sign-out drain, fingerprint drop, id resolve for delete) carried to OI-577 by name.
+
+## 7. B-pass residuals (stated, tracked)
+A device that holds a food never adopts another device's rename or edit on restore (the restore skip-by-id rule, sections 2.1 and 2.3): OI-579, the founder's product call together with the delete/tombstone design (OI-577). Names equal for Dart (`trim().toLowerCase()`) and different for the cloud's `lower(name)` (Unicode whitespace, the dotted capital I) can still meet the unique index. A food with no `created_at` moves to the top of Your foods after its first edit.

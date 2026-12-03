@@ -374,7 +374,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
         _saving = false;
         _error = result.code == 'duplicate_name'
             ? 'You already have a food named "$name". Tap it in YOUR FOODS to edit it.'
-            : 'Could not save this food. Try again.';
+            : result.errorMessage == 'not_found'
+                ? 'This food is no longer in your list. Close this sheet and open it again.'
+                : 'Could not save this food. Try again.';
       });
       return;
     }

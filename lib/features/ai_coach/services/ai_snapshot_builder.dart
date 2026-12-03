@@ -22,6 +22,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show kCustomFoodKeyPrefix;
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
@@ -755,7 +757,7 @@ class AiSnapshotBuilder {
       // A custom FOOD is never an exercise (step 4a): select by the key prefix
       // alone, as `FoodRepository` does, because a food restored from the cloud
       // carries no `type` and `addExercise` accepts a null one.
-      if (key is String && key.startsWith('custom_food_')) continue;
+      if (key is String && key.startsWith(kCustomFoodKeyPrefix)) continue;
       final v = box.get(key);
       if (v is Map) {
         addExercise(Map<String, dynamic>.from(v), key);

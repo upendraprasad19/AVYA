@@ -169,6 +169,9 @@ void main() {
     expect(field(7).controller!.text, '200');
     expect(find.byKey(const Key('custom_food_review_notice')), findsNothing,
         reason: 'a plain food has no review to leave');
+    expect(find.text('Share with AVYA community'), findsOneWidget,
+        reason: 'an unshared food can be shared from the edit sheet '
+            '(M: toggle hidden for every edit)');
 
     // 2. Edit the calories and save: the SAME food changes, the count holds.
     await tester.enterText(find.byType(TextField).at(1), '60');
@@ -187,6 +190,11 @@ void main() {
     expect(edited['id'], _u1);
     expect(edited['calories_per_100g'], 60);
     expect(edited['calories_std'], 120, reason: '60 per 100 g x 200 g');
+    // Every other field survives the save (M: a dropped argument in the
+    // notifier or the sheet zeroes or resets it).
+    expect(edited['fiber_per_100g'], 0.4);
+    expect(edited['standard_serving_desc'], '1 glass');
+    expect(edited['standard_serving_g'], 200);
     expect(find.text('Edit Custom Food'), findsNothing, reason: 'sheet closed');
 
     // 3. A name another food holds: refused inline, the sheet stays, no write.
@@ -199,18 +207,35 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 150)));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('custom_food_error')), findsOneWidget);
+    expect(
+        tester
+            .widget<Text>(find.byKey(const Key('custom_food_error')))
+            .data,
+        contains('You already have a food named "amla juice"'),
+        reason: 'the duplicate text, not the generic one '
+            '(M: the code check replaced by false)');
     expect(find.text('Edit Custom Food'), findsOneWidget,
         reason: 'the sheet stays open on a refusal');
     expect((box.get('custom_food_$_u2') as Map)['name'], 'Mango Lassi');
-    // Close the sheet.
-    await tester.tap(find.byIcon(Icons.close));
+    // The user can fix the name and save again (M: _saving never reset).
+    await tester.enterText(find.byType(TextField).at(0), 'Mango Lassi Sweet');
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Save changes'));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.pumpAndSettle();
+    expect((box.get('custom_food_$_u2') as Map)['name'], 'Mango Lassi Sweet',
+        reason: 'the second Save went through');
+    expect(find.text('Edit Custom Food'), findsNothing);
 
     // 4. The review notice: submitted and not approved only.
     await tester.tap(find.text('Shared Dal'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('custom_food_review_notice')), findsOneWidget,
         reason: 'a shared, not yet approved food: a change withdraws it');
+    expect(find.text('Share with AVYA community'), findsNothing,
+        reason: 'a submitted food shows no toggle the writer would ignore '
+            '(M: toggle always shown)');
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
 
@@ -218,7 +243,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('custom_food_review_notice')), findsNothing,
         reason: 'an approved food keeps its status on an edit');
+    // 5. The food vanishes under the open sheet (a sign-out wipe): the save
+    // says so, it does not offer a retry that can never work.
+    await tester.runAsync(() => box.delete('custom_food_$_u4'));
+    await tester.tap(find.text('Save changes'));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<Text>(find.byKey(const Key('custom_food_error')))
+            .data,
+        contains('no longer in your list'));
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
+
+    // 6. CREATE through the same sheet: every field the sheet collects reaches
+    // the stored row (M: a dropped argument in addCustomFood or the sheet).
+    await tester.tap(find.text('+ ADD CUSTOM'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Custom Food'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), 'Brand New Food');
+    await tester.enterText(find.byType(TextField).at(1), '101');
+    await tester.enterText(find.byType(TextField).at(5), '2.5');
+    await tester.enterText(find.byType(TextField).at(6), '1 bowl');
+    await tester.enterText(find.byType(TextField).at(7), '55');
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Custom Food'));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.pumpAndSettle();
+    final created = box.keys
+        .whereType<String>()
+        .map((k) => Map<String, dynamic>.from(box.get(k) as Map))
+        .firstWhere((r) => r['name'] == 'Brand New Food');
+    expect(created['submitted_to_db'], isTrue, reason: 'the share toggle');
+    expect(created['fiber_per_100g'], 2.5);
+    expect(created['standard_serving_desc'], '1 bowl');
+    expect(created['standard_serving_g'], 55);
+    expect(created['calories_std'], 56, reason: '101 x 0.55 = 55.55, rounded');
   });
 }
