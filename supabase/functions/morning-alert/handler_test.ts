@@ -411,3 +411,29 @@ Deno.test("pageLostAWholeRead: any whole read, or the veto read for each of the 
   assertEquals(pageLostAWholeRead({ ...ok, vetoFailedUsers: 3 }, 3), true);
   assertEquals(pageLostAWholeRead(ok, 0), false);
 });
+
+// OI-538 4e-i-b2a-ii wiring: the handler hands generateFreeAlert its yesterdayIST, so a PR the
+// app's rule dated inside the 7-day window ending yesterday is named and an older one is not.
+function tablesWithPr(setDate: string) {
+  const t = baseTables();
+  (t.user_daily_snapshots[0].snapshot_json as Record<string, unknown>).pr_timeline_summary = {
+    total_prs: 1,
+    recent_prs: [{ exercise: "Bench Press", set_date: setDate, text: "82.5 kg" }],
+  };
+  return t;
+}
+
+Deno.test("generate: a PR the app dated inside the window ending yesterday is named; one dated before it is not", async () => {
+  const inside = await run('{"mode": "generate"}', makeFake(tablesWithPr(YDAY)), { [TODAY]: dayRow({}) });
+  assertEquals(inside.stored.length, 1);
+  assertStringIncludes(inside.stored[0].payload.snapshot_json.morning_alert as string, "new PR on Bench Press (82.5 kg)");
+
+  const outside = await run('{"mode": "generate"}', makeFake(tablesWithPr("2031-02-20")), { [TODAY]: dayRow({}) });
+  assertEquals(outside.stored.length, 1);
+  assertEquals((outside.stored[0].payload.snapshot_json.morning_alert as string).includes("new PR"), false);
+
+  // The window's upper edge: a PR dated after yesterday (today) is not named either.
+  const after = await run('{"mode": "generate"}', makeFake(tablesWithPr(TODAY)), { [TODAY]: dayRow({}) });
+  assertEquals(after.stored.length, 1);
+  assertEquals((after.stored[0].payload.snapshot_json.morning_alert as string).includes("new PR"), false);
+});

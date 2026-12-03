@@ -322,11 +322,19 @@ class WorkoutReadService {
     var sum = 0.0;
     for (final s in perSetList(log)) {
       final km = (s['distance_km'] as num?)?.toDouble() ?? 0;
-      if (km > 0) sum += km;
+      if (km > 0 && km.isFinite) sum += km;
     }
-    if (sum > 0) return (sum * 1000).round() / 1000;
+    // The server port's rule (`_shared/pr_value.ts` `aggregateDistanceKm`,
+    // OI-538 4e-i-b2a-ii): a non-finite stored value is no value, and the
+    // rounding is `Math.round`'s. `roundToDouble` is that rounding for a
+    // positive value and passes an overflowing sum through as Infinity;
+    // `round()` threw on Infinity (every reader of the row failed) and
+    // clamped a finite sum past 9.2e18 to the int64 maximum.
+    if (sum > 0) return (sum * 1000).roundToDouble() / 1000;
     final topLevel = (log['distance_km'] as num?)?.toDouble() ?? 0;
-    if (topLevel > 0) return (topLevel * 1000).round() / 1000;
+    if (topLevel > 0 && topLevel.isFinite) {
+      return (topLevel * 1000).roundToDouble() / 1000;
+    }
     return 0;
   }
 

@@ -38,7 +38,12 @@ void main() {
       expect((summary['recent_prs'] as List), isEmpty);
     });
 
-    test('counts only is_pr=true entries in total_prs', () async {
+    // OI-538 4e-i-b2a-ii: with the device PR rule on (the default) the
+    // summary is the app's rule, under which this lone first Squat IS a PR;
+    // the stored-flag count is the switch's OFF path, pinned here with the
+    // switch set.
+    test('counts only is_pr=true entries in total_prs (rule OFF)', () async {
+      await HiveService.instance.configBox.put('disable_device_pr_rule', true);
       await HiveService.instance.workoutBox.put('exlog_100', {
         'exercise_name': 'Bench Press',
         'is_pr': true,
@@ -58,6 +63,31 @@ void main() {
       final summary = ctx['pr_timeline_summary'] as Map;
       expect(summary['total_prs'], 1);
       expect((summary['recent_prs'] as List).length, 1);
+    });
+
+    test('rule ON: every first log of a name is a PR, whatever is stored',
+        () async {
+      await HiveService.instance.workoutBox.put('exlog_100', {
+        'exercise_name': 'Bench Press',
+        'is_pr': true,
+        'weight_kg': 60.0,
+        'reps_completed': 8,
+        'date': '2026-04-15',
+      });
+      await HiveService.instance.workoutBox.put('exlog_200', {
+        'exercise_name': 'Squat',
+        'is_pr': false,
+        'weight_kg': 80.0,
+        'reps_completed': 6,
+        'date': '2026-04-20',
+      });
+
+      final ctx = AiCoachRepository.instance.buildAiContext();
+      final summary = ctx['pr_timeline_summary'] as Map;
+      expect(summary['total_prs'], 2);
+      expect([
+        for (final e in summary['recent_prs'] as List) (e as Map)['exercise']
+      ], ['Squat', 'Bench Press']);
     });
 
     test('returns top 5 by recency with set_date and most-recent first', () async {

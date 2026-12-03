@@ -61,7 +61,7 @@ prompt_passthrough_consumers:
 keys:
   - key: is_first_ever_message
     type: scalar
-    writer_line: 127
+    writer_line: 138
     readers: []
     prompt_passthrough: true
     notes: |
@@ -71,7 +71,7 @@ keys:
 
   - key: profile
     type: map
-    writer_line: 128
+    writer_line: 139
     shape:
       - name: string
       - age: int (calculated from date_of_birth)
@@ -116,7 +116,7 @@ keys:
 
   - key: progress
     type: map
-    writer_line: 170
+    writer_line: 181
     shape:
       - current_phase: int
       - current_week: int
@@ -133,7 +133,7 @@ keys:
 
   - key: targets_are_default
     type: scalar
-    writer_line: 220
+    writer_line: 231
     readers: []
     prompt_passthrough: true
     notes: |
@@ -146,7 +146,7 @@ keys:
 
   - key: this_week_workouts
     type: map
-    writer_line: 221
+    writer_line: 232
     readers: []
     prompt_passthrough: true
     notes: |
@@ -159,7 +159,7 @@ keys:
 
   - key: today_nutrition
     type: map
-    writer_line: 222
+    writer_line: 233
     readers: []
     prompt_passthrough: true
     notes: |
@@ -172,7 +172,7 @@ keys:
 
   - key: today_steps
     type: scalar
-    writer_line: 224
+    writer_line: 235
     readers:
       - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 91 }
     notes: |
@@ -185,7 +185,7 @@ keys:
 
   - key: step_history_7d
     type: list
-    writer_line: 225
+    writer_line: 236
     readers: []
     prompt_passthrough: true
     notes: |
@@ -197,7 +197,7 @@ keys:
 
   - key: latest_weight
     type: map
-    writer_line: 226
+    writer_line: 237
     readers: []
     prompt_passthrough: true
     notes: |
@@ -208,7 +208,7 @@ keys:
 
   - key: personal_records
     type: list
-    writer_line: 227
+    writer_line: 238
     readers: []
     prompt_passthrough: true
     notes: |
@@ -221,7 +221,7 @@ keys:
 
   - key: coaching_notes
     type: list
-    writer_line: 228
+    writer_line: 239
     readers: []
     prompt_passthrough: true
     notes: |
@@ -231,7 +231,7 @@ keys:
 
   - key: coach_memory
     type: map
-    writer_line: 229
+    writer_line: 240
     readers: []
     prompt_passthrough: true
     notes: |
@@ -239,7 +239,7 @@ keys:
 
   - key: fitness_summary
     type: scalar
-    writer_line: 231
+    writer_line: 242
     readers: []
     prompt_passthrough: true
     notes: |
@@ -251,7 +251,7 @@ keys:
 
   - key: motivational_style
     type: scalar
-    writer_line: 232
+    writer_line: 243
     readers: []
     prompt_passthrough: true
     notes: |
@@ -259,7 +259,7 @@ keys:
 
   - key: coach_notices
     type: list
-    writer_line: 233
+    writer_line: 244
     readers: []
     prompt_passthrough: true
     notes: |
@@ -267,7 +267,7 @@ keys:
 
   - key: custom_exercises
     type: list
-    writer_line: 235
+    writer_line: 246
     readers: []
     prompt_passthrough: true
     notes: |
@@ -276,7 +276,7 @@ keys:
 
   - key: saved_templates
     type: list
-    writer_line: 236
+    writer_line: 247
     readers: []
     prompt_passthrough: true
     notes: |
@@ -285,7 +285,7 @@ keys:
 
   - key: meals_today
     type: list
-    writer_line: 238
+    writer_line: 249
     readers: []
     prompt_passthrough: true
     notes: |
@@ -296,7 +296,7 @@ keys:
 
   - key: nutrition_trend_7d
     type: list
-    writer_line: 239
+    writer_line: 250
     readers: []
     prompt_passthrough: true
     notes: |
@@ -306,7 +306,7 @@ keys:
 
   - key: data_window_days
     type: scalar
-    writer_line: 1086
+    writer_line: 1100
     readers: []
     prompt_passthrough: true
     notes: |
@@ -316,7 +316,7 @@ keys:
 
   - key: first_workout_date
     type: scalar
-    writer_line: 1087
+    writer_line: 1101
     readers: []
     prompt_passthrough: true
     notes: |
@@ -324,7 +324,7 @@ keys:
 
   - key: workout_logs_count
     type: scalar
-    writer_line: 1088
+    writer_line: 1102
     readers: []
     prompt_passthrough: true
     notes: |
@@ -332,19 +332,19 @@ keys:
 
   - key: nutrition_logs_count_7d
     type: scalar
-    writer_line: 242
+    writer_line: 253
     readers: []
     prompt_passthrough: true
 
   - key: sleep_logs_count_7d
     type: scalar
-    writer_line: 243
+    writer_line: 254
     readers: []
     prompt_passthrough: true
 
   - key: today_workout
     type: map
-    writer_line: 245
+    writer_line: 256
     readers: []
     prompt_passthrough: true
     notes: |
@@ -362,7 +362,7 @@ keys:
 
   - key: yesterday_workout
     type: map
-    writer_line: 246
+    writer_line: 257
     readers: []
     prompt_passthrough: true
     notes: |
@@ -370,7 +370,7 @@ keys:
 
   - key: week_lookahead
     type: list
-    writer_line: 247
+    writer_line: 258
     readers: []
     prompt_passthrough: true
     notes: |
@@ -382,7 +382,7 @@ keys:
 
   - key: swaps_left
     type: map
-    writer_line: 248
+    writer_line: 259
     readers: []
     prompt_passthrough: true
     notes: |
@@ -394,7 +394,7 @@ keys:
 
   - key: current_plan_summary
     type: map
-    writer_line: 250
+    writer_line: 261
     readers: []
     prompt_passthrough: true
     notes: |
@@ -412,7 +412,7 @@ keys:
 
   - key: sleep_7d
     type: list
-    writer_line: 252
+    writer_line: 263
     readers: []
     prompt_passthrough: true
     notes: |
@@ -422,7 +422,7 @@ keys:
 
   - key: water_7d
     type: list
-    writer_line: 253
+    writer_line: 264
     readers: []
     prompt_passthrough: true
     notes: |
@@ -433,7 +433,7 @@ keys:
 
   - key: streak_freezes_available
     type: scalar
-    writer_line: 256
+    writer_line: 267
     readers: []
     prompt_passthrough: true
     notes: |
@@ -442,7 +442,7 @@ keys:
 
   - key: streak_freezes_max
     type: scalar
-    writer_line: 257
+    writer_line: 268
     readers: []
     prompt_passthrough: true
     notes: |
@@ -451,13 +451,13 @@ keys:
 
   - key: streak_freezes_refill_date
     type: scalar
-    writer_line: 258
+    writer_line: 269
     readers: []
     prompt_passthrough: true
 
   - key: subscription
     type: map
-    writer_line: 259
+    writer_line: 270
     readers: []
     prompt_passthrough: true
     notes: |
@@ -471,7 +471,7 @@ keys:
 
   - key: current_rank
     type: map
-    writer_line: 260
+    writer_line: 271
     readers: []
     prompt_passthrough: true
     notes: |
@@ -482,7 +482,7 @@ keys:
 
   - key: next_rank
     type: map
-    writer_line: 264
+    writer_line: 275
     readers: []
     prompt_passthrough: true
     notes: |
@@ -498,7 +498,7 @@ keys:
 
   - key: eta_next_promotion
     type: map
-    writer_line: 265
+    writer_line: 276
     readers: []
     prompt_passthrough: true
     notes: |
@@ -512,7 +512,7 @@ keys:
 
   - key: cadence
     type: map
-    writer_line: 266
+    writer_line: 277
     readers: []
     prompt_passthrough: true
     notes: |
@@ -520,7 +520,7 @@ keys:
 
   - key: active_workout
     type: map
-    writer_line: 271
+    writer_line: 282
     readers: []
     prompt_passthrough: true
     notes: |
@@ -529,7 +529,7 @@ keys:
 
   - key: committed_at
     type: scalar
-    writer_line: 694
+    writer_line: 708
     readers: []
     prompt_passthrough: true
     notes: |
@@ -538,19 +538,19 @@ keys:
 
   - key: committed_to_lt_cdr
     type: scalar
-    writer_line: 695
+    writer_line: 709
     readers: []
     prompt_passthrough: true
 
   - key: days_since_commitment
     type: scalar
-    writer_line: 696
+    writer_line: 710
     readers: []
     prompt_passthrough: true
 
   - key: why_now
     type: scalar
-    writer_line: 697
+    writer_line: 711
     readers: []
     prompt_passthrough: true
     notes: |
@@ -560,7 +560,7 @@ keys:
 
   - key: definition_of_winning
     type: scalar
-    writer_line: 698
+    writer_line: 712
     readers: []
     prompt_passthrough: true
     notes: |
@@ -569,7 +569,7 @@ keys:
 
   - key: known_injuries
     type: list
-    writer_line: 699
+    writer_line: 713
     readers: []
     prompt_passthrough: true
     notes: |
@@ -584,7 +584,7 @@ keys:
 
   - key: typical_wake_time
     type: scalar
-    writer_line: 701
+    writer_line: 715
     readers: []
     prompt_passthrough: true
     notes: |
@@ -596,7 +596,7 @@ keys:
 
   - key: preferred_workout_time
     type: scalar
-    writer_line: 702
+    writer_line: 716
     readers: []
     prompt_passthrough: true
     notes: |
@@ -606,7 +606,7 @@ keys:
 
   - key: body_part_priorities
     type: list
-    writer_line: 703
+    writer_line: 717
     readers: []
     prompt_passthrough: true
     notes: |
@@ -619,15 +619,28 @@ keys:
 
   - key: pr_timeline_summary
     type: map
-    writer_line: 296
-    readers: []
+    writer_line: 307
+    readers:
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 27 }
     prompt_passthrough: true
     notes: |
       {total_prs, recent_prs[]}. Closes audit P1 G-10.
+      OI-538 4e-i-b2a-ii (4b8d2e): with the device PR rule on (switch
+      `disable_device_pr_rule` off) the summary is the app's PR rule
+      (`prFlagDetailsOf`): `total_prs` counts the rule's flagged rows,
+      `recent_prs[]` (at most 5, newest day first, then name key) holds
+      {exercise, set_date, pr_value, pr_unit, text, weight, reps} per name.
+      Off: the old stored-`is_pr` walk {exercise, weight, reps, set_date}.
+      morning-alert's free PR line (`recentPrLine`) reads
+      `recent_prs[0]` (one value, replaced whole by the key-by-key merge,
+      so its fields come from one push): `exercise`, `text` and a
+      `set_date` inside the 7 days ending yesterday (IST); an old build's
+      entry has no `text`, so no line. NOT in `trimKeepKeys`: a trimmed
+      summary is `{total_prs}` and the push has no PR line that day.
 
   - key: goal_changed_at
     type: scalar
-    writer_line: 297
+    writer_line: 308
     readers: []
     prompt_passthrough: true
     notes: |
@@ -635,7 +648,7 @@ keys:
 
   - key: body_measurements
     type: map
-    writer_line: 298
+    writer_line: 309
     readers: []
     prompt_passthrough: true
     notes: |
@@ -648,7 +661,7 @@ keys:
 
   - key: onboarding_completed_at
     type: scalar
-    writer_line: 299
+    writer_line: 310
     readers: []
     prompt_passthrough: true
     notes: |
@@ -656,7 +669,7 @@ keys:
 
   - key: phase_transitions
     type: list
-    writer_line: 300
+    writer_line: 311
     readers: []
     prompt_passthrough: true
     notes: |
@@ -665,7 +678,7 @@ keys:
 
   - key: recent_meal_deletes
     type: list
-    writer_line: 301
+    writer_line: 312
     readers: []
     prompt_passthrough: true
     notes: |
@@ -866,22 +879,23 @@ orphan_readers:
     expected_shape: int (top-level)
     actual_writer_path: snapshot.progress.total_workouts_done (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 27 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 68 }
     drift_class: nesting_mismatch
 
   - key: recent_pr_exercise
     expected_shape: string (top-level)
-    actual_writer_path: snapshot.pr_timeline_summary.recent_prs[0].exercise (nested)
-    readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 28 }
-      - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 151 }
+    actual_writer_path: snapshot.pr_timeline_summary.recent_prs[0].exercise (nested);
+      buildAiContext also emits it top-level (`_topLevelRecentPrField`)
+    readers: []
+    retired_by: "OI-538 4e-i-b2a-ii (4b8d2e): morning-alert reads pr_timeline_summary.recent_prs[0] (recentPrLine); streak-guardian's branch was removed earlier (index.ts:423 comment)"
     drift_class: nesting_mismatch
 
   - key: recent_pr_weight
     expected_shape: num (top-level)
-    actual_writer_path: snapshot.pr_timeline_summary.recent_prs[0].weight (nested)
-    readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 29 }
+    actual_writer_path: snapshot.pr_timeline_summary.recent_prs[0].weight (nested);
+      buildAiContext also emits it top-level (`_topLevelRecentPrField`)
+    readers: []
+    retired_by: "OI-538 4e-i-b2a-ii (4b8d2e): morning-alert no longer reads a PR weight; its line states the PR's own text"
     drift_class: nesting_mismatch
 
   - key: current_weight_kg
@@ -890,7 +904,7 @@ orphan_readers:
       snapshot.latest_weight.current_kg (nested, different unit
       convention)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 30 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 70 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 152 }
     drift_class: nesting_mismatch
 
@@ -898,7 +912,7 @@ orphan_readers:
     expected_shape: num (top-level)
     actual_writer_path: snapshot.profile.target_weight_kg (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 31 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 71 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 153 }
     drift_class: nesting_mismatch
 
@@ -937,10 +951,12 @@ orphan_readers:
       cloud user_profile.protein_grams, so this is its (now-correct) defensive fallback."
 
 # ── Summary stats (for self-consistency test) ──────────────────────────
+# Recounted 2026-12-03 (OI-538 4e-i-b2a-ii) from the entries above; the
+# previous figures (48 / 1 / 47) had drifted. No gate reads them.
 summary:
-  total_keys: 48
-  keys_with_at_least_one_reader: 1
-  keys_prompt_passthrough_only: 47
+  total_keys: 59
+  keys_with_at_least_one_reader: 5
+  keys_prompt_passthrough_only: 54
   edge_functions_audited: 13
   orphan_readers: 11
   intentionally_orphan: 0

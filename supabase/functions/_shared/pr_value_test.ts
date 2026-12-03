@@ -95,6 +95,15 @@ Deno.test("weight falls back to the top level; distance sums only positive per-s
   assertEquals(bestPerSetWeight({ sets: [{ weight_kg: 0 }], weight_kg: 7 }), 7);
   assertEquals(aggregateDistanceKm({ sets: [{ distance_km: -2 }, { distance_km: 0.5 }] }), 0.5);
   assertEquals(aggregateDistanceKm({ sets: [{ distance_km: 0 }], distance_km: 1.2346 }), 1.235);
+  // OI-538 4e-i-b2a-ii: the same answers the app's WorkoutReadService.aggregateDistanceKm gives (pinned there in
+  // device_pr_rule_coach_readers_behavioral_test.dart): an overflow is Infinity, a non-finite value is none, no clamp.
+  assertEquals(aggregateDistanceKm({ sets: [{ distance_km: 1e308 }] }), Infinity);
+  assertEquals(aggregateDistanceKm({ sets: [{ distance_km: 1.5e308 }, { distance_km: 1.5e308 }] }), Infinity);
+  assertEquals(aggregateDistanceKm({ sets: [{ distance_km: 1e19 }] }), 1e19);
+  assertEquals(aggregateDistanceKm({ sets: [{ distance_km: Infinity }, { distance_km: 2.5 }] }), 2.5);
+  assertEquals(aggregateDistanceKm({ sets: [], distance_km: Infinity }), 0);
+  assertEquals(aggregateDistanceKm({ sets: [], distance_km: 1e300 }), 1e300);
+  assertEquals(aggregateDistanceKm({ sets: [], distance_km: 1e306 }), Infinity);
   assertEquals(perSetList({ sets: [{}], sets_detail: [{}, {}] }).length, 2);
 });
 
