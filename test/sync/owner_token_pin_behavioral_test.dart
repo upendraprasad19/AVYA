@@ -24,7 +24,6 @@
 @Timeout(Duration(seconds: 90))
 library;
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -186,7 +185,8 @@ void main() {
       final sent = to('/functions/v1/daily-snapshot');
       expect(sent, hasLength(1));
       expect(sent.single.auth, 'Bearer $tokenA');
-      expect((sent.single.body as Map).containsKey('snapshot_json'), isTrue);
+      final body = sent.single.body;
+      expect(body is Map && body.containsKey('snapshot_json'), isTrue);
       expect(stamped(), isTrue);
       expect(events.where((e) => e.startsWith('owner_token_pin_skip')), isEmpty);
     });
@@ -327,7 +327,8 @@ void main() {
       final sent = to(rpcPath);
       expect(sent, hasLength(1));
       expect(sent.single.auth, 'Bearer $tokenA');
-      expect((sent.single.body as Map).containsKey('p_prefs'), isTrue);
+      final body = sent.single.body;
+      expect(body is Map && body.containsKey('p_prefs'), isTrue);
       expect(events.where((e) => e.startsWith('owner_token_pin_skip')), isEmpty);
     });
 
