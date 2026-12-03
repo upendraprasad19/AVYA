@@ -66,33 +66,147 @@ String mintCustomFoodId({
   return candidate;
 }
 
-double _n(Object? v) {
+/// The number a stored value holds, or null when it holds none (a null, an
+/// empty or unparseable String): the UNKNOWN of programme step 6a (plan
+/// `docs/plans/custom-food-values.md`).
+double? _numOrNull(Object? v) {
   if (v is num) return v.toDouble();
-  if (v is String) return double.tryParse(v) ?? 0;
-  return 0;
+  if (v is String) return double.tryParse(v.trim());
+  return null;
 }
 
+/// What a number field of the sheet holds: a blank (empty, or a lone `.`) is
+/// UNKNOWN (null); `0` and `0.0` are a KNOWN zero; `5.` is 5.
+double? parseCustomFoodNumber(String text) {
+  final t = text.trim();
+  if (t.isEmpty || t == '.') return null;
+  return double.tryParse(t);
+}
+
+/// Largest number a field may hold before it is converted (a pasted 310-digit
+/// number parses to Infinity; `(x * 1000).round()` of it throws).
+const double kCustomFoodTypedMax = 100000;
+
+/// Bounds of the serving weight, in the sheet's unit (grams; ml joins in 6b).
+const double kCustomFoodServingMin = 1;
+const double kCustomFoodServingMax = 10000;
+
+double _roundTo(double v, int decimals) {
+  var m = 1.0;
+  for (var i = 0; i < decimals; i++) {
+    m *= 10;
+  }
+  return (v * m).roundToDouble() / m;
+}
+
+/// The per-100 g value of [typed], a number typed FOR ONE SERVING of
+/// [servingAmount]: `typed * 100 / servingAmount`, rounded to 4 decimals; null
+/// (unknown) stays null. Throws [ArgumentError] for a weight that is not finite
+/// within [kCustomFoodServingMin] to [kCustomFoodServingMax] or a typed value
+/// that is negative, not finite or above [kCustomFoodTypedMax]: the sheet
+/// validates both BEFORE calling, so a blank or 0 weight never reaches the
+/// division (NaN would pass every range guard and `jsonEncode` of it throws).
+double? perHundredFromServing(double? typed, double servingAmount) {
+  if (!servingAmount.isFinite ||
+      servingAmount < kCustomFoodServingMin ||
+      servingAmount > kCustomFoodServingMax) {
+    throw ArgumentError.value(servingAmount, 'servingAmount');
+  }
+  if (typed == null) return null;
+  if (!typed.isFinite || typed < 0 || typed > kCustomFoodTypedMax) {
+    throw ArgumentError.value(typed, 'typed');
+  }
+  return _roundTo(typed * 100 / servingAmount, 4);
+}
+
+/// The text a sheet field shows for [per100] at [servingAmount]: the value for
+/// one serving, ONE decimal (the input formatter cuts longer text on every
+/// edit, so a longer seed could never be retyped), a trailing `.0` dropped.
+/// Null (unknown), or a weight outside the bounds, shows ''.
+String servingTextFor(double? per100, double servingAmount) {
+  if (per100 == null ||
+      !per100.isFinite ||
+      !servingAmount.isFinite ||
+      servingAmount < kCustomFoodServingMin ||
+      servingAmount > kCustomFoodServingMax) {
+    return '';
+  }
+  final r = _roundTo(per100 * servingAmount / 100, 1);
+  return r == r.roundToDouble() ? r.toInt().toString() : r.toString();
+}
+
+/// The five values a custom food carries, by the name of the field.
+const List<String> kCustomFoodValueFields = [
+  'calories',
+  'protein',
+  'carbs',
+  'fat',
+  'fiber',
+];
+
+/// True when [row] holds the value [field] (one of [kCustomFoodValueFields]):
+/// the per-100 g value is a number, or the serving value `<field>_std` is
+/// (exactly `freePickItem.macro()`'s test in `diet_plan_free_item.dart`: a
+/// `num`, so a numeric String is NOT known, the B-pass of step 6a).
+bool customFoodValueKnown(Map row, String field) {
+  if (row['${field}_per_100g'] is num) return true;
+  return field != 'fiber' && row['${field}_std'] is num;
+}
+
+/// The macros (protein, carbs, fat) of [row] that are UNKNOWN, in that order.
+/// Fiber is optional and never listed: the ONE source of the Search row's
+/// "some values unknown", the diet chart's exclusion and the log-tap notice.
+List<String> customFoodUnknownFields(Map row) => [
+      for (final f in const ['protein', 'carbs', 'fat'])
+        if (!customFoodValueKnown(row, f)) f,
+    ];
+
+/// The sentence the log tap shows for a food whose [unknown] macros (the names
+/// from [customFoodUnknownFields]) count as 0 in the entry: "Protein and fat are
+/// unknown for X and count as 0." (programme step 6a).
+String customFoodUnknownNotice(String name, List<String> unknown) {
+  String cap(String s) => s[0].toUpperCase() + s.substring(1);
+  final list = unknown.length <= 1
+      ? unknown.join()
+      : '${unknown.sublist(0, unknown.length - 1).join(', ')} and ${unknown.last}';
+  final verb = unknown.length == 1 ? 'is' : 'are';
+  return '${cap(list)} $verb unknown for $name and count as 0.';
+}
+
+/// A food may be offered for community review only when calories, protein,
+/// carbs and fat are known (fiber is optional): a library copy must not carry
+/// an unknown a reviewer cannot see.
+bool customFoodShareable(Map row) =>
+    customFoodValueKnown(row, 'calories') &&
+    customFoodUnknownFields(row).isEmpty;
+
 /// The serving-size values derived from the per-100 g numbers: the same rule
-/// `addCustomFood` has always used (rounded to a whole number).
-Map<String, num> customFoodStdFields({
-  required double caloriesPer100g,
-  required double proteinPer100g,
-  required double carbsPer100g,
-  required double fatPer100g,
+/// `addCustomFood` has always used (rounded to a whole number). An unknown
+/// (null) macro has a null serving value; all four keys are always present so
+/// the push can clear a cloud column.
+Map<String, num?> customFoodStdFields({
+  required double? caloriesPer100g,
+  required double? proteinPer100g,
+  required double? carbsPer100g,
+  required double? fatPer100g,
   double? servingG,
 }) {
   final factor = (servingG ?? 100) / 100.0;
+  num? std(double? v) => v == null ? null : (v * factor).round();
   return {
-    'calories_std': (caloriesPer100g * factor).round(),
-    'protein_std': (proteinPer100g * factor).round(),
-    'carbs_std': (carbsPer100g * factor).round(),
-    'fat_std': (fatPer100g * factor).round(),
+    'calories_std': std(caloriesPer100g),
+    'protein_std': std(proteinPer100g),
+    'carbs_std': std(carbsPer100g),
+    'fat_std': std(fatPer100g),
   };
 }
 
 /// True when [next] changes what a reviewer would be judging: the name, any
-/// per-100 g value, the serving weight or the serving description.
-bool customFoodContentChanged(Map old, Map next) {
+/// per-100 g value, the serving weight or the serving description. A value
+/// that is unknown on one side and a number on the other IS a change (0 to
+/// unknown and back); with [nullIsZero] (the writer passes the engaged switch
+/// `disable_custom_food_unknown_values`) an unknown reads as 0, the old rule.
+bool customFoodContentChanged(Map old, Map next, {bool nullIsZero = false}) {
   if (customFoodNameKey(old['name']) != customFoodNameKey(next['name'])) {
     return true;
   }
@@ -103,14 +217,23 @@ bool customFoodContentChanged(Map old, Map next) {
     'fat_per_100g',
     'fiber_per_100g',
   ]) {
-    if ((_n(old[k]) - _n(next[k])).abs() > 1e-9) return true;
+    final a = _numOrNull(old[k]);
+    final b = _numOrNull(next[k]);
+    if (nullIsZero) {
+      if (((a ?? 0) - (b ?? 0)).abs() > 1e-9) return true;
+    } else if ((a == null) != (b == null)) {
+      return true;
+    } else if (a != null && (a - b!).abs() > 1e-9) {
+      return true;
+    }
   }
   // A stored row with no serving weight or description (a restored or legacy
   // row; both cloud columns are nullable) is shown by the sheet as the
-  // defaults, so saving it untouched is not a change a reviewer must judge.
+  // defaults, so saving it untouched is not a change a reviewer must judge. A
+  // weight of 0 or less is shown as 100 too.
   double servingG(Map m) {
-    final v = m['standard_serving_g'];
-    return v == null || (v is String && v.trim().isEmpty) ? 100 : _n(v);
+    final n = _numOrNull(m['standard_serving_g']);
+    return n == null || n <= 0 ? 100 : n;
   }
 
   if ((servingG(old) - servingG(next)).abs() > 1e-9) return true;

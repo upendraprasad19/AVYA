@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show customFoodUnknownFields, customFoodUnknownNotice;
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
@@ -216,13 +218,19 @@ class _SearchResultsList extends ConsumerWidget {
                 0;
         final servingDesc =
             item['standard_serving_desc'] as String? ?? '1 serving';
+        // Programme step 6a: an own food with an unknown protein, carbs or fat
+        // says so (library rows carry no unknowns; fiber is optional).
+        final unknown = FoodRepository.isOwnFoodResult(item)
+            ? customFoodUnknownFields(item)
+            : const <String>[];
         return ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
           title: Text(item['name'] as String? ?? 'Unknown',
               style: AppTypography.body),
           subtitle: Text(
-            '$cals kcal · $servingDesc',
+            '$cals kcal · $servingDesc'
+            '${unknown.isEmpty ? '' : ' · some values unknown'}',
             style: AppTypography.bodySm
                 .copyWith(color: AppColors.textDim),
           ),
@@ -240,19 +248,35 @@ class _SearchResultsList extends ConsumerWidget {
             final qty =
                 (item['standard_serving_g'] as num?)?.toDouble() ?? 100.0;
             final slot = ref.read(mealTypeProvider);
+            // The ROOT messenger, captured before the await: the Log sheet pops
+            // below, and a snackbar shown inside a modal sheet is drawn behind it.
+            final messenger = ScaffoldMessenger.of(context);
             // OI-493 Landing B (B7): a double tap logs once; a tap after the
             // first save finishes logs again (F4). Keyed on the write
-            // identity, so a different food is never blocked.
-            final ran = await SingleFlight.run<bool>(
+            // identity, so a different food is never blocked. The closure
+            // returns the log result: a snackbar is a claim about a SAVED log.
+            final ran = await SingleFlight.run(
                 searchTapFlightKey(item, qty, slot), () async {
-              await ref.read(foodLogProvider.notifier).logFood(
+              return await ref.read(foodLogProvider.notifier).logFood(
                     food: item,
                     mealType: slot,
                     quantityG: qty,
                   );
-              return true;
             });
             if (ran == null) return; // the first tap's save is running
+            if (ran.success && unknown.isNotEmpty) {
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    customFoodUnknownNotice(
+                        (item['name'] as String?) ?? 'this food', unknown),
+                    key: const Key('food_search_unknown_notice'),
+                    style: AppTypography.body.copyWith(fontSize: 13),
+                  ),
+                  backgroundColor: AppColors.card,
+                ),
+              );
+            }
             onLogged();
           },
         );

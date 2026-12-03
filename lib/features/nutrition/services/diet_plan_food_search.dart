@@ -9,6 +9,9 @@
 //   * the foodBox copy of a custom food is skipped (`is_custom`); the customBox
 //     copy is the one returned, tagged `yours`, never diet-filtered, newest
 //     `created_at` winning when two rows share an id;
+//   * an own food with an UNKNOWN protein, carbs or fat (programme step 6a) is not
+//     offered: the plan's totals would count the unknown as 0 (fiber is not a plan
+//     total); `hiddenOwnFoodCount` tells the sheet how many were left out;
 //   * a row with `meal_fit == []` is never returned (the editorial "never
 //     generated" rows, alcohol);
 //   * category `supplements` is returned ONLY as a protein powder (kcal and
@@ -21,6 +24,8 @@
 //     fish;
 //   * a processed row stays, tagged.
 import 'package:icanbefitter/core/constants/food_types.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show customFoodUnknownFields;
 import 'package:icanbefitter/features/nutrition/services/diet_plan_catalog.dart';
 
 import 'diet_plan_generator.dart';
@@ -92,6 +97,43 @@ bool isProteinPowderRow(Map<String, dynamic> row) =>
     _n(row['protein_std']) >= 14 &&
     row['is_ultra_processed'] != true;
 
+/// The own foods by id, the newest `created_at` winning when two rows share an
+/// id (the one rule of [searchDietPlanFoods] and [hiddenOwnFoodCount]).
+Map<String, Map<String, dynamic>> _newestOwnById(
+    List<Map<String, dynamic>> customFoods) {
+  final ownById = <String, Map<String, dynamic>>{};
+  for (final c in customFoods) {
+    final id = c['id'] as String?;
+    if (id == null) continue;
+    final prev = ownById[id];
+    if (prev == null ||
+        ((c['created_at'] as String?) ?? '')
+                .compareTo((prev['created_at'] as String?) ?? '') >
+            0) {
+      ownById[id] = c;
+    }
+  }
+  return ownById;
+}
+
+/// How many of the user's own foods [searchDietPlanFoods] leaves out because a
+/// protein, carbs or fat value is unknown (programme step 6a), whatever the
+/// query: the sheet says so instead of letting a food silently vanish. A food
+/// already in the plan ([excludeIds]) is left out for that reason, not counted.
+int hiddenOwnFoodCount(
+  List<Map<String, dynamic>> customFoods, {
+  Set<String> excludeIds = const {},
+}) {
+  var n = 0;
+  for (final e in _newestOwnById(customFoods).entries) {
+    if (excludeIds.contains(e.key)) continue; // already in the plan
+    final name = e.value['name'] as String? ?? '';
+    if (name.isEmpty) continue;
+    if (customFoodUnknownFields(e.value).isNotEmpty) n++;
+  }
+  return n;
+}
+
 /// Search [foods] (the foodBox rows) and [customFoods] (the customBox rows).
 ///
 /// [adult] is the age test alone (`dietSupplementsEligible` with the switch
@@ -120,24 +162,14 @@ List<DietPlanSearchHit> searchDietPlanFoods({
   }
 
   // Own foods: newest created_at wins per id.
-  final ownById = <String, Map<String, dynamic>>{};
-  for (final c in customFoods) {
-    final id = c['id'] as String?;
-    if (id == null) continue;
-    final prev = ownById[id];
-    if (prev == null ||
-        ((c['created_at'] as String?) ?? '')
-                .compareTo((prev['created_at'] as String?) ?? '') >
-            0) {
-      ownById[id] = c;
-    }
-  }
+  final ownById = _newestOwnById(customFoods);
   final out = <DietPlanSearchHit>[];
   for (final c in ownById.values) {
     final id = c['id'] as String;
     if (excludeIds.contains(id)) continue;
     final name = c['name'] as String? ?? '';
     if (name.isEmpty || !nameMatches(name)) continue;
+    if (customFoodUnknownFields(c).isNotEmpty) continue;
     out.add(DietPlanSearchHit(
       row: c,
       processed: false,

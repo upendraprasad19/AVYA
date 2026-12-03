@@ -660,7 +660,9 @@ void main() {
       String src(String p) => File(p).readAsStringSync();
       final search = src(
           'lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart');
-      expect(search, contains('SingleFlight.run<bool>(\n'
+      // Step 6a: the closure returns logFood's record (a snackbar is a claim
+      // about a SAVED log), so the type argument is inferred, not `<bool>`.
+      expect(search, contains('SingleFlight.run(\n'
           '                searchTapFlightKey(item, qty, slot)'));
       expect(search, contains("'search|\${food['id'] ?? food['name']}|\$grams|\$slot'"));
       expect(search, contains('SingleFlight.run<bool>(\n'
