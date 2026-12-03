@@ -49,6 +49,8 @@ void main() {
         .where((l) => !l.trimLeft().startsWith('//'))
         .join('\n');
     expect(RegExp(r'DateTime\.now\(').allMatches(src), isEmpty);
-    expect(RegExp(r'final now = nowWall\(\);').allMatches(src).length, 5);
+    // 4 day-window methods read the seam. Was 5 until OI-538 4e-ii-a2-ii-b
+    // deleted getWeightHistory (its last caller moved to the weight rule).
+    expect(RegExp(r'final now = nowWall\(\);').allMatches(src).length, 4);
   });
 }

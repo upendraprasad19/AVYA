@@ -150,3 +150,13 @@ compared byte for byte):
 
 Fold mutants (same runner, exact single replace, restored and compared): the gate's history half dropped (1 red), the
 gate's keyword half dropped (1 red), `deviceWeighIns` replaced by a raw `weightEntriesOf` list (2 red).
+
+## CI fold (PR 423, run 47203644072: Unit Tests shard 2/4 red)
+`test/contracts/nutrition_repository_clock_seam_test.dart` (diagnose d4c7a1, a file this batch never opened) counts the
+`final now = nowWall();` reads in `NutritionRepository`: 5 expected, 4 found, because `getWeightHistory` was one of the
+five. The count is now 4 with a comment naming the deletion (a repoint: the method it counted no longer exists; the
+`DateTime.now(` ban is unchanged). The same pitfall as CLAUDE.md 4.9 "Extracting or moving code breaks source-grep
+contracts in files you never touched": the plan swept `test/` for `getWeightHistory` and the weight branch, not for pins
+on `nutrition_repository.dart` as a FILE. Mutant: the deleted block restored verbatim from the base (5 seam reads):
+the clock-seam pin RED (1) and the lib-wide `getWeightHistory` pin RED (1).
+
