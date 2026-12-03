@@ -351,7 +351,7 @@ export function prReadLabelOf(e: unknown): string {
 }
 
 /** At most `limit` calls in flight; the first throw stops every worker from starting another call (B-pass A6). */
-async function inPool<T, R>(items: T[], limit: number, fn: (t: T, i: number) => Promise<R>): Promise<R[]> {
+export async function inPool<T, R>(items: T[], limit: number, fn: (t: T, i: number) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);
   let next = 0;
   let failed = false;

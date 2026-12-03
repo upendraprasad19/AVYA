@@ -138,6 +138,9 @@ const _engine = <String>[
   // OI-538 Landing 3b: the streak-freeze cap the freeze writer and the
   // restore freeze merge clamp to (streak_progress_service.dart).
   'lib/core/utils/streak_freezes.dart',
+  // OI-538 Landing 4e-ii-a1: the one volume rule the exercise-log restore and
+  // the key migrator store into volume_kg.
+  'lib/core/utils/exercise_volume.dart',
   // OI-538 Landing 4e-i-b1 (4e1b1a): the is_pr push rule (prFlagsOf) and the
   // PR value rule it applies.
   'lib/features/train/services/exercise_pr_flags.dart',

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -917,15 +918,9 @@ class WorkoutRepository {
       if (key is! String || !key.startsWith('exlog_')) continue;
       final raw = entry.value;
       if (raw is! Map) continue;
-      final stored = (raw['volume_kg'] as num?)?.toDouble() ?? 0.0;
-      if (stored > 0) {
-        total += stored;
-        continue;
-      }
-      // Legacy fallback — derive from weight × reps.
-      final weight = (raw['weight_kg'] as num?)?.toDouble() ?? 0.0;
-      final reps = (raw['reps_completed'] as num?)?.toDouble() ?? 0.0;
-      if (weight > 0 && reps > 0) total += weight * reps;
+      // OI-538 4e-ii-a1: the one per-row rule (exercise_volume.dart), shared
+      // with the Service Record total.
+      total += exlogRowVolume(raw);
     }
     return total;
   }
@@ -1080,69 +1075,6 @@ class WorkoutRepository {
     final p = DateTime.tryParse(ymd);
     if (p == null) return null;
     return DateTime.utc(p.year, p.month, p.day);
-  }
-
-  // ── Weekly Volume ────────────────────────────────────────────────
-
-  /// Weekly volume totals (sum of weight x reps across all exercises).
-  ///
-  /// Returns `{weekStartDate: totalVolumeKg}` for the last [weeks] weeks.
-  /// Only counts `weight_reps` type entries.
-  Map<String, double> getWeeklyVolume({int weeks = 8}) {
-    final now = DateTime.now();
-    final cutoff = now.subtract(Duration(days: weeks * 7));
-    final volumeMap = <String, double>{};
-
-    // Initialize week buckets.
-    for (int w = 0; w < weeks; w++) {
-      final weekStart = _getWeekStart(
-        now.subtract(Duration(days: w * 7)),
-      );
-      volumeMap[_formatDate(weekStart)] = 0;
-    }
-
-    // Scan all exercise-level data.
-    for (final raw in _hive.workoutBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-
-      final dateStr = log['date'] as String?;
-      if (dateStr == null) continue;
-      final date = DateTime.tryParse(dateStr);
-      if (date == null || date.isBefore(cutoff)) continue;
-
-      // Direct exercise entries.
-      final weight = (log['weight_kg'] as num?)?.toDouble() ?? 0;
-      final reps = (log['reps_completed'] as num?)?.toInt() ?? 0;
-      if (weight > 0 && reps > 0) {
-        final weekKey = _formatDate(_getWeekStart(date));
-        volumeMap[weekKey] =
-            (volumeMap[weekKey] ?? 0) + (weight * reps);
-      }
-
-      // Embedded exercise_logs in workout_log entries.
-      if (log['type'] == 'workout_log') {
-        final exerciseLogs = log['exercise_logs'];
-        if (exerciseLogs is List) {
-          for (final eRaw in exerciseLogs) {
-            if (eRaw is! Map) continue;
-            final elog = Map<String, dynamic>.from(eRaw);
-            final eWeight =
-                (elog['weight_kg'] as num?)?.toDouble() ?? 0;
-            final eReps = (elog['reps_completed'] as num?)?.toInt() ??
-                (elog['reps'] as num?)?.toInt() ??
-                0;
-            if (eWeight > 0 && eReps > 0) {
-              final weekKey = _formatDate(_getWeekStart(date));
-              volumeMap[weekKey] =
-                  (volumeMap[weekKey] ?? 0) + (eWeight * eReps);
-            }
-          }
-        }
-      }
-    }
-
-    return volumeMap;
   }
 
   // ── Workout Adherence ────────────────────────────────────────────
@@ -1854,21 +1786,18 @@ class WorkoutRepository {
 
   String _formatDate(DateTime date) => formatDateKey(date);
 
-  /// Returns the Monday of the week containing [date].
-  DateTime _getWeekStart(DateTime date) {
-    final daysFromMonday = date.weekday - 1; // Monday=1 -> 0
-    return DateTime(date.year, date.month, date.day - daysFromMonday);
-  }
-
-  /// Sum of `volume_kg` across every exercise log in Hive. Returned
+  /// Every exercise log's volume by the one row rule (`exlogRowVolume`),
+  /// the rule [totalLifetimeVolumeKg] uses. Returned
   /// as a list of doubles so callers can sum / aggregate. Reads
   /// raw box once — O(n) over the workoutBox key set, called only
   /// from Profile Service Record on screen build (rare).
   List<double> getAllExerciseLogKeysForLifetimeSum() {
     final out = <double>[];
+    // OI-538 4e-ii-a1: the one per-row rule (exercise_volume.dart). It summed
+    // stored `volume_kg` only, so a restored row with no sets counted 0 here
+    // and weight x reps on the Rank Ladder.
     for (final v in WorkoutReadService.exlogRows(_hive.workoutBox)) {
-      final raw = v['volume_kg'];
-      if (raw is num) out.add(raw.toDouble());
+      out.add(exlogRowVolume(v));
     }
     return out;
   }

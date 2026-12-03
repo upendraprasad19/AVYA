@@ -4541,6 +4541,325 @@ accounted for; `storedExerciseNameFor` has one lib caller and `canonicalExercise
   `fake_sb.ts` gains `workout_log_sets` and `rpc`.
 - Deploy: `ai-proxy` + the deploy rule.
 
+
+### 4e-ii split and 4e-ii-a normative spec, v1 (board row l4-2): volume and weight change, as the app computes them
+4e-ii ("### 4e-ii Volume, adherence, weight change") is split before review: **4e-ii-a** volume (E3) and weight change
+(E5 second half), pure rules over reads the tools already make or one bounded extra read; **4e-ii-b** adherence (E5
+first half), which brings new reads (`schedule_day_rows`, the anchor, `schedule_day_bounds`). Each its own PR, record
+and B-pass. Base: main `f0f4c3c8b` (4e-i-b3-ii merged). Branch / worktree `l4e2-progress-summary`.
+
+**Measured (tree = f0f4c3c8b).**
+- App volume of ONE row = sum over its sets of `weight_kg x reps`: the writer `logExercise`
+  (`workout_write_service.dart:263-264`, over `cleanedSets` ExerciseSet objects), `editLog` (`:1492-1493`, over
+  `newSets`), the restore (`sync_workout.dart:1271-1277`, over the joined set maps; it writes `volume_kg` only when the
+  join is non-empty, else the row has no `volume_kg`). Readers: the receipt (`workout_receipt_card.dart:~455-475`: the
+  per-set sum when `sets` is present, else stored `volume_kg ?? weight_kg x reps`) and the lifetime tile
+  (`workout_repository.dart:912-931` `totalLifetimeVolumeKg`: `volume_kg > 0`, else `weight_kg x reps_completed`).
+- Server: `getProgressSummary.ts:124-127` `totalVolume += weight_kg x reps` per live summary row (row max weight x
+  cumulative reps: a pyramid 100x5 + 60x10 gives 1500 where the app gives 1100); `getExerciseHistory.ts:107-119`
+  `total_volume_kg = round(weight_kg x reps_completed)` per session over `loadExerciseValues` logs (`pr_value.ts:378-
+  440`), which are the restore's port `restoredExerciseLogs` (`plateau_scan.ts`) WITH the joined `sets` when the set
+  read succeeded (`setsOk`), `best_volume_kg = max`.
+- App weight change (Nutrition History, the only weight-change surface): `monthlyRows` -> `weightFor(from, to, label)`
+  (`nutrition_history_views.dart:419-441`) over `weighIns(weights)` (`:308-319`: day key = first 10 chars, unparseable
+  dropped, same-day: the LAST in input order wins, sorted by day): inside = weigh-ins whose MONTH is in [from, to]; none
+  -> null; anchor = the last weigh-in whose month is before `from`; no anchor -> `inside.last - inside.first` when at
+  least 2 inside (note "within <label>"), else null; anchor -> `inside.last - anchor` (note null when the anchor is in
+  the month right before `from`, else "since <month>").
+- Server weight change `getProgressSummary.ts:143-150`: `weight_logs` rows dated inside the window (ordered `date,
+  id`), `last - first` when at least 2 rows (no same-day dedupe, no anchor), `toFixed(2)`; `weight_logs_count` = raw
+  row count.
+
+**A. Volume, one rule.**
+- Dart `volumeOfSetMaps(Iterable<Map> sets)` in a new `lib/core/utils/exercise_volume.dart`: sum of
+  `(weight_kg as num?)?.toDouble() ?? 0` x `(reps as num?)?.toInt() ?? 0` (the restore's casts, `:1273-1274`).
+  `logExercise` and `editLog` compute `volume_kg` as `volumeOfSetMaps(sets.map((s) => s.toMap()))` (the same maps
+  they store; byte-identical for every ExerciseSet: the build proves `toMap` carries `weight_kg` and `reps` as the
+  fields the fold read, or keeps an `ExerciseSet` overload with the same body), the restore calls it on `setsDetail`.
+  Receipt and lifetime readers unchanged (their with-sets value already equals it).
+- TS `volumeOfSets(sets: AppSet[])` in `_shared/set_rows.ts` (same casts: `weight_kg` a number else 0, `reps` already
+  truncated by `appSetOf`). Shared fixture `_shared/testdata/volume_fixture.json` read by a Dart test and a Deno test:
+  pyramid 100x5 + 60x10 = 1100; a set with no weight (bodyweight) adds 0; a set with no reps adds 0; a decimal weight
+  (82.5 x 3); an empty list = 0.
+- `getProgressSummary`: volume per live in-window summary row from its joined sets (the restore's join:
+  `setGroupKeyOf`, `rankedSetRows(sets, summary set_number)`, `appSetOf`), else the row's `weight_kg x reps` (today's
+  rule, = the app's lifetime fallback for a restored row with no sets) counted as estimated. Set rows are read for the
+  window's `workout_log_id`s (`windowLogIds(dates)`, the same ids `fetchWleWindow` uses), chunked, in the SAME
+  `Promise.all` (no extra round trip), `user_id` filtered, `maxPages` bounded. Output: `total_volume_kg` (rounded, as
+  today) plus `volume_estimated: true` when any row used the fallback; a set read that fails or is cut by its page
+  budget -> `total_volume_kg: null`, `volume_unavailable: true` (never a silently low number); `truncated` also covers
+  the set read.
+- `getExerciseHistory`: `history[].total_volume_kg` = `round(volumeOfSets(log.sets))` when the log has sets, else
+  `round(weight x reps)` with `volume_estimated: true` on that entry; when the set read failed (`valuesAvailable`
+  false) every `total_volume_kg` is null and the top level carries `volume_unavailable: true`; `best_volume_kg` = max
+  over non-null (null when none). Description text: "total_volume_kg = sum of weight x reps over the session's sets".
+
+**B. Weight change, one rule.**
+- Dart pure `weightChangeOver(List<(String, double)> weighIns, String from, String to, {required int keyLength})` in
+  `nutrition_history_views.dart`: compares `e.$1.substring(0, keyLength)` with `from` / `to` (7 = months, 10 = days);
+  returns `({double? change, String? anchorKey})` with exactly `weightFor`'s branches (inside empty -> null; no anchor ->
+  last - first when >= 2 inside, else null; anchor -> last - anchor). `weightFor` keeps its label / note logic and calls
+  it with `keyLength: 7`. Golden test: `monthlyRows` output byte-identical (labels, notes, changes) on the existing
+  history fixtures plus a year-fold case.
+- TS port `weightChangeOver` in a new `_shared/weight_change.ts` (with `weighIns`: day key = first 10 chars, a key
+  that is not `YYYY-MM-DD` dropped, same day: the last in input order wins). `getProgressSummary` reads the window's
+  weigh-ins (today's read) plus ONE anchor row (`weight_logs` `date < sinceDate`, ordered `date desc, id desc`,
+  `limit 1`, in the same `Promise.all`) and returns `weight_change_kg` = `weightChangeOver(weighIns([anchor?,
+  ...window]), sinceDate, today, keyLength 10)` rounded to 2 decimals, `weight_change_since` = the anchor's day when
+  an anchor was used (so the coach can say "since 12 Nov"), and `weight_logs_count` = distinct weigh-in DAYS inside the
+  window. The anchor read failing throws like every other read (Unit C).
+- Shared fixture `_shared/testdata/weight_change_fixture.json` for the pure function both sides: month keys and day
+  keys; no anchor + 1 inside = null; no anchor + 2 inside = last - first; anchor + 1 inside = last - anchor; same-day
+  duplicates (the later wins); a malformed date dropped.
+- Server same-day order: `weight_logs` has no time column; the order is `date, id` (uuid, not time-ordered), so for
+  two rows on one day the server's "last" may differ from the device's (device input order = its Hive list order).
+  Stated, not fixed: the weight writer upserts one row per (user, date) (the build verifies the conflict key; if it
+  does, the case cannot occur).
+
+**C. Pins and tests.**
+- Repoint `test/contracts/get_progress_summary_math_test.dart:31-41` (the `totalVolume += w * reps` source pin) to
+  the rule (`volumeOfSets` used, no `w * reps * sets`); keep `get_progress_summary_parallel_queries_test.dart` (one
+  `Promise.all`, now with the two new reads inside).
+- Deno: `getProgressSummary_test.ts` (pyramid volume 1100 from set rows; fallback + `volume_estimated`; a failed /
+  truncated set read -> null + `volume_unavailable`; anchor weight change; no anchor; same-day dedupe),
+  `getExerciseHistory_test.ts:94-98` (volume from sets), `unit_c_read_hardening_test.ts:90-92` (the anchor read
+  failing throws). `fake_sb.ts` already serves `workout_log_sets` (pr_value_load_test) — checked by the build.
+- Dart: the fixture tests for `volumeOfSetMaps` and `weightChangeOver`; the `monthlyRows` golden; `logExercise` /
+  `editLog` / restore volume unchanged (existing tests: run every test naming `volume_kg`, `monthlyRows`, `weightFor`,
+  `weighIns`, `getProgressSummary`, `getExerciseHistory`).
+- Mutants: each fold replaced by the old formula (server volume back to `w x reps` on a row with sets; history back);
+  the set-read failure returning 0 instead of null; the anchor dropped; same-day dedupe removed; `keyLength` ignored
+  in `weightFor`'s call.
+
+**D. Tier and pipeline.** `ai-proxy` tools (Edge Function) + Dart writers: L (EF). Two plan rounds, the 4.12.8 loop,
+CI, B-pass, merge, then `ai-proxy` deploy (standing go; emit_payload + deploy_via_api, smoke with a real call shape
+per the deploy skill). No migration. Diagnose: new id, `related_bugs` (E3/E5 of the 4e findings).
+
+**Out of scope:** 4e-ii-b adherence (`workouts_planned` / `workouts_completed` / `adherence_pct` unchanged here),
+4e-iii, 4f.
+
+### 4e-ii-a1 normative spec, v2 (board row l4-2): training volume as the app computes it
+Round 1 (seats 33, 34) on v1 ("4e-ii split and 4e-ii-a normative spec, v1"): not converged (6 P1 across both
+seats, design sound in part). 4e-ii-a is split again by the findings' own line: **4e-ii-a1** volume (this section),
+**4e-ii-a2** weight change on EVERY surface (the tool, `weekly-report`'s "+X kg over N entries" and the coach
+snapshot's raw `weight_trend`: 34-F2), **4e-ii-b** adherence. Order a1, a2, b, then 4e-iii, 4f. Base main
+`f0f4c3c8b`, branch / worktree `l4e2-progress-summary`.
+
+**Measured (tree = f0f4c3c8b, cites re-read, 33-F9).**
+- App volume of ONE exlog row = sum over its sets of `weight_kg x reps` (Dart casts `(weight_kg as num?)?.toDouble()
+  ?? 0`, `(reps as num?)?.toInt() ?? 0`). Writers with that fold: `logExercise` (`workout_write_service.dart:263-264`,
+  ExerciseSet objects), `editLog` (`:1492-1493`, only when `sets` is in the updates), the restore
+  (`sync_workout.dart:1269-1277`, only inside the non-empty join: a restored row with no sets has NO `volume_kg`), the
+  key migrator (`exlog_key_migrator.dart:130-135`, over merged set maps; 33-F7). The edit sheet's flattened legacy path
+  (`edit_workout_log_sheet.dart:1077-1198`, rows with no `sets`) stores `weight x reps` or 0 by logging type; such a
+  row keeps its stored value (not touched here).
+- App readers: the receipt (`workout_receipt_card.dart:447-475`: per-set sum when `sets` is non-empty, else stored
+  `volume_kg ?? weight x reps`), the lifetime tile (`workout_repository.dart:912-931`: `volume_kg > 0`, else `weight x
+  reps_completed`), `training_history_analyzer._sessionVolume` (a heuristic, unaffected).
+- Server `getProgressSummary.ts`: live rows `liveSummaryRows(...).filter(inWindow)` (`:125-127`), volume fold
+  `:131-139` = row `weight_kg x reps` (row max x cumulative reps: pyramid 100x5 + 60x10 = 1500, app 1100); select
+  `:59` lacks `exercise_name`, `created_at`, `logging_type`, `duration_seconds`, `distance_km` (33-F2).
+  `getExerciseHistory.ts:107-123` = `round(weight x reps_completed)` per session over `loadExerciseValues` logs
+  (`pr_value.ts:378-446`), which ARE the restore port `restoredExerciseLogs` (`plateau_scan.ts:213-244`: restore read
+  order, `selectLiveSummaries`, ONE row per `(day, lower(trim(name)))`, the first wins; the join `<wlid>|<exercise_id
+  ?? name>` with `rankedSetRows`) with `sets` joined when the set read succeeded.
+- The two tools therefore pick rows differently today (33-F1): `liveSummaryRows` keeps twin rows of one exercise on
+  one day (two exercise_id spellings, two sessions) and per-day missing-date-bucket rows; the restore keeps one row per
+  (day, name).
+
+**A. One volume rule, one row set (33-F1).**
+- Dart `volumeOfSetMaps(Iterable<Map> sets)` in a new `lib/core/utils/exercise_volume.dart` (the restore's casts).
+  Called by `logExercise` and `editLog` over `sets.map((s) => s.toMap())` (byte-identical: `ExerciseSet.toMap`,
+  `write_result.dart:~172`, carries `weight_kg` double and `reps` int; seat 33 verified), the restore (`setsDetail`) and
+  the key migrator (`mergedSets`). Receipt and lifetime unchanged (their with-sets value already equals it).
+- TS `volumeOfSets(sets: AppSet[])` in `_shared/set_rows.ts`: `weight_kg ?? 0` x `reps ?? 0` (`appSetOf` already
+  keeps a number weight and truncated reps = the Dart casts). Shared fixture `_shared/testdata/volume_fixture.json`
+  (Dart test + Deno test): pyramid 100x5 + 60x10 = 1100; no weight; no reps; 82.5 x 3; empty = 0.
+- `getProgressSummary` volume = the restore port over the window, the SAME rows `getExerciseHistory` sees:
+  `restoredExerciseLogs(wle.rows, setRows, dayMap, today)` filtered to `log.date in dates`; per log
+  `volumeOfSets(log.sets)` when `log.sets` is non-empty, else `weight_kg x reps_completed` (the app's lifetime
+  fallback for a no-set row) counted estimated. `workouts_completed` and `pr_count` keep `liveSummaryRows` (unchanged
+  here; adherence is 4e-ii-b), stated in the diagnose doc.
+- The wle select becomes `plateau_scan.ts` `SUMMARY_COLUMNS` plus `is_pr` and `user_id` (a test pins it a superset of
+  `SUMMARY_COLUMNS`, as `pr_value_load_test.ts` does; 33-F2).
+
+**B. The set read (33-F4, 33-F5).**
+- Ids = the window's v5 day ids (`workout_log_id` of each window date) WITHOUT the missing-date bucket, chunked by
+  `chunkIds` (100), `SET_COLUMNS`, `.eq("user_id")`, `.in("workout_log_id", chunk)`, at most 4 chunks in flight
+  (`inPool`, as `pr_value.ts`), `maxPages: 10` per chunk (= the wle read). Started in the SAME `Promise.all` as the
+  other reads (the ids come from `dates`, no dependency).
+- The bucket's set rows are read in a SECOND step only when a live in-window summary row carries the bucket id
+  (`MISSING_DATE_BUCKET_ID_PROMISE`): `.eq("workout_log_id", bucketId).in("exercise_id", <those rows' exercise_ids>)`,
+  `maxPages: 10`. A user with no in-window bucket row never pays for it; the bucket's all-time size cannot make a normal
+  period unavailable.
+- Budget arithmetic (365 days): 4 day-id chunks; at ~25 sets per training day, a full year of daily training is about
+  9,000 set rows = 9 pages over 4 chunks, 4 in flight; plus the wle chunks (the read the tool already makes). The build
+  MEASURES one 365-day call against a fixture of that size in the Deno test (calls counted) and records the page
+  count; the 6000 ms budget is unchanged.
+- Failure: the set read (either step) runs inside its own try/catch, like `loadExerciseValues` (`pr_value.ts:409-426`,
+  logs `prReadLabelOf(e)`): a throw or a page-budget cut -> `total_volume_kg: null`, `volume_unavailable: true`; every
+  other number still returns. The other reads keep throwing (Unit C; `unit_c_read_hardening_test.ts` unchanged and
+  re-run). `truncated` stays the OTHER reads' flag (a cut set read is `volume_unavailable`, not a lower bound).
+
+**C. getExerciseHistory (33-F8).**
+- `history[].total_volume_kg` = `Math.round(volumeOfSets(log.sets))` when `log.sets` is non-empty, else
+  `Math.round(weight x reps)` with `volume_estimated: true` on that entry. When `valuesAvailable` is false (the summary
+  read was cut OR a set read failed or was cut), every `total_volume_kg` is null and `best_volume_kg` is null; no
+  separate flag: the existing `pr_values_unavailable` and its note cover it, the note text extended to say volume too.
+  `best_volume_kg` = max over the non-null entries (null when none; never `Math.max` over nulls).
+- Empty-data branch unchanged (`best_volume_kg: null`).
+
+**D. What the coach is told (33-F3, 33-F6, 34-F1).**
+- `getExerciseHistory` description: "total_volume_kg = sum of weight x reps over the session's sets (approximate
+  when volume_estimated is true; null when the values could not be read)". `getProgressSummary` description: "total
+  volume lifted (sum of weight x reps over every set; call it approximate when volume_estimated is true; when
+  volume_unavailable is true say it could not be read, never 0)", keeping the complete-days sentence that
+  `getProgressSummary.completeDays` pins.
+- Parity text machinery: both descriptions are ON texts of `parity_declarations.ts` (`getExerciseHistory.values`
+  :72-73, `getProgressSummary.completeDays` :60-61) with OFF bytes in `parity_text_legacy.ts` (:111, :99, kill switch
+  `DISABLE_COACH_PARITY_TEXT_RULES`): the declarations' `new` strings change with the tool files, the OFF bytes stay
+  byte-identical, any new declaration id goes into `parity_text_rules_test.ts`'s id lists, and the ON golden
+  `_shared/testdata/parity_texts_on_3d_iii.json` is re-captured with `testdata/capture_on_3d_iii_golden.ts` (the
+  reviewed wording above). New snake_case words in description strings (`volume_estimated`, `volume_unavailable`) get
+  `tool_field` entries in `_shared/testdata/server_text_words.json` (`server_text_snapshot_paths_test.dart`).
+- `ProgressSummary.total_volume_kg: number | null`, the stale "weight*reps*sets" comment (`:23`) corrected.
+- `docs/architecture/ai.md:59` ("volume = best weight x total reps") corrected.
+
+**E. Tests and pins.**
+- Repoint `test/contracts/get_progress_summary_math_test.dart:31-41` to the rule (`volumeOfSets` called; no `w *
+  reps * sets`); `get_progress_summary_parallel_queries_test.dart` still holds (one `Promise.all`).
+- Deno `getProgressSummary_test.ts`: the table-set test (`:117-131`) gains `workout_log_sets` plus filter asserts
+  (`user_id` eq, `workout_log_id` in, no bucket id in the first step); existing cases at `:65`, `:77`, `:96` (1500), the
+  bucket case `:144` gain `volume_estimated: true` (no set rows) and are listed as changed; new cases: pyramid from set
+  rows = 1100; the stale-set cut (summary `set_number` 3, 5 set rows -> first 3); twin rows of one exercise on one
+  day counted once (as `getExerciseHistory`); an `exercise_id` case difference; a bucket row with sets (second step) and
+  without; `failTables: ["workout_log_sets"]` -> other numbers present, `total_volume_kg: null`,
+  `volume_unavailable: true`; a 365-day page-count case.
+- Deno `getExerciseHistory_test.ts:93-100` retitled ("no set rows: weight x total reps, estimated") with
+  `volume_estimated: true`; new: volume from sets; `valuesAvailable` false -> volume null; `best_volume_kg` ignores nulls.
+- Dart: `volume_fixture.json` test for `volumeOfSetMaps`; `logExercise` / `editLog` / restore / migrator volume
+  unchanged: run every test naming `volume_kg` (incl. `exlog_migrator_keeps_restored_fingerprints_test.dart`).
+- Registry: a new `docs/sot_registry.yaml` concept `exercise_volume_rule` (writers: the four Dart folds via
+  `volumeOfSetMaps`; readers: receipt, lifetime, the two tools) with `behavioral_test_path` (Gate 42).
+- Mutants: the tool's fold back to the row's `weight x reps` on a log with sets; the set join skipped (`log.sets`
+  ignored); twin rows counted twice (`liveSummaryRows` reused for volume); the bucket second step dropped; the set-read
+  catch removed (the whole call throws) or returning 0 instead of null; `best_volume_kg` over nulls; an empty `sets`
+  array treated as having sets; the Dart helper's reps cast changed to `toDouble`.
+
+**F. Tier and pipeline.** `ai-proxy` (Edge Function) + four Dart writers: L. Two plan rounds, the 4.12.8 loop, CI,
+B-pass, merge, then `ai-proxy` deploy (standing go; emit_payload + deploy_via_api, smoke per the deploy skill). No
+migration. Diagnose: new id, `related_bugs` E3 of the 4e findings.
+
+**Out of scope:** weight change (4e-ii-a2: 34-F1's parity/golden work for its own description, 34-F2's surfaces,
+34-F4..F12), adherence (4e-ii-b), 4e-iii, 4f.
+
+### 4e-ii-a1 v2.1 (after round 2: seats 35 and 36, 4 P1 all precision, design held; AMENDS v2)
+
+**A'. One per-row volume rule on the device, and every fold on it (35-F3, 36-F5).**
+- `lib/core/utils/exercise_volume.dart`: `volumeOfSetMaps(Iterable sets)` (a non-Map entry skipped; `weight_kg`
+  `(as num?)?.toDouble() ?? 0` with a non-num = 0; `reps` `(as num?)?.toInt() ?? 0`, truncating) and
+  `exlogRowVolume(Map row)` = `volumeOfSetMaps(sets)` when `sets` is a non-empty List, else stored `volume_kg` when it
+  is a num > 0, else `weight_kg x reps_completed` when both > 0, else 0.
+- FIVE writer folds call `volumeOfSetMaps`: `logExercise` (`:263-264`), `editLog` (`:1492-1493`), the day-move merge
+  `sideVolume` set branch (`workout_write_service.dart:1205-1213`, its no-set branch keeps the stored value), the
+  restore (`sync_workout.dart:1269-1277`), the key migrator (`exlog_key_migrator.dart:130-135`). Byte-identical (same
+  casts, same left-to-right fold from 0.0).
+- Readers: the receipt's with-sets sum (`workout_receipt_card.dart:455-468`) calls `volumeOfSetMaps`; its no-set
+  branch (`volume_kg ?? weight x reps`) is unchanged (stated: a legacy row the edit sheet zeroed by type stays 0). BOTH
+  lifetime readers move onto `exlogRowVolume`: `totalLifetimeVolumeKg` (Rank Ladder, `workout_repository.dart:912-931`,
+  same values today) and `getAllExerciseLogKeysForLifetimeSum` (Profile Service Record, `:1863-1871`, which summed
+  stored `volume_kg` only: a restored no-set row counted 0 there and `weight x reps` on the Rank Ladder, two different
+  lifetime totals in one app; FIXED here, the Service Record total rises to the Rank Ladder's). Behavioural test: one
+  box with a with-sets row, a restored no-set row and a zeroed legacy row; both readers agree.
+- The edit sheet's per-set branch (`edit_workout_log_sheet.dart:1077-1109`) writes a type-switched `volume_kg` that
+  `editLog` overwrites from `sets` (stated); its flattened legacy branch (`:1165-1197`, no `sets`) keeps its value.
+
+**A''. One per-log rule on the server (36-F4).** TS `volumeOfLog(log: RestoredLog): { kg: number; estimated: boolean }`
+in `_shared/set_rows.ts`: `log.sets` non-empty -> `{volumeOfSets(log.sets), false}`; else `weight_kg x reps_completed`
+when both are numbers > 0 (`numOrNull` / `intOrNull`), else 0, `estimated: true` (= `exlogRowVolume` for a restored
+row: no `volume_kg` on a no-set row). Both tools call it. Unit-tested with `sets: undefined`, `sets: []`, one set,
+all-zero sets (non-empty, not estimated).
+
+**B'. Rows and reads, precise (35-F1, 35-F4, 35-F6, 35-F7, 35-F8, 36-F7).**
+- Statement replacing v2's "the SAME rows": both tools use the restore port; they agree except where one (day, name)
+  holds rows under different `exercise_id` spellings (`getExerciseHistory` reads `ilike exercise_id` only,
+  `pr_value.ts:386-418`): the OI-567 residual (founder question (a)), stated in the diagnose doc, pinned by a
+  getProgressSummary twin test asserting the app's winner (`restoredExerciseLogs` over all rows).
+- Day ids WITHOUT the bucket: `Promise.all(dates.map(workoutLogIdForDate))` (not `windowLogIds`, which appends the
+  bucket). Concurrency: the set chunks run through `inPool` (exported from `pr_value.ts`, additive; its importers
+  `pr-detection`, `i-see-you-callout`, `weekly-report`, `plateau-alert` need no redeploy for an added export) with
+  4 in flight. Log label: the new read logs its own `getProgressSummary:sets#i` label (not `prReadLabelOf`).
+- Bucket step: only when a live in-window summary carries the bucket id; keys = `exercise_id ?? exercise_name` of those
+  rows (empty / null dropped; the step skipped when the list is empty), chunked with `chunkIds`, inside the same
+  try/catch. The restore collapses bucket summaries ACROSS days (`selectLiveSummaries` keys `wlid|exercise_id`), and
+  the set group `bucket|exercise_id` holds that exercise's sets from every bucket day, as on the device; volume counts
+  that one winner while `workouts_completed` counts per day: stated; a two-day bucket test pins it.
+- Stated divergences (diagnose doc): an unparseable `completed_at` on a bucket row gives volume TODAY (the restore's
+  fallback) but no workout day (`resolveDay` null); a summary with a non-v5 / null `workout_log_id` is never read
+  (as `plateau_scan.ts:30-34` states); no `.gte(completed_at, RESTORE_SINCE)` on the window reads (a no-op for sane
+  data; the ids already bound them).
+- Type: `fetchWleWindow` returns `live_exercise_rows.ts` `SummaryRow`; the restore port takes `plateau_scan.ts`
+  `SummaryRow`: one cast or a typed read, `deno check` on the whole `_shared` tree.
+
+**C'. Failure cases testable (36-F3, 36-F10).**
+- `fake_sb.ts` gains a per-call failure hook `failIf?: (call: FakeCall) => boolean` evaluated with the call's filters.
+  Tests: only the first-step set read fails; only the bucket step fails (`eq workout_log_id = bucket`); a cut set
+  read (`pageCap: 1`, 1 summary row, 11 set rows) -> `volume_unavailable: true`, `total_volume_kg: null`, the other
+  numbers present. Mutants: the first-step catch removed; the bucket-step catch removed; the truncated flag ignored.
+- `getExerciseHistory`: entries are all null or all non-null (`valuesAvailable` is per call); the test is "all null ->
+  `best_volume_kg: null`" (kills `Math.max` over nulls); the mixed case is dropped.
+
+**D'. Text, exact (36-F1, 36-F9, 36-F11).**
+- `getProgressSummary.completeDays` is WIDENED to the contiguous span "total volume lifted (...), weight change,
+  average calories over complete days only (...), days nutrition was logged"; its legacy value
+  (`parity_text_legacy.ts:100`) widened to "total volume lifted, weight change, average daily calories, days nutrition
+  was logged" (the pre-3d-iii bytes); the count stays 21; the OFF golden `parity_texts_pre_3d_iii.json` stays
+  byte-identical (`parity_text_rules_test.ts:180-191`); the ON golden re-captured. "weight change" in that span is left
+  as today's words (a2 owns its wording).
+- `getExerciseHistory.values`: only the parenthetical changes, to "(total_volume_kg = sum of weight × reps over the
+  session's sets; approximate when volume_estimated is true; null when the values could not be read)" with the file's
+  "×"; tool file and declaration `new` byte-equal.
+- OFF restores TEXT only, not output shapes (as 4b-ii-b and 4e-i-a): with the switch off the history description says
+  "best weight × total reps" while the value is the set sum; stated.
+
+**E'. Tests, exact (35-F2, 36-F2, 36-F5, 36-F9).**
+- `getProgressSummary_test.ts`'s `wle()` helper (`:43-55`) stamps `exercise_name` (default = the row's
+  `exercise_id`); the 1500-row case (`:89-97`) keeps 1500 because each row has its own name (the one-row-per-(day,
+  name) rule is the point of the change, stated); `:65`, `:77`, `:144` (bucket row outside the window) survive; the
+  table-set test (`:117-131`) gains `workout_log_sets`, the `wleCalls` filter loop stays on `workout_log_exercises`.
+- Volume fixture `_shared/testdata/volume_fixture.json` in RAW cloud-set shape (TS through `appSetOf` first): pyramid
+  1100; no weight; no reps; 82.5 x 3; reps 2.7 -> 2; weight "80" (a string) -> 0; empty = 0; Dart side also a null
+  entry. Dart test `test/contracts/exercise_volume_rule_parity_test.dart` (= `behavioral_test_path` of the new
+  registry concept `exercise_volume_rule`), plus the two-lifetime-readers behavioural case.
+- `getExerciseHistory_test.ts:96-103` retitled, `volume_estimated: true`.
+
+**F'. Records and deploy (36-F6, 36-F8).**
+- Docs that state the volume rule: `docs/architecture/ai.md:59` (sentence rewritten, not only the cite),
+  `docs/architecture/functionality-flow.md:146,156`, `docs/architecture/sync.md:629`, `docs/architecture/subscription.md:59`,
+  `lib/features/train/CLAUDE.md:98`, `docs/naming_conventions.md` (`volumeOfSetMaps`, `exlogRowVolume`,
+  `volumeOfSets`, `volumeOfLog`, `volume_estimated`, `volume_unavailable`); `docs/sot_registry.yaml`: the new concept,
+  `wle_live_summary_read_contract`'s volume sentence and the `getProgressSummary.ts` reader `fields_read`, every
+  range citing the two tool files and the five Dart files recomputed from anchors.
+- Plan-review record `docs/plan-reviews/l4e2-progress-summary.md`, the B-pass closure ledger, the diagnose doc.
+- Deploy `ai-proxy` per the deploy skill (emit_payload --auto, deploy_via_api, decoded-file hashes §6.16), then a
+  live-shape check (§6.10) with one real-user-token call each of `getProgressSummary` and `getExerciseHistory`; the
+  device half (four writers, two lifetime readers) reaches phones with the next build (founder's APK).
+
+### 4e-ii-a1 v2.2 (after round 3: seat 37, mechanism only, no P0/P1; CONVERGED)
+- **37-F1.** "Same values today" for the Rank Ladder is replaced by: equal for every row whose stored `volume_kg`
+  equals its per-set sum (every writer fold keeps that); a row with non-empty `sets` whose stored value differs, a row
+  with all-zero sets and a stored value > 0, and a row whose sets sum negative now follow the sets (rare shapes; no
+  clamp: the writers store the same unclamped sum, so a clamp would make the reader disagree with the stored value).
+- **37-F2.** The two-readers fixture: the zeroed legacy row carries NO weight / reps (both readers 0); a second zeroed
+  row WITH `weight_kg` and `reps_completed` expects `weight x reps` on both lifetime readers (as `totalLifetimeVolumeKg`
+  does today); the receipt keeps its own no-set branch (0 for the stored zero).
+- **37-F3.** `getAllExerciseLogKeysForLifetimeSum` now adds a `0.0` entry for a row with no volume (its only caller
+  sums, unchanged total); its pin `exlog_type_filter_reader_drift_behavioral_test.dart:437-441` (`[800.0, 1200.0]`)
+  stays green and is kept; the restored-no-set case is added beside it.
+- **37-F4.** `volumeOfLog` inlines its casts in `set_rows.ts` (`typeof v === "number" && Number.isFinite(v)`,
+  `Math.trunc` for reps) instead of importing `pr_value.ts` (no set_rows -> pr_value -> plateau_scan -> set_rows cycle).
+- **37-F5.** The Dart lifetime fallback reads `reps_completed` as a double, TS truncates: equal for the integer reps the
+  column holds; stated in the diagnose doc.
 ### 4e-iii Form cues and the history tier
 - **Form cues (E4)** [R3-4e 8]: the columns `breathing_cue`, `warmup_protocol` come from 4d's backfill migration
   (with `exercise_types`; rollback = drop the columns; the guard test also covers them). `getFormCues` keeps exact and

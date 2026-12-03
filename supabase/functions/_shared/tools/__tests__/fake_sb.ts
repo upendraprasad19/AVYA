@@ -24,7 +24,14 @@ export type FakeRpc = (name: string, args: Record<string, unknown>, nth: number)
 
 export function fakeSb(
   tables: Record<string, any[]>,
-  opts: { pageCap?: number; failTables?: string[]; hangTables?: string[]; rpc?: FakeRpc } = {},
+  opts: {
+    pageCap?: number;
+    failTables?: string[];
+    hangTables?: string[];
+    rpc?: FakeRpc;
+    /** OI-538 4e-ii-a1: fail one read by its table and filters (evaluated when the call runs). */
+    failIf?: (call: FakeCall) => boolean;
+  } = {},
 ) {
   const calls: FakeCall[] = [];
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -48,7 +55,9 @@ export function fakeSb(
       let limitN: number | null = null;
       const b: any = {};
       const run = () => {
-        if (opts.failTables?.includes(table)) return { data: null, error: { message: "injected failure" }, count: null };
+        if (opts.failTables?.includes(table) || opts.failIf?.(call)) {
+          return { data: null, error: { message: "injected failure" }, count: null };
+        }
         let rows = (tables[table] ?? []).filter((r) =>
           call.filters.every(([op, col, val]) => {
             const v = r[col];

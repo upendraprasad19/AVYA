@@ -541,6 +541,14 @@
   "category": "value",
   "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
  },
+ "volume_estimated": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getExerciseHistory.ts"
+ },
+ "volume_unavailable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
  "weeks_since_signup": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
@@ -560,6 +568,9 @@
   "category": "db"
  },
  "workout_log_id": {
+  "category": "db"
+ },
+ "workout_log_sets": {
   "category": "db"
  },
  "workout_logs": {
