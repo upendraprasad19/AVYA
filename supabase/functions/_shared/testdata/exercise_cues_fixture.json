@@ -1,0 +1,300 @@
+{
+ "source": "lib/shared/widgets/exercise_plate/exercise_cues.dart exerciseCuesOf",
+ "cases": [
+  {
+   "name": "no library match: nothing",
+   "row": null,
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "an empty row: nothing",
+   "row": {},
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "a full row: each field as stored, trimmed",
+   "row": {
+    "coaching_cues": [
+     "Brace your core",
+     "Drive through the heels"
+    ],
+    "common_mistakes": [
+     "Knees caving in"
+    ],
+    "breathing_cue": "Inhale down, exhale up",
+    "warmup_protocol": "2 light sets of 10"
+   },
+   "expected": {
+    "cues": [
+     "Brace your core",
+     "Drive through the heels"
+    ],
+    "mistakes": [
+     "Knees caving in"
+    ],
+    "breathing": "Inhale down, exhale up",
+    "warmup": "2 light sets of 10"
+   }
+  },
+  {
+   "name": "cues: each item split on ';', trimmed, blanks dropped",
+   "row": {
+    "coaching_cues": [
+     "Brace core; Keep back flat",
+     "  Drive through heels  ",
+     "",
+     ";;",
+     " ; Chest up ;"
+    ]
+   },
+   "expected": {
+    "cues": [
+     "Brace core",
+     "Keep back flat",
+     "Drive through heels",
+     "Chest up"
+    ],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "mistakes: items NOT split on ';', trimmed, blanks dropped",
+   "row": {
+    "common_mistakes": [
+     "Rounding the back; hips rising first",
+     "   ",
+     " Locking the knees "
+    ]
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [
+     "Rounding the back; hips rising first",
+     "Locking the knees"
+    ],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "a list field that is not a list: none",
+   "row": {
+    "coaching_cues": "Brace core; Keep back flat",
+    "common_mistakes": {
+     "a": "b"
+    }
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "list items of other JSON types go through Dart toString",
+   "row": {
+    "coaching_cues": [
+     5,
+     true,
+     null,
+     [
+      "a",
+      "b"
+     ],
+     {
+      "k": "v"
+     },
+     2.5,
+     -3
+    ],
+    "common_mistakes": [
+     false,
+     7
+    ]
+   },
+   "expected": {
+    "cues": [
+     "5",
+     "true",
+     "null",
+     "[a, b]",
+     "{k: v}",
+     "2.5",
+     "-3"
+    ],
+    "mistakes": [
+     "false",
+     "7"
+    ],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "a nested list item with ';' inside is split after printing",
+   "row": {
+    "coaching_cues": [
+     [
+      "Hold; breathe",
+      "Lower"
+     ]
+    ]
+   },
+   "expected": {
+    "cues": [
+     "[Hold",
+     "breathe, Lower]"
+    ],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "breathing: a bare number is a column shift, dropped",
+   "row": {
+    "breathing_cue": "5"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "breathing: a bare decimal, padded, is dropped",
+   "row": {
+    "breathing_cue": "  2.5 "
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "breathing: a number with words is kept",
+   "row": {
+    "breathing_cue": "5 second exhale"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": "5 second exhale",
+    "warmup": null
+   }
+  },
+  {
+   "name": "breathing: a signed or trailing-dot number is not a bare number, kept",
+   "row": {
+    "breathing_cue": "-3",
+    "warmup_protocol": "1."
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": "-3",
+    "warmup": "1."
+   }
+  },
+  {
+   "name": "breathing and warm-up are never split on ';'",
+   "row": {
+    "breathing_cue": "Exhale on the lift; inhale on the way down",
+    "warmup_protocol": "Mobility; then 2 light sets"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": "Exhale on the lift; inhale on the way down",
+    "warmup": "Mobility; then 2 light sets"
+   }
+  },
+  {
+   "name": "string fields that are not strings, or blank: none",
+   "row": {
+    "breathing_cue": 5,
+    "warmup_protocol": "   "
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "warm-up: an empty string is none; a list is none",
+   "row": {
+    "breathing_cue": "",
+    "warmup_protocol": [
+     "2 sets"
+    ]
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "trim is Dart's: NEL, no-break and ideographic spaces are stripped",
+   "row": {
+    "coaching_cues": [
+     "\u0085Brace\u0085",
+     "\u00a0Chest up\u3000"
+    ],
+    "common_mistakes": [
+     "\u0085"
+    ],
+    "breathing_cue": "\u00857\u0085",
+    "warmup_protocol": "\u3000Walk 5 min\u00a0"
+   },
+   "expected": {
+    "cues": [
+     "Brace",
+     "Chest up"
+    ],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": "Walk 5 min"
+   }
+  },
+  {
+   "name": "unknown keys are ignored",
+   "row": {
+    "name": "Squat",
+    "coaching_cues": [
+     "Sit back"
+    ],
+    "exercise_types": [
+     "compound"
+    ]
+   },
+   "expected": {
+    "cues": [
+     "Sit back"
+    ],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  }
+ ]
+}

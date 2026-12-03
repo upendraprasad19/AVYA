@@ -1,0 +1,106 @@
+/**
+ * Writes exercise_cues_fixture.json: the cases the ONE cue parser is held to by both languages (`_shared/exercise_cues_test.ts`,
+ * test/contracts/server_exercise_cues_parity_test.dart, which runs the app's own `exerciseCuesOf`). OI-538 Landing 4e-iii.
+ * It imports NOTHING from the rule: every expected value is written out here.
+ *
+ *   ~/.deno/bin/deno run --allow-write=supabase/functions/_shared/testdata supabase/functions/_shared/testdata/capture_exercise_cues_fixture.ts
+ *
+ * `exercise_cues_test.ts` checks that `fixtureText()` equals the committed file, so a hand edit of the JSON fails.
+ * Non-ASCII characters are written as \u escapes (CLAUDE.md §4.9, invisible characters), never raw.
+ * Left out on purpose: a whole-number double list item (Dart prints `1.0`, JSON.parse cannot tell it from `1`), the one
+ * stated divergence in exercise_cues.ts; no live row has a non-string item (measured 2026-12-04).
+ */
+
+const NEL = String.fromCharCode(0x85);
+const NBSP = String.fromCharCode(0xa0);
+const IDEO = String.fromCharCode(0x3000);
+
+interface Expected {
+  cues: string[];
+  mistakes: string[];
+  breathing: string | null;
+  warmup: string | null;
+}
+
+interface Case {
+  name: string;
+  row: Record<string, unknown> | null;
+  expected: Expected;
+}
+
+const E = (cues: string[], mistakes: string[], breathing: string | null, warmup: string | null): Expected => ({
+  cues,
+  mistakes,
+  breathing,
+  warmup,
+});
+
+export function buildFixture() {
+  const cases: Case[] = [];
+  const c = (name: string, row: Record<string, unknown> | null, expected: Expected) => cases.push({ name, row, expected });
+
+  c("no library match: nothing", null, E([], [], null, null));
+  c("an empty row: nothing", {}, E([], [], null, null));
+  c("a full row: each field as stored, trimmed",
+    {
+      coaching_cues: ["Brace your core", "Drive through the heels"],
+      common_mistakes: ["Knees caving in"],
+      breathing_cue: "Inhale down, exhale up",
+      warmup_protocol: "2 light sets of 10",
+    },
+    E(["Brace your core", "Drive through the heels"], ["Knees caving in"], "Inhale down, exhale up", "2 light sets of 10"));
+  c("cues: each item split on ';', trimmed, blanks dropped",
+    { coaching_cues: ["Brace core; Keep back flat", "  Drive through heels  ", "", ";;", " ; Chest up ;"] },
+    E(["Brace core", "Keep back flat", "Drive through heels", "Chest up"], [], null, null));
+  c("mistakes: items NOT split on ';', trimmed, blanks dropped",
+    { common_mistakes: ["Rounding the back; hips rising first", "   ", " Locking the knees "] },
+    E([], ["Rounding the back; hips rising first", "Locking the knees"], null, null));
+  c("a list field that is not a list: none",
+    { coaching_cues: "Brace core; Keep back flat", common_mistakes: { a: "b" } },
+    E([], [], null, null));
+  c("list items of other JSON types go through Dart toString",
+    { coaching_cues: [5, true, null, ["a", "b"], { k: "v" }, 2.5, -3], common_mistakes: [false, 7] },
+    E(["5", "true", "null", "[a, b]", "{k: v}", "2.5", "-3"], ["false", "7"], null, null));
+  c("a nested list item with ';' inside is split after printing",
+    { coaching_cues: [["Hold; breathe", "Lower"]] },
+    E(["[Hold", "breathe, Lower]"], [], null, null));
+  c("breathing: a bare number is a column shift, dropped",
+    { breathing_cue: "5" }, E([], [], null, null));
+  c("breathing: a bare decimal, padded, is dropped",
+    { breathing_cue: "  2.5 " }, E([], [], null, null));
+  c("breathing: a number with words is kept",
+    { breathing_cue: "5 second exhale" }, E([], [], "5 second exhale", null));
+  c("breathing: a signed or trailing-dot number is not a bare number, kept",
+    { breathing_cue: "-3", warmup_protocol: "1." }, E([], [], "-3", "1."));
+  c("breathing and warm-up are never split on ';'",
+    { breathing_cue: "Exhale on the lift; inhale on the way down", warmup_protocol: "Mobility; then 2 light sets" },
+    E([], [], "Exhale on the lift; inhale on the way down", "Mobility; then 2 light sets"));
+  c("string fields that are not strings, or blank: none",
+    { breathing_cue: 5, warmup_protocol: "   " }, E([], [], null, null));
+  c("warm-up: an empty string is none; a list is none",
+    { breathing_cue: "", warmup_protocol: ["2 sets"] }, E([], [], null, null));
+  c("trim is Dart's: NEL, no-break and ideographic spaces are stripped",
+    {
+      coaching_cues: [`${NEL}Brace${NEL}`, `${NBSP}Chest up${IDEO}`],
+      common_mistakes: [NEL],
+      breathing_cue: `${NEL}7${NEL}`,
+      warmup_protocol: `${IDEO}Walk 5 min${NBSP}`,
+    },
+    E(["Brace", "Chest up"], [], null, "Walk 5 min"));
+  c("unknown keys are ignored",
+    { name: "Squat", coaching_cues: ["Sit back"], exercise_types: ["compound"] }, E(["Sit back"], [], null, null));
+
+  return { source: "lib/shared/widgets/exercise_plate/exercise_cues.dart exerciseCuesOf", cases };
+}
+
+/** JSON with every non-ASCII code unit escaped, so the file holds no invisible characters. */
+export function fixtureText(): string {
+  const raw = JSON.stringify(buildFixture(), null, 1) + "\n";
+  return raw.replace(/[^\x00-\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+if (import.meta.main) {
+  const out = new URL("./exercise_cues_fixture.json", import.meta.url);
+  await Deno.writeTextFile(out, fixtureText());
+  console.log(`wrote ${out.pathname}`);
+}

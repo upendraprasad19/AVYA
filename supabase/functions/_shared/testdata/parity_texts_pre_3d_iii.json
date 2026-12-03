@@ -2890,6 +2890,7 @@
    "requestCompletionTile",
    "logMealByText",
    "getNutritionHistory",
+   "getExerciseHistory",
    "getPromotionStatus",
    "getPRTimeline",
    "getFormCues"
@@ -2901,6 +2902,7 @@
    "createCustomExercise",
    "logMealByText",
    "getNutritionHistory",
+   "getExerciseHistory",
    "getPromotionStatus",
    "getPRTimeline",
    "getFormCues"

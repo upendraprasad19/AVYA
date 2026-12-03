@@ -43,6 +43,7 @@ const FREE_TODAY = [
   "createCustomExercise",
   "logMealByText",
   "getNutritionHistory",
+  "getExerciseHistory", // free since OI-538 Landing 4e-iii (founder decision 1)
   "getPromotionStatus",
   "getPRTimeline",
   "getFormCues",
@@ -51,7 +52,7 @@ const FREE_TODAY = [
 const names = (isPro: boolean, caps?: string[]) =>
   allTools(isPro, caps ? new Set(caps) : undefined).map((t) => t.name);
 
-Deno.test("no capabilities: today's lists, unchanged (19 PRO / 9 free)", () => {
+Deno.test("no capabilities: today's lists, unchanged (19 PRO / 10 free)", () => {
   assertEquals(names(true), PRO_TODAY);
   assertEquals(names(false), FREE_TODAY);
   assertEquals(names(true, []), PRO_TODAY);
@@ -64,11 +65,11 @@ Deno.test("swap_workout_days only: today's 20 PRO list", () => {
   assert(!n.includes("requestCompletionTile"));
 });
 
-Deno.test("request_completion_tile: the tool appears for PRO (20) and free (10)", () => {
+Deno.test("request_completion_tile: the tool appears for PRO (20) and free (11)", () => {
   const pro = names(true, ["request_completion_tile"]);
   const free = names(false, ["request_completion_tile"]);
   assertEquals(pro.length, 20);
-  assertEquals(free.length, 10);
+  assertEquals(free.length, 11);
   assert(pro.includes("requestCompletionTile"));
   assert(free.includes("requestCompletionTile"));
 });

@@ -37,6 +37,10 @@
   "category": "value",
   "file": "lib/core/services/logging_type_repair_migrator.dart"
  },
+ "breathing_cue": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
  "build_muscle": {
   "category": "value",
   "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
@@ -550,6 +554,10 @@
  "volume_unavailable": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "warmup_protocol": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
  },
  "weeks_since_signup": {
   "category": "tool_field",
