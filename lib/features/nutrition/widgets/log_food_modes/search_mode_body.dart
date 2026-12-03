@@ -13,6 +13,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/nutrition_provider.dart';
+import '../ai_breakdown_card.dart' show MealSlotChip;
 import '../saved_meals_section.dart';
 
 /// SEARCH mode body for `LogFoodSheet`. Three sub-filters at the top:
@@ -52,6 +53,32 @@ class _SearchModeBodyState extends ConsumerState<SearchModeBody> {
               _filterChip(_SearchFilter.recent, 'Recent'),
             ],
           ),
+          // OI-558 item 5: the All and Recent lists log straight to the slot
+          // `mealTypeProvider` holds, so show it and let the user change it
+          // (the AI, scan and barcode tabs have the same chip). Saved Meals
+          // asks for its own slot. The chip writes through the one provider,
+          // never a local inference (diagnose 1261a4).
+          if (_filter != _SearchFilter.saved) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  'LOGGING TO',
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.textMute,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                MealSlotChip(
+                  key: const ValueKey('search_meal_slot_chip'),
+                  slot: ref.watch(mealTypeProvider),
+                  onSelected: (s) =>
+                      ref.read(mealTypeProvider.notifier).select(s),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           // Body switches by filter
           Expanded(
