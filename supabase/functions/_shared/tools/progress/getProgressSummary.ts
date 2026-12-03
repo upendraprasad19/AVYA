@@ -16,6 +16,7 @@ import { nutritionWindow } from "../../on_target.ts";
 import { restoredExerciseLogs, SET_COLUMNS, SUMMARY_COLUMNS, type SummaryRow as RestoreSummaryRow } from "../../plateau_scan.ts";
 import { inPool } from "../../pr_value.ts";
 import { type CloudSetRow, volumeOfLog } from "../../set_rows.ts";
+import { roundChange, weighIns, weightChangeOver, weightChangeText } from "../../weight_change.ts";
 import { workoutLogIdForDate } from "../../uuid_v5.ts";
 
 const schema = z.object({
@@ -36,8 +37,13 @@ interface ProgressSummary {
   total_volume_kg: number | null;
   volume_estimated?: true; // at least one log had no set rows: its summary row's weight x total reps was used
   volume_unavailable?: true; // the set read failed or hit its page budget: total_volume_kg is null, never 0
-  weight_change_kg: number | null; // (latest weight in period) - (earliest weight in period); null if <2 weight logs
-  weight_logs_count: number;
+  // OI-538 4e-ii-a2-i: the app's rule (Nutrition History, `weightChangeOver`): the last weigh-in in the period minus
+  // the last one BEFORE it (any age), else first to last inside when there are two or more; one decimal, as the app
+  // rounds; null when no change can be stated or the window read was cut.
+  weight_change_kg: number | null;
+  weight_change_text: string; // the app's text ("+1.2 kg", "−0.4 kg", "0.0 kg", "—")
+  weight_change_since?: string; // the anchor's day when the change is measured from a weigh-in before the period
+  weight_logs_count: number; // weigh-in DAYS inside the period (the anchor is never counted)
   // OI-538 Landing 4c: the app's rule (Nutrition History): the average over COMPLETE days only (a day judged against
   // the target in force on it; partial days and today-in-progress left out). null when no day is complete or the
   // targets could not be read.
@@ -179,7 +185,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   // budget). Pinned by test/contracts/get_progress_summary_parallel_queries_test.dart.
   // L1b: every read is paged (B4) so a long period never stops at PostgREST's
   // 1,000-row cap; summary rows come through the day-window reader (B3).
-  const [wle, daySets, sched, weights, nutrition, profile] = await Promise.all([
+  const [wle, daySets, sched, weights, nutrition, profile, weightAnchor] = await Promise.all([
     // 1. Workouts completed + volume + PRs (per-exercise summary rows). OI-538 4e-ii-a1: the restore port's columns
     //    (`SUMMARY_COLUMNS`) plus `is_pr` and `user_id`.
     fetchWleWindow<SummaryRow & RestoreSummaryRow>((ids, withCount) =>
@@ -246,7 +252,18 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     ),
     // 5. The targets in force on each day (OI-538 Landing 4c); a failed read judges nothing (it does not throw).
     sb.from("user_profile").select("target_history").eq("user_id", userId).maybeSingle(),
+    // 6. OI-538 4e-ii-a2-i: the last weigh-in BEFORE the period (any age; a non-positive row is never one), the
+    //    anchor of the app's weight-change rule. A failed read throws (Unit C).
+    sb
+      .from("weight_logs")
+      .select("date, weight_kg")
+      .eq("user_id", userId)
+      .lt("date", sinceDate)
+      .gt("weight_kg", 0)
+      .order("date", { ascending: false })
+      .limit(1),
   ]);
+  if (weightAnchor.error) throw new Error("getProgressSummary: weight anchor query failed");
 
   // Unit C (§2.24) — a query failure THROWS (fetchPagesBounded does) instead of
   // being coerced to empty arrays; the tool-loop turns the throw into
@@ -284,15 +301,13 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     ? Math.round((workoutsCompleted / workoutsPlanned) * 100)
     : 0;
 
-  // 3. Weight delta.
-  const weightRows = weights.rows;
-  const weightLogsCount = weightRows.length;
-  let weightChange: number | null = null;
-  if (weightLogsCount >= 2) {
-    const first = weightRows[0].weight_kg;
-    const last = weightRows[weightLogsCount - 1].weight_kg;
-    weightChange = Number((last - first).toFixed(2));
-  }
+  // 3. Weight change, the app's rule (OI-538 4e-ii-a2-i, `_shared/weight_change.ts`): one weigh-in per day, the
+  //    anchor before the period, one decimal. A window read cut by its page budget drops the LAST weigh-ins, so it
+  //    states no change.
+  const weighed = weighIns([...(weightAnchor.data ?? []), ...weights.rows]);
+  const weightLogsCount = weighed.filter(([d]) => d >= sinceDate && d <= today).length;
+  const wc = weights.truncated ? null : weightChangeOver(weighed, sinceDate, today, 10);
+  const weightChange = wc ? roundChange(wc.change) : null;
 
   // 4. Nutrition, as the app's Nutrition History judges it (OI-538 Landing 4c, decision 3): the restore's admitted
   //    rows, each day against the target in force on it; the average over complete days only.
@@ -322,6 +337,8 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     ...(volume.estimated ? { volume_estimated: true as const } : {}),
     ...(volume.kg === null ? { volume_unavailable: true as const } : {}),
     weight_change_kg: weightChange,
+    weight_change_text: weightChangeText(weightChange),
+    ...(wc?.anchorKey ? { weight_change_since: wc.anchorKey } : {}),
     weight_logs_count: weightLogsCount,
     avg_daily_calories: avgDailyCalories,
     complete_nutrition_days: win.completeDays,
@@ -338,7 +355,7 @@ export const getProgressSummaryTool: ToolDefinition<Args, ProgressSummary> = {
   kind: "read",
   tier: "free",
   description:
-    "Fetch an aggregated summary of the user's progress over the last N days (7-365). Returns workouts completed/planned with adherence %, total volume lifted (sum of weight × reps over every set; call it approximate when volume_estimated is true; when volume_unavailable is true say it could not be read, never 0), weight change, average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged, and count of PRs hit. Use when the user asks 'how am I tracking', 'show me my progress', 'last month', etc. The user's snapshot already has TODAY and LAST 7 DAYS — only call this tool for periods >7 days.",
+    "Fetch an aggregated summary of the user's progress over the last N days (7-365). Returns workouts completed/planned with adherence %, total volume lifted (sum of weight × reps over every set; call it approximate when volume_estimated is true; when volume_unavailable is true say it could not be read, never 0), weight change (weight_change_text: the last weigh-in in the period minus the last one before it, or first to last when there is none, as Nutrition History computes it; weight_change_since names the earlier day: say that day when you quote the change; a dash means no change can be stated), average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged, and count of PRs hit. Use when the user asks 'how am I tracking', 'show me my progress', 'last month', etc. The user's snapshot already has TODAY and LAST 7 DAYS — only call this tool for periods >7 days.",
   schema,
   // Bug t1m5b0 (APK Test #16.2) — bumped 3500 -> 6000 ms. With Promise.all
   // the wall clock drops to ~1-1.5 s typical, but cold-Postgres-cache

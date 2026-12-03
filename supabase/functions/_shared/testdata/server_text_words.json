@@ -553,6 +553,14 @@
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
  },
+ "weight_change_since": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "weight_change_text": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
  "weight_logs": {
   "category": "db"
  },
