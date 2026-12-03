@@ -300,10 +300,15 @@ void main() {
         // Landing B's _restoreScheduleWeeksReported catch (a NEW pair,
         // flagged from the start); 77 after OI-530 Landing C deleted the
         // bundle restore _restoreWorkoutPlan with its sync_service_if_17 pair.
+        // 78 with programme step 4b (OI-577): `_syncCustomItems`'s old catch
+        // pair became the helper `_noteCustomItemsFailure` (its report now runs
+        // after the slot's release, outside that block, so it is no longer a
+        // pair: -1) and `_drainPendingCustomFoodDeletes` adds two NEW pairs, its
+        // per-entry catch and its outer catch (+2), both flagged from the start.
         expect(
           pairedSiteCount,
-          equals(77),
-          reason: 'expected exactly 77 caller-level H-42 telemetry-pair '
+          equals(78),
+          reason: 'expected exactly 78 caller-level H-42 telemetry-pair '
               'sites across sync_service.dart + lib/core/services/sync/ '
               '(verified live 2026-09-28) — if this count changes, a new '
               'pair was added (it needs skipServerPost:true from the '

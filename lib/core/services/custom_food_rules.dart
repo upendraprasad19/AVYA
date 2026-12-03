@@ -28,6 +28,13 @@ bool isUuidShape(Object? v) => v is String && _uuidShape.hasMatch(v);
 String customFoodNameKey(Object? name) =>
     (name is String ? name : '').trim().toLowerCase();
 
+/// The id the repository SHOWS for a custom-food row: the stored `id`, else the
+/// key suffix it injects (`FoodRepository._ownFoods`). The writer's edit and
+/// delete, the settle and the drain's key checks all use THIS one rule (programme
+/// step 4b: four copies had drifted into existence).
+String shownCustomFoodId(String key, Map row) =>
+    (row['id'] ?? key.substring(kCustomFoodKeyPrefix.length)).toString();
+
 /// The `id` a STORED row carries when it is a uuid, else null. Never the key
 /// suffix the repository injects for an id-less row.
 String? storedUuidOf(Map row) {

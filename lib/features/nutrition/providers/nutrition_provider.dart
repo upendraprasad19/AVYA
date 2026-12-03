@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/utils/meal_card_slot.dart';
@@ -1347,6 +1348,16 @@ class CustomFoodNotifier extends Notifier<void> {
         servingG: servingG,
         submittedToDb: submittedToDb,
       );
+
+  /// Delete the custom food [id] (programme step 4b, OI-577) through the same
+  /// writer's lock: local keys go, the cloud DELETE is queued and drained by
+  /// the sync engine. `not_found` when no key holds the id any more.
+  Future<WriteResult> deleteCustomFood(String id) =>
+      NutritionWriteService.instance.deleteCustomFood(id);
+
+  /// Whether the edit sheet offers "Delete food" (the step 4b switch
+  /// `disable_custom_food_delete`, OI-583).
+  bool get canDeleteCustomFood => SyncFlags.customFoodDeleteEnabled;
 }
 
 final customFoodProvider =

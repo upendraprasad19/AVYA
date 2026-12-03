@@ -69,6 +69,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
   String? _error;
   bool _saving = false;
 
+  /// True from the tap on DELETE FOOD until the result (and while its confirm
+  /// dialog is open): a second tap must not start a second delete.
+  bool _deleting = false;
+
   bool get _isEdit => widget.existing != null;
 
   @override
@@ -281,6 +285,27 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             ),
           const SizedBox(height: 4),
 
+          // Delete (edit mode only; programme step 4b, OI-577).
+          if (_isEdit && ref.read(customFoodProvider.notifier).canDeleteCustomFood)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screenPadding),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const Key('custom_food_delete'),
+                  onPressed: _saving || _deleting ? null : _confirmAndDelete,
+                  child: Text(
+                    'DELETE FOOD',
+                    style: AppTypography.mono.copyWith(
+                      color: AppColors.bad,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
           // Save button
           Padding(
             padding: EdgeInsets.fromLTRB(
@@ -291,7 +316,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isValid && !_saving ? _save : null,
+                onPressed: _isValid && !_saving && !_deleting ? _save : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.accent,
                   disabledBackgroundColor: AppColors.input,
@@ -386,6 +411,82 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       SnackBar(
         content: Text(
           _isEdit ? 'Saved "$name"' : 'Added "$name" to your foods',
+          style: AppTypography.body.copyWith(fontSize: 13),
+        ),
+        backgroundColor: AppColors.card,
+      ),
+    );
+  }
+
+  /// Confirm, then delete through the notifier (the sheet never calls the
+  /// service). One neutral copy for every food: the local `approved` flag is
+  /// never written back from the cloud (4a), so the sheet cannot tell a shared
+  /// food from an approved one.
+  Future<void> _confirmAndDelete() async {
+    if (_deleting || _saving) return;
+    setState(() {
+      _deleting = true;
+      _error = null;
+    });
+    final name = (widget.existing!['name'] ?? '').toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.card)),
+        title: Text('Delete this food?', style: AppTypography.h3),
+        content: Text(
+          'Delete "$name"? It is removed from your foods and, if you shared '
+          'it, from the review queue. Votes already cast and any library copy '
+          'stay. Meals you logged keep their numbers.',
+          key: const Key('custom_food_delete_text'),
+          style: AppTypography.body.copyWith(color: AppColors.textDim),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('CANCEL',
+                style: AppTypography.mono.copyWith(
+                  color: AppColors.textDim,
+                  letterSpacing: 2,
+                )),
+          ),
+          TextButton(
+            key: const Key('custom_food_delete_confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('DELETE',
+                style: AppTypography.mono.copyWith(
+                  color: AppColors.bad,
+                  letterSpacing: 2,
+                )),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed != true) {
+      setState(() => _deleting = false);
+      return;
+    }
+    final result = await ref
+        .read(customFoodProvider.notifier)
+        .deleteCustomFood(widget.existing!['id'].toString());
+    if (!mounted) return;
+    if (!result.success) {
+      setState(() {
+        _deleting = false;
+        _error = result.errorMessage == 'not_found'
+            ? 'This food is no longer in your list. Close this sheet and open it again.'
+            : 'Could not delete this food. Try again.';
+      });
+      return;
+    }
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Deleted "$name"',
           style: AppTypography.body.copyWith(fontSize: 13),
         ),
         backgroundColor: AppColors.card,

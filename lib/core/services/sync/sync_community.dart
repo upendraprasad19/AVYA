@@ -108,11 +108,81 @@ extension SyncServiceCommunity on SyncService {
   /// New behavior: iterate `customBox.keys` by prefix. Falls back to the
   /// legacy list-key path for any old-shape boxes still in the wild.
   Future<void> _syncCustomItems() async {
+    Object? error;
+    if (!SyncFlags.customFoodDeleteEnabled) {
+      // Switch set (OI-583): the old unserialised body, no drain, no bound.
+      try {
+        await _syncCustomItemsPass();
+      } catch (e, st) {
+        error = e;
+        _noteCustomItemsFailure(e, st);
+      }
+    } else {
+      // Step 4b (OI-577): ONE pass at a time. The user id is captured BEFORE
+      // the ticket and compared after the turn: `SerialSlot.reset` only clears
+      // the tail, so a ticket already waiting across an account swap would
+      // otherwise run as the NEW user and overlap that user's first pass. The
+      // release is in `finally` and covers the early return too (a missing
+      // release there holds the slot forever). The failure report runs AFTER
+      // the release: it awaits a token refresh and an Edge Function call with
+      // no timeout and must not hold the slot.
+      final captured = _liveUserId;
+      final ticket = _customItemsSlot.enter();
+      try {
+        await ticket.turn;
+        final live = _liveUserId;
+        if (live == null || live != captured) return;
+        await _syncCustomItemsPass();
+      } catch (e, st) {
+        error = e;
+        _noteCustomItemsFailure(e, st);
+      } finally {
+        ticket.release();
+      }
+    }
+    if (error != null) {
+      try {
+        await _reportSyncFailure(opType: 'sync_custom_items', error: error);
+      } catch (_) {}
+    }
+  }
+
+  void _noteCustomItemsFailure(Object e, StackTrace st) {
+    debugPrint('[SyncService._syncCustomItems] $e');
+    // audit-2026-05-11 H-42 — telemetry pair.
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'sync_service_catch_8', skipServerPost: true));
+  }
+
+  /// Bounds one custom-items request while the delete switch is on: a hung
+  /// request must not hold [_customItemsSlot]. The SDK ABORTS the stalled
+  /// attempt at `requestTimeout` (postgrest 2.9: an `AbortableRequest`, a
+  /// `TimeoutException`; `enabled: false` = ONE attempt, never a re-send), so a
+  /// timed-out upsert or DELETE no longer stays open to land late; the
+  /// `.timeout` backstop covers a platform client that ignores the abort.
+  Future<T> _boundCustomItemRequest<T>(PostgrestBuilder<T, T, T> request) {
+    if (!SyncFlags.customFoodDeleteEnabled) return request;
+    return request
+        .retry(
+            enabled: false, requestTimeout: SyncService.customItemRequestTimeout)
+        .timeout(SyncService.customItemRequestTimeout +
+            SyncService.kCustomItemBackstop);
+  }
+
+  /// One custom-items pass. Throws; [_syncCustomItems] reports.
+  Future<void> _syncCustomItemsPass() async {
     var exerciseSuccessCount = 0;
     var foodSuccessCount = 0;
-    try {
+    {
       final userId = _liveUserId;
       if (userId == null) return;
+
+      // Step 4b: confirmed deletes go out BEFORE the push loop (never after: a
+      // deleted food's keys are already gone, so the loop cannot re-send it).
+      // The drain has its own try/catch: a failure never skips the push loop.
+      if (SyncFlags.customFoodDeleteEnabled) {
+        await _drainPendingCustomFoodDeletes(userId);
+      }
 
       final customBox = _hive.customBox;
       // Day-swapper + sync-load Task 17 — custom exercises/foods push through
@@ -153,9 +223,9 @@ extension SyncServiceCommunity on SyncService {
             rowKey,
             () => SyncFingerprint.of(payload),
             () async {
-              await _supabase.client
+              await _boundCustomItemRequest(_supabase.client
                   .from('user_custom_exercises')
-                  .upsert(payload, onConflict: 'id');
+                  .upsert(payload, onConflict: 'id'));
               return true;
             },
             // F1 (Task 17 fix round 1) -- the shared customItem index's own
@@ -183,9 +253,9 @@ extension SyncServiceCommunity on SyncService {
             rowKey,
             () => SyncFingerprint.of(payload),
             () async {
-              await _supabase.client
+              await _boundCustomItemRequest(_supabase.client
                   .from('user_custom_foods')
-                  .upsert(payload, onConflict: 'id');
+                  .upsert(payload, onConflict: 'id'));
               return true;
             },
             // F1 (Task 17 fix round 1) -- see the exercise branch's comment
@@ -222,14 +292,110 @@ extension SyncServiceCommunity on SyncService {
             message:
                 'exercises=$exerciseSuccessCount foods=$foodSuccessCount'));
       }
+    }
+  }
+
+  /// True when any `custom_food_*` key of the box shows [id] (the stored `id`,
+  /// else the key suffix the repository injects). Synchronous on purpose: the
+  /// drain's pre-send and post-await checks must not yield.
+  bool _anyLocalCustomFoodKeyHolds(String id) {
+    final box = _hive.customBox;
+    for (final k in box.keys) {
+      if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
+      final raw = box.get(k);
+      if (raw is! Map) continue;
+      if (shownCustomFoodId(k, raw) == id) return true;
+    }
+    return false;
+  }
+
+  /// Step 4b (OI-577, plan `docs/plans/custom-food-delete.md` 2.4): sends the
+  /// queued custom-food DELETEs. Total: never throws (the push loop after it
+  /// must run). Per entry: settle under the WRITER's lock (a half-done delete is
+  /// judged there, never here), then the synchronous pre-send checks, then
+  /// `DELETE ... id AND user_id` with `.select('id')` under the request bound,
+  /// then the sink guards, then the drained id joins the in-memory set BEFORE
+  /// the entry leaves the queue (a restore must never see an empty queue and an
+  /// empty set). A failure keeps the entry and is reported once per pass; the
+  /// next pass (relaunch or custom write) retries: `delete_custom_food` is in
+  /// `kNotSweptOpTypes` (OI-582).
+  Future<void> _drainPendingCustomFoodDeletes(String userId) async {
+    if (ownerChangedSince(userId)) return;
+    var reported = false;
+    try {
+      for (final entry in PendingCustomFoodDeletes.read()) {
+        if (ownerChangedSince(userId)) return;
+        final id = entry['id'] as String;
+        final at = entry['deleted_at_ms'] as int;
+        if (!isUuidShape(id)) {
+          // A poison entry must leave the queue: a DELETE of a non-uuid id
+          // raises 22P02 on every pass.
+          if (ownerChangedSince(userId)) return;
+          await PendingCustomFoodDeletes.remove(id, at);
+          continue;
+        }
+        // A writer that holds the lock past the bound would make EVERY later
+        // entry's settle wait the full bound too (the slot held for N x 20 s):
+        // the first timeout ends this pass's drain, the entries stay queued.
+        var settleTimedOut = false;
+        final outcome = await NutritionWriteService.instance
+            .settleQueuedCustomFoodDelete(id)
+            .timeout(SyncService.customItemRequestTimeout, onTimeout: () {
+          settleTimedOut = true;
+          return NutritionWriteService.kCustomFoodSettleSkip;
+        });
+        if (settleTimedOut) break;
+        if (outcome != NutritionWriteService.kCustomFoodSettleReady) continue;
+        final afterSettle = SyncService.debugAfterCustomFoodSettleForTests;
+        if (afterSettle != null) await afterSettle();
+
+        // Synchronous, immediately before the send: a create waiting on the
+        // writer's lock can run its cancel and put between the settle and here.
+        if (ownerChangedSince(userId)) return;
+        if (!PendingCustomFoodDeletes.isQueued(id, at)) continue;
+        if (_anyLocalCustomFoodKeyHolds(id)) continue;
+
+        try {
+          final rows = await _boundCustomItemRequest(_supabase.client
+              .from('user_custom_foods')
+              .delete()
+              .eq('id', id)
+              .eq('user_id', userId)
+              .select('id'));
+          // The sink guards of the exlog drain: the account, the entry (a
+          // newer action may have cancelled it) and a re-create during the await.
+          if (ownerChangedSince(userId)) return;
+          if (!PendingCustomFoodDeletes.isQueued(id, at)) continue;
+          if (_anyLocalCustomFoodKeyHolds(id)) continue;
+          if (rows.isEmpty) {
+            // A delete that matches no row is a success (the row never reached
+            // the cloud, or another device deleted it), but an RLS-silent
+            // no-op must be visible.
+            unawaited(ErrorTelemetry.logEvent('custom_food_delete_no_row',
+                message: 'id=$id'));
+          }
+          PendingCustomFoodDeletes.drained.add(id);
+          await PendingCustomFoodDeletes.remove(id, at);
+        } catch (e, st) {
+          debugPrint('[SyncService._drainPendingCustomFoodDeletes] $e');
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'sync_service_drain_custom_food_delete',
+              skipServerPost: true));
+          if (!reported) {
+            reported = true;
+            unawaited(
+                _reportSyncFailure(opType: 'delete_custom_food', error: e));
+          }
+        }
+      }
     } catch (e, st) {
-      debugPrint('[SyncService._syncCustomItems] $e');
-      // audit-2026-05-11 H-42 — telemetry pair.
+      debugPrint('[SyncService._drainPendingCustomFoodDeletes] outer: $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'sync_service_catch_8', skipServerPost: true));
-      try {
-        await _reportSyncFailure(opType: 'sync_custom_items', error: e);
-      } catch (_) {}
+          reason: 'sync_service_drain_custom_food_delete_outer',
+          skipServerPost: true));
+      if (!reported) {
+        unawaited(_reportSyncFailure(opType: 'delete_custom_food', error: e));
+      }
     }
   }
 
@@ -450,12 +616,31 @@ extension SyncServiceCommunity on SyncService {
         }
       }
 
+      // Step 4b (OI-577): a row the user deleted is not written back. The queue
+      // is read ONCE, after the rows are in hand (so the single-call pre-fetched
+      // path is covered); the in-memory drained set is checked PER ROW (a
+      // delete and a completed drain during a long loop leave neither an entry
+      // nor a stale snapshot). A delete queued DURING the loop can let one row
+      // through: settle removes a restored `custom_food_<uuid>` key as a
+      // remainder and the drain sends the DELETE at the next pass.
+      final deleteOn = SyncFlags.customFoodDeleteEnabled;
+      final queuedIds = deleteOn
+          ? PendingCustomFoodDeletes.read()
+              .map((e) => e['id'] as String)
+              .toSet()
+          : const <String>{};
+
       for (final item in items) {
         final name = (item['name'] as String? ?? '').toLowerCase().trim();
         if (name.isEmpty) continue;
         if (existingNames.contains(name)) continue;
         final id = (item['id'] as String?) ??
             'restore_${DateTime.now().microsecondsSinceEpoch}';
+        if (deleteOn &&
+            (queuedIds.contains(id) ||
+                PendingCustomFoodDeletes.drained.contains(id))) {
+          continue;
+        }
         if (editSync && existingIds.contains(id)) continue;
         await customBox.put(
             'custom_food_$id', editSync ? {...item, 'type': 'food'} : item);
