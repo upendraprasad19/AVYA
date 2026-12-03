@@ -1184,7 +1184,7 @@ concepts:
         method: evaluateEntitlement (explicit public enforcement entry point)
         notes: |
           Called at the two moments local state can BECOME cross-account:
-          boot (splash_screen.dart:297) and account swap (_onUserChanged, :56).
+          boot (splash_screen.dart:362) and account swap (_onUserChanged, :56).
           Pre-split this was covered incidentally by every isPro() read;
           refreshFromSupabase does NOT cover it (it decides from the SERVER
           response and never compares Hive profile.id against the session).
@@ -1310,7 +1310,7 @@ concepts:
           (gateAndVerify) and the server caps a free caller at one photo per IST week (the free weekly cap migration);
           the repository makes no PRO decision.
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 296-360
+        line_range: 406-423
         method: _autoGenerateNextPhaseForPro
         semantic: flag-check
         fields_read: [isPro]
@@ -9330,7 +9330,7 @@ concepts:
           change is not a new sign-in (the departing user's own first open can
           be in flight).
       - file: lib/core/services/supabase_service.dart
-        line_range: 103-117
+        line_range: 113-127
         method: _attachAuthSessionEpoch
         semantic: pass-through
         fields_read: []
@@ -9432,7 +9432,7 @@ concepts:
         fields_read: []
         notes: Presence-pinned.
       - file: lib/core/services/supabase_service.dart
-        line_range: 128
+        line_range: 138
         method: ownSignOutRunning (cross-tab sign-out reload)
         semantic: pass-through
         fields_read: []
@@ -16067,24 +16067,24 @@ concepts:
       Precedent it mirrors: AuthNotifier._inFlightSignOut and SyncCoalescer.
     writers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 280
+        line_range: 290
         method: _inFlightRefresh
         semantic: the-shared-in-flight-future
       - file: lib/core/services/supabase_service.dart
-        line_range: 319
+        line_range: 329
         method: coalescedRefresh
         semantic: join-never-race-injectable-test-seam
       - file: lib/core/services/supabase_service.dart
-        line_range: 400
+        line_range: 410
         method: ensureFreshToken
         semantic: expiry-branch-delegates-to-the-join
       - file: lib/core/services/supabase_service.dart
-        line_range: 428
+        line_range: 438
         method: _refreshToken
         semantic: the-refresh-itself-single-call-site
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 324
+        line_range: 334
         method: disableRefreshJoin
         semantic: kill-switch-read
     hive:
@@ -20805,7 +20805,7 @@ concepts:
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/core/services/supabase_service.dart
-        line_range: 191-256
+        line_range: 201-266
         method: getOrCreateReferralCode + regenerateReferralCode -> _issueReferralCode -> issueReferralCodeVia (signed out -> no call; token refresh, then one RPC with a 15 s timeout; every failure reported as supabase_service_issue_referral_code; an unusable answer as referral_code_issue_empty)
         semantic: decision
         fields_read: [out_code, out_expires_at]
@@ -23196,7 +23196,19 @@ concepts:
     behavioral_test_path: test/auth/splash_late_init_container_test.dart
     behavioral_test_path_advance: test/contracts/advance_pro_phase_in_container_behavioral_test.dart
     behavioral_test_path_seed: test/contracts/seed_overlap_behavioral_test.dart
+    behavioral_test_path_late_tail: test/auth/splash_late_tail_session_guard_test.dart
     description: |
+      OI-563 (diagnose b9d3f7): the late tail keeps running after the splash
+      unmounts, and its steps open the Hive session. For a user the splash
+      parked on /sign-in or /reset that skips the /restoring gate on a later
+      address-bar navigation. `_navigateNext` records `_routedToGate`;
+      `SplashScreen.lateTailMayOpenSession` (pure, 24-row table in
+      test/auth/splash_late_tail_decider_test.dart) skips the session-opening
+      steps (`pushSnapshot` through `pruneOld`) when the guard is on, no owner
+      is open, and the splash routed away from the gate or never routed and is
+      gone. Kill switch configBox['disable_late_tail_session_guard'] (removal
+      OI-561). The behaviour is test/auth/splash_late_tail_session_guard_test.dart.
+
       diagnose e2f6b9 (OI-542) - the splash navigates away at the 12 s
       ceiling while `_runDeferredInit` keeps running, and a `ref` of an
       unmounted widget throws on every read, so seeding, the snapshot push,
@@ -23213,6 +23225,10 @@ concepts:
         line_range: 1-9999
         method: _initAndNavigate
         semantic: captures-the-container-and-reads-the-kill-switch-first
+      - file: lib/features/auth/screens/splash_screen.dart
+        line_range: 1-9999
+        method: _navigateNext
+        semantic: records-_routedToGate-from-the-destination-it-routes-to
     readers:
       - file: lib/features/auth/screens/splash_screen.dart
         line_range: 1-9999
@@ -23225,12 +23241,13 @@ concepts:
     hive:
       box: configBox
       key: disable_splash_container_reads
-      shape: "A stored true engages the kill switch (device-local, OI-95)."
+      shape: "A stored true engages the kill switch (device-local, OI-95). disable_late_tail_session_guard (OI-563) is a second key of the same shape in the same box."
     cloud:
       table: null
       columns: []
     forbidden_legacy_patterns:
       - "ref.read after an await in splash_screen.dart _runDeferredInit"
+      - "a second call of lateTailMayOpenSession, or a session-opening step of the late tail outside the if (mayOpenSession) block"
       - "a second copy of the advance lock-and-bootstrap body (one _advanceBootstrapped)"
     class_constraints: |
       A NEW provider read in `_runDeferredInit` after an await uses `_read`,

@@ -80,6 +80,16 @@ class SupabaseService {
     initializerForTest = null;
   }
 
+  /// Test seam (OI-563): `isAuthenticated` / `currentUser` read false until
+  /// the real start sets `_initialized`, so a VM test could never make a held
+  /// start answer with a saved sign-in. Pair it with [clientOverrideForTest]
+  /// holding a client that has a session. Production never calls it;
+  /// [resetForTest] clears it.
+  @visibleForTesting
+  void markInitializedForTest() {
+    _initialized = true;
+  }
+
   Future<void> _doInitialize() async {
     // Runtime guard — works in both debug AND release builds.
     // (assert() is stripped in release, so this is the real safety net.)
