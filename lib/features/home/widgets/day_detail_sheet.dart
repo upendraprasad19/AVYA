@@ -5,6 +5,8 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
+import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart'
+    show DevicePrFlags;
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -26,11 +28,16 @@ class DayDetailSheet extends StatelessWidget {
   /// button that only closes the sheet (diagnose 7c3e91).
   final VoidCallback? onStart;
 
+  /// OI-538 4e-i-b2a-i: called at each "View Workout Card" tap for the
+  /// device PR rule's flags; null (or a null answer) shows today's lines.
+  final DevicePrFlags? Function()? prFlags;
+
   const DayDetailSheet({
     super.key,
     required this.date,
     this.schedule,
     this.onStart,
+    this.prFlags,
   });
 
   /// Show the day detail bottom sheet.
@@ -39,13 +46,14 @@ class DayDetailSheet extends StatelessWidget {
     required DateTime date,
     Map<String, dynamic>? schedule,
     VoidCallback? onStart,
+    DevicePrFlags? Function()? prFlags,
   }) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          DayDetailSheet(date: date, schedule: schedule, onStart: onStart),
+      builder: (_) => DayDetailSheet(
+          date: date, schedule: schedule, onStart: onStart, prFlags: prFlags),
     );
   }
 
@@ -391,8 +399,9 @@ class DayDetailSheet extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.sharp),
               child: InkWell(
                 onTap: () {
-                  final receiptData =
-                      WorkoutReceiptData.fromExerciseLogs(date);
+                  final receiptData = WorkoutReceiptData.fromExerciseLogs(
+                      date,
+                      prFlags: prFlags?.call());
                   if (receiptData != null) {
                     WorkoutReceiptSheet.show(context, receiptData);
                   } else {

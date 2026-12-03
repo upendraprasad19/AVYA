@@ -17,6 +17,7 @@
 // one) has no value and is not flagged (the app's own PR walk would throw on
 // it; round 10 seat M F5).
 
+import '../repositories/workout_repository.dart' show ExercisePR;
 import 'exercise_pr_series.dart';
 
 /// Hive key -> whether that exercise-log row was a PR when logged, for EVERY
@@ -66,10 +67,63 @@ Future<Map<String, bool>> prFlagsOfYielding(
   return run.out;
 }
 
+/// One row's PR state by the rule, with the value the walk gave it (OI-538
+/// 4e-i-b2a-i): what the device readers show. [value] is null for a row the
+/// walk could not value (no name, no positive value, a malformed field).
+class PrFlag {
+  const PrFlag({required this.isPr, this.value});
+
+  /// A row with no PR and no value.
+  static const PrFlag none = PrFlag(isPr: false);
+
+  final bool isPr;
+  final ExercisePrRowValue? value;
+
+  /// The value as the PR list prints it (`ExercisePR.formattedValue`: "82.5
+  /// kg", "12 reps", "2m 30s", a distance); `''` with no value, or when the
+  /// formatter throws (a +Infinity value).
+  String get text {
+    final v = value;
+    if (v == null) return '';
+    try {
+      return ExercisePR(
+        exerciseName: '',
+        loggingType: v.loggingType,
+        bestValue: v.value,
+        date: DateTime.fromMillisecondsSinceEpoch(0),
+        unit: v.statedUnit,
+      ).formattedValue;
+    } catch (_) {
+      return '';
+    }
+  }
+}
+
+/// [prFlagsOf] with each row's value: the SAME walk (one body, one rule), so
+/// `prFlagDetailsOf(rows)[k].isPr == prFlagsOf(rows)[k]` for every key. Every
+/// key of [keyedRows] is present (`PrFlag.none` for a row with no name).
+Map<String, PrFlag> prFlagDetailsOf(
+  Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows,
+) {
+  final run = _PrFlagsRun(keyedRows, values: <String, ExercisePrRowValue>{});
+  for (final group in run.groups) {
+    for (final _ in run.flagGroupSteps(group)) {}
+  }
+  final values = run.values!;
+  return <String, PrFlag>{
+    for (final e in run.out.entries)
+      e.key: e.value || values.containsKey(e.key)
+          ? PrFlag(isPr: e.value, value: values[e.key])
+          : PrFlag.none,
+  };
+}
+
 /// One evaluation of the rule: the output (every key `false` to start) and
-/// the rows grouped by name key, in walk order.
+/// the rows grouped by name key, in walk order. [values], when given, is a
+/// sink the walk fills with every valued row's value (null for the push).
 class _PrFlagsRun {
-  _PrFlagsRun(Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows) {
+  _PrFlagsRun(Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows,
+      {this.values}) {
     final entries = keyedRows is List<MapEntry<String, Map<String, dynamic>>>
         ? keyedRows
         : keyedRows.toList();
@@ -88,6 +142,7 @@ class _PrFlagsRun {
 
   late final Map<String, bool> out;
   late final List<List<MapEntry<String, Map<String, dynamic>>>> groups;
+  final Map<String, ExercisePrRowValue>? values;
 
   /// Flags [group] into [out]. Yields (a pause point, nothing else) every
   /// [kPrFlagsRowsPerStep] rows of the value walk; draining it without
@@ -122,6 +177,7 @@ class _PrFlagsRun {
       } catch (_) {
         continue; // a malformed row has no value
       }
+      values?[e.key] = v;
       if (day == null) {
         if (v.value > undatedFloor) undatedFloor = v.value;
         continue;

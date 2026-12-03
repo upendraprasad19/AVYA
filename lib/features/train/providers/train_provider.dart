@@ -2460,7 +2460,26 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   }
 
   /// The save half of [completeWorkout], run once `_completing` is set.
+  ///
+  /// OI-538 4e-i-b2a-i: the PR list is invalidated in a `finally`, so a throw
+  /// after rows were written (a failed `markCompleted` or `logExercise`)
+  /// still refreshes the PR list and the device PR rule that reads it. Its
+  /// own try: on a disposed notifier (an account switch mid-completion) the
+  /// invalidate throws and must not replace the original exception.
   Future<void> _persistCompletion() async {
+    try {
+      await _persistCompletionWrites();
+    } finally {
+      try {
+        ref.invalidate(allExercisePRsProvider);
+      } catch (e, st) {
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'persist_completion_pr_invalidate'));
+      }
+    }
+  }
+
+  Future<void> _persistCompletionWrites() async {
     // Coach workout parity 1a: the Hive owner, captured before any await (the
     // logExercise loop below awaits); the shared step refuses to write if it
     // changed.
@@ -2717,7 +2736,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     ref.invalidate(calendarWeekProvider);
     ref.invalidate(streakProvider);
     ref.invalidate(todayWorkoutProvider);
-    ref.invalidate(allExercisePRsProvider);
+    // allExercisePRsProvider: invalidated by [_persistCompletion]'s finally.
     ref.invalidate(aiInsightProvider);  // F5 — refresh home insight after complete
     // Note: weightHistoryProvider not invalidated — workout completion
     // doesn't change weight data (weight is logged separately).

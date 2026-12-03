@@ -38,6 +38,7 @@ import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_pr
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
 import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_serving_view_provider.dart';
@@ -134,6 +135,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/ai_coach/providers/ai_coach_provider.dart': 7,
   'lib/features/ai_coach/providers/pending_tool_intents_provider.dart': 1,
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
+  'lib/features/home/providers/device_pr_flags_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 18,
   'lib/features/home/providers/pr_series_provider.dart': 1,
   'lib/features/home/widgets/insight_card.dart': 1,
@@ -435,6 +437,24 @@ List<_Case> _cases() => <_Case>[
       'logging_type': 'weight_reps',
     }),
     isSeeded: (v) => v is Map && v.isNotEmpty,
+  ),
+  _Case(
+    // OI-538 4e-i-b2a-i: '<anon>' (and every sign-out window) gives
+    // `unavailable`, the readers' stored-flag fallback; the box read sits in
+    // a try, so a closed or guarded box never throws out of build.
+    'devicePrFlagsProvider',
+    devicePrFlagsProvider,
+    isEmpty: (v) => v is DevicePrFlags && !v.ruleOn && v.byKey.isEmpty,
+    seed: () => HiveService.instance.workoutBox.put('exlog_${_today}_aaaa0003', {
+      'exercise_name': 'Squat',
+      'weight_kg': 100.0,
+      'reps_completed': 5,
+      'set_number': 1,
+      'date': _today,
+      'logging_type': 'weight_reps',
+    }),
+    isSeeded: (v) =>
+        v is DevicePrFlags && v.ruleOn && v.byKey.containsKey('exlog_${_today}_aaaa0003'),
   ),
   _Case(
     'macroTargetsProvider',
