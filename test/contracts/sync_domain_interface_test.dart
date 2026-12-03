@@ -234,6 +234,11 @@ void main() {
         'UrineColorLogs',
         'FitnessSummary',
         'CustomItems',
+        // Programme step 4b (OI-577): the body of the CustomItems orchestrator
+        // since `_syncCustomItems` became the single-flight wrapper around it
+        // (the slot, the user capture, the failure report). Same push-only
+        // contract; its restore halves are _restoreCustomExercises / Foods.
+        'CustomItemsPass',
         'CoachMemoryNow',
         'CustomItemsNow',
         'CommunityItems',
