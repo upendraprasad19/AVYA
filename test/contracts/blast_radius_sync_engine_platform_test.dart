@@ -138,6 +138,10 @@ const _engine = <String>[
   // OI-538 Landing 3b: the streak-freeze cap the freeze writer and the
   // restore freeze merge clamp to (streak_progress_service.dart).
   'lib/core/utils/streak_freezes.dart',
+  // OI-538 Landing 4e-i-b1 (4e1b1a): the is_pr push rule (prFlagsOf) and the
+  // PR value rule it applies.
+  'lib/features/train/services/exercise_pr_flags.dart',
+  'lib/features/train/services/exercise_pr_series.dart',
 ];
 
 /// lib/ files an engine file reaches that stay BELOW platform — the engine only
@@ -327,6 +331,16 @@ const _declined = <String, String>{
       'blast_radius_progress_map_writer_paths_test). If the engine ever calls '
       'anything else from it, or it starts writing cloud rows, it stops being '
       'declined-eligible (d9b3e7)',
+  'lib/core/services/workout_read_service.dart':
+      'a domain read: sync_workout.dart calls WorkoutReadService.keyedExlogRows '
+      '(and exercise_pr_series.dart calls istDateForExlogRow) to COPY the '
+      'exercise-log rows the push snapshot is taken from; which row is a PR is '
+      'decided by prFlagsOf in exercise_pr_flags.dart (engine code) and what is '
+      'pushed by sync_workout.dart. Declined on cost: every Train and Home read '
+      'goes through it (9 commits in the 60 days to 2026-12-03), so platform '
+      'would turn them all into full pipeline runs; it keeps its account-tier '
+      'catch-all. If the engine ever lets it decide a pushed value or write a '
+      'cloud row, it stops being declined-eligible (4e1b1a)',
   'lib/features/train/repositories/workout_repository.dart':
       'the workout repository: streak_progress_service.dart (engine file) '
       'imports it so refillIfNewWeek can run WorkoutRepository.reckonStreakDecayAndPersist '
