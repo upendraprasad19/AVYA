@@ -268,4 +268,99 @@ void main() {
             'sibling logMeal path returned WriteResult.fail silently');
     expect(written.first['meal_type'], 'snacks');
   });
+
+  // OI-558 item 5 (programme step 5a): the All and Recent lists show a
+  // "LOGGING TO" chip, the user can change the slot, and the next tap logs
+  // there; Saved Meals (which asks its own slot) shows no chip.
+  testWidgets(
+      'Search tab slot chip: shown on All and Recent, hidden on Saved Meals, '
+      'and a changed slot is where the next tap logs', (tester) async {
+    PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
+    await tester.runAsync(() async {
+      Hive.init(tempDir.path);
+      GuardedBox.testBypassOwnership = true;
+      await HiveService.instance.init();
+      await HiveUserSession.openForUser(testUserId);
+      await HiveService.instance.nutritionBox.clear();
+      await HiveService.instance.foodBox.put('oats_test_003', {
+        'id': 'oats_test_003',
+        'name': 'Oats',
+        'standard_serving_g': 40.0,
+        'standard_serving_desc': '40g',
+        'calories_std': 150,
+        'calories_per_100g': 375.0,
+        'protein_per_100g': 13.0,
+        'carbs_per_100g': 68.0,
+        'fat_per_100g': 7.0,
+        'fiber_per_100g': 10.0,
+        'category': 'grains',
+      });
+    });
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    // Opened UNLOCKED: the sheet infers the slot from the clock; the user
+    // then picks a slot that disagrees with it.
+    final wallClockSlot = inferMealSlot(DateTime.now());
+    final picked = wallClockSlot == 'dinner' ? 'lunch' : 'dinner';
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: LogFoodSheet(initial: LogFoodMode.search)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    const chip = ValueKey('search_meal_slot_chip');
+    expect(find.byKey(chip), findsOneWidget,
+        reason: 'the All list logs to a slot the user must be able to see');
+
+    await tester.tap(find.text('RECENT'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(chip), findsOneWidget, reason: 'Recent logs the same way');
+
+    await tester.tap(find.text('SAVED MEALS'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(chip), findsNothing,
+        reason: 'Saved Meals asks for its own slot');
+
+    await tester.tap(find.text('ALL'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(chip), findsOneWidget);
+
+    await tester.tap(find.byKey(chip));
+    await tester.pumpAndSettle();
+    await tester.tap(
+        find.widgetWithText(PopupMenuItem<String>, mealSlotLabel(picked)));
+    await tester.pumpAndSettle();
+    expect(container.read(mealTypeProvider), picked,
+        reason: 'the chip writes through the one provider');
+    expect(
+        find.descendant(
+            of: find.byKey(chip), matching: find.text(mealSlotLabel(picked))),
+        findsOneWidget,
+        reason: 'the chip shows the slot the provider holds');
+
+    await tester.enterText(find.byType(TextField), 'oat');
+    await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsWidgets);
+    await tester.runAsync(() async {
+      await tester.tap(find.byType(ListTile).first);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    final box = HiveService.instance.nutritionBox;
+    final written = box.keys
+        .whereType<String>()
+        .where((k) => k.startsWith('nlog_'))
+        .map((k) => Map<String, dynamic>.from(box.get(k) as Map))
+        .toList();
+    expect(written, hasLength(1));
+    expect(written.single['meal_type'], picked,
+        reason: 'the slot the chip shows is the slot the tap writes');
+  });
 }
