@@ -7159,7 +7159,7 @@ concepts:
         fields_read: [current_streak_weeks]
         notes: the 4/8/12-week streak badges.
       - file: lib/features/ai_coach/services/pattern_detector.dart
-        line_range: 117-134
+        line_range: 121-138
         method: _streakRisk
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -8645,19 +8645,19 @@ concepts:
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()) last two entries]
       - file: lib/core/utils/weight_change.dart
-        line_range: 32-40
+        line_range: 35-41
         method: deviceWeighIns
         semantic: transformed
         fields_read: [weightEntriesOf(healthBoxMap) date / weight, a non-finite weight dropped, through weighIns]
         notes: OI-538 4e-ii-a2-ii-a; the device weigh-in list of the alert and the nudge signal below.
       - file: lib/features/ai_coach/services/pattern_detector.dart
-        line_range: 234-285
+        line_range: 238-288
         method: _weightTrendAlert
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
         notes: OI-538 4e-ii-a2-ii-a; the weight_change_rule over the last 28 IST days.
       - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
-        line_range: 418-460
+        line_range: 418-462
         method: bodyweightTrendSignal
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
@@ -20270,7 +20270,7 @@ concepts:
         fields_read: [weight_logs.date, weight_logs.weight_kg]
         notes: a failed or thrown read is "unavailable", never an empty week.
       - file: lib/features/ai_coach/services/pattern_detector.dart
-        line_range: 234-285
+        line_range: 238-288
         method: _weightTrendAlert (weight_trend_up / weight_trend_down)
         semantic: aggregated
         fields_read: [deviceWeighIns, weightChangeOver, roundChange, weightChangeLine]
@@ -20279,7 +20279,7 @@ concepts:
           (keyLength 10); fires on the ROUNDED change (lose_fat > 1.0, build_muscle < -1.0); coachNotice and userMessage
           "Weight <weightChangeLine>. ...". No longer calls getWeightHistory.
       - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
-        line_range: 418-460
+        line_range: 418-462
         method: bodyweightTrendSignal
         semantic: aggregated
         fields_read: [deviceWeighIns]

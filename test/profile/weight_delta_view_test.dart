@@ -41,9 +41,18 @@ void main() {
     expect(start, greaterThanOrEqualTo(0), reason: 'the Weight line exists');
     final end = src.indexOf('_DiffLine(', start + 1);
     expect(end, greaterThan(start));
-    final block = src.substring(start, end);
-    expect('weightDeltaView('.allMatches(block).length, 2);
-    expect(block.contains('toStringAsFixed'), isFalse);
-    expect(block.contains('weightDeltaKg!'), isFalse);
+    // Comment lines stripped, so a commented-out call cannot satisfy the pin.
+    final block = src
+        .substring(start, end)
+        .split('\n')
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .map((l) => l.trim())
+        .toList();
+    expect(block, contains('delta: weightDeltaView(diff.weightDeltaKg).text,'));
+    expect(block,
+        contains('deltaSign: weightDeltaView(diff.weightDeltaKg).sign,'));
+    final joined = block.join('\n');
+    expect(joined.contains('toStringAsFixed'), isFalse);
+    expect(joined.contains('weightDeltaKg!'), isFalse);
   });
 }

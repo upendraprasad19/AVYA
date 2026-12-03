@@ -65,9 +65,10 @@ proposed_fix: >
   getWeightHistory. (C) the signal on deviceWeighIns and IST day windows (its metric unchanged). (D) weightDeltaView for
   the comparison's Weight line. (F) registry and doc rows.
 regression_test_planned: >
-  test/contracts/bodyweight_trend_nudge_test.dart (13 new: the alert's edges, the rounded threshold both goals, the
+  test/contracts/bodyweight_trend_nudge_test.dart (17 new: 16 in the one-rule group, the alert's edges, the rounded threshold both goals, the
   dedup with a prior-window row, the signal's windows, a same-day pair, an unreadable and a future date, the
-  getWeightHistory pin); test/profile/weight_delta_view_test.dart (4, with a scoped source pin);
+  two midnight-straddle cases, plus the getWeightHistory pin); test/profile/weight_delta_view_test.dart (4, with a
+  scoped source pin);
   test/contracts/weight_change_rule_parity_test.dart (fromKey, roundChange, weightChangeLine, deviceWeighIns);
   supabase/functions/_shared/weight_change_test.ts (fromKey, generator equals fixture).
 touched_layers_checked:
@@ -106,8 +107,8 @@ their own, while Nutrition History, the coach tool and the weekly report share o
   today-13..today, fires on `roundChange` (`lose_fat` > 1.0, `build_muscle` < -1.0); coachNotice "Weight <line>.
   Opposite of ... goal.", userMessage "Weight <line>. Review calories and activity." / "... You may need to eat more.".
   It returns early for any other goal (it could not fire for one before either).
-- `bodyweightTrendSignal`: `deviceWeighIns`, IST days [today-27, today] and [today-55, today-28], a day after today
-  dropped.
+- `bodyweightTrendSignal`: `deviceWeighIns`, IST days [today-27, today] and [today-55, today-28], a day
+  after today dropped; `now` is handed in by the detector (B-pass A-F2).
 - `weightDeltaView` (`progress_comparison_screen.dart`): `(weightChangeText(kg), roundChange(kg))`, null through.
 
 ## Stated
@@ -128,7 +129,7 @@ their own, while Nutrition History, the coach tool and the weekly report share o
   `enrichContextForQuery`); it and the method go in 4e-ii-a2-ii-b.
 
 ## Mutations
-20 mutants (`a2a_mut.py`: each applied by an exact single-occurrence replace and confirmed applied, the file restored
+19 mutants (`a2a_mut.py`: each applied by an exact single-occurrence replace and confirmed applied, the file restored
 from a copy and compared byte for byte). Every one is red by an assertion (failures counted in the summary; no load or
 compile failure):
 - **Alert:** lookback 28 -> 29 (1 red); the lookback `>=` -> `>` (2); the raw change instead of the rounded one, for
@@ -142,3 +143,23 @@ compile failure):
 - **Comparison:** the old inline text restored (1, the scoped pin); the raw sign (1); `weightDeltaView`'s sign raw (2).
 - **TS / fixture:** the no-anchor `fromKey` as the last inside (6 Deno tests); a hand edit of one `fromKey` in the
   committed fixture (2: its case and the generator-equals-fixture test).
+
+## B-pass fold (3 seats, no P0/P1; review `docs/reviews/l4e2a2iia-device-weight-bpass.md`, ledger `docs/audit/coach-parity-l4e2a2iia-bpass.closure.yaml`)
+- A-F2: `analyze()` reads the clock once (`weightNow`) and hands it to the alert and the nudge, and the nudge hands it to
+  `bodyweightTrendSignal(now:)`, so a run that straddles IST midnight judges the pair at one instant. Two tests with a
+  clock that moves past midnight after its first read.
+- B-F3 / C-F5: `weighIns` itself drops a non-finite weight (as the TS port does), so Nutrition History's list and the
+  device list agree; `deviceWeighIns` lost its own filter. Not reachable today: the weight sheet's input formatter
+  takes digits only and the coach's weight comes through JSON, which cannot carry NaN.
+- B-F2: `roundChange` returns 0.0 for any zero (dart2js `round()` can give -0 on the web; the VM cannot, so its
+  mutant is equivalent on the VM, stated).
+- B-F1: the comparison pin matches the two exact lines with comment lines stripped.
+- C-F2 / C-F3: the test and mutant counts above are corrected; C-F4 the a2-i naming row; C-F6 a stale test comment;
+  C-F7 the `weight_change_rule` row in `supabase/functions/CLAUDE.md`.
+- A-F1 (the notice gives the start day, not the latest weigh-in's day) and A-F3 (four old tests seed device-local
+  instants): answered in the ledger, no change.
+
+Fold mutants (same runner, exact single replace, restored and compared): the alert reading its own clock (1 red), the
+nudge reading its own clock (2), the signal not handed `now` (SURVIVED first; the test "the nudge signal reads the same
+day" was added, then 1 red), `weighIns` keeping a non-finite weight (2), the comparison's old inline text (1), a
+commented-out call plus an inline formatter (1); `roundChange` keeping -0: SURVIVED, equivalent on the VM (stated).

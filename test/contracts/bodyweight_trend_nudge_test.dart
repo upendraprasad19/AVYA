@@ -73,7 +73,8 @@ void main() {
   });
 
   // Seed healthBox weight rows: list of (daysAgo, kg). Feeds BOTH
-  // bodyweightTrendSignal (28d windows) and getWeightHistory (14d, for dedup).
+  // bodyweightTrendSignal (28-day windows) and the weight alert (the dedup),
+  // which read the same weigh-in list (deviceWeighIns).
   Future<void> seedWeights(List<List<num>> rows) async {
     final hb = HiveService.instance.healthBox;
     await hb.clear();
@@ -324,6 +325,41 @@ void main() {
       expect(alert(all)?.coachNotice,
           'Weight +1.2 kg since ${day(27)}. Opposite of fat loss goal.');
       expect(nudges(all), isEmpty);
+    });
+
+    test('a run straddling IST midnight judges the alert and the nudge at ONE '
+        'instant (B-pass A-F2)', () async {
+      await setGoal('lose_fat');
+      // At the pinned Nov 20: the alert fires (72.2 - 71.0, anchor today-27)
+      // and hides the nudge. One day later the anchor leaves the lookback (one
+      // weigh-in inside: no alert) and the nudge would be eligible (recent 72.2
+      // vs prior mean 70.5). A clock that moves past midnight after its first
+      // read must not split the pair.
+      await seedDays([
+        [41, 70.0], [27, 71.0], [0, 72.2],
+      ]);
+      var reads = 0;
+      final first = DateTime(2026, 11, 20, 23, 59, 59);
+      final later = DateTime(2026, 11, 21, 0, 0, 1);
+      setTestClock(() => reads++ == 0 ? first : later);
+      final all = PatternDetector.instance.analyze();
+      expect(alert(all)?.patternId, 'weight_trend_up');
+      expect(nudges(all), isEmpty);
+    });
+
+    test('a run straddling IST midnight: the nudge signal reads the same day '
+        '(B-pass A-F2)', () async {
+      await setGoal('general_fitness');
+      // At the pinned Nov 20 the today-55 row is in the prior window (signal
+      // +1.0, a nudge); one day later it is out (no prior window, no nudge).
+      await seedDays([
+        [55, 70.0], [0, 71.0],
+      ]);
+      var reads = 0;
+      final first = DateTime(2026, 11, 20, 23, 59, 59);
+      final later = DateTime(2026, 11, 21, 0, 0, 1);
+      setTestClock(() => reads++ == 0 ? first : later);
+      expect(nudges(PatternDetector.instance.analyze()), hasLength(1));
     });
 
     test('signal: today-27 is recent, today-28 is prior', () async {

@@ -117,4 +117,23 @@ void main() {
     };
     expect(deviceWeighIns(box), [('2026-11-22', 79.0)]);
   });
+
+  test('weighIns itself drops a non-finite weight (every reader, B-pass B-F3)',
+      () {
+    expect(
+        weighIns([
+          ('2026-11-20', double.nan),
+          ('2026-11-21', double.infinity),
+          ('2026-11-22', 79.0),
+        ]),
+        [('2026-11-22', 79.0)]);
+  });
+
+  test('roundChange never returns a signed zero', () {
+    for (final x in [-0.04, -0.0, 0.04, -0.049]) {
+      final r = roundChange(x);
+      expect(r, 0.0, reason: '$x');
+      expect(r.isNegative, isFalse, reason: '$x');
+    }
+  });
 }

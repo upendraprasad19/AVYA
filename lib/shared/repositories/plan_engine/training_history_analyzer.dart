@@ -426,9 +426,11 @@ class TrainingHistoryAnalyzer {
   ///   - positive  → gaining.
   ///
   /// Returns 0.0 (neutral) when there is not enough data to compare two windows.
-  static double bodyweightTrendSignal() {
+  /// [now] defaults to [nowWall]; the pattern detector passes the instant its
+  /// weight alert used.
+  static double bodyweightTrendSignal({DateTime? now}) {
     try {
-      final now = nowWall();
+      now ??= nowWall();
       final today = istDateStr(now);
       final recentFrom = istDateStr(now.subtract(const Duration(days: 27)));
       final priorFrom = istDateStr(now.subtract(const Duration(days: 55)));

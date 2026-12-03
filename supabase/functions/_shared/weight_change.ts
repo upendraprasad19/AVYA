@@ -5,8 +5,8 @@
  * fixture `_shared/testdata/weight_change_fixture.json` (also read by test/contracts/weight_change_rule_parity_test.dart).
  *
  * Stated differences (the app never stores these): the Dart day check accepts a year 0-99 and a signed part
- * (`int.tryParse`), the TS one (`isRealCalendarDate`) does not; the Dart list (`weightEntriesOf`) keeps a NaN or
- * Infinity `num`, this port drops any weight that is not a finite number > 0 (a server row is not pre-filtered).
+ * (`int.tryParse`), the TS one (`isRealCalendarDate`) does not. Both drop a weight that is not a finite number > 0
+ * (Dart: `weightEntriesOf` drops <= 0, `weighIns` a non-finite one since 4e-ii-a2-ii-a).
  */
 import { isRealCalendarDate } from "./tools/iso_date.ts";
 

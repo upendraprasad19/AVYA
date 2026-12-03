@@ -68,11 +68,15 @@ class PatternDetector {
   /// (migrated from configBox in Test #11.1).
   List<CoachingInsight> analyze() {
     final insights = <CoachingInsight>[];
+    // The weight alert and the nudge's dedup on it read ONE instant, so a run
+    // that straddles IST midnight cannot judge the two at different days
+    // (4e-ii-a2-ii-a B-pass A-F2).
+    final weightNow = nowWall();
 
     _tryAdd(insights, _streakRisk);
     _tryAdd(insights, _plateauDetector);
     _tryAdd(insights, _proteinDeficit);
-    _tryAdd(insights, _weightTrendAlert);
+    _tryAdd(insights, () => _weightTrendAlert(weightNow));
     _tryAdd(insights, _sleepDeficit);
     _tryAdd(insights, _hydrationDeficit);
     _tryAdd(insights, _missedWorkouts);
@@ -81,7 +85,7 @@ class PatternDetector {
     _tryAdd(insights, _dayOfWeekPattern);
     _tryAdd(insights, _milestoneCountdown);
     _tryAdd(insights, _weekendNutrition);
-    _tryAdd(insights, _bodyweightTrendNudge);
+    _tryAdd(insights, () => _bodyweightTrendNudge(weightNow));
 
     // Sort by severity: high first, then medium, then low.
     insights.sort((a, b) => a.severity.index.compareTo(b.severity.index));
@@ -240,13 +244,12 @@ class PatternDetector {
   /// weigh-in of the 14-day period minus the last one before it (at most 14
   /// days earlier), else first to last inside the period. It fires on the
   /// ROUNDED change, so the words it shows always cross the threshold.
-  CoachingInsight? _weightTrendAlert() {
+  CoachingInsight? _weightTrendAlert(DateTime now) {
     final profile = _user.getProfile();
     if (profile == null) return null;
     final goal = profile['primary_goal'] as String? ?? '';
     if (goal != 'lose_fat' && goal != 'build_muscle') return null;
 
-    final now = nowWall();
     final lookbackFrom = istDateStr(
         now.subtract(const Duration(days: kWeightAlertLookbackDays - 1)));
     final recent = [
@@ -546,7 +549,7 @@ class PatternDetector {
   /// this never pollutes the coach snapshot. A future bump to `medium` would
   /// silently start feeding it into the prompt — a conscious decision, not a
   /// tweak.
-  CoachingInsight? _bodyweightTrendNudge() {
+  CoachingInsight? _bodyweightTrendNudge(DateTime now) {
     // Kill-switch (§4.6). Missing flag ⇒ enabled (the `disable_*` convention).
     if (HiveService.instance.configBox.get('disable_bodyweight_trend_nudge') ==
         true) {
@@ -559,9 +562,9 @@ class PatternDetector {
     // double-fire and leave gaps. If the alert fires it already owns the
     // weight card. `_weightTrendAlert` is pure-read, so this extra call is
     // side-effect-free.
-    if (_weightTrendAlert() != null) return null;
+    if (_weightTrendAlert(now) != null) return null;
 
-    final signal = TrainingHistoryAnalyzer.bodyweightTrendSignal();
+    final signal = TrainingHistoryAnalyzer.bodyweightTrendSignal(now: now);
     // 0.0 = insufficient data (a 28-day window was empty);
     // < 0.8kg over 4 weeks = not a meaningful trend.
     if (signal == 0.0 || signal.abs() < 0.8) return null;

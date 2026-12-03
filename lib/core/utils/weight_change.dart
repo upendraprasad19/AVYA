@@ -16,10 +16,13 @@ import 'package:icanbefitter/core/utils/weight_entries.dart';
 
 /// A weigh-in as (IST-ish day key as stored, kg). The day key is the stored
 /// date's first ten characters (pre-existing convention); unparseable dates are
-/// dropped. Same-day duplicates: the last one wins (input is oldest first).
+/// dropped, and so is a weight that is not a finite number (as the TS port
+/// does; 4e-ii-a2-ii-a B-pass). Same-day duplicates: the last one wins (input
+/// is oldest first).
 List<(String, double)> weighIns(Iterable<(String, double)> raw) {
   final byDay = <String, double>{};
   for (final (date, kg) in raw) {
+    if (!kg.isFinite) continue;
     if (date.length < 10) continue;
     final day = date.substring(0, 10);
     if (parseDayKey(day) == null) continue;
@@ -29,19 +32,21 @@ List<(String, double)> weighIns(Iterable<(String, double)> raw) {
   return [for (final k in keys) (k, byDay[k]!)];
 }
 
-/// The device weigh-ins: the one weight list every reader uses
-/// ([weightEntriesOf] over the health box's map, which the CALLER reads through
-/// the user-scoped box) through [weighIns]; a weight that is not a finite number
-/// is dropped ([weightEntriesOf] already drops one <= 0).
+/// The device weigh-ins: [weightEntriesOf] over the health box's map (which the
+/// CALLER reads through the user-scoped box) through [weighIns], one per day;
+/// the list the weight alert and the nudge signal read.
 List<(String, double)> deviceWeighIns(Map<dynamic, dynamic> healthBoxMap) =>
     weighIns([
-      for (final e in weightEntriesOf(healthBoxMap))
-        if (e.weight.isFinite) (e.date, e.weight),
+      for (final e in weightEntriesOf(healthBoxMap)) (e.date, e.weight),
     ]);
 
 /// The app's rounding of a change: one decimal, half away from zero; never a
-/// signed zero (it goes through an int). The Dart twin of the TS `roundChange`.
-double roundChange(double x) => (x * 10).round() / 10;
+/// signed zero (a zero is returned as 0.0: on the web `round()` can give -0).
+/// The Dart twin of the TS `roundChange`. [x] must be finite.
+double roundChange(double x) {
+  final r = (x * 10).round() / 10;
+  return r == 0 ? 0.0 : r;
+}
 
 /// "+1.2 kg", "−0.4 kg", "0.0 kg" (never a signed zero), or "—".
 String weightChangeText(double? w) {
