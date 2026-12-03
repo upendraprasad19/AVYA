@@ -5435,3 +5435,306 @@ naming (`weight_trend` map keys); the diagnose (new id); context budget.
 - 58-F3: seeds through `logWeight` pass `utcDateOfIstDateStr(day)` so the key is that IST day on any host.
 - 58-F4: no change; the trim pin's window starts at `enrichContextForQuery(`, so the helper's placement does not
   move it; the margin is measured after the edit and written in the diagnose.
+
+
+### 4e-ii-b normative spec, v1 (board row l4-2): the coach's adherence, as the app computes it
+Base main `7b6c9906f` (4e-ii-a2-ii-b merged). Branch / worktree `l4e2b-adherence`. Defect E5 (first half).
+
+**Measured (tree = 7b6c9906f).**
+- App (the one adherence rule): `WorkoutRepository.getWorkoutAdherence({days})` (`workout_repository.dart:1088-1100`)
+  over `_eligibleDaysBack(days, includeTodayIfCompleted: true)` (`:270-292`): IST days `today-days .. today-1`, plus
+  today only when its kind is `completed`; each day's row is `getScheduleForDate` (the strip's read: a `completed` row
+  completed on an earlier IST day reads `planned`, a `moved` / `dropped` row reads absent), classified by
+  `classifyScheduleDay` (`lib/core/utils/schedule_day_eligibility.dart:41-51`: null, type `rest` / `off`
+  (`isTrainingDayType`), status `rest` / `moved` / `dropped`, reason `pre_onboarding`, or a not-completed `logged` row
+  = excluded; status `completed` = completed; else pending); a day before the anchor key `_earliestUserAnchorKey`
+  (`:236-257`: the smaller of the IST date of `profile.onboarding_completed_at` (`DateTime.tryParse`) and the earliest
+  `wlog_` `date`, first 10 chars when it matches `^\d{4}-\d{2}-\d{2}`) is dropped; `planned` = days kept, `completed`
+  = kept days of kind completed, `rate_percent` = `completed * 100 ~/ planned`, OMITTED when planned is 0.
+- Server: `getProgressSummary.ts` reads `scheduled_workouts` (a push-only copy with no cloud delete, CLAUDE.md
+  `server_push_day_rules`) for the period, planned = distinct dated rows whose status is not in `NON_WORKOUT_STATUSES`
+  (null status dropped; type, reason and the strip's demotion not read; today counted planned before it is done),
+  `workouts_completed` = distinct days with a live logged exercise (`liveSummaryRows`, scheduled or not),
+  `adherence_pct = round(completed / planned * 100)`, `0` when planned is 0. So it can exceed 100, it counts rest-type
+  and pre-onboarding rows, it never sees the week rows the app restores, and "0 %" stands for "nothing planned".
+- Existing server pieces: `_shared/strip_day.ts` `rowAsShown` (= `getScheduleForDate`, with `dartTryParseIstDate`, a
+  port of Dart `DateTime.tryParse`), `_shared/schedule_completion.ts` `loadCompletionInputs` (the week rows over
+  `[today - weeks*7, today]` through `schedule_day_rows` plus `schedule_day_bounds`; never throws; `failedUsers`
+  includes a user whose box a size bound skipped). Cloud: `workout_logs.date` is a NOT NULL `date` (live
+  `information_schema`, 2026-12-04), pushed from `wlog_<date>.date` and restored to `wlog_<date>` (`sync_workout.dart`
+  push `:131-190`, restore `:1010-1050`, every row created since 2020-01-01); `user_profile.onboarding_completed_at`
+  is a nullable `timestamptz`. Readers of the three fields: the model only (the tool's output and description); the
+  `workouts_planned` / `workouts_completed` in `lib/` are the weekly-streak row's own columns (a different concept).
+
+**Spec.**
+- **A. `_shared/adherence.ts` (new, pure):** `classifyScheduleDay(row)` (port of the Dart table, `isTrainingDayType`
+  = type not `rest` / `off`, so a null type is training) and `workoutAdherence(rows, anchorKey, fromIST, todayIST)`:
+  for each IST date `fromIST .. todayIST`, `rowAsShown(rows.get(d), d)` then the class; today kept only when
+  `completed`; a date `< anchorKey` dropped; returns `{planned, completed, ratePercent?}` with
+  `ratePercent = Math.floor(completed * 100 / planned)` only when planned > 0 (integer division of non-negative
+  integers). `anchorKeyOf(onboardingCompletedAt, earliestLogDate)`: the smaller of `dartTryParseIstDate(onboarding)`
+  and the first 10 chars of the log date when it matches the shape; null when neither.
+- **B. The window:** the tool's own period, `dates = istDatesEnding(periodDays)` (`fromIST = dates[0]`, today last),
+  i.e. the app's `getWorkoutAdherence(days: periodDays - 1)`. Stated: the snapshot's `getWorkoutAdherence(days: 90)`
+  is a different window and is not compared.
+- **C. Reads in `getProgressSummary`:** the `scheduled_workouts` read is removed. Added to the one `Promise.all`:
+  `loadCompletionInputs(sb, [userId], today, Math.ceil(periodDays / 7))` (rows cover the period; never throws) and
+  the earliest log `sb.from("workout_logs").select("date").eq("user_id", userId).order("date", { ascending: true })
+  .limit(1)`; the existing `user_profile` read selects `target_history, onboarding_completed_at`. Adherence is
+  UNAVAILABLE (no number, never 0) when the schedule read failed or the user is in `failedUsers`, the profile read
+  failed, or the earliest-log read failed: `adherence_unavailable: true`, and `workouts_planned`,
+  `workouts_completed`, `adherence_pct` are `null`. The rest of the summary stands (as `volume_unavailable`).
+- **D. Output:** `workouts_planned` = planned, `workouts_completed` = completed planned days (the app's `completed`),
+  `adherence_pct` = `ratePercent`, ABSENT (key omitted) when planned is 0 and the read succeeded; new
+  `workout_days_logged` = the old `workouts_completed` (days with a live logged exercise, scheduled or not), so the
+  number the model could quote before is still there under its own name.
+- **E. Description (parity pair, `_shared/parity_declarations.ts` ON / `parity_text_legacy.ts` OFF):** "workouts
+  completed/planned with adherence %" becomes: "planned training days in the period and how many were completed, with
+  adherence_pct (the app's own count: rest days, moved or dropped days, days before the user joined, and today until
+  it is done are not counted; no adherence_pct means nothing was planned, never 0 %; adherence_unavailable means it
+  could not be read, so say so), and workout_days_logged (days the user logged any workout, planned or not)". The
+  OFF text is today's; the ON golden is recaptured (`capture_on_3d_iii_golden.ts`, diff touches only the
+  getProgressSummary description entry).
+- **F. Fixture both sides:** `_shared/testdata/adherence_fixture.json` written by an in-tree generator
+  (`capture_adherence_fixture.ts`, a Deno test checks file = generator); cases: planned 0 (no key), a floor boundary
+  (2 of 3 -> 66), today pending (dropped) and today completed (kept), a completed-early row on a later date (reads
+  planned, pending), a moved and a dropped row, a rest-type row, an `off`-type row, a `pre_onboarding` row, a
+  not-completed and a completed `logged` row, a null type, an anchor from a log before onboarding, an anchor from
+  onboarding, no anchor, a malformed onboarding stamp. Dart parity test `test/contracts/server_adherence_parity_test.dart`
+  runs the APP's `getWorkoutAdherence` under `setUpHiveForTests` + `setTestClockTo` (rows seeded as `schedule_<date>`
+  through the writer where it can be, `wlog_` and `profile` as stored) and the TS port over the same cases.
+- **G. Tests:** `getProgressSummary_test.ts` (the existing adherence test moves to week rows through the `rpc` fake;
+  unavailable for each failed read; a key absent at planned 0; `workout_days_logged`); `unit_c_read_hardening_test.ts`
+  (the read list loses `scheduled_workouts`, gains `workout_logs`); `get_progress_summary_*` Dart pins re-read; a
+  source pin that no tool reads `scheduled_workouts` for adherence.
+- **H. Records:** registry concept `server_adherence_rule` (writer: the app's week rows and `wlog_` / profile; readers:
+  `getProgressSummary`; behavioral test the parity test); supabase/functions/CLAUDE.md row; naming; diagnose (new id);
+  the diagnose `a2e9b7` "## Live" section (ai-proxy v130, weekly-report v53, boot check) in the first commit.
+- **I0. Dead code:** `_shared/workout_statuses.ts` (`NON_WORKOUT_STATUSES`) and `workout_statuses_test.ts` are deleted
+  (`getProgressSummary` is the only importer). Stated: a `skipped` status (which the server excluded) is, by the app's
+  rule, a planned day not done (pending); the app's writer does not write `skipped` (checked at build by grep).
+- **I. Deploy:** ai-proxy (the tool lives there) from a tree equal to origin/main; smoke. weekly-report does not
+  import the tool (checked at build).
+- **Mutants:** floor -> round; today kept when pending; anchor ignored; anchor `<=`; `rowAsShown` bypassed (raw row);
+  `off` not excluded; `pre_onboarding` not excluded; a not-completed `logged` counted; rate emitted at planned 0;
+  failed schedule read giving numbers; failedUsers ignored; window `periodDays` instead of `periodDays - 1`.
+
+**Out of scope:** the snapshot's `workout_adherence` key (it already calls the app's function); other server readers of
+`scheduled_workouts` (4f inventories them).
+
+**v1.1 fold, round 1 (seat 59: converged, P2/P3; seat 60: not converged, 60-F1..F4 P1).** Each point verified against
+the code before folding.
+- **60-F2 (P1) a bounded read:** the adherence reads (`loadCompletionInputs` and the earliest-log read) run inside
+  `withDeadline` (imported from `getPromotionStatus.ts`, which exports it; it clears its own timer), soft budget
+  `ADHERENCE_READ_DEADLINE_MS = 3500` inside the tool's 6000 ms, fallback = unavailable; `loadCompletionInputs(...,
+  { retryDelayMs: 300 })` as `getPromotionStatus` does. A seam `ToolContext.softDeadlineMs.adherence` (types.ts) and
+  the retry delay from the ctx let tests run fast. The adherence promise starts with the others (it is one entry of the
+  `Promise.all`, its own failure never rejects it). A test: a hung schedule rpc (`"hang"`) returns the rest of the
+  summary with `adherence_unavailable` inside the budget; the existing Unit C throw tests must leave no timer behind
+  (the loader's retry timer: pass `retryDelayMs: 0` through the seam in tests, as getPromotionStatus_test does).
+  Sequential RPCs on the normal path: rows (slices of 70 days, <= 4 in flight: 1 wave for <= 280 days, 2 for 365) plus
+  their empty-page calls, then bounds: 3 to 5 round trips.
+- **60-F8 / 59-F4 unavailable rule:** unavailable when the loader's user is in `failedUsers` OR absent from `bounds`
+  (as future-prediction/adherence.ts:27-30), or the profile read has `.error` set, or the earliest-log read has
+  `.error` set, or the deadline fired. A profile read with no row and no error = no onboarding anchor (not a failure);
+  no log row = no log anchor; a user present in `bounds` with no rows = planned 0 (key absent).
+- **60-F3 (P1) the test file:** `getProgressSummary_test.ts` gets a default `rpc` answering `schedule_day_rows` and
+  `schedule_day_bounds` with empty pages (a wrapper `sbWith(...)`), and a seam that makes retries 0 ms; the ten
+  old-meaning `workouts_completed` assertions (lines 71, 80, 90, 161, 234, 299, 368, 383, 404, 470) become
+  `workout_days_logged`; the table-list test (:121-137) drops `scheduled_workouts`, adds `workout_logs`, and checks the
+  two rpc names in `rpcCalls`; the failTables user_profile test now also expects `adherence_unavailable`. G's
+  "unit_c_read_hardening_test.ts read list" was wrong (it has none): that file's throw tests are only re-run.
+- **60-F1 (P1) the Dart math pin:** `test/contracts/get_progress_summary_math_test.dart` ("planned-workouts filter
+  excludes rest days") is REPOINTED: it pins that the tool takes adherence from `workoutAdherence(` and has no
+  `from("scheduled_workouts")`, and no longer reads the deleted `workout_statuses.ts`.
+- **60-F4 (P1) the word list:** `_shared/testdata/server_text_words.json` loses its stale `scheduled_workouts` entry
+  and gains `tool_field` entries (file getProgressSummary.ts) for each new snake_case word of the description that is
+  not a snapshot key (`adherence_pct`, `adherence_unavailable`, `workout_days_logged`, and any other the check names);
+  `onboarding_completed_at` gets none (a snapshot key).
+- **60-F5 parity pair:** a NEW entry `getProgressSummary.adherence` in `parity_declarations.ts` (ON) with its OFF row in
+  `PARITY_TOOL_OLD` (`parity_text_legacy.ts`) = exactly "workouts completed/planned with adherence %"; its `new` does
+  not overlap `getProgressSummary.completeDays`; `parity_text_rules_test.ts`'s count 21 -> 22 (and its comment). OFF
+  restores the text only: `workouts_completed` changes meaning and `workout_days_logged` exists in both modes (stated).
+- **60-F6 deploy list:** taken from `deno info` per function at build. Expected: ai-proxy (behaviour), ai-media-proxy
+  and weekly-report (bundle bytes only: both import `parity_text_legacy.ts`); each `deno check`, smoke, and a boot check
+  for the two `verify_jwt=true` ones. Live versions recorded.
+- **60-F9 records:** `docs/sot_registry.yaml` entries citing getProgressSummary.ts by line (e.g. :19968, :20214) are
+  recomputed from the diff hunks in the same commit; naming rows for `workout_days_logged`, `adherence_unavailable`,
+  `adherence.ts`, `server_adherence_rule`.
+- **60-F10 parallel pin:** `get_progress_summary_parallel_queries_test.dart` also asserts the main `Promise.all`
+  destructure carries the adherence read (and the Deno hung-rpc test proves it runs in parallel).
+- **60-F11:** `truncated` loses the `sched.truncated` term (the loader has no truncation: a call cap fails it, which is
+  unavailable); a test.
+- **59-F1 fixture cases added to F:** a day equal to the anchor (kept) and one before it (dropped); `completed` rows
+  with type `rest` / `off`, with reason `pre_onboarding`, with status... (a terminal status cannot be `completed` at
+  once: `moved` / `dropped` rows read absent); a completed `logged` row (counted); a `completed` row with null
+  `completed_at` (kept), completed the same IST day (kept), completed an earlier IST day (pending), an unparseable
+  `completed_at` (kept); status `skipped`, an unknown status and a null status on a training type (pending); an absent
+  type key (as null); a `custom_template` row; today moved / dropped / completed early for a later day (dropped);
+  a row on `fromIST` (counted) and one the day before (ignored); window sizes 7 and 8. Mutants added: the reason check
+  after the completed check, a not-completed `logged` row counted.
+- **59-F2 onboarding stamps:** the fixture carries `...Z` (the app's writer) and `...+00:00` with fractional seconds
+  (supabase-js), one whose UTC date differs from its IST date (`2026-05-01T19:00:00Z` = IST 05-02; catches a
+  `slice(0, 10)` mutant), and a zone-less stamp (stated: the app reads it as device-local, the server as IST wall
+  time, as strip_day.ts states; the Dart test runs with TZ=Asia/Kolkata).
+- **59-F3 / 59-F5 / 60-F12 stated divergences (diagnose + CLAUDE.md row):** the adherence port inherits
+  schedule_completion.ts's (rows of unlisted weeks still on a phone count there, not here; an impossible date key; a
+  manifest over 260 entries is unreadable here); a `wlog_` row not yet pushed counts in the app's anchor, not the
+  server's (no writer deletes a `wlog_` row, local or cloud: grep at build, and sync_workout.dart:2192 deletes template
+  keys, not `wlog_`). weekly-report's own `adherencePct` is 4f.
+- **59-F6 / 60-F7 `skipped`:** "a writer exists (`markSkipped`, workout_schedule_write_service.dart:101) with no caller
+  in lib or test; legacy rows may carry it; by the app's rule such a day is pending (the old server excluded it): a
+  deliberate change".
+- **59-F7:** G also re-reads `derive_only_tool_surface_test.dart`, `registry_completion_tile_test.ts` and the
+  parity goldens; the source pin "no tool reads `scheduled_workouts` for adherence" scans `_shared/tools/**`. The
+  `information_schema` date is the IST date of the read (2026-12-04 02:3x IST), kept.
+- **59-F8:** the value-semantics sweep is recorded (grep of `test/` and `supabase/functions/` for the three keys: only
+  getProgressSummary.ts and its test; `lib/` hits are the weekly-streak row's columns).
+
+**v1.2 fold, round 2 (seat 61: not converged, 61-F1 / 61-F2 P1; seat 62: not converged, 62-F1 P0 mechanical).** Each
+point verified against the code before folding.
+- **61-F1 / 61-F2 (P1) what the week row does not know yet:** the week rows are pushed only with a plan push, so a
+  completion, a move or a template delete made since then is not in them (schedule_vetoes.ts header; 4a's Hermes folds
+  H-1 / H-2). The adherence read therefore adds ONE `loadDayVetoes(sb, [{ userId, dates, templateIds }], { label:
+  "getProgressSummary", retryDelayMs })` inside the same deadline, AFTER the rows arrive (it needs them):
+  - `dates` = the window days whose week row reads due (`classifyScheduleDay(rowAsShown(row, d)) === "pending"`) plus
+    today (bounded by the planned days, so the `.in("scheduled_date", ...)` list stays short: at most ~200 dates in a
+    365-day window of a 4-day plan, about 2.6 KB of URL);
+  - `templateIds` = every window row's `template_id`.
+  - Per day, BEFORE `rowAsShown` / classify, a pure `overlayVetoes(row, d, v, userId)` in `adherence.ts`:
+    `isGhostDay` -> no row (the app drops it at restore, `sync_sched_weeks.dart:188-199`); else `completedInCloud(v, u,
+    d)` -> the row with `status: "completed"`, `completed_at: null` (a row absent from the week rows becomes
+    `{type: null, status: "completed", ...nulls}`, a training day: the app's local row exists and is completed); else
+    when every cloud status of the pair is `rest`, `moved` or `dropped` -> that status (excluded); else the week row.
+  - A veto read that failed (the user in `v.failedUsers`) or threw = adherence unavailable.
+  - Stated: a PAST day that was added (no week row) and completed since the last plan push, and is not asked because
+    its week row is absent, counts in the app and not here until the next plan push (only today is asked without a row);
+    a `skipped` status in the cloud leaves the week row's reading (both pending).
+  - Fixture/test cases: today completed in the cloud while the week row reads planned (counted completed); today
+    completed with no week row (counted); a ghost template day (not counted) and a live template day (counted); a day
+    moved in the cloud (not counted); mixed cloud statuses (week row kept).
+- **62-F1 (P0) the word list:** BOTH `scheduled_date` and `scheduled_workouts` entries go (their last scanned literal
+  is in the removed read; `schedule_vetoes.ts` is not scanned). Before commit, every entry whose last literal use was
+  in a removed line is listed and removed (re-run of test (c)).
+- **62-F2 / 62-F3 no timer outlives the handler:** the adherence promise is started BEFORE the main `Promise.all` and
+  is NOT one of its entries; the handler does `try { [...] = await Promise.all(...) } catch (e) { await adherenceP;
+  throw e }` and on success `await adherenceP`. The promise resolves within its deadline and every timer inside it is
+  cleared (`withDeadline` clears its own; the loader's and the veto read's retry delays come from the ctx and are 0 in
+  tests). `unit_c_read_hardening_test.ts` needs no edit by this mechanism (it is re-run and must pass with no leak).
+- **62-F4 seam fields:** `ToolContext.softDeadlineMs` gains `adherence?: number`; a new `ToolContext.readRetryDelayMs?:
+  number` (default 300 in the tool) feeds both retry delays; `getProgressSummary_test.ts`'s `sbWith` sets both to small
+  values and its default rpc answers `schedule_day_rows` with `[]` for EVERY call (any `p_offset`) and
+  `schedule_day_bounds` with `[]`.
+- **62-F5:** the adherence thunk wraps the earliest-log read in try/catch; a throw or `.error` = unavailable.
+- **62-F6:** the ON golden gains ONE new `tool_texts` key (`getProgressSummary.adherence`); no other entry changes; the
+  description holds the entry's `new` exactly once and its OFF text exactly once in OFF mode.
+- **62-F7 budget:** `ADHERENCE_READ_DEADLINE_MS = 4500` (inside the 6000 ms cap; the main reads run in parallel with
+  it, and its rows + vetoes are 4 to 6 round trips); an unavailable answer on a slow cold read is accepted and is the
+  safe direction (the description tells the model to say it could not be read).
+- **61-F3:** the "absent from bounds" clause stays as a guard; no test expects it to fire through the loader.
+- **61-F4 more fixture cases:** a `logged` row completed early (demoted, then excluded as a not-completed `logged`); a
+  training-type row with status `rest`; a completed day before the anchor (neither planned nor completed); a
+  `completed_at` across the UTC/IST boundary (`T17:00:00Z` = 22:30 IST same day, `T19:00:00Z` = next IST day); an empty
+  string type / status. Mutants added: classify before `rowAsShown` (demotion skipped), a completed day before the anchor
+  counted, ghost not dropped, the cloud completion ignored.
+- **61-F5:** `getProgressSummary` keeps the real clock (`istDatesEnding`); the Deno adherence tests build dates from the
+  real IST today (stated).
+- **61-F6:** a `wlog_` row with an empty `workout_name` or `date` is not pushed (`sync_workout.dart:116-139`) but counts
+  in the app's anchor: stated with the not-yet-pushed divergence. An account reset clears the local box
+  (`user_repository.dart:1271`); the cloud rows are the delete-account path's (checked at build).
+- **62-F8:** the b8def0 diagnose and the coach-history-correctness mutants/closure files name the deleted
+  `workout_statuses_test.ts`: noted in the new diagnose (history files are not rewritten). `withDeadline` moves to
+  `_shared/with_deadline.ts` (getPromotionStatus imports it from there; its own export kept as a re-export) so one tool
+  does not import another.
+
+**v1.3 fold, round 3 (seat 63: not converged, 63-F1 P1; seat 64: not converged, 64-F1 P1, the same defect).** Each
+point verified against the code before folding (`schedule_vetoes.ts:111` selects `user_id, scheduled_date, status`
+only; `strip_day.ts` `rowAsShown` demotes a completed row by its `completed_at`; migration 149:233 keeps a cloud
+`completed` row completed; no app path un-completes a day: `grep -rniE "uncomplete|revertComplet|markPlanned|undoComplet"
+lib` finds nothing).
+- **63-F1 / 64-F1 (P1) the overlay must not un-demote a day completed early.** v1.2's "the row with status completed,
+  completed_at null" is REPLACED:
+  - `loadDayVetoes` gains an option `withCompletedAt?: boolean` (default false: the existing select string, pinned by
+    `schedule_vetoes_test.ts:95`, and every existing caller stay byte-identical). With it, the select is
+    `user_id, scheduled_date, status, completed_at` and `DayVetoes` gains `completedAts: Map<pair, Array<string | null>>`
+    (the same pairs as `statuses`; absent without the option).
+  - `overlayVetoes(row, d, v, userId)`, applied only to the asked days (week row pending after `rowAsShown`, or today):
+    1. when `completedInCloud(v, userId, d)` AND the week row's own status is not `completed`: the row becomes the week
+       row (or, absent, `{type: null, status: null, completed_at: null, reason: null, template_id: null}`) with
+       `status: "completed"` and `completed_at` = the FIRST cloud `completed_at` of the pair whose
+       `dartTryParseIstDate` is a day before `d` (so `rowAsShown` demotes it: pending, the quieter reading), else
+       `null` (completed). When the week row's own status is `completed`, the week row is kept (and `rowAsShown`
+       demotes it as before);
+    2. else when every cloud status of the pair is `rest`, `moved` or `dropped`: the week row with that status (the
+       first one; excluded);
+    3. else the week row.
+  - Stated residual: a cloud row stays `completed` once completed (migration 149); the app has no un-complete path, so
+    this cannot read louder than the app today. A new un-complete path in the app would have to clear the cloud row.
+  - Cases (fixture + Deno): a past day, week row planned, cloud completed with `completed_at` on an earlier IST day
+    (pending); the same with `completed_at` on the same IST day (completed); week row completed early AND cloud
+    completed early (pending); today, cloud completed early for today (dropped); cloud completed, `completed_at` null
+    (completed); two cloud rows, one demoting (pending). Mutants: overlay forces `completed_at: null`; the week-row
+    `completed` exception removed; the first non-demoting stamp taken instead of the demoting one.
+- **63-F2 (P2) the ghost drop is REMOVED from the overlay.** The app's local clean-up (`TemplateService.cleanSyncTemplateSchedule`,
+  `lib/core/services/template_service.dart` `cleanSyncTemplateSchedule`) touches today on only, `custom_template` rows only, and skips `completed` / `moved`;
+  past ghost days stay in the box and count as missed. Today not completed is dropped anyway and today completed is kept
+  by the app, so on the deleting device a ghost overlay has no effect in this window. The adherence read passes no
+  `templateIds` (no `workout_templates` read). Stated: a device that RESTORED after the delete drops the ghost rows at
+  restore (`sync_sched_weeks.dart:188-199`), so its app counts fewer missed days than the server (the server's rate is
+  the lower one, never louder). Case: a past planned day on a deleted template (counted, pending).
+- **63-F3 (P2) the week count is pinned:** a span-honouring `schedule_day_rows` fake (answers only rows whose day is in
+  `[p_from, p_to]`), a completed row exactly on `dates[0]`, `periodDays` 7, 8, 9, 30 and 365 (each counts it). Mutant:
+  `Math.floor(periodDays / 7)` (30 and 9 redden).
+- **63-F4 (P2) the whole adherence thunk is one `try { ... } catch { return UNAVAILABLE }`** (the reads, the overlay,
+  `anchorKeyOf`, `workoutAdherence`), and the promise also carries `.catch(() => UNAVAILABLE)` so it can never reject
+  while unawaited. Test: a rows answer that makes the pure step throw (a row whose `type` is an object) gives
+  `adherence_unavailable` and the rest of the summary.
+- **64-F3 (P2) a cancelled flag:** the thunk holds `let cancelled = false`, set when the deadline fires; it is checked
+  before the earliest-log / veto read starts and before returning. The loader's and the veto read's own retry sleeps use
+  `ctx.readRetryDelayMs` (0 in tests). Test: a rows rpc that answers after the deadline (a delayed promise, not a hang)
+  gives `adherence_unavailable` and NO veto read starts (the fake's call log has no `scheduled_workouts` read), and the
+  Deno test ends with no pending timer or op.
+- **63-F5 / 64-F4 (P3) the real bound:** the asked dates are at most `periodDays` (365 at most, about 4.4 KB in the
+  `.in("scheduled_date", ...)` list); no template ids now. A test asks 365 pending days and checks one request.
+- **63-F6 (P3):** `getProgressSummary` passes `ctx.now` to `istDatesEnding`, the loader and the window (`types.ts:25`;
+  absent = the real clock); the Deno adherence tests set `now` (supersedes 61-F5).
+- **63-F7 (P3) the overlay in the Dart parity test:** overlay cases carry the APP's local row (completed, completed
+  early, moved, rest) on the Dart side and, on the TS side, a stale `planned` week row plus the matching cloud statuses
+  and `completed_at`s; the expected counts are equal.
+- **63-F8 (P3):** stated in the diagnose: the loader always reads `schedule_day_bounds`, which adherence does not use;
+  a bounds failure makes adherence unavailable (quieter), accepted.
+- **64-F2 (P2):** 60-F10 is SUPERSEDED: the parallel pin asserts the source declares `adherenceP` before
+  `await Promise.all(`, awaits it on the success path and in the `catch`, and the hung-rpc Deno test proves it runs in
+  parallel.
+- **64-F5 (P3):** one wave of row slices holds to `periodDays` 273 (not 280); the budget is unaffected.
+- **64-F6 (P3):** v1's I ("ai-proxy only") is SUPERSEDED by 60-F6 (ai-proxy, ai-media-proxy, weekly-report).
+
+**v1.4 fold, round 4 (seat 65: converged, P2/P3; seat 66: converged, P2/P3).** Each point checked against the code
+before folding; no design change.
+- **66-F3 (P2):** overlay rule 0: a week row whose own status is `moved` / `dropped` is kept (never turned into a
+  completion by a cloud `completed`); a Deno case and a mutant.
+- **66-F2 / 65-F2 (P2) two guards:** the reads promise (try/catch + `.catch` -> null; no ordinary input reaches its
+  outer catch: the loader passes every field through `text()` and never throws, `loadDayVetoes` never throws) and the
+  handler's fold (anchor + `workoutAdherence`, its own try/catch -> unavailable). Tests: an rpc that throws
+  synchronously (unavailable). 63-F4's "a row whose type is an object" is dropped (unreachable).
+- **66-F1 (P2) deploy list:** `schedule_vetoes.ts` changes the bytes of morning-alert, streak-guardian,
+  workout-window-closing and evaluate-rank-promotions (via `streak_fresh_read.ts`) too; their path is byte-identical
+  without the option. Decision: redeploy every bundle `deno info` shows importing a changed file (ai-proxy,
+  ai-media-proxy, weekly-report and those four), each `deno check`ed, smoked, and boot-checked where `verify_jwt=true`,
+  so the deployed code equals main.
+- **66-F4 (P2):** one `scheduled_workouts` row per user and day (migration 013 UNIQUE); the several-rows and
+  first-demoting-stamp cases are pure-function tests only (stated).
+- **65-F1 (P2) stated:** the completing device's ms-only stamp is not demoted by the app; the server (and a restored
+  device) reads such a day due. The Dart parity test seeds the restored shape (ISO `completed_at`).
+- **65-F3 (P2) wording:** the ghost divergence is "differs from a device that restored after the delete, in either
+  direction; the server mirrors the device that did the delete"; a completed past day of a deleted template is a
+  fixture case (counted). `cleanSyncTemplateSchedule` walks today to plan end.
+- **65-F4 (P3) fixture cases:** onboarding after today (0 planned), a `+05:30` stamp, a year end and a leap day
+  (a per-case `today`), a rest-type week row with a cloud completion (excluded). The stale-`moved`-today case is
+  answered by 66-F3 instead (kept, quieter).
+- **65-F5 / 66-F8 (P3) stated:** past days with no week row (ad-hoc `logged`, added since the push) and a type change
+  since the push are not read; a no-week-row cloud completion reads as a training day.
+- **65-F6 / 66-F5 (P3):** retry sleeps run at `ctx.readRetryDelayMs` (0 in tests); the deadline test waits for the
+  late answer and clears its timer before it ends.
+- **66-F6 / 66-F7 (P3):** `markSkipped` is reached only through `markWorkoutSkipped` (no production caller; a test
+  calls it); the registry cites of getProgressSummary.ts to recompute are all five.

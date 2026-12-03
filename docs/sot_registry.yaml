@@ -19748,7 +19748,7 @@ concepts:
         method: handler
         semantic: aggregated
         fields_read: [id, user_id, workout_log_id, exercise_id, exercise_name, set_number, is_pr, weight_kg, reps, completed_at, created_at, deleted_at]
-        notes: OI-538 4e-ii-a1 — liveSummaryRows for workouts and PR days; the volume reads the same rows through the restore port (restoredExerciseLogs) with the window days' workout_log_sets joined (concept exercise_volume_rule).
+        notes: OI-538 4e-ii-a1 — liveSummaryRows for the logged days (workout_days_logged since 4e-ii-b) and PR days; the volume reads the same rows through the restore port (restoredExerciseLogs) with the window days' workout_log_sets joined (concept exercise_volume_rule).
       - file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts
         method: handler
         semantic: aggregated
@@ -19966,7 +19966,7 @@ concepts:
         fields_read: [via nutritionWindow]
         notes: Per-day status; averages over complete days; on_target {days, judged}; targets_unavailable on a failed read; at most MAX_JUDGED_DAYS (3653) days read and judged, judged_from when clamped; a log read cut by its page budget judges nothing (logs_truncated + a model-facing note).
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 315-343
+        line_range: 392-425
         method: handler (nutrition part)
         semantic: aggregated
         fields_read: [via nutritionWindow]
@@ -20058,6 +20058,56 @@ concepts:
         fields_read: [via loadCompletionInputs]
         notes: 4b-i. 4-week adherence; no non-rest row = no history (null), a failed read = null (the caller's fallback).
     regression_test: test/contracts/server_completion_parity_test.dart
+  - concept: server_adherence_rule
+    domain: train
+    behavioral_test_path: test/contracts/server_adherence_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/adherence_test.ts
+      - supabase/functions/_shared/tools/__tests__/getProgressSummary_adherence_test.ts
+      - supabase/functions/_shared/tools/__tests__/getProgressSummary_test.ts
+      - supabase/functions/_shared/schedule_vetoes_test.ts
+    description: |
+      OI-538 Landing 4e-ii-b (diagnose 4e2b7d). The coach's adherence is the app's rule
+      (WorkoutRepository.getWorkoutAdherence, workout_repository.dart 1088, over _eligibleDaysBack 270 with
+      classifyScheduleDay and _earliestUserAnchorKey 236): _shared/adherence.ts workoutAdherence over the IST days of the
+      tool's period (= getWorkoutAdherence(days: periodDays - 1)): each day's week row through rowAsShown then
+      classifyScheduleDay; today only once completed; days before the anchor (the earlier of the onboarding IST day and
+      the first workout_logs.date) not counted; rate = floor, absent when nothing was planned. The week rows lag a day
+      edit until the next plan push, so the cloud's day rows (loadDayVetoes withCompletedAt) of the due days and today
+      are laid over them (overlayVetoes: a completion with its demoting stamp, a rest / moved / dropped status; never
+      louder than the app). Any failed or late read (4500 ms) = adherence_unavailable, the three fields null. ONE
+      fixture (_shared/testdata/adherence_fixture.json, generator capture_adherence_fixture.ts) run by the port and by
+      the app's own code.
+    writers:
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 744-744
+        method: upsertScheduled
+        notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
+      - file: lib/core/services/sync/sync_workout.dart
+        line_range: 2394-2423
+        method: _syncScheduledWorkouts (payload)
+        notes: The fan-out's scheduled_workouts status and completed_at (from completed_at_ms), read by the overlay.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/adherence.ts
+        line_range: 1-9999
+        method: classifyScheduleDay / anchorKeyOf / overlayVetoes / daysToAsk / workoutAdherence
+        semantic: aggregated
+        fields_read: [type, status, completed_at, reason]
+        notes: The pure port and the overlay.
+      - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
+        line_range: 196-248
+        method: readAdherenceInputs
+        semantic: aggregated
+        fields_read: [via loadCompletionInputs; workout_logs.date; via loadDayVetoes (status, completed_at)]
+        notes: Started before the main Promise.all, awaited on both paths, inside withDeadline; null on any failure; no read starts after the deadline.
+      - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
+        line_range: 368-379
+        method: handler (adherence fold)
+        semantic: aggregated
+        fields_read: [user_profile.onboarding_completed_at]
+        notes: anchorKeyOf + workoutAdherence behind a try; a failed profile read = unavailable.
+    regression_test: test/contracts/server_adherence_parity_test.dart
     hive:
       box: null
       key: null
@@ -20212,7 +20262,7 @@ concepts:
         semantic: derived
         fields_read: [is_pr]
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 172-351
+        line_range: 250-433
         method: handler (PR days)
         semantic: derived
         fields_read: [is_pr]

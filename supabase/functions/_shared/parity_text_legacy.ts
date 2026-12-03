@@ -96,6 +96,9 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "For today, read meals_today / calories_consumed_today / protein_today directly from snapshot.",
   "getNutritionHistory.completeDays":
     "Returns aggregated nutrition data for a PAST date range.",
+  // OI-538 Landing 4e-ii-b: the adherence phrase before 4e-ii-b.
+  "getProgressSummary.adherence":
+    "workouts completed/planned with adherence %",
   "getProgressSummary.completeDays":
     "total volume lifted, weight change, average daily calories, days nutrition was logged",
   "getNutritionHistory.aggregation":

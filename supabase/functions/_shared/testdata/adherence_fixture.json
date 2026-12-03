@@ -1,0 +1,694 @@
+{
+ "today": "2031-06-14",
+ "cases": [
+  {
+   "name": "nothing planned: no rate (never 0 %)",
+   "days": 7,
+   "rows": {},
+   "expected": {
+    "planned": 0,
+    "completed": 0
+   }
+  },
+  {
+   "name": "floor: 2 of 3 is 66, never 67",
+   "days": 7,
+   "rows": {
+    "2031-06-08": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-09": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2031-06-10": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 3,
+    "completed": 2,
+    "rate_percent": 66
+   }
+  },
+  {
+   "name": "today due is not counted",
+   "days": 7,
+   "rows": {
+    "2031-06-13": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-14": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 1,
+    "rate_percent": 100
+   }
+  },
+  {
+   "name": "today completed is counted",
+   "days": 7,
+   "rows": {
+    "2031-06-13": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2031-06-14": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-14T03:00:00.000Z"
+    }
+   },
+   "expected": {
+    "planned": 2,
+    "completed": 1,
+    "rate_percent": 50
+   }
+  },
+  {
+   "name": "completed early for a later date reads due",
+   "days": 7,
+   "rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-10T05:00:00.000Z"
+    }
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 0,
+    "rate_percent": 0
+   }
+  },
+  {
+   "name": "completed_at across the UTC/IST boundary",
+   "days": 7,
+   "rows": {
+    "2031-06-10": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-10T17:00:00.000Z"
+    },
+    "2031-06-11": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-10T19:00:00.000Z"
+    },
+    "2031-06-12": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-10T19:00:00.000Z"
+    }
+   },
+   "expected": {
+    "planned": 3,
+    "completed": 2,
+    "rate_percent": 66
+   }
+  },
+  {
+   "name": "a null or unparseable completed_at stays completed",
+   "days": 7,
+   "rows": {
+    "2031-06-10": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": null
+    },
+    "2031-06-11": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "not a time"
+    }
+   },
+   "expected": {
+    "planned": 2,
+    "completed": 2,
+    "rate_percent": 100
+   }
+  },
+  {
+   "name": "moved, dropped, rest status and rest / off types are not counted",
+   "days": 7,
+   "rows": {
+    "2031-06-08": {
+     "type": "workout",
+     "status": "moved"
+    },
+    "2031-06-09": {
+     "type": "workout",
+     "status": "dropped"
+    },
+    "2031-06-10": {
+     "type": "workout",
+     "status": "rest"
+    },
+    "2031-06-11": {
+     "type": "rest",
+     "status": "planned"
+    },
+    "2031-06-12": {
+     "type": "off",
+     "status": "completed"
+    },
+    "2031-06-13": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 1,
+    "rate_percent": 100
+   }
+  },
+  {
+   "name": "pre-onboarding reason, a due logged row out; a completed logged row counted",
+   "days": 7,
+   "rows": {
+    "2031-06-09": {
+     "type": "workout",
+     "status": "planned",
+     "reason": "pre_onboarding"
+    },
+    "2031-06-10": {
+     "type": "logged",
+     "status": "planned"
+    },
+    "2031-06-11": {
+     "type": "logged",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 1,
+    "rate_percent": 100
+   }
+  },
+  {
+   "name": "skipped, unknown and null statuses on a training day are due; a null type is training",
+   "days": 7,
+   "rows": {
+    "2031-06-09": {
+     "type": "workout",
+     "status": "skipped"
+    },
+    "2031-06-10": {
+     "type": "workout",
+     "status": "whatever"
+    },
+    "2031-06-11": {
+     "type": "workout",
+     "status": null
+    },
+    "2031-06-12": {
+     "type": null,
+     "status": "completed"
+    },
+    "2031-06-13": {
+     "type": "custom_template",
+     "status": "planned"
+    }
+   },
+   "expected": {
+    "planned": 5,
+    "completed": 1,
+    "rate_percent": 20
+   }
+  },
+  {
+   "name": "the window's first day counts, the day before does not (days 7)",
+   "days": 7,
+   "rows": {
+    "2031-06-06": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-07": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-08": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "expected": {
+    "planned": 2,
+    "completed": 1,
+    "rate_percent": 50
+   }
+  },
+  {
+   "name": "the window's first day counts, the day before does not (days 8)",
+   "days": 8,
+   "rows": {
+    "2031-06-05": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-06": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-08": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "expected": {
+    "planned": 2,
+    "completed": 1,
+    "rate_percent": 50
+   }
+  },
+  {
+   "name": "anchor from onboarding (Z, IST next day): days before it are out; the anchor day is in",
+   "days": 7,
+   "onboarding": "2031-06-09T19:00:00.000Z",
+   "rows": {
+    "2031-06-09": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-10": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2031-06-11": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 2,
+    "completed": 1,
+    "rate_percent": 50
+   }
+  },
+  {
+   "name": "anchor from onboarding (+00:00 with microseconds, as the cloud returns it)",
+   "days": 7,
+   "onboarding": "2031-06-09T20:30:00.123456+00:00",
+   "rows": {
+    "2031-06-09": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-10": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2031-06-11": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 2,
+    "completed": 1,
+    "rate_percent": 50
+   }
+  },
+  {
+   "name": "an earlier workout log moves the anchor back",
+   "days": 7,
+   "onboarding": "2031-06-11T04:30:00.000Z",
+   "logs": [
+    "2031-06-12",
+    "2031-06-09"
+   ],
+   "rows": {
+    "2031-06-08": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-09": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-10": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2031-06-11": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 3,
+    "completed": 2,
+    "rate_percent": 66
+   }
+  },
+  {
+   "name": "a malformed onboarding stamp gives no anchor",
+   "days": 7,
+   "onboarding": "yesterday",
+   "rows": {
+    "2031-06-08": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-09": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "expected": {
+    "planned": 2,
+    "completed": 1,
+    "rate_percent": 50
+   }
+  },
+  {
+   "name": "an onboarding stamp after today drops every day: nothing planned",
+   "days": 7,
+   "onboarding": "2031-06-20T04:30:00.000Z",
+   "rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 0,
+    "completed": 0
+   }
+  },
+  {
+   "name": "an onboarding stamp with an IST offset",
+   "days": 7,
+   "onboarding": "2031-06-10T00:30:00+05:30",
+   "rows": {
+    "2031-06-09": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-06-10": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2031-06-11": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 2,
+    "completed": 1,
+    "rate_percent": 50
+   }
+  },
+  {
+   "name": "a completed past day of a deleted template is counted (the server mirrors the deleting device)",
+   "days": 7,
+   "rows": {
+    "2031-06-11": {
+     "type": "custom_template",
+     "status": "completed",
+     "template_id": "tmpl_11111111-2222-3333-4444-555555555555"
+    }
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 1,
+    "rate_percent": 100
+   }
+  },
+  {
+   "name": "a window across a year end",
+   "today": "2032-01-02",
+   "days": 7,
+   "rows": {
+    "2031-12-26": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2031-12-31": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2032-01-01": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 3,
+    "completed": 2,
+    "rate_percent": 66
+   }
+  },
+  {
+   "name": "a window across a leap day",
+   "today": "2032-03-02",
+   "days": 7,
+   "rows": {
+    "2032-02-24": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2032-02-29": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2032-03-01": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "expected": {
+    "planned": 3,
+    "completed": 2,
+    "rate_percent": 66
+   }
+  },
+  {
+   "name": "overlay: completed since the plan push (same IST day)",
+   "days": 7,
+   "rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-12T05:00:00.000Z"
+    }
+   },
+   "week_rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "cloud": {
+    "2031-06-12": [
+     {
+      "status": "completed",
+      "completed_at": "2031-06-12T05:00:00+00:00"
+     }
+    ]
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 1,
+    "rate_percent": 100
+   }
+  },
+  {
+   "name": "overlay: completed early since the plan push stays due",
+   "days": 7,
+   "rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-10T05:00:00.000Z"
+    }
+   },
+   "week_rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "cloud": {
+    "2031-06-12": [
+     {
+      "status": "completed",
+      "completed_at": "2031-06-10T05:00:00+00:00"
+     }
+    ]
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 0,
+    "rate_percent": 0
+   }
+  },
+  {
+   "name": "overlay: completed with no stamp since the plan push",
+   "days": 7,
+   "rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": null
+    }
+   },
+   "week_rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "cloud": {
+    "2031-06-12": [
+     {
+      "status": "completed",
+      "completed_at": null
+     }
+    ]
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 1,
+    "rate_percent": 100
+   }
+  },
+  {
+   "name": "overlay: moved / rest since the plan push are not counted",
+   "days": 7,
+   "rows": {
+    "2031-06-11": {
+     "type": "workout",
+     "status": "moved"
+    },
+    "2031-06-12": {
+     "type": "workout",
+     "status": "rest"
+    }
+   },
+   "week_rows": {
+    "2031-06-11": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2031-06-12": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "cloud": {
+    "2031-06-11": [
+     {
+      "status": "moved",
+      "completed_at": null
+     }
+    ],
+    "2031-06-12": [
+     {
+      "status": "rest",
+      "completed_at": null
+     }
+    ]
+   },
+   "expected": {
+    "planned": 0,
+    "completed": 0
+   }
+  },
+  {
+   "name": "overlay: today completed with no week row yet",
+   "days": 7,
+   "rows": {
+    "2031-06-14": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-14T03:00:00.000Z"
+    }
+   },
+   "week_rows": {},
+   "cloud": {
+    "2031-06-14": [
+     {
+      "status": "completed",
+      "completed_at": "2031-06-14T03:00:00+00:00"
+     }
+    ]
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 1,
+    "rate_percent": 100
+   }
+  },
+  {
+   "name": "overlay: the week row already completed early is not lifted by the cloud",
+   "days": 7,
+   "rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-10T05:00:00.000Z"
+    }
+   },
+   "week_rows": {
+    "2031-06-12": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2031-06-10T05:00:00.000Z"
+    }
+   },
+   "cloud": {
+    "2031-06-12": [
+     {
+      "status": "completed",
+      "completed_at": "2031-06-10T05:00:00+00:00"
+     }
+    ]
+   },
+   "expected": {
+    "planned": 1,
+    "completed": 0,
+    "rate_percent": 0
+   }
+  },
+  {
+   "name": "overlay: a rest-type week row stays out even when the cloud reads completed",
+   "days": 7,
+   "rows": {
+    "2031-06-12": {
+     "type": "rest",
+     "status": "completed"
+    }
+   },
+   "week_rows": {
+    "2031-06-12": {
+     "type": "rest",
+     "status": "planned"
+    }
+   },
+   "cloud": {
+    "2031-06-12": [
+     {
+      "status": "completed",
+      "completed_at": null
+     }
+    ]
+   },
+   "expected": {
+    "planned": 0,
+    "completed": 0
+   }
+  }
+ ]
+}

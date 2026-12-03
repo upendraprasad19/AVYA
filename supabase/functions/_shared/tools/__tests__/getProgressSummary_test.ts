@@ -32,13 +32,22 @@ Deno.test("getProgressSummary — metadata", () => {
 // in A.13 cover the handler.
 
 // ── L1b behavioural tests (handler against a table-backed fake) ──────────────
-import { fakeSb } from "./fake_sb.ts";
+import { type FakeRpc, fakeSb as baseFakeSb } from "./fake_sb.ts";
+
+// OI-538 Landing 4e-ii-b: adherence reads the week rows through two RPCs; by default the user has none (planned 0).
+const noScheduleRpc: FakeRpc = (name) =>
+  name === "schedule_day_rows" || name === "schedule_day_bounds" ? { data: [], error: null } : {
+    data: null,
+    error: { message: `no rpc hook for ${name}` },
+  };
+const fakeSb = (tables: Parameters<typeof baseFakeSb>[0], opts: Parameters<typeof baseFakeSb>[1] = {}) =>
+  baseFakeSb(tables, { rpc: noScheduleRpc, ...opts });
 import { workoutLogIdForDate } from "../../uuid_v5.ts";
 import { istDatesEnding } from "../../exercise_day.ts";
 import { istDateStr } from "../../ist_date.ts";
 
 // deno-lint-ignore no-explicit-any
-const mkCtx = (sb: any) => ({ userId: "u1", isPro: false, sb, requestId: "t" });
+const mkCtx = (sb: any) => ({ userId: "u1", isPro: false, sb, requestId: "t", readRetryDelayMs: 0 });
 const D = istDatesEnding(7); // window of periodDays=7
 const today = D[D.length - 1];
 const wle = async (date: string, over: Record<string, unknown> = {}) => ({
@@ -68,7 +77,7 @@ Deno.test("getProgressSummary — superseded summary rows are counted ONCE (volu
   assertEquals(r.total_volume_kg, 50 * 40); // winner only
   assertEquals(r.volume_estimated, true); // no set rows: the summary row's weight x total reps (4e-ii-a1)
   assertEquals(r.pr_count, 0); // stale PR on the superseded row is dropped
-  assertEquals(r.workouts_completed, 1);
+  assertEquals(r.workout_days_logged, 1);
 });
 
 Deno.test("getProgressSummary — an edited OLD log (old id, recent completed_at) is outside the window", async () => {
@@ -77,7 +86,7 @@ Deno.test("getProgressSummary — an edited OLD log (old id, recent completed_at
     workout_log_exercises: [await wle(old, { completed_at: `${today}T04:00:00Z` })],
   });
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
-  assertEquals(r.workouts_completed, 0);
+  assertEquals(r.workout_days_logged, 0);
   assertEquals(r.total_volume_kg, 0);
 });
 
@@ -87,7 +96,7 @@ Deno.test("getProgressSummary — a rescheduled-forward log (future id) is dropp
     workout_log_exercises: [await wle(future, { completed_at: `${today}T04:00:00Z` })],
   });
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
-  assertEquals(r.workouts_completed, 0);
+  assertEquals(r.workout_days_logged, 0);
 });
 
 Deno.test("getProgressSummary — more than 1,000 rows are all read (paging)", async () => {
@@ -101,33 +110,23 @@ Deno.test("getProgressSummary — more than 1,000 rows are all read (paging)", a
   assertEquals(r.volume_estimated, true);
 });
 
-Deno.test("getProgressSummary — adherence counts only past/today non-rest days (future days excluded)", async () => {
-  const fut = istDatesEnding(1, new Date(Date.now() + 3 * 86400_000))[0];
-  const { sb } = fakeSb({
-    scheduled_workouts: [
-      { id: 1, user_id: "u1", scheduled_date: today, status: "completed" },
-      { id: 2, user_id: "u1", scheduled_date: D[0], status: "rest" },
-      { id: 3, user_id: "u1", scheduled_date: D[1], status: "moved" },
-      { id: 4, user_id: "u1", scheduled_date: D[2], status: "dropped" },
-      { id: 5, user_id: "u1", scheduled_date: D[3], status: null },
-      { id: 6, user_id: "u1", scheduled_date: fut, status: "planned" },
-    ],
-    workout_log_exercises: [await wle(today)],
-  });
-  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
-  assertEquals(r.workouts_planned, 1);
-  assertEquals(r.adherence_pct, 100);
-});
-
 Deno.test("getProgressSummary — issues exactly the four parallel reads' tables (no q5)", async () => {
-  const { sb, calls } = fakeSb({});
+  const { sb, calls, rpcCalls } = fakeSb({});
   await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   const tables = new Set(calls.map((c) => c.table));
   // OI-538 Landing 4c: + user_profile (the target history the app judges a day against), in the same Promise.all.
   // OI-538 4e-ii-a1: + workout_log_sets (the window days' set rows, in the same Promise.all).
+  // OI-538 Landing 4e-ii-b: - scheduled_workouts (adherence reads the week rows through the two RPCs), + workout_logs
+  // (the earliest log date, the anchor's log half). With no week rows only today is asked, so the cloud-status read of
+  // scheduled_workouts still runs, for today alone.
   assertEquals([...tables].sort(), [
     "nutrition_logs", "scheduled_workouts", "user_profile", "weight_logs", "workout_log_exercises", "workout_log_sets",
+    "workout_logs",
   ]);
+  const sw = calls.filter((c) => c.table === "scheduled_workouts");
+  assertEquals(sw.length, 1);
+  assertEquals(sw[0].filters.find(([op, col]) => op === "in" && col === "scheduled_date")?.[2], [today]);
+  assertEquals([...new Set(rpcCalls.map((c) => c.name))].sort(), ["schedule_day_bounds", "schedule_day_rows"]);
   const { MISSING_DATE_BUCKET_ID_PROMISE } = await import("../../exercise_day.ts");
   const bucket = await MISSING_DATE_BUCKET_ID_PROMISE;
   const setCalls = calls.filter((c) => c.table === "workout_log_sets");
@@ -158,7 +157,7 @@ Deno.test("getProgressSummary — a missing-date-bucket row whose IST(completed_
   });
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   assertEquals(r.total_volume_kg, 200);
-  assertEquals(r.workouts_completed, 1);
+  assertEquals(r.workout_days_logged, 1);
 });
 
 Deno.test("getProgressSummary — truncated flag is false on a normal read, true when a read hits its page budget", async () => {
@@ -231,7 +230,10 @@ Deno.test("4c: a failed target-history read judges nothing and does not fail the
   assertEquals(r.complete_nutrition_days, null);
   assertEquals(r.targets_unavailable, true);
   assertEquals(r.nutrition_log_days, 1);
-  assertEquals(r.workouts_completed, 1); // the rest of the summary stands
+  assertEquals(r.workout_days_logged, 1); // the rest of the summary stands
+  assertEquals(r.adherence_unavailable, true); // 4e-ii-b: the onboarding stamp is the anchor's profile half
+  assertEquals(r.workouts_planned, null);
+  assertEquals(r.adherence_pct, null);
 });
 
 Deno.test("4c staged review F1: a cut nutrition read judges nothing (no complete days, no average)", async () => {
@@ -296,7 +298,7 @@ Deno.test("4e-ii-a1: twin rows of one exercise on one day (exercise_id spellings
   });
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   assertEquals(r.total_volume_kg, 700); // the later completed_at wins the (day, name) key; 400 + 700 would be twice
-  assertEquals(r.workouts_completed, 1);
+  assertEquals(r.workout_days_logged, 1);
 });
 
 Deno.test("4e-ii-a1: a missing-date-bucket row reads its set rows in a second step, keyed by its exercise_id", async () => {
@@ -365,7 +367,7 @@ Deno.test("4e-ii-a1: bucket rows of one exercise on two days collapse to ONE log
   // The restore keys bucket summaries by `bucket|squat` (one winner: today's, 2 sets) and joins the group's sets from
   // both days, cut to 2 by set_number: the two set-1 rows, 300 + 500.
   assertEquals(r.total_volume_kg, 800);
-  assertEquals(r.workouts_completed, 2);
+  assertEquals(r.workout_days_logged, 2);
 });
 
 Deno.test("4e-ii-a1: a failed first-step set read -> total_volume_kg null + volume_unavailable; every other number stands", async () => {
@@ -380,7 +382,7 @@ Deno.test("4e-ii-a1: a failed first-step set read -> total_volume_kg null + volu
   assertEquals(r.total_volume_kg, null);
   assertEquals(r.volume_unavailable, true);
   assertEquals(r.volume_estimated, undefined);
-  assertEquals(r.workouts_completed, 1);
+  assertEquals(r.workout_days_logged, 1);
   assertEquals(r.pr_count, 1);
   assertEquals(r.truncated, false);
 });
@@ -401,7 +403,7 @@ Deno.test("4e-ii-a1: a failed bucket-step set read -> total_volume_kg null + vol
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   assertEquals(r.total_volume_kg, null);
   assertEquals(r.volume_unavailable, true);
-  assertEquals(r.workouts_completed, 1);
+  assertEquals(r.workout_days_logged, 1);
 });
 
 Deno.test("4e-ii-a1: a set read cut at its page budget -> volume unavailable (never a lower bound), truncated unchanged", async () => {
@@ -467,7 +469,7 @@ Deno.test("4e-ii-a1 B-pass A-F2: a throw inside the volume fold is volume unavai
   const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
   assertEquals(r.total_volume_kg, null);
   assertEquals(r.volume_unavailable, true);
-  assertEquals(r.workouts_completed, 1);
+  assertEquals(r.workout_days_logged, 1);
 });
 
 // ── OI-538 Landing 4e-ii-a2-i: weight change by the app's rule (Nutrition History `weightChangeOver`) ──
