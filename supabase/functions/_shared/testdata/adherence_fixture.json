@@ -565,7 +565,7 @@
    }
   },
   {
-   "name": "overlay: moved / rest since the plan push are not counted",
+   "name": "overlay: moved / rest / dropped since the plan push are not counted",
    "days": 7,
    "rows": {
     "2031-06-11": {
@@ -575,6 +575,10 @@
     "2031-06-12": {
      "type": "workout",
      "status": "rest"
+    },
+    "2031-06-13": {
+     "type": "workout",
+     "status": "dropped"
     }
    },
    "week_rows": {
@@ -583,6 +587,10 @@
      "status": "planned"
     },
     "2031-06-12": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2031-06-13": {
      "type": "workout",
      "status": "planned"
     }
@@ -597,6 +605,12 @@
     "2031-06-12": [
      {
       "status": "rest",
+      "completed_at": null
+     }
+    ],
+    "2031-06-13": [
+     {
+      "status": "dropped",
       "completed_at": null
      }
     ]
@@ -652,7 +666,7 @@
     "2031-06-12": [
      {
       "status": "completed",
-      "completed_at": "2031-06-10T05:00:00+00:00"
+      "completed_at": null
      }
     ]
    },

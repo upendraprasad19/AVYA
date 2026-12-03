@@ -214,13 +214,14 @@ export function buildFixture() {
       expected: E(1, 1, 100),
     },
     {
-      name: "overlay: moved / rest since the plan push are not counted",
+      name: "overlay: moved / rest / dropped since the plan push are not counted",
       days: 7,
-      rows: { "2031-06-11": W({ status: "moved" }), "2031-06-12": W({ status: "rest" }) },
-      week_rows: { "2031-06-11": W(), "2031-06-12": W() },
+      rows: { "2031-06-11": W({ status: "moved" }), "2031-06-12": W({ status: "rest" }), "2031-06-13": W({ status: "dropped" }) },
+      week_rows: { "2031-06-11": W(), "2031-06-12": W(), "2031-06-13": W() },
       cloud: {
         "2031-06-11": [{ status: "moved", completed_at: null }],
         "2031-06-12": [{ status: "rest", completed_at: null }],
+        "2031-06-13": [{ status: "dropped", completed_at: null }],
       },
       expected: E(0, 0),
     },
@@ -233,11 +234,12 @@ export function buildFixture() {
       expected: E(1, 1, 100),
     },
     {
+      // The cloud row carries NO stamp, so only the week-row-completed exception keeps the day due (B-pass A-F4).
       name: "overlay: the week row already completed early is not lifted by the cloud",
       days: 7,
       rows: { "2031-06-12": DONE({ completed_at: "2031-06-10T05:00:00.000Z" }) },
       week_rows: { "2031-06-12": DONE({ completed_at: "2031-06-10T05:00:00.000Z" }) },
-      cloud: { "2031-06-12": [{ status: "completed", completed_at: "2031-06-10T05:00:00+00:00" }] },
+      cloud: { "2031-06-12": [{ status: "completed", completed_at: null }] },
       expected: E(1, 0, 0),
     },
     {

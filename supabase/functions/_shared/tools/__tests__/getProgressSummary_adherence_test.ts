@@ -106,6 +106,12 @@ Deno.test("4e-ii-b: days before the anchor are not counted; the anchor is the ea
     workout_logs: [{ id: 1, user_id: "u1", date: ago(6) }],
   });
   assertEquals(counts(await run(logged.c)), [3, 2, 66]);
+  // Two logs: the EARLIEST is the anchor, never the latest (B-pass B-F1; the read orders by date ascending).
+  const two = ctx(rows, {
+    user_profile: [{ user_id: "u1", onboarding_completed_at: `${ago(1)}T04:30:00Z` }],
+    workout_logs: [{ id: 2, user_id: "u1", date: ago(4) }, { id: 1, user_id: "u1", date: ago(6) }],
+  });
+  assertEquals(counts(await run(two.c)), [3, 2, 66]);
   // No stamp and no log: no anchor.
   const none = ctx(rows, { user_profile: [] });
   assertEquals(counts(await run(none.c)), [3, 2, 66]);
@@ -169,17 +175,19 @@ Deno.test("4e-ii-b overlay: a past day on a deleted template is still counted (t
   assertEquals(fake.calls.some((x: any) => x.table === "workout_templates"), false);
 });
 
-Deno.test("4e-ii-b: the cloud statuses are asked only for the due days and today, in one request", async () => {
+Deno.test("4e-ii-b: the cloud statuses are asked only for the due days and today, at most 100 dates per request", async () => {
   const rows = [];
   for (let i = 1; i < 365; i++) rows.push(row(ago(i), i % 2 === 0 ? { status: "completed" } : {}));
   const { c, fake } = ctx(rows);
   const r = await run(c, 365);
   assertEquals([r.workouts_planned, r.workouts_completed], [364, 182]);
   const sw = fake.calls.filter((x: any) => x.table === "scheduled_workouts");
-  assertEquals(sw.length, 1);
-  const asked = sw[0].filters.find(([op, col]: any) => op === "in" && col === "scheduled_date")?.[2] as string[];
-  assertEquals(asked.length, 183); // the 182 due days + today
-  assert(asked.includes(TODAY));
+  assertEquals(sw.length, 2); // B-pass B-F4: 183 dates = 100 + 83 (the URL stays short)
+  const lists = sw.map((x: any) => x.filters.find(([op, col]: any) => op === "in" && col === "scheduled_date")?.[2] as string[]);
+  assert(lists.every((l: string[]) => l.length <= 100));
+  const asked = new Set(lists.flat());
+  assertEquals(asked.size, 183); // the 182 due days + today
+  assert(asked.has(TODAY));
 });
 
 for (
@@ -236,6 +244,24 @@ Deno.test("4e-ii-b: rows that answer after the deadline start no further read", 
   if (timer !== undefined) clearTimeout(timer);
   assertEquals(fake.rpcCalls.some((x: any) => x.name === "schedule_day_bounds"), true); // the loader did finish
   assertEquals(fake.calls.some((x: any) => x.table === "scheduled_workouts"), false);
+});
+
+Deno.test("4e-ii-b: a main read that throws still waits for the adherence read (no timer outlives the handler)", async () => {
+  // B-pass B-F2: the schedule read never answers; weight_logs fails, so the main Promise.all rejects at once. The
+  // handler must await the adherence promise (its 150 ms deadline) before it rethrows; without that await the
+  // deadline's timer would still be pending when the test ends (Deno's sanitizer fails the test) and the rejection
+  // would come before the deadline.
+  const hang: FakeRpc = (n, a, nth) => n === "schedule_day_rows" ? "hang" : scheduleRpc([])(n, a, nth);
+  const { c } = ctx([], {}, { rpc: hang, failTables: ["weight_logs"] }, { softDeadlineMs: { adherence: 150 } });
+  const t0 = Date.now();
+  let threw = false;
+  try {
+    await run(c);
+  } catch {
+    threw = true;
+  }
+  assert(threw, "the failed main read still throws");
+  assert(Date.now() - t0 >= 140, "the handler waited for the adherence deadline before rethrowing");
 });
 
 Deno.test("4e-ii-b: an rpc that throws synchronously is unavailable, never a rejected tool", async () => {

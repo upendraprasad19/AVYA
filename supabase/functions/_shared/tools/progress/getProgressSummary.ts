@@ -179,7 +179,11 @@ async function windowVolume(
 
 /** The soft budget of the adherence reads, inside the tool's 6000 ms (they run beside the other reads). */
 export const ADHERENCE_READ_DEADLINE_MS = 4500;
+// Shorter than the cron readers' SCHEDULE_ROWS_RETRY_MS (2000): a chat turn cannot wait 2 s for one retry inside its
+// 4.5 s budget. A retry inside the same blip fails quietly (adherence unavailable), never a wrong number (B-pass B-F5).
 const ADHERENCE_RETRY_DELAY_MS = 300;
+/** The asked dates per cloud-status request (B-pass B-F4: 365 dates in one `.in()` list is ~4.7 KB of URL). */
+const VETO_DATES_PER_REQUEST = 100;
 
 interface AdherenceInputs {
   rows: Map<string, ScheduleDayRow>;
@@ -218,17 +222,19 @@ function readAdherenceInputs(ctx: ToolContext, userId: string, fromIST: string, 
       }
       const rows = inputs.rows.get(userId) ?? new Map<string, ScheduleDayRow>();
       const asked = daysToAsk(rows, fromIST, todayIST);
-      const v = await loadDayVetoes(ctx.sb, [{ userId, dates: asked }], {
-        label: "getProgressSummary",
-        retryDelayMs,
-        withCompletedAt: true,
-      });
+      const parts: string[][] = [];
+      for (let i = 0; i < asked.length; i += VETO_DATES_PER_REQUEST) parts.push(asked.slice(i, i + VETO_DATES_PER_REQUEST));
+      const vs = await Promise.all(parts.map((dates) =>
+        loadDayVetoes(ctx.sb, [{ userId, dates }], { label: "getProgressSummary", retryDelayMs, withCompletedAt: true })
+      ));
       if (cancelled) return null;
-      if (v.failedUsers.has(userId)) return null;
+      if (vs.some((v) => v.failedUsers.has(userId))) return null;
       const cloud = new Map<string, CloudDay>();
-      for (const d of asked) {
-        const c = cloudRowsOf(v, userId, d);
-        if (c !== undefined) cloud.set(d, c);
+      for (const v of vs) {
+        for (const d of asked) {
+          const c = cloudRowsOf(v, userId, d);
+          if (c !== undefined) cloud.set(d, c);
+        }
       }
       return { rows, cloud, earliestLogDate: earliest.date };
     } catch (e) {
@@ -258,7 +264,8 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   const today = dates[dates.length - 1];
   const dayMap = await buildDayMap();
   // OI-538 Landing 4e-ii-b: started BEFORE the other reads and NOT one of the `Promise.all` entries: it never rejects,
-  // and it is awaited on both paths below, so no read or timer of it outlives the handler.
+  // and it is awaited on both paths below, so no read of it STARTS after the handler returns (a read already in flight
+  // when the deadline fires, or its retry sleep, may finish later; its answer is dropped).
   const adherenceP = readAdherenceInputs(ctx, userId, sinceDate, today, args.periodDays);
 
   // Bug t1m5b0 (APK Test #16.2) — the independent SELECTs run via Promise.all

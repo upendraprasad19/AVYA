@@ -91,6 +91,15 @@ Deno.test("overlayVetoes (pure): a moved / dropped week row is kept; a week row 
   }
 });
 
+Deno.test("overlayVetoes (pure): a rest / off-type week row lifted to completed is still not counted (B-pass A-F4)", () => {
+  const cloud: CloudDay = { statuses: ["completed"], completedAts: [null] };
+  for (const type of ["rest", "off"]) {
+    const shown = overlayVetoes(asRow({ type, status: "planned" }), "2031-06-12", cloud);
+    assertEquals(shown?.status, "completed");
+    assertEquals(classifyScheduleDay(shown), "excluded", type);
+  }
+});
+
 Deno.test("daysToAsk: the due days and today, never a counted or excluded day", () => {
   const rows = new Map<string, ScheduleDayRow>([
     ["2031-06-10", asRow({ type: "workout", status: "planned" })],

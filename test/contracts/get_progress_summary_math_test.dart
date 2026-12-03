@@ -54,8 +54,8 @@ void main() {
       // test/contracts/server_adherence_parity_test.dart.
       expect(source, contains('workoutAdherence(adherenceInputs.rows, anchor, sinceDate, today, adherenceInputs.cloud)'));
       expect(source, isNot(contains('NON_WORKOUT_STATUSES')));
-      expect(source, isNot(contains('from("scheduled_workouts")')),
-          reason: 'The cloud statuses are read only through loadDayVetoes.');
+      expect(source, isNot(matches(RegExp(r"""from\(\s*["'`]scheduled_workouts["'`]"""))),
+          reason: 'The cloud statuses are read only through loadDayVetoes (any quote, B-pass A-F5).');
       expect(File('supabase/functions/_shared/workout_statuses.ts').existsSync(), isFalse);
     });
   });

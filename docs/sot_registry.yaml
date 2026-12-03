@@ -19843,8 +19843,8 @@ concepts:
         fields_read: [type, status, completed_at, reason, workout_name, template_id]
         notes: The one server reader; rpc chain carries literal p_offset / p_limit (check_unbounded_cron_reads.dart).
       - file: supabase/functions/_shared/schedule_vetoes.ts
-        line_range: 47-158
-        method: loadDayVetoes / vetoedByCloudStatus / completedInCloud / isGhostDay (cloudIdFromKey)
+        line_range: 52-185
+        method: loadDayVetoes / vetoedByCloudStatus / completedInCloud / cloudRowsOf / isGhostDay (cloudIdFromKey)
         semantic: flag-check
         fields_read: [scheduled_workouts.status, workout_templates.id, workout_templates.deleted_at, template_id]
         notes: Only quieter; port of isGhostScheduleEntry (plan_integrity_reconciler.dart 69) and cloudIdFromKey (template_identity.dart 28).
@@ -19966,7 +19966,7 @@ concepts:
         fields_read: [via nutritionWindow]
         notes: Per-day status; averages over complete days; on_target {days, judged}; targets_unavailable on a failed read; at most MAX_JUDGED_DAYS (3653) days read and judged, judged_from when clamped; a log read cut by its page budget judges nothing (logs_truncated + a model-facing note).
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 392-425
+        line_range: 399-432
         method: handler (nutrition part)
         semantic: aggregated
         fields_read: [via nutritionWindow]
@@ -20058,6 +20058,19 @@ concepts:
         fields_read: [via loadCompletionInputs]
         notes: 4b-i. 4-week adherence; no non-rest row = no history (null), a failed read = null (the caller's fallback).
     regression_test: test/contracts/server_completion_parity_test.dart
+    hive:
+      box: null
+      key: null
+      shape: "Not applicable on the server; the Dart parity test writes the fixture rows into workoutBox and calls the app's completionRateOverWindow."
+    cloud:
+      table: user_schedule_weeks
+      columns: [user_id, week_start, days]
+      also_reads: "user_workout_plan (user_id, weeks): the manifest gate and the user set of weekly-recalc"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. A server completion rate goes through loadCompletionRates; it never counts scheduled_workouts rows.
+      2. A user whose box could not be read in full (a failed chunk, a skipped week or manifest) is never scored.
   - concept: server_adherence_rule
     domain: train
     behavioral_test_path: test/contracts/server_adherence_parity_test.dart
@@ -20096,13 +20109,13 @@ concepts:
         fields_read: [type, status, completed_at, reason]
         notes: The pure port and the overlay.
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 196-248
+        line_range: 200-254
         method: readAdherenceInputs
         semantic: aggregated
         fields_read: [via loadCompletionInputs; workout_logs.date; via loadDayVetoes (status, completed_at)]
         notes: Started before the main Promise.all, awaited on both paths, inside withDeadline; null on any failure; no read starts after the deadline.
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 368-379
+        line_range: 375-386
         method: handler (adherence fold)
         semantic: aggregated
         fields_read: [user_profile.onboarding_completed_at]
@@ -20111,16 +20124,16 @@ concepts:
     hive:
       box: null
       key: null
-      shape: "Not applicable on the server; the Dart parity test writes the fixture rows into workoutBox and calls the app's completionRateOverWindow."
+      shape: "Not applicable on the server; the Dart parity test writes the fixture rows (schedule_<date>, wlog_<date>, profile) into the app's boxes and calls getWorkoutAdherence."
     cloud:
       table: user_schedule_weeks
       columns: [user_id, week_start, days]
-      also_reads: "user_workout_plan (user_id, weeks): the manifest gate and the user set of weekly-recalc"
+      also_reads: "user_workout_plan (weeks) through schedule_day_rows / schedule_day_bounds; scheduled_workouts (user_id, scheduled_date, status, completed_at) for the due days and today only; workout_logs (date, the earliest); user_profile (onboarding_completed_at)"
     sync_methods: []
     restore_methods: []
     class_constraints: |
-      1. A server completion rate goes through loadCompletionRates; it never counts scheduled_workouts rows.
-      2. A user whose box could not be read in full (a failed chunk, a skipped week or manifest) is never scored.
+      1. A server adherence number goes through workoutAdherence over the week rows; scheduled_workouts rows are read only to lay a day's newer status over its week row (never counted).
+      2. Any failed, cut or late read is adherence_unavailable (the three fields null), never a number; no rate when nothing was planned.
   - concept: server_plateau_scan
     domain: workout
     behavioral_test_path: test/contracts/server_plateau_scan_parity_test.dart
@@ -20262,7 +20275,7 @@ concepts:
         semantic: derived
         fields_read: [is_pr]
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 250-433
+        line_range: 256-439
         method: handler (PR days)
         semantic: derived
         fields_read: [is_pr]
@@ -20658,7 +20671,7 @@ concepts:
         fields_read: [date]
         notes: The helper completedDayCounts is weekly-recalc/completed_days.ts:12-23, mergeMonotonicTotal 30-35.
       - file: supabase/functions/_shared/tools/progress/getPromotionStatus.ts
-        line_range: 144-148
+        line_range: 133-137
         method: getPromotionStatus (distinct_workout_days, shown as itself; no gate reads it)
         semantic: aggregated
         fields_read: [date]
@@ -23820,7 +23833,7 @@ concepts:
         fields_read: [weeksSinceSignup, streakDays, totalWorkouts, deploymentsComplete, daysSinceLastWorkout, completionRate]
         notes: The TS twin; a gate field counts as set only when != null; non-finite weeks open the weeks gate.
       - file: supabase/functions/_shared/tools/progress/getPromotionStatus.ts
-        line_range: 121-296
+        line_range: 110-285
         method: handler (the ladder's met values for rungs beyond the next)
         semantic: flag-check
         fields_read: [current_rank_code, onboarding_completed_at, created_at, current_streak_days, last_workout_date, deployments_complete, total_workouts_done]

@@ -67,8 +67,6 @@ export interface CloudDay {
   completedAts: ReadonlyArray<string | null>;
 }
 
-const CLOUD_EXCLUDING: ReadonlySet<string> = new Set(["rest", "moved", "dropped"]);
-
 const EMPTY_ROW: ScheduleDayRow = {
   type: null,
   status: null,
@@ -112,7 +110,7 @@ export function overlayVetoes(
     }
     return { ...(base ?? EMPTY_ROW), status: "completed", completed_at: early };
   }
-  if (s.every((x) => x !== null && CLOUD_EXCLUDING.has(x))) {
+  if (s.every((x) => x !== null && EXCLUDED_STATUSES.has(x))) {
     return { ...(base ?? EMPTY_ROW), status: s[0] };
   }
   return base;

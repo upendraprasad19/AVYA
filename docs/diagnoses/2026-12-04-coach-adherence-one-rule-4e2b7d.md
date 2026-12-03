@@ -28,7 +28,7 @@ writers:
   - { file: lib/core/services/sync/sync_workout.dart, method: "_syncScheduledWorkouts — scheduled_workouts status + completed_at fan-out", line: 2394 }
   - { file: lib/features/train/repositories/workout_repository.dart, method: "getWorkoutAdherence (the app's rule, the reference)", line: 1088 }
 readers:
-  - { file: supabase/functions/_shared/tools/progress/getProgressSummary.ts, method: "readAdherenceInputs + the handler's adherence fold", line: 196 }
+  - { file: supabase/functions/_shared/tools/progress/getProgressSummary.ts, method: "readAdherenceInputs + the handler's adherence fold", line: 200 }
   - { file: supabase/functions/_shared/adherence.ts, method: "workoutAdherence / overlayVetoes / daysToAsk / anchorKeyOf / classifyScheduleDay", line: 1 }
   - { file: supabase/functions/_shared/schedule_vetoes.ts, method: "loadDayVetoes withCompletedAt option", line: 90 }
 hive_key_prefix: schedule_, wlog_, profile (read by the app reference only; no key or value change).
@@ -74,10 +74,10 @@ proposed_fix: >
   pin repointed. (H) registry, naming, CLAUDE.md, this doc.
 regression_test_planned: >
   test/contracts/server_adherence_parity_test.dart (30: the APP's getWorkoutAdherence over the 28 fixture cases);
-  supabase/functions/_shared/adherence_test.ts (34: the port over the same cases, the file = generator, pure overlay /
+  supabase/functions/_shared/adherence_test.ts (35: the port over the same cases, the file = generator, pure overlay /
   classify / anchor / daysToAsk cases); supabase/functions/_shared/tools/__tests__/getProgressSummary_adherence_test.ts
-  (22: the handler end to end through fake_sb with span-honouring RPCs, every failure direction, the deadline, no read
-  after it, 365 days in one veto request); getProgressSummary_test.ts (the ten old-meaning assertions renamed, the
+  (23: the handler end to end through fake_sb with span-honouring RPCs, every failure direction, the deadline, no read
+  after it, 365 days asked in requests of at most 100 dates); getProgressSummary_test.ts (the ten old-meaning assertions renamed, the
   table list, the profile failure); get_progress_summary_math_test.dart (repointed); parity_text_rules_test.ts (count
   22, the recaptured golden); server_text_snapshot_paths_test.dart (the word list).
 touched_layers_checked:
@@ -162,3 +162,24 @@ The cancelled check removed SURVIVED the first run: the deadline test delayed EV
 finished inside its 500 ms wait and the veto read could not have started either way (a test green for the wrong
 reason). The test now delays only the first rows call and asserts the loader reached `schedule_day_bounds` before it
 checks that no `scheduled_workouts` read started: RED (1).
+
+## B-pass fold (3 seats; review `docs/reviews/l4e2b-adherence-bpass.md`, ledger `docs/audit/coach-parity-l4e2b-bpass.closure.yaml`)
+- C-F1 / A-F1 (P1, records): the new registry concept had been inserted inside `server_schedule_completion` (after its
+  `regression_test:` line), taking that concept's hive / cloud / constraints block; moved back, and the new concept has
+  its own.
+- A-F2: the overlay reads `EXCLUDED_STATUSES` (one set); a fixture day dropped since the plan push.
+- A-F4: the "week row already completed early" case's cloud stamp is null (only the exception decides it); a pure test
+  runs a rest / off-type row through the overlay.
+- A-F5: OI-399 (this defect) closed; the math pin matches any quote.
+- B-F1: two logs, the earliest is the anchor. B-F2: a failing main read still waits for the adherence read. B-F3: the
+  option's default and ON paths pinned in `schedule_vetoes_test.ts`. B-F4: at most 100 asked dates per request
+  (`VETO_DATES_PER_REQUEST`). B-F5: a comment on the 300 ms retry.
+- C-F2 / C-F3 / A-F3: cites of `schedule_vetoes.ts`, `getPromotionStatus.ts` and `getProgressSummary.ts` recomputed
+  from the final files. C-F4: ai.md. C-F5: the completion row's wording. C-F6: ADR-0023 note. C-F7: the parallel
+  source pin (plan 64-F2).
+
+Fold mutants (same runner, exact single replace, restored and compared): the earliest log by latest (1 red); the catch
+not awaiting (1 red; the source pin 1 red); one request for every date (1 red); `completedAts` kept without the option
+(1 red); `adherenceP` started after the main reads (the pin, 1 red); a cloud `dropped` not excluding (1 red); the
+week-row-completed exception removed (2 red: the fixture case and the pure test); a single-quoted `scheduled_workouts`
+read added (the math pin, 1 red).
