@@ -81,10 +81,10 @@ void main() {
     ]) {
       final src = readSourceFileStripped(path);
       final reads = RegExp(r"\['is_pr'\]").allMatches(src).length;
-      // The receipt keeps ONE stored read: today's per-row flag, which the
-      // rule's fallback and the OFF path both use.
-      expect(reads, path.endsWith('workout_receipt_card.dart') ? 1 : 0,
-          reason: '$path: stored-flag reads');
+      // 4e-i-b3-ii-a: no stored read is left anywhere (the receipt's last
+      // one went with the OFF path); exlog_is_pr_read_ban_test.dart owns the
+      // whole-lib rule.
+      expect(reads, 0, reason: '$path: stored-flag reads');
     }
     expect(File('lib/features/home/providers/device_pr_flags_provider.dart')
         .existsSync(), isTrue);

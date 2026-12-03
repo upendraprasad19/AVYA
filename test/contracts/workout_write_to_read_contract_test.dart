@@ -18,8 +18,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
+import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 
 import '../workout_write_service/helpers/wws_test_setup.dart';
@@ -138,7 +140,8 @@ void main() {
       expect(logs.first['exercise_name'], 'Overhead Press');
     });
 
-    test('PR rescan flags the heaviest set as is_pr', () async {
+    test('a heavier later log is the rule\'s PR; logExercise writes no stored '
+        'is_pr (4e-i-b3-ii-b)', () async {
       // 1. First log at 80kg — this is a PR (no prior log).
       final day1 = DateTime(2026, 4, 28);
       final r1 = await WorkoutWriteService.instance.logExercise(
@@ -149,8 +152,8 @@ void main() {
       );
       expect(r1.success, isTrue);
 
-      // 2. Heavier log at 100kg the next day — must be flagged is_pr=true
-      //    by WorkoutWriteService._rescanPrFor (chronological strict-greater).
+      // 2. Heavier log at 100kg the next day: a PR by the app's PR rule
+      //    (prFlagsOf, strict greater than every earlier day).
       final day2 = DateTime(2026, 4, 29);
       final r2 = await WorkoutWriteService.instance.logExercise(
         date: day2,
@@ -166,10 +169,14 @@ void main() {
       final day2Entry =
           box.get(WorkoutWriteService.exlogKey(day2, 'Deadlift')) as Map;
 
-      expect(day1Entry['is_pr'], true,
+      final flags = prFlagsOf(
+          WorkoutReadService.keyedExlogRows(box).toList());
+      expect(flags[WorkoutWriteService.exlogKey(day1, 'Deadlift')], true,
           reason: 'first ever log is always a PR');
-      expect(day2Entry['is_pr'], true,
-          reason: 'strictly heavier than prior best — is_pr must be true');
+      expect(flags[WorkoutWriteService.exlogKey(day2, 'Deadlift')], true,
+          reason: 'strictly heavier than the prior best');
+      expect(day1Entry.containsKey('is_pr'), isFalse);
+      expect(day2Entry.containsKey('is_pr'), isFalse);
     });
 
     test('SyncService projection sees the writer\'s fields', () async {
@@ -205,8 +212,9 @@ void main() {
       expect((entry['volume_kg'] as num).toDouble(), 0.0,
           reason: 'bodyweight reps × 0kg → 0 volume');
       expect(entry['logging_type'], 'bodyweight_reps');
-      expect(entry.containsKey('is_pr'), isTrue,
-          reason: 'is_pr must be set explicitly (true or false)');
+      // The push's is_pr is the app's PR rule at push time (4e-i-b1); the
+      // writer stores no flag (4e-i-b3-ii-b).
+      expect(entry.containsKey('is_pr'), isFalse);
       expect(entry['source'], WriteSource.activeWorkout.code);
       expect(entry['updated_at_ms'], isA<int>());
       expect(entry['notes'], 'felt strong');

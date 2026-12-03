@@ -3,8 +3,9 @@
 // Two primitives the removed AI tools used to duplicate are proven to be
 // DERIVED from raw logging via the canonical WorkoutWriteService:
 //
-//   1. PR derives from logSet — `logExercise` runs `_rescanPrFor`, and the
-//      home PR snapshot (`loadAllExercisePRs`) computes the best-per-set from
+//   1. PR derives from logSet — `logExercise` writes the row (no stored PR
+//      flag since OI-538 4e-i-b3-ii-b; the app's PR rule reads the rows), and
+//      the home PR snapshot (`loadAllExercisePRs`) computes the best-per-set from
 //      `exlog_*`. No separate `logPR` tool is needed.
 //   2. Completion derives from logging — the canonical `markCompleted` flips a
 //      planned scheduled day to `completed`. The AI dispatcher now calls this

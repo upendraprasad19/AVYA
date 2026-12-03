@@ -64,7 +64,7 @@ const _expectedEmitFields = <String, Set<String>>{
   // (lib/core/services/workout_write_service.dart:166)
   'exlog': {
     'exercise_name', 'date', 'set_number', 'reps_completed', 'weight_kg',
-    'volume_kg', 'is_pr', 'logging_type', 'workout_log_id',
+    'volume_kg', 'logging_type', 'workout_log_id',
     'duration_seconds', 'distance_km', 'sets', 'warm_up_sets',
     'source', 'updated_at_ms', 'created_at', 'id', 'notes',
     // W3.3 (Batch 11-A): forward-only library exercise id — emitted by
@@ -85,7 +85,7 @@ const _expectedEmitFields = <String, Set<String>>{
   'nlog': {
     'food_name', 'meal_type', 'date', 'calories', 'protein_g',
     'carbs_g', 'fat_g', 'fiber_g', 'servings', 'serving_unit',
-    'logged_at_ms', 'source', 'is_pr', 'id', 'cloud_id',
+    'logged_at_ms', 'source', 'id', 'cloud_id',
     'updated_at_ms', 'created_at', 'notes',
     // saveMealPreset writes:
     'meal_name', 'items',

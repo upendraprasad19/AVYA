@@ -570,24 +570,46 @@ void main() {
     expect(ExlogPushState.tracker.dirty, isFalse);
   });
 
-  test('12: kill switch OFF: the stored flag is pushed and a restore leaves '
-      'no tracker state', () async {
+  test('12: 4e-i-b3-ii-a: a stored disable_exlog_push_pr_rule is ignored: '
+      'the rule is pushed and a restore enters the tracker', () async {
     await HiveService.instance.configBox.put('disable_exlog_push_pr_rule', true);
     await put(_k(_d1, 'a'), _row('Bench', _d1, 60, isPr: false));
     await push();
-    expect(upsertsOf('Bench', _d1).single['is_pr'], isFalse);
+    expect(upsertsOf('Bench', _d1).single['is_pr'], isTrue,
+        reason: 'the rule (a first log), never the stored false');
+    expect(ExlogPushState.debugSnapshotCount, 1);
+    final followUps = ExlogPushState.debugFollowUpCount;
     seedCloud([_cloud('Squat', _d1, 100, isPr: false)]);
     await restore();
-    expect(box().get(WorkoutWriteService.exlogKey(
-            DateTime.utc(2026, 9, 1).subtract(const Duration(hours: 5, minutes: 30)),
-            'Squat')),
-        isNotNull,
-        reason: 'the restore wrote a row');
-    expect(ExlogPushState.tracker.active, 0);
-    expect(ExlogPushState.tracker.dirty, isFalse);
     await wait();
-    expect(ExlogPushState.debugFollowUpCount, 0);
-    expect(ExlogPushState.debugSnapshotCount, 0);
+    expect(ExlogPushState.tracker.active, 0);
+    expect(ExlogPushState.debugFollowUpCount, followUps + 1,
+        reason: 'the restore wrote a row, entered the tracker and owed one '
+            'follow-up');
+  });
+
+  test('12d: 4e-i-b3-ii-a (24-F2): a pass that skips for a live restore still '
+      'commits: a deleted row\'s fingerprint is pruned, its forced keys handed '
+      'back', () async {
+    await put(_k(_d1, 'a'), _row('Bench', _d1, 60));
+    await put(_k(_d2, 'b'), _row('Row', _d2, 50));
+    await push();
+    await wait();
+    expect(exlogIndex().keys, containsAll([_k(_d1, 'a'), _k(_d2, 'b')]));
+    await box().delete(_k(_d2, 'b'));
+    seedCloud([_cloud('Squat', _d1, 100, isPr: false)]);
+    held.install();
+    final r = restore();
+    await held.entered(0);
+    h.server.clear();
+    await push();
+    expect(upserts(), isEmpty, reason: 'skipped for the live restore');
+    expect(exlogIndex().containsKey(_k(_d2, 'b')), isFalse,
+        reason: 'the skip path still reached the commit, which prunes it');
+    expect(exlogIndex().containsKey(_k(_d1, 'a')), isTrue);
+    held.release(0);
+    await r;
+    await wait();
   });
 
   /// A follow-up owed for a contested R: pass A is held on R, pass B pushes
@@ -636,19 +658,15 @@ void main() {
   });
 
   // B-pass seat B F3: the fire-time guards leave the debt in place.
-  for (final guard in ['simulation pause', 'kill switch']) {
-    test('12${guard == 'kill switch' ? 'c' : 'b'}: a restore that exits under '
-        'the $guard fires nothing; the debt stays', () async {
+  // 4e-i-b3-ii-a: the kill-switch iteration (12c) went with the switch.
+  for (final guard in ['simulation pause']) {
+    test('12b: a restore that exits under the $guard fires nothing; the debt '
+        'stays', () async {
       seedCloud([_cloud('Squat', _d1, 100, isPr: false)]);
       held.install();
       final r = restore();
       await held.entered(0);
-      if (guard == 'kill switch') {
-        await HiveService.instance.configBox
-            .put('disable_exlog_push_pr_rule', true);
-      } else {
-        SyncService.pausedForSimulation = true;
-      }
+      SyncService.pausedForSimulation = true;
       try {
         held.release(0);
         await r;
@@ -1131,16 +1149,16 @@ void main() {
     expect(ExlogPushState.tracker.active, 0);
   });
 
-  test('24c: the OFF loop never yields (the yield is behind the tracker)', () {
+  test('24c: the loop yields every kExlogPushYieldEvery rows (presence; the '
+      'OFF loop it once guarded against went in 4e-i-b3-ii-a)', () {
     final src = File('lib/core/services/sync/sync_workout.dart')
         .readAsStringSync()
         .replaceAll(RegExp(r'//.*'), '');
     expect(
-        RegExp(r'if \(t != null && i > 0 && i % kExlogPushYieldEvery == 0\)')
+        RegExp(r'if \(i > 0 && i % kExlogPushYieldEvery == 0\)')
             .allMatches(src)
             .length,
         1,
-        reason: 'presence only: a yield on the OFF path would change the '
-            'kill-switch loop');
+        reason: 'presence only: the behaviour is pinned by the yield tests');
   });
 }

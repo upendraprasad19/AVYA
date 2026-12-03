@@ -13,7 +13,6 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'pending_exlog_deletes.dart';
 import 'pending_template_deletes.dart';
-import 'sync_flags.dart';
 import 'sync_service.dart';
 import 'template_identity.dart';
 import 'workout_read_service.dart';
@@ -306,9 +305,8 @@ class WorkoutWriteService {
         'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
       };
 
-      // 4. PR rescan (chronological — strict > comparison; existing
-      // pattern from EditWorkoutLogSheet).
-      entry['is_pr'] = _rescanPrFor(box, storedName, dateStr, maxWeight);
+      // 4. (OI-538 4e-i-b3-ii-b) No stored PR flag: a row's PR state is the
+      // app's PR rule over the rows (`prFlagsOf`), computed by every reader.
 
       // 5. Write Hive
       await box.put(key, entry);
@@ -367,11 +365,10 @@ class WorkoutWriteService {
   /// accepts). One try per box: a box that cannot be read gives no names (a
   /// half-read box gives none, never a partial list), so a closed `customBox`
   /// still lets the library match. No match or an ambiguous one -> the caller's
-  /// name (today's behaviour). Kill switch [SyncFlags.exlogCanonicalNameEnabled]:
-  /// off -> the caller's name verbatim.
+  /// name (today's behaviour). No kill switch since OI-538 4e-i-b3-ii-b (a
+  /// stored `disable_exlog_canonical_name` is ignored).
   @visibleForTesting
   static String storedExerciseNameFor(String exerciseName) {
-    if (!SyncFlags.exlogCanonicalNameEnabled) return exerciseName;
     final names = <String?>[];
     try {
       final library = <String?>[];
@@ -526,29 +523,6 @@ class WorkoutWriteService {
         }
         return m;
       }).toList();
-
-  bool _rescanPrFor(
-    Box box,
-    String exerciseName,
-    String dateStr,
-    double maxWeight,
-  ) {
-    final lower = exerciseName.toLowerCase().trim();
-    double bestBefore = 0.0;
-    for (final k in box.keys) {
-      if (!k.toString().startsWith('exlog_')) continue;
-      final v = box.get(k);
-      if (v is! Map) continue;
-      final n = (v['exercise_name'] as String?)?.toLowerCase().trim();
-      if (n != lower) continue;
-      final d = v['date'] as String?;
-      if (d == null) continue;
-      if (d.compareTo(dateStr) >= 0) continue; // strict before
-      final w = (v['weight_kg'] as num?)?.toDouble() ?? 0.0;
-      if (w > bestBefore) bestBefore = w;
-    }
-    return maxWeight > bestBefore;
-  }
 
   /// THE single union read-modify-write for `exercise_log_index_<date>`.
   ///
@@ -1522,11 +1496,9 @@ class WorkoutWriteService {
       updated['source'] = source.code;
       updated['updated_at_ms'] = DateTime.now().millisecondsSinceEpoch;
 
-      // Pre-write the updated entry so PR rescan sees the new weight
+      // Write the updated entry. No PR rescan (OI-538 4e-i-b3-ii-b): every
+      // reader computes PRs with the app's PR rule over the rows.
       await box.put(logKey, updated);
-
-      // Chronologically rescan PR for ALL logs of this exercise
-      await _rescanAllPrsFor(box, exerciseName);
 
       unawaited(SyncService.instance.syncWorkoutData());
       unawaited(SyncService.instance.pushSnapshot());
@@ -1551,40 +1523,6 @@ class WorkoutWriteService {
       return WriteResult.fail(e.toString());
     } finally {
       _releaseLock(lockKey, c);
-    }
-  }
-
-  /// Walk all logs of [exerciseName] in date-ascending order, mark
-  /// is_pr=true for each weight that strictly exceeds the prior best.
-  /// Async + awaited puts: the is_pr writes must reach disk before the caller
-  /// returns, else an app close before Hive flushes loses the PR-flag updates
-  /// (same fire-and-forget durability class as the exlog index, e4a8b1).
-  Future<void> _rescanAllPrsFor(Box box, String exerciseName) async {
-    final lower = exerciseName.toLowerCase().trim();
-    final logs = <MapEntry<String, Map<String, dynamic>>>[];
-    for (final k in box.keys) {
-      final ks = k.toString();
-      if (!ks.startsWith('exlog_')) continue;
-      final v = box.get(k);
-      if (v is! Map) continue;
-      final m = v.cast<String, dynamic>();
-      final n = (m['exercise_name'] as String?)?.toLowerCase().trim();
-      if (n != lower) continue;
-      logs.add(MapEntry(ks, m));
-    }
-    logs.sort((a, b) {
-      final ad = a.value['date'] as String? ?? '';
-      final bd = b.value['date'] as String? ?? '';
-      return ad.compareTo(bd);
-    });
-
-    double best = 0.0;
-    for (final entry in logs) {
-      final w = (entry.value['weight_kg'] as num?)?.toDouble() ?? 0.0;
-      final isPr = w > best;
-      if (isPr) best = w;
-      final mut = <String, dynamic>{...entry.value, 'is_pr': isPr};
-      await box.put(entry.key, mut);
     }
   }
 
@@ -1643,9 +1581,6 @@ class WorkoutWriteService {
       } else {
         await box.put(indexKey, idx);
       }
-
-      // PR rescan (a deleted PR may promote a prior log)
-      await _rescanAllPrsFor(box, exerciseName);
 
       unawaited(SyncService.instance.syncWorkoutData());
       unawaited(SyncService.instance.pushSnapshot());

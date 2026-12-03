@@ -20,8 +20,9 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 /// Bottom sheet for editing the aggregate values of a completed workout's
 /// exercise logs. Reads directly from Hive (`exercise_log_index_YYYY-MM-DD`
 /// → `exlog_*`), shows one editable row per exercise shaped by logging_type,
-/// writes back to the same Hive keys on Save, recomputes volume_kg and is_pr
-/// flags, invalidates affected providers, and triggers cloud sync +
+/// writes back to the same Hive keys on Save, recomputes volume_kg (PRs come
+/// from the app's PR rule over the rows), invalidates affected providers, and
+/// triggers cloud sync +
 /// pushSnapshot so the AI coach sees the correction.
 ///
 /// When `sets_detail` is present in the log (new logs), the sheet renders
@@ -93,8 +94,8 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
   // We construct a per-loggingType updates map (excluding the canonical
   // `sets` key — service only recomputes from sets when present, and our
   // existing schema uses `sets_detail` with field names that don't match
-  // ExerciseSet.fromMap exactly). Service handles chronological PR rescan
-  // across all logs of the exercise and fire-and-forget sync.
+  // ExerciseSet.fromMap exactly). Service handles fire-and-forget sync; PRs
+  // are the app's PR rule over the rows (no stored flag, OI-538 4e-i-b3-ii-b).
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -196,9 +197,9 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     );
   }
 
-  // PR rescan now handled by WorkoutWriteService.editLog (via service-internal
-  // _rescanAllPrsFor). Removed local _recomputePrFlagsForExercise + _PrScanEntry
-  // as part of Plan A Task A-14.
+  // The save delegates to WorkoutWriteService.editLog (Plan A Task A-14). No
+  // PR flag is stored: every reader computes PRs with the app's PR rule
+  // (OI-538 4e-i-b3-ii-b).
 
   // ── UI ────────────────────────────────────────────────────────
   @override

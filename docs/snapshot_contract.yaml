@@ -619,18 +619,20 @@ keys:
 
   - key: pr_timeline_summary
     type: map
-    writer_line: 307
+    writer_line: 310
     readers:
       - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 27 }
     prompt_passthrough: true
     notes: |
       {total_prs, recent_prs[]}. Closes audit P1 G-10.
-      OI-538 4e-i-b2a-ii (4b8d2e): with the device PR rule on (switch
-      `disable_device_pr_rule` off) the summary is the app's PR rule
+      OI-538 4e-i-b2a-ii (4b8d2e): the summary is the app's PR rule
       (`prFlagDetailsOf`): `total_prs` counts the rule's flagged rows,
       `recent_prs[]` (at most 5, newest day first, then name key) holds
       {exercise, set_date, pr_value, pr_unit, text, weight, reps} per name.
-      Off: the old stored-`is_pr` walk {exercise, weight, reps, set_date}.
+      4e-i-b3-ii-a: no switch and no stored-`is_pr` walk; an unavailable
+      rule (or a throw building the summary) OMITS this key and the two
+      top-level `recent_pr_*` keys (`if (prSummary != null)`), so the
+      key-by-key merge keeps the day's last good summary.
       morning-alert's free PR line (`recentPrLine`) reads
       `recent_prs[0]` (one value, replaced whole by the key-by-key merge,
       so its fields come from one push): `exercise`, `text` and a

@@ -47,11 +47,15 @@ findings:
     severity: P1
     title: AI snapshot PR-set reps semantic (was reporting SUM)
     terminal_state: closed_in_commit
-    test_path: test/ai_coach/pr_snapshot_uses_pr_set_reps_test.dart
+    test_path: test/contracts/device_pr_rule_coach_readers_behavioral_test.dart
     notes: |
       Founder-locked semantic: PR-set reps (find set whose weight_kg matches
       PR weight, report THAT set's reps). Falls through to reps_completed
       for legacy rows without sets[].
+      2026-12-03 (OI-538 4e-i-b3-ii-a, diagnose b3a2f7): the original test
+      test/ai_coach/pr_snapshot_uses_pr_set_reps_test.dart was deleted with
+      prSetRepsForExlog; the same semantic is exercisePrRepsAtValue, pinned in
+      the group "C: exercisePrRepsAtValue" of the test_path above.
 
   - id: workout-F2
     severity: P1

@@ -88,6 +88,25 @@ void main() {
     expect(exlogUpserts(), 0);
   });
 
+  // OI-538 4e-i-b3-ii-b (spec 29-F2): the cloud summary carries is_pr: true,
+  // and the restored Hive row stores no PR flag; the push still skips it (the
+  // fingerprint reads the cloud row's flag), so no re-push storm.
+  test('the restore stores no is_pr on the Hive row and pushes nothing back',
+      () async {
+    await restore();
+    final key = WorkoutWriteService.exlogKey(
+        DateTime.utc(2026, 9, 1).subtract(const Duration(hours: 5, minutes: 30)),
+        'Bench Press');
+    final row = HiveService.instance.workoutBox.get(key) as Map;
+    expect(row['exercise_name'], 'Bench Press',
+        reason: 'the restore really wrote the row');
+    expect(row.containsKey('is_pr'), isFalse,
+        reason: 'the restore copies no stored PR flag (4e-i-b3-ii-b)');
+    h.server.clear();
+    await push();
+    expect(exlogUpserts(), 0);
+  });
+
   test('a local row that won the restore is NOT fingerprinted', () async {
     final key = WorkoutWriteService.exlogKey(
         DateTime.utc(2026, 9, 1).subtract(const Duration(hours: 5, minutes: 30)),

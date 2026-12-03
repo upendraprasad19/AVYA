@@ -38,11 +38,11 @@ void main() {
       expect((summary['recent_prs'] as List), isEmpty);
     });
 
-    // OI-538 4e-i-b2a-ii: with the device PR rule on (the default) the
-    // summary is the app's rule, under which this lone first Squat IS a PR;
-    // the stored-flag count is the switch's OFF path, pinned here with the
-    // switch set.
-    test('counts only is_pr=true entries in total_prs (rule OFF)', () async {
+    // OI-538 4e-i-b2a-ii: the summary is the app's rule, under which this
+    // lone first Squat IS a PR. 4e-i-b3-ii-a: the switch and its stored-flag
+    // count are gone; a stored disable_device_pr_rule value is ignored.
+    test('a stored disable_device_pr_rule is ignored: the rule counts both '
+        'first logs (never the stored flags)', () async {
       await HiveService.instance.configBox.put('disable_device_pr_rule', true);
       await HiveService.instance.workoutBox.put('exlog_100', {
         'exercise_name': 'Bench Press',
@@ -61,8 +61,8 @@ void main() {
 
       final ctx = AiCoachRepository.instance.buildAiContext();
       final summary = ctx['pr_timeline_summary'] as Map;
-      expect(summary['total_prs'], 1);
-      expect((summary['recent_prs'] as List).length, 1);
+      expect(summary['total_prs'], 2);
+      expect((summary['recent_prs'] as List).length, 2);
     });
 
     test('rule ON: every first log of a name is a PR, whatever is stored',

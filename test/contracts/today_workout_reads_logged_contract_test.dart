@@ -127,7 +127,10 @@ void main() {
         'reps_completed': 17,
         'weight_kg': 15.0,
         'volume_kg': 255.0,
-        'is_pr': true,
+        // Stored false on purpose: the snapshot's flag is the app's PR rule
+        // (a first log of a name is a PR), never the stored one
+        // (4e-i-b3-ii-a).
+        'is_pr': false,
         'logging_type': 'weight_reps',
       });
 
@@ -155,12 +158,13 @@ void main() {
       expect(todayWorkout['type'], 'PULL_A');
       expect(todayWorkout['status'], 'completed');
 
-      // is_pr from exlog must propagate into the snapshot so the coach
-      // can call it out ("PR on Concentration Curl today!").
+      // The row's PR state reaches the snapshot so the coach can call it
+      // out ("PR on Concentration Curl today!"): the app's rule, not the
+      // stored flag (stored false above).
       final concurl =
           exercises.firstWhere((e) => e['name'] == 'Concentration Curl');
       expect(concurl['is_pr'], true,
-          reason: 'PR flag from exlog must propagate to snapshot');
+          reason: 'the PR rule (a first log) reaches the snapshot');
       expect(concurl['sets'], 2,
           reason: 'sets count from logged data, not planned');
 

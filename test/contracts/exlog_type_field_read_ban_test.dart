@@ -26,6 +26,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/dart_source_scan.dart';
+
 final RegExp _exerciseLogLiteral = RegExp(r"""['"]exercise_log['"]""");
 
 /// The restore writer's map entry, the one allowed use of the literal.
@@ -35,34 +37,15 @@ final RegExp _writerMapEntry = RegExp(r"""['"]type['"]\s*:\s*['"]exercise_log['"
 const String _writerFile = 'lib/core/services/sync/sync_workout.dart';
 
 /// Returns `line:text` for every line of [source] that holds the quoted
-/// literal `'exercise_log'`, ignoring `//` line comments and `/* */` block
-/// comments. Each returned `text` is the comment-stripped line.
+/// literal `'exercise_log'`, comments removed by the shared string-aware
+/// scanner (`stripDartComments`, which keeps line numbers). The old line
+/// scanner opened a block at a `/*` inside a `//` comment (`lib/features/*/`)
+/// and skipped the rest of the file (OI-538 4e-i-b3-ii B-pass 31-F1).
 List<String> findExerciseLogLiterals(String source) {
   final hits = <String>[];
-  var inBlock = false;
-  final lines = source.split('\n');
+  final lines = stripDartComments(source).split('\n');
   for (var i = 0; i < lines.length; i++) {
-    var line = lines[i];
-    if (inBlock) {
-      final end = line.indexOf('*/');
-      if (end < 0) continue;
-      line = line.substring(end + 2);
-      inBlock = false;
-    }
-    while (true) {
-      final start = line.indexOf('/*');
-      if (start < 0) break;
-      final end = line.indexOf('*/', start + 2);
-      if (end < 0) {
-        line = line.substring(0, start);
-        inBlock = true;
-        break;
-      }
-      line = line.substring(0, start) + line.substring(end + 2);
-    }
-    final slashes = line.indexOf('//');
-    if (slashes >= 0) line = line.substring(0, slashes);
-    if (_exerciseLogLiteral.hasMatch(line)) hits.add('${i + 1}:${line.trim()}');
+    if (_exerciseLogLiteral.hasMatch(lines[i])) hits.add('${i + 1}:${lines[i].trim()}');
   }
   return hits;
 }
@@ -106,6 +89,14 @@ void main() {
         findExerciseLogLiterals("/*\n log['type'] == 'exercise_log'\n*/\nfinal x = 1;"),
         isEmpty,
       );
+    });
+
+    test('a /* inside a line comment or a string does not hide later lines', () {
+      expect(
+        findExerciseLogLiterals("// see lib/features/*/providers/\nif (t == 'exercise_log') n++;"),
+        ['2:if (t == \'exercise_log\') n++;'],
+      );
+      expect(findExerciseLogLiterals("final g = 'lib/*';\nif (t == 'exercise_log') n++;"), hasLength(1));
     });
 
     test('the writer file may hold the map entry once, and nothing else', () {
