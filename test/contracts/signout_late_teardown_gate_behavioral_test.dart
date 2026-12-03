@@ -433,15 +433,28 @@ void main() {
   group('presence pins on _teardown (a VM runs no pushes)', () {
     final src = File('lib/features/auth/providers/auth_provider.dart')
         .readAsStringSync();
-    final start = src.indexOf('Future<void> _teardown()');
+    final start = src.indexOf('Future<void> _teardown(TeardownGate gate)');
     final end = src.indexOf('\n  /// OI-51', start);
     final body = src.substring(start, end);
 
     test('the start capture precedes both pushes', () {
-      final capture = body.indexOf('final gate = TeardownGate.capture();');
-      expect(capture, greaterThan(0));
-      expect(capture, lessThan(body.indexOf('pushCoachChatClearedAt(')));
-      expect(capture, lessThan(body.indexOf('pushTargetHistory(')));
+      // OI-208 C2: `_performSignOut` owns the gate and captures it on its
+      // first synchronous lines (before any await, so before the two pushes
+      // inside `_teardown`); `_teardown` receives it and never captures a
+      // second, later one.
+      expect(start, greaterThan(0));
+      final perform = src.indexOf('Future<SignOutOutcome> _performSignOut(');
+      expect(perform, greaterThan(0));
+      final capture =
+          src.indexOf('final gate = TeardownGate.capture();', perform);
+      expect(capture, greaterThan(perform));
+      expect(capture, lessThan(start),
+          reason: 'the gate is captured in _performSignOut, before _teardown');
+      expect(src.indexOf('_teardown(gate)', perform), greaterThan(capture));
+      expect(body, isNot(contains('TeardownGate.capture()')),
+          reason: '_teardown must use the gate it is given, not capture its own');
+      expect(body.indexOf('pushCoachChatClearedAt('), greaterThan(0));
+      expect(body.indexOf('pushTargetHistory('), greaterThan(0));
     });
 
     test('clearAllData and the wipe are handed their callback', () {

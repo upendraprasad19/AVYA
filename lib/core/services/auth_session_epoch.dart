@@ -231,6 +231,12 @@ class TeardownGate {
   /// pre-checks can never disagree mid-teardown.
   final bool off;
 
+  /// OI-208 (piece C2): the teardown steps the gate skipped, written by
+  /// `AuthNotifier._stepMayRun` in production (not only under the test trace)
+  /// so the sign-out runner can tell `superseded` from `completed`. A set on a
+  /// class whose other fields stay final; nothing else mutates it.
+  final Set<String> skippedSteps = <String>{};
+
   bool wipeSuperseded() => _failOpen(() => isWipeSuperseded(
         epoch0: epoch0,
         gen0: gen0,

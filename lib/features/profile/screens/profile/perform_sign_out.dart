@@ -17,8 +17,11 @@ extension _PerformSignOut on _ProfileScreenState {
   /// CLAUDE.md believes closed by namespacing. Same class as the
   /// splash-time guard bug fixed in C-6.
   Future<void> _performSignOut() async {
+    // OI-208 C2: a thrown call keeps today's path (the outcome stays
+    // `completed`).
+    var outcome = SignOutOutcome.completed;
     try {
-      await ref.read(authNotifierProvider.notifier).signOut();
+      outcome = await ref.read(authNotifierProvider.notifier).signOut();
     } catch (e) {
       debugPrint('[ProfileScreen._performSignOut] AuthNotifier.signOut: $e');
       // Defensive fallback — if the notifier path fails partway, still
@@ -37,7 +40,10 @@ extension _PerformSignOut on _ProfileScreenState {
     }
 
     if (mounted) {
-      context.go('/sign-in');
+      showSignOutNotice(context, outcome);
+      // `notSignedOut` stays put: the user may still be signed in and the
+      // router would bounce them straight back.
+      if (outcome.shouldLeaveForSignIn) context.go('/sign-in');
     }
   }
 

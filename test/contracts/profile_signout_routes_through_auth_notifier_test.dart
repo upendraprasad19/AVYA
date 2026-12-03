@@ -94,21 +94,25 @@ void main() {
         // method that nothing invokes.
         final src = _src('lib/features/auth/providers/auth_provider.dart');
 
-        final signOutIdx = src.indexOf('Future<void> signOut()');
+        // OI-208 C2: the three signatures now carry the outcome and the run
+        // token / gate (repointed, not loosened).
+        final signOutIdx = src.indexOf('Future<SignOutOutcome> signOut()');
         expect(signOutIdx, greaterThan(0), reason: 'signOut must exist');
-        final performIdx = src.indexOf('Future<void> _performSignOut()');
+        final performIdx = src
+            .indexOf('Future<SignOutOutcome> _performSignOut(Object token)');
         expect(performIdx, greaterThan(0),
             reason: 'signOut delegates to _performSignOut');
-        final teardownIdx = src.indexOf('Future<void> _teardown()');
+        final teardownIdx =
+            src.indexOf('Future<void> _teardown(TeardownGate gate)');
         expect(teardownIdx, greaterThan(0),
             reason: '_performSignOut delegates to _teardown');
 
         // The chain is actually wired, not just present.
         final dispatcher = src.substring(signOutIdx, performIdx);
-        expect(dispatcher, contains('_performSignOut()'),
+        expect(dispatcher, contains('_performSignOut(token)'),
             reason: 'signOut() must actually invoke _performSignOut');
         final perform = src.substring(performIdx, teardownIdx);
-        expect(perform, contains('_teardown()'),
+        expect(perform, contains('_teardown(gate)'),
             reason: '_performSignOut must actually invoke _teardown');
 
         // And the cleanup lives at the end of that chain.
