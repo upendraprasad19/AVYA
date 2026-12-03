@@ -215,12 +215,18 @@ void main() {
       final built = c.read(devicePrFlagsProvider);
       // A later write to a KNOWN key: d1 bench lowered to 80 and stored as no
       // PR at write time (its writer's stamp is now).
+      // The writer's stamp is the real clock at write time (>= the build).
       final now = DateTime.now().millisecondsSinceEpoch;
+      expect(now, greaterThanOrEqualTo(built.builtAtMs));
       final rewritten = _row('Bench Press', _d1, 80,
-          storedPr: false, stamp: now + 1);
+          storedPr: false, stamp: now);
       await _put('exlog_${_d1}_bench', rewritten);
       expect(built.isPrOf('exlog_${_d1}_bench', rewritten), isFalse,
           reason: 'the stored flag, not the old rule answer (true)');
+      // The next build must be strictly later than the write (a fast runner
+      // can rebuild inside the same millisecond: then the row still reads its
+      // stored flag, which is the rule working, not this case).
+      await Future<void>.delayed(const Duration(milliseconds: 5));
       c.invalidate(allExercisePRsProvider);
       final rebuilt = c.read(devicePrFlagsProvider);
       final row = Map<String, dynamic>.from(
