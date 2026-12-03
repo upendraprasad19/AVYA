@@ -402,6 +402,40 @@ Full detail: `docs/sot_registry.yaml` (search `payload_hash_index`),
 `docs/diagnoses/2026-09-19-full-rescan-sync-timeout-d3f8a6.md`,
 `docs/adr/0020-sync-sends-only-what-changed.md`.
 
+### The exercise-log push sends the app's PR rule (OI-538 Landing 4e-i-b1, diagnose `4e1b1a`, 2026-12-03)
+
+Founder ruling (c): coach, pushes and app use ONE PR rule. The cloud `workout_log_exercises.is_pr` that every
+server reader uses (pr-detection and i-see-you-callout through `_shared/recent_prs.ts`, weekly-report,
+future-prediction, the coach's getExerciseHistory and getProgressSummary) is no longer the device's stored flag:
+`_syncExerciseLogs` computes it at push time.
+
+1. **One snapshot.** A pass reads the box once (`WorkoutReadService.keyedExlogRows`), computes
+   `exlogTwinPrFlags(entries, prFlagsOf(entries))` and pushes the snapshot's content with the snapshot's flag, so a
+   row's content and flag are always one state. A row deleted since the snapshot is not pushed.
+2. **Twins.** The OR gives every row of one reader key (pushed day, `lower(exercise_id)`, untrimmed: the key
+   `liveSummaryRows` groups by) the group's flag, whichever row the reader picks.
+3. **No lock.** Every pass and every restore row loop enters a per-user `ExlogPushTracker`. A pass that meets a live
+   restore skips; one that sees `restoreSeq` move stops between rows; either marks the tracker dirty. Overlap marks
+   it dirty. A key pushed while another entry is live is contested. The LAST exit of a debt fires one
+   exercise-log-only follow-up pass that force-pushes the contested keys, so a stale pass that committed last cannot
+   make the follow-up skip a row by its fingerprint. A follow-up never re-fires itself for a contested-only debt.
+4. **Restore.** The restore records the fingerprint of the CLOUD flag (what the cloud row holds); the follow-up
+   recomputes and re-pushes a row only when the rule's flag differs, once. A restore owes the follow-up only when it
+   WROTE a row (a put or a re-key, counted before the await); a local row that won writes nothing and owes nothing
+   (B-pass seat A F2). A follow-up that fails before its pass starts (the session open) hands its claimed keys and the
+   debt back, as a null session or a user change does; a failure inside the pass is the pass's own `finally`'s.
+5. **Cost (round 10).** The rule runs on the snapshot copy with pauses (after the copy, between name groups and
+   every 250 rows inside one), and the ON row loop lets the event loop run every 25 rows: a fingerprint skip
+   completes on a microtask, so today's loop walks a mostly-unchanged history in one block (about 200 ms for 2,000
+   rows on the VPS). Measured longest ON gap: about 6-9 ms. After the rule and after each yield, a pass whose owner
+   changed returns before any box read.
+6. **Kill switch** `configBox['disable_exlog_push_pr_rule']`: today's loop and the stored flag; restores do not
+   enter the tracker and nothing fires.
+
+The device's own stored `is_pr` and its readers are untouched in b1 (b2 moves the readers, b3 deletes the rescans
+and the switch). Untracked writers (`ExlogKeyMigrator`, the heal) rely on the trailing `syncWorkoutData()` their
+callers fire, as before.
+
 ### First-launch push storm (sync-storm-first-sweep, 2026-10-25, diagnose `restored-device-resends-history`)
 
 A device that restores its history must not push that history back. Three pieces, each with its own

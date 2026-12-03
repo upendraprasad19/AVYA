@@ -556,6 +556,14 @@ paths:
   - { glob: "lib/core/utils/unit_prefs_rule.dart", tier: platform }   # unitPrefsPushEntries: the unit-preference push rule
   - { glob: "lib/core/services/unit_pref_flags.dart", tier: platform }   # UnitPrefFlags (kill switch, gates the push keys)
 
+  # OI-538 Landing 4e-i-b1 (2026-12-03, diagnose 4e1b1a): the exercise-log push (sync_workout.dart
+  # _syncExerciseLogs) sends workout_log_exercises.is_pr computed by prFlagsOf, the app's one PR rule, which values
+  # rows with exercise_pr_series.dart (exercisePrValueOfRow / exercisePrRowReplaces / cardioExercisesWithKm). Push
+  # rules, so engine code (listed in _engine of the sync-engine completeness test). Declared ABOVE the
+  # lib/features/train/** feature rule below (first match wins).
+  - { glob: "lib/features/train/services/exercise_pr_flags.dart", tier: platform }   # prFlagsOf / prFlagsOfYielding: the is_pr push rule
+  - { glob: "lib/features/train/services/exercise_pr_series.dart", tier: platform }   # the PR value and replace rules prFlagsOf applies
+
   # ----- feature (explicit overrides over default) -----
   - { glob: "lib/features/profile/**", tier: feature }
   - { glob: "lib/features/train/**", tier: feature }

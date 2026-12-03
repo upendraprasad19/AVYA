@@ -22,6 +22,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/sync/exlog_push_tracker.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/exlog_key_migrator.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -72,7 +73,10 @@ Map<String, dynamic> _summary(
       if (!nullMetrics) 'reps': repsPerSet * weights.length,
       'duration_seconds': durationSeconds,
       'logging_type': 'weight_reps',
-      'is_pr': false,
+      // OI-538 4e-i-b1: the cloud flag the app's PR rule gives this row (one
+      // row per name, so a positive value is the first-ever log: a PR). A
+      // flag that disagrees with the rule is re-pushed by the follow-up.
+      'is_pr': weights.any((w) => w > 0),
       'completed_at': '${_day}T10:00:00+00:00',
       'created_at': '${_day}T10:00:00+00:00',
       'deleted_at': null,
@@ -168,9 +172,15 @@ void main() {
     h.server.clear();
   }
 
-  Future<void> restore() => SyncService.instance
-      .restoreExerciseLogsForSyncDomain(since: '2020-01-01T00:00:00Z')
-      .timeout(const Duration(minutes: 2));
+  // OI-538 4e-i-b1: a restore that touched a row fires one follow-up push
+  // pass; it finishes before the test clears the server and counts.
+  Future<void> restore() async {
+    await SyncService.instance
+        .restoreExerciseLogsForSyncDomain(since: '2020-01-01T00:00:00Z')
+        .timeout(const Duration(minutes: 2));
+    await ExlogPushState.debugAwaitExlogFollowUpsIfCreated(
+        timeout: const Duration(seconds: 5));
+  }
   Future<void> push() => SyncService.instance
       .pushExerciseLogsForSyncDomain()
       .timeout(const Duration(minutes: 2));
@@ -274,10 +284,13 @@ void main() {
         },
       ];
       await restore();
-      expect(index().containsKey(_key('Treadmill')), isFalse,
+      // OI-538 4e-i-b1: the restore's follow-up pass pushes a row the restore
+      // left unfingerprinted (a fingerprinted one it would skip).
+      expect(exlogUpserts(), 1,
           reason: 'the push would send duration_seconds 0 against the cloud '
-              '600 (weight_reps), so no fingerprint is recorded and W1 '
-              'neither helps nor hurts this shape');
+              '600 (weight_reps), so no fingerprint is recorded (the '
+              'follow-up pushed it) and W1 neither helps nor hurts this shape');
+      h.server.clear();
       await ExlogKeyMigrator.runIfNeeded();
       expect(row(_key('Treadmill'))['updated_at_ms'], isNotNull,
           reason: 'the migrator adds the missing aggregates and stamps it');
@@ -300,6 +313,8 @@ void main() {
             'weight_kg': 0.0,
             'reps': 0,
             'duration_seconds': 600,
+            // A timed PR is valued by its best set's seconds (600 > 0).
+            'is_pr': true,
           },
         },
       );
