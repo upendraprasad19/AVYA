@@ -9,9 +9,14 @@
 // are in device_pr_rule_widget_readers_behavioral_test.dart.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -20,6 +25,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 
+import '../helpers/hive_test_setup.dart' show kTestUserId;
 import '../sync/sync_domain_skip_harness.dart';
 
 const _d1 = '2026-10-01';
@@ -107,6 +113,17 @@ void main() {
       expect(c.read(devicePrFlagsProvider).ruleOn, isTrue);
     });
 
+    test('an unreadable kill switch (config box closed) leaves the rule ON '
+        '(B-pass N46)', () async {
+      await _seedContradiction();
+      await HiveService.instance.configBox.close();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final f = c.read(devicePrFlagsProvider);
+      expect(f.ruleOn, isTrue);
+      expect(f.byKey['exlog_${_d1}_bench']!.isPr, isTrue);
+    });
+
     test('a closed workout box gives unavailable, never a throw', () async {
       await _seedContradiction();
       await HiveService.instance.workoutBox.close();
@@ -128,6 +145,34 @@ void main() {
       expect(identical(first, second), isFalse);
       expect(seen, hasLength(1));
       expect(seen.single, same(second));
+    });
+
+    test('a session wipe in progress gives unavailable (B-pass N2)', () async {
+      await _seedContradiction();
+      final paused = Completer<void>();
+      final release = Completer<void>();
+      HiveUserSession.debugTeardownStepHookForTests = (_) async {
+        if (!paused.isCompleted) paused.complete();
+        await release.future;
+      };
+      addTearDown(() => HiveUserSession.debugTeardownStepHookForTests = null);
+      // The auth session is still live during the wipe (as on a device): the
+      // guarded box then serves an EMPTY box instead of throwing, so without
+      // the wipe check the build would succeed on no rows.
+      debugAuthUidResolverForTests = () => kTestUserId;
+      addTearDown(() => debugAuthUidResolverForTests = null);
+      final wipe = HiveUserSession.deleteAllFilesForCurrentUser();
+      await paused.future;
+      expect(HiveUserSession.isSessionWipeRunning, isTrue);
+      // The token still names the user (the auth sign-out comes later): only
+      // the wipe flag can stop the read.
+      final c = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWithValue('u'),
+      ]);
+      addTearDown(c.dispose);
+      expect(c.read(devicePrFlagsProvider), same(DevicePrFlags.unavailable));
+      release.complete();
+      await wipe;
     });
 
     test('a same-isPr edit shows the new text after the invalidation', () async {
@@ -191,6 +236,9 @@ void main() {
           isFalse);
       expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 5000}),
           isFalse);
+      // A double stamp (a JSON restore) is a stamp, not "no stamp" (N4).
+      expect(flag.isPrOf('k', {'is_pr': false, 'updated_at_ms': 5000.0}),
+          isFalse);
     });
 
     test('an unseen key reads its stored flag', () {
@@ -235,7 +283,7 @@ void main() {
       expect(rebuilt.isPrOf('exlog_${_d1}_bench', row), isTrue);
     });
 
-    test('a logExercise write is a new key or a fresh stamp: the stored flag',
+    test('a logExercise write to a new key reads the stored flag (an unseen key)',
         () async {
       final c = ProviderContainer();
       addTearDown(c.dispose);
@@ -266,6 +314,66 @@ void main() {
       await _seedContradiction();
       expect(prs(null), ['Bench Press — 90kg']);
       expect(prs(DevicePrFlags.unavailable), ['Bench Press — 90kg']);
+    });
+
+    test('null and OFF: a reps line, a name-only line and two flagged twins '
+        'print today\'s lines (B-pass N14, N15, N17)', () async {
+      await _put('exlog_${_d2}_pushup', {
+        'exercise_name': 'Push Up', 'date': _d2,
+        'logging_type': 'bodyweight_reps', 'weight_kg': 0,
+        'reps_completed': 12, 'is_pr': true, 'updated_at_ms': 1,
+        'sets': [
+          {'reps': 12},
+        ],
+      });
+      await _put('exlog_${_d2}_plank', {
+        'exercise_name': 'Plank', 'date': _d2, 'logging_type': 'timed',
+        'weight_kg': 0, 'is_pr': true, 'updated_at_ms': 1,
+        'sets': [
+          {'duration_sec': 60},
+        ],
+      });
+      await _put('exlog_${_d2}_a', _row('Lunge', _d2, 40, storedPr: true));
+      await _put('exlog_${_d2}_b', _row(' lunge', _d2, 50, storedPr: true));
+      const today = [
+        'Push Up — 12 reps',
+        'Plank',
+        'Lunge — 40kg',
+        ' lunge — 50kg',
+      ];
+      expect(prs(null), today);
+      expect(prs(DevicePrFlags.unavailable), today);
+      // A flags object that is OFF but still holds answers changes nothing.
+      final offWithAnswers = DevicePrFlags(
+          ruleOn: false,
+          builtAtMs: 1 << 50,
+          byKey: {'exlog_${_d2}_a': const PrFlag(isPr: false)});
+      expect(prs(offWithAnswers), today);
+    });
+
+    test('ON, two flagged twins the rule has not seen: one line, whatever '
+        'the case or padding (B-pass N10, N11)', () async {
+      await _seedContradiction();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final f = c.read(devicePrFlagsProvider);
+      await _put('exlog_${_d2}_r1', _row('Row', _d2, 70, storedPr: true));
+      await _put('exlog_${_d2}_r2', _row('ROW', _d2, 60, storedPr: true));
+      await _put('exlog_${_d2}_r3', _row(' row ', _d2, 65, storedPr: true));
+      expect(prs(f), ['Squat — 82.5 kg', 'Row — 70kg']);
+    });
+
+    test('ON, a rule PR with no printable value (+Infinity): the bare name, '
+        'and the receipt builds (B-pass N13; the tagline seed)',
+        () async {
+      await _put('exlog_${_d2}_sled',
+          _row('Sled', _d2, double.infinity, storedPr: false));
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final f = c.read(devicePrFlagsProvider);
+      expect(f.byKey['exlog_${_d2}_sled']!.isPr, isTrue);
+      expect(f.byKey['exlog_${_d2}_sled']!.text, '');
+      expect(prs(f), ['Sled']);
     });
 
     test('ON: the rule, with the PR list text', () async {
@@ -331,9 +439,50 @@ void main() {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final lines = prs(c.read(devicePrFlagsProvider));
-      expect(lines.first, 'Plank — 2m 30s');
-      expect(lines.last, startsWith('Bike — '));
-      expect(lines.last, isNot('Bike — '));
+      expect(lines, ['Plank — 2m 30s', 'Bike — 20 min']);
+    });
+  });
+
+  group('the keyed day read (B-pass N21, N23, N24, N25)', () {
+    List<MapEntry<String, Map<String, dynamic>>> entries() =>
+        WorkoutReadService.instance.exerciseLogEntriesForIstDate(_d2);
+
+    test('the index order is kept, and the plain list is the same rows in '
+        'the same order', () async {
+      // Index order c, a, b: neither the key order nor its reverse.
+      await _put('exlog_${_d2}_c', _row('Curl', _d2, 20, storedPr: false));
+      await _put('exlog_${_d2}_a', _row('Bench Press', _d2, 90, storedPr: false));
+      await _put('exlog_${_d2}_b', _row('Row', _d2, 70, storedPr: false));
+      final e = entries();
+      expect([for (final x in e) x.key],
+          ['exlog_${_d2}_c', 'exlog_${_d2}_a', 'exlog_${_d2}_b']);
+      expect(
+          [
+            for (final r in WorkoutReadService.instance
+                .exerciseLogsForIstDate(_d2))
+              r['exercise_name']
+          ],
+          ['Curl', 'Bench Press', 'Row']);
+    });
+
+    test('a returned row is a copy: changing it leaves the box alone',
+        () async {
+      await _put('exlog_${_d2}_a', _row('Bench Press', _d2, 90, storedPr: false));
+      entries().single.value['is_pr'] = true;
+      final stored = HiveService.instance.workoutBox.get('exlog_${_d2}_a') as Map;
+      expect(stored['is_pr'], isFalse);
+    });
+
+    test('with no index, the scan keys every row by its Hive key, never by '
+        'a stored id', () async {
+      final box = HiveService.instance.workoutBox;
+      await box.put('exlog_${_d2}_a', {
+        ..._row('Bench Press', _d2, 90, storedPr: false),
+        'id': 'some-cloud-id',
+      });
+      expect(box.get('exercise_log_index_$_d2'), isNull);
+      final e = entries();
+      expect([for (final x in e) x.key], ['exlog_${_d2}_a']);
     });
   });
 }

@@ -178,7 +178,9 @@ class WorkoutReceiptData {
     return date.year * 10000 +
         date.month * 100 +
         date.day +
-        volume.round() +
+        // A non-finite volume (a weight past double range) must not throw:
+        // `round()` of Infinity/NaN does (found in the 4e-i-b2a-i B-pass).
+        (volume.isFinite ? volume.round() : 0) +
         totalSets * 31 +
         name.hashCode;
   }

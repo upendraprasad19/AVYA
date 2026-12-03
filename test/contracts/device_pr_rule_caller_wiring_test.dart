@@ -53,6 +53,26 @@ void main() {
     expect(show, contains('fromExerciseLogs(workoutDate, prFlags: prFlags)'));
   });
 
+  test('every early stop of a chat draft submit goes through the one '
+      'refreshing tail (B-pass seat C F2: the behavioral case reaches one of '
+      'the three sites)', () {
+    final src = readSourceFileStripped(
+        'lib/features/ai_coach/services/conversational_log_handler.dart');
+    final body = _bodyFrom(src, 'Future<DraftSubmitOutcome> submitWorkoutDraft(',
+        'final savedNames =');
+    expect(RegExp(r'return stopEarly\(\);').allMatches(body).length, 3,
+        reason: 'the loop stop, the post-gate stop and the owner stop');
+    expect(
+        RegExp(r'return DraftSubmitOutcome\(savedIndices: saved, '
+                r'failedIndices: failed\);')
+            .allMatches(body)
+            .length,
+        1,
+        reason: 'only inside stopEarly itself');
+    final tail = _bodyFrom(body, 'DraftSubmitOutcome stopEarly()', 'try {');
+    expect(tail, contains('_refreshAfterEarlyStop(container, saved);'));
+  });
+
   test('no UI reader still reads the stored flag directly', () {
     for (final path in [
       'lib/features/train/widgets/workout_receipt_card.dart',

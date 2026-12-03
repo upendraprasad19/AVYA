@@ -66,11 +66,15 @@ void main() {
     _prBuilds = 0;
     SyncService.pausedForSimulation = true;
     DraftSubmitDebug.debugBeforeMarkGate = null;
+    DraftSubmitDebug.debugSubmitGate = null;
+    DraftSubmitDebug.debugAfterExercise = null;
   });
 
   tearDown(() {
     SyncService.pausedForSimulation = false;
     DraftSubmitDebug.debugBeforeMarkGate = null;
+    DraftSubmitDebug.debugSubmitGate = null;
+    DraftSubmitDebug.debugAfterExercise = null;
   });
 
   tearDownAll(() async {
@@ -113,6 +117,118 @@ void main() {
     c.read(allExercisePRsProvider);
     expect(_prBuilds, greaterThan(before),
         reason: 'the failed log_set refreshed the workout surfaces');
+  });
+
+  testWidgets('a failed intent that is not log_set leaves the PR list '
+      'alone (B-pass N36)', (tester) async {
+    await open(tester);
+    final c = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWithValue('u'),
+      allExercisePRsProvider.overrideWith(_CountingPRs.new),
+    ]);
+    addTearDown(c.dispose);
+    c.listen(allExercisePRsProvider, (_, _) {});
+    final ref = c.read(_refProvider);
+    final before = _prBuilds;
+    final intent = ToolIntent(
+      id: 'intent_bad_meal',
+      type: 'log_meal_by_text',
+      payload: const {}, // nothing to log: refused
+      confirmationClass: ConfirmationClass.reviewable,
+      previewSummary: '',
+      createdAt: DateTime.now(),
+    );
+    final res = (await tester
+        .runAsync(() => ToolDispatcher.instance.execute(ref, intent)))!;
+    expect(res.success, isFalse);
+    c.read(allExercisePRsProvider);
+    expect(_prBuilds, before);
+  });
+
+  /// Pumps the draft card for [draft]; returns the container and a live ref.
+  Future<(ProviderContainer, WidgetRef)> pumpDraft(
+      WidgetTester tester, WorkoutDraft draft) async {
+    final c = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWithValue('u'),
+      workoutDraftProvider.overrideWith(() => SeededWorkoutDraftNotifier(draft)),
+      allExercisePRsProvider.overrideWith(_CountingPRs.new),
+    ]);
+    addTearDown(c.dispose);
+    c.listen(allExercisePRsProvider, (_, _) {});
+    late WidgetRef slotRef;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(
+        home: Scaffold(
+          body: Column(children: [
+            Consumer(builder: (context, ref, _) {
+              slotRef = ref;
+              return const SizedBox.shrink();
+            }),
+            const Expanded(child: WorkoutDraftSlot()),
+          ]),
+        ),
+      ),
+    ));
+    await tester.pump();
+    return (c, slotRef);
+  }
+
+  WorkoutDraft twoExercises() => WorkoutDraft(
+        id: 'wdraft_two',
+        date: DateTime.now(),
+        exercises: [
+          DraftExercise(
+            name: 'Bench Press',
+            loggingType: 'weight_reps',
+            sets: [DraftSet(weightKg: 60, reps: 8)],
+          ),
+          DraftExercise(
+            name: 'Squat',
+            loggingType: 'weight_reps',
+            sets: [DraftSet(weightKg: 80, reps: 5)],
+          ),
+        ],
+      );
+
+  testWidgets('a draft card replaced between two exercises, after a saved '
+      'row, invalidates the PR list (B-pass N40)', (tester) async {
+    await open(tester);
+    final draft = twoExercises();
+    final (c, slotRef) = await pumpDraft(tester, draft);
+    final before = _prBuilds;
+    DraftSubmitDebug.debugAfterExercise = (i) async {
+      // The card goes away (it is cleared) after the first save.
+      if (i == 0) c.invalidate(workoutDraftProvider);
+    };
+    final out = (await tester.runAsync(() => submitWorkoutDraft(draft, slotRef)))!;
+    expect(out.savedIndices, [0]);
+    c.read(allExercisePRsProvider);
+    expect(_prBuilds, greaterThan(before));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a draft card replaced before any save does not refresh '
+      '(B-pass N38)', (tester) async {
+    await open(tester);
+    final draft = twoExercises();
+    final (c, slotRef) = await pumpDraft(tester, draft);
+    final before = _prBuilds;
+    final gate = (await tester.runAsync(() async => Completer<void>()))!;
+    DraftSubmitDebug.debugSubmitGate = gate;
+    final out = (await tester.runAsync(() async {
+      final f = submitWorkoutDraft(draft, slotRef);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      c.invalidate(workoutDraftProvider);
+      gate.complete();
+      return f;
+    }))!;
+    expect(out.savedIndices, isEmpty);
+    c.read(allExercisePRsProvider);
+    expect(_prBuilds, before);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('a draft submit stopped by an account change after a saved row '

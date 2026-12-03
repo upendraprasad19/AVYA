@@ -96,7 +96,7 @@ concepts:
         fields_read: [sets, distance_km, duration_seconds]
         notes: OI-389 — ReceiptSet.distanceKm in both builders; km via aggregateDistanceKm; the cardio/distance fallback label through cardioDistanceDetail (no "0.0 km"). Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart (T4b, T6).
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 289-533
+        line_range: 291-535
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, is_pr, volume_kg, workout_log_id, updated_at_ms, logged_at_ms, date]
@@ -246,7 +246,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 289-533
+        line_range: 291-535
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, volume_kg, is_pr]
@@ -2427,7 +2427,7 @@ concepts:
         fields_read: [sets, sets_detail, distance_km]
         notes: OI-389 — per-set distance_km sum when > 0, else the top-level distance_km (restored / F5 rows), rounded to 0.001. logExercise now writes sets[].distance_km and a top-level distance_km only for cardio/distance when the sum is > 0; gate test/contracts/no_top_level_distance_km_reads_test.dart. Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart.
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 289-533
+        line_range: 291-535
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, is_pr, volume_kg, workout_log_id, updated_at_ms, logged_at_ms, date]
@@ -5537,7 +5537,7 @@ concepts:
           MAX). Does NOT handle non-weighted types — AI sees PRs only for
           weight_reps / weighted_bodyweight exercises.
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 307-356
+        line_range: 309-358
         method: WorkoutReceiptData.fromExerciseLogs (is_pr badge)
         semantic: flag-check
         fields_read: [is_pr, exercise_name]
@@ -5624,10 +5624,22 @@ concepts:
       - file: lib/core/services/workout_read_service.dart
         line_range: 416-451
         method: exerciseLogsForIstDate / exerciseLogEntriesForIstDate (the keyed day read)
+      - file: lib/features/train/widgets/edit_workout_log_sheet.dart
+        line_range: 98-197
+        method: _save (invalidates the PR list through a container captured before the first await)
+      - file: lib/features/train/providers/train_provider.dart
+        line_range: 2462-2481
+        method: _persistCompletion (the PR-list invalidation in a finally, after the writes and the other invalidations)
+      - file: lib/features/ai_coach/services/tool_dispatcher.dart
+        line_range: 227-234
+        method: execute (a failed log_set refreshes the workout surfaces)
+      - file: lib/features/ai_coach/services/conversational_log_handler.dart
+        line_range: 354-360
+        method: _refreshAfterEarlyStop (the draft submit's one early-stop tail, stopEarly)
     reader_manifest_complete: true
     readers:
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 329-533
+        line_range: 331-593
         method: WorkoutReceiptData.fromExerciseLogs (prFlags; one PR line per name)
         semantic: derived
         fields_read: [is_pr, updated_at_ms]
@@ -5641,6 +5653,23 @@ concepts:
         method: _showExercisePreviewSheet (not-done rows; the done chip)
         semantic: derived
         fields_read: [is_pr, updated_at_ms]
+      - file: lib/features/home/screens/home_screen.dart
+        line_range: 805-953
+        method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 531)
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+        notes: presence-pinned (device_pr_rule_caller_wiring_test.dart); no test pumps HomeScreen.
+      - file: lib/features/home/widgets/day_detail_sheet.dart
+        line_range: 401-420
+        method: View Workout Card tap (calls the getter at the tap)
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+      - file: lib/features/train/screens/active_workout/completion_sheet.dart
+        line_range: 120-142
+        method: _showWorkoutReceipt (flags read at the SHARE YOUR SESSION tap)
+        semantic: derived
+        fields_read: [is_pr, updated_at_ms]
+        notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
 
   - concept: nutrition_target_history
     domain: nutrition

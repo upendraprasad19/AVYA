@@ -95,9 +95,9 @@ void main() {
     expect(d['exlog_reps']!.text, '15 reps');
     expect(d['exlog_timed']!.text, '2m 30s');
     expect(d['exlog_run']!.value!.unit, 'km');
-    expect(d['exlog_run']!.text, isNotEmpty);
+    expect(d['exlog_run']!.text, '5.0 km');
     expect(d['exlog_bike']!.value!.unit, 'sec');
-    expect(d['exlog_bike']!.text, isNotEmpty);
+    expect(d['exlog_bike']!.text, '20 min');
   });
 
   test('the isPr of every key equals prFlagsOf (one walk, one rule)', () {
@@ -114,6 +114,19 @@ void main() {
     expect({for (final e in d.entries) e.key: e.value.isPr}, bools);
     expect([for (final e in d.entries) if (e.value.isPr) e.key],
         ['exlog_b', 'exlog_d']);
+  });
+
+  test('an undated row keeps its value (it only sets the floor); no value '
+      'prints nothing (B-pass N49, N50)', () {
+    final d = prFlagDetailsOf([
+      _w('exlog_u', 70),
+      _w('exlog_a', 60, date: '2026-10-01'),
+    ]);
+    expect(d['exlog_u']!.isPr, isFalse);
+    expect(d['exlog_u']!.value!.value, 70);
+    expect(d['exlog_u']!.text, '70 kg');
+    expect(PrFlag.none.text, '');
+    expect(const PrFlag(isPr: true).text, '');
   });
 
   test('NaN: never flagged (it masks a day it is walked first on); '

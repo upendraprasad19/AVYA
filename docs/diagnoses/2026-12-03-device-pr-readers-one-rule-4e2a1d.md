@@ -27,7 +27,7 @@ writers:
   - { file: lib/features/home/providers/device_pr_flags_provider.dart, method: "DevicePrFlagsNotifier.build — the rule for every exlog key, builtAtMs", line: 79 }
   - { file: lib/core/services/workout_write_service.dart, method: "_rescanPrFor — the stored flag (the fallback; unchanged)", line: 479 }
 readers:
-  - { file: lib/features/train/widgets/workout_receipt_card.dart, method: "WorkoutReceiptData.fromExerciseLogs — PR lines", line: 329 }
+  - { file: lib/features/train/widgets/workout_receipt_card.dart, method: "WorkoutReceiptData.fromExerciseLogs — PR lines", line: 331 }
   - { file: lib/features/train/screens/train/expanded_exercises.dart, method: "_buildExpandedExercises / _loggedExerciseRows", line: 6 }
   - { file: lib/features/train/screens/train/exercise_preview_sheet.dart, method: "_showExercisePreviewSheet — not-done rows and the done chip", line: 6 }
   - { file: lib/features/home/screens/home_screen.dart, method: "_buildTodayRow (watch) and the DayDetailSheet getter", line: 805 }
@@ -138,8 +138,15 @@ the PR card and (since b1) the cloud use the app's rule.
   done day expands inline). Pinned by the shared `isPrOf` cases, not by a widget case.
 - **The failed `log_set` refresh** is pinned on a failure that wrote nothing (a refused payload): no seam reaches the
   inner throw after `logExercise`'s put. The branch is what the test kills.
-- **Cost:** one whole-box pass per PR-list rebuild, measured 72 ms over 2,000 rows on the VPS (budget 2,000 ms,
-  absolute); it runs on invalidation, never per frame.
+- **Cost:** one whole-box pass per PR-list rebuild, measured 72 ms (warm, in the file's run) to 341 ms (a cold solo
+  run, B-pass seat C) over 2,000 rows on the VPS; the test's budget is 2,000 ms, absolute. It runs on invalidation,
+  never per frame.
+- **`_persistCompletion`'s order, as built:** the PR list is invalidated LAST, in the `finally`, after the writes,
+  `isComplete` and the four other invalidations (plan v5.1 said "before `isComplete`"; the wrapper keeps the original
+  order instead). No frame can fall between: the `finally` runs in the microtask right after the writes return.
+- **A failed build is cached as `unavailable`** (the box not yet open at sign-in, a wipe running while the token is
+  still set): every reader shows the stored flag until the next PR-list invalidation or token change; the sign-in
+  restore's tick usually comes next (B-pass seat A F1). Never "no PR".
 - **The flip** reaches the readers at the provider's next rebuild (a PR-list invalidation or a restart); configBox is
   per account, so the switch is per account.
 
@@ -159,4 +166,49 @@ none was a compile or load failure (M6's `HiveError` is the throw the mutant let
   nothing invalidated); M14 the completion's `finally` invalidation removed (2 red); M15 the failed `log_set` refresh
   removed; M16 the draft's early-stop refresh removed.
 - **Presence pins (no HomeScreen widget harness exists):** M17 Home stops watching; M18 the completion sheet stops
-  passing the flags.
+  passing the flags. The Home getter's `mounted` guard is presence-pinned only (the plan's "disposed host" widget case
+  needs a HomeScreen harness).
+
+M16 replaced the helper's body, so it killed all three early-stop sites at once; the behavioral case reaches the
+owner-change site. Since the B-pass the three sites share one local tail (`stopEarly()`), pinned by a source count
+(three `return stopEarly();`, one direct `DraftSubmitOutcome(...)` inside the tail).
+
+## B-pass mutation sweep (seat B) and its fold
+
+Seat B (the mutation adversary, its own detached worktree of `feab81c06`) ran 49 mutants of its own against the 11 test
+files of this landing: 23 red and 26 green (its summary line swapped the two counts; its table is right). N46 (the
+kill switch's catch) was not run (its text matched 23 places). The fold added a pin for every green mutant that changes
+behaviour, and the re-run against the fold tree turned 21 of the 26 red, plus N46:
+
+- **Provider:** N4 (`stamp is int`: a double stamp at or after the build is a stamp), N46 (a closed config box leaves
+  the rule ON).
+- **Receipt:** N10 / N11 (the twin key's case and padding: three flagged twins the rule has not seen print one line),
+  N13 (a rule PR with no printable value prints the bare name), N14 / N15 / N17 (null and OFF print today's reps line,
+  a name-only line and BOTH flagged twins, also for an OFF flags object that holds answers).
+- **The keyed day read:** N21 (index order kept, not the key order), N23 (the plain list in the same order), N24 (a
+  returned row is a copy), N25 (the scan keys by the Hive key, never a stored `id`).
+- **Widget readers:** N26 (the day sheet's getter is not read when the sheet opens), N33 / N34 (an open DONE or REST
+  expansion re-renders after a PR-list invalidation, no reopen).
+- **Coach:** N36 (a failed intent that is not `log_set` leaves the PR list alone), N38 (a card replaced before any save
+  does not refresh), N40 (a card replaced between two exercises after a save refreshes; reached through the new test
+  hook `DraftSubmitDebug.debugAfterExercise`), N39 in its `stopEarly` form.
+- **Completion and edit sheet:** N42 (a notifier disposed mid-completion rethrows the ORIGINAL error), N45 (the dismissed
+  sheet refreshes Home's today card too).
+- **Details:** N49 (an undated row keeps its value), N50 (no value prints nothing).
+
+Argued equivalent (green by design, stated):
+- **N2** (the wipe arm dropped): during a wipe the guarded box serves `GuardedBox.empty`, whose read throws ("rawBox
+  unavailable during auth/Hive disagreement", probed with the auth uid set as on a device), so the build's catch gives
+  `unavailable` either way. The new case pins that outcome.
+- **N3** (`builtAtMs` read after the box): the build is synchronous; the instant moves by under a millisecond.
+- **N30 / N31** (the preview sheet's done rows): the preview sheet opens only for a day that is NOT done
+  (`week_rows.dart:230`, the `else` after `day.isDone` expands inline), so its done-row branch has no caller; N30's
+  closure is still called before the sheet opens for the not-done rows.
+- **N37** (a refresh on a successful `log_set` too): the success path invalidates the same providers, and an
+  invalidation is lazy, so a second one builds nothing more.
+
+## Found while folding
+
+`WorkoutReceiptData._taglineSeed` called `volume.round()`, which throws on a non-finite volume: a weight past double
+range (the edit and log fields take digits and a dot, so a 309-digit number; or a coach `1e999`) made the receipt fail
+to build. The seed now uses 0 for a non-finite volume. Pinned by the +Infinity receipt case (mutant T1 red).

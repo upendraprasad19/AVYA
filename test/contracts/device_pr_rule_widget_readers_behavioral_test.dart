@@ -24,6 +24,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/widgets/day_detail_sheet.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/screens/train/screen.dart';
@@ -259,9 +260,49 @@ void main() {
     });
   }
 
+  group('a PR-list change re-renders an open Train row (B-pass N33, N34)', () {
+    /// An earlier, heavier log of [name]: by the rule the seeded row is no
+    /// longer a PR. Then the PR list is invalidated, as every writer does.
+    Future<void> beatIt(WidgetTester tester, ProviderContainer c,
+        String name) async {
+      await tester.runAsync(() => _putLog('exlog_2024-12-30_${name.hashCode}',
+          _log(name, '2024-12-30', 100, storedPr: false)));
+      c.invalidate(allExercisePRsProvider);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('the DONE day expansion', (tester) async {
+      await open(tester);
+      final c = await _pumpTrain(tester);
+      c.read(selectedWeekProvider.notifier).select(1);
+      await tester.pump();
+      await tester.tap(find.text(_dayLabels[0]));
+      await tester.pump();
+      expect(_rowIsPr(tester, 'Alpha done'), isTrue);
+      await beatIt(tester, c, 'Alpha done');
+      expect(_rowIsPr(tester, 'Alpha done'), isFalse);
+      await _done(tester);
+    });
+
+    testWidgets('the logged REST day expansion', (tester) async {
+      await open(tester);
+      final c = await _pumpTrain(tester);
+      c.read(selectedWeekProvider.notifier).select(1);
+      await tester.pump();
+      await tester.tap(find.text(_dayLabels[1]));
+      await tester.pump();
+      expect(_rowIsPr(tester, 'Alpha rest'), isTrue);
+      await beatIt(tester, c, 'Alpha rest');
+      expect(_rowIsPr(tester, 'Alpha rest'), isFalse);
+      await _done(tester);
+    });
+  });
+
   group('the day sheet\'s View Workout Card', () {
     Future<void> openSheet(WidgetTester tester,
-        DevicePrFlags? Function()? getter) async {
+        DevicePrFlags? Function()? getter,
+        {void Function()? beforeCard}) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(1024, 2400);
       addTearDown(tester.view.reset);
@@ -286,6 +327,7 @@ void main() {
       ));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
+      beforeCard?.call();
       final card = find.text('VIEW WORKOUT CARD');
       await tester.ensureVisible(card);
       await tester.tap(card);
@@ -300,9 +342,15 @@ void main() {
       ]);
       addTearDown(c.dispose);
       var calls = 0;
+      // The getter answers OFF until the sheet is open: a getter read at
+      // open (not at the tap) would show today's lines (B-pass N26).
+      var armed = false;
       await openSheet(tester, () {
         calls++;
-        return c.read(devicePrFlagsProvider);
+        return armed ? c.read(devicePrFlagsProvider) : null;
+      }, beforeCard: () {
+        expect(calls, 0, reason: 'the getter is not read when the sheet opens');
+        armed = true;
       });
       expect(calls, 1);
       expect(find.textContaining('Alpha done — 40 kg'), findsOneWidget);

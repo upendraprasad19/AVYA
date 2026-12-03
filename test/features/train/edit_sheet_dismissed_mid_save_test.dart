@@ -32,6 +32,18 @@ class _CountingPRs extends AllExercisePRsNotifier {
   }
 }
 
+int _todayBuilds = 0;
+
+/// Counts rebuilds of Home's today card (the dismissed save refreshes it
+/// through the captured container too; B-pass N45).
+class _CountingToday extends TodayWorkoutNotifier {
+  @override
+  Map<String, dynamic>? build() {
+    _todayBuilds++;
+    return null;
+  }
+}
+
 final _day = DateTime(2026, 10, 20, 9);
 
 void main() {
@@ -55,9 +67,11 @@ void main() {
     final c = ProviderContainer(overrides: [
       authUserIdTokenProvider.overrideWithValue(kTestUserId),
       allExercisePRsProvider.overrideWith(_CountingPRs.new),
+      todayWorkoutProvider.overrideWith(_CountingToday.new),
     ]);
     addTearDown(c.dispose);
     c.listen(allExercisePRsProvider, (_, _) {});
+    c.listen(todayWorkoutProvider, (_, _) {});
     final nav = GlobalKey<NavigatorState>();
     await tester.pumpWidget(UncontrolledProviderScope(
       container: c,
@@ -71,6 +85,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     final buildsBefore = _prBuilds;
+    final todayBefore = _todayBuilds;
 
     final gate = Completer<void>();
     EditWorkoutLogSheet.debugSaveGate = gate;
@@ -95,6 +110,9 @@ void main() {
       return _prBuilds > buildsBefore;
     }, what: 'the PR list invalidated after the dismissed save');
 
+    c.read(todayWorkoutProvider);
+    expect(_todayBuilds, greaterThan(todayBefore),
+        reason: 'Home\'s today card refreshed after the dismissed save');
     expect(tester.takeException(), isNull,
         reason: 'no "ref after unmount" StateError');
     final row = HiveService.instance.workoutBox

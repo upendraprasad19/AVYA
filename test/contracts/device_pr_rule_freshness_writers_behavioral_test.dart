@@ -103,6 +103,38 @@ void main() {
         reason: 'the throw left the session open, as before');
   });
 
+  test('a completion whose notifier is disposed mid-way rethrows the '
+      'ORIGINAL error, not the invalidate\'s (B-pass N42)', () async {
+    final c = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWithValue('u'),
+      allExercisePRsProvider.overrideWith(_CountingPRs.new),
+    ]);
+    var disposed = false;
+    addTearDown(() {
+      if (!disposed) c.dispose();
+    });
+    c.listen(allExercisePRsProvider, (_, _) {});
+    final n = c.read(activeWorkoutProvider.notifier);
+    n.startWorkout(WorkoutDayData(
+      dayNumber: 1,
+      name: 'Push',
+      date: DateTime.now(),
+      exercises: [_ex('Bench Press')],
+    ));
+    n.logSets(0, {0});
+    n.recordSetValues(0, 0, const SetInputValues(weight: 80, reps: 5));
+    WorkoutCompletionBookkeeping.debugOnCall = (_) {
+      // An account switch disposes the notifier while it completes.
+      disposed = true;
+      c.dispose();
+      throw StateError('bookkeeping blew up');
+    };
+    await expectLater(
+        n.completeWorkout(),
+        throwsA(isA<StateError>().having(
+            (e) => e.message, 'message', 'bookkeeping blew up')));
+  });
+
   test('a normal completion invalidates the PR list once and the device rule '
       'sees the row', () async {
     final c = started();

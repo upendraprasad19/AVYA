@@ -3164,6 +3164,19 @@ written, so the builder does not have to invent behaviour (`[9.n]` / `[10.n]`).
   - The ranges seat 10 listed are recomputed from anchors at the final state.
   - Naming rows go beside `prFlagsOf` (`naming_conventions.md:812`) for every new name.
 
+### 4e-i-b2a-i as built (after the B-pass, 2026-12-03)
+Where the build differs from v5.1, or v5.1 left a case unbuilt (B-pass seats A and C):
+
+- **`_persistCompletion` order.** The PR-list invalidation runs LAST, in the `finally`: after the writes, `isComplete`
+  and the four other invalidations. v5.1 said "before `isComplete`"; the wrapper kept the original order. No frame
+  falls between them (the `finally` runs in the same microtask the writes return in).
+- **Draft early stops.** The three early returns after a save share one local tail, `stopEarly()`, which calls
+  `_refreshAfterEarlyStop`. A source pin counts three `return stopEarly();`.
+- **Disposed host.** The Home getter's `mounted` guard is presence-pinned only: there is no HomeScreen widget harness.
+- **Cost.** 72 ms (warm) to 341 ms (cold, solo) for 2,000 rows on the VPS, against the 2,000 ms budget.
+- **A cached `unavailable`.** A build that failed (the box not open yet) shows the stored flag until the next PR-list
+  invalidation or token change. It never shows "no PR".
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,
