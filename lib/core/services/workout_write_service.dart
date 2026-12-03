@@ -359,16 +359,6 @@ class WorkoutWriteService {
     }
   }
 
-  /// APK Test #12.5 / Class 1a — library-aware logging_type resolver.
-  ///
-  /// Consults the bundled exercise library first. For known exercises
-  /// (Push Up, Hanging Leg Raise, Jump Rope, …) the library type wins
-  /// regardless of what the data shape suggests — the data may be
-  /// corrupt (swap-state retention, controller bleed) and the library
-  /// is the canonical truth.
-  ///
-  /// Custom exercises (not in the library) fall back to data-shape
-  /// inference — same logic the old `_inferLoggingType` used.
   /// The name an exercise-log row stores for [exerciseName] (OI-538 4e-i-b2b,
   /// OI-567, diagnose `b2b6c1`): [canonicalExerciseSpelling] over the names of
   /// the library (`exerciseBox`, minus `source == 'community'` rows: another
@@ -410,6 +400,16 @@ class WorkoutWriteService {
     return canonicalExerciseSpelling(exerciseName, names) ?? exerciseName;
   }
 
+  /// APK Test #12.5 / Class 1a — library-aware logging_type resolver.
+  ///
+  /// Consults the bundled exercise library first. For known exercises
+  /// (Push Up, Hanging Leg Raise, Jump Rope, …) the library type wins
+  /// regardless of what the data shape suggests — the data may be
+  /// corrupt (swap-state retention, controller bleed) and the library
+  /// is the canonical truth.
+  ///
+  /// Custom exercises (not in the library) fall back to data-shape
+  /// inference — same logic the old `_inferLoggingType` used.
   String _resolveLoggingType(
     String exerciseName,
     List<ExerciseSet> sets, {

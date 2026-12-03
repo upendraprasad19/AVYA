@@ -25,7 +25,7 @@ concept: >
 sot_registry_entry: hive_field_name_exlog
 writers:
   - { file: lib/core/services/workout_write_service.dart, method: "logExercise — 'exercise_name': storedName", line: 277 }
-  - { file: lib/core/services/workout_write_service.dart, method: "storedExerciseNameFor — the names fed to the rule", line: 383 }
+  - { file: lib/core/services/workout_write_service.dart, method: "storedExerciseNameFor — the names fed to the rule", line: 373 }
   - { file: lib/core/utils/exercise_name_identity.dart, method: "canonicalExerciseSpelling — the pure rule", line: 23 }
   - { file: lib/core/services/sync_flags.dart, method: "exlogCanonicalNameEnabled — the kill switch", line: 462 }
 readers:
@@ -69,7 +69,7 @@ proposed_fix: >
 regression_test_planned: >
   test/core/canonical_exercise_spelling_test.dart; test/contracts/exlog_canonical_name_behavioral_test.dart.
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "logExercise stores the canonical spelling; 24 new tests green; flutter analyze clean; 14 mutants red (below)." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "logExercise stores the canonical spelling; 25 new tests green (7 pure + 18 behavioral); flutter analyze clean; 14 mutants red (below)." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "exlog_* exercise_name is the canonical spelling for known exercises; the Hive key is unchanged (same exerciseNameKey)." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "No schema change. The natural key (user_id, workout_log_id, exercise_id, set_number) and migration 155's one-live-summary-per-exact-exercise_id trigger read as before." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "Live 2026-12-03 (read-only): 289 live workout_log_exercises rows, 8 accounts, 0 groups of (user, workout_log_id, lower(btrim(exercise_id))) with two or more live rows, 0 exercise_id with outer spaces, 0 rows differing only by case from exercise_library.name." }
@@ -138,6 +138,15 @@ offline); this device's rename tombstones it and B never re-pushes it. The plan'
 - Ambiguous names (two spellings among the library and the customs) keep the caller's name. The bundled library has
   none: `python3 -c` over `assets/data/exercise_library.json` -> 872 names, 0 with outer spaces, 0 collisions under
   lowercase (2026-12-03).
+- Community rows: every `exerciseBox` row with `source == 'community'` is excluded, stricter than
+  `ExerciseRepository.isAccountOwnedExerciseRow` (community AND `user_id`); none without a `user_id` exists (the pull
+  is removed, OI-568), and another account's spelling must never become this user's (B-pass A3).
+- A foreign Hive session: `logExercise` reads `workoutBox` (same guard) first, so it fails there through its existing
+  catch; inside the helper any throw from `customBox` means "no custom names" (the library still matches). The
+  closed-box test stands in for the ownership shape (B-pass A4).
+- A half-read box: each box's names go into a local list that joins the result only after the walk completes, so a
+  throw mid-walk contributes nothing. Intended, NOT pinned: a real Hive box cannot be made to throw mid-iteration
+  from a test (B-pass B2, the mutant that adds inside the loop survives).
 - An untimed pre-L1a-2 queue entry under a non-canonical spelling is no longer cancelled by a canonical re-log; it
   tombstones only that old spelling's cloud key.
 - OI-567 stays OPEN for the unknown-name and mixed-build residuals (board row b2b-ii, before b3); item 1 (legacy-key
@@ -154,3 +163,14 @@ guard removed: SURVIVED on the first run (no blank known name in any fixture); a
 against a blank known name) and M14 went red (1).
 Not mutated (unobservable by design): the canonical name in the lock key and in `_rescanPrFor` (both already
 case-insensitive).
+
+## B-pass (PR 411, three seats on `025660bc4`) and its fold
+No P0, P1 or P2. Seat A (91 reader sites) and seat C (records) and seat B (7 mutants) gave 10 P3 findings; the
+review file is `docs/reviews/l4e1b2-twin-merge-bpass.md`, the ledger `docs/audit/l4e1b2-twin-merge.closure.yaml`.
+Folded: the resolver's doc block back above `_resolveLoggingType` (the helper moved to :373); the stored name asserted
+after each log; two raw-fallback cases (M15 `?? exerciseName.trim()`: 2 red); 17 structured registry cites and 5
+free-text cites re-cited against the current file (11 were wrong on `origin/main`; the shift carried them; parity
+PASS); the test count. Seat B's own mutants: N1 getter `== null` red (1), N2 customs read `exercise_name` red (3), N3
+ambiguity lower-cased red (2), N6 / N7 equivalent (both sides normalise), N4 = M15 (folded), N5 = the half-read box
+(stated above). Bug class 2.183 added to `.claude/skills/debugging/bug-classes.md`.
+

@@ -3,7 +3,8 @@
 //
 // Writer: WorkoutWriteService.logExercise ('exercise_name' = storedExerciseNameFor)
 // Readers: the push (exercise_id = the stored name, sync_workout.dart
-//          _buildExlogPushBundle), the exact-name history readers
+//          _buildExlogPushBundle: private; that half is read from source, the
+//          tests pin the stored name it copies), the exact-name history readers
 //          (buildE1rmByDate, ProgressionResolver lastSession), the queue's
 //          cancelFor (exact exercise_id).
 //
@@ -73,8 +74,12 @@ void main() {
 
     test('coach first, Train second: one row, never renamed', () async {
       await _log('bench press');
+      expect(_row('bench press')['exercise_name'], 'Bench Press',
+          reason: 'after the coach log');
       await _log('Bench Press',
           source: WriteSource.activeWorkout, weight: 70, reps: 6);
+      expect(_row('Bench Press')['exercise_name'], 'Bench Press',
+          reason: 'after the Train log');
       final row = _row('Bench Press');
       expect(row['exercise_name'], 'Bench Press');
       expect((row['sets'] as List).length, 2);
@@ -100,6 +105,19 @@ void main() {
       expect(_row('zercher carry')['exercise_name'], 'zercher carry');
       await _log('Zercher Carry', source: WriteSource.activeWorkout);
       expect(_row('zercher carry')['exercise_name'], 'Zercher Carry');
+    });
+
+    test('the caller-name fallback is RAW: an unknown name with outer spaces '
+        'is stored untrimmed (the cloud key is the exact text)', () async {
+      await _log('  zercher carry ');
+      expect(_row('zercher carry')['exercise_name'], '  zercher carry ');
+    });
+
+    test('an ambiguous name keeps the caller text raw too', () async {
+      await HiveService.instance.customBox
+          .put('custom_exercise_3', {'type': 'exercise', 'name': 'Bench press'});
+      await _log(' bench PRESS ');
+      expect(_row('bench press')['exercise_name'], ' bench PRESS ');
     });
 
     test('a legacy non-canonical row of a known name is renamed to the '
@@ -194,7 +212,8 @@ void main() {
   });
 
   group('kill switch disable_exlog_canonical_name', () {
-    test('ON (true): the caller name is stored verbatim (today)', () async {
+    test('disable flag set (true): the caller name is stored verbatim (today)',
+        () async {
       await HiveService.instance.configBox
           .put('disable_exlog_canonical_name', true);
       await _log('bench press');
