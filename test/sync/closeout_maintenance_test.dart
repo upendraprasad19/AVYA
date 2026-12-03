@@ -61,11 +61,23 @@ void main() {
     });
 
     test('relogSavedMeal still fires pushSnapshot', () {
-      final src = _src(
-          'lib/features/nutrition/providers/nutrition_provider.dart');
-      // Count occurrences to make sure at least one pushSnapshot remains
-      // in the relogSavedMeal vicinity (it was already there pre-patch).
-      expect(src, contains('unawaited(SyncService.instance.pushSnapshot())'),
+      // The write moved into NutritionWriteService (the provider only
+      // delegates). This test used to pass on the ONE pushSnapshot in the
+      // provider file, which was addCustomFood's (step 4a moved that into the
+      // custom-food writer), so it is pinned where relogSavedMeal really lives.
+      final src = _src('lib/core/services/nutrition_write_service.dart');
+      String bodyOf(String signature) {
+        final start = src.indexOf(signature);
+        expect(start, greaterThan(0), reason: '$signature must exist');
+        final end = src.indexOf('\n  }\n', start);
+        return src.substring(start, end > start ? end : src.length);
+      }
+
+      // relogSavedMeal logs through logMeal, which fires the snapshot push.
+      expect(bodyOf('Future<WriteResult> relogSavedMeal({'),
+          contains('await logMeal('));
+      expect(bodyOf('Future<WriteResult> logMeal({'),
+          contains('unawaited(SyncService.instance.pushSnapshot())'),
           reason: 'relogSavedMeal must still fire pushSnapshot');
     });
   });
