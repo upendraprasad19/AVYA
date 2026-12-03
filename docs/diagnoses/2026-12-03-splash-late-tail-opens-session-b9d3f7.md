@@ -96,8 +96,8 @@ proposed_fix: >
   splash) waits for the next cold start, also if the user signs in right after
   on this launch; checkAndSync with the launch sweep, pushSnapshotNow and the
   health sync it carries (only the splash calls it) waits for the next cold
-  start; refreshFromSupabase also runs after a restore (sync_service.dart:2370
-  and :2621); the PRO phase advance also runs post-restore
+  start; refreshFromSupabase also runs after a restore (sync_service.dart:2371
+  and :2622); the PRO phase advance also runs post-restore
   (ensureProPhaseAfterRestore, day_rollover_service.dart:234); rank evaluation
   also runs at rollover and after a workout. The resync migrator and rank
   evaluation are the two SILENT openers (each calls
