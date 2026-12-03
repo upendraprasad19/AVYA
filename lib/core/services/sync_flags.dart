@@ -417,23 +417,6 @@ class SyncFlags {
     }
   }
 
-  /// Kill switch for the canonical exercise-log name (OI-538 4e-i-b2b, OI-567,
-  /// diagnose `b2b6c1`). On: `WorkoutWriteService.logExercise` stores the
-  /// library's (or the user's custom exercise's) own spelling of the caller's
-  /// name ([canonicalExerciseSpelling]), so a coach log and a Train log of one
-  /// exercise keep one stored name and the push keys one cloud row.
-  /// `configBox['disable_exlog_canonical_name'] = true` stores the caller's
-  /// name VERBATIM. Dev-panel only (no RemoteConfig, OI-95). With the box not
-  /// open the canonical name stays ON.
-  static bool get exlogCanonicalNameEnabled {
-    try {
-      return HiveService.instance.configBox
-              .get('disable_exlog_canonical_name') !=
-          true;
-    } catch (_) {
-      return true;
-    }
-  }
 
   /// Kill switch for the exercise-log migrator's skip of an UNCHANGED canonical
   /// row (plan sync-storm-first-sweep W1, diagnose restored-device-resends-

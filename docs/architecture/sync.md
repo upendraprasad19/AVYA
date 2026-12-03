@@ -85,7 +85,7 @@ See "Outage resilience" below.
 |-------------|-------|
 | `schedule_YYYY-MM-DD` | Schedule entry (type, status, workout_name, exercises, week) |
 | `exercise_log_index_YYYY-MM-DD` | List of exercise log IDs for that date |
-| `exlog_<timestamp>_<hash>` | Exercise log: exercise_name, logging_type, weight_kg, reps_completed, sets_completed, volume_kg, is_pr |
+| `exlog_<timestamp>_<hash>` | Exercise log: exercise_name, logging_type, weight_kg, reps_completed, sets_completed, volume_kg (no stored is_pr since OI-538 4e-i-b3-ii-b) |
 | `wlog_<timestamp>` | Workout log: workout_name, date, duration_seconds, sets_completed |
 | `tmpl_<uuid-v4>` | Workout template (single-day) — fields: id, name, exercises[], exercise_count, type:'template', assigned_days:[int], created_at. OI-252 (2026-09-27): the uuid is client-minted ONCE at create time (`WorkoutWriteService.newTemplateKey()`), never re-derived from name/content — stable across rename/delete/recreate. Supersedes the legacy `tmpl_<ms>` / `tmpl_<nameHash>` schemes (`TemplateIdentityMigrator` rekeys any surviving legacy row). Delete is a rename-on-delete tombstone (`deleted_at` set server-side), not a row drop. A coach split (from the `createCustomTemplate` tool) is N independent rows named `<name> - <dayName>`, with `created_at` one millisecond apart so the library lists them in day order; nothing links them (Landing 2b, `9d4e1b`: the `group_*` fields a split once carried were Hive-local and a restore dropped them). `assigned_days`, `source`, `updated_at` and `exercise_count` are Hive-local too: the push sends `id, user_id, name, workout_type, source ('user'), is_active, created_at, last_used_at`. |
 
@@ -433,8 +433,8 @@ future-prediction, the coach's getExerciseHistory and getProgressSummary) is no 
    stored value is ignored); every pass and every restore row loop enters the tracker. A pass that skips for a live
    restore still commits its index (the prune of rows no longer live).
 
-The device's own stored `is_pr` and its readers are untouched in b1 (b2 moves the readers, b3 deletes the rescans
-and the switch). Untracked writers (`ExlogKeyMigrator`, the heal) rely on the trailing `syncWorkoutData()` their
+The device's own stored `is_pr` is gone: b2/b3-ii-a moved its readers to the rule, and b3-ii-b (`b3b2c9`) deleted
+the rescans that wrote it and the restore's copy of the cloud flag. Untracked writers (`ExlogKeyMigrator`, the heal) rely on the trailing `syncWorkoutData()` their
 callers fire, as before.
 
 ### First-launch push storm (sync-storm-first-sweep, 2026-10-25, diagnose `restored-device-resends-history`)
@@ -627,7 +627,7 @@ restore are Phase 2 (OI-280); meal deletes that never reach the cloud are OI-281
 - **Workout log edit:** `EditWorkoutLogSheet` (in `lib/features/train/widgets/edit_workout_log_sheet.dart`) is the ONLY edit surface. Every entry point (receipt sheet Edit button, Home "View Card", calendar day detail, Train expanded view) routes through it. Save:
   1. Rewrites the Hive log map in place
   2. Recomputes `volume_kg = weight_kg × reps_completed`
-  3. Chronologically rescans `is_pr` flags for the exercise (sorts by `date + created_at`, walks forward, strict `>` comparison)
+  3. (No PR rescan since OI-538 4e-i-b3-ii-b: no `is_pr` is stored; every reader computes PRs with the app's PR rule `prFlagsOf`.)
   4. Invalidates: `currentPlanProvider`, `calendarWeekProvider`, `streakProvider`, `todayWorkoutProvider`, `allExercisePRsProvider`
   5. Fires `SyncService.instance.syncWorkoutData() + pushSnapshot()` (fire-and-forget)
 - **Exercise logs:** `WorkoutRepository.getExerciseLogsForDate()` is the read path the Train screens use; it duplicates the canonical `WorkoutReadService.exerciseLogsForIstDate` (OI-377). Uses O(1) index `exercise_log_index_YYYY-MM-DD` with legacy full-scan fallback. Never iterate `workoutBox.keys` manually to find logs for a date.
@@ -657,8 +657,8 @@ WriteService output keys are a contract with every consumer. Field renames must:
 
 Current contracts:
 
-- **`exlog_*`** (`WorkoutWriteService`) — fields: `exercise_name`, `date`, `sets[]` (List of Map), `set_number`, `reps_completed`, `weight_kg`, `volume_kg`, `logging_type`, `is_pr`, `source`, `updated_at_ms`, optional `notes`.
-  Consumers: `WorkoutReceiptData.fromExerciseLogs`, `WorkoutRepository.getExerciseLogsForDate`, `AiCoachRepository.buildAiContext` (recent_logs section), calendar week provider, `WorkoutWriteService._rescanAllPrsFor` PR detector, `SyncService.syncWorkoutData` cloud projection.
+- **`exlog_*`** (`WorkoutWriteService`) — fields: `exercise_name`, `date`, `sets[]` (List of Map), `set_number`, `reps_completed`, `weight_kg`, `volume_kg`, `logging_type`, `source`, `updated_at_ms`, optional `notes` (no `is_pr` since OI-538 4e-i-b3-ii-b).
+  Consumers: `WorkoutReceiptData.fromExerciseLogs`, `WorkoutRepository.getExerciseLogsForDate`, `AiCoachRepository.buildAiContext` (recent_logs section), calendar week provider, the app's PR rule (`prFlagsOf`), `SyncService.syncWorkoutData` cloud projection.
 
 - **`nlog_*`** (`NutritionWriteService`) — fields: `log_key`, `entry_id` (a6c4e2, never changes), `date`, `meal_type`, `total_calories`, `total_protein`, `total_carbs`, `total_fat`, `total_fiber`, `items[]` (List of Map; per-item keys: `name`, `quantity_g`, `calories`, `protein`, `carbs`, `fat`, `fiber`), `source`, `logged_at`, `created_at`. Consumers: `TodaysMealsCard`, `NutritionRepository`, `home_provider` daily-completion ring, `AiCoachRepository.buildAiContext` (meals_today / nutrition_trend_7d), `SyncService.syncNutritionData`.
 

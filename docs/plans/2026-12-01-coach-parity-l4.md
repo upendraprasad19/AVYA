@@ -4404,6 +4404,122 @@ window); no reader is worse than today's ON path beyond the stated cases. Folded
   189`) from `heal_after_restore.dart:19` and `restoring_screen.dart:402`; both run before the restore tick that
   rebuilds the PR list, so a rewritten row reads the rule after that tick; before it, "not a PR" (the stated window).
 
+### 4e-i-b3-ii-b normative spec, v1 (board row l4-2): the stored PR flag stops being written
+After b3-ii-a (PR 415, branch `l4e1b3ii-stored-flag-readers`, diagnose `b3a2f7`) no device code READS an exercise-log
+row's stored `is_pr` (ban `test/contracts/exlog_is_pr_read_ban_test.dart`). b3-ii-b removes its WRITERS and the last
+switch of the b1-b3 series. Base: b3-ii-a merged.
+
+**Measured (tree = b3-ii-a head `9cd0ccd46`).** Writers of the stored flag:
+`workout_write_service.dart:311` (`logExercise` step 4, `entry['is_pr'] = _rescanPrFor(...)`; method `_rescanPrFor`
+:530-549, strict `>` over `weight_kg` of strictly earlier dates); `editLog` :1529 and `deleteLog` :1648 await
+`_rescanAllPrsFor` (:1562-1589, a weight-only chronological rewrite of EVERY row of the name, each `box.put`
+awaited; `deleteLog` has no lib caller); the restore writer `sync_workout.dart:1198` (`'is_pr': map['is_pr'] ??
+false` into the Hive row). The edit sheet (`edit_workout_log_sheet.dart`) calls `WorkoutWriteService.editLog`, its
+own rescan was already removed (comment :200). The third switch: `SyncFlags.exlogCanonicalNameEnabled`
+(`sync_flags.dart`, `disable_exlog_canonical_name`), read once at `workout_write_service.dart:374`
+(`storedExerciseNameFor`, OFF = the caller's name verbatim).
+
+**A. logExercise.** Step 4 (the rescan call and its comment) deleted; `_rescanPrFor` deleted. The row map is a fresh
+literal (no spread of the existing row), so a re-log of a day no longer carries any `is_pr`.
+**B. editLog / deleteLog.** The `_rescanAllPrsFor` calls and the method deleted, with the comments that cite them.
+`editLog`'s `updated` map is a copy of the existing row: an old row keeps its stale `is_pr` (no reader, ban; not
+pushed: the payload's flag is the rule). Stated, no cleanup write (it would rewrite every row and move
+`updated_at_ms`).
+**C. The restore writer.** `'is_pr': map['is_pr'] ?? false,` removed from `logMap` (the restore fingerprint already
+reads `map`, b3-ii-a v1.3). A restored row has no `is_pr`.
+**D. The canonical-name switch.** `SyncFlags.exlogCanonicalNameEnabled` deleted; `storedExerciseNameFor` always
+resolves the canonical spelling; its doc loses the kill-switch sentence. A stored `disable_exlog_canonical_name` is
+ignored.
+**E. The ban's write half.** The three "b3-ii-b deletes" lines leave the allowlist (the test's "every allowed line
+still exists" check forces it); the allowlist keeps the four permanent lines. The header says no device code reads
+or writes the stored flag (the two snapshot output keys and the push payload key are rule values; the fingerprint
+reads the cloud row).
+**F. The R7/R11 pins, repointed (never loosened):**
+`test/workout_write_service/edit_log_pr_rescan_test.dart` (asserts the rescan's stored flags: rewritten to assert
+the RULE after an edit, `prFlagDetailsOf` over the box gives the reassigned PR, and the rows hold no fresh `is_pr`);
+`test/contracts/workout_write_to_read_contract_test.dart:141-209` ("PR rescan flags the heaviest set", "is_pr must be
+set explicitly": rewritten to the rule and "logExercise writes no is_pr");
+`test/contracts/exercise_personal_records_writer_to_reader_test.dart` (source pins requiring `_rescanPrFor` and
+`is_pr` in the writer and the edit sheet: inverted to absence pins, the forbidden `>=` check kept where it still has
+a subject, else replaced by the rule's strict `>` pin in `exercise_pr_flags.dart`);
+`test/contracts/hive_field_name_exlog_writer_to_reader_test.dart:57` (the exlog field list drops `is_pr`; header :7);
+`test/contracts/restore_round_trip_field_coverage_test.dart:85` (`is_pr` out of the must-round-trip core);
+`scripts/check_hive_map_field_drift.dart:67` (`is_pr` out of the exlog emit set; :88 is the nlog set, its `is_pr`
+checked separately: removed only if no nlog writer emits it);
+`test/contracts/workout_write_durable_index_test.dart:49-54` (the rescan durability pin: deleted with the rescan,
+the index-durability half kept);
+`test/contracts/exlog_canonical_name_behavioral_test.dart` (switch cases: "a stored value is ignored").
+The build runs every test file naming a changed symbol or key (`_rescanPrFor|_rescanAllPrsFor|is_pr|
+exlogCanonicalNameEnabled|disable_exlog_canonical_name|storedExerciseNameFor|logExercise|editLog|deleteLog|
+_restoreExerciseLogs`), then the CI suite.
+**G. Docs.** `lib/features/train/CLAUDE.md` (`exercise_personal_records` "logExercise -> _rescanPrFor stamps is_pr",
+`workout_log_edit_surface` "chronologically rescans is_pr", `hive_field_name_exlog` field list, the pitfall "Edit
+log saves but volume / PR flag doesn't update" step 3), `lib/core/services/CLAUDE.md` (`exlog_rows_read_path` switch
+mention, `exlog_push_pr_flag` "b3-ii-b stops writing it"), `docs/architecture/sync.md` (Hive field-name contract for
+exlog, the b1 paragraph), `docs/sot_registry.yaml` (writers and `fields_written` naming `is_pr`, every cite of the
+diffed files re-mapped), `docs/naming_conventions.md` rows, `.claude/skills/debugging` if a bug-class row cites the
+rescan.
+
+**Tests (new).** A logExercise write, an edit and a restore leave no fresh `is_pr` on the row; the push still sends
+the rule (unchanged b1 tests); a restored row's fingerprint still equals the cloud row (no re-push after a restore,
+the b3-ii-a D3 trap now live); the canonical spelling is stored with a stale `disable_exlog_canonical_name: true`.
+Mutants: restore each writer (A, B, C) in turn; restore the switch read; the ban allowlist re-admitting a deleted
+write.
+
+**Tier and pipeline.** `workout_write_service.dart` account/platform, `sync_workout.dart` platform. Two plan rounds,
+the 4.12.8 loop, CI, B-pass, merge. No migration, no deploy. Diagnose: new id, `related_bugs: [b3a2f7, b2b6c1,
+4e1b1a]`.
+
+### 4e-i-b3-ii-b v1.1 (after round 1: seats 27 and 28, both converged, no P0/P1; amends v1)
+Round 1 verified: no runtime consumer of the stored flag or of the rescans' side effects is left (push payload and
+fingerprint take the rule's flag as an argument; the restore fingerprint takes the cloud row's; `restoredBundleEqualsCloud`,
+the local-wins check and `ExlogKeyMigrator`'s byte-equal skip never read `is_pr`; no re-push storm after an upgrade;
+the rescans fired no invalidation or sync of their own and preserved `updated_at_ms`). Folded:
+- **No vacuous pins (27-F1).** In `exercise_personal_records_writer_to_reader_test.dart` the forbidden-`>=` check
+  (:109-122, its extractor returns `''` once `_rescanPrFor` is gone) and the "strict >" check (:58-66, true of any
+  file) are deleted, replaced by a behavioral case on the rule (`prFlagsOf`: a later day repeating the best is not a
+  PR; a strictly heavier later day is), mutated to `>=` in `exercise_pr_flags.dart`. No section extractor that can
+  return `''` is kept.
+- **Canonical-name tests (27-F2).** The switch group's three cases become: a stored `disable_exlog_canonical_name:
+  true` is ignored; a closed configBox does not change the stored name (kept as a statement of independence); the
+  closed exerciseBox case stays.
+- **The restore guard (28-F1).** The test reads the Hive row after a real `_restoreExerciseLogs` run from a cloud row
+  with `is_pr: true` and asserts no `is_pr` key; mutant: the `:1198` line restored (the ban also catches it).
+- **The fingerprint, both ways (28-F2).** A restored row whose cloud flag equals the rule is not pushed back; one
+  whose cloud flag differs is pushed once (unchanged from today, the existing test 7 pair), so no storm either way.
+- **editLog (28-F3).** The pre-write `box.put(logKey, updated)` stays; only its comment changes. One write per edit
+  replaces N (stated in the diagnose doc).
+- **Docs, complete list (27-F3, 28-F4, 28-F5, 27-F4).** `docs/sot_registry.yaml` :242, :2423-2424 (switch sentence
+  deleted), :2559, :5546-5557, :5640 (the forbidden pattern kept only if the new pin uses it, else removed), :5648-5650,
+  :9896, :19977-19978 (the fingerprint text now `map['is_pr']`), the `fields_read: [is_pr, ...]` entries 5721-5758
+  checked one by one; `docs/architecture/train-detail.md:12`; `docs/architecture/sync.md` :88, :436, :630, :660;
+  `docs/naming_conventions.md` :141, :378, :660; `lib/core/services/CLAUDE.md` (the switch sentence in
+  `exlog_rows_read_path`, "b3-ii-b stops writing it" in `exlog_push_pr_flag`); `lib/features/train/CLAUDE.md` :58,
+  :66, :69 and the edit-log pitfall; comments in `edit_workout_log_sheet.dart` :23, :96, :199-200,
+  `train_provider.dart` :2537, :2939, `workout_write_service.dart` ~:1525, and the test comments
+  `coach_derived_pr_and_completion_test.dart:6`, `derive_only_tool_surface_test.dart:6`,
+  `edit_log_id_injection_test.dart:62`. `check_hive_map_field_drift.dart` drops `is_pr` from both the exlog (:67) and
+  nlog (:88) sets (no nutrition writer emits it).
+- **Kill-switch removal record (28-F5).** D removes `disable_exlog_canonical_name` (4.12.4): this plan's two rounds
+  are that removal's review; the record says so. The switch is not in `docs/ship_dark_pending_review.yaml` (the build
+  checks; if it is, its entry goes).
+
+### 4e-i-b3-ii-b v1.2 (after round 2: seat 29, no P0/P1; CONVERGED)
+Round 2 re-verified the deletions (every `_rescanPrFor` / `_rescanAllPrsFor` caller and every `is_pr` write
+accounted for; `storedExerciseNameFor` has one lib caller and `canonicalExerciseSpelling` is pure). Folded:
+- **The strict-> pins, per comparison (29-F1).** In `exercise_pr_flags.dart`: `:294` (`best.value > earlierBest`,
+  the cross-day rule) is pinned by "a later day repeating the best is not a PR"; `:280` (`v.value > cur.value`, the
+  first row at a day's best) by "two same-day rows at the best: only the first walked is flagged". Each mutated to
+  `>=` on its own, counts recorded. `:305` changes only `earlierKey` (details sinks), not `prFlagsOf`'s output: the
+  build mutates it and records which test reddens (`exercise_pr_flags_earlier_best_test` F1 pins the middle-day case),
+  or states it unpinned.
+- **The restore case lives in the L1a3 harness (29-F2).** One case in
+  `test/sync/exlog_restore_fingerprint_l1a3_behavioral_test.dart` (its cloud summary already carries `is_pr: true`):
+  after `restore()`, the Hive row has no `is_pr` key; the existing `exlogUpserts() == 0` there is the no-storm half.
+  `exlog_restore_u2_behavioral_test.dart` checked for key-set assertions.
+- **Gates (29-F3).** `check_hive_map_field_drift.dart` is run after its edit (bidirectional for the exlog set).
+- **Fixtures (29-F4).** Test files that seed a stored `is_pr` as setup are audited-unchanged (listed by the grep run).
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,

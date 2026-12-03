@@ -3,7 +3,7 @@
 // Founder principle: the AI coach lets users log RAW input; the app COMPUTES
 // derived state. Four tools that let the AI assert a derived/future value were
 // removed from the surface:
-//   • logPR              — PRs derive from logSet's auto-rescan (is_pr).
+//   • logPR              — PRs derive from the logged rows (the app's PR rule).
 //   • adjustCaloricTarget — calorie target stays derived from goal/weight.
 //   • prelog             — no pre-logging of future meals; log daily.
 //   • markWorkoutComplete — completion derives from logging the day's sets.

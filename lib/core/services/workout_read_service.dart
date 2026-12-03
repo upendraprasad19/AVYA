@@ -32,7 +32,8 @@ import 'hive_service.dart';
 ///   - `weight_kg`         : num (MAX across sets — top-level convenience)
 ///   - `duration_seconds`  : int (SUM across sets, only timed/cardio)
 ///   - `logging_type`      : String
-///   - `is_pr`             : bool
+///   - (no `is_pr`: not stored since OI-538 4e-i-b3-ii-b; old rows may
+///     carry a stale one that nothing reads)
 ///   - `workout_log_id`    : String (Test #12 / Task A-3, may be null on
 ///                            legacy rows)
 ///

@@ -1,6 +1,7 @@
 // OI-538 Landing 4e-i-b3-ii-a (plan docs/plans/2026-12-01-coach-parity-l4.md
-// "4e-i-b3-ii-a" F, v1.1, v1.3): no device code reads an exercise-log row's
-// stored `is_pr` flag. Every reader of a row's PR state uses the app's ONE PR
+// "4e-i-b3-ii-a" F, v1.1, v1.3; "4e-i-b3-ii-b"): no device code reads or
+// writes an exercise-log row's stored `is_pr` flag (old rows may still carry a
+// stale one; nothing reads it). Every reader of a row's PR state uses the app's ONE PR
 // rule (`prFlagsOf` / `prFlagDetailsOf`); the stored flag was a second copy
 // that drifted from it (diagnoses 4e2a1d, 4e1b1a).
 //
@@ -23,7 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 final RegExp _isPrLiteral = RegExp(r"""['"]is_pr['"]""");
 
-/// (file, exact trimmed line). Writes and output keys, never a read of a
+/// (file, exact trimmed line). Rule values and the cloud row's flag, never a
 /// device row's stored flag.
 const Map<String, Set<String>> _allowed = {
   // Permanent: the push payload key; the restore fingerprint (the CLOUD row's
@@ -31,18 +32,11 @@ const Map<String, Set<String>> _allowed = {
   'lib/core/services/sync/sync_workout.dart': {
     "'is_pr': isPr,",
     "isPr: map['is_pr'] ?? false);",
-    // b3-ii-b deletes: the restore writer's copy of the cloud flag.
-    "'is_pr': map['is_pr'] ?? false,",
   },
   // Permanent: two snapshot OUTPUT keys holding the rule's answer.
   'lib/features/ai_coach/services/ai_snapshot_builder.dart': {
     "'is_pr': ?isPr,",
     "'is_pr': hit.flag.isPr,",
-  },
-  // b3-ii-b deletes: the stored flag's two writers.
-  'lib/core/services/workout_write_service.dart': {
-    "entry['is_pr'] = _rescanPrFor(box, storedName, dateStr, maxWeight);",
-    "final mut = <String, dynamic>{...entry.value, 'is_pr': isPr};",
   },
 };
 

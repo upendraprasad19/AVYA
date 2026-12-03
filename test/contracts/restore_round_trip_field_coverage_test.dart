@@ -82,7 +82,8 @@ void main() {
         'date',
         'workout_log_id', // pinned again above for explicit Obs 1 ref
         'logging_type',
-        'is_pr',
+        // No 'is_pr' since OI-538 4e-i-b3-ii-b: neither writer stores a PR
+        // flag (the restore case: exlog_restore_fingerprint_l1a3 test).
       ];
 
       // Fields that legitimately may NOT round-trip:

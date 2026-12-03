@@ -1195,7 +1195,6 @@ extension SyncServiceWorkout on SyncService {
           'exercise_name': name,
           'date': dateStr,
           'logging_type': map['logging_type'] ?? 'weight_reps',
-          'is_pr': map['is_pr'] ?? false,
           'has_warmup_sets': map['has_warmup_sets'] ?? false,
           'created_at': completedAt,
           // audit-2026-05-16 reader-side / Obs 1 — project cloud

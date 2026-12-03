@@ -59,8 +59,7 @@ void main() {
 
     test('forbidden: type filter inside getExerciseLogsForDate body', () {
       // The pre-fix line was: `if (map['type'] != 'exercise_log') continue;`
-      // INSIDE getExerciseLogsForDate. Other methods (e.g. _rescanPrFor)
-      // legitimately filter by type; scope the check to just this method.
+      // INSIDE getExerciseLogsForDate. Scope the check to just this method.
       final marker = 'List<Map<String, dynamic>> getExerciseLogsForDate(';
       final start = repoSrc.indexOf(marker);
       expect(start, greaterThan(0));

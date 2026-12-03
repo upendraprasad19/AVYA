@@ -4,7 +4,9 @@
 // Writer: WorkoutWriteService (exlog_* rows)
 // Readers: WorkoutReceiptData.fromExerciseLogs, WorkoutRepository.getExerciseLogsForDate,
 //          AiCoachRepository.buildAiContext, SyncService.syncWorkoutData,
-//          EditWorkoutLogSheet.save (rescans is_pr)
+//          EditWorkoutLogSheet.save (via WorkoutWriteService.editLog)
+// No `is_pr` field since OI-538 4e-i-b3-ii-b: PRs are the app's PR rule over
+// the rows (ban: exlog_is_pr_read_ban_test.dart).
 //
 // Pins every canonical field name so a rename in WorkoutWriteService
 // immediately breaks this test. See docs/architecture/sync.md "Hive field-name contract".
@@ -54,7 +56,6 @@ void main() {
       'weight_kg',
       'volume_kg',
       'logging_type',
-      'is_pr',
       'source',
       'updated_at_ms',
     ]) {
