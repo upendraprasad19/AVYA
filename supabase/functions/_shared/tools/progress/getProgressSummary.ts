@@ -1,11 +1,22 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolContext, ToolDefinition } from "../types.ts";
-import { buildDayMap, inWindow, istDatesEnding, resolveDay } from "../../exercise_day.ts";
+import {
+  buildDayMap,
+  chunkIds,
+  inWindow,
+  istDatesEnding,
+  MISSING_DATE_BUCKET_ID_PROMISE,
+  resolveDay,
+} from "../../exercise_day.ts";
 import { liveSummaryRows, type SummaryRow } from "../../live_exercise_rows.ts";
 import { fetchPagesBounded } from "../../paged_fetch_bounded.ts";
 import { fetchWleWindow } from "../../wle_window_read.ts";
 import { NON_WORKOUT_STATUSES } from "../../workout_statuses.ts";
 import { nutritionWindow } from "../../on_target.ts";
+import { restoredExerciseLogs, SET_COLUMNS, SUMMARY_COLUMNS, type SummaryRow as RestoreSummaryRow } from "../../plateau_scan.ts";
+import { inPool } from "../../pr_value.ts";
+import { type CloudSetRow, volumeOfLog } from "../../set_rows.ts";
+import { workoutLogIdForDate } from "../../uuid_v5.ts";
 
 const schema = z.object({
   periodDays: z.number().int().min(7).max(365).describe(
@@ -20,7 +31,11 @@ interface ProgressSummary {
   workouts_completed: number;
   workouts_planned: number;
   adherence_pct: number; // 0-100
-  total_volume_kg: number; // sum of weight*reps*sets across all logged exercises in period
+  // OI-538 4e-ii-a1: the app's rule, the sum of weight x reps over every set of the logs the app holds after its
+  // restore (one per day and exercise name), `volumeOfLog`; null when the set rows could not be read.
+  total_volume_kg: number | null;
+  volume_estimated?: true; // at least one log had no set rows: its summary row's weight x total reps was used
+  volume_unavailable?: true; // the set read failed or hit its page budget: total_volume_kg is null, never 0
   weight_change_kg: number | null; // (latest weight in period) - (earliest weight in period); null if <2 weight logs
   weight_logs_count: number;
   // OI-538 Landing 4c: the app's rule (Nutrition History): the average over COMPLETE days only (a day judged against
@@ -32,6 +47,107 @@ interface ProgressSummary {
   targets_unavailable?: true; // the target history read failed: nothing is judged
   truncated: boolean; // true when any read hit its page budget (numbers are a lower bound)
   pr_count: number; // distinct workout days with a live is_pr summary row in the period
+}
+
+const SET_CHUNKS_IN_FLIGHT = 4;
+const SET_MAX_PAGES = 10;
+
+// deno-lint-ignore no-explicit-any
+type Db = any;
+
+/** The label of a failed set read, never its message (a PostgREST message can echo row data). */
+function setReadLabelOf(e: unknown): string {
+  if (!(e instanceof Error)) return "error";
+  return /^paged_fetch(?:_bounded)?\[(getProgressSummary:[\w:#-]+)\]:/.exec(e.message)?.[1] ?? e.name;
+}
+
+type SetPage = { rows: CloudSetRow[]; truncated: boolean };
+
+/**
+ * Set rows over `chunks` (<= 4 in flight), each chunk a paged read (`fetchPagesBounded`, written at each call site);
+ * `null` when any chunk failed or was cut.
+ */
+async function readSetChunks(
+  chunks: string[][],
+  label: string,
+  readChunk: (chunk: string[], i: number) => Promise<SetPage>,
+): Promise<CloudSetRow[] | null> {
+  try {
+    const parts = await inPool(chunks, SET_CHUNKS_IN_FLIGHT, readChunk);
+    if (parts.some((p) => p.truncated)) {
+      console.error(`[getProgressSummary] set read cut at its page budget: ${label}`);
+      return null;
+    }
+    return parts.flatMap((p) => p.rows);
+  } catch (e) {
+    console.error(`[getProgressSummary] set read failed: ${setReadLabelOf(e)}`);
+    return null;
+  }
+}
+
+/** The window days' set rows by their v5 day ids (no missing-date bucket). */
+async function readDaySets(sb: Db, userId: string, dates: string[]): Promise<CloudSetRow[] | null> {
+  const ids = await Promise.all(dates.map((d) => workoutLogIdForDate(d)));
+  return readSetChunks(chunkIds(ids), "getProgressSummary:sets", (chunk, i) =>
+    fetchPagesBounded<CloudSetRow>(
+      (withCount) =>
+        sb.from("workout_log_sets")
+          .select(SET_COLUMNS, withCount ? { count: "exact" } : undefined)
+          .eq("user_id", userId)
+          .in("workout_log_id", chunk),
+      { orderBy: [{ column: "id" }], maxPages: SET_MAX_PAGES, label: `getProgressSummary:sets#${i}` },
+    ));
+}
+
+/**
+ * Window volume by the app's rule. `kg` null when a set read failed or was cut (never 0); `estimated` when a counted
+ * log had no set rows.
+ */
+async function windowVolume(
+  sb: Db,
+  userId: string,
+  summaries: RestoreSummaryRow[],
+  live: Array<{ workout_log_id?: string | null; exercise_id?: string | null; exercise_name?: string | null }>,
+  daySets: CloudSetRow[] | null,
+  dayMap: Map<string, string>,
+  dates: string[],
+  today: string,
+): Promise<{ kg: number | null; estimated: boolean }> {
+  if (daySets === null) return { kg: null, estimated: false };
+  let sets = daySets;
+  const bucketId = await MISSING_DATE_BUCKET_ID_PROMISE;
+  const bucketKeys = [
+    ...new Set(
+      live
+        .filter((r) => r.workout_log_id === bucketId)
+        .map((r) => r.exercise_id ?? r.exercise_name)
+        .filter((k): k is string => typeof k === "string" && k !== ""),
+    ),
+  ];
+  if (bucketKeys.length > 0) {
+    const bucketSets = await readSetChunks(chunkIds(bucketKeys), "getProgressSummary:bucketSets", (chunk, i) =>
+      fetchPagesBounded<CloudSetRow>(
+        (withCount) =>
+          sb.from("workout_log_sets")
+            .select(SET_COLUMNS, withCount ? { count: "exact" } : undefined)
+            .eq("user_id", userId)
+            .eq("workout_log_id", bucketId)
+            .in("exercise_id", chunk),
+        { orderBy: [{ column: "id" }], maxPages: SET_MAX_PAGES, label: `getProgressSummary:bucketSets#${i}` },
+      ));
+    if (bucketSets === null) return { kg: null, estimated: false };
+    sets = [...sets, ...bucketSets];
+  }
+  const inWindowDates = new Set(dates);
+  let kg = 0;
+  let estimated = false;
+  for (const log of restoredExerciseLogs(summaries, sets, dayMap, today)) {
+    if (!inWindowDates.has(log.date)) continue;
+    const v = volumeOfLog(log);
+    kg += v.kg;
+    if (v.estimated) estimated = true;
+  }
+  return { kg, estimated };
 }
 
 async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
@@ -50,18 +166,22 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   // budget). Pinned by test/contracts/get_progress_summary_parallel_queries_test.dart.
   // L1b: every read is paged (B4) so a long period never stops at PostgREST's
   // 1,000-row cap; summary rows come through the day-window reader (B3).
-  const [wle, sched, weights, nutrition, profile] = await Promise.all([
-    // 1. Workouts completed + volume + PRs (per-exercise summary rows).
-    fetchWleWindow<SummaryRow>((ids, withCount) =>
+  const [wle, daySets, sched, weights, nutrition, profile] = await Promise.all([
+    // 1. Workouts completed + volume + PRs (per-exercise summary rows). OI-538 4e-ii-a1: the restore port's columns
+    //    (`SUMMARY_COLUMNS`) plus `is_pr` and `user_id`.
+    fetchWleWindow<SummaryRow & RestoreSummaryRow>((ids, withCount) =>
       sb
         .from("workout_log_exercises")
         .select(
-          "id, user_id, workout_log_id, exercise_id, set_number, is_pr, completed_at, deleted_at, weight_kg, reps",
+          `${SUMMARY_COLUMNS}, is_pr, user_id`,
           withCount ? { count: "exact" } : undefined,
         )
         .eq("user_id", userId)
         .in("workout_log_id", ids)
         .is("deleted_at", null), dates, { maxPages: 10, label: "getProgressSummary:wle" }),
+    // 1b. OI-538 4e-ii-a1: the window days' set rows (the v5 day ids, WITHOUT the missing-date bucket), so volume is
+    //     the app's per-set sum. Never throws: a failure or a cut read makes volume unavailable, nothing else.
+    readDaySets(sb, userId, dates),
     // 2. Workouts planned: scheduled dates up to today that were not skipped/rest/moved/dropped
     fetchPagesBounded<{ scheduled_date: string; status: string | null }>(
       (withCount) =>
@@ -127,18 +247,18 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   );
   const workoutDates = new Set<string>();
   const prDays = new Set<string>();
-  let totalVolume = 0;
   for (const r of live) {
     const day = resolveDay(r, dayMap);
     if (day) workoutDates.add(day);
-    // APK Test #12.6 / Obs 8 — `reps` holds CUMULATIVE reps across all sets
-    // (3x10 = 30); volume = weight x cumulative reps, never x set_number.
-    const w = r.weight_kg ?? 0;
-    const reps = r.reps ?? 0;
-    totalVolume += w * reps;
     if (r.is_pr && day) prDays.add(day);
   }
   const workoutsCompleted = workoutDates.size;
+
+  // 1c. Volume (OI-538 4e-ii-a1): the logs the app holds after its restore (`restoredExerciseLogs`: one per day and
+  //     exercise name, the set rows joined and cut), those whose day is in the window, each valued by `volumeOfLog`
+  //     (the app's per-set sum; no set rows = weight x total reps, estimated). The bucket's set rows are read only
+  //     when a live in-window summary carries the bucket id.
+  const volume = await windowVolume(sb, userId, wle.rows, live, daySets, dayMap, dates, today);
 
   // 2. Planned: B7 shared status set (rest days etc. are not workouts).
   const plannedDates = new Set(
@@ -185,7 +305,9 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     workouts_completed: workoutsCompleted,
     workouts_planned: workoutsPlanned,
     adherence_pct: adherencePct,
-    total_volume_kg: Math.round(totalVolume),
+    total_volume_kg: volume.kg === null ? null : Math.round(volume.kg),
+    ...(volume.estimated ? { volume_estimated: true as const } : {}),
+    ...(volume.kg === null ? { volume_unavailable: true as const } : {}),
     weight_change_kg: weightChange,
     weight_logs_count: weightLogsCount,
     avg_daily_calories: avgDailyCalories,
@@ -203,7 +325,7 @@ export const getProgressSummaryTool: ToolDefinition<Args, ProgressSummary> = {
   kind: "read",
   tier: "free",
   description:
-    "Fetch an aggregated summary of the user's progress over the last N days (7-365). Returns workouts completed/planned with adherence %, total volume lifted, weight change, average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged, and count of PRs hit. Use when the user asks 'how am I tracking', 'show me my progress', 'last month', etc. The user's snapshot already has TODAY and LAST 7 DAYS — only call this tool for periods >7 days.",
+    "Fetch an aggregated summary of the user's progress over the last N days (7-365). Returns workouts completed/planned with adherence %, total volume lifted (sum of weight × reps over every set; call it approximate when volume_estimated is true; when volume_unavailable is true say it could not be read, never 0), weight change, average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged, and count of PRs hit. Use when the user asks 'how am I tracking', 'show me my progress', 'last month', etc. The user's snapshot already has TODAY and LAST 7 DAYS — only call this tool for periods >7 days.",
   schema,
   // Bug t1m5b0 (APK Test #16.2) — bumped 3500 -> 6000 ms. With Promise.all
   // the wall clock drops to ~1-1.5 s typical, but cold-Postgres-cache

@@ -3,6 +3,7 @@ import type { ToolContext, ToolDefinition } from "../types.ts";
 import { istDatesEnding } from "../../exercise_day.ts";
 import { numOrNull, intOrNull, bestOf, loadExerciseValues, type PrBest } from "../../pr_value.ts";
 import { appPrFields, progressionNote } from "./getPRTimeline.ts";
+import { volumeOfLog } from "../../set_rows.ts";
 
 // OI-538 Landing 4e-i-a (diagnose 4e1a7c): the sessions are the logs the app holds after its restore (one per workout
 // day and name, `_shared/pr_value.ts`), each valued by the app's PR rule (kg, reps, time or km by type), never as a
@@ -25,7 +26,10 @@ interface HistoryEntry {
   total_reps: number; // cumulative reps across ALL sets of the session
   sets: number;
   is_pr: boolean;
-  total_volume_kg: number; // best weight * total reps
+  // OI-538 4e-ii-a1: the app's volume rule (sum of weight x reps over the session's sets, `volumeOfLog`); null when
+  // the values could not be read (`pr_values_unavailable`).
+  total_volume_kg: number | null;
+  volume_estimated?: true; // no set rows: the summary row's weight x total reps
   value: number | null; // the session's PR value as the app values it, in `unit`
   unit: string | null; // kg | reps | sec | km
   text: string | null; // the app's own text for it
@@ -66,6 +70,12 @@ function windowBest(b: PrBest | null) {
   };
 }
 
+function volumeFields(log: Parameters<typeof volumeOfLog>[0], available: boolean) {
+  if (!available) return { total_volume_kg: null };
+  const v = volumeOfLog(log);
+  return { total_volume_kg: Math.round(v.kg), ...(v.estimated ? { volume_estimated: true as const } : {}) };
+}
+
 async function handler(
   ctx: ToolContext,
   args: Args,
@@ -78,7 +88,7 @@ async function handler(
     .filter((l) => dates.has(l.day))
     .sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : x.createdAt.localeCompare(y.createdAt));
   const unavailable = values.valuesAvailable ? {} : { pr_values_unavailable: true as const };
-  const unavailableNote = "The session values could not be read just now: value, unit and text are left empty.";
+  const unavailableNote = "The session values could not be read just now: value, unit, text and volume are left empty.";
 
   if (data.length === 0) {
     return {
@@ -113,9 +123,9 @@ async function handler(
       total_reps: reps,
       sets: l.setCount,
       is_pr: l.isPr,
-      // `reps` already holds the cumulative reps of every set: volume is best
-      // weight x total reps, never x sets (a pyramid is still overstated).
-      total_volume_kg: Math.round(w * reps),
+      // OI-538 4e-ii-a1: the app's rule, the sum of weight x reps over the session's sets; a session with no set rows
+      // falls back to weight x total reps, marked estimated; values that could not be read give null.
+      ...volumeFields(l.log, values.valuesAvailable),
       value: l.value?.value ?? null,
       unit: l.value?.unit ?? null,
       text: l.text,
@@ -126,7 +136,8 @@ async function handler(
   const newestType = data[data.length - 1].log.logging_type;
   const weighted = typeof newestType === "string" && WEIGHT_TYPES.has(newestType);
   const bestWeight = Math.max(...history.map((h) => h.weight_kg));
-  const bestVolume = Math.max(...history.map((h) => h.total_volume_kg));
+  const volumes = history.map((h) => h.total_volume_kg).filter((v): v is number => v !== null);
+  const bestVolume = volumes.length > 0 ? Math.max(...volumes) : null;
   const currentWeight = history[history.length - 1].weight_kg;
   const weightChange = Number((currentWeight - history[0].weight_kg).toFixed(2));
   const best = bestOf(data);
@@ -170,7 +181,7 @@ export const getExerciseHistoryTool: ToolDefinition<
   kind: "read",
   tier: "pro",
   description:
-    "Fetch the chronological progression of one specific exercise over the last N weeks (1-52). Returns each session's best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight change for a weighted lift (total_volume_kg = best weight × total reps). Use when the user asks 'how is my bench progressing?', 'show my squat over 3 months', 'what's my PR history on deadlift'. The user's snapshot lists up to 8 PRs, one value each — call this for full progression of a single lift.",
+    "Fetch the chronological progression of one specific exercise over the last N weeks (1-52). Returns each session's best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight change for a weighted lift (total_volume_kg = sum of weight × reps over the session's sets; approximate when volume_estimated is true; null when the values could not be read). Use when the user asks 'how is my bench progressing?', 'show my squat over 3 months', 'what's my PR history on deadlift'. The user's snapshot lists up to 8 PRs, one value each — call this for full progression of a single lift.",
   schema,
   maxLatencyMs: 4000,
   handler,

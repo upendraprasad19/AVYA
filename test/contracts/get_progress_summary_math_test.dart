@@ -28,15 +28,18 @@ void main() {
   });
 
   group('getProgressSummary math fixes — Test #12.6', () {
-    test('volume formula does NOT multiply by set_number a third time', () {
-      // The bug: `totalVolume += w * reps * sets;`
-      // The fix: `totalVolume += w * reps;`
-      expect(source, isNot(contains('totalVolume += w * reps * sets')),
-          reason:
-              'Volume must not multiply by set_number — `reps` is already '
-              'CUMULATIVE per docs/architecture/ai.md cloud contract. Was triple-counting.');
-      expect(source, contains('totalVolume += w * reps'),
-          reason: 'Volume formula must use weight × cumulative_reps.');
+    test('volume is the app rule (volumeOfLog over the restored logs), never x set_number', () {
+      // The Test #12.6 bug: `totalVolume += w * reps * sets;` (reps is
+      // already CUMULATIVE). OI-538 4e-ii-a1 replaced `w * reps` too: the
+      // volume is the app's per-set sum over the restored logs
+      // (`volumeOfLog`, set_rows.ts); behaviour is pinned by the Deno
+      // getProgressSummary_test.ts 4e-ii-a1 cases (pyramid = 1100).
+      expect(source, isNot(contains('* reps * sets')),
+          reason: 'Volume must not multiply by set_number a third time.');
+      expect(source, isNot(contains('totalVolume += w * reps')),
+          reason: 'The row max weight x cumulative reps overstates a pyramid.');
+      expect(source, contains('restoredExerciseLogs(summaries, sets, dayMap, today)'));
+      expect(source, contains('volumeOfLog(log)'));
     });
 
     test('planned-workouts filter excludes rest days', () {

@@ -58,7 +58,7 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
   { id: "getNutritionHistory.completeDays", tool: "getNutritionHistory", path: "description", new:
     "Returns nutrition data for a PAST date range, judged as the app's Nutrition History judges it: each day's status (onTarget, lowProtein, under, over, logged, partial) and averages over complete days only. Quote those averages, never a sum divided by logged days." },
   { id: "getProgressSummary.completeDays", tool: "getProgressSummary", path: "description", new:
-    "average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged" },
+    "total volume lifted (sum of weight × reps over every set; call it approximate when volume_estimated is true; when volume_unavailable is true say it could not be read, never 0), weight change, average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged" },
   { id: "getNutritionHistory.aggregation", tool: "getNutritionHistory", path: "aggregation", new:
     "per_day returns one row per logged date with totals, the day's status and items (items only for ranges up to 31 days; longer ranges return per-day totals without items); total returns a single aggregate over the range. Both return the averages over complete days and how many complete days hit the target." },
   // OI-538 Landing 4b-ii-b: the ladder with each rung's gates, no time estimate (the snapshot holds the next rank's).
@@ -70,7 +70,7 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
   { id: "getPRTimeline.description", tool: "getPRTimeline", path: "description", new:
     "Returns up to 50 PRs newest-first, each valued as the app values it (kg for a weighted lift; reps, time or km by the exercise's type; a ready text), the best in the range, the all-time PR the app shows (pr_text, pr_date) and a trend note." },
   { id: "getExerciseHistory.values", tool: "getExerciseHistory", path: "description", new:
-    "Returns each session's best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight change for a weighted lift (total_volume_kg = best weight × total reps)." },
+    "Returns each session's best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight change for a weighted lift (total_volume_kg = sum of weight × reps over the session's sets; approximate when volume_estimated is true; null when the values could not be read)." },
 ];
 
 /** The schema node a dotted property path names (null when absent). */

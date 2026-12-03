@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -917,15 +918,9 @@ class WorkoutRepository {
       if (key is! String || !key.startsWith('exlog_')) continue;
       final raw = entry.value;
       if (raw is! Map) continue;
-      final stored = (raw['volume_kg'] as num?)?.toDouble() ?? 0.0;
-      if (stored > 0) {
-        total += stored;
-        continue;
-      }
-      // Legacy fallback — derive from weight × reps.
-      final weight = (raw['weight_kg'] as num?)?.toDouble() ?? 0.0;
-      final reps = (raw['reps_completed'] as num?)?.toDouble() ?? 0.0;
-      if (weight > 0 && reps > 0) total += weight * reps;
+      // OI-538 4e-ii-a1: the one per-row rule (exercise_volume.dart), shared
+      // with the Service Record total.
+      total += exlogRowVolume(raw);
     }
     return total;
   }
@@ -1866,9 +1861,11 @@ class WorkoutRepository {
   /// from Profile Service Record on screen build (rare).
   List<double> getAllExerciseLogKeysForLifetimeSum() {
     final out = <double>[];
+    // OI-538 4e-ii-a1: the one per-row rule (exercise_volume.dart). It summed
+    // stored `volume_kg` only, so a restored row with no sets counted 0 here
+    // and weight x reps on the Rank Ladder.
     for (final v in WorkoutReadService.exlogRows(_hive.workoutBox)) {
-      final raw = v['volume_kg'];
-      if (raw is num) out.add(raw.toDouble());
+      out.add(exlogRowVolume(v));
     }
     return out;
   }

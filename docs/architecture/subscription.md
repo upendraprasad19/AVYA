@@ -56,7 +56,7 @@ Packages: share_plus (native share sheet) + qr_flutter (client-side QR, zero ser
 - `WorkoutReceiptData.fromExerciseLogs(date)` — static factory, returns null if no logs
 - `WorkoutReceiptSheet` — reusable bottom sheet (`lib/features/train/widgets/workout_receipt_sheet.dart`)
 - Access points: Home screen completed card "View Card" button, Calendar day detail "View Workout Card" button
-- Exercise logs store `volume_kg` field for exact volume reconstruction (falls back to `weight_kg × reps` for old logs)
+- Exercise logs store `volume_kg` field for exact volume reconstruction (falls back to `weight_kg × reps` for old logs); every writer and both lifetime totals use one rule (`exercise_volume.dart` `volumeOfSetMaps` / `exlogRowVolume`, OI-538 4e-ii-a1)
 
 ## Correct Usage (ALWAYS use this)
 ```dart

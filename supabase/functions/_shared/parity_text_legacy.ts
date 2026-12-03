@@ -97,7 +97,7 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
   "getNutritionHistory.completeDays":
     "Returns aggregated nutrition data for a PAST date range.",
   "getProgressSummary.completeDays":
-    "average daily calories, days nutrition was logged",
+    "total volume lifted, weight change, average daily calories, days nutrition was logged",
   "getNutritionHistory.aggregation":
     "per_day returns one row per date with totals + items (items only for ranges up to 31 days; longer ranges return per-day totals without items); total returns a single aggregate over the range.",
   // OI-538 Landing 4b-ii-b: the whole description and the scenario_cadence text before 4b-ii-b (ETAs the tool no

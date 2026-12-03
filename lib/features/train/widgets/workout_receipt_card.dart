@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/utils/cardio_format.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
+import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart'
     show DevicePrFlags;
 import 'package:icanbefitter/shared/widgets/shareable_card.dart';
@@ -450,7 +451,6 @@ class WorkoutReceiptData {
       final setsDetail = log['sets'] ?? log['sets_detail'];
       final perSetBreakdown = <ReceiptSet>[];
       if (setsDetail is List && setsDetail.isNotEmpty) {
-        double sum = 0;
         for (final s in setsDetail) {
           if (s is! Map) continue;
           final w = (s['weight_kg'] as num?)?.toDouble() ?? 0;
@@ -461,7 +461,6 @@ class WorkoutReceiptData {
               ?? (s['duration_seconds'] as num?)?.toInt()
               ?? 0;
           final km = (s['distance_km'] as num?)?.toDouble() ?? 0;
-          sum += w * r;
           perSetBreakdown.add(ReceiptSet(
             weightKg: w > 0 ? w : null,
             reps: r > 0 ? r : null,
@@ -469,7 +468,8 @@ class WorkoutReceiptData {
             distanceKm: km > 0 ? km : null,
           ));
         }
-        exerciseVolume = sum;
+        // OI-538 4e-ii-a1: the one volume rule (exercise_volume.dart).
+        exerciseVolume = volumeOfSetMaps(setsDetail);
       } else {
         final storedVolume = (log['volume_kg'] as num?)?.toDouble();
         exerciseVolume = storedVolume ?? (weightKg * reps);

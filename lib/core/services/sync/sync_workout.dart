@@ -1268,13 +1268,7 @@ extension SyncServiceWorkout on SyncService {
 
           // Recompute exact per-set volume from the detail list (the
           // summary row's weight_kg × reps was a lossy max×cumulative).
-          double volume = 0;
-          for (final s in setsDetail) {
-            final w = (s['weight_kg'] as num?)?.toDouble() ?? 0;
-            final r = (s['reps'] as num?)?.toInt() ?? 0;
-            volume += w * r;
-          }
-          logMap['volume_kg'] = volume;
+          logMap['volume_kg'] = volumeOfSetMaps(setsDetail);
         }
 
         // Local-wins / additive restore (slow-boot guard 4e8b1d). Once returning
