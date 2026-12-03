@@ -189,5 +189,17 @@ three P3. Every finding is folded or closed in `docs/audit/l4e1b2-coach-readers.
   after `@visibleForTesting`) moved.
 
 ## Live
-The `morning-alert` deploy runs after the merge to `main` (founder standing go); its version, the rollback payload
-and the next cron run are recorded here in the landing commit.
+- **Merged** PR #410 as `080cbf739` (2026-12-03).
+- **Deployed** `morning-alert` v46 at 14:1x IST from a clean `git archive` of `origin/main` `080cbf739`
+  (`emit_payload.js --auto` + `deploy_via_api.js`, `verify_jwt=false`, `--token-file`, `--yes`; `deno check` first).
+  Smoke: the function's own 401 (the new import graph boots). The live bundle, fetched decoded after the deploy, equals
+  `origin/main` file for file (20 of 20).
+- **Rollback:** the previous live version v45 was byte-compared to `aa962aca0` (20 of 20) before the deploy; its
+  payload is `backups/edge_function_payloads/morning-alert/v45_aa962ac.json`, and the rollback is
+  `node .claude/deploy_via_api.js --rollback morning-alert aa962aca0 --yes` (then set `verify_jwt=false`: a git-SHA
+  rollback reads it as true, deploy skill 6.13).
+- **Dry run** (cron auth, `{"mode": "generate", "dry_run": true}`, through `net.http_post` with the job's own
+  header): HTTP 200, `users_processed 3`, `free_alerts 3`, `errors 0`, `schedule_read_failed 0`,
+  `nutrition_read_failed 0`, `would_write 3`; nothing written.
+- **First real run:** the `morning_alert_generate` job (20:30 UTC, 02:00 IST 2026-12-04); its `cron_call_log` row is
+  read after that time (recorded on the board row and in the project memory).

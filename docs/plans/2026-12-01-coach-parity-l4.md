@@ -3373,6 +3373,465 @@ Round 7 (seats 13 and 14, 2026-12-03): no P0 and no P1 from either seat; seat 14
   `today_workout_reads_logged_contract_test` is repointed at its `is_pr` assertion (`:162`) with a rule-consistent
   fixture.
 
+### 4e-i-b2b normative spec, v1 (OI-567: one exercise, one day, one cloud row)
+Survey at `080cbf73` (one read-only seat, 2026-12-03) plus a live count. It re-scopes b2b from "merge twin rows (a
+data-deleting path)" to the writer that produces them.
+
+- **Measured.**
+  - Live cloud (`workout_log_exercises`, `deleted_at is null`, 2026-12-03 14:2x IST): 289 rows, 8 accounts, and ZERO
+    groups of `(user_id, workout_log_id, lower(btrim(exercise_id)))` with two or more live rows (no case or space
+    variant, no exact name at two set counts).
+  - Device: on a box that holds only canonical keys (`WorkoutWriteService.exlogKey`, which hashes
+    `name.toLowerCase().trim()`), no writer creates a second key for one (IST day, exercise): `logExercise`, the
+    restore (`_restoreExerciseLogs`, writes only an absent key, `sync_workout.dart:1323`) and `moveExerciseLogs` all
+    hit the one key. A legacy-formula key exists only on a box written by a pre-v8 build (hashCode / timestamp keys;
+    `ExlogKeyMigrator` merges them once per device, gated by `configBox['exlog_key_migration_v8']`).
+- **The producer that remains (any build, any account): a re-log renames the row.** `logExercise` merges a re-log of
+  the same exercise into the one key but writes `'exercise_name': exerciseName` (`workout_write_service.dart:267`),
+  the CALLER's spelling. Train passes the plan's name; the coach passes the model's or the draft's
+  (`conversational_log_handler.dart:424`, `tool_dispatcher.dart:437`). The push's natural key is
+  `(user_id, workout_log_id, exercise_id = row['exercise_name'] exact, set_number)` (`sync_workout.dart:344-345,
+  689-693`), so a renamed row upserts a NEW cloud row and the old spelling's row stays live: OI-567 item 2. Migration
+  155's `single_live` trigger matches the exact `exercise_id`, so it does not tombstone it. Effects: `liveSummaryRows`
+  (key `lower(exercise_id)`, UNTRIMMED) reads one of a case pair (the higher `set_number`, then the higher id) and BOTH
+  of a trailing-space pair; a restore on another device writes the first cloud row it walks into the one key and skips
+  the second (local wins), which can be the older, smaller row (lost sets on restore).
+- **A. The fix (`WorkoutWriteService.logExercise`).** The stored name is sticky, as W3.3 made `exercise_id` sticky:
+  `'exercise_name': (existing is Map && existing['exercise_name'] is String && (existing['exercise_name'] as
+  String).trim().isNotEmpty) ? existing['exercise_name'] : exerciseName`. A new row stores the caller's name as today.
+  The lock key, the key, the type resolution and every other field are unchanged. One spelling per (day, exercise) on
+  the device means one `exercise_id` in the cloud.
+  - Kill switch `configBox['disable_exlog_sticky_name']` (exactly `true`; a closed box = the fix ON): OFF = today's
+    overwrite, byte for byte. Read once per call through a new `SyncFlags.exlogStickyNameEnabled` (`lib/core/services/sync_flags.dart`, the configBox switch reader b2a-i used; its catch returns ON); `workout_write_service.dart` imports it.
+  - The other writers already keep the stored name: `editLog` writes in place, `moveExerciseLogs` keeps the
+    destination row's name on a collision, the restore writes only an absent key. Each is re-read and stated in the
+    diagnose doc.
+- **B. Not built, with reasons (OI-567 item 1 and the merge).**
+  - Legacy-key twins (item 1) and the migrator's device-wide flag (a second account on a pre-v8 device is never
+    migrated): reachable only on a box a pre-v8 build wrote. No store build was ever pre-v8; every account is a test
+    account (CLAUDE.md 1). `verified_clean` for real users; the OI text says so, with the survey's two sequences.
+  - A twin MERGE (delete rows, queue tombstones): nothing to merge (zero cloud groups; no device producer once A
+    lands). Not built.
+  - Server key trimming (`liveSummaryRows` untrimmed vs the device's trimmed key): with A, a re-log cannot change the
+    stored spelling, so the two keys stay one row; the difference is stated, not changed.
+- **C. Tests** (`test/contracts/exlog_sticky_name_behavioral_test.dart`, real Hive, through `logExercise`):
+  - log "Bench Press", re-log "bench press" and "Bench Press " the same day: one key, `exercise_name` stays "Bench
+    Press", sets merged; the push bundle (`_buildExlogPushBundle` or the push seam the sync tests use) carries ONE
+    `exercise_id` "Bench Press";
+  - a coach re-log through `tool_dispatcher`'s path (or the handler's) keeps the Train spelling;
+  - OFF: the second spelling overwrites (today's behaviour);
+  - a row whose stored name is blank or not a String takes the caller's name;
+  - a different exercise (different name key) on the same day is a different key (unchanged).
+  - Mutants: the sticky expression reverted; the blank guard removed; the switch ignored; the switch polarity.
+- **D. Records.** Tier: platform (`sync_flags.dart`; `workout_write_service.dart` is account in `docs/blast_radius.yaml`):
+  full pipeline (plan x2, gate loop, CI, B-pass). SoT `hive_field_name_exlog` notes the sticky name; naming row for
+  the switch; `lib/features/train/CLAUDE.md` `hive_field_name_exlog` row; OI-567 closed with the measured evidence
+  (item 2 fixed, item 1 verified clean for real users). Switch removal joins b3 (which removes the landing's switches).
+- **Out of scope:** b3, 4e-ii, 4e-iii, 4f.
+
+### 4e-i-b2b v1.1 (after round 1; SUPERSEDES v1 where it differs) — split: b2b-i (this) and b2b-ii
+Round 1 (seats 1 and 2, 2026-12-03): no P0. Both refuted claim 2 as worded (seat 1 P1): fix A stops ONE device's
+re-log from renaming its row, but two devices, or a restore racing a local log, still push two spellings. That needs
+a different mechanism (one spelling across devices: a canonical `exercise_id` or a server-side sibling rule), so the
+unit is split. b2b-i is v1's writer fix with every round-1 point folded; b2b-ii (next on the board, before b3)
+owns the cross-device twin. Points are cited `[r1s1.n]` / `[r1s2.n]`.
+
+- **Claim 2, corrected [r1s1.1, r1s2 claim 2].** The rename is the one producer of a second live cloud row ON ONE
+  DEVICE. Two producers remain across devices, both b2b-ii:
+  - (S1) two devices: A logs "bench press" (coach), B (not yet synced) logs "Bench Press" (Train); one Hive key on
+    each, two exact `exercise_id`s in the cloud; migration 155's `single_live` matches the exact id, so both stay live.
+  - (S2) a restore race: B logs before its restore reaches the row; the restore finds the key and skips the cloud row
+    (local wins, `sync_workout.dart:1323`); B pushes its own spelling.
+  - Also a pre-v8 device's `ExlogKeyMigrator` can pick a merged name that differs from an already pushed spelling
+    (same class, legacy only). A delete or move tombstones the stored spelling only, so an existing twin's other
+    spelling stays live (residual; the live count is zero today).
+- **A, amended.**
+  - One stored name per call: `storedName = sticky && existing is Map && existing['exercise_name'] is String &&
+    (existing['exercise_name'] as String).trim().isNotEmpty ? existing['exercise_name'] : exerciseName`, used for
+    `'exercise_name'` AND for the `PendingExlogDeletes.cancelFor(exerciseName: ...)` call at the end of `logExercise`
+    (`:319-322`), whose queue is keyed by the stored name [r1s1.P2-1, r1s2]. OFF: the caller's name in both
+    (byte-identical).
+  - `moveExerciseLogs`: on a collision the destination keeps its own name (`merged = Map.from(existing)`), but the
+    destination's `cancelFor` passes the SOURCE row's name (`:1262-1272`) [r1s2 P3]. With the switch ON it passes the
+    name the destination row ends with; OFF unchanged.
+  - The switch getter `SyncFlags.exlogStickyNameEnabled` follows `exlogAllCountDrainEnabled` (`sync_flags.dart:426-434`).
+- **Display, stated [r1s1.P2-2, r1s2].** "Last caller's spelling" becomes "first caller's spelling" for the day's row
+  (the receipt, Train's expanded and preview rows, the coach snapshot). The spellings can differ only by case and
+  outer whitespace (the key requires equality under lowercase-trim); a coach-first lowercase spelling then stays for
+  that day. Accepted: it is the price of one cloud row. b2b-ii's canonical spelling would also fix the display.
+- **Claim 1, precise [r1s1 P3].** No second key for case or outer-whitespace variants; a different string (an
+  unresolved coach slug, `tool_dispatcher.dart:394`) is a different exercise, not a twin.
+- **Claim 4, sourced [r1s2 P3].** "No store build was ever pre-v8": CLAUDE.md 1 (the app is not live in any store;
+  every account is a test account).
+- **C, amended.** Add: an untimed pending delete under the stored spelling plus a re-log in another spelling is
+  cancelled (mutant: the caller's name passed); the move-collision cancel uses the destination's name (mutant: the
+  source name); a whitespace-only stored name takes the caller's name (mutant: `trim` removed); a closed config box
+  reads ON (the catch); OFF overwrites and cancels with the caller's name, byte for byte; a Train re-log after a
+  coach log keeps the coach spelling (the stated display). After the change, `grep -rn "exercise_name" test/` for any
+  test pinning the overwrite (CLAUDE.md 4.9) and repoint it with its reason.
+- **D, amended.** OI-567 stays OPEN, re-scoped to S1/S2 (b2b-ii); item 1 (legacy keys) and the migrator's
+  device-wide flag are recorded `verified_clean` for real users with the source above. Board: a b2b-ii row before b3.
+
+### 4e-i-b2b v1.2 (after round 2; SUPERSEDES v1 A and v1.1 A) — rename tombstones the old spelling
+Round 2 (seats 3 and 4, 2026-12-03): no P0. Seat 4 P1 refuted claim 3 for the sticky name: exact-name readers key
+history on the stored `exercise_name` (`progression_resolver.dart:92-102` builds `lastSession[name]`, looked up by the
+plan's name at `:157`; `e1rm_history.dart:33-40` `byExercise[name]`; the id fallback needs a Hive `exercise_id`, which
+the conversational coach path never passes). A sticky first spelling would lock a coach-lowercase name in after
+Train's own re-log, which today corrects it. Seat 3 P2-2 found two more exact readers of the same kind (the type
+heals `auth_session_bootstrapper.dart:1280`, `logging_type_repair_migrator.dart:125-132`). So the stored name is NOT
+made sticky. Points cited `[r2s3.n]` / `[r2s4.n]`.
+
+- **A (replaces v1 A and v1.1 A): a re-log that changes the stored spelling queues a timed delete of the OLD
+  spelling.** In `logExercise`, after `await box.put(key, entry)` and `_appendToIndex` succeed: when the switch is ON,
+  `existing is Map`, `existing['exercise_name'] is String`, it is not blank after trim, and it differs EXACTLY from
+  `exerciseName`, call `PendingExlogDeletes.add(workoutLogId: SyncService.workoutLogIdForDate(dateStr), exerciseId:
+  <old stored name>, setNumber: resolveSummarySetCount(existing))` (no explicit time: `add` stamps now). Inside its own
+  try/catch with `ErrorTelemetry.recordNonFatal(reason: 'workout_write_service_rename_exlog_queue')`: a queue failure
+  leaves today's state (the twin), never fails the log.
+  - Why it is right: it is exactly `deleteLog(old spelling)` followed by a log of the new spelling, the path L1a-2
+    built ("the newest action wins"). The drain (`sync_workout.dart` `_drainPendingExlogDeletes`, all-count branch)
+    tombstones live cloud rows with `exercise_id` = the old spelling and `completed_at <= deleted_at_ms`; the new
+    spelling is a different `exercise_id`, untouched. The exercise-log summary upsert body never carries `deleted_at` (`sync_workout.dart:447-466`).
+  - Rename back (X -> Y -> X the same day): the X delete (time T1) stays queued (`cancelFor` cancels only untimed
+    entries); the X push carries `completed_at = max(resolved, updated_at_ms)` > T1, so in either order (push then
+    drain, or drain then push) the newest X row survives and the older X rows are tombstoned; Y is tombstoned by its
+    own entry (T2). One live row per spelling at most, and only the current spelling live.
+  - Old spelling never pushed (renamed before the first push): the drain touches 0 rows, `empty_pass`, the entry
+    goes after the next pass (the same as a `deleteLog` of a never-pushed row).
+  - Order: after the put, never before: a failed put must not tombstone a cloud row the box still holds under that
+    spelling (the skip index would not re-push an unchanged row).
+  - Hive is byte-for-byte today's: the stored name is the caller's (last wins), every reader (progression, e1RM,
+    the heals, the receipt, Train rows, the snapshot) sees exactly what it sees today. Only `userBox`'s
+    `pending_exlog_deletes` gains an entry on a rename.
+  - The `cancelFor` at the end of `logExercise` is unchanged (it passes the new = stored name; v1.1's change is
+    dropped, as is v1.1's move-collision change: both reach only untimed entries, which no current build writes
+    [r2s3 P2-1, r2s4 P2-4]).
+  - Kill switch `configBox['disable_exlog_rename_tombstone']` (exactly `true`) through `SyncFlags.exlogRenameTombstoneEnabled`
+    (`sync_flags.dart`, the `exlogAllCountDrainEnabled` shape: closed box -> ON). OFF = no queue entry, byte for byte.
+- **Claim 2 restated.** On one device the rename was the one producer of a second live cloud row; with A the old
+  spelling's row is tombstoned instead of left live. S1/S2 (two devices, the restore race) stay b2b-ii, unchanged.
+- **Benefit stated [r2s3 P3-5].** Today a rename leaves the old spelling's cloud row live after a later `deleteLog`
+  (which queues only the current spelling), and a restore resurrects it; with A the old spelling was already
+  tombstoned.
+- **C (replaces v1 C and v1.1 C)**, `test/contracts/exlog_rename_tombstone_behavioral_test.dart`, real Hive through
+  `logExercise`:
+  - log "Bench Press", re-log "bench press": the queue holds ONE entry {the day's id, `exercise_id` "Bench Press",
+    set count of the first row, a time}; the Hive row's name is "bench press" (today's behaviour, pinned);
+  - re-log in the SAME spelling: no entry; a different exercise the same day: no entry;
+  - stored name blank / whitespace-only / not a String: no entry;
+  - OFF (`disable_exlog_rename_tombstone` true): no entry; closed config box reads ON;
+  - X -> Y -> X: two entries (X at T1, Y at T2), X's T1 < the row's `updated_at_ms`;
+  - a put that throws (test seam or a closed workoutBox) queues nothing;
+  - the drain, through the existing delete harness (`test/sync/exlog_delete_u4_behavioral_test.dart`'s fake), sends
+    the all-count UPDATE filtered on `exercise_id` = the OLD spelling with the entry's cutoff [r2s4 P2-1: the seam is
+    named; the push bundle itself is not called].
+  - Mutants: the guard's `!=` -> `==`; the new name queued instead of the old; the switch ignored; the switch
+    polarity; the `trim().isNotEmpty` clause removed; the add moved before the put; the set count from the new row.
+  - After the change, `grep -rn "pending_exlog_deletes\|PendingExlogDeletes" test/` for tests that assume an empty
+    queue after a re-log, and repoint with reason.
+- **D, amended.** Tier unchanged (platform). SoT: `pending_exlog_deletes` gains the writer `logExercise` (rename);
+  `lib/core/services/CLAUDE.md` row and naming row for the switch. OI-567 stays OPEN for b2b-ii (S1/S2), item 2's
+  single-device producer recorded fixed by this unit, item 1 verified_clean for real users (CLAUDE.md 1). Switch
+  removal joins b3. The live count (289 rows, 0 twin groups) is re-run before the OI text changes [r2s4 P3-2].
+- **Cites re-anchored [r2s3 P3-1, r2s4 P3-1].** `moveExerciseLogs` queue `add` `:1273-1277`, `cancelFor`
+  `:1278-1281`; push `exercise_id` `sync_workout.dart:347-348`; restore guard `:1321`, put `:1323`.
+
+### 4e-i-b2b v1.3 (after round 3; amends v1.2) — cutoff = the old row's own pushed time; both drain switches
+Round 3 (seats 5 and 6, 2026-12-03): no P0; v1.2's mechanism (a rename queues a delete of the old spelling) stands,
+with two P1s on HOW it queues. Points cited `[r3s5.n]` / `[r3s6.n]`.
+
+- **Cutoff [r3s5 P1-1].** v1.2 stamped "now". The drain tombstones every live old-spelling version with
+  `completed_at <= cutoff`, so "now" also took another device's NEWER sets under the old spelling that this device
+  never saw (a twin became lost sets). The entry's `deletedAtMs` is instead the `completed_at` this device's push
+  sends for the OLD row: every version this device pushed carries that time or an earlier one, and anything newer
+  (another device's append, or this device's own re-log back to that spelling) is later and is spared.
+  - One rule, extracted: a public helper on `SyncService` (beside `workoutLogIdForDate`; static or on `SyncService.instance`, as the
+    private resolver allows), `exlogPushedCompletedAtOrNull(
+    Map row, {required String hiveKey})`. It derives the day exactly as `_buildExlogPushBundle` does (`date`, else the
+    key's date, else `created_at`'s IST day) and returns `latestWriteIso(_resolveCompletedAtOrNull(row,
+    dateKeyPrefix: day), row['updated_at_ms'])`, or null when nothing resolves. `_buildExlogPushBundle` calls the SAME
+    helper for its `completedAt` (keeping its own now-fallback with the `sync_completed_at_fallback` event when the
+    helper returns null), so the pushed value and the cutoff cannot drift. Byte-identical push output: pinned by the
+    existing push tests plus a new equality test over the resolver chain's shapes (created_at only, updated_at_ms
+    only, both, date-prefix only).
+  - Null (no resolvable time): queue NOTHING (an unknown cutoff never tombstones).
+  - X -> Y -> X: the X entry's cutoff is the old X row's pushed time T_x; the re-logged X row's `updated_at_ms` is
+    later, its pushed time is later, it survives in either order. The tie (same millisecond) is the L1a-2 clock
+    residual, stated [r3s6 P2-1].
+- **Both drain switches [r3s5 P1-2, r3s6 P1-1].** With `disable_exlog_allcount_drain` engaged the drain is the
+  pre-L1a-2 same-count upsert, which ignores the entry's time and would tombstone the CURRENT live row on a rename
+  back. The rename queues only when `SyncFlags.exlogRenameTombstoneEnabled && SyncFlags.exlogAllCountDrainEnabled`.
+  The new switch's removal waits for the drain switch's removal.
+- **Residuals, stated (pre-launch, test accounts only, CLAUDE.md 1):**
+  - the queue is a read-modify-write list with unserialised writers (`add` / `remove` / `markEmptyPass`); a lost
+    rename entry = today's twin; the class `deleteLog` already has [r3s6 P2-4];
+  - the restore's queued-delete skip (`sync_workout.dart:1140-1169`, keyed `wlid|exercise_id`, no time) also skips
+    the OLD spelling's cloud rows while the entry is queued; with the local key present (the rename case) nothing
+    changes; v1.2's "every reader byte-identical" now lists this reader [r3s6 P2-5];
+  - per-set rows (`workout_log_sets`) under the old spelling stay live, as after `deleteLog`; restore and the server
+    readers join them to LIVE summaries by exact `exercise_id`; "one live row per spelling" is about summaries; the
+    4e-ii volume design must join set rows the same way (added to its open points) [r3s5 P2-3, r3s6 P3-2];
+  - the drain runs before the new spelling's push: a new-spelling upsert that is rejected leaves the exercise absent
+    from the cloud until its next edit (today the old row stays live); same class as `deleteLog` [r3s5 P2-4];
+  - a push snapshotted before the rename that lands after the first drain pass is caught by the second (`empty_pass`)
+    pass, which survives an app restart (the queue is in `userBox`) [r3s5 P2-5];
+  - an account swap between the put and the `add` (`WorkoutWriteService` has no owner guard; the same window
+    `deleteLog`/`cancelFor` have): the build reads `HiveUserSession.currentOwnerFullId` before the put and
+    skips the `add` when it differs after the put [r3s5 P3-1];
+  - a legacy row with a null/blank stored name was pushed under the Hive key (`exercise_name ?? key`); the guard
+    queues nothing for it [r3s6 P3-1].
+- **C (amends v1.2 C):**
+  - the entry's `deleted_at_ms` equals `exlogPushedCompletedAtOrNull(old row)` (mutant: now); a row with no
+    resolvable time queues nothing;
+  - drain switch engaged -> no entry (mutant: the `exlogAllCountDrainEnabled` clause dropped) [both seats];
+  - the fixture's re-log adds a NON-duplicate set (different weight or reps), so the old and new set counts differ
+    and the entry carries the OLD count (mutant: the new row's count) [r3s6 P2-3];
+  - times pinned through explicit `updated_at_ms` in seeded rows (no wall-clock race) [r3s6 P2-1];
+  - the put-before-add ORDER is pinned by source position, PRESENCE-ONLY, as
+    `pending_exlog_deletes_writer_to_reader_test.dart:90-103` already does for the move (a box put cannot be made to
+    throw from a test; v1.2's "put throws" test is dropped) [r3s5 P2-1, r3s6 P2-2];
+  - after a rename the timed entry survives the tail `cancelFor` [r3s5 P2-2];
+  - the rename entry equals (workout_log_id, exercise_id, set_number) of the entry `deleteLog` would write for the
+    old row [r3s5 P2-2];
+  - a restore with the entry queued and the local key present leaves the Hive row untouched [r3s5 P2-2];
+  - drain through the U4 harness, both orders (push then drain; drain then push), the UPDATE filtered on the OLD
+    spelling with the row's own cutoff; the server-side suffix and key release are proven by
+    `test/sql/workout_log_exercises_delete_final_rename_live_verify.sql`, not by the Dart fake;
+  - the helper equality test (push value == helper value) over the resolver shapes, and a mutant in the helper turns
+    the push tests red too;
+  - grep `exlog_delete_u4_behavioral_test.dart` and the two writer-to-reader queue tests for a re-log in another case.
+- **D (amends v1.2 D).** `workout_write_service.dart` gains a `sync_flags.dart` import (a new platform -> account
+  edge): run `blast_radius_sync_engine_platform_test.dart` locally [r3s5 P3-2]. The `pending_exlog_deletes` SoT entry
+  (`docs/sot_registry.yaml`) and `lib/core/services/CLAUDE.md`'s row gain the rename writer and the helper.
+  Cite fix: the summary body is `sync_workout.dart:443-463`.
+
+### 4e-i-b2b v1.4 (after round 4; amends v1.3) — the rename's reach is bounded by the push's own reach
+Round 4 (seats 7 and 8, 2026-12-03): no P0. Seat 8: the mechanism is sound on one device in every order walked,
+four P2s. Seat 7: two P1s, both cross-device. Points cited `[r4s7.n]` / `[r4s8.n]`.
+
+- **The bound, stated [r4s7 P1-1, r4s8 P2-1].** Seat 7: the entry also tombstones OLDER old-spelling rows another
+  device pushed that this device never merged; seat 8: the cutoff is the old row's last LOCAL write, so another
+  device's versions pushed between this device's last push and that write are taken too. Both are true and neither
+  is new loss: migration 155's `workout_log_exercises_single_live` (BEFORE INSERT, `155_wle_single_live_summary.sql:236-268`)
+  keeps ONE live summary per `(user_id, workout_log_id, exercise_id)`, "last push wins", whatever the rows'
+  `completed_at`; and a same-count push overwrites in place (natural-key upsert). So when this device pushes its
+  old-spelling row (as it does today, on the next pass after any local write), every other device's live row of
+  that spelling and day is superseded already, older or newer. The rename's entry tombstones a SUBSET of that: only
+  rows with `completed_at <=` this device's own time for the row. The cloud's cross-device rule for one spelling
+  (last writer wins, no set merge) is unchanged; merging sets across devices is b2b-ii (S1/S2).
+  - The one case where today differs: the old spelling was never pushed from this device (renamed before its first
+    push). Today the other device's row stays live beside this device's new spelling (a twin); with A it is
+    tombstoned up to this device's time, exactly what this device's push of the old row would have done.
+    `v1.2`'s "the drain touches 0 rows" is corrected to: 0 rows unless another device pushed that spelling for the
+    day [r4s7 P1-1].
+  - Cutoff wording corrected: "the old row's last local write time, as its push would send it" (not "its pushed time").
+- **The time rule as one pure function [r4s8 P2-4, r4s7 P3-2, r4s7 P2-1, r4s8 P3-1/P3-2].** Steps 1-6 of
+  `_resolveCompletedAtOrNull` move, unchanged, into a pure top-level function in `lib/core/services/sync/exlog_push_rules.dart`
+  (beside `latestWriteIso` and `exlogPushDayOf`), `resolveCompletedAtOrNull(Map row, {String? dateKeyPrefix})`;
+  `_resolveCompletedAtOrNull` becomes a one-line wrapper (it also feeds `workout_logs`, unchanged). A second pure
+  function `exlogPushedCompletedAtMsOrNull(Map row, {required String day})` returns the push's value as a UTC
+  instant in whole milliseconds, rounded UP (`+1` when the parsed instant has sub-millisecond digits), with an
+  offset-less string read as UTC (as Postgres reads it), or null when nothing resolves or the string does not parse
+  [r4s7 P2-2, r4s8 P2-2]. The bundle keeps its own `date` derivation (byte-identical, including its throwing cast)
+  and its own now-fallback; `logExercise` passes `day = exlogPushDayOf(key, existing)` (the total function), and
+  queues under `SyncService.workoutLogIdForDate(that day)` [r4s7 P2-1, r4s8 P3-2]. For canonical keys this equals
+  the call's `dateStr`; a row whose `date` field differs is queued under the day it was pushed under.
+- **Mid-flight drain switch, stated [r4s7 P1-2, r4s8 P2-3].** The drain reads `exlogAllCountDrainEnabled` at each
+  pass; engaging `disable_exlog_allcount_drain` AFTER a rename entry is queued runs the pre-L1a-2 same-count upsert,
+  which ignores the cutoff and, on X -> Y -> X at an equal count, tombstones the current X row. `deleteLog`'s entries
+  have the same latent class today; the switch is dev-panel only (`sync_flags.dart:419-425`) and exists to fall back
+  in an incident. Stated residual, test accounts only (CLAUDE.md 1). The queue-time gate stays (no rename entry is
+  queued while the old drain is selected).
+- **Residuals added:** the restore skip also hides another device's newer old-spelling rows from a restore on this
+  device while the entry is queued (until it drains) [r4s8 P3-3, r4s7 P3-4]; `add` replacing a same-triple entry
+  takes the arriving time (a rename entry can replace an undrained `deleteLog` entry with an earlier cutoff; the
+  earlier cutoff still covers every version this device pushed) [r4s7 P3-1]; a restored row whose cloud
+  `exercise_id` differs from its `exercise_name` is not reached (same class as the null-name residual) [r4s7 P3-3].
+- **Owner guard, testable [r4s7 P2-3, r4s8 P2-5].** `logExercise` reads `HiveUserSession.currentOwnerFullId` before
+  the put and passes it with the queue call to a small `@visibleForTesting static Future<void>
+  queueRenameTombstone({required Map existing, required String key, required String newName, required String? ownerAtPut})`
+  that returns without queuing when the owner now differs; the guard is tested by calling it with a mismatched owner,
+  and its call position after the put is pinned by source position (PRESENCE-ONLY). The function touches no Supabase
+  client (pure rules + `PendingExlogDeletes.add`).
+- **C additions:** day shapes in the helper-equality test (`date`, key day, `created_at` day; the bundle and the
+  helper agree) [r4s7 P2-4]; the ceiling (`...00.123456Z` and `...+00:00` and offset-less) with a floor mutant;
+  null / unparseable -> no entry, with a "now" mutant; owner mismatch -> no entry, with the compare dropped as a
+  mutant; the queue's `workout_log_id` from the old row's day, with a `dateStr` mutant on a row whose `date` field
+  differs; a fake cloud holding another device's OLDER old-spelling row, asserting the UPDATE's filter (the U4 fake
+  evaluates `lte`, `exlog_delete_u4_behavioral_test.dart:126-153`); before the extraction, `grep -rn
+  "_resolveCompletedAt\|_buildExlogPushBundle" test/` and repoint the slicing tests (`completed_at_preservation_test.dart`,
+  `workout_logs_null_ts_test.dart`, `sync_natural_key_guard_test.dart`, `duration_seconds_aggregate_populated_test.dart`),
+  never loosen.
+- **Cite.** Summary body `sync_workout.dart:443-465`; re-anchor every cite at build time.
+
+### 4e-i-b2b v2 normative spec (SUPERSEDES v1 to v1.4) — one spelling at the writer, no cloud delete
+**Why v1.x is dropped (round 5, seats 9 and 10, 2026-12-03, both independently).** Every v1.x mechanism that
+tombstones the OLD spelling from the device reaches rows another device pushed: the cloud key `exercise_id` (the
+exact spelling) is shared by every device, and `completed_at` is a write time, not a "who pushed it" stamp, so no
+cutoff a device can compute limits the delete to its own rows (seat 9/10 P1: device B pushes the old spelling after
+this device with an older `completed_at`; the rename's delete takes it; B never re-pushes it). Rounds 1 to 5 each
+found a new cross-device leak of that one mechanism; the lesson `feedback_remove_mechanism_when_rounds_chase_its_symptoms`
+applies: remove the delete, remove the cause.
+
+**The cause.** Two spellings of one exercise exist only because callers pass different spellings for the same
+library exercise: Train passes the plan's (library) name; the coach passes the model's text or a draft name
+(`conversational_log_handler.dart:424`, `tool_dispatcher.dart:394-437`); `logExercise` stores the caller's text
+(`workout_write_service.dart:267`), and the push keys the cloud row on it (`sync_workout.dart:347-348`).
+
+- **A. Canonical spelling at the writer.** `logExercise` stores, for `'exercise_name'`, the canonical spelling of
+  the caller's name: a new pure function `canonicalExerciseSpelling(String callerName, Iterable<Object?> knownNames)`
+  (the call site passes the `name` of every `exerciseBox` value and of every `customBox` value under a
+  `custom_exercise_` key) in `lib/core/utils/exercise_name_identity.dart` (beside `exerciseNameKey`):
+  - collect the `name` of every library row (`exerciseBox` values) and every custom EXERCISE row (`customBox`
+    values of the custom-exercise shape) whose `name.trim().toLowerCase() == callerName.trim().toLowerCase()`
+    (the SAME equality as `exlogKey`, so the Hive key never changes; aliases are NOT used: an alias is a different
+    key);
+  - exactly one distinct spelling among them -> that spelling (the stored name, trimmed as the row stores it);
+  - two or more distinct spellings (ambiguous) -> the caller's name unchanged (today's behaviour);
+  - none (an UNKNOWN name) -> the existing row's stored name when the row exists and its `exercise_name` is a
+    non-blank String (sticky), else the caller's name. Sticky is safe here and only here: an unknown name is never
+    a plan name (plans are built from the library), so the exact-name readers seat 4 found (progression,
+    e1RM) cannot be keyed on the caller's spelling of it. This is a second step in `logExercise`, not in the
+    pure function (which returns null for none);
+  - total: a closed/unreadable box counts as no rows (try/catch at the call site, as `_resolveLoggingType` does).
+  - The result is used for `'exercise_name'` only. The lock key, the Hive key (both normalised already), the type
+    resolution (already case-insensitive), `_rescanPrFor` (case-insensitive) and the tail `cancelFor` take it too, so
+    the queue key equals the stored name; every one of these is unchanged in effect.
+  - Kill switch `configBox['disable_exlog_canonical_name']` (exactly `true`) via `SyncFlags.exlogCanonicalNameEnabled`
+    (the `exlogAllCountDrainEnabled` shape: closed box -> ON). OFF = the caller's name, byte for byte.
+- **Effect.** Every writer and every device stores the library's (or the user's custom row's) spelling for a known
+  exercise, so a re-log cannot change it, the push keys one `exercise_id`, and migration 155 keeps one live summary.
+  This also removes S1 (two devices, one library) and S2 (a restore of the canonical spelling racing a local log)
+  for known exercises, with no cloud delete. Readers keyed on the exact name (progression `lastSession[name]`,
+  `e1rm_history`, the type heals) now see the plan's spelling for coach logs too: the coach-lowercase miss seat 4
+  found in round 2 is FIXED, not frozen.
+- **Residuals, stated (CLAUDE.md 1: every account is a test account).**
+  - Unknown names (not in the library or the user's customs, e.g. an unresolved coach slug): one device never
+    renames (sticky); two devices logging case variants of the same unknown name the same day still make two cloud
+    rows (S1 for unknown names only). Counted live before closing (today: 0 twin groups of 289 live rows).
+  - A row stored BEFORE this build in a non-canonical spelling, re-logged the same IST day after the upgrade, is
+    renamed once (today's behaviour); from then on the spelling is stable.
+  - A cloud row restored in a non-canonical spelling (older build) is written to Hive as is (the restore writes the
+    cloud's `exercise_name`); the next same-day re-log renames once.
+  - Ambiguous libraries (two spellings of one name) keep the caller's name.
+  - A library update that changes a spelling renames once on the day of the update.
+- **B. Not built:** the twin merge and any cloud delete (above); OI-567 item 1 (legacy keys) `verified_clean` for real
+  users (CLAUDE.md 1).
+- **C. Tests.** `test/core/canonical_exercise_spelling_test.dart` (pure): one match -> its spelling; case and outer
+  whitespace variants -> the same result; none -> caller; two distinct spellings -> caller; a custom row; an alias
+  is NOT used; non-Map / non-String rows ignored. `test/contracts/exlog_canonical_name_behavioral_test.dart` (real
+  Hive, through `logExercise`): library "Bench Press", a coach log "bench press" stores "Bench Press"; then a Train
+  log "Bench Press" leaves one row named "Bench Press" (no rename); a custom exercise likewise; an unknown name is
+  stored as given and a re-log of it in another case keeps the first spelling (sticky); the sticky step does NOT
+  apply to a known name (a legacy non-canonical stored row is renamed to the canonical); OFF stores the caller's name; a closed `configBox` reads ON; a closed `exerciseBox` stores the
+  caller's name; the tail `cancelFor` receives the stored (canonical) name (seeded untimed entry); a progression
+  read (`ProgressionResolver` path or its `lastSession` builder) keyed by the plan's name finds a coach-logged
+  session. Mutants: canonical result ignored at the put; ambiguity guard removed (first match wins); equality
+  changed to exact case; switch ignored; switch polarity; alias added to the match; sticky applied to known names too; sticky removed.
+  Before building: `grep -rn "exercise_name" test/` for tests asserting the coach's raw spelling is stored, and
+  repoint with reason.
+- **D. Records.** Tier: platform (`sync_flags.dart`), account (`workout_write_service.dart`), feature
+  (`exercise_name_identity.dart`: `lib/core/utils` default, `docs/blast_radius.yaml:710`): full pipeline. SoT `hive_field_name_exlog` (the
+  stored name is canonical), `lib/features/train/CLAUDE.md`, `lib/core/services/CLAUDE.md` row, naming row for the
+  switch. OI-567 stays OPEN only for the unknown-name residual if the live count shows any; otherwise closed with the
+  measured evidence. Switch removal joins b3. The board's b2b-ii row is not needed if A covers S1/S2 for known names
+  (the plan review decides).
+- **Out of scope:** b3, 4e-ii, 4e-iii, 4f.
+
+### 4e-i-b2b v2.1 (after v2 round 1; amends v2)
+v2 round 1 (seats 11 and 12, 2026-12-03): no P0; one P1 (seat 12), the rest P2/P3. Points cited `[v2r1s11.n]` /
+`[v2r1s12.n]`.
+
+- **Sticky step REMOVED [v2r1s12 P1-1].** "An unknown name is never a plan name" is false: a plan keeps a library name
+  the seed later retired (`seed_service.dart:373` `pruneRetired`; the old name becomes an alias, `:140`), and a custom
+  exercise can be absent from `customBox` until its restore ran (`sync_community.dart:354-384`). Sticky would then
+  freeze a coach spelling against Train's plan name in the exact-name readers. Unknown names keep today's behaviour
+  (the caller's name, last writer wins); no second mechanism is added for them. `canonicalExerciseSpelling` returning
+  null means: store the caller's name.
+- **The cause, corrected [v2r1s11 P2-1, v2r1s12 P3-2].** The coach's `log_set` already stores the library or custom
+  row's own name when its id resolves (`tool_dispatcher.dart:396-397`, `_resolveExerciseName` `:2193-2220`). Model or
+  draft text reaches `logExercise` through the chat-draft handler (`conversational_log_handler.dart:424`,
+  `exercise.name`) and a `log_set` whose id does not resolve (name = the id). Other callers (the
+  `WorkoutRepository.logExercise` shim `workout_repository.dart:1373`, the dev simulation `simulation_service.dart:522`)
+  go through the same writer and get the same rule.
+- **Name sources, exact [v2r1s11 P2-2/P2-5, v2r1s12 P2-2].** `knownNames` = the `name` of every `exerciseBox` value,
+  plus the `name` of every `customBox` row for which `ExerciseRepository.isCustomExerciseRow(key, row)` is true (the
+  app's own predicate: `type == 'exercise'` or the `custom_exercise_` prefix; foods and other rows excluded). Aliases,
+  `swapped_from`, plan rows: NOT sources. The bundled library has 872 names, none with outer whitespace and none equal
+  under lowercase (checked by seat 12), so ambiguity is reachable only through custom or community rows; ambiguity ->
+  the caller's name.
+- **Equality and return value [v2r1s11 P3-5, v2r1s12 P2-3].** Match with `exerciseNameKey` (the one definition);
+  return the matching row's RAW `name`, untrimmed (Train passes the plan's raw copy of it; the cloud key is exact).
+- **Read failures [v2r1s11 P2-3, v2r1s12 P2-4].** One try/catch PER box: a closed `customBox` still lets the library
+  match. With sticky removed, an unreadable `exerciseBox` simply means the caller's name (today's behaviour).
+- **Residuals, restated (CLAUDE.md 1: every account is a test account) [v2r1s12 P2-1, v2r1s11 P2-4, P3-6].**
+  - Unknown names (unresolved coach ids, retired library names, a custom not yet restored): today's behaviour; a
+    case variant logged after the other the same day renames the row, and the push keys a second cloud row that
+    stays live (the OI-567 item-2 effect, for those names only).
+  - The ONE rename on upgrade: a row stored before this build in a non-canonical spelling (or restored so from an
+    older build's cloud row), re-logged the same IST day, is renamed to the canonical spelling once; the old
+    spelling's cloud row stays live for that day (and a later `deleteLog` queues only the new spelling); from then on
+    the spelling is stable.
+  - Mixed builds: a device on an older build logging a case variant the same day recreates S1 for that day.
+  - A case-only library spelling change: a plan generated before it keeps the old spelling, logs store the new one,
+    and the exact-name readers (progression, e1RM) miss that day until the plan regenerates.
+  - Historic coach rows already stored in lowercase stay as they are; the exact-name improvement applies to new logs.
+- **Display [v2r1s12 P2-5].** The tool reply (`tool_dispatcher.dart:455-456`) and the draft receipt
+  (`conversational_log_handler.dart:422`) keep showing the caller's text; no reader compares them exactly;
+  `loggedNameForPlannedExercise` and `chat_logged_exercises` key through `exlogKey`. Unchanged.
+- **C, amended.**
+  - pure tests: raw untrimmed return (mutant: trim); " bench press " for library "Bench Press" -> "Bench Press";
+    a library row and a custom row of the same lowercase name in two spellings -> null (caller); aliases ignored;
+    the ambiguity and alias mutants use a caller spelling that differs from every candidate [v2r1s11 P3-3];
+  - behavioural: a `type: 'exercise'` custom row under a non-prefixed key canonicalises; closed `customBox` + open
+    `exerciseBox` still canonicalises; closed `exerciseBox` stores the caller's name; a legacy non-canonical row for a
+    known name re-logged -> renamed to the canonical (the stated one-time rename); the seeded untimed queue entry is
+    written RAW into `userBox['pending_exlog_deletes']` (`add` stamps a time) [v2r1s11 P3-2]; a progression lookup by
+    the plan's name finds a coach-draft session.
+  - mutants dropped as unobservable: the canonical name in the lock key and in `_rescanPrFor` (both already
+    case-insensitive) [v2r1s11 P3-4]; the sticky mutants (sticky removed).
+  - before coding: `grep -rln "logExercise(" test/` (48 files) and `grep -rn "exercise_name" test/` for an asserted
+    raw coach spelling; list the repoints in the diagnose doc [v2r1s11 P3-8].
+- **D, amended.** `exercise_name_identity.dart` is account tier (`lib/core/**`, `docs/blast_radius.yaml:710-711`)
+  [both P3-1]; the batch is platform (`sync_flags.dart`). Recompute the `hive_field_name_exlog` / `logExercise` SoT
+  ranges per commit (`docs/sot_registry.yaml:2419-2420`) [v2r1s11 P3-7]. OI-567 stays OPEN (not parked: the unknown-name
+  residual reaches real users after launch too) with the unknown-name and mixed-build residuals as its remaining
+  scope; the board gets a b2b-ii row (before b3) that decides them: a server-side canonical cloud key for those
+  names, or a founder call to accept. The live count is re-run after the build.
+
+### 4e-i-b2b v2.2 (after v2 round 2; CONVERGED) — final amendments
+v2 round 2 (seats 13 and 14, 2026-12-03): no P0, no P1 from either seat; converged. Folded (P2/P3):
+
+- **The one rename on upgrade, true wording [v2r2s13 F1, v2r2s14 P2-1].** The old spelling's cloud row stays live
+  PERMANENTLY (no cloud delete exists in v2; migration 155 keeps one live summary per EXACT `exercise_id`). A
+  fresh-device restore then sees two live summaries that map to one Hive key; the restore is local-wins, so the first
+  one processed is written (possibly the older, smaller one) and later pushed under its spelling; a `deleteLog` of
+  the canonical row leaves the other to be restored. NEW with v2 for this case only: today a coach re-log of a legacy
+  lowercase row keeps its spelling. Exposure: a same-IST-day re-log of a known exercise whose row was stored before
+  the build in a non-canonical spelling; test accounts only (CLAUDE.md 1). The post-build live count also counts
+  rows whose stored name differs from the library spelling, not only twin groups.
+- **Community rows excluded [v2r2s14 P2-2].** `exerciseBox` values with `source == 'community'` are NOT name sources
+  (another user's spelling must never become this user's stored name; PR #408 removes them anyway). The worktree is
+  synced with `origin/main` (which carries #408) before the build.
+- **Other residuals [v2r2s13 F4].** A custom exercise created after logs of that name exist renames the next same-day
+  re-log once (the same class as a library spelling change). An untimed pre-L1a-2 queue entry under a non-canonical
+  spelling is no longer cancelled by a canonical re-log; it tombstones only the old spelling's cloud key (harmless).
+- **Template names [v2r2s13 F5].** A template row can carry the coach's raw text (`workout_repository.dart:1662`); a
+  Train log of it is now canonicalised. The build greps that no template name feeds the exact-name progression and
+  e1RM lookups and records the result in the diagnose doc.
+- **C additions [v2r2s13 F2, v2r2s14 P2-3, P3-2].** A `custom_food_*` / `type: 'food'` row matching the caller does
+  NOT canonicalise (mutant: the custom predicate removed); a `custom_exercise_*` row with no `type` canonicalises
+  (mutant: predicate narrowed to `type`); a community row is ignored (mutant: the community clause removed); the trim
+  mutant is killed by a SYNTHETIC library row whose own name has outer whitespace, returned raw; a closed box is
+  closed with `Box.close()` on that box only, and the test asserts the getter's access throws before asserting the
+  stored name (a setup error must not pass).
+- **Exact-name readers that improve, listed [v2r2s13 F6].** `progression_resolver.dart` `lastSession`,
+  `e1rm_history.dart:33`, `ai_snapshot_builder.dart` (`:845`, `:1835`, `:1915`), `_healMismatchedExerciseLogs`
+  (`auth_session_bootstrapper.dart:1277-1283`), `logging_type_repair_migrator.dart`.
+- **Records.** `docs/blast_radius.yaml:711` (`lib/core/**` account); the switch reader is
+  `lib/core/services/sync_flags.dart` (platform, `:668`). The 872-name / no-lowercase-collision fact is re-run at
+  build time with a command recorded in the diagnose doc.
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,

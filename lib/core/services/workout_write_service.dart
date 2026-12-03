@@ -6,10 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
+import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
+
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'pending_exlog_deletes.dart';
 import 'pending_template_deletes.dart';
+import 'sync_flags.dart';
 import 'sync_service.dart';
 import 'template_identity.dart';
 import 'workout_read_service.dart';
@@ -179,6 +183,12 @@ class WorkoutWriteService {
 
     try {
       final box = HiveService.instance.workoutBox;
+      // OI-567 (diagnose b2b6c1): the ONE spelling this row stores and the
+      // push keys the cloud row on: the library's (or the user's custom
+      // exercise's) own spelling of the caller's name. Same key as
+      // `exerciseName` (equal under exerciseNameKey), so `key`, the lock
+      // and the type are unchanged.
+      final storedName = storedExerciseNameFor(exerciseName);
       final key = exlogKey(date, exerciseName);
       final existing = box.get(key);
       // W3.3 (Batch 11-A): STICKY exercise_id — a null-id re-log (coach-conversational
@@ -264,7 +274,7 @@ class WorkoutWriteService {
       final wid = workoutLogId ?? wlogKey(date);
 
       final entry = <String, dynamic>{
-        'exercise_name': exerciseName,
+        'exercise_name': storedName,
         'exercise_id': ?resolvedExerciseId, // W3.3: omit entry when null
         'date': dateStr,
         'workout_log_id': wid,
@@ -298,7 +308,7 @@ class WorkoutWriteService {
 
       // 4. PR rescan (chronological — strict > comparison; existing
       // pattern from EditWorkoutLogSheet).
-      entry['is_pr'] = _rescanPrFor(box, exerciseName, dateStr, maxWeight);
+      entry['is_pr'] = _rescanPrFor(box, storedName, dateStr, maxWeight);
 
       // 5. Write Hive
       await box.put(key, entry);
@@ -318,7 +328,7 @@ class WorkoutWriteService {
       // indexless row (e4a8b1).
       await PendingExlogDeletes.cancelFor(
         workoutLogId: SyncService.workoutLogIdForDate(dateStr),
-        exerciseName: exerciseName,
+        exerciseName: storedName,
       );
 
       // 7. Fire-and-forget cloud sync
@@ -347,6 +357,47 @@ class WorkoutWriteService {
     } finally {
       _releaseLock(lockKey, c);
     }
+  }
+
+  /// The name an exercise-log row stores for [exerciseName] (OI-538 4e-i-b2b,
+  /// OI-567, diagnose `b2b6c1`): [canonicalExerciseSpelling] over the names of
+  /// the library (`exerciseBox`, minus `source == 'community'` rows: another
+  /// account's spelling must never become this user's) and of the user's own
+  /// custom exercises (`customBox` rows [ExerciseRepository.isCustomExerciseRow]
+  /// accepts). One try per box: a box that cannot be read gives no names (a
+  /// half-read box gives none, never a partial list), so a closed `customBox`
+  /// still lets the library match. No match or an ambiguous one -> the caller's
+  /// name (today's behaviour). Kill switch [SyncFlags.exlogCanonicalNameEnabled]:
+  /// off -> the caller's name verbatim.
+  @visibleForTesting
+  static String storedExerciseNameFor(String exerciseName) {
+    if (!SyncFlags.exlogCanonicalNameEnabled) return exerciseName;
+    final names = <String?>[];
+    try {
+      final library = <String?>[];
+      for (final v in HiveService.instance.exerciseBox.values) {
+        if (v is! Map || v['source'] == 'community') continue;
+        final n = v['name'];
+        if (n is String) library.add(n);
+      }
+      names.addAll(library);
+    } catch (_) {
+      // Library not open / not seeded: no library names.
+    }
+    try {
+      final customs = <String?>[];
+      final custom = HiveService.instance.customBox;
+      for (final k in custom.keys) {
+        final v = custom.get(k);
+        if (v is! Map || !ExerciseRepository.isCustomExerciseRow(k, v)) continue;
+        final n = v['name'];
+        if (n is String) customs.add(n);
+      }
+      names.addAll(customs);
+    } catch (_) {
+      // No user session / box closed: no custom names.
+    }
+    return canonicalExerciseSpelling(exerciseName, names) ?? exerciseName;
   }
 
   /// APK Test #12.5 / Class 1a — library-aware logging_type resolver.

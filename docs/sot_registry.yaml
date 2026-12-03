@@ -54,11 +54,11 @@ concepts:
       workout_log_id filter scopes a multi-session day.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1-277
+        line_range: 140-360
         method: logExercise
         notes: stamps workout_log_id on every exlog row (Test #12 / Task A-3)
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1221-1315
+        line_range: 1591-1674
         method: deleteLog (queues PendingExlogDeletes)
         notes: |
           OI-246 (2026-09-28). deleteLog queues the row's exact natural key
@@ -78,7 +78,7 @@ concepts:
           log resurrecting on the next full restore, and (151) a re-log after
           such a delete being silently dropped.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1830-1844
+        line_range: 1881-1895
         method: resolveSummarySetCount
         notes: |
           OI-246 (2026-09-28, round-2 review finding P3 — split from deleteLog's
@@ -121,7 +121,7 @@ concepts:
         notes: |
           Unit 7 / OI-50, diagnose d4e7c2 — the SHARED aggregate reader for
           `exlog_*` rows. Exists because the two writers emit different subsets:
-          the modern writer (workout_write_service.dart:180) emits `sets[]` +
+          the modern writer (workout_write_service.dart:281) emits `sets[]` +
           `set_number` and NO top-level duration, while the restore writer
           (sync/sync_workout.dart:763,766) emits `set_number` + top-level
           `duration_seconds` and writes `sets[]` ONLY when the workout_log_sets
@@ -358,7 +358,7 @@ concepts:
       Falls back to a once-built date-keyed map for legacy rows.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1-277
+        line_range: 140-360
         method: logExercise
         notes: |
           appends to exercise_log_index_YYYY-MM-DD on every write. Both coach
@@ -366,7 +366,7 @@ concepts:
           submitWorkoutDraft) refresh the readers through
           invalidateWorkoutSurfaces (concept workout_surface_invalidation).
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1061-1293
+        line_range: 1112-1344
         method: moveExerciseLogs
         notes: |
           C2 (e8f4a3) — re-keys partial exlog_<fromDate>_* rows onto the
@@ -436,7 +436,7 @@ concepts:
       key_formula: "'exercise_log_index_${istDateStr(date)}'"
     ist_sites:
       - { file: lib/core/utils/date_utils.dart, line: 27, fn: formatDateKey }
-      - { file: lib/core/services/workout_write_service.dart, line: 1827, fn: wlogKey }
+      - { file: lib/core/services/workout_write_service.dart, line: 1878, fn: wlogKey }
     forbidden_legacy_patterns:
       - { pattern: "workoutBox\\.keys.*manually.*date", reason: "O(n) scan — use the index key instead" }
       - { pattern: "DateTime\\.now\\(\\)\\.toIso8601String\\(\\)\\.substring\\(0,\\s*10\\)", reason: "UTC date, disagrees with IST-keyed reader; use istDateStr(DateTime.now())" }
@@ -506,15 +506,15 @@ concepts:
       drain checks ownerChangedSince at each write sink.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1603-1609
+        line_range: 1591-1674
         method: deleteLog
         notes: PendingExlogDeletes.add at local-delete time (count = resolveSummarySetCount)
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1067-1125
+        line_range: 1112-1344
         method: moveExerciseLogs
         notes: add for the SOURCE day (both branches), cancelFor the TARGET day
       - file: lib/core/services/workout_write_service.dart
-        line_range: 93-261
+        line_range: 140-360
         method: logExercise
         notes: cancelFor (time-less entries only) after the index append
       - file: lib/core/services/exlog_key_migrator.dart
@@ -603,10 +603,10 @@ concepts:
         method: WorkoutScheduleService (whole class)
       - file: lib/core/services/workout_write_service.dart
         line_range: 1-9999
-        method: "swapScheduledDays (day-swapper + sync-load Task 6/11, confirmed :713 -- the two-date-lock atomic writer of BOTH schedule_<date> rows + BOTH displaced_<date> backups for a swap; stamps date/source:'day_swap'/updated_at_ms; a completed live row is never moved (:735-739); all four keys write or none; fires ONE syncWorkoutData() + ONE pushSnapshot() per swap (already covered by this file's existing sync_fanout_workout_domain reader row -- see that concept's entry)"
+        method: "swapScheduledDays (day-swapper + sync-load Task 6/11, confirmed :913 -- the two-date-lock atomic writer of BOTH schedule_<date> rows + BOTH displaced_<date> backups for a swap; stamps date/source:'day_swap'/updated_at_ms; a completed live row is never moved (:948-953); all four keys write or none; fires ONE syncWorkoutData() + ONE pushSnapshot() per swap (already covered by this file's existing sync_fanout_workout_domain reader row -- see that concept's entry)"
       - file: lib/core/services/workout_write_service.dart
         line_range: 1-9999
-        method: "carriesArrangement / upsertScheduled carry-forward rule (day-swapper + sync-load Task 6, confirmed :652 call site inside upsertScheduled at :602; pure decision at :686-696) -- stamps arranged_at_ms = the entry's own updated_at_ms onto a new entry when the EXISTING row already has arranged_at_ms, the new entry has none, and WriteSource is neither daySwap nor restore (a plain reschedule/regeneration carries the prior arrangement stamp forward instead of losing it; see the schedule_arrangement_stamp concept)"
+        method: "carriesArrangement / upsertScheduled carry-forward rule (day-swapper + sync-load Task 6, confirmed :829 call site inside upsertScheduled at :769; pure decision at :863-873) -- stamps arranged_at_ms = the entry's own updated_at_ms onto a new entry when the EXISTING row already has arranged_at_ms, the new entry has none, and WriteSource is neither daySwap nor restore (a plain reschedule/regeneration carries the prior arrangement stamp forward instead of losing it; see the schedule_arrangement_stamp concept)"
       - file: lib/core/services/write_result.dart
         line_range: 1-9999
         method: "WriteSource.daySwap enum value, code 'day_swap' (day-swapper + sync-load Task 6, confirmed write_result.dart :44 enum, :100 case handling)"
@@ -673,7 +673,7 @@ concepts:
     restore_methods: [_restoreScheduledWorkouts, _restoreScheduleCompletions]
     provider_invalidation_set: [currentPlanProvider, calendarWeekProvider, todayWorkoutProvider]
     ist_sites:
-      - { file: lib/core/services/workout_write_service.dart, line: 1856, fn: scheduleKey }
+      - { file: lib/core/services/workout_write_service.dart, line: 1907, fn: scheduleKey }
     forbidden_legacy_patterns:
       - { pattern: "workoutBox\\.put\\('schedule_", reason: "Never write schedule keys directly from a widget — use WorkoutScheduleService" }
     class_constraints: |
@@ -2240,7 +2240,7 @@ concepts:
       Consumed only by WeeklyReportCard.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1-277
+        line_range: 140-360
         method: logExercise (workout series)
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 85-204
@@ -2414,9 +2414,17 @@ concepts:
       Hive-LOCAL `coach_logged` (logExercise, the moveExerciseLogs collision and
       the ExlogKeyMigrator group merge; never pushed, never restored; reader:
       chat_logged_exercises.dart isChatLoggedRow; Gate 19 emit set).
+      OI-538 4e-i-b2b (OI-567, diagnose b2b6c1): `exercise_name` is the
+      CANONICAL spelling (WorkoutWriteService.storedExerciseNameFor ->
+      canonicalExerciseSpelling, exercise_name_identity.dart): the one distinct
+      library (non-community exerciseBox) or own custom-exercise name equal
+      under exerciseNameKey, raw; none or ambiguous -> the caller's name. The
+      push keys the cloud row on it, so a coach log and a Train log of one
+      exercise keep one cloud row. Kill switch disable_exlog_canonical_name.
+      Behavioral test/contracts/exlog_canonical_name_behavioral_test.dart.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1-277
+        line_range: 140-360
         method: logExercise
     reader_manifest_complete: true
     readers:
@@ -5054,7 +5062,7 @@ concepts:
       pending a founder decision on removal — not fixed in this batch.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 519-620
+        line_range: 637-767
         method: markCompleted
         notes: |
           The canonical LIVE completion writer (there is no `completeWorkout`
@@ -5369,7 +5377,7 @@ concepts:
         line_range: 1-9999
         method: "createTemplate / resolveTemplateExercises / plannedTemplateRows -- every exercise resolved to a real row first (SwapService.coachExerciseById, then coachExerciseByName on exerciseName, then on exerciseId; unknown_exercise refuses before any write; OI-538 3d-ii), one upsertTemplate (WriteSource.aiCoach) per planned day storing the resolved exercise_id and exercise_name, the name check before the first write, created_at one millisecond apart per day, a failed write deletes the rows the call had written (deleteTemplate)"
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1407-1462
+        line_range: 1686-1746
         method: newTemplateKey / upsertTemplate
         notes: |
           Canonical writer scaffolded 2026-05-21 / audit A3. Routes
@@ -5381,7 +5389,7 @@ concepts:
           (train_provider.saveTemplate, template_builder_screen,
           workout_repository's createTemplate) routes through it.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1674-1721
+        line_range: 1756-1795
         method: deleteTemplate
         notes: |
           OI-252 — the canonical delete writer. Hive-only (layering:
@@ -5541,7 +5549,7 @@ concepts:
       allExercisePRsProvider is the single read path for UI display.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 468-489
+        line_range: 530-551
         method: _rescanPrFor
         notes: called inside logExercise after every set commit
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
@@ -8202,7 +8210,7 @@ concepts:
           then runs WorkoutCompletionBookkeeping.afterCompletion (count,
           streaks, badges, rank), the same step as every other door.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 592-716
+        line_range: 643-767
         method: markCompleted
         notes: |
           Canonical completion writer. Unit 1 added completedVia (default 'app';
@@ -9184,7 +9192,7 @@ concepts:
           reopen only the closed boxes (never delete, 60 s cool-down per box);
           test: test/contracts/hive_session_same_owner_repair_behavioral_test.dart.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 629-720
+        line_range: 769-858
         method: upsertScheduled
         notes: |
           upserts a scheduled workout entry to workoutBox under schedule_
@@ -9193,7 +9201,7 @@ concepts:
           line count further; caught by check_sot_registry_parity.dart
           and fixed opportunistically while touching this file.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1493-1563
+        line_range: 1591-1674
         method: deleteLog
         notes: removes an exlog_* entry + updates exercise_log_index; fires cloud delete
       - file: lib/core/services/nutrition_write_service.dart
@@ -10307,7 +10315,7 @@ concepts:
           every hand-pick list shows every row (81a2dd). Test
           test/contracts/custom_exercise_name_unique_behavioral_test.dart.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1745-1787
+        line_range: 1796-1838
         method: upsertCustomExercise
         notes: |
           Canonical writer (audit 2026-05-21 / A3). Locks per-key,
@@ -17847,7 +17855,7 @@ concepts:
       is ON (default OFF, ship-dark, OI-126).
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 532-542
+        line_range: 700-709
         method: markCompleted (no-prior-schedule branch)
         notes: stamps type:'logged' for AI-coach-only logging with no prior scheduled day
       - file: lib/core/services/sync/sync_workout.dart
@@ -18805,7 +18813,7 @@ concepts:
         method: "SwapService.swapDays (confirmed :243; orchestrates: allowance check, weekDates lock refusal, rest-run warning, calls DaySwapRules.buildSwap, hands the result to WorkoutWriteService.swapScheduledDays)"
       - file: lib/core/services/workout_write_service.dart
         line_range: 1-9999
-        method: "swapScheduledDays (confirmed :713 -- the two-date-lock atomic Hive write; writes all four keys or none; a completed live row is never moved (:735-739 status=='completed' guard); fires the ONE syncWorkoutData()/pushSnapshot() pair already covered by sync_fanout_workout_domain's whole-file WorkoutWriteService reader row)"
+        method: "swapScheduledDays (confirmed :913 -- the two-date-lock atomic Hive write; writes all four keys or none; a completed live row is never moved (:948-953 status=='completed' guard); fires the ONE syncWorkoutData()/pushSnapshot() pair already covered by sync_fanout_workout_domain's whole-file WorkoutWriteService reader row)"
       - file: lib/core/services/day_swap/day_swap_allowance.dart
         line_range: 1-9999
         method: "DaySwapAllowance.recordSwap (confirmed :66 -- called from swapDays on a confirmed swap; see day_swap_allowance concept. NOT `.consume` -- that method name does not exist on this class)"
@@ -19039,7 +19047,7 @@ concepts:
         method: "swapScheduledDays (confirmed :713) -- performs the actual atomic Hive PUT of the arranged_at_ms value DaySwapRules.buildSwap decided"
       - file: lib/core/services/workout_write_service.dart
         line_range: 1-9999
-        method: "carriesArrangement / upsertScheduled (confirmed :652 call site inside upsertScheduled at :602; pure decision at :686-696) -- a SECOND, independent writer: carries an EXISTING arranged_at_ms forward onto a regenerated/rescheduled entry that has none, when WriteSource is neither daySwap nor restore"
+        method: "carriesArrangement / upsertScheduled (confirmed :829 call site inside upsertScheduled at :769; pure decision at :863-873) -- a SECOND, independent writer: carries an EXISTING arranged_at_ms forward onto a regenerated/rescheduled entry that has none, when WriteSource is neither daySwap nor restore"
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/plan_integrity_reconciler.dart
@@ -19562,7 +19570,7 @@ concepts:
       eligibility and has no personal-hour gate.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 718-718
+        line_range: 769-769
         method: upsertScheduled
         notes: Every schedule_<date> row the app writes; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
       - file: lib/features/train/services/workout_completion_bookkeeping.dart
@@ -19767,7 +19775,7 @@ concepts:
       future-prediction onto it through loadCompletionInputs (the same reads, without the rate).
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 718-718
+        line_range: 769-769
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
     reader_manifest_complete: true
@@ -19837,7 +19845,7 @@ concepts:
       unavailable); a library read with no cloud row is unavailable.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 136-350
+        line_range: 140-360
         method: logExercise
         notes: The exercise summary + set rows the scan reads (workout_log_exercises, workout_log_sets), pushed by the sync fan-out.
       - file: lib/core/services/health_write_service.dart
@@ -22375,7 +22383,7 @@ concepts:
       'exercise_log' in lib/ outside the restore writer's one map entry.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 136-431
+        line_range: 140-360
         method: logExercise (device writer; no type field)
         semantic: per-row
       - file: lib/core/services/sync/sync_workout.dart
@@ -22453,11 +22461,11 @@ concepts:
         method: loggedNameForPlannedExercise
         semantic: per-row
       - file: lib/core/services/workout_write_service.dart
-        line_range: 286-297
+        line_range: 296-307
         method: logExercise (coach_logged carry-forward)
         semantic: per-row
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1234-1244
+        line_range: 1286-1296
         method: moveExerciseLogs collision (coach_logged OR)
         semantic: per-row
       - file: lib/core/services/exlog_key_migrator.dart
