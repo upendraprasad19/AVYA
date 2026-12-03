@@ -6,6 +6,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync/exlog_push_tracker.dart';
 
 /// Fixed test user-id used by all unit-test setUp paths.
 const kTestUserId = '5f0a13b2-aaaa-bbbb-cccc-dddddddddddd';
@@ -62,6 +63,12 @@ Future<Directory> setUpHiveForTests({String userId = kTestUserId}) async {
 
 /// Tear down: reset bypass flag + close session + close Hive + delete temp dir.
 Future<void> tearDownHiveForTests(Directory tempDir) async {
+  // OI-538 4e-i-b1: drain exercise-log follow-up pushes first (returns at once
+  // when none is pending; never constructs SyncService), then reset.
+  try {
+    await ExlogPushState.debugAwaitExlogFollowUpsIfCreated();
+    ExlogPushState.debugReset();
+  } catch (_) {}
   GuardedBox.testBypassOwnership = false;
   debugAuthUidResolverForTests = null;
   await HiveUserSession.closeAll();

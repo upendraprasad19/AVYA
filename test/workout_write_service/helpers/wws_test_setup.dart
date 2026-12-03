@@ -6,6 +6,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync/exlog_push_tracker.dart';
 
 Directory? _tempDir;
 
@@ -54,6 +55,12 @@ Future<void> wwsTestSetup() async {
 }
 
 Future<void> wwsTestTeardown() async {
+  // OI-538 4e-i-b1: drain exercise-log follow-up pushes first (returns at once
+  // when none is pending; never constructs SyncService), then reset.
+  try {
+    await ExlogPushState.debugAwaitExlogFollowUpsIfCreated();
+    ExlogPushState.debugReset();
+  } catch (_) {}
   GuardedBox.testBypassOwnership = false;
   // Close all user-scoped boxes + null out HiveUserSession static state.
   // Without this, the next test's openForUser is a no-op (idempotent

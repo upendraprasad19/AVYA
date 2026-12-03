@@ -361,6 +361,19 @@ class WorkoutReadService {
     }
   }
 
+  /// [exlogRows] with each row's Hive key: the same key predicate, the same
+  /// order (box key order), the same defensive copies. The PR flag rule
+  /// (`prFlagsOf`, OI-538 4e-i-b1) answers per key.
+  static Iterable<MapEntry<String, Map<String, dynamic>>> keyedExlogRows(
+      Box<dynamic> box) sync* {
+    for (final key in box.keys) {
+      if (!key.toString().startsWith('exlog_')) continue;
+      final raw = box.get(key);
+      if (raw is! Map) continue;
+      yield MapEntry(key.toString(), Map<String, dynamic>.from(raw));
+    }
+  }
+
   /// One exercise-log row by its Hive key (the caller builds the key with
   /// `WorkoutWriteService.exlogKey`), as a defensive copy; null when absent or
   /// not a map. Coach workout parity 1c: Active Workout's chat snapshot and

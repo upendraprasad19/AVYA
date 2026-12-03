@@ -1863,6 +1863,708 @@ through `plateau_scan.ts`); `deno check --node-modules-dir=none` each; host-shel
 tick and the next tick's `cron_call_log` row and log line (`unvalued=`) are read. `weekly-report` and `plateau-alert`
 change only by the `plateau_scan.ts` refactor (their behaviour is pinned by the unchanged plateau tests).
 
+### 4e-i-b normative spec, round 2 (app: one PR rule on the device; the stored flag is not trusted)
+Round 1 (seats P and R, 2026-12-03, no P0; P 6 P1, R 4 P1) found that a STORED flag rewritten across every day of a
+name cannot be kept right:
+- a per-day lock does not cover the other days a rescan writes, so a stale copy loses a concurrent write's sets;
+- restores and older builds write flags after a one-shot repair has latched;
+- five writers change a row's day, type or value with no rescan (`rekeyRestoredExerciseLog`, `_restoreExerciseLogs`,
+  `_healMismatchedExerciseLogs`, `LoggingTypeRepairMigrator`, the `ExlogKeyMigrator` merge);
+- the foreground restore path was missed;
+- the receipt card is a fifth PR rule.
+
+Round 2 removes the mechanism: **no device reader trusts the stored flag, and the flag the cloud receives is computed
+at push time.** Rows are never rewritten to change a flag, so there are no rescan writes, no new lock and no one-shot
+migrator. The round-1 findings are answered inline (P = seat P, R = seat R).
+
+- **S1 The rule (new pure file `lib/features/train/services/exercise_pr_flags.dart`).**
+  `PrFlags prFlagsOf(Iterable<MapEntry<String, Map>> keyedRows)` over the exlog rows of the WHOLE box (the caller
+  passes `(key, row)` pairs; a keyed read `WorkoutReadService.keyedExlogRows(box)` is added beside `exlogRows`, the
+  same key predicate, P8 / R10).
+  - Rows are grouped by `exercisePrNameKey`; an empty key is skipped (the app skips empty names).
+  - `cardioHasKm` is computed per group from that group's rows. This is equivalent to the box-wide
+    `cardioExercisesWithKm`, whose membership depends only on a name's own rows (R10).
+  - Each row: `day = exercisePrDayOfRow(row)`, `v = exercisePrValueOfRow(row, cardioHasKm: ...)`.
+  - A DATED row (`day != null`) with `v != null && v.value > 0` is a PR (`isPr`) when `v.value` is strictly greater
+    than every earlier value. "Earlier" means two things:
+    - every dated row with a strictly earlier day;
+    - every UNDATED row of the group (an undated row is "before everything", P4 / R5).
+  - An undated row is never `isPr`; its value is the floor every dated row must beat. So whenever the app's PR
+    (`loadAllExercisePRs`) is a dated row, it is the newest `isPr` row of the name with the same value and day. When
+    the app's PR is undated, no dated row is `isPr` at or above it. Stated; pinned by the oracle test.
+  - Two dated rows of the SAME day are each compared only with strictly earlier days, so both can be `isPr`
+    (legacy rows whose `date` differs from the key's date; P15). Stated and tested.
+  - Values are compared raw across units, as `loadAllExercisePRs` does.
+  - `PrFlags` gives per key `PrFlag {isPr, beaten, value, unit, loggingType, text, day, earlierBest}`:
+    - `beaten` = `isPr && earlierBest != null && earlierBest.value > 0` (the badge and banner rule: a first-ever log
+      is a PR, not a beaten one; today's badge and banner both require an earlier positive best);
+    - `earlierBest` is the row that held the best before (its `{value, unit, loggingType, text, day}`, R12);
+    - `text` is `ExercisePR(...).formattedValue`, built as `loadAllExercisePRs` builds it (one helper, `prTextOf`).
+  - Pure and total: it never throws on a malformed row (such a row has no value and is skipped).
+- **S2 The flag the cloud gets.**
+  - `_syncExerciseLogs` (`sync_workout.dart:557`) computes `prFlagsOf(keyedExlogRows)` ONCE at the start of the pass.
+  - `_buildExlogPushBundle(userId, key, log, {required bool isPr})` puts `isPr` in `summaryPayload['is_pr']`
+    (`:456` today reads `log['is_pr']`).
+  - The push passes the computed flag. The RESTORE's fingerprint recording (`:1203`) passes the cloud's own flag
+    (`map['is_pr'] == true`), so `restoredBundleEqualsCloud` still compares like with like. A restored row whose
+    computed flag differs from the cloud's has a different payload on the next pass and re-pushes once. This is how a
+    restore, an older build's row, a type repair or a re-key heal: the next push pass recomputes everything from the
+    rows the device holds.
+  - `completed_at` is `latestWriteIso(resolved, updated_at_ms)` (`:359-367`). No field it reads changes when only the
+    computed flag changes, so the re-push keeps `completed_at`. pr-detection's hourly window (on `completed_at`) and
+    `recentLivePrs` (resolved day yesterday or today) never announce an old row (P10).
+  - A row the pass computes as a PR within the last hour (a new log, or a later edit of a row within the hour)
+    reaches pr-detection: today's behaviour, now for every type.
+  - A row written during the pass after the compute may push one pass with a stale flag; the coalescer's dirty flag
+    runs the next pass, which recomputes (stated).
+  - Two devices whose rows differ (one restore unfinished) can push different flags for one row. The cloud holds the
+    last pusher's flag until the other device next pushes that row (stated; pre-launch).
+  - Cost: one O(rows) pass per push pass, no Map copies beyond `keyedExlogRows`' own.
+  - On upgrade, every row whose computed flag differs from its fingerprinted payload re-pushes once, bounded by the
+    rows whose flag changes.
+- **S3 The writers stop writing the flag.**
+  - `_rescanPrFor` (`workout_write_service.dart:479-497`) and `_rescanAllPrsFor` (`:1511-1538`) are DELETED, with
+    their calls at `:301`, `:1478` and `:1597`. This also removes today's stale-copy put race (P1 / R1).
+  - `logExercise` keeps the incoming row's `is_pr` key out of the entry (it writes no flag).
+  - The restore still writes the cloud's `is_pr` into Hive (`:1086`); nothing reads it there except as the cloud's
+    copy.
+  - A test bans every `['is_pr']` read under `lib/` except the restore's map read and the bundle's parameter (a new
+    `test/contracts/is_pr_stored_flag_read_ban_test.dart`, with fixtures for the forms it must catch).
+- **S4 Every device reader derives from S1.**
+  - **Receipt** (`workout_receipt_card.dart:428-486`, R3): the PR lines are the session's rows with `isPr`, each as
+    `<name> — <text>`. Today it prints the top-level weight or the cumulative SUM of reps. Kept from today: the
+    receipt lists PRs including first-ever logs, the banner lists beaten ones.
+  - **Train rows** (`expanded_exercises.dart:44,114`, `exercise_preview_sheet.dart:44,259`): `isPr`.
+  - **Snapshot exercise rows** (`ai_snapshot_builder.dart:1283`): `isPr`.
+  - Each reader computes `prFlagsOf` once per build or call, never per row.
+- **S5 Snapshot (`ai_snapshot_builder.dart`, P11 / R7).**
+  - `prFlagsOf` is computed ONCE per `buildAiContext` and passed to `_getPRTimelineSummary` and the top-level fields
+    (today the summary runs three times per build).
+  - `pr_timeline_summary`:
+    - `total_prs` = the count of `isPr` rows;
+    - `recent_prs[]` = per name key, the newest `isPr` row (by day, then the app's order: name), at most 5, newest
+      first, each `{exercise, set_date, pr_value, pr_unit, text, weight, reps}`.
+    - `pr_value` / `pr_unit` are named so they do not collide with `personal_records[].value`, which is a formatted
+      string.
+    - `weight` = `pr_value` for `weight_reps` / `weighted_bodyweight`, else `null`; `reps` = `prSetRepsForExlog` for
+      those types, else `null`.
+    - `exercise` is the row's stored name, the newest row's spelling.
+  - Top level: `recent_pr_exercise`, `recent_pr_weight` (the entry's `weight`), `recent_pr_text`, `recent_pr_date`
+    (`set_date`), each an explicit `null` when there is no PR.
+  - Add the two new keys to `ai_coach_repository.dart:299-300` (the null map and `_snapshotContractKeyManifest`),
+    `docs/snapshot_contract.yaml` (fix the stale `recent_pr_*` cites and the comment-only streak-guardian reader),
+    `closeout_snapshot_keys_test`, and `snapshot_contract_consolidated_test.dart:321-328` (repoint the pinned literal).
+  - `pr_timeline_summary` is `prompt_passthrough`; the entry grows by three short fields at most 5 times (size
+    stated).
+- **S6 `exercise_history` enrichment (P6).** `getExercisePRHistory` (`workout_repository.dart:1086`, substring match,
+  weight > 0 only) stays for `PatternDetector`. The coach enrichment (`ai_snapshot_builder.dart:484`) gets a new
+  reader, `exerciseValueHistory(name, days: 90)`:
+  - exact name key, one entry per day of the newest value (`exercisePrValueOfRow`);
+  - entries `{date, value, unit, text, is_pr}` with `is_pr` from S1;
+  - `records` keeps its name and cap (20).
+- **S7 `morning-alert` (R8 / P12).**
+  - `generateFreeAlert(name, snap, facts, yesterdayIST)` takes the date from `generateAndStoreAlert`.
+  - The PR line needs `recent_pr_exercise` and `recent_pr_text` (non-empty strings, the text cut to 40 characters
+    and passed through `sanitizeIdentifier`-style cleaning) and a valid `recent_pr_date` within
+    `[addDaysToKey(yesterdayIST, -6), yesterdayIST]` (`_shared/schedule_rows.ts:49`).
+  - Text: `You hit a new PR on ${recentPR} (${text}) recently!`. `recent_pr_weight` is not read.
+  - An old-build snapshot (no date) gets no PR line.
+  - Rewrite `index_test.ts:24-26`; test both edge days, one day outside each, and each missing field. Deploy
+    `morning-alert`.
+- **S8 Badge count (`badge_service.dart:96`, P7 / R6).** `countBeatenPrs(Iterable<MapEntry<String, Map>> keyedRows)`
+  = the number of `beaten` keys. `checkAll` passes `keyedExlogRows`. The name keys are already equal
+  (`exerciseNameKey` == `exercisePrNameKey`; round 1's claim otherwise was false). The day is now the normalised
+  `exercisePrDayOfRow` (today: raw `date` strings). Badges now unlock on non-weight PRs; `firstPr` / `prs5` unlock
+  one-way, so existing test accounts may unlock on the next `checkAll` (pre-launch). Repoint
+  `exlog_type_filter_reader_drift_behavioral_test.dart:104-190`, keeping the weight-only rule as a mutant.
+- **S9 FINISH banner (`train_provider.dart`, R2 / P13 / R12).**
+  - The scan moves AFTER `afterCompletion`, immediately before the `state = state.copyWith(... detectedPRs: ...)`
+    assignment (`:2711`), inside a try/catch that records `finish_pr_scan_failed` and shows no banner. A throwing
+    scan never stops completion or bookkeeping.
+  - The banner lists the rows saved by this session (the keys `logExercise` returned with `success`) that are
+    `beaten`, as `<name>: <text> (was <earlierBest.text>)`.
+  - Stated: the saved row of a day includes a coach log of the same day (same key), so the value is the day's,
+    which is the flag's rule.
+  - The old per-dimension scan and its fallbacks are deleted. A multi-set row with no `sets[]` has no value, so the
+    `Dip` average-fallback case in `exlog_type_filter_reader_drift_behavioral_test.dart:244-340` is removed and the
+    banner strings change to `formattedValue` (e.g. `110 kg (was 100 kg)`); both stated.
+- **Pins to repoint or remove (R11):** `exercise_personal_records_writer_to_reader_test.dart:46-49,128-129`,
+  `workout_write_durable_index_test.dart:49-56`, `coach_derived_pr_and_completion_test.dart:6`,
+  `workout_write_to_read_contract_test.dart:153`, `docs/sot_registry.yaml` (`_rescanPrFor` entries),
+  `lib/features/train/CLAUDE.md:66`, `lib/features/ai_coach/CLAUDE.md:91`, plus the 4e-i block's list.
+- **Tests and mutants (each mutated red):**
+  - **The oracle (P5 / R5):** `test/contracts/pr_flag_one_rule_behavioral_test.dart`. Over generated histories
+    (ties, undated rows, same-day pairs, mixed types, cardio with and without km, back-dated logs), the newest `isPr`
+    row of each name equals `loadAllExercisePRs()` in value and day whenever the app's PR is dated. Mutants: `>` to
+    `>=`, a weight-only value, `cardioHasKm` dropped, undated rows not counted as earlier.
+  - **The push (S2):** a stub-server test showing three things:
+    - the pushed `is_pr` follows the rows, not the stored field;
+    - a flag-only change re-pushes once with the same `completed_at`;
+    - a restored row whose cloud flag is wrong re-pushes once and a correct one does not.
+    Mutants: reading `log['is_pr']`; computing at restore time.
+  - **The ban (S3):** fixtures for `log['is_pr']`, `m["is_pr"]` and an `is_pr` const.
+  - **Readers (S4 to S9):** one behavioural test each, the old output as its mutant. S9 also gets a throwing scan.
+- **Out of scope:** 4e-ii, 4e-iii, 4f; the server readers are 4e-i-a and are live.
+
+### 4e-i-b split after round 2 (2026-12-03, CLAUDE.md 4.12.1)
+Round 2 (seat P 5 P1, seat R 4 P1, no P0) again found new material issues, mostly in the readers, so the piece is split.
+Each part gets its own two review rounds:
+- **b1, the cloud flag** (spec below, round 3): the rule and the flag the push sends. No device reader changes.
+- **b2, the device readers:** receipt, Train rows, preview sheet, snapshot `recent_prs` / `recent_pr_*` (S5), coach
+  `exercise_history` (S6), through one keyed provider.
+- **b3, the rest:** badge (S8), FINISH banner (S9), morning-alert (S7), then deleting `_rescanPrFor` /
+  `_rescanAllPrsFor` and the `is_pr` read ban (S3). The rescans go LAST, once nothing on the device reads the stored
+  flag.
+
+Round-2 findings carried into b2 and b3, so none is lost:
+
+| Finding | Goes to | Gist |
+|---|---|---|
+| P3, R5 | b2 | Readers hold no Hive key: add a keyed day read, and key injection in `getExerciseLogsForDate`'s fallback path. Test a legacy-keyed row. |
+| R4, P (P2) | b2 | One `exercisePrFlagsProvider`, invalidated beside `allExercisePRsProvider` (`train_provider.dart:2719`) and after a restore; never one whole-box pass per Home build (`home_screen.dart:873`). |
+| R3 | b2 | `exercise_history`: keep the substring name match (`_detectExerciseName` returns "bench press"); one entry per matched name key. Delete `getExercisePRHistory`, which has no other caller. State the `records` shape. |
+| R9 (c, d) | b2 | Only the manifest lists `recent_pr_*` (`ai_coach_repository.dart:299-300`). `_topLevelRecentPrField` reads the entry's `weight` only. |
+| R7 (reader pins), P (P2) | b2 | Pins: `snapshot_cardio_fields_test`, the `snapshotLoggedExercise` pre-D4 contract, `pr_snapshot_uses_pr_set_reps_test`, `snapshot_keys_test:99`, contradicting-flag reader tests. |
+| P4 | b3 | The FINISH banner must not re-announce a PR from the day's first session on a second same-day session. |
+| R9 (a, b) | b3 | A named seam for the throwing-scan test. The banner prints the day row's value, so the pinned "mirror" case changes by name. |
+| R8 | b3 | morning-alert: sanitise the exercise name, make the new fourth parameter optional, reject a future or malformed date, skip an empty text, add contract-yaml readers. |
+| R7 (writer pins), R11 (S3, S8) | b3 | `edit_log_pr_rescan_test`, `workout_write_to_read_contract_test:141-209`, `exercise_personal_records_writer_to_reader_test` (all cites), `hive_field_name_exlog_writer_to_reader_test:57`, `restore_round_trip_field_coverage_test:85`, `check_hive_map_field_drift.dart:66-67`, the docs list. Badge fixtures change shape. `editLog` keeps a dead legacy flag (harmless; the ban covers reads). |
+| b1 round 7 G1 | b2 | Twin local rows (one day and exercise, from legacy or non-canonical keys, or a `date` that differs from the key's day): the cloud keeps one live summary per `(workout_log_id, lower(exercise_id))` (migration 155, `_shared/live_exercise_rows.ts`), so pushing cannot choose the PR row. Fix on the device: find what `ExlogKeyMigrator` leaves unmerged and merge it, with the OI b1 mints. |
+| b1 round 3 Q5 | b3 | Deleting the rescans also deletes b1's `disable_exlog_push_pr_rule` switch and its OFF path, in the same commit (OFF reads the stored flag only the rescans write). |
+
+### 4e-i-b1 normative spec, round 9 (the cloud flag: computed by the app's PR rule at push time)
+Round 3 (P, Q) and round 4 (A, B) found no P0; their exclusion findings led round 5 to drop every lock. Round 5
+(C, D, no P0) found two P1 in that design: a pass during a restore could still push a restored in-window row with
+a partial-box flag (C1), and a stale pass could commit its fingerprint last so the follow-up skipped the key (D1).
+Round 6: a pass that meets a restore SKIPS (never waits), contested keys are forgotten before the follow-up, a
+wedged pass stops blocking it after 60 s, and cloud-key twins push only the flagged row. Round 6 (E, F, no P0; F found
+the design sound): E1 showed the 60 s stale rule never terminates, E2 that one malformed row blocked the plan. Round 7
+removed the stale rule and sent contested keys through the existing `forcePushKeys` (no box write). Round 7 (G, H, no
+P0; both found the tracker, the restore skip, the force-push and the chain sound) found the twin plan keyed one level
+too narrow (G1) and the stub unable to show a final row (H1). Round 8 removed the twin plan,
+entered the tracker before the drain, and recontested on any throw. Round 8 (I, J, no P0) found that the removal
+regressed today's twin outcome (I1), contesting keyed on the wrong signal (I2), handed-back keys could be stranded
+(I3), and the teardown helpers would construct `SyncService` in 264 files (J1). Round 9: a pure twin OR keeps today's
+twin outcome, contest by attempt, an ordinary exit claims a contested-only debt (a follow-up's own exit never does),
+a finally-only recontest, the seq-only in-loop check, and a never-constructing test accessor. B1.1 is unchanged.
+
+**Why first.** The flag the cloud gets is the device's stored `is_pr` (`sync_workout.dart:456`). That flag is written by
+`_rescanPrFor` (`workout_write_service.dart:479-497`): weight only, the `date` field only, strictly earlier days. The
+app's PR card (`loadAllExercisePRs`, `workout_repository.dart`) values a row by its type (reps, seconds, km) and dates
+it by `istDateForExlogRow`. So a bodyweight, timed or cardio PR, or a row with no `date`, is flagged by a second rule.
+The 4e-i-a server readers (pr-detection's announce read, getProgressSummary, weekly-report week rows,
+future-prediction `isLiftTrendPr`) read the cloud flag. b1 changes only what the cloud receives.
+
+- **B1.1 The rule.** New pure file `lib/features/train/services/exercise_pr_flags.dart`:
+  `Map<String, bool> prFlagsOf(Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows)`. It returns one entry for
+  EVERY input key (pinned: the key set equals the input's).
+  - **Keyed read.** `WorkoutReadService.keyedExlogRows(Box box)` yields `MapEntry(key.toString(), copy)` with the same
+    predicate and order as `exlogRows` (box key order, the order `loadAllExercisePRs` walks). `exlogRows` is unchanged.
+  - **Groups.** Rows are grouped by `exercisePrNameKey(exercise_name ?? '')`. A row with an empty key is `false` (the
+    app skips empty names).
+  - **Units.** `cardioHasKm` is per group: some row has raw `logging_type == 'cardio'` and
+    `aggregateDistanceKm > 0`. This is the same membership as `cardioExercisesWithKm`. Values are compared raw across
+    logging types, as the app does; only cardio splits units.
+  - Each row has `v = exercisePrValueOfRow(row, cardioHasKm: ...)` and `d = exercisePrDayOfRow(row)`.
+  - **Undated rows** (`d == null`) are `false`. Their greatest value `U` (0 when none) is a floor.
+  - **Dated rows.** A row is `true` iff `v != null` and all three hold:
+    - **(a)** `v.value` > the greatest value of the dated rows with a strictly earlier day (0 when none);
+    - **(b)** `v.value >= U`. An undated row at an equal value loses to a dated one in `exercisePrRowReplaces`
+      (round 2 P1 / R1);
+    - **(c)** it is its day's best: `v.value` is >= every value of its day, and among the rows of its day at that
+      value it is the FIRST in walk order. The app keeps the first-walked row on an equal value and day (P2 / R6).
+  - **Pure and total:** a malformed row has no value and is `false`.
+  - **Non-String names.** A non-String `exercise_name` is treated as no name, so the row is `false`. The app's walk
+    would throw a TypeError on such a row. This rule stays total instead (round 3 P4), a stated divergence on input
+    the app cannot handle.
+  - **The oracle statement**, for every name:
+    - (i) **at most one per day:** no day has more than one `true` row;
+    - (ii) **dated PR:** if the app's PR row has a resolved day (by `exercisePrDayOfRow`), the `true` row with the
+      latest day IS that row, by key;
+    - (iii) **no dated PR:** if the app's PR has no resolved day, or the name has no PR, no row is `true`.
+
+    The test recomputes the app's PR row BY KEY with the app's own walk (`exercisePrRowReplaces` over the
+    `exlogRows` order) and checks it against `loadAllExercisePRs()` on value and day. "Resolved" never comes from
+    `ExercisePR.date`: its `DateTime(2020)` fallback cannot tell an undated PR from a real day (round 3 P1, P2).
+
+    Why (ii) holds:
+    - the app's PR row has the greatest value V and is the earliest-day, first-walked row at V among dated rows, and
+      V >= U, so (a), (b) and (c) hold for it;
+    - any later-day row would need a value above V.
+  - **Stated, not changed (R11, round 3 P3).** The push dates a row by `date`, else the key's day, else the IST day of
+    `created_at` (`sync_workout.dart:330-337`). The app's PR rule dates it by `date`, else `created_at`, never by the key
+    (`istDateForExlogRow`, then `exercisePrDayOfRow`, which also drops an unparseable `date`). So three kinds of row are
+    flagged on the app's day but stored under another:
+    - no `date`, with a key day: undated here;
+    - no `date`, with the key day D1 and `created_at` on D2: ruled on D2;
+    - a malformed `date`: pushed under that text, undated here.
+
+    That is the app's PR card today. Changing it changes the card, so it is noted for 4f. Each kind gets a unit test.
+- **B1.2 The push.** Round 9: no lock and no wait. A pass that meets a restore SKIPS; every state that can leave a
+  wrong flag is followed by one more pass.
+  - **Exposure (stated, corrected in round 5 C1).**
+    - No pass pushes while a restore row loop is active, or after one started since its snapshot. A restored row
+      therefore never reaches the cloud with a flag from a partial box.
+    - What is left is a row logged on a device whose history is not restored yet. Before b1, `_rescanPrFor` flagged
+      such a row on the same partial box, so that exposure is today's.
+  - **Signature:** `_buildExlogPushBundle(String userId, String key, Map<String, dynamic> log, {required Object isPr})`.
+    - The summary sends `'is_pr': isPr`.
+    - The prefix `_buildExlogPushBundle(String userId` stays.
+    - `Object`, so the OFF path and the restore pass today's exact expression.
+  - **The tracker** (public `ExlogPushTracker`, pure, new file `lib/core/services/sync/exlog_push_tracker.dart`; no
+    clock).
+    - **State:**
+      - live entries `{id -> kind (pass|restore)}`;
+      - `restoreSeq`, bumped on every restore enter;
+      - `dirty`;
+      - `contested`, the keys pushed while anything else was live.
+    - **Methods:**
+      - `enterPass({bool followUp = false})` and `enterRestore()` return an id. Entering while anything is live sets
+        `dirty`. A follow-up pass's entry is marked as such.
+      - `markDirty()`.
+      - `restoreSeq` and `restoreActive`.
+      - `notePushed(key)` adds the key to `contested` when another entry is live.
+      - `recontest(keys)` puts keys back into `contested` (a follow-up pass that did not finish its loop). It is a set
+        union, so it is idempotent.
+      - `exit(id)` is clamped: an unknown id is a no-op. It returns whether the exiting entry was a follow-up.
+      - `takeFollowUp({required bool byFollowUp})` returns the `contested` set and clears it and `dirty`, only when
+        NOTHING is live and a debt exists. Otherwise it returns null. The debt depends on which exit claims it
+        (round 8 I3):
+        - after an ordinary exit, the debt is `dirty || contested.isNotEmpty`, so keys handed back by a failed
+          follow-up are claimed by the next ordinary pass;
+        - after a follow-up's own exit, the debt is `dirty` only, so a follow-up that keeps failing cannot re-fire
+          itself. It waits for the next organic pass.
+    - **No stale exception (round 6 E1).** Round 6 let a pass older than 60 s stop blocking the follow-up. Round 6 E1
+      showed that a slow but healthy pass then spawns follow-up after follow-up, and that a stale pass landing late
+      is left uncorrected, so the rule is removed.
+      - While any pass is live, the follow-up waits for its exit.
+      - Every pass that runs meanwhile pushes the rule's flags from its own snapshot.
+      - A wedged upsert, OR a wedged drain request (the drain now runs inside the live window, round 8 I5), delays the
+        follow-up until the request returns or the app restarts. Today it delays that pass's own rows the same way
+        (stated).
+    - **Termination.** A follow-up fires only when nothing is live, so the next one needs this one to have exited
+      after an overlap. A follow-up that runs alone ends clean.
+  - **On `SyncService`** (fields in the class body of `sync_service.dart`; helpers at the END of `sync_workout.dart`,
+    so no existing source slice moves):
+    - `ExlogPushTracker _exlogTracker`;
+    - `final List<Future<void>> _exlogFollowUps`.
+    - `_onUserChanged` REPLACES the tracker. Old work exits the old object only, and `_maybeFireExlogFollowUp(t)` fires
+      only when `identical(t, _exlogTracker)` (round 4 A6).
+  - **`_maybeFireExlogFollowUp(t)`** is called at the end of every exit, wrapped in its own try/catch so it never
+    replaces a pass's result or error.
+    - It returns without claiming under `pausedForSimulation` or with the kill switch OFF, so the debt stays for the
+      next exit.
+    - Otherwise `takeFollowUp(byFollowUp: ...)` (true only from a follow-up pass's own exit). On a non-null set, it fires `_runExlogFollowUp(contested)`, unawaited, and adds
+      it to `_exlogFollowUps` (entries removed on completion).
+  - **`_runExlogFollowUp(contested)`:**
+    - resolves the user (`_ensureSessionOpen()`; null: `t.recontest(contested)` and return);
+    - then `await _syncExerciseLogs(uid, forcePush: contested, followUp: true)`, catching every error to
+      `ErrorTelemetry.recordNonFatal` (`sync_exlog_follow_up`).
+    - It is exlog-ONLY, never the fan-out.
+  - **Contested keys go through `forcePushKeys` (round 5 D1, round 6 E6).** `_syncExerciseLogs` gains an optional
+    `{Set<String> forcePush = const {}}`, passed to the `SyncSkipIndex` constructor's existing `forcePushKeys`.
+    - Those rows push even when their stored fingerprint matches, so a stale pass that committed last cannot make the
+      follow-up skip them.
+    - No Box write is needed and there is no read-merge race (the `forgetKeys` of round 6 is dropped).
+    - If the pass does not finish its loop (a restore skip or stop, an abort, a throw), its `finally` calls
+      `t.recontest(forcePush)` before the exit, so the keys survive to the next follow-up.
+  - **`_syncExerciseLogs(userId, {Set<String> forcePush = const {}, bool followUp = false})`.**
+    1. **Kill switch.** OFF runs today's body unchanged (drain, then the loop over live keys with
+       `isPr: log['is_pr'] ?? false`): no tracker, no snapshot, no follow-up.
+    2. **Enter FIRST (round 7 G3, H5).** The first statements on the ON path are `final t = _exlogTracker;` and
+       `final id = t.enterPass(followUp: followUp);`. Everything else, the drain included, is inside one
+       `try { ... } finally { if (!loopDone) t.recontest(forcePush); t.exit(id); _maybeFireExlogFollowUp(t, byFollowUp:
+       followUp); }`, with no catch (round 8 I4 / J3).
+       - Every way out of the loop that is not its end (a restore skip, an abort, an in-loop stop, a throw before or
+         after the drain) hands the force-push keys back, and the union makes that idempotent.
+       - The tracker is the one captured before any await.
+    3. **Inside the try:**
+       - `_drainPendingExlogDeletes`, as today;
+       - build the `SyncSkipIndex` as today, with `forcePushKeys: forcePush`;
+       - **restore skip:** if `t.restoreActive`, set `t.markDirty()`, commit the index (nothing pushed) and return;
+       - `seq = t.restoreSeq`;
+       - take the snapshot: `entries = keyedExlogRows(box).toList()`, `flags = prFlagsOf(entries)`,
+         `twinFlags = exlogTwinPrFlags(entries, flags)` (below); `debugExlogSnapshotCount++` (test seam);
+       - loop over `entries`:
+         - stop when `exlogIndex.aborted`;
+         - stop with `t.markDirty()` when `t.restoreSeq != seq`. That one test is enough (round 8 J2): `restoreSeq`
+           bumps on every restore enter, and nothing awaits between the start-of-pass `restoreActive` check and the
+           `seq` read. So a restore live at loop time without a changed seq cannot happen, and an
+           `|| t.restoreActive` leg would be an equivalent mutant;
+         - skip a key the box no longer holds (`containsKey`);
+         - otherwise push the snapshot row with `isPr: twinFlags[key]!` (below) inside today's per-row try/catch;
+         - contest by ATTEMPT (round 8 I2): the push closure's first statement sets a local `attempted = true`, and
+           after `pushIfChanged` returns or throws (in the row's `finally`) `if (attempted) t.notePushed(key)`.
+           - A fingerprint skip (`pushIfChanged` returns true WITHOUT entering the closure) never contests, so an
+             overlap never force-pushes the whole box.
+           - A failed, unconfirmed or thrown attempt does contest, because its request may have reached the server.
+         - then, unless this was the last entry, `await debugExlogPushBetweenRowsHook?.call()`. The hook runs AFTER a
+           row's push and BEFORE the next row's checks, never before the first row nor after the last (round 7 H3);
+       - `loopDone = true` only when the loop ran to its end;
+       - commit the index as today.
+    - An awaited `syncWorkoutDataNow` caller that meets a restore gets no exlog push from its own call. The restore's
+      exit fires the follow-up. (Stated: the boot migrators that await it run before or after a restore, not inside its
+      row loop.)
+  - **Twin rows (round 7 G1, round 8 I1).** A twin is a second LOCAL row for the same day and exercise. `exlogKey`
+    lower-cases and trims the name per IST day, so canonical keys never twin. Twins come from legacy or non-canonical
+    keys, and from a row whose `date` differs from its key's day. `ExlogKeyMigrator` exists to merge those.
+    - **The server side.** The server keeps ONE live summary per `(workout_log_id, lower(exercise_id))` across set
+      counts (migration 155, `_shared/live_exercise_rows.ts`), so pushing cannot choose which twin is live.
+    - **History.** Round 7's "cloud-key plan" tried to choose, was keyed one level too narrow, and was removed.
+    - **Today.** The rescan flags BOTH same-day twins whenever the day's best beats every earlier day, so the live
+      twin is `true` whichever it is.
+    - **b1's rule alone would regress that.** Clause (c) flags one twin, so a live loser would carry `false`
+      (round 8 I1).
+    - **b1 therefore keeps today's outcome with one small pure step.**
+      - `exlogTwinPrFlags(entries, flags)` groups rows by `(pushed day, lower-trimmed exercise_name)`. The pushed day is
+        resolved as the bundle resolves it: `date`, else the key's day, else the IST day of `created_at`. It is
+        computed by a total helper, and a row it cannot resolve stays ungrouped.
+      - It gives every member the OR of the group's flags. So the live twin carries `true` exactly when the day held
+        the PR, which is today's outcome on the rule's PR.
+      - It lives in the push path only; `prFlagsOf` stays per row for b2.
+    - **Still open.** Which twin's CONTENT is live is the pre-existing collision. The real fix is merging the twins on
+      the device. It joins b2's scope (split table row "b1 round 7 G1"), and an OI is minted in this batch.
+  - **The restore** (`_restoreExerciseLogs`, `:972`), after its fetches and just before the row loop:
+    - `final t = _exlogTracker; final id = t.enterRestore(); await debugExlogRestoreEnteredHook?.call();`. The hook
+      fires once after the enter, outside the loop, and is AWAITED, so a test can hold a restore, including a zero-row
+      one (round 5 C4, round 6 E7).
+    - In a `finally` after `recordConfirmedAll`: `if (processed > 0) t.markDirty(); t.exit(id);`, then (an ordinary
+      exit)
+      `_maybeFireExlogFollowUp(t)` in its own try/catch.
+    - `processed` counts the loop iterations that passed the `deleted_at` and queued-delete filters: a put, a re-key
+      or a local row that won.
+    - The new code adds no `Future<void> ` declaration at two-space indent inside the method, and keeps the
+      `if (_hive.workoutBox.get(logId) == null)` line, so the restore's source slices hold.
+    - Under the kill switch the restore still enters and exits; nothing fires.
+  - **The restore's fingerprint** (`:1203`): `isPr: logMap['is_pr']`, the cloud's flag (`map['is_pr'] ?? false`).
+    The follow-up recomputes: a flag equal to the rule is skipped; a different one re-pushes once.
+  - **Untracked writers (stated, round 5 C7).** `ExlogKeyMigrator` and the heal rewrite exlog keys without the
+    tracker. They rely on the trailing `syncWorkoutData()` their callers fire (`restoring_screen.dart:416-422`), as
+    they do today.
+  - **`completed_at`.** A flag-only re-push keeps it.
+    - pr-detection's window never re-reads an old row.
+    - A row inside the current hour whose flag flips to `true` on the first pass after the update can be announced
+      once, late. That is correct by the rule.
+  - **Cost.** Every ON pass copies the exlog rows once and runs `prFlagsOf`, synchronously on the UI isolate, like each
+    `loadAllExercisePRs` build. Both are timed together.
+    - The build measures it per row on the VPS (2,000 synthetic rows, a timing print removed before commit) and
+      states the figure with a 5x phone factor in the diagnose doc.
+    - Above 50 ms on the phone estimate, the plan comes back before review.
+  - **One-time cost.** On the first pass after the update, each row whose rule flag differs from its stored flag
+    re-pushes once.
+- **B1.3 Kill switch.**
+  - `SyncFlags.exlogPushPrRuleEnabled` (`configBox['disable_exlog_push_pr_rule']`), on by default; with the box not
+    open, the rule stays ON.
+  - OFF runs today's loop with today's expression, enters no tracker and fires nothing.
+  - b3 deletes the switch with the rescans (split table).
+  - A test asserts the OFF pass pushes the stored flag and leaves `debugExlogTracker.dirty == false` with no live
+    entry.
+- **B1.4 Unchanged in b1 (stated).**
+  - The rescans (`logExercise` / `editLog`), every device reader of the stored flag, and the restore's Hive write of
+    the cloud flag are not touched.
+  - After b1 the device row and the cloud row may hold different flags. Nothing on the device reads the cloud's, and
+    no cloud reader reads the device's.
+  - b2 and b3 move the device readers.
+- **B1.5 Records.**
+  - **Registry:** a new concept `exlog_push_pr_flag`.
+    - Writers: `_syncExerciseLogs` and `_buildExlogPushBundle`; the rule is `prFlagsOf`.
+    - Readers: the 4e-i-a server readers, each cited by file, method and line range, so
+      `check_sot_registry_parity` resolves them (round 6 F6).
+    - `sync_methods: [_syncExerciseLogs, _runExlogFollowUp]`, both `Future<void>` declarations (Gate 11).
+    - `restore_methods: [_restoreExerciseLogs]`.
+    - `behavioral_test_path: test/sync/exlog_push_pr_flag_behavioral_test.dart`, in the same commit (Gate 42).
+  - The `sync_exercise_log_payload_hash_index` entry gains the tracker, the follow-up and the contested force-push.
+    Its `sync_methods` gains `_runExlogFollowUp` too (round 7 H7), cited with its own line range at the end of
+    `sync_workout.dart`.
+  - **Docs:** the `lib/core/services/CLAUDE.md` exlog rows, `docs/architecture/sync.md` and
+    `docs/naming_conventions.md`. New names to record: `prFlagsOf`, `keyedExlogRows`, `ExlogPushTracker`,
+    `exlogTwinPrFlags`, `disable_exlog_push_pr_rule`, `sync_exlog_follow_up`,
+    `debugAwaitExlogFollowUpsIfCreated`.
+  - The context-artifact budget is re-baselined if a tracked doc drifts. Gate 44 runs in the loop.
+  - A diagnose doc, with `related_bugs` citing 4e1a7c.
+  - An OI for the twin-row cloud collision (content and flag, round 7 G1), minted with `scripts/mint_oi.sh` and
+    carried into b2's scope.
+- **B1.6 Tests (each mutated red, the mutation confirmed applied).**
+  - **Unit, rule** `test/train/exercise_pr_flags_test.dart` (drafted, green).
+  - **Oracle** `test/contracts/pr_flag_one_rule_behavioral_test.dart` (drafted, green).
+  - **Unit, twins** `test/sync/exlog_twin_pr_flags_test.dart`:
+    - a twin group with one `true` makes all `true`;
+    - no twin leaves the flags alone;
+    - the pushed day by `date`, by key day, and by `created_at`;
+    - an unresolvable row stays ungrouped;
+    - a non-String name.
+  - **Unit, tracker** `test/sync/exlog_push_tracker_test.dart`:
+    - overlap sets dirty (a count);
+    - a contested-only debt (recontest while clean): an ordinary exit claims it, a follow-up's own exit does not;
+    - only the last exit fires;
+    - a restore marks dirty;
+    - an unclaimed debt stays;
+    - `takeFollowUp` refuses while anything is live, including a pass that never exits;
+    - `notePushed` contests only while another entry is live;
+    - `recontest`;
+    - the restore seq;
+    - the exit clamp;
+    - termination: a follow-up that enters while nothing else is live and exits leaves `dirty` false.
+  - **Push** `test/sync/exlog_push_pr_flag_behavioral_test.dart`, on `SyncHarness`.
+    - **Holding upserts (round 8 J4).** The stub server's awaited `beforeWrite` per-table hook
+      (`sync_stub_server.dart:126`), wrapped by a small ONE-SHOT helper.
+      - It matches method POST, the table and a predicate on the body (an `is_pr` value, or a counter over POSTs
+        only; the drain's PATCH to the same table never counts), and holds only the first match.
+      - It returns a `Completer` to release that write.
+      - Rows that edit a row first write the Hive row directly, or await the edit's coalesced pass, and then drive
+        passes with `syncWorkoutDataNow`, so no coalesced pass starts at an uncontrolled moment.
+    - **Apply order (round 7 H1).** The stub records requests on ARRIVAL, before the hold (`sync_stub_server.dart:422-427`)
+      and keeps no row state, so "the final row" is undefined. b1 adds to the stub:
+      - an apply-order log, appended only once a write's status is decided and is 2xx (rejected or responder-served
+        writes are not applied), recording the table, the `on_conflict` columns from the query, the rows (a Map or a
+        List body) and a sequence number (round 8 J5);
+      - `finalUpsertRow(table, naturalKey)`, the last applied row for a natural key, keyed by the `on_conflict`
+        columns;
+      - a stub self-test: two held writes released in reverse order are logged in RELEASE order, which proves row 8's
+        premise once.
+
+      Rows 8 and 8b assert on that log, and row 8 also asserts that A's old-flag request was APPLIED after B's (the
+      premise).
+    - **Seams** (`@visibleForTesting` on `SyncService`):
+      - `debugExlogTracker`: read the live tracker;
+      - `debugExlogSnapshotCount`;
+      - `debugExlogPushBetweenRowsHook` and `debugExlogRestoreEnteredHook`: both `Future<void> Function()?`, awaited
+        where they are called;
+      - `Future<void> debugAwaitExlogFollowUps({Duration timeout})`: loops until no follow-up is pending and the
+        tracker has no live entry, or until the timeout;
+      - `void debugResetExlogPushForTests()`: a fresh tracker and an empty list;
+      - every `Future`/`void` member is added to `sync_service_public_api_snapshot_test.dart`.
+    - **Hooks that start a restore** return only once the restore has ENTERED (they await a completer the entered
+      hook completes). Two held restores use a list of completers, one per call.
+    - **The harness** (`test/sync/sync_domain_skip_harness.dart`, used by about 75 files). Every step is idempotent: a body
+      calls `h.tearDown()` and the registered `tearDown` calls it again in about 14 files (round 7 H6).
+      - `setUp` calls the reset, even after a previous tear-down timed out.
+      - `tearDown` runs these steps in order, each in its own try:
+        1. release every hold the test registered on the harness;
+        2. `debugAwaitExlogFollowUps(timeout: 5 s)`, which also waits for in-flight passes to exit and drains the
+           follow-ups they fire;
+        3. null the client override and the uid resolver;
+        4. stop the server;
+        5. close Hive.
+
+        The client and uid stay set until the follow-ups are done, so a wanted follow-up is never dropped
+        (round 6 F3).
+      - The extra wait is zero for a test with no exlog work, and at most 5 s for a stuck one.
+    - **Tests outside the harness (round 7 H4, round 8 J1).** About 30 files run restores or `syncWorkoutDataNow` with
+      their own Hive setup. The shared teardown helpers wait for follow-ups, but must NEVER construct `SyncService`:
+      its constructor attaches listeners and registers `_onUserChanged`, which would change about 264 unrelated test
+      files.
+      - So the tracker and the follow-up list live in a static holder, and a static
+        `SyncService.debugAwaitExlogFollowUpsIfCreated({Duration timeout})` returns at once, with no timer and no
+        await, when nothing was ever created or nothing is pending (safe under `testWidgets` FakeAsync).
+      - Both helpers call it before `closeAll`, inside a try that never throws: `tearDownHiveForTests`
+        (`test/helpers/hive_test_setup.dart`) and `wwsTestTeardown`
+        (`test/workout_write_service/helpers/wws_test_setup.dart`).
+      - The harness keeps its own explicit wait (it releases holds first); the helper's is the safety net.
+
+    | # | Case | Observed | Mutant it reddens |
+    |---|---|---|---|
+    | 1 | a stored `false` on a first-ever bodyweight row; a stored `true` on a lower later row | upserted `is_pr` true / false | the ON path pushes `log['is_pr'] ?? false` |
+    | 2 | an unchanged second pass; a flag-only change | 0 upserts; 1 upsert, equal `completed_at` | (pins the claims) |
+    | 3 | a pass while a restore is held after its enter | no upsert, `debugExlogSnapshotCount` unchanged, tracker dirty; after the release, exactly one follow-up and the final flags upserted | the start-of-pass restore skip dropped (the snapshot count rises) |
+    | 4 | a restore enters between two rows of a pass (the pass hook starts a held restore and waits for its enter) | the pass stops after the first row; the follow-up pushes the rest | the in-loop check removed entirely |
+    | 4b | a restore enters AND exits between two rows (the hook runs a whole restore that writes a row) | the pass stops; one follow-up after the pass exits pushes the rule flags | the `restoreSeq != seq` leg dropped (round 7 H2) |
+    | 5 | two restores, one with zero rows, both held at the enter hook | one follow-up, only after the second release | firing while a restore is live |
+    | 6 | a restore that only re-keys a stale-key row, no pass running (dedupe ON) | a follow-up fires and upserts the re-keyed row's rule flag | dirty only on puts |
+    | 7 | a restored row whose cloud flag equals the rule / differs; 7b a restore adds an older, higher row | 0 / exactly 1 upsert, by the follow-up; the local row's flag upserted `false` | the restore fingerprint from the rule flag; the follow-up never fired |
+    | 8 | pass A (`syncWorkoutDataNow`) is held on row R's upsert; an edit flips R's rule flag; pass B pushes R (the new flag) and is held on a LATER row; A's R upsert is released, lands, A commits; B is released and commits LAST, so the stored fingerprint equals the live one (asserted) | the follow-up force-pushes R, and the final stub row has the new flag | `forcePush` not passed; `notePushed` never contesting |
+    | 8b | as 8, but A commits last | the follow-up re-pushes R by fingerprint | (the weaker order; pins it) |
+    | 9 | an edit between two rows of a direct `syncWorkoutDataNow` pass, plus a second direct call | the pass pushes the snapshot content and flag; the follow-up pushes the new state | the loop over live keys; the overlap dirty dropped |
+    | 10 | a row deleted between rows | not upserted | `containsKey` dropped |
+    | 11 | two overlapping passes on the old tracker, then a user change before they exit | no follow-up for the new user | `identical` dropped |
+    | 12 | kill switch OFF: a pass and a restore | the stored flag upserted; the tracker has no live entry and is not dirty | OFF entering the tracker |
+    | 13 | a follow-up skipped by a held restore (contested `{R}`) | after the release, the next follow-up still force-pushes R | `recontest` dropped |
+    | 14 | a follow-up handed `{R}` throws before its loop (a seeded malformed `pending_exlog_deletes` entry makes `PendingExlogDeletes.read` / the casts throw) | no self re-fire; the NEXT ordinary pass's exit claims `{R}` and the follow-up force-pushes R | the finally's recontest dropped; the ordinary-exit claim of a contested-only debt dropped (round 8 I3) |
+    | 14b | as 14, with the malformed entry left in place | after one ordinary pass: exactly one follow-up attempt, no loop | the follow-up's own exit claiming a contested-only debt |
+    | 15 | the tracker is replaced (user change) while the drain's PATCH is held (one pending delete seeded; `SingletonLifecycleRegistry.notifyUserChanged`) | the pass exits the OLD tracker; the new one has no live entry | the tracker read after the drain (round 7 H5) |
+    | 18 | an unchanged row during an overlap (a fingerprint skip) | `contested` stays empty (tracker read) | contest on `pushIfChanged == true` |
+    | 19 | row 8's interleaving with A's set upsert failing after its summary landed | the follow-up force-pushes R; the final row has the new flag | contest only on a confirmed push |
+    | 20 | twins: canonical "bench press" 80 kg and a legacy key "Bench Press" 100 kg on day D, pushed in both orders | both upserts carry `is_pr` true; the final row is `true` | `exlogTwinPrFlags` dropped (round 8 I1) |
+    | 16 | one row with a non-String `date` among good rows | the good rows push; the bad one is reported as today | (pins today's per-row catch) |
+    | 17 | termination: a pass overlapping a held restore, then both released | exactly the expected upserts, and `debugAwaitExlogFollowUps` returns within 2 s | a follow-up that re-fires itself |
+
+    The `pausedForSimulation` guard is kept but has no case (the sim clears it before its awaited pass).
+- **B1.7 Pins and gates.**
+  - **Fixtures to the honest flag** (never a looser assertion):
+    - `exlog_restore_fingerprint_l1a3_behavioral_test.dart:32`;
+    - `exlog_migrator_keeps_restored_fingerprints_test.dart:75,121`;
+    - `sync_skip_index_incremental_flush_test.dart:553`.
+  - **Await the follow-ups.** Tests whose restore now fires a follow-up before their own `clear()` or count call
+    `debugAwaitExlogFollowUps` first. These are:
+    - l1a3;
+    - candidates: `exlog_restore_u2_behavioral_test.dart`, `server_pr_value_parity_test.dart:69`,
+      `restore_legacy_paging_behavioral_test.dart:582-589` and `pr_list_follows_restore_tick_behavioral_test.dart`.
+
+    A test that calls `h.tearDown()` in its body (for example `exlog_restore_u2_behavioral_test.dart:93`) gets the
+    same waits there.
+  - **Other candidates:** `exlog_push_u3_behavioral_test.dart`, `exlog_delete_u4_behavioral_test.dart`,
+    `sync_exercise_log_payload_hash_index_writer_to_reader_test.dart`, the other flush fixtures.
+  - **Source slices to repoint, never loosen:**
+    - `_syncExerciseLogs`:
+      - `exlog_tombstone_delete_writer_to_reader_test.dart:255-262`;
+      - `completed_at_preservation_test.dart:97-118`;
+      - `hive_field_name_exlog_writer_to_reader_test.dart:105`;
+      - `sync_fanout_contract_test.dart:51`;
+      - `sync_onconflict_natural_key_test.dart:40`;
+      - `sync_exlog_no_library_id_test.dart:36`.
+    - `_restoreExerciseLogs`:
+      - `restore_field_canonical_test.dart:34-37`;
+      - `restore_keys_deterministic_test.dart:19-28`;
+      - `restore_round_trip_field_coverage_test.dart:48`;
+      - `restore_local_wins_additive_test.dart:99-101`.
+    - The bundle:
+      - `duration_seconds_aggregate_populated_test.dart:95-99`;
+      - `workout_log_exercises_cumulative_reps_test.dart:82-87`.
+    - No new `Future<void> ` declaration at two-space indent inside either method. The new helpers go after the end
+      of `_restoreExerciseLogs`, at the END of `sync_workout.dart`.
+  - **Gates:**
+    - G1 (`check_sync_hash_skip_atomicity`), Gate 11, Gate 42, Gate 44 and the budget check;
+    - `sync_service_public_api_snapshot_test.dart`, with `debugAwaitExlogFollowUps` and
+      `debugResetExlogPushForTests` named.
+  - **The full list** of other reds comes from the PR's CI run (`land_pr.sh --ci-only`), each with its cause.
+- **Execution:** inline (one writer of shared files).
+
+### 4e-i-b1 round 9 folds (2026-12-03; seats K design, L tests; these SUPERSEDE the round-9 spec above where they differ)
+Round 9 found no P0.
+- **Design: converged.** Seat K could not build any history or interleaving with a wrong pushed flag or a lost push.
+  Seat L's one design point (L6) is folded below.
+- **Tests and consistency:** the rest are fixes to test mechanics and to internal consistency.
+
+The plan is converged after this fold; the build starts from it.
+
+- **K2 / L3, kill switch.** OFF restores do not enter the tracker at all, so OFF never marks dirty and leaves no debt
+  for the first ON exit. Row 12 asserts this after a row-writing restore under OFF: the tracker has no live entry and
+  is not dirty. Mutant: the OFF restore enters the tracker.
+- **K5, the tracker that issued the follow-up.** It is `_runExlogFollowUp(t, contested)`.
+  - After `await _ensureSessionOpen()`: when the session is null, `t.recontest(contested); t.markDirty()` and
+    return (K8).
+  - When `!identical(t, _exlogTracker)` (the user changed during the await), `t.recontest(contested)` and return.
+  - Otherwise call `_syncExerciseLogs(uid, forcePush: contested, followUp: true, tracker: t)`. The pass uses the
+    passed tracker instead of reading `_exlogTracker`; an ordinary pass reads `_exlogTracker` as its first statement.
+  - The one signature is `_maybeFireExlogFollowUp(t, {bool byFollowUp = false})`.
+- **K7, the restore.** The tracker enter sits after the fetches. The row loop and `recordConfirmedAll` get their own
+  inner `try { ... } finally { if (processed > 0) t.markDirty(); t.exit(id); _maybeFireExlogFollowUp(t); }`, so a throw
+  inside the loop still exits and fires. New row 22: a put that throws inside the loop still exits, and the follow-up
+  fires.
+- **K6, `loopDone`.** It is set by the loop's LAST statement after the final entry. Every stop (abort, seq change) is
+  a `break` before it.
+- **K3 / K4 / L6, twins.**
+  - **Server side, stated precisely.**
+    - Write side: migration 155's `single_live` trigger is exact-case on `exercise_id` and tombstones only live
+      siblings with a DIFFERENT `set_number`. Same `exercise_id` with the same count is one natural key, last write
+      wins.
+    - Read side: `liveSummaryRows` keys `(user, workout_log_id, lower(exercise_id))`, untrimmed, and picks the highest
+      `set_number`, then the highest id.
+  - **The OR's group key** is `(pushed day, lower(pushed exercise_id))`, with no trim, exactly the reader's key.
+    - The pushed `exercise_id` is the bundle's: the raw `exercise_name`, else the Hive key.
+    - So "Bench Press " and "bench press" are two reader keys and are NOT ORed (the reader shows both).
+  - **Wording.** "Keeps today's outcome" and "as before b1" are dropped. Before b1 the stored flag was per row, per
+    write and weight-only. Now the OR gives every candidate live twin the day's flag, whichever twin the reader
+    picks, which is better than before b1.
+  - The doc comment of `exlogTwinPrFlags` and its unit test are fixed the same way.
+  - **K10, stated divergence.** A row with no `date`, a key day D and `created_at` on D0 is ruled on D0 but pushed
+    under D. If it is the PR on D0, the OR also flags its twin X on D. This is bounded by the R11 divergence, and one
+    unit case pins it.
+  - Row 20 uses one exact name under two Hive keys (a legacy key and a canonical key of the same day, the same count),
+    which is one natural key, last write wins, and the final row `true` in both orders. Row 20b adds a case twin
+    ("Bench Press" / "bench press"): two natural keys, both pushed `true`.
+- **Rows 14 / 14b (K1 / L1).** A malformed `pending_exlog_deletes` entry is filtered by `PendingExlogDeletes.read`
+  and never throws, so the throw comes from a seam the code calls.
+  - **Row 14:** `debugExlogPushBetweenRowsHook` throws inside a follow-up handed `{R}` (seed at least two rows so the
+    hook runs). `loopDone` stays false, the finally recontests R, and the follow-up's own exit does not claim it. The
+    next ordinary pass (the hook cleared) exits alone, claims `{R}` and fires a follow-up that force-pushes R.
+    Mutants: the finally's recontest dropped; the ordinary-exit claim of a contested-only debt dropped.
+  - **Row 14b:** the hook keeps throwing. After one ordinary pass there is exactly one follow-up attempt and no loop.
+    Mutant: a follow-up's own exit claims a contested-only debt.
+  - **New row 21:** the session is null when the follow-up resolves the user. R is recontested and the tracker marked
+    dirty; the next ordinary exit fires. Mutant: the `markDirty` dropped.
+- **L2, row 19 dropped.** The interleaving cannot isolate contest-by-attempt: the other pass that pushed R was live
+  and contested R itself, and A's failed attempt forgets R.
+  - Contest-by-attempt stays, because a skip must never contest; row 18 pins that and kills "contest on
+    `pushIfChanged == true`".
+  - The plan records that attempt-versus-confirmed has no distinguishing case.
+- **L8, the mutant column.**
+  - Rows 4 and 4b name the same mutant, "the in-loop seq check removed"; 4b is kept for its scenario.
+  - Row 17 pins termination; its mutant is "`takeFollowUp` claims while an entry is live".
+  - Rows 2 and 16 pin claims and have no mutant.
+  - The B1.6 heading means: each listed mutant reddens its row.
+- **L4, state and seams.**
+  - The tracker and the follow-up list live in a static holder `ExlogPushState` in the pure
+    `lib/core/services/sync/exlog_push_tracker.dart`, which has no imports. It also holds the static
+    `debugAwaitExlogFollowUpsIfCreated({Duration timeout = const Duration(seconds: 1)})` and `debugReset()`.
+  - The teardown helpers import only that file, so they never pull in `sync_service.dart` and never construct
+    `SyncService`.
+  - When nothing is pending, the call is not `async` and returns `Future.value()`; the caller's `await` costs one
+    microtask.
+  - Both helpers call it as their FIRST statement (before `GuardedBox.testBypassOwnership = false` and the uid reset),
+    then `ExlogPushState.debugReset()`, inside a try that never throws.
+  - `_onUserChanged` replaces the tracker as its FIRST statement, as with b4e7a1, so an earlier throwing callback
+    statement cannot leave the old tracker in place.
+  - The hook fields live in the same holder, not in the `SyncServiceWorkout` extension.
+  - `sync_service_public_api_snapshot_test.dart` is at `test/contracts/`.
+- **L5, hold dispatcher.** The test helper is a dispatcher over a list of holds, each with its own method (POST or
+  PATCH), table and body predicate, so rows 8 and 15 can hold two writes on one table.
+  - Row 15 asserts WHILE the drain's PATCH is held: the old tracker has one live entry and the new one has none.
+    Mutant: the tracker read after the drain.
+- **L7, the apply log.** Only the default upsert branch and the `return=representation` branch log. Responder-served
+  writes and PATCH writes never log. `finalUpsertRow` reads upserts only.
+
+### 4e-i-b1 round 10 cost fold (2026-12-03, at build; B1.2 "Cost" sent the plan back; seat M folded)
+- **First measurement (VPS, aarch64, 4 cores, 2,000 synthetic rows over 10 names, steady state, median of 20 runs).**
+  - One ON pass computed the snapshot copy (4.5 ms), `prFlagsOf` (10.0 ms) and the twin OR (1.0 ms) in ONE synchronous
+    block: 15.4 ms, about 77 ms with the 5x phone factor, over the 50 ms bar.
+  - The rule's cost is the app's own per-row helpers (`exercisePrValueOfRow`, `exercisePrDayOfRow`), the work
+    `loadAllExercisePRs` does on every build; b1 does not change shared code.
+- **Fold 1, the rule pauses.** The rule runs a name group at a time with a pause between groups (`prFlagsOfYielding`,
+  one body with `prFlagsOf`: a private `_PrFlagsRun`), and the pass pauses once after its ONE synchronous snapshot
+  copy. The rule reads only that copy.
+  - A restore that enters during a pause moves `restoreSeq`; the loop's seq check runs at every row, the first
+    included, so the pass stops before its first push and marks the tracker dirty, as in row 4b.
+  - An edit during a pause is the snapshot's own overlap case: the edit's pass contests what it pushes.
+  - A delete during a pause is skipped by `containsKey`.
+- **Seat M (round 10, no P0/P1; all five folded).**
+  - **F1 (P2), the real longest block.** A fingerprint skip completes on a microtask, so a mostly-unchanged history
+    walks every row in one synchronous block. Measured as the longest gap a 1 ms timer sees during a whole steady-state
+    pass (every row skipped): about 200 ms with the kill switch OFF (today's loop) and about 211 ms ON before the fix.
+    Fix: the ON loop lets the event loop run every `kExlogPushYieldEvery` (25) rows; the seq check still runs at every
+    row. OFF stays byte-identical. Row 24 pins the yield with a timer canary; removing it reddens row 24.
+  - **F2 (P2), a user change during a pause.** The boxes may be closed when the loop starts. After the rule, the pass
+    returns when `ownerChangedSince(userId)` (as an abort); the old tracker is no longer current, so nothing fires.
+    Row 23d; removing the guard reddens it (a closed-box throw).
+  - **F3 (P2), no test saw the window.** `ExlogPushState.debugRulePauseHook` replaces the pauses. Rows 23a-c: a restore
+    entering and exiting in the pause (reading `restoreSeq` after the pause reddens 23a), an edit with its own pass in
+    the pause, a delete in the pause.
+  - **F4 (P3), the default pause.** A unit case schedules a timer before the call and asserts it fires first; a
+    microtask-only default reddens it.
+  - **F5 (P3), totality.** A row whose value, day or cardio check throws (a non-String `logging_type`) has no value;
+    before the fix one such row failed every ON pass. Unit case; removing the per-row guard reddens it.
+- **Seat N (round 10, second seat, on the post-fold state; no P0/P1; all folded).**
+  - **N1 (P2).** The every-25-rows yield was the first await a fingerprint skip can reach, so a user change during it
+    met a closed box at `containsKey`. After the yield the pass returns when the owner changed (before any box read,
+    the commit included). Row 24b; removing the check reddens it.
+  - **N2 (P2), loose pins.** Row 24 now pins the cadence exactly (timers scheduled at rows 1 and 26 fire at the yields
+    of indexes 25 and 50, not before) and `kExlogPushYieldEvery == 25`; row 24c pins (presence only) that the OFF loop
+    never yields; row 23e uses ONE name so the post-snapshot pause is the only window. Each mutant (a yield only at
+    25, the stride 100, the OFF loop yielding, the post-snapshot pause removed, the yield's owner check removed) is red.
+  - **N3 (P2), the bound.** The rule paused only between name groups, so a history of one exercise ran the whole rule
+    in one block: 15.5 ms median, 18.6 ms max at 2,000 rows of one name (about 78-93 ms on the phone estimate). The
+    group walk now also pauses every `kPrFlagsRowsPerStep` (250) rows (`flagGroupSteps`, a `sync*` step list that
+    `prFlagsOf` drains without pausing: one body). A unit case pins 2 pauses for a 600-row group and the same result.
+- **After the folds (whole steady-state pass, every row fingerprint-skipped, longest gap a 1 ms timer sees).**
+  - 2,000 rows over 10 names: 6.4 ms median, 8.2 ms max (about 32-41 ms on the phone estimate).
+  - 2,000 rows of one name: 7.6 ms median, 9.1 ms max (about 38-45 ms).
+  - OFF (today's loop): about 198-209 ms in both shapes.
+  - Not measured: a first pass that pushes (each push awaits the network, so it yields per row), the `SyncSkipIndex`
+    constructor and `commit` (map copies of the fingerprint index, linear and pre-existing), histories far above
+    2,000 rows (the snapshot copy is linear: about 2.7 ms per 1,000 rows here).
+- **Tests.** The oracle asserts the yielding form equals `prFlagsOf` on all 300 histories; a unit case pins one pause
+  between groups and none inside one.
+
 ### 4e-ii Volume, adherence, weight change
 - **Volume (E3)** [R3-4e 10]: a pure Dart `volumeOfSets(sets)` extracted from `workout_write_service.dart:254-255`
   (the writer calls it) and its TS port over `set_rows.ts` rows; fixture both sides (pyramid 100x5 + 60x10 = 1100,

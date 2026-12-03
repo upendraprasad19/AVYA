@@ -41,6 +41,7 @@ import 'package:icanbefitter/core/services/sync/nutrition_slot_engine.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_remote.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_section.dart';
 import 'package:icanbefitter/core/services/sync/exlog_push_rules.dart';
+import 'package:icanbefitter/core/services/sync/exlog_push_tracker.dart';
 import 'package:icanbefitter/core/services/sync/exlog_restore_rules.dart';
 import 'package:icanbefitter/core/services/sync/first_sweep_decision.dart';
 import 'package:icanbefitter/core/services/sync/restore_readiness_prefetch.dart';
@@ -59,11 +60,13 @@ import 'package:icanbefitter/core/services/restore_telemetry_policy.dart';
 import 'package:icanbefitter/core/services/template_identity.dart';
 import 'package:icanbefitter/core/services/template_identity_migrator.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
+import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_supplements_flags.dart';
@@ -226,6 +229,10 @@ class SyncService {
     // the 2026-09-17 spurious debit.)
     _restoreSettledUserId = null;
     _lastRestoreWithheldReason = null;
+    // OI-538 4e-i-b1: the exercise-log push tracker is per user. Up here with
+    // the b4e7a1 marker for the same reason: nothing below may throw first and
+    // leave the previous user's tracker (its debt, its contested keys) live.
+    ExlogPushState.replaceTracker();
     // OI-503: the previous account's live coach sends are not this account's.
     CoachInteractionRepository.clearInFlight();
     // OI-532: the in-memory swap dates belong to the previous account's box.

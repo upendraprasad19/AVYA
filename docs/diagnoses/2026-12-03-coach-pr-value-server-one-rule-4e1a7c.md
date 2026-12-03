@@ -226,4 +226,27 @@ One P1 and three P2, all folded in the next commit, each with a red mutant:
   mutant is red.
 
 ## Live record
-Recorded after the merge.
+Deployed 2026-12-03 03:05-03:07 IST from `main` (merge `e2028dbc`, PR #402). The list was derived with `deno info`: every function whose import graph reaches a changed file.
+
+| Function | Version | verify_jwt (read live, unchanged) |
+|---|---|---|
+| ai-proxy | v126 -> v127 | false |
+| ai-media-proxy | v42 -> v43 | true |
+| pr-detection | v26 -> v27 | false |
+| i-see-you-callout | v21 -> v22 | false |
+| future-prediction | v27 -> v28 | true |
+| weekly-report | v50 -> v51 | true |
+| plateau-alert | v23 -> v24 | false |
+
+Boot checks:
+- Every function answered its own 401, not a 503.
+- For the three `verify_jwt=true` functions this was an anon-key call, which passes the gateway, so the 401 came from the function itself.
+
+pr-detection dry run (`{"dry_run": true, "mode": "week"}`, sent the cron's way through `private.cron_get_secret()`):
+- HTTP 200; 5 PR rows, 5 valued, 0 unvalued, 1 user (a test account).
+- Every value is in the app's text (kg for these weighted lifts) under the title "5 new PRs! 🏆".
+- Its cron row reads `success`.
+
+The first hourly real run on the new code (03:30 IST, the live cron body `{}`) ended its cron row `success`.
+
+Rollback: redeploy the previous versions' payloads.

@@ -86,6 +86,47 @@ class StubReadReply {
   final Object? body;
 }
 
+/// A held write (OI-538 4e-i-b1, plan B1.6 / fold L5): the FIRST request that
+/// matches [method], [table] and [predicate] waits until [release] is called.
+/// One-shot: later matches pass through. [arrived] completes when the matched
+/// request is being held.
+class StubHold {
+  StubHold(this.method, this.table, this.predicate);
+  final String method;
+  final String table;
+  final bool Function(StubRequest) predicate;
+  final Completer<void> _release = Completer<void>();
+  final Completer<StubRequest> _arrived = Completer<StubRequest>();
+  bool _matched = false;
+
+  /// Whether a request matched (and is, or was, held).
+  bool get matched => _matched;
+
+  /// Completes with the held request once it arrives; a request that never
+  /// comes fails the wait after 20 s instead of hanging the test.
+  Future<StubRequest> get arrived =>
+      _arrived.future.timeout(const Duration(seconds: 20));
+
+  /// Lets the held request go on. Idempotent.
+  void release() {
+    if (!_release.isCompleted) _release.complete();
+  }
+}
+
+/// One APPLIED upsert (plan B1.6 "apply order", fold L7): appended only when a
+/// POST write is answered 2xx by the default or the `return=representation`
+/// branch, in the order the answers are decided (after any hold), so a held
+/// write released later is logged later.
+class StubApplied {
+  StubApplied(this.seq, this.table, this.onConflict, this.rows);
+  final int seq;
+  final String table;
+
+  /// The `on_conflict` columns of the request's query (empty when absent).
+  final List<String> onConflict;
+  final List<Map<String, dynamic>> rows;
+}
+
 /// Filtering is NOT applied here unless the table is registered in
 /// [SyncStubServer.pagedTables]: a GET answers whatever its table's
 /// `getResponders` closure returns, whatever the `select=` / `eq.` query.
@@ -193,8 +234,63 @@ class SyncStubServer {
   /// opts out — use 500/504 for a "one failing request" assertion.
   final Map<String, StubReadReply> readReplies = {};
 
+  /// Holds registered by [hold], checked in order after [beforeWrite].
+  final List<StubHold> holds = [];
+
+  /// Applied upserts in apply order (see [StubApplied]).
+  final List<StubApplied> applied = [];
+  int _appliedSeq = 0;
+
+  /// Registers a one-shot hold on the first [method] write to [table] whose
+  /// request passes [where] (default: any).
+  StubHold hold(String table,
+      {String method = 'POST', bool Function(StubRequest)? where}) {
+    final h = StubHold(method, table, where ?? (_) => true);
+    holds.add(h);
+    return h;
+  }
+
+  /// Releases every hold (teardown).
+  void releaseAllHolds() {
+    for (final h in holds) {
+      h.release();
+    }
+  }
+
+  /// The last applied row of [table] whose `on_conflict` columns equal
+  /// [naturalKey]'s values (every key of [naturalKey] must be one of the
+  /// request's `on_conflict` columns), or null.
+  Map<String, dynamic>? finalUpsertRow(
+      String table, Map<String, Object?> naturalKey) {
+    for (final a in applied.reversed) {
+      if (a.table != table) continue;
+      if (!naturalKey.keys.every(a.onConflict.contains)) continue;
+      for (final row in a.rows.reversed) {
+        if (naturalKey.entries.every((e) => row[e.key] == e.value)) return row;
+      }
+    }
+    return null;
+  }
+
+  void _logApplied(StubRequest r) {
+    if (r.method != 'POST') return;
+    final oc = r.query['on_conflict'];
+    applied.add(StubApplied(
+        _appliedSeq++,
+        r.table!,
+        oc == null || oc.isEmpty
+            ? const []
+            : [for (final c in oc.split(',')) c.trim()],
+        r.rows));
+  }
+
   Future<void> start() async {
     HttpOverrides.global = null;
+    // A harness reuses one server object across a file's tests.
+    releaseAllHolds();
+    holds.clear();
+    applied.clear();
+    _appliedSeq = 0;
     final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     _server = s;
     s.listen(_handle);
@@ -430,6 +526,20 @@ class SyncStubServer {
     final res = req.response..headers.contentType = ContentType.json;
     final before = r.isWrite ? beforeWrite[r.table] : null;
     if (before != null) await before(r);
+    if (r.isWrite) {
+      for (final h in holds) {
+        if (h._matched ||
+            h.method != r.method ||
+            h.table != r.table ||
+            !h.predicate(r)) {
+          continue;
+        }
+        h._matched = true;
+        h._arrived.complete(r);
+        await h._release.future;
+        break;
+      }
+    }
     final conditionalFailure =
         r.isWrite ? writeFailers[r.table]?.call(r) : null;
     if (conditionalFailure != null) {
@@ -500,6 +610,7 @@ class SyncStubServer {
           ..statusCode = 200
           ..write(jsonEncode(custom));
       } else if (wantsRepresentation) {
+        _logApplied(r);
         // As real PostgREST answers a write that asks for the representation:
         // 200 with the rows it touched (none here). Before L1a-2 every write
         // answered 204/201 with no body, which postgrest-dart turns into a
@@ -512,6 +623,7 @@ class SyncStubServer {
             ? '{}'
             : '[]');
       } else {
+        _logApplied(r);
         res.statusCode = r.method == 'POST' ? 201 : 204;
       }
     } else {

@@ -321,7 +321,8 @@ extension SyncServiceWorkout on SyncService {
   /// can fingerprint the rows it writes by the SAME function the push uses
   /// (D2e: a freshly restored log must not be pushed straight back).
   ({Map<String, dynamic> summary, List<Map<String, dynamic>> sets})?
-      _buildExlogPushBundle(String userId, String key, Map<String, dynamic> log) {
+      _buildExlogPushBundle(String userId, String key, Map<String, dynamic> log,
+          {required Object isPr}) {
     // ── SUMMARY ROW ──
     // 1 row per exercise. weight_kg = best; reps = cumulative; set_number = total.
     // U3: the workout DAY is `date`, else the date in the Hive key; with
@@ -453,7 +454,10 @@ extension SyncServiceWorkout on SyncService {
       'weight_kg': log['weight_kg'],
       'duration_seconds': aggregateDurationSecs,
       'distance_km': log['distance_km'],
-      'is_pr': log['is_pr'] ?? false,
+      // OI-538 4e-i-b1: the caller decides the flag (the push: the app's PR
+      // rule, or under the kill switch the stored `log['is_pr'] ?? false`;
+      // the restore's fingerprint: the cloud's own flag).
+      'is_pr': isPr,
       'has_warmup_sets': log['has_warmup_sets'] ?? false,
       'completed_at': completedAt,
       // Fix 2026-06-02: user_id added to the conflict key (matching new
@@ -554,7 +558,24 @@ extension SyncServiceWorkout on SyncService {
   /// helper (spec §5.9). `exlogPayloadFingerprint` is UNCHANGED (plan D4), so
   /// every stored fingerprint from before this change still matches and this
   /// lands with zero re-push burst.
-  Future<void> _syncExerciseLogs(String userId) async {
+  Future<void> _syncExerciseLogs(String userId,
+      {Set<String> forcePush = const <String>{},
+      bool followUp = false,
+      ExlogPushTracker? tracker}) async {
+    // OI-538 Landing 4e-i-b1 (plan docs/plans/2026-12-01-coach-parity-l4.md
+    // "4e-i-b1"): the `is_pr` the cloud gets is the app's ONE PR rule
+    // (`prFlagsOf`, then the reader-key twin OR), computed from one snapshot
+    // of the box at push time. No lock, no wait: a pass that meets an
+    // exercise-log restore SKIPS, and every overlap or restore leaves a debt
+    // that the last exit pays with one follow-up pass (`ExlogPushTracker`).
+    // Kill switch `disable_exlog_push_pr_rule`: today's walk, verbatim.
+    final ruleOn = SyncFlags.exlogPushPrRuleEnabled;
+    // The tracker is read BEFORE any await (round 7 H5): a user change during
+    // the drain must not move this pass onto the next user's tracker.
+    final t = ruleOn ? (tracker ?? ExlogPushState.tracker) : null;
+    final passId = t?.enterPass(followUp: followUp);
+    var loopDone = false;
+    try {
     await _drainPendingExlogDeletes(userId);
 
     final workoutBox = _hive.workoutBox;
@@ -565,17 +586,92 @@ extension SyncServiceWorkout on SyncService {
       ownerChangedNow: () => ownerChangedSince(userId),
       reportFailure: (op, e, st) =>
           unawaited(_reportSyncFailure(opType: op, error: e)),
+      forcePushKeys: forcePush,
     );
 
-    for (final key in workoutBox.keys) {
-      if (exlogIndex.aborted) break;
-      if (key is! String || !key.startsWith('exlog_')) continue;
-      final raw = workoutBox.get(key);
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
+    // ON: one snapshot and its flags. A live exercise-log restore means a
+    // partial box: push nothing, owe a follow-up (its exit fires it).
+    Map<String, Map<String, dynamic>>? snapshot;
+    var flags = const <String, bool>{};
+    var seq = 0;
+    var skipForRestore = false;
+    if (t != null) {
+      if (t.restoreActive) {
+        t.markDirty();
+        skipForRestore = true;
+      } else {
+        seq = t.restoreSeq;
+        // ONE synchronous copy of the box; the rule then runs on that copy a
+        // name group at a time (cost fold: a long history never blocks the UI
+        // isolate in one piece). A restore that enters during a pause moves
+        // `restoreSeq`, so the loop stops at its first row; an edit during a
+        // pause is the snapshot's overlap case (its own pass contests it).
+        final entries = WorkoutReadService.keyedExlogRows(workoutBox).toList();
+        snapshot = {for (final e in entries) e.key: e.value};
+        // Split the copy from the rule (seat M F1): the pause reads nothing.
+        final pause = ExlogPushState.debugRulePauseHook ??
+            () => Future<void>.delayed(Duration.zero);
+        await pause();
+        flags = exlogTwinPrFlags(
+            entries,
+            await prFlagsOfYielding(entries,
+                yieldNow: ExlogPushState.debugRulePauseHook));
+        ExlogPushState.debugSnapshotCount++;
+      }
+    }
 
+    // The rule paused (round 10 seat M F2): a user change meanwhile closes
+    // this user's boxes. Stop as an abort does; the old tracker is no longer
+    // current, so its exit fires nothing.
+    if (snapshot != null && ownerChangedSince(userId)) return;
+
+    if (!skipForRestore) {
+    final keys = snapshot != null ? snapshot.keys.toList() : workoutBox.keys;
+    var stopped = false;
+    var i = 0;
+    for (final key in keys) {
+      // Test seam: after a pushed row, before the next row's checks.
+      if (i > 0 && t != null) await ExlogPushState.debugBetweenRowsHook?.call();
+      // ON only (round 10 seat M F1): a fingerprint skip completes on a
+      // microtask, so a long, mostly-unchanged history would walk every row in
+      // ONE synchronous block. Let the event loop run every
+      // [kExlogPushYieldEvery] rows; the restoreSeq check below still runs at
+      // every row.
+      if (t != null && i > 0 && i % kExlogPushYieldEvery == 0) {
+        await Future<void>.delayed(Duration.zero);
+        // A user change during the yield (seat N F1): this user's boxes may
+        // be closed; stop before any box read (the commit included). The
+        // finally still hands keys back and exits the tracker.
+        if (ownerChangedSince(userId)) return;
+      }
+      i++;
+      if (exlogIndex.aborted) {
+        stopped = true;
+        break;
+      }
+      // A restore entered since the snapshot (round 8 J2: the seq alone).
+      if (t != null && t.restoreSeq != seq) {
+        t.markDirty();
+        stopped = true;
+        break;
+      }
+      if (key is! String || !key.startsWith('exlog_')) continue;
+      final Map<String, dynamic> log;
+      if (snapshot != null) {
+        // Pushed as SNAPSHOTTED, so the flag and the content are one state;
+        // a row deleted since is not pushed.
+        if (!workoutBox.containsKey(key)) continue;
+        log = snapshot[key]!;
+      } else {
+        final raw = workoutBox.get(key);
+        if (raw is! Map) continue;
+        log = Map<String, dynamic>.from(raw);
+      }
+
+      var attempted = false;
       try {
-        final bundle = _buildExlogPushBundle(userId, key, log);
+        final bundle = _buildExlogPushBundle(userId, key, log,
+            isPr: snapshot != null ? flags[key]! : (log['is_pr'] ?? false));
         if (bundle == null) continue;
         final summaryPayload = bundle.summary;
         final pendingSetRows = bundle.sets;
@@ -588,6 +684,10 @@ extension SyncServiceWorkout on SyncService {
           key,
           () => SyncService.exlogPayloadFingerprint(summaryPayload, pendingSetRows),
           () async {
+            // OI-538 4e-i-b1: contest by ATTEMPT -- a request may reach the
+            // server even when this push ends unconfirmed; a fingerprint
+            // skip never enters this closure.
+            attempted = true;
             await _supabase.client.from('workout_log_exercises').upsert(
               summaryPayload,
               onConflict: 'user_id,workout_log_id,exercise_id,set_number',
@@ -634,7 +734,11 @@ extension SyncServiceWorkout on SyncService {
         try {
           await _reportSyncFailure(opType: 'upsert_exercise_log', error: e);
         } catch (_) {}
+      } finally {
+        if (attempted) t?.notePushed(key);
       }
+    }
+    if (!stopped) loopDone = true;
     }
 
     final liveExlogKeys = workoutBox.keys
@@ -642,6 +746,14 @@ extension SyncServiceWorkout on SyncService {
         .where((k) => k.startsWith('exlog_'))
         .toSet();
     await exlogIndex.commit(liveKeys: liveExlogKeys);
+    } finally {
+      if (t != null) {
+        // Not finished: hand the force-push keys back (a set union).
+        if (!loopDone) t.recontest(forcePush);
+        final wasFollowUp = t.exit(passId!);
+        _maybeFireExlogFollowUp(t, byFollowUp: wasFollowUp);
+      }
+    }
   }
 
   /// APK Test #12.7 — Preserve original Hive timestamp when projecting
@@ -1033,6 +1145,16 @@ extension SyncServiceWorkout on SyncService {
             }
           : const <String>{};
 
+      // OI-538 4e-i-b1: the row loop is a WRITE phase for the push tracker
+      // (entered after the network fetches, never across them): a push pass
+      // that meets it skips, and its exit owes one follow-up pass when it
+      // touched a row. Under the kill switch the restore never enters.
+      final exlogT =
+          SyncFlags.exlogPushPrRuleEnabled ? ExlogPushState.tracker : null;
+      final exlogRestoreId = exlogT?.enterRestore();
+      var processed = 0;
+      try {
+      if (exlogT != null) await ExlogPushState.debugRestoreEnteredHook?.call();
       for (final row in toRestore) {
         final map = Map<String, dynamic>.from(row as Map);
         // OI-246 — a tombstoned row (migration 150's `deleted_at`) must
@@ -1046,6 +1168,9 @@ extension SyncServiceWorkout on SyncService {
                 '${map['workout_log_id'] ?? ''}|${map['exercise_id'] ?? map['exercise_name'] ?? ''}')) {
           continue;
         }
+        // A put, a re-key or a local row that won: other rows' flags may
+        // have changed.
+        processed++;
         final completedAt = map['completed_at'] as String? ?? '';
         final name = map['exercise_name'] as String? ?? '';
         // APK Test #16.1 / Agent A — single SoT for exlog key. The
@@ -1200,7 +1325,10 @@ extension SyncServiceWorkout on SyncService {
             // Fail open (B-pass B F1): a throw here must never abort the
             // restore of the remaining logs; the row just pushes once.
             try {
-              final bundle = _buildExlogPushBundle(userId, logId, logMap);
+              // OI-538 4e-i-b1: the CLOUD's flag (what the cloud row holds),
+              // so the fingerprint matches it; the follow-up recomputes.
+              final bundle = _buildExlogPushBundle(userId, logId, logMap,
+                  isPr: logMap['is_pr']);
               if (bundle != null &&
                   restoredBundleEqualsCloud(
                     summary: bundle.summary,
@@ -1229,6 +1357,13 @@ extension SyncServiceWorkout on SyncService {
         restoredFingerprints,
         ownerChangedNow: () => ownerChangedSince(userId),
       );
+      } finally {
+        if (exlogT != null) {
+          if (processed > 0) exlogT.markDirty();
+          exlogT.exit(exlogRestoreId!);
+          _maybeFireExlogFollowUp(exlogT);
+        }
+      }
     } catch (e, st) {
       debugPrint('[SyncService._restoreExerciseLogs] $e');
       // audit-2026-05-11 H-42 — telemetry pair.
@@ -3008,4 +3143,57 @@ extension SyncServiceWorkout on SyncService {
     required Object? preFetched,
   }) =>
       _restoreWorkoutTemplates(userId, preFetched: preFetched);
+
+  /// OI-538 Landing 4e-i-b1: called at the end of every exit of an
+  /// exercise-log push pass or restore row loop. When [t] is still the
+  /// current user's tracker and nothing is live, claims the owed follow-up
+  /// (`ExlogPushTracker.takeFollowUp`) and fires one exercise-log-ONLY pass
+  /// that force-pushes the contested keys. Never throws (it runs in a
+  /// `finally`). Under a simulation pause or the kill switch it claims
+  /// nothing, so the debt stays.
+  void _maybeFireExlogFollowUp(ExlogPushTracker t, {bool byFollowUp = false}) {
+    try {
+      if (!identical(t, ExlogPushState.tracker)) return;
+      if (SyncService.pausedForSimulation) return;
+      if (!SyncFlags.exlogPushPrRuleEnabled) return;
+      final contested = t.takeFollowUp(byFollowUp: byFollowUp);
+      if (contested == null) return;
+      ExlogPushState.debugFollowUpCount++;
+      late final Future<void> run;
+      run = _runExlogFollowUp(t, contested)
+          .whenComplete(() => ExlogPushState.followUps.remove(run));
+      ExlogPushState.followUps.add(run);
+    } catch (e, st) {
+      debugPrint('[SyncService._maybeFireExlogFollowUp] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_exlog_follow_up', skipServerPost: true));
+    }
+  }
+
+  /// The follow-up pass [_maybeFireExlogFollowUp] fires for tracker [t]: the
+  /// exercise-log push only (never the fan-out), with the [contested] keys
+  /// force-pushed. A null session or a user change during the session await
+  /// hands the keys back to [t] (and, for a null session, the debt).
+  Future<void> _runExlogFollowUp(
+      ExlogPushTracker t, Set<String> contested) async {
+    try {
+      final uid = await _ensureSessionOpen();
+      if (uid == null) {
+        t.recontest(contested);
+        t.markDirty();
+        return;
+      }
+      if (!identical(t, ExlogPushState.tracker)) {
+        t.recontest(contested);
+        return;
+      }
+      await _syncExerciseLogs(uid,
+          forcePush: contested, followUp: true, tracker: t);
+    } catch (e, st) {
+      debugPrint('[SyncService._runExlogFollowUp] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_exlog_follow_up'));
+    }
+  }
+
 }

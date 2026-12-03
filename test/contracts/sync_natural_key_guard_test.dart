@@ -136,8 +136,13 @@ void main() {
     // via a scratch grep before landing.
     final marker =
         "from('workout_log_exercises').upsert(\n";
+    // OI-538 4e-i-b1: the push pass's snapshot / tracker / follow-up code now
+    // sits between the bundle builder's guards and this upsert. Measured with
+    // this file's comment strip: the farthest required string
+    // ('workout_log_exercises') is 6707 chars back (4982 on main); 8000 keeps
+    // the ~1.3K margin.
     test('guard validates workout_log_id + exercise_id', () {
-      final pre = windowBefore(marker, windowChars: 6000);
+      final pre = windowBefore(marker, windowChars: 8000);
       // Guard pulls workoutLogId / exerciseId into local guards.
       expect(
         pre.contains('workout_log_exercises') &&
@@ -165,7 +170,9 @@ void main() {
       // — ~3.2K chars (comment-stripped) measured via the same scratch
       // script as the summary group above. 2600 was already stale; 4200
       // leaves ~1K margin.
-      final pre = windowBefore(marker, windowChars: 4200);
+      // OI-538 4e-i-b1: measured again after the push pass grew: the guard's
+      // emission is 5174 chars back (3453 on main); 6200 keeps ~1K margin.
+      final pre = windowBefore(marker, windowChars: 6200);
       expect(
         pre.contains('workout_log_sets') &&
             pre.contains("'sync_skipped_null_natural_key'"),
