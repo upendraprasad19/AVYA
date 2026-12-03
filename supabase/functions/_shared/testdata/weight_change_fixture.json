@@ -1,16 +1,16 @@
 {
- "_comment": "OI-538 Landing 4e-ii-a2-i: the ONE weight-change rule. Read by supabase/functions/_shared/weight_change_test.ts and test/contracts/weight_change_rule_parity_test.dart (the app's own weighIns / weightChangeOver / weightChangeText, rows fed through weightEntriesOf). Change values come from the same IEEE subtraction (compare within 1e-9); texts compare exactly. Regenerate with the build script, never by hand.",
+ "_comment": "OI-538 Landing 4e-ii-a2-i: the ONE weight-change rule. Read by supabase/functions/_shared/weight_change_test.ts and test/contracts/weight_change_rule_parity_test.dart (the app's own weighIns / weightChangeOver / weightChangeText / roundChange, rows fed through weightEntriesOf). Change values come from the same IEEE subtraction (compare within 1e-9); texts compare exactly. Written by capture_weight_change_fixture.ts (weight_change_test.ts checks the two agree): never edit by hand.",
  "cases": [
   {
    "name": "anchor: the last inside minus the last weigh-in before the period",
    "rows": [
     {
      "date": "2026-11-01",
-     "weight_kg": 80.0
+     "weight_kg": 80
     },
     {
      "date": "2026-11-20",
-     "weight_kg": 79.0
+     "weight_kg": 79
     },
     {
      "date": "2026-11-28",
@@ -23,11 +23,11 @@
    "ins": [
     [
      "2026-11-01",
-     80.0
+     80
     ],
     [
      "2026-11-20",
-     79.0
+     79
     ],
     [
      "2026-11-28",
@@ -36,7 +36,8 @@
    ],
    "expected": {
     "change": -1.4000000000000057,
-    "anchorKey": "2026-11-01"
+    "anchorKey": "2026-11-01",
+    "fromKey": "2026-11-01"
    }
   },
   {
@@ -44,7 +45,7 @@
    "rows": [
     {
      "date": "2026-11-20",
-     "weight_kg": 79.0
+     "weight_kg": 79
     },
     {
      "date": "2026-11-28",
@@ -57,7 +58,7 @@
    "ins": [
     [
      "2026-11-20",
-     79.0
+     79
     ],
     [
      "2026-11-28",
@@ -66,7 +67,8 @@
    ],
    "expected": {
     "change": -0.4000000000000057,
-    "anchorKey": null
+    "anchorKey": null,
+    "fromKey": "2026-11-20"
    }
   },
   {
@@ -74,7 +76,7 @@
    "rows": [
     {
      "date": "2026-11-20",
-     "weight_kg": 79.0
+     "weight_kg": 79
     }
    ],
    "from": "2026-11-15",
@@ -83,7 +85,7 @@
    "ins": [
     [
      "2026-11-20",
-     79.0
+     79
     ]
    ],
    "expected": null
@@ -93,7 +95,7 @@
    "rows": [
     {
      "date": "2026-11-01",
-     "weight_kg": 80.0
+     "weight_kg": 80
     }
    ],
    "from": "2026-11-15",
@@ -102,7 +104,7 @@
    "ins": [
     [
      "2026-11-01",
-     80.0
+     80
     ]
    ],
    "expected": null
@@ -112,11 +114,11 @@
    "rows": [
     {
      "date": "2025-05-01",
-     "weight_kg": 90.0
+     "weight_kg": 90
     },
     {
      "date": "2026-11-20",
-     "weight_kg": 79.0
+     "weight_kg": 79
     }
    ],
    "from": "2026-11-15",
@@ -125,16 +127,17 @@
    "ins": [
     [
      "2025-05-01",
-     90.0
+     90
     ],
     [
      "2026-11-20",
-     79.0
+     79
     ]
    ],
    "expected": {
-    "change": -11.0,
-    "anchorKey": "2025-05-01"
+    "change": -11,
+    "anchorKey": "2025-05-01",
+    "fromKey": "2025-05-01"
    }
   },
   {
@@ -142,11 +145,11 @@
    "rows": [
     {
      "date": "2026-11-20",
-     "weight_kg": 79.0
+     "weight_kg": 79
     },
     {
      "date": "2026-11-20",
-     "weight_kg": 78.0
+     "weight_kg": 78
     },
     {
      "date": "2026-11-28",
@@ -159,7 +162,7 @@
    "ins": [
     [
      "2026-11-20",
-     78.0
+     78
     ],
     [
      "2026-11-28",
@@ -168,7 +171,8 @@
    ],
    "expected": {
     "change": -0.5,
-    "anchorKey": null
+    "anchorKey": null,
+    "fromKey": "2026-11-20"
    }
   },
   {
@@ -176,15 +180,15 @@
    "rows": [
     {
      "date": "garbage-date",
-     "weight_kg": 70.0
+     "weight_kg": 70
     },
     {
      "date": "2026-11",
-     "weight_kg": 71.0
+     "weight_kg": 71
     },
     {
      "date": "2026-02-30",
-     "weight_kg": 72.0
+     "weight_kg": 72
     },
     {
      "date": "2026-11-16",
@@ -192,7 +196,7 @@
     },
     {
      "date": "2026-11-17",
-     "weight_kg": -5.0
+     "weight_kg": -5
     },
     {
      "date": "2026-11-18",
@@ -204,11 +208,11 @@
     },
     {
      "date": "2026-11-20",
-     "weight_kg": 79.0
+     "weight_kg": 79
     },
     {
      "date": "2026-11-28",
-     "weight_kg": 78.0
+     "weight_kg": 78
     }
    ],
    "from": "2026-11-15",
@@ -217,16 +221,17 @@
    "ins": [
     [
      "2026-11-20",
-     79.0
+     79
     ],
     [
      "2026-11-28",
-     78.0
+     78
     ]
    ],
    "expected": {
-    "change": -1.0,
-    "anchorKey": null
+    "change": -1,
+    "anchorKey": null,
+    "fromKey": "2026-11-20"
    }
   },
   {
@@ -234,7 +239,7 @@
    "rows": [
     {
      "date": "2026-11-20",
-     "weight_kg": 79.0
+     "weight_kg": 79
     },
     {
      "date": "2026-11-28",
@@ -251,7 +256,7 @@
    "ins": [
     [
      "2026-11-20",
-     79.0
+     79
     ],
     [
      "2026-11-28",
@@ -260,7 +265,8 @@
    ],
    "expected": {
     "change": -0.7999999999999972,
-    "anchorKey": null
+    "anchorKey": null,
+    "fromKey": "2026-11-20"
    }
   },
   {
@@ -268,15 +274,15 @@
    "rows": [
     {
      "date": "2026-01-05",
-     "weight_kg": 80.0
+     "weight_kg": 80
     },
     {
      "date": "2026-01-25",
-     "weight_kg": 79.0
+     "weight_kg": 79
     },
     {
      "date": "2026-03-20",
-     "weight_kg": 78.0
+     "weight_kg": 78
     }
    ],
    "from": "2026-03",
@@ -285,20 +291,21 @@
    "ins": [
     [
      "2026-01-05",
-     80.0
+     80
     ],
     [
      "2026-01-25",
-     79.0
+     79
     ],
     [
      "2026-03-20",
-     78.0
+     78
     ]
    ],
    "expected": {
-    "change": -1.0,
-    "anchorKey": "2026-01-25"
+    "change": -1,
+    "anchorKey": "2026-01-25",
+    "fromKey": "2026-01-25"
    }
   },
   {
@@ -306,15 +313,15 @@
    "rows": [
     {
      "date": "2026-01-05",
-     "weight_kg": 80.0
+     "weight_kg": 80
     },
     {
      "date": "2026-01-25",
-     "weight_kg": 79.0
+     "weight_kg": 79
     },
     {
      "date": "2026-03-20",
-     "weight_kg": 78.0
+     "weight_kg": 78
     }
    ],
    "from": "2026-01",
@@ -323,20 +330,21 @@
    "ins": [
     [
      "2026-01-05",
-     80.0
+     80
     ],
     [
      "2026-01-25",
-     79.0
+     79
     ],
     [
      "2026-03-20",
-     78.0
+     78
     ]
    ],
    "expected": {
-    "change": -1.0,
-    "anchorKey": null
+    "change": -1,
+    "anchorKey": null,
+    "fromKey": "2026-01-05"
    }
   },
   {
@@ -348,11 +356,11 @@
     },
     {
      "date": "2026-11-01",
-     "weight_kg": 80.0
+     "weight_kg": 80
     },
     {
      "date": "2026-11-20",
-     "weight_kg": 79.0
+     "weight_kg": 79
     }
    ],
    "from": "2026-11-15",
@@ -361,11 +369,11 @@
    "ins": [
     [
      "2026-11-01",
-     80.0
+     80
     ],
     [
      "2026-11-20",
-     79.0
+     79
     ],
     [
      "2026-11-28",
@@ -374,7 +382,8 @@
    ],
    "expected": {
     "change": -1.4000000000000057,
-    "anchorKey": "2026-11-01"
+    "anchorKey": "2026-11-01",
+    "fromKey": "2026-11-01"
    }
   },
   {
@@ -382,7 +391,7 @@
    "rows": [
     {
      "date": "2026-11-14",
-     "weight_kg": 81.0
+     "weight_kg": 81
     },
     {
      "date": "2026-11-15",
@@ -394,7 +403,7 @@
     },
     {
      "date": "2026-12-01",
-     "weight_kg": 70.0
+     "weight_kg": 70
     }
    ],
    "from": "2026-11-15",
@@ -403,7 +412,7 @@
    "ins": [
     [
      "2026-11-14",
-     81.0
+     81
     ],
     [
      "2026-11-15",
@@ -415,12 +424,13 @@
     ],
     [
      "2026-12-01",
-     70.0
+     70
     ]
    ],
    "expected": {
     "change": -1.5,
-    "anchorKey": "2026-11-14"
+    "anchorKey": "2026-11-14",
+    "fromKey": "2026-11-14"
    }
   },
   {
@@ -449,8 +459,9 @@
     ]
    ],
    "expected": {
-    "change": -1.0,
-    "anchorKey": null
+    "change": -1,
+    "anchorKey": null,
+    "fromKey": "2026-11-15"
    }
   }
  ],
@@ -481,7 +492,7 @@
    "text": "0.0 kg"
   },
   {
-   "x": 0.0,
+   "x": 0,
    "round": 0,
    "text": "0.0 kg"
   },
