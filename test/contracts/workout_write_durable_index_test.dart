@@ -5,9 +5,10 @@
 // fire-and-forget (a `void _appendToIndex` dropping its put Future, called
 // unawaited), so a just-logged exercise's ROW persisted (awaited) but its INDEX
 // entry did not flush → the reader (index-based exerciseLogsForIstDate) showed
-// it as "gone" after a restart while the orphaned row survived on disk. The
-// is_pr rescan (_rescanAllPrsFor) had the same fire-and-forget put. Both are now
-// async + awaited so they reach disk before the writer returns (+ before paint).
+// it as "gone" after a restart while the orphaned row survived on disk. It is
+// now async + awaited so it reaches disk before the writer returns (+ before
+// paint). (The is_pr rescan that had the same fire-and-forget put was deleted
+// in OI-538 4e-i-b3-ii-b: no PR flag is stored any more.)
 //
 // A behavioral kill-before-flush test is not feasible (Hive's box close flushes
 // pending writes, so a clean close+reopen cannot reproduce the process-kill
@@ -44,16 +45,6 @@ void main() {
       // preceded by `await ` is a forbidden fire-and-forget.
       expect(RegExp(r'(?<!await )_appendToIndex\(box').hasMatch(code), isFalse,
           reason: 'no fire-and-forget (unawaited) call to _appendToIndex may remain');
-    });
-
-    test('_rescanAllPrsFor is async + awaits its is_pr put + callers await it',
-        () {
-      expect(RegExp(r'Future<void>\s+_rescanAllPrsFor').hasMatch(code), isTrue,
-          reason: '_rescanAllPrsFor must be async so its is_pr put can be awaited');
-      expect(code.contains('await box.put(entry.key, mut)'), isTrue,
-          reason: 'the is_pr rescan put must be awaited (durable before return)');
-      expect(RegExp(r'(?<!await )_rescanAllPrsFor\(box').hasMatch(code), isFalse,
-          reason: 'no fire-and-forget (unawaited) call to _rescanAllPrsFor may remain');
     });
   });
 }

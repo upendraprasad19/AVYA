@@ -56,6 +56,7 @@ lib/core/services/sync/sync_workout.dart :: exlog_* :: description
 lib/core/services/sync/sync_workout.dart :: exlog_* :: duration_secs
 lib/core/services/sync/sync_workout.dart :: exlog_* :: exercises
 lib/core/services/sync/sync_workout.dart :: exlog_* :: has_warmup_sets
+lib/core/services/sync/sync_workout.dart :: exlog_* :: is_pr
 lib/core/services/sync/sync_workout.dart :: exlog_* :: is_streak_maintained
 lib/core/services/sync/sync_workout.dart :: exlog_* :: last_used_at
 lib/core/services/sync/sync_workout.dart :: exlog_* :: logged_at

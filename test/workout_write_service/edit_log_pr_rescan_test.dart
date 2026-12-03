@@ -1,7 +1,14 @@
+// OI-538 4e-i-b3-ii-b: an edit that lowers an old PR moves the PR by the app's
+// ONE PR rule (`prFlagsOf` over the rows), and no row carries a stored
+// `is_pr` written by the edit or by the logs (the rescans that wrote it are
+// gone; no device code reads it, ban exlog_is_pr_read_ban_test.dart). Was the
+// stored-flag rescan pin (R7).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 
 import 'helpers/wws_test_setup.dart';
 
@@ -10,46 +17,37 @@ void main() {
   setUp(wwsTestSetup);
   tearDown(wwsTestTeardown);
 
-  test('editLog: lowering an old PR reassigns is_pr to a later log', () async {
+  Map<String, bool> rule() => prFlagsOf(
+      WorkoutReadService.keyedExlogRows(HiveService.instance.workoutBox)
+          .toList());
+
+  test('editLog: lowering an old PR moves the rule\'s PR to the earlier log; '
+      'no row holds a stored is_pr', () async {
     final apr1 = DateTime(2026, 4, 1);
     final apr8 = DateTime(2026, 4, 8);
     final apr15 = DateTime(2026, 4, 15);
 
-    // Seed three logs in chronological order
-    await WorkoutWriteService.instance.logExercise(
-      date: apr1,
-      exerciseName: 'Bench Press',
-      sets: [
-        ExerciseSet(
-            weightKg: 80, reps: 5, loggedAtMs: apr1.millisecondsSinceEpoch),
-      ],
-      source: WriteSource.activeWorkout,
-    );
-    await WorkoutWriteService.instance.logExercise(
-      date: apr8,
-      exerciseName: 'Bench Press',
-      sets: [
-        ExerciseSet(
-            weightKg: 100, reps: 5, loggedAtMs: apr8.millisecondsSinceEpoch),
-      ],
-      source: WriteSource.activeWorkout,
-    );
-    await WorkoutWriteService.instance.logExercise(
-      date: apr15,
-      exerciseName: 'Bench Press',
-      sets: [
-        ExerciseSet(
-            weightKg: 90, reps: 5, loggedAtMs: apr15.millisecondsSinceEpoch),
-      ],
-      source: WriteSource.activeWorkout,
-    );
+    for (final (d, w) in [(apr1, 80.0), (apr8, 100.0), (apr15, 90.0)]) {
+      await WorkoutWriteService.instance.logExercise(
+        date: d,
+        exerciseName: 'Bench Press',
+        sets: [
+          ExerciseSet(
+              weightKg: w, reps: 5, loggedAtMs: d.millisecondsSinceEpoch),
+        ],
+        source: WriteSource.activeWorkout,
+      );
+    }
 
     final box = HiveService.instance.workoutBox;
+    final apr1Key = WorkoutWriteService.exlogKey(apr1, 'Bench Press');
     final apr8Key = WorkoutWriteService.exlogKey(apr8, 'Bench Press');
-    final apr8Before = (box.get(apr8Key) as Map).cast<String, dynamic>();
-    expect(apr8Before['is_pr'], isTrue);
+    final apr15Key = WorkoutWriteService.exlogKey(apr15, 'Bench Press');
+    expect(rule()[apr8Key], isTrue);
+    expect(rule()[apr15Key], isFalse);
 
-    // Edit the apr8 log down to 70 kg — apr1's 80 should now hold the PR
+    // Edit the apr8 log down to 70 kg: apr15's 90 is now above every earlier
+    // day (80, 70), so the rule moves the later PR to apr15.
     final r = await WorkoutWriteService.instance.editLog(
       logKey: apr8Key,
       updates: {
@@ -61,11 +59,50 @@ void main() {
     );
     expect(r.success, isTrue);
 
+    final after = rule();
+    expect(after[apr1Key], isTrue, reason: 'the first log is a PR');
+    expect(after[apr8Key], isFalse, reason: '70 is below the earlier 80');
+    expect(after[apr15Key], isTrue, reason: '90 beats every earlier day');
+    for (final k in [apr1Key, apr8Key, apr15Key]) {
+      expect((box.get(k) as Map).containsKey('is_pr'), isFalse,
+          reason: '$k: no stored PR flag is written (4e-i-b3-ii-b)');
+    }
+  });
+
+  // B-pass 31-F5: deleteLog used to rescan every remaining row of the name.
+  test('deleteLog: deleting the PR moves the rule\'s PR; the remaining rows '
+      'hold no stored is_pr', () async {
+    final apr1 = DateTime(2026, 4, 1);
+    final apr8 = DateTime(2026, 4, 8);
+    final apr15 = DateTime(2026, 4, 15);
+    for (final (d, w) in [(apr1, 80.0), (apr8, 100.0), (apr15, 90.0)]) {
+      await WorkoutWriteService.instance.logExercise(
+        date: d,
+        exerciseName: 'Bench Press',
+        sets: [
+          ExerciseSet(
+              weightKg: w, reps: 5, loggedAtMs: d.millisecondsSinceEpoch),
+        ],
+        source: WriteSource.activeWorkout,
+      );
+    }
+    final box = HiveService.instance.workoutBox;
     final apr1Key = WorkoutWriteService.exlogKey(apr1, 'Bench Press');
-    final apr1After = (box.get(apr1Key) as Map).cast<String, dynamic>();
-    final apr8After = (box.get(apr8Key) as Map).cast<String, dynamic>();
-    expect(apr1After['is_pr'], isTrue,
-        reason: 'apr1 80kg now has the PR (apr8 lowered to 70)');
-    expect(apr8After['is_pr'], isFalse);
+    final apr8Key = WorkoutWriteService.exlogKey(apr8, 'Bench Press');
+    final apr15Key = WorkoutWriteService.exlogKey(apr15, 'Bench Press');
+    expect(rule()[apr15Key], isFalse);
+
+    final r = await WorkoutWriteService.instance.deleteLog(
+        logKey: apr8Key, allowUndo: false, source: WriteSource.editSheet);
+    expect(r.success, isTrue);
+    expect(box.get(apr8Key), isNull, reason: 'the row is really gone');
+
+    final after = rule();
+    expect(after[apr1Key], isTrue);
+    expect(after[apr15Key], isTrue, reason: '90 now beats every earlier day');
+    for (final k in [apr1Key, apr15Key]) {
+      expect((box.get(k) as Map).containsKey('is_pr'), isFalse,
+          reason: '$k: deleteLog writes no stored PR flag (4e-i-b3-ii-b)');
+    }
   });
 }

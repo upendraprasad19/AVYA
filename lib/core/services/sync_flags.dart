@@ -421,40 +421,6 @@ class SyncFlags {
     }
   }
 
-  /// OI-538 Landing 4e-i-b1: the `is_pr` an exercise-log push sends is the
-  /// app's ONE PR rule (`prFlagsOf`) computed at push time, with the restore
-  /// skip and the follow-up pass (`ExlogPushTracker`). An on-by-default
-  /// emergency switch: `configBox['disable_exlog_push_pr_rule'] = true` runs
-  /// the old push VERBATIM (the stored `log['is_pr'] ?? false`, no tracker, no
-  /// follow-up). Removed by 4e-i-b3 together with the rescans that write the
-  /// stored flag. With the box not open the rule stays ON.
-  static bool get exlogPushPrRuleEnabled {
-    try {
-      return HiveService.instance.configBox
-              .get('disable_exlog_push_pr_rule') !=
-          true;
-    } catch (_) {
-      return true;
-    }
-  }
-
-  /// OI-538 Landing 4e-i-b2a-i: the device readers of a row's PR state (the
-  /// receipt's PR lines, the Train rows, the preview sheet) read the app's ONE
-  /// PR rule through `devicePrFlagsProvider`. An on-by-default emergency
-  /// switch: `configBox['disable_device_pr_rule'] = true` makes every reader
-  /// run today's code (the stored `log['is_pr']`). Per account (configBox is
-  /// per account); a flip reaches the readers at the provider's next rebuild.
-  /// Removed by 4e-i-b3 with the rescans. With the box not open the rule stays
-  /// ON.
-  static bool get devicePrRuleEnabled {
-    try {
-      return HiveService.instance.configBox.get('disable_device_pr_rule') !=
-          true;
-    } catch (_) {
-      return true;
-    }
-  }
-
   /// Kill switch for the merge-safe body_measurements push (plan
   /// coach-measurement-entry-l2a U1, OI-297). On (default): the upsert body
   /// carries only the sites the device holds. `configBox[
@@ -489,23 +455,6 @@ class SyncFlags {
     }
   }
 
-  /// Kill switch for the canonical exercise-log name (OI-538 4e-i-b2b, OI-567,
-  /// diagnose `b2b6c1`). On: `WorkoutWriteService.logExercise` stores the
-  /// library's (or the user's custom exercise's) own spelling of the caller's
-  /// name ([canonicalExerciseSpelling]), so a coach log and a Train log of one
-  /// exercise keep one stored name and the push keys one cloud row.
-  /// `configBox['disable_exlog_canonical_name'] = true` stores the caller's
-  /// name VERBATIM. Dev-panel only (no RemoteConfig, OI-95). With the box not
-  /// open the canonical name stays ON.
-  static bool get exlogCanonicalNameEnabled {
-    try {
-      return HiveService.instance.configBox
-              .get('disable_exlog_canonical_name') !=
-          true;
-    } catch (_) {
-      return true;
-    }
-  }
 
   /// Kill switch for the exercise-log migrator's skip of an UNCHANGED canonical
   /// row (plan sync-storm-first-sweep W1, diagnose restored-device-resends-

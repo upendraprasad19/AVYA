@@ -211,25 +211,18 @@ void main() {
     });
   });
 
-  group('kill switch disable_exlog_canonical_name', () {
-    test('disable flag set (true): the caller name is stored verbatim (today)',
-        () async {
+  // OI-538 4e-i-b3-ii-b removed the kill switch: a stale stored
+  // `disable_exlog_canonical_name` from a dev panel is ignored.
+  group('no kill switch (4e-i-b3-ii-b)', () {
+    test('a stale disable_exlog_canonical_name = true is ignored: the library '
+        'spelling is stored', () async {
       await HiveService.instance.configBox
           .put('disable_exlog_canonical_name', true);
       await _log('bench press');
-      expect(_row('bench press')['exercise_name'], 'bench press');
-      await _log('Bench Press', source: WriteSource.activeWorkout);
       expect(_row('bench press')['exercise_name'], 'Bench Press');
     });
 
-    test('a non-true value keeps the fix on', () async {
-      await HiveService.instance.configBox
-          .put('disable_exlog_canonical_name', 'true');
-      await _log('bench press');
-      expect(_row('bench press')['exercise_name'], 'Bench Press');
-    });
-
-    test('a closed configBox reads ON', () async {
+    test('a closed configBox does not change the name', () async {
       await HiveService.instance.configBox.close();
       expect(WorkoutWriteService.storedExerciseNameFor('bench press'),
           'Bench Press');

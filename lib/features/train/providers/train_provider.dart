@@ -2534,7 +2534,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
 
     // Plan A Task A-13: route per-exercise saves through WorkoutWriteService.
     // The service handles exlog_<date>_<hash> Hive write, exercise_log_index_<date>
-    // append, chronological is_pr rescan, and fire-and-forget sync. The
+    // append and fire-and-forget sync (no stored PR flag, OI-538 4e-i-b3-ii-b). The
     // banner's lines come from the rule after the saves (below).
     for (int exIdx = 0; exIdx < state.exercises.length; exIdx++) {
       final exercise = state.exercises[exIdx];
@@ -2936,8 +2936,8 @@ final graduationStatsProvider = Provider<GraduationStatsData>((ref) {
   // writes), and read log['sets_completed'] (legacy field name; the
   // canonical writer field has been `set_number` since Test #6 per
   // hive_field_name_exlog SoT). Result: totalSets = 0 for every user
-  // on every phase unlock since #6. The `is_pr` per-log flag is
-  // similarly stale — `allExercisePRsProvider` is the canonical
+  // on every phase unlock since #6. (The `is_pr` per-log flag is no
+  // longer stored, OI-538 4e-i-b3-ii-b) — `allExercisePRsProvider` is the canonical
   // single source for the PR set (per lib/features/home/CLAUDE.md +
   // exercise_personal_records SoT).
   //

@@ -30,8 +30,9 @@ extension _ExpandedExercises on _TrainScreenState {
     }
 
     // OI-538 4e-i-b2a-i: a row's PR state is the app's one rule
-    // (`DevicePrFlags.isPrOf`; its stored flag when the rule is off, the key
-    // is unseen or the row was written after the provider built). Keyed by
+    // (`DevicePrFlags.isPrOf`; an unseen key or a row written after the
+    // provider built is not a PR until the next rebuild, never the stored
+    // flag, 4e-i-b3-ii-a). Keyed by
     // `getExerciseLogsForDate`'s `id`, the Hive key on both of its paths.
     final prFlags = ref.watch(devicePrFlagsProvider);
 

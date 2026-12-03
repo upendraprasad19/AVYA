@@ -27,6 +27,7 @@ String stripDartComments(String src) {
       }
       if (src.startsWith('/*', i)) {
         var depth = 1;
+        var newlines = 0;
         i += 2;
         while (i < src.length && depth > 0) {
           if (src.startsWith('/*', i)) {
@@ -36,10 +37,13 @@ String stripDartComments(String src) {
             depth--;
             i += 2;
           } else {
+            if (src[i] == '\n') newlines++;
             i++;
           }
         }
-        out.write(' ');
+        // Keeps the line structure (line-keyed guards compare per line):
+        // a multi-line comment leaves its newlines, a one-line one a space.
+        out.write(newlines == 0 ? ' ' : '\n' * newlines);
         continue;
       }
       var raw = false;

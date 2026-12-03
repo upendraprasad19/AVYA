@@ -52,6 +52,28 @@ void main() {
     expect(d['k2']!.earlierBest!.value, 100);
   });
 
+  // OI-538 4e-i-b3-ii-b (spec 29-F1, mutant P3): the walk's running-best
+  // update is strict too, so a later tie never replaces the FIRST day's row
+  // as the "was" (only its text can show it: equal values, different types).
+  test('a tie across days keeps the FIRST day\'s row as the earlier best '
+      '(its text, not the later tie\'s)', () {
+    final d = details([
+      kg('Bench', '2026-03-01', 100),
+      {
+        'exercise_name': 'Bench',
+        'date': '2026-03-02',
+        'logging_type': 'bodyweight_reps',
+        'sets': [
+          {'reps': 100},
+        ],
+      },
+      kg('Bench', '2026-03-03', 110),
+    ]);
+    expect(d['k1']!.isPr, isFalse);
+    expect(d['k2']!.beaten, isTrue);
+    expect(d['k2']!.earlierBestText, '100 kg');
+  });
+
   test('the earlier best is the strictly earlier days, never the row\'s own '
       'day', () {
     final d = details([

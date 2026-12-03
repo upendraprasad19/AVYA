@@ -107,16 +107,23 @@ void main() {
                 : {...(v as Map<String, dynamic>), 'value': (v['value'] as num).toDouble()}));
         expect(got, wantLogs);
 
-        // B-pass A3: the restored row's own fields, the ones the server readers sort and filter by.
+        // B-pass A3: the restored row's own fields, the ones the server readers sort and filter by. The
+        // fixture's `is_pr` is the CLOUD row's (the Deno test checks it); since OI-538 4e-i-b3-ii-b the
+        // restore stores no `is_pr` on the Hive row, so here the key must be absent.
         final meta = <String, Object?>{
           for (final log in rows)
             '${exercisePrDayOfRow(log)}|${exercisePrNameKey(log['exercise_name'] as String? ?? '')}': {
-              'is_pr': log['is_pr'],
               'created_at': log['created_at'],
               'set_number': log['set_number'],
             },
         };
-        expect(meta, expect_['meta']);
+        final wantMeta = (expect_['meta'] as Map<String, dynamic>).map((k, v) => MapEntry(
+            k, {for (final f in (v as Map<String, dynamic>).entries) if (f.key != 'is_pr') f.key: f.value}));
+        expect(meta, wantMeta);
+        for (final log in rows) {
+          expect(log.containsKey('is_pr'), isFalse,
+              reason: 'the restore stores no PR flag (4e-i-b3-ii-b): ${log['exercise_name']}');
+        }
 
         final prs = {for (final p in WorkoutRepository.instance.loadAllExercisePRs()) p.exerciseName.toLowerCase(): p};
         for (final e in (expect_['pr'] as Map<String, dynamic>).entries) {
