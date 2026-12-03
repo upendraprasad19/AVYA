@@ -15,7 +15,7 @@ one-rule board (founder, 2026-12-03); step 7 edits `ai-proxy` and is checked aga
 | 1 | Re-sent error reports keep their time and type and are not lost | OI-559 | platform |
 | 2 | Web start on any address; a slow start no longer skips steps. Also investigate the iPhone report below | OI-545, OI-542 | account |
 | 3 | Food search reads the signed-in user's own foods; no other account's (the community pull is split out as 3b, plan review round 2) | OI-557, OI-212 | account |
-| 3b | The community pull stops copying the user's own approved food (into `foodBox`) and exercise (into `exerciseBox`, still visible to another account until this lands) into shared boxes; remove the pull or feed it from a service-role function; repoint `restore_legacy_paging_behavioral_test.dart`. Runs right after step 3, before step 4 | OI-568 | platform |
+| 3b | The community pull stops copying the user's own approved food (into `foodBox`) and exercise (into `exerciseBox`, still visible to another account until this lands) into shared boxes; DECIDED (plan `docs/plans/community-pull-own-rows.md`, two review rounds): the pull is REMOVED by default behind `disable_community_pull_removal` and the copies already on devices are deleted once (OI-570 removes the switch and the old body); delivery of other users' approved items stays OI-96's decision. Runs right after step 3, before step 4 | OI-568 | platform |
 | 4 | View, edit and delete a custom food (a delete must reach the cloud; no delete path exists today) | part of OI-558 | platform |
 | 5 | Meal picker on food search; a Move action on a logged row | part of OI-558 | feature |
 | 6 | Unknown nutrition values; g or ml; values entered per serving | part of OI-558 | platform |
@@ -48,6 +48,9 @@ Closed items whose code is merged keep a check here, so the check has one home:
 - Step 3 (OI-557, OI-212): on a second device, sign in and restore: a custom food made on the first device
   is found by the food search and marked "Yours". On one device with two accounts, account B's search never
   lists account A's custom food.
+- Step 3b (OI-568, OI-570): on one device with two accounts, account A has a custom exercise approved for the
+  library (set `approved_for_library` on its own row); after A's launch and sign-out, account B's exercise
+  library and swap picker never list it. (Live today: 0 approved rows, so the check needs one test row.)
 - Steps 9 and 2 (OI-526, OI-208, OI-540, OI-545, OI-542): kept OPEN until their checks pass.
 
 ## Each step

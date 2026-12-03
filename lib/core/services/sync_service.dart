@@ -1260,7 +1260,8 @@ class SyncService {
         } catch (_) {}
       }
 
-      // Pull approved community foods/exercises.
+      // Pull approved community foods/exercises: a no-op by default since
+      // OI-568 (the pull is removed behind disable_community_pull_removal).
       await syncCommunityItems();
 
       // F5 · Broadcast restore-complete so screens can invalidate cached

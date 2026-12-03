@@ -3,8 +3,10 @@
 // Critical untested flow: Train → + CREATE → CreateCustomExerciseSheet
 // → save with "Share with community" → custom_exercise_<ts> row in
 // Hive + user_custom_exercises cloud row + appears in YOUR EXERCISES.
-// Admin reviews via promote-community-item → approved_for_library →
-// next syncCommunityItems run pulls it into the global exercise_library.
+// Admin reviews via promote-community-item → approved_for_library. (The
+// client's syncCommunityItems pull no longer runs by default, OI-568: under
+// own-only access rules it could only read the user's own approved rows.
+// Delivery to other users is OI-96's decision.)
 //
 // H-13 fix (audit-2026-05-11): _restoreCustomExercises now writes
 // per-key entries so restored items remain visible. The H-14 fix

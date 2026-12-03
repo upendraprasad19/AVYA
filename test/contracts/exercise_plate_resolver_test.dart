@@ -96,7 +96,7 @@ void main() {
 
   test('a non-String demo_slug is ignored, not cast', () {
     // Community rows are written from Postgres
-    // (lib/core/services/sync/sync_community.dart:502) and carry any JSON type.
+    // (the old community pull, off by default since OI-568, sync_community.dart) and carry any JSON type.
     HiveService.instance.exerciseBox.put('ZTEST', {
       'id': 'ZTEST',
       'name': 'Ztest Bogus Row',

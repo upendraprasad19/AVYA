@@ -99,7 +99,7 @@ See "Outage resilience" below.
 | Every app launch | user_daily_snapshot (AI context) via pushSnapshot() | → Supabase |
 | Daily 11PM IST | coaching_notes extraction — watermark-bounded (conversations since the last successful extraction, NOT "that day's"; single-owner a2b-1, 2026-09-27) + metered 1/6h via `consume_quota` | → Hive + Supabase |
 | Daily (app launch if >1d) | Full sync: all logs, progress, preferences | → Supabase |
-| Periodically | Check for new approved community items | ← Supabase → Hive |
+| (removed by default, OI-568; old body behind `disable_community_pull_removal` until OI-570) | Check for new approved community items (own-only access rules: it could only read the user's own rows) | ← Supabase → Hive |
 | On restore | Pull full history (all users) | ← Supabase → Hive |
 
 ### Fire-and-Forget Sync Pattern
@@ -389,7 +389,7 @@ date already carried a template link; travels WITH the template so a swap-back c
 `disable_plan_merge_skip_when_known` (L2, both halves); `disable_restore_write_if_changed`
 (template / progress / profile restore writes); `disable_restore_single_plan_fetch`;
 `disable_restore_paging_fix` (every legacy paged restore read's tie-break, the three formerly
-un-paged reads, and the community pull's tie-break; diagnose c7e2a9);
+un-paged reads, and the community pull's tie-break (the pull itself is removed by default since OI-568, behind `disable_community_pull_removal`); diagnose c7e2a9);
 `disable_day_swap_train_ui` (Train UI only — see `lib/features/train/CLAUDE.md`).
 
 **M1 (unchanged limitation):** two overlapping sync passes for the same domain can still both
