@@ -21,7 +21,7 @@ symptom: >
   EXERCISE. (4) The restore matched held rows by NAME only, so a food renamed locally and not
   yet pushed was written a second time under the same id by its old-name cloud row.
 concept: >
-  Bug class 2.183: a second writer of ONE row identity (create and edit must share one writer,
+  Bug class 2.184: a second writer of ONE row identity (create and edit must share one writer,
   one lock and one id rule), and a local default pushed over a server-owned column. Fix pattern
   in `.claude/skills/debugging/bug-classes.md`.
 sot_registry_entry: >
