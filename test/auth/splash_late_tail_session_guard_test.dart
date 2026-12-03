@@ -64,6 +64,17 @@ Future<void> settleRealIo(WidgetTester tester) async {
   }
 }
 
+/// [settleRealIo], then the DETERMINISTIC witness (B-pass seat C: the wall-time
+/// wait alone has a 2.5x margin on one machine). `ensureOpenedForCurrentSession`
+/// resolves the uid through `debugCurrentUidResolverForTests` synchronously on
+/// entry (hive_user_session.dart:217), before any I/O, so a count of zero means
+/// no opener, silent or not, even STARTED; this holds at any wait length.
+Future<void> settleNoOpen(WidgetTester tester, _Ctx c) async {
+  await settleRealIo(tester);
+  expect(c.h.uidResolverCalls, 0,
+      reason: 'no session opener was even started for the parked user');
+}
+
 /// Waits (real delay + pump, so the fake-zone continuations of real I/O run)
 /// until [until] holds; THROWS at the deadline.
 Future<void> drain(
@@ -173,37 +184,86 @@ void main() {
     await tester.pump();
   }
 
+  /// The parked-user flow shared by A and A-next: a start held past the 12 s
+  /// ceiling parks the signed-out user on /sign-in, then the start is released
+  /// with a saved sign-in and no owner open.
+  Future<void> parkedFlow(WidgetTester tester, _Ctx c) async {
+    await tester.pump(const Duration(seconds: 13));
+    await tester.pump(const Duration(seconds: 1));
+    expect(locationOf(c.router), '/sign-in');
+    expect(_ownerOpen(), isFalse);
+
+    await tester.runAsync(c.h.signIn);
+    c.hold.complete();
+    await drain(tester, () => c.skipSeen || _ownerOpen(),
+        what: 'the skip decision or an opened owner');
+    await settleNoOpen(tester, c);
+
+    expect(c.skipSeen, isTrue,
+        reason: 'the tail decided to skip its session steps');
+    expect(c.skipEvents,
+        ['splash_late_tail_skipped:routedToGate=false mounted=false'],
+        reason: 'the skip leaves one release-visible trace');
+    expect(_ownerOpen(), isFalse,
+        reason: 'nothing opened the Hive session for the parked user');
+    expect(c.h.log.lines, ['seedIfNeeded'],
+        reason: 'the session-free seed still ran; no session step did');
+
+    await gated(tester, c, '/home');
+    expect(c.calls, contains('/home'));
+    expect(c.calls, isNot(contains('/onboarding')),
+        reason: 'the empty store must not be read as "not onboarded"');
+    expect(locationOf(c.router), '/restoring');
+  }
+
   testWidgets(
       'A. a start held past 12 s, released with a saved sign-in and no owner: '
       'the tail opens no session, and a later navigation to /home ends at '
       '/restoring', (tester) async {
-    await run(tester, (c) async {
-      await tester.pump(const Duration(seconds: 13));
-      await tester.pump(const Duration(seconds: 1));
-      expect(locationOf(c.router), '/sign-in');
-      expect(_ownerOpen(), isFalse);
+    await run(tester, (c) => parkedFlow(tester, c), openSession: false);
+  });
 
-      await tester.runAsync(c.h.signIn);
-      c.hold.complete();
-      await drain(tester, () => c.skipSeen || _ownerOpen(),
-          what: 'the skip decision or an opened owner');
-      await settleRealIo(tester);
+  testWidgets(
+      'A-next. the same with /splash?next=%2Fadmin while signed out: the '
+      'destination is /sign-in, so a `next` parameter alone must not make the '
+      'user count as being on the gate (B-pass mutant R2)', (tester) async {
+    await run(tester, (c) => parkedFlow(tester, c),
+        openSession: false, initialLocation: '/splash?next=%2Fadmin');
+  });
 
-      expect(c.skipSeen, isTrue,
-          reason: 'the tail decided to skip its session steps');
-      expect(c.skipEvents, ['splash_late_tail_skipped:routedToGate=false mounted=false'],
-          reason: 'the skip leaves one release-visible trace');
-      expect(_ownerOpen(), isFalse,
-          reason: 'nothing opened the Hive session for the parked user');
-      expect(c.h.log.lines, ['seedIfNeeded'],
-          reason: 'the session-free seed still ran; no session step did');
+  testWidgets(
+      'A-seed. a recovery user who is ALREADY signed in, the SEED held past '
+      '12 s: the splash routes to /reset and unmounts, so the tail that resumes '
+      'when the seed answers opens no session (B-pass mutants P1, R3b: the '
+      'decision must be made after the last wait that can outlive the splash)',
+      (tester) async {
+    await run(
+      tester,
+      (c) async {
+        await tester.pump(const Duration(seconds: 13));
+        await tester.pump(const Duration(seconds: 1));
+        expect(locationOf(c.router), '/reset');
+        expect(c.h.log.lines, isEmpty, reason: 'the seed is held');
 
-      await gated(tester, c, '/home');
-      expect(c.calls, contains('/home'));
-      expect(c.calls, isNot(contains('/onboarding')),
-          reason: 'the empty store must not be read as "not onboarded"');
-      expect(locationOf(c.router), '/restoring');
-    }, openSession: false);
+        c.h.seed.seedGate!.complete();
+        await drain(tester, () => c.skipSeen || _ownerOpen(),
+            what: 'the skip decision or an opened owner');
+        await settleNoOpen(tester, c);
+
+        expect(c.skipSeen, isTrue);
+        expect(c.skipEvents,
+            ['splash_late_tail_skipped:routedToGate=false mounted=false']);
+        expect(_ownerOpen(), isFalse);
+        expect(c.h.log.lines, ['seedIfNeeded']);
+      },
+      openSession: false,
+      holdStart: false,
+      afterSetUp: () async => AppRouter.isPasswordRecovery = true,
+      beforeSplash: (h) async {
+        h.seed.seedGate = Completer<void>();
+        await tester.runAsync(h.signIn);
+      },
+    );
   });
 
   testWidgets(
@@ -300,10 +360,12 @@ void main() {
         c.hold.complete();
         await drain(tester, () => c.skipSeen || _ownerOpen(),
             what: 'the skip decision or an opened owner');
-        await settleRealIo(tester);
+        await settleNoOpen(tester, c);
         expect(c.skipSeen, isTrue);
         expect(c.skipEvents, ['splash_late_tail_skipped:routedToGate=false mounted=false']);
         expect(_ownerOpen(), isFalse);
+        expect(c.h.log.lines, ['seedIfNeeded'],
+            reason: 'only the session-free seed ran, no session step');
       },
       openSession: false,
       afterSetUp: () async => AppRouter.isPasswordRecovery = true,
@@ -346,7 +408,7 @@ void main() {
       c.hold.complete();
       await drain(tester, () => c.skipSeen || _ownerOpen(),
           what: 'the skip decision or an opened owner');
-      await settleRealIo(tester);
+      await settleNoOpen(tester, c);
       expect(c.skipSeen, isTrue);
       expect(c.skipEvents, ['splash_late_tail_skipped:routedToGate=null mounted=false']);
       expect(_ownerOpen(), isFalse);

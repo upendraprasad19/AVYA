@@ -125,7 +125,9 @@ regression_test_planned: >
   /restoring; B mounted: all six steps run; C slow seed after a fast start:
   routes to /restoring and the tail runs; C-admin the same with the next
   parameter; C-reset recovery routes to /reset and the tail is skipped; C2 owner
-  already open: runs; C3 splash unmounted by another navigation: skipped; D the
+  already open: runs; C3 splash unmounted by another navigation: skipped; A-next
+  the A flow from /splash?next= while signed out: skipped; A-seed a recovery user
+  already signed in with the seed held past 12 s: skipped; D the
   kill switch engaged: the owner opens and the later navigation lands on
   /onboarding), test/auth/splash_late_tail_decider_test.dart (the 24-row
   decider table, named rows, the getter on an unreadable box, the source shape).
@@ -154,7 +156,32 @@ regression_test_planned: >
   C-reset and C3 read owner == null at the instant the skip line printed, and
   the two silent openers finish only after real I/O, so the committed test
   stayed GREEN under M15 (run against it); each case now waits for real I/O
-  (settleRealIo) before asserting. Not mutated: moving the decider after
+  (settleRealIo) before asserting. A fresh mutation seat (B-pass seat C, 53
+  runs on head 832ae5d3, none a compile error) found three mutants that stayed
+  GREEN and one margin: P1 the decider moved above the seed (a recovery user
+  already signed in, the seed held past 12 s, was decided as "mounted, not
+  routed"); R2 `|| widget.next != null` on the recorded flag (a signed-out cold
+  load of /splash?next= parks on /sign-in but counted as the gate); R3b
+  `_routedToGate = SupabaseService.instance.isAuthenticated` beside an unused
+  `startsWith('/restoring')` that satisfies the text pin; and the wall-time wait
+  was only 2.5x deep (all three negative cases red down to 12 of 30 loops, A the
+  first to go silent at 11). Fixed: case A-seed (recovery, already signed in,
+  seed held; red under P1 and R3b), case A-next (red under R2), and a
+  deterministic witness (the harness counts calls of
+  ensureOpenedForCurrentSession through its uid resolver, which it reads
+  synchronously on entry, hive_user_session.dart:217, so a count of zero means
+  no opener even started, at any wait length). Re-run on the strengthened tests
+  and read by name: P1 red in A-seed only; R2 red in A-next only; R3b red in
+  A-seed only; with the wait cut to ONE loop the rank hoist, the migrator hoist
+  and an alias without parentheses (`final f = RankService.instance
+  .evaluateAndPromote; f();`, which the text pin does not see) each redden A,
+  A-next, A-seed, C-reset and C3 (the first two also the every-step-inside pin);
+  X4 the health sync moved inside the block reddens the new stay-outside pin.
+  Not caught by any pin and left to behaviour: a helper defined past
+  _autoGenerateNextPhaseForPro and called from outside the block (the counter
+  catches it), and two behaviour-neutral refactors the pins reject (a step moved
+  into a helper called from inside the block; an equivalent spelling of the
+  startsWith test). Not mutated: moving the decider after
   evaluateEntitlementAtBoot (no case builds that shape; the single call before
   pushSnapshot is pinned by the source pin).
 touched_layers_checked:

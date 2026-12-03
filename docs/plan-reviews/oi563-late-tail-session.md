@@ -5,6 +5,8 @@ blast_radius: account
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/oi563-late-tail-session-bpass.md
 ---
 
 # Plan Review - OI-563: the splash's late init tail opens the Hive session of a user parked on /sign-in
@@ -36,5 +38,12 @@ verdict: converged
   source pins on `splash_screen.dart`) was re-read against the code in at least two rounds; the main author re-read the two
   round-1/2 P1 premises (`splash_screen.dart:160-175` ceiling wraps the whole tail; `supabase_service.dart:152-170` and `:97`)
   first-hand.
-- **Not yet done (build stage, nothing built):** tests written red first, mutations run, whole-project analyze, review CI
-  green, B-pass (CLAUDE.md 4.3, self-initiated before the merge), this record's `bpass:` line.
+- **Build stage (done, 2026-12-03):** tests written red first; 18 mutants run by test name on the final tree plus the seat C
+  holes (all red); whole-project `flutter analyze --no-fatal-infos` with 0 warnings; review CI on the first head green after one
+  stale source pin was repointed (shard 3/4); the self-initiated B-pass (CLAUDE.md 4.3): three fresh Sonnet seats (production,
+  tests and docs, then a mutation seat on the fixed tree), 15 findings (2 P1, both fixed: a false-green in the negative
+  assertions and a decider placement no case held), recorded in `docs/reviews/oi563-late-tail-session-bpass.md` with
+  `verdict: accepted`. OI-564 (a separate PR, merged to main on 2026-12-03) is not part of this change; this branch was
+  synced with it by `sync_with_main.sh`.
+- **Still needs the founder:** the go to merge (`sh scripts/land_pr.sh 406`), and the on-device check (a start slower than
+  12 s on an empty store), which stays on OI-561's blocked-on text.

@@ -164,6 +164,11 @@ class SplashBootHarness {
   /// ran (the hook is set only then; the default leaves every other user alone).
   final List<String> telemetry = <String>[];
 
+  /// Calls of `HiveUserSession.ensureOpenedForCurrentSession` since the end of
+  /// [setUp] (the uid resolver runs synchronously on its entry): zero means no
+  /// opener was even started.
+  int uidResolverCalls = 0;
+
   /// Call inside `tester.runAsync` (real disk I/O) for widget tests.
   ///
   /// [openSession] false (OI-563) closes the user session after the migrator
@@ -173,7 +178,10 @@ class SplashBootHarness {
   /// `hive_session_reopen_noop` event that would otherwise reach the network).
   Future<void> setUp({bool openSession = true}) async {
     _tempDir = await setUpHiveForTests();
-    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    HiveUserSession.debugCurrentUidResolverForTests = () {
+      uidResolverCalls++;
+      return kTestUserId;
+    };
     await HiveService.instance.userBox
         .put('apk_test_14_completion_resync_done', true);
     SplashScreen.skipPluginBootForTest = true;
@@ -182,6 +190,7 @@ class SplashBootHarness {
           (opType, {message}) => telemetry.add('$opType:${message ?? ''}');
       await HiveUserSession.closeAll();
     }
+    uidResolverCalls = 0; // count only what happens after the harness is up
   }
 
   SupabaseClient? _signedInClient;

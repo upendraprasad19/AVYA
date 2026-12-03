@@ -134,6 +134,20 @@ void main() {
         expect(outside, isNot(contains(s)),
             reason: '$s must not also run outside the guard');
       }
+      // The mirror: steps that open no session stay OUTSIDE it, so a parked
+      // user keeps them (B-pass seat C, mutant X4: the health sync moved inside
+      // the block reddened nothing).
+      const stay = <String>[
+        'seedIfNeeded()',
+        'HealthSyncService.instance.syncToHive()',
+        'OneSignal.initialize(',
+        'NotificationInboxService.instance.init()',
+      ];
+      for (final s in stay) {
+        expect(outside, contains(s), reason: '$s stays outside the guard');
+        expect(inside, isNot(contains(s)),
+            reason: '$s must not move into the guarded block');
+      }
     });
 
     test('the enabled argument honours the old kill switch and the new one',
