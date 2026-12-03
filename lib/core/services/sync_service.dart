@@ -234,11 +234,8 @@ class SyncService {
     // the 2026-09-17 spurious debit.)
     _restoreSettledUserId = null;
     _lastRestoreWithheldReason = null;
-    // Step 4b (OI-577): the previous account's drained custom-food ids and its
-    // waiting custom-items tickets are not this account's. Up here with the
-    // marker: nothing below may throw first and leave the old user's slot tail
-    // in front of the new user's first pass. (Tickets already waiting re-check
-    // the user after their turn; reset only clears the tail.)
+    // Step 4b (OI-577): per-account custom-food state; up here so nothing
+    // below can throw first (the slot reset only clears the tail).
     PendingCustomFoodDeletes.resetForUser();
     _customItemsSlot.reset();
     // OI-538 4e-i-b1: the exercise-log push tracker is per user. Up here with
