@@ -12,7 +12,7 @@ concept: nutrition_log_retag
 sot_registry_entry: nutrition_log_retag
 writers:
   - { file: lib/core/services/nutrition_write_service.dart, method_or_widget: "moveMealLog (key built from DateTime.parse + computeLogKey, before the fix)", line: 463 }
-  - { file: lib/core/services/nutrition_write_service.dart, method_or_widget: "destinationKeyFor (the one key rule moveMealLog and moveMealItem share after the fix: logKeyForMaps(dateStr, ...) + firstFreeLogKey, no DateTime)", line: 1685 }
+  - { file: lib/core/services/nutrition_write_service.dart, method_or_widget: "destinationKeyFor (the one key rule moveMealLog and moveMealItem share after the fix: logKeyForMaps(dateStr, ...) + firstFreeLogKey, no DateTime)", line: 1679 }
 readers:
   - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "nslotPlaceKey re-derives a key when a row's key does not name its slot", line: 1 }
   - { file: lib/core/services/nutrition_read_service.dart, method_or_widget: "loggedRowsForDate reads by the row's date field, never the key (why nothing looked wrong)", line: 100 }
