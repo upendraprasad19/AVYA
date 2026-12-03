@@ -7795,3 +7795,14 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 
 - **Outcome**: built and merged as programme step 4b, plan `docs/plans/custom-food-delete.md` (three review rounds, converged), diagnose `b3c7d4`, bug class 2.186, branch `custom-food-delete`. All legs built: `NutritionWriteService.deleteCustomFood` (queue FIRST, stored uuid only, every local key), `settleQueuedCustomFoodDelete` under the writer's lock (the key decides, no clock), `PendingCustomFoodDeletes`, the drain inside the single-flight `_syncCustomItems` (every request bounded), create / edit cancel a queued entry, the restore skips a queued or drained id, the sheet's DELETE FOOD with one neutral confirm, switch `disable_custom_food_delete`. 66 mutants, all red (the first run's three survivors were real test gaps, fixed). Residuals each have their own row: OI-580 (no cross-device delete), OI-581 (votes), OI-582 (retry, late-landing requests; blocked on the founder), OI-583 (switch removal), OI-253 (sign-out). The device check is on the programme's end list: delete a custom food, relaunch, it is gone from Your foods and the Search tab.
 
+
+## OI-399 — getProgressSummary adherence_pct reports 0 when nothing planned, counts today before done, counts travel days (getProgressSummary.ts:63-65,138-140)
+
+- **Status**: CLOSED
+- **Blocked on**: its own L-tier batch (Edge Function) and a deploy go (§4.3)
+- **Verified**: 2026-12-04 (the fixture both sides run, the handler tests; live after the 4e-ii-b deploy)
+- **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
+
+Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.ts:63-65,138-140` `adherence_pct`: reports 0 when nothing was planned (OI-390 class (a), empty means zero), counts today before it is done, counts travel days (`_shared/workout_statuses.ts`). FREE tool answering "how am I tracking". Live exposure: none of 357 interactions mention adherence. Found by the sweep `(adherence|rate)_?(pct|percent)` with `> 0 ? … : 0` (OI-390 round 4 B P2-1).
+
+- **Outcome**: closed by OI-538 Landing 4e-ii-b (diagnose `4e2b7d`, branch `l4e2b-adherence`). `getProgressSummary` now states adherence by the app's rule (`_shared/adherence.ts`, a port of `getWorkoutAdherence`): no `adherence_pct` when nothing was planned (never 0), today counted only once completed, the app's `classifyScheduleDay` (the old status set `_shared/workout_statuses.ts` is deleted; travel and pause statuses were already removed by ADR-0023, an unknown status is due as in the app), floor rate; a failed or late read says `adherence_unavailable`.

@@ -4,6 +4,7 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   cloudIdFromKey,
+  cloudRowsOf,
   completedInCloud,
   isGhostDay,
   loadDayVetoes,
@@ -93,6 +94,25 @@ Deno.test("statuses: only asked pairs are kept; veto = any non-planned, non-null
   assertEquals(completedInCloud(v, "c", "2026-11-29"), false, "a second row that is not completed");
   assertEquals(new Set(reads.map((r) => r.table)), new Set(["scheduled_workouts"]), "no template read when no day names one");
   assertEquals(reads[0].select, "user_id, scheduled_date, status");
+  assertEquals(v.completedAts, undefined, "without the option no completed_at is read or kept (4e-ii-b B-F3)");
+});
+
+Deno.test("withCompletedAt (4e-ii-b): completed_at selected and kept per pair, in row order", async () => {
+  const { sb, reads } = fake({
+    scheduled_workouts: [
+      { id: 1, user_id: "a", scheduled_date: "2026-12-01", status: "completed", completed_at: "2026-11-29T05:00:00+00:00" },
+      { id: 2, user_id: "a", scheduled_date: "2026-11-30", status: "planned", completed_at: null },
+    ],
+  });
+  const v = await loadDayVetoes(sb, [{ userId: "a", dates: ["2026-12-01", "2026-11-30"] }], {
+    label: "t",
+    retryDelayMs: 0,
+    withCompletedAt: true,
+  });
+  assertEquals(reads[0].select, "user_id, scheduled_date, status, completed_at");
+  assertEquals(cloudRowsOf(v, "a", "2026-12-01"), { statuses: ["completed"], completedAts: ["2026-11-29T05:00:00+00:00"] });
+  assertEquals(cloudRowsOf(v, "a", "2026-11-30"), { statuses: ["planned"], completedAts: [null] });
+  assertEquals(cloudRowsOf(v, "a", "2026-11-29"), undefined);
 });
 
 Deno.test("deleted templates: read with deleted_at not null, per user; a day naming one is a ghost", async () => {

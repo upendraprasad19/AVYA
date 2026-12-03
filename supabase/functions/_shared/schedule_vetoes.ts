@@ -39,6 +39,11 @@ export interface DayVetoes {
   deletedTemplates: Map<string, Set<string>>;
   /** Users of a chunk whose read failed: send them nothing. */
   failedUsers: Set<string>;
+  /**
+   * Only with `withCompletedAt` (OI-538 Landing 4e-ii-b): the same pairs as `statuses`, each row's `completed_at` in
+   * the same order (null when absent or not a string).
+   */
+  completedAts?: Map<string, Array<string | null>>;
 }
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -64,6 +69,17 @@ export function completedInCloud(v: DayVetoes, userId: string, date: string): bo
   return s !== undefined && s.length > 0 && s.every((x) => x === "completed");
 }
 
+/** The rows read for (user, date): statuses and (only with `withCompletedAt`) their `completed_at`s; none = undefined. */
+export function cloudRowsOf(
+  v: DayVetoes,
+  userId: string,
+  date: string,
+): { statuses: Array<string | null>; completedAts: Array<string | null> } | undefined {
+  const statuses = v.statuses.get(pair(userId, date));
+  if (statuses === undefined) return undefined;
+  return { statuses, completedAts: v.completedAts?.get(pair(userId, date)) ?? [] };
+}
+
 /** The day names a template the user deleted (the app's `isGhostScheduleEntry`). */
 export function isGhostDay(v: DayVetoes, userId: string, row: ScheduleDayRow | undefined): boolean {
   const id = cloudIdFromKey(row?.template_id);
@@ -75,9 +91,11 @@ export async function loadDayVetoes(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   asks: DayVetoAsk[],
-  opts: { label: string; retryDelayMs?: number },
+  opts: { label: string; retryDelayMs?: number; withCompletedAt?: boolean },
 ): Promise<DayVetoes> {
+  const withCompletedAt = opts.withCompletedAt === true;
   const out: DayVetoes = { statuses: new Map(), deletedTemplates: new Map(), failedUsers: new Set() };
+  if (withCompletedAt) out.completedAts = new Map();
   const wanted = new Set<string>();
   const byUser = new Map<string, Set<string>>();
   const templatesByUser = new Map<string, Set<string>>();
@@ -105,10 +123,13 @@ export async function loadDayVetoes(
     for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const statuses = new Map<string, Array<string | null>>();
+      const completedAts = new Map<string, Array<string | null>>();
       if (dates.length > 0) {
         const rows = await fetchAllByIds<Record<string, unknown>>(
           (c) =>
-            supabase.from("scheduled_workouts").select("user_id, scheduled_date, status").in("user_id", c)
+            supabase.from("scheduled_workouts")
+              .select(withCompletedAt ? "user_id, scheduled_date, status, completed_at" : "user_id, scheduled_date, status")
+              .in("user_id", c)
               .in("scheduled_date", dates),
           chunk,
           { orderBy: "id", label: `${opts.label} scheduled-status` },
@@ -120,6 +141,11 @@ export async function loadDayVetoes(
           const list = statuses.get(k) ?? [];
           list.push(typeof r.status === "string" ? r.status : null);
           statuses.set(k, list);
+          if (withCompletedAt) {
+            const at = completedAts.get(k) ?? [];
+            at.push(typeof r.completed_at === "string" ? r.completed_at : null);
+            completedAts.set(k, at);
+          }
         }
       }
       const deleted = new Map<string, Set<string>>();
@@ -139,6 +165,7 @@ export async function loadDayVetoes(
         }
       }
       for (const [k, v] of statuses) out.statuses.set(k, v);
+      if (out.completedAts) for (const [k, v] of completedAts) out.completedAts.set(k, v);
       for (const [k, v] of deleted) out.deletedTemplates.set(k, v);
       break;
     } catch (e) {

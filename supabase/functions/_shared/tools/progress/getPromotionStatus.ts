@@ -29,6 +29,7 @@ import { countDistinctDates } from "../../distinct_dates.ts";
 import { type CompletionInputs, completionRateOverWindow, loadCompletionInputs } from "../../schedule_completion.ts";
 import { freshnessCandidate, loadStreakFreshness, type StreakFreshness } from "../../streak_fresh_read.ts";
 import { unmetGates } from "../../rank_gates.ts";
+import { withDeadline } from "../../with_deadline.ts";
 
 const schema = z.object({
   scenario_cadence: z
@@ -59,20 +60,8 @@ export function completionReadWeeks(gates: Record<string, RankGate> = GATES): nu
   return max;
 }
 
-/** `promise`, or `fallback` once `ms` passed; the timer is cleared either way. The promise itself keeps running. */
-export async function withDeadline<T, F>(promise: Promise<T>, ms: number, fallback: F): Promise<T | F> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<F>((resolve) => {
-        timer = setTimeout(() => resolve(fallback), Math.max(0, ms));
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
+/** Re-exported from `_shared/with_deadline.ts` (OI-538 Landing 4e-ii-b moved it there). */
+export { withDeadline };
 
 type GateName = "streak" | "total_workouts" | "weeks" | "deployments" | "gap" | "completion";
 

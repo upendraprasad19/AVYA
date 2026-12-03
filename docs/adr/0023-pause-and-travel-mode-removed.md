@@ -46,7 +46,8 @@ OI-538, rulings (a), (b) and (d). Plan: `docs/plans/2026-11-30-coach-parity-l1-r
 4. **Streak freezes are the only protection for a missed day.** The only rows invisible to the streak walk, the
    rank completion rate and `lapseFacts` are the terminal `moved` / `dropped` rows that a confirmed `rescheduleWeek`
    leaves. `invisibleScheduleStatuses` and `terminalScheduleStatuses` are both exactly `{moved, dropped}`; the server
-   twin (`_shared/rank_engine.ts`, `_shared/workout_statuses.ts`) matches.
+   twin (`_shared/rank_engine.ts`, `_shared/workout_statuses.ts`) matches. (Note, OI-538 Landing 4e-ii-b, 2026-12-04: `_shared/workout_statuses.ts` is deleted; the coach's adherence now
+   uses the app's `classifyScheduleDay` port in `_shared/adherence.ts`, which reads `moved` / `dropped` the same way.)
 5. **A leftover row is an unknown status, not a special case.** No migration rewrites old rows (there are none on
    the server). A local row that still says `paused` or `travel` is read by each reader as any status it does not
    know: a due, not-done day for the streak and the rank rate; a pending day on Train; on the Home week strip a

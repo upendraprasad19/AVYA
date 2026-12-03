@@ -1,4 +1,12 @@
 {
+ "adherence_pct": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "adherence_unavailable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
  "ai_coach_interactions": {
   "category": "db"
  },
@@ -417,12 +425,6 @@
   "category": "value",
   "file": "lib/features/ai_coach/screens/ai_coach/destructive_intent.dart"
  },
- "scheduled_date": {
-  "category": "db"
- },
- "scheduled_workouts": {
-  "category": "db"
- },
  "secondary_muscles": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
@@ -571,6 +573,10 @@
  "weighted_bodyweight": {
   "category": "value",
   "file": "supabase/functions/_shared/tools/workout/createCustomExercise.ts"
+ },
+ "workout_days_logged": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
  },
  "workout_log_exercises": {
   "category": "db"

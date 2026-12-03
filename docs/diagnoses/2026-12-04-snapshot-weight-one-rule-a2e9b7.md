@@ -160,3 +160,14 @@ contracts in files you never touched": the plan swept `test/` for `getWeightHist
 on `nutrition_repository.dart` as a FILE. Mutant: the deleted block restored verbatim from the base (5 seam reads):
 the clock-seam pin RED (1) and the lib-wide `getWeightHistory` pin RED (1).
 
+## Live
+- **Merged** PR #423 as `7b6c9906f` (2026-12-04; head `f2ee62eb`, CI green, the plan-review record gate PASS on the
+  merge commit).
+- **Deployed** from the merged tree (`git diff --name-only HEAD origin/main -- supabase/functions` empty; `deno check`
+  first; `emit_payload.js --auto` + `deploy_via_api.js`, `--yes`): `ai-proxy` v130 (was v129, `verify_jwt=false`) and
+  `weekly-report` v53 (was v52, `verify_jwt=true`), both HTTP 201; smoke 401 each (reachable).
+- **Boot check** (`weekly-report`, an anon-key Bearer): HTTP 401 `{"error":"Invalid or expired token"}`, the module's
+  own `getUser` refusal, so the new bundle boots (a 503 would mean it does not).
+- **Rollback:** `node .claude/deploy_via_api.js --rollback ai-proxy <previous sha>` / `weekly-report` (payloads archived
+  under `backups/edge_function_payloads/<fn>/`); the app half reaches phones with the next build.
+

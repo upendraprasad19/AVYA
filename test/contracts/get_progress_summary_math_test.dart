@@ -42,23 +42,21 @@ void main() {
       expect(source, contains('volumeOfLog(log)'));
     });
 
-    test('planned-workouts filter excludes rest days', () {
-      // The bug: filter only excluded "paused" and "skipped".
-      // The fix: also exclude "rest" (and null defensively). L1b moved the
-      // status set into the shared constant `NON_WORKOUT_STATUSES` (parity with
-      // rank_engine + the client pinned by workout_statuses_test.ts); the tool
-      // must still null-guard and route through it.
-      expect(source, contains('s.status !== null'));
-      expect(source, contains('NON_WORKOUT_STATUSES.has(s.status)'),
-          reason: 'Rest days must NOT count as planned workouts.');
-      final statuses = File('supabase/functions/_shared/workout_statuses.ts')
-          .readAsStringSync();
-      for (final s in ['"skipped"', '"rest"', '"moved"', '"dropped"']) {
-        expect(statuses, contains(s));
-      }
-      // ADR-0023 (2026-11-30): the pause feature is removed; its status word
-      // is no longer a status the server knows.
-      expect(statuses, isNot(contains('"paused"')));
+    test('adherence is the app rule (workoutAdherence over the week rows), never a scheduled_workouts count', () {
+      // The Test #12.6 bug counted rest days as planned workouts. OI-538
+      // Landing 4e-ii-b replaced the whole count: planned / completed / rate
+      // are the app's `getWorkoutAdherence` (`_shared/adherence.ts`, rest /
+      // off / moved / dropped / pre-onboarding days excluded by
+      // `classifyScheduleDay`), over the week rows, never a count of
+      // `scheduled_workouts` rows (a push-only copy); the shared status set
+      // `workout_statuses.ts` is deleted. Behaviour: the Deno
+      // getProgressSummary_adherence_test.ts and
+      // test/contracts/server_adherence_parity_test.dart.
+      expect(source, contains('workoutAdherence(adherenceInputs.rows, anchor, sinceDate, today, adherenceInputs.cloud)'));
+      expect(source, isNot(contains('NON_WORKOUT_STATUSES')));
+      expect(source, isNot(matches(RegExp(r"""from\(\s*["'`]scheduled_workouts["'`]"""))),
+          reason: 'The cloud statuses are read only through loadDayVetoes (any quote, B-pass A-F5).');
+      expect(File('supabase/functions/_shared/workout_statuses.ts').existsSync(), isFalse);
     });
   });
 }
