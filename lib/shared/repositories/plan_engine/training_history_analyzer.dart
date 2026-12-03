@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/equipment_vocab.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/weight_change.dart';
 
 import '../exercise_repository.dart';
 import 'plan_engine_flags.dart';
@@ -415,8 +417,10 @@ class TrainingHistoryAnalyzer {
 
   /// LEVER 7 (bodyweight trend): a simple slope of recent bodyweight.
   ///
-  /// Reads `weight_*` rows (healthBox), compares the mean of the last ~4 weeks
-  /// against the mean of the prior ~4 weeks. Returns the delta in kg:
+  /// Reads the device weigh-ins ([deviceWeighIns]: the one weight list, one
+  /// per IST day) and compares the mean over the IST days [today-27, today]
+  /// against the mean over [today-55, today-28] (OI-538 4e-ii-a2-ii-a; a mean
+  /// comparison, not the weight-change rule). Returns the delta in kg:
   ///   - negative  → losing weight,
   ///   - ~0        → stalled,
   ///   - positive  → gaining.
@@ -424,32 +428,20 @@ class TrainingHistoryAnalyzer {
   /// Returns 0.0 (neutral) when there is not enough data to compare two windows.
   static double bodyweightTrendSignal() {
     try {
-      final healthBox = HiveService.instance.healthBox;
-      final now = DateTime.now();
-      final recentCutoff = now.subtract(const Duration(days: 28));
-      final priorCutoff = now.subtract(const Duration(days: 56));
+      final now = nowWall();
+      final today = istDateStr(now);
+      final recentFrom = istDateStr(now.subtract(const Duration(days: 27)));
+      final priorFrom = istDateStr(now.subtract(const Duration(days: 55)));
 
       final recent = <double>[];
       final prior = <double>[];
 
-      for (final key in healthBox.keys) {
-        final keyStr = key.toString();
-        if (!keyStr.startsWith('weight_')) continue;
-
-        final raw = healthBox.get(key);
-        if (raw is! Map) continue;
-
-        final dateStr = raw['date'] as String?;
-        if (dateStr == null) continue;
-        final date = DateTime.tryParse(dateStr);
-        if (date == null) continue;
-
-        final w = _toDouble(raw['weight_kg']);
-        if (w == null || w <= 0) continue;
-
-        if (!date.isBefore(recentCutoff)) {
+      for (final (day, w)
+          in deviceWeighIns(HiveService.instance.healthBox.toMap())) {
+        if (day.compareTo(today) > 0) continue;
+        if (day.compareTo(recentFrom) >= 0) {
           recent.add(w);
-        } else if (!date.isBefore(priorCutoff)) {
+        } else if (day.compareTo(priorFrom) >= 0) {
           prior.add(w);
         }
       }

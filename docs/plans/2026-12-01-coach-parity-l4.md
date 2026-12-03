@@ -5106,3 +5106,219 @@ description + C; 38-F7 A5; 38-F8 A3 + B1 + program doc; 38-F9 B1; 38-F12 B1 test
 - Execution mode (4.12.7, decided now): inline, one worktree (`l4e2a2-weight-change`).
 - Bug history (4.1.5): related, not a recurrence: c7d4e2 (the coach's `latest_weight` onto `weightEntriesOf`, the same
   one-rule class), a9c3e2 (the size bound of `weight_trend`, relevant to a2-ii).
+
+### 4e-ii-a2-ii normative spec, v2 (split after round 2: section A is a2-ii-b's starting spec; 0 and B-F are superseded by a2-ii-a v3.1 below) (the DEVICE weight surfaces; founder ruling (c))
+
+v2 folds round 1 (seats 50, 51; fold map at the end). Base: main after PR 418 (a2-i). Branch / worktree
+`l4e2a2ii-device-weight`. Execution: inline. Tier: L (ai_coach snapshot, a captain-manual parity text -> ai-proxy
+deploy, and `lib/shared/repositories/plan_engine/training_history_analyzer.dart`, platform tier per
+docs/blast_radius.yaml). Carries round-1 a2 findings 38-F1, 38-F10, 38-F11, 39-F1..F7, 39-F10 and a2-i B-pass B-F1.
+
+**0. Shared pieces (lib/core/utils/weight_change.dart).**
+- `deviceWeighIns(Map box)` = `weighIns(weightEntriesOf(box))` mapped to `(day, kg)`; reads no Hive (the caller passes
+  `HiveService.instance.healthBox.toMap()`, the user-scoped wrapper; a box that cannot be read throws at the caller's
+  `.toMap()`, inside each caller's existing catch: `_tryAdd`, the weight branch's try, the signal's catch).
+- `roundChange(double x)` = `(x * 10).round() / 10` (half away from zero, never -0.0: it goes through an int), the
+  Dart twin of the TS `roundChange`; `weightChangeText` calls it. The fixture's `text_cases[].round` is asserted on the
+  Dart side too (it is today only on TS).
+- `weightChangeLine(WeightChange c)` = `'${weightChangeText(c.change)} since <day>'` where `<day>` is the earlier
+  weigh-in the change is measured from: `c.anchorKey`, else the first weigh-in inside the period (`weightChangeOver`
+  gains `fromKey`: the anchor's key, else the first inside key; `anchorKey` is kept for Nutrition History's notes).
+  The TS `weightChangeOver` gains the same `fromKey` (fixture `expected.fromKey`; the server's `weight_change_since`
+  is unchanged: it still names only an anchor, a stated difference of the tool field).
+
+**A. Snapshot `weight_trend` (ai_snapshot_builder.dart enrichContextForQuery, the weight branch).**
+- Same trigger. Period: `from = istDateStr(nowWall().subtract(Duration(days: 89)))`, `to = istDateStr(nowWall())`.
+  Absent when no weigh-in lies in the period (as today).
+- ONE map key, keys in this order (50-F2, 51-F3): `{change, change_kg, since, entries}`.
+  - `change` = `weightChangeLine` (for example "−1.4 kg since 2026-10-05"): the whole statement in the FIRST key, so
+    any halving by `trimSnapshotToBudget` (keeps the first ceil(n/2) keys in insertion order) keeps it: 4 keys -> 2
+    (`change`, `change_kg`), a second halving -> 1 (`change`).
+  - `change_kg` = `roundChange(change)`, `since` = `fromKey`, `entries` = the in-period weigh-ins `[{date, weight_kg}]`,
+    one per day, oldest first (about 3.5 KB at 90 entries, the old list's size).
+  - When the rule gives no change (one weigh-in in the period, no anchor; 50-F4): the map is `{entries}` only (one key:
+    a halving removes it whole). `since` is then absent, but the fixture builds three in-period weigh-ins, so every
+    path the manual names resolves (50-F1, 51-F2): `weight_trend.change`, `weight_trend.entries`. Test (a) of
+    server_text_snapshot_paths_test.dart also asserts `weight_trend.change` is built (the fixture cannot silently lose
+    it). No `server_text_words.json` entry (nested keys are collected by `_collectKeys`).
+- Manual (50-F3, 51-F7): ONE new line in `PARITY_MANUAL_NEW.whatTheAppSends` (the "## What the app sends" list; its OFF
+  side is "" in parity_text_legacy.ts, so OFF bytes are unchanged): "- weight_trend (when present): quote
+  weight_trend.change as written (the change in weight since the day it names, the app's own rule); never work a change
+  out of weight_trend.entries; with no weight_trend.change there is no change to state." The ON golden
+  `testdata/parity_texts_on_3d_iii.json` is recaptured with `capture_on_3d_iii_golden.ts`; the pair-containment and
+  exactly-once rules apply; inert in weekly-report (no snapshot). An app build before this one sends a list: the model
+  finds no `weight_trend.change` and states none (pre-launch: test accounts only; ai-proxy deploys after the merge).
+- `_compactContext` drops `weight_trend` whole at step 3 (unchanged). Tests: the shape, an anchor of any age, within
+  (since = first in-period day), one weigh-in (entries only), absent, a forced trim keeps `change` and drops `entries`,
+  a double halving keeps `change`, the real `enrichContextForQuery` path with 90 entries where `weight_trend` is the
+  largest field, compaction. `ai_snapshot_budget_trim_test.dart` fixture moves to the map shape (50-F7).
+
+**B. `_weightTrendAlert` (pattern_detector.dart), notice AND userMessage (39-F1, 39-F2, 50-F5, 51-F1, 51-F4).**
+- Number: `weightChangeOver(recent, today-13, today, keyLength: 10)` where `recent` = the device weigh-ins on or after
+  today-27 (`kWeightAlertLookbackDays = 28`, named). So an anchor can be at most 14 days before the period; an older
+  history is not an anchor, and two or more in-period weigh-ins then give first to last, as today (the DEDUP fixture
+  [1,72.0],[13,70.5],[35,70.0],[45,70.0] fires +1.5 unchanged). No in-period weigh-in, or one with no recent anchor:
+  no alert.
+- Fires (HIGH, unchanged goals) on the ROUNDED change (`roundChange`): `lose_fat` and > 1.0, `build_muscle` and
+  < -1.0 (1.04 no longer fires while saying "+1.0 kg"; stated).
+- Words, both strings, through `weightChangeLine`: coachNotice "Weight <line>. Opposite of fat loss goal." /
+  "... muscle building goal."; userMessage "Weight <line>. Review calories and activity." / "... You may need to eat
+  more." The old "in 14 days" / "in 2 weeks" are gone. The live reader is the coach notice (`_getCoachNotices`,
+  non-low, take 5); the userMessage surfaces are not mounted (seat 51 verified: `InsightCard(` and `DeepAnalysisCard(`
+  are constructed nowhere; `CoachDeepAnalysisCard` reads no insight).
+- Stated: an anchor up to 27 days back lets a slower trend fire (about 0.26 kg a week against about 0.5 before).
+- Tests: anchor on today-14 (fires, since that day), on today-27 (fires), on today-28 (not an anchor: first to last or
+  nothing), on today-13 (inside, not an anchor), two in-period plus an anchor (last minus anchor), the DEDUP test
+  unchanged and green, a raw 1.04 does not fire. Mutants: the lookback 28 -> 29 and `>=` -> `>` on it; raw vs rounded.
+
+**C. Nudge (39-F6, B-F1, 51-F5).** `TrainingHistoryAnalyzer.bodyweightTrendSignal` keeps its metric (a 28-day mean vs
+the prior 28: an average comparison, not a change between two weigh-ins; low severity, never reaches the coach, no
+mounted surface), on `deviceWeighIns` and IST day keys: recent = days [today-27, today], prior = [today-55, today-28],
+one value per day, the plain mean over days (the old code took every `weight_*` row, a same-day pair twice, with
+`DateTime.now()` instants, which for date-only strings is the same day ranges). Only caller: pattern_detector.dart
+(`git grep` over lib, test, scripts, docs); no golden or sweep reads it, so plan-engine output is unchanged. Tests:
+edges at -27/-28 and -55/-56, a same-day pair counted once, an unparseable date dropped.
+
+**D. Comparison screen (38-F10, 39-F6, B-F1, 51-F6).** `progress_comparison_screen.dart`: the weight delta text through
+`weightChangeText`, and `deltaSign` through `roundChange` (a -0.04 reads "0.0 kg" in the neutral colour).
+`StatSnapshotDiff.weightDeltaKg` stays the snapshot-to-snapshot difference (each snapshot's weight is `latestWeightKg`
+at save time; readers: the screen and stat_snapshot_service_test.dart): a different quantity, stated.
+`shortDescription`'s `X kg -> Y kg` states two values, not a change: unchanged. Test: -0.04 shows "0.0 kg", neutral.
+
+**E. Delete `NutritionRepository.getWeightHistory`** (39-F5; callers exactly the two above). The nudge test's comment
+(:74) updated; a source pin: no `getWeightHistory` under lib/.
+
+**F. Registry and docs (39-F7, 51-F5, 51-F7, 50-F7).** `weight_change_rule` readers gain the snapshot builder,
+`_weightTrendAlert`, the signal and the comparison text; `weight_logs` reader row (:6292) rewritten (stale
+`ai_coach_repository.dart` cite, `getWeightHistory`); `weight_entries` manifest gains the four readers;
+`ai_snapshot_building` fields_read (`weight_trend.change` ...); `bodyweight_trend_nudge` row (:12525-12553);
+`weekly_report_data` `reader_allow_files` note (:2295, "scans weight_* for volume/deload cues" is false);
+`lib/features/ai_coach/CLAUDE.md` rows and `docs/architecture/ai-coach-detail.md:45`; naming (`deviceWeighIns`,
+`roundChange`, `weightChangeLine`, `fromKey`, `kWeightAlertLookbackDays`); `weight_logs_writer_to_reader_test.dart:118-123`
+(reads ai_coach_repository.dart, vacuous) repointed at the builder; context budget re-baselined if a doc grows.
+
+**G. Mutants.** `change` not first (trim test); `since` = anchor only (within case); the lookback bound (28 -> 29,
+`>=` -> `>`); raw vs rounded threshold; the alert words back to "in 14 days"; the signal back to the key prefix / a
+same-day pair twice; `deltaSign` raw; getWeightHistory restored (source pin); Dart `roundChange` via `toStringAsFixed`.
+
+**Fold map, round 1:** 50-F1/51-F2 -> 0 (`fromKey`) + A (since always with a change; fixture assertion); 50-F2/51-F3 ->
+A key order with the whole line first; 50-F3 -> A manual line in `whatTheAppSends`; 50-F4 -> A no-change shape; 50-F5/
+51-F1/51-F4 -> B lookback (first to last on a stale history), rounded threshold, edge tests; 50-F6 -> 0 `roundChange`;
+50-F7 -> A tests + F; 51-F5 -> C windows + F rows; 51-F6 -> D; 51-F7 -> F docs + A deploy order.
+
+**Round 2 seat 52 (on v2 section A; carried to a2-ii-b).** - F1: inferFrom (captain_manual.ts:197-198, used at :551) tells the model to infer from weight_trend: conflicts with "never work a change out of entries". Reword the inferFrom NEW side (parity_text_rules_test.ts:132 bans "(cadence, weight_trend," in ON); golden manual_new.inferFrom changes.
+- F2: the fixture says "regenerate with the build script" but no script is in the tree (it is scratchpad a2_gen_fixture.py). Add fromKey to every non-null expected (anchor key else first inside, 10 chars, also for keyLength 7), assert in weight_change_test.ts:36 and the Dart parity test :66; put a generator in the tree or fix the sentence.
+- F3: whatTheAppSends is a string built by [...].join("\n") ending in two "" entries (captain_manual.ts:201-215, used at :604; OFF "" parity_text_legacy.ts:37); insert the new element before the two trailing "".
+- F4 P3: {change, change_kg} ~54-58 chars, under the 60 floor; fine.
+Verified: fromKey callers (views:407 anchorKey only; GPS:309; weight_block:73); halving n=4->2, 2->1, 1-key removed; _compactContext drops whole; fixture resolves weight_trend.change/entries; no word-list entry; golden recapture via parity_text_rules_test.ts:151; Dart round twin.
+
+### 4e-ii-a2-ii split, and 4e-ii-a2-ii-a normative spec, v3 (device weight surfaces without the coach snapshot)
+
+**Split (CLAUDE.md 4.12.1, after round 2; seat 53-F5).** Rounds 1 and 2 on a2-ii v1/v2 each found material points
+in both halves. a2-ii splits:
+- **a2-ii-a (this spec):** the shared Dart pieces (`roundChange`, `fromKey`, `weightChangeLine`, `deviceWeighIns`)
+  with the TS `fromKey` and the fixture, plus the device surfaces with no server leg: `_weightTrendAlert`, the nudge
+  signal, the comparison screen, the `getWeightHistory` deletion's alert half, and the registry/doc rows. No EF
+  deploy, no golden.
+- **a2-ii-b (next):** the snapshot `weight_trend` map, the manual line in `whatTheAppSends`, the `inferFrom` reword
+  (52-F1), the ON golden recapture, the ai-proxy deploy, and deleting `getWeightHistory` once its last caller (the
+  snapshot branch) moves. v2 section A and the round-2 seat-52 findings carry there verbatim.
+
+Base: main after PR 418. Branch / worktree `l4e2a2iia-device-weight`. Execution: inline. Tier: platform
+(`lib/shared/repositories/plan_engine/training_history_analyzer.dart`, docs/blast_radius.yaml:120) plus the TS port
+(`_shared/weight_change.ts`): full x2 + B-pass.
+
+**0. Shared pieces.**
+- Dart `lib/core/utils/weight_change.dart`:
+  - `roundChange(double x) => (x * 10).round() / 10` (half away from zero, never -0.0: through an int);
+    `weightChangeText` calls it (output unchanged).
+  - `weightChangeOver` returns `({double change, String? anchorKey, String fromKey})`: `fromKey` = the anchor's key,
+    else the first in-period key (ten chars, also for `keyLength` 7).
+  - `weightChangeLine(WeightChange c) => '${weightChangeText(c.change)} since ${c.fromKey}'`.
+  - `deviceWeighIns(Map box) => weighIns(<rows of weightEntriesOf(box) as (date, kg)>)`; reads no Hive (callers pass
+    `HiveService.instance.healthBox.toMap()`, the user-scoped wrapper; a throw from `.toMap()` lands in each caller's
+    existing catch: `_tryAdd`, the signal's catch).
+- TS `_shared/weight_change.ts`: `WeightChange.fromKey` the same; callers (getProgressSummary, weight_block) unchanged
+  (they read `change` / `anchorKey`; the server's `weight_change_since` still names only an anchor, stated).
+- Fixture: a generator in the tree, `supabase/functions/_shared/testdata/capture_weight_change_fixture.ts` (Deno,
+  no import of the rule: its cases carry their expected values written out, as the scratchpad generator did), writes
+  `weight_change_fixture.json`; the `_comment` names it (52-F2, 53-F6). Every non-null `expected` gains `fromKey`.
+  Both sides assert `fromKey`; the Dart parity test also asserts `roundChange(x) == text_cases[].round` (TS does).
+
+**B. `_weightTrendAlert`, coachNotice AND userMessage.**
+- `recent` = `deviceWeighIns` with day >= `istDateStr(nowWall().subtract(Duration(days: kWeightAlertLookbackDays - 1)))`,
+  `kWeightAlertLookbackDays = 28`. Change = `weightChangeOver(recent, today-13, today, keyLength: 10)`: an anchor is at
+  most 14 days before the period; with an older history two or more in-period weigh-ins give first to last, as today.
+- Fires on `roundChange(change)`: `lose_fat` and > 1.0, `build_muscle` and < -1.0 (a raw 1.04 no longer fires while
+  saying "+1.0 kg").
+- Words: coachNotice "Weight <weightChangeLine>. Opposite of fat loss goal." / "... muscle building goal.";
+  userMessage "Weight <line>. Review calories and activity." / "... You may need to eat more." ("in 14 days" /
+  "in 2 weeks" are gone; no source pin greps them, seat 53 checked.) The live reader is the coach notice
+  (`_getCoachNotices`, non-low, take 5); the userMessage surfaces are unmounted.
+- Stated: an anchor up to 27 days back lets a slower trend fire (about 0.26 kg a week against about 0.5), and the
+  nudge's dedup on the alert's outcome then hides the nudge more often (53-F7).
+- Tests seed DATE-ONLY keys from `istDateStr(nowWall().subtract(Duration(days: n)))` with the test clock pinned
+  (53-F3); the existing helper stays for the old cases (their margins hold, seat 53 worked them). Edges: anchor on
+  today-14 (fires, "since" that day), today-27 (fires), today-28 (not an anchor), today-13 (inside), two in-period plus
+  an anchor (last minus anchor), a stale anchor plus two in-period (first to last), a raw 1.04 (no alert), a
+  today-27 anchor plus one weigh-in today fires and the nudge is empty (53-F7), DEDUP and GOAL COVERAGE unchanged.
+  Mutants: 28 -> 29; `>=` -> `>` on the lookback; raw vs rounded; the words back to "in 14 days".
+
+**C. Nudge signal.** `TrainingHistoryAnalyzer.bodyweightTrendSignal` keeps its metric (28-day mean vs the prior 28, an
+average comparison, not a change between two weigh-ins; low severity, no mounted surface), on `deviceWeighIns` and IST
+day keys: recent = days [today-27, today], prior = [today-55, today-28], one value per day, the mean over days.
+Precisely what changes (53-F4): for date-only rows (every production writer: health_write_service, the restore, the
+health sync) the day ranges are the old ones on an IST device; a row with a time part was placed by its instant and is
+now placed by its day; a future-dated row no longer counts; the old code read only `weight_` keys, `weightEntriesOf`
+reads any `weight_log` / `weight_kg` row (the one list every weight reader uses); device-local becomes IST. Only caller:
+pattern_detector.dart; no golden or sweep reads it. Tests (date-only seeds): -27/-28, -55/-56, a same-day pair once, an
+unparseable date dropped.
+
+**D. Comparison screen (53-F1).** A public pure function in `progress_comparison_screen.dart` (or beside it):
+`weightDeltaView(double? kg) -> ({String? text, double? sign})` = `(weightChangeText(kg), roundChange(kg))`, null
+through. `_DiffLine` gets `delta` and `deltaSign` from it. Tests: -0.04 and +0.04 -> "0.0 kg", sign 0.0 (neutral);
+null -> null; 1.25 -> "+1.3 kg"; a source pin that the weight line calls it and holds no `toStringAsFixed`. An exact
+zero now reads "0.0 kg" (was "+0.0 kg"; stated). `weightDeltaKg` stays the snapshot-to-snapshot difference (a different
+quantity, stated); `shortDescription` unchanged.
+
+**E. `getWeightHistory`:** the alert stops calling it here; the method and the snapshot caller go in a2-ii-b. A test
+pins that pattern_detector.dart does not call it.
+
+**F. Registry and docs.** `weight_change_rule` readers += `_weightTrendAlert`, `bodyweightTrendSignal`, the comparison
+view; `weight_entries` readers += the same three (manifest); `weight_logs` rows: the `getWeightHistory` reader row
+(:6289-6293) notes the alert moved; the analyzer allow rows at :2295 (`weekly_report_data`) and :6314 (`weight_logs`,
+"calorie cue" false) removed, the analyzer listed as a `weight_entries` reader (53-F2; run
+`check_reader_manifest_complete.dart`); `bodyweight_trend_nudge` (:12525-12553) and lib/features/ai_coach/CLAUDE.md:42
++ docs/architecture/ai-coach-detail.md:45 (still "no live surface"); naming (`roundChange`, `weightChangeLine`,
+`fromKey`, `deviceWeighIns`, `kWeightAlertLookbackDays`, `weightDeltaView`, the capture script; :828's "NOT the
+snapshot's weight_trend (4e-ii-a2-ii)" -> "(4e-ii-a2-ii-b)"); context budget re-baselined if needed.
+
+**Fold map, round 2 (52, 53):** 52-F1, 52-F3, 52-F4 -> a2-ii-b (snapshot/manual); 52-F2 -> 0 (generator, fromKey
+asserts); 53-F1 -> D seam; 53-F2 -> F rows; 53-F3 -> B/C date-only seeds; 53-F4 -> C precise differences; 53-F5 -> the
+split; 53-F6 -> 0; 53-F7 -> B stated + test.
+
+**v3.1 fold, round 3 (seats 54, 55: both converged, no P0/P1).**
+- 55-F1: the "alert hides the nudge" test seeds a prior-window row (today-40 70.0, today-27 71.0, today 72.2,
+  `lose_fat`: alert +1.2, nudge eligible 71.6 - 70.0 = 1.6) so the dedup line is what empties the nudge; mutant: the
+  dedup removed -> red.
+- 55-F2: the clock is pinned only inside the new tests (`setTestClockTo`, `addTearDown(resetTestClock)`); the alert and
+  the signal read `nowWall()`, never `DateTime.now()`.
+- 55-F3: the `weight_logs` reader row (:6289-6293) is repointed to `ai_snapshot_builder.dart` `enrichContextForQuery`
+  (`line_range: 1-9999`), "the one caller of getWeightHistory until a2-ii-b".
+- 55-F4: threshold tests: 71.0 -> 72.0 no alert, 71.0 -> 72.1 fires, `build_muscle` -1.04 none / -1.1 fires, a
+  today-28 anchor plus one weigh-in today none.
+- 55-F5 + 54-F3: the capture script writes `JSON.stringify(out, null, 1)`; a Deno test runs the script's case builder in
+  memory and compares it to the committed fixture (the script exports `buildFixture()` and writes only under
+  `import.meta.main`).
+- 55-F6: new record `docs/plan-reviews/l4e2a2iia-device-weight.md`; "the TS `fromKey` ships with no deploy (additive,
+  nothing on the server reads it)" stated (also 54-F5); `deviceWeighIns` drops a non-finite weight (Dart `roundChange`
+  would throw on NaN).
+- 54-F1: Section D's visible changes, stated in full: +0.0 / -0.0 -> "0.0 kg"; ASCII hyphen -> U+2212 on every
+  negative delta; a .x5 half case follows the app's rounding (0.15 -> 0.2). Test `weightDeltaView(-5.0)` = "−5.0 kg"
+  built from a code-point escape.
+- 54-F2: the source pin is scoped to the `_DiffLine(label: 'Weight', ...)` block (to the next `_DiffLine(`): it calls
+  `weightDeltaView(` and holds no `toStringAsFixed`; mutant: the old inline expression restored.
+- 54-F4: a direct `weightChangeLine` test (anchor, no-anchor first key, a rounded zero); mutant `anchorKey` for
+  `fromKey`.
+- 54-F6: stated: a date-only and a timed row of one day sort date-only first in `weightEntriesOf` (the timed row wins
+  whatever the write time); production writers are date-only.

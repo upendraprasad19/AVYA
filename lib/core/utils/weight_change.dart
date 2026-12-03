@@ -7,8 +7,12 @@
 // (test/contracts/weight_change_rule_parity_test.dart).
 // `weighIns` and `weightChangeText` moved here unchanged from
 // lib/features/nutrition/services/nutrition_history_views.dart, which re-exports them.
+// OI-538 4e-ii-a2-ii-a: [roundChange], [WeightChange.fromKey], [weightChangeLine]
+// and [deviceWeighIns] for the device surfaces (the weight alert, the nudge
+// signal, the comparison screen).
 
 import 'package:icanbefitter/core/utils/day_key.dart';
+import 'package:icanbefitter/core/utils/weight_entries.dart';
 
 /// A weigh-in as (IST-ish day key as stored, kg). The day key is the stored
 /// date's first ten characters (pre-existing convention); unparseable dates are
@@ -25,18 +29,39 @@ List<(String, double)> weighIns(Iterable<(String, double)> raw) {
   return [for (final k in keys) (k, byDay[k]!)];
 }
 
+/// The device weigh-ins: the one weight list every reader uses
+/// ([weightEntriesOf] over the health box's map, which the CALLER reads through
+/// the user-scoped box) through [weighIns]; a weight that is not a finite number
+/// is dropped ([weightEntriesOf] already drops one <= 0).
+List<(String, double)> deviceWeighIns(Map<dynamic, dynamic> healthBoxMap) =>
+    weighIns([
+      for (final e in weightEntriesOf(healthBoxMap))
+        if (e.weight.isFinite) (e.date, e.weight),
+    ]);
+
+/// The app's rounding of a change: one decimal, half away from zero; never a
+/// signed zero (it goes through an int). The Dart twin of the TS `roundChange`.
+double roundChange(double x) => (x * 10).round() / 10;
+
 /// "+1.2 kg", "−0.4 kg", "0.0 kg" (never a signed zero), or "—".
 String weightChangeText(double? w) {
   if (w == null) return '—';
-  final r = (w * 10).round() / 10;
+  final r = roundChange(w);
   if (r == 0) return '0.0 kg';
   return '${r > 0 ? '+' : '−'}${r.abs().toStringAsFixed(1)} kg';
 }
 
 /// A weight change and the weigh-in it was measured from: [anchorKey] is the
 /// full stored day key (10 chars) of the last weigh-in BEFORE the period, or
-/// null when the change is first-to-last inside the period.
-typedef WeightChange = ({double change, String? anchorKey});
+/// null when the change is first-to-last inside the period; [fromKey] is the
+/// day the change is measured from in either case (the anchor, else the first
+/// weigh-in inside the period).
+typedef WeightChange = ({double change, String? anchorKey, String fromKey});
+
+/// The [weightChangeText] of the change, then " since " and [WeightChange]'s
+/// `fromKey`, for example "−1.4 kg since 2026-11-01".
+String weightChangeLine(WeightChange c) =>
+    '${weightChangeText(c.change)} since ${c.fromKey}';
 
 /// The change over the weigh-ins [ins] (from [weighIns]: one per day, sorted)
 /// whose key's first [keyLength] characters lie in [from]..[to] inclusive
@@ -66,9 +91,17 @@ WeightChange? weightChangeOver(
   }
   if (anchor == null) {
     if (inside.length >= 2) {
-      return (change: inside.last.$2 - inside.first.$2, anchorKey: null);
+      return (
+        change: inside.last.$2 - inside.first.$2,
+        anchorKey: null,
+        fromKey: inside.first.$1,
+      );
     }
     return null;
   }
-  return (change: inside.last.$2 - anchor.$2, anchorKey: anchor.$1);
+  return (
+    change: inside.last.$2 - anchor.$2,
+    anchorKey: anchor.$1,
+    fromKey: anchor.$1,
+  );
 }

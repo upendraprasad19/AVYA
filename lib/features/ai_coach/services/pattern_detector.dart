@@ -9,6 +9,11 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/schedule_day_eligibility.dart';
+import 'package:icanbefitter/core/utils/weight_change.dart';
+
+/// How far back [PatternDetector]'s weight alert reads weigh-ins (OI-538
+/// 4e-ii-a2-ii-a): the 14-day period plus at most 14 days for its anchor.
+const int kWeightAlertLookbackDays = 28;
 
 /// Severity level for a coaching insight.
 enum InsightSeverity { high, medium, low }
@@ -226,44 +231,53 @@ class PatternDetector {
 
   // ── 4. Weight Trend Alert ────────────────────────────────── HIGH
 
-  /// IF (goal=fat_loss AND weight up >1kg in 14d) OR
-  /// (goal=build_muscle AND weight down >1kg in 14d).
+  /// IF (goal=lose_fat AND the rounded change over the last 14 IST days is
+  /// above +1.0 kg) OR (goal=build_muscle AND below -1.0 kg).
+  ///
+  /// OI-538 4e-ii-a2-ii-a (founder ruling (c)): the change is the app's ONE
+  /// weight-change rule ([weightChangeOver], Nutrition History's rule) over
+  /// [deviceWeighIns] from the last [kWeightAlertLookbackDays] days: the last
+  /// weigh-in of the 14-day period minus the last one before it (at most 14
+  /// days earlier), else first to last inside the period. It fires on the
+  /// ROUNDED change, so the words it shows always cross the threshold.
   CoachingInsight? _weightTrendAlert() {
     final profile = _user.getProfile();
     if (profile == null) return null;
     final goal = profile['primary_goal'] as String? ?? '';
+    if (goal != 'lose_fat' && goal != 'build_muscle') return null;
 
-    final weightHistory = _nutrition.getWeightHistory(days: 14);
-    if (weightHistory.length < 2) return null;
+    final now = nowWall();
+    final lookbackFrom = istDateStr(
+        now.subtract(const Duration(days: kWeightAlertLookbackDays - 1)));
+    final recent = [
+      for (final e in deviceWeighIns(HiveService.instance.healthBox.toMap()))
+        if (e.$1.compareTo(lookbackFrom) >= 0) e,
+    ];
+    final wc = weightChangeOver(
+      recent,
+      istDateStr(now.subtract(const Duration(days: 13))),
+      istDateStr(now),
+      keyLength: 10,
+    );
+    if (wc == null) return null;
+    final rounded = roundChange(wc.change);
+    final line = weightChangeLine(wc);
 
-    final oldest =
-        (weightHistory.first['weight_kg'] as num?)?.toDouble() ?? 0;
-    final newest =
-        (weightHistory.last['weight_kg'] as num?)?.toDouble() ?? 0;
-    if (oldest <= 0 || newest <= 0) return null;
-
-    final delta = newest - oldest;
-
-    if (goal == 'lose_fat' && delta > 1.0) {
+    if (goal == 'lose_fat' && rounded > 1.0) {
       return CoachingInsight(
         patternId: 'weight_trend_up',
         severity: InsightSeverity.high,
-        coachNotice: "Weight trending up by ${delta.toStringAsFixed(1)}kg "
-            "in 14 days. Opposite of fat loss goal.",
-        userMessage: 'Weight up ${delta.toStringAsFixed(1)}kg in 2 weeks. '
-            'Review calories and activity.',
+        coachNotice: 'Weight $line. Opposite of fat loss goal.',
+        userMessage: 'Weight $line. Review calories and activity.',
       );
     }
 
-    if (goal == 'build_muscle' && delta < -1.0) {
+    if (goal == 'build_muscle' && rounded < -1.0) {
       return CoachingInsight(
         patternId: 'weight_trend_down',
         severity: InsightSeverity.high,
-        coachNotice: "Weight trending down by "
-            "${delta.abs().toStringAsFixed(1)}kg in 14 days. "
-            "Opposite of muscle building goal.",
-        userMessage: 'Weight down ${delta.abs().toStringAsFixed(1)}kg '
-            'in 2 weeks. You may need to eat more.',
+        coachNotice: 'Weight $line. Opposite of muscle building goal.',
+        userMessage: 'Weight $line. You may need to eat more.',
       );
     }
 
