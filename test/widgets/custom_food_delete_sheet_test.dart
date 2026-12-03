@@ -26,6 +26,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/pending_custom_food_deletes.dart';
 import 'package:icanbefitter/features/nutrition/widgets/your_foods_section.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -44,6 +45,7 @@ class _FakePathProvider extends PathProviderPlatform
 const _uid = 'eeee8888-eeee-eeee-eeee-eeeeeeeeeeee';
 const _u1 = 'a1111111-1111-4111-8111-111111111111';
 const _u2 = 'a2222222-2222-4222-8222-222222222222';
+const _u3 = 'a3333333-3333-4333-8333-333333333333';
 
 Map<String, dynamic> _cloudRow(String id, String name) => {
       'id': id,
@@ -133,6 +135,7 @@ void main() {
       await box.clear();
       await box.put('custom_food_$_u1', _cloudRow(_u1, 'Amla Juice'));
       await box.put('custom_food_$_u2', _cloudRow(_u2, 'Mango Lassi'));
+      await box.put('custom_food_$_u3', _cloudRow(_u3, 'Guava Shake'));
     });
 
     addTearDown(() async {
@@ -210,6 +213,42 @@ void main() {
     expect(find.text('Deleted "Amla Juice"'), findsOneWidget);
     expect(box.containsKey('custom_food_$_u1'), isFalse);
     expect(PendingCustomFoodDeletes.isQueuedId(_u1), isTrue);
+
+    // 4b. While a delete is IN FLIGHT the sheet's Save is dead too (the
+    // writer is parked at its hook): an edit must not race the delete
+    // (M: no `!_deleting` on Save).
+    final gate = Completer<void>();
+    final parked = Completer<void>();
+    NutritionWriteService.debugAfterCustomFoodDeleteQueuedForTests = () async {
+      parked.complete();
+      await gate.future;
+    };
+    addTearDown(() => NutritionWriteService
+        .debugAfterCustomFoodDeleteQueuedForTests = null);
+    await tester.tap(find.text('Guava Shake'));
+    await tester.pumpAndSettle();
+    await tester.tap(deleteButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('custom_food_delete_confirm')));
+    // The writer's continuations live in the fake-async zone: they need a pump
+    // between each stretch of real time, or the park is never reached.
+    for (var i = 0; i < 40 && !parked.isCompleted; i++) {
+      await tester.pump();
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    }
+    expect(parked.isCompleted, isTrue, reason: 'the writer reached its hook');
+    await tester.pump();
+    expect(
+        tester
+            .widget<ElevatedButton>(
+                find.widgetWithText(ElevatedButton, 'Save changes'))
+            .onPressed,
+        isNull,
+        reason: 'the delete is in flight: Save must not start an edit');
+    gate.complete();
+    await settleReal(tester);
+    expect(find.text('Edit Custom Food'), findsNothing);
 
     // 5. A food that vanished under the open sheet: the sheet says so and
     // stays (M: the generic text).

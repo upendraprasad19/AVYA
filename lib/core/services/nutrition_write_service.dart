@@ -1145,8 +1145,7 @@ class NutritionWriteService {
     }
     // The id the repository shows for a row: the stored `id`, else the key
     // suffix it injects (`FoodRepository._ownFoods`).
-    String shownId(String k, Map r) =>
-        (r['id'] ?? k.substring(kCustomFoodKeyPrefix.length)).toString();
+    String shownId(String k, Map r) => shownCustomFoodId(k, r);
 
     final mine = customFoodNameKey(trimmed);
     final now = DateTime.now();
@@ -1344,9 +1343,7 @@ class NutritionWriteService {
       if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
       final raw = box.get(k);
       if (raw is! Map) continue;
-      final shown = (raw['id'] ?? k.substring(kCustomFoodKeyPrefix.length))
-          .toString();
-      if (shown != id) continue;
+      if (shownCustomFoodId(k, raw) != id) continue;
       keys.add(k);
       cloudId ??= storedUuidOf(raw);
       final n = raw['name'];
@@ -1425,10 +1422,8 @@ class NutritionWriteService {
             if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
             final raw = box.get(k);
             if (raw is! Map) continue;
-            final suffix = k.substring(kCustomFoodKeyPrefix.length);
-            final shown = (raw['id'] ?? suffix).toString();
-            if (shown != id) continue;
-            final ms = int.tryParse(suffix);
+            if (shownCustomFoodId(k, raw) != id) continue;
+            final ms = int.tryParse(k.substring(kCustomFoodKeyPrefix.length));
             if (ms != null && ms >= deletedAtMs) {
               await PendingCustomFoodDeletes.cancelFor(id);
               return kCustomFoodSettleRecreated;

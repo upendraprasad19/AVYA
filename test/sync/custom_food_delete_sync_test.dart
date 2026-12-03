@@ -33,6 +33,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -213,7 +214,9 @@ void main() {
               r.functionName == 'log-client-error' &&
               jsonEncode(r.body).contains('delete_custom_food'))
           .length;
-      expect(reports, lessThanOrEqualTo(1));
+      expect(reports, 1,
+          reason: 'exactly one report for two failing entries (a bound that '
+              'allows 0 would pass with the report path broken)');
     });
 
     test('a DELETE that never answers times out, keeps the entry and frees '
@@ -222,7 +225,11 @@ void main() {
           const Duration(milliseconds: 300);
       h.server.hold('user_custom_foods', method: 'DELETE');
       await queue(_idA);
+      final watch = Stopwatch()..start();
       await pass().timeout(const Duration(seconds: 8));
+      expect(watch.elapsedMilliseconds, lessThan(2500),
+          reason: 'the SDK aborts the attempt at the bound (M: no SDK-level '
+              'timeout, only the 5 s backstop)');
       expect(PendingCustomFoodDeletes.isQueuedId(_idA), isTrue);
       expect(PendingCustomFoodDeletes.drained, isEmpty);
       // The slot is free: a further pass is not stuck behind the dead one.
@@ -242,6 +249,18 @@ void main() {
         'pass: the keys go and the DELETE is sent; both key shapes', () async {
       await putFood('custom_food_1', _idA, 'Dal');
       await putFood('custom_food_$_idA', _idA, 'Dal');
+      await queue(_idA, at: 5000);
+      await pass();
+      expect(foodKeys(), isEmpty);
+      expect(deletes(), hasLength(1));
+      expect(PendingCustomFoodDeletes.read(), isEmpty);
+    });
+
+    test('a crash remainder with NO stored id (the key suffix is the shown id) '
+        'is settled as a remainder: removed, one DELETE (M: the settle reads '
+        'the stored id only)', () async {
+      final row = _local(_idA, 'Dal')..remove('id');
+      await HiveService.instance.customBox.put('custom_food_$_idA', row);
       await queue(_idA, at: 5000);
       await pass();
       expect(foodKeys(), isEmpty);
@@ -306,6 +325,82 @@ void main() {
     });
   });
 
+  group('the drain stops early', () {
+    test('the FIRST settle timeout ends the pass\'s drain: four entries cost '
+        'one bound, not four (M: no break on the timeout)', () async {
+      SyncService.customItemRequestTimeoutForTests =
+          const Duration(milliseconds: 400);
+      await putFood('custom_food_1', _idA, 'Dal');
+      final gate = Completer<void>();
+      final parked = Completer<void>();
+      NutritionWriteService.debugAfterCustomFoodDeleteQueuedForTests =
+          () async {
+        parked.complete();
+        await gate.future;
+      };
+      final del = NutritionWriteService.instance.deleteCustomFood(_idA);
+      await parked.future;
+      await queue(_idB);
+      await queue(_idC);
+      await queue('dddddddd-1111-2222-3333-444444444444');
+      final watch = Stopwatch()..start();
+      await pass().timeout(const Duration(seconds: 8));
+      expect(watch.elapsedMilliseconds, lessThan(1200),
+          reason: 'four settles behind a hung writer would take 4 x 400 ms');
+      expect(deletes(), isEmpty);
+      gate.complete();
+      await del;
+    });
+
+    test('an account change inside entry one\'s DELETE (which then FAILS, so '
+        'the loop goes on) ends the drain at the TOP of entry two: its settle '
+        'never runs (M: no owner check at the loop top)', () async {
+      // The only path that reaches the loop top with the owner changed: a
+      // failed send continues the loop and the sink guard sits on the
+      // success path only.
+      h.server.writeFailers['user_custom_foods'] = (req) {
+        if (req.method != 'DELETE') return null;
+        HiveUserSession.debugCurrentUidResolverForTests = () => 'someone-else';
+        return {'code': 'XX000', 'message': 'boom'};
+      };
+      await queue(_idA);
+      await queue(_idB);
+      var settles = 0;
+      SyncService.debugAfterCustomFoodSettleForTests = () async => settles++;
+      await pass();
+      expect(settles, 1,
+          reason: 'entry two\'s settle must not run for a departed account');
+      expect(PendingCustomFoodDeletes.isQueuedId(_idB), isTrue);
+    });
+
+    test('an account change inside the settle seam ends the pass before the '
+        'send (the pre-send owner check)', () async {
+      await queue(_idA);
+      SyncService.debugAfterCustomFoodSettleForTests = () async {
+        HiveUserSession.debugCurrentUidResolverForTests = () => 'someone-else';
+      };
+      await pass();
+      expect(deletes(), isEmpty);
+      expect(PendingCustomFoodDeletes.isQueuedId(_idA), isTrue);
+    });
+  });
+
+  test('_onUserChanged resets the slot and the drained set BEFORE the '
+      'statements that may throw (source order pin; M: the two lines moved '
+      'below them)', () {
+    final src = File('lib/core/services/sync_service.dart').readAsStringSync();
+    final body = src.substring(src.indexOf('void _onUserChanged() {'));
+    final drained = body.indexOf('PendingCustomFoodDeletes.resetForUser();');
+    final slot = body.indexOf('_customItemsSlot.reset();');
+    final tracker = body.indexOf('ExlogPushState.replaceTracker();');
+    final inFlight = body.indexOf('CoachInteractionRepository.clearInFlight();');
+    expect(drained, greaterThan(-1));
+    expect(slot, greaterThan(-1));
+    expect(drained, lessThan(tracker));
+    expect(slot, lessThan(tracker));
+    expect(slot, lessThan(inFlight));
+  });
+
   group('the checks around the send', () {
     test('an account change between the settle and the send sends nothing and '
         'RETURNS (M: no owner check before the send)', () async {
@@ -318,6 +413,19 @@ void main() {
       expect(deletes(), isEmpty,
           reason: 'a RETURN: the second entry is not sent either');
       expect(PendingCustomFoodDeletes.read(), hasLength(2));
+    });
+
+    test('the id-less arm: a key that shows the id by its SUFFIX blocks the '
+        'send too (M: the drain\'s any-key check reads only the stored id)',
+        () async {
+      await queue(_idA, at: 1000);
+      SyncService.debugAfterCustomFoodSettleForTests = () async {
+        final row = _local(_idA, 'Dal')..remove('id');
+        await HiveService.instance.customBox.put('custom_food_$_idA', row);
+      };
+      await pass();
+      expect(deletes(), isEmpty);
+      expect(PendingCustomFoodDeletes.isQueuedId(_idA), isTrue);
     });
 
     test('an entry cancelled between the settle and the send is not sent '
@@ -453,7 +561,10 @@ void main() {
           const Duration(milliseconds: 300);
       await putFood('custom_food_1', _idA, 'Dal');
       h.server.hold('user_custom_foods');
+      final watch = Stopwatch()..start();
       await pass().timeout(const Duration(seconds: 8));
+      expect(watch.elapsedMilliseconds, lessThan(2500),
+          reason: 'aborted at the SDK bound, not at the 5 s backstop');
       await pass().timeout(const Duration(seconds: 8));
     });
 

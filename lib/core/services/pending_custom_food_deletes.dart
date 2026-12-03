@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'custom_food_rules.dart';
 import 'hive_service.dart';
 
 /// Programme step 4b (OI-577, plan `docs/plans/custom-food-delete.md`) — the
@@ -104,7 +103,4 @@ class PendingCustomFoodDeletes {
     if (kept.length == all.length) return;
     await HiveService.instance.userBox.put(_key, kept);
   }
-
-  /// True when [id] can be sent to the cloud as a row id.
-  static bool sendable(String id) => isUuidShape(id);
 }

@@ -168,6 +168,38 @@ void main() {
     });
   });
 
+  group('the ordering around the put and the queue write (B-pass fold)', () {
+    test('an EDIT whose cancel fails fails BEFORE its put: the stored row is '
+        'untouched (M: the edit puts first and cancels second)', () async {
+      await _put('custom_food_1', _stored(_uuidA, 'Dal'));
+      await PendingCustomFoodDeletes.add(id: _uuidA, name: 'Dal', deletedAtMs: 5);
+      await HiveService.instance.userBox.close();
+      final r = await _edit(_uuidA, 'Dal Fry');
+      expect(r.success, isFalse);
+      expect((HiveService.instance.customBox.get('custom_food_1') as Map)['name'],
+          'Dal',
+          reason: 'a put that lands before a failed cancel leaves an edited '
+              'row on a key the next settle calls a remainder');
+    });
+
+    test('a failing QUEUE step fails the delete with every key intact '
+        '(M: the queue write wrapped in a catch that carries on)', () async {
+      await _put('custom_food_1', _stored(_uuidA, 'Dal'));
+      await HiveService.instance.userBox.close();
+      final r = await _delete(_uuidA);
+      expect(r.success, isFalse);
+      expect(_foodKeys(), ['custom_food_1']);
+      expect(FoodRepository.instance.getCustomFoods().single['name'], 'Dal');
+    });
+
+    test('shownCustomFoodId: the stored id, else the key suffix (the one rule '
+        'of the writer, the settle and the drain)', () {
+      expect(shownCustomFoodId('custom_food_5', {'id': _uuidA}), _uuidA);
+      expect(shownCustomFoodId('custom_food_5', {'name': 'x'}), '5');
+      expect(shownCustomFoodId('custom_food_$_uuidB', {}), _uuidB);
+    });
+  });
+
   group('deleteCustomFood', () {
     test('removes every local key of the id and queues ONE entry with the '
         'stored uuid, the name and the time', () async {

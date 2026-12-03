@@ -89,7 +89,7 @@ regression_test_planned: >
   test/nutrition/diet_plan_deleted_custom_food_test.dart (a saved plan holding a deleted own
   food). Existing tests extended: the blast-radius engine test (the new queue file, the rewritten
   declined reason of the write service), the retry-controller forcing test (delete_custom_food).
-  MUTATION PROOF: 66 mutants (harness `mutate_cfd.py` in the session scratchpad), each applied once
+  MUTATION PROOF: 76 mutants (66 first, 10 after the B-pass) (harness `mutate_cfd.py` in the session scratchpad), each applied once
   with the match count checked to be exactly 1, run against the test files that can see it, the
   eight lib files checksummed before and verified byte-identical after. First run: 63 red, 3
   survivors, each a real gap in the tests and fixed: S26 (the settle not bounded) survived because
@@ -98,7 +98,7 @@ regression_test_planned: >
   makes the settle-without-lock mutant D2 red in the sync test too); S11 (no owner guard after the
   DELETE's await) had no test, a test now switches the account inside the await; S18 (a failed
   DELETE propagating out of the loop) was absorbed by the outer catch, the test now asserts both
-  failing entries were attempted. Re-run of those three plus D2: red. Final: 66 mutants, 66 red,
+  failing entries were attempted. Re-run of those three plus D2: red. Final of the first 66: 66 red,
   every failure a real assertion, lib files byte-identical. Covered: queue order (D1), settle
   lock and key rules (D2 to D6), create / edit cancel and its placement (D7 to D9, D20), failed
   removal (D10, D11, D21), lock (D12), refusals and ids (D14 to D16), switch (D19, F1, F2, S25,
@@ -109,6 +109,21 @@ regression_test_planned: >
   owner check at the very top of the drain (the pass read the user just before it) and the
   remove-by-pair against a remove-by-id once the sink guard has run (one entry per id by add's
   no-op; the pair is pinned at queue level, Q3).
+  B-PASS FOLD (two fresh Sonnet seats on PR 416, no P0/P1): real findings folded, each with its own
+  mutant. Every request is now ALSO aborted at the SDK level (`.retry(enabled: false,
+  requestTimeout: t)`; N1), so a late landing is narrowed to a request already on the wire, not
+  eliminated; the first settle timeout ends the pass's drain (N2); an owner check at the top of
+  each entry (N3, reached through a FAILED send, the only path to the loop top with the owner
+  changed); one shared rule `shownCustomFoodId` (stored id, else key suffix) for the writer, the
+  settle, the drain and the delete (N4, N9, N10); an edit cancels before its put (N5); a failing
+  queue step fails the delete with every key intact (N6); the `_onUserChanged` resets sit before
+  every statement that may throw (N7, source-order pin); Save is dead while a delete is in flight
+  (N8). Create and edit now FAIL when the user box is unreadable (cancelFor does not swallow).
+  Seat B's P3-1 (a stale fingerprint after a re-create) was disproved: `_projectCustomFood`
+  includes `created_at` and a re-create mints a fresh one. Ten new mutants N1 to N10: first run 8
+  red, 2 survivors (N3, N9), both test gaps (the N3 test returned at the pre-send check before
+  the loop top; no test had an id-less row), fixed; re-run red. Total 76 mutants, 76 red, lib
+  files byte-identical.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "writer, settle, queue, drain, slot, restore skip, notifier, sheet; whole-project analyze and the targeted tests green." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "real-Hive tests: queue-first order, several keys of one id, a failed removal, the settle by key, a crash remainder in both key shapes." }
@@ -123,7 +138,7 @@ impact_analysis: >
   call with OI-579). (2) An undrained delete is lost at sign-out (OI-253, open). (3) Votes survive
   a delete and a same-name re-create inherits them (same v5 id; OI-581). (4) A failed delete is
   retried only at the next relaunch or custom write, not on reconnect; a late-landing timed-out
-  request can bring a cloud row back or lose a re-created food's cloud row; a create or edit
+  request (narrowed by the SDK-level abort, not eliminated) can bring a cloud row back or lose a re-created food's cloud row; a create or edit
   whose cancel succeeded but whose put then threw has cancelled a delete the user made; a dead
   network holds the slot up to N x 20 s (OI-582, blocked on the founder). (5) The switch removal
   is OI-583. Device check added to the programme's end list: delete a custom food, close and

@@ -154,13 +154,20 @@ extension SyncServiceCommunity on SyncService {
         reason: 'sync_service_catch_8', skipServerPost: true));
   }
 
-  /// Bounds one custom-items request (the upserts) while the delete switch is
-  /// on: a hung request must not hold [_customItemsSlot]. A `PostgrestBuilder`
-  /// is a `Future`, so `.timeout` is callable on it directly.
-  Future<T> _boundCustomItemRequest<T>(Future<T> request) =>
-      SyncFlags.customFoodDeleteEnabled
-          ? request.timeout(SyncService.customItemRequestTimeout)
-          : request;
+  /// Bounds one custom-items request while the delete switch is on: a hung
+  /// request must not hold [_customItemsSlot]. The SDK ABORTS the stalled
+  /// attempt at `requestTimeout` (postgrest 2.9: an `AbortableRequest`, a
+  /// `TimeoutException`; `enabled: false` = ONE attempt, never a re-send), so a
+  /// timed-out upsert or DELETE no longer stays open to land late; the
+  /// `.timeout` backstop covers a platform client that ignores the abort.
+  Future<T> _boundCustomItemRequest<T>(PostgrestBuilder<T, T, T> request) {
+    if (!SyncFlags.customFoodDeleteEnabled) return request;
+    return request
+        .retry(
+            enabled: false, requestTimeout: SyncService.customItemRequestTimeout)
+        .timeout(SyncService.customItemRequestTimeout +
+            SyncService.kCustomItemBackstop);
+  }
 
   /// One custom-items pass. Throws; [_syncCustomItems] reports.
   Future<void> _syncCustomItemsPass() async {
@@ -297,9 +304,7 @@ extension SyncServiceCommunity on SyncService {
       if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
       final raw = box.get(k);
       if (raw is! Map) continue;
-      final shown = (raw['id'] ?? k.substring(kCustomFoodKeyPrefix.length))
-          .toString();
-      if (shown == id) return true;
+      if (shownCustomFoodId(k, raw) == id) return true;
     }
     return false;
   }
@@ -319,6 +324,7 @@ extension SyncServiceCommunity on SyncService {
     var reported = false;
     try {
       for (final entry in PendingCustomFoodDeletes.read()) {
+        if (ownerChangedSince(userId)) return;
         final id = entry['id'] as String;
         final at = entry['deleted_at_ms'] as int;
         if (!isUuidShape(id)) {
@@ -328,10 +334,17 @@ extension SyncServiceCommunity on SyncService {
           await PendingCustomFoodDeletes.remove(id, at);
           continue;
         }
+        // A writer that holds the lock past the bound would make EVERY later
+        // entry's settle wait the full bound too (the slot held for N x 20 s):
+        // the first timeout ends this pass's drain, the entries stay queued.
+        var settleTimedOut = false;
         final outcome = await NutritionWriteService.instance
             .settleQueuedCustomFoodDelete(id)
-            .timeout(SyncService.customItemRequestTimeout,
-                onTimeout: () => NutritionWriteService.kCustomFoodSettleSkip);
+            .timeout(SyncService.customItemRequestTimeout, onTimeout: () {
+          settleTimedOut = true;
+          return NutritionWriteService.kCustomFoodSettleSkip;
+        });
+        if (settleTimedOut) break;
         if (outcome != NutritionWriteService.kCustomFoodSettleReady) continue;
         final afterSettle = SyncService.debugAfterCustomFoodSettleForTests;
         if (afterSettle != null) await afterSettle();
@@ -343,13 +356,12 @@ extension SyncServiceCommunity on SyncService {
         if (_anyLocalCustomFoodKeyHolds(id)) continue;
 
         try {
-          final rows = await _supabase.client
+          final rows = await _boundCustomItemRequest(_supabase.client
               .from('user_custom_foods')
               .delete()
               .eq('id', id)
               .eq('user_id', userId)
-              .select('id')
-              .timeout(SyncService.customItemRequestTimeout);
+              .select('id'));
           // The sink guards of the exlog drain: the account, the entry (a
           // newer action may have cancelled it) and a re-create during the await.
           if (ownerChangedSince(userId)) return;

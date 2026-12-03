@@ -2,14 +2,15 @@ import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show FunctionResponse;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show FunctionResponse, PostgrestBuilder;
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/completed_title_healer.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
-    show isUuidShape, kCustomFoodKeyPrefix;
+    show isUuidShape, kCustomFoodKeyPrefix, shownCustomFoodId;
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
@@ -232,6 +233,13 @@ class SyncService {
     // the 2026-09-17 spurious debit.)
     _restoreSettledUserId = null;
     _lastRestoreWithheldReason = null;
+    // Step 4b (OI-577): the previous account's drained custom-food ids and its
+    // waiting custom-items tickets are not this account's. Up here with the
+    // marker: nothing below may throw first and leave the old user's slot tail
+    // in front of the new user's first pass. (Tickets already waiting re-check
+    // the user after their turn; reset only clears the tail.)
+    PendingCustomFoodDeletes.resetForUser();
+    _customItemsSlot.reset();
     // OI-538 4e-i-b1: the exercise-log push tracker is per user. Up here with
     // the b4e7a1 marker for the same reason: nothing below may throw first and
     // leave the previous user's tracker (its debt, its contested keys) live.
@@ -240,11 +248,6 @@ class SyncService {
     CoachInteractionRepository.clearInFlight();
     // OI-532: the in-memory swap dates belong to the previous account's box.
     SchedUnpushedSwaps.resetForUser();
-    // Step 4b (OI-577): the previous account's drained custom-food ids and its
-    // waiting custom-items tickets are not this account's. (Tickets already
-    // waiting re-check the user after their turn; reset only clears the tail.)
-    PendingCustomFoodDeletes.resetForUser();
-    _customItemsSlot.reset();
 
     // Complete any in-flight health-sync waiter so callers awaiting
     // the previous user's pass do not hang on the new user's session.
@@ -837,6 +840,11 @@ class SyncService {
   /// drain's DELETE and both upserts), so a hung request cannot hold
   /// [_customItemsSlot]. Same value as `SupabaseService.refreshTimeout`.
   static const Duration kCustomItemRequestTimeout = Duration(seconds: 20);
+
+  /// Backstop over the SDK's own per-attempt abort: if the platform HTTP client
+  /// ignored the abort, the request would stay open, so the `Future` is also
+  /// cut this much later and the slot is freed either way.
+  static const Duration kCustomItemBackstop = Duration(seconds: 5);
 
   /// Tests shorten the bound (and restore it); null in production.
   @visibleForTesting
