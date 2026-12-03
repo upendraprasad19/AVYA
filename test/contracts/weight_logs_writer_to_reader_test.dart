@@ -122,6 +122,8 @@ void main() {
       // test/contracts/snapshot_weight_trend_test.dart.
       expect(aiRepoSrc.contains("context['weight_trend'] = "), isTrue,
           reason: 'enrichContextForQuery must write weight_trend');
+      expect(aiRepoSrc.contains('weightChangeLine('), isTrue,
+          reason: 'weight_trend.change must be the rule\'s own text');
       expect(aiRepoSrc.contains('deviceWeighIns('), isTrue,
           reason: 'weight_trend must read the weigh-ins through '
               'deviceWeighIns (weightEntriesOf, type==weight_log)');

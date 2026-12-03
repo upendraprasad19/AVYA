@@ -2,10 +2,10 @@
 branch: l4e2a2iib-snapshot-weight
 plan: docs/plans/2026-12-01-coach-parity-l4.md
 blast_radius: platform
-review_rounds: 3
+review_rounds: 4
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/l4e2a2iib-snapshot-weight-bpass.md
 ---
 
@@ -30,6 +30,11 @@ bpass_review: docs/reviews/l4e2a2iib-snapshot-weight-bpass.md
 - **Round 5 (seat 58) on the v3.1 fold:** converged, no P0/P1. 58-F1 P2 (pad only with keep keys; pre-assert the size
   and the largest non-keep key), 58-F2 P2 (the IST clock with `DateTime.utc`, a pre-assert that the IST day differs),
   58-F3 / 58-F4 P3. Folded as v3.2.
+
+## Round count
+`review_rounds: 4` = the rounds that reviewed this spec's content: rounds 1 and 2 (shared with a2-ii-a, on a2-ii v1 /
+v2, whose section A is this landing) and this landing's own rounds 4 and 5. Round 3 reviewed only a2-ii-a. The v3.2
+fold (round 5's two P2 test-design points) had no further round: it changes tests only, and the B-pass seats read it.
 
 ## Ground truth
 Seats read the cited files at main 8a12bbcf4 (seat 58 also the working tree's builder and manual edits): the trim loop

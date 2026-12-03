@@ -183,6 +183,47 @@ void main() {
     expect(wt['change'], '−2.0 kg since 2026-08-30');
   });
 
+  test('the branch runs only on a historical weight question (B-pass A-F1)',
+      () async {
+    await _log(_day(-10), 80.0);
+    await _log(_today, 79.0);
+    for (final q in ['what is my weight', 'how is my sleep this week']) {
+      final ctx = _b.enrichContextForQuery(q, <String, dynamic>{});
+      expect(ctx.containsKey('weight_trend'), isFalse, reason: q);
+    }
+    expect(_trend(), isNotNull, reason: 'the control question still builds it');
+  });
+
+  test('a non-finite weight is dropped; a timed date counts as its day '
+      '(B-pass A-F2)', () async {
+    final hb = HiveService.instance.healthBox;
+    await _log(_day(-20), 81.0);
+    await hb.put('weight_nan',
+        {'type': 'weight_log', 'date': _day(-15), 'weight_kg': double.nan});
+    await hb.put('weight_timed', {
+      'type': 'weight_log',
+      'date': '${_day(-7)}T09:00:00',
+      'weight_kg': 80.0,
+    });
+    final wt = _trend()!;
+    expect(_entryDays(wt), [_day(-20), _day(-7)]);
+    expect(wt['change'], '−1.0 kg since ${_day(-20)}');
+    expect(() => jsonEncode(wt), returnsNormally);
+  });
+
+  test('just before IST midnight the period is still that IST day (B-pass A-F3)',
+      () async {
+    setTestClockTo(DateTime.utc(2026, 11, 27, 18, 29)); // 23:59 IST on 11-27
+    expect(istDateStr(nowWall()), _today);
+    await _log(_beforeStart, 90.0);
+    await _log(_start, 89.0);
+    await _log(_today, 88.0);
+    await _log('2026-11-28', 87.0); // tomorrow in IST
+    final wt = _trend()!;
+    expect(_entryDays(wt), [_start, _today]);
+    expect(wt['since'], _beforeStart);
+  });
+
   test('a forced trim drops the weigh-ins and keeps the change', () async {
     for (var i = 89; i >= 0; i--) {
       await _log(_day(-i), 80.0 - i * 0.01);

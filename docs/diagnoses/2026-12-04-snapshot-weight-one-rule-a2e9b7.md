@@ -26,7 +26,7 @@ writers:
 readers:
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "_weightTrendBlock — the rule over 90 IST days", line: 995 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "enrichContextForQuery weight branch", line: 528 }
-  - { file: supabase/functions/_shared/captain_manual.ts, method: "PARITY_MANUAL_NEW whatTheAppSends / inferFrom", line: 185 }
+  - { file: supabase/functions/_shared/captain_manual.ts, method: "PARITY_MANUAL_NEW whatTheAppSends line (inferFrom at 198)", line: 212 }
 hive_key_prefix: weight_ (read only; no key or value change).
 hive_key_formula: unchanged.
 sync_methods: none changed.
@@ -59,9 +59,10 @@ proposed_fix: >
   weight_trend.change; the ON golden recaptured. (C) getWeightHistory deleted; the lib-wide pin. (D) tests. (E) the
   registry recompute and rows, docs.
 regression_test_planned: >
-  test/contracts/snapshot_weight_trend_test.dart (13 new: the clock, shape and key order, a 200-day anchor, no anchor,
+  test/contracts/snapshot_weight_trend_test.dart (16 new, 3 of them from the B-pass fold: the clock, shape and key order, a 200-day anchor, no anchor,
   one weigh-in, none in the period, none at all, a future row, a same-day pair, the boundary, the IST clock, a
-  real-builder forced trim, a synthetic double halving); ai_snapshot_budget_trim_test.dart (the enriched fixture moved
+  real-builder forced trim, a synthetic double halving; fold: the query gate, a NaN row and a timed date, a clock
+  just before IST midnight); ai_snapshot_budget_trim_test.dart (the enriched fixture moved
   to the map, a strict assertion); server_text_snapshot_paths_test.dart (weight_trend.change is built);
   weight_logs_writer_to_reader_test.dart (repointed to the builder, presence only); bodyweight_trend_nudge_test.dart
   (the getWeightHistory pin widened to every Dart file under lib/); supabase/functions/_shared/parity_text_rules_test.ts
@@ -109,6 +110,12 @@ surface states the change by the app's rule.
 ## Stated
 - An older app build sends the old list; the new manual line then tells the model there is no change in the snapshot
   and points to getProgressSummary, which states one by the same rule. No server reader needs the new shape.
+- With `DISABLE_COACH_PARITY_TEXT_RULES=true` a new app's map reaches the OFF manual ("convert from weight_trend", no
+  new line): the model may then work a change out of `entries`, which is the behaviour before this diff, not a new
+  failure (B-pass B-F2).
+- weekly-report bundles the same manual but has no snapshot and no tool loop; the line is conditional ("when
+  present"), and the report states the weight change from its own `weight_block.ts` by the same rule. The older
+  `whatTheAppSends` lines are inert there in the same way (B-pass B-F1).
 - The period is 90 IST days (the old read was 90 device days by instant); the anchor can be of any age.
 - The trim pin's window (`ai_snapshot_budget_trim_test.dart`, 6000 chars from `enrichContextForQuery(`): the return is
   now at offset 4989 (was 5025), a margin of 1011.
@@ -129,3 +136,17 @@ compared byte for byte):
   server_text_snapshot_paths_test.dart, as expected (removing a text cannot make a path fail to resolve; the golden is
   the pin for the wording).
 - `getWeightHistory` restored in nutrition_repository.dart: RED (1, the lib-wide pin).
+
+## B-pass fold (3 seats, no P0/P1; review `docs/reviews/l4e2a2iib-snapshot-weight-bpass.md`, ledger `docs/audit/coach-parity-l4e2a2iib-bpass.closure.yaml`)
+- A-F1: a test that "what is my weight" (no history phrase) and "how is my sleep this week" (no weight word) build no
+  `weight_trend`, and the control question does.
+- A-F2: a test with a NaN weight row (dropped) and a `<day>T09:00:00` row (counted as its day); `jsonEncode` of the
+  block succeeds.
+- A-F3: a clock at 23:59 IST (18:29 UTC): a weigh-in on the next IST day is not an entry.
+- C-F1 / C-F2: two stale `ai_snapshot_builder.dart:NNN` prose cites (ai-coach-detail.md, a sync_service.dart comment)
+  now name the method. C-F3: the plan-review record's round count (4) explained. C-F4: the weight_logs presence pin
+  asserts `weightChangeLine(`. C-F5: the manual cite is the edited line.
+- B-F1 / B-F2: answered in "Stated".
+
+Fold mutants (same runner, exact single replace, restored and compared): the gate's history half dropped (1 red), the
+gate's keyword half dropped (1 red), `deviceWeighIns` replaced by a raw `weightEntriesOf` list (2 red).

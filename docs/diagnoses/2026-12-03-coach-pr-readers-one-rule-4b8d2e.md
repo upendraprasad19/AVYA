@@ -202,4 +202,6 @@ three P3. Every finding is folded or closed in `docs/audit/l4e1b2-coach-readers.
   header): HTTP 200, `users_processed 3`, `free_alerts 3`, `errors 0`, `schedule_read_failed 0`,
   `nutrition_read_failed 0`, `would_write 3`; nothing written.
 - **First real run:** the `morning_alert_generate` job (20:30 UTC, 02:00 IST 2026-12-04); its `cron_call_log` row is
-  read after that time (recorded on the board row and in the project memory).
+  read after that time (recorded on the board row and in the project memory). Read 2026-12-04 02:22 IST: the
+  `morning-alert` row started 02:00:04 IST, `status` success, HTTP 200, empty `error_summary` (the generate run on
+  v46; no failed row since the deploy).
