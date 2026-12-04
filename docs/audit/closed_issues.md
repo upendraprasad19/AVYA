@@ -7806,3 +7806,13 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.ts:63-65,138-140` `adherence_pct`: reports 0 when nothing was planned (OI-390 class (a), empty means zero), counts today before it is done, counts travel days (`_shared/workout_statuses.ts`). FREE tool answering "how am I tracking". Live exposure: none of 357 interactions mention adherence. Found by the sweep `(adherence|rate)_?(pct|percent)` with `> 0 ? … : 0` (OI-390 round 4 B P2-1).
 
 - **Outcome**: closed by OI-538 Landing 4e-ii-b (diagnose `4e2b7d`, branch `l4e2b-adherence`). `getProgressSummary` now states adherence by the app's rule (`_shared/adherence.ts`, a port of `getWorkoutAdherence`): no `adherence_pct` when nothing was planned (never 0), today counted only once completed, the app's `classifyScheduleDay` (the old status set `_shared/workout_statuses.ts` is deleted; travel and pause statuses were already removed by ADR-0023, an unknown status is due as in the app), floor rate; a failed or late read says `adherence_unavailable`.
+
+
+## OI-612 — Server PR / history readers skip rows whose IST day does not resolve; check the app's treatment and align (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+
+- **Outcome**: verified_clean at the OI-538 4f-i build (`docs/audit/coach-parity-l4f.closure.yaml`). Every server PR / history reader skips a row whose IST day does not resolve (`supabase/functions/_shared/exercise_day.ts` `resolveDay`), and the app's restore dates rows by the same rule (`lib/core/services/sync/exlog_restore_rules.dart:17-21`); the PR series skips an undated row too (`lib/features/train/services/exercise_pr_series.dart:200`). The app never holds a row the server would skip, so there is no difference to align.

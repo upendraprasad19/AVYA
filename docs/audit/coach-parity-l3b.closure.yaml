@@ -89,9 +89,9 @@ findings:
     verification: "OI-538 Landing 4b-ii-a (diagnose 4b2a7c): both rank keys from one RankService.nextRankView (the chip's number, the rule's open gates); total_workouts = totalWorkoutsDone(); test/rank_service/next_rank_view_test.dart, test/ai_coach/snapshot_keys_test.dart"
   - id: L3B-CADENCE
     title: "cadence (workouts_per_week_4w, plan_target)"
-    terminal_state: upstream_blocked
-    blocker: "Split out of L3B-RANK-KEYS at Landing 4b-ii-a: no rank key reads cadence any more; whether the coach keeps it is the one-rule review of Landing 4f"
-    reopen_when: "Landing 4f"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule"
+    verification: "filed as OI-613 (the coach reads a device-built cadence; one rule decides), OI-538 Landing 4f-i, docs/architecture/coach-one-rule.md row fn:ai-proxy"
   - id: L3B-RAW-FACTS
     title: "total_workouts_done, current_streak_weeks, today_exercises, urine_status, water_ml named as raw facts"
     terminal_state: verified_clean
