@@ -1309,6 +1309,7 @@ class CustomFoodNotifier extends Notifier<void> {
     String? servingDesc,
     double? servingG,
     bool submittedToDb = false,
+    String? servingUnit,
   }) =>
       NutritionWriteService.instance.upsertCustomFood(
         name: name,
@@ -1320,6 +1321,7 @@ class CustomFoodNotifier extends Notifier<void> {
         servingDesc: servingDesc,
         servingG: servingG,
         submittedToDb: submittedToDb,
+        servingUnit: servingUnit,
       );
 
   /// Edit the custom food [id] (the id as `FoodRepository.getCustomFoods`
@@ -1335,6 +1337,7 @@ class CustomFoodNotifier extends Notifier<void> {
     String? servingDesc,
     double? servingG,
     bool submittedToDb = false,
+    String? servingUnit,
   }) =>
       NutritionWriteService.instance.upsertCustomFood(
         id: id,
@@ -1347,6 +1350,7 @@ class CustomFoodNotifier extends Notifier<void> {
         servingDesc: servingDesc,
         servingG: servingG,
         submittedToDb: submittedToDb,
+        servingUnit: servingUnit,
       );
 
   /// Delete the custom food [id] (programme step 4b, OI-577) through the same

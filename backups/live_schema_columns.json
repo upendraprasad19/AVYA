@@ -520,7 +520,8 @@
       "times_logged",
       "submitted_to_db",
       "approved",
-      "created_at"
+      "created_at",
+      "weight_unit"
     ],
     "user_daily_snapshots": [
       "id",

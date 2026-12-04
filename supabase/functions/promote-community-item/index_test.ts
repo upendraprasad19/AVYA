@@ -87,6 +87,23 @@ Deno.test("isPromotableFood: needs submitted_to_db true and calories, protein, c
   assertEquals(isPromotableFood(shared("a", { protein_per_100g: 0 })), true, "a known 0 is known");
 });
 
+Deno.test("isPromotableFood: an ml food is not promotable (step 6b); a g, null or absent unit is", async () => {
+  const { isPromotableFood } = await import("./index.ts");
+  assertEquals(isPromotableFood(shared("a", { weight_unit: "ml" })), false, "ml");
+  assertEquals(isPromotableFood(shared("a", { weight_unit: "g" })), true, "g");
+  assertEquals(isPromotableFood(shared("a", { weight_unit: null })), true, "null");
+  assertEquals(isPromotableFood(shared("a")), true, "absent");
+});
+
+Deno.test("promoteFoods: an ml food over the threshold is skipped (counted), not inserted, not marked approved", async () => {
+  const { promoteFoods } = await import("./index.ts");
+  const calls: Calls = { inserts: [], updates: [] };
+  const out = await promoteFoods(fakeAdmin({ drink: shared("drink", { weight_unit: "ml" }) }, 10, calls));
+  assertEquals(out, { promoted: 0, skipped: 1 });
+  assertEquals(calls.inserts.length, 0);
+  assertEquals(calls.updates.length, 0);
+});
+
 Deno.test("promoteFoods: an unknown or withdrawn food is skipped (counted), not inserted, not marked approved; a complete shared one is promoted", async () => {
   const { promoteFoods } = await import("./index.ts");
   const calls: Calls = { inserts: [], updates: [] };

@@ -7,9 +7,12 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
     show
         customFoodEditWithdrawsReview,
+        customFoodServingError,
+        customFoodServingUnit,
         kCustomFoodServingMax,
         kCustomFoodServingMin,
         kCustomFoodTypedMax,
+        kCustomFoodUnits,
         kCustomFoodValueFields,
         parseCustomFoodNumber,
         perHundredFromServing,
@@ -42,9 +45,10 @@ String? customFoodValidationError({
   required double? fat,
   required double? fiber,
   required double servingG,
+  String unit = 'g',
 }) {
   if (servingG < kCustomFoodServingMin || servingG > kCustomFoodServingMax) {
-    return 'Serving weight must be 1–10,000 g';
+    return customFoodServingError(unit);
   }
   if (calories < 0.1 || calories > 2000) {
     return 'Check the calories and the serving weight.';
@@ -98,6 +102,11 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     for (final f in kCustomFoodValueFields) f: null,
   };
 
+  /// The serving's unit, 'g' or 'ml' (programme step 6b, plan
+  /// `docs/plans/custom-food-unit.md`). Changing it changes labels and what is
+  /// saved ONLY: no number, seed or field text moves (no g/ml conversion).
+  String _unit = 'g';
+
   bool _shareWithCommunity = false;
   String? _error;
   bool _saving = false;
@@ -122,6 +131,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       return d == d.roundToDouble() ? d.toInt().toString() : d.toString();
     }
 
+    _unit = customFoodServingUnit(e);
     _nameController.text = (e['name'] ?? '').toString();
     final desc = (e['standard_serving_desc'] ?? '').toString();
     _servingDescController.text = desc.isEmpty ? '1 serving' : desc;
@@ -235,11 +245,14 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                 horizontal: AppSpacing.screenPadding),
             child: Row(
               children: [
-                Text(
-                  _isEdit ? 'Edit Custom Food' : 'Add Custom Food',
-                  style: AppTypography.body.copyWith(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                Expanded(
+                  child: Text(
+                    _isEdit ? 'Edit Custom Food' : 'Add Custom Food',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body.copyWith(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                  ),
                 ),
-                const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.close,
                       color: AppColors.textSecondary, size: 22),
@@ -273,10 +286,34 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     const SizedBox(width: 8),
                     Expanded(
                         child: _buildNumberField(
-                            'Weight', _servingGController, 'g',
+                            _unit == 'ml' ? 'Volume' : 'Weight',
+                            _servingGController,
+                            _unit,
                             fieldKey: const Key('custom_food_serving_g'),
                             onChangedText: (_) => _onWeightChanged(),
                             hint: '100')),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Measured in',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySm
+                            .copyWith(fontSize: 12, color: AppColors.textDim),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    _UnitToggle(
+                      key: const Key('custom_food_unit_toggle'),
+                      unit: _unit,
+                      onChanged: (u) {
+                        if (u != _unit) setState(() => _unit = u);
+                      },
+                    ),
                   ],
                 ),
 
@@ -349,6 +386,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
           // an edit cannot withdraw it, only a content change does, below; and
           // hidden while calories, protein, carbs or fat is blank: a library
           // copy must not carry an unknown value, programme step 6a).
+          // A food or drink measured in ml cannot be shared yet (step 6b): the
+          // switch shows off and disabled with one hint, and the earlier choice
+          // returns when g is chosen again.
           if (!(_isEdit && widget.existing!['submitted_to_db'] == true) &&
               _allShareValuesKnown)
             Padding(
@@ -364,8 +404,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     ),
                   ),
                   Switch(
-                    value: _shareWithCommunity,
-                    onChanged: (v) => setState(() => _shareWithCommunity = v),
+                    value: _unit == 'ml' ? false : _shareWithCommunity,
+                    onChanged: _unit == 'ml'
+                        ? null
+                        : (v) => setState(() => _shareWithCommunity = v),
                     activeThumbColor: AppColors.accent,
                     activeTrackColor: AppColors.accent.withValues(alpha: 0.3),
                   ),
@@ -373,12 +415,14 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
               ),
             ),
           if (!(_isEdit && widget.existing!['submitted_to_db'] == true) &&
-              !_allShareValuesKnown)
+              (!_allShareValuesKnown || _unit == 'ml'))
             Padding(
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding),
               child: Text(
-                'Add protein, carbs and fat to share this food',
+                !_allShareValuesKnown
+                    ? 'Add protein, carbs and fat to share this food'
+                    : "A food or drink measured in ml can't be shared yet",
                 key: const Key('custom_food_share_hint'),
                 style: AppTypography.bodySm
                     .copyWith(fontSize: 12, color: AppColors.textDim),
@@ -389,8 +433,12 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding),
               child: Text(
-                'Changing this food takes it out of the community review '
-                'until you share it again. Votes already cast stay.',
+                _unit == 'ml'
+                    ? "A food or drink measured in ml can't be shared yet, so "
+                        'saving takes it out of the community review. Votes '
+                        'already cast stay.'
+                    : 'Changing this food takes it out of the community review '
+                        'until you share it again. Votes already cast stay.',
                 key: const Key('custom_food_review_notice'),
                 style: AppTypography.bodySm
                     .copyWith(fontSize: 12, color: AppColors.warn),
@@ -462,13 +510,14 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     );
   }
 
-  /// The heading over the number fields: "NUTRITION FOR (description) (w) g".
+  /// The heading over the number fields: "NUTRITION FOR (description) (w) g"
+  /// (ml for an ml food).
   String _nutritionHeading() {
     final d = _servingDescController.text.trim();
     final w = _servingAmount();
     final what = d.isEmpty ? '1 serving' : d;
     return 'NUTRITION FOR ${what.toUpperCase()}'
-        '${w == null ? '' : ' · ${w == w.roundToDouble() ? w.toInt() : w} g'}';
+        '${w == null ? '' : ' · ${w == w.roundToDouble() ? w.toInt() : w} $_unit'}';
   }
 
   Future<void> _save() async {
@@ -476,7 +525,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     // with a blank, 0 or out-of-range weight (NaN would pass every range guard).
     final servingG = _servingAmount();
     if (servingG == null) {
-      setState(() => _error = 'Serving weight must be 1–10,000 g');
+      setState(() => _error = customFoodServingError(_unit));
       return;
     }
     // Per-100 g value of each field: a clean one keeps the STORED value exactly
@@ -509,6 +558,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       fat: per100['fat'],
       fiber: per100['fiber'],
       servingG: servingG,
+      unit: _unit,
     );
     if (problem != null) {
       setState(() => _error = problem);
@@ -536,6 +586,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             servingDesc: desc,
             servingG: servingG,
             submittedToDb: _shareWithCommunity,
+            servingUnit: _unit,
           )
         : await notifier.addCustomFood(
             name: name,
@@ -547,6 +598,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             servingDesc: desc,
             servingG: servingG,
             submittedToDb: _shareWithCommunity,
+            servingUnit: _unit,
           );
     if (!mounted) return;
     if (!result.success) {
@@ -736,6 +788,66 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The `G | ML` control under the serving fields (programme step 6b): two
+/// options with a 44 dp hit area and a `Semantics` button each (the
+/// `_UnitControl` precedent of `body_measurements_sheet.dart`; `WardUnitToggle`
+/// is under the tap-target floor). Choosing the selected option does nothing.
+class _UnitToggle extends StatelessWidget {
+  const _UnitToggle({super.key, required this.unit, required this.onChanged});
+
+  final String unit;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: AppColors.bgRaise,
+        border: Border.all(color: AppColors.line2),
+        borderRadius: BorderRadius.circular(AppRadius.sharp),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final u in kCustomFoodUnits) _option(u),
+        ],
+      ),
+    );
+  }
+
+  Widget _option(String u) {
+    final selected = unit == u;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: u == 'ml' ? 'Millilitres' : 'Grams',
+      excludeSemantics: true,
+      child: InkWell(
+        key: Key('custom_food_unit_$u'),
+        onTap: () => onChanged(u),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 52, minHeight: 44),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.sharp),
+          ),
+          child: Text(
+            u.toUpperCase(),
+            style: AppTypography.mono.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.5,
+              color: selected ? Colors.black : AppColors.textDim,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
