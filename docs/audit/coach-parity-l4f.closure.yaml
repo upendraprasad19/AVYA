@@ -9,8 +9,8 @@
 
 batch: coach-parity-l4f
 plan_review_record: docs/plan-reviews/l4f-one-rule.md
-total_findings: 25
-closed_count: 25
+total_findings: 26
+closed_count: 26
 
 findings:
   - id: OI-591
@@ -40,9 +40,8 @@ findings:
     verification: "Writer `lib/core/services/health_sync_service.dart:207-216` `syncSleepOnly` stores `fetchSleepHoursLastNight()` under `sleep_log_<IST today>`; app reader `lib/features/train/widgets/readiness_sheet.dart:164` reads today's key. Server `supabase/functions/i-see-you-callout/pr_moment.ts:35-38` `sleepNightOf` reads `istDatePlus(day, -1)`: for a PR on day D it reads the night before D-1. The 4e-i-a B-pass choice (seat C finding 1) misread the key convention."
   - id: OI-596
     title: "Sunday recap push and weekly report name the week from user_progress.current_week, which the app always writes as 1 (one rule, OI-538 4f)"
-    terminal_state: closed_in_commit
-    commit: "l4f-one-rule (OI filed)"
-    verification: "App writers of `user_progress.current_week`: `lib/shared/repositories/user_repository.dart:1022`, `lib/shared/services/pro_phase_advance.dart:482`, `lib/features/onboarding/providers/onboarding_provider.dart:660,979` (all `1`); the coach snapshot projects the program week instead (`ai_snapshot_builder.dart:185-192`). Readers: `supabase/functions/weekly-recap-ready/index.ts:235,269` (\"Week N debrief ready\") and `supabase/functions/weekly-report/index.ts:233` (`reportWeekLine`). Every non-hold push says \"Week 1\"."
+    terminal_state: verified_clean
+    evidence: "B-pass seat C finding 1: the cloud user_progress.current_week is the program week the sync projects (sync_profile.dart:406-424, currentWeekColumnProjection, pinned by program_week_projection_behavioral_test.dart); live it holds weeks 1 to 9, not a constant 1. Archived to docs/audit/closed_issues.md."
   - id: OI-597
     title: "expiry-reminder rounds days left up (ceil); the app's daysUntilExpiry rounds down (one rule, OI-538 4f)"
     terminal_state: closed_in_commit
@@ -128,6 +127,11 @@ findings:
     terminal_state: closed_in_commit
     commit: "l4f-one-rule (OI filed)"
     verification: "`supabase/functions/proactive-coach-promotion/congrats.ts:6-18` `RANK_LABELS` repeats the eleven display names of `lib/core/services/rank_ladder_data.dart:79-180` (`displayName`); the names agree today, but it is a second copy (rule 25) the rank ladder port `_shared/rank_engine.ts` `LADDER` could supply."
+  - id: OI-616
+    title: "The 8 pm / 9 pm partial-day count (_shared/partial_day_count.ts) is a hand copy of the app's decideCoachDay / loggedPlannedExerciseCount with no shared fixture (one rule, OI-538 4f)"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule (OI filed)"
+    verification: "`supabase/functions/_shared/partial_day_count.ts:1-8` says it is the server's mirror of `decideCoachDay` + `loggedPlannedExerciseCount` (`lib/features/train/services/coach_day_completion.dart:96`); the 9 pm push (`streak-guardian/message.ts:70`) and the 8 pm push (`workout-window-closing/message.ts:21`) state \"N exercise(s) left\" from it. Only Deno tests read it (`_shared/partial_day_count_test.ts`); no fixture is shared with a Dart test, so a change to the app's rule leaves the pushes on the old count (rule 25: never a second copy). morning-alert uses only `partialDayWorkoutName`, not the count."
   - id: OI-606
     title: "Remove coach_memory.plateau_risk_score: compute-coach-signals writes NULL and the snapshot strips it (OI-538 4f)"
     terminal_state: upstream_blocked

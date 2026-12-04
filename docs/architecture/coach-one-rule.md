@@ -105,10 +105,10 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
 | `fn:weekly-report` | supplement card doses | - | `supabase/functions/_shared/captain_manual.ts` `DIET_SUPPLEMENTS_MANUAL_PASSAGE` | `supabase/functions/_shared/testdata/supplement_card.json` | test: `supabase/functions/_shared/captain_manual_diet_supplements_test.ts` |
 | `fn:weekly-report` | PRO-only report (free users get none), `supabase/functions/weekly-report/index.ts` | - | - | - | test: `test/contracts/weekly_report_pro_gate_writer_to_reader_test.dart` |
 | `fn:weekly-report` | sessions, adherence, invented defaults, send time, promotion bounds | - | - | - | OI-592 |
-| `fn:weekly-report` | the week number | - | - | - | OI-596 |
+| `fn:weekly-report` | the week number (the program week the sync projects into user_progress.current_week) | `lib/core/services/workout_schedule_read_service.dart` `WorkoutScheduleReadService.currentWeekColumnProjection` | - | - | test: `test/contracts/program_week_projection_behavioral_test.dart` |
 | `fn:weekly-report` | compound status of a name shared by a community row and a bundled row | `lib/shared/repositories/exercise_repository.dart` `ExerciseRepository.getByExactName` | - | - | OI-610 |
 | `fn:weekly-report` | hold week signalled by week_number > 4 | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the cloud has no is_hold column, so the server reads the hold from the week number |
-| `fn:weekly-recap-ready` | the week number in the recap push | - | - | - | OI-596 |
+| `fn:weekly-recap-ready` | the week number in the recap push (the projected program week) | `lib/core/services/workout_schedule_read_service.dart` `WorkoutScheduleReadService.currentWeekColumnProjection` | - | - | test: `test/contracts/program_week_projection_behavioral_test.dart` |
 | `fn:weekly-recap-ready` | hold week signalled by week_number > 4 | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the cloud has no is_hold column, so the server reads the hold from the week number |
 | `fn:ai-proxy` | cart audit reply shape | `lib/features/nutrition/widgets/cart_auditor_section.dart` `CartAuditorSection` | `supabase/functions/_shared/cart_reply.ts` `cartBodyFor` | `supabase/functions/_shared/testdata/cart_reply_fixture.json` | pinned |
 | `fn:ai-proxy` | free chat messages per day | `lib/core/constants/app_constants.dart` `AppConstants.freeAiMessagesPerDay` | `supabase/functions/_shared/ai_limits.ts` `FREE_CHAT_DAILY_CAP` | - | test: `test/contracts/ai_message_limit_parity_test.dart` |
@@ -154,6 +154,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
 | `fn:ai-media-proxy` | a bottle of water in ml (write-claim prompt) | - | - | - | OI-591 |
 | `fn:ai-media-proxy` | workout logging types in the media prompt | - | - | - | OI-604 |
 | `fn:assess-body-composition` | once every 30 days | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the server alone enforces the interval; the app shows its next_allowed_at |
+| `fn:assess-body-composition` | the 30 days in the app's own fallback text when no next_allowed_at comes back | - | - | - | OI-609 |
 | `fn:assess-body-composition` | the age, weight, height and gender the estimate is prompted with | - | - | - | OI-614 |
 | `fn:compute-coach-signals` | dropout risk and upgrade probability scores | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` server-only scores read only by re-engagement; the app shows none |
 | `fn:create-razorpay-order` | order attempts per hour | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the server alone limits orders; the app relays its text |
@@ -170,3 +171,9 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
 | `fn:weekly-recalc` | detected experience score and the total workouts floor | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the score is server-only; the floor counts completed IST days as the app does |
 | `fn:proactive-coach-promotion` | sessions logged in the promotion message | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` it quotes the stored total the app shows; only the cloud copy can lag |
 | `fn:proactive-coach-promotion` | rank display names in the promotion message | - | - | - | OI-615 |
+| `fn:streak-guardian` | planned exercises left today (the 9 pm partial-day count) | - | - | - | OI-616 |
+| `fn:workout-window-closing` | planned exercises left today (the 8 pm partial-day count) | - | - | - | OI-616 |
+| `fn:morning-alert` | within 2 kg of the goal weight | - | - | - | OI-607 |
+| `fn:streak-guardian` | within 2 kg of the goal weight | - | - | - | OI-607 |
+| `fn:morning-alert` | the newest PR of the 7 days ending yesterday, from the app-built snapshot | - | `supabase/functions/morning-alert/message.ts` `recentPrLine` | - | test: `supabase/functions/morning-alert/index_test.ts` |
+| `fn:weekly-report` | stored streak weeks and total workouts in the report prompt | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` it quotes the stored current_streak_weeks and total_workouts_done the app keeps; only the cloud copy can lag |

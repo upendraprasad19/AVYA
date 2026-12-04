@@ -7509,16 +7509,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Evidence** (4f inventory, verified by reading both sides): Writer `lib/core/services/health_sync_service.dart:207-216` `syncSleepOnly` stores `fetchSleepHoursLastNight()` under `sleep_log_<IST today>`; app reader `lib/features/train/widgets/readiness_sheet.dart:164` reads today's key. Server `supabase/functions/i-see-you-callout/pr_moment.ts:35-38` `sleepNightOf` reads `istDatePlus(day, -1)`: for a PR on day D it reads the night before D-1. The 4e-i-a B-pass choice (seat C finding 1) misread the key convention.
 
-## OI-596 — Sunday recap push and weekly report name the week from user_progress.current_week, which the app always writes as 1 (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:weekly-report`, `fn:weekly-recap-ready`
-
-- **Evidence** (4f inventory, verified by reading both sides): App writers of `user_progress.current_week`: `lib/shared/repositories/user_repository.dart:1022`, `lib/shared/services/pro_phase_advance.dart:482`, `lib/features/onboarding/providers/onboarding_provider.dart:660,979` (all `1`); the coach snapshot projects the program week instead (`ai_snapshot_builder.dart:185-192`). Readers: `supabase/functions/weekly-recap-ready/index.ts:235,269` ("Week N debrief ready") and `supabase/functions/weekly-report/index.ts:233` (`reportWeekLine`). Every non-hold push says "Week 1".
-
 ## OI-597 — expiry-reminder rounds days left up (ceil); the app's daysUntilExpiry rounds down (one rule, OI-538 4f)
 
 - **Status**: OPEN
@@ -7627,7 +7617,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
 - **Surfaces**: `fn:streak-guardian`, `fn:morning-alert`
 
-- **Evidence** (4f plan review round 1, seat B; re-read by the coordinator): `supabase/functions/streak-guardian/message.ts:34` "You're in the top 5% of users", `supabase/functions/morning-alert/message.ts:79` "top 5% of AVYA users", `:85` "what 99% of people only dream about": no data or app rule backs either number. Milestone pushes at streak days 7/14/30/50/100 (`streak-guardian/message.ts:27-39`, `morning-alert/message.ts:73-86`) and workout counts 10/50/100 (`morning-alert/message.ts:89-95`) have no app counterpart (the app's streak badges are weeks 4/8/12, `lib/core/services/badge_service.dart:55-57`).
+- **Evidence** (4f plan review round 1, seat B; re-read by the coordinator): `supabase/functions/streak-guardian/message.ts:34` "You're in the top 5% of users", `supabase/functions/morning-alert/message.ts:79` "top 5% of AVYA users", `:85` "what 99% of people only dream about": no data or app rule backs either number. Milestone pushes at streak days 7/14/30/50/100 (`streak-guardian/message.ts:27-39`, `morning-alert/message.ts:73-86`) and workout counts 10/50/100 (`morning-alert/message.ts:89-95`) have no app counterpart (the app's streak badges are weeks 4/8/12, `lib/core/services/badge_service.dart:55-57`). Also (4f-i B-pass seat B): "you're within 2kg of your goal weight" (`morning-alert/message.ts:105-107`, `streak-guardian/message.ts:42-44`, `Math.abs(weight - targetWeight) < 2`) has no app rule; the app's weight chart counts a goal as reached within 0.2 kg (`lib/shared/widgets/weight_trend_chart.dart:141`).
 
 ## OI-608 — Promo discount: server Math.round(paise*(100-pct)/100) and the paywall's _discountedPaise are two copies with no shared fixture (one rule, OI-538 4f)
 
@@ -7645,9 +7635,9 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Blocked on**: none
 - **Verified**: never
 - **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:create-razorpay-order`, `fn:razorpay-webhook`, `fn:verify-payment`, `fn:redeem-referral`, `fn:consume-day-swap`
+- **Surfaces**: `fn:create-razorpay-order`, `fn:razorpay-webhook`, `fn:verify-payment`, `fn:redeem-referral`, `fn:consume-day-swap`, `fn:assess-body-composition`
 
-- **Evidence** (4f inventory, verified by reading both sides): 4f-ii constants table (OI-538): every number both sides state with no test reading both. TS twins: `create-razorpay-order/index.ts:71-72`, `razorpay-webhook/index.ts:73-74` and `verify-payment/index.ts:70-71` (34900 / 299900 paise), plan days 30 / 365 (`razorpay-webhook/index.ts:689,691,769`, `verify-payment/index.ts:572,574,696`), `consume-day-swap/logic.ts:12-13` (free 1 / PRO 3; app `day_swap_allowance.dart:30-31`; `founder_digest_caps_mirror_test.dart:394` compares index.ts with logic.ts only), `redeem-referral/index.ts:38-39` (7 days; app `lib/core/copy/referral_copy.dart:11`), and the founder-only price literals `admin-dashboard-data/index.ts:48-49`, `_shared/founder_digest_content.ts:235-238`, `telegram-admin-bot/index.ts:176-177`. The Dart tests that name 34900 (`razorpay_checkout_options_test.dart:10`, `payment_end_estimate_test.dart:154`) read the Dart side only.
+- **Evidence** (4f inventory, verified by reading both sides): 4f-ii constants table (OI-538): every number both sides state with no test reading both. TS twins: `create-razorpay-order/index.ts:71-72`, `razorpay-webhook/index.ts:73-74` and `verify-payment/index.ts:70-71` (34900 / 299900 paise), plan days 30 / 365 (`razorpay-webhook/index.ts:689,691,769`, `verify-payment/index.ts:572,574,696`), `consume-day-swap/logic.ts:12-13` (free 1 / PRO 3; app `day_swap_allowance.dart:30-31`; `founder_digest_caps_mirror_test.dart:394` compares index.ts with logic.ts only), `redeem-referral/index.ts:38-39` (7 days; app `lib/core/copy/referral_copy.dart:11`), and the founder-only price literals `admin-dashboard-data/index.ts:48-49`, `_shared/founder_digest_content.ts:235-238`, `telegram-admin-bot/index.ts:176-177`. The Dart tests that name 34900 (`razorpay_checkout_options_test.dart:10`, `payment_end_estimate_test.dart:154`) read the Dart side only. Also: the app's own fallback text "Try again in 30 days." (`lib/features/profile/screens/edit_profile_screen.dart:1947`) beside the server's 30-day interval (`assess-body-composition/index.ts:101-117`).
 
 ## OI-610 — A name shared by an approved community row and a bundled compound row: the server never treats it as compound, the app's first-row-in-box-order lookup can (one rule, OI-538 4f)
 
@@ -7698,4 +7688,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `fn:proactive-coach-promotion`
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/proactive-coach-promotion/congrats.ts:6-18` `RANK_LABELS` repeats the eleven display names of `lib/core/services/rank_ladder_data.dart:79-180` (`displayName`); the names agree today, but it is a second copy (rule 25) the rank ladder port `_shared/rank_engine.ts` `LADDER` could supply.
+
+
+## OI-616 — The 8 pm / 9 pm partial-day count (_shared/partial_day_count.ts) is a hand copy of the app's decideCoachDay / loggedPlannedExerciseCount with no shared fixture (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:streak-guardian`, `fn:workout-window-closing`
+
+- **Evidence** (4f-i B-pass seat B, re-read by the coordinator): `supabase/functions/_shared/partial_day_count.ts:1-8` says it is the server's mirror of `decideCoachDay` + `loggedPlannedExerciseCount` (`lib/features/train/services/coach_day_completion.dart:96`); the 9 pm push (`streak-guardian/message.ts:70`) and the 8 pm push (`workout-window-closing/message.ts:21`) state "N exercise(s) left" from it. Only Deno tests read it (`_shared/partial_day_count_test.ts`); no fixture is shared with a Dart test, so a change to the app's rule leaves the pushes on the old count (rule 25: never a second copy). morning-alert uses only `partialDayWorkoutName`, not the count.
 

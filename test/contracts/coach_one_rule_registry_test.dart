@@ -16,6 +16,8 @@
 //       line lists the surface.
 //   T5  prints the self-attested rows (`none:`, `test:`, `own:`).
 //   T6  every two-sided fixture is some row's Fixture.
+//   T7  every OPEN / IN_PROGRESS "(one rule, OI-538 4f)" board entry's
+//       Surfaces line is matched by an OI row for each listed surface.
 //
 // Stated limits:
 //   - The TS side uses tsStringLiterals / tsCodeOnly (test/helpers/
@@ -26,6 +28,12 @@
 //   - T3b reads import clauses: an imported but unused symbol keeps a row
 //     `pinned`. T3 proves a test names the fixture and the symbol, not that
 //     the fixture's cases are asserted against it.
+//   - T1 is surface level: deleting one row of a surface that keeps other
+//     rows is caught only when that row was the surface's only citation of
+//     an OI (T7) or the only row naming its fixture (T6).
+//   - An `own:` path proves the cited doc names the surface, not that it
+//     decided that row (the reason is read at review).
+//   - Import and export lines never count as a use of a Dart symbol.
 //   - `test:`, `own:` and `none:` rows are self-attested and read at every
 //     review. CI's clean checkout is the authoritative run.
 @Timeout(Duration(minutes: 2))
@@ -170,8 +178,9 @@ Iterable<String> dartQuoted(String line) =>
 
 final RegExp _quotedRe = RegExp('\'([^\']*)\'|"([^"]*)"');
 
-/// [base] is a whole path segment of [s] (segments split on `/`, `$` and the
-/// TS placeholder U+0000).
+/// [base] is a whole path segment of [s] (segments split on `/` and the TS
+/// placeholder U+0000; a Dart `'${root}x.json'` is not recognised: a red, never
+/// a false pass).
 bool hasSegment(String s, String base) =>
     s.split(RegExp('[/\u0000]')).contains(base);
 
@@ -181,9 +190,14 @@ bool dartNamesFixture(String text, String base) =>
 bool tsNamesFixture(String text, String base) =>
     _lits(text).any((l) => !l.isImport && hasSegment(l.text, base));
 
+bool _isImportLine(String l) {
+  final t = l.trimLeft();
+  return t.startsWith('import ') || t.startsWith('export ');
+}
+
 bool dartHasWord(String text, String w) {
   final re = wordRe(w);
-  return dartCodeLines(text).any(re.hasMatch);
+  return dartCodeLines(text).any((l) => !_isImportLine(l) && re.hasMatch(l));
 }
 
 bool tsHasWord(String text, String w) => wordRe(w).hasMatch(_code(text));
@@ -192,7 +206,7 @@ int dartWordCount(String text, String w) {
   final re = wordRe(w);
   var n = 0;
   for (final l in dartCodeLines(text)) {
-    n += re.allMatches(l).length;
+    if (!_isImportLine(l)) n += re.allMatches(l).length;
   }
   return n;
 }
@@ -281,6 +295,12 @@ ToolScan parseAllTools(Map<String, String> repo) {
       m.group(1)!,
   ];
   if (names.isEmpty) problems.add('ALL_TOOLS lists no tool');
+  final open = RegExp(r'=\s*\[').firstMatch(code.substring(start, end));
+  final body = open == null ? code.substring(start, end) : code.substring(start, end).substring(open.end);
+  final residue = body.replaceAll(RegExp(r'^\s*\w+Tool,', multiLine: true), '').replaceAll(RegExp(r'[\s,]'), '');
+  if (residue.isNotEmpty) {
+    problems.add('ALL_TOOLS holds text the one-tool-per-line parse cannot read: ${residue.length > 60 ? residue.substring(0, 60) : residue}');
+  }
   final nameKey = RegExp(r'(?<!\.)\bname\s*:\s*$');
   for (final name in names) {
     final holders = <String>[];
@@ -381,7 +401,15 @@ ParsedDoc parseDoc(String text, Map<String, String> repo) {
   final seen = <String>{};
   for (var i = headerAt.single + 1; i < lines.length; i++) {
     final l = lines[i];
-    if (fenced[i] || !l.startsWith('|')) break;
+    if (fenced[i] || !l.startsWith('|')) {
+      for (var j = i + 1; j < lines.length; j++) {
+        if (!fenced[j] && lines[j].startsWith('|')) {
+          problems.add('$kDocPath:${j + 1}: a table line after the table ended at line ${i + 1}');
+          break;
+        }
+      }
+      break;
+    }
     if (RegExp(r'^\|[\s|:-]+\|?\s*$').hasMatch(l)) continue;
     final where = '$kDocPath:${i + 1}';
     var body = l.trim();
@@ -413,6 +441,10 @@ ParsedDoc parseDoc(String text, Map<String, String> repo) {
         problems.add('$where: $label path ${r.path} must be a $prefix...$ext repo path');
       } else if (!repo.containsKey(r.path)) {
         problems.add('$where: $label path ${r.path} does not exist');
+      } else {
+        final text = repo[r.path]!;
+        final has = r.path.endsWith('.dart') ? dartHasWord(text, r.last) : tsHasWord(text, r.last);
+        if (!has) problems.add('$where: $label ${r.last} is not on a code line of ${r.path}');
       }
       return r;
     }
@@ -742,6 +774,28 @@ List<String> allProblems(String doc, Map<String, String> repo) {
     }
   }
   out.addAll(t6(parsed.rows, repo));
+  out.addAll(t7(parsed.rows, repo[kBoardPath] ?? ''));
+  return out;
+}
+
+/// T7: every OPEN / IN_PROGRESS "(one rule, OI-538 4f)" board entry's
+/// Surfaces line is matched, surface by surface, by an OI row citing it.
+List<String> t7(List<Row> rows, String board) {
+  final out = <String>[];
+  final cited = {for (final r in rows) if (r.kind == 'oi') '${r.arg}\u0000${r.surface}'};
+  for (final m in RegExp(r'^## (OI-\d+) — (.*)$', multiLine: true).allMatches(board)) {
+    if (!m.group(2)!.contains('(one rule, OI-538 4f)')) continue;
+    final oi = m.group(1)!;
+    final (status, surfaces) = boardEntry(board, oi);
+    if (status != 'OPEN' && status != 'IN_PROGRESS') continue;
+    if (surfaces == null) {
+      out.add('T7: $oi is a one-rule entry with no Surfaces line');
+      continue;
+    }
+    for (final s in surfaces) {
+      if (!cited.contains('$oi\u0000$s')) out.add('T7: $oi lists `$s` but no row cites it');
+    }
+  }
   return out;
 }
 
@@ -772,6 +826,33 @@ String _docLine(List<String> needles) {
 
 void _red(String doc, Map<String, String> repo, String label) {
   expect(allProblems(doc, repo), isNotEmpty, reason: 'mutant stayed green: $label');
+}
+
+void _redWith(String doc, Map<String, String> repo, String expected, String label) {
+  final problems = allProblems(doc, repo);
+  expect(problems.any((p) => p.contains(expected)), isTrue,
+      reason: 'mutant $label did not report "$expected"; got $problems');
+}
+
+/// [reg] with its ALL_TOOLS `logSetTool,` line (comment-agnostic) replaced by [to] of it.
+String _inAllTools(String reg, String Function(String line) to) {
+  final start = reg.indexOf('const ALL_TOOLS');
+  expect(start, greaterThanOrEqualTo(0));
+  final m = RegExp(r'^\s*logSetTool,.*$', multiLine: true).firstMatch(reg.substring(start));
+  expect(m, isNotNull, reason: 'logSetTool line not found in ALL_TOOLS');
+  final out = reg.substring(0, start + m!.start) + to(m.group(0)!) + reg.substring(start + m.end);
+  expect(out, isNot(reg));
+  return out;
+}
+
+/// A doc row of [kind] whose surface has exactly one row (optionally a tool: or fn: one).
+String _soleRow(String kind, {String prefix = ''}) {
+  final rows = _doc.split('\n').where((l) => l.startsWith('| `')).toList();
+  String surf(String l) => RegExp(r'`((?:tool|fn):[^`]+)`').firstMatch(l)!.group(1)!;
+  final hit = rows.where((l) =>
+      l.contains(kind) && surf(l).startsWith(prefix) && rows.where((x) => surf(x) == surf(l)).length == 1);
+  if (hit.isEmpty) throw StateError('no sole-row surface with $kind $prefix');
+  return hit.first;
 }
 
 void _green(String doc, Map<String, String> repo, String label) {
@@ -833,8 +914,21 @@ void main() {
   group('tool mutants', () {
     final reg = _repo[kRegistryPath]!;
     test('an ALL_TOOLS entry commented out', () {
-      _red(_doc, _with({kRegistryPath: _replaceOnce(reg, '  logSetTool, // workout / write / trivial / FREE', '  // logSetTool,')}),
-          'commented entry');
+      _redWith(_doc, _with({kRegistryPath: _inAllTools(reg, (l) => '  // logSetTool,')}),
+          'tool:logSet is not a tool of ALL_TOOLS', 'commented entry');
+    });
+
+    test('a new tool with no row; two tools on one line', () {
+      _redWith(
+          _doc,
+          _with({
+            kRegistryPath: _inAllTools(reg, (l) => '$l\n  zzNewTool,'),
+            'supabase/functions/_shared/tools/workout/zzNew.ts': 'export const zzNewTool = { name: "zzNew" };',
+          }),
+          'tool zzNew has no row',
+          'new tool');
+      _redWith(_doc, _with({kRegistryPath: _inAllTools(reg, (l) => '  logSetTool, zzExtraTool,')}),
+          'one-tool-per-line parse', 'two on one line');
     });
 
     const logSet = 'supabase/functions/_shared/tools/workout/logSet.ts';
@@ -864,16 +958,22 @@ void main() {
           _repo, 'fake tool row');
       _red(_replaceOnce(_doc, anyNone, '$anyNone\n| `fn:zz-fake` | x | - | - | - | none: nothing the app shows here |'),
           _repo, 'fake fn row');
-      for (final kind in const ['pinned', 'test:', 'none:', 'own:']) {
-        final l = _docLine([kind]);
-        final surface = RegExp(r'`((?:tool|fn):[^`]+)`').firstMatch(l)!.group(1)!;
-        final others = _doc.split('\n').where((x) => x.startsWith('| `$surface`')).length;
-        if (others == 1) _red(_replaceOnce(_doc, '$l\n', ''), _repo, 'deleted $kind row');
-      }
+      _redWith(_replaceOnce(_doc, '${_soleRow('none:', prefix: 'tool:')}\n', ''), _repo, 'has no row', 'deleted sole tool: row');
+      _redWith(_replaceOnce(_doc, '${_soleRow('none:', prefix: 'fn:')}\n', ''), _repo, 'has no row', 'deleted sole fn: row');
+      final oiRow = _doc.split('\n').firstWhere((l) => l.startsWith('| `fn:weekly-report`') && l.endsWith('| OI-592 |'));
+      _redWith(_replaceOnce(_doc, '$oiRow\n', ''), _repo, 'T7: OI-592 lists `fn:weekly-report`', 'deleted OI row of a multi-row surface');
+      final cuesRow = _docLine(['tool:getFormCues', 'pinned']);
+      _redWith(_replaceOnce(_doc, '$cuesRow\n', ''), _repo, 'T6: two-sided fixture exercise_cues_fixture.json', 'deleted pinned row (fixture only it names)');
+      final own = _docLine(['fn:future-prediction', 'own:']);
+      final lines = _doc.split('\n');
+      final at = lines.indexOf(own);
+      final blank = ([...lines]..insert(at, '')).join('\n');
+      _redWith(blank, _repo, 'a table line after the table ended', 'blank line inside the table');
     });
 
     test('duplicate (Surface, States), 5 and 7 cells, header in a fence, header twice, absent', () {
-      _red(_replaceOnce(_doc, anyNone, '$anyNone\n$anyNone'), _repo, 'duplicate');
+      final p = _docLine(['pinned']);
+      _redWith(_replaceOnce(_doc, p, '$p\n$p'), _repo, 'duplicate (Surface, States)', 'duplicate');
       _red(_replaceOnce(_doc, anyNone, anyNone.replaceFirst(RegExp(r'\|\s*-\s*\|'), '|')), _repo, '5 cells');
       _red(_replaceOnce(_doc, anyNone, anyNone.replaceFirst(RegExp(r'\|\s*-\s*\|'), '| - | - |')), _repo, '7 cells');
       _red(_replaceOnce(_doc, kHeader, '```\n$kHeader'), _repo, 'table in a fence');
@@ -935,8 +1035,8 @@ void main() {
           _with({_fakeOwnDoc: 'names nothing relevant'}), 'does not name the surface');
       _red(_replaceOnce(_doc, own, own.replaceFirst('`$path`', '`docs/plans/zz-missing.md`')), _repo, 'missing');
       _red(_replaceOnce(_doc, own, own.replaceFirst('`$path`', '`$kDocPath`')), _repo, 'registry doc');
-      _red(_replaceOnce(_doc, own, own.replaceFirst('`$path`', '`docs/plans/../plans/${path.split('/').last}`')),
-          _repo, '.. segment');
+      _redWith(_replaceOnce(_doc, own, own.replaceFirst('`$path`', '`docs/plans/../plans/${path.split('/').last}`')),
+          _repo, 'has a `..` segment', '.. segment');
     });
   });
 
@@ -1134,6 +1234,24 @@ void main() {
       final row = '| `fn:ai-proxy` | stub supabase/functions/_shared/testdata/zz_stub_fixture.json | - | - | '
           '`supabase/functions/_shared/testdata/zz_stub_fixture.json` | test: `test/contracts/zz_stub_test.dart` |';
       _green(_replaceOnce(_doc, anyNone, '$anyNone\n$row'), repo, 'a test: row carrying the stub (T6 satisfied)');
+    });
+
+    test('every exempt fixture is one-sided today', () {
+      for (final p in _repo.keys.where((p) => p.startsWith(kTestdataDir))) {
+        final base = p.substring(kTestdataDir.length);
+        if (!isOneSidedFixture(base)) continue;
+        final dart = _repo.entries.any((e) => e.key.endsWith('_test.dart') && _has(e.value, base) && dartNamesFixture(e.value, base));
+        final deno = _repo.entries.any((e) => isTsTest(e.key) && _has(e.value, base) && tsNamesFixture(e.value, base));
+        expect(dart && deno, isFalse, reason: '$base is exempt from T6 but two-sided');
+      }
+    });
+
+    test('a ref whose symbol is not in its own file; a symbol only on an import line', () {
+      final p = _docLine(['tool:getFormCues', 'pinned']);
+      _redWith(_replaceOnce(_doc, p, p.replaceFirst('`lib/shared/widgets/exercise_plate/exercise_cues.dart`', '`lib/core/utils/weight_change.dart`')),
+          _repo, 'is not on a code line of lib/core/utils/weight_change.dart', 'App path without the symbol');
+      expect(dartHasWord("import 'package:x/y.dart' show zzSym;\nvoid f() {}", 'zzSym'), isFalse);
+      expect(dartHasWord("import 'package:x/y.dart' show zzSym;\nvoid f() => zzSym();", 'zzSym'), isTrue);
     });
 
     test('helper: regex literals with a backtick and an odd quote do not throw', () {

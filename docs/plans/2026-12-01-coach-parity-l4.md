@@ -5009,7 +5009,7 @@ OI-597 quote the source text exactly (`${FREE_VISION_DAILY_CAP}/day combined`; `
 `closed_count` counts terminal entries (filings), not fixed defects, and that it differs from L2a/L3a; entries are the
 FILING ACT for OI-591..605, 607..611, 613 (`closed_in_commit`, `commit: "l4f-one-rule (OI filed)"`, `verification:` the
 evidence lines) and OI-606 (`upstream_blocked`, blocker "store builds parse the field", reopen_when "store launch");
-OI-612 `verified_clean` (evidence above; moved to `closed_issues.md`, append-only); `total: 25`, `closed_count: 25` (OI-614, OI-615 added at build, see Build-time decisions). `docs/audit/coach-parity-l3b.closure.yaml` `L3B-CADENCE` -> `closed_in_commit`,
+OI-612 `verified_clean` (evidence above; moved to `closed_issues.md`, append-only); `total: 26`, `closed_count: 26` (OI-614, OI-615 added at build, OI-616 at the B-pass; OI-596 verified_clean at the B-pass). `docs/audit/coach-parity-l3b.closure.yaml` `L3B-CADENCE` -> `closed_in_commit`,
 `commit: "l4f-one-rule"`, verification "filed as OI-613 (the coach reads a device-built cadence; one rule decides)",
 its `blocker:` and `reopen_when:` lines deleted
 [v4, L-F1]. Board "Blocked on" stays `none` except OI-606. B-pass: review file with a dated `## Tuning entry`
@@ -5091,7 +5091,7 @@ hour, the app relays the server text); revenuecat-sync (20 checks per hour, serv
 and streak forecasts: no reader in `lib/` or the coach today; a reader added later needs a row change); weekly-recalc
 (the detected experience score, read only by the coach snapshot, and the `total_workouts_done` floor from completed IST
 days, the same count the app keeps); proactive-coach-promotion (the session count it quotes is the stored
-`total_workouts_done` the app shows; only the cloud copy can lag). New one-rule defects found by the readers: OI-614
+`total_workouts_done` the app shows; only the cloud copy can lag)); weekly-report (the stored `current_streak_weeks` and `total_workouts_done` in the report prompt: the app's own stored values, B-pass seat B finding 4). New one-rule defects found by the readers: OI-614
 (assess-body-composition inputs), OI-615 (proactive-coach-promotion rank names). OI-609's TS twins also include
 admin-dashboard-data, founder-digest, telegram-admin-bot, razorpay-webhook, verify-payment, consume-day-swap (1 / 3) and
 redeem-referral (7); OI-604 also covers createCustomTemplate's sets 10 / exercises 15 / days 7 bounds and the
@@ -5100,8 +5100,9 @@ ai-media-proxy logging types.
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).
-4f inventory defects (one rule, fixed in later rows): OI-591..605, OI-607, OI-608, OI-610, OI-611, OI-613 (OI-612
-verified_clean, archived); the 4f-ii constants table: OI-609.
+4f inventory defects (one rule, fixed in later rows): OI-591..595, OI-597..605, OI-607, OI-608, OI-610, OI-611, OI-613,
+OI-614, OI-615, OI-616 (OI-612 and OI-596 verified_clean, archived: OI-596 at the B-pass, the sync projects the program
+week into the cloud column); the 4f-ii constants table: OI-609.
 
 ## Device checks (founder, after the APK)
 1. A rest day: no 8 pm streak push, no 9 pm push.

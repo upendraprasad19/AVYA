@@ -7816,3 +7816,16 @@ Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.
 - **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
 
 - **Outcome**: verified_clean at the OI-538 4f-i build (`docs/audit/coach-parity-l4f.closure.yaml`). Every server PR / history reader skips a row whose IST day does not resolve (`supabase/functions/_shared/exercise_day.ts` `resolveDay`), and the app's restore dates rows by the same rule (`lib/core/services/sync/exlog_restore_rules.dart:17-21`); the PR series skips an undated row too (`lib/features/train/services/exercise_pr_series.dart:200`). The app never holds a row the server would skip, so there is no difference to align.
+
+
+## OI-596 — Sunday recap push and weekly report name the week from user_progress.current_week, which the app always writes as 1 (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:weekly-report`, `fn:weekly-recap-ready`
+
+- **Evidence** (4f inventory, verified by reading both sides): App writers of `user_progress.current_week`: `lib/shared/repositories/user_repository.dart:1022`, `lib/shared/services/pro_phase_advance.dart:482`, `lib/features/onboarding/providers/onboarding_provider.dart:660,979` (all `1`); the coach snapshot projects the program week instead (`ai_snapshot_builder.dart:185-192`). Readers: `supabase/functions/weekly-recap-ready/index.ts:235,269` ("Week N debrief ready") and `supabase/functions/weekly-report/index.ts:233` (`reportWeekLine`). Every non-hold push says "Week 1".
+
+- **Outcome**: verified_clean at the OI-538 4f-i B-pass (seat C finding 1; `docs/audit/coach-parity-l4f.closure.yaml`). The evidence above read the Hive writers only. The CLOUD column is filled by the sync, which projects the program week: `lib/core/services/sync/sync_profile.dart:406-424` `_buildUserProgressRpcParams` -> `WorkoutScheduleReadService.currentWeekColumnProjection` (`workout_schedule_read_service.dart:1707-1712`, `getProgramWeek(phase)` unless `disable_program_week_projection`; diagnose 2026-07-21), pinned by `test/contracts/program_week_projection_behavioral_test.dart`. Live 2026-12-04: `user_progress.current_week` holds weeks 1 to 9 across users, not a constant 1. The recap push and the weekly report state the app's program week; the doc rows are `test:` rows.
