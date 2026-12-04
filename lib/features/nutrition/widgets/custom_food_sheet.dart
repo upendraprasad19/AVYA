@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,10 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
         customFoodEditWithdrawsReview,
         customFoodServingError,
         customFoodServingUnit,
+        kCustomFoodCaloriesPer100Max,
+        kCustomFoodCaloriesPer100Min,
+        kCustomFoodFiberPer100Max,
+        kCustomFoodMacroPer100Max,
         kCustomFoodServingMax,
         kCustomFoodServingMin,
         kCustomFoodTypedMax,
@@ -17,7 +23,14 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
         parseCustomFoodNumber,
         perHundredFromServing,
         servingTextFor;
+import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/subscription_service.dart';
+import 'package:icanbefitter/core/utils/single_flight.dart';
 import '../providers/nutrition_provider.dart';
+import '../services/custom_food_estimate.dart';
+import '../services/custom_food_estimator.dart';
+import '../services/food_text_usage_gate.dart';
+import 'custom_food_estimate_controls.dart';
 
 /// Bottom sheet to add a custom food, or (with [existing]) to view and edit
 /// one. [existing] is a row as `FoodRepository.getCustomFoods()` returns it.
@@ -50,19 +63,20 @@ String? customFoodValidationError({
   if (servingG < kCustomFoodServingMin || servingG > kCustomFoodServingMax) {
     return customFoodServingError(unit);
   }
-  if (calories < 0.1 || calories > 2000) {
+  if (calories < kCustomFoodCaloriesPer100Min ||
+      calories > kCustomFoodCaloriesPer100Max) {
     return 'Check the calories and the serving weight.';
   }
-  if (protein != null && (protein < 0 || protein > 100)) {
+  if (protein != null && (protein < 0 || protein > kCustomFoodMacroPer100Max)) {
     return 'Check the protein and the serving weight.';
   }
-  if (carbs != null && (carbs < 0 || carbs > 100)) {
+  if (carbs != null && (carbs < 0 || carbs > kCustomFoodMacroPer100Max)) {
     return 'Check the carbs and the serving weight.';
   }
-  if (fat != null && (fat < 0 || fat > 100)) {
+  if (fat != null && (fat < 0 || fat > kCustomFoodMacroPer100Max)) {
     return 'Check the fat and the serving weight.';
   }
-  if (fiber != null && (fiber < 0 || fiber > 50)) {
+  if (fiber != null && (fiber < 0 || fiber > kCustomFoodFiberPer100Max)) {
     return 'Check the fiber and the serving weight.';
   }
   return null;
@@ -110,6 +124,15 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
   bool _shareWithCommunity = false;
   String? _error;
   bool _saving = false;
+
+  /// "Estimate with AI" (programme step 6c, plan
+  /// `docs/plans/custom-food-ai-estimate.md`): true from the tap (set
+  /// SYNCHRONOUSLY, before the awaited usage gate) until the call is over, so a
+  /// double tap during the gate or the call starts nothing; the note and the
+  /// notice are the two inline lines under the button.
+  bool _estimating = false;
+  String? _estimateNote;
+  String? _estimateNotice;
 
   /// True from the tap on DELETE FOOD until the result (and while its confirm
   /// dialog is open): a second tap must not start a second delete.
@@ -378,6 +401,14 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                   style: AppTypography.bodySm
                       .copyWith(fontSize: 12, color: AppColors.textDim),
                 ),
+                const SizedBox(height: 12),
+                CustomFoodEstimateControls(
+                  enabled: _canEstimate,
+                  busy: _estimating,
+                  onTap: _estimate,
+                  note: _estimateNote,
+                  notice: _estimateNotice,
+                ),
               ],
             ),
           ),
@@ -508,6 +539,157 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
         ],
       ),
     );
+  }
+
+  /// The button can be tapped: a name, a usable weight, at least one value
+  /// still blank (a typed 0 and a stored value are values), nothing running.
+  bool get _canEstimate =>
+      !_estimating &&
+      !_saving &&
+      !_deleting &&
+      estimateNameUsable(_nameController.text) &&
+      _servingAmount() != null &&
+      kCustomFoodValueFields.any((f) => !_known(f));
+
+  /// The user's calories for ONE serving of [amount], or null when none are
+  /// known: a clean field holds its stored per-100 value, a typed one its text.
+  double? _knownCaloriesPerServing(double amount) {
+    if (!_known('calories')) return null;
+    final v = _clean('calories')
+        ? (_stored['calories'] == null ? null : _stored['calories']! * amount / 100)
+        : parseCustomFoodNumber(_ctl['calories']!.text);
+    return (v != null && v.isFinite && v > 0) ? v : null;
+  }
+
+  void _setEstimateNotice(String message) {
+    if (!mounted) return;
+    setState(() => _estimateNotice = message);
+  }
+
+  /// "Estimate with AI": the same `food_text_analysis` call as the Log Food AI
+  /// tab (one AI text log), through [CustomFoodEstimator]. Everything the call
+  /// needs is captured BEFORE the first await (the sheet can close during the
+  /// call, and the server counted it either way), and the result lands only on
+  /// fields that were blank at the tap and still are.
+  Future<void> _estimate() async {
+    if (!_canEstimate) return;
+    final amount = _servingAmount()!;
+    final snapName = _nameController.text.trim();
+    final snapDesc = _servingDescController.text.trim();
+    final snapUnit = _unit;
+    final blanks = <String, String>{
+      for (final f in kCustomFoodValueFields)
+        if (!_known(f)) f: _ctl[f]!.text,
+    };
+    final knownPerServing = _knownCaloriesPerServing(amount);
+    final knownPer100 = knownPerServing == null
+        ? null
+        : knownPerServing * 100 / amount;
+    final text = estimateRequestText(
+      name: snapName,
+      servingDesc: snapDesc,
+      amount: amount,
+      unit: snapUnit,
+      knownCalories: knownPerServing,
+    );
+    final estimator = ref.read(customFoodEstimatorProvider);
+    final tick = ref.read(aiTextLogTickProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final isPro = SubscriptionService.instance.isPro();
+
+    setState(() {
+      _estimating = true;
+      _estimateNote = null;
+      _estimateNotice = null;
+    });
+    try {
+      final allowed = await passesFoodTextUsageGate(context,
+          isPro: isPro, onMessage: _setEstimateNotice);
+      if (!allowed) return;
+      final result = await SingleFlight.run<EstimateResult>(
+        'estimate|$snapName|$amount|$snapUnit',
+        () => estimator.estimate(text, amount: amount),
+      );
+      if (result == null) {
+        _setEstimateNotice('Still estimating.');
+        return;
+      }
+      if (result is EstimateFailed) {
+        _setEstimateNotice(result.message);
+        return;
+      }
+      // The call succeeded: the server counted one unit, so the client counter
+      // ticks and the "remaining today" chip refreshes whether or not this sheet
+      // is still open, and whether or not anything gets filled below.
+      unawaited(tick(isPro).catchError((Object e, StackTrace s) {
+        // The box can be closed by a sign-out mid-call: report, never throw.
+        unawaited(ErrorTelemetry.recordNonFatal(e, s,
+            reason: 'custom_food_estimate_tick'));
+      }));
+      container.invalidate(aiTextLogRemainingProvider);
+      if (!mounted) return;
+      _landEstimate((result as EstimateOk).estimate,
+          snapName: snapName,
+          snapDesc: snapDesc,
+          snapUnit: snapUnit,
+          blanks: blanks,
+          knownPer100: knownPer100);
+    } finally {
+      if (mounted) setState(() => _estimating = false);
+    }
+  }
+
+  /// Writes the estimate into the fields that were blank at the tap and still
+  /// are, as ONE setState. A filled field is converted to per-100 with the
+  /// REQUEST's amount and stored as such, so it is CLEAN with a known stored
+  /// value: it follows later weight edits (6a), an untouched Save keeps the exact
+  /// value, and typing makes it dirty as usual.
+  void _landEstimate(
+    CustomFoodEstimate est, {
+    required String snapName,
+    required String snapDesc,
+    required String snapUnit,
+    required Map<String, String> blanks,
+    required double? knownPer100,
+  }) {
+    final current = _servingAmount();
+    if (_nameController.text.trim() != snapName ||
+        _servingDescController.text.trim() != snapDesc ||
+        _unit != snapUnit ||
+        current == null) {
+      setState(() => _estimateNotice =
+          'The food changed while estimating. Tap ESTIMATE again.');
+      return;
+    }
+    if (!shouldFillMacros(
+      knownCaloriesPer100: knownPer100,
+      aiCaloriesPer100: est.calories * 100 / est.amount,
+    )) {
+      setState(() => _estimateNotice =
+          "The AI's calories differ a lot from yours, so nothing was filled.");
+      return;
+    }
+    var filled = 0;
+    setState(() {
+      for (final f in kCustomFoodValueFields) {
+        if (!blanks.containsKey(f)) continue;
+        if (_ctl[f]!.text != blanks[f] || _known(f)) continue;
+        final v = est.valueOf(f);
+        if (v == null) continue;
+        final per100 = perHundredFromServing(v, est.amount);
+        final shown = servingTextFor(per100, current);
+        _stored[f] = per100;
+        _seed[f] = shown;
+        _ctl[f]!.text = shown;
+        filled++;
+      }
+      if (filled > 0) {
+        _estimateNote =
+            'Filled by AI from the name and serving. Check the numbers, then save.';
+      } else {
+        _estimateNotice = 'The AI has no estimate for the blank values.';
+      }
+    });
   }
 
   /// The heading over the number fields: "NUTRITION FOR (description) (w) g"

@@ -1371,7 +1371,7 @@ concepts:
         semantic: display-only
         fields_read: [isPro]
       - file: lib/features/nutrition/widgets/food_logger_section.dart
-        line_range: 174-269
+        line_range: 176-258
         method: FoodLoggerSection _passesUsageGate + build (gate + reactive watch)
         semantic: display-only
         fields_read: [isPro]
@@ -3019,6 +3019,16 @@ concepts:
       `isLiquidFood`. Behavioral tests: test/contracts/custom_food_unit_behavioral_test.dart,
       test/sync/custom_food_unit_sync_test.dart, test/widgets/custom_food_unit_sheet_test.dart.
       Switch disable_custom_food_unit (writer + projection only).
+      Programme step 6c (diagnose 8c4f2e, plan docs/plans/custom-food-ai-estimate.md): "ESTIMATE
+      WITH AI" in the sheet fills the values blank at the tap from the name and serving through the
+      same ai-proxy food_text_analysis call as the Log Food AI tab (one AI text log). CLIENT ONLY:
+      no writer, column or deploy; nothing is stored before Save. A filled field is made CLEAN
+      (per-100 value stored, seed text and controller text set together), so it follows weight
+      edits and an untouched Save keeps it exactly. Behavioral tests:
+      test/contracts/custom_food_estimate_behavioral_test.dart,
+      test/contracts/custom_food_estimator_behavioral_test.dart,
+      test/contracts/food_text_usage_gate_test.dart,
+      test/widgets/custom_food_estimate_sheet_test.dart.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 1077-1346
@@ -3173,7 +3183,7 @@ concepts:
         notes: |
           The sheet never calls the service.
       - file: lib/features/nutrition/widgets/custom_food_sheet.dart
-        line_range: 628-702
+        line_range: 810-884
         method: _confirmAndDelete
         semantic: confirm dialog, one neutral copy, _deleting flag
         notes: |
@@ -17572,7 +17582,7 @@ concepts:
         method: _limit — returns 999999 for PRO, the client constant for free
         semantic: client-read
       - file: lib/features/nutrition/widgets/food_logger_section.dart
-        line_range: 266-270
+        line_range: 255-259
         method: build — meter shown on the Log Food tab
         semantic: client-read
       - file: lib/features/profile/screens/profile/subscription_section.dart
