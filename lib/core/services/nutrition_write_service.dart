@@ -1110,6 +1110,7 @@ class NutritionWriteService {
     String? servingDesc,
     double? servingG,
     bool submittedToDb = false,
+    String? servingUnit,
   }) async {
     final result = await _withCustomFoodLock<WriteResult>(() async {
       try {
@@ -1124,6 +1125,7 @@ class NutritionWriteService {
           servingDesc: servingDesc,
           servingG: servingG,
           submittedToDb: submittedToDb,
+          servingUnit: servingUnit,
         );
       } catch (e, st) {
         debugPrint('[NutritionWriteService.upsertCustomFood] $e\n$st');
@@ -1151,6 +1153,7 @@ class NutritionWriteService {
     required String? servingDesc,
     required double? servingG,
     required bool submittedToDb,
+    required String? servingUnit,
   }) async {
     final box = HiveService.instance.customBox;
     final trimmed = name.trim();
@@ -1190,6 +1193,12 @@ class NutritionWriteService {
       fatPer100g: fatPer100g,
       servingG: servingG,
     );
+    // Programme step 6b (switch `disable_custom_food_unit`): the writer ALWAYS
+    // states the unit ('g' or 'ml') so a merge-duplicates push overwrites
+    // whatever the cloud holds; engaged, no key is written at all. A null
+    // `servingUnit` keeps the stored row's unit on an edit and is grams on a
+    // create (decided below, where the stored row is known).
+    final unitOn = SyncFlags.customFoodUnitEnabled;
     final fields = <String, dynamic>{
       'name': trimmed,
       'calories_per_100g': caloriesPer100g,
@@ -1204,6 +1213,7 @@ class NutritionWriteService {
 
     if (id == null) {
       // CREATE.
+      if (unitOn) fields['weight_unit'] = normalizeCustomFoodUnit(servingUnit);
       final taken = entries.values.any((r) => customFoodNameKey(r['name']) == mine);
       if (taken) {
         return WriteResult.invalid(
@@ -1281,8 +1291,16 @@ class NutritionWriteService {
           .map((e) => e.value),
     );
 
+    if (unitOn) {
+      fields['weight_unit'] = servingUnit == null
+          ? customFoodServingUnit(winning)
+          : normalizeCustomFoodUnit(servingUnit);
+    }
+    // The decisions below read the row that will be written, never the keyless
+    // `fields` (an engaged switch writes no unit, the stored one stays).
+    final merged = <String, dynamic>{...winning, ...fields};
     final changed =
-        customFoodContentChanged(winning, fields, nullIsZero: !unknownOn);
+        customFoodContentChanged(winning, merged, nullIsZero: !unknownOn);
     final wasSubmitted = winning['submitted_to_db'] == true;
     final approved = winning['approved'] == true;
     final afterEdit = submittedAfterEdit(
@@ -1300,7 +1318,7 @@ class NutritionWriteService {
       // any other food with an unknown value is never submitted (plan 6a W1).
       'submitted_to_db': (approved && wasSubmitted)
           ? afterEdit
-          : afterEdit && customFoodShareable(fields),
+          : afterEdit && customFoodShareable(merged),
       'created_at': (winning['created_at'] ?? '').toString().isEmpty
           ? now.toIso8601String()
           : winning['created_at'],

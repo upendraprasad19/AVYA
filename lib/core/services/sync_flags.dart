@@ -195,6 +195,23 @@ class SyncFlags {
     }
   }
 
+  /// Programme step 6b (plan `docs/plans/custom-food-unit.md`): a custom food
+  /// measured in ml. Opt-OUT polarity: live by default.
+  /// `configBox['disable_custom_food_unit'] = true` restores the old stored
+  /// shape in exactly TWO places: the writer (no `weight_unit` key is written,
+  /// an existing stored key is left exactly as stored) and the push projection
+  /// (the key is omitted, so the cloud is not cleared while engaged). The
+  /// sheet's toggle and the readers are not behind it. An unreadable box means
+  /// ON. Debug-set only (OI-95): a field rollback is a revert of the merge.
+  static bool get customFoodUnitEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_custom_food_unit') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Programme step 4b (OI-577, plan `docs/plans/custom-food-delete.md`):
   /// deleting a custom food. Opt-OUT polarity: live by default.
   /// `configBox['disable_custom_food_delete'] = true` removes the whole

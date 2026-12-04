@@ -178,7 +178,28 @@ String customFoodUnknownNotice(String name, List<String> unknown) {
 /// an unknown a reviewer cannot see.
 bool customFoodShareable(Map row) =>
     customFoodValueKnown(row, 'calories') &&
-    customFoodUnknownFields(row).isEmpty;
+    customFoodUnknownFields(row).isEmpty &&
+    customFoodServingUnit(row) != 'ml';
+
+/// The two units a custom food's serving can be measured in (programme step 6b,
+/// plan `docs/plans/custom-food-unit.md`).
+const List<String> kCustomFoodUnits = ['g', 'ml'];
+
+/// The unit of [row]'s serving: `'ml'` only for the stored value `'ml'`, else
+/// `'g'` (an absent key, null, `'g'` or anything else is grams). The field is
+/// `weight_unit`, the same name and meaning the library rows already carry
+/// (OI-517, `isLiquidFood`).
+String customFoodServingUnit(Map row) =>
+    row['weight_unit'] == 'ml' ? 'ml' : 'g';
+
+/// [unit] as the writer stores it: `'ml'` or `'g'` (anything else is grams).
+String normalizeCustomFoodUnit(String? unit) => unit == 'ml' ? 'ml' : 'g';
+
+/// The one copy of the serving-size error, in the food's unit (the sheet's
+/// inline check and [customFoodValidationError] both use it).
+String customFoodServingError(String unit) => unit == 'ml'
+    ? 'Serving volume must be 1–10,000 ml'
+    : 'Serving weight must be 1–10,000 g';
 
 /// The serving-size values derived from the per-100 g numbers: the same rule
 /// `addCustomFood` has always used (rounded to a whole number). An unknown
@@ -237,6 +258,9 @@ bool customFoodContentChanged(Map old, Map next, {bool nullIsZero = false}) {
   }
 
   if ((servingG(old) - servingG(next)).abs() > 1e-9) return true;
+  // The unit changes what the weight means (250 g is not 250 ml); an absent
+  // key equals `'g'` on both sides.
+  if (customFoodServingUnit(old) != customFoodServingUnit(next)) return true;
   return _servingDesc(old['standard_serving_desc']) !=
       _servingDesc(next['standard_serving_desc']);
 }

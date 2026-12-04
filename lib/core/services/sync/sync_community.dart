@@ -476,6 +476,14 @@ extension SyncServiceCommunity on SyncService {
         'standard_serving_desc': src['standard_serving_desc'],
       if (src['standard_serving_g'] != null)
         'standard_serving_g': src['standard_serving_g'],
+      // Programme step 6b (switch `disable_custom_food_unit`): the serving's
+      // unit goes only as exactly 'g' or 'ml' (a stray string would hit the
+      // column's CHECK and fail the row on every pass), never while engaged.
+      // The writer always states it, so this overwrites whatever the cloud
+      // holds (a merge-duplicates upsert cannot clear an omitted key).
+      if ((src['weight_unit'] == 'g' || src['weight_unit'] == 'ml') &&
+          SyncFlags.customFoodUnitEnabled)
+        'weight_unit': src['weight_unit'],
       if (src['times_logged'] != null) 'times_logged': src['times_logged'],
       if (src['submitted_to_db'] != null)
         'submitted_to_db': src['submitted_to_db'],

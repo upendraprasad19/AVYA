@@ -141,6 +141,9 @@ if (import.meta.main) serve(handler);
  */
 export function isPromotableFood(source: Record<string, unknown>): boolean {
   if (source.submitted_to_db !== true) return false;
+  // Programme step 6b: an ml food is not shareable until review and promotion
+  // carry the unit (the client's `customFoodShareable` says the same).
+  if (source.weight_unit === "ml") return false;
   return [
     source.calories_per_100g,
     source.protein_per_100g,
