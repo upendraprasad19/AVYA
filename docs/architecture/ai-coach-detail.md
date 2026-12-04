@@ -116,8 +116,9 @@ server-side AI agent (`ai-proxy` Edge Function → Gemini 3.1 Flash Lite) that h
 exercises, and read the user's recent activity snapshot. The surface is
 **derive-only** (ADR-0012): the AI logs raw input only — PRs, completion, and
 calorie targets are *computed* by the app, never AI-asserted. **21 tools total
-(FREE 10 / PRO 11)** since `pausePlan` was removed with the pause feature
-(2026-11-30, ADR-0023; 22, FREE 10 / PRO 12, after coach workout parity S3 added
+(FREE 11 / PRO 10 by tier)** since `getExerciseHistory` became free (OI-538 Landing
+4e-iii, founder decision 1; FREE 10 / PRO 11 after `pausePlan` was removed with the
+pause feature, 2026-11-30, ADR-0023; 22, FREE 10 / PRO 12, after coach workout parity S3 added
 `requestCompletionTile` on 2026-11-11; 21, FREE 9 / PRO 12, after the day-swapper
 + sync-load batch added `swapWorkoutDays`; 20 total, FREE 9 / PRO 11, after the
 2026-05-31 prune) — see `coach_swap_workout_days` below; a client that omits

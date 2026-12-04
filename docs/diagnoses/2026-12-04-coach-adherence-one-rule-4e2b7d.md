@@ -183,3 +183,16 @@ not awaiting (1 red; the source pin 1 red); one request for every date (1 red); 
 (1 red); `adherenceP` started after the main reads (the pin, 1 red); a cloud `dropped` not excluding (1 red); the
 week-row-completed exception removed (2 red: the fixture case and the pure test); a single-quoted `scheduled_workouts`
 read added (the math pin, 1 red).
+
+## Live
+- **Merged** PR #425 as `970b0eb8f` (2026-12-04; head `bd2dd861`, CI green, the plan-review record gate PASS on the
+  merge commit).
+- **Deployed** from the merged tree (`git diff --name-only HEAD origin/main -- supabase/functions` empty; `deno check`
+  first; `emit_payload.js --auto` + `deploy_via_api.js`, `--yes`), all HTTP 201 with smoke 401: `ai-proxy` v131 (was
+  v130), `ai-media-proxy` v44 (was v43), `weekly-report` v54 (was v53), `morning-alert` v47 (was v46),
+  `streak-guardian` v39 (was v38), `workout-window-closing` v29 (was v28), `evaluate-rank-promotions` v33 (was v32).
+- **Boot checks:** `ai-media-proxy` and `weekly-report` with an anon-key Bearer: HTTP 401 `{"error":"Invalid or
+  expired token"}` (each module's own `getUser` refusal, so the bundles boot; a 503 would mean they do not); the five
+  `verify_jwt=false` functions with no auth: the modules' own 401 (`Missing authorization header` / `Unauthorized`).
+- **Rollback:** `node .claude/deploy_via_api.js --rollback <fn> <previous sha>` per function (payloads archived under
+  `backups/edge_function_payloads/<fn>/`).

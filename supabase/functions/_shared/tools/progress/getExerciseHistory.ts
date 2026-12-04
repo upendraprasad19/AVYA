@@ -179,7 +179,8 @@ export const getExerciseHistoryTool: ToolDefinition<
   name: "getExerciseHistory",
   family: "progress",
   kind: "read",
-  tier: "pro",
+  // Free since OI-538 Landing 4e-iii (founder decision 1: exercise history is free).
+  tier: "free",
   description:
     "Fetch the chronological progression of one specific exercise over the last N weeks (1-52). Returns each session's best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight change for a weighted lift (total_volume_kg = sum of weight × reps over the session's sets; approximate when volume_estimated is true; null when the values could not be read). Use when the user asks 'how is my bench progressing?', 'show my squat over 3 months', 'what's my PR history on deadlift'. The user's snapshot lists up to 8 PRs, one value each — call this for full progression of a single lift.",
   schema,

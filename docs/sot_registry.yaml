@@ -14837,7 +14837,7 @@ concepts:
   - concept: exercise_library_schema
     domain: workout
     behavioral_test_path: test/contracts/exercise_library_schema_contract_test.dart
-    behavioral_test_path_form_cues: supabase/functions/_shared/tools/__tests__/getFormCues_test.ts  # OI-438/OI-469/OI-507: fake client applies eq/ilike/order/limit; retired row listed first; exact + alias + partial stages, wildcard escaping, deterministic order, alias lookup, not-found hint
+    behavioral_test_path_form_cues: supabase/functions/_shared/tools/__tests__/getFormCues_test.ts  # OI-438/OI-469/OI-507: fake client applies eq/ilike/order/limit; retired row listed first; exact + alias stages (the partial stage removed in OI-538 4e-iii), wildcard escaping, deterministic order, alias lookup, not-found hint, a failed or capped alias read throws, the four coaching fields through _shared/exercise_cues.ts
     behavioral_test_path_prune: test/contracts/library_seed_prune_behavioral_test.dart  # Batch A 46fc99: real Hive box, retired id deleted, kept + community keys survive, a shipped id is never pruned
     behavioral_test_path_alias: test/contracts/exercise_alias_lookup_behavioral_test.dart  # Batch A 46fc99: retired names resolve via name_aliases, exact name wins (mirror), queryV4 serves the kept twin
     behavioral_test_path_panel: test/contracts/coaching_panel_numeric_breathing_behavioral_test.dart  # Batch A b7d3e1: rendered panel suppresses a numeric breathing_cue, Surya Namaskar mirror renders it
@@ -14949,8 +14949,8 @@ concepts:
         method: getByExactName / hasExactNameWhere (exact loop, then name_aliases) + search (name or alias substring)
         semantic: a retired name resolves to its kept twin; an exact name always wins over an alias
       - file: supabase/functions/_shared/tools/exercise/getFormCues.ts
-        method: reads primary_muscles/secondary_muscles/difficulty_level, and (alias stage, OI-507) name_aliases through `.neq("name_aliases", "{}")`: an exact miss resolves a name another ACTIVE row lists as an alias before the partial stage
-        semantic: AI-coach form cues; was NULL for the 9 stubs pre-batch; all three reads (exact, alias, partial) filter is_active = true in code and order by name; the model-supplied name is LIKE-escaped by _shared/like_escape.ts (OI-507) (OI-438/OI-469; live after the ai-proxy deploy: a retired row never answers; the seed's cue copy onto retired rows, from migration 162, is now defence in depth)
+        method: reads primary_muscles/secondary_muscles/difficulty_level, and (alias stage, OI-507) name_aliases through `.neq("name_aliases", "{}")`: an exact miss resolves a name another ACTIVE row lists as an alias (nothing after it since OI-538 4e-iii; a failed or capped alias read throws)
+        semantic: AI-coach form cues; was NULL for the 9 stubs pre-batch; both reads (exact, alias; the partial stage removed in OI-538 4e-iii) filter is_active = true in code and order by name; the model-supplied name is LIKE-escaped by _shared/like_escape.ts (OI-507) (OI-438/OI-469; live after the ai-proxy deploy: a retired row never answers; the seed's cue copy onto retired rows, from migration 162, is now defence in depth)
       - file: lib/features/train/providers/train_provider.dart
         line_range: 114-122
         method: last-weight suggestion reads the LOGGED row's logging_type (weight_reps or weighted_bodyweight) before it suggests a load
@@ -16782,7 +16782,8 @@ concepts:
 
       WARNING: before this batch the panel and the sheet each parsed the row, and the
       panel did not split on ';'. A fourth reader must call `exerciseCuesOf`, not copy
-      the rules. WARNING: the panel and the viewer resolve once (`initState`), never in a
+      the rules; the one server reader (the coach's getFormCues, OI-538 4e-iii) uses its
+      port `_shared/exercise_cues.ts`, pinned to it by one fixture (`server_form_cues_rule`). WARNING: the panel and the viewer resolve once (`initState`), never in a
       `build` that runs every second; the sheet resolves in its own `build` (not under the
       workout timer).
     writers:
@@ -16814,6 +16815,12 @@ concepts:
         method: initState
         semantic: pass-through
         notes: Calls exerciseCuesOf once; the four sections sit under the set rows.
+      - file: supabase/functions/_shared/exercise_cues.ts
+        line_range: 1-9999
+        method: exerciseCuesOf (the server port)
+        semantic: pass-through
+        fields_read: [coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Read by the coach's getFormCues; the same rules by one shared fixture (concept server_form_cues_rule, test/contracts/server_exercise_cues_parity_test.dart).
 
   # One LOG per exercise (branch active-workout-log-exercise, 2026-10-19). Ship
   # dark behind `enable_log_exercise_button` (default OFF).
@@ -20143,6 +20150,67 @@ concepts:
     class_constraints: |
       1. A server adherence number goes through workoutAdherence over the week rows; scheduled_workouts rows are read only to lay a day's newer status over its week row (never counted).
       2. Any failed, cut or late read is adherence_unavailable (the three fields null), never a number; no rate when nothing was planned.
+  - concept: server_form_cues_rule
+    domain: train
+    behavioral_test_path: test/contracts/server_exercise_cues_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/exercise_cues_test.ts
+      - supabase/functions/_shared/tools/__tests__/getFormCues_test.ts
+      - test/contracts/exercise_library_cloud_seeded_test.dart
+    description: |
+      OI-538 Landing 4e-iii (diagnose 4e3f1c; founder ruling (c): one rule for the coach and the app). The coach's
+      getFormCues finds a library row as the app's ExerciseRepository.getByExactName does (the exact name, else a name
+      the row lists in name_aliases; the partial stage the app never had is removed) and returns the four coaching
+      fields through _shared/exercise_cues.ts, the port of the app's ONE parser exerciseCuesOf (cues split on ';',
+      trimmed with Dart's trim, blanks dropped; mistakes never split; breathing dropped when a bare number; Dart
+      toString for non-string items). breathing_cue and warmup_protocol are returned (text columns since migration 198).
+      A failed or capped alias read throws (execution_failed), never the no-saved-cues hint. ONE fixture
+      (_shared/testdata/exercise_cues_fixture.json, generator capture_exercise_cues_fixture.ts) run by the port and by
+      the app's own code.
+    writers:
+      - file: scripts/seed_exercise_library.js
+        line_range: 1-9999
+        method: the cloud exercise_library seed (coaching_cues, common_mistakes, name_aliases)
+        notes: The same rows the app's exerciseBox is seeded with (assets/data/exercise_library.json); breathing_cue / warmup_protocol backfilled by migration 198.
+    reader_manifest_complete: true
+    readers:
+      - file: lib/shared/repositories/exercise_repository.dart
+        line_range: 48-76
+        method: getByExactName
+        semantic: exact name, then name_aliases (the app's lookup; the reference)
+        fields_read: [name, name_aliases]
+        notes: The reference the server lookup mirrors.
+      - file: lib/shared/widgets/exercise_plate/exercise_cues.dart
+        line_range: 44-57
+        method: exerciseCuesOf
+        semantic: the app's ONE cue parser (the reference)
+        fields_read: [coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Run by the Dart parity test over the shared fixture.
+      - file: supabase/functions/_shared/exercise_cues.ts
+        line_range: 1-9999
+        method: exerciseCuesOf / dartTrim
+        semantic: the port
+        fields_read: [coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Pure and total; the one stated divergence is a whole-number double list item (none live).
+      - file: supabase/functions/_shared/tools/exercise/getFormCues.ts
+        line_range: 77-162
+        method: handler
+        semantic: exact (ilike, escaped) then alias; cues via exerciseCuesOf
+        fields_read: [name, name_aliases, is_active, coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Both reads filter is_active and order by name, id; a failed or capped alias read throws; a row with nothing to show carries EMPTY_CUES_HINT.
+    regression_test: test/contracts/server_exercise_cues_parity_test.dart
+    hive:
+      box: null
+      key: null
+      shape: "Not applicable on the server; the Dart parity test calls the app's exerciseCuesOf on the fixture rows."
+    cloud:
+      table: exercise_library
+      columns: [name, name_aliases, is_active, coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. A server text that states an exercise's cues goes through exerciseCuesOf (exercise_cues.ts), never the stored arrays as they are.
+      2. A server lookup of a library row by name matches the app: the exact name, else an alias; no substring match.
   - concept: server_plateau_scan
     domain: workout
     behavioral_test_path: test/contracts/server_plateau_scan_parity_test.dart

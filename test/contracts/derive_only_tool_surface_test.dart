@@ -77,7 +77,7 @@ void main() {
       });
     }
 
-    test('exactly 21 tools registered (FREE 10 / PRO 11)', () {
+    test('exactly 21 tools registered (FREE 11 / PRO 10 by tier since OI-538 4e-iii)', () {
       // Count the ALL_TOOLS array entries: `  <name>Tool,` lines that are NOT
       // inside an import block. Import lines also end in `Tool,`, so scope to
       // the array body between `ALL_TOOLS` and its closing `];`.

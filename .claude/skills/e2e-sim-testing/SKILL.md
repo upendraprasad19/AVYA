@@ -63,7 +63,7 @@ flutter run -d web-server --web-port=8080 --dart-define-from-file=.env -t lib/ma
 
 ## 3. Temp-PRO grant — founder-authorized, time-boxed, MANDATORY revoke
 
-PRO tools (11 of the 20 coach tools) need an active subscription. With founder
+PRO tools (10 of the 21 coach tools by tier, `registry.ts` `ALL_TOOLS`; getExerciseHistory free since OI-538 4e-iii) need an active subscription. With founder
 authorization, grant a **time-boxed** temp-PRO row, then **revoke it in cleanup**:
 
 ```sql

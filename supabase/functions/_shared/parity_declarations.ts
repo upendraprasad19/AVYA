@@ -74,6 +74,11 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
     "Returns up to 50 PRs newest-first, each valued as the app values it (kg for a weighted lift; reps, time or km by the exercise's type; a ready text), the best in the range, the all-time PR the app shows (pr_text, pr_date) and a trend note." },
   { id: "getExerciseHistory.values", tool: "getExerciseHistory", path: "description", new:
     "Returns each session's best weight, total reps across all sets, set count, PR flag and its value as the app values it (kg, reps, time or km by type; a ready text), the best in the window, the all-time PR the app shows (pr_text, pr_date), and the weight change for a weighted lift (total_volume_kg = sum of weight × reps over the session's sets; approximate when volume_estimated is true; null when the values could not be read)." },
+  // OI-538 Landing 4e-iii: the app's own cues (`_shared/exercise_cues.ts`), found by the app's name or alias only.
+  { id: "getFormCues.description", tool: "getFormCues", path: "description", new:
+    "Returns the app's own form cues for a named exercise: coaching cues, common mistakes, breathing cue and warm-up (what the app's form panel shows), plus instructions, target muscles, difficulty level, and logging type. Call when the user asks how to do an exercise, requests a form check, asks 'what should I focus on for X', or asks about technique, breathing, or mistakes to avoid. When matched_via is 'alias', tell the user which exercise's cues you are giving (exercise_name). When breathing_cue or warmup_protocol is null, none is saved: do not invent one." },
+  { id: "getFormCues.exercise_name", tool: "getFormCues", path: "exercise_name", new:
+    "The exercise's name as the app shows it, or another name the library lists for it (e.g. 'Bench Press', 'Romanian Deadlift', 'Pull Up'). Use the name from the user's workout if available." },
 ];
 
 /** The schema node a dotted property path names (null when absent). */

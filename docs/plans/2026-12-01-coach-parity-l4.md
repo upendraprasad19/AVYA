@@ -5738,3 +5738,136 @@ before folding; no design change.
   late answer and clears its timer before it ends.
 - **66-F6 / 66-F7 (P3):** `markSkipped` is reached only through `markWorkoutSkipped` (no production caller; a test
   calls it); the registry cites of getProgressSummary.ts to recompute are all five.
+
+### 4e-iii normative spec, v1 (board row l4-2): form cues by the app's reader; getExerciseHistory free
+Base main `970b0eb8f` (4e-ii-b merged). Branch / worktree `l4e3-form-cues`. Defects E4, E8. Own PR, record, B-pass.
+
+**Measured (base 970b0eb8f; live read-only 2026-12-04).**
+- App: the cue panel, the plate sheet and the logging viewer resolve a row by `ExerciseRepository.getByExactName`
+  (`lib/shared/repositories/exercise_repository.dart:51-80`: name trimmed + lower-cased equal to the query trimmed +
+  lower-cased, first row; else a row whose `name_aliases` holds it the same way, `_hasAlias :153-157`; nothing else)
+  and parse it with ONE parser, `exerciseCuesOf` (`lib/shared/widgets/exercise_plate/exercise_cues.dart`): cues =
+  `coaching_cues` items `toString()`, split on `;`, trimmed, blanks dropped; mistakes = `common_mistakes` items
+  `toString()`, trimmed, blanks dropped, NOT split; breathing = `breathing_cue` if a non-blank String (trimmed), dropped
+  when it is a bare number `^\d+(\.\d+)?$`; warm-up = `warmup_protocol` if a non-blank String (trimmed); a non-list is
+  no items.
+- Server: `_shared/tools/exercise/getFormCues.ts` reads exact (`ilike` escaped, `is_active`, `order name, id`,
+  `limit 1`), then alias (fails OPEN: an error or a 200-row cap goes on), then a PARTIAL `%name%` stage the app does not
+  have (`matched_via: "partial"`); it returns the arrays as stored (no split, no trim, no blank drop) and never the
+  breathing / warm-up columns (its header says they do not exist; migration 198 added them, live).
+- Live `exercise_library`: 936 rows, 872 active; 13 active rows with aliases (cap 200 far away); 0 numeric
+  `breathing_cue`; 64 rows with no breathing cue (the retired ones), 797 with no warm-up; 0 cue items with `;`; 0 names
+  with outer or double spaces.
+- `getExerciseHistory` is `tier: "pro"` (`getExerciseHistory.ts:182`); founder decision 1: free.
+
+**Spec.**
+- **A. `_shared/exercise_cues.ts` (new, pure):** `exerciseCuesOf(row)` -> `{cues, mistakes, breathing, warmup}`, a
+  port of the Dart parser rule for rule (null row -> all empty / null). Fixture `_shared/testdata/exercise_cues_fixture.json`
+  from a generator `capture_exercise_cues_fixture.ts` (a Deno test checks file = generator; expectations written by
+  hand): `;`-joined cues, blank and whitespace items, a number item, a nested non-string item, a non-list cues /
+  mistakes value, a `;` inside a mistake (kept whole), a `;` inside breathing / warm-up (kept whole), numeric breathing
+  (`5`, `5.5`, ` 5 `), blank and non-string breathing / warm-up, a null row. Dart test
+  `test/contracts/server_exercise_cues_parity_test.dart` runs the APP's `exerciseCuesOf` over the same cases.
+- **B. `getFormCues`:** selects `breathing_cue, warmup_protocol` too; returns `coaching_cues`, `common_mistakes`,
+  `breathing_cue` (string or null), `warmup_protocol` (string or null) through `exerciseCuesOf`; keeps
+  `instructions`, the muscles, `difficulty_level`, `logging_type` as today. The PARTIAL stage is removed: exact, then
+  alias, then the not-found hint (`matched_via` is `"exact" | "alias"`). The alias stage no longer fails open into a
+  partial stage: an alias read error THROWS (`execution_failed`, as the exact stage's error does: a failed read is not
+  "no saved cues"); the 200-row cap stays as a guard and, when hit, also throws. The retired filter stays on both reads.
+  Stated: the app's box also holds approved community rows (`user_custom_exercises`), which the server does not read
+  here; such a name gets the general-knowledge hint (the app shows the community row's cues if it has any).
+- **C. Description through a parity pair** (`getFormCues.description`, ON `parity_declarations.ts`, OFF
+  `parity_text_legacy.ts` = today's sentence "When matched_via is 'partial' or 'alias', tell the user which exercise's
+  cues you are giving (exercise_name)."): ON "When matched_via is 'alias', tell the user which exercise's cues you are
+  giving (exercise_name). breathing_cue and warmup_protocol are the app's own; when they are null, the app shows none."
+  Count 22 -> 23; ON golden gains one key. Word list: `breathing_cue`, `warmup_protocol` as `tool_field` if the check
+  asks. With the OFF switch the description reverts; the partial stage does NOT come back (behaviour change, stated).
+- **D. Tests (`getFormCues_test.ts`):** every case that pins the partial stage is rewritten to the new outcome and
+  listed in the diagnose (T1 alias beats partial -> alias; the partial cases -> not found + hint; T2 determinism ->
+  dropped with the stage; T3 / T5 -> unchanged meaning: short queries read nothing past alias; T4 capped / failed alias
+  -> throws; T9 the description sentence -> the new one; the 3-reads test -> 2 reads); new: the split and trimmed cues,
+  breathing / warm-up returned, numeric breathing dropped, an alias match returns cues parsed the same way.
+- **E. Tier (E8):** `getExerciseHistory` `tier: "free"`. Free list 9 -> 10 (11 with the completion-tile capability),
+  PRO unchanged (19 / 20 / 21); `registry_completion_tile_test.ts` counts; the golden `offered` lists (both goldens'
+  `pro_false_*` keys) gain `getExerciseHistory` with decision 1 cited in the test comment (a tier change, not a text
+  change); grep the manual and every server text for a statement that history is PRO-only.
+- **F. Records:** registry concept `server_form_cues_rule` (writer: the seeded library rows / migration 198; readers:
+  `getFormCues`; behavioral test the parity test); `exercise_coaching_content` (lib/features/train/CLAUDE.md) names
+  the server reader; supabase/functions/CLAUDE.md row; naming; diagnose (new id, grep first); the 4e2b7d "## Live"
+  section in the first commit.
+- **G. Deploy:** from `deno info` (expected ai-proxy for behaviour; ai-media-proxy and weekly-report for the
+  `parity_text_legacy.ts` bytes); boot checks.
+- **Mutants:** no split of cues; mistakes split; numeric breathing kept; blank kept; partial stage restored; alias
+  error swallowed; retired filter dropped from the alias read; tier back to pro.
+
+**Out of scope:** community rows in the server lookup (stated); 4f.
+
+#### 4e-iii v1.1: round-1 fold (seats A and B, both "not converged"; every finding verified against the code)
+- **A-F1 / B-F2 (P0):** `test/contracts/exercise_library_cloud_seeded_test.dart:702-737` counts 3 reads and 3 `is_active`
+  filters in getFormCues.ts; with the partial stage gone there are 2 and 2. REPOINT both to exactly `2` (as built: a
+  partial stage put back reddens it too) with "exact + alias" reasons, and reword `:28`, `:617-625`, `:717-735`. Sweep `grep -rn "partial" test/` and
+  `grep -rn getFormCues test/ docs/ lib/` before the commit; reword `docs/sot_registry.yaml` (~14840, "exact + alias +
+  partial stages"), `docs/architecture/database.md`, `docs/architecture/ai.md:57`, `lib/features/train/CLAUDE.md:70`.
+- **B-F1 (P0):** `getExerciseHistory_test.ts:62` pins `tier "pro"` -> `"free"` with founder decision 1 cited.
+- **A-F2/A-F3/A-F4/B-F3 (P1) D, case by case (getFormCues_test.ts):** `:83` retired exact -> not found + hint;
+  `:94` partial skips retired -> deleted (the alias retired case in T4 and the exact twin keep the filter killed);
+  `:109` reads test -> 2 reads, each `is_active`; T1 `:130` kept, renamed "an alias match" (decoy comment reworded);
+  T2 `:144` deleted; T3 `:153` -> `ilikeValues == [escaped]`, renamed "escaped on the exact stage"; T3 `:166` kept;
+  T4 `:207` -> `assertRejects`: the 200-row cap throws (message names the cap), an alias `error` throws with its
+  message; T5 `:241` deleted (no partial stage, `MIN_PARTIAL_LENGTH` deleted); T9 `:276` -> the new description;
+  T10 `:284` partial leg dropped; T11 `:298` -> "an alias read that throws makes the tool throw" (the try/catch is
+  removed, else the catch absorbs it); new: an exact miss with a failing alias read throws (A-F7); cues split +
+  trimmed, breathing / warm-up returned, numeric breathing dropped, an alias match parsed the same way; a row with
+  nothing to show returns `found: true` + `EMPTY_CUES_HINT` (A-F10, a new hint sharing NOT_FOUND_HINT's tail).
+- **A-F5 (P1) port:** Dart `trim` strips U+0085 and JS does not -> `dartTrim`; Dart `toString` of a List / Map is
+  `[a, b]` / `{k: v}` -> ported recursively; a `null` item prints `"null"` (parity, as the app); an absent key = null.
+  The one stated divergence: a whole-number double item (`1.0`) prints `1` (JSON.parse cannot tell). Live: both
+  columns are arrays on all 936 rows and every item is a string (3067 cues, 2159 mistakes; measured 2026-12-04).
+  Fixture (17 cases, ASCII-only file, invisibles as escapes) is run by the Deno test AND the app's own code
+  (`server_exercise_cues_parity_test.dart`, 18/18 green on the draft).
+- **A-F6 (P2) stated:** the server strips `*` before the exact stage (the app does not; no name holds one); the exact
+  stage folds case by `ilike`, the alias stage by `toLowerCase`, the app by Dart `toLowerCase`: equal for ASCII, and
+  every live name and alias is ASCII; the server does not trim the stored name (0 such rows).
+- **A-F8 / B-F7 / B-F8 (P2) C, two pairs (count 22 -> 24):** `getFormCues.description` spans the WHOLE description
+  (so the first sentence may name the breathing cue and warm-up; OFF = today's whole description, byte-identical);
+  ON: "Returns the app's own form cues for a named exercise: coaching cues, common mistakes, breathing cue and
+  warm-up (what the app's form panel shows), plus instructions, target muscles, difficulty level, and logging type.
+  Call when the user asks how to do an exercise, requests a form check, asks 'what should I focus on for X', or asks
+  about technique, breathing, or mistakes to avoid. When matched_via is 'alias', tell the user which exercise's cues
+  you are giving (exercise_name). When breathing_cue or warmup_protocol is null, none is saved: do not invent one."
+  `getFormCues.exercise_name` (the parameter, today "Exact or close match ...", false once the partial stage goes):
+  ON "The exercise's name as the app shows it, or another name the library lists for it (e.g. 'Bench Press',
+  'Romanian Deadlift', 'Pull Up'). Use the name from the user's workout if available." ON golden re-recorded
+  (`capture_on_3d_iii_golden.ts`); OFF golden `parity_texts_pre_3d_iii.json` text bytes unchanged.
+- **B-F4 (P1):** `server_text_words.json` gains `breathing_cue` and `warmup_protocol` as
+  `{"category":"tool_field","file":"supabase/functions/_shared/tools/exercise/getFormCues.ts"}` (unconditional: the
+  COLUMNS literal is scanned); both appear outside strings in getFormCues.ts (`FormCuesResult` fields).
+- **B-F5 / B-F6 (P1/P2) E sites:** `registry_completion_tile_test.ts` (`FREE_TODAY` gains getExerciseHistory after
+  getNutritionHistory; names `:54` "(19 PRO / 10 free)", `:67` "free (11)", `:71` 10 -> 11); the OFF golden's two
+  `pro_false_*` `offered` lists gain it at the same position (the ON golden has no `offered`; round 2 R2B-F4), edited by hand (`captured_at_base` kept; the tier is
+  a behaviour change, not a text change; the comment at `parity_text_rules_test.ts:249` cites decision 1); the free
+  OFF test `:304-313` stays consistent (declarations captured with PRO already hold it). Counts in
+  `docs/architecture/ai.md:30,40-45`, `docs/architecture/ai-coach-detail.md:119-124`,
+  `lib/features/ai_coach/CLAUDE.md:16` (already stale: set from `registry.ts`), and the stale title at
+  `test/contracts/derive_only_tool_surface_test.dart:80`.
+- **B-F9 (P2) §4.6 position:** the parity switch restores TEXT only. The tier flip, the stage removal, the throwing
+  alias read and the new output fields are behind no switch (precedent 4e-i-a, "OFF restores text, not output
+  shapes"); rollback = code revert + redeploy of the three functions (`backups/edge_function_payloads/` holds the
+  previous payloads). Under OFF the description names `'partial'`, which can no longer occur (harmless, stated).
+- **A-F9:** getFormCues.ts header rewritten (the "no breathing_cue" schema note is false since migration 198);
+  generators `scripts/seed_exercise_library.js` / `library_batch_c2_removals_gen.js` are not gates (checked by grep).
+- **A-F11 mutants added:** alias error swallowed (try/catch restored); JS `trim` for `dartTrim`; `JSON.stringify` for
+  the Dart toString; empty-row hint dropped; the cap throw turned into a skip.
+- **G deploy** confirmed by seat B's import trace: ai-proxy, ai-media-proxy, weekly-report.
+
+#### 4e-iii v1.2: round-2 fold (seats A and B on v1.1 + the build ae89e136e; both converged, no P0/P1)
+- R2A-F1 (P3, a real parity gap): the query and the aliases were trimmed with JS `trim` (keeps U+0085) where
+  getByExactName uses Dart's; both now `dartTrim` (T18; two mutants red).
+- R2A-F2 / R2A-F3 (P3): stated divergences widened (non-string item print forms; ties: box order vs `name, id`).
+- R2A-F4 (P3): fixture +2 cases (null fields; a non-string item among strings), 19 cases, both sides green.
+- R2B-F1 (P2): registry.ts comment said history PRO -> FREE.
+- R2B-F2 (P2): `exercise_coaching_content` gains the server port as a reader and a pointer in its WARNING.
+- R2B-F3 (P3): the mutant count stated as distinct mutants and runs (27 in 30 runs).
+- R2B-F4 (P3): the v1.1 E bullet corrected (only the OFF golden has `offered`).
+- R2B-F5 (P3): the record set to 2 rounds, converged. R2B-F6: dated ADRs keep their counts (decision records).
+- R2B-F7 (P3): the `server_form_cues_rule` getFormCues.ts cite recomputed to 77-162.
