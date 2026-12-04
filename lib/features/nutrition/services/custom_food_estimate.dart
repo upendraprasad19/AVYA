@@ -58,11 +58,25 @@ String _fmt(double v) {
 String _clean(String s, int max) {
   var t = s
       .replaceAll(RegExp(r'["\x27‘’“”()\[\]]'), '')
+      // zero-width and bidi control characters (U+200B-200F, 202A-202E, 2060,
+      // 2066-2069, FEFF) carry no food name and hide text from the reader
+      .replaceAll(RegExp('[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]'), '')
       .replaceAll(RegExp(r'[\x00-\x1F\x7F-\x9F\s]+'), ' ')
       .trim();
-  if (t.length > max) t = t.substring(0, max).trimRight();
+  if (t.length > max) {
+    var end = max;
+    // never cut between the two halves of a surrogate pair
+    final last = t.codeUnitAt(end - 1);
+    if (last >= 0xD800 && last <= 0xDBFF) end--;
+    t = t.substring(0, end).trimRight();
+  }
   return t;
 }
+
+/// True when [name] still has text after the request cleaning (a name made only
+/// of brackets, quotes or invisible characters would send an empty food name and
+/// bill a call for an invented answer).
+bool estimateNameUsable(String name) => _clean(name, 80).isNotEmpty;
 
 /// The text sent as `food_text_analysis`: `"<name> (<desc>, <amount> <unit>)"`,
 /// with `", about <N> kcal"` appended when the user already has calories above 0

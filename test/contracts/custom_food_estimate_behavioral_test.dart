@@ -277,4 +277,34 @@ void main() {
       expect(f(100, double.nan), isFalse);
     });
   });
+
+  group('the name in the request text (B-pass, seat B)', () {
+    test('a name with nothing left after cleaning is not usable', () {
+      expect(estimateNameUsable('()'), isFalse);
+      expect(estimateNameUsable(' "[]" '), isFalse);
+      expect(estimateNameUsable('\u200B\u202E'), isFalse,
+          reason: 'zero-width and bidi characters are not a name');
+      expect(estimateNameUsable('Dal'), isTrue);
+    });
+
+    test('invisible characters are removed from a usable name', () {
+      final text = estimateRequestText(
+          name: 'D\u200Bal\u202E',
+          servingDesc: '1 cup',
+          amount: 100,
+          unit: 'g');
+      expect(text, 'Dal (1 cup, 100 g)');
+    });
+
+    test('the cut never splits a surrogate pair', () {
+      // 79 letters, then an emoji (two UTF-16 units) across the 80 limit.
+      final name = '${'a' * 79}\u{1F35B}';
+      final text = estimateRequestText(
+          name: name, servingDesc: 'x', amount: 1, unit: 'g');
+      for (final u in text.codeUnits) {
+        expect(u >= 0xD800 && u <= 0xDFFF, isFalse,
+            reason: 'M: a lone surrogate half was sent');
+      }
+    });
+  });
 }

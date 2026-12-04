@@ -3183,7 +3183,7 @@ concepts:
         notes: |
           The sheet never calls the service.
       - file: lib/features/nutrition/widgets/custom_food_sheet.dart
-        line_range: 798-872
+        line_range: 810-884
         method: _confirmAndDelete
         semantic: confirm dialog, one neutral copy, _deleting flag
         notes: |

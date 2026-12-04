@@ -23,6 +23,7 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
         parseCustomFoodNumber,
         perHundredFromServing,
         servingTextFor;
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
 import '../providers/nutrition_provider.dart';
@@ -546,7 +547,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       !_estimating &&
       !_saving &&
       !_deleting &&
-      _nameController.text.trim().isNotEmpty &&
+      estimateNameUsable(_nameController.text) &&
       _servingAmount() != null &&
       kCustomFoodValueFields.any((f) => !_known(f));
 
@@ -620,7 +621,11 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       // The call succeeded: the server counted one unit, so the client counter
       // ticks and the "remaining today" chip refreshes whether or not this sheet
       // is still open, and whether or not anything gets filled below.
-      unawaited(tick(isPro));
+      unawaited(tick(isPro).catchError((Object e, StackTrace s) {
+        // The box can be closed by a sign-out mid-call: report, never throw.
+        unawaited(ErrorTelemetry.recordNonFatal(e, s,
+            reason: 'custom_food_estimate_tick'));
+      }));
       container.invalidate(aiTextLogRemainingProvider);
       if (!mounted) return;
       _landEstimate((result as EstimateOk).estimate,

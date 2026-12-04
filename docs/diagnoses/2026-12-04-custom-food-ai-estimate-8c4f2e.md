@@ -22,7 +22,7 @@ sot_registry_entry: >
   custom_food_mutations (6c paragraph names the four new test files; behavioral_test_path unchanged); ranges
   recomputed by anchor.
 writers:
-  - { file: lib/features/nutrition/widgets/custom_food_sheet.dart, method: "_estimate / _landEstimate: capture before the first await, the in-flight flag set before the awaited gate, one SingleFlight per food, fill only fields blank at the tap and still blank, per-100 conversion with the REQUEST's amount, _stored / _seed / controller text set together, tick + invalidate whether or not the sheet is open", line: 543 }
+  - { file: lib/features/nutrition/widgets/custom_food_sheet.dart, method: "_estimate / _landEstimate: capture before the first await, the in-flight flag set before the awaited gate, one SingleFlight per food, fill only fields blank at the tap and still blank, per-100 conversion with the REQUEST's amount, _stored / _seed / controller text set together, tick + invalidate whether or not the sheet is open", line: 574 }
   - { file: lib/features/nutrition/widgets/custom_food_estimate_controls.dart, method: "CustomFoodEstimateControls — button, cost line, note, notice (inline, never a SnackBar)", line: 12 }
   - { file: lib/features/nutrition/services/custom_food_estimator.dart, method: "CustomFoodEstimator.estimate — the same ai-proxy food_text_analysis body as the Log Food AI tab, status-keyed classifier, surface copy only, telemetry before the copy; aiTextLogTickProvider", line: 88 }
   - { file: lib/features/nutrition/services/custom_food_estimate.dart, method: "estimateRequestText, parseEstimate (every untrusted shape unknown, plausibility limits shared with the Save validator, set-level checks), shouldFillMacros", line: 1 }
@@ -43,7 +43,7 @@ related_bugs: [6a7e2c, 7d3f9a, b3c7d4]
 recurrence: >
   Not a recurrence. Adjacent: 2.188 (unknown vs 0), the race-test lesson of `feedback_race_test_needs_a_window_mutate_no_lock.md`
   (the in-flight flag is set before the awaited gate, and the test taps twice during the call), and the OI-428
-  question (this is a THIRD call site of `food_text_analysis` that does not pass `spendsQuotaPerCall`).
+  question (this is the SECOND client call site of `food_text_analysis`; neither passes `spendsQuotaPerCall`).
 ist_handling: not_applicable — no date key is read or written; the daily cap is the server's.
 cross_account_guard: >
   The result is held in widget state and written to nothing until Save; Save goes through the existing owner-checked
@@ -83,9 +83,15 @@ impact_analysis: >
   Stated limits: (1) The sharing gate for an AI-filled food was dropped (a fill is cosmetic: the founder may veto
   and ask for a persisted provenance flag plus a share block). (2) An AI-filled APPROVED or already submitted food
   can gain only what a blank allows (fiber); the lock is step 4c (OI-588). (3) `spendsQuotaPerCall` is not passed, like
-  the existing food-text site: OI-428 (founder decision pending) now covers three call sites. (4) Step 7 (AI food
+  the existing food-text site: OI-428 (founder decision pending) now covers both `food_text_analysis` client call sites. (4) Step 7 (AI food
   log and Coach use saved values) must NOT treat this estimate call as a saved-name lookup (E5). (5) The estimate is
-  only as good as the model: the note says "Check the numbers, then save", every value is editable.
+  only as good as the model: the note says "Check the numbers, then save", every value is editable. (6) A 200 with no usable
+  estimate is billed by the server (insert-first) but not ticked by the client, like the AI tab: the chip can read higher
+  than the server's count, never lower, and the server's 429 is the authority. (7) The shared gate is not byte-identical to
+  the old method: `onFree` now returns when the context is gone before opening the paywall (it used a defunct context
+  before); nothing else differs. (8) Typed calories of 0 count as known but send no calorie hint; a calorie value
+  erased during the call leaves calories blank while macros fill (Save then asks for calories); a weight erased at the
+  moment the answer lands discards it with the tap-again notice (the unit was spent). All three are visible to the user.
 ---
 
 # "Estimate with AI" fills the blank values of a custom food (programme step 6c)

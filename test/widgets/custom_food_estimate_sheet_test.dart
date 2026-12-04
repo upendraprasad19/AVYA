@@ -24,6 +24,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/custom_food_estimator.dart';
 import 'package:icanbefitter/features/nutrition/widgets/custom_food_sheet.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -133,11 +134,18 @@ void main() {
       return pending.future;
     });
 
+    var remainingBuilds = 0;
     final container = ProviderContainer(overrides: [
+      aiTextLogRemainingProvider.overrideWith((ref) {
+        remainingBuilds++;
+        return 5;
+      }),
       customFoodEstimatorProvider.overrideWithValue(estimator),
       aiTextLogTickProvider.overrideWithValue((isPro) async => ticks++),
     ]);
     addTearDown(container.dispose);
+    container.listen(aiTextLogRemainingProvider, (_, __) {},
+        fireImmediately: true);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -209,6 +217,8 @@ void main() {
     pending.complete(FunctionResponse(status: 200, data: _reply()));
     await settle();
     expect(ticks, 1, reason: 'one tick per succeeded call');
+    expect(remainingBuilds, 2,
+        reason: 'M: the remaining chip was not invalidated after a success');
     expect(text('custom_food_protein'), '99',
         reason: 'M: the AI overwrote a field typed during the call');
     expect(text('custom_food_calories'), '300');
@@ -275,5 +285,55 @@ void main() {
     await settle();
     expect(ticks, beforeClose + 1,
         reason: 'M: the tick sat behind a mounted check');
+    expect(remainingBuilds, 4,
+        reason: 'M: the invalidate sat behind a mounted check (also the '
+            'name-change success above invalidated once)');
+
+    // ── The same-frame double tap: the SECOND call is silent. The in-flight
+    // flag, not SingleFlight, must stop it (SingleFlight would answer with
+    // "Still estimating."). M: the flag set after the awaited gate. ──────
+    await openSheet();
+    await tester.enterText(find.byType(TextField).first, 'Soup');
+    await tester.enterText(keyed('custom_food_serving_g'), '150');
+    await tester.pump();
+    pending = Completer<FunctionResponse>();
+    final onTap = tester.widget<InkWell>(keyed('custom_food_estimate')).onTap!;
+    final callsBefore = calls;
+    onTap();
+    onTap();
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(calls, callsBefore + 1);
+    expect(noticeF(), findsNothing,
+        reason: 'M: the second tap reached SingleFlight ("Still estimating.")');
+
+    // ── The weight changes to ANOTHER valid value mid-call: stored per 100
+    // uses the REQUEST's 150 g (300 kcal -> 200), the text the CURRENT 300 g
+    // (600). M: either side swapped. ─────────────────────────────────────
+    await tester.enterText(keyed('custom_food_serving_g'), '300');
+    pending.complete(FunctionResponse(status: 200, data: _reply()));
+    await settle();
+    expect(text('custom_food_calories'), '600');
+    expect(text('custom_food_protein'), '20');
+    await closeSheet();
+
+    // ── Typed calories far from the AI's: nothing filled, a notice, and
+    // the request carried the typed number. ──────────────────────────────
+    await openSheet();
+    await tester.enterText(find.byType(TextField).first, 'Kheer');
+    await tester.enterText(keyed('custom_food_serving_g'), '150');
+    await tester.enterText(keyed('custom_food_calories'), '100');
+    await tester.pump();
+    pending = Completer<FunctionResponse>();
+    await tapEstimate();
+    expect(bodies.last['text'], contains('about 100 kcal'));
+    pending.complete(FunctionResponse(status: 200, data: _reply()));
+    await settle();
+    expect(text('custom_food_calories'), '100');
+    expect(text('custom_food_protein'), isEmpty,
+        reason: 'M: macros filled around calories 3x the typed ones');
+    expect(tester.widget<Text>(noticeF()).data, contains('differ a lot'));
+    await closeSheet();
   });
 }
