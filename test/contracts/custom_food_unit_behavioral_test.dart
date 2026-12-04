@@ -243,6 +243,18 @@ void main() {
               'this is the one writer fixture that isolates it');
     });
 
+    test('an APPROVED and submitted g food edited to ml keeps its status (4a '
+        'rule; the lock that would refuse the edit is step 4c, OI-588) and the '
+        'row now reads ml', () async {
+      await HiveService.instance.customBox.put('custom_food_$_idA',
+          _stored(unit: 'g', submitted: true, approved: true));
+      await _edit(unit: 'ml');
+      final row = _row('custom_food_$_idA');
+      expect(row['weight_unit'], 'ml');
+      expect(row['submitted_to_db'], isTrue);
+      expect(row['approved'], isTrue);
+    });
+
     test('an APPROVED and submitted ml food keeps its status on an untouched '
         'save (4a rule; the lock is step 4c)', () async {
       await HiveService.instance.customBox.put('custom_food_$_idA',

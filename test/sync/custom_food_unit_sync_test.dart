@@ -19,6 +19,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
@@ -164,6 +165,13 @@ void main() {
       expect(SyncFlags.customFoodUnitEnabled, isFalse);
       await HiveService.instance.configBox.delete(_switch);
       expect(SyncFlags.customFoodUnitEnabled, isTrue);
+      // A really unreadable box (closed): the getter's catch must answer ON.
+      await Hive.box('configBox').close();
+      try {
+        expect(SyncFlags.customFoodUnitEnabled, isTrue);
+      } finally {
+        await Hive.openBox('configBox');
+      }
     });
   });
 

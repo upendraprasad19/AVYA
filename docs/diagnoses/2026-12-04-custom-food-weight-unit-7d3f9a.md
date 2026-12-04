@@ -30,7 +30,7 @@ writers:
   - { file: lib/core/services/sync_flags.dart, method: "customFoodUnitEnabled — opt-out switch disable_custom_food_unit (debug builds only, OI-95)", line: 178 }
   - { file: supabase/functions/promote-community-item/index.ts, method: "isPromotableFood — an ml food is not promotable", line: 141 }
   - { file: lib/features/nutrition/services/diet_plan_free_item.dart, method: "freePickItem — the off-step fallback text names ml for an ml row", line: 135 }
-  - { file: supabase/migrations (supabase/migrations/200_custom_food_weight_unit.sql, applied 2026-12-04 after the founder go; the draft was deleted), method: "ADD COLUMN weight_unit text, CHECK (weight_unit IS NULL OR weight_unit IN ('g','ml')), no default", line: 1 }
+  - { file: supabase/migrations/200_custom_food_weight_unit.sql, method: "applied 2026-12-04 after the founder go (the draft was deleted): ADD COLUMN weight_unit text, CHECK (weight_unit IS NULL OR weight_unit IN ('g','ml')), no default", line: 1 }
 readers:
   - { file: lib/features/nutrition/providers/diet_serving_view_provider.dart, method: "isLiquidFood(foodId) via FoodRepository.getById (falls back to own foods) — UNCHANGED; the diet chart's grams view, the portion sheet and the Search rows pick an own ml food up with no change", line: 42 }
   - { file: lib/features/nutrition/providers/nutrition_provider.dart, method: "FoodLogNotifier.logFood — UNCHANGED: scaling is quantity / 100 whatever the unit (1 ml = 1 g); a LOGGED entry still reads '250g' (step 6d, OI-587)", line: 1025 }
@@ -41,7 +41,7 @@ hive_key_formula: "unchanged (custom_food_<ms> or custom_food_<cloud id>)."
 sync_methods: [syncCustomItemsNow (fired after a successful write; unchanged)]
 restore_methods: [_restoreCustomFoods (unchanged: writes the cloud row whole; skips a HELD id)]
 cloud_table: user_custom_foods
-cloud_columns: "NEW weight_unit text, nullable, no default, CHECK (weight_unit IS NULL OR weight_unit IN ('g','ml')). The apply needs the founder's explicit go (CLAUDE.md 4.3); the client is ahead of the schema until it is applied, so the apply commit is the FIRST on the branch."
+cloud_columns: "NEW weight_unit text, nullable, no default, CHECK (weight_unit IS NULL OR weight_unit IN ('g','ml')). Applied live 2026-12-04 after the founder's explicit go (CLAUDE.md 4.3); the client is ahead of the schema until it is applied, so the apply commit is the FIRST on the branch."
 contract_test_path: test/contracts/custom_food_unit_behavioral_test.dart
 related_bugs: [6a7e2c, d3b7e1, b3c7d4]
 recurrence: >
@@ -79,8 +79,8 @@ regression_test_planned: >
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sheet, writer, rules, projection, diet fallback; the three new Dart test files green." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "real-Hive tests: a create writes g or ml, an ml-to-g edit writes g, a null servingUnit on an edit keeps the stored unit, the engaged switch writes no key and keeps a stored one." }
-  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "Draft rehearsed in the local docker image (supabase/postgres 17.6.1.084), 21 checks, six mutants red. Live apply pending the founder's go; live state before: user_custom_foods has no weight_unit column." }
-  - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "No migration is applied by this commit set until the founder's go; the apply commit pairs the file with backups/applied_migrations.json and backups/live_schema_columns.json." }
+  - { tier: 3, name: postgres_schema, status: verified, evidence: "Draft rehearsed in the local docker image (supabase/postgres 17.6.1.084), 21 checks, six mutants red. Live BEFORE (2026-12-04, read-only): no weight_unit column, no check, 2 rows, one trigger (trg_suppress_redundant_updates), no column-level ACLs. Live AFTER the apply: text / nullable / no default, CHECK validated, authenticated has SELECT / INSERT / UPDATE on the column, 0 non-null rows; two B-pass seats re-read it." }
+  - { tier: 5, name: migrations_applied, status: verified, evidence: "schema_migrations holds custom_food_weight_unit at version 20261204022833; backups/applied_migrations.json entry 200 carries the sha256 of the file as applied (Gate 39 pass); backups/live_schema_columns.json lists weight_unit; Gate 14 pass." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "promote-community-item isPromotableFood in the tree; Deno tests; the LIVE deploy is a separate step needing the founder's go (ledger: blocked_on_user)." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "user_custom_foods update policy is own-row with no column restriction (4a diagnose d3b7e1); a new nullable column inherits it." }
   - { tier: 12, name: client_to_server_contract, status: fixed_in_this_batch, evidence: "the pushed body of an ml food carries weight_unit ml, served back as the cloud row to a NEW device it restores as ml; the second pass after an ml-to-g edit carries an explicit g. That the cloud overwrites the column is PostgREST merge-duplicates behaviour the stub does not emulate: the device check is that proof." }
@@ -89,7 +89,7 @@ impact_analysis: >
   the unit or unknown values: step 6d, OI-587 (extended to the unit). (2) An ml food cannot be shared: step 6e (review
   list, promotion, coach read the unit). (3) A saved diet plan stores its fallback text at pick time, so a later g-to-ml
   edit leaves that text stale. (4) Engaged switch: an ml food edited while the switch is engaged keeps its cloud ml
-  beside a changed number (debug-only rollback). (5) The switch removal is a new OI. Step 7 (AI food log and Coach use
+  beside a changed number (debug-only rollback). (5) The switch removal is OI-589; sharing an ml food is OI-590. (6) An APPROVED, already submitted food edited from g to ml stays approved with ml (4a's rule: an approved food keeps its status; the lock that refuses the edit is step 4c, OI-588): pinned by a test, owned by 4c. (7) With the kill switch engaged the sheet still offers ml and the choice is not saved (debug-only, OI-95). Step 7 (AI food log and Coach use
   saved values) must read the unit.
 ---
 
@@ -109,3 +109,7 @@ edited from ml to g would keep the cloud's old ml, and a food re-created after a
 Stating 'g' or 'ml' on every create and edit closes every such path with no extra state. The cost: the client pushes
 a key the cloud must already know, so the column is applied first (the apply commit is the first on the branch, and a
 push-recording test only lands after it).
+
+## B-pass fold (platform, two seats, docs/reviews/custom-food-unit-bpass.md)
+
+No P0 or P1. One P2 and nine P3. Folded with their own mutants: the "unreadable box means ON" test now really closes the box (mutant: the getter's catch returns false, red), and an approved, submitted g food edited to ml is pinned (mutant: the approved branch dropped, red, 3 tests). Doc wording and board dates corrected from the clock. Lesson: a test whose title claims a catch arm must reach it, and a flow pinned on its no-op arm needs its changing arm pinned too.
