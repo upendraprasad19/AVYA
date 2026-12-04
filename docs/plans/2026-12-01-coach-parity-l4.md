@@ -4877,23 +4877,232 @@ all-zero sets (non-empty, not estimated).
 
 ## 4f The one-rule requirement, written down and tested
 
-- Root `CLAUDE.md` §4.4 rule 25: "Coach and app use one rule (founder 2026-11-30): a coach tool, coach text or server
-  job that states a number or rule the app shows reuses the app's rule (a `_shared/` port pinned by a fixture the app's
-  own code also runs), never a second copy. Every such pair is a row of `docs/architecture/coach-one-rule.md`; a row
-  without a fixture carries an OI or a recorded founder decision." Rule count 24 -> 25 in `CLAUDE.md:144` and
-  `process-invariants-detail.md:96`.
-- `docs/architecture/coach-one-rule.md`: every tool (21, `registry.ts`) and every job function (from
-  `supabase/functions/*/`, 47 directories, minus an allowlist of non-job functions) beside its app rule (Dart file +
-  function, port, fixture) or "no app counterpart: <reason>" (the 80 % in-day protein bar; the i-see-you gate; the
-  "beaten" PR deciders; `hold_week.ts`'s `scheduled_workouts` read; push policy gates).
-- `test/contracts/coach_one_rule_registry_test.dart`: every tool and job has a row; a fixture row's fixture exists and
-  is read by a Dart test AND a Deno test (grep); a cited Dart function exists; a row with no fixture cites an OI or a
-  decision. Mutants: delete a row; add a tool; a missing fixture; a no-fixture row without a citation.
-- Context-artifact budget re-recorded.
+### 4f-i normative spec, v4.1 (board row l4-2; the ONE normative text: replaces v3; v4.1-v4.4 edits in place, marked)
+History: rounds 1-6 (seats A..L) each found material points; each is folded here (v4 changes over v3 are marked [v4]).
+4f is split (CLAUDE.md 4.12.1): **4f-i (this)** = rule 25, the surfaces table, its test; **4f-ii (OI-609, next row)** =
+NEW TS<->Dart constant pins (a constant an existing parity test already pins is a `test:` row here) [v4, L-F8]. Base
+main 9d2519cb3; branch / worktree `l4f-one-rule`; own PR, record, B-pass; tier platform; inline, one writer. No Edge
+Function, schema or `lib/` change. Commits `docs(...)` / `test(...)` only (rule 22 keys on `fix|bug|regression`; 4f
+fixes no bug: by the founder's 2026-11-12 rule a measurement's defects are OIs for later rows).
+
+**Measured (base 9d2519cb3).** 21 tools in `registry.ts` `ALL_TOOLS`; each `name: "<name>"` is in exactly one file of
+depth 2 under `_shared/tools/<family>/` (other `_test.ts` files outside `__tests__` also hold `name: "logSet"` etc.)
+[v4, K-F1]. 47 function directories. Two-sided fixtures: adherence, volume, weight change, on target, PR value, plateau
+scan, rank ladder / weeks / gap / unmet gates, completion, streak fresh, strip day, form cues, food types, diet strategy,
+cart reply, supplement card. One-sided (never `pinned`): `rank_eta_fixture.json`, `server_text_words.json`, every
+`*_pre_*` / `parity_texts_*` / `tool_declarations_*` golden, `revenuecat_customer_*`. Rule count "24" at `CLAUDE.md:144`
+and `process-invariants-detail.md:96` (rule 24 text :200); `docs/naming_conventions.md:864` "the 23 coding rules".
+Inventory: one-rule defects OI-591..605, 607, 608, 610, 611, 613 (20); OI-612 not a defect (v4.2); 4f-ii OI-609; OI-606 a removal (store-blocked).
+
+**A. Rule 25** in root `CLAUDE.md` §4.4 after rule 24 and after `process-invariants-detail.md:200`; both headings 24 -> 25;
+`naming_conventions.md:864` "the 23 coding rules" -> "the 25 coding rules"; the glossary in `naming_conventions.md` gains
+surface, pinned row, `test:` / `own:` / `none:` row, coverage index [v4, L-F10]; a §7 row for
+`docs/architecture/coach-one-rule.md`; budget checked (no `--record` unless it warns). Text:
+"25. **Coach and app use one rule** (founder 2026-11-30). A coach tool, coach text or server function that states a
+number or rule the app shows reuses the app's rule: a `_shared/` port its own code imports, pinned by a fixture that a
+Deno test of the port and a Dart test of the app's own code both read. Never a second copy; a difference is a defect (unless the server cannot close it: an `own:` row),
+filed as an OI by the founder's 2026-11-12 rule (a measurement's findings become OIs for the next step). Every tool and
+function directory has rows in `docs/architecture/coach-one-rule.md` (test `coach_one_rule_registry_test.dart`), each
+`pinned`, `test:` (an existing parity test), `OI-<n>` (an open defect), `own:` (a number only the server states, or a difference the server cannot close, with the reason and where it was
+decided) or `none:` (states nothing the app shows). Coach prose (the manual, prompts) is
+never `pinned`. The rows describe the texts with `DISABLE_COACH_PARITY_TEXT_RULES` off."
+
+**B. The doc.** Header prose: what a row means; `pinned` = the surface's own code imports the port symbol and its fixture
+is shared (a surface that also states a rule of its own carries it as a separate row); `test:`, `own:` and `none:` are
+self-attested and read at every 4.12 review; the guarantee of `pinned` is the compilers' (the Dart test calls the App
+symbol, the Deno test imports the Port symbol) and holds while the name is unique among the Dart test's imports; the
+test's stated limits (C); closing a cited OI turns the test red until the row changes in the same PR; this doc is the
+coverage index, `docs/sot_registry.yaml` stays the contract (rule 21); new constant pins are 4f-ii; the SQL copies
+(migrations 159, 161) are out of scope. Port aliases: `LADDER` = `kRankLadder`, `GATES` = `kRankGates` [v4, L-F3].
+ONE table; header line exactly once outside code fences: `| Surface | States | App rule | Port | Fixture | Status |`.
+Cells (no `|`; `|---|` row skipped; exactly 6; trimmed): Surface = one code span `tool:<name>` / `fn:<dir>`; States =
+non-empty text, (Surface, States) unique; App rule / Port = `-` or two code spans `` `<full repo path>` `<symbol>` ``
+(symbol `Ident` or `Ident.Ident`); Fixture = `-` or one code span `` `supabase/functions/_shared/testdata/<f>.json` ``;
+Status = `pinned` | `test:` + one code span path | `OI-<n>` | `own:` + one code span path under `docs/plans/`, `docs/diagnoses/` or `docs/architecture/` that exists AND contains the
+surface's tool or function name as a whole word, is NOT `docs/architecture/coach-one-rule.md` itself and has no `..`
+segment, + a reason >= 15 chars (further code spans allowed in the reason) [v4.1, N-F5; v4.3, O-F2, O-F9] | `none:` + reason >= 15 chars
+[v4, L-F1]. Presence: `pinned` needs App, Port and Fixture; `none:` has all three `-` and is its surface's only row;
+`test:` / `OI-<n>` / `own:` have App / Port / Fixture optional; a `test:` row's Fixture must be named by its cited test
+[v4.4, Q-F1, R-F1].
+
+**C. `test/contracts/coach_one_rule_registry_test.dart`** (`library;`, `@Timeout(Duration(minutes: 2))`, plain `test()`,
+synchronous reads, strictly typed (no dynamic calls), NO subprocess, no `Platform.environment`, no `Process.run(`
+token anywhere in the file; header cites only `CLAUDE.md §4.4`). Files: relative walks `Directory('supabase/functions')`
+and `Directory('test')`, `followLinks: false`, skipping any RELATIVE segment that starts with `.` or is `node_modules`
+[v4, K-F4]; floors: >= 340 `.ts` under supabase/functions, >= 1000 `_test.dart` under test, >= 21 tools (T1 equality covers the
+rest) [v4.1]. Candidate files are prefiltered by `contains(basename)` before any lexing. CI's clean checkout is the
+authoritative run. Stated limits (in the header): the TS side uses `tsStringLiterals` / `tsCodeOnly`
+(`test/helpers/ts_string_lexer.dart`) as they are; the Dart side is LINE-based [v4, K-F2]: a line whose trimmed start
+is `//` (incl. `///`) or `*` / `/*` is a comment; on other lines a `//` outside quotes ends the line; a symbol on a
+code line counts even if it sits inside a string or interpolation there (stated false-pass, read at review). Also
+stated [v4.1, M-F6, M-F7]: T3b reads import clauses, so an imported but unused symbol keeps a row `pinned`; T3 proves
+the test names the fixture and the symbol, not that the fixture's cases are asserted against it. `parseAllTools`
+checks "preceded by `name:`" on the ORIGINAL source at the literal's offset (`tsCodeOnly` shifts offsets); "ONE" file
+means at least one. [v4.3, O-F6] Import specifiers resolve with `Uri.parse('<dir>/').resolve(spec)` (no
+`package:path`); comments inside a multi-line import clause are removed (`tsCodeOnly`) before reading its names; the
+header line is matched only on a line starting with `|`; every check is a pure function over an in-memory
+`Map<String, String>` (path -> text, each file read once) plus the doc text, and the mutants are tests in the same file.
+More mutants: header absent; `IN_PROGRESS` (green); a 14- vs 15-char `none:` reason; a Surfaces line with other
+spacing (green); a `test:` citing a non-test file (red); a `test:` row carrying a two-sided fixture its cited test names (green, T6
+satisfied) and the same row whose test does not name it (red) [v4.4, Q-F2]; an `own:` citing the registry doc (red); an `own:` path with a `..` segment (red) [round 11, U-P3].
+- `parseAllTools(registryText)`: `tsCodeOnly`, the `const ALL_TOOLS` block to `];`, `^\s*(\w+)Tool,`; none = fail. Per
+  name: exactly one depth-2 file under `_shared/tools/<family>/` (excluding `index.ts`, `types.ts`, `*_test.ts`,
+  `*.test.ts`, `__tests__`) holding a `tsStringLiterals` literal `"<x>"` where the ORIGINAL text before the literal's offset ends with `(?<!\.)\bname\s*:\s*` (anchored at the end) [v4.3].
+- `functionDirs`: immediate children of `supabase/functions/` holding `index.ts`, names not starting `.` / `_`.
+- T1 set equality: `tool:` surfaces == tools, `fn:` surfaces == directories (missing and extra listed).
+- T2 the grammar and presence rules of B, B's `own:` path rules included (exists, doc tree, whole-word surface, not the registry doc, no `..`) [v4.4, T-F2].
+- T3 (`pinned`), Dart: ONE `_test.dart` with a line `import 'package:icanbefitter/<App path below lib/>'`, a code line
+  holding the fixture basename as a whole path segment inside quotes, and code lines holding every part of the App
+  symbol as a whole word. Deno: ONE `[._]test\.ts` holding the fixture basename as a whole segment in a non-import
+  `tsStringLiterals` literal (U+0000 starts a segment) and an import whose specifier, resolved against the test's
+  directory, equals the Port path and whose clause (multi-line; `import type` / inline `type X` excluded; `X as Y` counts
+  X) names the Port symbol. A Port symbol the Port file declares as `export (interface|type) <Sym>\b` on a code line is never `pinned` (mutant:
+such a row, red) [v4.3, O-F5]. T3 is canonical-only (no alias on the Deno test side).
+- T3b (`pinned`) the surface's own code imports the Port SYMBOL: an edge from the surface's own files (`fn:` = non-test
+  files directly in `supabase/functions/<dir>/`; `tool:` = the one file holding its `name:`), resolved path = Port path,
+  clause names the Port symbol or its listed alias [v4, L-F3]; `export ... from` counts (not `export type`); `import
+  type` and dynamic `import()` do not.
+- T3c (`pinned`) [v4.3, O-F1] the app's production code uses the App symbol: its last part occurs as a whole word on
+  code lines of `lib/**/*.dart` at least twice (a declaration and a use); a `@visibleForTesting` seam alone fails
+  (`RankService.testUnmetGates` has one `lib/` occurrence, so the unmet-gates row is `test:`, not `pinned`). Mutant: the
+  single production call site of a pinned App symbol renamed (red).
+- T6 [v4.3, O-F4; v4.4 S-F1: candidates are exactly `supabase/functions/_shared/testdata/*.json`] every fixture named by a Dart test code line AND a non-import Deno literal is the Fixture of at least
+  one row of ANY status (a `test:` row's Fixture counts), except the listed one-sided set. Mutant: a stub fixture plus a Dart / Deno pair naming it (red).
+- T4 (`test:`) the cited path matches `_test.dart` or `[._]test\.ts` [v4.3, O-F3] (for a `.ts` test, code lines =
+  `tsCodeOnly`, quoted paths = `tsStringLiterals`); the cited test exists and contains each cited symbol's last part on a code line, and the row's Fixture basename (if
+any) as a whole segment inside quotes on a code line [v4.4]; with App and Port both
+  `-`, States names a repo path the test holds inside quotes. (`OI-<n>`) each cited symbol is on a code line of its own
+  App / Port file; the board section (`^## OI-<n>\b` to the next line starting `## `, or EOF; the Status word with `**` stripped) of `docs/audit/open_issues.md` has
+  a first `- **Status**:` word OPEN or IN_PROGRESS and a `- **Surfaces**:` line listing the surface as an exact
+  comma-separated code-span token.
+- T5 prints the `none:` / `test:` / `own:` rows (count + surfaces); never fails on them.
+Mutants (on copied text; each confirmed applied, then red unless marked green): an `own:` with no / a short reason, an
+`own:` path outside the three doc trees, an `own:` path that does not name the surface [v4.1]; fake `tool:` / `fn:` rows; a fake
+directory; a directory without `index.ts`; a `_`-prefixed directory; `.dart_tool`; an absolute walk root containing
+`.claude` (floors red); an `ALL_TOOLS` entry commented out; a renamed `name:`; `name:` only in a comment; a tool name in
+a `_test.ts` outside `__tests__` (green); in `types.ts` / `__tests__` (green, not counted); an `e.name : "x"` ternary; a
+deleted row of each prefix; a duplicate (Surface, States); 5- and 7-cell rows; the table in a fence; the header twice;
+`pinned` missing App / Port / Fixture; `none:` with a Fixture; an `OI` / `own:` row with a Fixture (green) [v4.4, T-F1]; a Fixture outside `_shared/testdata/`; a
+three-part symbol; two symbols in a cell; a malformed Status; an `own:` path that does not exist; `none:` with a cell,
+beside a second row, or short; a fixture basename only on a comment line / not a whole segment / only in an import
+specifier / only in TS / only in Dart; an interpolated-prefix literal `${here}testdata/x.json` (green) and
+`${here}xtestdata.json` (red); the Dart test without the App import; only the class part of `A.b` present; the App
+symbol only on comment lines; the Port symbol absent from the clause / `type`-only; a Port import resolving to another
+directory's same-named file (red) and a correct relative path (green); the surface importing a different symbol of the
+Port file (red) and the alias `LADDER` (green); every surface edge cut (red; `fn:weekly-report` weight change edge is
+`weight_block.ts:8`); `export ... from` (green), `export type ... from` (red), dynamic `import()` (red); a `pinned` tool
+row whose Port only a sibling tool imports; a `test:` file lacking a symbol; a `test:` both-`-` row whose path the test
+lacks; an OI row symbol only in a comment of its file; a CLOSED OI; an OI absent; a Surfaces line lacking the surface,
+`fn:ai-proxy` vs `fn:ai-proxy-pro`, one in the next section; a TS regex literal holding a backtick and one holding an odd
+quote (the helper skips regex literals; green, no throw). Floor test: `tsStringLiterals` and `tsCodeOnly` run over every
+in-scope `.ts` without throwing.
+Measured run (rule 21: the `pinned` protection IS a compile error): `rsync -a --exclude .git --exclude node_modules` the
+tree into the scratchpad, `flutter pub get --offline` there (else plain `pub get`, scratch only); green control first
+(`TZ=Asia/Kolkata /home/ubuntu/flutter/bin/flutter test test/contracts/weight_change_rule_parity_test.dart`,
+`~/.deno/bin/deno check --node-modules-dir=none supabase/functions/_shared/weight_change_test.ts`), then delete
+`weightChangeOver`'s declaration in `lib/core/utils/weight_change.dart` (flutter test red) and its `export` in
+`_shared/weight_change.ts` (deno check red); outputs quoted in the record and the B-pass file; tracked files untouched.
+
+**D. Records and board.** Every OI the doc cites gets a `- **Surfaces**:` line; OI-608..613 get evidence (file:line, both sides); OI-593 and
+OI-597 quote the source text exactly (`${FREE_VISION_DAILY_CAP}/day combined`; `expiry.difference(DateTime.now()).inDays`)
+[v4, L-F11]. Ledger `docs/audit/coach-parity-l4f.closure.yaml`: header quotes the founder 2026-11-12 rule, says
+`closed_count` counts terminal entries (filings), not fixed defects, and that it differs from L2a/L3a; entries are the
+FILING ACT for OI-591..605, 607..611, 613 (`closed_in_commit`, `commit: "l4f-one-rule (OI filed)"`, `verification:` the
+evidence lines) and OI-606 (`upstream_blocked`, blocker "store builds parse the field", reopen_when "store launch");
+OI-612 `verified_clean` (evidence above; moved to `closed_issues.md`, append-only); `total: 26`, `closed_count: 26` (OI-614, OI-615 added at build, OI-616 at the B-pass; OI-596 verified_clean at the B-pass). `docs/audit/coach-parity-l3b.closure.yaml` `L3B-CADENCE` -> `closed_in_commit`,
+`commit: "l4f-one-rule"`, verification "filed as OI-613 (the coach reads a device-built cadence; one rule decides)",
+its `blocker:` and `reopen_when:` lines deleted
+[v4, L-F1]. Board "Blocked on" stays `none` except OI-606. B-pass: review file with a dated `## Tuning entry`
+(§5.1) and `docs/audit/coach-parity-l4f-bpass.closure.yaml` (header keys `batch:`, `plan_review_record:`) [v4, L-F5].
+Plan-review record `docs/plan-reviews/l4f-one-rule.md` (`branch`, `review_rounds`, `ground_truth_verified: true`,
+`verdict: converged`, `bpass: accepted`, `bpass_review`). The 4e3f1c `## Live` section is in the first commit.
+
+**E. Rows: GUIDANCE, not normative [v4.1, M-F1..M-F5, N-F2].** The test is the arbiter: a row that cannot pass T3 / T3b
+as `pinned` (the surface does not import the symbol the Deno test imports with the fixture) becomes `test:` (an existing
+test that names it), `own:` or `OI-<n>`; the build reads each surface's imports first. Known corrections: protein-gap-alert
+imports `dayTargetOf` (not in `on_target_test.ts`) -> `test:`; pr-detection and i-see-you-callout import
+`loadExerciseValues` -> `test:` `supabase/functions/_shared/pr_value_load_test.ts`; only getExerciseHistory /
+getPRTimeline pin `bestOf`; weekly-recalc imports `loadCompletionRates` (pinned if `schedule_completion_test.ts`
+imports it with the fixture); fn:ai-proxy cart imports `cartBodyFor`; the unmet-gates row is `test:` `test/contracts/server_rank_rules_parity_test.dart`, App `RankService.testUnmetGates`,
+Port `-`, Fixture `rank_unmet_gates_fixture.json` (T3c: `testUnmetGates` is a test seam; `unmetGates` is not on a code
+line of that test) [v4.3, v4.4]; food types / diet strategy use the symbol each
+surface imports (`normalizeFoodType`, `dietPreferenceLine`, `normalizeDietStrategy`, `weeklyReportDietStrategyLine`; a
+symbol the fixture does not exercise is `test:`); weekly-report's `nutrition_block.ts` on-target share is its own row
+(`onTargetShare` if pinnable, else OI-592). The doc writes full repo paths. Cite the symbol the test CALLS.
+- strip day: App `lib/core/utils/calendar_day_status.dart` `stripWeek`, Port `supabase/functions/_shared/strip_day.ts`
+  `stripDayStatusOf`, `strip_day_fixture.json` (streak-guardian, morning-alert, workout-window-closing).
+- streak fresh: App `lib/features/train/repositories/workout_repository.dart` `WorkoutRepository.currentStreak`, Port
+  `_shared/streak_fresh.ts` `streakIsCurrent` (streak-guardian, morning-alert). getPromotionStatus and
+  evaluate-rank-promotions reach it through `streak_fresh_read.ts`: `test:` `test/contracts/server_push_day_rules_parity_test.dart`,
+  App `WorkoutRepository.currentStreak`, Port `-`.
+- on target: App `lib/features/nutrition/providers/nutrition_history_provider.dart` `buildNutritionHistoryData`, Port
+  `_shared/on_target.ts` `nutritionWindow` (getProgressSummary, getNutritionHistory, morning-alert); protein-gap-alert is `test:` (it imports
+  `dayTargetOf`) [v4.4, S-F2].
+- PR value: App `lib/features/train/services/exercise_pr_series.dart` `exercisePrValueOfRow`, Port `_shared/pr_value.ts`
+  `prValueOfRow` / `bestOf` (getExerciseHistory, getPRTimeline, pr-detection, i-see-you-callout). getProgressSummary has
+  no PR-value or completion row (`pr_count` is OI-602).
+- rank (Port `supabase/functions/_shared/rank_engine.ts`): ladder `kRankLadder` (App `lib/core/services/rank_ladder_data.dart`
+  `kRankLadder`; surfaces import `LADDER`, the listed alias); weeks App `lib/core/services/rank_rules.dart`
+  `rankServiceDaysOf`, Port `rankServiceWeeksOf` (States "weeks = days / 7"); gap `daysSinceLastWorkoutIst` both; unmet
+  gates App `lib/core/services/rank_service.dart` `RankService.testUnmetGates`, Port `_shared/rank_gates.ts` `unmetGates`
+  (getPromotionStatus only).
+- completion: App `WorkoutRepository.completionRateOverWindow`, Port `_shared/schedule_completion.ts`
+  `completionRateOverWindow` (getPromotionStatus, evaluate-rank-promotions, future-prediction via its own `adherence.ts`,
+  weekly-recalc). adherence: App `WorkoutRepository.getWorkoutAdherence`, Port `_shared/adherence.ts` `workoutAdherence`.
+- volume: App `lib/core/utils/exercise_volume.dart` `volumeOfSetMaps`, Port `_shared/set_rows.ts` `volumeOfLog`. weight
+  change: `weightChangeOver` both. plateau: App `lib/shared/repositories/plan_engine/plateau_scan.dart`
+  `PlateauScan.flatCompoundLifts`, Port `_shared/plateau_scan.ts` `plateauNoticeText`. form cues: `exerciseCuesOf` both.
+- food types / diet strategy: Port `_shared/food_types.ts` / `_shared/diet_strategies.ts` (suggestMeal,
+  protein-gap-alert, weekly-report), the App symbol the Dart test calls (`test/core/food_types_test.dart`,
+  `test/core/diet_strategy_vocabulary_test.dart`). cart reply (fn:ai-proxy): Port `_shared/cart_reply.ts`
+  `normalizeCartReply`, App the symbol `test/widgets/cart_auditor_reply_shape_test.dart` calls from
+  `cart_auditor_section.dart`. supplement card: prose (`captain_manual.ts`), so `test:`
+  `supabase/functions/_shared/captain_manual_diet_supplements_test.ts` (Port symbol `DIET_SUPPLEMENTS_MANUAL_PASSAGE`)
+  with Fixture `supplement_card.json`, on fn:ai-proxy and fn:weekly-report [v4, L-F2, K-F5; v4.4]. cart reply Port is
+`cartBodyFor` (what `ai-proxy/index.ts:93` imports), not `normalizeCartReply` [v4.4, R-F2].
+- chat caps: `test:` `test/contracts/ai_message_limit_parity_test.dart`, App `AppConstants.freeAiMessagesPerDay`, Port
+  `_shared/ai_limits.ts` `FREE_CHAT_DAILY_CAP`. free report: `test:` `test/contracts/weekly_report_pro_gate_writer_to_reader_test.dart`,
+  App `-`, Port `-`, States names `supabase/functions/weekly-report/index.ts`.
+
+**F. Carried obligations (items earlier landings handed to 4f) [v4, L-F1].** Each becomes a row: hold signal by
+`week_number > 4` (`_shared/hold_week.ts`; weekly-recap-ready, weekly-report): `own:` (cannot close: the cloud has no
+`is_hold` column) citing this plan; a name shared by an approved community row and a bundled compound row (the app's `getByExactName` returns the first
+row in box order; community rows carry no `exercise_type` or cue columns, so a community-ONLY name is not compound and
+has no cues on either side) (plateau-alert, weekly-report): OI-610; the same shadowing for cues (getFormCues): OI-611
+[v4.2, P-F2, P-F3; possible only for rows older than the one-name guard f2a6c8 or approved from another user]; the snapshot's `cadence.*` (device-built, read by the coach via fn:ai-proxy;
+getPromotionStatus has NO cadence block, its test forbids one): OI-613, which closes L3B-CADENCE [v4.1, N-F4]; rows whose IST day does not resolve are skipped by every server reader, and the app's restore dates rows by the same
+rule (`exlog_restore_rules.dart:17-21` vs `_shared/exercise_day.ts` `resolveDay`; the PR series skips an undated row,
+`exercise_pr_series.dart:200`), so the app never holds such a row: NOT a difference; OI-612 is archived as
+`verified_clean` with this evidence [v4.2, P-F4]; the PR card's undated-row treatment (noted for 4f): the server matches the card, covered by the PR-value
+rows' States; the other server readers of `scheduled_workouts` (`_shared/hold_week.ts`, `schedule_vetoes.ts`,
+`adherence.ts`, `streak_fresh.ts`; morning-alert, streak-guardian, workout-window-closing, weekly-recalc,
+restore-user-snapshot): each a row (`own:` for the veto overlay stated in 4a / 4e-ii-b, `none:` for the restore copy);
+weekly-report's own `adherencePct`: OI-592; getFormCues and community rows: OI-611 (shadowing only).
+Coverage rule: every tool's zod bounds and description are compared with the app before its rows (a stated bound the
+app does not apply is an OI row: OI-604 incl. shortenWorkout 10-120); every function directory is READ before a
+`none:` row; future-prediction's forecasts and weekly-recalc's `completed_days.ts` get an `own:` / OI / `none:` after reading.
+
+**Build-time `own:` decisions (4f-i build, 2026-12-04; read by three inventory readers, each surface read whole).** A number
+only the server states and the app never shows, so no app rule exists to reuse: ai-media-proxy (free 5 lifetime photo
+analyses, PRO 10 images and 5 videos per IST day: enforced and worded only by the server, the app shows its reply);
+assess-body-composition (once every 30 days, the app shows the server's `next_allowed_at`); compute-coach-signals
+(`dropout_risk_score`, `pro_upgrade_probability`, read only by re-engagement); create-razorpay-order (30 order attempts per
+hour, the app relays the server text); revenuecat-sync (20 checks per hour, server text); future-prediction (its weight, lift
+and streak forecasts: no reader in `lib/` or the coach today; a reader added later needs a row change); weekly-recalc
+(the detected experience score, read only by the coach snapshot, and the `total_workouts_done` floor from completed IST
+days, the same count the app keeps); proactive-coach-promotion (the session count it quotes is the stored
+`total_workouts_done` the app shows; only the cloud copy can lag)); weekly-report (the stored `current_streak_weeks` and `total_workouts_done` in the report prompt: the app's own stored values, B-pass seat B finding 4). New one-rule defects found by the readers: OI-614
+(assess-body-composition inputs), OI-615 (proactive-coach-promotion rank names). OI-609's TS twins also include
+admin-dashboard-data, founder-digest, telegram-admin-bot, razorpay-webhook, verify-payment, consume-day-swap (1 / 3) and
+redeem-referral (7); OI-604 also covers createCustomTemplate's sets 10 / exercises 15 / days 7 bounds and the
+ai-media-proxy logging types.
 
 ## OIs
-OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs (`upstream_blocked` until the
-store build stops reading them): remove `longest_gap_days` (4b) and `plateau_risk_score` (4d).
+OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
+upstream_blocked until store launch: store builds parse the field).
+4f inventory defects (one rule, fixed in later rows): OI-591..595, OI-597..605, OI-607, OI-608, OI-610, OI-611, OI-613,
+OI-614, OI-615, OI-616 (OI-612 and OI-596 verified_clean, archived: OI-596 at the B-pass, the sync projects the program
+week into the cloud column); the 4f-ii constants table: OI-609.
 
 ## Device checks (founder, after the APK)
 1. A rest day: no 8 pm streak push, no 9 pm push.
