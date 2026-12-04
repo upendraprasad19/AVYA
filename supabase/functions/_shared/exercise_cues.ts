@@ -63,6 +63,11 @@ function cleanString(v: unknown): string | null {
   return s.length === 0 ? null : s;
 }
 
+/** The app's `ExerciseCues.isEmpty`: nothing to show (the panel renders no heading). */
+export function isEmptyCues(c: ExerciseCues): boolean {
+  return c.cues.length === 0 && c.mistakes.length === 0 && c.breathing === null && c.warmup === null;
+}
+
 /** Port of `exerciseCuesOf`. Pure and total. */
 export function exerciseCuesOf(row: Record<string, unknown> | null | undefined): ExerciseCues {
   if (!row) return { cues: [], mistakes: [], breathing: null, warmup: null };

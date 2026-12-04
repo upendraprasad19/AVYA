@@ -17,7 +17,7 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { escapeLike } from "../../like_escape.ts";
-import { dartTrim, exerciseCuesOf } from "../../exercise_cues.ts";
+import { dartTrim, exerciseCuesOf, isEmptyCues } from "../../exercise_cues.ts";
 
 const schema = z.object({
   exercise_name: z
@@ -95,8 +95,7 @@ async function handler(
     matched_via: "exact" | "alias",
   ): FormCuesResult => {
     const cues = exerciseCuesOf(row);
-    const empty = cues.cues.length === 0 && cues.mistakes.length === 0 && cues.breathing === null &&
-      cues.warmup === null;
+    const empty = isEmptyCues(cues); // the app's ExerciseCues.isEmpty (B-pass A-F2)
     return {
       found: true,
       exercise_name: row.name,

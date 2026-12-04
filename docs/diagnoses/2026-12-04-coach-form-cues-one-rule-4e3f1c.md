@@ -68,8 +68,8 @@ proposed_fix: >
   `offered` lists. (F) records: registry, train / ai_coach / functions CLAUDE.md, ai.md, ai-coach-detail.md, naming,
   this doc; the Dart seeded-library pin repointed to exactly 2 reads.
 regression_test_planned: >
-  test/contracts/server_exercise_cues_parity_test.dart (20: the APP's exerciseCuesOf over the 19 fixture cases);
-  supabase/functions/_shared/exercise_cues_test.ts (24: the port over the same cases, the file = generator, the file
+  test/contracts/server_exercise_cues_parity_test.dart (28: the APP's exerciseCuesOf and isEmpty over the 27 fixture cases);
+  supabase/functions/_shared/exercise_cues_test.ts (32: the port and isEmptyCues over the same cases, the file = generator, the file
   is ASCII, dartTrim); supabase/functions/_shared/tools/__tests__/getFormCues_test.ts (25: the handler through fake_sb,
   rewritten and new T13-T18); test/contracts/exercise_library_cloud_seeded_test.dart (exactly 2 reads, 2 is_active
   filters); parity_text_rules_test.ts (count 24, the ON golden, the offered lists); registry_completion_tile_test.ts
@@ -141,3 +141,14 @@ the try/catch restored (1); the retired filter dropped from the alias read (2); 
 Round 2 (R2A-F1, the query and the aliases now trimmed with `dartTrim`, as the app): the query with JS `trim` (1);
 the aliases with JS `trim` (1).
 Tier: getExerciseHistory back to pro (3 in the tile and history tests; 2 in `parity_text_rules_test.ts`).
+
+## B-pass fold (3 seats; review `docs/reviews/l4e3-form-cues-bpass.md`, ledger `docs/audit/coach-parity-l4e3-bpass.closure.yaml`)
+No P0/P1. A-F1 (P2): the "trailing-dot number" case put `1.` in the warm-up, which the number rule never reads; five
+breathing cases added (`5.`, `.5`, `1.2.3`, a fullwidth digit, `5\n6`), the warm-up case is now `5` (kept: the rule is
+breathing's). A-F2: `isEmptyCues` in the port (the app's `ExerciseCues.isEmpty`), used by the handler, and an `empty`
+field on every fixture case checked by both sides. A-F3: a case of empty and nested containers. C-F1: the e2e skill's
+tool count. C-F2: the record.
+Fold mutants (same runner): the regex allowing a trailing dot (1 red), a leading dot (1), repeated groups (1), the `m`
+flag (1), Unicode digits (1); the number rule applied to the warm-up (1); `isEmptyCues` ignoring the warm-up SURVIVED the
+first run (no case had a warm-up alone), two cases added (warm-up alone, breathing alone), then red (1).
+

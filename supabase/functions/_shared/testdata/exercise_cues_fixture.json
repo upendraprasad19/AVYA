@@ -9,7 +9,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": true
   },
   {
    "name": "an empty row: nothing",
@@ -19,7 +20,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": true
   },
   {
    "name": "a full row: each field as stored, trimmed",
@@ -44,7 +46,8 @@
     ],
     "breathing": "Inhale down, exhale up",
     "warmup": "2 light sets of 10"
-   }
+   },
+   "empty": false
   },
   {
    "name": "cues: each item split on ';', trimmed, blanks dropped",
@@ -67,7 +70,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": false
   },
   {
    "name": "mistakes: items NOT split on ';', trimmed, blanks dropped",
@@ -86,7 +90,8 @@
     ],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": false
   },
   {
    "name": "a list field that is not a list: none",
@@ -101,7 +106,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": true
   },
   {
    "name": "list items of other JSON types go through Dart toString",
@@ -141,7 +147,8 @@
     ],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": false
   },
   {
    "name": "a nested list item with ';' inside is split after printing",
@@ -161,7 +168,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": false
   },
   {
    "name": "breathing: a bare number is a column shift, dropped",
@@ -173,7 +181,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": true
   },
   {
    "name": "breathing: a bare decimal, padded, is dropped",
@@ -185,7 +194,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": true
   },
   {
    "name": "breathing: a number with words is kept",
@@ -197,20 +207,87 @@
     "mistakes": [],
     "breathing": "5 second exhale",
     "warmup": null
-   }
+   },
+   "empty": false
   },
   {
-   "name": "breathing: a signed or trailing-dot number is not a bare number, kept",
+   "name": "breathing: a signed number is not a bare number, kept; a bare-number warm-up is kept (the rule is breathing's)",
    "row": {
     "breathing_cue": "-3",
-    "warmup_protocol": "1."
+    "warmup_protocol": "5"
    },
    "expected": {
     "cues": [],
     "mistakes": [],
     "breathing": "-3",
-    "warmup": "1."
-   }
+    "warmup": "5"
+   },
+   "empty": false
+  },
+  {
+   "name": "breathing: a trailing dot is not a bare number, kept",
+   "row": {
+    "breathing_cue": "5."
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": "5.",
+    "warmup": null
+   },
+   "empty": false
+  },
+  {
+   "name": "breathing: a leading dot is not a bare number, kept",
+   "row": {
+    "breathing_cue": ".5"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": ".5",
+    "warmup": null
+   },
+   "empty": false
+  },
+  {
+   "name": "breathing: two dots are not a bare number, kept",
+   "row": {
+    "breathing_cue": "1.2.3"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": "1.2.3",
+    "warmup": null
+   },
+   "empty": false
+  },
+  {
+   "name": "breathing: a fullwidth digit is not an ASCII digit, kept",
+   "row": {
+    "breathing_cue": "\uff15"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": "\uff15",
+    "warmup": null
+   },
+   "empty": false
+  },
+  {
+   "name": "breathing: digits around a newline are not one number (no multiline), kept",
+   "row": {
+    "breathing_cue": "5\n6"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": "5\n6",
+    "warmup": null
+   },
+   "empty": false
   },
   {
    "name": "breathing and warm-up are never split on ';'",
@@ -223,7 +300,8 @@
     "mistakes": [],
     "breathing": "Exhale on the lift; inhale on the way down",
     "warmup": "Mobility; then 2 light sets"
-   }
+   },
+   "empty": false
   },
   {
    "name": "string fields that are not strings, or blank: none",
@@ -236,7 +314,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": true
   },
   {
    "name": "warm-up: an empty string is none; a list is none",
@@ -251,7 +330,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": true
   },
   {
    "name": "trim is Dart's: NEL, no-break and ideographic spaces are stripped",
@@ -274,7 +354,66 @@
     "mistakes": [],
     "breathing": null,
     "warmup": "Walk 5 min"
-   }
+   },
+   "empty": false
+  },
+  {
+   "name": "list items that are empty or nested containers print as Dart prints them",
+   "row": {
+    "coaching_cues": [
+     [],
+     {},
+     [
+      {
+       "a": [
+        1,
+        null
+       ]
+      }
+     ],
+     {
+      "b": true
+     }
+    ]
+   },
+   "expected": {
+    "cues": [
+     "[]",
+     "{}",
+     "[{a: [1, null]}]",
+     "{b: true}"
+    ],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   },
+   "empty": false
+  },
+  {
+   "name": "a warm-up alone is something to show (not empty; B-pass A-F2 mutant)",
+   "row": {
+    "warmup_protocol": "Walk 5 min"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": "Walk 5 min"
+   },
+   "empty": false
+  },
+  {
+   "name": "a breathing cue alone is something to show (not empty)",
+   "row": {
+    "breathing_cue": "Exhale up"
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": "Exhale up",
+    "warmup": null
+   },
+   "empty": false
   },
   {
    "name": "null fields are none (round 2 R2A-F4)",
@@ -289,7 +428,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": true
   },
   {
    "name": "a non-string item among strings is printed and split like the rest (round 2 R2A-F4)",
@@ -317,7 +457,8 @@
     ],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": false
   },
   {
    "name": "unknown keys are ignored",
@@ -337,7 +478,8 @@
     "mistakes": [],
     "breathing": null,
     "warmup": null
-   }
+   },
+   "empty": false
   }
  ]
 }

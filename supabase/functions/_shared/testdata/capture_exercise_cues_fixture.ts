@@ -14,6 +14,7 @@
 const NEL = String.fromCharCode(0x85);
 const NBSP = String.fromCharCode(0xa0);
 const IDEO = String.fromCharCode(0x3000);
+const FULLWIDTH_FIVE = String.fromCharCode(0xff15);
 
 interface Expected {
   cues: string[];
@@ -26,6 +27,8 @@ interface Case {
   name: string;
   row: Record<string, unknown> | null;
   expected: Expected;
+  /** The app's `ExerciseCues.isEmpty` (B-pass A-F2): nothing to show. */
+  empty: boolean;
 }
 
 const E = (cues: string[], mistakes: string[], breathing: string | null, warmup: string | null): Expected => ({
@@ -37,7 +40,14 @@ const E = (cues: string[], mistakes: string[], breathing: string | null, warmup:
 
 export function buildFixture() {
   const cases: Case[] = [];
-  const c = (name: string, row: Record<string, unknown> | null, expected: Expected) => cases.push({ name, row, expected });
+  const c = (name: string, row: Record<string, unknown> | null, expected: Expected) =>
+    cases.push({
+      name,
+      row,
+      expected,
+      empty: expected.cues.length === 0 && expected.mistakes.length === 0 && expected.breathing === null &&
+        expected.warmup === null,
+    });
 
   c("no library match: nothing", null, E([], [], null, null));
   c("an empty row: nothing", {}, E([], [], null, null));
@@ -70,8 +80,16 @@ export function buildFixture() {
     { breathing_cue: "  2.5 " }, E([], [], null, null));
   c("breathing: a number with words is kept",
     { breathing_cue: "5 second exhale" }, E([], [], "5 second exhale", null));
-  c("breathing: a signed or trailing-dot number is not a bare number, kept",
-    { breathing_cue: "-3", warmup_protocol: "1." }, E([], [], "-3", "1."));
+  c("breathing: a signed number is not a bare number, kept; a bare-number warm-up is kept (the rule is breathing's)",
+    { breathing_cue: "-3", warmup_protocol: "5" }, E([], [], "-3", "5"));
+  // B-pass A-F1: every shape the number regex `^\d+(\.\d+)?$` must NOT match, each as a breathing cue.
+  c("breathing: a trailing dot is not a bare number, kept", { breathing_cue: "5." }, E([], [], "5.", null));
+  c("breathing: a leading dot is not a bare number, kept", { breathing_cue: ".5" }, E([], [], ".5", null));
+  c("breathing: two dots are not a bare number, kept", { breathing_cue: "1.2.3" }, E([], [], "1.2.3", null));
+  c("breathing: a fullwidth digit is not an ASCII digit, kept",
+    { breathing_cue: FULLWIDTH_FIVE }, E([], [], FULLWIDTH_FIVE, null));
+  c("breathing: digits around a newline are not one number (no multiline), kept",
+    { breathing_cue: "5\n6" }, E([], [], "5\n6", null));
   c("breathing and warm-up are never split on ';'",
     { breathing_cue: "Exhale on the lift; inhale on the way down", warmup_protocol: "Mobility; then 2 light sets" },
     E([], [], "Exhale on the lift; inhale on the way down", "Mobility; then 2 light sets"));
@@ -87,6 +105,14 @@ export function buildFixture() {
       warmup_protocol: `${IDEO}Walk 5 min${NBSP}`,
     },
     E(["Brace", "Chest up"], [], null, "Walk 5 min"));
+  // B-pass A-F3: empty and nested containers through Dart's toString.
+  c("list items that are empty or nested containers print as Dart prints them",
+    { coaching_cues: [[], {}, [{ a: [1, null] }], { b: true }] },
+    E(["[]", "{}", "[{a: [1, null]}]", "{b: true}"], [], null, null));
+  c("a warm-up alone is something to show (not empty; B-pass A-F2 mutant)",
+    { warmup_protocol: "Walk 5 min" }, E([], [], null, "Walk 5 min"));
+  c("a breathing cue alone is something to show (not empty)",
+    { breathing_cue: "Exhale up" }, E([], [], "Exhale up", null));
   c("null fields are none (round 2 R2A-F4)",
     { coaching_cues: null, common_mistakes: null, breathing_cue: null, warmup_protocol: null }, E([], [], null, null));
   c("a non-string item among strings is printed and split like the rest (round 2 R2A-F4)",

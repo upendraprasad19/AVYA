@@ -46,6 +46,7 @@ void main() {
       expect(got.mistakes, (e['mistakes'] as List).cast<String>());
       expect(got.breathing, e['breathing']);
       expect(got.warmup, e['warmup']);
+      expect(got.isEmpty, c['empty'] as bool); // the port's isEmptyCues (B-pass A-F2)
     });
   }
 }
