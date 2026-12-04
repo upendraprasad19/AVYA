@@ -5214,6 +5214,20 @@ by copy, `git status lib` clean): yearly 366 -> 4 red; `8 -`, `clamp(0, 8)`, `cl
 each; `codeApplied` +8 -> 1 red; no load failures. No value differed on the base tree. A new `fn:ai-proxy` row (the
 routing line) and the six OI-609 rows are `test:` rows; OI-609 archived; ledger `docs/audit/coach-parity-l4f2.closure.yaml`.
 
+**4f-ii round 3 folds (plan plus code, seats E and F).** F converged; E found 4 P1, all verified by the coordinator
+and folded: (E-F1) `sqlFunction` finds a definition in any case, quoted or not, with block comments stripped (12
+migrations use lowercase `create function`); a later lowercase quoted redefinition reddens, the same text in a block
+comment does not. (E-F2) the S-ref allowed set is {signup window, grant} (it held 30 / 90 too) and both scans pin
+their hits PER FILE (v1.2 said so; the build pinned totals). (E-F3) beside each value its uses are pinned: `isPro ? PRO
+: FREE` per swap file, the referral `> SIGNUP_WINDOW_MS)` compare and `p_days: DAYS_GRANTED`, the SQL `+ c_window` /
+`now() - c_vest` uses with exactly 4 day intervals in the body, `make_interval(days => v_days)`, the body-composition
+`/ 86_400_000`. (E-F4) the plan-day pair is read whole (`if (plan === "<p>") { +A } else { +B }`) and must hold the
+file's only two `.setDate(` calls; `!==` reddens. P2/P3 folded: a repo-wide rupee scan (3 hits, all in the legacy
+text), a `dartStrings` scanner (escapes, `//` inside quotes), exactly two reward CASEs, a direct `tsCommentsBlanked`
+test, the pair-numbers-swapped mutant, the founder alert's "(30 monthly, 365 yearly)" pinned, `redeem_referral_atomic`
+stated (no literal; takes `p_days`), a naming row. The memoised readers bring the file to 39 s. Dart mutants re-run on
+the folded test: yearly 366, `8 -`, `clamp(0, 8)`, `clamp(-1, 7)`, `proLimit = 4` -> 4 red each; `codeApplied` +8 -> 3 red.
+
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).

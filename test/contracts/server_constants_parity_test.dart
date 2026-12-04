@@ -8,10 +8,21 @@
 // the latest migration defining a function (comments stripped). The mutants are
 // tests in this file, run on copied text.
 //
+// Beside each value, its USES are pinned (the plan each price or day count is
+// applied to, `isPro ? PRO : FREE`, the referral window compare and grant, the
+// SQL interval uses), so a swapped or re-spelt use reddens, not only a changed
+// declaration. SQL definitions are found in any case, quoted or not, with block
+// and line comments stripped.
+//
 // Stated limits:
-//   - The scans S-ref and S-swap read quoted strings on Dart code lines and TS
-//     string literals holding a keyword; copy that states one of these numbers
-//     without a keyword is not seen (the anchored pins cover the known ones).
+//   - The scans S-ref, S-swap and the rupee scan read quoted strings on Dart
+//     code lines and TS string literals, one line of a string at a time, with
+//     a keyword (S-ref, S-swap) on that line; a number on a line without a
+//     keyword, a number in words ("a week", "seven days") or a Dart string
+//     split across lines is not seen. The anchored pins cover the known ones,
+//     and the per-file hit pins force a reading of any new or moved string.
+//   - redeem_referral_atomic (migration 159) takes its days from the caller's
+//     p_days (pinned here as DAYS_GRANTED); it holds no day literal.
 //   - lib/features/profile/services/est_seal_date.dart keeps its own 365 / 30:
 //     a display-only approximation, back-computed.
 //   - Play prices (₹449 / ₹3,499) appear only in server comments; the store sets
@@ -46,7 +57,8 @@ const String kSwapIndex = 'supabase/functions/consume-day-swap/index.ts';
 const String kSwapLogic = 'supabase/functions/consume-day-swap/logic.ts';
 const String kRouting = 'supabase/functions/_shared/day_swap_routing.ts';
 const String kReferral = 'supabase/functions/redeem-referral/index.ts';
-const String kBodyComp = 'supabase/functions/assess-body-composition/index.ts';
+const String kAlert = 'supabase/functions/_shared/payment_alert.ts';
+const String kBodyComp ='supabase/functions/assess-body-composition/index.ts';
 const String kEditProfile = 'lib/features/profile/screens/edit_profile_screen.dart';
 const String kWelcome = 'lib/features/onboarding/screens/welcome_screen.dart';
 
@@ -76,24 +88,47 @@ int tsObjectKey(String code, String name, String key) {
   return int.parse(hits.single.group(1)!);
 }
 
-/// Quoted strings on Dart code lines (a comment line, or text after a `//`
-/// outside quotes, is not code).
-List<String> dartStrings(String text) {
+/// Quoted strings on Dart code lines, read with a small scanner: a backslash
+/// escapes the next character, a `//` inside quotes is text, a `//` outside
+/// quotes ends the line's code; a comment line is skipped.
+final Map<String, List<String>> _dartStringsMemo = Map.identity();
+
+List<String> dartStrings(String text) => _dartStringsMemo[text] ??= _dartStrings(text);
+
+List<String> _dartStrings(String text) {
   final out = <String>[];
   for (final raw in text.split('\n')) {
     final t = raw.trimLeft();
     if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) continue;
-    for (final m in RegExp('\'([^\']*)\'|"([^"]*)"').allMatches(raw)) {
-      final before = raw.substring(0, m.start);
-      if (before.contains('//')) break;
-      out.add(m.group(1) ?? m.group(2)!);
+    if (!raw.contains('\'') && !raw.contains('"')) continue;
+    String? quote;
+    final cur = StringBuffer();
+    for (var i = 0; i < raw.length; i++) {
+      final c = raw[i];
+      if (quote == null) {
+        if (c == '/' && i + 1 < raw.length && raw[i + 1] == '/') break;
+        if (c == '\'' || c == '"') quote = c;
+      } else if (c == '\\' && i + 1 < raw.length) {
+        cur.write(raw[++i]);
+      } else if (c == quote) {
+        out.add(cur.toString());
+        cur.clear();
+        quote = null;
+      } else {
+        cur.write(c);
+      }
     }
   }
   return out;
 }
 
+/// The number of matches of [pattern] in [text].
+int count(String text, String pattern) => RegExp(pattern).allMatches(text).length;
+
+final Map<String, List<String>> _tsStringsMemo = Map.identity();
+
 List<String> tsStrings(String text) =>
-    [for (final l in tsStringLiterals(text)) if (!l.isImport) l.text];
+    _tsStringsMemo[text] ??= [for (final l in tsStringLiterals(text)) if (!l.isImport) l.text];
 
 /// The one capture of [re] across [strings]; throws unless exactly one string matches.
 int oneNumber(Iterable<String> strings, RegExp re, String what) {
@@ -104,16 +139,19 @@ int oneNumber(Iterable<String> strings, RegExp re, String what) {
 
 // --- SQL --------------------------------------------------------------------
 
-String stripSql(String s) => s.split('\n').map((l) {
+/// [s] without `/* */` blocks and `--` line comments.
+String stripSql(String s) => s.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), ' ').split('\n').map((l) {
       final i = l.indexOf('--');
       return i >= 0 ? l.substring(0, i) : l;
     }).join('\n');
 
-/// The body of the LAST migration (by leading number) that defines [fn], with
-/// or without a `public.` / `private.` schema prefix. Throws when none does or
-/// when a timestamp-named migration (8+ leading digits) defines it.
+/// The body of the LAST migration (by leading number) that defines [fn]: any
+/// case, a `public.` / `private.` schema prefix or none, either name quoted or
+/// not, comments stripped. Throws when none does or when a timestamp-named
+/// migration (8+ leading digits) defines it.
 String sqlFunction(Map<String, String> repo, String fn) {
-  final def = RegExp('CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:public\\.|private\\.)?$fn\\b');
+  final def = RegExp('create\\s+(?:or\\s+replace\\s+)?function\\s+(?:"?(?:public|private)"?\\s*\\.\\s*)?"?$fn"?(?=\\s*\\()',
+      caseSensitive: false);
   var best = -1;
   String? bestBody;
   for (final e in repo.entries) {
@@ -184,14 +222,6 @@ int appReferralWindow() {
     if (got != e.value) throw StateError('computeDaysRemaining(now - ${e.key}) = $got (want ${e.value})');
   }
   return ReferralEligibility.computeDaysRemaining(now);
-}
-
-/// The plan name of the nearest string literal before [offset] (within 200 chars).
-String planBefore(List<TsLiteral> lits, int offset) {
-  final cands = lits.where((l) => !l.isImport && l.end <= offset && offset - l.end < 200 &&
-      (l.text == 'monthly' || l.text == 'yearly'));
-  if (cands.isEmpty) throw StateError('no plan literal before offset $offset');
-  return cands.last.text;
 }
 
 String _other(String plan) => plan == 'monthly' ? 'yearly' : 'monthly';
@@ -267,16 +297,11 @@ List<String> checkOtherPrices(Map<String, String> repo) {
   } on StateError catch (e) {
     out.add('P2 $kDigest: ${e.message}');
   }
-  final prices = <int>{};
-  for (final s in tsStrings(repo[kLegacy]!)) {
-    for (final m in RegExp(r'₹([\d,]+)').allMatches(s)) {
-      final n = int.parse(m.group(1)!.replaceAll(',', ''));
-      if (n != AppConstants.monthlyPriceInr && n != AppConstants.yearlyPriceInr) {
-        out.add('P2 $kLegacy: ₹$n is not an app price');
-      }
-      prices.add(n);
-    }
+  final rupees = rupeeScan(repo);
+  for (final (f, n) in rupees) {
+    if (n != AppConstants.monthlyPriceInr && n != AppConstants.yearlyPriceInr) out.add('P2 $f: ₹$n is not an app price');
   }
+  final prices = {for (final (f, n) in rupees) if (f == kLegacy) n};
   if (!prices.contains(AppConstants.monthlyPriceInr) || !prices.contains(AppConstants.yearlyPriceInr)) {
     out.add('P2 $kLegacy: the OFF-path coach text no longer states both app prices');
   }
@@ -288,27 +313,32 @@ List<String> checkPlanDays(Map<String, String> repo) {
   final want = {'monthly': appMonthlyDays, 'yearly': appYearlyDays};
   for (final f in const [kWebhook, kVerify]) {
     final src = repo[f]!;
-    final lits = tsStringLiterals(src);
     final code = tsCodeOnly(src);
-    final literals = RegExp(r'\b(30|365)\b').allMatches(code).length;
+    final literals = count(code, r'\b(30|365)\b');
     final text = tsCommentsBlanked(src);
-    final setDates = RegExp(r'setDate\(\s*endDate\.getDate\(\)\s*\+\s*(\d+)\s*\)').allMatches(text).toList();
+    final setDates = count(code, r'\.setDate\(');
+    // The pair, read whole: `if (plan === "<p>") { +A } else { +B }`. The `if`
+    // names the plan of A; B is the other plan.
+    const add = r'endDate\.setDate\(\s*endDate\.getDate\(\)\s*\+\s*(\d+)\s*\)\s*;';
+    final pairs = RegExp('if\\s*\\(\\s*plan\\s*===\\s*("|\')(\\w+)\\1\\s*\\)\\s*\\{\\s*$add\\s*\\}\\s*else\\s*\\{\\s*$add\\s*\\}')
+        .allMatches(text)
+        .toList();
     final plains = RegExp(r'plainEndDate\(\s*now\s*,\s*plan\s*===\s*("|\x27)(\w+)\1\s*\?\s*(\d+)\s*:\s*(\d+)\s*\)')
         .allMatches(text).toList();
-    final allPlainCalls = RegExp(r'plainEndDate\(').allMatches(code).length;
-    if (setDates.length != 2) out.add('P3 $f: ${setDates.length} setDate(endDate.getDate() + N) sites (want 2)');
+    final allPlainCalls = count(code, r'plainEndDate\(');
+    if (pairs.length != 1 || setDates != 2) {
+      out.add('P3 $f: ${pairs.length} plan pairs and $setDates setDate calls (want 1 pair holding the only 2 calls)');
+    }
     if (plains.length != 1 || allPlainCalls != 1) {
       out.add('P3 $f: ${plains.length} read plainEndDate ternaries of $allPlainCalls calls (want 1 of 1)');
     }
-    if (literals != setDates.length + 2 * plains.length) {
-      out.add('P3 $f: $literals 30 / 365 literals, the read shapes hold ${setDates.length + 2 * plains.length}');
+    if (literals != 2 * pairs.length + 2 * plains.length) {
+      out.add('P3 $f: $literals 30 / 365 literals, the read shapes hold ${2 * pairs.length + 2 * plains.length}');
     }
-    // The pair is `if (plan === "<p>") { first } else { second }`: the first site
-    // is the plan the `if` names, the second its other plan.
-    if (setDates.length == 2) {
-      final p = planBefore(lits, setDates.first.start);
-      for (final (s, plan) in [(setDates.first, p), (setDates.last, _other(p))]) {
-        if (int.parse(s.group(1)!) != want[plan]) out.add('P3 $f: the $plan branch adds ${s.group(1)} days (app ${want[plan]})');
+    for (final p in pairs) {
+      final plan = p.group(2)!;
+      for (final (n, pl) in [(p.group(3)!, plan), (p.group(4)!, _other(plan))]) {
+        if (int.parse(n) != want[pl]) out.add('P3 $f: the $pl branch adds $n days (app ${want[pl]})');
       }
     }
     for (final t in plains) {
@@ -318,11 +348,27 @@ List<String> checkPlanDays(Map<String, String> repo) {
       }
     }
   }
-  // P3b: the stacked (ON) path's days.
+  // The founder alert's advice names the plan days too.
+  final alert = [
+    for (final s in tsStrings(repo[kAlert]!))
+      for (final m in RegExp(r'\((\d+) monthly, (\d+) yearly\)').allMatches(s)) (int.parse(m[1]!), int.parse(m[2]!)),
+  ];
+  if (alert.length != 1 || alert.single != (want['monthly'], want['yearly'])) {
+    out.add('P3 $kAlert: the alert states plan days $alert (app ${(want['monthly'], want['yearly'])})');
+  }
+  // P3b: the stacked (ON) path's days, and their one use.
   try {
     final body = sqlFunction(repo, 'record_paid_subscription');
+    final uses = (
+      count(body, r'\bv_days\b'),
+      count(body, r'\bv_days\s*:='),
+      count(body, r'make_interval\(\s*days\s*=>\s*v_days\s*\)'),
+    );
+    if (uses != kVDaysShape) {
+      out.add('P3b record_paid_subscription: v_days words / assignments / make_interval uses $uses (pinned $kVDaysShape)');
+    }
     for (final plan in const ['monthly', 'yearly']) {
-      final m = RegExp("'$plan'\\s*THEN\\s*v_days\\s*:=\\s*(\\d+)").firstMatch(body) ??
+      final m = RegExp("'$plan'\\s*THEN\\s*v_days\\s*:=\\s*(\\d+)", caseSensitive: false).firstMatch(body) ??
           RegExp("'$plan'[^;]*?v_days\\s*:=\\s*(\\d+)", dotAll: true).firstMatch(body);
       if (m == null) {
         out.add('P3b record_paid_subscription: no v_days for $plan');
@@ -345,6 +391,11 @@ List<String> checkSwaps(Map<String, String> repo) {
     if (tsConst(idx, 'PRO_LIMIT') != DaySwapAllowance.proLimit) out.add('P4 $kSwapIndex: PRO_LIMIT');
     if (tsConst(logic, 'FREE_DAY_SWAP_LIMIT') != DaySwapAllowance.freeLimit) out.add('P4 $kSwapLogic: FREE_DAY_SWAP_LIMIT');
     if (tsConst(logic, 'PRO_DAY_SWAP_LIMIT') != DaySwapAllowance.proLimit) out.add('P4 $kSwapLogic: PRO_DAY_SWAP_LIMIT');
+    // Polarity and uses: `isPro ? PRO : FREE` once, each name declared and used once.
+    for (final (f, code, pro, free) in [(kSwapIndex, idx, 'PRO_LIMIT', 'FREE_LIMIT'), (kSwapLogic, logic, 'PRO_DAY_SWAP_LIMIT', 'FREE_DAY_SWAP_LIMIT')]) {
+      final shape = (count(code, 'isPro\\s*\\?\\s*$pro\\s*:\\s*$free\\b'), count(code, '\\b$pro\\b'), count(code, '\\b$free\\b'));
+      if (shape != (1, 2, 2)) out.add('P4 $f: polarity / $pro / $free uses $shape (want (1, 2, 2): `isPro ? $pro : $free` the only use)');
+    }
     final routing = tsStringLiterals(repo[kRouting]!);
     final line = routing.where((l) => !l.isImport && l.text.contains('You have')).map((l) => l.text);
     if (oneNumber(line, RegExp(r'You have (\d+) swap'), 'DAY_SWAP_FREE_FALLBACK_LINE') != DaySwapAllowance.freeLimit) {
@@ -364,17 +415,40 @@ List<String> checkSwaps(Map<String, String> repo) {
   final code = tsCodeOnly(repo[kReferral]!);
   final windowMs = tsConst(code, 'SIGNUP_WINDOW_MS');
   if (windowMs % 86400000 != 0) throw StateError('SIGNUP_WINDOW_MS is not whole days');
+  // The constants' only uses: the refusal compares above the window; the grant
+  // passes DAYS_GRANTED (and echoes it in the reply).
+  final tsShape = (
+    count(code, r'refereeSignupAge\s*>\s*SIGNUP_WINDOW_MS\s*\)'),
+    count(code, r'p_days:\s*DAYS_GRANTED\s*,'),
+    count(code, r'\bSIGNUP_WINDOW_MS\b'),
+    count(code, r'\bDAYS_GRANTED\b'),
+  );
+  if (tsShape != (1, 1, 2, 3)) {
+    throw StateError('redeem-referral: window compare / p_days / SIGNUP_WINDOW_MS / DAYS_GRANTED uses $tsShape (want (1, 1, 2, 3))');
+  }
   final body = sqlFunction(repo, 'process_referral_conversions');
   int interval(String name) {
-    final m = RegExp("$name\\s+CONSTANT\\s+interval\\s*:=\\s*interval\\s*'(\\d+) days'").firstMatch(body);
+    final m = RegExp("$name\\s+CONSTANT\\s+interval\\s*:=\\s*interval\\s*'(\\d+) days'", caseSensitive: false).firstMatch(body);
     if (m == null) throw StateError('process_referral_conversions: no $name');
     return int.parse(m.group(1)!);
   }
 
-  final cases = RegExp(r"CASE\s+calc\.plan\s+WHEN\s+'yearly'\s+THEN\s+(\d+)\s+WHEN\s+'monthly'\s+THEN\s+(\d+)\s+END")
+  // Each interval constant has its one use, and no other day interval is written
+  // in the body (a use replaced by a literal reddens).
+  final sqlShape = (
+    count(body, r'\+\s*c_window\b'),
+    count(body, r'now\(\)\s*-\s*c_vest\b'),
+    count(body, r'\bc_window\b'),
+    count(body, r'\bc_vest\b'),
+    RegExp(r"interval\s*'\d+\s*days?'", caseSensitive: false).allMatches(body).length,
+  );
+  if (sqlShape != kReferralSqlShape) {
+    throw StateError('process_referral_conversions: c_window use / c_vest use / c_window / c_vest / day intervals $sqlShape (pinned $kReferralSqlShape)');
+  }
+  final cases = RegExp(r"CASE\s+calc\.plan\s+WHEN\s+'yearly'\s+THEN\s+(\d+)\s+WHEN\s+'monthly'\s+THEN\s+(\d+)\s+END", caseSensitive: false)
       .allMatches(body)
       .toList();
-  if (cases.isEmpty) throw StateError('process_referral_conversions: no reward CASE');
+  if (cases.length != 2) throw StateError('process_referral_conversions: ${cases.length} reward CASEs read (want 2: the set and the IS DISTINCT FROM)');
   if (cases.map((c) => '${c.group(1)}/${c.group(2)}').toSet().length != 1) {
     throw StateError('process_referral_conversions: the reward CASE texts differ');
   }
@@ -412,10 +486,14 @@ List<String> checkReferral(Map<String, String> repo) {
     anchored(ReferralCopy.codeApplied, r'\+(\d+) days PRO', s.granted, 'codeApplied');
     anchored(tsStrings(repo[kReferral]!).join('\n'), r'within (\d+) days of signup', s.window, 'redeem-referral refusal');
     anchored(dartStrings(repo[kWelcome]!).join('\n'), r'within (\d+) days of signup', s.window, 'welcome_screen');
-    final allowed = {s.window, s.granted, s.conversion, s.vest, s.monthly, s.yearly};
+    // Every scanned referral line states the signup window or the friend's grant;
+    // the conversion window, the vesting and the rewards are stated only in the
+    // anchored inviteDescription sentences above.
+    final allowed = {s.window, s.granted};
     for (final (file, text, n) in referralScan(repo)) {
       if (!allowed.contains(n)) out.add('S-ref $file: "$text" states $n days (allowed $allowed)');
     }
+    out.addAll(scanFileProblems('S-ref', referralScan(repo), kRefScanFiles));
   } on StateError catch (e) {
     out.add('P5 ${e.message}');
   }
@@ -457,10 +535,60 @@ List<(String, String, int)> _scan(Map<String, String> repo, RegExp keyword, RegE
   return out;
 }
 
+/// The scan's hits per file, as the sorted numbers each file states.
+Map<String, List<int>> scanByFile(List<(String, String, int)> hits) {
+  final out = <String, List<int>>{};
+  for (final (file, _, n) in hits) {
+    (out[file] ??= []).add(n);
+  }
+  for (final l in out.values) {
+    l.sort();
+  }
+  return out;
+}
+
+/// A scan's hits must equal the pinned per-file map: a new, moved or removed
+/// string forces a reading.
+List<String> scanFileProblems(String label, List<(String, String, int)> hits, Map<String, List<int>> pinned) {
+  final got = scanByFile(hits);
+  final out = <String>[];
+  for (final f in {...got.keys, ...pinned.keys}) {
+    final a = got[f] ?? const <int>[];
+    final b = pinned[f] ?? const <int>[];
+    if (a.join(',') != b.join(',')) out.add('$label $f: hits $a (pinned $b); read the strings, then update the pin');
+  }
+  return out;
+}
+
 List<String> checkSwapScan(Map<String, String> repo) => [
       for (final (file, text, n) in swapScan(repo))
         if (n != DaySwapAllowance.freeLimit && n != DaySwapAllowance.proLimit) 'S-swap $file: "$text" states $n swaps',
+      ...scanFileProblems('S-swap', swapScan(repo), kSwapScanFiles),
     ];
+
+/// Every rupee figure in a string (lib/ Dart code lines, non-test TS literals)
+/// is an app price.
+List<(String, int)> rupeeScan(Map<String, String> repo) {
+  final out = <(String, int)>[];
+  for (final p in repo.keys.toList()..sort()) {
+    final List<String> strings;
+    if (p.startsWith('lib/') && p.endsWith('.dart')) {
+      if (!repo[p]!.contains('₹')) continue;
+      strings = dartStrings(repo[p]!);
+    } else if (p.startsWith('supabase/functions/') && p.endsWith('.ts') && !_isTsTest(p)) {
+      if (!repo[p]!.contains('₹')) continue;
+      strings = tsStrings(repo[p]!);
+    } else {
+      continue;
+    }
+    for (final s in strings) {
+      for (final m in RegExp(r'₹\s?([\d,]+)').allMatches(s)) {
+        out.add((p, int.parse(m.group(1)!.replaceAll(',', ''))));
+      }
+    }
+  }
+  return out;
+}
 
 List<String> checkBodyComposition(Map<String, String> repo) {
   final out = <String>[];
@@ -469,7 +597,11 @@ List<String> checkBodyComposition(Map<String, String> repo) {
     final code = tsCodeOnly(src);
     final since = RegExp(r'daysSince\s*<\s*(\d+)').allMatches(code).toList();
     final ms = RegExp(r'(\d+)\s*\*\s*86_?400_?000').allMatches(code).toList();
-    if (since.length != 1 || ms.length != 1) throw StateError('body composition: ${since.length} / ${ms.length} interval sites (want 1 / 1)');
+    // daysSince is the age divided by one day.
+    final perDay = count(code, r'/\s*86_?400_?000\b');
+    if (since.length != 1 || ms.length != 1 || perDay != 1) {
+      throw StateError('body composition: ${since.length} / ${ms.length} / $perDay interval sites (want 1 / 1 / 1)');
+    }
     final message = oneNumber(tsStrings(src), RegExp(r'once every (\d+) days'), 'body composition message');
     final app = oneNumber(dartStrings(repo[kEditProfile]!), RegExp(r'Try again in (\d+) days'), 'edit_profile fallback');
     for (final n in [int.parse(since.single.group(1)!), int.parse(ms.single.group(1)!), message]) {
@@ -530,15 +662,10 @@ void main() {
     expect([DaySwapAllowance.freeLimit, DaySwapAllowance.proLimit], [1, 3]);
   });
 
-  test('the scans see the copy (counts pinned: a new string forces a reading)', () {
-    final ref = referralScan(_repo);
-    final swap = swapScan(_repo);
-    // ignore: avoid_print
-    print('S-ref ${ref.length}: ${ref.map((r) => '${r.$1.split('/').last}=${r.$3}').join(', ')}');
-    // ignore: avoid_print
-    print('S-swap ${swap.length}: ${swap.map((r) => '${r.$1.split('/').last}=${r.$3}').join(', ')}');
-    expect(ref.length, kRefScanCount, reason: 'S-ref hit count changed: read the new string, then update the count');
-    expect(swap.length, kSwapScanCount, reason: 'S-swap hit count changed: read the new string, then update the count');
+  test('the scans see the copy (per-file hits pinned: a new string forces a reading)', () {
+    expect(scanByFile(referralScan(_repo)), kRefScanFiles);
+    expect(scanByFile(swapScan(_repo)), kSwapScanFiles);
+    expect(rupeeScan(_repo), [(kLegacy, 349), (kLegacy, 2999), (kLegacy, 349)]);
   });
 
   group('price mutants', () {
@@ -570,6 +697,8 @@ void main() {
       _redWith(_with(kTelegram, (s) => s.replaceFirst('YEARLY_PRICE_INR = 2999', 'YEARLY_PRICE_INR = 2499')), 'YEARLY_PRICE_INR', 'telegram');
       _redWith(_with(kDigest, (s) => s.replaceFirst('monthly: 349', 'monthly: 399')), 'PLAN_PRICES_RUPEES.monthly', 'digest');
       _redWith(_with(kLegacy, (s) => s.replaceFirst('₹2,999/year', '₹2,499/year')), 'is not an app price', 'legacy ₹');
+      _redWith(_with('lib/core/services/razorpay_service.dart', (s) => '$s\nconst zz = "PRO is ₹399/month";\n'),
+          'P2 lib/core/services/razorpay_service.dart: ₹399 is not an app price', 'a new rupee string anywhere');
     });
   });
 
@@ -579,14 +708,34 @@ void main() {
       _redWith(_with(kVerify, (s) => s.replaceFirst('plan === "yearly" ? 365 : 30', 'plan === "yearly" ? 30 : 365')),
           'plainEndDate arms', 'verify ternary');
       _redWith(_with(kWebhook, (s) => '$s\nfunction zz(endDate: Date) { endDate.setDate(endDate.getDate() + 31); }\n'),
-          'setDate(endDate.getDate() + N) sites', 'new + 31 site');
+          'plan pairs and 3 setDate calls', 'new + 31 site');
+      _redWith(_with(kWebhook, (s) => '$s\nfunction zz(endDate: Date, y: boolean) { endDate.setDate(endDate.getDate() + (y ? 366 : 31)); }\n'),
+          'plan pairs and 3 setDate calls', 'new ternary-argument site');
       _redWith(_with(kWebhook, (s) => _once(s, 'if (plan === "monthly") {\n      endDate', 'if (plan === "yearly") {\n      endDate')),
           'branch adds', 'condition plan changed');
+      _redWith(_with(kWebhook, (s) => s.replaceFirst('getDate() + 30);\n    } else {\n      endDate.setDate(endDate.getDate() + 365)', 'getDate() + 365);\n    } else {\n      endDate.setDate(endDate.getDate() + 30)')),
+          'the monthly branch adds 365', 'pair numbers swapped');
+      _redWith(_with(kAlert, (s) => s.replaceFirst('(30 monthly, 365 yearly)', '(31 monthly, 365 yearly)')),
+          'the alert states plan days', 'founder alert days');
+      _redWith(_with(kWebhook, (s) => _once(s, 'if (plan === "monthly") {\n      endDate', 'if (plan !== "monthly") {\n      endDate')),
+          '0 plan pairs', 'condition operator flipped');
+      _redWith(_with(kVerify, (s) => _once(s, 'if (plan === "yearly") {\n      endDate', 'if (plan !== "yearly") {\n      endDate')),
+          '0 plan pairs', 'verify condition operator flipped');
     });
 
-    test('the stacked path days (migration 161)', () {
+    test('the stacked path days (migration 161), any spelling of a later definition', () {
       const mig = 'supabase/migrations/161_record_paid_subscription.sql';
       _redWith(_with(mig, (s) => s.replaceFirst('v_days := 365', 'v_days := 366')), 'P3b record_paid_subscription: yearly', 'v_days');
+      _redWith(_with(mig, (s) => s.replaceFirst('make_interval(days => v_days)', 'make_interval(days => v_days + 1)')),
+          'make_interval uses', 'v_days use changed');
+      // A later migration, lowercase and quoted, redefines the function.
+      final body = sqlFunction(_repo, 'record_paid_subscription');
+      final later = 'create or replace function "public"."record_paid_subscription"${body.substring(body.indexOf('('))}'
+          .replaceFirst('v_days := 30', 'v_days := 31');
+      _redWith({..._repo, 'supabase/migrations/990_zz_later.sql': '$later;\n'}, 'P3b record_paid_subscription: monthly v_days 31',
+          'later lowercase definition');
+      // A later definition inside a block comment is not a definition.
+      expect(allProblems({..._repo, 'supabase/migrations/991_zz_comment.sql': '/*\n$later;\n*/\n'}), isEmpty);
     });
   });
 
@@ -598,6 +747,12 @@ void main() {
           'DAY_SWAP_FREE_FALLBACK_LINE states', 'routing line');
       _redWith(_with('lib/core/services/day_swap/day_swap_copy.dart', (s) => '$s\nconst zz = "PRO gets 5 swaps a week";\n'),
           'states 5 swaps', 'a new swap string');
+      _redWith(_with('lib/core/services/day_swap/day_swap_copy.dart', (s) => '$s\nconst zz = "PRO gets 3 swaps a week";\n'),
+          'S-swap lib/core/services/day_swap/day_swap_copy.dart: hits', 'a new swap string with an allowed number');
+      _redWith(_with(kSwapIndex, (s) => s.replaceFirst('isPro ? PRO_LIMIT : FREE_LIMIT', 'isPro ? FREE_LIMIT : PRO_LIMIT')),
+          'P4 $kSwapIndex: polarity', 'index arms swapped');
+      _redWith(_with(kSwapLogic, (s) => s.replaceFirst('isPro ? PRO_DAY_SWAP_LIMIT : FREE_DAY_SWAP_LIMIT', 'isPro ? FREE_DAY_SWAP_LIMIT : PRO_DAY_SWAP_LIMIT')),
+          'P4 $kSwapLogic: polarity', 'logic arms swapped');
     });
   });
 
@@ -620,8 +775,28 @@ void main() {
           'reward CASE texts differ', 'second CASE');
       _redWith(_with(mig, (s) => s.replaceFirst("referrer_reward_days = CASE calc.plan WHEN 'yearly' THEN 30", "referrer_reward_days = CASE calc.plan WHEN 'yearly' THEN 31")),
           'reward CASE texts differ', 'first CASE');
-      _redWith(_with('lib/core/copy/referral_copy.dart', (s) => '$s\nconst zz = "Invite a friend: 8 days of PRO";\n'),
-          'states 8 days', 'a new referral string');
+      _redWith(_with(mig, (s) => s.replaceFirst("IS DISTINCT FROM (CASE calc.plan WHEN 'yearly' THEN 30 WHEN 'monthly' THEN 7 END)", "IS DISTINCT FROM (CASE WHEN calc.plan = 'yearly' THEN 31 ELSE 7 END)")),
+          '1 reward CASEs read', 'second CASE reshaped');
+      _redWith(_with('lib/core/copy/referral_copy.dart', (s) => '$s\nconst zz = "Invite a friend: 30 days of PRO";\n'),
+          'states 30 days', 'a new referral string holding a server number that is not the grant');
+      _redWith(_with('lib/features/profile/screens/invite_friends_sheet.dart', (s) => s.replaceFirst('within 7 days → 7 days of PRO', 'within 30 days → 30 days of PRO')),
+          'S-ref lib/features/profile/screens/invite_friends_sheet.dart', 'a widget line 7 -> 30');
+      _redWith(_with('lib/core/copy/referral_copy.dart', (s) => '$s\nconst zz = "Invite a friend: 7 days of PRO";\n'),
+          'S-ref lib/core/copy/referral_copy.dart: hits', 'a new referral string with an allowed number');
+      // The server's uses of its constants.
+      _redWith(_with(kReferral, (s) => s.replaceFirst('refereeSignupAge > SIGNUP_WINDOW_MS)', 'refereeSignupAge > SIGNUP_WINDOW_MS * 2)')),
+          'window compare', 'window use doubled');
+      _redWith(_with(kReferral, (s) => s.replaceFirst('p_days: DAYS_GRANTED,', 'p_days: 30,')), 'window compare', 'grant use replaced');
+      _redWith(_with(mig, (s) => s.replaceFirst('c.created_at + c_window', "c.created_at + interval '30 days'")),
+          'c_window use', 'c_window use replaced');
+      _redWith(_with(mig, (s) => s.replaceFirst('rr.converted_at <= now() - c_vest', "rr.converted_at <= now() - interval '1 day'")),
+          'c_window use', 'c_vest use replaced');
+      // A later migration, lowercase and quoted, redefines the function.
+      final body = sqlFunction(_repo, 'process_referral_conversions');
+      final later = 'create or replace function "private"."process_referral_conversions"${body.substring(body.indexOf('('))}'
+          .replaceFirst("interval '90 days'", "interval '60 days'");
+      _redWith({..._repo, 'supabase/migrations/990_zz_later.sql': '$later;\n'}, 'conversion window states 90 (want 60)',
+          'later lowercase definition');
     });
   });
 
@@ -631,10 +806,22 @@ void main() {
       _redWith(_with(kBodyComp, (s) => s.replaceFirst('once every 30 days', 'once every 31 days')), 'states 31 days', 'message');
       _redWith(_with(kEditProfile, (s) => s.replaceFirst('Try again in 30 days.', 'Try again in 31 days.')),
           'the app fallback 31', 'fallback');
+      _redWith(_with(kBodyComp, (s) => s.replaceFirst('/ 86_400_000', '/ 3_600_000')), 'interval sites', 'per-day divisor');
     });
   });
 
-  test('readers: an identifier product, an object key twice', () {
+  test('readers: escapes and // in Dart strings, an identifier product, an object key twice', () {
+    expect(dartStrings(r"x = 'don\'t 8 days'; // '9 days'"), ["don't 8 days"]);
+    expect(dartStrings("x = 'https://a' + ' 8 days';"), ['https://a', ' 8 days']);
+    // tsCommentsBlanked: comments become spaces (newlines kept), literals and offsets stay.
+    const ts = 'const a = "x // y"; // plan === "yearly" ? 1 : 2\n/* b */ const c = 3;';
+    final blanked = tsCommentsBlanked(ts);
+    expect(blanked.length, ts.length);
+    expect(blanked, contains('"x // y"'));
+    expect(blanked, isNot(contains('yearly')));
+    expect(blanked, isNot(contains('b */')));
+    expect(blanked.indexOf('const c'), ts.indexOf('const c'));
+    expect('\n'.allMatches(blanked).length, 1);
     expect(() => tsConst('const A = 2 * B;', 'A'), throwsStateError);
     expect(tsConst('const A = 86_400_000;', 'A'), 86400000);
     expect(() => tsObjectKey('const P = { monthly: 1, monthly: 2 };', 'P', 'monthly'), throwsStateError);
@@ -649,6 +836,26 @@ const Map<String, (int, int, int)> kPaiseShapes = {
   kVerify: (0, 4, 10),
 };
 
-// The scan counts on the base tree (read once; a change must be read and the count updated).
-const int kRefScanCount = 12;
-const int kSwapScanCount = 3;
+/// record_paid_subscription: (v_days words, `v_days :=` assignments,
+/// `make_interval(days => v_days)` uses), measured on migration 161.
+const (int, int, int) kVDaysShape = (4, 2, 1);
+
+/// process_referral_conversions: (`+ c_window`, `now() - c_vest`, c_window
+/// words, c_vest words, `interval 'N days'` literals), measured on migration 182.
+const (int, int, int, int, int) kReferralSqlShape = (1, 1, 2, 2, 4);
+
+// The scans' hits per file on the base tree (read once; a change must be read
+// and the pin updated).
+const Map<String, List<int>> kRefScanFiles = {
+  'lib/core/copy/referral_copy.dart': [7, 7, 7],
+  'lib/features/auth/screens/sign_in_screen.dart': [7],
+  'lib/features/onboarding/screens/welcome_screen.dart': [7],
+  'lib/features/profile/screens/apply_referral_sheet.dart': [7],
+  'lib/features/profile/screens/invite_friends_sheet.dart': [7, 7],
+  'lib/features/profile/screens/profile/profile_content.dart': [7, 7, 7],
+  'supabase/functions/redeem-referral/index.ts': [7],
+};
+const Map<String, List<int>> kSwapScanFiles = {
+  'lib/core/services/day_swap/day_swap_copy.dart': [1, 3],
+  'supabase/functions/_shared/day_swap_routing.ts': [1],
+};
