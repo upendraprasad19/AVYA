@@ -21,6 +21,7 @@ import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'custom_food_estimate.dart';
 
@@ -164,6 +165,16 @@ class CustomFoodEstimator {
     }
   }
 }
+
+/// Ticks the client's AI text-log counter for one SUCCEEDED call (the server
+/// counted it itself). A provider so a widget test can record it: a Hive put
+/// started in a widget test's fake zone wedges the session teardown.
+typedef AiTextLogTick = Future<void> Function(bool isPro);
+
+final aiTextLogTickProvider = Provider<AiTextLogTick>((ref) {
+  return (bool isPro) => UsageCounterService.instance
+      .increment(AppConstants.featureAiTextLogPro, isPro);
+});
 
 final customFoodEstimatorProvider = Provider<CustomFoodEstimator>((ref) {
   return CustomFoodEstimator(
