@@ -9,6 +9,10 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
         customFoodEditWithdrawsReview,
         customFoodServingError,
         customFoodServingUnit,
+        kCustomFoodCaloriesPer100Max,
+        kCustomFoodCaloriesPer100Min,
+        kCustomFoodFiberPer100Max,
+        kCustomFoodMacroPer100Max,
         kCustomFoodServingMax,
         kCustomFoodServingMin,
         kCustomFoodTypedMax,
@@ -50,19 +54,20 @@ String? customFoodValidationError({
   if (servingG < kCustomFoodServingMin || servingG > kCustomFoodServingMax) {
     return customFoodServingError(unit);
   }
-  if (calories < 0.1 || calories > 2000) {
+  if (calories < kCustomFoodCaloriesPer100Min ||
+      calories > kCustomFoodCaloriesPer100Max) {
     return 'Check the calories and the serving weight.';
   }
-  if (protein != null && (protein < 0 || protein > 100)) {
+  if (protein != null && (protein < 0 || protein > kCustomFoodMacroPer100Max)) {
     return 'Check the protein and the serving weight.';
   }
-  if (carbs != null && (carbs < 0 || carbs > 100)) {
+  if (carbs != null && (carbs < 0 || carbs > kCustomFoodMacroPer100Max)) {
     return 'Check the carbs and the serving weight.';
   }
-  if (fat != null && (fat < 0 || fat > 100)) {
+  if (fat != null && (fat < 0 || fat > kCustomFoodMacroPer100Max)) {
     return 'Check the fat and the serving weight.';
   }
-  if (fiber != null && (fiber < 0 || fiber > 50)) {
+  if (fiber != null && (fiber < 0 || fiber > kCustomFoodFiberPer100Max)) {
     return 'Check the fiber and the serving weight.';
   }
   return null;
