@@ -7478,3 +7478,245 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `custom-food-unit`
 - **What**: an ml custom food is NOT shareable in programme step 6b (`customFoodShareable` is false for it; `promote-community-item` `isPromotableFood` mirrors it), because review and promotion do not carry the unit: `get-community-review-items` selects no unit and its list is `submitted_to_db = true, approved = false` (an old build can still push an ml row for review, guarded only by the `isPromotableFood` mirror), `submissions_screen.dart` says "kcal/100g", `promoteFoods` copies fixed columns into a `food_database` that has no unit column (the library reads `weight_unit` from the bundled asset), and the coach's `suggestMeal.ts` reads `food_database` only (an ml food reaches it only after promotion, and `food_database` has no unit column). Step 6e: the review select and label carry the unit, the promotion copies it (or `.neq("weight_unit","ml")` there until the library can hold it), the coach reads it, and the sheet's share Switch is enabled for ml. The Edge Function deploys follow the migration. Own plan, x2 review, B-pass.
 - **Done when**: an ml food can be shared, reviewed with its unit named, promoted with it, and read by the coach as ml.
+
+## OI-591 — Coach water table says a bottle is 750 ml; the app's BOTTLE button logs 500 ml (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:ai-proxy`, `fn:ai-media-proxy`
+
+- **Evidence** (4f inventory, verified by reading both sides): Server `supabase/functions/_shared/write_claim_prompt.ts:133` and `:177` ("1 bottle=750ml"); app `lib/features/home/widgets/water_quick_sheet.dart:192-195` (BOTTLE = 500 ml; 750 ml is LARGE, `:199`). Input: "I drank a bottle" -> the coach logs 750 ml, the app's BOTTLE logs 500 ml. Ruling (c): one rule.
+
+## OI-592 — weekly-report derives sessions and adherence itself, invents tdee 2000 / weight 70 defaults, says Sunday 21:00 and bounds promotions in UTC (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:weekly-report`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/weekly-report/index.ts`: sessions / `adherencePct` from a rolling 7 days over `days_per_week`, uncapped (`:350-351`), not `_shared/adherence.ts` (`server_adherence_rule`); `tdee || 2000`, `current_weight_kg || 70` and `days_per_week || 4` (`:341`, `:343`, `:350`), values the app never invents; "Sunday at 21:00 IST" (`:391`) against the 20:00 push; promotions bounded by `weekStart + "T00:00:00Z"` (`:360`), a UTC instant, not the IST Monday.
+
+## OI-593 — Coach quotes scan+cart as one combined budget (free 4 / PRO 20); the app shows a split (3+1 / 10+10): one wording (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:ai-proxy`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/captain_manual.ts:325` (`free ${FREE_VISION_DAILY_CAP}/day combined`; the caps are the live trigger, migration 153) against `lib/core/constants/app_constants.dart:93-104` (the app shows 3 scans + 1 cart free, 10 + 10 PRO). The totals are already tied: `test/contracts/ai_message_limit_parity_test.dart:101-125` requires the server cap to be >= the sum of the app's per-feature allowances (migration 114). What differs is the wording: the coach tells a free user "4 a day, combined", the app lets them spend 3 scans + 1 cart. Decide one wording (quote the app's split, or state the combined budget with the split as its parts) and make the manual and the app say it.
+
+## OI-594 — consume-day-swap refuses a week more than 8 weeks ahead; the app's day swap has no horizon (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:consume-day-swap`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/consume-day-swap/logic.ts:14` `MAX_WEEKS_AHEAD = 8`, refused at `:82`; the app's `SwapService.swapDays` has no horizon and Train lets the user pick any plan week. A swap > 8 weeks ahead succeeds on the phone, the server answers an error, the phone copy keeps its +1 (server never corrects it).
+
+## OI-595 — i-see-you-callout reads the night one day too early: app stores last night under today's sleep_log key (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:i-see-you-callout`
+
+- **Evidence** (4f inventory, verified by reading both sides): Writer `lib/core/services/health_sync_service.dart:207-216` `syncSleepOnly` stores `fetchSleepHoursLastNight()` under `sleep_log_<IST today>`; app reader `lib/features/train/widgets/readiness_sheet.dart:164` reads today's key. Server `supabase/functions/i-see-you-callout/pr_moment.ts:35-38` `sleepNightOf` reads `istDatePlus(day, -1)`: for a PR on day D it reads the night before D-1. The 4e-i-a B-pass choice (seat C finding 1) misread the key convention.
+
+## OI-597 — expiry-reminder rounds days left up (ceil); the app's daysUntilExpiry rounds down (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:expiry-reminder`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/expiry-reminder/index.ts:127` `Math.ceil((end - now) / day)`; app `lib/core/services/subscription_service.dart:1179` `expiry.difference(DateTime.now()).inDays` (floor). 2.5 days left: the push says 3, the app says 2. (The push window is 3 days, `index.ts:4,61`, and the app's banner turns amber under 7: two different windows, not a stated number.)
+
+## OI-598 — streak-guardian fires at current_streak_weeks >= 2; the app's streak insight needs > 2 (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:streak-guardian`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/streak-guardian/index.ts:178` `.gte("current_streak_weeks", 2)`; app `lib/features/ai_coach/services/pattern_detector.dart:127-128` returns null for `streakWeeks <= 2`. A 2-week streak gets the push and no in-app streak insight. Its own log line says "No users with streak > 2 weeks" (`streak-guardian/index.ts:188`) while the query is `>= 2`.
+
+## OI-599 — suggestMeal filters food type and diet-strategy carbs by its own rules, not the app's passesDiet / keto smallest-portion cap (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:suggestMeal`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/nutrition/suggestMeal.ts:114-148` (`EGG_RE` / `FISH_RE` / `MEAT_RE`, `VEGAN_ABSOLUTE_RE`) and `:180-181`, `:261` (keto 6 g / low carb 25 g of `carbs_std`) against `lib/features/nutrition/services/diet_plan_generator.dart:1339` `passesDiet`, `diet_plan_food_search.dart:52-64` word lists, `curated_diet_plan_generator.dart:147,368` (keto 6 g at the smallest portion; no low-carb item cap). Inputs: `Basa Fillet, Grilled` (`is_veg:false`) offered to a pescatarian by the coach, never by the app; `Pav Bhaji` (`is_vegan:true`) offered to a vegan by the app, dropped by the coach.
+
+## OI-600 — modifyWorkoutForInjury promises mild/moderate/severe behaviours; the app's InjurySwapPlanner ignores severity (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:modifyWorkoutForInjury`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts:22-24` promises mild / moderate / severe behaviours; `lib/features/ai_coach/services/injury_swap_planner.dart:68` takes `severity` and never reads it. `severity: mild` and `severity: severe` for one body part give the same swap list.
+
+## OI-601 — logMealByText description promises a 5-second auto-confirm card (removed in the app) and says suggestMeal is coming later (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:logMealByText`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/nutrition/logMealByText.ts:40` ("5-second auto-confirm card", "suggestMeal, coming later in Phase C"); app `lib/features/ai_coach/widgets/tool_confirm_card.dart:41-44` (timer removed, B-4: APPLY is required). The model is told the meal saves itself.
+
+## OI-602 — getProgressSummary pr_count counts PR days; the app counts PR rows (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:getProgressSummary`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/progress/getProgressSummary.ts:411-413` counts DAYS with a live `is_pr` row; the app counts flagged rows (`lib/core/services/badge_service.dart:101`, `ai_snapshot_builder.dart:1817` `total_prs`). Two PRs on one day: 1 vs 2. `server_pr_value` class constraint 1.
+
+## OI-603 — getPRTimeline / getExerciseHistory progression note compares first vs latest in the window; the app's journey line uses the full series (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:getExerciseHistory`, `tool:getPRTimeline`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/progress/getPRTimeline.ts:78-88` `progressionNote` (first vs latest valued event in the window, also used by getExerciseHistory); app `lib/features/home/widgets/pr_trend_sheet.dart:44` `prJourneyLine` (first log vs current PR over the whole series). A 4-week window after a dip says "down" where the app says the PR rose.
+
+## OI-604 — Coach write tools refuse inputs the app accepts (logSet 500 kg / 100 reps / 20 sets, name minimum 3, extra categories and logging types, JS trim vs Dart trim) (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:logSet`, `tool:createCustomExercise`, `tool:createCustomTemplate`, `tool:shortenWorkout`, `fn:ai-media-proxy`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/workout/logSet.ts:8-16` (weight 0-500, reps 1-100, sets 1-20; the app caps characters only, `set_input_row.dart:253-258`); `createCustomExercise.ts:5-38` and `plan/createCustomTemplate.ts:35` (name minimum 3; app 1, `workout_repository.dart:1285-1308`, `:1491-1495`); `createCustomExercise` categories `calisthenics` / `indian_traditional` and logging types `weighted_bodyweight` / `distance` the sheet never offers; `createCustomTemplate.ts:54,59` JS `.trim()` where the app's `exerciseDuplicateKey` uses Dart trim (U+0085; `_shared/exercise_cues.ts` `dartTrim` exists). Also (4f-i build readers): `plan/createCustomTemplate.ts:4-41` sets 1-10, exercises 1-15 per day, days 1-7 that the template builder does not cap; the media prompt's workout logging types (`fn:ai-media-proxy`).
+
+## OI-605 — evaluate-rank-promotions counts total_workouts as distinct workout_logs dates; the app uses stored total_workouts_done (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:evaluate-rank-promotions`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/evaluate-rank-promotions/index.ts:362` `totalWorkouts = countDistinctDates(workout_logs)`, written to the promotion row (`:428`); the app's rank state uses the stored `total_workouts_done` (`lib/core/services/rank_service.dart:365`). No gate reads it today (`rank_service.dart:22`), so it is the stated number only.
+
+## OI-606 — Remove coach_memory.plateau_risk_score: compute-coach-signals writes NULL and the snapshot strips it (OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: upstream_blocked: store builds parse the field; reopen_when: store launch (root CLAUDE.md §1)
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:compute-coach-signals`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/compute-coach-signals/index.ts:78` writes it through `upsertCoachMemory` (the value NULL since `:138`; RPC shape `:126-149`) (since OI-538 4d-i, diagnose 65d0a1); the app parses it (`lib/features/ai_coach/models/coach_memory.dart:93,131`) and the snapshot removes it (`ai_snapshot_builder.dart:1091`). Remove the column, the field and the strip together (schema change: migration + `backups/live_schema_columns.json`).
+
+## OI-607 — Push copy states invented statistics (top 5% of users, 99% of people) and milestone numbers with no app rule (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:streak-guardian`, `fn:morning-alert`
+
+- **Evidence** (4f plan review round 1, seat B; re-read by the coordinator): `supabase/functions/streak-guardian/message.ts:34` "You're in the top 5% of users", `supabase/functions/morning-alert/message.ts:79` "top 5% of AVYA users", `:85` "what 99% of people only dream about": no data or app rule backs either number. Milestone pushes at streak days 7/14/30/50/100 (`streak-guardian/message.ts:27-39`, `morning-alert/message.ts:73-86`) and workout counts 10/50/100 (`morning-alert/message.ts:89-95`) have no app counterpart (the app's streak badges are weeks 4/8/12, `lib/core/services/badge_service.dart:55-57`). Also (4f-i B-pass seat B): "you're within 2kg of your goal weight" (`morning-alert/message.ts:105-107`, `streak-guardian/message.ts:42-44`, `Math.abs(weight - targetWeight) < 2`) has no app rule; the app's weight chart counts a goal as reached within 0.2 kg (`lib/shared/widgets/weight_trend_chart.dart:141`).
+
+## OI-608 — Promo discount: server Math.round(paise*(100-pct)/100) and the paywall's _discountedPaise are two copies with no shared fixture (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:validate-promo`, `fn:create-razorpay-order`, `fn:razorpay-webhook`, `fn:verify-payment`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/create-razorpay-order/index.ts:291,327`, `verify-payment/index.ts:127-128` and `razorpay-webhook/index.ts:149-150,214` compute `Math.round(paise * (100 - pct) / 100)`; the paywall's `_discountedPaise` (`lib/shared/widgets/paywall_sheet.dart:317-321`) computes `(basePaise * (100 - pct) / 100).round()`. The same formula today, written twice with no shared fixture (rule 25: never a second copy). JS `Math.round` and Dart `round()` differ at a negative .5 only, so no input differs today; the defect is the second copy.
+
+## OI-609 — Constants parity table (OI-538 4f-ii): prices paise/rupees, plan days 30/365, day swap 1/3, referral 7 pinned TS<->Dart
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:create-razorpay-order`, `fn:razorpay-webhook`, `fn:verify-payment`, `fn:redeem-referral`, `fn:consume-day-swap`, `fn:assess-body-composition`
+
+- **Evidence** (4f inventory, verified by reading both sides): 4f-ii constants table (OI-538): every number both sides state with no test reading both. TS twins: `create-razorpay-order/index.ts:71-72`, `razorpay-webhook/index.ts:73-74` and `verify-payment/index.ts:70-71` (34900 / 299900 paise), plan days 30 / 365 (`razorpay-webhook/index.ts:689,691,769`, `verify-payment/index.ts:572,574,696`), `consume-day-swap/logic.ts:12-13` (free 1 / PRO 3; app `day_swap_allowance.dart:30-31`; `founder_digest_caps_mirror_test.dart:394` compares index.ts with logic.ts only), `redeem-referral/index.ts:38-39` (7 days; app `lib/core/copy/referral_copy.dart:11`), and the founder-only price literals `admin-dashboard-data/index.ts:48-49`, `_shared/founder_digest_content.ts:235-238`, `telegram-admin-bot/index.ts:176-177`. The Dart tests that name 34900 (`razorpay_checkout_options_test.dart:10`, `payment_end_estimate_test.dart:154`) read the Dart side only. Also: the app's own fallback text "Try again in 30 days." (`lib/features/profile/screens/edit_profile_screen.dart:1947`) beside the server's 30-day interval (`assess-body-composition/index.ts:101-117`).
+
+## OI-610 — A name shared by an approved community row and a bundled compound row: the server never treats it as compound, the app's first-row-in-box-order lookup can (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:plateau-alert`, `fn:weekly-report`
+
+- **Evidence** (4f inventory, verified by reading both sides): App `lib/shared/repositories/exercise_repository.dart:62-76` `getByExactName` returns the FIRST row in box order whose name matches, and the box holds approved community rows (keyed by UUID, no `exercise_type`: `user_custom_exercises` has no such column) beside the bundled rows; server `supabase/functions/_shared/plateau_scan.ts:368-372` `isCompoundByExactName` treats a name any approved community row carries as never compound. A name shared by a community row and a bundled compound row is compound on a device where the bundled row comes first, never on the server (plateau-alert, weekly-report). Possible only for rows older than the one-name guard (f2a6c8) or approved from another user.
+
+## OI-611 — A name shared by an approved community row and a bundled row: the app's first-row lookup can show the community row's empty cues, getFormCues shows the bundled cues (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:getFormCues`
+
+- **Evidence** (4f inventory, verified by reading both sides): Same lookup (`exercise_repository.dart:62-76`): for a name shared by an approved community row and a bundled row the app's exercise sheet can show the community row's cues (none: `user_custom_exercises` has no cue columns), while `supabase/functions/_shared/tools/exercise/getFormCues.ts:11-15,97` reads the library only and states the bundled cues.
+
+## OI-613 — Coach infers adherence from snapshot.cadence (wlog_ rows / 4 over 28 device-clock days, plan_target default 4); the app's adherence is the completion rule (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:ai-proxy`
+
+- **Evidence** (4f inventory, verified by reading both sides): App `lib/features/ai_coach/services/ai_snapshot_builder.dart:281-284` sends `cadence: {workouts_per_week_4w, plan_target}` (wlog_ rows / 4 over 28 device-clock days; `plan_target` defaults to 4); the coach is told to read adherence from it (`supabase/functions/_shared/captain_manual.ts:295` "you can see it in snapshot.cadence"). The app's adherence is the completion rule (`WorkoutRepository.getWorkoutAdherence`, `_shared/adherence.ts`). Closes the carried obligation L3B-CADENCE (`docs/audit/coach-parity-l3b.closure.yaml`).
+
+## OI-614 — assess-body-composition is prompted with an age the app computes without the birthday check, and invented 70 kg / 170 cm / male / 25 fallbacks (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:assess-body-composition`
+
+- **Evidence** (4f inventory, verified by reading both sides): App `lib/features/profile/screens/edit_profile_screen.dart:1922-1928` sends `age = DateTime.now().year - dob.year` (no birthday check) and invents `70.0` kg, `170.0` cm, `'male'` and age `25` when the profile lacks them; the app's own age rule is birthday-aware (`lib/core/utils/diet_supplements_rule.dart:39-52` `ageYearsOn`). Server `supabase/functions/assess-body-composition/index.ts:127-128,146` prompts the estimate with those values (its `_num` already renders an absent field as unknown). A user whose birthday is later this year is prompted one year older; an empty profile is prompted with a stranger's stats.
+
+## OI-615 — proactive-coach-promotion keeps its own copy of the rank display names (congrats.ts RANK_LABELS); the app's names are rank_ladder_data.dart (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:proactive-coach-promotion`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/proactive-coach-promotion/congrats.ts:6-18` `RANK_LABELS` repeats the eleven display names of `lib/core/services/rank_ladder_data.dart:79-180` (`displayName`); the names agree today, but it is a second copy (rule 25) the rank ladder port `_shared/rank_engine.ts` `LADDER` could supply.
+
+
+## OI-616 — The 8 pm / 9 pm partial-day count (_shared/partial_day_count.ts) is a hand copy of the app's decideCoachDay / loggedPlannedExerciseCount with no shared fixture (one rule, OI-538 4f)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:streak-guardian`, `fn:workout-window-closing`
+
+- **Evidence** (4f-i B-pass seat B, re-read by the coordinator): `supabase/functions/_shared/partial_day_count.ts:1-8` says it is the server's mirror of `decideCoachDay` + `loggedPlannedExerciseCount` (`lib/features/train/services/coach_day_completion.dart:96`); the 9 pm push (`streak-guardian/message.ts:70`) and the 8 pm push (`workout-window-closing/message.ts:21`) state "N exercise(s) left" from it. Only Deno tests read it (`_shared/partial_day_count_test.ts`); no fixture is shared with a Dart test, so a change to the app's rule leaves the pushes on the old count (rule 25: never a second copy). morning-alert uses only `partialDayWorkoutName`, not the count.
+

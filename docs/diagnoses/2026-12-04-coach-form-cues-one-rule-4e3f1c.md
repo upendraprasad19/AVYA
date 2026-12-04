@@ -152,3 +152,15 @@ Fold mutants (same runner): the regex allowing a trailing dot (1 red), a leading
 flag (1), Unicode digits (1); the number rule applied to the warm-up (1); `isEmptyCues` ignoring the warm-up SURVIVED the
 first run (no case had a warm-up alone), two cases added (warm-up alone, breathing alone), then red (1).
 
+
+## Live
+- **Merged** PR #426 as `9d2519cb3` (2026-12-04; head `85b8b780`, CI green, the plan-review record gate PASS on the
+  merge commit).
+- **Deployed** from the merged tree (`git diff --name-only HEAD origin/main -- supabase/functions` empty; `deno check`
+  first; `emit_payload.js --auto` + `deploy_via_api.js`, `--yes`), all HTTP 201 with smoke 401: `ai-proxy` v132 (was
+  v131), `ai-media-proxy` v45 (was v44), `weekly-report` v55 (was v54).
+- **Boot checks:** `ai-media-proxy` and `weekly-report` with an anon-key Bearer: HTTP 401 `{"error":"Invalid or
+  expired token"}` (each module's own `getUser` refusal, so the bundles boot; a 503 would mean they do not); `ai-proxy`
+  (`verify_jwt=false`) with no auth: the module's own 401 `Missing authorization header`.
+- **Rollback:** `node .claude/deploy_via_api.js --rollback <fn> <previous sha>` per function (payloads archived under
+  `backups/edge_function_payloads/<fn>/`).

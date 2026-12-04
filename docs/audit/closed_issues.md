@@ -7806,3 +7806,26 @@ CLAUDE.md 4.6 step 4: OI-526 piece 1 (diagnose 9d5d5e, plan `docs/plans/oi526-te
 Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.ts:63-65,138-140` `adherence_pct`: reports 0 when nothing was planned (OI-390 class (a), empty means zero), counts today before it is done, counts travel days (`_shared/workout_statuses.ts`). FREE tool answering "how am I tracking". Live exposure: none of 357 interactions mention adherence. Found by the sweep `(adherence|rate)_?(pct|percent)` with `> 0 ? … : 0` (OI-390 round 4 B P2-1).
 
 - **Outcome**: closed by OI-538 Landing 4e-ii-b (diagnose `4e2b7d`, branch `l4e2b-adherence`). `getProgressSummary` now states adherence by the app's rule (`_shared/adherence.ts`, a port of `getWorkoutAdherence`): no `adherence_pct` when nothing was planned (never 0), today counted only once completed, the app's `classifyScheduleDay` (the old status set `_shared/workout_statuses.ts` is deleted; travel and pause statuses were already removed by ADR-0023, an unknown status is due as in the app), floor rate; a failed or late read says `adherence_unavailable`.
+
+
+## OI-612 — Server PR / history readers skip rows whose IST day does not resolve; check the app's treatment and align (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+
+- **Outcome**: verified_clean at the OI-538 4f-i build (`docs/audit/coach-parity-l4f.closure.yaml`). Every server PR / history reader skips a row whose IST day does not resolve (`supabase/functions/_shared/exercise_day.ts` `resolveDay`), and the app's restore dates rows by the same rule (`lib/core/services/sync/exlog_restore_rules.dart:17-21`); the PR series skips an undated row too (`lib/features/train/services/exercise_pr_series.dart:200`). The app never holds a row the server would skip, so there is no difference to align.
+
+
+## OI-596 — Sunday recap push and weekly report name the week from user_progress.current_week, which the app always writes as 1 (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:weekly-report`, `fn:weekly-recap-ready`
+
+- **Evidence** (4f inventory, verified by reading both sides): App writers of `user_progress.current_week`: `lib/shared/repositories/user_repository.dart:1022`, `lib/shared/services/pro_phase_advance.dart:482`, `lib/features/onboarding/providers/onboarding_provider.dart:660,979` (all `1`); the coach snapshot projects the program week instead (`ai_snapshot_builder.dart:185-192`). Readers: `supabase/functions/weekly-recap-ready/index.ts:235,269` ("Week N debrief ready") and `supabase/functions/weekly-report/index.ts:233` (`reportWeekLine`). Every non-hold push says "Week 1".
+
+- **Outcome**: verified_clean at the OI-538 4f-i B-pass (seat C finding 1; `docs/audit/coach-parity-l4f.closure.yaml`). The evidence above read the Hive writers only. The CLOUD column is filled by the sync, which projects the program week: `lib/core/services/sync/sync_profile.dart:406-424` `_buildUserProgressRpcParams` -> `WorkoutScheduleReadService.currentWeekColumnProjection` (`workout_schedule_read_service.dart:1707-1712`, `getProgramWeek(phase)` unless `disable_program_week_projection`; diagnose 2026-07-21), pinned by `test/contracts/program_week_projection_behavioral_test.dart`. Live 2026-12-04: `user_progress.current_week` holds weeks 1 to 9 across users, not a constant 1. The recap push and the weekly report state the app's program week; the doc rows are `test:` rows.
