@@ -91,6 +91,15 @@ const double kCustomFoodTypedMax = 100000;
 const double kCustomFoodServingMin = 1;
 const double kCustomFoodServingMax = 10000;
 
+/// The per-100 limits the sheet's Save validator enforces, in ONE place so
+/// everything that FILLS a field (the AI estimate, programme step 6c) is
+/// saveable by construction: a value inside them can never fail Save with an
+/// error about a number the user did not type.
+const double kCustomFoodCaloriesPer100Min = 0.1;
+const double kCustomFoodCaloriesPer100Max = 2000;
+const double kCustomFoodMacroPer100Max = 100;
+const double kCustomFoodFiberPer100Max = 50;
+
 double _roundTo(double v, int decimals) {
   var m = 1.0;
   for (var i = 0; i < decimals; i++) {
