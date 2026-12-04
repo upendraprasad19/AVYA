@@ -5804,8 +5804,8 @@ Base main `970b0eb8f` (4e-ii-b merged). Branch / worktree `l4e3-form-cues`. Defe
 
 #### 4e-iii v1.1: round-1 fold (seats A and B, both "not converged"; every finding verified against the code)
 - **A-F1 / B-F2 (P0):** `test/contracts/exercise_library_cloud_seeded_test.dart:702-737` counts 3 reads and 3 `is_active`
-  filters in getFormCues.ts; with the partial stage gone there are 2 and 2. REPOINT both to `greaterThanOrEqualTo(2)`
-  with "exact + alias" reasons, and reword `:28`, `:617-625`, `:717-735`. Sweep `grep -rn "partial" test/` and
+  filters in getFormCues.ts; with the partial stage gone there are 2 and 2. REPOINT both to exactly `2` (as built: a
+  partial stage put back reddens it too) with "exact + alias" reasons, and reword `:28`, `:617-625`, `:717-735`. Sweep `grep -rn "partial" test/` and
   `grep -rn getFormCues test/ docs/ lib/` before the commit; reword `docs/sot_registry.yaml` (~14840, "exact + alias +
   partial stages"), `docs/architecture/database.md`, `docs/architecture/ai.md:57`, `lib/features/train/CLAUDE.md:70`.
 - **B-F1 (P0):** `getExerciseHistory_test.ts:62` pins `tier "pro"` -> `"free"` with founder decision 1 cited.
@@ -5843,8 +5843,8 @@ Base main `970b0eb8f` (4e-ii-b merged). Branch / worktree `l4e3-form-cues`. Defe
   `{"category":"tool_field","file":"supabase/functions/_shared/tools/exercise/getFormCues.ts"}` (unconditional: the
   COLUMNS literal is scanned); both appear outside strings in getFormCues.ts (`FormCuesResult` fields).
 - **B-F5 / B-F6 (P1/P2) E sites:** `registry_completion_tile_test.ts` (`FREE_TODAY` gains getExerciseHistory after
-  getNutritionHistory; names `:54` "(19 PRO / 10 free)", `:67` "free (11)", `:71` 10 -> 11); both OFF and ON goldens'
-  two `pro_false_*` `offered` lists gain it at the same position, edited by hand (`captured_at_base` kept; the tier is
+  getNutritionHistory; names `:54` "(19 PRO / 10 free)", `:67` "free (11)", `:71` 10 -> 11); the OFF golden's two
+  `pro_false_*` `offered` lists gain it at the same position (the ON golden has no `offered`; round 2 R2B-F4), edited by hand (`captured_at_base` kept; the tier is
   a behaviour change, not a text change; the comment at `parity_text_rules_test.ts:249` cites decision 1); the free
   OFF test `:304-313` stays consistent (declarations captured with PRO already hold it). Counts in
   `docs/architecture/ai.md:30,40-45`, `docs/architecture/ai-coach-detail.md:119-124`,
@@ -5859,3 +5859,15 @@ Base main `970b0eb8f` (4e-ii-b merged). Branch / worktree `l4e3-form-cues`. Defe
 - **A-F11 mutants added:** alias error swallowed (try/catch restored); JS `trim` for `dartTrim`; `JSON.stringify` for
   the Dart toString; empty-row hint dropped; the cap throw turned into a skip.
 - **G deploy** confirmed by seat B's import trace: ai-proxy, ai-media-proxy, weekly-report.
+
+#### 4e-iii v1.2: round-2 fold (seats A and B on v1.1 + the build ae89e136e; both converged, no P0/P1)
+- R2A-F1 (P3, a real parity gap): the query and the aliases were trimmed with JS `trim` (keeps U+0085) where
+  getByExactName uses Dart's; both now `dartTrim` (T18; two mutants red).
+- R2A-F2 / R2A-F3 (P3): stated divergences widened (non-string item print forms; ties: box order vs `name, id`).
+- R2A-F4 (P3): fixture +2 cases (null fields; a non-string item among strings), 19 cases, both sides green.
+- R2B-F1 (P2): registry.ts comment said history PRO -> FREE.
+- R2B-F2 (P2): `exercise_coaching_content` gains the server port as a reader and a pointer in its WARNING.
+- R2B-F3 (P3): the mutant count stated as distinct mutants and runs (27 in 30 runs).
+- R2B-F4 (P3): the v1.1 E bullet corrected (only the OFF golden has `offered`).
+- R2B-F5 (P3): the record set to 2 rounds, converged. R2B-F6: dated ADRs keep their counts (decision records).
+- R2B-F7 (P3): the `server_form_cues_rule` getFormCues.ts cite recomputed to 77-162.

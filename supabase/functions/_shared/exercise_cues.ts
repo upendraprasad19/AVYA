@@ -21,8 +21,10 @@ const NUMERIC_ONLY = /^\d+(\.\d+)?$/;
 
 /**
  * Dart's `toString()` for the values `jsonDecode` yields: a List prints `[a, b]`, a Map `{k: v}` (no quotes),
- * recursively. Stated divergence: a whole-number double (`1.0` in the column) prints `1.0` in Dart, but JSON.parse
- * cannot tell it from the int `1`, so the port prints `1` (a non-string cue item; none exist live, measured 2026-12-04).
+ * recursively. Stated divergences, all for a NON-STRING list item (none exist live: every cue and mistake item is a
+ * string, measured 2026-12-04): a whole-number double (`1.0`) prints `1.0` in Dart, but JSON.parse cannot tell it from
+ * the int `1`, so the port prints `1`; `-0.0` prints `0`; a large double prints in JS's form, not Dart's; a Map's
+ * integer-like keys print in ascending order (JS object order), Dart keeps insertion order.
  */
 function dartToString(v: unknown): string {
   if (v === null || v === undefined) return "null";

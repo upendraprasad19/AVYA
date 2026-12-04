@@ -87,6 +87,11 @@ export function buildFixture() {
       warmup_protocol: `${IDEO}Walk 5 min${NBSP}`,
     },
     E(["Brace", "Chest up"], [], null, "Walk 5 min"));
+  c("null fields are none (round 2 R2A-F4)",
+    { coaching_cues: null, common_mistakes: null, breathing_cue: null, warmup_protocol: null }, E([], [], null, null));
+  c("a non-string item among strings is printed and split like the rest (round 2 R2A-F4)",
+    { coaching_cues: ["Brace", 3, "Hold; breathe"], common_mistakes: ["Rushing", true] },
+    E(["Brace", "3", "Hold", "breathe"], ["Rushing", "true"], null, null));
   c("unknown keys are ignored",
     { name: "Squat", coaching_cues: ["Sit back"], exercise_types: ["compound"] }, E(["Sit back"], [], null, null));
 

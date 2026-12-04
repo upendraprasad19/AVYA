@@ -68,10 +68,10 @@ proposed_fix: >
   `offered` lists. (F) records: registry, train / ai_coach / functions CLAUDE.md, ai.md, ai-coach-detail.md, naming,
   this doc; the Dart seeded-library pin repointed to exactly 2 reads.
 regression_test_planned: >
-  test/contracts/server_exercise_cues_parity_test.dart (18: the APP's exerciseCuesOf over the 17 fixture cases);
-  supabase/functions/_shared/exercise_cues_test.ts (22: the port over the same cases, the file = generator, the file
-  is ASCII, dartTrim); supabase/functions/_shared/tools/__tests__/getFormCues_test.ts (24: the handler through fake_sb,
-  rewritten and new T13-T17); test/contracts/exercise_library_cloud_seeded_test.dart (exactly 2 reads, 2 is_active
+  test/contracts/server_exercise_cues_parity_test.dart (20: the APP's exerciseCuesOf over the 19 fixture cases);
+  supabase/functions/_shared/exercise_cues_test.ts (24: the port over the same cases, the file = generator, the file
+  is ASCII, dartTrim); supabase/functions/_shared/tools/__tests__/getFormCues_test.ts (25: the handler through fake_sb,
+  rewritten and new T13-T18); test/contracts/exercise_library_cloud_seeded_test.dart (exactly 2 reads, 2 is_active
   filters); parity_text_rules_test.ts (count 24, the ON golden, the offered lists); registry_completion_tile_test.ts
   and getExerciseHistory_test.ts (the tier); server_text_snapshot_paths_test.dart (the word list).
 touched_layers_checked:
@@ -107,8 +107,11 @@ See proposed_fix. Plan: `docs/plans/2026-12-01-coach-parity-l4.md` "4e-iii norma
 ## Stated divergences
 - The app's `exerciseBox` also holds approved community rows (`user_custom_exercises`); getFormCues reads the library
   only, so such a name gets the general-cues hint (the app shows the community row's cues if it has any).
-- A whole-number double list item (`1.0` in the column) prints `1.0` in Dart; JSON.parse cannot tell it from `1`, so
-  the port prints `1`. No live item is non-string (measured 2026-12-04).
+- A NON-STRING list item can print differently (none exist live: every item is a string, measured 2026-12-04): a
+  whole-number double (`1.0`) prints `1` (JSON.parse cannot tell it from `1`), `-0.0` prints `0`, a large double in
+  JS's form, and a Map's integer-like keys in ascending order (Dart keeps insertion order) (round 2 R2A-F2).
+- Ties: the app returns the FIRST row in box order on both stages; the server orders by `name, id`. Two active rows
+  sharing a name or an alias can differ (none share a name live; 13 aliased rows, every alias unique) (R2A-F3).
 - Names are compared ASCII-case-insensitively: the exact stage by `ilike` (the DB's folding), the alias stage by JS
   `toLowerCase`, the app by Dart `toLowerCase`. Equal for ASCII; every live name and alias is ASCII.
 - The server strips `*` from the query before the exact stage (PostgREST reads it as `%`); the app does not. No name
@@ -122,9 +125,10 @@ See proposed_fix. Plan: `docs/plans/2026-12-01-coach-parity-l4.md` "4e-iii norma
   hint: the model hears execution_failed instead of a guess (seat A F7: the right direction).
 
 ## Mutations
-28 mutants (scratchpad runner `l4e3_mut.py`: each an exact single-occurrence replace, the replacement confirmed in the
+27 distinct mutants in 30 runs (three are run against a second test file: the description cut, the tier and the
+partial stage; scratchpad runner `l4e3_mut.py`: each an exact single-occurrence replace, the replacement confirmed in the
 file, the file restored from a copy and compared byte for byte, `git diff --stat` equal before and after; a load or
-compile failure is not counted as red). All RED, none a load failure.
+compile failure is not counted as red). Every run RED, none a load failure.
 Port (`exercise_cues_test.ts`): cues not split (2); mistakes split (1); numeric breathing kept (3); blanks kept (3);
 list items with JS `trim` (1); string fields with JS `trim` (1); NEL not whitespace (2); a list item printed by
 `JSON.stringify` (2); a map item printed by `JSON.stringify` (1); a null item dropped (1); the warm-up returned raw (3);
@@ -134,4 +138,6 @@ raw (2); warm-up raw (1); breathing not selected (1); the empty-row hint dropped
 1 in `exercise_library_cloud_seeded_test.dart`); an alias error swallowed (1); the cap skipped instead of thrown (1);
 the try/catch restored (1); the retired filter dropped from the alias read (2); the description's new sentence cut (1;
 4 in `parity_text_rules_test.ts`).
+Round 2 (R2A-F1, the query and the aliases now trimmed with `dartTrim`, as the app): the query with JS `trim` (1);
+the aliases with JS `trim` (1).
 Tier: getExerciseHistory back to pro (3 in the tile and history tests; 2 in `parity_text_rules_test.ts`).

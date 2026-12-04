@@ -16782,7 +16782,8 @@ concepts:
 
       WARNING: before this batch the panel and the sheet each parsed the row, and the
       panel did not split on ';'. A fourth reader must call `exerciseCuesOf`, not copy
-      the rules. WARNING: the panel and the viewer resolve once (`initState`), never in a
+      the rules; the one server reader (the coach's getFormCues, OI-538 4e-iii) uses its
+      port `_shared/exercise_cues.ts`, pinned to it by one fixture (`server_form_cues_rule`). WARNING: the panel and the viewer resolve once (`initState`), never in a
       `build` that runs every second; the sheet resolves in its own `build` (not under the
       workout timer).
     writers:
@@ -16814,6 +16815,12 @@ concepts:
         method: initState
         semantic: pass-through
         notes: Calls exerciseCuesOf once; the four sections sit under the set rows.
+      - file: supabase/functions/_shared/exercise_cues.ts
+        line_range: 1-9999
+        method: exerciseCuesOf (the server port)
+        semantic: pass-through
+        fields_read: [coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Read by the coach's getFormCues; the same rules by one shared fixture (concept server_form_cues_rule, test/contracts/server_exercise_cues_parity_test.dart).
 
   # One LOG per exercise (branch active-workout-log-exercise, 2026-10-19). Ship
   # dark behind `enable_log_exercise_button` (default OFF).
@@ -20186,7 +20193,7 @@ concepts:
         fields_read: [coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
         notes: Pure and total; the one stated divergence is a whole-number double list item (none live).
       - file: supabase/functions/_shared/tools/exercise/getFormCues.ts
-        line_range: 77-161
+        line_range: 77-162
         method: handler
         semantic: exact (ilike, escaped) then alias; cues via exerciseCuesOf
         fields_read: [name, name_aliases, is_active, coaching_cues, common_mistakes, breathing_cue, warmup_protocol]

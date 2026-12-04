@@ -17,7 +17,7 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { escapeLike } from "../../like_escape.ts";
-import { exerciseCuesOf } from "../../exercise_cues.ts";
+import { dartTrim, exerciseCuesOf } from "../../exercise_cues.ts";
 
 const schema = z.object({
   exercise_name: z
@@ -80,7 +80,8 @@ async function handler(
 ): Promise<FormCuesResult> {
   const { sb } = ctx;
   // `*` is removed first: PostgREST reads it as `%` and it cannot be escaped (OI-507).
-  const name = (args.exercise_name ?? "").replace(/\*/g, "").trim();
+  // Dart's trim, as getByExactName (4e-iii round 2 R2A-F1: JS trim keeps U+0085).
+  const name = dartTrim((args.exercise_name ?? "").replace(/\*/g, ""));
 
   if (name === "") {
     return { found: false, error: "exercise_name is required" };
@@ -153,7 +154,7 @@ async function handler(
   }
   const want = name.toLowerCase();
   const hit = (aliased ?? []).find((r: Record<string, any>) =>
-    (r.name_aliases ?? []).some((a: string) => String(a).trim().toLowerCase() === want)
+    (r.name_aliases ?? []).some((a: string) => dartTrim(String(a)).toLowerCase() === want)
   );
   if (hit) return shape(hit, "alias");
 

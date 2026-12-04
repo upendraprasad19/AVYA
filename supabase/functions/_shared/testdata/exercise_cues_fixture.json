@@ -277,6 +277,49 @@
    }
   },
   {
+   "name": "null fields are none (round 2 R2A-F4)",
+   "row": {
+    "coaching_cues": null,
+    "common_mistakes": null,
+    "breathing_cue": null,
+    "warmup_protocol": null
+   },
+   "expected": {
+    "cues": [],
+    "mistakes": [],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
+   "name": "a non-string item among strings is printed and split like the rest (round 2 R2A-F4)",
+   "row": {
+    "coaching_cues": [
+     "Brace",
+     3,
+     "Hold; breathe"
+    ],
+    "common_mistakes": [
+     "Rushing",
+     true
+    ]
+   },
+   "expected": {
+    "cues": [
+     "Brace",
+     "3",
+     "Hold",
+     "breathe"
+    ],
+    "mistakes": [
+     "Rushing",
+     "true"
+    ],
+    "breathing": null,
+    "warmup": null
+   }
+  },
+  {
    "name": "unknown keys are ignored",
    "row": {
     "name": "Squat",

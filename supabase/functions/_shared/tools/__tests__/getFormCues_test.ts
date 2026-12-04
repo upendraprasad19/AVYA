@@ -337,6 +337,14 @@ Deno.test("T16 getFormCues — a row with nothing the app would show is found, w
   assert(EMPTY_CUES_HINT.includes("general knowledge"));
 });
 
+Deno.test("T18 getFormCues — the query and the aliases are trimmed with Dart's trim (U+0085 too), as getByExactName (R2A-F1)", async () => {
+  const nel = String.fromCharCode(0x85);
+  const exact = await run([row("Goblet Squat", true, "G")], `${nel}Goblet Squat${nel}`);
+  assertEquals(exact.result.matched_via, "exact");
+  const alias = await run([row("Bodyweight Standing Calf Raise", true, "C", [`${nel}Donkey Calf Raise${nel}`])], "donkey calf raise");
+  assertEquals(alias.result.matched_via, "alias");
+});
+
 Deno.test("T17 getFormCues — both reads select breathing_cue and warmup_protocol", async () => {
   const { sb } = fakeSb({ exercise_library: [row("Some Row", true, "S")] });
   const wrapped = withMaybeSingle(sb as any);

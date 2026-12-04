@@ -2,9 +2,9 @@
 branch: l4e3-form-cues
 plan: docs/plans/2026-12-01-coach-parity-l4.md
 blast_radius: platform
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
 bpass: pending
 bpass_review: docs/reviews/l4e3-form-cues-bpass.md
 ---
@@ -27,4 +27,8 @@ bpass_review: docs/reviews/l4e3-form-cues-bpass.md
   partial leg, T11 and the try/catch), A-F5 P1 (Dart trim strips U+0085, Dart toString of a List / Map), B-F4 P1 (the
   word list is mandatory), B-F5 P1 (the count sites), A-F8 / B-F7 / B-F8 P2 (the description pair spans the whole
   text; the `exercise_name` text needs its own pair; a sentence the model can act on), A-F10 P3 (a row with nothing to
-  show). Folded as v1.1; built on v1.1 (28 mutants red).
+  show). Folded as v1.1; built on v1.1 (25 distinct mutants in 28 runs, all red).
+- **Round 2 (seats A, B) on v1.1 + the build `ae89e136e`:** both converged, no P0/P1. R2A-F1 (P3, a real parity gap:
+  the query and aliases trimmed with JS `trim`, now `dartTrim`, T18, two mutants red), R2A-F2..F4 (stated divergences,
+  two fixture cases), R2B-F1 / F2 (P2 records: the registry.ts tier comment; `exercise_coaching_content` names the
+  server port), R2B-F3..F7 (P3: mutant count, a plan line, this record, a recomputed cite). Folded as v1.2.
