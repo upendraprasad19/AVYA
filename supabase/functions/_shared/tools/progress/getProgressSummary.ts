@@ -11,7 +11,11 @@ import {
 import { liveSummaryRows, type SummaryRow } from "../../live_exercise_rows.ts";
 import { fetchPagesBounded } from "../../paged_fetch_bounded.ts";
 import { fetchWleWindow } from "../../wle_window_read.ts";
-import { NON_WORKOUT_STATUSES } from "../../workout_statuses.ts";
+import { type Adherence, anchorKeyOf, type CloudDay, daysToAsk, workoutAdherence } from "../../adherence.ts";
+import { loadCompletionInputs } from "../../schedule_completion.ts";
+import type { ScheduleDayRow } from "../../schedule_rows.ts";
+import { cloudRowsOf, loadDayVetoes } from "../../schedule_vetoes.ts";
+import { withDeadline } from "../../with_deadline.ts";
 import { nutritionWindow } from "../../on_target.ts";
 import { restoredExerciseLogs, SET_COLUMNS, SUMMARY_COLUMNS, type SummaryRow as RestoreSummaryRow } from "../../plateau_scan.ts";
 import { inPool } from "../../pr_value.ts";
@@ -29,9 +33,13 @@ type Args = z.infer<typeof schema>;
 
 interface ProgressSummary {
   period_days: number;
-  workouts_completed: number;
-  workouts_planned: number;
-  adherence_pct: number; // 0-100
+  // OI-538 Landing 4e-ii-b: the app's adherence (`getWorkoutAdherence` over the period, `_shared/adherence.ts`):
+  // planned training days and how many of them were completed; null when it could not be read.
+  workouts_completed: number | null;
+  workouts_planned: number | null;
+  adherence_pct?: number | null; // floor(completed * 100 / planned); ABSENT when nothing was planned; null unavailable
+  adherence_unavailable?: true; // a schedule, profile, log or cloud-status read failed or ran out of time
+  workout_days_logged: number; // days with a live logged exercise in the period, planned or not
   // OI-538 4e-ii-a1: the app's rule, the sum of weight x reps over every set of the logs the app holds after its
   // restore (one per day and exercise name), `volumeOfLog`; null when the set rows could not be read.
   total_volume_kg: number | null;
@@ -169,100 +177,174 @@ async function windowVolume(
   }
 }
 
+/** The soft budget of the adherence reads, inside the tool's 6000 ms (they run beside the other reads). */
+export const ADHERENCE_READ_DEADLINE_MS = 4500;
+// Shorter than the cron readers' SCHEDULE_ROWS_RETRY_MS (2000): a chat turn cannot wait 2 s for one retry inside its
+// 4.5 s budget. A retry inside the same blip fails quietly (adherence unavailable), never a wrong number (B-pass B-F5).
+const ADHERENCE_RETRY_DELAY_MS = 300;
+/** The asked dates per cloud-status request (B-pass B-F4: 365 dates in one `.in()` list is ~4.7 KB of URL). */
+const VETO_DATES_PER_REQUEST = 100;
+
+interface AdherenceInputs {
+  rows: Map<string, ScheduleDayRow>;
+  cloud: Map<string, CloudDay>;
+  earliestLogDate: unknown;
+}
+
+/**
+ * The adherence reads (OI-538 Landing 4e-ii-b): the week rows over the period (`loadCompletionInputs`), the earliest
+ * workout-log date (the anchor's log half) and the cloud statuses of the days the week rows read due plus today
+ * (`loadDayVetoes`, with `completed_at`). Resolves `null` (adherence unavailable) on any failure or once the deadline
+ * passed; never rejects. After the deadline no further read starts.
+ */
+function readAdherenceInputs(ctx: ToolContext, userId: string, fromIST: string, todayIST: string, periodDays: number) {
+  let cancelled = false;
+  const retryDelayMs = ctx.readRetryDelayMs ?? ADHERENCE_RETRY_DELAY_MS;
+  const work = (async (): Promise<AdherenceInputs | null> => {
+    try {
+      const [inputs, earliest] = await Promise.all([
+        loadCompletionInputs(ctx.sb, [userId], todayIST, Math.ceil(periodDays / 7), { retryDelayMs }),
+        (async () => {
+          try {
+            const r = await ctx.sb.from("workout_logs").select("date").eq("user_id", userId)
+              .order("date", { ascending: true }).limit(1);
+            if (r.error) return { failed: true as const };
+            return { failed: false as const, date: Array.isArray(r.data) ? r.data[0]?.date ?? null : null };
+          } catch {
+            return { failed: true as const };
+          }
+        })(),
+      ]);
+      if (cancelled) return null;
+      if (inputs.failedUsers.has(userId) || !inputs.bounds.has(userId) || earliest.failed) {
+        console.error("[getProgressSummary] adherence read failed: schedule or log");
+        return null;
+      }
+      const rows = inputs.rows.get(userId) ?? new Map<string, ScheduleDayRow>();
+      const asked = daysToAsk(rows, fromIST, todayIST);
+      const parts: string[][] = [];
+      for (let i = 0; i < asked.length; i += VETO_DATES_PER_REQUEST) parts.push(asked.slice(i, i + VETO_DATES_PER_REQUEST));
+      const vs = await Promise.all(parts.map((dates) =>
+        loadDayVetoes(ctx.sb, [{ userId, dates }], { label: "getProgressSummary", retryDelayMs, withCompletedAt: true })
+      ));
+      if (cancelled) return null;
+      if (vs.some((v) => v.failedUsers.has(userId))) return null;
+      const cloud = new Map<string, CloudDay>();
+      for (const v of vs) {
+        for (const d of asked) {
+          const c = cloudRowsOf(v, userId, d);
+          if (c !== undefined) cloud.set(d, c);
+        }
+      }
+      return { rows, cloud, earliestLogDate: earliest.date };
+    } catch (e) {
+      console.error(`[getProgressSummary] adherence read failed: ${e instanceof Error ? e.name : "error"}`);
+      return null;
+    }
+  })();
+  return withDeadline(work, ctx.softDeadlineMs?.adherence ?? ADHERENCE_READ_DEADLINE_MS, null)
+    .then((r) => {
+      if (r === null) cancelled = true;
+      return r;
+    })
+    .catch(() => {
+      cancelled = true;
+      return null;
+    });
+}
+
 async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   const { sb, userId } = ctx;
   // The window is exactly `periodDays` IST dates ending today (B3). The
   // `date` columns are IST-keyed; summary rows are selected by the UUID v5 of
   // each window date (their `workout_log_id`), NOT by `completed_at`, which is
   // the write time (an edited old log carries a recent one).
-  const dates = istDatesEnding(args.periodDays);
+  const dates = istDatesEnding(args.periodDays, ctx.now);
   const sinceDate = dates[0];
   const today = dates[dates.length - 1];
   const dayMap = await buildDayMap();
+  // OI-538 Landing 4e-ii-b: started BEFORE the other reads and NOT one of the `Promise.all` entries: it never rejects,
+  // and it is awaited on both paths below, so no read of it STARTS after the handler returns (a read already in flight
+  // when the deadline fires, or its retry sleep, may finish later; its answer is dropped).
+  const adherenceP = readAdherenceInputs(ctx, userId, sinceDate, today, args.periodDays);
 
   // Bug t1m5b0 (APK Test #16.2) — the independent SELECTs run via Promise.all
   // so wall clock is the slowest single query, not the sum (3500 -> 6000 ms
   // budget). Pinned by test/contracts/get_progress_summary_parallel_queries_test.dart.
   // L1b: every read is paged (B4) so a long period never stops at PostgREST's
   // 1,000-row cap; summary rows come through the day-window reader (B3).
-  const [wle, daySets, sched, weights, nutrition, profile, weightAnchor] = await Promise.all([
-    // 1. Workouts completed + volume + PRs (per-exercise summary rows). OI-538 4e-ii-a1: the restore port's columns
-    //    (`SUMMARY_COLUMNS`) plus `is_pr` and `user_id`.
-    fetchWleWindow<SummaryRow & RestoreSummaryRow>((ids, withCount) =>
-      sb
-        .from("workout_log_exercises")
-        .select(
-          `${SUMMARY_COLUMNS}, is_pr, user_id`,
-          withCount ? { count: "exact" } : undefined,
-        )
-        .eq("user_id", userId)
-        .in("workout_log_id", ids)
-        .is("deleted_at", null), dates, { maxPages: 10, label: "getProgressSummary:wle" }),
-    // 1b. OI-538 4e-ii-a1: the window days' set rows (the v5 day ids, WITHOUT the missing-date bucket), so volume is
-    //     the app's per-set sum. Never throws: a failure or a cut read makes volume unavailable, nothing else.
-    readDaySets(sb, userId, dates),
-    // 2. Workouts planned: scheduled dates up to today that were not skipped/rest/moved/dropped
-    fetchPagesBounded<{ scheduled_date: string; status: string | null }>(
-      (withCount) =>
+  let reads;
+  try {
+    reads = await Promise.all([
+      // 1. Workouts completed + volume + PRs (per-exercise summary rows). OI-538 4e-ii-a1: the restore port's columns
+      //    (`SUMMARY_COLUMNS`) plus `is_pr` and `user_id`.
+      fetchWleWindow<SummaryRow & RestoreSummaryRow>((ids, withCount) =>
         sb
-          .from("scheduled_workouts")
-          .select("scheduled_date, status", withCount ? { count: "exact" } : undefined)
-          .eq("user_id", userId)
-          .gte("scheduled_date", sinceDate)
-          .lte("scheduled_date", today),
-      {
-        orderBy: [{ column: "scheduled_date" }, { column: "id" }],
-        maxPages: 5,
-        label: "getProgressSummary:scheduled",
-      },
-    ),
-    // 3. Weight delta — period-window weight history.
-    fetchPagesBounded<{ date: string; weight_kg: number }>(
-      (withCount) =>
-        sb
-          .from("weight_logs")
-          .select("date, weight_kg", withCount ? { count: "exact" } : undefined)
-          .eq("user_id", userId)
-          .gte("date", sinceDate)
-          .lte("date", today),
-      {
-        orderBy: [{ column: "date" }, { column: "id" }],
-        maxPages: 5,
-        label: "getProgressSummary:weight",
-      },
-    ),
-    // 4. Nutrition: avg daily calories + days logged.
-    // OI-538 Landing 4c: the columns the restore's admission reads (on_target.ts `mealEntriesOfCloudRows`).
-    fetchPagesBounded<Record<string, unknown>>(
-      (withCount) =>
-        sb
-          .from("nutrition_logs")
+          .from("workout_log_exercises")
           .select(
-            "id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber",
+            `${SUMMARY_COLUMNS}, is_pr, user_id`,
             withCount ? { count: "exact" } : undefined,
           )
           .eq("user_id", userId)
-          .gte("date", sinceDate)
-          .lte("date", today),
-      {
-        orderBy: [{ column: "date" }, { column: "id" }],
-        maxPages: 10,
-        label: "getProgressSummary:nutrition",
-      },
-    ),
-    // 5. The targets in force on each day (OI-538 Landing 4c); a failed read judges nothing (it does not throw).
-    sb.from("user_profile").select("target_history").eq("user_id", userId).maybeSingle(),
-    // 6. OI-538 4e-ii-a2-i: the last weigh-in BEFORE the period (any age; a non-positive row is never one), the
-    //    anchor of the app's weight-change rule. A failed read throws (Unit C).
-    sb
-      .from("weight_logs")
-      .select("date, weight_kg")
-      .eq("user_id", userId)
-      .lt("date", sinceDate)
-      .gt("weight_kg", 0)
-      .order("date", { ascending: false })
-      .limit(1),
-  ]);
+          .in("workout_log_id", ids)
+          .is("deleted_at", null), dates, { maxPages: 10, label: "getProgressSummary:wle" }),
+      // 1b. OI-538 4e-ii-a1: the window days' set rows (the v5 day ids, WITHOUT the missing-date bucket), so volume is
+      //     the app's per-set sum. Never throws: a failure or a cut read makes volume unavailable, nothing else.
+      readDaySets(sb, userId, dates),
+      // 3. Weight delta — period-window weight history.
+      fetchPagesBounded<{ date: string; weight_kg: number }>(
+        (withCount) =>
+          sb
+            .from("weight_logs")
+            .select("date, weight_kg", withCount ? { count: "exact" } : undefined)
+            .eq("user_id", userId)
+            .gte("date", sinceDate)
+            .lte("date", today),
+        {
+          orderBy: [{ column: "date" }, { column: "id" }],
+          maxPages: 5,
+          label: "getProgressSummary:weight",
+        },
+      ),
+      // 4. Nutrition: avg daily calories + days logged.
+      // OI-538 Landing 4c: the columns the restore's admission reads (on_target.ts `mealEntriesOfCloudRows`).
+      fetchPagesBounded<Record<string, unknown>>(
+        (withCount) =>
+          sb
+            .from("nutrition_logs")
+            .select(
+              "id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber",
+              withCount ? { count: "exact" } : undefined,
+            )
+            .eq("user_id", userId)
+            .gte("date", sinceDate)
+            .lte("date", today),
+        {
+          orderBy: [{ column: "date" }, { column: "id" }],
+          maxPages: 10,
+          label: "getProgressSummary:nutrition",
+        },
+      ),
+      // 5. The targets in force on each day (OI-538 Landing 4c); a failed read judges nothing (it does not throw).
+      //    OI-538 Landing 4e-ii-b: also the onboarding stamp, the anchor's profile half (a failed read = adherence unavailable).
+      sb.from("user_profile").select("target_history, onboarding_completed_at").eq("user_id", userId).maybeSingle(),
+      // 6. OI-538 4e-ii-a2-i: the last weigh-in BEFORE the period (any age; a non-positive row is never one), the
+      //    anchor of the app's weight-change rule. A failed read throws (Unit C).
+      sb
+        .from("weight_logs")
+        .select("date, weight_kg")
+        .eq("user_id", userId)
+        .lt("date", sinceDate)
+        .gt("weight_kg", 0)
+        .order("date", { ascending: false })
+        .limit(1),
+    ]);
+  } catch (e) {
+    await adherenceP;
+    throw e;
+  }
+  const [wle, daySets, weights, nutrition, profile, weightAnchor] = reads;
+  const adherenceInputs = await adherenceP;
   if (weightAnchor.error) throw new Error("getProgressSummary: weight anchor query failed");
 
   // Unit C (§2.24) — a query failure THROWS (fetchPagesBounded does) instead of
@@ -282,7 +364,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     if (day) workoutDates.add(day);
     if (r.is_pr && day) prDays.add(day);
   }
-  const workoutsCompleted = workoutDates.size;
+  const workoutDaysLogged = workoutDates.size;
 
   // 1c. Volume (OI-538 4e-ii-a1): the logs the app holds after its restore (`restoredExerciseLogs`: one per day and
   //     exercise name, the set rows joined and cut), those whose day is in the window, each valued by `volumeOfLog`
@@ -290,16 +372,18 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   //     when a live in-window summary carries the bucket id.
   const volume = await windowVolume(sb, userId, wle.rows, daySets, dayMap, dates, today);
 
-  // 2. Planned: B7 shared status set (rest days etc. are not workouts).
-  const plannedDates = new Set(
-    sched.rows
-      .filter((s) => s.status !== null && !NON_WORKOUT_STATUSES.has(s.status))
-      .map((s) => s.scheduled_date),
-  );
-  const workoutsPlanned = plannedDates.size;
-  const adherencePct = workoutsPlanned > 0
-    ? Math.round((workoutsCompleted / workoutsPlanned) * 100)
-    : 0;
+  // 2. Adherence, the app's rule (OI-538 Landing 4e-ii-b, `_shared/adherence.ts`): the week rows with the cloud's
+  //    newer statuses, the anchor from the onboarding stamp and the earliest log. Any failed read = unavailable.
+  let adherence: Adherence | null = null;
+  if (adherenceInputs !== null && !profile.error) {
+    try {
+      const anchor = anchorKeyOf(profile.data?.onboarding_completed_at ?? null, adherenceInputs.earliestLogDate);
+      adherence = workoutAdherence(adherenceInputs.rows, anchor, sinceDate, today, adherenceInputs.cloud);
+    } catch (e) {
+      console.error(`[getProgressSummary] adherence fold failed: ${e instanceof Error ? e.name : "error"}`);
+      adherence = null;
+    }
+  }
 
   // 3. Weight change, the app's rule (OI-538 4e-ii-a2-i, `_shared/weight_change.ts`): one weigh-in per day, the
   //    anchor before the period, one decimal. A window read cut by its page budget drops the LAST weigh-ins, so it
@@ -330,9 +414,14 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
 
   return {
     period_days: args.periodDays,
-    workouts_completed: workoutsCompleted,
-    workouts_planned: workoutsPlanned,
-    adherence_pct: adherencePct,
+    workouts_completed: adherence === null ? null : adherence.completed,
+    workouts_planned: adherence === null ? null : adherence.planned,
+    ...(adherence === null
+      ? { adherence_pct: null, adherence_unavailable: true as const }
+      : adherence.ratePercent !== undefined
+      ? { adherence_pct: adherence.ratePercent }
+      : {}),
+    workout_days_logged: workoutDaysLogged,
     total_volume_kg: volume.kg === null ? null : Math.round(volume.kg),
     ...(volume.estimated ? { volume_estimated: true as const } : {}),
     ...(volume.kg === null ? { volume_unavailable: true as const } : {}),
@@ -345,7 +434,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     nutrition_log_days: nutritionLogDays,
     ...(targetsUnavailable ? { targets_unavailable: true as const } : {}),
     pr_count: prCount,
-    truncated: wle.truncated || sched.truncated || weights.truncated || nutrition.truncated,
+    truncated: wle.truncated || weights.truncated || nutrition.truncated,
   };
 }
 
@@ -355,7 +444,7 @@ export const getProgressSummaryTool: ToolDefinition<Args, ProgressSummary> = {
   kind: "read",
   tier: "free",
   description:
-    "Fetch an aggregated summary of the user's progress over the last N days (7-365). Returns workouts completed/planned with adherence %, total volume lifted (sum of weight × reps over every set; call it approximate when volume_estimated is true; when volume_unavailable is true say it could not be read, never 0), weight change (weight_change_text: the last weigh-in in the period minus the last one before it, or first to last when there is none, as Nutrition History computes it; weight_change_since names the earlier day: say that day when you quote the change; a dash means no change can be stated), average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged, and count of PRs hit. Use when the user asks 'how am I tracking', 'show me my progress', 'last month', etc. The user's snapshot already has TODAY and LAST 7 DAYS — only call this tool for periods >7 days.",
+    "Fetch an aggregated summary of the user's progress over the last N days (7-365). Returns planned training days in the period and how many were completed, with adherence_pct (the app's own count: rest days, moved or dropped days, days before the user joined, and today until it is done are not counted; no adherence_pct means nothing was planned, never 0 %; adherence_unavailable means it could not be read, so say so), workout_days_logged (days the user logged any workout, planned or not), total volume lifted (sum of weight × reps over every set; call it approximate when volume_estimated is true; when volume_unavailable is true say it could not be read, never 0), weight change (weight_change_text: the last weigh-in in the period minus the last one before it, or first to last when there is none, as Nutrition History computes it; weight_change_since names the earlier day: say that day when you quote the change; a dash means no change can be stated), average calories over complete days only (as the app's Nutrition History judges them; quote that, never a sum divided by logged days), days nutrition was logged, and count of PRs hit. Use when the user asks 'how am I tracking', 'show me my progress', 'last month', etc. The user's snapshot already has TODAY and LAST 7 DAYS — only call this tool for periods >7 days.",
   schema,
   // Bug t1m5b0 (APK Test #16.2) — bumped 3500 -> 6000 ms. With Promise.all
   // the wall clock drops to ~1-1.5 s typical, but cold-Postgres-cache

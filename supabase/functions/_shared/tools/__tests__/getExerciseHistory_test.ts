@@ -59,7 +59,7 @@ Deno.test("getExerciseHistory — schema requires both fields", () => {
 });
 
 Deno.test("getExerciseHistory — metadata", () => {
-  assertEquals(getExerciseHistoryTool.tier, "pro");
+  assertEquals(getExerciseHistoryTool.tier, "free"); // founder decision 1 (OI-538 Landing 4e-iii)
   assertEquals(getExerciseHistoryTool.kind, "read");
   assertEquals(getExerciseHistoryTool.family, "progress");
   assertEquals(getExerciseHistoryTool.maxLatencyMs, 4000);

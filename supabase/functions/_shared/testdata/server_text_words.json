@@ -1,4 +1,12 @@
 {
+ "adherence_pct": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "adherence_unavailable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
  "ai_coach_interactions": {
   "category": "db"
  },
@@ -28,6 +36,10 @@
  "bodyweight_reps": {
   "category": "value",
   "file": "lib/core/services/logging_type_repair_migrator.dart"
+ },
+ "breathing_cue": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
  },
  "build_muscle": {
   "category": "value",
@@ -417,12 +429,6 @@
   "category": "value",
   "file": "lib/features/ai_coach/screens/ai_coach/destructive_intent.dart"
  },
- "scheduled_date": {
-  "category": "db"
- },
- "scheduled_workouts": {
-  "category": "db"
- },
  "secondary_muscles": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
@@ -549,6 +555,10 @@
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
  },
+ "warmup_protocol": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
  "weeks_since_signup": {
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
@@ -571,6 +581,10 @@
  "weighted_bodyweight": {
   "category": "value",
   "file": "supabase/functions/_shared/tools/workout/createCustomExercise.ts"
+ },
+ "workout_days_logged": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
  },
  "workout_log_exercises": {
   "category": "db"

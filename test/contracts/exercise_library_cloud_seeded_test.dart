@@ -25,7 +25,7 @@
 // See:
 //   - docs/diagnoses/2026-05-27-exercise-library-cloud-empty-ada3fb.md
 //   - scripts/seed_exercise_library.js (regenerator)
-//   - supabase/functions/_shared/tools/exercise/getFormCues.ts (the cloud reader: exact, alias and partial stages)
+//   - supabase/functions/_shared/tools/exercise/getFormCues.ts (the cloud reader: exact and alias stages; OI-538 4e-iii)
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -713,9 +713,10 @@ void main() {
       final tool =
           File('supabase/functions/_shared/tools/exercise/getFormCues.ts');
       expect(tool.existsSync(), isTrue);
-      // Comment-stripped, and ALL THREE reads (stage 1 exact match, stage 1b alias
-      // match, stage 2 partial match; OI-507): any one alone, or a commented-out
-      // one, must not pass.
+      // Comment-stripped, and EXACTLY the two reads the app's getByExactName has
+      // (stage 1 exact match, stage 2 alias match; OI-507; the partial stage the
+      // app never had was removed in OI-538 Landing 4e-iii): a missing or
+      // commented-out read fails, and so does a third (a partial stage put back).
       final reads = RegExp(r'\.from\("exercise_library"\)')
           .allMatches(stripComments(tool.readAsStringSync()))
           .length;
@@ -725,14 +726,14 @@ void main() {
       final activeFilters = RegExp(r'\.eq\("is_active", true\)')
           .allMatches(stripComments(tool.readAsStringSync()))
           .length;
-      expect(activeFilters, greaterThanOrEqualTo(3),
-          reason: 'all three getFormCues reads (exact + alias + partial) must '
+      expect(activeFilters, 2,
+          reason: 'both getFormCues reads (exact + alias) must '
               'filter is_active = true; found $activeFilters '
-              '(OI-438/OI-469/OI-507).');
-      expect(reads, greaterThanOrEqualTo(3),
+              '(OI-438/OI-469/OI-507, OI-538 4e-iii).');
+      expect(reads, 2,
           reason:
               'getFormCues is the canonical cloud reader for exercise_library '
-              '(stage 1 exact + stage 1b alias + stage 2 partial; found $reads live reads). '
+              '(stage 1 exact + stage 2 alias, as the app; found $reads live reads). '
               'If you removed a read, also update docs/architecture/database.md '
               'and consider deleting migration 074.');
 

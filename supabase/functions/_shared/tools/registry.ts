@@ -55,7 +55,7 @@ const ALL_TOOLS: ToolDefinition<any, any>[] = [
   getNutritionHistoryTool, // nutrition / read / FREE  (C.5 — past-date food/macros)
   // ── Phase D: progress family expansion ────────────────────────────
   // Append future D-phase tools below this marker.
-  getExerciseHistoryTool, // progress / read / PRO  (D.1)
+  getExerciseHistoryTool, // progress / read / FREE (D.1; free since OI-538 4e-iii, founder decision 1)
   getPromotionStatusTool, // progress / read / FREE  (C5 — rank ladder with each rung's gates)
   getPRTimelineTool, // progress / read / FREE  (C7 — dated PR history, optional date range)
   // ── Phase D.3: plan family ────────────────────────────────────────

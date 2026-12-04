@@ -14850,7 +14850,7 @@ concepts:
   - concept: exercise_library_schema
     domain: workout
     behavioral_test_path: test/contracts/exercise_library_schema_contract_test.dart
-    behavioral_test_path_form_cues: supabase/functions/_shared/tools/__tests__/getFormCues_test.ts  # OI-438/OI-469/OI-507: fake client applies eq/ilike/order/limit; retired row listed first; exact + alias + partial stages, wildcard escaping, deterministic order, alias lookup, not-found hint
+    behavioral_test_path_form_cues: supabase/functions/_shared/tools/__tests__/getFormCues_test.ts  # OI-438/OI-469/OI-507: fake client applies eq/ilike/order/limit; retired row listed first; exact + alias stages (the partial stage removed in OI-538 4e-iii), wildcard escaping, deterministic order, alias lookup, not-found hint, a failed or capped alias read throws, the four coaching fields through _shared/exercise_cues.ts
     behavioral_test_path_prune: test/contracts/library_seed_prune_behavioral_test.dart  # Batch A 46fc99: real Hive box, retired id deleted, kept + community keys survive, a shipped id is never pruned
     behavioral_test_path_alias: test/contracts/exercise_alias_lookup_behavioral_test.dart  # Batch A 46fc99: retired names resolve via name_aliases, exact name wins (mirror), queryV4 serves the kept twin
     behavioral_test_path_panel: test/contracts/coaching_panel_numeric_breathing_behavioral_test.dart  # Batch A b7d3e1: rendered panel suppresses a numeric breathing_cue, Surya Namaskar mirror renders it
@@ -14962,8 +14962,8 @@ concepts:
         method: getByExactName / hasExactNameWhere (exact loop, then name_aliases) + search (name or alias substring)
         semantic: a retired name resolves to its kept twin; an exact name always wins over an alias
       - file: supabase/functions/_shared/tools/exercise/getFormCues.ts
-        method: reads primary_muscles/secondary_muscles/difficulty_level, and (alias stage, OI-507) name_aliases through `.neq("name_aliases", "{}")`: an exact miss resolves a name another ACTIVE row lists as an alias before the partial stage
-        semantic: AI-coach form cues; was NULL for the 9 stubs pre-batch; all three reads (exact, alias, partial) filter is_active = true in code and order by name; the model-supplied name is LIKE-escaped by _shared/like_escape.ts (OI-507) (OI-438/OI-469; live after the ai-proxy deploy: a retired row never answers; the seed's cue copy onto retired rows, from migration 162, is now defence in depth)
+        method: reads primary_muscles/secondary_muscles/difficulty_level, and (alias stage, OI-507) name_aliases through `.neq("name_aliases", "{}")`: an exact miss resolves a name another ACTIVE row lists as an alias (nothing after it since OI-538 4e-iii; a failed or capped alias read throws)
+        semantic: AI-coach form cues; was NULL for the 9 stubs pre-batch; both reads (exact, alias; the partial stage removed in OI-538 4e-iii) filter is_active = true in code and order by name; the model-supplied name is LIKE-escaped by _shared/like_escape.ts (OI-507) (OI-438/OI-469; live after the ai-proxy deploy: a retired row never answers; the seed's cue copy onto retired rows, from migration 162, is now defence in depth)
       - file: lib/features/train/providers/train_provider.dart
         line_range: 114-122
         method: last-weight suggestion reads the LOGGED row's logging_type (weight_reps or weighted_bodyweight) before it suggests a load
@@ -16795,7 +16795,8 @@ concepts:
 
       WARNING: before this batch the panel and the sheet each parsed the row, and the
       panel did not split on ';'. A fourth reader must call `exerciseCuesOf`, not copy
-      the rules. WARNING: the panel and the viewer resolve once (`initState`), never in a
+      the rules; the one server reader (the coach's getFormCues, OI-538 4e-iii) uses its
+      port `_shared/exercise_cues.ts`, pinned to it by one fixture (`server_form_cues_rule`). WARNING: the panel and the viewer resolve once (`initState`), never in a
       `build` that runs every second; the sheet resolves in its own `build` (not under the
       workout timer).
     writers:
@@ -16827,6 +16828,12 @@ concepts:
         method: initState
         semantic: pass-through
         notes: Calls exerciseCuesOf once; the four sections sit under the set rows.
+      - file: supabase/functions/_shared/exercise_cues.ts
+        line_range: 1-9999
+        method: exerciseCuesOf (the server port)
+        semantic: pass-through
+        fields_read: [coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Read by the coach's getFormCues; the same rules by one shared fixture (concept server_form_cues_rule, test/contracts/server_exercise_cues_parity_test.dart).
 
   # One LOG per exercise (branch active-workout-log-exercise, 2026-10-19). Ship
   # dark behind `enable_log_exercise_button` (default OFF).
@@ -19770,7 +19777,7 @@ concepts:
         method: handler
         semantic: aggregated
         fields_read: [id, user_id, workout_log_id, exercise_id, exercise_name, set_number, is_pr, weight_kg, reps, completed_at, created_at, deleted_at]
-        notes: OI-538 4e-ii-a1 — liveSummaryRows for workouts and PR days; the volume reads the same rows through the restore port (restoredExerciseLogs) with the window days' workout_log_sets joined (concept exercise_volume_rule).
+        notes: OI-538 4e-ii-a1 — liveSummaryRows for the logged days (workout_days_logged since 4e-ii-b) and PR days; the volume reads the same rows through the restore port (restoredExerciseLogs) with the window days' workout_log_sets joined (concept exercise_volume_rule).
       - file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts
         method: handler
         semantic: aggregated
@@ -19865,8 +19872,8 @@ concepts:
         fields_read: [type, status, completed_at, reason, workout_name, template_id]
         notes: The one server reader; rpc chain carries literal p_offset / p_limit (check_unbounded_cron_reads.dart).
       - file: supabase/functions/_shared/schedule_vetoes.ts
-        line_range: 47-158
-        method: loadDayVetoes / vetoedByCloudStatus / completedInCloud / isGhostDay (cloudIdFromKey)
+        line_range: 52-185
+        method: loadDayVetoes / vetoedByCloudStatus / completedInCloud / cloudRowsOf / isGhostDay (cloudIdFromKey)
         semantic: flag-check
         fields_read: [scheduled_workouts.status, workout_templates.id, workout_templates.deleted_at, template_id]
         notes: Only quieter; port of isGhostScheduleEntry (plan_integrity_reconciler.dart 69) and cloudIdFromKey (template_identity.dart 28).
@@ -19988,7 +19995,7 @@ concepts:
         fields_read: [via nutritionWindow]
         notes: Per-day status; averages over complete days; on_target {days, judged}; targets_unavailable on a failed read; at most MAX_JUDGED_DAYS (3653) days read and judged, judged_from when clamped; a log read cut by its page budget judges nothing (logs_truncated + a model-facing note).
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 315-343
+        line_range: 399-432
         method: handler (nutrition part)
         semantic: aggregated
         fields_read: [via nutritionWindow]
@@ -20093,6 +20100,130 @@ concepts:
     class_constraints: |
       1. A server completion rate goes through loadCompletionRates; it never counts scheduled_workouts rows.
       2. A user whose box could not be read in full (a failed chunk, a skipped week or manifest) is never scored.
+  - concept: server_adherence_rule
+    domain: train
+    behavioral_test_path: test/contracts/server_adherence_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/adherence_test.ts
+      - supabase/functions/_shared/tools/__tests__/getProgressSummary_adherence_test.ts
+      - supabase/functions/_shared/tools/__tests__/getProgressSummary_test.ts
+      - supabase/functions/_shared/schedule_vetoes_test.ts
+    description: |
+      OI-538 Landing 4e-ii-b (diagnose 4e2b7d). The coach's adherence is the app's rule
+      (WorkoutRepository.getWorkoutAdherence, workout_repository.dart 1088, over _eligibleDaysBack 270 with
+      classifyScheduleDay and _earliestUserAnchorKey 236): _shared/adherence.ts workoutAdherence over the IST days of the
+      tool's period (= getWorkoutAdherence(days: periodDays - 1)): each day's week row through rowAsShown then
+      classifyScheduleDay; today only once completed; days before the anchor (the earlier of the onboarding IST day and
+      the first workout_logs.date) not counted; rate = floor, absent when nothing was planned. The week rows lag a day
+      edit until the next plan push, so the cloud's day rows (loadDayVetoes withCompletedAt) of the due days and today
+      are laid over them (overlayVetoes: a completion with its demoting stamp, a rest / moved / dropped status; never
+      louder than the app). Any failed or late read (4500 ms) = adherence_unavailable, the three fields null. ONE
+      fixture (_shared/testdata/adherence_fixture.json, generator capture_adherence_fixture.ts) run by the port and by
+      the app's own code.
+    writers:
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 744-744
+        method: upsertScheduled
+        notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
+      - file: lib/core/services/sync/sync_workout.dart
+        line_range: 2394-2423
+        method: _syncScheduledWorkouts (payload)
+        notes: The fan-out's scheduled_workouts status and completed_at (from completed_at_ms), read by the overlay.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/adherence.ts
+        line_range: 1-9999
+        method: classifyScheduleDay / anchorKeyOf / overlayVetoes / daysToAsk / workoutAdherence
+        semantic: aggregated
+        fields_read: [type, status, completed_at, reason]
+        notes: The pure port and the overlay.
+      - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
+        line_range: 200-254
+        method: readAdherenceInputs
+        semantic: aggregated
+        fields_read: [via loadCompletionInputs; workout_logs.date; via loadDayVetoes (status, completed_at)]
+        notes: Started before the main Promise.all, awaited on both paths, inside withDeadline; null on any failure; no read starts after the deadline.
+      - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
+        line_range: 375-386
+        method: handler (adherence fold)
+        semantic: aggregated
+        fields_read: [user_profile.onboarding_completed_at]
+        notes: anchorKeyOf + workoutAdherence behind a try; a failed profile read = unavailable.
+    regression_test: test/contracts/server_adherence_parity_test.dart
+    hive:
+      box: null
+      key: null
+      shape: "Not applicable on the server; the Dart parity test writes the fixture rows (schedule_<date>, wlog_<date>, profile) into the app's boxes and calls getWorkoutAdherence."
+    cloud:
+      table: user_schedule_weeks
+      columns: [user_id, week_start, days]
+      also_reads: "user_workout_plan (weeks) through schedule_day_rows / schedule_day_bounds; scheduled_workouts (user_id, scheduled_date, status, completed_at) for the due days and today only; workout_logs (date, the earliest); user_profile (onboarding_completed_at)"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. A server adherence number goes through workoutAdherence over the week rows; scheduled_workouts rows are read only to lay a day's newer status over its week row (never counted).
+      2. Any failed, cut or late read is adherence_unavailable (the three fields null), never a number; no rate when nothing was planned.
+  - concept: server_form_cues_rule
+    domain: train
+    behavioral_test_path: test/contracts/server_exercise_cues_parity_test.dart
+    additional_tests:
+      - supabase/functions/_shared/exercise_cues_test.ts
+      - supabase/functions/_shared/tools/__tests__/getFormCues_test.ts
+      - test/contracts/exercise_library_cloud_seeded_test.dart
+    description: |
+      OI-538 Landing 4e-iii (diagnose 4e3f1c; founder ruling (c): one rule for the coach and the app). The coach's
+      getFormCues finds a library row as the app's ExerciseRepository.getByExactName does (the exact name, else a name
+      the row lists in name_aliases; the partial stage the app never had is removed) and returns the four coaching
+      fields through _shared/exercise_cues.ts, the port of the app's ONE parser exerciseCuesOf (cues split on ';',
+      trimmed with Dart's trim, blanks dropped; mistakes never split; breathing dropped when a bare number; Dart
+      toString for non-string items). breathing_cue and warmup_protocol are returned (text columns since migration 198).
+      A failed or capped alias read throws (execution_failed), never the no-saved-cues hint. ONE fixture
+      (_shared/testdata/exercise_cues_fixture.json, generator capture_exercise_cues_fixture.ts) run by the port and by
+      the app's own code.
+    writers:
+      - file: scripts/seed_exercise_library.js
+        line_range: 1-9999
+        method: the cloud exercise_library seed (coaching_cues, common_mistakes, name_aliases)
+        notes: The same rows the app's exerciseBox is seeded with (assets/data/exercise_library.json); breathing_cue / warmup_protocol backfilled by migration 198.
+    reader_manifest_complete: true
+    readers:
+      - file: lib/shared/repositories/exercise_repository.dart
+        line_range: 48-76
+        method: getByExactName
+        semantic: exact name, then name_aliases (the app's lookup; the reference)
+        fields_read: [name, name_aliases]
+        notes: The reference the server lookup mirrors.
+      - file: lib/shared/widgets/exercise_plate/exercise_cues.dart
+        line_range: 44-57
+        method: exerciseCuesOf
+        semantic: the app's ONE cue parser (the reference)
+        fields_read: [coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Run by the Dart parity test over the shared fixture.
+      - file: supabase/functions/_shared/exercise_cues.ts
+        line_range: 1-9999
+        method: exerciseCuesOf / dartTrim
+        semantic: the port
+        fields_read: [coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Pure and total; the one stated divergence is a whole-number double list item (none live).
+      - file: supabase/functions/_shared/tools/exercise/getFormCues.ts
+        line_range: 77-162
+        method: handler
+        semantic: exact (ilike, escaped) then alias; cues via exerciseCuesOf
+        fields_read: [name, name_aliases, is_active, coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+        notes: Both reads filter is_active and order by name, id; a failed or capped alias read throws; a row with nothing to show carries EMPTY_CUES_HINT.
+    regression_test: test/contracts/server_exercise_cues_parity_test.dart
+    hive:
+      box: null
+      key: null
+      shape: "Not applicable on the server; the Dart parity test calls the app's exerciseCuesOf on the fixture rows."
+    cloud:
+      table: exercise_library
+      columns: [name, name_aliases, is_active, coaching_cues, common_mistakes, breathing_cue, warmup_protocol]
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. A server text that states an exercise's cues goes through exerciseCuesOf (exercise_cues.ts), never the stored arrays as they are.
+      2. A server lookup of a library row by name matches the app: the exact name, else an alias; no substring match.
   - concept: server_plateau_scan
     domain: workout
     behavioral_test_path: test/contracts/server_plateau_scan_parity_test.dart
@@ -20234,7 +20365,7 @@ concepts:
         semantic: derived
         fields_read: [is_pr]
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 172-351
+        line_range: 256-439
         method: handler (PR days)
         semantic: derived
         fields_read: [is_pr]
@@ -20630,7 +20761,7 @@ concepts:
         fields_read: [date]
         notes: The helper completedDayCounts is weekly-recalc/completed_days.ts:12-23, mergeMonotonicTotal 30-35.
       - file: supabase/functions/_shared/tools/progress/getPromotionStatus.ts
-        line_range: 144-148
+        line_range: 133-137
         method: getPromotionStatus (distinct_workout_days, shown as itself; no gate reads it)
         semantic: aggregated
         fields_read: [date]
@@ -23792,7 +23923,7 @@ concepts:
         fields_read: [weeksSinceSignup, streakDays, totalWorkouts, deploymentsComplete, daysSinceLastWorkout, completionRate]
         notes: The TS twin; a gate field counts as set only when != null; non-finite weeks open the weeks gate.
       - file: supabase/functions/_shared/tools/progress/getPromotionStatus.ts
-        line_range: 121-296
+        line_range: 110-285
         method: handler (the ladder's met values for rungs beyond the next)
         semantic: flag-check
         fields_read: [current_rank_code, onboarding_completed_at, created_at, current_streak_days, last_workout_date, deployments_complete, total_workouts_done]

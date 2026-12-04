@@ -223,8 +223,8 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 }
 
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
-  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence.
-  assertEquals(PARITY_TOOL_TEXTS.length, 21);
+  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence. Landing 4e-ii-b: + getProgressSummary.adherence.
+  assertEquals(PARITY_TOOL_TEXTS.length, 24);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);
@@ -246,7 +246,9 @@ Deno.test("no entry names a tool applyWriteClaimDescriptions rewrites", () => {
   }
 });
 
-Deno.test("the offered tool lists are unchanged", () => {
+// The free lists gained getExerciseHistory in OI-538 Landing 4e-iii (founder decision 1: exercise history is free).
+// A tier change, not a text change: the golden's `offered` lists were edited by hand, `captured_at_base` kept.
+Deno.test("the offered tool lists are the golden's (free gains getExerciseHistory, 4e-iii)", () => {
   for (const isPro of [true, false]) {
     for (const [name, caps] of [["all", ALL_CAPS], ["none", new Set<string>()]] as const) {
       assertEquals(

@@ -23,8 +23,13 @@ export interface ToolContext {
   requestId: string;
   /** Test seam (OI-538 Landing 4b-ii-b); production never sets it. The clock a tool reads (default `new Date()`). */
   now?: Date;
-  /** Test seam (OI-538 Landing 4b-ii-b); production never sets it. getPromotionStatus's soft read budgets, in ms. */
-  softDeadlineMs?: { completion?: number; freshness?: number; logs?: number };
+  /**
+   * Test seam (OI-538 Landing 4b-ii-b); production never sets it. Soft read budgets, in ms: getPromotionStatus's
+   * `completion` / `freshness` / `logs`, getProgressSummary's `adherence` (4e-ii-b).
+   */
+  softDeadlineMs?: { completion?: number; freshness?: number; logs?: number; adherence?: number };
+  /** Test seam (OI-538 Landing 4e-ii-b); production never sets it. The retry delay of getProgressSummary's schedule reads. */
+  readRetryDelayMs?: number;
 }
 
 /** A typed write intent emitted by a write tool, returned to the client for confirmation + Hive execution. */

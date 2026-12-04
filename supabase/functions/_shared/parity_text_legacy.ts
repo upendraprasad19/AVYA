@@ -96,6 +96,14 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "For today, read meals_today / calories_consumed_today / protein_today directly from snapshot.",
   "getNutritionHistory.completeDays":
     "Returns aggregated nutrition data for a PAST date range.",
+  // OI-538 Landing 4e-iii: getFormCues before 4e-iii (the partial stage it names is gone with the code).
+  "getFormCues.description":
+    "Returns coaching cues, common mistakes, instructions, target muscles, difficulty level, and logging type for a named exercise. Call when the user asks how to do an exercise, requests a form check, asks 'what should I focus on for X', or asks about technique, breathing, or mistakes to avoid. When matched_via is 'partial' or 'alias', tell the user which exercise's cues you are giving (exercise_name).",
+  "getFormCues.exercise_name":
+    "Exact or close match to exercise_library.name (e.g. 'Bench Press', 'Romanian Deadlift', 'Pull Up'). Use the name from the user's workout if available.",
+  // OI-538 Landing 4e-ii-b: the adherence phrase before 4e-ii-b.
+  "getProgressSummary.adherence":
+    "workouts completed/planned with adherence %",
   "getProgressSummary.completeDays":
     "total volume lifted, weight change, average daily calories, days nutrition was logged",
   "getNutritionHistory.aggregation":
