@@ -774,7 +774,7 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, date]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1663-1723
+        line_range: 1667-1727
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -905,7 +905,7 @@ concepts:
       disable_move_meal_item (MoveMealFlags) removes the per-food scope list.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1791-1912
+        line_range: 1809-1930
         method: moveMealItem
         notes: |
           Identity-guarded (name, quantity, kcal of items[itemIndex]) so a
@@ -914,7 +914,7 @@ concepts:
           bad_slot / bad_date / not_found / bad_index / item_changed /
           move_in_progress. Test seam debugMoveItemFramesForTests.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1712-1789
+        line_range: 1730-1807
         method: splitMealRows
         notes: |
           Pure: per field moved = clamp(round(S * v / V), 0, S), source = S -
@@ -922,7 +922,7 @@ concepts:
           logged_at (slot-sync merge clock). The slot-sync test harness
           (test/sync/nutrition_slot_harness.dart splitItem) calls it too.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1701-1710
+        line_range: 1719-1728
         method: destinationKeyFor
         notes: |
           The key rule moveMealLog and moveMealItem share: firstFreeLogKey of
@@ -1017,7 +1017,7 @@ concepts:
           to NutritionWriteService.restoreFoodLog. Same provider also
           delegates DeleteNutritionLogNotifier.delete to WriteService.deleteLog.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1732-1747
+        line_range: 1736-1751
         method: DeleteNutritionLogNotifier.delete
         semantic: pass-through
         fields_read: [via NutritionWriteService.deleteLog(allowUndo: true)]
@@ -1538,7 +1538,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1764-1771
+        line_range: 1768-1775
         method: waterTargetProvider (Provider<int>)
         semantic: pass-through
         fields_read: [via WaterTargetService.instance.currentTargetMl()]
@@ -1546,7 +1546,7 @@ concepts:
           Canonical Riverpod entry. Rebuilds on authUserIdTokenProvider
           change (c4055a cross-account guard).
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1773-1776
+        line_range: 1777-1780
         method: waterGoalMetProvider (Provider<bool>)
         semantic: derived
         fields_read: [waterIntakeProvider, waterTargetProvider]
@@ -2215,7 +2215,7 @@ concepts:
         method: completeOnboarding profile map (diet_serving_view grams for a new user; saveProfile is a whole-map write, so a re-onboarding resets it)
     readers:
       - file: lib/features/nutrition/providers/diet_serving_view_provider.dart
-        line_range: 17-49
+        line_range: 17-52
         method: dietServingViewProvider (reads Hive, rebuilt on the restore tick, trigger = userProfileProvider select) + servingLabelFor + isLiquidFood
       - file: lib/features/nutrition/services/diet_serving_label.dart
         line_range: 1-91
@@ -2256,7 +2256,10 @@ concepts:
     behavioral_test_path: test/contracts/food_library_v4_upgrade_behavioral_test.dart
     description: |
       `weight_unit` ("ml", only on audited liquid rows of food_database.json,
-      145 rows; absent = grams; seed v9, OI-517). Decided row by row from
+      145 rows; absent = grams; seed v9, OI-517). Since programme step 6b a custom
+      food (customBox row, cloud column user_custom_foods.weight_unit, 'g' or 'ml')
+      carries the same key and isLiquidFood reads it too (concept
+      custom_food_mutations). Decided row by row from
       scripts/report_serving_weights.dart, never inferred from a name
       (a name match returns Broccoli (steamed) and Tuna in Water).
       standard_serving_g is never edited by this audit: it feeds every macro,
@@ -2809,7 +2812,7 @@ concepts:
         line_range: 998-1052
         method: restoreFoodLog (same owner rule and target)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1580-1602
+        line_range: 1598-1620
         method: kNlogKeyShape / baseLogKey / firstFreeLogKey
       - file: lib/core/services/nlog_key_migrator.dart
         line_range: 1-179
@@ -2906,7 +2909,7 @@ concepts:
         semantic: aggregated
         fields_read: [date, meal_type, is_saved_meal, items[]]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1663-1723
+        line_range: 1667-1727
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -3006,30 +3009,40 @@ concepts:
       test/sync/custom_food_values_sync_test.dart (writer + projection),
       test/widgets/custom_food_values_sheet_test.dart (sheet). Switch
       disable_custom_food_unknown_values, removal OI-586.
+      Programme step 6b (diagnose 7d3f9a, plan docs/plans/custom-food-unit.md): a food carries a
+      UNIT, the row key and cloud column `weight_unit` ('g' or 'ml'; absent or null reads as
+      grams, `customFoodServingUnit`). The writer states it on EVERY create and edit (a null
+      `servingUnit` on an edit keeps the stored unit), so the merge-duplicates push overwrites
+      the cloud value; the push sends it only when exactly 'g' or 'ml' and the switch is on; the
+      restore writes the cloud row whole. An ml food is NOT shareable (`customFoodShareable`;
+      `promote-community-item` skips it): step 6e. The diet chart reads it through the existing
+      `isLiquidFood`. Behavioral tests: test/contracts/custom_food_unit_behavioral_test.dart,
+      test/sync/custom_food_unit_sync_test.dart, test/widgets/custom_food_unit_sheet_test.dart.
+      Switch disable_custom_food_unit (writer + projection only).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1077-1328
+        line_range: 1077-1346
         method: upsertCustomFood + _upsertCustomFoodLocked
         semantic: hive-write (create and edit) + immediate sync
         notes: |
           The only place that puts a custom_food_* key by hand. Fires
           syncCustomItemsNow and pushSnapshot after a success.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1293-1361
+        line_range: 1293-1365
         method: CustomFoodNotifier (addCustomFood + editCustomFood)
         semantic: thin delegates to the writer (no Hive access)
         notes: |
           CustomFoodNotifier never touches Hive; both return the WriteResult
           (`duplicate_name`, `not_found`).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 448-493
+        line_range: 448-501
         method: _projectCustomFood
         semantic: cloud push projection
         notes: |
           approved goes only when true (behind disable_custom_food_edit_sync the old
           body sends it as stored).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 576-656
+        line_range: 584-664
         method: _restoreCustomFoods
         semantic: hive-write (restore)
         notes: |
@@ -3096,7 +3109,7 @@ concepts:
       skips a queued or drained id. Switch `disable_custom_food_delete` (removal OI-583).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1330-1486
+        line_range: 1348-1504
         method: deleteCustomFood + _syncAfterCustomFoodDelete + _deleteCustomFoodLocked + settleQueuedCustomFoodDelete
         semantic: hive-write (delete) + queue-first cloud delete
         notes: |
@@ -3109,7 +3122,7 @@ concepts:
         notes: |
           cancelFor does NOT swallow an error (a failed cancel fails a create before its put).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1330-1336
+        line_range: 1348-1354
         method: _cancelQueuedCustomFoodDelete (called by create at 1222 and by edit at 1312, BEFORE their put)
         semantic: cancels a queued delete of the id being written, clears its drained mark
         notes: |
@@ -3136,13 +3149,13 @@ concepts:
           The failure report runs after the release; every request is bounded.
     readers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 576-656
+        line_range: 584-664
         method: _restoreCustomFoods
         semantic: hive-write (restore) that skips a queued or drained id
         notes: |
           The queue is read once after the rows are in hand; the drained set per row.
       - file: lib/core/services/sync_flags.dart
-        line_range: 198-214
+        line_range: 215-231
         method: customFoodDeleteEnabled
         semantic: switch read (opt-out; an unreadable box means ON)
         notes: |
@@ -3154,13 +3167,13 @@ concepts:
         notes: |
           Reset by _onUserChanged together with the drained set.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1352-1360
+        line_range: 1356-1364
         method: CustomFoodNotifier.deleteCustomFood (+ canDeleteCustomFood)
         semantic: thin delegate to the writer
         notes: |
           The sheet never calls the service.
       - file: lib/features/nutrition/widgets/custom_food_sheet.dart
-        line_range: 576-650
+        line_range: 628-702
         method: _confirmAndDelete
         semantic: confirm dialog, one neutral copy, _deleting flag
         notes: |
@@ -3207,18 +3220,18 @@ concepts:
       is REMOVED by default since OI-568 (concept community_pull_removed).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1077-1328
+        line_range: 1077-1346
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 576-656
+        line_range: 584-664
         method: _restoreCustomFoods
         semantic: hive-write (customBox['custom_food_<id>'], the whole cloud row)
         notes: |
           Unchanged. The OI-212 half is fixed on the READ side: the row has
           `user_id` and no `type` / `is_custom`.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 671-778
+        line_range: 679-786
         method: syncCommunityItems (food leg, put at 530-532)
         semantic: hive-write into the SHARED foodBox (source community), ONLY behind disable_community_pull_removal
         notes: |
@@ -3282,7 +3295,7 @@ concepts:
       items is OI-96.
     writers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 671-778
+        line_range: 679-786
         method: syncCommunityItems (the early return, then the old body)
         semantic: no-op by default (hive-write into foodBox / exerciseBox only behind the switch)
       - file: lib/core/services/sync_flags.dart
@@ -4398,7 +4411,7 @@ concepts:
           on purpose (a 4000-character source-grep window and a Future<void> slice
           boundary in two existing tests).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 495-508
+        line_range: 503-516
         method: _readCustomRows
         notes: |
           Shared by _restoreCustomExercises and _restoreCustomFoods: kill switch off -> the
@@ -4410,7 +4423,7 @@ concepts:
           Its own paging loop (a nested embed read) gets the same explicit-direction id
           term behind the same kill switch, and the same restore_row_ceiling_hit event.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 671-778
+        line_range: 679-786
         method: syncCommunityItems
         notes: |
           The community-catalogue pull (500 per page, created_at ascending): an id tie
@@ -4418,7 +4431,7 @@ concepts:
           never be refetched, because the pull stamps last_community_sync. A pull that
           fills its 10 x 500-row cap emits restore_row_ceiling_hit (community_pull:<table>).
       - file: lib/core/services/sync_flags.dart
-        line_range: 403-423
+        line_range: 420-440
         method: restorePagingFixEnabled
         notes: Opt-out polarity; with the box not open the fix stays ON.
     reader_manifest_complete: false
@@ -4432,7 +4445,7 @@ concepts:
           Writes schedule_<date> (and an additive wlog_<date>) per row; order-independent
           per date, so the fix changes WHICH rows arrive, not how they are applied.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 512-656
+        line_range: 520-664
         method: _restoreCustomExercises / _restoreCustomFoods
         semantic: aggregated
         fields_read: [id, name]
@@ -6373,7 +6386,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1687-1687
+        line_range: 1691-1691
         method: WeeklyNutritionNotifier (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -10598,7 +10611,7 @@ concepts:
           id/created_at/equipment_needed/approved_for_library
           (buildEditPayload — round-2 P1-1/P1-2).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 512-574
+        line_range: 520-582
         method: _restoreCustomExercises
         notes: cloud → Hive restore at sign-in
     reader_manifest_complete: true
@@ -11089,7 +11102,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1502-1502
+        line_range: 1520-1520
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []

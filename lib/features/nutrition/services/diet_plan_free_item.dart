@@ -132,7 +132,7 @@ DietPlanFoodItem freePickItem({
   final onStep = ((multiple / step) - (multiple / step).round()).abs() < 1e-9;
   final text = onStep && servingDescParses(desc)
       ? _pluralizeExtra(desc, multiple, scaleServingDesc(desc, multiple))
-      : '${grams.round()} g';
+      : '${grams.round()} ${row['weight_unit'] == 'ml' ? 'ml' : 'g'}';
   final id = row['id'] as String? ?? '';
   return DietPlanFoodItem(
     foodId: id,

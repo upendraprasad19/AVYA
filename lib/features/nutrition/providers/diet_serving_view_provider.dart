@@ -36,9 +36,12 @@ String servingLabelFor(
     servingLabel(desc, grams, view,
         isLiquid: view == DietServingView.grams && isLiquidFood(foodId));
 
-/// True when the food row [foodId] is an audited liquid (`weight_unit: "ml"`).
-/// Total: a missing id (a retired id in an old saved plan), a custom food or
-/// the protein shake's synthetic id all read as grams. Local Hive read only.
+/// True when the food row [foodId] is measured in ml (`weight_unit: "ml"`): an
+/// audited library liquid or, since step 6b, a custom food the user measured
+/// in ml (`FoodRepository.getById` falls back to own foods).
+/// Total: a missing id (a retired id in an old saved plan), a custom food in
+/// grams or the protein shake's synthetic id all read as grams. Local Hive read
+/// only.
 bool isLiquidFood(String foodId) {
   if (foodId.isEmpty) return false;
   try {

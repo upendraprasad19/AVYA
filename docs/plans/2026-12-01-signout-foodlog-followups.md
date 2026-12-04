@@ -23,8 +23,9 @@ one-rule board (founder, 2026-12-03); step 7 edits `ai-proxy` and is checked aga
 | 6a | Values entered per serving; a blank value is unknown (sheet, Search row, diet chart exclusion, log-tap notice, community promotion guard); plan `docs/plans/custom-food-values.md` | part of OI-558 (item 2) | platform |
 | 6b | A food or drink is measured in g or ml (one nullable column on `user_custom_foods`; the live apply needs the founder's own go) | part of OI-558 (item 3) | platform |
 | 6c | "Estimate with AI" fills the blanks from name + serving, editable, counted as one AI text log | part of OI-558 (item 2) | account |
-| 6d | A logged entry remembers which values were unknown and shows them as unknown (OI-587; stored marker on the meal item; slot sync, restore, move/split, coach readers); added 2026-12-03 from the 6a plan review (decision 1 reaches the logged entry only here; 6a warns at the log tap) | part of OI-558 | platform |
-| 7 | AI food log and Coach use the user's saved food values (a stored null is UNKNOWN, the contract 6a introduces; never read as 0) | OI-558 | platform |
+| 6d | A logged entry remembers which values were unknown AND the unit (ml) and shows them (OI-587; stored marker on the meal item; slot sync, restore, move/split, coach readers); added 2026-12-03 from the 6a plan review (decision 1 reaches the logged entry only here; 6a warns at the log tap), extended 2026-12-04 by 6b (a logged ml entry reads "250g" until here) | part of OI-558 | platform |
+| 6e | Share an ml food (review list, promotion and the coach read the unit; the sheet's share Switch is enabled for ml); added 2026-12-04 by 6b (OI-590) | OI-590, part of OI-558 | platform |
+| 7 | AI food log and Coach use the user's saved food values (a stored null is UNKNOWN, the contract 6a introduces; never read as 0; the saved UNIT, g or ml, is read too: 6b) | OI-558 | platform |
 | 8 | Remove the web sign-out kill switch and its OFF path | OI-541 | platform |
 | 9 | The three sign-out gaps, the sign-out console errors, and check whether a load still running at sign-out hits closed storage | OI-526, OI-208, OI-540 | platform |
 
