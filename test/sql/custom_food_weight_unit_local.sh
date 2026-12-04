@@ -12,7 +12,7 @@
 set -u -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-F="${F:-$HERE/custom_food_weight_unit_draft.sql}"
+F="${F:-$HERE/../../supabase/migrations/200_custom_food_weight_unit.sql}"
 C="cfwu-pgtest"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
 FAILS=0
@@ -42,6 +42,9 @@ CREATE TABLE public.user_custom_foods (
   standard_serving_g numeric
 );
 INSERT INTO public.user_custom_foods (name, standard_serving_g) VALUES ('Dal', 150), ('Rice', 200), ('Legacy', NULL);
+-- The live redundant-update trigger (the built-in whole-row comparison): it cannot interact with the DDL, rehearsed with it present.
+CREATE TRIGGER trg_suppress_redundant_updates BEFORE UPDATE ON public.user_custom_foods
+  FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
 SQL
 
 # Apply the draft verbatim, as one transaction (what apply_migration does).
@@ -50,6 +53,9 @@ if pg -1 < "$F" >/dev/null 2>&1; then ok "the draft applies cleanly to a table w
 n=$(pg -t -A -c "select count(*) from information_schema.columns where table_schema='public' and table_name='user_custom_foods' and column_name='weight_unit' and data_type='text' and is_nullable='YES' and column_default is null")
 [ "$n" = "1" ] && ok "weight_unit is a nullable text column with no default" || bad "weight_unit shape wrong ($n)"
 
+n=$(pg -t -A -c "select count(*) from pg_constraint where conrelid='public.user_custom_foods'::regclass and conname='user_custom_foods_weight_unit_check' and convalidated")
+[ "$n" = "1" ] && ok "the CHECK is validated against the existing rows" || bad "the CHECK is not validated ($n)"
+
 n=$(pg -t -A -c "select count(*) from public.user_custom_foods where weight_unit is not null")
 [ "$n" = "0" ] && ok "every existing row stays NULL (grams)" || bad "an existing row got a value ($n)"
 
@@ -57,13 +63,20 @@ for v in "'g'" "'ml'" "NULL"; do
   if pg -c "insert into public.user_custom_foods (name, weight_unit) values ('t$RANDOM', $v)" >/dev/null 2>&1; then ok "accepts $v"; else bad "rejected $v"; fi
 done
 for v in "'oz'" "'ML'" "''" "'l'"; do
-  if pg -c "insert into public.user_custom_foods (name, weight_unit) values ('t$RANDOM', $v)" >/dev/null 2>&1; then bad "accepted $v"; else ok "rejects $v"; fi
+  out=$(pg -c "insert into public.user_custom_foods (name, weight_unit) values ('t$RANDOM', $v)" 2>&1)
+  if [ $? -eq 0 ]; then bad "accepted $v"; elif echo "$out" | grep -q 'user_custom_foods_weight_unit_check'; then ok "rejects $v (by the CHECK)"; else bad "rejected $v for another reason: $out"; fi
 done
 
 # An UPDATE over an existing row goes through the same CHECK.
 if pg -c "update public.user_custom_foods set weight_unit = 'ml' where name = 'Dal'" >/dev/null 2>&1; then ok "an existing row can be set to ml"; else bad "update to ml failed"; fi
 if pg -c "update public.user_custom_foods set weight_unit = 'g' where name = 'Dal'" >/dev/null 2>&1; then ok "ml can be overwritten with g (the clear a push sends)"; else bad "update to g failed"; fi
 if pg -c "update public.user_custom_foods set weight_unit = 'cup' where name = 'Dal'" >/dev/null 2>&1; then bad "update to cup accepted"; else ok "update to cup rejected"; fi
+
+# Frozen text: the lock timeout and the column comment are in the file and in effect.
+first=$(grep -v '^[[:space:]]*--' "$F" | grep -v '^[[:space:]]*$' | head -n 1)
+[ "$first" = "SET LOCAL lock_timeout = '5s';" ] && ok "the first statement is the transaction-local lock timeout (before every ALTER)" || bad "the first statement is not the lock_timeout line: $first"
+n=$(pg -t -A -c "select count(*) from pg_description d join pg_class c on c.oid=d.objoid join pg_attribute a on a.attrelid=c.oid and a.attnum=d.objsubid where c.relname='user_custom_foods' and a.attname='weight_unit'")
+[ "$n" = "1" ] && ok "the column comment is stored" || bad "no column comment ($n)"
 
 # Idempotent: the draft applies a second time without error (IF NOT EXISTS / DROP IF EXISTS).
 if pg -1 < "$F" >/dev/null 2>&1; then ok "a second application is a no-op"; else bad "second application failed"; fi
