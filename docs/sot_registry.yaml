@@ -3019,6 +3019,16 @@ concepts:
       `isLiquidFood`. Behavioral tests: test/contracts/custom_food_unit_behavioral_test.dart,
       test/sync/custom_food_unit_sync_test.dart, test/widgets/custom_food_unit_sheet_test.dart.
       Switch disable_custom_food_unit (writer + projection only).
+      Programme step 6c (diagnose 8c4f2e, plan docs/plans/custom-food-ai-estimate.md): "ESTIMATE
+      WITH AI" in the sheet fills the values blank at the tap from the name and serving through the
+      same ai-proxy food_text_analysis call as the Log Food AI tab (one AI text log). CLIENT ONLY:
+      no writer, column or deploy; nothing is stored before Save. A filled field is made CLEAN
+      (per-100 value stored, seed text and controller text set together), so it follows weight
+      edits and an untouched Save keeps it exactly. Behavioral tests:
+      test/contracts/custom_food_estimate_behavioral_test.dart,
+      test/contracts/custom_food_estimator_behavioral_test.dart,
+      test/contracts/food_text_usage_gate_test.dart,
+      test/widgets/custom_food_estimate_sheet_test.dart.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 1077-1346
