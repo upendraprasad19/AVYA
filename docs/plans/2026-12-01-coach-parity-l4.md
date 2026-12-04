@@ -5097,12 +5097,129 @@ admin-dashboard-data, founder-digest, telegram-admin-bot, razorpay-webhook, veri
 redeem-referral (7); OI-604 also covers createCustomTemplate's sets 10 / exercises 15 / days 7 bounds and the
 ai-media-proxy logging types.
 
+### 4f-ii normative spec, v1.2 (board row l4-2; OI-609, the constants table; v1.1 text below plus the v1.2 changes)
+Round 1 (seats A, B) on v1: both not converged (A: 3 P1, 5 P2, 4 P3; B: 2 P1, 5 P2, 3 P3); every claim re-read on both
+sides and folded here. Base main 8a86662f0; branch / worktree `l4f2-constants`; own PR, record, B-pass; inline, one
+writer. No Edge Function, schema or `lib/` change, no deploy: one Dart contract test pins every number below, TS / SQL
+against Dart, and the doc's OI-609 rows become `test:` rows; OI-609 closes. Commits `test(...)` / `docs(...)` only.
+
+**The test** `test/contracts/server_constants_parity_test.dart` (`library;`, `@Timeout(Duration(minutes: 2))`, plain
+`test()`, no subprocess, no `Platform.environment`). Dart values come from the real constants and functions (imports:
+`AppConstants`, `DaySwapAllowance`, `ReferralEligibility`, `estimatePaidEndDate`, `ReferralCopy`). TS is read with
+`tsCodeOnly` (code) and `tsStringLiterals` (strings, plan names) from `test/helpers/ts_string_lexer.dart`; a
+`const <NAME> = <int expr>;` resolver accepts an integer literal (with `_` separators) or a product of them and requires
+the name declared EXACTLY once per file; an identifier initialiser is a red, never a skip. SQL is read with
+`test/helpers/migration_cap_reader.dart` (`latestMigrationDefining` + `functionBlock`, comment-stripped; a `private.`
+schema prefix must resolve, extended in the test if the helper does not). Widget copy outside `ReferralCopy` is a
+source read of quoted strings on code lines (stated limit).
+- P1 prices: `MONTHLY_PAISE` / `YEARLY_PAISE` in `create-razorpay-order/index.ts`, `razorpay-webhook/index.ts`,
+  `verify-payment/index.ts` and `_shared/payment_writer_harness.ts` == `monthlyPriceInr * 100` / `yearlyPriceInr * 100`;
+  polarity: every `plan === "<p>" ? MONTHLY_PAISE : YEARLY_PAISE` (create-razorpay-order:259, webhook:177) has the
+  monthly constant on the monthly arm (plan name from the string literal list).
+- P2 other price statements: `MONTHLY_PRICE_INR` / `YEARLY_PRICE_INR` (admin-dashboard-data, telegram-admin-bot),
+  `PLAN_PRICES_RUPEES` monthly / yearly (`_shared/founder_digest_content.ts`), and every `₹<n>` in the string literals
+  of `_shared/parity_text_legacy.ts` (the OFF-path coach text: "₹349/month or ₹2,999/year", "₹349") is one of the two
+  app prices (commas removed), with at least one of each.
+- P3 plan days, exactly `razorpay-webhook/index.ts` and `verify-payment/index.ts` (create-razorpay-order holds
+  `ORDER_QUOTA_LIMIT = 30` and is out of P3): every `\b(30|365)\b` code literal is in one `setDate(endDate.getDate() + N)`
+  branch pair or the one `plainEndDate(now, plan === "<p>" ? A : B)` (counts pinned: one pair, one call per file); the
+  plan each number belongs to is read from the string literal of its condition (webhook pair monthly-first,
+  verify-payment pair yearly-first); monthly == 30-day and yearly == 365-day results of `estimatePaidEndDate` (a fixed
+  mid-year `now`, `DateTime.parse(result).difference(now).inDays`). P3b (stacked ON path): `v_days := N` in the latest
+  migration defining `record_paid_subscription` (161) for monthly / yearly == the same app days.
+- P4 day swap: `FREE_LIMIT` / `PRO_LIMIT` of `consume-day-swap/index.ts` (the enforcing pair, `index.ts:48-49,104`)
+  AND `FREE_DAY_SWAP_LIMIT` / `PRO_DAY_SWAP_LIMIT` of `logic.ts` == `DaySwapAllowance.freeLimit` / `proLimit`
+  (`founder_digest_caps_mirror_test.dart:412-430` stays the index-to-logic leg).
+- P5 referral: `DAYS_GRANTED` == `SIGNUP_WINDOW_MS / 86 400 000` == 7-day window of the app, probed through
+  `computeDaysRemaining`: a signup 1 day ago -> 6, 6 days 1 hour ago -> 1, 7 days ago -> 0, 3 days in the future -> 7
+  (the clamp); `ReferralCopy.inviteDescription` (imported) "within N days of signing up" == window, "N days of PRO" ==
+  `DAYS_GRANTED`, "within M days" (the conversion window) == `c_window interval 'M days'` and "you get K days too" /
+  "(Y for the yearly plan)" == the reward `CASE ... 'yearly' THEN Y ... 'monthly' THEN K` of the latest migration
+  defining `process_referral_conversions` (182); `ReferralCopy.codeApplied` "+N days PRO" == `DAYS_GRANTED`; the widget
+  strings `invite_friends_sheet.dart:168` ("within N days → N days of PRO"), `apply_referral_sheet.dart:117` ("within N
+  days of your signup"), `profile_content.dart:516,540,562` ("N days of PRO", "N days PRO"), `sign_in_screen.dart:1056`
+  ("+N days PRO") each found and == 7. Stated: the server refuses only above the window (`age > SIGNUP_WINDOW_MS`) and the
+  app says 0 at exactly 7 days, a pre-existing millisecond edge (not a fix target).
+- P6 body composition: `daysSince < N` and `N * 86_400_000` in `assess-body-composition/index.ts` and its message
+  "once every N days" (string literal) == the N of the app's fallback "Try again in N days." (source read of
+  `lib/features/profile/screens/edit_profile_screen.dart`).
+Stated limits (test header): `lib/features/profile/services/est_seal_date.dart:20` is a display-only approximation;
+Play prices (₹449 / ₹3,499) appear only in server comments, the store sets them.
+Mutants (same file, copied text, each confirmed applied, then red unless marked): each TS / SQL constant changed by
+one (incl. `index.ts` `PRO_LIMIT`, the harness, a legacy ₹); a second declaration; a product factor changed; an
+identifier initialiser; a new `+ 31` site; a pair's numbers swapped; a ternary's arms swapped; a price ternary's arms
+swapped; a condition's plan string changed; `v_days` changed; the referral copy's 7 / 90 / 30 changed; a widget
+literal changed; the fallback N changed; the server message N changed; `computeDaysRemaining` given `8 -` and
+`clamp(0, 8)` (Dart mutants run in a scratch tree: the measured run).
+**Rows and records.** Rows citing OI-609 become `test: test/contracts/server_constants_parity_test.dart`, one rule per
+row ((Surface, States) unique; one App / Port pair each): prices rows App `lib/core/constants/app_constants.dart`
+`AppConstants.monthlyPriceInr`, Port `<file>` `MONTHLY_PAISE` (create-razorpay-order, razorpay-webhook, verify-payment);
+plan-days rows (razorpay-webhook, verify-payment) App `lib/core/services/payment_end_estimate.dart` `estimatePaidEndDate`,
+Port `-`, States naming the function's `index.ts` path (held in quotes by the test); swap App
+`lib/core/services/day_swap/day_swap_allowance.dart` `DaySwapAllowance.freeLimit`, Port
+`supabase/functions/consume-day-swap/index.ts` `FREE_LIMIT`; referral App
+`lib/features/profile/providers/referral_eligibility_provider.dart` `ReferralEligibility.computeDaysRemaining`, Port
+`supabase/functions/redeem-referral/index.ts` `DAYS_GRANTED`; body composition App `-`, Port `-`, States naming
+`lib/features/profile/screens/edit_profile_screen.dart`. Every cited symbol's last part sits on a code line of the test
+(T4). The founder-only `none:` rows say "pinned by test/contracts/server_constants_parity_test.dart" in the reason;
+`coach-one-rule.md` prose "New constant pins ... are OI-538 4f-ii (OI-609)" is updated. All six OI-609 rows change in
+the same commit as OI-609's archive (CLOSED + Outcome) and the ledger `docs/audit/coach-parity-l4f2.closure.yaml`;
+record `docs/plan-reviews/l4f2-constants.md`.
+
+**v1.2 changes (round 2, seats C, D: 6 P1 between them, all one class: a string that restates a number no pin reads;
+every site re-read).** The hand-listed widget lines of P5 are REPLACED by scans, so the next copy added is caught:
+- S-ref: every quoted string on a Dart code line of `lib/**/*.dart` and every non-import string literal of a non-test
+  `.ts` under `supabase/functions/` whose text (case-insensitive) holds `referral`, `invite`, `recruit`, `signup`,
+  `sign up`, `signing up`, `days of PRO` or `days PRO` contributes each `(\d+)[ -]days?` number; every number must be one
+  of {window, `DAYS_GRANTED`, `c_window`, `c_vest`, the two reward days}; the total hit count and the per-file counts are
+  pinned (a new string forces a reading). Anchored pins stay on top: `ReferralCopy.inviteDescription` "within N days of
+  signing up" == window, "N days of PRO" == `DAYS_GRANTED`, "If they subscribe within M days" == `c_window`, "a week
+  after their first payment" <=> `c_vest = '7 days'` (a week = 7), "you get K days too" == monthly reward, "(Y for the
+  yearly plan)" == yearly reward; `ReferralCopy.codeApplied` "+N days PRO" == `DAYS_GRANTED`; the server refusal
+  "within N days of signup" (`redeem-referral/index.ts:111`) == window; `welcome_screen.dart:307` "within N days of
+  signup" == window. Both reward `CASE` texts of `process_referral_conversions` (182:324, :328) must be identical.
+- S-swap: every such string (Dart and TS, same sources) holding `swap` contributes each `(\d+) swaps?` number, which
+  must be `freeLimit` or `proLimit` (counts pinned); anchored: `DAY_SWAP_FREE_FALLBACK_LINE` (`_shared/day_swap_routing.ts:35`)
+  "You have N swap" == `freeLimit`, `DaySwapCopy.spentBodyFree` (`day_swap_copy.dart:199`) "PRO gets N swaps" ==
+  `proLimit`. New registry row `fn:ai-proxy` "the free day-swap allowance in the coach's routing line", App
+  `DaySwapAllowance.freeLimit`, Port `supabase/functions/_shared/day_swap_routing.ts` `DAY_SWAP_FREE_FALLBACK_LINE`, `test:`.
+- P1 polarity also covers `amountPaise === MONTHLY_PAISE` -> the returned `plan: "monthly"` (and the yearly / promo
+  twins: webhook:118-122,149-156, verify-payment:93-97,127-134): each return's plan string matches the constant its
+  condition names.
+- P2 reads `PLAN_PRICES_RUPEES` with an object-key reader (`monthly: N`, `yearly: N` inside the literal, once each).
+- P3: every `setDate(endDate.getDate() + <digits>)` and every `plainEndDate(` call is counted (pinned) and must be one of
+  the read shapes, so a `+ 31` site reddens; plan names come from `tsStringLiterals` offsets in the raw source (the
+  literal nearest before the number inside its condition), never from `tsCodeOnly` positions.
+- P5 adds the probe "a signup 10 days ago -> 0" (a `clamp(-1, 7)` mutant reddens).
+- SQL: the test resolves `private.<fn>` itself (a local copy of the latest-definition rule accepting `private.`),
+  leaving the shared helper unchanged; it ignores timestamp-named migrations only after asserting none defines either
+  function.
+- Records: the "constant pins ... 4f-ii (OI-609)" sentences in `coach-one-rule.md`, `docs/naming_conventions.md` and
+  `docs/architecture/process-invariants-detail.md` are updated.
+Mutants added: the server refusal N, the routing line N, the "PRO gets N" N, the welcome line N, `c_vest`, the second
+CASE, a new referral string holding "8 days", a new swap string holding "2 swaps", an `amountPaise` return's plan
+swapped, a `setDate(... + 31)` site, a `clamp(-1, 7)` Dart mutant (scratch tree).
+
+**4f-ii build measurements (2026-12-04).** First measured run of the scans: S-ref read each string whole, so the
+coach manual (one template holding "referral" once) flagged five unrelated day counts; the unit is now one line of a
+string, giving 12 referral hits (all 7) and 3 swap hits (1, 3, 1), pinned. Not seen by the scans: a referral number on
+a line without a keyword (inviteDescription's second literal; the anchored pins cover it); `grep` found no other
+swap or referral number. Polarity: `tsCodeOnly` does not keep offsets, so the reads use a new offset-preserving
+`tsCommentsBlanked` (test/helpers/ts_string_lexer.dart, additive) and pin per file the ternaries / `=== price)`
+returns / `*_PAISE` uses (1/0/4, 1/4/12, 0/4/10); each return also checks `originalPaise`. Three in-file mutants were
+hollow on the first run (a `$1` that `replaceFirst` does not expand deleted the return instead of swapping it; a new
+`+ 31` site crashed the pair reader; the second-CASE mutant hit the commented copy at migration 182 line 788): all
+fixed, and a deleted return / rewritten ternary now red through the counts. Dart mutants on the real files (restored
+by copy, `git status lib` clean): yearly 366 -> 4 red; `8 -`, `clamp(0, 8)`, `clamp(-1, 7)`, `proLimit = 4` -> 3 red
+each; `codeApplied` +8 -> 1 red; no load failures. No value differed on the base tree. A new `fn:ai-proxy` row (the
+routing line) and the six OI-609 rows are `test:` rows; OI-609 archived; ledger `docs/audit/coach-parity-l4f2.closure.yaml`.
+
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).
 4f inventory defects (one rule, fixed in later rows): OI-591..595, OI-597..605, OI-607, OI-608, OI-610, OI-611, OI-613,
 OI-614, OI-615, OI-616 (OI-612 and OI-596 verified_clean, archived: OI-596 at the B-pass, the sync projects the program
-week into the cloud column); the 4f-ii constants table: OI-609.
+week into the cloud column); the 4f-ii constants table OI-609 closed in 4f-ii (archived).
 
 ## Device checks (founder, after the APK)
 1. A rest day: no 8 pm streak push, no 9 pm push.

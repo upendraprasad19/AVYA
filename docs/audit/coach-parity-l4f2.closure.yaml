@@ -1,0 +1,74 @@
+# Closure ledger - OI-538 Landing 4f-ii (the constants table, OI-609).
+# Gate 40. One terminal_state per entry; no `deferred:` key. Plan docs/plans/2026-12-01-coach-parity-l4.md (4f-ii).
+#
+# Every entry is one pin group of test/contracts/server_constants_parity_test.dart. On the base tree no value
+# differed between the server, the migrations and the app, so nothing in lib/ or supabase/ changed: the pins are the
+# fix to OI-609 ("no test reads both sides"). Each group carries in-file mutants; the Dart-side mutants were run on
+# the real files and restored (numbers in each entry).
+
+batch: coach-parity-l4f2
+plan_review_record: docs/plan-reviews/l4f2-constants.md
+total_findings: 12
+closed_count: 12
+
+findings:
+  - id: OI-609
+    title: "Constants parity table (OI-538 4f-ii): prices, plan days, day swap, referral, body composition pinned TS<->Dart"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Archived to docs/audit/closed_issues.md with an Outcome line; the six OI-609 rows of docs/architecture/coach-one-rule.md are `test:` rows (prices and plan days split into two rows each), the founder-only `none:` rows name the test, and test/contracts/coach_one_rule_registry_test.dart stays green."
+  - id: L4F2-P1-PRICES
+    title: "Paise prices of create-razorpay-order, razorpay-webhook, verify-payment and _shared/payment_writer_harness.ts equal AppConstants x 100, with polarity"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkPrices`: one integer declaration each (a second declaration or an identifier initialiser is reported); every price ternary arm and every `=== price) { return { plan, ..., originalPaise }` shape names the matching plan; ternaries / returns / *_PAISE uses pinned per file (1/0/4, 1/4/12, 0/4/10) so a new use must be read. Mutants red: a price per file, a swapped ternary, a return plan, an originalPaise swap, a deleted return, a rewritten ternary."
+  - id: L4F2-P2-OTHER-PRICES
+    title: "Founder-only rupee prices (admin-dashboard-data, telegram-admin-bot, PLAN_PRICES_RUPEES) and the OFF-path coach text"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkOtherPrices`: `*_PRICE_INR` constants, the `PLAN_PRICES_RUPEES` object keys (each key once), and every rupee figure in _shared/parity_text_legacy.ts is an app price and both appear. Mutants red: one per surface."
+  - id: L4F2-P3-PLAN-DAYS
+    title: "Plain-path plan days of razorpay-webhook and verify-payment equal estimatePaidEndDate"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkPlanDays` on the comment-blanked source: exactly two `setDate(endDate.getDate() + N)` sites read as the `if` plan and its other plan, exactly one `plainEndDate(now, plan === ...)` call, and the 30 / 365 literal count equals the read shapes. App days measured through `estimatePaidEndDate` (30 / 365). Mutants red: a pair arm, a ternary swap, a new + 31 site, the `if` plan changed; Dart mutant yearly 366 -> 4 tests red."
+  - id: L4F2-P3B-STACKED-DAYS
+    title: "Stacked-path days in migration 161 record_paid_subscription"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`sqlFunction` reads the latest migration defining the function (`public.` or `private.` prefix, comments stripped, timestamp-named migrations refused); monthly / yearly `v_days` equal the app days. Mutant v_days 366 red."
+  - id: L4F2-P4-SWAPS
+    title: "Day-swap limits: consume-day-swap index.ts (enforcing) and logic.ts, the coach routing line, DaySwapCopy.spentBodyFree"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkSwaps` against `DaySwapAllowance.freeLimit` / `proLimit`. Mutants red: index PRO_LIMIT, logic FREE_DAY_SWAP_LIMIT, the routing line; Dart mutant proLimit 4 -> 3 tests red."
+  - id: L4F2-S-SWAP
+    title: "Scan of every swap string for an `N swap(s)` number"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`swapScan` over quoted strings on Dart code lines in lib/ and non-import literals of non-test TS, one line of a string at a time; every number is freeLimit or proLimit; 3 hits pinned (the `swaps(n)` formatter's '1 swap', spentBodyFree, the routing line). A new swap string mutant red."
+  - id: L4F2-P5-REFERRAL
+    title: "Referral window, grant, conversion window, vesting and rewards: redeem-referral, migration 182, the app's eligibility and copy"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`serverReferral` + `checkReferral`: SIGNUP_WINDOW_MS (whole days) and DAYS_GRANTED equal the app window read from `ReferralEligibility.computeDaysRemaining` probes (1d -> 6, 6d1h -> 1, 7d -> 0, 10d -> 0, future 3d -> 7); `process_referral_conversions` c_window / c_vest and the reward CASE (both texts identical); anchored phrases of `ReferralCopy.inviteDescription` and `codeApplied`, the server refusal and the welcome line. Mutants red: DAYS_GRANTED, the window factor, the refusal, the welcome line, c_window, c_vest, each reward CASE; Dart mutants `8 -`, clamp(0, 8), clamp(-1, 7) -> 3 tests red each, codeApplied +8 -> 1 red."
+  - id: L4F2-S-REF
+    title: "Scan of every referral string for an `N day(s)` number"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`referralScan` (keywords referral / invite / recruit / signup / sign up / signing up / days of PRO / days PRO), one line of a string at a time (the first measured run read the whole coach manual as one string and flagged its unrelated day counts); every number is one of the server referral numbers; 12 hits pinned. Not seen: a referral number in a line without a keyword (inviteDescription's second literal, covered by the anchored pins). A new referral string mutant red."
+  - id: L4F2-P6-BODY-COMPOSITION
+    title: "assess-body-composition interval (daysSince, the ms window, the message) equals the app fallback 'Try again in 30 days.'"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkBodyComposition`: one site each, all equal to the app fallback in lib/features/profile/screens/edit_profile_screen.dart. Mutants red: daysSince, the message, the fallback."
+  - id: L4F2-AI-PROXY-ROW
+    title: "New fn:ai-proxy row: the free day-swap allowance in the coach's routing line"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Row App `DaySwapAllowance.freeLimit`, Port `_shared/day_swap_routing.ts` `DAY_SWAP_FREE_FALLBACK_LINE`, `test:` the constants test; checked by coach_one_rule_registry_test.dart T2 / T4."
+  - id: L4F2-LEXER-BLANKED
+    title: "test/helpers/ts_string_lexer.dart gains tsCommentsBlanked (offset-preserving, comments to spaces)"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Additive function; existing callers unchanged. `tsCodeOnly` does not keep offsets (literals become \"\"), so the polarity and plan-day reads use the blanked text and skip a match that starts inside a literal."

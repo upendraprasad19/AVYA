@@ -202,6 +202,18 @@ String tsCodeOnly(String src) {
   return b.toString();
 }
 
+/// [src] with every comment blanked to spaces (newlines kept): string
+/// literals stay, and every offset is the same as in [src].
+String tsCommentsBlanked(String src) {
+  final chars = src.split('');
+  for (final (from, to) in _lex(src).comments) {
+    for (var i = from; i < to && i < chars.length; i++) {
+      if (chars[i] != '\n') chars[i] = ' ';
+    }
+  }
+  return chars.join();
+}
+
 class _Lexed {
   _Lexed(this.literals, this.comments);
   final List<TsLiteral> literals;
