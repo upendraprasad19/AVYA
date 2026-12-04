@@ -13,10 +13,10 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/usage_counter_service.dart';
-import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import '../providers/nutrition_provider.dart';
+import '../services/food_text_usage_gate.dart';
 
 /// What an analyse call leaves behind (pure, so a test can pin it).
 ///
@@ -168,24 +168,13 @@ class _FoodLoggerSectionState extends ConsumerState<FoodLoggerSection> {
   }
 
   /// True when the daily AI text-log limit leaves room for one more call. At the
-  /// cap a free user sees the paywall and a PRO user a snackbar; the caller
+  /// cap a free user sees the paywall and a PRO user a message; the caller
   /// stops. The mic runs this BEFORE listening, so nobody speaks a whole meal
-  /// into a limit.
-  Future<bool> _passesUsageGate(bool isPro) async {
-    final usage = UsageCounterService.instance;
-    if (usage.canUse(AppConstants.featureAiTextLogPro, isPro)) return true;
-    if (!mounted) return false;
-    // Free user exhausted daily limit -> show paywall
-    await SubscriptionService.instance.gateAndVerify(
-      AppConstants.featureAiTextLogPro,
-      onPro: () {
-        // PRO user exhausted daily limit -> inform them
-        _showMessage('Daily AI text log limit reached. Try again tomorrow.');
-      },
-      onFree: () => showPaywallSheet(context, feature: 'AI Food Analysis'),
-    );
-    return false;
-  }
+  /// into a limit. The rule itself is `passesFoodTextUsageGate` (shared with the
+  /// custom food sheet's estimate, programme step 6c); this wrapper keeps the
+  /// name the mic and send pins read.
+  Future<bool> _passesUsageGate(bool isPro) =>
+      passesFoodTextUsageGate(context, isPro: isPro, onMessage: _showMessage);
 
   Future<void> _onMicTap() async {
     if (ref.read(aiAnalysingProvider)) return;
