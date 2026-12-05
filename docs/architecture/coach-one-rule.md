@@ -32,13 +32,13 @@ The rows describe the texts with `DISABLE_COACH_PARITY_TEXT_RULES` off. Coach pr
 never `pinned`. This doc is the coverage index; `docs/sot_registry.yaml` stays the contract (rule 21). Constants both
 sides state (prices, plan days, day swaps, the referral, the body-composition interval) are pinned by
 `test/contracts/server_constants_parity_test.dart` (OI-538 4f-ii), including the SQL copies in migrations 161 and 182
-(`redeem_referral_atomic`, migration 159, holds no day literal: it takes the caller's `p_days`).
+(`redeem_referral_atomic`, migration 182, holds no day literal: it takes the caller's `p_days`).
 
 The test's stated limits (it says them in its header): the TS side uses `tsStringLiterals` / `tsCodeOnly`; the Dart
 side is line based, so a symbol inside a string on a code line counts; an imported but unused symbol keeps a row
 `pinned`; the check proves a test names the fixture and the symbol, not that each fixture case is asserted.
 
-Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
+Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 
 ## The table
 

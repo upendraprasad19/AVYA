@@ -15,7 +15,7 @@
 // and line comments stripped.
 //
 // Every source line that mentions a pinned number (or a name derived from it)
-// is also pinned whole (kUseLines), and the three SQL functions by a body
+// is also pinned whole (kUseLines), and the six SQL functions by a body
 // fingerprint (kSqlFingerprints): the hand-written shape pins of rounds 3 to 6
 // were each open on one side, so the line pins close what they cannot name.
 // When one reddens, READ the changed line, then update the pin.
@@ -30,7 +30,12 @@
 //     keyword, a number in words ("a week", "seven days") or a Dart string
 //     split across lines is not seen. The anchored pins cover the known ones,
 //     and the per-file hit pins force a reading of any new or moved string.
-//   - A price as `\u{20B9}` or in a Dart triple-quoted string is not read.
+//   - A price as `\u{20B9}` or in a Dart triple-quoted string is not read; a
+//     Dart string with a nested-quote interpolation (`'${a['x']} 7 days'`) is
+//     split at the inner quote by dartStrings.
+//   - parity_text_legacy.ts is slated for deletion (OI-552 / OI-556): remove
+//     its kLegacy pins here in the same batch (checkOtherPrices, the
+//     rupeeScan list, three mutants); a missing file says so by name.
 //   - supabase/migrations/all_migrations_combined.sql has no leading number: if
 //     it ever defines a pinned function, the lookup refuses (by design).
 //   - redeem_referral_atomic (migration 182) and consume_quota (migration 128)
@@ -72,6 +77,8 @@ const String kRouting = 'supabase/functions/_shared/day_swap_routing.ts';
 const String kReferral = 'supabase/functions/redeem-referral/index.ts';
 const String kAlert = 'supabase/functions/_shared/payment_alert.ts';
 const String kBodyComp ='supabase/functions/assess-body-composition/index.ts';
+/// Said by every pin failure: where the pins live.
+const String kPinHint = ' [pins: kUseLines / kSqlFingerprints / kRefScanFiles / kSwapScanFiles in test/contracts/server_constants_parity_test.dart: read the change, then update]';
 const String kStacking = 'supabase/functions/_shared/subscription_stacking.ts';
 const String kEditProfile = 'lib/features/profile/screens/edit_profile_screen.dart';
 const String kWelcome = 'lib/features/onboarding/screens/welcome_screen.dart';
@@ -226,6 +233,10 @@ Map<String, String> loadRepo() {
   return out;
 }
 
+/// The text of [path], or a clear refusal: a renamed or deleted source needs its pins re-pointed.
+String _src(Map<String, String> repo, String path) =>
+    repo[path] ?? (throw StateError('file $path is gone: remove or re-point its pins in test/contracts/server_constants_parity_test.dart'));
+
 bool _isTsTest(String p) =>
     p.endsWith('_test.ts') || p.endsWith('.test.ts') || p.contains('/__tests__/');
 
@@ -260,7 +271,7 @@ List<String> checkPrices(Map<String, String> repo) {
   final m = AppConstants.monthlyPriceInr * 100;
   final y = AppConstants.yearlyPriceInr * 100;
   for (final f in const [kOrder, kWebhook, kVerify, kHarness]) {
-    final code = tsCodeOnly(repo[f]!);
+    final code = tsCodeOnly(_src(repo, f));
     try {
       if (tsConst(code, 'MONTHLY_PAISE') != m) out.add('P1 $f: MONTHLY_PAISE != ${AppConstants.monthlyPriceInr} * 100');
       if (tsConst(code, 'YEARLY_PAISE') != y) out.add('P1 $f: YEARLY_PAISE != ${AppConstants.yearlyPriceInr} * 100');
@@ -271,7 +282,7 @@ List<String> checkPrices(Map<String, String> repo) {
   // Polarity, read on the comment-blanked source (string literals kept, so the
   // plan names are read in place; a match starting inside a literal is skipped).
   for (final f in const [kOrder, kWebhook, kVerify]) {
-    final src = repo[f]!;
+    final src = _src(repo, f);
     final text = tsCommentsBlanked(src);
     final code = tsCodeOnly(src);
     final lits = tsStringLiterals(src);
@@ -313,7 +324,7 @@ List<String> checkPrices(Map<String, String> repo) {
 List<String> checkOtherPrices(Map<String, String> repo) {
   final out = <String>[];
   for (final f in const [kAdmin, kTelegram]) {
-    final code = tsCodeOnly(repo[f]!);
+    final code = tsCodeOnly(_src(repo, f));
     try {
       if (tsConst(code, 'MONTHLY_PRICE_INR') != AppConstants.monthlyPriceInr) out.add('P2 $f: MONTHLY_PRICE_INR');
       if (tsConst(code, 'YEARLY_PRICE_INR') != AppConstants.yearlyPriceInr) out.add('P2 $f: YEARLY_PRICE_INR');
@@ -322,7 +333,7 @@ List<String> checkOtherPrices(Map<String, String> repo) {
     }
   }
   try {
-    final code = tsCodeOnly(repo[kDigest]!);
+    final code = tsCodeOnly(_src(repo, kDigest));
     if (tsObjectKey(code, 'PLAN_PRICES_RUPEES', 'monthly') != AppConstants.monthlyPriceInr) out.add('P2 PLAN_PRICES_RUPEES.monthly');
     if (tsObjectKey(code, 'PLAN_PRICES_RUPEES', 'yearly') != AppConstants.yearlyPriceInr) out.add('P2 PLAN_PRICES_RUPEES.yearly');
   } on StateError catch (e) {
@@ -333,7 +344,13 @@ List<String> checkOtherPrices(Map<String, String> repo) {
     if (n != AppConstants.monthlyPriceInr && n != AppConstants.yearlyPriceInr) out.add('P2 $f: ₹$n is not an app price');
   }
   final prices = {for (final (f, n) in rupees) if (f == kLegacy) n};
-  if (!prices.contains(AppConstants.monthlyPriceInr) || !prices.contains(AppConstants.yearlyPriceInr)) {
+  if (!repo.containsKey(kLegacy)) {
+    try {
+      _src(repo, kLegacy);
+    } on StateError catch (e) {
+      out.add('P2 ${e.message}');
+    }
+  } else if (!prices.contains(AppConstants.monthlyPriceInr) || !prices.contains(AppConstants.yearlyPriceInr)) {
     out.add('P2 $kLegacy: the OFF-path coach text no longer states both app prices');
   }
   return out;
@@ -343,7 +360,7 @@ List<String> checkPlanDays(Map<String, String> repo) {
   final out = <String>[];
   final want = {'monthly': appMonthlyDays, 'yearly': appYearlyDays};
   for (final f in const [kWebhook, kVerify]) {
-    final src = repo[f]!;
+    final src = _src(repo, f);
     final code = tsCodeOnly(src);
     final literals = count(code, r'\b(30|365)\b');
     final text = tsCommentsBlanked(src);
@@ -381,7 +398,7 @@ List<String> checkPlanDays(Map<String, String> repo) {
   }
   // The founder alert's advice names the plan days too.
   final alert = [
-    for (final s in tsStrings(repo[kAlert]!))
+    for (final s in tsStrings(_src(repo, kAlert)))
       for (final m in RegExp(r'\((\d+) monthly, (\d+) yearly\)').allMatches(s)) (int.parse(m[1]!), int.parse(m[2]!)),
   ];
   if (alert.length != 1 || alert.single != (want['monthly'], want['yearly'])) {
@@ -416,8 +433,8 @@ List<String> checkPlanDays(Map<String, String> repo) {
 List<String> checkSwaps(Map<String, String> repo) {
   final out = <String>[];
   try {
-    final idx = tsCodeOnly(repo[kSwapIndex]!);
-    final logic = tsCodeOnly(repo[kSwapLogic]!);
+    final idx = tsCodeOnly(_src(repo, kSwapIndex));
+    final logic = tsCodeOnly(_src(repo, kSwapLogic));
     if (tsConst(idx, 'FREE_LIMIT') != DaySwapAllowance.freeLimit) out.add('P4 $kSwapIndex: FREE_LIMIT');
     if (tsConst(idx, 'PRO_LIMIT') != DaySwapAllowance.proLimit) out.add('P4 $kSwapIndex: PRO_LIMIT');
     if (tsConst(logic, 'FREE_DAY_SWAP_LIMIT') != DaySwapAllowance.freeLimit) out.add('P4 $kSwapLogic: FREE_DAY_SWAP_LIMIT');
@@ -440,7 +457,7 @@ List<String> checkSwaps(Map<String, String> repo) {
     // The limit reaches the quota RPC unchanged, and isPro is the subscription answer, not its negation.
     final passthrough = (count(idx, r'p_limit:\s*limit\s*,'), count(idx, r'const\s+isPro\s*=\s*await\s+isProUser\(\s*supabase\s*,\s*userId\s*\)\s*;'));
     if (passthrough != (1, 1)) out.add('P4 $kSwapIndex: p_limit passthrough / isPro initialiser $passthrough (want (1, 1))');
-    final routing = tsStringLiterals(repo[kRouting]!);
+    final routing = tsStringLiterals(_src(repo, kRouting));
     final line = routing.where((l) => !l.isImport && l.text.contains('You have')).map((l) => l.text);
     if (oneNumber(line, RegExp(r'You have (\d+) swap'), 'DAY_SWAP_FREE_FALLBACK_LINE') != DaySwapAllowance.freeLimit) {
       out.add('P4 $kRouting: DAY_SWAP_FREE_FALLBACK_LINE states another free allowance');
@@ -456,7 +473,7 @@ List<String> checkSwaps(Map<String, String> repo) {
 
 /// The referral numbers of the server and the migrations.
 ({int window, int granted, int conversion, int vest, int monthly, int yearly}) serverReferral(Map<String, String> repo) {
-  final code = tsCodeOnly(repo[kReferral]!);
+  final code = tsCodeOnly(_src(repo, kReferral));
   final windowMs = tsConst(code, 'SIGNUP_WINDOW_MS');
   if (windowMs % 86400000 != 0) throw StateError('SIGNUP_WINDOW_MS is not whole days');
   // The constants' only uses: the refusal compares above the window; the grant
@@ -537,7 +554,7 @@ List<String> checkReferral(Map<String, String> repo) {
     final s = serverReferral(repo);
     final app = appReferralWindow();
     // The app's window starts at the account's creation date, as the server's does.
-    final eligibility = repo['lib/features/profile/providers/referral_eligibility_provider.dart']!;
+    final eligibility = _src(repo, 'lib/features/profile/providers/referral_eligibility_provider.dart');
     final appStart = (count(dartCodeText(eligibility), r'DateTime\.parse\(\s*user\.createdAt\s*\)'), count(dartCodeText(eligibility), r'computeDaysRemaining\(\s*signupDate\s*\)'));
     if (appStart != (1, 1)) out.add('P5 referral_eligibility_provider.dart: signup date source / computeDaysRemaining call $appStart (want (1, 1))');
     if (s.window != app) out.add('P5 SIGNUP_WINDOW_MS is ${s.window} days, the app window $app');
@@ -557,8 +574,8 @@ List<String> checkReferral(Map<String, String> repo) {
       out.add('P5 inviteDescription "a week after" vs c_vest ${s.vest} days');
     }
     anchored(ReferralCopy.codeApplied, r'\+(\d+) days PRO', s.granted, 'codeApplied');
-    anchored(tsStrings(repo[kReferral]!).join('\n'), r'within (\d+) days of signup', s.window, 'redeem-referral refusal');
-    anchored(dartStrings(repo[kWelcome]!).join('\n'), r'within (\d+) days of signup', s.window, 'welcome_screen');
+    anchored(tsStrings(_src(repo, kReferral)).join('\n'), r'within (\d+) days of signup', s.window, 'redeem-referral refusal');
+    anchored(dartStrings(_src(repo, kWelcome)).join('\n'), r'within (\d+) days of signup', s.window, 'welcome_screen');
     // Every scanned referral line states the signup window or the friend's grant;
     // the conversion window, the vesting and the rewards are stated only in the
     // anchored inviteDescription sentences above.
@@ -575,7 +592,7 @@ List<String> checkReferral(Map<String, String> repo) {
 }
 
 final RegExp _refKeyword =
-    RegExp(r'referral|invite|recruit|signup|sign up|signing up|days of PRO|days PRO', caseSensitive: false);
+    RegExp(r'referral|invite|signup|sign up|signing up|days of PRO|days PRO', caseSensitive: false);
 
 /// Every (file, string, N) of an `N day(s)` in a referral-keyword string.
 List<(String, String, int)> referralScan(Map<String, String> repo) => _scan(repo, _refKeyword, RegExp(r'(\d+)[ -]days?\b'));
@@ -633,7 +650,7 @@ List<String> scanFileProblems(String label, List<(String, String, int)> hits, Ma
   for (final f in {...got.keys, ...pinned.keys}) {
     final a = got[f] ?? const <int>[];
     final b = pinned[f] ?? const <int>[];
-    if (a.join(',') != b.join(',')) out.add('$label $f: hits $a (pinned $b); read the strings, then update the pin');
+    if (a.join(',') != b.join(',')) out.add('$label $f: hits $a (pinned $b); read the strings$kPinHint');
   }
   return out;
 }
@@ -689,7 +706,7 @@ List<(String, int)> rupeeScan(Map<String, String> repo) {
 List<String> checkBodyComposition(Map<String, String> repo) {
   final out = <String>[];
   try {
-    final src = repo[kBodyComp]!;
+    final src = _src(repo, kBodyComp);
     final code = tsCodeOnly(src);
     final since = RegExp(r'daysSince\s*<\s*(\d+)').allMatches(code).toList();
     final ms = RegExp(r'(\d+)\s*\*\s*86_?400_?000').allMatches(code).toList();
@@ -699,7 +716,7 @@ List<String> checkBodyComposition(Map<String, String> repo) {
       throw StateError('body composition: ${since.length} / ${ms.length} / $perDay interval sites (want 1 / 1 / 1)');
     }
     final message = oneNumber(tsStrings(src), RegExp(r'once every (\d+) days'), 'body composition message');
-    final app = oneNumber(dartStrings(repo[kEditProfile]!), RegExp(r'Try again in (\d+) days'), 'edit_profile fallback');
+    final app = oneNumber(dartStrings(_src(repo, kEditProfile)), RegExp(r'Try again in (\d+) days'), 'edit_profile fallback');
     for (final n in [int.parse(since.single.group(1)!), int.parse(ms.single.group(1)!), message]) {
       if (n != app) out.add('P6 $kBodyComp states $n days, the app fallback $app');
     }
@@ -758,7 +775,7 @@ Map<String, List<String>> actualUseLines(Map<String, String> repo) {
     if (e.key.startsWith('sql:')) {
       text = sqlFunction(repo, e.key.substring(4));
     } else {
-      text = tsCommentsBlanked(repo[e.key]!);
+      text = tsCommentsBlanked(_src(repo, e.key));
     }
     out[e.key] = useLines(text, e.value);
   }
@@ -804,13 +821,13 @@ List<String> checkUseLines(Map<String, String> repo) {
     // removed line reddens, not only an edited one. The first difference is named.
     if (a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x)) continue;
     for (final l in a) {
-      if (!b.contains(l)) out.add('L $k: a line mentioning a pinned number is new or changed: `$l`');
+      if (!b.contains(l)) out.add('L $k: a line mentioning a pinned number is new or changed: `$l`$kPinHint');
     }
     for (final l in b) {
-      if (!a.contains(l)) out.add('L $k: a pinned line is gone or changed: `$l`');
+      if (!a.contains(l)) out.add('L $k: a pinned line is gone or changed: `$l`$kPinHint');
     }
     if (out.where((x) => x.startsWith('L $k:')).isEmpty) {
-      out.add('L $k: the lines that mention a pinned number moved, were duplicated or removed (${a.length} lines, pinned ${b.length}): read the order');
+      out.add('L $k: the lines that mention a pinned number moved, were duplicated or removed (${a.length} lines, pinned ${b.length}): read the order$kPinHint');
     }
   }
   return out;
@@ -834,9 +851,9 @@ List<String> allProblems(Map<String, String> repo) => [
 final Map<String, String> _repo = loadRepo();
 
 Map<String, String> _with(String path, String Function(String) edit) {
-  final before = _repo[path]!;
+  final before = _src(_repo, path);
   final after = edit(before);
-  expect(after, isNot(before), reason: 'mutant did not apply to $path');
+  expect(after, isNot(before), reason: 'mutant did not apply to $path (its anchor text moved: re-read the line and update the mutant)');
   return {..._repo, path: after};
 }
 
@@ -1038,7 +1055,7 @@ void main() {
       _redWith(_with('lib/core/copy/referral_copy.dart', (s) => '$s\nconst zz = "Invite a friend: 30 days of PRO";\n'),
           'states 30 days', 'a new referral string holding a server number that is not the grant');
       _redWith(_with('lib/features/profile/screens/invite_friends_sheet.dart', (s) => s.replaceFirst('within 7 days → 7 days of PRO', 'within 30 days → 30 days of PRO')),
-          'S-ref lib/features/profile/screens/invite_friends_sheet.dart', 'a widget line 7 -> 30');
+          'invite_friends_sheet.dart: "', 'a widget line 7 -> 30');
       _redWith(_with('lib/core/copy/referral_copy.dart', (s) => '$s\nconst zz = "Invite a friend: 7 days of PRO";\n'),
           'S-ref lib/core/copy/referral_copy.dart: hits', 'a new referral string with an allowed number');
       // The server's uses of its constants.
@@ -1173,6 +1190,17 @@ void main() {
   test('readers: escapes and // in Dart strings, an identifier product, an object key twice', () {
     expect(dartStrings(r"x = 'don\'t 8 days'; // '9 days'"), ["don't 8 days"]);
     expect(dartStrings("x = 'https://a' + ' 8 days';"), ['https://a', ' 8 days']);
+    // A renamed or deleted source says so by name (a problem or a refusal, never a null-check crash).
+    for (final gone in [kLegacy, kStacking, kOrder]) {
+      final without = {..._repo}..remove(gone);
+      String said;
+      try {
+        said = allProblems(without).join('\n');
+      } on StateError catch (e) {
+        said = e.message;
+      }
+      expect(said, contains('file $gone is gone: remove or re-point its pins'), reason: 'removing $gone');
+    }
     // tsCommentsBlanked: comments become spaces (newlines kept), literals and offsets stay.
     const ts = 'const a = "x // y"; // plan === "yearly" ? 1 : 2\n/* b */ const c = 3;';
     final blanked = tsCommentsBlanked(ts);

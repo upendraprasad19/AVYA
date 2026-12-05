@@ -5266,6 +5266,13 @@ red with the mechanism and the first of each test silent without it. Round 9 (se
 2 P1): a loose leading-digits reader (`tsObjectKey`, the rupee figure) and the `const plan` lines were outside the sets;
 readers made strict, sets widened. Limit: a new line naming none of the names; an alias.
 
+**4f-ii B-pass (seats A, B, C, no P0/P1, 19 findings, `docs/reviews/l4f2-constants-bpass.md`).** Folded: a named
+refusal when a pinned source is renamed or deleted (`_src`; the legacy coach text is slated for deletion by OI-552, whose
+removal list now names these pins), a pin hint on every failure, `recruit` dropped from the referral keywords, the
+invite-sheet mutant tightened, the migration number of `redeem_referral_atomic` corrected (182), the nested-quote limit
+stated. Runtime measured: 25 s for the constants test alone (17 tests), 39 s with the registry test, against the
+2-minute file timeout. The converging read is the B-pass; the record says so.
+
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).
