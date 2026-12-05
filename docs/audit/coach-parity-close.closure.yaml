@@ -1,0 +1,372 @@
+# Closing ledger - OI-538 audit: Coach tools and app screens followed different rules for the same job (audit 2026-11-29).
+# Gate 40. One terminal_state per entry; no `deferred:` key. Every audit finding, each ruling and each issue the work
+# filed on the way has its own entry. Fixes cite the merge commit and the regression test; open issues cite what they wait on.
+# Per-landing ledgers: docs/audit/coach-parity-*.closure.yaml. Plans: docs/plans/*coach-parity*.
+
+batch: coach-parity-close
+plan_review_record: docs/plan-reviews/coach-parity-close.md
+total_findings: 78
+closed_count: 78
+
+findings:
+  - id: A1-edit-profile-rebuild
+    title: "Schedule writer (1): the Edit Profile and coach switchGoal rebuild turned a paused day into planned and overwrote a moved row"
+    terminal_state: closed_in_commit
+    commit: "PR 370 (cdf6ab958), PR 373 (dde913c7d)"
+    verification: "Pause removed everywhere (test/contracts/pause_travel_copy_week_removed_test.dart); the moved-row replacement stays by the recorded decision d6b9c7 and every coach preview now says so truthfully (test/contracts/coach_apply_write_result_behavioral_test.dart, diagnose 7c2e91)."
+  - id: A2-coach-previews-replacing
+    title: "Schedule writer (2): coach regenerate and hotel previews marked a paused or moved day as replaced"
+    terminal_state: closed_in_commit
+    commit: "PR 370 (cdf6ab958), PR 373 (dde913c7d)"
+    verification: "Pause removed (370); the three coach previews no longer say replaces for a moved workout (373; test/contracts/coach_apply_write_result_behavioral_test.dart, diagnose 7c2e91)."
+  - id: A3-copy-week
+    title: "Schedule writer (3): copyWeek overwrote a completed target day and had no screen caller"
+    terminal_state: closed_in_commit
+    commit: "PR 370 (cdf6ab958)"
+    verification: "The copy-week code is deleted and the free feature list corrected (ruling b, ADR-0023); test/contracts/pause_travel_copy_week_removed_test.dart."
+  - id: A4-assign-template
+    title: "Schedule writer (4): assignTemplateToDate overwrote a moved row and Train SCHEDULE / Builder announced a refused day as scheduled"
+    terminal_state: closed_in_commit
+    commit: "PR 373 (dde913c7d)"
+    verification: "assignTemplateToDate reports a failed write and both Train routes show every refusal in one wording (TemplateAssignCopy); test/contracts/coach_apply_write_result_behavioral_test.dart, test/contracts/upsert_scheduled_result_not_dropped_test.dart (diagnose 7c2e91)."
+  - id: A5-swap-shorten-guards
+    title: "Schedule writer (5): swapExerciseInDay and shortenDay edited a paused or moved row at the service level"
+    terminal_state: closed_in_commit
+    commit: "PR 373 (dde913c7d)"
+    verification: "The service refuses a moved or dropped row; test/contracts/swap_shorten_write_result_test.dart (diagnose 7c2e91)."
+  - id: A6-multi-day-template
+    title: "Schedule writer (6): a coach multi-day template appeared in Train as separate day templates and the coach scheduled the whole group"
+    terminal_state: closed_in_commit
+    commit: "PR 374 (cb0084f90)"
+    verification: "A template is one day for the coach as for Train; test/contracts/coach_template_one_rule_behavioral_test.dart (diagnose 9d4e1b)."
+  - id: A7-pause-travel-mode
+    title: "Schedule writer (7): no route un-paused a day and Travel Mode had no caller"
+    terminal_state: closed_in_commit
+    commit: "PR 370 (cdf6ab958)"
+    verification: "Ruling (a)/(d): the pause tool, the paused status, Travel Mode and the travel status are removed from app and server; test/contracts/pause_travel_copy_week_removed_test.dart, test/contracts/streak_terminal_rows_invisible_test.dart."
+  - id: A8-partial-success-shown-as-success
+    title: "OI-536: a coach plan change that only partly worked was shown as a full success"
+    terminal_state: closed_in_commit
+    commit: "PR 372 (acb0a2979), PR 373 (dde913c7d), PR 377 (db5ca20c8)"
+    verification: "The card, the pill and the coach are told what was and was not changed; test/ai_coach/tool_outcome_test.dart, test/contracts/coach_recent_actions_writer_to_reader_test.dart (diagnoses b3d5f8, a7e3c9). Phone checks of 3c are on the founder list (OI-551)."
+  - id: B1-promotion-streak
+    title: "getPromotionStatus counted back-to-back calendar days where the app walks the schedule with rest days and freezes; the snapshot carried a second streak"
+    terminal_state: closed_in_commit
+    commit: "PR 392 (1b8a80c06), PR 397 (70d9f4c7c), PR 400 (f398a4f6a)"
+    verification: "One streak walk on both sides; supabase/functions/_shared/streak_fresh_read_test.ts, supabase/functions/_shared/tools/__tests__/getPromotionStatus_test.ts, test/contracts/server_rank_rules_parity_test.dart (diagnoses 4b1e7d, 4b2a7c, 4b2b9e)."
+  - id: B2-promotion-eta
+    title: "getPromotionStatus streak ETA used one day per streak day"
+    terminal_state: closed_in_commit
+    commit: "PR 397 (70d9f4c7c), PR 400 (f398a4f6a)"
+    verification: "The coach quotes the ETA the app shows (RankService.getNextRank), as a chip; test/rank_service/server_client_parity_test.dart, supabase/functions/_shared/rank_rules_test.ts (diagnose 4b2a7c)."
+  - id: B3-pr-weight-only
+    title: "PR tools and the snapshot read the weight-only stored is_pr, so bodyweight, timed and cardio PRs never reached the coach (E1 to E7)"
+    terminal_state: closed_in_commit
+    commit: "PR 402 (e2028dbc1), PR 404 (9f9242c0b), PR 407 (aa962aca0), PR 410 (080cbf739), PR 411 (00b2eae4f), PR 413 (ea0e20431), PR 414 (b7fbadb1f), PR 415 (f0f4c3c8b)"
+    verification: "One PR rule (prFlagsOf) on the device, the push and the server; the stored flag is no longer written or read; test/contracts/exlog_is_pr_read_ban_test.dart, test/contracts/server_pr_value_parity_test.dart, test/contracts/device_pr_rule_readers_behavioral_test.dart (diagnoses 4e1a7c, 4b8d2e, 4e2a1d, 4e1b1a, b3a2f7, b3b2c9, b3e1a7)."
+  - id: B4-nutrition-averages
+    title: "getNutritionHistory and getProgressSummary averaged every logged day, partial days included"
+    terminal_state: closed_in_commit
+    commit: "PR 388 (d22dedfaf)"
+    verification: "One on-target and complete-day rule (_shared/on_target.ts against the History screen); test/contracts/server_on_target_parity_test.dart (diagnose 4c7e1a)."
+  - id: B5-volume
+    title: "Volume was best weight x total reps on the coach, a per-set sum in the app"
+    terminal_state: closed_in_commit
+    commit: "PR 417 (00c72aec3)"
+    verification: "Exercise volume is the per-set sum on both sides; test/contracts/exercise_volume_rule_parity_test.dart, supabase/functions/_shared/set_rows_volume_test.ts (diagnose 4e2a5c)."
+  - id: B6-weeks-since-signup
+    title: "Weeks since signup came from different dates on the coach, the snapshot and the screens"
+    terminal_state: closed_in_commit
+    commit: "PR 392 (1b8a80c06), PR 397 (70d9f4c7c), PR 400 (f398a4f6a)"
+    verification: "Rank weeks count from onboarding_completed_at on both sides (ruling f); test/contracts/server_rank_rules_parity_test.dart, test/contracts/rank_evaluation_inputs_behavioral_test.dart (diagnoses 4b1e7d, 4b2b9e)."
+  - id: B7-form-cues
+    title: "getFormCues offered breathing the cloud cannot hold, had no warm-up text and found no custom exercise"
+    terminal_state: closed_in_commit
+    commit: "PR 426 (9d2519cb3)"
+    verification: "The coach reads the breathing cue and warm-up the FORM & CUES panel shows, and is told when the lookup fails; test/contracts/server_exercise_cues_parity_test.dart, supabase/functions/_shared/tools/__tests__/getFormCues_test.ts (diagnose 4e3f1c)."
+  - id: B8-pro-gates
+    title: "getExerciseHistory was a PRO coach tool while the app chart has no PRO gate"
+    terminal_state: closed_in_commit
+    commit: "PR 426 (9d2519cb3)"
+    verification: "Ruling 1 (2026-12-01): getExerciseHistory is free; the tier and the OFF golden changed (diagnose 4e3f1c; the tile and history metadata tests)."
+  - id: B9-suggest-meal-pro
+    title: "suggestMeal is a PRO coach tool"
+    terminal_state: verified_clean
+    evidence: "A coach-only ability: supabase/functions/_shared/tools/registry.ts:54 lists it nutrition / read / PRO and the 4f inventory found no app route for the same job; the rule it states (food type, diet strategy) is pinned in docs/architecture/coach-one-rule.md and the open difference is OI-599."
+  - id: C1-rank-ladder-text
+    title: "The manual stated a ladder that is not the app (10 rungs vs 11, other streak numbers, a workout-count track, no deployments gate)"
+    terminal_state: closed_in_commit
+    commit: "PR 381 (704c3cfe9), PR 397 (70d9f4c7c)"
+    verification: "The ladder text is built from the server rank table; test/contracts/server_rank_rules_parity_test.dart, supabase/functions/_shared/rank_rules_test.ts (diagnoses e2b7d4, 4b2a7c)."
+  - id: C2-voice-notes-free
+    title: "The manual listed voice notes to the coach as a PRO unlock; they are free"
+    terminal_state: closed_in_commit
+    commit: "PR 381 (704c3cfe9)"
+    verification: "The manual says voice is free; supabase/functions/_shared/parity_text_rules_test.ts (diagnose e2b7d4, 3d-iii)."
+  - id: C3-price-text
+    title: "The manual stated 349 / 2,999 for every build"
+    terminal_state: closed_in_commit
+    commit: "PR 381 (704c3cfe9), PR 430 (501e25985)"
+    verification: "The coach states the prices the build sells at; supabase/functions/_shared/parity_text_rules_test.ts, and 4f-ii pins every server price to the app constants: test/contracts/server_constants_parity_test.dart."
+  - id: C4-missing-rules
+    title: "The manual stated no rule for streaks, freezes, the phase-unlock rule or on-target"
+    terminal_state: closed_in_commit
+    commit: "PR 381 (704c3cfe9)"
+    verification: "The rules are in the manual, each pinned to the app rule; supabase/functions/_shared/parity_text_rules_test.ts, test/contracts/server_text_snapshot_paths_test.dart (diagnose e2b7d4)."
+  - id: C5-manual-numbers-unpinned
+    title: "No test pinned the manual rank numbers"
+    terminal_state: closed_in_commit
+    commit: "PR 381 (704c3cfe9), PR 428 (8a86662f0)"
+    verification: "The rank numbers come from the one rank table and rows for the manual sit in docs/architecture/coach-one-rule.md, kept complete by test/contracts/coach_one_rule_registry_test.dart."
+  - id: D1-today-workout-type
+    title: "The snapshot told the coach today is a workout called workout (the generator stamps type workout)"
+    terminal_state: closed_in_commit
+    commit: "PR 375 (3a3e5e64e)"
+    verification: "today_workout carries the name the Train screen shows; test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart (diagnose 5b8e3d)."
+  - id: D2-plan-summary-collapse
+    title: "The week summary collapsed to one workout entry plus rest"
+    terminal_state: closed_in_commit
+    commit: "PR 375 (3a3e5e64e)"
+    verification: "The summary keys sessions by the shown name; test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart (diagnose 5b8e3d)."
+  - id: D3-two-streaks
+    title: "Two streak numbers sat in one snapshot"
+    terminal_state: closed_in_commit
+    commit: "PR 376 (cc8100aae)"
+    verification: "One streak, the live walk; test/contracts/coach_snapshot_numbers_behavioral_test.dart, test/core/streak_freezes_test.dart (diagnose c7d4e2)."
+  - id: D4-personal-records
+    title: "personal_records was the top 5 by kilos"
+    terminal_state: closed_in_commit
+    commit: "PR 376 (cc8100aae), PR 402 (e2028dbc1), PR 415 (f0f4c3c8b)"
+    verification: "The snapshot lists PRs of every type by the app rule; test/contracts/coach_snapshot_numbers_behavioral_test.dart and test/contracts/device_pr_rule_readers_behavioral_test.dart (diagnoses c7d4e2, 4e2a1d)."
+  - id: D5-daily-targets-zero
+    title: "daily_targets fell back to 0 where the screens resolve targets"
+    terminal_state: closed_in_commit
+    commit: "PR 376 (cc8100aae)"
+    verification: "The snapshot uses resolveNutritionTargets; test/contracts/coach_snapshot_numbers_behavioral_test.dart (diagnose c7d4e2)."
+  - id: D6-snapshot-rank-weeks
+    title: "Snapshot rank weeks came from the first workout log, not the onboarding date"
+    terminal_state: closed_in_commit
+    commit: "PR 397 (70d9f4c7c)"
+    verification: "The snapshot carries the app next-rank chip and onboarding-based weeks; test/rank_service/server_client_parity_test.dart (diagnose 4b2a7c)."
+  - id: D7-this-week-counts
+    title: "this_week_workouts counted paused, moved and dropped rows as planned"
+    terminal_state: closed_in_commit
+    commit: "PR 376 (cc8100aae)"
+    verification: "Counts follow the week strip; test/contracts/coach_snapshot_numbers_behavioral_test.dart (diagnose c7d4e2)."
+  - id: D8-program-week
+    title: "Program week 1 to 12 was sent where the screens show the week in the phase"
+    terminal_state: closed_in_commit
+    commit: "PR 375 (3a3e5e64e)"
+    verification: "The snapshot sends the week the screens show; test/contracts/coach_snapshot_schedule_as_shown_behavioral_test.dart (diagnose 5b8e3d)."
+  - id: E1-streak-guardian
+    title: "streak-guardian pushed on a rest day and quoted the cached streak"
+    terminal_state: closed_in_commit
+    commit: "PR 386 (f19536281)"
+    verification: "The 8 pm push reads the schedule rows through schedule_day_rows and the live streak walk; test/contracts/streak_guardian_eligibility_test.dart, test/contracts/server_push_day_rules_parity_test.dart (diagnose 85e99f)."
+  - id: E2-window-closing
+    title: "workout-window-closing pushed on moved, dropped or travel rows"
+    terminal_state: closed_in_commit
+    commit: "PR 386 (f19536281)"
+    verification: "The 9 pm push uses the week strip rules; test/contracts/server_push_day_rules_parity_test.dart (diagnose 85e99f)."
+  - id: E3-mcpo-gap
+    title: "The MCPO gap rule differed: server days since the last workout, app a field nothing writes"
+    terminal_state: closed_in_commit
+    commit: "PR 392 (1b8a80c06), PR 400 (f398a4f6a)"
+    verification: "Ruling (e): both sides read last_workout_date in whole IST days, gap > 14; test/contracts/server_rank_rules_parity_test.dart (diagnoses 4b1e7d, 4b2b9e). The now unread column is OI-565."
+  - id: E4-server-rank-weeks
+    title: "Server rank weeks came from users.created_at"
+    terminal_state: closed_in_commit
+    commit: "PR 392 (1b8a80c06), PR 400 (f398a4f6a)"
+    verification: "Ruling (f): weeks count from onboarding on the cron, the ceremony and the coach; supabase/functions/_shared/rank_gates_test.ts (diagnoses 4b1e7d, 4b2b9e)."
+  - id: E5-plateau
+    title: "Three plateau rules (push, weekly report, app scan)"
+    terminal_state: closed_in_commit
+    commit: "PR 390 (63d0234da), PR 395 (56eb9a679), PR 398 (ed2d7a8a5)"
+    verification: "Ruling (g): the app e1RM plateau scan is the only plateau; the old weight-based push rule and plateau_risk_score are gone, the report uses the port, the push fires once per lift; test/contracts/server_plateau_scan_parity_test.dart, supabase/functions/plateau-alert/index_test.ts (diagnoses 65d0a1, 7b3e9d, 4d3a1f). The leftover cache field is OI-606."
+  - id: E6-on-target
+    title: "On target differed in weekly-report, morning-alert and protein-gap-alert"
+    terminal_state: closed_in_commit
+    commit: "PR 388 (d22dedfaf)"
+    verification: "One on-target rule with the 80 % protein push bar the founder set; test/contracts/server_on_target_parity_test.dart (diagnose 4c7e1a)."
+  - id: E7-weekly-recalc
+    title: "weekly-recalc counted rest, paused, moved and dropped rows in the completion denominator"
+    terminal_state: closed_in_commit
+    commit: "PR 388 (d22dedfaf)"
+    verification: "One completion rule; test/contracts/server_completion_parity_test.dart (diagnose 4c7e1a)."
+  - id: E8-i-see-you-deep-streak
+    title: "i-see-you-callout said two weeks of consistent work for 14 logged days in 28"
+    terminal_state: closed_in_commit
+    commit: "PR 386 (f19536281)"
+    verification: "The Saturday callout uses the streak gate (streak_gate.ts); test/contracts/server_push_day_rules_parity_test.dart (diagnose 85e99f, A4)."
+  - id: E9-utc-day-windows
+    title: "UTC day windows in rank_engine, re-engagement, future-prediction and the plateau SQL"
+    terminal_state: closed_in_commit
+    commit: "PR 388 (d22dedfaf), PR 390 (63d0234da), PR 397 (70d9f4c7c), PR 400 (f398a4f6a)"
+    verification: "Each window is an IST date: re-engagement (4c, C7), the signal function (4d-i, P4), the rank cron and ceremony (4b); tests in diagnoses 4c7e1a, 65d0a1, 4b2b9e."
+  - id: E10-pr-pushes
+    title: "PR pushes followed the weight-only is_pr"
+    terminal_state: closed_in_commit
+    commit: "PR 402 (e2028dbc1), PR 404 (9f9242c0b), PR 410 (080cbf739)"
+    verification: "pr-detection, future-prediction and morning-alert use the PR value port; test/contracts/server_pr_value_parity_test.dart, supabase/functions/_shared/pr_value_test.ts (diagnoses 4e1a7c, 4b8d2e)."
+  - id: F-c-one-rule
+    title: "Ruling (c): coach and app must follow one rule"
+    terminal_state: closed_in_commit
+    commit: "PR 428 (8a86662f0), PR 430 (501e25985)"
+    verification: "Rule 25 in CLAUDE.md section 4.4; docs/architecture/coach-one-rule.md lists every coach tool and server function against the app rule, kept complete by test/contracts/coach_one_rule_registry_test.dart; test/contracts/server_constants_parity_test.dart pins prices, plan days, day-swap limits, referral numbers and the body-composition interval."
+  - id: G-OI-548
+    title: "OI-548: the stored is_pr flag was weight-only"
+    terminal_state: closed_in_commit
+    commit: "PR 407 (aa962aca0), PR 411 (00b2eae4f), PR 415 (f0f4c3c8b)"
+    verification: "No device code writes or reads a stored is_pr any more; test/contracts/exlog_is_pr_read_ban_test.dart (diagnoses b3a2f7, b3b2c9). Archived with this ledger."
+  - id: G-OI-550
+    title: "OI-550: morning-alert named yesterday workout as today"
+    terminal_state: closed_in_commit
+    commit: "PR 388 (d22dedfaf)"
+    verification: "morning-alert builds today facts from the schedule rows and never falls back to the snapshot name (supabase/functions/morning-alert/today_facts.ts); supabase/functions/morning-alert/handler_test.ts (diagnose 4c7e1a). Archived with this ledger."
+  - id: G-OI-553
+    title: "OI-553: Cart Auditor asked the model for a reply shape the screen did not read"
+    terminal_state: closed_in_commit
+    commit: "PR 384 (2c881b4d3)"
+    verification: "Merged and live (ai-proxy v121); test/widgets/cart_auditor_reply_shape_test.dart (diagnose e5e737). The leftover switch is OI-555."
+  - id: G-OI-543
+    title: "OI-543: app schedule writes whose WriteResult is dropped (markCompleted legacy, markSkipped, superset save, plan generation loops)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling. App-only difference found by Landing 2a; each site needs a decision on what the screen says. test/contracts/upsert_scheduled_result_not_dropped_test.dart is the forcing sweep. No technical blocker."
+  - id: G-OI-544
+    title: "OI-544: assignTemplateToDate keys the wrong IST day from a device east of IST"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling. Date and week arithmetic have to move together for three routes; India is the only launch market and CI runs in IST. No technical blocker."
+  - id: G-OI-546
+    title: "OI-546: a Template Builder save removes days put there by SCHEDULE or the coach"
+    terminal_state: blocked_on_user
+    reason: "Founder product decision: is the Builder weekday pattern a schedule the template owns or a one-time convenience (the OI names it)."
+  - id: G-OI-547
+    title: "OI-547: Reports This Week counts a sliding 7 days while Home is Monday to Sunday"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling. App-against-app difference outside the coach rule; one week definition needs a decision on which screen changes. No technical blocker."
+  - id: G-OI-549
+    title: "OI-549: the Home Today card reads a rest hybrid as a workout"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling. App-against-app; the fix is a Today-card read of the strip rule. No technical blocker."
+  - id: G-OI-554
+    title: "OI-554: move the remaining WorkoutScheduleService shim callers and delete the shim"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling. A caller migration with no behaviour change; no technical blocker."
+  - id: G-OI-565
+    title: "OI-565: user_progress.longest_gap_days has no reader"
+    terminal_state: upstream_blocked
+    blocker: "An app build must stop sending p_longest_gap_days before the RPC parameter and the column can be dropped (a catastrophic-tier sync push plus a migration)."
+    reopen_when: "a build without the push is the only build in use (store launch, root CLAUDE.md section 1; pre-launch every account is a test account)"
+  - id: G-OI-551
+    title: "OI-551: remove the recent-actions switch"
+    terminal_state: upstream_blocked
+    blocker: "The founder's device checks on the next APK (listed in the final report), after the proxy deploys that carry the switch."
+    reopen_when: "the founder confirms the device checks pass"
+  - id: G-OI-552
+    title: "OI-552: remove the parity-text switch"
+    terminal_state: upstream_blocked
+    blocker: "The founder's device checks on the next APK (listed in the final report), after the proxy deploys that carry the switch."
+    reopen_when: "the founder confirms the device checks pass"
+  - id: G-OI-556
+    title: "OI-556: remove the chat-suffix switch"
+    terminal_state: upstream_blocked
+    blocker: "The founder's device checks on the next APK (listed in the final report), after the proxy deploys that carry the switch."
+    reopen_when: "the founder confirms the device checks pass"
+  - id: G-OI-555
+    title: "OI-555: remove the Cart Auditor reply-shape switch and cart_reply_legacy.ts"
+    terminal_state: upstream_blocked
+    blocker: "The founder's device check of the Cart Auditor reply on the next APK (a PRO run shows a score ring, green and amber icons and swap lines)."
+    reopen_when: "the founder confirms the Cart Auditor device check passes"
+  - id: G-OI-591
+    title: "OI-591: Coach water table says a bottle is 750 ml; the app's BOTTLE button logs 500 ml (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-592
+    title: "OI-592: weekly-report derives sessions and adherence itself, invents tdee 2000 / weight 70 defaults, says Sunday 21:00 and bounds promotions in UTC (one rule,"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-593
+    title: "OI-593: Coach quotes scan+cart as one combined budget (free 4 / PRO 20); the app shows a split (3+1 / 10+10): one wording (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-594
+    title: "OI-594: consume-day-swap refuses a week more than 8 weeks ahead; the app's day swap has no horizon (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-595
+    title: "OI-595: i-see-you-callout reads the night one day too early: app stores last night under today's sleep_log key (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-597
+    title: "OI-597: expiry-reminder rounds days left up (ceil); the app's daysUntilExpiry rounds down (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-598
+    title: "OI-598: streak-guardian fires at current_streak_weeks >= 2; the app's streak insight needs > 2 (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-599
+    title: "OI-599: suggestMeal filters food type and diet-strategy carbs by its own rules, not the app's passesDiet / keto smallest-portion cap (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-600
+    title: "OI-600: modifyWorkoutForInjury promises mild/moderate/severe behaviours; the app's InjurySwapPlanner ignores severity (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-601
+    title: "OI-601: logMealByText description promises a 5-second auto-confirm card (removed in the app) and says suggestMeal is coming later (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-602
+    title: "OI-602: getProgressSummary pr_count counts PR days; the app counts PR rows (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-603
+    title: "OI-603: getPRTimeline / getExerciseHistory progression note compares first vs latest in the window; the app's journey line uses the full series (one rule, OI-"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-604
+    title: "OI-604: Coach write tools refuse inputs the app accepts (logSet 500 kg / 100 reps / 20 sets, name minimum 3, extra categories and logging types, JS trim vs Da"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-605
+    title: "OI-605: evaluate-rank-promotions counts total_workouts as distinct workout_logs dates; the app uses stored total_workouts_done (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-607
+    title: "OI-607: Push copy states invented statistics (top 5% of users, 99% of people) and milestone numbers with no app rule (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-608
+    title: "OI-608: Promo discount: server Math.round(paise*(100-pct)/100) and the paywall's _discountedPaise are two copies with no shared fixture (one rule, OI-538 4f)"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-610
+    title: "OI-610: A name shared by an approved community row and a bundled compound row: the server never treats it as compound, the app's first-row-in-box-order lookup"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-611
+    title: "OI-611: A name shared by an approved community row and a bundled row: the app's first-row lookup can show the community row's empty cues, getFormCues shows th"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-613
+    title: "OI-613: Coach infers adherence from snapshot.cadence (wlog_ rows / 4 over 28 device-clock days, plan_target default 4); the app's adherence is the completion "
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-614
+    title: "OI-614: assess-body-composition is prompted with an age the app computes without the birthday check, and invented 70 kg / 170 cm / male / 25 fallbacks (one ru"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-615
+    title: "OI-615: proactive-coach-promotion keeps its own copy of the rank display names (congrats.ts RANK_LABELS); the app's names are rank_ladder_data.dart (one rule,"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-616
+    title: "OI-616: The 8 pm / 9 pm partial-day count (_shared/partial_day_count.ts) is a hand copy of the app's decideCoachDay / loggedPlannedExerciseCount with no share"
+    terminal_state: blocked_on_user
+    reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
+  - id: G-OI-606
+    title: "OI-606: remove coach_memory.plateau_risk_score"
+    terminal_state: upstream_blocked
+    blocker: "Store builds parse the field, so the field stays until no build in use reads it."
+    reopen_when: "store launch (root CLAUDE.md section 1)"
