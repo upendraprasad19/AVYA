@@ -36,7 +36,10 @@ const _tableA = <String, List<String>>{
   // R1: Calves above beginner; Single Leg Glute Bridge advanced.
   'G1373': [_b, _i, _a], 'G1387': [_i, _a], 'G1490': [_i, _a], 'E291': [_b, _i, _a],
   // R7 (b): Biceps, Lateral Delts, Rear Delts at intermediate and advanced.
-  'E268': [_b, _i, _a], 'E269': [_b, _i, _a], 'E282': [_b, _i, _a], 'E273': [_b, _i, _a], 'E289': [_b, _i, _a],
+  // Library v32 (founder 2026-12-05, docs/plans/2026-12-05-media-codex-v32.md): E282 Doorway Isometric Curl left the core list
+  // (its animation was rejected; it also lost variant_family, so no automatic pick reaches it) and E254 Doorframe Curl (same
+  // doorway, animated) took its place at every level.
+  'E268': [_b, _i, _a], 'E269': [_b, _i, _a], 'E282': [], 'E254': [_b, _i, _a], 'E273': [_b, _i, _a], 'E289': [_b, _i, _a],
   'E276': [_b, _i, _a], 'E274': [_b, _i, _a], 'E277': [_b, _i, _a],
   // Advanced Hip and Glutes isolation.
   'G3667': [_b, _i, _a], 'E257': [_b, _i, _a],

@@ -203,7 +203,11 @@ class SeedService {
   //   v31 (docs/plans/2026-12-02-media-codex-95.md): 95 rows (76 E, 19 N) gain their animation keys, the Codex set the
   //   founder reviewed. No cloud reseed (the cloud tuples do not carry media keys). Without this bump an existing install
   //   never gets the 95 animations (library_seed_v31_upgrade_behavioral_test.dart).
-  static const int _exerciseLibraryVersion = 31;
+  //   v32 (docs/plans/2026-12-05-media-codex-v32.md): 9 more Codex animations (7 E, 2 N rows); E282 Doorway Isometric Curl
+  //   and E283 Table Curl take the retired shape (E282 off the core list, both lose variant_family) and E254
+  //   Doorframe Curl takes E282's core-list place. No cloud reseed (none of these keys is a cloud column). Without this
+  //   bump an existing install keeps the old rows (library_seed_v32_upgrade_behavioral_test.dart).
+  static const int _exerciseLibraryVersion = 32;
   static const String _exerciseVersionKey = 'exercise_library_version';
 
   /// Bump this integer whenever the bundled food_database.json changes

@@ -1025,6 +1025,13 @@ void main() {
         .writeAsStringSync(File('scripts/data/library_batch_c2_removals.json').readAsStringSync()));
 
     test('same_movement_as reaches the library from the source, after the ladder keys and before the media keys', () async {
+      // Library v32 mapped N22, the last unmapped LINK row; the temp table drops its row (and its file) so the run still shows an
+      // unmapped row's key order.
+      final table = _readJson(t.media);
+      final slug = (table['rows'] as Map).remove('N22');
+      expect(slug, isA<String>(), reason: 'precondition: N22 is mapped in the committed table');
+      (table['files'] as Map).remove(slug);
+      File(t.media).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(table));
       final r = await t.importer();
       expect(r.exitCode, 0, reason: _out(r));
       final byId = _byId(t.readLib());
@@ -1036,8 +1043,8 @@ void main() {
       expect(byId['N19']!['movement_pattern'], ['hip_isolation'], reason: 'N19 keeps its pattern (founder, 2026-11-09)');
       final keys = byId['N20']!.keys.toList();
       expect(keys.indexOf('same_movement_as'), greaterThan(keys.indexOf('variant_family')));
-      // N20 has its animation since library v31 (media keys come last); N22 Weighted Russian Twist is still unmapped (its Codex
-      // artwork is in review), so it keeps `same_movement_as` as its last key.
+      // N20 has its animation since library v31 (media keys come last); N22 is unmapped in this run's temp table, so it keeps
+      // `same_movement_as` as its last key.
       expect(keys.last, 'media_source', reason: 'a mapped row carries its media keys after same_movement_as');
       final unmapped = byId['N22']!.keys.toList();
       expect(unmapped.last, 'same_movement_as', reason: 'an unmapped row carries no media keys after it');

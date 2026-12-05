@@ -57,7 +57,8 @@ const _groups = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Ha
 /// generator-killswitch-3a3c (the finisher built unreserved through `CardioFinisher.debugReserve` instead of the deleted
 /// 3C key: only the `finisher` maps moved, every count above unchanged; plan §6).
 /// Library v30 (OI-443, 2026-11-28; library data only, no plan-engine code change): was 328f7b13....
-const _onDigest = '78bf8e6fefa4e61de0859d6fd79834500a6c894cba948fe0ef2663c09298c045';
+/// Library v32 (2026-12-05; library data only): was 78bf8e6f....
+const _onDigest = 'b35da99603d315a13b71ced0217071fd87f326279030bc8a3e4ba01b466dfe33';
 
 const _fallback = {'build_muscle|3|advanced|bodyweight|30|2', 'build_muscle|3|advanced|bodyweight|30|3'};
 
@@ -269,10 +270,12 @@ void main() {
         'Calves newly 0 at 30: $newlyCalves30; zero weeks ON $zeroOn OFF $zeroOff; max over $maxOver; '
         'stamp false $stampFalse');
 
-    expect(verdicts(rOn), {'suitable': 657, 'needs_work': 495});
+    // Library v32 (2026-12-05; library data only): ON 657 / 495 -> 665 / 487, OFF 587 / 537 / 28 -> 588 / 536 / 28, OFF zero weeks
+    // Biceps 14 -> 9 and Core 45 -> 46 (E254 for E282 in bodyweight Biceps pools); ON zero weeks unchanged.
+    expect(verdicts(rOn), {'suitable': 665, 'needs_work': 487});
     // Unit 3A (2026-11-15): OFF (2C-b off) 578 / 546 / 28 -> 587 / 537 / 28 under the goal's Cut / Maintain bands; ON
     // and every count below unchanged. With the goal training off everywhere the 2C-b value measured back exactly.
-    expect(verdicts(rOff), {'suitable': 587, 'needs_work': 537, 'not_suitable': 28});
+    expect(verdicts(rOff), {'suitable': 588, 'needs_work': 536, 'not_suitable': 28});
     expect(newMajor, isEmpty);
     expect(newlyOther, isEmpty, reason: 'only Calves at 30 may go to 0 (d45)');
     expect(newlyCalves30, 143);
@@ -281,7 +284,7 @@ void main() {
     expect(zeroOn, {'Calves': 49});
     // Library v30 (OI-443, 2026-11-28; library data only, no plan-engine code change):
     // the OFF world's Core zero weeks 42 -> 45; every ON count above is unchanged.
-    expect(zeroOff, {'Biceps': 14, 'Triceps': 19, 'Core': 45, 'Calves': 57});
+    expect(zeroOff, {'Biceps': 9, 'Triceps': 19, 'Core': 46, 'Calves': 57});
     expect(maxOver, lessThanOrEqualTo(6), reason: 'd47');
 
     // 9. ON byte for byte.
@@ -372,13 +375,14 @@ void main() {
         'on ${on.values.where(armPair).length}; newly zero ${newlyZero.length}; newly trained $newlyTrained; '
         'max over $maxOver');
 
-    expect(changed.length, 21);
+    // Library v32 (2026-12-05; library data only): 21 -> 17 arm-pair plans, newly trained 34 -> 24.
+    expect(changed.length, 17);
     expect([for (final k in changed) if (!armPair(off[k]!)) k], isEmpty, reason: 'a changed plan had an arm pair');
-    expect(off.values.where(armPair).length, 21);
+    expect(off.values.where(armPair).length, 17);
     expect(on.values.where(armPair), isEmpty);
     expect(newlyZero, isEmpty, reason: 'S8: never at a group\'s cost');
     // Plan-weeks (weeks 1-3, any group) at 0 with the seam off and trained with it on (round 1 B7: the doc's figure).
-    expect(newlyTrained, 34);
+    expect(newlyTrained, 24);
     expect(rowDiff, isEmpty, reason: 'd51: same exercise count');
     expect(newMajor, isEmpty);
     expect(maxOver, lessThanOrEqualTo(6), reason: 'd47');

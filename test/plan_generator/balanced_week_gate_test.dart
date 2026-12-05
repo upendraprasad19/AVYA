@@ -56,7 +56,8 @@ const _repeatsAtMost = <int, int>{3: 0, 4: 48, 5: 102};
 
 /// The OFF grid's digest on the tree before 2C (HEAD c6b1ee48, the switch key unread there), recorded 2026-11-14.
 /// Library v30 (OI-443, 2026-11-28; library data only, no plan-engine code change): was 8d2554d1....
-const _offDigest = 'bb7f3849df98ad75495902c7d55dd1c01ab98a4030c293601a7fbb52cee81957';
+/// Library v32 (2026-12-05; library data only): was bb7f3849....
+const _offDigest = 'a6aee6f9447fca84c6a8147eb021119fcc4f8b0c597e1e922d08641cea626821';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

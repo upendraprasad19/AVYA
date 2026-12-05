@@ -1,5 +1,5 @@
 {
-  "_meta": "Unit 2B kill-switch fixture (plan docs/plans/2026-11-13-generator-step2b-day-floor.md §2 F5): digest|<block>|<tier> = sha256 over the newline-joined sha256 of every floor-OFF plan of the day-floor gate (recorded on 421cd2d2 with goal training and the unreserved finisher, generator-killswitch-3a3c); combo|... = one combination of disable_lead_first x disable_day_floor on a sample (both recorded on 421cd2d2). See day_floor_gate_lib.dart and day_floor_kill_switch_test.dart. Re-recorded for library v30 (OI-443, founder 2026-11-28): library data changed, no plan-engine code changed.",
+  "_meta": "Unit 2B kill-switch fixture (plan docs/plans/2026-11-13-generator-step2b-day-floor.md §2 F5): digest|<block>|<tier> = sha256 over the newline-joined sha256 of every floor-OFF plan of the day-floor gate (recorded on 421cd2d2 with goal training and the unreserved finisher, generator-killswitch-3a3c); combo|... = one combination of disable_lead_first x disable_day_floor on a sample (both recorded on 421cd2d2). See day_floor_gate_lib.dart and day_floor_kill_switch_test.dart. Re-recorded for library v30 (OI-443, founder 2026-11-28): library data changed, no plan-engine code changed. Library v32 (2026-12-05, docs/plans/2026-12-05-media-codex-v32.md; library data only): the three bodyweight digests of pairs_p1, pairs_p4 and rep30 taken from the CI run on 923eb8b50 (E282 / E283 out of every automatic pick, E254 on the core list).",
   "combo|lf_off|fl_off|elbow+hip|basic_gym|build_muscle|advanced|5d|p1": "42bee5c28050f49ea640b9c6063e94ec0a79b131ed91308a21fe9ab7b2fddb0f",
   "combo|lf_off|fl_off|elbow+hip|basic_gym|build_muscle|beginner|5d|p1": "a2c371484b746aed65553d98ec9680a9956548cc09ccb9ef382db44346e703d2",
   "combo|lf_off|fl_off|elbow+hip|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "4c27dd8d168cb69290e44a7c08c935f0a1e1457dce0a4dd627fd5750087f3202",
@@ -966,7 +966,7 @@
   },
   "digest|pairs_p1|bodyweight": {
     "runs": 720,
-    "sha256": "c55b612f854455ab49c656826af5f40bf5528a908456bcb04ccc9ee2746941e8"
+    "sha256": "3cca68ed41afb98052b8ebdbbf4151a735cc332ab474dbe2962933c7f401e86c"
   },
   "digest|pairs_p1|full_gym": {
     "runs": 720,
@@ -982,7 +982,7 @@
   },
   "digest|pairs_p4|bodyweight": {
     "runs": 720,
-    "sha256": "e366c7ebcc03626311cd45f7a1d6ef62e71b85c2346e9de83192ae6242a320f3"
+    "sha256": "2354a2807b318ef2509079efa5716d1f1460b33484926aafb9828744e89ecf6e"
   },
   "digest|pairs_p4|full_gym": {
     "runs": 720,
@@ -998,7 +998,7 @@
   },
   "digest|rep30|bodyweight": {
     "runs": 240,
-    "sha256": "d246b88e8e1b563ceddcff009140d3674b0516dd9258f05dce7965bc8c1aa600"
+    "sha256": "4db4ab37b776cb19595ec5551f0a0844fbd6176108969e6fbb260b25f570bc97"
   },
   "digest|rep30|full_gym": {
     "runs": 240,

@@ -75,6 +75,6 @@ findings:
     evidence: "2026-12-02, founder go in chat, after CI green on 3b9f97b3 and the B-pass: dry run 95 objects 56,762,848 bytes (0 missing, 0 sha mismatch); bucket before 767 objects 314,453,262 B; uploaded 95, failed 0; --verify --only: 95 of 95 match the table; bucket after 862 objects 371,216,110 B; no-credential probes on 9151-pike-push-up_v1.webp answered 400 (publicRoute) and 400 (noAuthorization)"
   - id: W1-WAITING
     title: "12 rows still at Codex (E132, N22, E090, E282, E246, E270, E080, E181, E263, E283, N05, E208)"
-    terminal_state: upstream_blocked
-    blocker: "animations not yet produced or reviewed"
-    reopen_when: "founder hands over the next reviewed set"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32 (library v32, docs/plans/2026-12-05-media-codex-v32.md)"
+    verification: "nine released with their approved Codex animations (library_media_codex_v32_contract_test.dart); the founder left out E282, E263 and E283 (no media, pinned by library_media_codex_95_contract_test.dart), and E282 / E283 are kept from every automatic pick"

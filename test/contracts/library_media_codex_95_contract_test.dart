@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/library_media_codex_v31.dart';
+import '../helpers/library_media_codex_v32.dart';
 
 const _slugs = <String, String>{
   'E010': '9151-pike-push-up',
@@ -114,9 +115,10 @@ const _slugs = <String, String>{
   'N21': '9124-kettlebell-romanian-deadlift',
 };
 
-// The twelve rows whose Codex artwork is still in review (9105 Pallof Press E132, 9109 N22, 9110 E090, 9134 E282, 9137 E246, 9152 E270,
-// 9169 E080, 9174 E181, 9186 E263, 9192 E283, 9202 N05, 9205 E208): none has media. Releasing one of them updates this list.
-const _waiting = ['E132', 'N22', 'E090', 'E282', 'E246', 'E270', 'E080', 'E181', 'E263', 'E283', 'N05', 'E208'];
+// The twelve rows whose Codex artwork was still in review at v31. Library v32 (docs/plans/2026-12-05-media-codex-v32.md) released
+// nine of them (library_media_codex_v32_contract_test.dart pins those); the founder left out the other three (9134 E282 Doorway
+// Isometric Curl, 9186 E263 Prone Reverse Snow Angel, 9192 E283 Table Curl), which still have no media.
+const _waiting = ['E282', 'E263', 'E283'];
 
 Map<String, dynamic> _json(String path) => jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
@@ -160,13 +162,14 @@ void main() {
     }
   });
 
-  test('no other row gained a 91xx/92xx animation, and the helper ids are the same 95 rows', () {
+  test('no other row gained a 91xx/92xx animation (v32 added its nine), and the helper ids are the same 95 rows', () {
     final mapped = {for (final e in rows.entries) if ((e.value as String).startsWith('91') || (e.value as String).startsWith('92')) e.key};
-    expect(mapped, _slugs.keys.toSet());
+    expect(mapped.difference(mediaCodexRowIdsV32), _slugs.keys.toSet());
+    expect(mapped.intersection(mediaCodexRowIdsV32), mediaCodexRowIdsV32, reason: 'denominator: the v32 rows are mapped too');
     expect(mediaCodexRowIdsV31, _slugs.keys.toSet(), reason: 'the digest-strip helper names exactly these rows');
   });
 
-  test('the rows still waiting for Codex artwork have no animation yet', () {
+  test('the rows the founder left out have no animation', () {
     for (final id in _waiting) {
       expect(lib.containsKey(id), isTrue, reason: 'precondition $id');
       expect(lib[id]!.containsKey('media_slug'), isFalse, reason: id);

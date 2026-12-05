@@ -23,6 +23,7 @@ import 'package:icanbefitter/core/services/seed_service.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/library_media_three_v29.dart';
 import '../helpers/library_media_codex_v31.dart';
+import '../helpers/library_media_codex_v32.dart';
 import '../helpers/library_v30_rows.dart';
 import '../helpers/library_g0355_v25.dart';
 import '../helpers/library_lunge_alias_v28.dart';
@@ -94,11 +95,11 @@ void main() {
   // assets/data/exercise_library.json at the branch base, computed independently with Python's compact json.dumps
   // (ensure_ascii off; the same method reproduces the v23 pin d858d26b of library_seed_v24_upgrade_behavioral_test.dart).
   test('the v25 bundle is the v24 bundle plus hip on the 14 rows, and nothing else', () {
-    expect(sha256.convert(utf8.encode(jsonEncode(beforeV30(_v24Bundle()).map(withoutMediaV29).map(withoutMediaV31).toList()))).toString(),
+    expect(sha256.convert(utf8.encode(jsonEncode(beforeV30(_v24Bundle()).map(withoutMediaV29).map(withoutMediaV31).map(beforeV32).toList()))).toString(),
         '5470450a61073fbd6e2683dd323b1f38f6319b43123144d1c306eecda2b2ab13');
   });
 
-  test('a v24 box ends at the current version (v31): the 14 rows are written as bundled, every other row but G0355 '
+  test('a v24 box ends at the current version (v32): the 14 rows are written as bundled, every other row but G0355 '
       '(seed v26) is unchanged', () async {
     final hive = HiveService.instance;
     await _putV24Box(hive);
@@ -121,19 +122,19 @@ void main() {
     expect(_asJson(hive.exerciseBox.get(lungeAliasRowIdV28)).containsKey('name_aliases'), isFalse,
         reason: 'G3470 is written as bundled, without the alias');
     expect(hive.exerciseBox.length, _bundled().length);
-    expect(hive.configBox.get('exercise_library_version') as int, 31);
+    expect(hive.configBox.get('exercise_library_version') as int, 32);
   });
 
-  test('MIRROR: a box already at the current version (v31) is not rewritten (the upgrade fires only when the stored '
+  test('MIRROR: a box already at the current version (v32) is not rewritten (the upgrade fires only when the stored '
       'version is older)', () async {
     final hive = HiveService.instance;
     await _putV24Box(hive);
-    await _markSeeded(hive, 31);
+    await _markSeeded(hive, 32);
     await SeedService.instance.seedIfNeeded();
     // Every one of the 14 rows keeps its v24 tags (B-pass seat B: one row alone could not see a per-row rewrite).
     for (final id in _hipIds) {
       expect(_asJson(hive.exerciseBox.get(id))['injury_contraindications'], isNot(contains('hip')), reason: id);
     }
-    expect(hive.configBox.get('exercise_library_version') as int, 31);
+    expect(hive.configBox.get('exercise_library_version') as int, 32);
   });
 }

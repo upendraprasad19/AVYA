@@ -378,10 +378,11 @@ void main() {
       final c = _deepRows(rows)..first['demo_slug'] = 'x';
       expect(_keyViolations(c), isNotEmpty, reason: 'a demo_slug on a shipped row');
       final mapped = _mappedIds();
-      final unmapped = rows.firstWhere((r) => !mapped.contains(r['id']));
-      final f = _deepRows(rows);
-      _byId(f, unmapped['id'] as String)..['media_slug'] = '0001-x'..['media_version'] = 1..['media_source'] = 'wardroom';
-      expect(_keyViolations(f), isNotEmpty, reason: 'media keys on an unmapped row');
+      // Library v32 mapped the last two new rows (N22, N05), so the unmapped row is made on the mapped set: one mapped row is
+      // dropped from it while the row keeps its media keys.
+      final carrier = rows.firstWhere((r) => mapped.contains(r['id']) && r.containsKey('media_slug'));
+      expect(_keyViolations(_deepRows(rows), mapped: {...mapped}..remove(carrier['id'])), isNotEmpty,
+          reason: 'media keys on an unmapped row');
       final onMapped = rows.firstWhere((r) => mapped.contains(r['id']));
       final g = _deepRows(rows);
       final victim = _byId(g, onMapped['id'] as String);
