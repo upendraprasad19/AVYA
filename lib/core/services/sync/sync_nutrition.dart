@@ -113,6 +113,34 @@ List<dynamic> nutritionSlotUnion(List<dynamic> localItems, List<dynamic> cloudIt
   return out;
 }
 
+/// The ONE merged row of the legacy restore (`_restoreNutritionLogsLegacy`,
+/// merge enabled): the cloud row with the union items, the key and the totals
+/// summed from those items. Step 6d-i B-pass: the entry's `unknown_fields` is
+/// DERIVED from the union items (`entryUnknownOf`), never copied from the cloud
+/// row (which has none) and never dropped while a local item still says unknown;
+/// a stale key is removed. Pure so a test can drive it.
+Map<String, dynamic> nutritionMergedSlotRow({
+  required Map<String, dynamic> cloudRow,
+  required String mergedKey,
+  required List<dynamic> unionItems,
+}) {
+  num sumF(String f) => unionItems.fold<num>(
+      0, (a, it) => a + (((it as Map)[f] as num?) ?? 0));
+  final row = <String, dynamic>{
+    ...cloudRow,
+    'id': mergedKey,
+    'log_key': mergedKey,
+    'items': unionItems,
+    'total_calories': sumF('calories').round(),
+    'total_protein': sumF('protein').round(),
+    'total_carbs': sumF('carbs').round(),
+    'total_fat': sumF('fat').round(),
+    'total_fiber': sumF('fiber').round(),
+  };
+  withEntryUnknown(row, entryUnknownOf(unionItems));
+  return row;
+}
+
 /// Sync + restore for nutrition domain: nutrition_logs (+ per-item items),
 /// water_logs, user_saved_meals.
 ///
@@ -845,21 +873,10 @@ extension SyncServiceNutrition on SyncService {
           // MULTISET union — keeps genuine duplicate servings, no over-count.
           final unionItems = nutritionSlotUnion(localItems, cloudItems);
           if (unionItems.isEmpty) continue; // defensive
-          num sumF(String f) => unionItems.fold<num>(
-              0, (a, it) => a + (((it as Map)[f] as num?) ?? 0));
           final mergedKey = SyncService._nlogKeyForRestore(
               dateStr: dateForKey, mealType: mealType, items: unionItems);
-          final mergedRow = <String, dynamic>{
-            ...map,
-            'id': mergedKey,
-            'log_key': mergedKey,
-            'items': unionItems,
-            'total_calories': sumF('calories').round(),
-            'total_protein': sumF('protein').round(),
-            'total_carbs': sumF('carbs').round(),
-            'total_fat': sumF('fat').round(),
-            'total_fiber': sumF('fiber').round(),
-          };
+          final mergedRow = nutritionMergedSlotRow(
+              cloudRow: map, mergedKey: mergedKey, unionItems: unionItems);
           // Replace the local slot's old keys with the single merged row — no
           // loss (union includes any unsynced local items), no duplicate rows.
           for (final oldKey in (localSlotKeys[slotId] ?? const <String>[])) {

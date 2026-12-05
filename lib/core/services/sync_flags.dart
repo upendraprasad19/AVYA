@@ -212,6 +212,27 @@ class SyncFlags {
     }
   }
 
+  /// Programme step 6d-i (OI-587, plan `docs/plans/custom-food-logged-unknown.md`):
+  /// a logged entry remembers which values were unknown. Opt-OUT polarity: live
+  /// by default. `configBox['disable_logged_unknown_marker'] = true` stops
+  /// `logMeal` from WRITING the marker (no `unknown_fields` on the entry, the
+  /// item's `unknown` stripped), so an own-food log is byte-identical to the old
+  /// row. It gates CREATION only: a marker already stored still displays and is
+  /// kept by every copier that rebuilds a row in place (move, split, undo, edit,
+  /// append). A copier that creates a NEW entry through `logMeal` (a saved-meal or
+  /// recent relog) goes through the engaged branch too and loses a stored marker
+  /// (pinned by a test). Read in exactly ONE place (`logMeal`). An unreadable box
+  /// means ON. Debug-set only
+  /// (OI-95): a field rollback is a revert of the merge. Removal: its own OI.
+  static bool get loggedUnknownMarkerEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_logged_unknown_marker') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Programme step 4b (OI-577, plan `docs/plans/custom-food-delete.md`):
   /// deleting a custom food. Opt-OUT polarity: live by default.
   /// `configBox['disable_custom_food_delete'] = true` removes the whole

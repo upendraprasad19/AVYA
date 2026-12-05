@@ -405,6 +405,9 @@ FoodItem relogItem(FoodItem stored) => stored.quantityG > 0
         carbs: stored.carbs,
         fat: stored.fat,
         fiber: stored.fiber,
+        // Programme step 6d-i: the 100 g sentinel copy keeps what the stored
+        // item remembers as unknown.
+        unknown: stored.unknown,
       );
 
 /// OI-493 Landing B (B7): the `SingleFlight` key of a search result tap:

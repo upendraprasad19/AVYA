@@ -1,3 +1,5 @@
+import 'logged_unknown_rules.dart';
+
 /// Origin of a `NutritionWriteService.logMeal` call. Determines which
 /// usage counter (if any) increments after a successful write.
 ///
@@ -37,6 +39,13 @@ enum NutritionWriteSource {
 /// for that quantity (NOT per-100g — Atwater 4/4/9 is a fallback only
 /// when calories is 0 in payload).
 class FoodItem {
+  /// Programme step 6d-i (OI-587): the macros of this item the user never
+  /// entered (`kLoggedUnknownFields`, canonical order), carried with the item so
+  /// every copier keeps them. Empty for every item that is not an own food with a
+  /// blank value; `toMap` writes the key only when non-empty. The numbers
+  /// themselves stay 0 (the day total counts the unknown as 0 by design).
+  final List<String> unknown;
+
   final String name;
   final double quantityG;
   final double calories;
@@ -53,6 +62,7 @@ class FoodItem {
     required this.carbs,
     required this.fat,
     required this.fiber,
+    this.unknown = const [],
   });
 
   /// Atwater-fallback kcal for cases where AI returned 0 in `calories`.
@@ -67,6 +77,7 @@ class FoodItem {
         'carbs': carbs,
         'fat': fat,
         'fiber': fiber,
+        if (unknown.isNotEmpty) kItemUnknownKey: normalizeUnknownFields(unknown),
       };
 
   factory FoodItem.fromMap(Map<String, dynamic> m) => FoodItem(
@@ -77,5 +88,6 @@ class FoodItem {
         carbs: ((m['carbs'] ?? 0) as num).toDouble(),
         fat: ((m['fat'] ?? 0) as num).toDouble(),
         fiber: ((m['fiber'] ?? 0) as num).toDouble(),
+        unknown: normalizeUnknownFields(m[kItemUnknownKey]),
       );
 }
