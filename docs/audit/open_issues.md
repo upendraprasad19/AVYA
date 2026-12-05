@@ -7162,7 +7162,7 @@ Auth `GET /user` ended in `context deadline exceeded` / `unable to fetch records
 - **Verified**: never
 - **Identified**: 2026-12-01 · filed via mint_oi.sh from branch `coach-parity-l3d-iii`
 
-CLAUDE.md 4.6 step 4: OI-538 Landing 3d-iii (diagnose e2b7d4) shipped the server texts that name what the app sends ON, with a server kill switch that maps every edited text back to its pre-3d-iii bytes. Remove, in one batch: `_shared/parity_text_legacy.ts` (the OFF strings and `isParityTextRulesDisabled`), `PARITY_MANUAL_OLD` / `withParityManualOff` and the switch read in `captainManual()`, `_shared/parity_declarations.ts` and the `parityTextRules` option of `runToolLoop`, the `antiFabricationRule(parityTextRules)` parameter, the `parityTextOn` read and the `parity_text_rules=` log field in `ai-proxy/index.ts`, the OFF goldens' use in `parity_text_rules_test.ts` and `date_fields_real_day_test.ts` (3d-v reads `isParityTextRulesDisabled()` too, in `captainPrompt("chat")` through `chatSuffixLines`, and added `CHAT_SUFFIX_LINES_OLD` and the `createCustomTemplate.askOnce` pair: remove them in the same batch), and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`.
+CLAUDE.md 4.6 step 4: OI-538 Landing 3d-iii (diagnose e2b7d4) shipped the server texts that name what the app sends ON, with a server kill switch that maps every edited text back to its pre-3d-iii bytes. Remove, in one batch: `_shared/parity_text_legacy.ts` (the OFF strings and `isParityTextRulesDisabled`), `PARITY_MANUAL_OLD` / `withParityManualOff` and the switch read in `captainManual()`, `_shared/parity_declarations.ts` and the `parityTextRules` option of `runToolLoop`, the `antiFabricationRule(parityTextRules)` parameter, the `parityTextOn` read and the `parity_text_rules=` log field in `ai-proxy/index.ts`, the OFF goldens' use in `parity_text_rules_test.ts` and `date_fields_real_day_test.ts` (3d-v reads `isParityTextRulesDisabled()` too, in `captainPrompt("chat")` through `chatSuffixLines`, and added `CHAT_SUFFIX_LINES_OLD` and the `createCustomTemplate.askOnce` pair: remove them in the same batch), and the switch rows in `supabase/functions/CLAUDE.md` and `docs/naming_conventions.md`. Also in that batch: drop or re-point the `kLegacy` price pins in `test/contracts/server_constants_parity_test.dart` (`checkOtherPrices`, the `rupeeScan` list, three mutants), or that test goes red naming the missing file (4f-ii).
 
 ## OI-554 — Move the remaining WorkoutScheduleService shim callers to the split services and delete the shim
 
@@ -7648,16 +7648,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `fn:validate-promo`, `fn:create-razorpay-order`, `fn:razorpay-webhook`, `fn:verify-payment`
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/create-razorpay-order/index.ts:291,327`, `verify-payment/index.ts:127-128` and `razorpay-webhook/index.ts:149-150,214` compute `Math.round(paise * (100 - pct) / 100)`; the paywall's `_discountedPaise` (`lib/shared/widgets/paywall_sheet.dart:317-321`) computes `(basePaise * (100 - pct) / 100).round()`. The same formula today, written twice with no shared fixture (rule 25: never a second copy). JS `Math.round` and Dart `round()` differ at a negative .5 only, so no input differs today; the defect is the second copy.
-
-## OI-609 — Constants parity table (OI-538 4f-ii): prices paise/rupees, plan days 30/365, day swap 1/3, referral 7 pinned TS<->Dart
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:create-razorpay-order`, `fn:razorpay-webhook`, `fn:verify-payment`, `fn:redeem-referral`, `fn:consume-day-swap`, `fn:assess-body-composition`
-
-- **Evidence** (4f inventory, verified by reading both sides): 4f-ii constants table (OI-538): every number both sides state with no test reading both. TS twins: `create-razorpay-order/index.ts:71-72`, `razorpay-webhook/index.ts:73-74` and `verify-payment/index.ts:70-71` (34900 / 299900 paise), plan days 30 / 365 (`razorpay-webhook/index.ts:689,691,769`, `verify-payment/index.ts:572,574,696`), `consume-day-swap/logic.ts:12-13` (free 1 / PRO 3; app `day_swap_allowance.dart:30-31`; `founder_digest_caps_mirror_test.dart:394` compares index.ts with logic.ts only), `redeem-referral/index.ts:38-39` (7 days; app `lib/core/copy/referral_copy.dart:11`), and the founder-only price literals `admin-dashboard-data/index.ts:48-49`, `_shared/founder_digest_content.ts:235-238`, `telegram-admin-bot/index.ts:176-177`. The Dart tests that name 34900 (`razorpay_checkout_options_test.dart:10`, `payment_end_estimate_test.dart:154`) read the Dart side only. Also: the app's own fallback text "Try again in 30 days." (`lib/features/profile/screens/edit_profile_screen.dart:1947`) beside the server's 30-day interval (`assess-body-composition/index.ts:101-117`).
 
 ## OI-610 — A name shared by an approved community row and a bundled compound row: the server never treats it as compound, the app's first-row-in-box-order lookup can (one rule, OI-538 4f)
 

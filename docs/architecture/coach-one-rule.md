@@ -29,14 +29,16 @@ against the app rule it states. `test/contracts/coach_one_rule_registry_test.dar
   either name.
 
 The rows describe the texts with `DISABLE_COACH_PARITY_TEXT_RULES` off. Coach prose (the captain manual, prompts) is
-never `pinned`. This doc is the coverage index; `docs/sot_registry.yaml` stays the contract (rule 21). New constant
-pins between the two sides are OI-538 4f-ii (OI-609). The SQL copies of rules (migrations 159, 161) are out of scope.
+never `pinned`. This doc is the coverage index; `docs/sot_registry.yaml` stays the contract (rule 21). Constants both
+sides state (prices, plan days, day swaps, the referral, the body-composition interval) are pinned by
+`test/contracts/server_constants_parity_test.dart` (OI-538 4f-ii), including the SQL copies in migrations 161 and 182
+(`redeem_referral_atomic`, migration 182, holds no day literal: it takes the caller's `p_days`).
 
 The test's stated limits (it says them in its header): the TS side uses `tsStringLiterals` / `tsCodeOnly`; the Dart
 side is line based, so a symbol inside a string on a code line counts; an imported but unused symbol keeps a row
 `pinned`; the check proves a test names the fixture and the symbol, not that each fixture case is asserted.
 
-Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
+Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 
 ## The table
 
@@ -116,6 +118,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
 | `fn:ai-proxy` | scan + cart daily budget wording (captain manual) | - | - | - | OI-593 |
 | `fn:ai-proxy` | a bottle of water in ml (write-claim prompt) | - | - | - | OI-591 |
 | `fn:ai-proxy` | adherence read from the snapshot cadence | - | - | - | OI-613 |
+| `fn:ai-proxy` | the free day-swap allowance in the coach's routing line | `lib/core/services/day_swap/day_swap_allowance.dart` `DaySwapAllowance.freeLimit` | `supabase/functions/_shared/day_swap_routing.ts` `DAY_SWAP_FREE_FALLBACK_LINE` | - | test: `test/contracts/server_constants_parity_test.dart` |
 | `fn:compute-coach-signals` | plateau_risk_score (written NULL, stripped by the app) | - | - | - | OI-606 |
 | `fn:consume-day-swap` | how far ahead a week may be swapped | - | - | - | OI-594 |
 | `fn:expiry-reminder` | days left on the subscription | - | - | - | OI-597 |
@@ -129,7 +132,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
 | `tool:rescheduleWeek` | none | - | - | - | none: the Monday week and nearest-free-day move are the app planner's own rule |
 | `tool:swapExercise` | none | - | - | - | none: the app builds the swap preview; the 200-character reason cap is an input limit only |
 | `tool:swapWorkoutDays` | none | - | - | - | none: the same-week rule is the app swap engine's, which re-validates every swap |
-| `fn:admin-dashboard-data` | none | - | - | - | none: founder-only dashboard; nothing shown to a user (its price literals are OI-609 twins) |
+| `fn:admin-dashboard-data` | none | - | - | - | none: founder-only dashboard; nothing shown to a user (its price literals are pinned by `test/contracts/server_constants_parity_test.dart`) |
 | `fn:admin-verify-payment` | none | - | - | - | none: retired stub that answers 410 to every call |
 | `fn:admin-wipe-storage` | none | - | - | - | none: retired stub that answers 410 to every call |
 | `fn:ai-proxy-pro` | none | - | - | - | none: deprecated stub that answers 410 and points old installs to ai-proxy |
@@ -138,7 +141,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
 | `fn:compute-admin-metrics-daily` | none | - | - | - | none: nightly founder metrics snapshot; nothing shown to users |
 | `fn:daily-snapshot` | none | - | - | - | none: extracts profile facts from chat into the app's own enums; states no number |
 | `fn:delete-account` | none | - | - | - | none: builds the same confirmation token as the app and states no number of its own |
-| `fn:founder-digest` | none | - | - | - | none: founder-only Telegram digest (its price literals are OI-609 twins) |
+| `fn:founder-digest` | none | - | - | - | none: founder-only Telegram digest (its price literals are pinned by `test/contracts/server_constants_parity_test.dart`) |
 | `fn:get-community-review-items` | none | - | - | - | none: reviewer queue listing of submitted rows; states no rule |
 | `fn:log-client-error` | none | - | - | - | none: client error telemetry intake; shows the user no number or rule |
 | `fn:promote-community-item` | none | - | - | - | none: its approval vote threshold is never shown by the app |
@@ -146,7 +149,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
 | `fn:revenuecat-reconcile` | none | - | - | - | none: store reconcile plumbing; nothing shown to a user |
 | `fn:revenuecat-webhook` | none | - | - | - | none: store event mirroring; nothing shown to a user |
 | `fn:rolling-context` | none | - | - | - | none: nightly summary of coach chat for later prompts; states no number |
-| `fn:telegram-admin-bot` | none | - | - | - | none: founder-only bot (its price literals are OI-609 twins) |
+| `fn:telegram-admin-bot` | none | - | - | - | none: founder-only bot (its price literals are pinned by `test/contracts/server_constants_parity_test.dart`) |
 | `fn:verify-subscription` | none | - | - | - | none: returns the Play display fields the client stores; no number of its own |
 | `fn:video-render-trigger` | none | - | - | - | none: queues a render job; no user-visible rule |
 | `fn:video-status` | none | - | - | - | none: deprecated stub that answers 410 |
@@ -154,18 +157,20 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i).
 | `fn:ai-media-proxy` | a bottle of water in ml (write-claim prompt) | - | - | - | OI-591 |
 | `fn:ai-media-proxy` | workout logging types in the media prompt | - | - | - | OI-604 |
 | `fn:assess-body-composition` | once every 30 days | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the server alone enforces the interval; the app shows its next_allowed_at |
-| `fn:assess-body-composition` | the 30 days in the app's own fallback text when no next_allowed_at comes back | - | - | - | OI-609 |
+| `fn:assess-body-composition` | the 30 days in the app's own fallback text in `lib/features/profile/screens/edit_profile_screen.dart` when no next_allowed_at comes back | - | - | - | test: `test/contracts/server_constants_parity_test.dart` |
 | `fn:assess-body-composition` | the age, weight, height and gender the estimate is prompted with | - | - | - | OI-614 |
 | `fn:compute-coach-signals` | dropout risk and upgrade probability scores | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` server-only scores read only by re-engagement; the app shows none |
 | `fn:create-razorpay-order` | order attempts per hour | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the server alone limits orders; the app relays its text |
-| `fn:create-razorpay-order` | plan prices in paise | - | - | - | OI-609 |
+| `fn:create-razorpay-order` | plan prices in paise (monthly and yearly, and which plan each price means) | `lib/core/constants/app_constants.dart` `AppConstants.monthlyPriceInr` | `supabase/functions/create-razorpay-order/index.ts` `MONTHLY_PAISE` | - | test: `test/contracts/server_constants_parity_test.dart` |
 | `fn:create-razorpay-order` | the discounted price of a promo code | - | - | - | OI-608 |
-| `fn:razorpay-webhook` | plan prices and plan days | - | - | - | OI-609 |
+| `fn:razorpay-webhook` | plan prices in paise (monthly and yearly, and which plan each price means) | `lib/core/constants/app_constants.dart` `AppConstants.monthlyPriceInr` | `supabase/functions/razorpay-webhook/index.ts` `MONTHLY_PAISE` | - | test: `test/contracts/server_constants_parity_test.dart` |
+| `fn:razorpay-webhook` | plan days (30 monthly, 365 yearly) on the plain path in `supabase/functions/razorpay-webhook/index.ts` | `lib/core/services/payment_end_estimate.dart` `estimatePaidEndDate` | - | - | test: `test/contracts/server_constants_parity_test.dart` |
 | `fn:razorpay-webhook` | the discounted price of a promo code | - | - | - | OI-608 |
-| `fn:verify-payment` | plan prices and plan days | - | - | - | OI-609 |
+| `fn:verify-payment` | plan prices in paise (monthly and yearly, and which plan each price means) | `lib/core/constants/app_constants.dart` `AppConstants.monthlyPriceInr` | `supabase/functions/verify-payment/index.ts` `MONTHLY_PAISE` | - | test: `test/contracts/server_constants_parity_test.dart` |
+| `fn:verify-payment` | plan days (30 monthly, 365 yearly) on the plain path in `supabase/functions/verify-payment/index.ts` | `lib/core/services/payment_end_estimate.dart` `estimatePaidEndDate` | - | - | test: `test/contracts/server_constants_parity_test.dart` |
 | `fn:verify-payment` | the discounted price of a promo code | - | - | - | OI-608 |
-| `fn:redeem-referral` | referral PRO days and the signup window | - | - | - | OI-609 |
-| `fn:consume-day-swap` | the weekly swap allowance (free 1, PRO 3) | - | - | - | OI-609 |
+| `fn:redeem-referral` | referral PRO days and the signup window | `lib/features/profile/providers/referral_eligibility_provider.dart` `ReferralEligibility.computeDaysRemaining` | `supabase/functions/redeem-referral/index.ts` `DAYS_GRANTED` | - | test: `test/contracts/server_constants_parity_test.dart` |
+| `fn:consume-day-swap` | the weekly swap allowance (free 1, PRO 3) | `lib/core/services/day_swap/day_swap_allowance.dart` `DaySwapAllowance.freeLimit` | `supabase/functions/consume-day-swap/index.ts` `FREE_LIMIT` | - | test: `test/contracts/server_constants_parity_test.dart` |
 | `fn:revenuecat-sync` | checks per hour | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the server alone limits store checks; the app relays its text |
 | `fn:future-prediction` | weight, lift and streak forecasts | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` no reader in the app or the coach today; a reader added later changes this row |
 | `fn:weekly-recalc` | detected experience score and the total workouts floor | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the score is server-only; the floor counts completed IST days as the app does |
