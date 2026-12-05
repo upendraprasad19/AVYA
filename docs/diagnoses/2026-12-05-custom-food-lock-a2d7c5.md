@@ -96,6 +96,12 @@ regression_test_planned: >
   the share switch shown (needed an approved-but-unsubmitted fixture: an approved food is normally submitted too, which hides the
   switch anyway). SQL: each of submitted_to_db, the four NOT NULL terms, the ml term and IS NOT TRUE dropped, and SECURITY DEFINER
   dropped: every one reddens the rehearsal. The two pin tests were each mutated once (a WHERE term dropped; a sixth switch read).
+  ROUND 3 (SQL seat, docs/reviews/custom-food-approve-guard-draft-sql-seat.md, 2026-12-05): 0 P0, 0 P1, 4 P2, 3 P3. Two cases and a
+  fixture column added to the rehearsal (known-zero food, known-0-fat food, a nullable reviewer_id with ten NULL-reviewer approve rows).
+  Three new SQL mutants, each applied once (match count 1): fat `> 0` (reddens 2 cases), calories `> 0` (reddens 1), the vote count
+  restricted to non-null reviewers (reddens 1). Baseline after the fold: 42 cases, 0 fails. Lesson: a fixture whose every value is
+  positive cannot see a `> 0` guard, and a fixture column stricter than live hides the deleted-account vote. Stated, not changed:
+  dropping `approved IS NOT TRUE` is invisible to behavioural cases (a re-set is suppressed), only the pin test sees it.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "writer refusal, adoption, push projection, notifier method, read-only sheet; 34 mutants red; the 5 pre-existing test files that asserted the old approved-food edit were repointed (switch engaged for the 4a rule, lock assertions beside them)." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "real-Hive tests: a refused edit and delete leave every key byte-identical and the queue untouched; the adoption changes only approved (every other byte equal), on every key of an id, and writes nothing when the value already matches." }

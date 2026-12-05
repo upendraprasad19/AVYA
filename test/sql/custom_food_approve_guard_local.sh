@@ -66,7 +66,7 @@ CREATE TABLE public.user_custom_exercises (
 );
 CREATE TABLE public.community_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  reviewer_id uuid NOT NULL,
+  reviewer_id uuid,  -- live: nullable, FK users(id) ON DELETE SET NULL (read 2026-12-05); UNIQUE treats NULLs as distinct
   item_type text NOT NULL,
   item_id uuid NOT NULL,
   vote text NOT NULL CHECK (vote IN ('approve', 'reject')),
@@ -185,6 +185,16 @@ pg -c "select cast_votes('food', '$GU', 10)" >/dev/null
 NA=00000000-0000-0000-0000-0000000000d2; mkfood $NA true 100 5 20 3 NULL NULL
 pg -c "select cast_votes('food', '$NA', 10)" >/dev/null
 [ "$(appr $NA)" = "t" ] && ok "a NULL approved food is approved (IS NOT TRUE)" || bad "a NULL approved food was missed"
+# A KNOWN zero is known (B-pass seat 3, P2): water, oil, a zero-carb food. A guard written as `> 0` instead of
+# `IS NOT NULL` passed every earlier case because each fixture food had positive values.
+ZV=00000000-0000-0000-0000-0000000000d3; mkfood $ZV true 0 0 0 0 NULL false
+pg -c "select cast_votes('food', '$ZV', 10)" >/dev/null
+[ "$(appr $ZV)" = "t" ] && ok "a food whose four values are a known 0 is approved (0 is known, only NULL is unknown)" || bad "a known-zero food was not approved"
+ZF=00000000-0000-0000-0000-0000000000d4; mkfood $ZF true 100 5 20 0 NULL false
+pg -c "select cast_votes('food', '$ZF', 10)" >/dev/null
+[ "$(appr $ZF)" = "t" ] && ok "a food with a known 0 fat is approved" || bad "a known-0-fat food was not approved"
+# Dropping `approved IS NOT TRUE` altogether is a no-op here (re-setting true is suppressed by the redundant-update
+# trigger), so no case can see it: only the whole-text pin test (custom_food_approve_guard_migration_pin_test.dart) does.
 
 # Re-share: a withdrawn food already holding 10 votes is approved by the NEXT approve vote.
 RS=00000000-0000-0000-0000-0000000000e1
@@ -233,6 +243,13 @@ for k in $(seq 1 10); do pg -c "insert into community_reviews (reviewer_id, item
 [ "$(appr $RJ)" = "f" ] && ok "10 reject votes approve nothing" || bad "rejects approved a food"
 pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('11111111-1111-1111-1111-111111111111', 'food', '$RJ', 'approve')" >/dev/null
 if pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('11111111-1111-1111-1111-111111111111', 'food', '$RJ', 'approve')" >/dev/null 2>&1; then bad "the same reviewer voted twice"; else ok "the same reviewer cannot vote twice (UNIQUE)"; fi
+
+# A deleted account keeps its vote with a NULL reviewer (live FK ON DELETE SET NULL), and UNIQUE treats NULLs as
+# distinct: ten such approve rows still approve a valid food. Unchanged by the draft (B-pass seat 3, P2); pinned so
+# a later "count only non-null reviewers" change is a decision, not an accident.
+NR=00000000-0000-0000-0000-0000000000f3; mkfood $NR true 100 5 20 3 NULL false
+for k in $(seq 1 10); do pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values (NULL, 'food', '$NR', 'approve')" >/dev/null; done
+[ "$(appr $NR)" = "t" ] && ok "ten approve rows whose reviewer account was deleted (NULL) still approve a valid food" || bad "NULL-reviewer approve rows were not counted"
 
 # Header: the four tags are present (nothing else enforces them: migration CLAUDE.md).
 for tag in 'Intent:' 'Destructive?:' 'Rollback strategy:' 'Linked diagnose-doc:'; do
