@@ -199,7 +199,7 @@ Deno.test("the tool's intentBuilder runs the REAL loader and parser: the saved f
   const { calls, restore } = installFakeFetch([okText(answer)]);
   try {
     // deno-lint-ignore no-explicit-any
-    const out: any = await logMealByTextTool.intentBuilder({ description: "amul shake please" } as never, { userId: U, sb } as never);
+    const out: any = await logMealByTextTool.intentBuilder!({ description: "amul shake please" } as never, { userId: U, sb } as never);
     assertStringIncludes(calls[0].body.systemInstruction.parts[0].text, "S1 | name:");
     assertEquals(calls[0].body.generationConfig.maxOutputTokens, 1200);
     assertEquals(out.payload.items[0].saved_food_id, shake.id);
@@ -212,7 +212,7 @@ Deno.test("the tool's intentBuilder runs the REAL loader and parser: the saved f
   const second = installFakeFetch([okText(answer)]);
   try {
     // deno-lint-ignore no-explicit-any
-    const out: any = await logMealByTextTool.intentBuilder({ description: "amul shake please" } as never, undefined as never);
+    const out: any = await logMealByTextTool.intentBuilder!({ description: "amul shake please" } as never, undefined as never);
     assertEquals(second.calls[0].body.generationConfig.maxOutputTokens, 800);
     assert(!second.calls[0].body.systemInstruction.parts[0].text.includes("SAVED FOODS"));
     assertEquals("saved_food_id" in out.payload.items[0], false);
