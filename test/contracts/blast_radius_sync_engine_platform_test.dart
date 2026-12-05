@@ -146,6 +146,9 @@ const _engine = <String>[
   // PR value rule it applies.
   'lib/features/train/services/exercise_pr_flags.dart',
   'lib/features/train/services/exercise_pr_series.dart',
+  // Programme step 6d-i (B-pass fold): the logged-unknown marker rules; the legacy
+  // restore merge (nutritionMergedSlotRow) derives the merged row's entry key through them.
+  '${_services}logged_unknown_rules.dart',
 ];
 
 /// lib/ files an engine file reaches that stay BELOW platform — the engine only

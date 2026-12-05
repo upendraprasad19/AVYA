@@ -13,6 +13,8 @@ import 'package:icanbefitter/core/services/completed_title_healer.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
     show isUuidShape, kCustomFoodKeyPrefix, shownCustomFoodId;
 import 'package:icanbefitter/core/services/health_sync_service.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart'
+    show entryUnknownOf, withEntryUnknown;
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';

@@ -23,9 +23,12 @@ import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
 import '../providers/nutrition_provider.dart';
 import '../providers/diet_plan_provider.dart';
-import '../services/meal_slot_inference.dart';
 import '../services/move_meal_flags.dart';
 import '../widgets/move_meal_sheet.dart';
+import '../widgets/edit_macros_sheet.dart';
+// `MealSlotSelector` moved to the extracted sheet (programme step 6d-i); this
+// re-export keeps every importer of the screen file working.
+export '../widgets/edit_macros_sheet.dart' show MealSlotSelector;
 import '../widgets/food_type_tag.dart';
 import '../widgets/todays_meals_card.dart';
 import '../widgets/insights_section.dart';
@@ -290,7 +293,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
               meals: nutrition.allMeals,
               plannedSlots: plannedSlots,
               onDelete: (logId) => _confirmAndDeleteFoodLog(logId),
-              onEdit: (meal) => _showEditMacrosSheet(context, meal),
+              onEdit: (meal) => showEditMacrosSheet(context, meal),
               onLongPressMeal: (meal) => _showLogActionMenu(context, meal),
               onMove: (meal) => _showMoveSheet(context, meal),
               onLogSlot: (slot) =>
@@ -687,7 +690,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
         await _showMoveSheet(context, meal);
         break;
       case 'edit':
-        _showEditMacrosSheet(context, meal);
+        showEditMacrosSheet(context, meal);
         break;
       case 'delete':
         await _confirmAndDeleteLog(context, meal);
@@ -971,211 +974,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
 
   // ── Edit Macros Sheet ────────────────────────────────────────
 
-  void _showEditMacrosSheet(BuildContext context, Map<String, dynamic> meal) {
-    // APK Test #12.6 / Obs 7 — accept either `id` (additive in 12.6) or
-    // `log_key` (canonical Hive contract). Pre-fix the early-return on
-    // null `id` was silently no-op'ing edit for every meal written via
-    // NutritionWriteService.
-    final logId = (meal['id'] as String?) ?? (meal['log_key'] as String?);
-    if (logId == null) {
-      // Telemetry: a meal without ANY identifier reached the edit sheet —
-      // shouldn't happen post-12.6 fix; surface if it does.
-      // ignore: discarded_futures
-      ErrorTelemetry.logEvent(
-        'edit_meal_missing_id',
-        message: 'meal_type=${meal['meal_type'] ?? 'null'} '
-            'date=${meal['date'] ?? 'null'}',
-      );
-      return;
-    }
 
-    final calCtrl = TextEditingController(text: '${(meal['total_calories'] as num?)?.toInt() ?? 0}');
-    final proteinCtrl = TextEditingController(text: '${(meal['total_protein'] as num?)?.toInt() ?? 0}');
-    final carbsCtrl = TextEditingController(text: '${(meal['total_carbs'] as num?)?.toInt() ?? 0}');
-    final fatCtrl = TextEditingController(text: '${(meal['total_fat'] as num?)?.toInt() ?? 0}');
-    final fiberCtrl = TextEditingController(text: '${(meal['total_fiber'] as num?)?.toInt() ?? 0}');
-    // APK Test #12.6 / Obs 7 — derive title from canonical sources.
-    // `food_name` doesn't exist on top-level nlog rows; use joined
-    // items[] names → meal_type label → "Logged meal".
-    final foodName = _deriveMealTitle(meal);
-
-    // Task 5 (Obs 1 — retag) — the slot selector defaults to the log's
-    // current meal_type, falling back to 'snacks' for any legacy/unknown
-    // value (e.g. the singular 'snack' TodaysMealsCard's slot vocabulary
-    // can still produce on old rows) so the selector never lands on an
-    // unselectable slot.
-    // The SAVE predicate below must compare against the SELECTOR's own
-    // initial value, not the raw `currentMealType` field — round-2 plan
-    // review finding, 2026-09-20: comparing against the raw field meant a
-    // legacy row with meal_type=='snack' (a value the selector can never
-    // hold) always read as "changed" even when the user picked no new
-    // slot, silently retagging on every macros-only edit. Both the
-    // selector's initial value and the SAVE comparison now go through the
-    // same extracted, unit-tested function so they cannot diverge again.
-    final initialSlot = resolveInitialMealSlot(meal);
-    final selectedMealType = ValueNotifier<String>(initialSlot);
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.vertical(
-                top: Radius.circular(AppRadius.card)),
-          ),
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'EDIT MACROS',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                foodName,
-                style: AppTypography.h2,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  _macroField('Calories', calCtrl, AppColors.accent),
-                  const SizedBox(width: 6),
-                  _macroField('Protein (g)', proteinCtrl, AppColors.accent),
-                  const SizedBox(width: 6),
-                  _macroField('Carbs (g)', carbsCtrl, AppColors.warn),
-                  const SizedBox(width: 6),
-                  _macroField('Fat (g)', fatCtrl, AppColors.bad),
-                  const SizedBox(width: 6),
-                  _macroField('Fiber (g)', fiberCtrl, AppColors.ok),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'MEAL SLOT',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                  fontSize: 10,
-                ),
-              ),
-              const SizedBox(height: 6),
-              MealSlotSelector(selectedMealType: selectedMealType),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.bgDeep,
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppRadius.sharp),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: () {
-                    final newSlot = selectedMealType.value;
-                    final macroUpdates = {
-                      'total_calories': double.tryParse(calCtrl.text) ?? 0,
-                      'total_protein': double.tryParse(proteinCtrl.text) ?? 0,
-                      'total_carbs': double.tryParse(carbsCtrl.text) ?? 0,
-                      'total_fat': double.tryParse(fatCtrl.text) ?? 0,
-                      'total_fiber': double.tryParse(fiberCtrl.text) ?? 0,
-                    };
-                    if (newSlot != initialSlot) {
-                      NutritionWriteService.instance.moveMealLog(
-                        logKey: logId,
-                        newMealType: newSlot,
-                        macroUpdates: macroUpdates,
-                      );
-                    } else {
-                      ref.read(foodLogProvider.notifier).updateFoodLog(
-                            logId: logId,
-                            calories: macroUpdates['total_calories']!,
-                            protein: macroUpdates['total_protein']!,
-                            carbs: macroUpdates['total_carbs']!,
-                            fat: macroUpdates['total_fat']!,
-                            fiber: macroUpdates['total_fiber']!,
-                          );
-                    }
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(
-                    'SAVE',
-                    style: AppTypography.mono.copyWith(
-                      color: AppColors.bgDeep,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _macroField(
-      String label, TextEditingController ctrl, Color accentColor) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: AppTypography.monoXs.copyWith(
-              color: AppColors.textMute,
-              letterSpacing: 1.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          TextField(
-            controller: ctrl,
-            keyboardType: TextInputType.number,
-            style: AppTypography.h3.copyWith(color: accentColor),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: AppColors.input,
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 10),
-              border: const UnderlineInputBorder(
-                borderSide: BorderSide(color: AppColors.line2),
-              ),
-              enabledBorder: const UnderlineInputBorder(
-                borderSide: BorderSide(color: AppColors.line2),
-              ),
-              focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: accentColor, width: 1.5),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   // ── BMR/TDEE Info Dialog ─────────────────────────────────────
 
@@ -1254,68 +1053,5 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
 
   // ── Insights Section (collapsed by default) ──────────────────
 
-  /// APK Test #12.6 / Obs 7 — derive a meal display title from the
-  /// canonical nutrition contract. Mirrors
-  /// `TodaysMealsCard._deriveMealDisplayName` so the edit sheet header
-  /// reads the same way as the inline meal row.
-  String _deriveMealTitle(Map<String, dynamic> meal) {
-    final itemsArr = meal['items'];
-    if (itemsArr is List && itemsArr.isNotEmpty) {
-      final names = itemsArr
-          .whereType<Map>()
-          .map((m) => (m['name'] as String?)?.trim())
-          .whereType<String>()
-          .where((n) => n.isNotEmpty)
-          .toList();
-      if (names.isNotEmpty) return names.join(' · ');
-    }
-    final mealType = (meal['meal_type'] as String?)?.trim();
-    if (mealType != null && mealType.isNotEmpty) {
-      return '${mealType[0].toUpperCase()}${mealType.substring(1)}';
-    }
-    return 'Logged meal';
-  }
 }
 
-/// Meal-slot selector row for the Edit Macros sheet (Task 5,
-/// food-logging-observations batch, Obs 1 — retag). Highlights whichever
-/// slot [selectedMealType] currently holds; tapping another slot's chip
-/// updates the notifier so `_showEditMacrosSheet`'s SAVE handler can read
-/// the final choice.
-///
-/// Deliberately a top-level widget (not inline sheet markup, as the plan
-/// brief originally sketched it) so it can be pumped directly in a widget
-/// test without booting the full `NutritionScreen` + its Hive/Riverpod
-/// dependency graph — see `test/widgets/edit_macros_sheet_retag_test.dart`
-/// header for the reasoning.
-class MealSlotSelector extends StatelessWidget {
-  const MealSlotSelector({super.key, required this.selectedMealType});
-
-  final ValueNotifier<String> selectedMealType;
-
-  static const slots = mealSlotKeys;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
-      valueListenable: selectedMealType,
-      builder: (context, value, _) => Row(
-        children: [
-          for (final slot in slots)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: GestureDetector(
-                onTap: () => selectedMealType.value = slot,
-                child: WardChip(
-                  label: mealSlotLabel(slot),
-                  tone: value == slot
-                      ? WardChipTone.gold
-                      : WardChipTone.neutral,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
