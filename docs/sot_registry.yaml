@@ -947,7 +947,7 @@ concepts:
           created_at (the split keeps the source's created_at); the MOVE chip
           shows with a row id.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 929-971
+        line_range: 930-972
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, total_calories, total_protein, items]

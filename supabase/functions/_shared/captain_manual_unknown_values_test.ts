@@ -82,8 +82,9 @@ Deno.test("ON: the sentence says what the model must and must not do (phrases ha
       "(it is 0 when no food has one)",
       "Never quote it as a measured amount",
       "never say the meal has none",
-      "today_nutrition, the slot totals, the day totals and the tool answers leave unknown values out the same way",
-      "say a total may be higher than shown",
+      "When a row carries it, today_nutrition and the slot totals leave that value out the same way",
+      "say today's total of it may be higher than shown",
+      "The tool answers for past dates (a day's totals and its status) carry no such marker: do not add the caveat to them.",
     ]
   ) assertStringIncludes(on, phrase);
 });

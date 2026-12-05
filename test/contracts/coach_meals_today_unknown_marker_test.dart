@@ -279,6 +279,53 @@ void main() {
       expect(row['protein_g'], 30);
     });
 
+    test('after a stated total is SPLIT, the coach row carries what the stored '
+        'entry key holds, as the Edit Macros sheet reads it (6d-i: each row '
+        'remembers what ITS items remember)', () async {
+      // B-pass seat 1 P2 (stated, not a defect of this reader): `splitMealRows`
+      // re-derives each row's entry key from the row's own items (6d-i), so the
+      // item that kept its mark re-marks its row although the user stated the
+      // whole entry's total before the split. The coach reads the SAME stored key
+      // the app reads, so coach and app agree (rule 25).
+      final key = await _log('lunch', [
+        _item('Split A', protein: 0, unknown: ['protein']),
+        _item('Split B', protein: 0, unknown: ['protein']),
+      ]);
+      final r = await NutritionWriteService.instance.editLog(
+        logKey: key,
+        updates: {'total_protein': 30},
+        statedFields: {'protein'},
+      );
+      expect(r.success, isTrue, reason: r.errorMessage);
+      final moved = await NutritionWriteService.instance.moveMealItem(
+        logKey: key,
+        itemIndex: 1,
+        newMealType: 'dinner',
+        expectedName: 'Split B',
+        expectedQuantityG: 100,
+        expectedKcal: 200,
+      );
+      expect(moved.success, isTrue, reason: moved.errorMessage);
+      final ctx = _ctx();
+      for (final name in ['Split A', 'Split B']) {
+        final stored = HiveService.instance.nutritionBox.values
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .singleWhere(
+              (m) => ((m['items'] as List).single as Map)['name'] == name,
+            );
+        final row = _byName(ctx, name);
+        expect(
+          row['unknown_fields'],
+          stored[kEntryUnknownKey],
+          reason: '$name: the coach row is the stored entry key, no more',
+        );
+      }
+      // The stated 30 sits in the row that kept the allocation; the coach row
+      // shows the number as stored (the rule it states is "counts only known").
+      expect(_byName(ctx, 'Split A')['protein_g'], 30);
+    });
+
     test('a hand-written marker is read as the sync reads it', () async {
       await _handBuilt('nlog_l1', 'Legacy canon', [
         'fat',

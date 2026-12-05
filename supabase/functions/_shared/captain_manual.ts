@@ -202,7 +202,7 @@ export const PARITY_MANUAL_NEW = {
   // (its `old` is empty). ONE literal, with its own leading and trailing newline,
   // so OFF restores the pre-6d-iii bytes exactly and a Dart test can extract it.
   unknownValues:
-    "\nA meal row in snapshot.meals_today[].items[] can carry snapshot.meals_today[].items[].unknown_fields, a list naming protein, carbs or fat: the user left that value blank, so the number beside it counts only the foods in the meal with a known value (it is 0 when no food has one). Never quote it as a measured amount and never say the meal has none. today_nutrition, the slot totals, the day totals and the tool answers leave unknown values out the same way, so say a total may be higher than shown.\n",
+    "\nA meal row in snapshot.meals_today[].items[] can carry snapshot.meals_today[].items[].unknown_fields, a list naming protein, carbs or fat: the user left that value blank, so the number beside it counts only the foods in the meal with a known value (it is 0 when no food has one). Never quote it as a measured amount and never say the meal has none. When a row carries it, today_nutrition and the slot totals leave that value out the same way, so say today's total of it may be higher than shown. The tool answers for past dates (a day's totals and its status) carry no such marker: do not add the caveat to them.\n",
   whatTheAppSends: [
     "## What the app sends",
     "",
