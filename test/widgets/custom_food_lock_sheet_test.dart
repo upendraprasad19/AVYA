@@ -29,6 +29,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/nutrition/widgets/your_foods_section.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -213,6 +214,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Volume'), findsNothing,
         reason: 'the weight label would read Volume after a switch to ml');
+    // A locked field keeps a LEGIBLE hint (the only sign that a value is unknown).
+    expect(
+        tester
+            .widget<TextField>(key('custom_food_protein'))
+            .decoration!
+            .hintStyle!
+            .color,
+        AppColors.textDim,
+        reason: 'M: the disabled-grey hint on a locked field');
+    expect(
+        tester
+            .widget<TextField>(key('custom_food_name'))
+            .decoration!
+            .hintStyle!
+            .color,
+        AppColors.textDim,
+        reason: 'M: the disabled-grey hint on a locked TEXT field (_buildField)');
+    // The toggle is announced as disabled, not as a live button that does nothing.
+    final toggleSemantics = tester.widget<Semantics>(find
+        .ancestor(
+            of: key('custom_food_unit_ml'), matching: find.byType(Semantics))
+        .first);
+    expect(toggleSemantics.properties.enabled, isFalse,
+        reason: 'M: Semantics enabled on a null onChanged');
     // Close pops with no write.
     final before = Map<String, dynamic>.from(
         box.get('custom_food_$_u1') as Map);
@@ -221,6 +246,18 @@ void main() {
     expect(find.text('Custom Food'), findsNothing);
     expect(Map<String, dynamic>.from(box.get('custom_food_$_u1') as Map),
         before);
+
+    // 1a. A narrow phone (320 px): the note, the fields and Close lay out with no overflow.
+    tester.view.physicalSize = const Size(320, 2600);
+    await tester.tap(find.text('Approved Dal'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull,
+        reason: 'M: the locked layout overflows at 320 px');
+    expect(key('custom_food_locked_close'), findsOneWidget);
+    await tester.tap(key('custom_food_locked_close'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(1200, 2600);
+    await tester.pumpAndSettle();
 
     // 1b. Approved and not submitted: still no share switch, no hint line.
     await tester.tap(find.text('Approved Draft'));

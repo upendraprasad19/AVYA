@@ -135,6 +135,7 @@ if pg -1 < "$F" >/dev/null 2>&1; then ok "the draft applies cleanly"; else bad "
 [ "$(val "select prosecdef from pg_proc where proname='auto_approve_community_item'")" = "t" ] && ok "still SECURITY DEFINER" || bad "SECURITY DEFINER lost"
 [ "$(val "select proconfig::text from pg_proc where proname='auto_approve_community_item'")" = "{search_path=public}" ] && ok "search_path=public kept" || bad "search_path lost"
 [ "$(val "select proacl::text from pg_proc where proname='auto_approve_community_item'")" = "$ACL_BEFORE" ] && ok "ACL unchanged ($ACL_BEFORE)" || bad "ACL changed"
+[ "$ACL_BEFORE" = "{postgres=X/postgres,service_role=X/postgres}" ] && ok "the fixture ACL is the LIVE literal (read 2026-12-05)" || bad "the fixture ACL drifted from the live literal"
 [ "$(val "select proowner::regrole::text from pg_proc where proname='auto_approve_community_item'")" = "$OWNER_BEFORE" ] && ok "owner unchanged" || bad "owner changed"
 [ "$(val "select has_function_privilege('anon', 'public.auto_approve_community_item()', 'execute')")" = "f" ] && ok "anon cannot execute" || bad "anon can execute"
 [ "$(val "select has_function_privilege('authenticated', 'public.auto_approve_community_item()', 'execute')")" = "f" ] && ok "authenticated cannot execute" || bad "authenticated can execute"
@@ -185,6 +186,30 @@ pg -c "update user_custom_foods set submitted_to_db = true where id='$RS'" >/dev
 [ "$(appr $RS)" = "f" ] && ok "re-sharing alone approves nothing (no vote, no trigger)" || bad "approved without a vote"
 pg -c "select cast_votes('food', '$RS', 1)" >/dev/null
 [ "$(appr $RS)" = "t" ] && ok "the NEXT approve vote of a new reviewer approves the re-shared food" || bad "re-shared food not approved by the next vote"
+
+# SCOPING (B-pass seat 2): the votes of ONE item approve that item and nothing else. A valid unapproved
+# bystander food and a second exercise exist while the votes land.
+SA=00000000-0000-0000-0000-0000000000a1; SB=00000000-0000-0000-0000-0000000000a2
+mkfood $SA true 100 5 20 3 NULL false; mkfood $SB true 100 5 20 3 NULL false
+pg -c "select cast_votes('food', '$SA', 10)" >/dev/null
+[ "$(appr $SA)" = "t" ] && [ "$(appr $SB)" = "f" ] && ok "10 votes approve THAT food only (a valid bystander food stays unapproved)" || bad "the food UPDATE is not scoped to the item (SA=$(appr $SA) SB=$(appr $SB))"
+E1=00000000-0000-0000-0000-0000000000b1; E2=00000000-0000-0000-0000-0000000000b2
+pg -c "insert into user_custom_exercises (id) values ('$E1'), ('$E2')" >/dev/null
+pg -c "select cast_votes('exercise', '$E1', 10)" >/dev/null
+[ "$(val "select approved_for_library from user_custom_exercises where id='$E1'")" = "t" ] && [ "$(val "select approved_for_library from user_custom_exercises where id='$E2'")" = "f" ] && ok "10 votes approve THAT exercise only" || bad "the exercise UPDATE is not scoped to the item"
+
+# Only APPROVE votes count: 9 rejects and 1 approve are 10 rows but ONE approve.
+RC=00000000-0000-0000-0000-0000000000a3; mkfood $RC true 100 5 20 3 NULL false
+for k in $(seq 1 9); do pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values (gen_random_uuid(), 'food', '$RC', 'reject')" >/dev/null; done
+pg -c "select cast_votes('food', '$RC', 1)" >/dev/null
+[ "$(appr $RC)" = "f" ] && ok "9 rejects + 1 approve do not approve (only approve rows are counted)" || bad "reject rows were counted"
+
+# A REJECT vote never triggers an approval, even on a re-shared food that already holds 10 approve rows.
+RR=00000000-0000-0000-0000-0000000000a4; mkfood $RR false 100 5 20 3 NULL false
+pg -c "select cast_votes('food', '$RR', 10)" >/dev/null
+pg -c "update user_custom_foods set submitted_to_db = true where id='$RR'" >/dev/null
+pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values (gen_random_uuid(), 'food', '$RR', 'reject')" >/dev/null
+[ "$(appr $RR)" = "f" ] && ok "a reject vote on a re-shared food with 10 approve rows approves nothing" || bad "a reject vote approved a food"
 
 # The exercise branch is unchanged.
 EX=00000000-0000-0000-0000-0000000000f1

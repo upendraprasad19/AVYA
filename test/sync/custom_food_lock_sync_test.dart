@@ -153,6 +153,34 @@ void main() {
       expect(row('custom_food_1'), before);
     });
 
+    test('an equal value is not even PUT again: the box is silent (M: the '
+        'equal-value skip removed, one Hive write and one UI wake per launch)',
+        () async {
+      await HiveService.instance.customBox
+          .put('custom_food_1', _local(_idA, 'Dal', approved: true));
+      var events = 0;
+      final sub = HiveService.instance.customBox
+          .watch()
+          .listen((_) => events++);
+      await restore([_cloud(_idA, 'Dal')]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await sub.cancel();
+      expect(events, 0);
+    });
+
+    test('with the DELETE switch engaged a queue entry is not read: the id is '
+        'adopted (M: the queue always read)', () async {
+      await HiveService.instance.configBox
+          .put('disable_custom_food_delete', true);
+      await HiveService.instance.customBox
+          .put('custom_food_1', _local(_idA, 'Dal', approved: false));
+      await PendingCustomFoodDeletes.add(
+          id: _idA, name: 'Dal', deletedAtMs: 1);
+      await NutritionWriteService.instance
+          .adoptCloudApprovedFoods(kTestUserId, {_idA: true});
+      expect(row('custom_food_1')['approved'], isTrue);
+    });
+
     test('a NOT held row still lands whole, approved included', () async {
       await restore([_cloud(_idA, 'Cloud Dal')]);
       expect(row('custom_food_$_idA')['approved'], isTrue);

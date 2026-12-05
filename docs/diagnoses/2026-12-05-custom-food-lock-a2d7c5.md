@@ -69,6 +69,19 @@ regression_test_planned: >
   guard term; the rollback block). Repointed (never loosened): custom_food_unit_behavioral_test (3), custom_food_edit_behavioral_test (1),
   custom_food_values_behavioral_test (1), custom_food_edit_sheet_test (the approved branch now asserts the read-only sheet and
   the vanished-food case moves to a shared food), custom_food_edit_sync_test (the push projection, three tests).
+  B-PASS FOLD (2026-12-05): the single-call arm has a labelled presence-only pin (test/contracts/custom_food_lock_restore_arms_test.dart: the call
+  sits after the `rows` statement, outside any branch on `preFetched`, before the loop; the caller still passes `preFetched`); the equal-value
+  skip is pinned by a Hive `watch()` that must stay silent; the delete-switch gate inside the adoption by a test with the switch engaged; the
+  rehearsal gained SCOPING cases (a valid bystander food and a second exercise stay unapproved), a reject-vote case (a reject on a re-shared
+  food with 10 approve rows approves nothing), a 9-rejects-plus-1-approve case (only approve rows count) and the live ACL literal; the pin test
+  compares the WHOLE normalised text (every other line is a comment), so an appended GRANT fails it; a locked field keeps a legible hint
+  (textDim, not the disabled grey), the unit toggle is announced as disabled, the locked sheet is laid out at 320 px with no overflow, the
+  stale docstring of _confirmAndDelete is reworded. New mutants (all red after the fold): SQL m4 and m4b (id unscoped, exercise and food),
+  m6 (every vote counted), m7 (a reject vote approves), m1 (submitted IS NOT FALSE), m3 (> 10): m4, m4b, m6 and m7 SURVIVED the first
+  rehearsal (seat 2); Dart X1 (adoption only on the legacy arm), X2 (equal-value skip removed), X3 (queue always read), X4 and X4b (locked
+  hint grey: X4 survived until the text-field assertion was added), X5 (toggle semantics). Equivalent mutants named by the seats and not
+  claimed: m10 (count not scoped by item_type: needs a uuid collision across item types), m11 (approved IS NOT TRUE dropped: an already-true
+  row becomes a no-op update; the NULL case is pinned by its own term).
   MUTATION PROOF (SELF-ATTESTED; helper scripts in the session scratchpad): 34 Dart mutants and 8 SQL mutants, each applied once, the
   match count confirmed, the file restored from a backup copy after each run. Writer: refusal after the queued-delete cancel,
   refusal on one key only, refusal after the duplicate-name loop, delete refusal removed, the switch ignored by the edit and by the
@@ -109,7 +122,12 @@ impact_analysis: >
   the adoption changes only approved (pinned). (8) A local id-less row, or a row whose name equals an approved cloud row under another id,
   is not reached by the id match (the restore skips such a cloud row by name too). (9) OI-619 (owner PATCH under RLS) and OI-620 (the
   promotion cron never copies a trigger-approved food) are filed from this step's review. (10) Device check added to the programme's end
-  list: an approved food opens read-only on the phone and on the web after a restore.
+  list: an approved food opens read-only on the phone and on the web after a restore. (11) B-PASS (2 seats, no P0 or P1): the window
+  between a cloud approval and the next restore lets the device edit and push over the approved row (the server guard is OI-619);
+  a SECOND device whose local copy lags can be re-pushed once with stale content after the upgrade (content identical to ITS copy, not to
+  the cloud's; live approved rows: 0); a delete queued while the food was unapproved is not stopped by a later approval (the user asked
+  first; the drain sends `DELETE ... id AND user_id` with no approved clause); a re-shared food is approved on the votes cast for its OLD
+  content and the lock makes that permanent (OI-621, a product decision: the sheet says "Votes already cast stay.").
 ---
 
 # Lock a community-approved custom food (programme step 4c)

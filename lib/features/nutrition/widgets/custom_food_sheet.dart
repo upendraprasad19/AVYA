@@ -854,9 +854,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       'Close this sheet and open it again.';
 
   /// Confirm, then delete through the notifier (the sheet never calls the
-  /// service). One neutral copy for every food: the local `approved` flag is
-  /// never written back from the cloud (4a), so the sheet cannot tell a shared
-  /// food from an approved one.
+  /// service). One neutral copy for every food that reaches it: an approved
+  /// food never does (step 4c: it opens read-only with no DELETE FOOD, and the
+  /// writer answers `food_locked`), so the copy stays neutral for a food that is
+  /// shared or not.
   Future<void> _confirmAndDelete() async {
     if (_deleting || _saving) return;
     setState(() {
@@ -956,7 +957,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             style: AppTypography.body.copyWith(color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: AppTypography.body.copyWith(color: AppColors.textDisabled),
+              // A locked field shows its hint (the only sign that a value is
+              // unknown) in the legible dim colour, not the disabled grey.
+              hintStyle: AppTypography.body.copyWith(
+                  color: _locked ? AppColors.textDim : AppColors.textDisabled),
               border: InputBorder.none,
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -1004,7 +1008,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                   style: AppTypography.body.copyWith(color: AppColors.textPrimary),
                   decoration: InputDecoration(
                     hintText: hint,
-                    hintStyle: AppTypography.body.copyWith(color: AppColors.textDisabled),
+                    hintStyle: AppTypography.body.copyWith(
+                        color: _locked
+                            ? AppColors.textDim
+                            : AppColors.textDisabled),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding:
@@ -1072,6 +1079,7 @@ class _UnitToggle extends StatelessWidget {
     final selected = unit == u;
     return Semantics(
       button: true,
+      enabled: onChanged != null,
       selected: selected,
       label: u == 'ml' ? 'Millilitres' : 'Grams',
       excludeSemantics: true,

@@ -72,8 +72,8 @@ void main() {
 
   test('the whole function text is pinned', () {
     final f = draft.existsSync() ? draft : migrations.single;
-    expect(_normalise(f.readAsStringSync()).contains(_expected), isTrue,
-        reason: 'the guard text changed: re-pin on purpose (M: a term dropped)');
+    expect(_normalise(f.readAsStringSync()), _expected,
+        reason: 'the guard text changed: re-pin on purpose (M: a term dropped; an appended GRANT or statement fails too: every other line of the file is a comment)');
     expect(
         RegExp('create or replace function public\\.auto_approve_community_item')
             .allMatches(_normalise(f.readAsStringSync()))
