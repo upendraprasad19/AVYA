@@ -15,10 +15,12 @@
 // Cells owned by the engaged `disable_custom_food_unit` switch (plan 2.3b):
 // an engaged EDIT of a stored ml row is not shareable (`unitSent: unitOn`;
 // mutant: `unitSent` true at the edit call); an engaged CREATE of an ml choice
-// stores a grams row (no unit key) and shares it as grams (6b, unchanged).
+// stores a grams row (no unit key) and is NOT shared (B-pass fold: the Switch is
+// enabled for ml now, so the cell is reachable; mutant: no `unitSent` at the
+// create call).
 //
 // Mutants (each reddens a test below): the ml term back in `customFoodShareable`;
-// `unitSent` ignored; the review subtitle reading the wrong key / printing grams
+// `unitSent` ignored at either writer call; the review subtitle reading the wrong key / printing grams
 // for an absent key / dropping the unit; a present null key printing ml.
 //
 // A plain test(), not testWidgets (real file I/O hangs inside a testWidgets).
@@ -244,13 +246,22 @@ void main() {
     });
 
     test('an engaged CREATE of an ml choice stores a GRAMS row (no unit key) '
-        'and shares it as grams: unchanged 6b behaviour, not a regression',
-        () async {
+        'and is NOT shared: a drink marked ml must not go to review as grams '
+        '(M: no `unitSent` at the create call)', () async {
       expect((await _create(unit: 'ml', share: true)).success, isTrue);
       final row = _row(_soleKey());
       expect(row.containsKey('weight_unit'), isFalse);
-      expect(row['submitted_to_db'], isTrue);
+      expect(row['submitted_to_db'], isFalse);
       expect(customFoodServingUnit(row), 'g');
+    });
+
+    test('an engaged CREATE of a g food is shared as before', () async {
+      expect((await _create(unit: 'g', share: true)).success, isTrue);
+      expect(_row(_soleKey())['submitted_to_db'], isTrue);
+      await HiveService.instance.customBox.clear();
+      expect((await _create(share: true)).success, isTrue,
+          reason: 'no servingUnit at all = grams');
+      expect(_row(_soleKey())['submitted_to_db'], isTrue);
     });
   });
 }

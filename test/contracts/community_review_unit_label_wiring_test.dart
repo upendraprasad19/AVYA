@@ -44,4 +44,17 @@ void main() {
     expect(food, isTrue);
     expect(screen.contains("item['category']"), isTrue);
   });
+
+  test('the computed subtitle is the string the row renders, and the food item '
+      'map spreads the whole cloud row (B-pass seat 2: presence only)', () {
+    final decl = RegExp(
+            r"final subtitle = item\['kind'\] == 'food'\s*\?\s*customFoodReviewSubtitle\(item\)")
+        .hasMatch(screen);
+    expect(decl, isTrue);
+    expect(RegExp(r'Text\(\s*subtitle,').hasMatch(screen), isTrue,
+        reason: 'the subtitle variable must be what the row draws');
+    expect(RegExp(
+            r"reviewedKeys\.contains\('food:\$\{f\['id'\]\}'\)\)\s*\{\s*\.\.\.f,\s*'kind': 'food'").hasMatch(screen), isTrue,
+        reason: 'the item must carry the row as fetched, weight_unit included');
+  });
 }

@@ -189,10 +189,10 @@ String customFoodUnknownNotice(String name, List<String> unknown) {
 ///
 /// A food or drink measured in ml may be shared (programme step 6e, OI-590),
 /// but only when the unit REACHES the cloud: with [unitSent] false (the writer
-/// passes the engaged `disable_custom_food_unit` switch on an EDIT, whose
-/// push then omits `weight_unit`) an ml row would reach a reviewer as grams, so
-/// it is not shareable. A create with the switch engaged holds no unit key at
-/// all and reads as grams, so only the edit call site passes it.
+/// passes the engaged `disable_custom_food_unit` switch, whose writer stores
+/// no unit and whose push omits `weight_unit`) an ml row would reach a reviewer
+/// as grams, so it is not shareable. Both writer calls pass it: the edit judges
+/// the merged row, the create the unit the user CHOSE.
 bool customFoodShareable(Map row, {bool unitSent = true}) =>
     customFoodValueKnown(row, 'calories') &&
     customFoodUnknownFields(row).isEmpty &&

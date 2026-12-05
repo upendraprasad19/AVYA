@@ -3182,8 +3182,8 @@ concepts:
       test/contracts/food_text_usage_gate_test.dart,
       test/widgets/custom_food_estimate_sheet_test.dart.
       Programme step 6e (OI-590, plan docs/plans/custom-food-ml-share.md): an ml food is shared
-      like a g food; the writer's EDIT call passes `unitSent: unitOn` (the create call none: an
-      engaged create has no unit key), and the review list prints the unit through
+      like a g food; both writer calls pass `unitSent: unitOn` (the create judges the row plus the
+      CHOSEN unit: an engaged create stores no unit key), and the review list prints the unit through
       `customFoodReviewSubtitle` (reader of `weight_unit`, concept community_review_queue).
       Behavioral tests: test/contracts/custom_food_ml_share_behavioral_test.dart (rules and the
       one writer), test/widgets/custom_food_unit_sheet_test.dart (sheet). Presence-only:
@@ -11365,7 +11365,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1633-1633
+        line_range: 1638-1638
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []

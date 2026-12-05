@@ -18,7 +18,7 @@ concept: >
 sot_registry_entry: custom_food_mutations
 writers:
   - { file: lib/core/services/custom_food_rules.dart, method: "customFoodShareable(row, {unitSent}): no ml term; an ml row is refused only when its unit would not reach the cloud", line: 196 }
-  - { file: lib/core/services/nutrition_write_service.dart, method: "_upsertCustomFoodLocked EDIT passes unitSent: unitOn to customFoodShareable; the CREATE call passes none (its row has no unit key when the unit switch is engaged)", line: 1375 }
+  - { file: lib/core/services/nutrition_write_service.dart, method: "_upsertCustomFoodLocked: the EDIT call passes unitSent: unitOn on the merged row; the CREATE call passes unitSent: unitOn on the row plus the CHOSEN unit (its fields hold no unit key when the unit switch is engaged)", line: 1375 }
   - { file: supabase/functions/get-community-review-items/index.ts, method: "the food select gains weight_unit (code only: the deploy is the founder's own go)", line: 75 }
   - { file: test/sql/custom_food_approve_guard_security_definer_draft.sql, method: "the draft's food UPDATE loses its ml term (never applied: edited, not replaced by a second migration)", line: 44 }
 readers:
@@ -63,16 +63,15 @@ regression_test_planned: >
   test/contracts/community_review_rls_context_c7d4f1_test.dart (the food select names weight_unit, the exercise select does not; the
   Edge Function binds Deno.serve at module scope). Repointed, never loosened: custom_food_unit_behavioral_test (the shareable rule,
   the unshared ml row now submits, the engaged edit stays false by `unitSent`), custom_food_unit_sheet_test.
-  MUTATION PROOF (SELF-ATTESTED; helper script in the session scratchpad): 13 Dart mutants and 1 SQL mutant, each applied once,
+  MUTATION PROOF (SELF-ATTESTED; helper script in the session scratchpad): 16 Dart mutants (13 from the build, 3 added by the B-pass fold: Y14 to Y16, plus Y13 re-aimed) and 1 SQL mutant, each applied once,
   the match count confirmed, the file restored from a backup copy after each run, every one RED: the ml term back in the rule; unitSent
   ignored; the edit call passing unitSent true; ml printing g in the subtitle; the absent key printing grams; the subtitle reading
   the wrong key; the sheet Switch disabled for ml; the hint shown for ml; the ml notice branch restored; the Edge Function select
   without the column; the screen with its own literal; contentChanged ignoring the unit (the regression guards' mutant); the CREATE
-  call passing unitSent false. SQL: the ml term re-added to the draft reddens the rehearsal (1 FAIL: an ml food was not approved).
-  NOT claimed: the create-site `unitSent: unitOn` is equivalent by construction (the create row holds a unit key only when
-  `unitOn` is true); the old g-to-ml and ml-to-g withdrawal cases pass before and after (labelled regression guards).
+  call dropping unitSent (Y13) and the CREATE call judging the keyless row (Y14). SQL: the ml term re-added to the draft reddens the rehearsal (1 FAIL: an ml food was not approved).
+  The old g-to-ml and ml-to-g withdrawal cases pass before and after (labelled regression guards).
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "rule, writer edit call, sheet, review label, Edge Function source; 13 mutants red; whole-project flutter analyze clean of warnings and errors." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "rule, both writer calls, sheet, review label, Edge Function source; 16 mutants red; whole-project flutter analyze clean of warnings and errors." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "real-Hive tests read the stored row back: submitted_to_db for create, edit, an untouched pending ml row, and the engaged-switch cells; no key is added or moved." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "read-only SELECTs on dedsavbjuwgarrhphgnl 2026-12-05 by the author and two plan reviewers: user_custom_foods.weight_unit exists (text, nullable), service_role can select it; food_database has no unit column (Part 2 adds it); backups/live_schema_columns.json lists weight_unit at user_custom_foods; check_schema_column_refs.dart passes." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "live 2026-12-05: user_custom_foods 0 rows with weight_unit ml, 0 ml submitted, 0 approved ml; food_database 0 rows with source community; community_reviews 0 food votes. Nothing becomes stuck." }
@@ -106,12 +105,23 @@ See the front matter. Before: the share rule and the sheet refused ml because no
 unit through the one rule the sheet and the diet chart already use, the restriction is gone, and the only ml row still refused is the one
 whose unit the push would not send.
 
-## Why `unitSent` exists, and why only the edit call passes it
+## Why `unitSent` exists, and why BOTH writer calls pass it
 
 With `disable_custom_food_unit` engaged the writer writes no `weight_unit` key and the push omits it. On an EDIT the merged row still holds
 a STORED ml unit, so the share decision sees ml while the cloud would see grams: that row must not be shared. On a CREATE the row holds a
-unit key only when the switch is on, so with it engaged the row has no key and reads as grams everywhere (stored and shared as grams, as in
-6b); a `unitSent` there would be dead code with an unkillable mutant, so the create call passes none and says why in a comment.
+unit key only when the switch is on, so with it engaged the stored row has no key and reads as grams. Plan round 2 argued the create call
+could pass nothing; B-pass seat 1 (finding 1) showed that wrong once the sheet's Switch is enabled for ml: an engaged create of an ml
+choice would have been SHARED as grams. The create call therefore judges the row plus the unit the user CHOSE
+(`{...fields, 'weight_unit': normalizeCustomFoodUnit(servingUnit)}`) with `unitSent: unitOn`; the engaged ml create is stored as a grams row
+and is not shared (pinned, mutants Y13/Y14).
+
+### B-pass residuals (engaged switch only; `disable_custom_food_unit` is debug-set, OI-95)
+
+- Seat 1 finding 2: an engaged-switch EDIT of a stored, already shared ml food silently withdraws it (the unit would reach the cloud as
+  grams). Rollback-only path; the withdrawal is the safe direction (verified_clean in the ledger).
+- Seat 1 finding 3: `SyncFlags.customFoodUnitEnabled` is read in exactly two places (the writer and the push projection), so a flip
+  between a save and its push can send a unit the save did not judge. Rollback-only; the push sends the stored unit, never a guess
+  (verified_clean in the ledger).
 
 ## Why the key-absent label
 

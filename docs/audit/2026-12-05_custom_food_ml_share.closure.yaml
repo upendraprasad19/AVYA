@@ -5,10 +5,12 @@
 # with its body rewritten to the Part 2 design.
 
 batch: ml-food-share
+plan_review_record: docs/plan-reviews/ml-food-share.md
+bpass_review: docs/reviews/ml-food-share-bpass.md
 diagnose_docs:
   - docs/diagnoses/2026-12-05-custom-food-ml-share-e6b1f4.md
-total_findings: 21
-closed_count: 21
+total_findings: 23
+closed_count: 23
 
 findings:
   - id: C1-RULE
@@ -18,10 +20,10 @@ findings:
     verification: "test/contracts/custom_food_ml_share_behavioral_test.dart (11) and custom_food_unit_behavioral_test (repointed); mutants Y1 (ml term back) and Y2 (unitSent ignored) red; self-attested"
 
   - id: C2-WRITER-EDIT-CALL
-    title: "The writer's EDIT call passes unitSent: unitOn; the CREATE call passes none (its row has no unit key when the switch is engaged)"
+    title: "Both writer calls pass unitSent: unitOn: the EDIT judges the merged row, the CREATE the row plus the CHOSEN unit (B-pass seat 1 finding 1)"
     terminal_state: closed_in_commit
     commit: "ml-food-share@branch"
-    verification: "mutant Y3 (the edit passing unitSent true) red; the create-site unitSent: unitOn is equivalent by construction and is NOT claimed (Y13, passing false there, is red and proves only that the create decision reads the keyless row); the engaged create stores and shares a grams row (6b, pinned)"
+    verification: "mutants Y3 (the edit passing unitSent true), Y13 (the create dropping unitSent) and Y14 (the create judging the keyless row) red; an engaged create of an ml choice stores a grams row and is NOT shared, an engaged create of a g food is shared (custom_food_ml_share_behavioral_test); self-attested"
 
   - id: C3-SHEET
     title: "The sheet's share Switch is enabled for ml, the hint shows only for unknown values, one review notice for g and ml"
@@ -128,3 +130,13 @@ findings:
     title: "A pre-6b build has no ml rule and could already share an ml row restored from the cloud; the live trigger approves it unguarded"
     terminal_state: verified_clean
     evidence: "read from customFoodShareable at 7d3f9a's parent and from the live trigger text; live 2026-12-05: 0 ml rows, 0 ml submitted; unchanged by this step"
+
+  - id: V5-ENGAGED-EDIT-UNSHARE
+    title: "B-pass seat 1 finding 2: an engaged-switch edit of a shared stored ml food silently withdraws it"
+    terminal_state: verified_clean
+    evidence: "disable_custom_food_unit is a debug-set rollback switch (OI-95), never set in a release build; the withdrawal is the safe direction (no ml row reaches a reviewer as grams); pinned by the engaged-edit cell in custom_food_ml_share_behavioral_test; stated in the diagnose doc B-pass residuals"
+
+  - id: V6-FLAG-READ-AT-PUSH
+    title: "B-pass seat 1 finding 3: customFoodUnitEnabled is read in two places (writer, push projection), so a flip between save and push can differ"
+    terminal_state: verified_clean
+    evidence: "same debug-only rollback switch; the push sends the stored unit and never a guess; read-in-exactly-two-places is the 6b pin (custom_food_unit_sync_test); stated in the diagnose doc B-pass residuals"

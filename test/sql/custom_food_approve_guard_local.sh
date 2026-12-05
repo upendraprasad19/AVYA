@@ -38,7 +38,15 @@ for i in $(seq 1 60); do
   docker exec "$C" pg_isready -U postgres >/dev/null 2>&1 && break
   sleep 1
 done
-sleep 2
+# The supabase image restarts postgres once during its init: pg_isready can answer
+# BEFORE that restart (one run in four failed with "relation community_reviews does not
+# exist"). Wait out the restart, then require a real query to succeed.
+sleep 3
+for i in $(seq 1 30); do
+  docker exec "$C" psql -U postgres -X -q -t -A -c 'select 1' >/dev/null 2>&1 && break
+  sleep 1
+done
+sleep 1
 
 pg <<'SQL'
 CREATE TABLE public.user_custom_foods (
