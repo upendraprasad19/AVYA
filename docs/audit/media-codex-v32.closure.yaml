@@ -71,5 +71,5 @@ findings:
     verification: "git grep 'leave every automatic pick' returns nothing; docs/reviews/media-codex-v32-bpass.md"
   - id: L1-UPLOAD
     title: "upload the 9 animation objects to live storage and verify"
-    terminal_state: blocked_on_user
-    reason: "a live storage write needs the founder's explicit go in chat (CLAUDE.md 4.3), after CI is green and the B-pass is accepted"
+    terminal_state: verified_clean
+    evidence: "2026-12-05, founder go in chat ('Yes, upload'), after CI green on dd3e67e06 and the B-pass: dry run 9 objects 5,315,824 bytes (0 missing, 0 sha mismatch); uploaded 9, failed 0; --verify --only: 9 of 9 match the table; bucket 862 objects 371,216,110 B -> 871 objects 376,531,934 B; no-credential probes on 9105-pallof-press_v1.webp answered 400 (publicRoute) and 400 (noAuthorization)"
