@@ -218,8 +218,11 @@ class SyncFlags {
   /// `logMeal` from WRITING the marker (no `unknown_fields` on the entry, the
   /// item's `unknown` stripped), so an own-food log is byte-identical to the old
   /// row. It gates CREATION only: a marker already stored still displays and is
-  /// kept by every copier (the later sync carry must never depend on it). Read in
-  /// exactly ONE place (`logMeal`). An unreadable box means ON. Debug-set only
+  /// kept by every copier that rebuilds a row in place (move, split, undo, edit,
+  /// append). A copier that creates a NEW entry through `logMeal` (a saved-meal or
+  /// recent relog) goes through the engaged branch too and loses a stored marker
+  /// (pinned by a test). Read in exactly ONE place (`logMeal`). An unreadable box
+  /// means ON. Debug-set only
   /// (OI-95): a field rollback is a revert of the merge. Removal: its own OI.
   static bool get loggedUnknownMarkerEnabled {
     try {

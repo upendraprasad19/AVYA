@@ -311,9 +311,14 @@ void main() {
 
       Future<void> save() async {
         await tester.tap(find.byKey(const Key('edit_macros_save')));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)),
-        );
+        // The retag route is `await put; await delete` on real disk: each hop
+        // needs a real-time wait AND a pump to run its continuation.
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 60)),
+          );
+          await tester.pump();
+        }
         await tester.pumpAndSettle();
       }
 
@@ -422,6 +427,11 @@ void main() {
       await seed(guarded);
       await save();
       expect(
+        find.text('That meal changed. Open it again.'),
+        findsOneWidget,
+        reason: 'M: the refusal is silent (the Move sheet says it)',
+      );
+      expect(
         stored('nlog_guard')['total_calories'],
         250,
         reason: 'M: owner guard removed (the other account\'s box was written)',
@@ -430,6 +440,109 @@ void main() {
         await HiveUserSession.openForUser(_uid);
       });
       expect(stored('nlog_guard')['total_calories'], 250);
+
+      // ── The RETAG route (slot changed) builds its own update map: untouched
+      // unknown fields are omitted there too, a typed one clears the entry key ──
+      Map<String, dynamic> inSlot(String slot) {
+        final box = HiveService.instance.nutritionBox;
+        return box.keys
+            .map((k) => Map<String, dynamic>.from(box.get(k) as Map))
+            .singleWhere((r) => r['meal_type'] == slot);
+      }
+
+      final retag = _meal(
+        'nlog_retag',
+        protein: 12.6,
+        carbs: 8.4,
+        fat: 3.6,
+        unknown: ['protein', 'carbs', 'fat'],
+      );
+      await seed(retag);
+      await openSheet(retag);
+      await tester.tap(find.text('LUNCH'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('calories'), '300');
+      await save();
+      var moved = inSlot('lunch');
+      expect(moved['total_calories'], 300);
+      expect(
+        [moved['total_protein'], moved['total_carbs'], moved['total_fat']],
+        [13, 8, 4],
+        reason:
+            'M: the retag map sends an untouched unknown field as 0 '
+            '(one mutant per field), or rewrites it from the prefill',
+      );
+      expect(moved['unknown_fields'], ['protein', 'carbs', 'fat']);
+      await seed(retag);
+      await openSheet(retag);
+      await tester.tap(find.text('DINNER'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('protein'), '30');
+      await save();
+      moved = inSlot('dinner');
+      expect(moved['total_protein'], 30);
+      expect(
+        moved['unknown_fields'],
+        ['carbs', 'fat'],
+        reason: 'M: statedFields not passed on the retag route',
+      );
+
+      // ── Pinned limits of the statement rule (a blank and an identical retype
+      // say nothing; the sheet never turns them into a 0 or a statement) ──
+      final blankIt = _meal(
+        'nlog_blank_it',
+        protein: 12.6,
+        unknown: ['protein'],
+      );
+      await seed(blankIt);
+      await openSheet(blankIt);
+      await tester.enterText(field('protein'), '');
+      await tester.enterText(field('calories'), '260');
+      await save();
+      row = stored('nlog_blank_it');
+      expect(row['total_calories'], 260);
+      expect(
+        row['total_protein'],
+        13,
+        reason: 'a cleared field is no statement',
+      );
+      expect(row['unknown_fields'], ['protein']);
+
+      final same = _meal('nlog_same', protein: 12.6, unknown: ['protein']);
+      await seed(same);
+      await openSheet(same);
+      await tester.enterText(field('protein'), '12');
+      await save();
+      expect(
+        stored('nlog_same')['unknown_fields'],
+        ['protein'],
+        reason:
+            'retyping the prefilled text is no statement (type 12.0 or '
+            'another number to state it)',
+      );
+
+      // ── The hint is the ONLY sign in a blank unknown field: it must not be
+      // cut. TextScaler 0.6 over the test font (1 em per glyph) is exactly the
+      // advance of DM Sans for "unknown" (4.201 em measured from the font file,
+      // 12 px: 50.4 px); 0.78 is the same word at text scale 1.3. ──
+      final hintMeal = _meal(
+        'nlog_hint',
+        protein: 0,
+        fat: 0,
+        unknown: ['protein', 'fat'],
+      );
+      await seed(hintMeal);
+      for (final (sc, need) in [(0.6, 50.4), (0.78, 65.5)]) {
+        await openSheet(hintMeal, width: 320, scale: sc);
+        final w = tester.getSize(find.text('unknown').first).width;
+        expect(
+          w,
+          greaterThanOrEqualTo(need - 0.5),
+          reason:
+              'M: five fields in one row cut the hint ("unknown" is $need px, '
+              'the text box is $w px at 320 px, scale $sc)',
+        );
+      }
 
       // ── 320 px at text scale 1.3: no overflow with the caption showing ──
       final narrow = _meal(

@@ -1152,6 +1152,7 @@ class FoodLogNotifier extends Notifier<void> {
   ///
   /// This wrapper edits TOTALS only (no items[]) — the service's
   /// `m.addAll(updates)` path applies the macro overrides verbatim.
+  ///
   /// Edit Macros save, plain route. Programme step 6d-i: a null [protein],
   /// [carbs] or [fat] LEAVES the stored total untouched (an unknown field the
   /// user did not type: rewriting it from its rounded prefill would change a

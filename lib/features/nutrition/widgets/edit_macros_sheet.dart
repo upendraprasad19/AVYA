@@ -184,7 +184,18 @@ class _EditMacrosSheetState extends ConsumerState<EditMacrosSheet> {
 
   void _save() {
     if (moveMealOwnerChanged(_ownerAtOpen, HiveUserSession.currentOwnerHash)) {
+      // The Move sheet's rule and copy: a refusal is said, never silent (B-pass
+      // 6d-i). The messenger is captured BEFORE the pop that unmounts this sheet.
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      // ignore: discarded_futures
+      ErrorTelemetry.logEvent(
+        'edit_macros_owner_changed',
+        message: 'the signed-in account changed while the sheet was open',
+      );
       Navigator.of(context).pop();
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('That meal changed. Open it again.')),
+      );
       return;
     }
     final plan = editMacrosSavePlan(
@@ -244,8 +255,10 @@ class _EditMacrosSheetState extends ConsumerState<EditMacrosSheet> {
               hintText: _unknown.contains(field) ? 'unknown' : null,
               hintStyle: AppTypography.bodySm
                   .copyWith(fontSize: 12, color: AppColors.textDim),
+              // 6 px a side (was 10): at 320 px and text scale 1.3 the hint
+              // "unknown" needs 65.5 px and the box was 62.7 (B-pass 6d-i).
               contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
               border: const UnderlineInputBorder(
                 borderSide: BorderSide(color: AppColors.line2),
               ),
@@ -297,6 +310,10 @@ class _EditMacrosSheetState extends ConsumerState<EditMacrosSheet> {
             const SizedBox(height: 4),
             Text(deriveMealTitle(widget.meal), style: AppTypography.h2),
             const SizedBox(height: 16),
+            // Two rows (3 + 2), not five columns: in five columns a field is about
+            // 40 px of text width at 360 px and the hint "unknown" (DM Sans, 12 px:
+            // 50.4 px, measured from the font's advances) was cut to "unkn..." on
+            // every common phone, and it is the ONLY sign in a blank unknown field.
             Row(
               children: [
                 _macroField('Calories', 'calories', AppColors.accent),
@@ -304,10 +321,16 @@ class _EditMacrosSheetState extends ConsumerState<EditMacrosSheet> {
                 _macroField('Protein (g)', 'protein', AppColors.accent),
                 const SizedBox(width: 6),
                 _macroField('Carbs (g)', 'carbs', AppColors.warn),
-                const SizedBox(width: 6),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
                 _macroField('Fat (g)', 'fat', AppColors.bad),
                 const SizedBox(width: 6),
                 _macroField('Fiber (g)', 'fiber', AppColors.ok),
+                const SizedBox(width: 6),
+                const Expanded(child: SizedBox.shrink()),
               ],
             ),
             if (_unknown.isNotEmpty) ...[

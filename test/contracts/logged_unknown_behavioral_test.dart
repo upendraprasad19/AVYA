@@ -24,9 +24,13 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
+import 'package:icanbefitter/core/services/sync_service.dart'
+    show nutritionMergedSlotRow;
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/widgets/log_food_modes/search_mode_body.dart'
     show relogItem;
@@ -648,10 +652,7 @@ void main() {
         final r = await NutritionWriteService.instance.moveMealLog(
           logKey: key,
           newMealType: 'lunch',
-          macroUpdates: {
-            'unknown_fields': <String>[],
-            'total_calories': 120,
-          },
+          macroUpdates: {'unknown_fields': <String>[], 'total_calories': 120},
         );
         expect(r.success, isTrue, reason: '${r.errorMessage}');
         final moved = _onlyRow();
@@ -673,6 +674,169 @@ void main() {
         statedFields: {'carbs'},
       );
       expect(_get(key)['unknown_fields'], ['protein']);
+    });
+  });
+
+  group('G. B-pass folds (step 6d-i)', () {
+    test('plain route: an untouched unknown CARBS and FAT keep their stored '
+        'fractional totals', () async {
+      const key = 'nlog_2026-12-05_lunch_dddddddd';
+      final row = _row(
+        key,
+        [
+          _item('Home dal', 150, 150, 10, unknown: ['carbs', 'fat']),
+        ],
+        unknownFields: ['carbs', 'fat'],
+        slot: 'lunch',
+        protein: 10,
+      );
+      row['total_carbs'] = 8.4;
+      row['total_fat'] = 3.6;
+      await HiveService.instance.nutritionBox.put(key, row);
+      await container
+          .read(foodLogProvider.notifier)
+          .updateFoodLog(
+            logId: key,
+            calories: 300,
+            protein: 10,
+            carbs: null,
+            fat: null,
+          );
+      final out = _get(key);
+      expect(
+        out['total_carbs'],
+        8,
+        reason: 'stored 8.4 rounds to 8 (M: sent as 0 when null)',
+      );
+      expect(out['total_fat'], 4, reason: 'stored 3.6 rounds to 4');
+      expect(out['unknown_fields'], ['carbs', 'fat']);
+    });
+
+    test('editLog(items:) with statedFields: the union first, THEN the stated '
+        'field leaves the entry key', () async {
+      const key = 'nlog_2026-12-05_lunch_eeeeeeee';
+      await HiveService.instance.nutritionBox.put(
+        key,
+        _row(
+          key,
+          [
+            _item('Home dal', 150, 150, 0, unknown: ['protein']),
+          ],
+          unknownFields: ['protein'],
+          slot: 'lunch',
+        ),
+      );
+      final r = await NutritionWriteService.instance.editLog(
+        logKey: key,
+        updates: {
+          'items': [
+            _item('Home dal', 150, 150, 0, unknown: ['protein']),
+          ],
+        },
+        statedFields: {'protein'},
+      );
+      expect(r.success, isTrue, reason: '${r.errorMessage}');
+      expect(
+        _get(key).containsKey('unknown_fields'),
+        isFalse,
+        reason: 'M: the stated step ran BEFORE the union, which re-added it',
+      );
+    });
+
+    test('ENGAGED switch: a relog of a marked template creates a NEW entry '
+        'through logMeal and loses the stored marker (documented)', () async {
+      final marked = _row(
+        'nlog_2026-12-05_breakfast_ffffffff',
+        [
+          _item('a', 100, 100, 0, unknown: ['protein']),
+        ],
+        unknownFields: ['protein'],
+      );
+      await HiveService.instance.nutritionBox.put(
+        marked['log_key'] as String,
+        marked,
+      );
+      final t = await NutritionWriteService.instance.saveMealAsTemplate(
+        sourceLogKey: marked['log_key'] as String,
+      );
+      expect(t.success, isTrue, reason: '${t.errorMessage}');
+      await HiveService.instance.configBox.put(
+        'disable_logged_unknown_marker',
+        true,
+      );
+      final r = await NutritionWriteService.instance.relogSavedMeal(
+        savedMealKey: t.logKey!,
+        date: _dayDate,
+        mealType: 'dinner',
+      );
+      expect(r.success, isTrue, reason: '${r.errorMessage}');
+      final relogged = HiveService.instance.nutritionBox.keys
+          .map((k) => k.toString())
+          .where((k) => k.contains('dinner'))
+          .map(_get)
+          .single;
+      expect(relogged.containsKey('unknown_fields'), isFalse);
+      expect(_itemsOf(relogged).single.containsKey('unknown'), isFalse);
+    });
+
+    test('the switch getter: stored true means OFF, an unreadable box means '
+        'ON (M: the catch returns false)', () async {
+      expect(SyncFlags.loggedUnknownMarkerEnabled, isTrue);
+      await HiveService.instance.configBox.put(
+        'disable_logged_unknown_marker',
+        true,
+      );
+      expect(SyncFlags.loggedUnknownMarkerEnabled, isFalse);
+      await HiveService.instance.configBox.delete(
+        'disable_logged_unknown_marker',
+      );
+      expect(SyncFlags.loggedUnknownMarkerEnabled, isTrue);
+      await Hive.box('configBox').close();
+      try {
+        expect(SyncFlags.loggedUnknownMarkerEnabled, isTrue);
+      } finally {
+        await Hive.openBox('configBox');
+      }
+    });
+
+    group('nutritionMergedSlotRow (the legacy restore merge)', () {
+      test('a local item that says unknown puts the key on the merged row, '
+          'a cloud row with no key does not erase it', () {
+        final row = nutritionMergedSlotRow(
+          cloudRow: {'date': _day, 'meal_type': 'breakfast', 'items': []},
+          mergedKey: 'nlog_m',
+          unionItems: [
+            _item('a', 100, 100, 5),
+            _item('b', 100, 100, 0, unknown: ['protein']),
+          ],
+        );
+        expect(
+          row['unknown_fields'],
+          ['protein'],
+          reason: 'M: the entry key dropped while an item says unknown',
+        );
+        expect(row['total_calories'], 200);
+        expect(row['total_protein'], 5);
+        expect(row['id'], 'nlog_m');
+      });
+
+      test('the key is DERIVED from the items: a stale cloud key is removed, '
+          'a row with no unknown stays byte-identical', () {
+        final stale = nutritionMergedSlotRow(
+          cloudRow: {
+            'unknown_fields': ['fat'],
+          },
+          mergedKey: 'nlog_m',
+          unionItems: [_item('a', 100, 100, 5)],
+        );
+        expect(stale.containsKey('unknown_fields'), isFalse);
+        final clean = nutritionMergedSlotRow(
+          cloudRow: {'date': _day},
+          mergedKey: 'nlog_m',
+          unionItems: [_item('a', 100, 100, 5)],
+        );
+        expect(clean.containsKey('unknown_fields'), isFalse);
+      });
     });
   });
 }
