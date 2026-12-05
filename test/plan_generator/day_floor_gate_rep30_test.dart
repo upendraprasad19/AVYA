@@ -33,8 +33,10 @@ import '../helpers/injury_floor_sweep_lib.dart';
 /// those (thin OFF = gained: 240 / 428 / 304 / 128 -> 148 / 392 / 272 / 88); more days give a set to a floor seat
 /// (knock-on 55 / 66 / 41 / 31 -> 64 / 89 / 57 / 35). Thin ON 0, nothing lost, pins differ 0; the OFF digests are the
 /// world recorded on 421cd2d2 (the two-tree oracle).
+/// Library v32 (2026-12-05, docs/plans/2026-12-05-media-codex-v32.md; library data only, no plan-engine code change): E282 /
+/// E283 out of every automatic pick, E254 on the core list: bodyweight thin OFF / gained 148 -> 160, knock-on 64 -> 72 (every thin day still reaches 3).
 const _expected = <String, (int, int, int, int, int, int, int)>{
-  'bodyweight': (240, 4320, 148, 148, 64, 0, 0),
+  'bodyweight': (240, 4320, 160, 160, 72, 0, 0),
   'home_dumbbells': (240, 4320, 392, 392, 89, 0, 0),
   'basic_gym': (240, 4320, 272, 272, 57, 0, 0),
   'full_gym': (240, 4320, 88, 88, 35, 0, 0),

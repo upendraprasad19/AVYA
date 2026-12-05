@@ -54,6 +54,14 @@ const FROZEN_ORIGINALS = [
   { id: 'E053', name: 'Donkey Calf Raise', variant_family: 'calf_raise', injury_contraindications: ['ankle'] },
 ];
 
+// Library v32 (founder 2026-12-05, docs/plans/2026-12-05-media-codex-v32.md): E282 Doorway Isometric Curl and E283 Table Curl
+// lost `variant_family` so that no automatic pick reaches them, and E254 Doorframe Curl joined biceps_curl in E282's place.
+// The founder-approved table was decided with E282 and E283 as biceps_curl originals and E254 outside the family, so a
+// from-scratch build keeps that sibling set: a FROZEN family applies only while the library row has no variant_family, and a
+// LATE member is never a sibling. test/contracts/library_batch_c_injury_coverage_test.dart pins both and mutates them.
+const FROZEN_FAMILIES = { E282: 'biceps_curl', E283: 'biceps_curl' };
+const LATE_FAMILY_ROWS = ['E254'];
+
 const sortedUnique = (a) => [...new Set(a || [])].sort();
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
@@ -69,7 +77,9 @@ function familyTokens(row) {
 function buildRow(row, lib) {
   // ORIGINAL rows only (E-ids): the library file also holds the shipped G/N rows, and the row being built is one of them
   // (test/helpers/library_injury_floor.dart familyOriginals() filters the same way).
-  const pool = [...lib, ...FROZEN_ORIGINALS.filter((f) => !lib.some((l) => l.id === f.id))];
+  const pool = [...lib, ...FROZEN_ORIGINALS.filter((f) => !lib.some((l) => l.id === f.id))]
+    .filter((l) => !LATE_FAMILY_ROWS.includes(l.id))
+    .map((l) => (!l.variant_family && FROZEN_FAMILIES[l.id] ? { ...l, variant_family: FROZEN_FAMILIES[l.id] } : l));
   const sibs = pool.filter((l) => /^E\d/.test(l.id) && l.variant_family && l.variant_family === row.variant_family);
   const cnt = {};
   for (const l of sibs) for (const t of sortedUnique(l.injury_contraindications)) cnt[t] = (cnt[t] || 0) + 1;

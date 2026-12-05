@@ -29,8 +29,10 @@ import '../helpers/injury_floor_sweep_lib.dart';
 /// d65 alone moves nothing here and every moved count is the goal training's (and with d65 reverted too, likewise).
 /// Library v30 (OI-443, 2026-11-28; library data only, no plan-engine code change):
 /// home_dumbbells thin OFF / gained 188 -> 168 (fewer days start thin).
+/// Library v32 (2026-12-05, docs/plans/2026-12-05-media-codex-v32.md; library data only, no plan-engine code change): E282 /
+/// E283 out of every automatic pick, E254 on the core list: bodyweight thin OFF / gained 28 -> 52 (every thin day still reaches 3).
 const _expected = <String, (int, int, int, int, int, int, int)>{
-  'bodyweight': (720, 12960, 28, 28, 6, 0, 4),
+  'bodyweight': (720, 12960, 52, 52, 6, 0, 4),
   'home_dumbbells': (720, 12960, 168, 168, 27, 0, 6),
   'basic_gym': (720, 12960, 164, 164, 24, 0, 0),
   'full_gym': (720, 12960, 128, 128, 30, 0, 0),

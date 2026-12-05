@@ -19,11 +19,16 @@ import 'package:icanbefitter/core/services/seed_service.dart';
 
 import '../helpers/hive_test_setup.dart';
 import '../helpers/library_media_codex_v31.dart';
+import '../helpers/library_media_codex_v32.dart';
 
 List<Map<String, dynamic>> _bundled() =>
     (jsonDecode(File('assets/data/exercise_library.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
 
 List<Map<String, dynamic>> _v30Bundle() => [for (final r in _bundled()) withoutMediaV31(r)];
+
+// The v30 asset as shipped: also undo library v32 (digest only; the box is seeded from [_v30Bundle], so rows v32 did not touch stay
+// byte-equal across the upgrade).
+List<Map<String, dynamic>> _v30Digest() => [for (final r in _bundled()) withoutMediaV31(beforeV32(r))];
 
 Map<String, dynamic> _asJson(Object? row) => jsonDecode(jsonEncode(row)) as Map<String, dynamic>;
 
@@ -46,7 +51,7 @@ void main() {
   // sha256 of the shipped v30 asset (origin/main 70d9f4c7), computed from git with Python's compact json.dumps (ensure_ascii off).
   test('the v31 bundle is the v30 bundle plus the media keys of 95 rows, and nothing else', () {
     expect(_bundled().length, 872);
-    expect(sha256.convert(utf8.encode(jsonEncode(_v30Bundle()))).toString(),
+    expect(sha256.convert(utf8.encode(jsonEncode(_v30Digest()))).toString(),
         '524c445c70da7ef541e4f771e6ff9fa736e4e365b1d92f8e4f6e2441425ee502');
     final withMedia = [for (final r in _bundled()) if (mediaCodexRowIdsV31.contains(r['id'])) r];
     expect(withMedia.length, 95);
@@ -57,7 +62,7 @@ void main() {
     }
   });
 
-  test('a v30 box ends at the current version (v31): the 95 rows get their animation, every other row is unchanged', () async {
+  test('a v30 box ends at the current version (v32): the 95 rows get their animation, every other row is unchanged', () async {
     final hive = HiveService.instance;
     await _seedV30(hive, markedVersion: 30);
     for (final id in mediaCodexRowIdsV31) {
@@ -80,12 +85,12 @@ void main() {
     for (final e in others.entries) {
       expect(jsonEncode(_asJson(hive.exerciseBox.get(e.key))), e.value, reason: '${e.key} must be unchanged');
     }
-    expect(hive.configBox.get('exercise_library_version') as int, 31);
+    expect(hive.configBox.get('exercise_library_version') as int, 32);
   });
 
-  test('MIRROR: a box already at the current version (v31) is not rewritten', () async {
+  test('MIRROR: a box already at the current version (v32) is not rewritten', () async {
     final hive = HiveService.instance;
-    await _seedV30(hive, markedVersion: 31);
+    await _seedV30(hive, markedVersion: 32);
     await SeedService.instance.seedIfNeeded();
     for (final id in mediaCodexRowIdsV31) {
       expect(_asJson(hive.exerciseBox.get(id)).containsKey('media_slug'), isFalse, reason: id);

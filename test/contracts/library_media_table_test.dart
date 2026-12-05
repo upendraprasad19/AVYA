@@ -105,11 +105,11 @@ void main() {
       expect(tableViolations(table0, map0, lib0), isEmpty);
     });
 
-    test('the table has the G/N shape (642 rows on 641 files: 617 on 616 from M1, the four Batch C2b twins, the two library v30 rows and the 19 N rows of library v31) plus the old rows: every file is referenced, all active, nothing held back', () {
+    test('the table has the G/N shape (644 rows on 643 files: 617 on 616 from M1, the four Batch C2b twins, the two library v30 rows, the 19 N rows of library v31 and N22 / N05 of library v32) plus the old rows: every file is referenced, all active, nothing held back', () {
       final newRows = rows().keys.where((k) => !oldId.hasMatch(k)).toList();
       final newSlugs = {for (final k in newRows) slugOf(k)};
-      expect(newRows.length, 642, reason: 'the G/N rows: M1 base 617, the four Batch C2b twins (G1368 G1489 G2567 G0474), library v30 (G0592 G0979) and the 19 N rows of library v31');
-      expect(newSlugs.length, 641);
+      expect(newRows.length, 644, reason: 'the G/N rows: M1 base 617, the four Batch C2b twins (G1368 G1489 G2567 G0474), library v30 (G0592 G0979), the 19 N rows of library v31 and N22 / N05 of library v32');
+      expect(newSlugs.length, 643);
       expect(files().keys.toSet(), rows().values.toSet(), reason: 'every file is referenced by a row and every row names a file');
       expect(files().values.every((f) => (f as Json)['status'] == 'active'), isTrue);
       final eCount = rows().keys.where(oldId.hasMatch).length;
@@ -124,14 +124,15 @@ void main() {
       expect(slugOf('N06'), startsWith('3643-'));
     });
 
-    test('the 12 shipped rows without an animation are absent from rows', () {
-      final noGif = [
-        for (final r in lib)
-          if ((r as Json)['source'] == 'exercise-gif-set' && gifOfMap(map, r['id'] as String).isEmpty) r['id'] as String,
-      ];
-      expect(noGif, isNotEmpty);
-      for (final id in noGif) {
-        expect(rows().containsKey(id), isFalse, reason: '$id has no animation yet rows maps it');
+    // Library v32 (docs/plans/2026-12-05-media-codex-v32.md) gave N22 and N05, the last two shipped G/N rows without a gif, their
+    // Codex animation: every shipped G/N row is now mapped. Leg (e) below still proves a gif-less row is refused.
+    test('every shipped G/N row has a gif and is in rows (none was left without an animation by library v32)', () {
+      final shipped = [for (final r in lib) if ((r as Json)['source'] == 'exercise-gif-set') r['id'] as String];
+      expect(shipped.length, greaterThan(600), reason: 'denominator');
+      final noGif = [for (final id in shipped) if (gifOfMap(map, id).isEmpty) id];
+      expect(noGif, isEmpty);
+      for (final id in shipped) {
+        expect(rows().containsKey(id), isTrue, reason: id);
       }
     });
   });
@@ -164,8 +165,9 @@ void main() {
       expectLeg('d');
     });
 
-    test('(e) an N05 row added (its map entry has no gif)', () {
-      rows()['N05'] = slugOf('G0103');
+    // N05 has its gif since library v32, so the gif-less row is made on the copy: its map entry loses `_gif` while rows keeps it.
+    test('(e) an N05 row whose map entry has no gif', () {
+      (map['N05'] as Json).remove('_gif');
       expectLeg('e');
       expectLeg('c');
     });
@@ -519,7 +521,11 @@ void main() {
       expectRule('P3', has: 'retag_waits E050');
     });
 
+    // Library v32 released E132, the last held pair, so `held` ships empty; the pair is put back on the copy first.
     test('(P3) a held pair whose record entry is gone', () {
+      final e132 = take('entries', 'E132');
+      bucket('held').add({'id': 'E132', 'gif': e132['gif']});
+      expect(violations().where((v) => v.startsWith('(P3)')), isEmpty, reason: 'positive control: the held pair has its record entry');
       ((check['held'] as Json)['rows'] as List).remove('E132');
       expectRule('P3', has: 'held E132');
     });
@@ -533,12 +539,13 @@ void main() {
       expectRule('P4', has: 'entry E050');
     });
 
-    // docs/plans/2026-12-02-media-codex-95.md R1/T4: eight rows C2 kept still have the shape (E221 E148 E261 E254 E281 E119 E234
-    // E271) and now take an animation, so the entry leg fires only without a recorded decision. Mirror cases below.
+    // docs/plans/2026-12-02-media-codex-95.md R1/T4: eight rows C2 kept still have the shape and take an animation, so the entry leg
+    // fires only without a recorded decision. Library v32: E254 left the shape (core list, biceps_curl) and E208 Hip Circles, which
+    // has it, took its animation: E221 E148 E261 E281 E119 E234 E271 E208. Mirror cases below.
     List<String> p4() => violations().where((s) => s.startsWith('(P4)')).toList();
 
     test('(P4) mirror: a shaped entry WITH a released_by decision is no violation (the eight real rows are the positive control)', () {
-      for (final id in ['E221', 'E148', 'E261', 'E254', 'E281', 'E119', 'E234', 'E271']) {
+      for (final id in ['E221', 'E148', 'E261', 'E281', 'E119', 'E234', 'E271', 'E208']) {
         expect(libRow(id)['core_levels'], isEmpty, reason: '$id has the shape');
         expect(libRow(id)['variant_family'], isNull, reason: '$id has the shape');
         expect(bucket('entries').firstWhere((e) => e['id'] == id)['released_by'], isA<String>(), reason: id);
@@ -555,7 +562,7 @@ void main() {
         for (final e in bucket('entries'))
           if (isRemovalSlatedShape(libRow(e['id'] as String))) e['id'] as String
       };
-      expect(shaped, {'E221', 'E148', 'E261', 'E254', 'E281', 'E119', 'E234', 'E271'});
+      expect(shaped, {'E221', 'E148', 'E261', 'E281', 'E119', 'E234', 'E271', 'E208'});
     });
 
     for (final bad in <Object?>['', '   ', 7, null]) {
@@ -599,12 +606,12 @@ void main() {
     });
 
     // The later founder decisions are pinned here: editing a repick and its entry together would otherwise stay green. The three
-    // of 2026-11-26 and the 76 of 2026-12-02 (the Codex set reviewed in docs/plans/2026-12-02-media-codex-95.md); the pairs below are
-    // written out by hand, not read from the record.
-    test('the repicks are exactly the decisions of 2026-11-26 (3) and 2026-12-02 (76): 79 pairs', () {
+    // of 2026-11-26, the 76 of 2026-12-02 (the Codex set reviewed in docs/plans/2026-12-02-media-codex-95.md) and the 7 of 2026-12-05
+    // (docs/plans/2026-12-05-media-codex-v32.md); the pairs below are written out by hand, not read from the record.
+    test('the repicks are exactly the decisions of 2026-11-26 (3), 2026-12-02 (76) and 2026-12-05 (7): 86 pairs', () {
       final r = picks0['repicks'] as Json;
       expect({for (final e in r.entries) e.key: (e.value as Json)['gif_id']}, const {
-        'E010': '9151', 'E030': '9133', 'E051': '0108', 'E054': '9106', 'E064': '9157', 'E066': '9101', 'E074': '9164', 'E077': '9175', 'E078': '9172', 'E085': '9165', 'E093': '9132', 'E095': '9138', 'E109': '0228', 'E110': '9125', 'E112': '9177', 'E114': '9198', 'E119': '9195', 'E121': '9142', 'E122': '9190', 'E124': '9136', 'E134': '9103', 'E136': '9163', 'E139': '9156', 'E143': '9127', 'E145': '9126', 'E147': '9129', 'E148': '9180', 'E149': '9179', 'E152': '9170', 'E159': '9166', 'E166': '9168', 'E176': '9108', 'E177': '9104', 'E182': '9173', 'E186': '9197', 'E189': '9176', 'E190': '9191', 'E191': '9200', 'E200': '9171', 'E202': '9206', 'E205': '9203', 'E206': '9208', 'E207': '9209', 'E209': '9207', 'E213': '9204', 'E214': '9161', 'E216': '9162', 'E219': '9159', 'E220': '9158', 'E221': '9160', 'E226': '9178', 'E234': '9196', 'E251': '9107', 'E252': '9130', 'E253': '9113', 'E254': '9184', 'E257': '9122', 'E261': '9183', 'E262': '9148', 'E264': '9001', 'E266': '9189', 'E267': '9135', 'E268': '9143', 'E269': '9146', 'E271': '9201', 'E272': '9188', 'E273': '9153', 'E274': '9140', 'E275': '9185', 'E276': '9144', 'E277': '9141', 'E278': '9147', 'E280': '9139', 'E281': '9193', 'E284': '9154', 'E286': '9155', 'E289': '9150', 'E290': '9187', 'E292': '9128'
+        'E010': '9151', 'E030': '9133', 'E080': '9169', 'E090': '9110', 'E132': '9105', 'E181': '9174', 'E208': '9205', 'E246': '9137', 'E270': '9152', 'E051': '0108', 'E054': '9106', 'E064': '9157', 'E066': '9101', 'E074': '9164', 'E077': '9175', 'E078': '9172', 'E085': '9165', 'E093': '9132', 'E095': '9138', 'E109': '0228', 'E110': '9125', 'E112': '9177', 'E114': '9198', 'E119': '9195', 'E121': '9142', 'E122': '9190', 'E124': '9136', 'E134': '9103', 'E136': '9163', 'E139': '9156', 'E143': '9127', 'E145': '9126', 'E147': '9129', 'E148': '9180', 'E149': '9179', 'E152': '9170', 'E159': '9166', 'E166': '9168', 'E176': '9108', 'E177': '9104', 'E182': '9173', 'E186': '9197', 'E189': '9176', 'E190': '9191', 'E191': '9200', 'E200': '9171', 'E202': '9206', 'E205': '9203', 'E206': '9208', 'E207': '9209', 'E209': '9207', 'E213': '9204', 'E214': '9161', 'E216': '9162', 'E219': '9159', 'E220': '9158', 'E221': '9160', 'E226': '9178', 'E234': '9196', 'E251': '9107', 'E252': '9130', 'E253': '9113', 'E254': '9184', 'E257': '9122', 'E261': '9183', 'E262': '9148', 'E264': '9001', 'E266': '9189', 'E267': '9135', 'E268': '9143', 'E269': '9146', 'E271': '9201', 'E272': '9188', 'E273': '9153', 'E274': '9140', 'E275': '9185', 'E276': '9144', 'E277': '9141', 'E278': '9147', 'E280': '9139', 'E281': '9193', 'E284': '9154', 'E286': '9155', 'E289': '9150', 'E290': '9187', 'E292': '9128'
       });
     });
 
@@ -674,15 +681,20 @@ void main() {
       expectRule('P1', has: 'E109');
     });
 
-    // (P7) releasing a held or retag-decided pair needs a recorded decision. E132 Pallof Press is held for a different kit (its pick is a
-    // band picture, the row is a cable; the Codex cable animation is still in review; E095 was the example here until library v31 released it
-    // with 9138); E230 is the founder's decided retag, released into `entries` by Batch C2c (OI-474) with its decision recorded in
-    // `released_by` (the input keeps `retag_waits` as an empty list).
+    // (P7) releasing a held or retag-decided pair needs a recorded decision. P7's ids come from the equipment check's
+    // `equipment_mismatch` / `movement_mismatch` rows. E132 Pallof Press (its pick 0979 is a band picture, the row is a cable) was the
+    // held example until library v32 released it with the Codex cable animation 9105 and a `released_by` decision; it stays in
+    // `equipment_mismatch`, so P7 still reads it (E095 was the example until library v31). E230 is the founder's decided retag, released
+    // into `entries` by Batch C2c (OI-474) with its decision recorded in `released_by` (the input keeps `retag_waits` as an empty list).
     List<String> p7() => violations().where((s) => s.startsWith('(P7)')).toList();
 
-    test('(P7) a held pair released into entries with no decision', () {
-      bucket('entries').add(take('held', 'E132')..['equipment_checked'] = true);
+    test('(P7) a held pair released into entries with no decision (P8 fires too: E132 is a repick)', () {
+      final e132 = bucket('entries').firstWhere((e) => e['id'] == 'E132');
+      expect(e132['released_by'], isA<String>(), reason: 'positive control: the shipped input records the decision');
+      expect(p7(), isEmpty, reason: 'positive control');
+      e132.remove('released_by');
       expectRule('P7', has: 'entry E132');
+      expectRule('P8', has: 'E132 is not applied');
     });
 
     test('(P7) the decided retag, now in entries, needs its recorded decision: without released_by it is a violation', () {
@@ -698,16 +710,12 @@ void main() {
     });
 
     test('(P7) mirror: the same release WITH a released_by decision is not a P7 violation', () {
-      bucket('entries').add(take('held', 'E132')
-        ..['equipment_checked'] = true
-        ..['released_by'] = 'founder 2026-11-02: accept the picture and retag');
+      expect(bucket('entries').firstWhere((e) => e['id'] == 'E132')['released_by'], isA<String>());
       expect(p7(), isEmpty);
     });
 
     test('(P7) mirror: a blank released_by is no decision', () {
-      bucket('entries').add(take('held', 'E132')
-        ..['equipment_checked'] = true
-        ..['released_by'] = '  ');
+      bucket('entries').firstWhere((e) => e['id'] == 'E132')['released_by'] = '  ';
       expectRule('P7', has: 'entry E132');
     });
 

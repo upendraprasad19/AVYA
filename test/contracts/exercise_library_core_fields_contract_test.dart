@@ -26,6 +26,12 @@ const _disciplines = {
 };
 const _gyms = {'home', 'standard_gym', 'well_equipped_gym', 'specialty'};
 
+/// Library v32 (founder 2026-12-05, docs/plans/2026-12-05-media-codex-v32.md): E254 Doorframe Curl, a discarded row, joined the
+/// core list at every level and biceps_curl in place of E282 Doorway Isometric Curl; E282 and E283 Table Curl lost their family so
+/// that no automatic pick reaches them (core [] + no family). The tagging pass's [_discarded] set is history and stays as recorded.
+const _v32Reinstated = {'E254'};
+const _v32Unpicked = {'E282', 'E283'};
+
 /// The 66 rows the tagging pass discarded: no variant_family, no core level.
 const _discarded = {
   'E075', 'E081', 'E082', 'E084', 'E101', 'E111', 'E115', 'E116', 'E119',
@@ -110,9 +116,9 @@ void main() {
     expect(bad, isEmpty);
   });
 
-  test('variant_family is absent exactly on the discarded rows that are still in the library (66 minus the C2a removals)', () {
+  test('variant_family is absent exactly on the discarded rows that are still in the library (66 minus the C2a removals; v32: minus E254, plus E282 and E283)', () {
     final absent = {for (final r in rows) if (!r.containsKey('variant_family')) id(r)};
-    expect(absent, _discarded.difference(_c2Removed));
+    expect(absent, _discarded.difference(_c2Removed).difference(_v32Reinstated).union(_v32Unpicked));
     final blank = [
       for (final r in rows)
         if (r.containsKey('variant_family') &&
@@ -123,10 +129,10 @@ void main() {
     expect(blank, isEmpty);
   });
 
-  test('every discarded row has core_levels: []', () {
+  test('every discarded row has core_levels: [] (v32: except E254; E282 and E283 too)', () {
     expect([
       for (final r in rows)
-        if (_discarded.contains(id(r)) && (r['core_levels'] as List).isNotEmpty)
+        if ((_discarded.difference(_v32Reinstated).union(_v32Unpicked)).contains(id(r)) && (r['core_levels'] as List).isNotEmpty)
           id(r)
     ], isEmpty);
   });
@@ -148,7 +154,7 @@ void main() {
   // Library Batch S1a (docs/plans/2026-11-08-library-batch-s1-core-data.md, Table A) moved these from 129 / 138 / 98
   // (73 / 91 / 67 original + 56 / 47 / 31 Batch C1): 21 kept rows through scripts/data/library_s1_core_levels.json and 13
   // source rows in scripts/data/library_batch_c_source.json. Counted by node from the library, not typed from the plan.
-  test('per-level core counts are 136 / 166 / 138 (74 / 101 / 83 kept-row + 62 / 65 / 55 Batch C1 source; seed v30: G0574; Library Batch S1b-1: E038 off advanced, E107 and G0168 at every level, E109 at beginner; Library Batch S1b-2: N14 to N22 add 4 / 9 / 9; Unit 1B-R: G0355 at beginner)', () {
+  test('per-level core counts are 136 / 166 / 138 (74 / 101 / 83 kept-row + 62 / 65 / 55 Batch C1 source; seed v30: G0574; Library Batch S1b-1: E038 off advanced, E107 and G0168 at every level, E109 at beginner; Library Batch S1b-2: N14 to N22 add 4 / 9 / 9; Unit 1B-R: G0355 at beginner; library v32: E282 off and E254 on at every level, net 0)', () {
     final counts = {for (final l in _levels) l: 0};
     for (final r in rows) {
       for (final l in (r['core_levels'] as List).cast<String>()) {

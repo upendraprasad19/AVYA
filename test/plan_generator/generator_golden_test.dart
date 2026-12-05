@@ -22,6 +22,10 @@
 // move through the shared weekly ledger). Its kill switch, OFF golden and attribution test were deleted by
 // generator-killswitch-3a3c (OI-516).
 //
+// Library v32 (docs/plans/2026-12-05-media-codex-v32.md, 2026-12-05) changed 194 keys, every one a bodyweight persona: E254
+// Doorframe Curl takes E282 Doorway Isometric Curl's place in the bodyweight Biceps pools, and E282 / E283 leave every automatic
+// pick. Library data only; recorded on the founder's Windows host, which reproduced this fixture on clean main a9d72d8d2.
+//
 //   RECORD_GENERATOR_GOLDEN=1 TZ=Asia/Kolkata flutter test test/plan_generator/generator_golden_test.dart
 //
 // Batch C1 (R6) adds three assertions inside the same persona loop, scoped to the NEW ids (G####, N##):

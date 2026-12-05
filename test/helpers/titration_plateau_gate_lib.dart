@@ -285,14 +285,16 @@ const Map<String, int> titrationGateTotals = {
   'progress plans changed': 126,
   'decline plans changed': 373,
   'flat plans changed': 446,
-  'flat under-bottom OFF': 9952,
-  'flat under-bottom ON': 9821,
-  'mixed under-bottom OFF': 9941,
-  'mixed under-bottom ON': 9957,
+  'flat under-bottom OFF': 9950,
+  'flat under-bottom ON': 9819,
+  'mixed under-bottom OFF': 9939,
+  'mixed under-bottom ON': 9955,
 };
 
 /// Per-goal pins, measured 2026-11-24 on the unchanged generator.
 /// Library v30 (OI-443, 2026-11-28; library data only, no plan-engine code change): re-measured; the totals above moved with them.
+/// Library v32 (2026-12-05; library data only): build_muscle and general_fitness under-bottom counts re-measured (E254 for E282 in
+/// bodyweight Biceps pools); the totals above moved with them.
 const Map<String, Map<String, int>> titrationGatePins = {
   'build_muscle': {
     'progress plans': 192,
@@ -304,10 +306,10 @@ const Map<String, Map<String, int>> titrationGatePins = {
     'progress plans changed': 43,
     'decline plans changed': 132,
     'flat plans changed': 158,
-    'flat under-bottom OFF': 4008,
-    'flat under-bottom ON': 3927,
-    'mixed under-bottom OFF': 4000,
-    'mixed under-bottom ON': 3966,
+    'flat under-bottom OFF': 4003,
+    'flat under-bottom ON': 3922,
+    'mixed under-bottom OFF': 3995,
+    'mixed under-bottom ON': 3961,
   },
   'lose_fat': {
     'progress plans': 192,
@@ -334,9 +336,9 @@ const Map<String, Map<String, int>> titrationGatePins = {
     'progress plans changed': 36,
     'decline plans changed': 122,
     'flat plans changed': 144,
-    'flat under-bottom OFF': 2623,
-    'flat under-bottom ON': 2606,
-    'mixed under-bottom OFF': 2608,
-    'mixed under-bottom ON': 2643,
+    'flat under-bottom OFF': 2626,
+    'flat under-bottom ON': 2609,
+    'mixed under-bottom OFF': 2611,
+    'mixed under-bottom ON': 2646,
   },
 };
