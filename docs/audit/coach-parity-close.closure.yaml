@@ -136,8 +136,8 @@ findings:
   - id: D4-personal-records
     title: "personal_records was the top 5 by kilos"
     terminal_state: closed_in_commit
-    commit: "PR 376 (cc8100aae), PR 402 (e2028dbc1), PR 415 (f0f4c3c8b)"
-    verification: "The snapshot lists PRs of every type by the app rule; test/contracts/coach_snapshot_numbers_behavioral_test.dart and test/contracts/device_pr_rule_readers_behavioral_test.dart (diagnoses c7d4e2, 4e2a1d)."
+    commit: "PR 376 (cc8100aae), PR 407 (aa962aca0), PR 410 (080cbf739)"
+    verification: "The snapshot lists PRs of every type by the app rule; test/contracts/coach_snapshot_numbers_behavioral_test.dart, test/contracts/device_pr_rule_readers_behavioral_test.dart and test/contracts/device_pr_rule_coach_readers_behavioral_test.dart (diagnoses c7d4e2, 4e2a1d, 4b8d2e)."
   - id: D5-daily-targets-zero
     title: "daily_targets fell back to 0 where the screens resolve targets"
     terminal_state: closed_in_commit
@@ -216,7 +216,7 @@ findings:
   - id: G-OI-548
     title: "OI-548: the stored is_pr flag was weight-only"
     terminal_state: closed_in_commit
-    commit: "PR 407 (aa962aca0), PR 411 (00b2eae4f), PR 415 (f0f4c3c8b)"
+    commit: "PR 415 (f0f4c3c8b)"
     verification: "No device code writes or reads a stored is_pr any more; test/contracts/exlog_is_pr_read_ban_test.dart (diagnoses b3a2f7, b3b2c9). Archived with this ledger."
   - id: G-OI-550
     title: "OI-550: morning-alert named yesterday workout as today"
