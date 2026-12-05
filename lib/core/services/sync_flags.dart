@@ -251,6 +251,26 @@ class SyncFlags {
     }
   }
 
+  /// Programme step 4c (OI-588, plan `docs/plans/custom-food-lock.md`): a
+  /// community-approved custom food is locked. Opt-OUT polarity: live by
+  /// default. `configBox['disable_custom_food_lock'] = true` restores the old
+  /// behaviour in exactly FIVE places (a test pins the count): the writer's
+  /// edit and the writer's delete (no refusal), `CustomFoodNotifier
+  /// .isCustomFoodLocked` (the sheet opens editable), `adoptCloudApprovedFoods`
+  /// (returns at once) and `_projectCustomFood` (4a's body: `approved` goes
+  /// only when true). The migration is not behind it. An unreadable box means
+  /// ON. Debug-set only (OI-95): a field rollback is a revert of the merge.
+  /// Removal: its own OI.
+  static bool get customFoodLockEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_custom_food_lock') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill-switch for spec sec 5.7 L1 (day-swapper-sync-load): "never refill a
   /// rest row with workout content" in `PlanIntegrityReconciler
   /// .mergeScheduleEntry`. Opt-OUT polarity, same reasoning as

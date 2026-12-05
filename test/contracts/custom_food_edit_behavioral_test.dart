@@ -323,7 +323,9 @@ void main() {
     });
 
     test('an approved food keeps submitted_to_db and approved (M: reset '
-        'applied to approved)', () async {
+        'applied to approved); reachable only with the step 4c lock switch '
+        'engaged, the live lock refuses the edit', () async {
+      await HiveService.instance.configBox.put('disable_custom_food_lock', true);
       final row = await editShared(approved: true, change: true);
       expect(row['submitted_to_db'], isTrue);
       expect(row['approved'], isTrue);

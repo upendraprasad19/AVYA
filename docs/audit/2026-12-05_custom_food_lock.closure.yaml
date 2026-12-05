@@ -1,0 +1,126 @@
+# Closure ledger - custom-food-lock (programme step 4c: lock a community-approved custom food, OI-588).
+# Gate 40. One terminal_state per finding; no `deferred:` key. The code and records land in `custom-food-lock@branch`.
+# The migration apply, the device check and the OI rows are founder-owned actions or numbered OIs with their own owner,
+# not leftovers of this step.
+
+batch: custom-food-lock
+plan_review_record: docs/plan-reviews/custom-food-lock.md
+bpass_review: docs/reviews/custom-food-lock-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-05-custom-food-lock-a2d7c5.md
+total_findings: 20
+closed_count: 20
+
+findings:
+  - id: W0-WRITER-REFUSAL
+    title: "upsertCustomFood (edit) and deleteCustomFood refuse a food whose ANY key is approved (food_locked), before the duplicate-name loop, the queued-delete cancel, the queue add and every put"
+    terminal_state: closed_in_commit
+    commit: "custom-food-lock@branch"
+    verification: "test/contracts/custom_food_lock_behavioral_test.dart (13 tests); 8 writer mutants red (refusal after the cancel, one key only, after the duplicate loop, delete refusal removed, the switch ignored by the edit and by the delete, two rule mutants); self-attested, helper scripts in the session scratchpad"
+
+  - id: W1-ADOPTION
+    title: "adoptCloudApprovedFoods: the restore hands the cloud approved to the writer; under the lock, re-reading inside it, account and Hive owner re-checked inside it, queued and drained ids skipped, ONLY approved changes, mirrored both ways, bounded by the request timeout"
+    terminal_state: closed_in_commit
+    commit: "custom-food-lock@branch"
+    verification: "test/sync/custom_food_lock_sync_test.dart (14 tests); 13 adoption mutants red; the no-lock mutant SURVIVED the first suite (the parked delete queued the same id, which adoption skips) and a test parking a delete of ANOTHER food now kills it; self-attested"
+
+  - id: W2-PUSH
+    title: "_projectCustomFood never sends approved while the lock switch is live (server-owned); the engaged switch restores 4a's body"
+    terminal_state: closed_in_commit
+    commit: "custom-food-lock@branch"
+    verification: "test/sync/custom_food_edit_sync_test.dart (repointed, 3 tests) and custom_food_lock_sync_test.dart (no re-push after an adoption); mutants P1 and P2 red"
+
+  - id: W3-SHEET
+    title: "The sheet opens an approved food read-only (every input disabled, no Save, no DELETE FOOD, no Estimate, no share switch; note and Close) and answers a refused save or delete with the food_locked copy"
+    terminal_state: closed_in_commit
+    commit: "custom-food-lock@branch"
+    verification: "test/widgets/custom_food_lock_sheet_test.dart (the read-only sheet, an approved-but-unsubmitted food, the stale-sheet copy for save and for delete, the switch); 10 sheet mutants red"
+
+  - id: W4-SWITCH-AND-PINS
+    title: "Switch disable_custom_food_lock (five reads, count pinned), the whole-text pin of the guard function, the SQL rehearsal"
+    terminal_state: closed_in_commit
+    commit: "custom-food-lock@branch"
+    verification: "custom_food_lock_switch_reads_test.dart, custom_food_approve_guard_migration_pin_test.dart (each mutated once), test/sql/custom_food_approve_guard_local.sh (33 checks green on the draft, 8 SQL mutants red incl. SECURITY DEFINER dropped)"
+
+  - id: W5-DOCS-REGISTRY-OIS
+    title: "diagnose a2d7c5, bug class 2.185 recurrence entry, SoT concept custom_food_lock (+ shifted cites), nested CLAUDE.md rows, naming conventions, programme row and device check, OI-588/590 text, OI-618, OI-619, OI-620"
+    terminal_state: closed_in_commit
+    commit: "custom-food-lock@branch"
+    verification: "validate_diagnose_doc OK; check_sot_registry_parity, Gate 42 and check_sot_registry_citations PASS; the pre-commit gate loop passed"
+
+  - id: W6-REPOINTED-TESTS
+    title: "Five existing test files asserted the old 'an approved food still edits' behaviour; repointed (the 4a rule is kept under the engaged switch, the lock is asserted beside it), never loosened"
+    terminal_state: closed_in_commit
+    commit: "custom-food-lock@branch"
+    verification: "custom_food_unit_behavioral_test (3), custom_food_edit_behavioral_test (1), custom_food_values_behavioral_test (1), custom_food_edit_sheet_test (the approved branch asserts the read-only sheet; the vanished-food case moved to a shared food), custom_food_edit_sync_test (3) all green"
+
+  - id: M-MIGRATION-APPLY
+    title: "The migration that guards the approval trigger (auto_approve_community_item: submitted, four values known, unit not ml, approved IS NOT TRUE) is a draft; the live apply is a separate go"
+    terminal_state: blocked_on_user
+    reason: "A live apply to production needs the founder's own explicit go (CLAUDE.md 4.3). Sequence after the go, on its OWN branch and PR (catastrophic by content: its text matches security definer): a SQL-only B-pass seat on the draft first, mint the number with mint_migration.sh --stub, cmp, rehearse again, apply, then one commit with the migration file, the applied_migrations.json entry and hash, the draft deleted, the rehearsal script's default repointed and the pin test flipped, with a plan-review record (bpass accepted, hermes accepted). Live approved rows today: 0, so shipping the app half first strands nothing."
+
+  - id: D-DELETE-LOCKED-VETO
+    title: "Delete is locked too (decision 4 says 'locked'): an approved food can never be removed from the user's own list"
+    terminal_state: blocked_on_user
+    reason: "A product consequence the founder may veto (the alternative: lock the edit only and let the owner delete, which removes the row other users read). Stated in the report, the diagnose and the plan."
+
+  - id: D-DEVICE-CHECK
+    title: "Device check of 4c: an approved food opens read-only on the phone and on the web after a restore"
+    terminal_state: blocked_on_user
+    reason: "Needs the founder's devices; added to the programme's bunched device checks. The founder's account holds no approved food yet (live: 0 approved rows), so the check needs one approved by SQL on a test account."
+
+  - id: O-OI-618-SWITCH-REMOVAL
+    title: "Remove disable_custom_food_lock and the old unlocked bodies"
+    terminal_state: upstream_blocked
+    blocker: "OI-618; the 4c device check"
+    reopen_when: "the founder's device check of 4c has passed"
+
+  - id: O-OI-619-OWNER-PATCH
+    title: "An owner can PATCH approved or an approved row's content under RLS update_own; the 4c lock is client-side"
+    terminal_state: upstream_blocked
+    blocker: "OI-619: a server rule (BEFORE UPDATE trigger or grant), catastrophic tier, its own plan and the founder's go"
+    reopen_when: "the founder opens an RLS step"
+
+  - id: O-OI-620-PROMOTION-NEVER-COPIES
+    title: "The promotion cron never copies a trigger-approved food to food_database (found by plan review; pre-existing, noted in the 6a plan)"
+    terminal_state: upstream_blocked
+    blocker: "OI-620: needs a founder decision on what the library should hold"
+    reopen_when: "the founder decides whether the community feeds the library"
+
+  - id: R-ML-TERM-AND-6E
+    title: "The guard's ml term must be dropped by step 6e when ml sharing opens, or an ml food would be shareable and never approvable"
+    terminal_state: upstream_blocked
+    blocker: "step 6e (OI-590) is not started; the term is stated on OI-590 and in the draft"
+    reopen_when: "step 6e opens ml sharing"
+
+  - id: R-STATED-LIMITS
+    title: "Stated limits: a local id-less row or a row whose name equals an approved cloud row under another id is not reached by the id match; a stale restore snapshot can briefly lower a freshly raised flag; the lock arrives at the next restore (every launch); one re-push of rows whose local approved was true after the upgrade"
+    terminal_state: verified_clean
+    evidence: "an id-less row has no cloud id and is never pushed (the push skips it), so the cloud cannot have approved it; a name-equal row under another id is a different food; the stale-snapshot lowering heals at the next restore and the lowering is the right behaviour for a real un-approval; live approved rows today: 0 so the one-time re-push touches nothing"
+
+  - id: B-PASS-FOLD
+    title: "B-pass of the committed head 09934afca (2 seats, no P0 or P1): the single-call arm pin, the no-rewrite and delete-switch tests, the SQL scoping, reject-count and reject-vote cases, the whole-text pin, the locked hint colour, the toggle semantics, the 320 px layout, the stale docstring"
+    terminal_state: closed_in_commit
+    commit: "custom-food-lock@branch"
+    verification: "custom_food_lock_restore_arms_test (2), custom_food_lock_sync_test (+2), custom_food_lock_sheet_test (hint, semantics, 320 px), custom_food_approve_guard_local.sh (39 checks; m4, m4b, m6, m7 now red), pin test equality; new mutants X1 to X5 red (X4 survived until the text-field hint assertion was added); self-attested"
+
+  - id: R-WINDOW-BEFORE-RESTORE
+    title: "Between a cloud approval and the device's next restore (every launch, a long-lived web tab longer) the device still edits and pushes over the approved row (B-pass seat 1 P2-2)"
+    terminal_state: upstream_blocked
+    blocker: "OI-619: only a server rule (a BEFORE UPDATE trigger that refuses a content change once approved is true) closes it; the app cannot learn an approval it has not been told"
+    reopen_when: "the founder opens an RLS step (OI-619)"
+
+  - id: O-OI-621-STALE-VOTES
+    title: "A re-shared food is approved on the votes cast for its OLD content and the lock makes it permanent (B-pass seat 2 P2-2)"
+    terminal_state: blocked_on_user
+    reason: "A product decision on the review rule (count only votes after the last edit, clear the reviews on withdrawal, or keep it by design); the sheet copy 'Votes already cast stay.' is the founder's wording. Filed as OI-621."
+
+  - id: R-QUEUED-DELETE-BEFORE-APPROVAL
+    title: "A delete queued while the food was unapproved is not stopped by a later approval (adoption skips a queued id; the drain sends DELETE id AND user_id with no approved clause)"
+    terminal_state: verified_clean
+    evidence: "the user asked for the delete first and the food was unapproved when they did; a narrow offline race; the drain's DELETE is the 4b contract; stated in the diagnose (impact 11)"
+
+  - id: R-SECOND-DEVICE-STALE-REPUSH
+    title: "After the upgrade a second device whose local copy lags is re-pushed once with its stale content (the fingerprint of a row whose local approved was true changes)"
+    terminal_state: verified_clean
+    evidence: "live 2026-12-05: 0 approved rows, 0 NULL approved; the app is pre-launch (CLAUDE.md 1), so no approved row exists to be re-pushed; stated in the diagnose (impact 5 and 11)"

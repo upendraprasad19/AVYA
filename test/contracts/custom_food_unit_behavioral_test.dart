@@ -244,8 +244,10 @@ void main() {
     });
 
     test('an APPROVED and submitted g food edited to ml keeps its status (4a '
-        'rule; the lock that would refuse the edit is step 4c, OI-588) and the '
+        'rule, reachable only with the step 4c lock switch engaged: the live '
+        'lock refuses the edit, see custom_food_lock_behavioral_test) and the '
         'row now reads ml', () async {
+      await HiveService.instance.configBox.put('disable_custom_food_lock', true);
       await HiveService.instance.customBox.put('custom_food_$_idA',
           _stored(unit: 'g', submitted: true, approved: true));
       await _edit(unit: 'ml');
@@ -256,7 +258,8 @@ void main() {
     });
 
     test('an APPROVED and submitted ml food keeps its status on an untouched '
-        'save (4a rule; the lock is step 4c)', () async {
+        'save (4a rule, lock switch engaged; the live lock refuses it)', () async {
+      await HiveService.instance.configBox.put('disable_custom_food_lock', true);
       await HiveService.instance.customBox.put('custom_food_$_idA',
           _stored(unit: 'ml', submitted: true, approved: true));
       await _edit(unit: 'ml');
@@ -304,6 +307,7 @@ void main() {
     test('an edit leaves a stored ml exactly as stored and does NOT withdraw '
         'a shared food for it (M: judged on keyless fields: a spurious change)',
         () async {
+      await HiveService.instance.configBox.put('disable_custom_food_lock', true);
       await HiveService.instance.customBox.put('custom_food_$_idA',
           _stored(unit: 'ml', submitted: true, approved: true));
       await _edit(unit: 'g');

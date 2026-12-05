@@ -251,10 +251,19 @@ void main() {
     await tester.tap(find.text('Approved Dal'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('custom_food_review_notice')), findsNothing,
-        reason: 'an approved food keeps its status on an edit');
+        reason: 'an approved food shows no review notice: it is locked '
+            '(step 4c, the read-only sheet is pinned in '
+            'custom_food_lock_sheet_test.dart)');
+    expect(find.text('Save changes'), findsNothing,
+        reason: 'an approved food offers no Save');
+    await tester.tap(find.byKey(const Key('custom_food_locked_close')));
+    await tester.pumpAndSettle();
+
     // 5. The food vanishes under the open sheet (a sign-out wipe): the save
     // says so, it does not offer a retry that can never work.
-    await tester.runAsync(() => box.delete('custom_food_$_u4'));
+    await tester.tap(find.text('Shared Dal'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => box.delete('custom_food_$_u3'));
     await tester.tap(find.text('Save changes'));
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)));

@@ -1294,6 +1294,16 @@ class NutritionWriteService {
         .toList();
     if (keys.isEmpty) return WriteResult.fail('not_found');
 
+    // Programme step 4c (OI-588, switch `disable_custom_food_lock`): a
+    // community-approved food is locked. ANY key of the id decides (a restored
+    // key and an older writer key can differ before an adoption ran), and the
+    // refusal comes before everything that writes, cancels or answers
+    // `duplicate_name`: a refused edit leaves the box and the queue untouched.
+    final lockOn = SyncFlags.customFoodLockEnabled;
+    if (keys.any((k) => customFoodLocked(entries[k]!, enabled: lockOn))) {
+      return WriteResult.invalid('food_locked', kCustomFoodLockedMessage);
+    }
+
     // Another food (a different id) already holding the name.
     for (final e in entries.entries) {
       if (shownId(e.key, e.value) != id &&
@@ -1354,7 +1364,8 @@ class NutritionWriteService {
       'id': storedId,
       ...fields,
       'type': 'food',
-      // An approved, already submitted food keeps 4a's rule (4c owns the lock);
+      // An approved, already submitted food keeps 4a's rule (reachable only
+      // with the 4c lock switch engaged: an approved food is refused above);
       // any other food with an unknown value is never submitted (plan 6a W1).
       'submitted_to_db': (approved && wasSubmitted)
           ? afterEdit
@@ -1440,17 +1451,25 @@ class NutritionWriteService {
     final keys = <String>[];
     String? cloudId;
     var name = '';
+    var locked = false;
+    final lockOn = SyncFlags.customFoodLockEnabled;
     for (final k in box.keys) {
       if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
       final raw = box.get(k);
       if (raw is! Map) continue;
       if (shownCustomFoodId(k, raw) != id) continue;
       keys.add(k);
+      if (customFoodLocked(raw, enabled: lockOn)) locked = true;
       cloudId ??= storedUuidOf(raw);
       final n = raw['name'];
       if (name.isEmpty && n is String) name = n.trim();
     }
     if (keys.isEmpty) return WriteResult.fail('not_found');
+    // Programme step 4c (OI-588): an approved food is locked, so it is not
+    // deleted either (the row other users read). Before the queue add.
+    if (locked) {
+      return WriteResult.invalid('food_locked', kCustomFoodLockedMessage);
+    }
 
     // Queue FIRST. The time is read here, inside the lock, after the keys were
     // collected: a create queued ahead of this delete cannot carry a later
@@ -1542,6 +1561,57 @@ class NutritionWriteService {
           return kCustomFoodSettleSkip;
         }
       });
+
+  /// Programme step 4c (OI-588, plan `docs/plans/custom-food-lock.md` 2.3): the
+  /// restore tells the device what the cloud holds for `approved`, so a food
+  /// the community approved opens locked on every device. [cloudApproved] maps a
+  /// food id to the cloud row's `approved` (true raises, false or null lowers;
+  /// a row whose cloud map lacks the key is never passed). Under the writer's
+  /// lock (a read-modify-write outside it could lose a concurrent edit), the
+  /// keys are re-read INSIDE it and ONLY `approved` changes on a key whose value
+  /// differs: no `updated_at`, no content, no sync (the cloud already holds the
+  /// value). Skips a queued or drained delete id, a foreign owner (checked
+  /// inside the lock: the call can run late) and, with the switch engaged,
+  /// everything. Total: never throws. Never call it from the drain or settle.
+  Future<void> adoptCloudApprovedFoods(
+      String userId, Map<String, bool> cloudApproved) {
+    if (cloudApproved.isEmpty) return Future<void>.value();
+    return _withCustomFoodLock<void>(() async {
+      try {
+        if (!SyncFlags.customFoodLockEnabled) return;
+        if (SyncService.instance.ownerChangedSince(userId)) return;
+        if (HiveUserSession.currentOwnerFullId != userId) return;
+        final queued = SyncFlags.customFoodDeleteEnabled
+            ? PendingCustomFoodDeletes.read()
+                .map((e) => e['id'] as String)
+                .toSet()
+            : const <String>{};
+        final box = HiveService.instance.customBox;
+        final changes = <String, Map<String, dynamic>>{};
+        for (final k in box.keys) {
+          if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
+          final raw = box.get(k);
+          if (raw is! Map) continue;
+          final id = shownCustomFoodId(k, raw);
+          final cloud = cloudApproved[id];
+          if (cloud == null) continue;
+          if (queued.contains(id) ||
+              PendingCustomFoodDeletes.drained.contains(id)) {
+            continue;
+          }
+          if ((raw['approved'] == true) == cloud) continue;
+          changes[k] = {...Map<String, dynamic>.from(raw), 'approved': cloud};
+        }
+        for (final e in changes.entries) {
+          await box.put(e.key, e.value);
+        }
+      } catch (e, st) {
+        debugPrint('[NutritionWriteService.adoptCloudApprovedFoods] $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'nutrition_write_service_adopt_cloud_approved'));
+      }
+    });
+  }
 
   /// APK Test #12.4 / Task #3 — reactivity hook (same pattern as
   /// `SubscriptionService.onStateChanged`).

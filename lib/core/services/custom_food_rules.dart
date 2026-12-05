@@ -298,6 +298,17 @@ bool submittedAfterEdit({
   return !contentChanged;
 }
 
+/// Programme step 4c (OI-588): a community-approved food is LOCKED (founder
+/// decision 4: it is the same `user_custom_foods` row other users read). Pure:
+/// [enabled] is the lock switch, read by the caller (`SyncFlags
+/// .customFoodLockEnabled`), never here. The local `approved` is true only when
+/// the cloud said so (`adoptCloudApprovedFoods`, or a restored row).
+const String kCustomFoodLockedMessage =
+    'This food is approved by the community and cannot be changed or deleted.';
+
+bool customFoodLocked(Map row, {required bool enabled}) =>
+    enabled && row['approved'] == true;
+
 /// The chip's review notice applies to a food that is submitted and not approved.
 bool customFoodEditWithdrawsReview(Map row) =>
     row['submitted_to_db'] == true && row['approved'] != true;
