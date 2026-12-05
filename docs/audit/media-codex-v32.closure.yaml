@@ -6,8 +6,8 @@ plan_review_record: docs/plan-reviews/media-codex-v32.md
 bpass_review: docs/reviews/media-codex-v32-bpass.md
 diagnose_docs:
   - docs/diagnoses/2026-12-05-media-codex-v32-a9dcc7.md
-total_findings: 12
-closed_count: 12
+total_findings: 13
+closed_count: 13
 
 findings:
   - id: C1-INGEST
@@ -64,6 +64,11 @@ findings:
     title: "lose_fat and general_fitness, 4 days, advanced, bodyweight, 30 minutes, phase 1: no Biceps work in weeks 1-3 (pinned as _v32BicepsAtZero)"
     terminal_state: verified_clean
     evidence: "founder accepted the cost in chat 2026-12-05: 'Yeah, we will accept it. That's okay. Any advanced lifter will not select only bodyweight exercise for his training. So that is fine.' Pinned as _v32BicepsAtZero in goal_training_gate_test.dart"
+  - id: B1-AUTOPICK-WORDING
+    title: "B-pass F1: 'leave every automatic pick' was wider than the code (the thin-day top-up is held at 0 by the R9 gate ratchet, not by construction)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "git grep 'leave every automatic pick' returns nothing; docs/reviews/media-codex-v32-bpass.md"
   - id: L1-UPLOAD
     title: "upload the 9 animation objects to live storage and verify"
     terminal_state: blocked_on_user

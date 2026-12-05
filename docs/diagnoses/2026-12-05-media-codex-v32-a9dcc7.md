@@ -52,7 +52,11 @@ regression_test_planned: |
   test/contracts/library_media_codex_v32_contract_test.dart, test/contracts/library_seed_v32_upgrade_behavioral_test.dart,
   the v32 pins in test/contracts/library_batch_c_injury_coverage_test.dart, test/plan_generator/core_list_pool_gate_test.dart (retired hard zero).
 impact_analysis: |
-  Platform tier. 9 rows show a still and an animation. E282 and E283 are never auto-picked (still findable by search and swap);
+  Account tier (blast_radius_from_diff on the branch diff). 9 rows show a still and an animation. E282 and E283 take the retired shape
+  (still findable by search and swap): the core-list pool and the family fill never reach them by construction; the thin-day top-up's
+  second pass (`exercise_selector.dart` `ladder(coreOnly: false)`) has no structural filter, as for every retired row, and is held at 0
+  retired picks by the core-list gate's R9 ratchet (`_r9TopUpRetired` empty) over the gate's personas (B-pass F1); the coach's injury
+  swap is a user-confirmed preview, not an automatic pick.
   E254 fills their bodyweight Biceps slots. Re-recorded plan snapshots move only bodyweight personas (194 / 192 / 194 / 194 keys).
   Measured cost: E282 was a TIMED hold (unbudgeted, it only spends time); E254 is a rep curl, which does not fit two 30-minute
   bodyweight plans (lose_fat and general_fitness, 4 days, advanced, phase 1 in the goal-training gate's grid): Biceps is at 0 there in
