@@ -7,16 +7,16 @@
 # the PRE-state function auto_approve_community_item() and the trigger
 # trg_auto_approve_community exactly as read live on 2026-12-05 (SECURITY DEFINER,
 # search_path public, ACL {postgres=X/postgres,service_role=X/postgres}). Then the
-# DRAFT is applied VERBATIM (one transaction, as apply_migration does) and each case runs.
+# migration file is applied VERBATIM (one transaction, as apply_migration does) and each case runs.
 #
 # Usage: bash test/sql/custom_food_approve_guard_local.sh   (exit 0 = every case passed)
 #   F=<path> overrides the file under test (the mutation proof points it at a mutated
-#   copy: one WHERE term dropped at a time). After the live apply the default below is
-#   repointed to the migration file and the draft is deleted.
+#   copy: one WHERE term dropped at a time). The default is the applied migration file
+#   (repointed in the apply commit, which also deleted the draft).
 set -u -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-F="${F:-$HERE/custom_food_approve_guard_security_definer_draft.sql}"
+F="${F:-$HERE/../../supabase/migrations/201_custom_food_approve_guard_security_definer.sql}"
 C="cfag-pgtest-$$"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
 FAILS=0
@@ -66,7 +66,7 @@ CREATE TABLE public.user_custom_exercises (
 );
 CREATE TABLE public.community_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  reviewer_id uuid NOT NULL,
+  reviewer_id uuid,  -- live: nullable, FK users(id) ON DELETE SET NULL (read 2026-12-05); UNIQUE treats NULLs as distinct
   item_type text NOT NULL,
   item_id uuid NOT NULL,
   vote text NOT NULL CHECK (vote IN ('approve', 'reject')),
@@ -136,8 +136,8 @@ pg -c "select cast_votes('food', '00000000-0000-0000-0000-0000000000a1', 10)" >/
   || bad "PRE: the defect did not reproduce on the old function"
 pg -c "delete from community_reviews; delete from user_custom_foods;" >/dev/null
 
-# Apply the draft verbatim, as one transaction.
-if pg -1 < "$F" >/dev/null 2>&1; then ok "the draft applies cleanly"; else bad "the draft failed to apply"; fi
+# Apply the migration file verbatim, as one transaction.
+if pg -1 < "$F" >/dev/null 2>&1; then ok "the migration applies cleanly"; else bad "the migration failed to apply"; fi
 
 # Function shape: SECURITY DEFINER, search_path, owner, ACL, trigger binding unchanged.
 [ "$(val "select prosecdef from pg_proc where proname='auto_approve_community_item'")" = "t" ] && ok "still SECURITY DEFINER" || bad "SECURITY DEFINER lost"
@@ -175,7 +175,7 @@ N3=00000000-0000-0000-0000-0000000000c4; mkfood $N3 true 100 5 NULL 3 NULL false
 N4=00000000-0000-0000-0000-0000000000c5; mkfood $N4 true 100 5 20 NULL NULL false; check_no "a null fat food" $N4
 NS=00000000-0000-0000-0000-0000000000c7; mkfood $NS NULL 100 5 20 3 NULL false; check_no "a food with a NULL submitted_to_db" $NS
 
-# A 'g' unit, a NULL unit and an ml unit all approve (programme step 6e: an ml food is shareable; the draft is the twin of the client's customFoodShareable, not of promote-community-item isPromotableFood); a NULL approved is matched (IS NOT TRUE).
+# A 'g' unit, a NULL unit and an ml unit all approve (programme step 6e: an ml food is shareable; the migration is the twin of the client's customFoodShareable, not of promote-community-item isPromotableFood); a NULL approved is matched (IS NOT TRUE).
 ML=00000000-0000-0000-0000-0000000000c6; mkfood $ML true 100 5 20 3 "'ml'" false
 pg -c "select cast_votes('food', '$ML', 10)" >/dev/null
 [ "$(appr $ML)" = "t" ] && ok "an ml food is approved" || bad "an ml food was not approved"
@@ -185,6 +185,16 @@ pg -c "select cast_votes('food', '$GU', 10)" >/dev/null
 NA=00000000-0000-0000-0000-0000000000d2; mkfood $NA true 100 5 20 3 NULL NULL
 pg -c "select cast_votes('food', '$NA', 10)" >/dev/null
 [ "$(appr $NA)" = "t" ] && ok "a NULL approved food is approved (IS NOT TRUE)" || bad "a NULL approved food was missed"
+# A KNOWN zero is known (B-pass seat 3, P2): water, oil, a zero-carb food. A guard written as `> 0` instead of
+# `IS NOT NULL` passed every earlier case because each fixture food had positive values.
+ZV=00000000-0000-0000-0000-0000000000d3; mkfood $ZV true 0 0 0 0 NULL false
+pg -c "select cast_votes('food', '$ZV', 10)" >/dev/null
+[ "$(appr $ZV)" = "t" ] && ok "a food whose four values are a known 0 is approved (0 is known, only NULL is unknown)" || bad "a known-zero food was not approved"
+ZF=00000000-0000-0000-0000-0000000000d4; mkfood $ZF true 100 5 20 0 NULL false
+pg -c "select cast_votes('food', '$ZF', 10)" >/dev/null
+[ "$(appr $ZF)" = "t" ] && ok "a food with a known 0 fat is approved" || bad "a known-0-fat food was not approved"
+# Dropping `approved IS NOT TRUE` altogether is a no-op here (re-setting true is suppressed by the redundant-update
+# trigger), so no case can see it: only the whole-text pin test (custom_food_approve_guard_migration_pin_test.dart) does.
 
 # Re-share: a withdrawn food already holding 10 votes is approved by the NEXT approve vote.
 RS=00000000-0000-0000-0000-0000000000e1
@@ -234,6 +244,13 @@ for k in $(seq 1 10); do pg -c "insert into community_reviews (reviewer_id, item
 pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('11111111-1111-1111-1111-111111111111', 'food', '$RJ', 'approve')" >/dev/null
 if pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('11111111-1111-1111-1111-111111111111', 'food', '$RJ', 'approve')" >/dev/null 2>&1; then bad "the same reviewer voted twice"; else ok "the same reviewer cannot vote twice (UNIQUE)"; fi
 
+# A deleted account keeps its vote with a NULL reviewer (live FK ON DELETE SET NULL), and UNIQUE treats NULLs as
+# distinct: ten such approve rows still approve a valid food. Unchanged by the migration (B-pass seat 3, P2); pinned so
+# a later "count only non-null reviewers" change is a decision, not an accident.
+NR=00000000-0000-0000-0000-0000000000f3; mkfood $NR true 100 5 20 3 NULL false
+for k in $(seq 1 10); do pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values (NULL, 'food', '$NR', 'approve')" >/dev/null; done
+[ "$(appr $NR)" = "t" ] && ok "ten approve rows whose reviewer account was deleted (NULL) still approve a valid food" || bad "NULL-reviewer approve rows were not counted"
+
 # Header: the four tags are present (nothing else enforces them: migration CLAUDE.md).
 for tag in 'Intent:' 'Destructive?:' 'Rollback strategy:' 'Linked diagnose-doc:'; do
   grep -q "^-- $tag" "$F" && ok "header tag $tag" || bad "header tag $tag missing"
@@ -241,7 +258,7 @@ done
 
 # The inline rollback block restores the pre-state text exactly: uncomment it and apply.
 RB="$(awk '/^-- Rollback \(inline, run by hand\)/{f=1; next} f' "$F" | sed 's/^-- \{0,1\}//')"
-[ -n "$RB" ] && ok "the draft carries a rollback block" || bad "no rollback block"
+[ -n "$RB" ] && ok "the migration carries a rollback block" || bad "no rollback block"
 if [ -n "$RB" ] && printf '%s\n' "$RB" | pg -1 >/dev/null 2>&1; then ok "the rollback block applies"; else bad "the rollback block failed"; fi
 WD=00000000-0000-0000-0000-0000000000a9; mkfood $WD false 100 5 20 3 NULL false
 pg -c "select cast_votes('food', '$WD', 10)" >/dev/null

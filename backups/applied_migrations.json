@@ -1600,5 +1600,14 @@
     "diagnose": "7d3f9a",
     "slug": "custom_food_weight_unit",
     "note": "Programme step 6b (OI-558 item 3): ONE nullable text column user_custom_foods.weight_unit with CHECK (weight_unit IS NULL OR weight_unit IN (g, ml)), no default, no backfill. Reviewed as the draft test/sql/custom_food_weight_unit_draft.sql (plan review 4 rounds; SQL B-pass seat, 3 findings folded before the go; rehearsed in local docker by test/sql/custom_food_weight_unit_local.sh, 21 checks, mutants red), minted mig/200, copied byte for byte (cmp identical), rehearsed again, applied via MCP apply_migration after the founder go. Live after the apply: text, nullable, no default, CHECK validated, authenticated has SELECT/INSERT/UPDATE on the column, 0 non-null rows (2 rows in the table). Rollback: engage the app switch or roll the client back, then ALTER TABLE public.user_custom_foods DROP COLUMN weight_unit."
+  },
+  {
+    "migration": "201",
+    "applied_at": "2026-12-05T21:17:00+05:30",
+    "hash": "sha256:c9faef24df5fe375ea2f640b8b74ed31c27aa2498fd3336b6e5a5bb59d49bc4a",
+    "applier": "claude-via-mcp",
+    "diagnose": "a2d7c5",
+    "slug": "custom_food_approve_guard_security_definer",
+    "note": "Programme step 4c (OI-588): CREATE OR REPLACE of the SECURITY DEFINER trigger function public.auto_approve_community_item() so a food is approved at the 10th approve vote only if it is submitted_to_db, its calories, protein, carbs and fat per 100 g are all known and approved IS NOT TRUE; the exercise branch is unchanged; no table, row or grant touched. Reviewed as the draft test/sql/custom_food_approve_guard_security_definer_draft.sql (plan review 2 rounds; SQL B-pass seat 2026-12-05: 0 P0, 0 P1, four P2 folded into the rehearsal; rehearsed in local docker by test/sql/custom_food_approve_guard_local.sh, 42 cases, 3 new mutants red), minted mig/201, copied byte for byte (cmp identical), rehearsed again, applied via MCP apply_migration (version 20261205154707) after the founder's explicit go. Live after the apply: the function text equals the file body, prosecdef true, search_path public, ACL {postgres=X/postgres,service_role=X/postgres} and owner postgres unchanged, trigger trg_auto_approve_community AFTER INSERT enabled and bound to it. Rollback: inline (the previous function text is the last block of the file)."
   }
 ]
