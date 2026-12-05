@@ -8,8 +8,8 @@ plan_review_record: docs/plan-reviews/custom-food-logged-values.md
 bpass_review: docs/reviews/custom-food-logged-unknown-bpass.md
 diagnose_docs:
   - docs/diagnoses/2026-12-05-logged-unknown-marker-d6e1a9.md
-total_findings: 23
-closed_count: 23
+total_findings: 24
+closed_count: 24
 
 findings:
   - id: W0-RULES
@@ -111,6 +111,12 @@ findings:
     terminal_state: closed_in_commit
     commit: "custom-food-logged-values@branch"
     verification: "OI-587 reworded, the doc comment separated; the caption versus the 6a notice stays (both true, no copy-voice section to judge by)"
+
+  - id: CI-ENGINE-TIER
+    title: "CI (not the local gate loop): the fold made sync_service.dart import logged_unknown_rules.dart, so the sync-engine tier test found a file reached by the engine with no tier decision"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "exact-path platform rule in docs/blast_radius.yaml and the _engine list of test/contracts/blast_radius_sync_engine_platform_test.dart; that test and the 36 other test files that read the registry (628 tests) green"
 
   - id: P-6D-II-SLOT-SYNC-CARRY
     title: "programme step 6d-ii: the slot sync carries the key in both directions (buildPayload, _localItem / toLocalEntries, the signature, the fake server's shallow copy)"
