@@ -352,8 +352,10 @@ void main() {
     });
 
     test('an APPROVED, already submitted food blanked keeps submitted: 4a\'s '
-        'rule stays, the lock is step 4c (OI-588) (M: the shareable guard '
+        'rule stays with the step 4c lock switch engaged (the live lock '
+        'refuses the edit) (M: the shareable guard '
         'applied to it)', () async {
+      await HiveService.instance.configBox.put('disable_custom_food_lock', true);
       await HiveService.instance.customBox.put('custom_food_$_idA',
           _stored(submitted: true, approved: true));
       final r = await _edit(protein: null);

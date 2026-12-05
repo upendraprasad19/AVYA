@@ -493,7 +493,13 @@ extension SyncServiceCommunity on SyncService {
       // the stale `false` on an edit would overwrite an approved row and make
       // `promote-community-item` fail on its duplicate-id insert every tick.
       // The switch restores the old body (sent as stored).
-      if (src['approved'] != null &&
+      // Programme step 4c (switch `disable_custom_food_lock`): `approved` is
+      // SERVER-OWNED, so with the lock live it is never sent, whatever the
+      // 4a switch says (a local true can only have come from the cloud; sending
+      // it back re-asserts it, and an adoption would re-push the whole row).
+      // Engaged: 4a's body above.
+      if (!SyncFlags.customFoodLockEnabled &&
+          src['approved'] != null &&
           (src['approved'] == true || !SyncFlags.customFoodEditSyncEnabled))
         'approved': src['approved'],
       if (src['created_at'] != null) 'created_at': src['created_at'],
@@ -595,6 +601,22 @@ extension SyncServiceCommunity on SyncService {
       final items = rows
           .map((r) => Map<String, dynamic>.from(r as Map))
           .toList();
+
+      // Programme step 4c (OI-588, switch `disable_custom_food_lock`): what the
+      // cloud holds for `approved` reaches a HELD food too (the loop below
+      // skips it). Collected from EVERY row in hand BEFORE the name and id
+      // skips; a row whose map lacks the key says nothing. Bounded: the writer
+      // lock is a plain promise chain and a stuck writer must not stall the
+      // restore (the drain's settle does the same).
+      // (The switch is read inside `adoptCloudApprovedFoods`, once.)
+      final cloudApproved = <String, bool>{
+        for (final item in items)
+          if (item['id'] is String && item.containsKey('approved'))
+            item['id'] as String: item['approved'] == true,
+      };
+      await NutritionWriteService.instance
+          .adoptCloudApprovedFoods(userId, cloudApproved)
+          .timeout(SyncService.customItemRequestTimeout, onTimeout: () {});
 
       // H-13 (audit-2026-05-11) — same per-key restore as
       // _restoreCustomExercises above. Local key uses cloud row's

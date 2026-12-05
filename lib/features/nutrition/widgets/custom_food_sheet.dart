@@ -140,6 +140,13 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
 
   bool get _isEdit => widget.existing != null;
 
+  /// Programme step 4c (OI-588): a community-approved food opens READ-ONLY
+  /// (decided once, from the row the sheet was opened with: an open sheet
+  /// holds a snapshot, so a food approved later is refused by the writer and
+  /// answered with the `food_locked` copy). The sheet never reads the switch
+  /// itself: the notifier does.
+  bool _locked = false;
+
   static double? _storedNum(Object? v) =>
       v is num ? v.toDouble() : (v is String ? double.tryParse(v.trim()) : null);
 
@@ -148,6 +155,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     super.initState();
     final e = widget.existing;
     if (e == null) return;
+    _locked = ref.read(customFoodProvider.notifier).isCustomFoodLocked(e);
     String shown(Object? v) {
       final d = v is num ? v.toDouble() : double.tryParse('$v');
       if (d == null) return '';
@@ -270,7 +278,11 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    _isEdit ? 'Edit Custom Food' : 'Add Custom Food',
+                    _locked
+                        ? 'Custom Food'
+                        : _isEdit
+                            ? 'Edit Custom Food'
+                            : 'Add Custom Food',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.body.copyWith(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
@@ -291,7 +303,8 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               children: [
                 _buildField('Food Name *', _nameController,
-                    hint: 'e.g. Homemade Dal Makhani'),
+                    hint: 'e.g. Homemade Dal Makhani',
+                    fieldKey: const Key('custom_food_name')),
                 const SizedBox(height: 12),
 
                 Text(
@@ -333,9 +346,11 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     _UnitToggle(
                       key: const Key('custom_food_unit_toggle'),
                       unit: _unit,
-                      onChanged: (u) {
-                        if (u != _unit) setState(() => _unit = u);
-                      },
+                      onChanged: _locked
+                          ? null
+                          : (u) {
+                              if (u != _unit) setState(() => _unit = u);
+                            },
                     ),
                   ],
                 ),
@@ -393,6 +408,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     const Expanded(child: SizedBox()),
                   ],
                 ),
+                if (!_locked) ...[
                 const SizedBox(height: 8),
                 Text(
                   'Leave a value blank if you do not know it. It shows as '
@@ -409,6 +425,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                   note: _estimateNote,
                   notice: _estimateNotice,
                 ),
+                ],
               ],
             ),
           ),
@@ -420,7 +437,8 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
           // A food or drink measured in ml cannot be shared yet (step 6b): the
           // switch shows off and disabled with one hint, and the earlier choice
           // returns when g is chosen again.
-          if (!(_isEdit && widget.existing!['submitted_to_db'] == true) &&
+          if (!_locked &&
+              !(_isEdit && widget.existing!['submitted_to_db'] == true) &&
               _allShareValuesKnown)
             Padding(
               padding:
@@ -445,7 +463,8 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                 ],
               ),
             ),
-          if (!(_isEdit && widget.existing!['submitted_to_db'] == true) &&
+          if (!_locked &&
+              !(_isEdit && widget.existing!['submitted_to_db'] == true) &&
               (!_allShareValuesKnown || _unit == 'ml'))
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -459,7 +478,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     .copyWith(fontSize: 12, color: AppColors.textDim),
               ),
             ),
-          if (_isEdit && customFoodEditWithdrawsReview(widget.existing!))
+          if (!_locked &&
+              _isEdit &&
+              customFoodEditWithdrawsReview(widget.existing!))
             Padding(
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding),
@@ -475,6 +496,12 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     .copyWith(fontSize: 12, color: AppColors.warn),
               ),
             ),
+          if (_locked)
+            const Padding(
+              padding:
+                  EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+              child: _LockedNote(),
+            ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -489,7 +516,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
           const SizedBox(height: 4),
 
           // Delete (edit mode only; programme step 4b, OI-577).
-          if (_isEdit && ref.read(customFoodProvider.notifier).canDeleteCustomFood)
+          if (!_locked &&
+              _isEdit &&
+              ref.read(customFoodProvider.notifier).canDeleteCustomFood)
             Padding(
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding),
@@ -519,7 +548,12 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isValid && !_saving && !_deleting ? _save : null,
+                key: _locked ? const Key('custom_food_locked_close') : null,
+                onPressed: _locked
+                    ? () => Navigator.of(context).pop()
+                    : _isValid && !_saving && !_deleting
+                        ? _save
+                        : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.accent,
                   disabledBackgroundColor: AppColors.input,
@@ -530,8 +564,12 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                   ),
                 ),
                 child: Text(
-                  _isEdit ? 'Save changes' : 'Save Custom Food',
-                  style: AppTypography.body.copyWith(fontWeight: FontWeight.w900, color: _isValid ? Colors.black : AppColors.textDim),
+                  _locked
+                      ? 'Close'
+                      : _isEdit
+                          ? 'Save changes'
+                          : 'Save Custom Food',
+                  style: AppTypography.body.copyWith(fontWeight: FontWeight.w900, color: _locked || _isValid ? Colors.black : AppColors.textDim),
                 ),
               ),
             ),
@@ -787,8 +825,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       setState(() {
         _saving = false;
         _error = result.code == 'duplicate_name'
-            ? 'You already have a food named "$name". Tap it in YOUR FOODS to edit it.'
-            : result.errorMessage == 'not_found'
+            ? 'You already have a food named "$name". Open it in YOUR FOODS instead.'
+            : result.code == 'food_locked'
+                ? _lockedCopy
+                : result.errorMessage == 'not_found'
                 ? 'This food is no longer in your list. Close this sheet and open it again.'
                 : 'Could not save this food. Try again.';
       });
@@ -806,6 +846,12 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       ),
     );
   }
+
+  /// The answer to a refused save or delete (programme step 4c): the sheet was
+  /// opened before the food was approved, so its snapshot is stale.
+  static const String _lockedCopy =
+      'This food was approved by the community and can no longer be changed. '
+      'Close this sheet and open it again.';
 
   /// Confirm, then delete through the notifier (the sheet never calls the
   /// service). One neutral copy for every food: the local `approved` flag is
@@ -865,9 +911,11 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     if (!result.success) {
       setState(() {
         _deleting = false;
-        _error = result.errorMessage == 'not_found'
-            ? 'This food is no longer in your list. Close this sheet and open it again.'
-            : 'Could not delete this food. Try again.';
+        _error = result.code == 'food_locked'
+            ? _lockedCopy
+            : result.errorMessage == 'not_found'
+                ? 'This food is no longer in your list. Close this sheet and open it again.'
+                : 'Could not delete this food. Try again.';
       });
       return;
     }
@@ -903,6 +951,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
           child: TextField(
             key: fieldKey,
             controller: controller,
+            enabled: !_locked,
             onChanged: (_) => setState(() {}),
             style: AppTypography.body.copyWith(color: AppColors.textPrimary),
             decoration: InputDecoration(
@@ -944,6 +993,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                 child: TextField(
                   key: fieldKey,
                   controller: controller,
+                  enabled: !_locked,
                   onChanged: (v) => setState(() => onChangedText?.call(v)),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
@@ -974,6 +1024,20 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
   }
 }
 
+/// The one line a locked (community-approved) food shows (programme step 4c).
+class _LockedNote extends StatelessWidget {
+  const _LockedNote();
+
+  @override
+  Widget build(BuildContext context) => Text(
+        'Approved by the community. This food is shared, so it cannot be '
+        'changed or deleted.',
+        key: const Key('custom_food_locked_note'),
+        style: AppTypography.bodySm
+            .copyWith(fontSize: 12, color: AppColors.textDim),
+      );
+}
+
 /// The `G | ML` control under the serving fields (programme step 6b): two
 /// options with a 44 dp hit area and a `Semantics` button each (the
 /// `_UnitControl` precedent of `body_measurements_sheet.dart`; `WardUnitToggle`
@@ -982,7 +1046,9 @@ class _UnitToggle extends StatelessWidget {
   const _UnitToggle({super.key, required this.unit, required this.onChanged});
 
   final String unit;
-  final ValueChanged<String> onChanged;
+
+  /// Null: read-only (a locked food, step 4c); a tap changes nothing.
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1011,7 +1077,7 @@ class _UnitToggle extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         key: Key('custom_food_unit_$u'),
-        onTap: () => onChanged(u),
+        onTap: onChanged == null ? null : () => onChanged!(u),
         child: Container(
           constraints: const BoxConstraints(minWidth: 52, minHeight: 44),
           alignment: Alignment.center,

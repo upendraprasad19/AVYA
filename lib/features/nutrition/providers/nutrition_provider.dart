@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart' show customFoodLocked;
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -1377,6 +1378,12 @@ class CustomFoodNotifier extends Notifier<void> {
   /// Whether the edit sheet offers "Delete food" (the step 4b switch
   /// `disable_custom_food_delete`, OI-583).
   bool get canDeleteCustomFood => SyncFlags.customFoodDeleteEnabled;
+
+  /// Programme step 4c (OI-588): whether the sheet opens [row] read-only (a
+  /// community-approved food; the lock switch `disable_custom_food_lock` is
+  /// read HERE, never in a widget). A query: it mutates nothing.
+  bool isCustomFoodLocked(Map row) => customFoodLocked(row,
+      enabled: SyncFlags.customFoodLockEnabled);
 }
 
 final customFoodProvider =

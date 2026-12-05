@@ -82,8 +82,8 @@ void main() {
       ];
 
   group('push projection', () {
-    test('approved false is never sent; approved true is (M: sent when false)',
-        () async {
+    test('step 4c: `approved` is server-owned and never sent, true or false '
+        '(M: the projection still sends a local true)', () async {
       final box = HiveService.instance.customBox;
       await box.put('custom_food_1', _local(_idA, 'Plain', approved: false));
       await box.put('custom_food_2', _local(_idB, 'Approved', approved: true));
@@ -95,14 +95,41 @@ void main() {
       final approved = rows.firstWhere((r) => r['id'] == _idB);
       expect(plain.containsKey('approved'), isFalse,
           reason: 'a stale local false must not overwrite a cloud true');
-      expect(approved['approved'], isTrue);
+      expect(approved.containsKey('approved'), isFalse,
+          reason: 'a local true can only have come from the cloud: sending '
+              'it back re-asserts it (step 4c)');
       expect(plain['submitted_to_db'], isFalse,
           reason: 'an edit\'s reset of submitted_to_db IS a decision, sent');
     });
 
+    test('with the LOCK switch set 4a\'s body goes out: approved false never, '
+        'approved true yes (M: the lock term ignores its switch)', () async {
+      await HiveService.instance.configBox
+          .put('disable_custom_food_lock', true);
+      final box = HiveService.instance.customBox;
+      await box.put('custom_food_1', _local(_idA, 'Plain', approved: false));
+      await box.put('custom_food_2', _local(_idB, 'Approved', approved: true));
+      await SyncService.instance.pushCustomItemsForSyncDomain();
+      final rows = foodWrites();
+      expect(rows.firstWhere((r) => r['id'] == _idA).containsKey('approved'),
+          isFalse);
+      expect(rows.firstWhere((r) => r['id'] == _idB)['approved'], isTrue);
+    });
+
     test('with the switch SET the old body goes out: approved sent as stored '
-        '(M: projection ignores the switch)', () async {
+        '(M: projection ignores the switch); the lock switch is set too, or '
+        'the live lock omits the key whatever 4a says', () async {
       await HiveService.instance.configBox.put(_switch, true);
+      await HiveService.instance.customBox
+          .put('custom_food_1', _local(_idA, 'Plain', approved: false));
+      await SyncService.instance.pushCustomItemsForSyncDomain();
+      expect(foodWrites().single.containsKey('approved'), isFalse,
+          reason: 'lock live: omitted even with the 4a switch engaged');
+
+      h.server.clear();
+      await HiveService.instance.configBox
+          .put('disable_custom_food_lock', true);
+      await HiveService.instance.customBox.clear();
       await HiveService.instance.customBox
           .put('custom_food_1', _local(_idA, 'Plain', approved: false));
       await SyncService.instance.pushCustomItemsForSyncDomain();
