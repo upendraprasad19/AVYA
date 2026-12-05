@@ -75,6 +75,19 @@ touched_layers_checked:
 | `balanced_week_gate_test.dart` | OFF digest |
 | `weekly_minimum_gate_test.dart` | ON 657/495 -> 665/487, OFF 587/537/28 -> 588/536/28, OFF zero weeks Biceps 14 -> 9, Core 45 -> 46; arm pairs 21 -> 17, newly trained 34 -> 24 |
 | `test/helpers/titration_plateau_gate_lib.dart` | build_muscle and general_fitness under-bottom counts (-5 / +3) and the totals |
+| `test/fixtures/day_floor_off_hashes.json` | the bodyweight OFF digests of pairs_p1, pairs_p4 and rep30, taken from the CI run on 923eb8b50 (no recorder short of the 421cd2d2 path) |
+| `day_floor_gate_{pairs_p1,pairs_p4,rep30}_test.dart` | bodyweight count tuples behind those digests (thin OFF / gained 14 -> 22, 28 -> 52, 148 -> 160; knock-on 64 -> 72 at rep30; 2C-b swaps 10 -> 12 at p1); every thin day still reaches 3 |
+| `repeat_minutes_gate_test.dart` | three bodyweight reach tuples (30->45, 30->60, 45->60) from the same CI run |
+
+## Found by CI: Ruling 5c lost its only real trigger
+
+CI on 923eb8b50 reddened `oi489_timed_hold_real_engine_test.dart` (Upper Pull 34.5 -> 32.7 minutes in the two Ruling 5c cases). The first
+response, re-pinning the minutes, was wrong: with E282 (a timed hold, unbudgeted) out of every automatic pick, the Upper Pull day no longer goes over
+its clock, so the guard in `session_set_allocator.dart` (Ruling 5c, the `evictFor` call under pass A's forced lead) never fires. Measured: the guard
+removed changes 0 of 1,152 plans (4 goals x 4 tiers x 4 day counts x 3 levels x 30 / 45 minutes x phases 1-3, finisher reserve off, no injuries), and
+the re-pinned test stayed green with it removed: a vacuous pin. Fix: the two 5c cases now run on the v31 rows of E282 / E283 / E254
+(`beforeV32`, put into the test's own box and restored in a tear-down), the world that found the rule; the minutes stay at 34.5. A hold-heavy day can
+still come back through a custom or future library row, so the rule stays and stays guarded.
 
 ## Mutations (rule 21)
 
@@ -86,3 +99,4 @@ Each confirmed applied (`grep -c`) and restored (importer `--check` byte-identic
 | E283 given `variant_family: biceps_curl` again (importer format) | 3 (v32 contract retired shape, core-fields "no family" set, v32 bundle digest) |
 | `FROZEN_FAMILIES` without E282 | 2 (the v32 source pin, the from-scratch injury table build) |
 | `LATE_FAMILY_ROWS` emptied | 2 (the v32 source pin, the from-scratch injury table build) |
+| Ruling 5c `evictFor` block removed from `session_set_allocator.dart` (`grep -c 'bringsMajor: pick.groups'` = 0), with the v31 rows in the 5c cases | 2 (both 5c cases); with the v32 rows instead: 0, the vacuous pin above |

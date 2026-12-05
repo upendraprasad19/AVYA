@@ -17,6 +17,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 
 
 import 'package:icanbefitter/shared/repositories/plan_engine/budget_muscle_groups.dart';
@@ -28,6 +30,7 @@ import 'package:icanbefitter/shared/repositories/plan_engine/session_set_allocat
 
 import '../helpers/budget_invariant_oracle.dart';
 import '../helpers/injury_floor_sweep_lib.dart';
+import '../helpers/library_media_codex_v32.dart';
 
 /// Sets credited to [group] in each week of [phase] (weeks 1-4), by each exercise's own primary muscles.
 List<int> weeklySets(Phase phase, String group) => [
@@ -90,6 +93,21 @@ void main() {
       // (d76) and the count floor seats the Upper Pull day (cardio_finisher_reservation_behavioral_test owns that).
       CardioFinisher.debugReserve = false;
       addTearDown(() => CardioFinisher.debugReserve = true);
+      // Library v32 (docs/plans/2026-12-05-media-codex-v32.md) took E282 Doorway Isometric Curl, a timed hold, out of every
+      // automatic pick; it was the hold that put this Upper Pull day over its minutes, and no plan of the 30 / 45-minute grid
+      // exercises Ruling 5c without it (measured: the guard removed changes 0 of 1,152 plans). So this case runs on the v31
+      // rows of E282 / E283 / E254 (`beforeV32`), put into this test's own box and restored after: the rule is pinned on the
+      // world that found it.
+      final box = Hive.box(HiveService.exerciseBoxName);
+      final current = {for (final id in pickEligibilityRowIdsV32) id: Map<String, dynamic>.from(box.get(id) as Map)};
+      for (final e in current.entries) {
+        await box.put(e.key, beforeV32(e.value));
+      }
+      addTearDown(() async {
+        for (final e in current.entries) {
+          await box.put(e.key, e.value);
+        }
+      });
       SessionSetAllocator.debugLastStats = null;
       final p = gen(goal, 1, days: 4);
       final stats = SessionSetAllocator.debugLastStats!;

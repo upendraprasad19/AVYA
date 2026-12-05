@@ -179,3 +179,10 @@ only testing accounts exist (CLAUDE.md §1), stated. Rollback also restores `var
 and the S1a record entries (E282 back to `after [b,i,a]`, E254's entry removed). "Not in scope" now reads: E263 untouched (already off the core list and
 with no family); E282 and E283 stay in the library. r1 G's "exactly E282's core_levels" is superseded: the v32 upgrade rewrites 12 rows (the 9 media rows,
 E282, E283, E254). `core_list_pool_behavioral_test.dart` lives in `test/contracts/` and is run, not claimed as a pin.
+
+## Found by CI on 923eb8b50 (after r3; recorded before the round-3 review)
+
+**K13.** Ruling 5c (`session_set_allocator.dart`, the `evictFor` under pass A's forced lead) had E282's timed hold as its only real-library trigger:
+with v32 the guard removed changes 0 of 1,152 plans. The 5c cases in `oi489_timed_hold_real_engine_test.dart` now run on the v31 rows of E282 / E283 /
+E254 (`beforeV32`, in the test's own box, restored after), so the guard is mutation-proven again (2 red). Also from that CI run: the bodyweight OFF
+digests of three day-floor blocks (`day_floor_off_hashes.json`) and three bodyweight reach tuples of `repeat_minutes_gate_test.dart` (diagnose a9dcc7).
