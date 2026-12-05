@@ -3467,24 +3467,24 @@ concepts:
       The sheet opens a locked food read-only (every input disabled, no Save, no DELETE FOOD,
       no Estimate, no share switch). The migration that guards the approval itself
       (`auto_approve_community_item`: submitted, the four per-100 g values known,
-      `approved IS NOT TRUE`) is a draft at test/sql/custom_food_approve_guard_security_definer_draft.sql
-      until the founder's go. Switch `disable_custom_food_lock` (removal OI-618); the owner
+      `approved IS NOT TRUE`) is migration 201, applied live 2026-12-05 (supabase/migrations/201_custom_food_approve_guard_security_definer.sql)
+      with the founder's go. Switch `disable_custom_food_lock` (removal OI-618); the owner
       PATCH under RLS is OI-619.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1300-1309
+        line_range: 1305-1313
         method: _upsertCustomFoodLocked (edit refusal)
         semantic: hive-write refusal (food_locked) before any write
         notes: |
           Any key decides; before duplicate_name, the queued-delete cancel and the put.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1452-1477
+        line_range: 1452-1480
         method: _deleteCustomFoodLocked (delete refusal)
         semantic: hive-write refusal (food_locked) before the queue add
         notes: |
           Any key decides; nothing is queued or removed.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1568-1618
+        line_range: 1573-1622
         method: adoptCloudApprovedFoods
         semantic: hive-write (approved only), under the writer lock
         notes: |

@@ -135,9 +135,10 @@ if (import.meta.main) serve(handler);
  * the copy would carry the nulls into `food_database`. Fiber is optional.
  * Stricter than the client's `customFoodShareable`: only the per-100 g columns
  * count here (the client also accepts a serving value), the safe direction.
- * This guards the CRON path only: the live trigger `trg_auto_approve_community`
- * sets `approved = true` on the 10th approve vote with no such check (step 4c,
- * OI-588, a migration that needs the founder's go).
+ * This guards the CRON path only. The trigger `trg_auto_approve_community` has its
+ * own server twin since migration 201 (step 4c, OI-588, applied 2026-12-05): it
+ * approves at the 10th approve vote only a submitted food whose four per-100 g
+ * values are known, and, unlike this function, an ml food too.
  */
 export function isPromotableFood(source: Record<string, unknown>): boolean {
   if (source.submitted_to_db !== true) return false;

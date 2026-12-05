@@ -5,18 +5,20 @@
 // (comment- and whitespace-insensitive), not just the part its author was
 // thinking about: a later edit has to change this pin on purpose.
 //
-// The SQL lives as a DRAFT at test/sql/custom_food_approve_guard_security_definer_draft.sql
-// until the founder's go; the apply commit adds supabase/migrations/<N>_custom_food_approve_guard_security_definer.sql,
-// DELETES the draft and repoints the rehearsal script, and this test says that
-// EXACTLY ONE of the two exists (the `schedule_day_bounds` precedent).
+// The SQL was a DRAFT at test/sql/custom_food_approve_guard_security_definer_draft.sql until
+// the founder's go; the apply commit (2026-12-05) added
+// supabase/migrations/201_custom_food_approve_guard_security_definer.sql, DELETED the draft and
+// repointed the rehearsal script. This test still says that EXACTLY ONE of the two exists, so a
+// resurrected draft fails it (the `schedule_day_bounds` precedent).
 //
 // Behaviour is rehearsed by test/sql/custom_food_approve_guard_local.sh (every
 // guard term dropped one at a time reddens it); this file is the presence pin.
 //
 // Mutants (each reddens a test below): a WHERE term dropped or reworded; the
 // SECURITY DEFINER or the search_path dropped; the exercise branch changed;
-// both the draft and a migration present; neither present; a second
-// CREATE OR REPLACE of the function in a later migration.
+// both the draft and a migration present; neither present; ANY statement naming the
+// function in a later migration (a second CREATE OR REPLACE, a DROP FUNCTION and a bare
+// CREATE FUNCTION, an ALTER, a GRANT or a REVOKE: bug class 2.36).
 library;
 
 import 'dart:io';
@@ -95,20 +97,26 @@ void main() {
     }
   });
 
-  test('no OTHER migration re-creates the function (a later one would '
-      'silently drop the guard)', () {
+  test('no OTHER migration names the function in a statement (a later one '
+      'would silently drop or reset the guard)', () {
+    // The four migrations that named it BEFORE ours (REVOKE and hardening only; none
+    // defines its body). Any other file that names it, in any statement, is a decision
+    // that must re-pin this test on purpose: `DROP FUNCTION` + a bare `CREATE FUNCTION`
+    // resets the ACL and the body without ever saying `create or replace`.
+    const earlier = {
+      '053_security_definer_hardening.sql',
+      '090_revoke_anon_security_definer_execute.sql',
+      '091_security_definer_revoke_from_public.sql',
+      '092_community_reviews_select_own_only.sql',
+    };
     final others = Directory('supabase/migrations')
         .listSync()
         .whereType<File>()
         .where((f) => f.path.endsWith('.sql'))
         .where((f) => !f.path.endsWith('_custom_food_approve_guard_security_definer.sql'))
-        .where((f) {
-      final t = _normalise(f.readAsStringSync());
-      return t.contains('function public.auto_approve_community_item') &&
-          t.contains('create or replace function') &&
-          RegExp('create (or replace )?function (public\\.)?auto_approve_community_item')
-              .hasMatch(t);
-    }).toList();
+        .where((f) => !earlier.contains(f.path.split('/').last))
+        .where((f) => _normalise(f.readAsStringSync()).contains('auto_approve_community_item'))
+        .toList();
     expect(others, isEmpty,
         reason: 'only ${migrations.length} migration of ours may define it; '
             'found ${others.map((f) => f.path).toList()}');

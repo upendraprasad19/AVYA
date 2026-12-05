@@ -22,7 +22,7 @@ writers:
   - { file: lib/core/services/nutrition_write_service.dart, method: "adoptCloudApprovedFoods: the restore's hand-over of the cloud approved, under _withCustomFoodLock, ONLY that field", line: 1576 }
   - { file: lib/core/services/sync/sync_community.dart, method: "_restoreCustomFoods collects {id: cloud approved} from every row in hand before its skips and calls the writer under the request bound", line: 605 }
   - { file: lib/core/services/sync/sync_community.dart, method: "_projectCustomFood omits approved while the lock switch is live (server-owned)", line: 496 }
-  - { file: test/sql/custom_food_approve_guard_security_definer_draft.sql, method: "auto_approve_community_item: the food UPDATE gains submitted, the four values known and approved IS NOT TRUE (a DRAFT until the founder's go; the ml term was dropped by step 6e, e6b1f4)", line: 28 }
+  - { file: supabase/migrations/201_custom_food_approve_guard_security_definer.sql, method: "auto_approve_community_item: the food UPDATE gains submitted, the four values known and approved IS NOT TRUE (migration 201, applied live 2026-12-05 with the founder's go; the ml term was dropped by step 6e, e6b1f4)", line: 36 }
 readers:
   - { file: lib/core/services/custom_food_rules.dart, method_or_widget: "customFoodLocked(row, enabled:): the one pure rule", line: 306 }
   - { file: lib/features/nutrition/providers/nutrition_provider.dart, method_or_widget: "CustomFoodNotifier.isCustomFoodLocked: the sheet's one read of the switch", line: 1385 }
@@ -52,14 +52,14 @@ telemetry_op_types: "nutrition_write_service_adopt_cloud_approved (non-fatal, ne
 forbidden_patterns_checked: >
   No Supabase or Hive call from a widget (the sheet reads the lock through the notifier); no new box or key; no second
   writer of a custom_food_ key (the adoption goes through the writer's lock); the adoption is never called from the drain or
-  settle (both hold the single-flight slot); no live write in this step (the migration is a draft; the live apply is the
-  founder's own go and its own branch).
+  settle (both hold the single-flight slot); no live write in the app half (the migration was applied live 2026-12-05 with the
+  founder's own go, on its own branch; see LIVE APPLY below).
 proposed_fix: >
   App: the writer refuses an edit and a delete of an approved food over ANY key (food_locked), before anything is written;
   the restore hands the cloud approved to the writer (adoptCloudApprovedFoods: under the lock, re-reading inside it, owner
   re-checked inside it, skipping a queued or drained delete id, ONLY approved changes, mirrored both ways, bounded by the
   request timeout); the push never sends approved; the sheet opens an approved food read-only; switch disable_custom_food_lock
-  (five reads, count pinned; removal OI-618). Server (draft): the approval UPDATE gains the server twin of the promotion rule.
+  (five reads, count pinned; removal OI-618). Server (migration 201, applied live 2026-12-05): the approval UPDATE gains the server twin of the promotion rule.
 regression_test_planned: >
   test/contracts/custom_food_lock_behavioral_test.dart (13 tests), test/sync/custom_food_lock_sync_test.dart (14),
   test/widgets/custom_food_lock_sheet_test.dart (the read-only sheet, the stale-sheet copy for save and delete, the switch),
@@ -102,12 +102,29 @@ regression_test_planned: >
   restricted to non-null reviewers (reddens 1). Baseline after the fold: 42 cases, 0 fails. Lesson: a fixture whose every value is
   positive cannot see a `> 0` guard, and a fixture column stricter than live hides the deleted-account vote. Stated, not changed:
   dropping `approved IS NOT TRUE` is invisible to behavioural cases (a re-set is suppressed), only the pin test sees it.
+  LIVE APPLY (2026-12-05 21:17 IST, the founder's explicit go): migration 201 reserved with mint_migration.sh (live list_migrations read first: 200 is the
+  newest, no unfiled number), the draft copied to supabase/migrations/201_custom_food_approve_guard_security_definer.sql (cmp identical, sha256 c9faef24),
+  rehearsed once more on the numbered file (42 cases, 0 fails), applied with ONE apply_migration call (version 20261205154707). Read back live: the
+  function text equals the file body, prosecdef true, search_path public, ACL and owner unchanged, trigger enabled and bound. The draft is deleted, the
+  rehearsal default and the pin test now read the migration file.
+  B-PASS (two fresh Sonnet seats on the staged apply diff, 2026-12-05): 0 P0, 0 P1; folded: the stale EF comment in promote-community-item (comment only,
+  deno check clean), the ledger entry indentation, the OI tense, the harness and diagnose wording that still said draft, a false line citation, and the pin
+  test's hole (a later DROP FUNCTION plus a bare CREATE FUNCTION passed it: now ANY statement naming the function in a migration outside the five known
+  files fails; mutant: a fake 202 migration that drops and re-creates it, applied once, red). Accepted as is: the 'DRAFT until the founder's go' header
+  inside the applied file (hash-pinned, byte-identical to what ran live; an applied migration is immutable).
+  HERMES (L1, L22, L35 and a security seat, fresh Sonnet seats, 2026-12-05, docs/audit/2026-12-05-hermes-custom-food-approve-guard.md): 0 P0, 0 P1. Real and
+  folded: three stale registry ranges of this concept re-cited. Filed: OI-624 (no owner check on votes, update_own lets a reviewer rewrite a vote), and the
+  vote-before-push case on OI-621, the queue and NULL cases on OI-619. Already filed: OI-620 (approved is read as promoted, so an approved ml or g food is
+  never copied), OI-619. Per-build compatibility (L35): a build before step 4a stores a blank value as a known 0 (approvable), a build from 6a stores null
+  and refuses to share it; no build is made worse except for the withdrawn or null-valued food the guard exists to stop. Rollback (L35): the previous text
+  restores the body, ACL, owner and search_path; it does not un-approve foods already approved nor re-evaluate foods the new function refused. Deviation: the
+  Hermes skill names Opus seats; the founder's standing rule is never Opus, so Sonnet seats ran.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "writer refusal, adoption, push projection, notifier method, read-only sheet; 34 mutants red; the 5 pre-existing test files that asserted the old approved-food edit were repointed (switch engaged for the 4a rule, lock assertions beside them)." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "real-Hive tests: a refused edit and delete leave every key byte-identical and the queue untouched; the adoption changes only approved (every other byte equal), on every key of an id, and writes nothing when the value already matches." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "read-only SELECTs on dedsavbjuwgarrhphgnl 2026-12-05 (by two plan reviewers and the author): calories, protein, carbs, fat and weight_unit nullable; weight_unit CHECK g/ml/NULL; submitted_to_db and approved nullable booleans default false; UNIQUE (reviewer_id, item_type, item_id) on community_reviews. No column change." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "live 2026-12-05: 2 user_custom_foods rows, 0 approved, 0 NULL approved; 0 food_database rows with source community. Nothing becomes stuck-locked by shipping the app half first." }
-  - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration applied in this batch: the SQL is a draft under test/sql/ until the founder's go; backups/applied_migrations.json is untouched (Gate 14 and the ledger would fail on an unapplied file)." }
+  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "migration 201 applied live 2026-12-05 (MCP apply_migration, version 20261205154707) with the founder's explicit go; backups/applied_migrations.json carries its entry and sha256 in the same commit as the file (dart run scripts/migration_ledger_hash.dart 201 = c9faef24...); read back live after the apply: function text, SECURITY DEFINER, search_path, ACL, owner and the trigger binding as before." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "pg_policies: user_custom_foods has select, insert, update and delete own policies, so an owner PATCH of approved is possible (OI-619, ledgered upstream_blocked); the SECURITY DEFINER trigger function bypasses RLS as before." }
   - { tier: 11, name: external_services, status: not_applicable, evidence: "no external service involved." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "trace: the cloud row {approved: true} -> restore-user-snapshot select * (or the paged read) -> _restoreCustomFoods collects {id: true} -> adoptCloudApprovedFoods under the lock -> the local row approved true -> isCustomFoodLocked -> the sheet opens read-only and upsertCustomFood answers food_locked; the push no longer sends approved, so no fingerprint change and no re-push (pinned)." }
@@ -120,7 +137,7 @@ impact_analysis: >
   blast_radius_content_rules_lib.dart): it lands on its OWN branch and PR after the apply, with its own plan-review record
   (bpass accepted, hermes accepted), the draft deleted, the rehearsal script's default repointed and the pin test flipped to the migration
   file; a SQL-only B-pass seat reviews the draft before the go is asked. (4) The migration is stricter than the OI first said (submitted, the
-  four per-100 g values known, unit not ml, approved IS NOT TRUE) and the ml term must be dropped by step 6e when ml sharing opens
+  four per-100 g values known, approved IS NOT TRUE; the ml term the first draft carried was dropped by step 6e part 1 before the apply
   (stated on OI-590). (5) ONE-TIME RE-PUSH: dropping approved from the payload changes the fingerprint of a row whose local approved is
   true, so each such row is re-pushed once after the upgrade with content identical to the device copy (live: 0 approved rows). (6) STALE
   SNAPSHOT: a restore that fetched before an approval and applies after a newer one can briefly lower a freshly raised flag; the next
