@@ -6,6 +6,7 @@ import '../../../core/services/badge_service.dart';
 import '../../../core/services/error_telemetry.dart';
 import '../../../core/services/hive_service.dart';
 import '../../../core/services/nutrition_write_service.dart';
+import '../../../core/services/saved_food_item.dart';
 import '../../../core/services/nutrition_write_source.dart';
 import '../../../core/services/write_result.dart';
 import '../../nutrition/services/meal_slot_inference.dart';
@@ -88,8 +89,12 @@ double _num(Object? v) => (v is num && v.isFinite) ? v.toDouble() : 0.0;
 
 /// The items a `log_meal_by_text` intent writes: one [FoodItem] per parsed
 /// `items[]` entry, in the shape `AiBreakdownNotifier.saveMeal` writes (the
-/// parser gives no grams, so the 100 g sentinel; fibre from `fiber_g`). A
-/// payload with no usable item becomes one item from the meal totals.
+/// parser gives no grams, so the 100 g sentinel; fibre from `fiber_g`). An item
+/// the server resolved against one of the user's saved foods (programme step 7:
+/// it carries a non-empty `saved_food_id`) keeps its real grams (`quantity_g`)
+/// and its unknown marker (`unknown`), read through [savedFoodExtrasOf]; every
+/// other item keeps the sentinel and no marker. A payload with no usable item
+/// becomes one item from the meal totals.
 List<FoodItem> coachItemsFromParsedMeal(Map<String, dynamic> payload) {
   final out = <FoodItem>[];
   final raw = payload['items'];
@@ -98,14 +103,16 @@ List<FoodItem> coachItemsFromParsedMeal(Map<String, dynamic> payload) {
       if (e is! Map) continue;
       final name = e['name'];
       if (name is! String || name.trim().isEmpty) continue;
+      final extras = savedFoodExtrasOf(e);
       out.add(FoodItem(
         name: name.trim(),
-        quantityG: 100.0,
+        quantityG: extras.quantityG ?? 100.0,
         calories: _num(e['calories']),
         protein: _num(e['protein_g']),
         carbs: _num(e['carbs_g']),
         fat: _num(e['fat_g']),
         fiber: _num(e['fiber_g']),
+        unknown: extras.unknown,
       ));
     }
   }

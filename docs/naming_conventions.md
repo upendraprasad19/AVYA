@@ -872,6 +872,14 @@ When two writers exist for the same concept (rare; should never be the goal), on
 
 The one helper that escapes model- or user-supplied text before it goes into a PostgREST `ilike` pattern (`%`, `_`, backslash escaped, backslash first; `*` removed because PostgREST reads it as `%`). Used by `getFormCues.ts`, `getExerciseHistory.ts`, `getPRTimeline.ts`. A NEW `ilike` that takes caller text goes through it; a constant pattern does not need it (`future-prediction/index.ts:82`). Not a `like` for user-facing search in Dart.
 
+### Saved-food resolution (programme step 7, 2026-12-05)
+
+- `use_saved_foods` (request key of `ai-proxy` `food_text_analysis`, strictly the boolean `true`): sent by `AiBreakdownNotifier.analyse` only; the custom food sheet's estimate call never sends it.
+- `DISABLE_SAVED_FOOD_LOOKUP` (Edge Function secret, exactly `"true"`, `isSavedFoodLookupDisabled` in `_shared/saved_foods.ts`; removal OI-622).
+- `saved_ref` (the model's short reference to a listed saved food, `S1`..`S5`) is NOT `saved_food_id` (the uuid of the user's `user_custom_foods` row, written only by `resolveSavedFoodItems`). The model never sees the uuid; `saved_ref`, `amount` and `amount_unit` are stripped from every reply.
+- `savedFoodExtrasOf` / `SavedFoodExtras` (`lib/core/services/saved_food_item.dart`), `loggedUnknownItemCaption`, `statedByWholeNumber`, `unknownAfterStated` (`logged_unknown_rules.dart`), `AiFoodItem.quantityG` / `AiFoodItem.unknown`.
+- SoT concept `saved_food_resolution`; bug class 2.191.
+
 ---
 
 ## 10. Cross-references

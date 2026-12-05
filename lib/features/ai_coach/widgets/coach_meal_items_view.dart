@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -21,8 +22,9 @@ class CoachMealItemsView extends StatelessWidget {
   /// The slot the meal will be written to, already capitalised (`Lunch`).
   final String slot;
 
-  /// False for the tool's parsed items: the parser gives no grams (the 100 g
-  /// in `coachItemsFromParsedMeal` is a sentinel), so no amount line.
+  /// False for the tool's parsed items: for most the parser gives no grams
+  /// (the 100 g in `coachItemsFromParsedMeal` is a sentinel), so no amount line.
+  /// (A saved food's real grams are stored, step 7, but not printed here.)
   final bool showGrams;
   final bool lowConfidence;
 
@@ -104,17 +106,42 @@ class CoachMealItemsView extends StatelessWidget {
                     ),
                   ),
                 ],
+                // Step 7: a saved food with a blank value says so (the macro
+                // column below shows '?'; the stored number counts it as 0).
+                if (item.unknown.isNotEmpty)
+                  Text(
+                    loggedUnknownItemCaption(item.unknown),
+                    key: Key('coach_meal_item_unknown_$index'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySm.copyWith(color: AppColors.warn),
+                  ),
               ],
             ),
           ),
-          _macroCol('${_whole(item.protein)}g', 'PRO', AppColors.accent),
-          const SizedBox(width: 6),
-          _macroCol('${_whole(item.carbs)}g', 'CARB', AppColors.textPrimary),
-          const SizedBox(width: 6),
-          _macroCol('${_whole(item.fat)}g', 'FAT', AppColors.warn),
+          _macroCol(
+            item.unknown.contains('protein') ? '?' : '${_whole(item.protein)}g',
+            'PRO',
+            AppColors.accent,
+          ),
           const SizedBox(width: 6),
           _macroCol(
-              _whole(item.kcalWithFallback), 'KCAL', AppColors.textPrimary),
+            item.unknown.contains('carbs') ? '?' : '${_whole(item.carbs)}g',
+            'CARB',
+            AppColors.textPrimary,
+          ),
+          const SizedBox(width: 6),
+          _macroCol(
+            item.unknown.contains('fat') ? '?' : '${_whole(item.fat)}g',
+            'FAT',
+            AppColors.warn,
+          ),
+          const SizedBox(width: 6),
+          _macroCol(
+            _whole(item.kcalWithFallback),
+            'KCAL',
+            AppColors.textPrimary,
+          ),
         ],
       ),
     );

@@ -213,13 +213,16 @@ void main() {
               'lib/features/nutrition/providers/nutrition_provider.dart')
           .readAsString();
 
-      // Locate saveMeal method
-      final saveMealIdx = source.indexOf('Future<WriteResult> saveMeal(');
+      // Locate the save body: since the single-flight guard (OI-493 Landing B)
+      // `saveMeal` wraps `_saveMealOnce`, which builds the items.
+      final saveMealIdx = source.indexOf('Future<WriteResult> _saveMealOnce(');
       expect(saveMealIdx, isNot(-1),
-          reason: 'Could not find saveMeal in nutrition_provider');
+          reason: 'Could not find _saveMealOnce in nutrition_provider');
 
-      // The body of saveMeal should not have quantityG: 0
-      final saveMealBody = source.substring(saveMealIdx, saveMealIdx + 1200);
+      // The body should not have quantityG: 0
+      final saveMealEnd = source.indexOf('\n  }\n', saveMealIdx);
+      expect(saveMealEnd, greaterThan(saveMealIdx));
+      final saveMealBody = source.substring(saveMealIdx, saveMealEnd);
       expect(
         saveMealBody,
         isNot(contains('quantityG: 0')),
@@ -227,9 +230,12 @@ void main() {
             'saveMeal must not write quantityG: 0 — use 100.0 as the canonical '
             '"per 100g" fallback (Test #11 M4).',
       );
+      // Programme step 7: an item the server resolved against a saved food
+      // carries its real grams (`AiFoodItem.quantityG`); every other item
+      // falls back to the 100.0 sentinel, as before.
       expect(
         saveMealBody,
-        contains('quantityG: 100.0'),
+        contains('quantityG: item.quantityG ?? 100.0'),
         reason:
             'saveMeal must use quantityG: 100.0 as the fallback sentinel.',
       );
@@ -284,11 +290,18 @@ void main() {
         reason: 'coachItemsFromParsedMeal must not write quantityG: 0 '
             '(Test #11 M4).',
       );
+      // Programme step 7: a saved food's item keeps its real grams
+      // (`extras.quantityG ?? 100.0`); the totals fallback item and every
+      // other item keep the 100.0 sentinel.
       expect(
         'quantityG: 100.0'.allMatches(methodBody).length,
-        2,
-        reason: 'both the per-item and the totals fallback item use the '
-            '100.0 sentinel.',
+        1,
+        reason: 'the totals fallback item uses the 100.0 sentinel.',
+      );
+      expect(
+        'quantityG: extras.quantityG ?? 100.0'.allMatches(methodBody).length,
+        1,
+        reason: 'the per-item fallback is the 100.0 sentinel.',
       );
       expect(
           File('lib/features/ai_coach/services/tool_dispatcher.dart')

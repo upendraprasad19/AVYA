@@ -101,3 +101,44 @@ Set<String> typedFields({
   }
   return out;
 }
+
+/// Programme step 7: the short line under an AI-parsed item that was resolved
+/// against a saved food with blank values: "Protein and fat unknown, count as 0".
+/// Empty for no unknown macro.
+String loggedUnknownItemCaption(List<String> unknown) {
+  final u = normalizeUnknownFields(unknown);
+  if (u.isEmpty) return '';
+  String cap(String s) => s[0].toUpperCase() + s.substring(1);
+  final list = u.length == 1
+      ? u.first
+      : '${u.sublist(0, u.length - 1).join(', ')} and ${u.last}';
+  return '${cap(list)} unknown, ${u.length == 1 ? 'counts' : 'count'} as 0';
+}
+
+/// The macros of [initial] (the texts an edit sheet was prefilled with) that the
+/// user STATED in [current]: a field counts only when its text parses as a whole
+/// number and differs from its prefill. The parse is EXACTLY the one the sheet's
+/// Save makes (`int.tryParse` of the field text; Dart's parse ignores surrounding
+/// whitespace, so " 5" is a statement and Save stores 5): "3.5" is no statement
+/// because Save would store 0 for it (a statement that cleared the marker while
+/// saving 0 would lose both). Built on [typedFields].
+Set<String> statedByWholeNumber({
+  required Map<String, String> initial,
+  required Map<String, String> current,
+}) =>
+    typedFields(
+      initial: initial,
+      current: {
+        for (final e in current.entries)
+          e.key: int.tryParse(e.value) != null ? e.value : '',
+      },
+    );
+
+/// [unknown] without the macros the user [stated] (canonical order kept).
+List<String> unknownAfterStated(List<String> unknown, Iterable<String> stated) {
+  final gone = stated.toSet();
+  return [
+    for (final f in normalizeUnknownFields(unknown))
+      if (!gone.contains(f)) f,
+  ];
+}
