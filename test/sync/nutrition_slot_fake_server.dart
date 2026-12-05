@@ -54,6 +54,7 @@
 //     [failNextRpc] throw [FakeNetworkError]; [rowPageGate] holds a page until
 //     the test completes it.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:icanbefitter/core/services/sync/nutrition_slot_remote.dart';
@@ -106,6 +107,12 @@ class _Tomb {
 }
 
 const _meals = {'breakfast', 'lunch', 'dinner', 'snacks'};
+
+/// A JSON deep copy of one entry map. Step 6d-ii: the stored `entries` jsonb
+/// and the payload a client sent must never share a nested list (`u`, `ui`, `t`),
+/// or a later mutation on either side would silently change the "cloud".
+Map<String, dynamic> _deepCopy(Map<dynamic, dynamic> e) =>
+    jsonDecode(jsonEncode(e)) as Map<String, dynamic>;
 
 class FakeNslotServer implements NslotRemote {
   FakeNslotServer({int seed = 1}) : _rng = Random(seed);
@@ -213,7 +220,7 @@ class FakeNslotServer implements NslotRemote {
       'created_at': r.createdAt,
       'entries': r.entries == null
           ? null
-          : [for (final e in r.entries!) Map<String, dynamic>.from(e)],
+          : [for (final e in r.entries!) _deepCopy(e)],
       ...r.totals,
       'nutrition_log_items': items,
     };
@@ -376,7 +383,7 @@ class FakeNslotServer implements NslotRemote {
       ])
         k: totals[k],
     };
-    final cleanEntries = [for (final e in entries) Map<String, dynamic>.from(e)];
+    final cleanEntries = [for (final e in entries) _deepCopy(e)];
     if (row != null) {
       row
         ..rev = current + 1

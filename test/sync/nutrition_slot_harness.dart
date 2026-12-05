@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_engine.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_merge.dart';
@@ -80,20 +81,36 @@ class Dev {
 
   // ---- local writes (NutritionWriteService shapes) -----------------------
 
+  /// [unknown] marks EVERY item (and so the entry) with those macros;
+  /// [unknownByItem] (index -> macros) marks only those items. A marked macro
+  /// is 0 in the item and in the totals (the writer's shape, step 6d-i).
   Future<String> log(String date, String meal, List<(String, num, num)> items,
-      {String? entryId, bool withId = true}) async {
+      {String? entryId,
+      bool withId = true,
+      List<String>? unknown,
+      Map<int, List<String>>? unknownByItem}) async {
+    final marks = <int, List<String>>{
+      if (unknown != null)
+        for (var i = 0; i < items.length; i++) i: unknown,
+      ...?unknownByItem,
+    };
     final its = [
-      for (final (n, q, kcal) in items)
+      for (final (idx, (n, q, kcal)) in items.indexed)
         {
           'name': n,
           'quantity_g': q.toDouble(),
           'calories': kcal.toDouble(),
-          'protein': 10.0,
-          'carbs': 20.0,
-          'fat': 5.0,
+          'protein': marks[idx]?.contains('protein') == true ? 0.0 : 10.0,
+          'carbs': marks[idx]?.contains('carbs') == true ? 0.0 : 20.0,
+          'fat': marks[idx]?.contains('fat') == true ? 0.0 : 5.0,
           'fiber': 1.0,
+          if (marks[idx] != null && marks[idx]!.isNotEmpty)
+            kItemUnknownKey: normalizeUnknownFields(marks[idx]),
         },
     ];
+    final entryUnknown = entryUnknownOf(its);
+    double sum(String f) =>
+        its.fold<double>(0, (a, i) => a + ((i[f] as num?) ?? 0).toDouble());
     final base = NutritionWriteService.logKeyForMaps(date, meal, its);
     final key = NutritionWriteService.firstFreeLogKey(nut.containsKey, base);
     final ts = nowIso();
@@ -103,11 +120,12 @@ class Dev {
       'date': date,
       'meal_type': meal,
       'total_calories': its.fold<double>(0, (a, i) => a + ((i['calories'] as double?) ?? 0)).round(),
-      'total_protein': its.length * 10,
-      'total_carbs': its.length * 20,
-      'total_fat': its.length * 5,
-      'total_fiber': its.length,
+      'total_protein': sum('protein').round(),
+      'total_carbs': sum('carbs').round(),
+      'total_fat': sum('fat').round(),
+      'total_fiber': sum('fiber').round(),
       'items': its,
+      if (entryUnknown.isNotEmpty) kEntryUnknownKey: entryUnknown,
       'source': 'manualSearch',
       'logged_at': ts,
       'created_at': ts,
@@ -124,6 +142,37 @@ class Dev {
       for (final i in m['items'] as List)
         {...Map<String, dynamic>.from(i as Map), 'quantity_g': qty.toDouble()},
     ];
+    m['items'] = items;
+    m['logged_at'] = nowIso();
+    await nut.put(key, m);
+  }
+
+  // ---- marker edits (step 6d-ii): each bumps logged_at ------------------
+
+  /// Sets the ENTRY marker only (items keep what they hold).
+  Future<void> setMarker(String key, List<String> fields) async {
+    final m = Map<String, dynamic>.from(nut.get(key) as Map);
+    withEntryUnknown(m, fields);
+    m['logged_at'] = nowIso();
+    await nut.put(key, m);
+  }
+
+  /// Clears the ENTRY marker only: the state a stated total leaves (items
+  /// keep their `unknown`).
+  Future<void> clearMarker(String key) => setMarker(key, const []);
+
+  /// Sets (or, with an empty list, removes) ONE item's marker.
+  Future<void> setItemMarker(String key, int idx, List<String> fields) async {
+    final m = Map<String, dynamic>.from(nut.get(key) as Map);
+    final items = [
+      for (final i in m['items'] as List) Map<String, dynamic>.from(i as Map),
+    ];
+    final n = normalizeUnknownFields(fields);
+    if (n.isEmpty) {
+      items[idx].remove(kItemUnknownKey);
+    } else {
+      items[idx][kItemUnknownKey] = n;
+    }
     m['items'] = items;
     m['logged_at'] = nowIso();
     await nut.put(key, m);
@@ -221,7 +270,8 @@ class Dev {
   /// Canonical content: sorted `date|meal|entry_id|signature` lines.
   List<String> content() => [
         for (final m in meals)
-          '${m['date']}|${m['meal_type']}|${m['entry_id']}|${nslotSignature(m)}',
+          '${m['date']}|${m['meal_type']}|${m['entry_id']}|${nslotSignature(m)}'
+              '|${nslotMarkerText(m)}',
       ]..sort();
 
   /// Content without identity (for legacy rows with no id).
@@ -241,6 +291,19 @@ class Dev {
     await nut.close();
     await cfg.close();
   }
+}
+
+/// The markers of an entry as text: the entry set, then each item's set by
+/// position. Step 6d-ii: shown next to the signature so a failure says WHAT
+/// moved (the signature carries both sets).
+String nslotMarkerText(Map<dynamic, dynamic> m) {
+  final items = m['items'];
+  return 'u=${m[kEntryUnknownKey]}'
+      '|i=${[
+    if (items is List)
+      for (final i in items)
+        if (i is Map) i[kItemUnknownKey],
+  ]}';
 }
 
 /// Wraps a server to count or alter calls.

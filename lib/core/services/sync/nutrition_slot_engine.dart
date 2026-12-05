@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_merge.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_remote.dart';
@@ -390,6 +391,9 @@ class NslotEngine {
       final v = r.value;
       final rawItems = v['items'] is List ? v['items'] as List : const [];
       final own = <Map<String, dynamic>>[];
+      // Step 6d-ii: one normalised marker list per item that goes into `own`
+      // (same loop, same order: `ui[i]` is the position WITHIN THE ENTRY).
+      final ownUnknown = <List<String>>[];
       for (final raw in rawItems) {
         if (raw is! Map) continue;
         final name = (raw['name'] ?? raw['food_name'] ?? '').toString().trim();
@@ -405,6 +409,7 @@ class NslotEngine {
           it[f] = x;
         }
         own.add(it);
+        ownUnknown.add(normalizeUnknownFields(raw[kItemUnknownKey]));
       }
       final t = <String, dynamic>{};
       for (final f in sums.keys.toList()) {
@@ -423,6 +428,13 @@ class NslotEngine {
         't': t,
         'n': own.length,
       };
+      // Step 6d-ii: the markers travel in two optional entry keys, present only
+      // when non-empty (an unmarked entry's payload is byte-identical to before).
+      final entryUnknown = normalizeUnknownFields(v[kEntryUnknownKey]);
+      if (entryUnknown.isNotEmpty) entry[kEntryCloudUnknownKey] = entryUnknown;
+      if (ownUnknown.any((l) => l.isNotEmpty)) {
+        entry[kEntryCloudItemUnknownKey] = ownUnknown;
+      }
       for (final k in const ['id', 'k', 's', 'la', 'ca', 'src']) {
         if (tooLong(entry[k])) return null;
       }

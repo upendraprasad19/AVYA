@@ -5,6 +5,7 @@
 // contract table.
 import 'dart:async';
 
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_merge.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException, SupabaseClient;
@@ -143,6 +144,20 @@ class NslotCloudRow {
       final eid = entry['id'];
       if (eid is! String || eid.isEmpty) continue;
       final t = entry['t'] is Map ? entry['t'] as Map : const {};
+      final localItems = byEntry[eid] ?? <Map<String, dynamic>>[];
+      // Step 6d-ii: the markers come back exactly as the sender had them (a
+      // faithful round trip, no copy rule): `u` is the entry's set, `ui[i]` the
+      // set of the i-th item OF THIS ENTRY (position after the item_index sort
+      // and the entry_key grouping above). Every read is normalised; an empty
+      // or absent set writes NO key; an excess `ui` member is ignored.
+      final entryUnknown = normalizeUnknownFields(entry[kEntryCloudUnknownKey]);
+      final itemUnknown = entry[kEntryCloudItemUnknownKey];
+      if (itemUnknown is List) {
+        for (var i = 0; i < itemUnknown.length && i < localItems.length; i++) {
+          final u = normalizeUnknownFields(itemUnknown[i]);
+          if (u.isNotEmpty) localItems[i][kItemUnknownKey] = u;
+        }
+      }
       out.add({
         'date': date,
         'meal_type': mealType,
@@ -151,7 +166,8 @@ class NslotCloudRow {
         'total_carbs': t['carbs'],
         'total_fat': t['fat'],
         'total_fiber': t['fiber'],
-        'items': byEntry[eid] ?? <Map<String, dynamic>>[],
+        'items': localItems,
+        if (entryUnknown.isNotEmpty) kEntryUnknownKey: entryUnknown,
         'source': entry['src'] ?? 'cloud_restore',
         'logged_at': entry['la'],
         'created_at': entry['ca'],

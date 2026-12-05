@@ -499,6 +499,15 @@ Cross-device meal sync per slot (`date` + `meal_type`). Spec: `docs/plans/nutrit
   `rev` over everything read; on app resume (2 min throttle) and in `checkAndSync`.
 - **Merge.** Three-way by `entry_id` with the ledger as base (`nutrition_slot_merge.dart`, pure),
   then a day pass: one copy of an `entry_id` per date, the newer wins (a meal moved on two devices).
+- **Entry keys beyond the fixed set (step 6d-ii, plan `docs/plans/custom-food-slot-carry.md`).** The
+  RPC stores `p_entries` verbatim and validates only `id k s la ca src n t`, so an entry may carry
+  optional keys: `u` (the logged entry's unknown marker, a list of `protein`/`carbs`/`fat`) and `ui` (a
+  list of per-item lists, position WITHIN the entry), each present only when non-empty
+  (`kEntryCloudUnknownKey` / `kEntryCloudItemUnknownKey`). `buildPayload` writes them,
+  `NslotCloudRow.toLocalEntries` reads them (a faithful round trip, every read normalised), and
+  `nslotCanonicalText` signs both sets (`~u=` after the fifth total and after a marked item's fiber
+  number), so a marker-only change is pushed and equal signatures mean equal markers. An older
+  build's `buildPayload` rewrites every entry of its slot from the fixed key set and so strips them.
 - **Legacy.** A row written by an older app (or `legacy_rev` above the ledger) stops the pass and
   schedules a FULL re-baseline. Kill switch `disable_nutrition_slot_sync` runs the old push / restore
   verbatim and forces a FULL re-baseline when it is cleared. Until the RPCs exist (migration 181

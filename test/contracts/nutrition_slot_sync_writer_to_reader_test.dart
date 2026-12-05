@@ -312,4 +312,46 @@ void main() {
     expect(nslotSignature(local), rows.single.signature);
     expect(((local['items'] as List).single as Map)['name'], 'Dal');
   });
+  test('step 6d-ii: a marked mixed entry round-trips with equal signature',
+      () async {
+    final server = FakeNslotServer();
+    final rows = [
+      NslotLocalRow('nlog_2026-11-23_lunch_aaaaaaaa', {
+        'date': '2026-11-23',
+        'meal_type': 'lunch',
+        'entry_id': 'e1',
+        'total_calories': 330,
+        'total_protein': 0,
+        'total_carbs': 60,
+        'total_fat': 10,
+        'total_fiber': 5,
+        'unknown_fields': ['protein'],
+        'items': [
+          {'name': 'Dal', 'quantity_g': 150, 'calories': 200, 'protein': 0,
+            'carbs': 30, 'fat': 5, 'fiber': 3, 'unknown': ['protein']},
+          {'name': 'Rice', 'quantity_g': 100, 'calories': 130, 'protein': 0,
+            'carbs': 30, 'fat': 5, 'fiber': 2},
+        ],
+        'logged_at': '2026-11-23T04:00:00.123456Z',
+        'created_at': '2026-11-23T04:00:00.123456Z',
+        'source': 'manualSearch',
+      }),
+    ];
+    final p = NslotEngine.buildPayload(rows)!;
+    final r = await server.put(
+        date: '2026-11-23',
+        mealType: 'lunch',
+        baseRev: 0,
+        totals: p.totals,
+        entries: p.entries,
+        items: p.items);
+    expect(r.ok, isTrue);
+    final back = NslotCloudRow.fromJson((await server.rowsPage()).single)!;
+    final local = back.toLocalEntries().single;
+    expect(local['unknown_fields'], ['protein']);
+    final its = [for (final i in local['items'] as List) i as Map];
+    expect(its[0]['unknown'], ['protein']);
+    expect(its[1].containsKey('unknown'), isFalse);
+    expect(nslotSignature(local), rows.single.signature);
+  });
 }
