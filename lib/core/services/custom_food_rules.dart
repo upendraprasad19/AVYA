@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 
-/// Pure rules of the user's own (custom) foods: the id a food gets, the keys of
+/// Pure rules of custom foods (the user's own, and the anonymised row another
+/// user sees in the community review list): the id a food gets, the keys of
 /// one food, the values derived from the per-100 g numbers, the share rule of
 /// an edit. No Hive, no network: `NutritionWriteService.upsertCustomFood` is
 /// the one writer that applies them (programme step 4a, OI-558 item 1, plan
@@ -185,10 +186,33 @@ String customFoodUnknownNotice(String name, List<String> unknown) {
 /// A food may be offered for community review only when calories, protein,
 /// carbs and fat are known (fiber is optional): a library copy must not carry
 /// an unknown a reviewer cannot see.
-bool customFoodShareable(Map row) =>
+///
+/// A food or drink measured in ml may be shared (programme step 6e, OI-590),
+/// but only when the unit REACHES the cloud: with [unitSent] false (the writer
+/// passes the engaged `disable_custom_food_unit` switch on an EDIT, whose
+/// push then omits `weight_unit`) an ml row would reach a reviewer as grams, so
+/// it is not shareable. A create with the switch engaged holds no unit key at
+/// all and reads as grams, so only the edit call site passes it.
+bool customFoodShareable(Map row, {bool unitSent = true}) =>
     customFoodValueKnown(row, 'calories') &&
     customFoodUnknownFields(row).isEmpty &&
-    customFoodServingUnit(row) != 'ml';
+    (unitSent || customFoodServingUnit(row) != 'ml');
+
+/// The line a reviewer reads under a food in the community review list: the
+/// calories per 100 g or per 100 ml, then the protein. The unit is the one rule
+/// the sheet and the diet chart use ([customFoodServingUnit]); an item with NO
+/// `weight_unit` key (an Edge Function that has not been redeployed sends none)
+/// states no unit rather than inventing grams.
+String customFoodReviewSubtitle(Map item) {
+  final kcal = '${item['calories_per_100g'] ?? '?'}';
+  final protein = '${item['protein_per_100g'] ?? '?'}';
+  final unit = !item.keys.contains('weight_unit')
+      ? ' per 100 g or ml'
+      : customFoodServingUnit(item) == 'ml'
+          ? '/100ml'
+          : '/100g';
+  return '$kcal kcal$unit \u00B7 ${protein}g protein';
+}
 
 /// The two units a custom food's serving can be measured in (programme step 6b,
 /// plan `docs/plans/custom-food-unit.md`).

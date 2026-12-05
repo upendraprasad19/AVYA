@@ -4,15 +4,15 @@
 // control. It sits on its own row under the Description / Weight row; the Weight
 // field's label and suffix, the heading, the error copy and the share/notice copy
 // follow the unit; the macro suffixes stay g; changing the unit moves no field
-// text; Save stores the unit through the one writer; an ml food cannot be shared
-// (the Switch is off and disabled with one hint; a pending food shows another
-// notice); the sheet does not overflow at 320 px wide with text scale 1.3.
+// text; Save stores the unit through the one writer; an ml food CAN be shared
+// since step 6e (the Switch is enabled and there is no hint; a pending food
+// shows the same notice for g and ml); the sheet does not overflow at 320 px wide with text scale 1.3.
 //
 // Mutants (each reddens a check below): the toggle converts the weight number /
 // resets it to 100 / clears the fields; the label or suffix ignore the unit; the
 // heading ignores it; the error copy is read from only one of its two sources; the
-// Switch stays enabled for ml / shows its stored value; the notice ignores the
-// unit; Save drops the unit; the toggle is not idempotent.
+// Switch stays DISABLED for ml (step 6e) / shows its stored value; the notice
+// has an ml branch again; Save drops the unit; the toggle is not idempotent.
 //
 // ⚠ TWO testWidgets, ORDER LOAD-BEARING (root CLAUDE.md section 4.9).
 import 'dart:async';
@@ -204,10 +204,11 @@ void main() {
     expect(find.text('g'), findsNWidgets(4),
         reason: 'protein, carbs, fat and fiber STAY g (they are macros in grams)');
     expect(heading(), 'NUTRITION FOR 1 CUP · 250 ml');
-    expect(theSwitch().onChanged, isNull,
-        reason: 'an ml food cannot be shared yet (M: the Switch stays enabled)');
-    expect(theSwitch().value, isFalse);
-    expect(hint(), "A food or drink measured in ml can't be shared yet");
+    expect(theSwitch().onChanged, isNotNull,
+        reason: 'an ml food can be shared (M: the Switch stays disabled)');
+    expect(theSwitch().value, isFalse, reason: 'the stored row is not shared');
+    expect(hint(), isNull,
+        reason: 'M: the old "can\'t be shared yet" hint is still shown for ml');
 
     // ── Changing the unit moves NO field text, after a dirty field and a
     // weight change (M: the toggle converts the number / resets it to 100 /
@@ -268,6 +269,18 @@ void main() {
     await save('Save changes');
     expect(row(_gFood)['weight_unit'], 'ml', reason: 'M: Save drops the unit');
     expect(row(_gFood)['submitted_to_db'], isFalse);
+    // ── Step 6e: the same ml food, Switch turned ON, Save: stored SUBMITTED
+    // through the real writer (M: the ml term is back in customFoodShareable;
+    // M: the sheet still disables the Switch for ml) ──
+    await open('Plain Dal');
+    expect(theSwitch().onChanged, isNotNull);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(theSwitch().value, isTrue);
+    await save('Save changes');
+    expect(row(_gFood)['submitted_to_db'], isTrue,
+        reason: 'an ml food with the Switch on is shared');
+    expect(row(_gFood)['weight_unit'], 'ml');
     await open('Plain Dal');
     expect(find.text('Volume'), findsOneWidget, reason: 'reopens in ml');
     await tester.tap(keyed('custom_food_unit_g'));
@@ -276,7 +289,7 @@ void main() {
     expect(row(_gFood)['weight_unit'], 'g',
         reason: 'an ml-to-g edit states g, so the push overwrites the cloud ml');
 
-    // ── A PENDING shared food: the g notice, then the ml notice ──
+    // ── A PENDING shared food: the same notice for g and ml ──
     await open('Shared Soup');
     var notice =
         tester.widget<Text>(keyed('custom_food_review_notice')).data!;
@@ -284,9 +297,9 @@ void main() {
     await tester.tap(keyed('custom_food_unit_ml'));
     await tester.pumpAndSettle();
     notice = tester.widget<Text>(keyed('custom_food_review_notice')).data!;
-    expect(notice, contains("measured in ml can't be shared yet"));
-    expect(notice, isNot(contains('until you share it again')),
-        reason: 'M: the g promise stays on screen for an ml food');
+    expect(notice, contains('until you share it again'),
+        reason: 'one notice for g and ml since step 6e (M: the ml branch is back)');
+    expect(notice, isNot(contains("can't be shared yet")));
     expect(find.byType(Switch), findsNothing,
         reason: 'a submitted food hides the share switch entirely');
     await save('Save changes');

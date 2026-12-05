@@ -434,9 +434,8 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
           // an edit cannot withdraw it, only a content change does, below; and
           // hidden while calories, protein, carbs or fat is blank: a library
           // copy must not carry an unknown value, programme step 6a).
-          // A food or drink measured in ml cannot be shared yet (step 6b): the
-          // switch shows off and disabled with one hint, and the earlier choice
-          // returns when g is chosen again.
+          // A food or drink measured in ml is shared like any other (step 6e,
+          // OI-590): the review list names the unit.
           if (!_locked &&
               !(_isEdit && widget.existing!['submitted_to_db'] == true) &&
               _allShareValuesKnown)
@@ -453,10 +452,8 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                     ),
                   ),
                   Switch(
-                    value: _unit == 'ml' ? false : _shareWithCommunity,
-                    onChanged: _unit == 'ml'
-                        ? null
-                        : (v) => setState(() => _shareWithCommunity = v),
+                    value: _shareWithCommunity,
+                    onChanged: (v) => setState(() => _shareWithCommunity = v),
                     activeThumbColor: AppColors.accent,
                     activeTrackColor: AppColors.accent.withValues(alpha: 0.3),
                   ),
@@ -465,14 +462,12 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
             ),
           if (!_locked &&
               !(_isEdit && widget.existing!['submitted_to_db'] == true) &&
-              (!_allShareValuesKnown || _unit == 'ml'))
+              !_allShareValuesKnown)
             Padding(
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding),
               child: Text(
-                !_allShareValuesKnown
-                    ? 'Add protein, carbs and fat to share this food'
-                    : "A food or drink measured in ml can't be shared yet",
+                'Add protein, carbs and fat to share this food',
                 key: const Key('custom_food_share_hint'),
                 style: AppTypography.bodySm
                     .copyWith(fontSize: 12, color: AppColors.textDim),
@@ -485,12 +480,8 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding),
               child: Text(
-                _unit == 'ml'
-                    ? "A food or drink measured in ml can't be shared yet, so "
-                        'saving takes it out of the community review. Votes '
-                        'already cast stay.'
-                    : 'Changing this food takes it out of the community review '
-                        'until you share it again. Votes already cast stay.',
+                'Changing this food takes it out of the community review '
+                'until you share it again. Votes already cast stay.',
                 key: const Key('custom_food_review_notice'),
                 style: AppTypography.bodySm
                     .copyWith(fontSize: 12, color: AppColors.warn),

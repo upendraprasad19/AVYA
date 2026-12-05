@@ -905,7 +905,7 @@ concepts:
       disable_move_meal_item (MoveMealFlags) removes the per-food scope list.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1943-2064
+        line_range: 1946-2067
         method: moveMealItem
         notes: |
           Identity-guarded (name, quantity, kcal of items[itemIndex]) so a
@@ -914,7 +914,7 @@ concepts:
           bad_slot / bad_date / not_found / bad_index / item_changed /
           move_in_progress. Test seam debugMoveItemFramesForTests.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1858-1941
+        line_range: 1861-1944
         method: splitMealRows
         notes: |
           Pure: per field moved = clamp(round(S * v / V), 0, S), source = S -
@@ -922,7 +922,7 @@ concepts:
           logged_at (slot-sync merge clock). The slot-sync test harness
           (test/sync/nutrition_slot_harness.dart splitItem) calls it too.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1847-1856
+        line_range: 1850-1859
         method: destinationKeyFor
         notes: |
           The key rule moveMealLog and moveMealItem share: firstFreeLogKey of
@@ -1022,11 +1022,11 @@ concepts:
           Retag route strips items and unknown_fields from macroUpdates, then applies
           statedFields; the same-slot route hands both to editLog (also with no macro map).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1646-1671
+        line_range: 1649-1674
         method: _applyStatedFields
         notes: The one place a stated field leaves the entry key; kEditLogProtectedKeys follows.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1858-1941
+        line_range: 1861-1944
         method: splitMealRows
         notes: Each row gets the union of ITS items; a stale source key is removed.
       - file: lib/core/services/nutrition_write_source.dart
@@ -2962,7 +2962,7 @@ concepts:
         line_range: 1038-1092
         method: restoreFoodLog (same owner rule and target)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1726-1748
+        line_range: 1729-1751
         method: kNlogKeyShape / baseLogKey / firstFreeLogKey
       - file: lib/core/services/nlog_key_migrator.dart
         line_range: 1-179
@@ -3165,8 +3165,9 @@ concepts:
       grams, `customFoodServingUnit`). The writer states it on EVERY create and edit (a null
       `servingUnit` on an edit keeps the stored unit), so the merge-duplicates push overwrites
       the cloud value; the push sends it only when exactly 'g' or 'ml' and the switch is on; the
-      restore writes the cloud row whole. An ml food is NOT shareable (`customFoodShareable`;
-      `promote-community-item` skips it): step 6e. The diet chart reads it through the existing
+      restore writes the cloud row whole. An ml food IS shareable since step 6e (`customFoodShareable`,
+      `unitSent` on an edit with the unit switch engaged); `promote-community-item` still skips it
+      until `food_database` carries the unit (OI-590 Part 2). The diet chart reads it through the existing
       `isLiquidFood`. Behavioral tests: test/contracts/custom_food_unit_behavioral_test.dart,
       test/sync/custom_food_unit_sync_test.dart, test/widgets/custom_food_unit_sheet_test.dart.
       Switch disable_custom_food_unit (writer + projection only).
@@ -3180,9 +3181,17 @@ concepts:
       test/contracts/custom_food_estimator_behavioral_test.dart,
       test/contracts/food_text_usage_gate_test.dart,
       test/widgets/custom_food_estimate_sheet_test.dart.
+      Programme step 6e (OI-590, plan docs/plans/custom-food-ml-share.md): an ml food is shared
+      like a g food; the writer's EDIT call passes `unitSent: unitOn` (the create call none: an
+      engaged create has no unit key), and the review list prints the unit through
+      `customFoodReviewSubtitle` (reader of `weight_unit`, concept community_review_queue).
+      Behavioral tests: test/contracts/custom_food_ml_share_behavioral_test.dart (rules and the
+      one writer), test/widgets/custom_food_unit_sheet_test.dart (sheet). Presence-only:
+      test/contracts/community_review_unit_label_wiring_test.dart (the screen calls the rule),
+      test/contracts/community_review_rls_context_c7d4f1_test.dart (the Edge Function select).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1117-1397
+        line_range: 1117-1400
         method: upsertCustomFood + _upsertCustomFoodLocked
         semantic: hive-write (create and edit) + immediate sync
         notes: |
@@ -3271,7 +3280,7 @@ concepts:
       skips a queued or drained id. Switch `disable_custom_food_delete` (removal OI-583).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1399-1563
+        line_range: 1402-1566
         method: deleteCustomFood + _syncAfterCustomFoodDelete + _deleteCustomFoodLocked + settleQueuedCustomFoodDelete
         semantic: hive-write (delete) + queue-first cloud delete
         notes: |
@@ -3284,7 +3293,7 @@ concepts:
         notes: |
           cancelFor does NOT swallow an error (a failed cancel fails a create before its put).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1399-1405
+        line_range: 1402-1408
         method: _cancelQueuedCustomFoodDelete (called by create at 1222 and by edit at 1312, BEFORE their put)
         semantic: cancels a queued delete of the id being written, clears its drained mark
         notes: |
@@ -3335,7 +3344,7 @@ concepts:
         notes: |
           The sheet never calls the service.
       - file: lib/features/nutrition/widgets/custom_food_sheet.dart
-        line_range: 856-933
+        line_range: 847-924
         method: _confirmAndDelete
         semantic: confirm dialog, one neutral copy, _deleting flag
         notes: |
@@ -3375,25 +3384,25 @@ concepts:
       push never sends `approved` while the switch is live (the cloud trigger owns the column).
       The sheet opens a locked food read-only (every input disabled, no Save, no DELETE FOOD,
       no Estimate, no share switch). The migration that guards the approval itself
-      (`auto_approve_community_item`: submitted, the four per-100 g values known, unit not ml,
+      (`auto_approve_community_item`: submitted, the four per-100 g values known,
       `approved IS NOT TRUE`) is a draft at test/sql/custom_food_approve_guard_security_definer_draft.sql
       until the founder's go. Switch `disable_custom_food_lock` (removal OI-618); the owner
       PATCH under RLS is OI-619.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1297-1306
+        line_range: 1300-1309
         method: _upsertCustomFoodLocked (edit refusal)
         semantic: hive-write refusal (food_locked) before any write
         notes: |
           Any key decides; before duplicate_name, the queued-delete cancel and the put.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1449-1474
+        line_range: 1452-1477
         method: _deleteCustomFoodLocked (delete refusal)
         semantic: hive-write refusal (food_locked) before the queue add
         notes: |
           Any key decides; nothing is queued or removed.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1565-1615
+        line_range: 1568-1618
         method: adoptCloudApprovedFoods
         semantic: hive-write (approved only), under the writer lock
         notes: |
@@ -3412,7 +3421,7 @@ concepts:
           approved is server-owned; engaged switch: 4a's body (true only).
     readers:
       - file: lib/core/services/custom_food_rules.dart
-        line_range: 301-309
+        line_range: 325-333
         method: customFoodLocked + kCustomFoodLockedMessage
         semantic: the one pure rule
         notes: |
@@ -3465,7 +3474,7 @@ concepts:
       is REMOVED by default since OI-568 (concept community_pull_removed).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1117-1397
+        line_range: 1117-1400
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
@@ -11005,20 +11014,29 @@ concepts:
         line_range: 50-95
         method: fetchPendingFoodReviews / fetchPendingExerciseReviews
         semantic: queue-fetch
-        fields_read: [id, name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, category, logging_type]
+        fields_read: [id, name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, weight_unit, category, logging_type]
         notes: |
           Route through SupabaseService.callFunction('get-community-review-items')
           (response.data as Map → ['items']). NO direct cross-user .from() read.
           currentUserId param retained for signature stability; caller identity
           is derived server-side from the JWT.
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 305-381
+        line_range: 307-383
         method: _CommunityReviewBody._load
         semantic: display
         fields_read: [id, name, kind, calories_per_100g, protein_per_100g, category, logging_type]
         notes: |
           Filters already-voted items via fetchAlreadyReviewedKeys (own votes,
           own-only RLS). Both _load catches telemeter via recordNonFatal.
+      - file: lib/features/profile/screens/submissions_screen.dart
+        line_range: 468-474
+        method: _CommunityReviewBodyState.build (the food row subtitle)
+        semantic: display
+        fields_read: [calories_per_100g, protein_per_100g, weight_unit]
+        notes: |
+          Programme step 6e (OI-590): the subtitle is customFoodReviewSubtitle(item) (the ONE
+          rule: kcal/100g, kcal/100ml, or "kcal per 100 g or ml" for an item with no
+          weight_unit key, an Edge Function not yet redeployed). Never a literal "kcal/100g".
     cloud_table: user_custom_foods, user_custom_exercises, community_reviews
     cloud_columns:
       - submitted_to_db
@@ -11347,7 +11365,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1630-1630
+        line_range: 1633-1633
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []

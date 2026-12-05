@@ -72,7 +72,7 @@ serve(async (req: Request) => {
       const { data, error } = await admin
         .from("user_custom_foods")
         .select(
-          "id, name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g",
+          "id, name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, weight_unit",
         )
         .eq("submitted_to_db", true)
         .eq("approved", false)

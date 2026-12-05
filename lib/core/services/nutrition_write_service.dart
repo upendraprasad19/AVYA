@@ -1277,7 +1277,10 @@ class NutritionWriteService {
         'type': 'food',
         'is_custom': true,
         // A food with an unknown calories / protein / carbs / fat is never
-        // offered for review (`customFoodShareable`, plan 6a W1).
+        // offered for review (`customFoodShareable`, plan 6a W1). No
+        // `unitSent` here: `fields` holds `weight_unit` only when the unit
+        // switch is on, so with it engaged the row has no unit key and reads
+        // as grams (programme step 6e, plan section 2.3b).
         'submitted_to_db': submittedToDb && customFoodShareable(fields),
         'approved': false,
         'created_at': now.toIso8601String(),
@@ -1369,7 +1372,7 @@ class NutritionWriteService {
       // any other food with an unknown value is never submitted (plan 6a W1).
       'submitted_to_db': (approved && wasSubmitted)
           ? afterEdit
-          : afterEdit && customFoodShareable(merged),
+          : afterEdit && customFoodShareable(merged, unitSent: unitOn),
       'created_at': (winning['created_at'] ?? '').toString().isEmpty
           ? now.toIso8601String()
           : winning['created_at'],
