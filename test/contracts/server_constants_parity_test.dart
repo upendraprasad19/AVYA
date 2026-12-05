@@ -122,6 +122,9 @@ List<String> _dartStrings(String text) {
   return out;
 }
 
+/// Dart source with `//` comment lines dropped.
+String dartCodeText(String text) => text.split('\n').where((l) => !l.trimLeft().startsWith('//')).join('\n');
+
 /// The number of matches of [pattern] in [text].
 int count(String text, String pattern) => RegExp(pattern).allMatches(text).length;
 
@@ -139,8 +142,12 @@ int oneNumber(Iterable<String> strings, RegExp re, String what) {
 
 // --- SQL --------------------------------------------------------------------
 
-/// [s] without `/* */` blocks and `--` line comments.
-String stripSql(String s) => s.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), ' ').split('\n').map((l) {
+final Map<String, String> _stripSqlMemo = Map.identity();
+
+/// [s] without `/* */` blocks and `--` line comments (memoised by text identity).
+String stripSql(String s) => _stripSqlMemo[s] ??= _stripSql(s);
+
+String _stripSql(String s) => s.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), ' ').split('\n').map((l) {
       final i = l.indexOf('--');
       return i >= 0 ? l.substring(0, i) : l;
     }).join('\n');
@@ -162,6 +169,7 @@ String sqlFunction(Map<String, String> repo, String fn) {
     final base = e.key.split('/').last;
     final digits = RegExp(r'^(\d+)').firstMatch(base)?.group(1) ?? '';
     if (digits.length >= 8) throw StateError('$base (timestamp-named) defines $fn: order it by hand');
+    if (digits.isEmpty) throw StateError('$base (no leading number) defines $fn: order it by hand');
     final n = int.parse(digits);
     if (n == best) throw StateError('two migrations numbered $n define $fn: order them by hand');
     if (n < best) continue;
@@ -406,6 +414,9 @@ List<String> checkSwaps(Map<String, String> repo) {
         out.add('P4 $f: polarity / $pro / $free / isPro uses $shape (want (1, 2, 2, 2): a bare `isPro ? $pro : $free` the only use)');
       }
     }
+    // The limit reaches the quota RPC unchanged, and isPro is the subscription answer, not its negation.
+    final passthrough = (count(idx, r'p_limit:\s*limit\s*,'), count(idx, r'const\s+isPro\s*=\s*await\s+isProUser\(\s*supabase\s*,\s*userId\s*\)\s*;'));
+    if (passthrough != (1, 1)) out.add('P4 $kSwapIndex: p_limit passthrough / isPro initialiser $passthrough (want (1, 1))');
     final routing = tsStringLiterals(repo[kRouting]!);
     final line = routing.where((l) => !l.isImport && l.text.contains('You have')).map((l) => l.text);
     if (oneNumber(line, RegExp(r'You have (\d+) swap'), 'DAY_SWAP_FREE_FALLBACK_LINE') != DaySwapAllowance.freeLimit) {
@@ -460,6 +471,13 @@ List<String> checkSwaps(Map<String, String> repo) {
   if (sqlShape != kReferralSqlShape) {
     throw StateError('process_referral_conversions: c_window use / c_vest use / c_scan use / c_stall use / constant words / day intervals $sqlShape (pinned $kReferralSqlShape)');
   }
+  // grant_referral_days refuses more than its ceiling: it must hold the largest reward and the grant.
+  final ceilings = <String, int>{};
+  for (final g in const ['grant_referral_days', 'grant_referral_days_direct']) {
+    final m = RegExp(r'p_days\s*>\s*(\d+)').firstMatch(sqlFunction(repo, g));
+    if (m == null) throw StateError('$g: no `p_days > N` ceiling read');
+    ceilings[g] = int.parse(m.group(1)!);
+  }
   final scan = interval('c_scan');
   final stall = interval('c_stall');
   final window = interval('c_window');
@@ -476,6 +494,10 @@ List<String> checkSwaps(Map<String, String> repo) {
   if (cases.map((c) => '${c.group(1)}/${c.group(2)}').toSet().length != 1) {
     throw StateError('process_referral_conversions: the reward CASE texts differ');
   }
+  final biggest = [tsConst(code, 'DAYS_GRANTED'), int.parse(cases.first.group(1)!), int.parse(cases.first.group(2)!)].reduce((a, b) => a > b ? a : b);
+  for (final e in ceilings.entries) {
+    if (e.value < biggest) throw StateError('${e.key}: its ceiling ${e.value} days is below the largest grant or reward $biggest');
+  }
   return (
     window: windowMs ~/ 86400000,
     granted: tsConst(code, 'DAYS_GRANTED'),
@@ -491,6 +513,10 @@ List<String> checkReferral(Map<String, String> repo) {
   try {
     final s = serverReferral(repo);
     final app = appReferralWindow();
+    // The app's window starts at the account's creation date, as the server's does.
+    final eligibility = repo['lib/features/profile/providers/referral_eligibility_provider.dart']!;
+    final appStart = (count(dartCodeText(eligibility), r'DateTime\.parse\(\s*user\.createdAt\s*\)'), count(dartCodeText(eligibility), r'computeDaysRemaining\(\s*signupDate\s*\)'));
+    if (appStart != (1, 1)) out.add('P5 referral_eligibility_provider.dart: signup date source / computeDaysRemaining call $appStart (want (1, 1))');
     if (s.window != app) out.add('P5 SIGNUP_WINDOW_MS is ${s.window} days, the app window $app');
     if (s.granted != app) out.add('P5 DAYS_GRANTED ${s.granted} != the app window $app');
     final d = ReferralCopy.inviteDescription;
@@ -514,10 +540,11 @@ List<String> checkReferral(Map<String, String> repo) {
     // the conversion window, the vesting and the rewards are stated only in the
     // anchored inviteDescription sentences above.
     final allowed = {s.window, s.granted};
-    for (final (file, text, n) in referralScan(repo)) {
+    final refHits = referralScan(repo);
+    for (final (file, text, n) in refHits) {
       if (!allowed.contains(n)) out.add('S-ref $file: "$text" states $n days (allowed $allowed)');
     }
-    out.addAll(scanFileProblems('S-ref', referralScan(repo), kRefScanFiles));
+    out.addAll(scanFileProblems('S-ref', refHits, kRefScanFiles));
   } on StateError catch (e) {
     out.add('P5 ${e.message}');
   }
@@ -534,6 +561,10 @@ List<(String, String, int)> referralScan(Map<String, String> repo) => _scan(repo
 List<(String, String, int)> swapScan(Map<String, String> repo) =>
     _scan(repo, RegExp('swap', caseSensitive: false), RegExp(r'(\d+) swaps?\b'));
 
+final Map<String, Map<String, bool>> _keywordMemo = {};
+bool _hasKeyword(RegExp keyword, String text) =>
+    (_keywordMemo[keyword.pattern] ??= Map.identity())[text] ??= keyword.hasMatch(text);
+
 List<(String, String, int)> _scan(Map<String, String> repo, RegExp keyword, RegExp number) {
   final out = <(String, String, int)>[];
   final keys = repo.keys.toList()..sort();
@@ -542,7 +573,7 @@ List<(String, String, int)> _scan(Map<String, String> repo, RegExp keyword, RegE
     if (p.startsWith('lib/') && p.endsWith('.dart')) {
       strings = dartStrings(repo[p]!);
     } else if (p.startsWith('supabase/functions/') && p.endsWith('.ts') && !_isTsTest(p)) {
-      if (!keyword.hasMatch(repo[p]!)) continue;
+      if (!_hasKeyword(keyword, repo[p]!)) continue;
       strings = tsStrings(repo[p]!);
     } else {
       continue;
@@ -584,29 +615,38 @@ List<String> scanFileProblems(String label, List<(String, String, int)> hits, Ma
   return out;
 }
 
-List<String> checkSwapScan(Map<String, String> repo) => [
-      for (final (file, text, n) in swapScan(repo))
-        if (n != DaySwapAllowance.freeLimit && n != DaySwapAllowance.proLimit) 'S-swap $file: "$text" states $n swaps',
-      ...scanFileProblems('S-swap', swapScan(repo), kSwapScanFiles),
-    ];
+List<String> checkSwapScan(Map<String, String> repo) {
+  final hits = swapScan(repo);
+  return [
+    for (final (file, text, n) in hits)
+      if (n != DaySwapAllowance.freeLimit && n != DaySwapAllowance.proLimit) 'S-swap $file: "$text" states $n swaps',
+    ...scanFileProblems('S-swap', hits, kSwapScanFiles),
+  ];
+}
 
 /// Every rupee figure in a string (lib/ Dart code lines, non-test TS literals)
 /// is an app price.
+/// A file may state a price with the glyph, its escape (`\u20B9`, which
+/// dartStrings reads as `u20B9`: the backslash is dropped), `Rs` or `INR`.
+final RegExp _rupeeWord = RegExp(r'₹|u20[bB]9|\bRs\b|\bINR\b');
+final Map<String, bool> _rupeeWordMemo = Map.identity();
+bool _hasRupeeWord(String text) => _rupeeWordMemo[text] ??= _rupeeWord.hasMatch(text);
+
 List<(String, int)> rupeeScan(Map<String, String> repo) {
   final out = <(String, int)>[];
   for (final p in repo.keys.toList()..sort()) {
     final List<String> strings;
     if (p.startsWith('lib/') && p.endsWith('.dart')) {
-      if (!repo[p]!.contains('₹')) continue;
+      if (!_hasRupeeWord(repo[p]!)) continue;
       strings = dartStrings(repo[p]!);
     } else if (p.startsWith('supabase/functions/') && p.endsWith('.ts') && !_isTsTest(p)) {
-      if (!repo[p]!.contains('₹')) continue;
+      if (!_hasRupeeWord(repo[p]!)) continue;
       strings = tsStrings(repo[p]!);
     } else {
       continue;
     }
     for (final s in strings) {
-      for (final m in RegExp(r'(?:₹|\bRs\.?|\bINR)\s?([\d,]+)').allMatches(s)) {
+      for (final m in RegExp(r'(?:₹|u20[bB]9|\bRs\.?|\bINR)\s?(\d[\d,]*)').allMatches(s)) {
         out.add((p, int.parse(m.group(1)!.replaceAll(',', ''))));
       }
     }
@@ -723,8 +763,17 @@ void main() {
       _redWith(_with(kLegacy, (s) => s.replaceFirst('₹2,999/year', '₹2,499/year')), 'is not an app price', 'legacy ₹');
       _redWith(_with('lib/core/services/razorpay_service.dart', (s) => '$s\nconst zz = "PRO is ₹399/month";\n'),
           'P2 lib/core/services/razorpay_service.dart: ₹399 is not an app price', 'a new rupee string anywhere');
-      _redWith(_with('lib/core/services/razorpay_service.dart', (s) => '$s\nconst zz = "PRO is Rs 399/month";\n'),
-          '₹399 is not an app price', 'a new Rs string');
+      // Files with no glyph at all (the glyph prefilter once hid them).
+      expect(_repo['lib/core/services/day_swap/day_swap_copy.dart']!.contains('₹'), isFalse);
+      expect(_repo[kRouting]!.contains('₹'), isFalse);
+      _redWith(_with('lib/core/services/day_swap/day_swap_copy.dart', (s) => '$s\nconst zz = "PRO is Rs 399/month";\n'),
+          'day_swap_copy.dart: ₹399 is not an app price', 'a new Rs string in a file with no glyph');
+      _redWith(_with(kRouting, (s) => '$s\nexport const ZZ = "Refund of INR 399 initiated";\n'),
+          'day_swap_routing.ts: ₹399 is not an app price', 'an INR figure in a ts file with no glyph');
+      // "in INR, billed monthly" has no figure: no crash, no hit.
+      expect(rupeeScan({'lib/zz.dart': "const a = 'Paid in INR, billed monthly';"}), isEmpty);
+      _redWith(_with('lib/core/services/day_swap/day_swap_copy.dart', (s) => '$s\nconst zz = "\\u20B9399/mo";\n'),
+          'day_swap_copy.dart: ₹399 is not an app price', 'an escaped rupee sign');
     });
   });
 
@@ -798,12 +847,32 @@ void main() {
       _redWith(_with(kWelcome, (s) => s.replaceFirst('within 7 days of signup', 'within 6 days of signup')),
           'welcome_screen states 6', 'welcome');
       const mig = 'supabase/migrations/182_play_subscriptions.sql';
+      // The grant ceiling, the app's signup source, the swap passthrough.
+      // Each ceiling is mutated inside its own function (the first `p_days > 30` is the _direct one).
+      String lowerCeiling(String s, String header) {
+        final at = s.indexOf(header);
+        expect(at, greaterThanOrEqualTo(0), reason: 'anchor not found: $header');
+        final c = s.indexOf('p_days > 30', at);
+        return s.replaceRange(c, c + 'p_days > 30'.length, 'p_days > 20');
+      }
+
+      _redWith(_with(mig, (s) => lowerCeiling(s, 'CREATE OR REPLACE FUNCTION private.grant_referral_days(')),
+          'grant_referral_days: its ceiling 20 days is below', 'grant ceiling lowered');
+      _redWith(_with(mig, (s) => lowerCeiling(s, 'CREATE FUNCTION private.grant_referral_days_direct(')),
+          'grant_referral_days_direct: its ceiling 20 days is below', 'direct grant ceiling lowered');
+      _redWith(_with('lib/features/profile/providers/referral_eligibility_provider.dart', (s) => s.replaceFirst('DateTime.parse(user.createdAt)', 'DateTime.now()')),
+          'signup date source', 'app window start changed');
+      _redWith(_with(kSwapIndex, (s) => s.replaceFirst('p_limit: limit,', 'p_limit: limit + 1,')), 'p_limit passthrough', 'swap limit altered after the ternary');
+      _redWith(_with(kSwapIndex, (s) => s.replaceFirst('const isPro = await isProUser(supabase, userId);', 'const isPro = !(await isProUser(supabase, userId));')),
+          'isPro initialiser', 'isPro negated at its source');
       // The window moves with its scan bound (window + 7), so the copy is what reddens.
       _redWith(_with(mig, (s) => s.replaceFirst("c_window             CONSTANT interval := interval '90 days'", "c_window             CONSTANT interval := interval '60 days'")
               .replaceFirst("interval '97 days'", "interval '67 days'")),
           'conversion window states 90', 'c_window');
-      _redWith(_with(mig, (s) => s.replaceFirst("c_vest               CONSTANT interval := interval '7 days'", "c_vest               CONSTANT interval := interval '5 days'")),
-          'c_vest 5', 'c_vest');
+      // The vesting moves with its stall bound (vest + 3), so the copy ("a week after") is what reddens.
+      _redWith(_with(mig, (s) => s.replaceFirst("c_vest               CONSTANT interval := interval '7 days'", "c_vest               CONSTANT interval := interval '5 days'")
+              .replaceFirst("c_stall              CONSTANT interval := interval '10 days'", "c_stall              CONSTANT interval := interval '8 days'")),
+          '"a week after" vs c_vest 5', 'c_vest');
       // The first `IS DISTINCT FROM (CASE` is the live line 328 (line 788 is a comment).
       _redWith(_with(mig, (s) => s.replaceFirst("IS DISTINCT FROM (CASE calc.plan WHEN 'yearly' THEN 30", "IS DISTINCT FROM (CASE calc.plan WHEN 'yearly' THEN 31")),
           'reward CASE texts differ', 'second CASE');

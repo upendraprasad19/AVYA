@@ -5236,6 +5236,13 @@ it stops a day-31 payment converting while the app says 90 days; `c_scan` is pin
 window start column (`referee.created_at`), `Rs` / `INR` figures, two migrations with one number refuse. Dart mutants
 re-run: 4 red each, `codeApplied` 3.
 
+**4f-ii round 5 folds (seat H).** One P1, read on the code: (H-F1) the Rs / INR scan sat behind a `contains('₹')`
+prefilter and the app writes the sign as `\u20B9`; prefilter and regex widened, mutants moved to files with no glyph.
+P2/P3 folded: the c_vest mutant moves c_stall with it, the app's signup-date source and the swap `p_limit` / `isPro`
+initialiser are pinned, both grant ceilings (30) must hold the largest grant or reward, a migration with no leading
+number refuses. Runtime 100 s -> 12 s by memoising `stripSql` and the scans. Not pinned, by design: the `ORDER BY
+s.start_date` / `OR rr.converted_at IS NOT NULL` clauses carry meaning but state no number.
+
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).

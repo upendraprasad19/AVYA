@@ -2,14 +2,14 @@
 # Gate 40. One terminal_state per entry; no `deferred:` key. Plan docs/plans/2026-12-01-coach-parity-l4.md (4f-ii).
 #
 # Every entry is one pin group of test/contracts/server_constants_parity_test.dart, or one fold of plan-review round 3
-# (seats E and F, plan plus code) or of round 4 (seat G). On the base tree no value differed between the server, the migrations and the app,
+# (seats E and F, plan plus code) or of rounds 4 and 5 (seats G and H). On the base tree no value differed between the server, the migrations and the app,
 # so nothing in lib/ or supabase/ changed: the pins are the fix to OI-609 ("no test reads both sides"). Each group
 # carries in-file mutants; the Dart-side mutants were run on the real files and restored (numbers in each entry).
 
 batch: coach-parity-l4f2
 plan_review_record: docs/plan-reviews/l4f2-constants.md
-total_findings: 17
-closed_count: 17
+total_findings: 18
+closed_count: 18
 
 findings:
   - id: OI-609
@@ -97,3 +97,8 @@ findings:
     terminal_state: closed_in_commit
     commit: "l4f2-constants"
     verification: "Read on migration 182:248-250, 302, 317, 343: c_scan gates which never-converted rows are read, so a later migration shrinking it would stop a payment after day 30 converting while the app says 90 days. Pinned: the four uses with their operators (`s.start_date <= c.created_at + c_window`, `rr.converted_at <= now() - c_vest`, `rr.created_at > now() - c_scan`, `rr.converted_at <= now() - c_stall`), c_scan = c_window + 7, c_stall = c_vest + the days the alert text states; the signup-window start column in redeem-referral; `Rs` / `INR` figures in the rupee scan; two migrations with one number refuse. Mutants red: c_scan 30, c_stall 11, each boundary moved, c_scan use replaced by a literal, the window start column, a same-number redefinition, an Rs string."
+  - id: L4F2-R5-H1-RUPEE-SCAN
+    title: "Round 5 H-F1: the Rs / INR fold was blind to any file without the rupee glyph, and Dart's escaped rupee sign (`\\u20B9`) was read as `u20B9`"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Read on the test (two `contains('₹')` prefilters ahead of the regex) and lib/shared/widgets/paywall_sheet.dart:631,900,915 (the `\\u20B9` spelling). The prefilter is now `₹|u20B9|Rs|INR` (memoised); the figure needs a leading digit (\"in INR, billed monthly\" had crashed the parse); mutants moved to files with no glyph (a Rs string in a Dart file, an INR figure in a TS file, an escaped sign) and a no-figure control. P2s folded: the c_vest mutant moves c_stall with it so the \"a week after\" pin is what reddens; the app's signup-date source (`DateTime.parse(user.createdAt)`) and the swap `p_limit: limit` passthrough and `isPro` initialiser pinned; the grant ceilings of grant_referral_days and grant_referral_days_direct (30) must hold the largest grant or reward (a first mutant hit the _direct copy: each ceiling is now mutated inside its own function); a migration without a leading number refuses. Runtime 100 s -> 12 s (stripSql, keyword and rupee prefilters memoised by text identity, scans read once)."
