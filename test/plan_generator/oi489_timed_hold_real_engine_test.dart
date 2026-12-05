@@ -100,17 +100,25 @@ void main() {
       // world that found it.
       final box = Hive.box(HiveService.exerciseBoxName);
       final current = {for (final id in pickEligibilityRowIdsV32) id: Map<String, dynamic>.from(box.get(id) as Map)};
-      for (final e in current.entries) {
-        await box.put(e.key, beforeV32(e.value));
-      }
+      // Registered before the puts: a put that throws part way still restores the v32 rows for the rest of the file.
       addTearDown(() async {
         for (final e in current.entries) {
           await box.put(e.key, e.value);
         }
       });
+      for (final e in current.entries) {
+        await box.put(e.key, beforeV32(e.value));
+      }
       SessionSetAllocator.debugLastStats = null;
       final p = gen(goal, 1, days: 4);
       final stats = SessionSetAllocator.debugLastStats!;
+      // Precondition (round-3 review): the world that triggers Ruling 5c is really in place, so a later library change
+      // cannot make this case quietly vacuous again (the exact-minutes pin alone went vacuous once, plan K13).
+      for (final w in p.weekPlans.where((w) => w.weekInPhase <= 3)) {
+        final upperPull = w.workoutDays.firstWhere((d) => d.name == 'Upper Pull');
+        expect(upperPull.exercises.map((e) => e.exerciseName), contains('Doorway Isometric Curl'),
+            reason: 'precondition: week ${w.weekInPhase} Upper Pull holds E282, the timed hold that puts it over its minutes');
+      }
       // Unit 2C-b (S4, the shared oracle's allowance excuse): sized with the under-60 allowance, a day may run
       // `SessionBudget.allowanceSeconds` past 30 + 2 INSTEAD of the forcing bound (d42: never stacked).
       final allowanceMin =

@@ -6,8 +6,8 @@ plan_review_record: docs/plan-reviews/media-codex-v32.md
 bpass_review: docs/reviews/media-codex-v32-bpass.md
 diagnose_docs:
   - docs/diagnoses/2026-12-05-media-codex-v32-a9dcc7.md
-total_findings: 10
-closed_count: 10
+total_findings: 12
+closed_count: 12
 
 findings:
   - id: C1-INGEST
@@ -55,6 +55,15 @@ findings:
     terminal_state: closed_in_commit
     commit: "media-codex-v32@branch"
     verification: "dart run scripts/check_sot_registry_parity.dart; grep for 859 / 860 / 642 in the edited docs returns nothing stale"
+  - id: C10-RULING-5C
+    title: "Ruling 5c lost its only real-library trigger (E282); its test runs on the v31 curl rows with a precondition that E282 sits in Upper Pull (plan K13)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "oi489_timed_hold_real_engine_test.dart: the 5c block removed reddens both cases; the v32 rows in place redden the precondition (diagnose a9dcc7)"
+  - id: D1-BICEPS-AT-ZERO
+    title: "lose_fat and general_fitness, 4 days, advanced, bodyweight, 30 minutes, phase 1: no Biceps work in weeks 1-3 (pinned as _v32BicepsAtZero)"
+    terminal_state: blocked_on_user
+    reason: "a user-visible cost of blocking E282 (the founder approved E254 against a different cost, a dropped third slot); needs the founder's acceptance or a different library call in chat before the merge"
   - id: L1-UPLOAD
     title: "upload the 9 animation objects to live storage and verify"
     terminal_state: blocked_on_user
