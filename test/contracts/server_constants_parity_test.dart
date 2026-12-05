@@ -263,8 +263,10 @@ List<String> checkPrices(Map<String, String> repo) {
         .toList();
     for (final t in ternaries) {
       final plan = t.group(2)!;
-      final want = plan == 'monthly' ? 'MONTHLY_PAISE' : 'YEARLY_PAISE';
-      if (t.group(3) != want) out.add('P1 $f: the "$plan" arm of a price ternary is ${t.group(3)}');
+      String priceOf(String p) => p == 'monthly' ? 'MONTHLY_PAISE' : 'YEARLY_PAISE';
+      if (t.group(3) != priceOf(plan)) out.add('P1 $f: the "$plan" arm of a price ternary is ${t.group(3)}');
+      // The else arm is the other plan's price (a wrong yearly checkout price must redden too).
+      if (t.group(4) != priceOf(_other(plan))) out.add('P1 $f: the else arm of a price ternary is ${t.group(4)}, not ${priceOf(_other(plan))}');
     }
     // `=== MONTHLY_PAISE) { return { plan: "monthly", ..., originalPaise: MONTHLY_PAISE`.
     final returns = RegExp(
@@ -752,6 +754,11 @@ void main() {
           'has originalPaise MONTHLY_PAISE', 'webhook originalPaise');
       _redWith(_with(kVerify, (s) => s.replaceFirst(RegExp(r'if \(amountPaise === YEARLY_PAISE\) \{\s*return [^\n]*\n\s*\}'), '')),
           '3 returns', 'verify return deleted');
+      // The ELSE arm (the yearly price) is a price too: a wrong yearly checkout must redden.
+      _redWith(_with(kOrder, (s) => s.replaceFirst('plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE', 'plan === "monthly" ? MONTHLY_PAISE : MONTHLY_PAISE')),
+          'the else arm of a price ternary', 'order yearly arm wrong');
+      _redWith(_with(kWebhook, (s) => s.replaceFirst('plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE', 'plan === "monthly" ? MONTHLY_PAISE : MONTHLY_PAISE')),
+          'the else arm of a price ternary', 'webhook yearly arm wrong');
       _redWith(_with(kOrder, (s) => s.replaceFirst('let amountPaise = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;', 'let amountPaise = pick(plan, MONTHLY_PAISE, YEARLY_PAISE);')),
           '0 ternaries', 'order ternary rewritten');
     });

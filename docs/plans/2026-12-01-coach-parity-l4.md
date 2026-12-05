@@ -5243,6 +5243,11 @@ initialiser are pinned, both grant ceilings (30) must hold the largest grant or 
 number refuses. Runtime 100 s -> 12 s by memoising `stripSql` and the scans. Not pinned, by design: the `ORDER BY
 s.start_date` / `OR rr.converted_at IS NOT NULL` clauses carry meaning but state no number.
 
+**Outside read (founder-relayed, before the merge).** The price ternary check read only the arm named by the plan
+literal; `plan === "monthly" ? MONTHLY_PAISE : MONTHLY_PAISE` (a yearly checkout charged the monthly price) reported
+nothing, and the use count cannot tell the two names apart. Confirmed with the mutant on the unfixed code, then both
+arms are checked; mutants red for create-razorpay-order and razorpay-webhook.
+
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).
