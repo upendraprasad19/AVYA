@@ -97,9 +97,12 @@ int tsConst(String code, String name) {
 int tsObjectKey(String code, String name, String key) {
   final m = RegExp('const\\s+$name\\b[^=]*=\\s*\\{([^}]*)\\}').firstMatch(code);
   if (m == null) throw StateError('$name object literal not found');
-  final hits = RegExp('\\b$key\\s*:\\s*(\\d+)').allMatches(m.group(1)!).toList();
+  // The whole value up to the next comma / brace / newline: `349.5`, `349 * 100` are not 349.
+  final hits = RegExp('\\b$key\\s*:\\s*([^,}\\n]+)').allMatches(m.group(1)!).toList();
   if (hits.length != 1) throw StateError('$name.$key appears ${hits.length} times');
-  return int.parse(hits.single.group(1)!);
+  final v = hits.single.group(1)!.trim();
+  if (!RegExp(r'^[\d_]+$').hasMatch(v)) throw StateError('$name.$key = $v is not an integer literal');
+  return int.parse(v.replaceAll('_', ''));
 }
 
 /// Quoted strings on Dart code lines, read with a small scanner: a backslash
@@ -170,6 +173,9 @@ String _stripSql(String s) => s.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '
 /// case, a `public.` / `private.` schema prefix or none, either name quoted or
 /// not, comments stripped. Throws when none does or when a timestamp-named
 /// migration (8+ leading digits) defines it.
+/// The definition search per function name and (stripped) text identity.
+final Map<String, Map<String, RegExpMatch?>> _sqlDefMemo = {};
+
 String sqlFunction(Map<String, String> repo, String fn) {
   final def = RegExp('create\\s+(?:or\\s+replace\\s+)?function\\s+(?:"?(?:public|private)"?\\s*\\.\\s*)?"?$fn"?(?=\\s*\\()',
       caseSensitive: false);
@@ -178,7 +184,7 @@ String sqlFunction(Map<String, String> repo, String fn) {
   for (final e in repo.entries) {
     if (!e.key.startsWith('supabase/migrations/') || !e.key.endsWith('.sql')) continue;
     final body = stripSql(e.value);
-    final m = def.firstMatch(body);
+    final m = (_sqlDefMemo[fn] ??= Map.identity()).putIfAbsent(body, () => def.firstMatch(body));
     if (m == null) continue;
     final base = e.key.split('/').last;
     final digits = RegExp(r'^(\d+)').firstMatch(base)?.group(1) ?? '';
@@ -665,11 +671,14 @@ List<(String, int)> rupeeScan(Map<String, String> repo) {
     for (final s in strings) {
       // A sign or code before the figure, or `399 INR` / `349 rupees` after it.
       for (final re in [
-        RegExp(r'(?:₹|u20[bB]9|&#8377;|\bRs\.?|\bINR)\s{0,3}(\d[\d,]*)'),
-        RegExp(r'(\d[\d,]*)\s{0,3}(?:INR\b|rupees?\b|Rs\b)', caseSensitive: false),
+        RegExp(r'(?:₹|u20[bB]9|&#8377;|\bRs\.?|\bINR)\s{0,3}(\d[\d,.]*\d|\d)'),
+        RegExp(r'(\d[\d,.]*\d|\d)\s{0,3}(?:INR\b|rupees?\b|Rs\b)', caseSensitive: false),
       ]) {
         for (final m in re.allMatches(s)) {
-          out.add((p, int.parse(m.group(1)!.replaceAll(',', ''))));
+          // The whole figure: `349.99`, `3,49` and `1,2345` are not an app price (-1).
+          final f = m.group(1)!;
+          final ok = RegExp(r'^(?:\d{1,3}(?:,\d{3})+|\d+)$').hasMatch(f);
+          out.add((p, ok ? int.parse(f.replaceAll(',', '')) : -1));
         }
       }
     }
@@ -716,14 +725,14 @@ List<String> checkBodyComposition(Map<String, String> repo) {
 
 /// file (or `sql:<function>`) -> the names whose lines are pinned.
 final Map<String, RegExp> kUseNames = {
-  kOrder: RegExp(r'_PAISE\b|amountPaise|discountPct|originalPaise'),
-  kWebhook: RegExp(r'_PAISE\b|amountPaise|actualPaise|expectedPaise|finalPaise|discountedPrice|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|\bpct\b|\bendDate\b|setDate|plainEndDate|p_plan'),
-  kVerify: RegExp(r'_PAISE\b|amountPaise|actualPaise|expectedPaise|finalPaise|discountedPrice|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|\bpct\b|\bendDate\b|setDate|plainEndDate|p_plan'),
+  kOrder: RegExp(r'_PAISE\b|amountPaise|discountPct|originalPaise|(?:const|let)\s+plan\b|\bplan\s*(?:===|!==)'),
+  kWebhook: RegExp(r'_PAISE\b|amountPaise|actualPaise|expectedPaise|finalPaise|discountedPrice|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|\bpct\b|\bendDate\b|setDate|plainEndDate|p_plan|(?:const|let)\s+plan\b|\bplan\s*(?:===|!==)'),
+  kVerify: RegExp(r'_PAISE\b|amountPaise|actualPaise|expectedPaise|finalPaise|discountedPrice|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|\bpct\b|\bendDate\b|setDate|plainEndDate|p_plan|(?:const|let)\s+plan\b|\bplan\s*(?:===|!==)'),
   kHarness: RegExp(r'_PAISE\b'),
   kStacking: RegExp(r'setDate|\bend\b|p_plan'),
   kAdmin: RegExp(r'PRICE_INR|yearlyInr|monthlyInr'),
   kTelegram: RegExp(r'PRICE_INR'),
-  kDigest: RegExp(r'PLAN_PRICES_RUPEES|\bprice\b|rupeesExact'),
+  kDigest: RegExp(r'PLAN_PRICES_RUPEES|\bprice\b|rupeesExact|^\s*(?:monthly|yearly)\s*:\s*[\d_]'),
   kSwapIndex: RegExp(r'\blimit\b|_LIMIT\b|isPro|mapQuotaResult|rpcResult|allowed|outcome'),
   kSwapLogic: RegExp(r'\blimit\b|_LIMIT\b|isPro|LIMIT|rpcResult|allowed'),
   kReferral: RegExp(r'SIGNUP_WINDOW_MS|DAYS_GRANTED|refereeSignupAge|days_granted|p_days'),
@@ -1138,6 +1147,20 @@ void main() {
       line(kWebhook, '      amountPaise: actualPaise,\n', '', 'one of three identical lines deleted', 'moved, were duplicated or removed');
     });
 
+    test('round 9: the plan line, and loose number readers (L-F1, L-F2)', () {
+      line(kWebhook, 'const plan = derived.plan;', 'const plan = derived.plan === "monthly" ? "yearly" : "monthly";', 'webhook plan flipped');
+      line(kVerify, 'const plan = derived.plan;', 'const plan = derived.plan === "monthly" ? "yearly" : "monthly";', 'verify plan flipped');
+      line(kOrder, 'const plan = String(body?.plan ?? "");', 'const plan = "monthly";', 'checkout plan forced');
+      line(kDigest, 'monthly: 349,', 'monthly: 349 * 100,', 'digest price expression');
+      // A figure read as its leading digits is not the figure.
+      for (final bad in ['349.5', '349 + 1000', '349_5x']) {
+        _redWith(_with(kDigest, (s) => s.replaceFirst('monthly: 349,', 'monthly: $bad,')), 'PLAN_PRICES_RUPEES', 'digest price $bad');
+      }
+      _redWith(_with(kLegacy, (s) => s.replaceFirst('₹349/month', '₹349.99/month')), 'is not an app price', 'a decimal price');
+      _redWith(_with(kLegacy, (s) => s.replaceFirst('₹2,999/year', '₹2,99/year')), 'is not an app price', 'a malformed comma group');
+      expect(rupeeScan({'lib/zz.dart': "const a = 'Paid ₹2,999. Then ₹349.'"}).map((e) => e.$2), [2999, 349]);
+    });
+
     test('referral (J-F7, J-F8)', () {
       line(kReferral, 'if (refereeSignupAge > SIGNUP_WINDOW_MS) {', 'if (!(refereeSignupAge > SIGNUP_WINDOW_MS)) {', 'window refusal inverted');
       line(kReferral, 'days_granted: DAYS_GRANTED,', 'days_granted: DAYS_GRANTED + 1,', 'reply echo');
@@ -1203,6 +1226,9 @@ const Map<String, List<String>> kUseLines = {
   kOrder: [
     r'''const MONTHLY_PAISE = 34900;''',
     r'''const YEARLY_PAISE = 299900;''',
+    r'''const latestPaid = latestEnding(rows.filter((r) => r.plan !== REFERRAL_TRIAL_PLAN));''',
+    r'''const plan = String(body?.plan ?? "");''',
+    r'''if (plan !== "monthly" && plan !== "yearly") {''',
     r'''let amountPaise = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;''',
     r'''let discountPct = 0;''',
     r'''discountPct = promo!.discount_pct as number;''',
@@ -1210,6 +1236,7 @@ const Map<String, List<String>> kUseLines = {
     r'''discountPct = promo.discount_pct as number;''',
     r'''amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);''',
     r'''amount: amountPaise,''',
+    r'''billing_cycle: plan === "monthly" ? "monthly" : "annual",''',
     r'''discount_pct: discountPct,''',
   ],
   kWebhook: [
@@ -1245,12 +1272,14 @@ const Map<String, List<String>> kUseLines = {
     r'''const derived = await derivePlanFromAmount(actualPaise, promoCode, supabaseClient);''',
     r'''`[razorpay-webhook] amount ${actualPaise} paise does not match any plan payment_id=${razorpayPaymentId}` +''',
     r'''amountPaise: actualPaise,''',
+    r'''const plan = derived.plan;''',
     r'''`[razorpay-webhook] notes.plan mismatch: client claimed ${boundedText(clientClaimedPlan)}, derived '${plan}' from amount ${actualPaise} — using derived`,''',
     r'''const { expectedPaise } =''',
     r'''if (actualPaise !== expectedPaise) {''',
     r'''`but computeExpectedAmount gives ${expectedPaise} paise, got ${actualPaise}`,''',
     r'''amountPaise: actualPaise,''',
     r'''let endDate = new Date(now);''',
+    r'''if (plan === "monthly") {''',
     r'''endDate.setDate(endDate.getDate() + 30);''',
     r'''endDate.setDate(endDate.getDate() + 365);''',
     r'''`payment_id=${razorpayPaymentId} user_id=${userId} plan=${plan} amount_paise=${actualPaise} code=${codeToken(rec.code)}`,''',
@@ -1290,8 +1319,10 @@ const Map<String, List<String>> kUseLines = {
     r'''const derived = await derivePlanFromAmount(actualPaise, promoCode, supabase);''',
     r'''`Amount mismatch: ${actualPaise} paise does not match any plan payment_id=${paymentId}` +''',
     r'''amountPaise: actualPaise,''',
+    r'''const plan = derived.plan;''',
     r'''`Plan mismatch: client claimed ${boundedText(clientClaimedPlan)}, derived '${plan}' from amount ${actualPaise}`,''',
     r'''const endDate = new Date(now);''',
+    r'''if (plan === "yearly") {''',
     r'''endDate.setDate(endDate.getDate() + 365);''',
     r'''endDate.setDate(endDate.getDate() + 30);''',
     r'''let canonicalEndDateIso = endDate.toISOString();''',
@@ -1333,6 +1364,8 @@ const Map<String, List<String>> kUseLines = {
   ],
   kDigest: [
     r'''export const PLAN_PRICES_RUPEES: Readonly<Record<string, number>> = {''',
+    r'''monthly: 349,''',
+    r'''yearly: 2999,''',
     r'''let rupeesExact = 0;''',
     r'''const price = PLAN_PRICES_RUPEES[r.plan];''',
     r'''if (price === undefined) {''',

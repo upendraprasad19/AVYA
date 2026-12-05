@@ -5261,8 +5261,10 @@ body-composition and founder-price sources that mentions a pinned number or a de
 function bodies by an FNV fingerprint; the shape pins stay for their messages. Round 8 (seat K, 4 P1, all read on the
 code): the writer of the 30-day stamp, renamed price / end-date locals, line order and `redeem_referral_atomic` /
 `consume_quota` were outside the name sets; the name sets are widened, the lists are compared in order, six SQL
-functions are fingerprinted. 210 pinned lines, 38 mutants (the round-7 count of 152 lines and 31 mutants was wrong), each
-red with the mechanism and the first of each test silent without it. Limit: a new line naming none of the names; an alias.
+functions are fingerprinted. 218 pinned lines after round 9, 45 mutants (the round-7 count of 152 lines and 31 mutants was wrong), each
+red with the mechanism and the first of each test silent without it. Round 9 (seat L, stopping rule stated in its brief,
+2 P1): a loose leading-digits reader (`tsObjectKey`, the rupee figure) and the `const plan` lines were outside the sets;
+readers made strict, sets widened. Limit: a new line naming none of the names; an alias.
 
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
