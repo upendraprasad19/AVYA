@@ -62,6 +62,7 @@ const _identicalAccepted = {'3|intermediate|bodyweight|30|2', '3|advanced|bodywe
 /// (a hold is not budgeted, it only spends time), left every automatic pick and E254 Doorframe Curl, a rep curl, took its core-list
 /// place. In these two 30-minute bodyweight plans the rep curl does not fit the minutes, so Biceps is at 0 in weeks 1-3 where
 /// the hold used to credit it (measured; the d63 pair 5|advanced|bodyweight|30|2 joined [_identicalAccepted] the same way).
+/// Accepted by the founder in chat 2026-12-05 (closure D1-BICEPS-AT-ZERO): an advanced lifter rarely trains bodyweight only.
 const _v32BicepsAtZero = [
   'lose_fat|4|advanced|bodyweight|30|1 week 1 Biceps', 'lose_fat|4|advanced|bodyweight|30|1 week 2 Biceps',
   'lose_fat|4|advanced|bodyweight|30|1 week 3 Biceps', 'general_fitness|4|advanced|bodyweight|30|1 week 1 Biceps',

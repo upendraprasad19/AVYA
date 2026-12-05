@@ -4,7 +4,7 @@ date: 2026-12-05
 blast_radius: account
 review_rounds: 3
 ground_truth_verified: true
-verdict: pending
+verdict: converged
 bpass: pending
 bpass_review: docs/reviews/media-codex-v32-bpass.md
 ---
@@ -28,11 +28,12 @@ Plan: `docs/plans/2026-12-05-media-codex-v32.md` (r1 + r2 + r3 amendments). Diag
   cites and doc figures (one wrong: "245 files" is 242, fixed). P1: the Biceps-at-0 cost was pinned without the founder's acceptance (now
   `D1-BICEPS-AT-ZERO`, blocked on the founder). P2: the 5c test had no precondition (added, mirror-proven); no ledger items for K13 and
   the cost (added); this record said converged and platform before round 3 reported (fixed). P3: the oi489 tear-down now registers
-  before the puts. `verdict:` stays `pending` until the founder answers D1.
+  before the puts. The founder accepted D1 in chat (2026-12-05: "Yeah, we will accept it. That's okay."); every other round-3 finding was fixed in
+  `6bd5cb2bb` (the precondition mirror-proven). With no open P0/P1 the record reads converged.
 
 ## Found by the build
 In two 30-minute bodyweight plans of the goal-training grid Biceps sits at 0 in weeks 1-3: E282 was a timed hold (unbudgeted, it only
-spends time), E254 is a rep curl that does not fit the minutes. Pinned as `_v32BicepsAtZero` and reported to the founder.
+spends time), E254 is a rep curl that does not fit the minutes. Pinned as `_v32BicepsAtZero`; accepted by the founder in chat 2026-12-05 (closure D1).
 
 ## Live steps
 - **Storage upload**: 9 objects, 5,315,824 bytes, then `--verify --only`; only on the founder's explicit go, after CI is green and the

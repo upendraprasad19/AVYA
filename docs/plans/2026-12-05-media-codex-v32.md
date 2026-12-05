@@ -186,3 +186,6 @@ E282, E283, E254). `core_list_pool_behavioral_test.dart` lives in `test/contract
 with v32 the guard removed changes 0 of 1,152 plans. The 5c cases in `oi489_timed_hold_real_engine_test.dart` now run on the v31 rows of E282 / E283 /
 E254 (`beforeV32`, in the test's own box, restored after), so the guard is mutation-proven again (2 red). Also from that CI run: the bodyweight OFF
 digests of three day-floor blocks (`day_floor_off_hashes.json`) and three bodyweight reach tuples of `repeat_minutes_gate_test.dart` (diagnose a9dcc7).
+
+**K14 (review 3 P1, founder decision 2026-12-05).** The Biceps-at-0 cost (lose_fat and general_fitness, 4 days, advanced, bodyweight, 30 minutes,
+phase 1, weeks 1-3) is accepted: "Yeah, we will accept it. That's okay. Any advanced lifter will not select only bodyweight exercise for his training. So that is fine."

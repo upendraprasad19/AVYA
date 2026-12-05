@@ -62,8 +62,8 @@ findings:
     verification: "oi489_timed_hold_real_engine_test.dart: the 5c block removed reddens both cases; the v32 rows in place redden the precondition (diagnose a9dcc7)"
   - id: D1-BICEPS-AT-ZERO
     title: "lose_fat and general_fitness, 4 days, advanced, bodyweight, 30 minutes, phase 1: no Biceps work in weeks 1-3 (pinned as _v32BicepsAtZero)"
-    terminal_state: blocked_on_user
-    reason: "a user-visible cost of blocking E282 (the founder approved E254 against a different cost, a dropped third slot); needs the founder's acceptance or a different library call in chat before the merge"
+    terminal_state: verified_clean
+    evidence: "founder accepted the cost in chat 2026-12-05: 'Yeah, we will accept it. That's okay. Any advanced lifter will not select only bodyweight exercise for his training. So that is fine.' Pinned as _v32BicepsAtZero in goal_training_gate_test.dart"
   - id: L1-UPLOAD
     title: "upload the 9 animation objects to live storage and verify"
     terminal_state: blocked_on_user
