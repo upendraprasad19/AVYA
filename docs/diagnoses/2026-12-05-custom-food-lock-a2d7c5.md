@@ -22,7 +22,7 @@ writers:
   - { file: lib/core/services/nutrition_write_service.dart, method: "adoptCloudApprovedFoods: the restore's hand-over of the cloud approved, under _withCustomFoodLock, ONLY that field", line: 1576 }
   - { file: lib/core/services/sync/sync_community.dart, method: "_restoreCustomFoods collects {id: cloud approved} from every row in hand before its skips and calls the writer under the request bound", line: 605 }
   - { file: lib/core/services/sync/sync_community.dart, method: "_projectCustomFood omits approved while the lock switch is live (server-owned)", line: 496 }
-  - { file: test/sql/custom_food_approve_guard_security_definer_draft.sql, method: "auto_approve_community_item: the food UPDATE gains submitted, the four values known, unit not ml and approved IS NOT TRUE (a DRAFT until the founder's go)", line: 28 }
+  - { file: test/sql/custom_food_approve_guard_security_definer_draft.sql, method: "auto_approve_community_item: the food UPDATE gains submitted, the four values known and approved IS NOT TRUE (a DRAFT until the founder's go; the ml term was dropped by step 6e, e6b1f4)", line: 28 }
 readers:
   - { file: lib/core/services/custom_food_rules.dart, method_or_widget: "customFoodLocked(row, enabled:): the one pure rule", line: 306 }
   - { file: lib/features/nutrition/providers/nutrition_provider.dart, method_or_widget: "CustomFoodNotifier.isCustomFoodLocked: the sheet's one read of the switch", line: 1385 }

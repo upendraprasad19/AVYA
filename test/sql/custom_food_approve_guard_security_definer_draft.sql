@@ -1,4 +1,4 @@
--- Intent: programme step 4c (OI-588): guard the community approval itself. The live trigger function auto_approve_community_item() (SECURITY DEFINER, AFTER INSERT on community_reviews via trg_auto_approve_community) set user_custom_foods.approved = true at the 10th approve vote with no test of the food: a food its owner withdrew from review (an edit sets submitted_to_db false), blanked (a null calories, protein, carbs or fat) or measured in ml (never promotable) was approved by a late vote, and the app now LOCKS an approved food. The food UPDATE gains the server twin of promote-community-item isPromotableFood (submitted, the four per-100 g values known, unit not ml) and approved IS NOT TRUE (a NULL approved was never matched by = false). The exercise branch is unchanged. CREATE OR REPLACE keeps the owner, the ACL and the trigger binding; SECURITY DEFINER and the search_path are restated (a replace drops them otherwise).
+-- Intent: programme step 4c (OI-588): guard the community approval itself. The live trigger function auto_approve_community_item() (SECURITY DEFINER, AFTER INSERT on community_reviews via trg_auto_approve_community) set user_custom_foods.approved = true at the 10th approve vote with no test of the food: a food its owner withdrew from review (an edit sets submitted_to_db false), or blanked (a null calories, protein, carbs or fat) was approved by a late vote, and the app now LOCKS an approved food. The food UPDATE gains the server twin of the CLIENT's customFoodShareable (submitted, the four per-100 g values known; stricter than the client, which also accepts a serving value) and approved IS NOT TRUE (a NULL approved was never matched by = false). The exercise branch is unchanged. CREATE OR REPLACE keeps the owner, the ACL and the trigger binding; SECURITY DEFINER and the search_path are restated (a replace drops them otherwise).
 -- Destructive?: no   -- one function body replaced; no table, row or grant is touched; foods approved before this stay approved
 -- Rollback strategy: inline   -- re-run the previous function text kept in the last block of this file (the live definition read 2026-12-05); CREATE OR REPLACE again, nothing else changed
 -- Linked diagnose-doc: docs/diagnoses/2026-12-05-custom-food-lock-a2d7c5.md (plan docs/plans/custom-food-lock.md)
@@ -41,8 +41,7 @@ BEGIN
           AND calories_per_100g IS NOT NULL
           AND protein_per_100g IS NOT NULL
           AND carbs_per_100g IS NOT NULL
-          AND fat_per_100g IS NOT NULL
-          AND weight_unit IS DISTINCT FROM 'ml';
+          AND fat_per_100g IS NOT NULL;
       ELSIF v_item_type = 'exercise' THEN
         UPDATE user_custom_exercises SET approved_for_library = true WHERE id = v_item_id AND approved_for_library = false;
       END IF;

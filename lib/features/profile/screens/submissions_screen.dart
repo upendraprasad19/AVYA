@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/services/custom_food_rules.dart'
+    show customFoodReviewSubtitle;
 import '../../../core/services/error_telemetry.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/colors.dart';
@@ -464,7 +466,7 @@ class _CommunityReviewBodyState extends State<_CommunityReviewBody> {
         final name = item['name']?.toString() ?? 'Unnamed';
         final kind = item['kind'] == 'food' ? 'FOOD' : 'EXERCISE';
         final subtitle = item['kind'] == 'food'
-            ? '${item['calories_per_100g'] ?? '?'} kcal/100g \u00B7 ${item['protein_per_100g'] ?? '?'}g protein'
+            ? customFoodReviewSubtitle(item)
             : '${item['category'] ?? 'Exercise'} \u00B7 ${item['logging_type'] ?? '?'}';
 
         return Container(

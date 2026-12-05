@@ -8,10 +8,12 @@
 // kill switch's two readers, and the migration source pin.
 //
 // Mutants (each reddens a test below): the unit rule reads anything but the
-// exact 'ml'; the error copy ignores the unit; shareable ignores the unit;
-// contentChanged ignores the unit; a create omits the key; an edit ml to g
+// exact 'ml'; the error copy ignores the unit;
+// contentChanged ignores the unit; (step 6e: an ml food IS shareable now, the
+// share rule only refuses an ml row whose unit would not reach the cloud,
+// `unitSent`: custom_food_ml_share_behavioral_test); a create omits the key; an edit ml to g
 // omits the key; a null `servingUnit` resets ml / omits on a keyless row; the
-// unit added to the row AFTER `fields` (shareable sees no unit); an engaged
+// unit added to the row AFTER `fields` (the edit's `unitSent` judged on keyless fields); an engaged
 // switch still writing a key / changing a stored ml; the engaged edit judged on
 // keyless `fields` (a spurious withdrawal); a third reader of the switch.
 //
@@ -122,12 +124,14 @@ void main() {
       expect(customFoodServingError('oz'), 'Serving weight must be 1–10,000 g');
     });
 
-    test('an ml food is NOT shareable, however complete (M: shareable ignores '
-        'the unit)', () {
+    test('an ml food IS shareable since step 6e, unless its unit would not '
+        'reach the cloud (M: the ml term is back; M: unitSent ignored)', () {
       final full = _stored(unit: 'g');
       expect(customFoodShareable(full), isTrue);
       expect(customFoodShareable(_stored()), isTrue, reason: 'absent = grams');
-      expect(customFoodShareable(_stored(unit: 'ml')), isFalse);
+      expect(customFoodShareable(_stored(unit: 'ml')), isTrue);
+      expect(customFoodShareable(_stored(unit: 'ml'), unitSent: false), isFalse);
+      expect(customFoodShareable(_stored(unit: 'g'), unitSent: false), isTrue);
     });
 
     test('a unit change IS a content change, absent equals g (M: the rule '
@@ -209,17 +213,16 @@ void main() {
       expect(row['weight_unit'], 'g');
     });
 
-    test('an UNSHARED ml row with the toggle on and nothing else changed is '
-        'saved NOT submitted (M: shareable ignores the unit; M: the unit is '
-        'added after fields so shareable sees none)', () async {
+    test('an UNSHARED ml row with the toggle on is saved SUBMITTED since step '
+        '6e, on an edit and on a create (M: the ml term is back)', () async {
       await HiveService.instance.customBox
           .put('custom_food_$_idA', _stored(unit: 'ml'));
       expect((await _edit(unit: 'ml', share: true)).success, isTrue);
-      expect(_row('custom_food_$_idA')['submitted_to_db'], isFalse);
+      expect(_row('custom_food_$_idA')['submitted_to_db'], isTrue);
       // A create the same way.
       await HiveService.instance.customBox.clear();
       expect((await _create(unit: 'ml', share: true)).success, isTrue);
-      expect(_row(_soleKey())['submitted_to_db'], isFalse);
+      expect(_row(_soleKey())['submitted_to_db'], isTrue);
       // The mirror: the same food in grams IS submitted.
       await HiveService.instance.customBox.clear();
       expect((await _create(unit: 'g', share: true)).success, isTrue);
@@ -278,7 +281,9 @@ void main() {
     tearDown(() async => tearDownHiveForTests(tempDir));
 
     test('an engaged edit that asks to share a STORED ml food is not shared '
-        '(the decision reads the merged row; M: it reads the keyless fields)',
+        '(the unit would not reach the cloud: the edit passes `unitSent: '
+        'unitOn` and the decision reads the merged row; M: unitSent true; M: '
+        'it reads the keyless fields)',
         () async {
       await HiveService.instance.customBox
           .put('custom_food_$_idA', _stored(unit: 'ml'));
@@ -319,10 +324,12 @@ void main() {
       await HiveService.instance.customBox
           .put('custom_food_$_idA', _stored(unit: 'ml', submitted: true));
       await _edit(unit: 'ml');
-      // The stored ml row is unshareable (the rule is the same engaged), so it
-      // is withdrawn by the share rule, not by a spurious content change:
-      // nothing else about it changed, and the stored key is untouched.
+      // The stored ml row is unshareable while engaged (its unit would not
+      // reach the cloud: `unitSent` false), so it is withdrawn by the share
+      // rule, not by a spurious content change: nothing else about it changed,
+      // and the stored key is untouched.
       expect(_row('custom_food_$_idA')['weight_unit'], 'ml');
+      expect(_row('custom_food_$_idA')['submitted_to_db'], isFalse);
     });
   });
 

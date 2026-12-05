@@ -141,8 +141,10 @@ if (import.meta.main) serve(handler);
  */
 export function isPromotableFood(source: Record<string, unknown>): boolean {
   if (source.submitted_to_db !== true) return false;
-  // Programme step 6b: an ml food is not shareable until review and promotion
-  // carry the unit (the client's `customFoodShareable` says the same).
+  // The client shares an ml food since programme step 6e (OI-590), and the
+  // review list names its unit, but `food_database` has no unit column yet, so a
+  // copy would read as grams: an ml food is not promoted until the library can
+  // hold the unit (step 6e part 2, OI-590).
   if (source.weight_unit === "ml") return false;
   return [
     source.calories_per_100g,

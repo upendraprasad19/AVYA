@@ -38,7 +38,15 @@ for i in $(seq 1 60); do
   docker exec "$C" pg_isready -U postgres >/dev/null 2>&1 && break
   sleep 1
 done
-sleep 2
+# The supabase image restarts postgres once during its init: pg_isready can answer
+# BEFORE that restart (one run in four failed with "relation community_reviews does not
+# exist"). Wait out the restart, then require a real query to succeed.
+sleep 3
+for i in $(seq 1 30); do
+  docker exec "$C" psql -U postgres -X -q -t -A -c 'select 1' >/dev/null 2>&1 && break
+  sleep 1
+done
+sleep 1
 
 pg <<'SQL'
 CREATE TABLE public.user_custom_foods (
@@ -165,10 +173,12 @@ N1=00000000-0000-0000-0000-0000000000c2; mkfood $N1 true NULL 5 20 3 NULL false;
 N2=00000000-0000-0000-0000-0000000000c3; mkfood $N2 true 100 NULL 20 3 NULL false; check_no "a null protein food" $N2
 N3=00000000-0000-0000-0000-0000000000c4; mkfood $N3 true 100 5 NULL 3 NULL false; check_no "a null carbs food" $N3
 N4=00000000-0000-0000-0000-0000000000c5; mkfood $N4 true 100 5 20 NULL NULL false; check_no "a null fat food" $N4
-ML=00000000-0000-0000-0000-0000000000c6; mkfood $ML true 100 5 20 3 "'ml'" false; check_no "an ml food" $ML
 NS=00000000-0000-0000-0000-0000000000c7; mkfood $NS NULL 100 5 20 3 NULL false; check_no "a food with a NULL submitted_to_db" $NS
 
-# A 'g' unit and a NULL unit both approve; a NULL approved is matched (IS NOT TRUE).
+# A 'g' unit, a NULL unit and an ml unit all approve (programme step 6e: an ml food is shareable; the draft is the twin of the client's customFoodShareable, not of promote-community-item isPromotableFood); a NULL approved is matched (IS NOT TRUE).
+ML=00000000-0000-0000-0000-0000000000c6; mkfood $ML true 100 5 20 3 "'ml'" false
+pg -c "select cast_votes('food', '$ML', 10)" >/dev/null
+[ "$(appr $ML)" = "t" ] && ok "an ml food is approved" || bad "an ml food was not approved"
 GU=00000000-0000-0000-0000-0000000000d1; mkfood $GU true 100 5 20 3 "'g'" false
 pg -c "select cast_votes('food', '$GU', 10)" >/dev/null
 [ "$(appr $GU)" = "t" ] && ok "an explicit g food is approved" || bad "a g food was not approved"

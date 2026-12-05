@@ -1277,8 +1277,16 @@ class NutritionWriteService {
         'type': 'food',
         'is_custom': true,
         // A food with an unknown calories / protein / carbs / fat is never
-        // offered for review (`customFoodShareable`, plan 6a W1).
-        'submitted_to_db': submittedToDb && customFoodShareable(fields),
+        // offered for review (`customFoodShareable`, plan 6a W1). The share
+        // decision reads the unit the user CHOSE, and `unitSent` says whether it
+        // is stored and pushed: with the unit switch engaged `fields` has no
+        // `weight_unit`, so an ml choice would be stored and shared as grams
+        // (programme step 6e, plan 2.3b, B-pass fold).
+        'submitted_to_db': submittedToDb &&
+            customFoodShareable(
+              {...fields, 'weight_unit': normalizeCustomFoodUnit(servingUnit)},
+              unitSent: unitOn,
+            ),
         'approved': false,
         'created_at': now.toIso8601String(),
       };
@@ -1369,7 +1377,7 @@ class NutritionWriteService {
       // any other food with an unknown value is never submitted (plan 6a W1).
       'submitted_to_db': (approved && wasSubmitted)
           ? afterEdit
-          : afterEdit && customFoodShareable(merged),
+          : afterEdit && customFoodShareable(merged, unitSent: unitOn),
       'created_at': (winning['created_at'] ?? '').toString().isEmpty
           ? now.toIso8601String()
           : winning['created_at'],

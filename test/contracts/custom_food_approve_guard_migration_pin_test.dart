@@ -37,7 +37,7 @@ const _expected = 'create or replace function public.auto_approve_community_item
     'update user_custom_foods set approved = true where id = v_item_id and '
     'approved is not true and submitted_to_db = true and calories_per_100g is not '
     'null and protein_per_100g is not null and carbs_per_100g is not null and '
-    "fat_per_100g is not null and weight_unit is distinct from 'ml'; "
+    'fat_per_100g is not null; '
     "elsif v_item_type = 'exercise' then update user_custom_exercises set "
     'approved_for_library = true where id = v_item_id and approved_for_library = '
     'false; end if; end if; end if; return new; end; \$function\$;';

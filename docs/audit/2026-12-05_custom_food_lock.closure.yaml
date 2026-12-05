@@ -55,7 +55,7 @@ findings:
     verification: "custom_food_unit_behavioral_test (3), custom_food_edit_behavioral_test (1), custom_food_values_behavioral_test (1), custom_food_edit_sheet_test (the approved branch asserts the read-only sheet; the vanished-food case moved to a shared food), custom_food_edit_sync_test (3) all green"
 
   - id: M-MIGRATION-APPLY
-    title: "The migration that guards the approval trigger (auto_approve_community_item: submitted, four values known, unit not ml, approved IS NOT TRUE) is a draft; the live apply is a separate go"
+    title: "The migration that guards the approval trigger (auto_approve_community_item: submitted, four values known, approved IS NOT TRUE; the ml term was dropped by step 6e) is a draft; the live apply is a separate go"
     terminal_state: blocked_on_user
     reason: "A live apply to production needs the founder's own explicit go (CLAUDE.md 4.3). Sequence after the go, on its OWN branch and PR (catastrophic by content: its text matches security definer): a SQL-only B-pass seat on the draft first, mint the number with mint_migration.sh --stub, cmp, rehearse again, apply, then one commit with the migration file, the applied_migrations.json entry and hash, the draft deleted, the rehearsal script's default repointed and the pin test flipped, with a plan-review record (bpass accepted, hermes accepted). Live approved rows today: 0, so shipping the app half first strands nothing."
 
@@ -89,9 +89,9 @@ findings:
 
   - id: R-ML-TERM-AND-6E
     title: "The guard's ml term must be dropped by step 6e when ml sharing opens, or an ml food would be shareable and never approvable"
-    terminal_state: upstream_blocked
-    blocker: "step 6e (OI-590) is not started; the term is stated on OI-590 and in the draft"
-    reopen_when: "step 6e opens ml sharing"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "step 6e Part 1 (docs/plans/custom-food-ml-share.md) dropped the term from the draft (the draft was never applied: edited, not a second migration), the pin test, and the rehearsal (an ml food with ten approve votes IS approved; the ml-re-added mutant reddens); self-attested"
 
   - id: R-STATED-LIMITS
     title: "Stated limits: a local id-less row or a row whose name equals an approved cloud row under another id is not reached by the id match; a stale restore snapshot can briefly lower a freshly raised flag; the lock arrives at the next restore (every launch); one re-push of rows whose local approved was true after the upgrade"

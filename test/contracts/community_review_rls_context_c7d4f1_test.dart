@@ -83,6 +83,29 @@ void main() {
     });
   });
 
+  group('step 6e (OI-590) — the review list carries the unit (PRESENCE ONLY)', () {
+    // Presence-only source pin: the EF binds Deno.serve at module scope, so no
+    // test can import and stub it. The behaviour of the label is
+    // custom_food_ml_share_behavioral_test.dart (customFoodReviewSubtitle).
+    test('the FOOD select names weight_unit, the EXERCISE select does not', () {
+      final selects = RegExp(r'\.select\(\s*"([^"]*)"', dotAll: true)
+          .allMatches(ef)
+          .map((m) => m.group(1)!)
+          .toList();
+      final food = selects.where((s) => s.contains('calories_per_100g')).toList();
+      final exercise = selects.where((s) => s.contains('logging_type')).toList();
+      expect(food.length, 1);
+      expect(exercise.length, 1);
+      expect(
+        food.single.split(',').map((c) => c.trim()),
+        contains('weight_unit'),
+        reason: 'a reviewer must see the unit; without it an ml drink reads as '
+            'grams (the client prints "kcal per 100 g or ml" for an absent key)',
+      );
+      expect(exercise.single.contains('weight_unit'), isFalse);
+    });
+  });
+
   group('c7d4f1 — the client reads route through the EF (no direct cross-user read)', () {
     test('both pending-review readers call callFunction(get-community-review-items)', () {
       expect(
