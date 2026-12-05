@@ -198,6 +198,11 @@ export const PARITY_MANUAL_NEW = {
     "snapshot (cadence, latest_weight, today_workout, nutrition_trend_7d, and weight_trend.change when present) and convert",
   todayNutrition:
     "PROVIDED IN YOUR SNAPSHOT under\n`meals_today` and `today_nutrition` (`calories_logged`, `protein_g`,\n`carbs_g`, `fat_g`). When",
+  // Programme step 6d-iii (docs/plans/coach-unknown-marker.md): a pure addition
+  // (its `old` is empty). ONE literal, with its own leading and trailing newline,
+  // so OFF restores the pre-6d-iii bytes exactly and a Dart test can extract it.
+  unknownValues:
+    "\nA meal row in snapshot.meals_today[].items[] can carry snapshot.meals_today[].items[].unknown_fields, a list naming protein, carbs or fat: the user left that value blank, so the number beside it counts only the foods in the meal with a known value (it is 0 when no food has one). Never quote it as a measured amount and never say the meal has none. today_nutrition, the slot totals, the day totals and the tool answers leave unknown values out the same way, so say a total may be higher than shown.\n",
   whatTheAppSends: [
     "## What the app sends",
     "",
@@ -601,7 +606,7 @@ fabrication and an error.
 
 For PAST dates (yesterday, last week, "what did I eat on Tuesday"), use
 the \`getNutritionHistory\` tool — that data is NOT in your snapshot.
-
+${PARITY_MANUAL_NEW.unknownValues}
 ${PARITY_MANUAL_NEW.whatTheAppSends}`;
 
 // Diet plan Unit 2b (2026-11-14, plan diet-food-type-server §2.5): the food

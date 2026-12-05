@@ -33,6 +33,8 @@ export const PARITY_MANUAL_OLD = {
   inferFrom: "snapshot (cadence, weight_trend, today_workout, nutrition_trend_7d) and convert",
   todayNutrition:
     "PROVIDED IN YOUR SNAPSHOT under\n`meals_today`, `calories_consumed_today`, `protein_today`,\n`carbs_today`, `fat_today`. When",
+  // Step 6d-iii: a pure addition (the unknown-value sentence); OFF removes it.
+  unknownValues: "",
   // A pure addition: OFF removes the new passage (its `old` is empty).
   whatTheAppSends: "",
   // OI-538 Landing 4b-ii-b: SECTION 4's ladder and rank-question / ceremony text, the address block, the routing line

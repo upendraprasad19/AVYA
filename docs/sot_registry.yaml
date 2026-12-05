@@ -947,7 +947,7 @@ concepts:
           created_at (the split keeps the source's created_at); the MOVE chip
           shows with a row id.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 927-962
+        line_range: 929-971
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, total_calories, total_protein, items]
@@ -965,6 +965,7 @@ concepts:
     domain: nutrition
     behavioral_test_path: test/contracts/logged_unknown_behavioral_test.dart
     behavioral_test_path_slot_sync: test/sync/nutrition_slot_unknown_marker_test.dart
+    behavioral_test_path_coach: test/contracts/coach_meals_today_unknown_marker_test.dart
     description: |
       A LOGGED entry remembers which values were UNKNOWN (programme step 6d-i, OI-587;
       plan docs/plans/custom-food-logged-unknown.md; bug class 2.190). An own food's blank
@@ -990,8 +991,13 @@ concepts:
       signatures mean equal markers; unmarked signatures are byte-identical). kLoggedUnknownFields is
       a signature contract: a new member re-signs every marked entry. An older build's
       buildPayload strips both keys from every entry of its slot (ledgered upstream_blocked).
-      NOT in this step: the coach key and manual (6d-iii), the unit (step 7 reads and
-      writes it).
+      Step 6d-iii (plan docs/plans/coach-unknown-marker.md): the coach's `meals_today`
+      row carries the ENTRY set as `unknown_fields` (only when non-empty, read through
+      normalizeUnknownFields, never from the items), and the manual's one sentence
+      (PARITY_MANUAL_NEW.unknownValues, a parity pair with an empty OFF text) says the
+      number counts only the foods with a known value. The slot totals, today_nutrition and
+      the trend stay unmarked: they sum the same stored 0 the app's own totals do.
+      NOT in this step: the unit (step 7 reads and writes it).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 90-222
@@ -1065,6 +1071,15 @@ concepts:
         notes: Opt-out switch, debug builds only, read once (logMeal).
     reader_manifest_complete: true
     readers:
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
+        line_range: 925-972
+        method: _getMealsToday (the coach snapshot's meals_today rows)
+        semantic: derived
+        fields_read: [unknown_fields]
+        notes: |
+          Step 6d-iii. Reads the ENTRY key through normalizeUnknownFields and writes
+          `unknown_fields` on the row only when non-empty; an Edit Macros that stated the
+          value cleared the entry key, so the row then carries none.
       - file: lib/features/nutrition/widgets/edit_macros_sheet.dart
         line_range: 38-83
         method: editMacrosInitialText / editMacrosSavePlan
@@ -2063,7 +2078,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 88-327
+        line_range: 90-329
         method: buildAiContext (profile.diet_preference canonical + diet_preference_label)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2098,7 +2113,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 607-711
+        line_range: 612-716
         method: captainManual (the prompt rule naming the five food types; DISABLE_FOOD_TYPE_MANUAL_RULES serves CAPTAIN_MANUAL_LEGACY_FOOD; the "Older values" line says keto / low_carb are old food-type spellings, the strategy is its own field)
         semantic: pass-through
         fields_read: [snapshot.profile.diet_preference]
@@ -2187,7 +2202,7 @@ concepts:
         semantic: transformed
         fields_read: [via resolveNutritionTargets]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 88-327
+        line_range: 90-329
         method: buildAiContext (daily_targets carbs/fat through resolveNutritionTargets since OI-538 Landing 3b, rounded, explicit null plus targets_are_default on the fallback; profile.diet_strategy / diet_strategy_label; no new key with the flag off)
         semantic: transformed
         fields_read: [via resolveNutritionTargets]
@@ -2212,7 +2227,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 630-711
+        line_range: 635-716
         method: "DIET_STRATEGY_MANUAL_PASSAGE + captainManual (Unit 3b-2: SECTION 7 tells the model to plan to snapshot.daily_targets carbs/fat for low_carb / keto, never to change the strategy in chat, and the Keto medical note; inert without snapshot.profile.diet_strategy, which the app's buildAiContext adds with its flag on; the chat snapshot and the daily snapshot push carry it, but no prompt builder reads a stored snapshot (ai-proxy gets the live chat snapshot, weekly-report none); DISABLE_DIET_STRATEGY_MANUAL_RULES removes the passage, composed after the food-type switch)"
         semantic: pass-through
         fields_read: [snapshot.profile.diet_strategy, snapshot.daily_targets.carbs, snapshot.daily_targets.fat]
@@ -2308,7 +2323,7 @@ concepts:
         line_range: 121-159
         method: DietPlanNotifier.build (Nutrition-tab hints follow the state; no watch with the kill switch off, and then a stamped plan gives no hints)
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 166-177
+        line_range: 168-179
         method: buildAiContext (profile.diet_supplements: true only while active; no key otherwise)
     hive:
       box: userBox
@@ -2998,7 +3013,7 @@ concepts:
           Acts on the row's own id / log_key, which every writer stamps
           with the chosen occurrence key; never recomputes a key.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 928-963
+        line_range: 930-972
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, items[], total_calories]
@@ -3217,7 +3232,7 @@ concepts:
           `is_custom`), through the GUARDED box, newest `created_at` per id.
           Test test/nutrition/diet_plan_food_search_restored_custom_test.dart.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 724-774
+        line_range: 726-776
         method: _readCustomExercises
         semantic: hive-read (coach snapshot)
         notes: |
@@ -6140,22 +6155,22 @@ concepts:
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1765-1792
+        line_range: 1774-1801
         method: _snapshotPrFlags / snapshotPrFlagsOf (the one rule read per buildAiContext; a throw = unavailable)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1218-1285
+        line_range: 1227-1294
         method: _buildWorkoutSnapshotForDate (rows' is_pr by the index entry's key via snapshotLoggedExercise isPr)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1799-1863
+        line_range: 1808-1872
         method: _prTimelineSummary / _rulePrTimelineSummary (pr_timeline_summary; unavailable or a throw = null, keys omitted)
         semantic: derived
         fields_read: [exercise_name, date, sets, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1873-1945
+        line_range: 1882-1954
         method: _ruleExerciseHistory (exercise_history, called from enrichContextForQuery)
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
@@ -7186,7 +7201,7 @@ concepts:
         fields_read: [schedule_<date> presence]
         notes: feeds RankService._qualifies (MCPO, officer track).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1443-1486
+        line_range: 1452-1495
         method: _getPlanStatus
         semantic: pass-through
         notes: the coach prompt rule is a separate Edge Function change.
@@ -7408,7 +7423,7 @@ concepts:
         fields_read: [current_streak_weeks]
         notes: fires the streak-risk insight when weeks > 2.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 88-327
+        line_range: 90-329
         method: buildAiContext
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -8740,7 +8755,7 @@ concepts:
         semantic: pass-through
         fields_read: [stripWeek(getScheduleForDate, nowWall()) -> calendarDayStatusOf(row, isPast, isToday)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 840-864
+        line_range: 842-866
         method: _getThisWeekWorkouts (this_week_workouts, OI-538 Landing 3b)
         semantic: transformed
         fields_read: [stripWeek(getScheduleForDate, nowWall()) status; counts isStripTrainingDay days as planned, completed days as completed, completed_today]
@@ -8750,7 +8765,7 @@ concepts:
         semantic: pass-through
         fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1494-1561
+        line_range: 1503-1570
         method: _getCurrentPlanSummary (weekly_sessions)
         semantic: pass-through
         fields_read: [isStripTrainingDay(calendarDayStatusOf(getScheduleForDate(date), isPast false, isToday)), workout_name via DaySwapCopy.titleOf, exercises[].exercise_name, sets, reps]
@@ -8801,7 +8816,7 @@ concepts:
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 88-327
+        line_range: 90-329
         method: buildAiContext (streak_freezes_available, streak_freezes_max)
         semantic: transformed
         fields_read: [shownStreakFreezes(progress, isPro), streakFreezeCap(isPro)]
@@ -8829,7 +8844,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 88-327
+        line_range: 90-329
         method: buildAiContext (today_steps)
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
@@ -8883,7 +8898,7 @@ concepts:
         semantic: pass-through
         fields_read: [HealthReadService.latestWeightKg()]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1020-1028
+        line_range: 1029-1037
         method: _getLatestWeight (latest_weight)
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()) last two entries]
@@ -8906,7 +8921,7 @@ concepts:
         fields_read: [deviceWeighIns(healthBox.toMap())]
         notes: OI-538 4e-ii-a2-ii-a; 28-day IST-day mean vs the prior 28 (was its own weight_* key scan).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 987-1015
+        line_range: 996-1024
         method: _weightTrendBlock
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
@@ -8941,7 +8956,7 @@ concepts:
         semantic: pass-through
         fields_read: [mealCardSlotOf(meal)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 928-963
+        line_range: 930-972
         method: _getMealsToday (meals_today)
         semantic: transformed
         fields_read: [NutritionReadService.loggedRowsForDate(nowWall()), mealCardSlotOf(log)]
@@ -19877,7 +19892,7 @@ concepts:
         fields_read: [coach_extraction_locked_fields]
         notes: the only reader of the lock list itself
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1074-1093
+        line_range: 1083-1102
         method: _getCoachMemoryForContext
         semantic: pass-through
         fields_read: [locked_field_conflicts]
@@ -20673,7 +20688,7 @@ concepts:
         fields_read: [UserStatSnapshot weight difference -> weightChangeText, roundChange]
         notes: OI-538 4e-ii-a2-ii-a. The app's change text and colour sign; the quantity stays the snapshot-to-snapshot difference.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 987-1015
+        line_range: 996-1024
         method: _weightTrendBlock (snapshot weight_trend)
         semantic: aggregated
         fields_read: [deviceWeighIns, weightChangeOver, weightChangeLine, roundChange]
@@ -23993,7 +24008,7 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. The rank rule's gate walk; the promotion's _qualifies is _unmetGates(firstOnly true).isEmpty. rank_unmet_gates_fixture.json pins it.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1668-1742
+        line_range: 1677-1751
         method: nextRankSnapshotOf / etaNextPromotionOf
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
