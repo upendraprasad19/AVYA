@@ -1,7 +1,13 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
-import { parseFoodText } from "../../food_parser.ts";
+import { type ParsedMeal, parseFoodText } from "../../food_parser.ts";
 import { istDateStr } from "../../ist_date.ts";
+import { sanitizeBlock } from "../../sanitize_for_prompt.ts";
+import {
+  isSavedFoodLookupDisabled,
+  loadSavedFoodCandidates,
+  type SavedFoodCandidate,
+} from "../../saved_foods.ts";
 
 const schema = z.object({
   description: z.string().min(3).max(500).describe(
@@ -30,6 +36,65 @@ const schema = z.object({
 
 type Args = z.infer<typeof schema>;
 
+/** What `buildLogMealIntent` calls out to (injected so a test needs no Gemini and no database). */
+export interface LogMealDeps {
+  parse: (description: string, candidates: SavedFoodCandidate[]) => Promise<ParsedMeal>;
+  loadCandidates: (
+    // deno-lint-ignore no-explicit-any
+    sb: any,
+    userId: string,
+    sanitisedText: string,
+  ) => Promise<SavedFoodCandidate[]>;
+}
+
+/**
+ * The `log_meal_by_text` intent for [args] (programme step 7): the user's saved
+ * foods the description names are looked up first (bounded, fail-open: a failure
+ * is no candidates and today's parse) and handed to the parser, which resolves
+ * them. The items of a resolved food carry `quantity_g`, `unknown` and
+ * `saved_food_id`; the totals follow the items (`applySavedFoods`).
+ */
+export async function buildLogMealIntent(
+  args: Args,
+  // deno-lint-ignore no-explicit-any
+  ctx: { userId?: string; sb?: any } | undefined,
+  deps: LogMealDeps,
+) {
+  let candidates: SavedFoodCandidate[] = [];
+  try {
+    if (!isSavedFoodLookupDisabled()) {
+      // The string parseFoodText fences and the model sees (same cap, same sanitiser).
+      candidates = await deps.loadCandidates(
+        ctx?.sb,
+        ctx?.userId ?? "",
+        sanitizeBlock(args.description, { maxLen: 2000 }),
+      );
+    }
+  } catch (_) {
+    candidates = [];
+  }
+  const parsed = await deps.parse(args.description, candidates);
+  const preview = `${parsed.food_name} — ${Math.round(parsed.total_calories)} kcal`;
+  return {
+    type: "log_meal_by_text",
+    payload: {
+      original_description: args.description,
+      date: args.date ?? null,
+      meal_type: args.mealType ?? null,
+      food_name: parsed.food_name,
+      total_calories: Math.round(parsed.total_calories),
+      total_protein_g: Math.round(parsed.total_protein_g),
+      total_carbs_g: Math.round(parsed.total_carbs_g),
+      total_fat_g: Math.round(parsed.total_fat_g),
+      serving_description: parsed.serving_description,
+      confidence: parsed.confidence,
+      items: parsed.items,
+    },
+    confirmationClass: "trivial" as const,
+    previewSummary: preview,
+  };
+}
+
 export const logMealByTextTool: ToolDefinition<Args> = {
   name: "logMealByText",
   family: "nutrition",
@@ -41,28 +106,9 @@ export const logMealByTextTool: ToolDefinition<Args> = {
   schema,
   // Async intentBuilder — calls Gemini to parse the description before
   // emitting the log intent. See _shared/food_parser.ts.
-  intentBuilder: async (args) => {
-    const parsed = await parseFoodText(args.description);
-    const preview = `${parsed.food_name} — ${
-      Math.round(parsed.total_calories)
-    } kcal`;
-    return {
-      type: "log_meal_by_text",
-      payload: {
-        original_description: args.description,
-        date: args.date ?? null,
-        meal_type: args.mealType ?? null,
-        food_name: parsed.food_name,
-        total_calories: Math.round(parsed.total_calories),
-        total_protein_g: Math.round(parsed.total_protein_g),
-        total_carbs_g: Math.round(parsed.total_carbs_g),
-        total_fat_g: Math.round(parsed.total_fat_g),
-        serving_description: parsed.serving_description,
-        confidence: parsed.confidence,
-        items: parsed.items,
-      },
-      confirmationClass: "trivial",
-      previewSummary: preview,
-    };
-  },
+  intentBuilder: (args, ctx) =>
+    buildLogMealIntent(args, ctx, {
+      parse: parseFoodText,
+      loadCandidates: loadSavedFoodCandidates,
+    }),
 };

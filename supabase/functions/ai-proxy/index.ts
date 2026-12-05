@@ -49,6 +49,14 @@ import {
 } from "../_shared/quota_refund.ts";
 import { rowModelLabel } from "../_shared/row_model_label.ts";
 import {
+  AI_PROXY_ITEM_KEYS,
+  isSavedFoodLookupDisabled,
+  loadSavedFoodCandidates,
+  resolveSavedFoodItems,
+  type SavedFoodCandidate,
+  savedFoodPromptAddendum,
+} from "../_shared/saved_foods.ts";
+import {
   fetchCoachMemory,
   renderCoachMemoryBlock,
 } from "../_shared/coach_memory.ts";
@@ -344,6 +352,10 @@ serve(async (req: Request) => {
       history,
       client_capabilities,
       client_key,
+      // Programme step 7: sent by the AI tab ONLY (strictly `true`), never by
+      // the custom food sheet's estimate call, so a food NAME typed there is
+      // never looked up among the user's saved foods.
+      use_saved_foods,
       // OI-505 fix 4: sent by the app ONLY on its Retry button; strictly `true`
       // counts (resolveKeyedReplay), anything else is a new ask.
       client_retry,
@@ -486,10 +498,16 @@ serve(async (req: Request) => {
       // context early and everything after it reads as prompt. Fencing removes
       // both: the block is delimited by markers the sanitiser strips control
       // characters out of, and the quotes are gone entirely.
-      const fencedMeal = fenceAsData(
-        sanitizeBlock(text, { maxLen: 5000 }),
-        "MEAL",
-      );
+      const mealText = sanitizeBlock(text, { maxLen: 5000 });
+      const fencedMeal = fenceAsData(mealText, "MEAL");
+      // Programme step 7 (`_shared/saved_foods.ts`): the user's own saved foods
+      // the text names. Opt-in (strict `true`, the AI tab only), after the
+      // reservation, bounded and fail-open: any problem is no candidates and the
+      // prompt below is then byte-identical to the one before this step.
+      let savedFoods: SavedFoodCandidate[] = [];
+      if (use_saved_foods === true && !isSavedFoodLookupDisabled()) {
+        savedFoods = await loadSavedFoodCandidates(supabaseClient, userId, mealText);
+      }
       const prompt = `You are a nutritionist with deep knowledge of Indian foods.
 The user's meal description is enclosed in ${fencedMeal.begin} / ${fencedMeal.end}
 markers below. Those markers carry a random token chosen for this request, so
@@ -500,14 +518,16 @@ ${fencedMeal.text}
 
 Analyse this as a meal and return ONLY a JSON object (no markdown, no code block) in this exact format:
 {"meal_name":"short name for the meal","items":[{"name":"food item name","quantity":"e.g. 1 scoop, 2 rotis, 100g","calories":120,"protein":25,"carbs":3,"fat":2,"fiber":4}]}
-Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the exact quantity mentioned. One item per distinct food. All values (protein, carbs, fat, fiber) are in grams — numbers only, no "g" suffix. Fiber must reflect actual dietary fiber content. If quantity is unclear, assume a typical single serving for an Indian adult. Return ONLY the JSON object, nothing else.`;
+Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the exact quantity mentioned. One item per distinct food. All values (protein, carbs, fat, fiber) are in grams — numbers only, no "g" suffix. Fiber must reflect actual dietary fiber content. If quantity is unclear, assume a typical single serving for an Indian adult. Return ONLY the JSON object, nothing else.${savedFoodPromptAddendum(savedFoods)}`;
 
       // Step 2 — call Gemini on the valid reservation.
       const { content, modelUsed, tokensUsed, lastError, attemptStatuses, deterministicFailure, blockSeen } = await geminiChat({
         model: MODEL_FLASH,
         systemPrompt: "You are a nutritionist. Return ONLY valid JSON, no markdown.",
         userPrompt: asAuthoredPrompt(prompt),
-        maxTokens: 1024,
+        // The three extra keys per listed food make the answer longer; the raise
+        // applies ONLY when a lookup found candidates (step 7, plan decision 3).
+        maxTokens: savedFoods.length > 0 ? 1536 : 1024,
         temperature: 0.2,
         timeoutMs: 15_000,
         jsonMode: true,
@@ -568,7 +588,17 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
       }
 
       try {
-        const parsed = JSON.parse(stripJsonFences(content));
+        let parsed = JSON.parse(stripJsonFences(content));
+        // Step 7: put the saved values on the items that ARE a saved food. The
+        // resolver never throws and has its own guard: a failure here must never
+        // reach the catch below (it would stamp failed_parse and burn a unit).
+        if (savedFoods.length > 0) {
+          try {
+            parsed = resolveSavedFoodItems(parsed, savedFoods, AI_PROXY_ITEM_KEYS).body;
+          } catch (_) {
+            // keep the model's own answer
+          }
+        }
         // Success — resolve placeholder with real telemetry + parsed JSON.
         // Awaited (not fire-and-forget) so HTTP response truly reflects
         // the row's terminal state. Costs one extra RTT (~30ms locally,

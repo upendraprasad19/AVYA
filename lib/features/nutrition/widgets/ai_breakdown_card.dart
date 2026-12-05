@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -263,17 +264,33 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                     color: AppColors.textDim,
                   ),
                 ),
+                // Step 7: a saved food with a blank value says so (one line,
+                // ellipsised: the macro columns are fixed width and must not
+                // squeeze this column).
+                if (item.unknown.isNotEmpty)
+                  Text(
+                    loggedUnknownItemCaption(item.unknown),
+                    key: const Key('ai_item_unknown_caption'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.warn,
+                    ),
+                  ),
               ],
             ),
           ),
 
           // Macros — PRO / CARB / FAT / FIBER / KCAL. Colors:
           // protein=gold, carb=parchment, fat=ghee-amber, fiber=teal, kcal=parchment.
-          _macroCol(item.protein, 'PRO', AppColors.accent),
+          _macroCol(item.unknown.contains('protein') ? '?' : item.protein,
+              'PRO', AppColors.accent),
           const SizedBox(width: 6),
-          _macroCol(item.carbs, 'CARB', AppColors.textPrimary),
+          _macroCol(item.unknown.contains('carbs') ? '?' : item.carbs,
+              'CARB', AppColors.textPrimary),
           const SizedBox(width: 6),
-          _macroCol(item.fat, 'FAT', AppColors.warn),
+          _macroCol(item.unknown.contains('fat') ? '?' : item.fat,
+              'FAT', AppColors.warn),
           const SizedBox(width: 6),
           _macroCol('${item.fiber}g', 'FIBER', AppColors.ok),
           const SizedBox(width: 6),
@@ -307,11 +324,21 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
   void _showEditItemSheet(
       BuildContext context, WidgetRef ref, AiFoodItem item, int index) {
     final calCtrl = TextEditingController(text: '${item.calories}');
+    // Step 7: a macro the saved food has no value for starts BLANK (hint
+    // "unknown"), so an untouched Save keeps the marker and a typed number
+    // clears it. Every other field is prefilled as before.
+    String prefill(String field, String shown) =>
+        item.unknown.contains(field) ? '' : shown.replaceAll('g', '');
     final proteinCtrl =
-        TextEditingController(text: item.protein.replaceAll('g', ''));
+        TextEditingController(text: prefill('protein', item.protein));
     final carbsCtrl =
-        TextEditingController(text: item.carbs.replaceAll('g', ''));
-    final fatCtrl = TextEditingController(text: item.fat.replaceAll('g', ''));
+        TextEditingController(text: prefill('carbs', item.carbs));
+    final fatCtrl = TextEditingController(text: prefill('fat', item.fat));
+    final initialTexts = {
+      'protein': proteinCtrl.text,
+      'carbs': carbsCtrl.text,
+      'fat': fatCtrl.text,
+    };
     final fiberCtrl = TextEditingController(text: '${item.fiber}');
 
     showModalBottomSheet(
@@ -356,16 +383,24 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                           'Calories', calCtrl, AppColors.accent)),
                   const SizedBox(width: 6),
                   Expanded(
-                      child: _editField(
-                          'Protein (g)', proteinCtrl, AppColors.accent)),
+                      child: _editField('Protein (g)', proteinCtrl,
+                          AppColors.accent,
+                          hint: item.unknown.contains('protein')
+                              ? 'unknown'
+                              : null)),
                   const SizedBox(width: 6),
                   Expanded(
-                      child:
-                          _editField('Carbs (g)', carbsCtrl, AppColors.warn)),
+                      child: _editField('Carbs (g)', carbsCtrl,
+                          AppColors.warn,
+                          hint: item.unknown.contains('carbs')
+                              ? 'unknown'
+                              : null)),
                   const SizedBox(width: 6),
                   Expanded(
-                      child: _editField(
-                          'Fat (g)', fatCtrl, AppColors.bad)),
+                      child: _editField('Fat (g)', fatCtrl, AppColors.bad,
+                          hint: item.unknown.contains('fat')
+                              ? 'unknown'
+                              : null)),
                   const SizedBox(width: 6),
                   Expanded(
                       child:
@@ -385,6 +420,14 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                           carbs: int.tryParse(carbsCtrl.text) ?? 0,
                           fat: int.tryParse(fatCtrl.text) ?? 0,
                           fiber: int.tryParse(fiberCtrl.text) ?? item.fiber,
+                          stated: statedByWholeNumber(
+                            initial: initialTexts,
+                            current: {
+                              'protein': proteinCtrl.text,
+                              'carbs': carbsCtrl.text,
+                              'fat': fatCtrl.text,
+                            },
+                          ),
                         );
                     Navigator.of(context).pop();
                   },
@@ -413,7 +456,8 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
     );
   }
 
-  Widget _editField(String label, TextEditingController ctrl, Color color) {
+  Widget _editField(String label, TextEditingController ctrl, Color color,
+      {String? hint}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -439,11 +483,15 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
               fontWeight: FontWeight.w600,
               color: color,
             ),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               border: InputBorder.none,
               contentPadding:
-                  EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               isDense: true,
+              hintText: hint,
+              hintStyle: AppTypography.bodySm.copyWith(
+                color: AppColors.textDim,
+              ),
             ),
           ),
         ),

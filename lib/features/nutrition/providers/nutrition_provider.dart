@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
+import 'package:icanbefitter/core/services/saved_food_item.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
@@ -590,6 +591,13 @@ class AiFoodItem {
   final String fat;
   final int fiber;
 
+  /// Programme step 7: set ONLY for an item the server resolved against one of
+  /// the user's saved foods (`savedFoodExtrasOf`): the grams (ml) it stands for
+  /// (null = the 100.0 sentinel `_saveMealOnce` always wrote) and the macros the
+  /// saved food has no value for (counted as 0, remembered as unknown).
+  final double? quantityG;
+  final List<String> unknown;
+
   const AiFoodItem({
     required this.name,
     required this.quantity,
@@ -598,6 +606,8 @@ class AiFoodItem {
     required this.carbs,
     required this.fat,
     this.fiber = 0,
+    this.quantityG,
+    this.unknown = const [],
   });
 
   AiFoodItem copyWith({
@@ -608,6 +618,8 @@ class AiFoodItem {
     String? carbs,
     String? fat,
     int? fiber,
+    double? quantityG,
+    List<String>? unknown,
   }) {
     return AiFoodItem(
       name: name ?? this.name,
@@ -617,6 +629,8 @@ class AiFoodItem {
       carbs: carbs ?? this.carbs,
       fat: fat ?? this.fat,
       fiber: fiber ?? this.fiber,
+      quantityG: quantityG ?? this.quantityG,
+      unknown: unknown ?? this.unknown,
     );
   }
 }
@@ -731,6 +745,10 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
         body: {
           'type': 'food_text_analysis',
           'text': text,
+          // Programme step 7: ONLY this call asks the server to look the typed
+          // text up among the user's saved foods. The custom food sheet's
+          // estimate call (CustomFoodEstimator) sends no such key.
+          'use_saved_foods': true,
         },
         // Theme I — opt into 500-retry. ai-proxy returns 500 on transient
         // Gemini upstream timeouts; retry budget [2000, 6000, 12000] ms
@@ -750,6 +768,9 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
         final items = (data['items'] as List<dynamic>?)
                 ?.map((raw) {
                   final item = raw as Map<String, dynamic>;
+                  // Step 7: the grams and the unknown marker are read only when
+                  // the server says the item IS a saved food.
+                  final extras = savedFoodExtrasOf(item);
                   return AiFoodItem(
                     name: item['name'] as String? ?? 'Unknown',
                     quantity: item['quantity'] as String? ?? '1 serving',
@@ -758,6 +779,8 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
                     carbs: '${(item['carbs'] as num?)?.toInt() ?? 0}g',
                     fat: '${(item['fat'] as num?)?.toInt() ?? 0}g',
                     fiber: (item['fiber'] as num?)?.toInt() ?? 0,
+                    quantityG: extras.quantityG,
+                    unknown: extras.unknown,
                   );
                 })
                 .toList() ??
@@ -882,7 +905,11 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
   }
 
   /// Update a single item's macros (called from the edit icon in the breakdown card).
-  void updateItem(int index, {required int calories, required int protein, required int carbs, required int fat, int? fiber}) {
+  ///
+  /// [stated] (step 7): the macros (`protein` / `carbs` / `fat`) the user TYPED a
+  /// number into; each one leaves the item's unknown marker. An untouched Save
+  /// passes none and the marker stays.
+  void updateItem(int index, {required int calories, required int protein, required int carbs, required int fat, int? fiber, Set<String> stated = const {}}) {
     final data = state;
     if (data == null || index < 0 || index >= data.items.length) return;
     final newItems = List<AiFoodItem>.from(data.items);
@@ -892,6 +919,7 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
       carbs: '${carbs}g',
       fat: '${fat}g',
       fiber: fiber,
+      unknown: unknownAfterStated(newItems[index].unknown, stated),
     );
     final newTotalKcal = newItems.fold<int>(0, (sum, item) => sum + item.calories);
     state = data.copyWith(items: newItems, totalKcal: newTotalKcal);
@@ -956,12 +984,17 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
         // the AI parses free text and pre-computes macros directly.
         // Use 100.0 (canonical "per 100g" sentinel) instead of 0 so
         // cloud nutrition_log_items.quantity_g is meaningful for analytics.
-        quantityG: 100.0,
+        //
+        // Step 7: an item the server resolved against a saved food carries its
+        // real grams (ml) and its unknown marker; every other item keeps the
+        // sentinel and no marker (pinned by coach_vs_screen_meal_log_parity_test).
+        quantityG: item.quantityG ?? 100.0,
         calories: item.calories.toDouble(),
         protein: protein,
         carbs: carbs,
         fat: fat,
         fiber: item.fiber.toDouble(),
+        unknown: item.unknown,
       );
     }).toList();
 
