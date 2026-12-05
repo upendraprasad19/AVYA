@@ -1,0 +1,91 @@
+# Closure ledger - coach/app one rule, Landing 4e-ii-b (the coach's adherence by the app's rule) B-pass (three
+# context-blind Sonnet seats), PR 425. Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head
+# 1449683f2; review file docs/reviews/l4e2b-adherence-bpass.md; fold mutants in diagnose 4e2b7d, section "B-pass fold".
+# A-F1 is the same finding as C-F1 and is recorded once (C-F1); the review counts 17 including it.
+
+batch: coach-parity-l4e2b-bpass
+plan_review_record: docs/plan-reviews/l4e2b-adherence.md
+total_findings: 16
+closed_count: 16
+
+findings:
+  - id: A-F2-CLOUD-DROPPED-UNPINNED
+    title: "a cloud dropped status had no test; the overlay kept a second status set"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "one EXCLUDED_STATUSES set; fixture overlay day dropped since the push; mutant red"
+  - id: A-F3-STALE-LINE-RANGES
+    title: "getProgressSummary.ts cites stale after the fold"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "every cite of the changed files recomputed from the final files; check_sot_registry_parity PASS"
+  - id: A-F4-FIXTURE-GREEN-FOR-ANOTHER-REASON
+    title: "two overlay cases decided by another input than the guard they name"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "case stamp null (exception mutant 2 red); pure rest/off-type overlay test"
+  - id: A-F5-OI399-AND-QUOTE-PIN
+    title: "OI-399 is this defect with no closes-oi; the math pin matched double quotes only"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "OI-399 closed (closes-oi trailer); any-quote regex pin, single-quoted read mutant red"
+  - id: B-F1-EARLIEST-LOG-ORDER
+    title: "the earliest-log order was not pinned"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "two logs, earliest wins; ascending:false mutant red"
+  - id: B-F2-THROW-PATH-AWAIT
+    title: "the failure path await of the adherence read had no test"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "hung schedule read + failing main read test; catch-not-awaiting mutant red; comment narrowed"
+  - id: B-F3-OPTION-DEFAULT-PATH
+    title: "withCompletedAt default path unpinned"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "default test asserts completedAts absent; ON test pins select and answer; mutant red"
+  - id: B-F4-DATE-LIST-URL-SIZE
+    title: "up to 365 dates in one .in() list"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "VETO_DATES_PER_REQUEST = 100; the 365-day test asserts two requests of at most 100; mutant red"
+  - id: B-F5-RETRY-DELAY
+    title: "300 ms retry vs the cron readers 2000 ms"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "comment: the chat budget; a failure is quiet (unavailable)"
+  - id: C-F1-REGISTRY-CONCEPT-SPLIT
+    title: "server_adherence_rule inserted inside server_schedule_completion (also A-F1)"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "block moved back; new concept has its own hive/cloud/class_constraints; Gate 42 and parity PASS"
+  - id: C-F2-VETOES-CITE
+    title: "schedule_vetoes.ts cite 47-158 stale"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "52-185, cloudRowsOf named"
+  - id: C-F3-PROMOTION-CITES
+    title: "getPromotionStatus.ts cites stale after withDeadline moved"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "133-137 and 110-285, mapped from base 7b6c9906f"
+  - id: C-F4-AI-MD
+    title: "docs/architecture/ai.md had no adherence sentence"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "sentence added beside volume and weight change"
+  - id: C-F5-COMPLETION-ROW-WORDING
+    title: "nothing on the server reads scheduled_workouts for completion: now literally false"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "qualified to the rank completion rate, the overlay named"
+  - id: C-F6-ADR-0023
+    title: "ADR-0023 names the deleted workout_statuses.ts as live"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "dated note added"
+  - id: C-F7-PARALLEL-PIN
+    title: "the plan 64-F2 source pin was not written"
+    terminal_state: closed_in_commit
+    commit: "a771d905b"
+    verification: "pin in get_progress_summary_parallel_queries_test.dart; two mutants red"
