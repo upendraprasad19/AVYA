@@ -2,14 +2,14 @@
 # Gate 40. One terminal_state per entry; no `deferred:` key. Plan docs/plans/2026-12-01-coach-parity-l4.md (4f-ii).
 #
 # Every entry is one pin group of test/contracts/server_constants_parity_test.dart, or one fold of plan-review round 3
-# (seats E and F, plan plus code) or of rounds 4 to 7 (seats G, H, I and J), or an outside read of PR 430. On the base tree no value differed between the server, the migrations and the app,
+# (seats E and F, plan plus code) or of rounds 4 to 8 (seats G, H, I, J and K), or an outside read of PR 430. On the base tree no value differed between the server, the migrations and the app,
 # so nothing in lib/ or supabase/ changed: the pins are the fix to OI-609 ("no test reads both sides"). Each group
 # carries in-file mutants; the Dart-side mutants were run on the real files and restored (numbers in each entry).
 
 batch: coach-parity-l4f2
 plan_review_record: docs/plan-reviews/l4f2-constants.md
-total_findings: 21
-closed_count: 21
+total_findings: 22
+closed_count: 22
 
 findings:
   - id: OI-609
@@ -117,4 +117,9 @@ findings:
     title: "Round 7 J-F1..J-F9: nine P1, one class again (a hand-written use pin open on one side, or a use no pin reads); the mechanism is replaced by pinning every line that mentions a pinned number"
     terminal_state: closed_in_commit
     commit: "l4f2-constants"
-    verification: "Seat J simulated each surviving edit in python on the real source (`+ 100`, `* 2` on the price ternaries and originalPaise, a promo price derived from the other plan's constant, the charged `amount: amountPaise * 2`, `v_days := 30 + 1`, the swap limit echo, the referral window refusal inverted, the grant passthrough, `OR true`, the body-composition divisor); all left the shape pins unchanged. Per feedback_remove_mechanism_when_rounds_chase_its_symptoms the shapes are not extended again: `kUseLines` pins, whole and whitespace-collapsed, every comment-free line of 16 sources that mentions a pinned number or a name derived from it (152 lines, read once against the tree), and `kSqlFingerprints` pins the body of the four SQL functions. The shape pins stay for their readable messages. Measured: 31 mutants (the nine edits and the P2 sites: the harness default price, plainEndDate, the telegram MRR, a new line, a new separate SQL line); with the line check neutered the three mutant tests redden and the first mutant of each reports an empty problem list (the old pins missed it). Limit stated in the test header: a new line naming none of the names (a TS `if` guard) and a use through an alias."
+    verification: "Seat J simulated each surviving edit in python on the real source (`+ 100`, `* 2` on the price ternaries and originalPaise, a promo price derived from the other plan's constant, the charged `amount: amountPaise * 2`, `v_days := 30 + 1`, the swap limit echo, the referral window refusal inverted, the grant passthrough, `OR true`, the body-composition divisor); all left the shape pins unchanged. Per feedback_remove_mechanism_when_rounds_chase_its_symptoms the shapes are not extended again: `kUseLines` pins, whole and whitespace-collapsed, every comment-free line of 12 sources and 6 SQL functions that mentions a pinned number or a name derived from it (210 lines after round 8, each read once against the tree), and `kSqlFingerprints` pins the body of the six SQL functions. The shape pins stay for their readable messages. Measured: 38 use-line mutants after round 8 (the nine edits and the P2 sites: the harness default price, plainEndDate, the telegram MRR, a new line, a new separate SQL line, plus the round-8 set); with the line check neutered the three mutant tests redden and the first mutant of each reports an empty problem list (the old pins missed it). Limit stated in the test header: a new line naming none of the names (a TS `if` guard) and a use through an alias."
+  - id: L4F2-R8-K-LINE-PINS
+    title: "Round 8 K-F1..K-F4: the line pins missed the writer of the 30-day stamp, renamed locals of the price and end date, line order, and redeem_referral_atomic"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Each read on the code first (assess-body-composition/index.ts:224,227 writes `last_bf_assessed_at`, which no name matched; razorpay-webhook/index.ts:148,213,613,686 and verify-payment/index.ts:126,171,526,570 hold the price and end-date locals; consume-day-swap/logic.ts:115-118 two returns; migration 182:172-237 redeem_referral_atomic applies p_days). The name sets are widened (actualPaise, expectedPaise, finalPaise, pct, endDate, p_plan, the stamp key and coaching_notes, rpcResult / allowed, the founder MRR names) and `redeem_referral_atomic` and `consume_quota` (migration 128, the SQL enforcer of the swap limit) join the fingerprints; the lists are compared as ORDERED lists (a swapped, moved, duplicated or removed line reddens). Measured: 210 pinned lines, 6 fingerprints; the new mutants (stamp key renamed, actual amount doubled, promo percent, end-date start, stored final amount, stacked plan flipped, admin and digest MRR, the redeem grant, consume_quota's boundary, the two returns swapped, one of three identical lines deleted) are red, and with the line check neutered the first of them reports an empty problem list. The reviewer's P3 counts (152 / 31) were wrong in my records and are corrected above."

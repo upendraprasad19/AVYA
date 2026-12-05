@@ -33,8 +33,9 @@
 //   - A price as `\u{20B9}` or in a Dart triple-quoted string is not read.
 //   - supabase/migrations/all_migrations_combined.sql has no leading number: if
 //     it ever defines a pinned function, the lookup refuses (by design).
-//   - redeem_referral_atomic (migration 159) takes its days from the caller's
-//     p_days (pinned here as DAYS_GRANTED); it holds no day literal.
+//   - redeem_referral_atomic (migration 182) and consume_quota (migration 128)
+//     are fingerprinted whole; neither holds a day or limit literal (they take
+//     p_days / p_limit from the caller, pinned here as DAYS_GRANTED / limit).
 //   - lib/features/profile/services/est_seal_date.dart keeps its own 365 / 30:
 //     a display-only approximation, back-computed.
 //   - Play prices (₹449 / ₹3,499) appear only in server comments; the store sets
@@ -716,21 +717,23 @@ List<String> checkBodyComposition(Map<String, String> repo) {
 /// file (or `sql:<function>`) -> the names whose lines are pinned.
 final Map<String, RegExp> kUseNames = {
   kOrder: RegExp(r'_PAISE\b|amountPaise|discountPct|originalPaise'),
-  kWebhook: RegExp(r'_PAISE\b|amountPaise|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|setDate|plainEndDate'),
-  kVerify: RegExp(r'_PAISE\b|amountPaise|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|setDate|plainEndDate'),
+  kWebhook: RegExp(r'_PAISE\b|amountPaise|actualPaise|expectedPaise|finalPaise|discountedPrice|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|\bpct\b|\bendDate\b|setDate|plainEndDate|p_plan'),
+  kVerify: RegExp(r'_PAISE\b|amountPaise|actualPaise|expectedPaise|finalPaise|discountedPrice|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|\bpct\b|\bendDate\b|setDate|plainEndDate|p_plan'),
   kHarness: RegExp(r'_PAISE\b'),
-  kStacking: RegExp(r'setDate'),
-  kAdmin: RegExp(r'PRICE_INR'),
+  kStacking: RegExp(r'setDate|\bend\b|p_plan'),
+  kAdmin: RegExp(r'PRICE_INR|yearlyInr|monthlyInr'),
   kTelegram: RegExp(r'PRICE_INR'),
-  kDigest: RegExp(r'PLAN_PRICES_RUPEES'),
-  kSwapIndex: RegExp(r'\blimit\b|_LIMIT\b|isPro|mapQuotaResult'),
-  kSwapLogic: RegExp(r'\blimit\b|_LIMIT\b|isPro|LIMIT'),
+  kDigest: RegExp(r'PLAN_PRICES_RUPEES|\bprice\b|rupeesExact'),
+  kSwapIndex: RegExp(r'\blimit\b|_LIMIT\b|isPro|mapQuotaResult|rpcResult|allowed|outcome'),
+  kSwapLogic: RegExp(r'\blimit\b|_LIMIT\b|isPro|LIMIT|rpcResult|allowed'),
   kReferral: RegExp(r'SIGNUP_WINDOW_MS|DAYS_GRANTED|refereeSignupAge|days_granted|p_days'),
-  kBodyComp: RegExp(r'daysSince|86_?400_?000|lastAssessed|nextAllowed|next_allowed'),
+  kBodyComp: RegExp(r'daysSince|86_?400_?000|lastAssessed|nextAllowed|next_allowed|last_bf_assessed_at|assessedAt|coaching_notes|toISOString'),
   'sql:record_paid_subscription': RegExp(r'v_days|make_interval'),
   'sql:process_referral_conversions': RegExp(r'c_(?:window|vest|scan|stall)\b|reward_days|grant_referral_days|calc\.plan|p_days'),
   'sql:grant_referral_days': RegExp(r'p_days'),
   'sql:grant_referral_days_direct': RegExp(r'p_days'),
+  'sql:redeem_referral_atomic': RegExp(r'p_days|days_granted_each|grant_referral_days'),
+  'sql:consume_quota': RegExp(r'p_limit|\bused\b'),
 };
 
 /// The comment-free, whitespace-collapsed lines of [text] that match [names].
@@ -788,14 +791,17 @@ List<String> checkUseLines(Map<String, String> repo) {
   for (final k in kUseNames.keys) {
     final a = got[k]!;
     final b = kUseLines[k] ?? const <String>[];
+    // The lists are compared as ORDERED lists: a moved, swapped, duplicated or
+    // removed line reddens, not only an edited one. The first difference is named.
+    if (a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x)) continue;
     for (final l in a) {
       if (!b.contains(l)) out.add('L $k: a line mentioning a pinned number is new or changed: `$l`');
     }
     for (final l in b) {
       if (!a.contains(l)) out.add('L $k: a pinned line is gone or changed: `$l`');
     }
-    if (a.length != b.length && out.where((x) => x.startsWith('L $k')).isEmpty) {
-      out.add('L $k: ${a.length} lines mention a pinned number (pinned ${b.length}): a line was duplicated or removed');
+    if (out.where((x) => x.startsWith('L $k:')).isEmpty) {
+      out.add('L $k: the lines that mention a pinned number moved, were duplicated or removed (${a.length} lines, pinned ${b.length}): read the order');
     }
   }
   return out;
@@ -1111,6 +1117,27 @@ void main() {
       line(kTelegram, '(YEARLY_PRICE_INR / 12)', '(YEARLY_PRICE_INR / 6)', 'telegram MRR');
     });
 
+    test('round 8: writers, renamed locals, order, the other SQL functions (K-F1 to K-F4)', () {
+      const sql128 = 'supabase/migrations/128_usage_counters.sql';
+      line(kBodyComp, 'coachingNotes["last_bf_assessed_at"] = assessedAt;', 'coachingNotes["last_bf_assessed"] = assessedAt;', 'the 30-day stamp key renamed (writer)');
+      line(kBodyComp, 'const assessedAt = new Date().toISOString();', 'const assessedAt = new Date(0).toISOString();', 'the stamp value');
+      line(kWebhook, 'const actualPaise = paymentEntity.amount as number;', 'const actualPaise = (paymentEntity.amount as number) * 2;', 'webhook actual amount doubled');
+      line(kWebhook, 'const pct = promo.discount_pct as number;', 'const pct = (promo.discount_pct as number) + 5;', 'webhook promo percent');
+      line(kWebhook, 'let endDate = new Date(now);', 'let endDate = new Date(now.getTime() + 86400000);', 'webhook end date start');
+      line(kVerify, 'final_amount: finalPaise,', 'final_amount: finalPaise * 2,', 'verify stored final amount');
+      line(kStacking, 'p_plan: args.plan,', 'p_plan: args.plan === "monthly" ? "yearly" : "monthly",', 'stacked plan flipped');
+      line(kAdmin, 'prices.yearlyInr / 12', 'prices.yearlyInr / 6', 'admin MRR');
+      line(kDigest, 'price / 12 : price', 'price / 6 : price', 'digest MRR');
+      line(sql182, 'PERFORM private.grant_referral_days(p_referee_id, p_days);', 'PERFORM private.grant_referral_days(p_referee_id, 14);', 'redeem grant passthrough', body);
+      line(sql128, 'WHERE uc.used < p_limit', 'WHERE uc.used <= p_limit', 'consume_quota boundary', body);
+      // Order and multiplicity, not only membership.
+      _redWith(_with(kSwapLogic, (s) => s.replaceFirst('return { allowed: false, used: limit, limit };', '@@A@@')
+              .replaceFirst('return { allowed: true, used: rpcResult, limit };', 'return { allowed: false, used: limit, limit };')
+              .replaceFirst('@@A@@', 'return { allowed: true, used: rpcResult, limit };')),
+          'moved, were duplicated or removed', 'the two returns of mapQuotaResult swapped');
+      line(kWebhook, '      amountPaise: actualPaise,\n', '', 'one of three identical lines deleted', 'moved, were duplicated or removed');
+    });
+
     test('referral (J-F7, J-F8)', () {
       line(kReferral, 'if (refereeSignupAge > SIGNUP_WINDOW_MS) {', 'if (!(refereeSignupAge > SIGNUP_WINDOW_MS)) {', 'window refusal inverted');
       line(kReferral, 'days_granted: DAYS_GRANTED,', 'days_granted: DAYS_GRANTED + 1,', 'reply echo');
@@ -1195,26 +1222,47 @@ const Map<String, List<String>> kUseLines = {
     r'''return { plan: "monthly", promoApplied: false, promoCode: null, originalPaise: MONTHLY_PAISE, discountPct: 0 };''',
     r'''if (amountPaise === YEARLY_PAISE) {''',
     r'''return { plan: "yearly", promoApplied: false, promoCode: null, originalPaise: YEARLY_PAISE, discountPct: 0 };''',
+    r'''const pct = promo.discount_pct as number;''',
     r'''const discountedMonthly = Math.round(MONTHLY_PAISE * (100 - pct) / 100);''',
     r'''const discountedYearly = Math.round(YEARLY_PAISE * (100 - pct) / 100);''',
     r'''if (amountPaise === discountedMonthly) {''',
     r'''return { plan: "monthly", promoApplied: true, promoCode, originalPaise: MONTHLY_PAISE, discountPct: pct };''',
     r'''if (amountPaise === discountedYearly) {''',
     r'''return { plan: "yearly", promoApplied: true, promoCode, originalPaise: YEARLY_PAISE, discountPct: pct };''',
+    r'''): Promise<{ expectedPaise: number; promoApplied: boolean; discountPct: number }> {''',
     r'''const fullPrice = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;''',
     r'''return { expectedPaise: fullPrice, promoApplied: false, discountPct: 0 };''',
     r'''return { expectedPaise: fullPrice, promoApplied: false, discountPct: 0 };''',
+    r'''const pct = promo.discount_pct as number;''',
     r'''const discountedPrice = Math.round(fullPrice * (100 - pct) / 100);''',
+    r'''return { expectedPaise: discountedPrice, promoApplied: true, discountPct: pct };''',
     r'''originalPaise: number,''',
+    r'''finalPaise: number,''',
     r'''original_amount: originalPaise,''',
     r'''discount_applied: originalPaise - finalPaise,''',
+    r'''final_amount: finalPaise,''',
+    r'''const actualPaise = paymentEntity.amount as number;''',
+    r'''const derived = await derivePlanFromAmount(actualPaise, promoCode, supabaseClient);''',
+    r'''`[razorpay-webhook] amount ${actualPaise} paise does not match any plan payment_id=${razorpayPaymentId}` +''',
     r'''amountPaise: actualPaise,''',
+    r'''`[razorpay-webhook] notes.plan mismatch: client claimed ${boundedText(clientClaimedPlan)}, derived '${plan}' from amount ${actualPaise} — using derived`,''',
+    r'''const { expectedPaise } =''',
+    r'''if (actualPaise !== expectedPaise) {''',
+    r'''`but computeExpectedAmount gives ${expectedPaise} paise, got ${actualPaise}`,''',
     r'''amountPaise: actualPaise,''',
+    r'''let endDate = new Date(now);''',
     r'''endDate.setDate(endDate.getDate() + 30);''',
     r'''endDate.setDate(endDate.getDate() + 365);''',
+    r'''`payment_id=${razorpayPaymentId} user_id=${userId} plan=${plan} amount_paise=${actualPaise} code=${codeToken(rec.code)}`,''',
     r'''amountPaise: actualPaise,''',
+    r'''endDate = rec.endDate;''',
     r'''endDate = plainEndDate(now, plan === "monthly" ? 30 : 365);''',
+    r'''end_date: endDate.toISOString(),''',
+    r'''offInserted = { start: now.toISOString(), end: endDate.toISOString() };''',
+    r'''`user_id=${userId} plan=${plan} amount_paise=${actualPaise} code=${pgErrorCode(insertError)}`,''',
     r'''derived.originalPaise,''',
+    r'''actualPaise,''',
+    r'''expires_at: endDate.toISOString(),''',
   ],
   kVerify: [
     r'''plainEndDate,''',
@@ -1226,6 +1274,7 @@ const Map<String, List<String>> kUseLines = {
     r'''return { plan: "monthly", promoApplied: false, promoCode: null, originalPaise: MONTHLY_PAISE, discountPct: 0 };''',
     r'''if (amountPaise === YEARLY_PAISE) {''',
     r'''return { plan: "yearly", promoApplied: false, promoCode: null, originalPaise: YEARLY_PAISE, discountPct: 0 };''',
+    r'''const pct = promo.discount_pct as number;''',
     r'''const discountedMonthly = Math.round(MONTHLY_PAISE * (100 - pct) / 100);''',
     r'''const discountedYearly = Math.round(YEARLY_PAISE * (100 - pct) / 100);''',
     r'''if (amountPaise === discountedMonthly) {''',
@@ -1233,14 +1282,26 @@ const Map<String, List<String>> kUseLines = {
     r'''if (amountPaise === discountedYearly) {''',
     r'''return { plan: "yearly", promoApplied: true, promoCode, originalPaise: YEARLY_PAISE, discountPct: pct };''',
     r'''originalPaise: number,''',
+    r'''finalPaise: number,''',
     r'''original_amount: originalPaise,''',
     r'''discount_applied: originalPaise - finalPaise,''',
+    r'''final_amount: finalPaise,''',
+    r'''const actualPaise = payment.amount as number;''',
+    r'''const derived = await derivePlanFromAmount(actualPaise, promoCode, supabase);''',
+    r'''`Amount mismatch: ${actualPaise} paise does not match any plan payment_id=${paymentId}` +''',
     r'''amountPaise: actualPaise,''',
+    r'''`Plan mismatch: client claimed ${boundedText(clientClaimedPlan)}, derived '${plan}' from amount ${actualPaise}`,''',
+    r'''const endDate = new Date(now);''',
     r'''endDate.setDate(endDate.getDate() + 365);''',
     r'''endDate.setDate(endDate.getDate() + 30);''',
+    r'''let canonicalEndDateIso = endDate.toISOString();''',
+    r'''`payment_id=${paymentId} user_id=${userId} plan=${plan} amount_paise=${actualPaise} code=${codeToken(rec.code)}`,''',
     r'''amountPaise: actualPaise,''',
+    r'''canonicalEndDateIso = rec.endDate.toISOString();''',
     r'''const storedEnd = plainEndDate(now, plan === "yearly" ? 365 : 30);''',
+    r'''`payment_id=${paymentId} user_id=${userId} plan=${plan} amount_paise=${actualPaise} ` +''',
     r'''derived.originalPaise,''',
+    r'''actualPaise,''',
   ],
   kHarness: [
     r'''export const MONTHLY_PAISE = 34900;''',
@@ -1249,11 +1310,17 @@ const Map<String, List<String>> kUseLines = {
     r'''amount: s.amount ?? MONTHLY_PAISE,''',
   ],
   kStacking: [
+    r'''const end = new Date(now);''',
     r'''end.setDate(end.getDate() + days);''',
+    r'''return end;''',
+    r'''p_plan: args.plan,''',
   ],
   kAdmin: [
     r'''const MONTHLY_PRICE_INR = 349;''',
     r'''const YEARLY_PRICE_INR = 2999;''',
+    r'''prices: { monthlyInr: number; yearlyInr: number },''',
+    r'''return counts.monthlyActive * prices.monthlyInr +''',
+    r'''counts.yearlyActive * (prices.yearlyInr / 12);''',
     r'''monthlyInr: MONTHLY_PRICE_INR,''',
     r'''yearlyInr: YEARLY_PRICE_INR,''',
     r'''current_monthly_price_inr: MONTHLY_PRICE_INR,''',
@@ -1266,7 +1333,11 @@ const Map<String, List<String>> kUseLines = {
   ],
   kDigest: [
     r'''export const PLAN_PRICES_RUPEES: Readonly<Record<string, number>> = {''',
+    r'''let rupeesExact = 0;''',
     r'''const price = PLAN_PRICES_RUPEES[r.plan];''',
+    r'''if (price === undefined) {''',
+    r'''rupeesExact += r.plan === "yearly" ? price / 12 : price;''',
+    r'''return { rupees: Math.round(rupeesExact), unknownPlanCount, playCount, playTesterCount };''',
     r'''`⚠ ${mrr.unknownPlanCount} subscription(s) with an unpriced plan value excluded from MRR — add to PLAN_PRICES_RUPEES`,''',
   ],
   kSwapIndex: [
@@ -1274,18 +1345,26 @@ const Map<String, List<String>> kUseLines = {
     r'''mapQuotaResult,''',
     r'''const FREE_LIMIT = 1;''',
     r'''const PRO_LIMIT = 3;''',
+    r'''return jsonError(400, "method_not_allowed", requestId);''',
     r'''const isPro = await isProUser(supabase, userId);''',
     r'''const limit = isPro ? PRO_LIMIT : FREE_LIMIT;''',
+    r'''const { data: rpcResult, error: rpcErr } = await supabase.rpc("consume_quota", {''',
     r'''p_limit: limit,''',
+    r'''if (rpcErr || typeof rpcResult !== "number") {''',
+    r'''rpcErr ? rpcErr.message : `consume_quota returned ${JSON.stringify(rpcResult)}`,''',
     r'''const outcome = mapQuotaResult(rpcResult, limit);''',
+    r'''JSON.stringify(outcome),''',
   ],
   kSwapLogic: [
     r'''export const FREE_DAY_SWAP_LIMIT = 1;''',
     r'''export const PRO_DAY_SWAP_LIMIT = 3;''',
     r'''export function limitForTier(isPro: boolean): number {''',
     r'''return isPro ? PRO_DAY_SWAP_LIMIT : FREE_DAY_SWAP_LIMIT;''',
+    r'''allowed: boolean;''',
     r'''limit: number;''',
+    r'''rpcResult: number,''',
     r'''limit: number,''',
+    r'''if (rpcResult === -1) {''',
     r'''return { allowed: false, used: limit, limit };''',
     r'''return { allowed: true, used: rpcResult, limit };''',
   ],
@@ -1298,6 +1377,9 @@ const Map<String, List<String>> kUseLines = {
     r'''JSON.stringify({ success: true, days_granted: DAYS_GRANTED, request_id: requestId }),''',
   ],
   kBodyComp: [
+    r'''.select("coaching_notes")''',
+    r'''if (prefRow?.coaching_notes) {''',
+    r'''coachingNotes = JSON.parse(prefRow.coaching_notes as string);''',
     r'''const lastAssessed = coachingNotes["last_bf_assessed_at"] as string | undefined;''',
     r'''if (lastAssessed) {''',
     r'''const daysSince =''',
@@ -1305,7 +1387,12 @@ const Map<String, List<String>> kUseLines = {
     r'''if (daysSince < 30) {''',
     r'''const nextAllowed = new Date(''',
     r'''new Date(lastAssessed).getTime() + 30 * 86_400_000,''',
+    r''').toISOString();''',
     r'''next_allowed_at: nextAllowed,''',
+    r'''const assessedAt = new Date().toISOString();''',
+    r'''coachingNotes["last_bf_assessed_at"] = assessedAt;''',
+    r'''{ user_id: userId, coaching_notes: JSON.stringify(coachingNotes) },''',
+    r'''assessed_at: assessedAt,''',
   ],
   'sql:record_paid_subscription': [
     r'''v_days integer;''',
@@ -1341,6 +1428,22 @@ const Map<String, List<String>> kUseLines = {
     r'''VALUES (p_user_id, 'referral_trial', 'active', now(), now() + (p_days || ' days')::interval);''',
     r'''SET end_date = end_date + (p_days || ' days')::interval''',
   ],
+  'sql:redeem_referral_atomic': [
+    r'''p_days integer''',
+    r'''code, referrer_id, referee_id, days_granted_each, referrer_rewarded, referee_rewarded''',
+    r'''p_code, p_referrer_id, p_referee_id, p_days, false, true''',
+    r'''PERFORM private.grant_referral_days(p_referee_id, p_days);''',
+  ],
+  'sql:consume_quota': [
+    r'''p_limit integer''',
+    r'''IF p_limit IS NULL OR p_limit < 0 THEN''',
+    r'''RAISE EXCEPTION 'consume_quota: invalid limit %', p_limit;''',
+    r'''IF p_limit = 0 THEN''',
+    r'''INSERT INTO public.usage_counters AS uc (user_id, quota_key, window_start, used, updated_at)''',
+    r'''SET used = uc.used + 1, updated_at = now()''',
+    r'''WHERE uc.used < p_limit''',
+    r'''RETURNING uc.used INTO v_used;''',
+  ],
 };
 
 /// Whole-body fingerprints of the SQL functions that state a pinned number.
@@ -1349,4 +1452,6 @@ const Map<String, int> kSqlFingerprints = {
   'sql:process_referral_conversions': 468317583597960297,
   'sql:grant_referral_days': 1596462338958950679,
   'sql:grant_referral_days_direct': -7245212747965166389,
+  'sql:redeem_referral_atomic': -4883459526995967601,
+  'sql:consume_quota': 2515654568463899400,
 };
