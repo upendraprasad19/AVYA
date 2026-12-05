@@ -1,0 +1,101 @@
+# Closure ledger - OI-538 Landing 4b-i (the rank rules match on both sides), PR 392.
+# Gate 40. One terminal_state per item; no deferred key. Plan defects R1, R2, R3, R6, R8 (plan
+# docs/plans/2026-12-01-coach-parity-l4.md section 4b; R4, R5, R7 belong to 4b-ii, its own branch and ledger),
+# the items found at build, and the ten B-pass findings (docs/reviews/l4b1-rank-rules-bpass.md). Mutants: diagnose 4b1e7d.
+
+batch: l4b1-rank-rules
+plan_review_record: docs/plan-reviews/l4b1-rank-rules.md
+total_findings: 18
+closed_count: 18
+
+findings:
+  - id: R1-MCPO-GAP
+    title: "MCPO gap: the app read longest_gap_days (never written), the server a UTC floor"
+    terminal_state: closed_in_commit
+    commit: "d26642ae"
+    verification: "daysSinceLastWorkoutIst on both sides over rank_gap_fixture.json (13 cases); M4, M10, D6, D7 red"
+  - id: R2-WEEKS-OF-SERVICE
+    title: "weeks of service from three different bases"
+    terminal_state: closed_in_commit
+    commit: "d26642ae"
+    verification: "rankServiceDaysOf on both sides from onboarding_completed_at over rank_weeks_fixture.json; display readers share it; M5, M8, M9, D8, D9 red"
+  - id: R3-COMPLETION
+    title: "server completion read scheduled_workouts, the app its week rows"
+    terminal_state: closed_in_commit
+    commit: "d26642ae"
+    verification: "the cron and future-prediction read server_schedule_completion through loadCompletionInputs; M6, M13-M15, M17 red"
+  - id: R6-CEREMONY-LT
+    title: "ceremony text had no Lt"
+    terminal_state: closed_in_commit
+    commit: "d26642ae"
+    verification: "ceremony_text_test.ts three Lt tests; M11, M12 red"
+  - id: R8-CACHED-STREAK
+    title: "the cron promoted on a cached streak the walk had broken"
+    terminal_state: closed_in_commit
+    commit: "d26642ae"
+    verification: "freshStreaks + streakIsCurrent with the two-step veto ask; R8 / R8-mirror / R5-S1 tests; M1, M2, M16 red"
+  - id: BUILD-SIM-FIXTURE
+    title: "lt_journey_plan_export seeded a goal token FitnessGoals rejects (broken on main)"
+    terminal_state: closed_in_commit
+    commit: "d26642ae"
+    verification: "build_muscle seeded; the 130-week journey to Lieutenant runs green"
+  - id: BUILD-READER-SET-PIN
+    title: "CI shard 2/4: rank_service.dart is a new reader of the restore-settled marker"
+    terminal_state: closed_in_commit
+    commit: "c288aa84"
+    verification: "added on purpose to the reader manifest and the registry; CI green with sweeps run"
+  - id: BUILD-ORDER-PIN-SURVIVOR
+    title: "D5 survived: the skip-return order pin matched a later return"
+    terminal_state: closed_in_commit
+    commit: "d26642ae"
+    verification: "the pin extracts the skip block first; D5 red on re-run"
+  - id: BP-A1-REGISTRY-CITES-SERVER
+    title: "registry cites of evaluate-rank-promotions / rank_engine not mapped through the diff"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    verification: "scripted hunk map of every structured cite of every diffed file: 22 then 21 re-cited, anchors checked; re-run after the fix commit leaves only three deliberate differences"
+  - id: BP-A2-PADDED-STAMP
+    title: "parseStampMs trimmed; Dart tryParse does not (server louder for a padded stamp)"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    verification: "trim removed; padded fixture case run by both suites; trim restored = red"
+  - id: BP-A3-CLAMP-UNPINNED
+    title: "the 56-day clamp filter could be deleted with every test green"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    verification: "two-user test (TODAY-57, TODAY-1): no request from before the clamp, old user never asked; filter deleted = red"
+  - id: BP-A4-DEAD-VETO-SKIP
+    title: "the explicit veto-failure skip was an equivalent mutant"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    notes: "removed with a comment; completedInCloud false + streakIsCurrent refuses the stale row; still counted in vetoFailed and covered by the veto-failure test"
+  - id: BP-A5-DRY-RUN-FLOOR
+    title: "dry-run counters counted the unannounced floor rung"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    verification: "only announced rows counted; new test + updated dry-run test; filter removed = red (2 tests)"
+  - id: BP-B1-RESTORE-CATCH-UP
+    title: "a fresh device's splash evaluation is skipped and never re-run after the restore"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    verification: "DayRolloverObserver fires evaluateAndPromote after the heal's tick and after each rollover; heal behavioral test + rollover pin; either call removed = red"
+  - id: BP-B2-REGISTRY-CITES-APP
+    title: "user_repository / rank_service registry cites not shifted"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    verification: "same scripted sweep as BP-A1"
+  - id: BP-B3-GUARD-ARGUMENT
+    title: "restoreSettledForCurrentUser || true at the call site stayed green"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    verification: "the builder reads the marker when no argument is given; behavioral default-read test + whole-statement pin; ?? true = red, restoreSettled: true = red"
+  - id: BP-B4-WORDING
+    title: "stale comments: phase_started_at in rank_ladder_data.dart, the wrong Dart twin in rank_engine.ts"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    notes: "three comments corrected"
+  - id: BP-B5-STAMP-FORMS
+    title: "no date-only or zoneless stamp in the weeks fixture"
+    terminal_state: closed_in_commit
+    commit: "9347653e"
+    verification: "two cases added (server null, app 7 days); the parity test and rank_rules_test.ts run them"

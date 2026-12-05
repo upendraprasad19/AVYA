@@ -1,0 +1,68 @@
+// test/contracts/custom_food_lock_restore_arms_test.dart
+//
+// Programme step 4c (OI-588): the cloud `approved` must reach a held food on BOTH
+// restore arms. The production single-call restore (`_attemptSingleCallRestore`,
+// sync_service.dart) passes `preFetched: row('user_custom_foods')` to
+// `_restoreCustomFoods`; the legacy and sync-domain arms read the rows themselves.
+// The behavioural sync tests drive only the second kind (`restoreCustomItemsForSyncDomain`
+// passes no `preFetched`, and the stub server answers every function with `{}`), so
+// a mutant that moved the collect-and-adopt INSIDE the read branch would pass all of
+// them while the lock never reached a phone on its normal restore path.
+//
+// PRESENCE-ONLY (CLAUDE.md 4.4 rule 21; B-pass seat 1 P2-1): this is a source pin of
+// the shape, not a Hive round trip. It pins that the adoption call comes AFTER the
+// `rows` statement has ended (so it runs for the injected rows too) and before the
+// restore loop, and that the single-call caller still passes `preFetched`.
+//
+// Mutants (each reddens a test below): the adoption call moved into the `rows`
+// ternary or before it; the adoption call after the loop; the single-call caller no
+// longer passing `preFetched`.
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+String _restoreBody() {
+  final src = File('lib/core/services/sync/sync_community.dart').readAsStringSync();
+  final start = src.indexOf('Future<void> _restoreCustomFoods(');
+  expect(start, isNonNegative);
+  final end = src.indexOf('// ── Sync: Community Items', start);
+  expect(end, greaterThan(start));
+  return src.substring(start, end);
+}
+
+void main() {
+  test('the adoption runs after `rows` resolves (injected or read) and before '
+      'the restore loop (presence-only)', () {
+    final body = _restoreBody();
+    final iRows = body.indexOf('final rows = identical(preFetched');
+    final iRowsEnd = body.indexOf(';', iRows);
+    final iItems = body.indexOf('final items = rows');
+    final iAdopt = body.indexOf('.adoptCloudApprovedFoods(userId, cloudApproved)');
+    final iLoop = body.indexOf('for (final item in items) {');
+    expect(iRows, isNonNegative);
+    expect(iAdopt, greaterThan(iRowsEnd),
+        reason: 'M: the adoption inside or before the `rows` statement');
+    expect(iAdopt, greaterThan(iItems));
+    expect(iLoop, greaterThan(iAdopt),
+        reason: 'M: the adoption after the restore loop');
+    expect(
+        RegExp(r'\};\s*await NutritionWriteService\.instance\s*\.adoptCloudApprovedFoods\(userId, cloudApproved\)')
+            .hasMatch(body),
+        isTrue,
+        reason: 'M: the call wrapped in a branch (an if on preFetched) or detached from the map it hands over');
+    expect(body.split('.adoptCloudApprovedFoods(userId, cloudApproved)').length - 1, 1,
+        reason: 'exactly one call, outside any arm-specific branch');
+  });
+
+  test('the single-call caller still hands its pre-fetched user_custom_foods '
+      'rows to the same method (presence-only)', () {
+    final src = File('lib/core/services/sync_service.dart').readAsStringSync();
+    expect(
+        RegExp(r"_restoreCustomFoods\(userId,\s*preFetched:\s*row\('user_custom_foods'\)\)")
+            .hasMatch(src),
+        isTrue,
+        reason: 'M: the single-call restore reads the rows another way');
+  });
+}

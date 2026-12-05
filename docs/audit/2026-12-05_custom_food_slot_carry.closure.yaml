@@ -1,0 +1,162 @@
+# Closure ledger - custom-food-slot-carry (programme step 6d-ii: the slot sync carries a logged entry's unknown marker; PR 434).
+# Gate 40. One terminal_state per finding; no `deferred:` key. The B-pass was ONE round of two seats on 5d5b241f0 (CI green on that
+# head); its folds land in the commit that carries this file (`custom-food-slot-carry@branch`). The rows 6D-III, UNIT, OI-617 and the
+# two deploy / device rows are numbered programme steps or founder-owned actions with their own owner, not leftovers of this step.
+
+batch: custom-food-slot-carry
+plan_review_record: docs/plan-reviews/custom-food-slot-carry.md
+bpass_review: docs/reviews/custom-food-slot-carry-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-05-slot-sync-unknown-marker-5d8e2a.md
+total_findings: 26
+closed_count: 26
+
+findings:
+  - id: W0-CODE
+    title: "kEntryCloudUnknownKey / kEntryCloudItemUnknownKey, NslotEngine.buildPayload (u, ui), NslotCloudRow.toLocalEntries (exact rebuild), nslotCanonicalText (both sets signed, normalised inside)"
+    terminal_state: closed_in_commit
+    commit: "0eb2334d6"
+    verification: "26 mutants M1-M12, M14, M16-M28 red (harness not committed, self-attested); unmarked signature literal c34d210e-33e8-55e5-bc7d-ed70352d329a captured at 95701aa09 and equal after"
+
+  - id: W1-FAKE-SERVER-DEEP-COPY
+    title: "the fake server copied entries shallowly at the read (:214-216) and the put (:379), so a nested list was shared with the payload"
+    terminal_state: closed_in_commit
+    commit: "0eb2334d6"
+    verification: "JSON deep copy at both sites; P11 mutates the pushed payload and a read page and the stored row stays; mutant M12 red"
+
+  - id: W2-TESTS
+    title: "the two-device tests, the pure signature tests, the marked round trip, the harness helpers, the marker ops of the 500-seed convergence test"
+    terminal_state: closed_in_commit
+    commit: "0eb2334d6"
+    verification: "test/sync/nutrition_slot_unknown_marker_test.dart (24 after the fold), nutrition_slot_merge_test.dart (+7), nutrition_slot_sync_writer_to_reader_test.dart (+1), convergence test (500 seeds, marker ops from a second Random stream; M6, M8, M25 red there)"
+
+  - id: W3-DOCKER-REHEARSAL
+    title: "test/sql/logged_unknown_entries_local.sh: migration 181 applied verbatim to a stub, u and ui stored and returned, a put without them stores none"
+    terminal_state: closed_in_commit
+    commit: "0eb2334d6"
+    verification: "8 PASS; a docker mutant (181 copy dropping u / ui on both write paths) fails 3"
+
+  - id: W4-DOCS-REGISTRY
+    title: "diagnose 5d8e2a, bug class 2.190 second instance, nested rows (lib/core/services, lib/features/nutrition), sync.md, naming conventions, SoT registry nutrition_logged_unknown (+ behavioral_test_path_slot_sync), OI-587 re-worded, the plan"
+    terminal_state: closed_in_commit
+    commit: "0eb2334d6"
+    verification: "validate_diagnose_doc OK; check_sot_registry_parity, Gate 42, check_sot_registry_citations, nested-CLAUDE.md content gate and context-artifact budget PASS"
+
+  - id: B-A-P2-1-RECORDS
+    title: "B-pass seat A P2-1 and seat B P2-2: the diagnose and the nested rows cite a closure ledger, a plan-review record and a B-pass file that were not in the tree"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "this ledger, docs/plan-reviews/custom-food-slot-carry.md and docs/reviews/custom-food-slot-carry-bpass.md are added in the fold commit; the bare verdict line and the Tuning entry pass the review-file gate"
+
+  - id: B-A-P3-1-INTERRUPTED-REBASELINE
+    title: "B-pass seat A P3-1: a re-baseline interrupted before the upgrade leaves an old-algorithm inflight signature, so the marked row is classed keptAsIs"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "stated in the diagnose impact_analysis (3): a stale classification, nothing lost, the normal sync pushes the row, no loop"
+
+  - id: B-A-P3-2-TIER-COMMENT
+    title: "B-pass seat A P3-2: the tier comments said logged_unknown_rules.dart is platform only because of nutritionMergedSlotRow"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "docs/blast_radius.yaml and test/contracts/blast_radius_sync_engine_platform_test.dart comments name the slot-sync routes; the tier is unchanged"
+
+  - id: B-B-P2-1-DEVICE-CHECK-LINE
+    title: "B-pass seat B P2-1: the diagnose said a device check was added to the programme's end list; it was not"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "docs/plans/2026-12-01-signout-foodlog-followups.md, Device checks: the 'Steps 6d-i and 6d-ii' bullet (web and phone on the same build)"
+
+  - id: B-B-P3-1-P5-DEAD-BRANCH
+    title: "B-pass seat B P3-1: P5's else branch was dead (the deterministic harness clock made p always win)"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "P5 split into P5a (the marker edit wins) and P5b (w advances the clock and wins: the whole row, marker gone, on both devices); both green"
+
+  - id: B-B-P3-2-CITES
+    title: "B-pass seat B P3-2: four front-matter file:line cites of the diagnose were off by a few lines"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "nslotCanonicalText 61, NslotLocalRow 92, FoodItem.fromMap 83, editMacrosInitialText 41 (read from the files)"
+
+  - id: B-B-P3-3-TEST-COUNT
+    title: "B-pass seat B P3-3: the diagnose's '184 tests' named no file set"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "the 13-file set is named in the diagnose tier-1 evidence"
+
+  - id: B-B-P3-4-DOCKER-SCRIPT
+    title: "B-pass seat B P3-4: the state-read check looked at ui only, the items label said 'no marker column' while checking a count, a fixed container name"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "the check requires both u and ui, the label states what is checked, the container name carries the shell pid; 8 PASS, no container left behind"
+
+  - id: B-B-P3-5-PLAN-P10-PATH
+    title: "B-pass seat B P3-5: the plan put the P10 test in the contract file; it lives in the new sync test file"
+    terminal_state: closed_in_commit
+    commit: "custom-food-slot-carry@branch"
+    verification: "plan P10 line names nutrition_slot_unknown_marker_test.dart and cites the contract file only as the pattern"
+
+  - id: B-B-P3-6-ANALYZE-INFOS
+    title: "B-pass seat B P3-6: dart analyze on the changed files reports infos (use_null_aware_elements in new test code)"
+    terminal_state: verified_clean
+    evidence: "0 warnings and 0 errors on the whole project (flutter analyze --no-fatal-infos); the infos are the repo-wide `if (x != null) key: x` style (the same lint fires on 35 existing lines of lib/core/services alone and on the 6d-i tests); pre-push runs --no-fatal-infos"
+
+  - id: B-A-VERIFIED-CLEAN-NO-PINGPONG
+    title: "B-pass seat A questions 1, 2, 3 and 5: ping-pong on every path, byte-identical unmarked rows, the upgrade loop, anything outside slot sync"
+    terminal_state: verified_clean
+    evidence: "seat A read every path (pull, take-cloud, conflict, re-baseline, snapshot restore, legacy row, non-Map items, equal names, zero-item entry, junk keys) and found sender and receiver sign the same text; the only non-slot lib change is two constants and comments"
+
+  - id: SERVER-READERS-OF-ENTRIES
+    title: "the server readers of nutrition_logs.entries: _shared/on_target.ts (weekly-report, protein-gap-alert, getProgressSummary), getNutritionHistory.ts, morning-alert/today_facts.ts, restore-user-snapshot"
+    terminal_state: verified_clean
+    evidence: "each reads only id, la and t of an entry and never u or ui; coach-one-rule.md needs no row change (the coach states no marker until 6d-iii)"
+
+  - id: LIVE-FUNCTION-BODIES
+    title: "the live bodies of nutrition_slot_put and nutrition_slot_state equal migration 181"
+    terminal_state: verified_clean
+    evidence: "read-only select md5(prosrc) on dedsavbjuwgarrhphgnl (2026-12-05): nutrition_slot_put 10178 bytes 32356b28f6b969ba118aa865ec67a7de, nutrition_slot_state 587 bytes 2af00753d1bd6c269a6693ea5cf312a4; equal to the md5 of the bodies in the file; no later migration redefines either"
+
+  - id: ITEM-NAME-FORGERY-PRE-EXISTING
+    title: "an item name containing both | and ; can already forge whole items in the canonical text; it reaches the new suffixes the same way"
+    terminal_state: verified_clean
+    evidence: "pre-existing ambiguity of nslotCanonicalText at 95701aa09; not a ping-pong risk (both sides sign the same text) and not introduced here; recorded in the diagnose impact_analysis (4)"
+
+  - id: VERSION-SKEW-STRIP
+    title: "an OLDER build's buildPayload rewrites every entry of its slot from the fixed key set, stripping u and ui (also from entries it only pulled), and a new-build device then takes the cloud copy and loses the marker on the originating device too"
+    terminal_state: upstream_blocked
+    blocker: "the strip is done by an older build's own code; no server-side or new-build change reaches it without a server merge that keeps the keys or a minimum client version, a design decision for the day staged rollouts exist (pre-launch every account is a testing account, CLAUDE.md 1; the device check runs web and phone on the same build)"
+    reopen_when: "store launch"
+
+  - id: LEGACY-PATH-STRIP
+    title: "the legacy slot path (kill switch disable_nutrition_slot_sync, or a pre-slot-sync build) writes without entries (migration 181's trigger nulls entries), so a slot written that way carries no marker"
+    terminal_state: upstream_blocked
+    blocker: "reachable only with disable_nutrition_slot_sync or a pre-slot-sync build; the legacy sync is deliberately not extended (plan 2.7), and the legacy restore merge already derives the entry key from the union items"
+    reopen_when: "store launch"
+
+  - id: P-6D-III-COACH-KEY
+    title: "programme step 6d-iii: the coach meals_today key, the manual sentence, the coach-one-rule row"
+    terminal_state: upstream_blocked
+    blocker: "its own plan section 7 of docs/plans/custom-food-logged-unknown.md and its own x2 review; the ai-proxy deploy needs the founder's own go"
+    reopen_when: "step 6d-ii is merged to main and CI is green"
+
+  - id: P-UNIT-STEP-7
+    title: "the logged item's unit (ml)"
+    terminal_state: upstream_blocked
+    blocker: "no screen prints a stored item's unit, so a unit written now has no reader; step 7 (AI food log and Coach use saved values) reads AND writes it"
+    reopen_when: "step 7 starts"
+
+  - id: OI-617-SWITCH-REMOVAL
+    title: "remove disable_logged_unknown_marker once verified on a device"
+    terminal_state: upstream_blocked
+    blocker: "the founder's device check of 6a to 6d-iii"
+    reopen_when: "the device check has passed"
+
+  - id: DEPLOY-AI-PROXY-6D-III
+    title: "the live deploy of the coach prompt change of 6d-iii"
+    terminal_state: blocked_on_user
+    reason: "a live Edge Function deploy needs the founder's own explicit go; nothing is deployed in this step"
+
+  - id: DEVICE-CHECK-6D-II
+    title: "the device check of 6d-i and 6d-ii (two devices)"
+    terminal_state: blocked_on_user
+    reason: "on the programme's end-of-run device list (docs/plans/2026-12-01-signout-foodlog-followups.md, 'Steps 6d-i and 6d-ii'): run web and phone on the 6d-ii build, log an own food with a blank protein on one device and see it unknown on the other, state a protein on one and see the other stop reading unknown; a device that was not on the build when the marker was pushed shows none until that row changes"

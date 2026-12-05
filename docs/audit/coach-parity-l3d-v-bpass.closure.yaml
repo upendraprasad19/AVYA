@@ -1,0 +1,80 @@
+# Closure ledger - coach/app one rule, Landing 3d-v B-pass (two context-blind Sonnet seats + one delta seat), PR 384.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 31a0f53f (CI-green), fold 4aa62e38,
+# delta seat on 4aa62e38; review file
+# docs/reviews/coach-parity-l3d-v-bpass.md; mutants in diagnose c5e3a9, section "B-pass folds".
+
+batch: coach-parity-l3d-v-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l3d-v.md
+total_findings: 14
+closed_count: 14
+
+findings:
+  - id: A1-REAL-ASSEMBLY-UNTESTED
+    title: "no test ran ai-proxy's real assembly; a later rewrite of promptParts survived"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    verification: "chatLeadParts shared by ai-proxy and the tests; allow-list pin on promptParts uses; fold mutants A-M1, A-M6, A-M1b red"
+  - id: A2-MEDIA-READ-ORDER-AND-LEAD-GAP
+    title: "media switch read after the prompt and a re-added detailed-analysis demand survived"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    verification: "read-before-use and only + between the lead and the bullets; fold mutants A-M2, A-M5 red"
+  - id: A3-TEXT-SWITCH-READ-TWICE
+    title: "the text switch is also read inside captainManual / captainPrompt"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    notes: "chatPromptHead doc states both reads (same env per request)"
+  - id: B1-TEMPLATE-SESSION-LENGTH-NOT-IN-SNAPSHOT
+    title: "the template question named a session length the snapshot does not carry ('about an hour')"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    verification: "equipment + days from the snapshot, session length and focus asked; pinned; fold mutant 13 red"
+  - id: B2-ORDER-DEFERENCE-IN-REPLY-LENGTH
+    title: "Numbers first / never narrate had no rule yielding to queued-line-FIRST and name-the-move"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    verification: "deference line in REPLY LENGTH (pinned by position), opener allowed; fold mutants 9, 12 red"
+  - id: B3-ASSEMBLED-TEST-TAUTOLOGY
+    title: "the assembled-prompt test asserted lines grepped from the prompt it searched; no recent-actions addendum"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    verification: "literal lines asserted below the suffix; recent actions assembled; fold mutant B-M5 red"
+  - id: B4-ON-TEXTS-NOT-PINNED
+    title: "a checklist WORKOUT_ASK_NEW and a full-breakdown media lead survived"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    verification: "both pinned as literals; fold mutants B-M2, B-M3 red"
+  - id: B5-SUBSTITUTE-REQUEST-REDIRECTED
+    title: "the /SWAP clause redirected a substitute request and told a FREE caller to use a tool it lacks"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    verification: "has not named which one; propose a substitute; tool if you have it, else /LOG or /SWAP; fold mutants 10, 11 red"
+  - id: B6-TEMPLATE-ALL-FOUR-GIVEN
+    title: "the template description asked even when all four were given"
+    terminal_state: closed_in_commit
+    commit: "4aa62e38"
+    verification: "'If the user already gave all four, call it without asking.' pinned; fold mutant 14 red; media bullets stay (D-2)"
+  - id: D1-PIN-WINDOW-SWALLOWS-A-MENTION
+    title: "the allow-list pin's window hid an index write inside an allowed .push("
+    terminal_state: closed_in_commit
+    commit: "the 3d-v delta-fold commit (its SHA is in the PR history; the plan-review record names it)"
+    verification: "each mention checked on its own (matchAll); delta mutants 1, 2 red; a block-comment write stays green by design"
+  - id: D2-PIN-BRITTLE
+    title: "the allow-list pin passes a mention in a string and reddens a new legitimate use"
+    terminal_state: verified_clean
+    evidence: "fail-closed by design, documented in the test; grep: no string in ai-proxy names promptParts"
+  - id: D3-OPENER-BEFORE-QUEUED-LINE
+    title: "the allowed opener could precede the write-claim block's queued line"
+    terminal_state: closed_in_commit
+    commit: "the 3d-v delta-fold commit (its SHA is in the PR history; the plan-review record names it)"
+    verification: "opener only after anything a block below puts first; pinned; delta mutant 4 red"
+  - id: D4-ALL-FOUR-FROM-THE-USER
+    title: "the template's all-four rule ignored that two come from the snapshot"
+    terminal_state: closed_in_commit
+    commit: "the 3d-v delta-fold commit (its SHA is in the PR history; the plan-review record names it)"
+    verification: "'has said, or the snapshot shows'; pinned; delta mutant 5 red"
+  - id: D5-REVIEW-A1-OVERCLAIM
+    title: "the review's A1 row overclaimed the pin"
+    terminal_state: closed_in_commit
+    commit: "the 3d-v delta-fold commit (its SHA is in the PR history; the plan-review record names it)"
+    notes: "row rewritten with the per-mention check"

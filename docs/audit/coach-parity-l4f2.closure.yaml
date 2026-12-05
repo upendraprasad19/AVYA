@@ -1,0 +1,130 @@
+# Closure ledger - OI-538 Landing 4f-ii (the constants table, OI-609).
+# Gate 40. One terminal_state per entry; no `deferred:` key. Plan docs/plans/2026-12-01-coach-parity-l4.md (4f-ii).
+#
+# Every entry is one pin group of test/contracts/server_constants_parity_test.dart, or one fold of plan-review round 3
+# (seats E and F, plan plus code) or of rounds 4 to 9 (seats G, H, I, J, K and L), or an outside read of PR 430. On the base tree no value differed between the server, the migrations and the app,
+# so nothing in lib/ or supabase/ changed: the pins are the fix to OI-609 ("no test reads both sides"). Each group
+# carries in-file mutants; the Dart-side mutants were run on the real files and restored (numbers in each entry).
+
+batch: coach-parity-l4f2
+plan_review_record: docs/plan-reviews/l4f2-constants.md
+total_findings: 23
+closed_count: 23
+
+findings:
+  - id: OI-609
+    title: "Constants parity table (OI-538 4f-ii): prices, plan days, day swap, referral, body composition pinned TS<->Dart"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Archived to docs/audit/closed_issues.md with an Outcome line; the OI-609 rows of its six surfaces in docs/architecture/coach-one-rule.md are `test:` rows (prices and plan days split into two rows each, eight rows), plus a new fn:ai-proxy row; the founder-only `none:` rows name the test; test/contracts/coach_one_rule_registry_test.dart stays green."
+  - id: L4F2-P1-PRICES
+    title: "Paise prices of create-razorpay-order, razorpay-webhook, verify-payment and _shared/payment_writer_harness.ts equal AppConstants x 100, with polarity"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkPrices`: one integer declaration each (a second declaration or an identifier initialiser is reported); every price ternary arm and every `=== price) { return { plan, ..., originalPaise }` shape names the matching plan; ternaries / returns / *_PAISE uses pinned per file (`kPaiseShapes` 1/0/4, 1/4/12, 0/4/10). Mutants red: a price per file, a swapped ternary, a return plan, an originalPaise swap, a deleted return, a rewritten ternary."
+  - id: L4F2-P2-OTHER-PRICES
+    title: "Founder-only rupee prices, PLAN_PRICES_RUPEES and every rupee figure in a string"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkOtherPrices`: `*_PRICE_INR` constants, the `PLAN_PRICES_RUPEES` keys (each once), and `rupeeScan` over every lib/ Dart string and non-test TS literal (round 3 E P2: was parity_text_legacy.ts only): each figure is an app price; hits pinned (the legacy text: 349, 2999, 349). Mutants red: one per surface, a new rupee string in lib/."
+  - id: L4F2-P3-PLAN-DAYS
+    title: "Plain-path plan days of razorpay-webhook and verify-payment, and the founder alert's advice, equal estimatePaidEndDate"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkPlanDays` on the comment-blanked source reads the pair WHOLE (`if (plan === \"<p>\") { +A } else { +B }`, round 3 E-F4: the nearest-literal reader let `!==` pass), requires it to hold the file's only two `.setDate(` calls, one `plainEndDate(now, plan === ...)` call, the 30 / 365 literal count, and `_shared/payment_alert.ts`'s \"(30 monthly, 365 yearly)\" (round 3 F P3). Mutants red: a pair arm, the pair's numbers swapped, a ternary swap, a new + 31 site, a new ternary-argument site, the `if` plan changed, `!==` in each file, the alert days; Dart mutant yearly 366."
+  - id: L4F2-P3B-STACKED-DAYS
+    title: "Stacked-path days in migration 161 record_paid_subscription and their one use"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`sqlFunction` finds the latest definition in any case, quoted or not, `public.` / `private.` or none, with `/* */` and `--` comments stripped (round 3 E-F1); monthly / yearly `v_days` equal the app days; v_days words / assignments / `make_interval(days => v_days)` pinned (4, 2, 1). Mutants red: v_days 366, the use + 1, a later lowercase quoted redefinition with v_days 31; negative control: the same redefinition inside a block comment changes nothing."
+  - id: L4F2-P4-SWAPS
+    title: "Day-swap limits and their use: consume-day-swap index.ts (enforcing) and logic.ts, the coach routing line, DaySwapCopy.spentBodyFree"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkSwaps` against `DaySwapAllowance.freeLimit` / `proLimit`; per file `isPro ? PRO : FREE` once and each name used only there (round 3 E-F3). Mutants red: index PRO_LIMIT, logic FREE_DAY_SWAP_LIMIT, the arms swapped in each file, the routing line; Dart mutant proLimit 4."
+  - id: L4F2-S-SWAP
+    title: "Scan of every swap string for an `N swap(s)` number, per-file hits pinned"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`swapScan` one line of a string at a time; every number is freeLimit or proLimit; hits pinned per file (`kSwapScanFiles`: day_swap_copy.dart 1, 3; day_swap_routing.ts 1). Mutants red: a new string with 5, a new string with an allowed 3 (the per-file pin)."
+  - id: L4F2-P5-REFERRAL
+    title: "Referral window, grant, conversion window, vesting and rewards and their uses: redeem-referral, migration 182, the app's eligibility and copy"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`serverReferral` + `checkReferral`: SIGNUP_WINDOW_MS and DAYS_GRANTED equal the app window from `ReferralEligibility.computeDaysRemaining` probes (1d 6, 6d1h 1, 7d 0, 10d 0, future 3d 7); their uses pinned (the `> SIGNUP_WINDOW_MS)` compare, `p_days: DAYS_GRANTED`, counts 2 / 3; round 3 E-F3); `process_referral_conversions` c_window / c_vest with their one use each and exactly 4 day intervals in the body; exactly two reward CASEs, identical (round 3 F P2); anchored inviteDescription, codeApplied, the refusal and the welcome line. Mutants red: DAYS_GRANTED, the window factor, the window compare doubled, p_days replaced, the refusal, the welcome line, c_window, c_vest, each use replaced by a literal, each reward CASE, the second CASE reshaped, a later lowercase quoted redefinition; Dart mutants `8 -`, clamp(0, 8), clamp(-1, 7), codeApplied +8."
+  - id: L4F2-S-REF
+    title: "Scan of every referral string for an `N day(s)` number, allowed set {window, grant}, per-file hits pinned"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`referralScan` one line of a string at a time; every number is the signup window or the grant (round 3 E-F2: the set held 30 / 90 too, and only a total count was pinned); hits pinned per file (`kRefScanFiles`, 12 hits, all 7). Not seen: a number on a line without a keyword (inviteDescription's second literal, covered by the anchored pins) or in words. Mutants red: a new string with 30, a widget line 7 -> 30, a new string with an allowed 7 (the per-file pin)."
+  - id: L4F2-P6-BODY-COMPOSITION
+    title: "assess-body-composition interval (daysSince, the per-day divisor, the ms window, the message) equals the app fallback 'Try again in 30 days.'"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "`checkBodyComposition`: one site each, the `/ 86_400_000` divisor included (round 3 E-F3), all equal to the app fallback in lib/features/profile/screens/edit_profile_screen.dart. Mutants red: daysSince, the message, the fallback, the divisor."
+  - id: L4F2-AI-PROXY-ROW
+    title: "New fn:ai-proxy row: the free day-swap allowance in the coach's routing line"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Row App `DaySwapAllowance.freeLimit`, Port `_shared/day_swap_routing.ts` `DAY_SWAP_FREE_FALLBACK_LINE`, `test:` the constants test; checked by coach_one_rule_registry_test.dart T2 / T4."
+  - id: L4F2-LEXER-BLANKED
+    title: "test/helpers/ts_string_lexer.dart gains tsCommentsBlanked (offset-preserving, comments to spaces)"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Additive function; existing callers unchanged. A direct reader test pins it (length kept, a `//` inside a literal kept, a line and a block comment blanked, a later offset unchanged, newlines kept; round 3 F P2)."
+  - id: L4F2-DART-STRINGS
+    title: "dartStrings reads escapes and a `//` inside quotes (round 3 E P2, F P3)"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "A small scanner replaces the regex: `\\'` stays in the string, a `//` inside quotes is text, a `//` outside quotes ends the code; reader tests pin both. Memoised by text identity with tsStrings (84 s -> 39 s)."
+  - id: L4F2-R3-SQL-COPIES
+    title: "State the other SQL copy of a referral rule (round 3 F P3)"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "redeem_referral_atomic (migration 182, its latest definition; 159 is superseded) takes its days from the caller's p_days and holds no day literal (read on the migration); stated in the test header and coach-one-rule.md, and p_days: DAYS_GRANTED is pinned."
+  - id: L4F2-R3-NAMING
+    title: "Naming conventions entry for the constants table and tsCommentsBlanked (round 3 F P3, CLAUDE.md 4.7)"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "docs/naming_conventions.md glossary row: the constants table (test/contracts/server_constants_parity_test.dart), its per-file scan pins and shape pins, and the lexer helper tsCommentsBlanked."
+  - id: L4F2-R4-G1-POLARITY
+    title: "Round 4 G-F1: a negated tier test (`!isPro ? PRO : FREE`) passed the swap-polarity pin"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Read on consume-day-swap/index.ts:104 and logic.ts:95: the regex had no left boundary. The polarity regex is anchored `(?<![!\\w.])isPro`, and `isPro` itself is counted (declared once, read once). Mutants red: `!isPro ?` in each file, `isPro === false ?` in index.ts."
+  - id: L4F2-R4-G2-SQL-INTERVALS
+    title: "Round 4 G-F2: c_scan (97 days) and c_stall (10 days) of process_referral_conversions unpinned; boundary operators and the window start column too"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Read on migration 182:248-250, 302, 317, 343: c_scan gates which never-converted rows are read, so a later migration shrinking it would stop a payment after day 30 converting while the app says 90 days. Pinned: the four uses with their operators (`s.start_date <= c.created_at + c_window`, `rr.converted_at <= now() - c_vest`, `rr.created_at > now() - c_scan`, `rr.converted_at <= now() - c_stall`), c_scan = c_window + 7, c_stall = c_vest + the days the alert text states; the signup-window start column in redeem-referral; `Rs` / `INR` figures in the rupee scan; two migrations with one number refuse. Mutants red: c_scan 30, c_stall 11, each boundary moved, c_scan use replaced by a literal, the window start column, a same-number redefinition, an Rs string."
+  - id: L4F2-R5-H1-RUPEE-SCAN
+    title: "Round 5 H-F1: the Rs / INR fold was blind to any file without the rupee glyph, and Dart's escaped rupee sign (`\\u20B9`) was read as `u20B9`"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Read on the test (two `contains('₹')` prefilters ahead of the regex) and lib/shared/widgets/paywall_sheet.dart:631,900,915 (the `\\u20B9` spelling). The prefilter is now `₹|u20B9|Rs|INR` (memoised); the figure needs a leading digit (\"in INR, billed monthly\" had crashed the parse); mutants moved to files with no glyph (a Rs string in a Dart file, an INR figure in a TS file, an escaped sign) and a no-figure control. P2s folded: the c_vest mutant moves c_stall with it so the \"a week after\" pin is what reddens; the app's signup-date source (`DateTime.parse(user.createdAt)`) and the swap `p_limit: limit` passthrough and `isPro` initialiser pinned; the grant ceilings of grant_referral_days and grant_referral_days_direct (30) must hold the largest grant or reward (a first mutant hit the _direct copy: each ceiling is now mutated inside its own function); a migration without a leading number refuses. Runtime 100 s -> 12 s (stripSql, keyword and rupee prefilters memoised by text identity, scans read once)."
+  - id: L4F2-EXT-YEARLY-ARM
+    title: "Outside read of PR 430 (the founder relayed it): the price ternary check read only the arm the plan literal names, so a wrong yearly checkout price passed"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Confirmed on the code first: `plan === \"monthly\" ? MONTHLY_PAISE : YEARLY_PAISE` (create-razorpay-order/index.ts:259, razorpay-webhook/index.ts:177); the mutant `: MONTHLY_PAISE` reported nothing (`got []`), the *_PAISE use count cannot tell the two names apart. checkPrices now also requires the else arm to be the other plan's price; mutants red in both files (the first run proved the gap). The other two-arm shapes already read both arms (plainEndDate ternary, the `=== price` returns with originalPaise, the swap polarity)."
+  - id: L4F2-R6-I-RIGHT-CLOSURE
+    title: "Round 6 I-F1 / I-F2: the anchored uses were closed on the left only, so `FREE_LIMIT + 1`, `(isPro ? ...) * 2` and `c_window * 2` stayed green"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Read on consume-day-swap/index.ts:104, logic.ts:95 and migration 182:268,302,317,343, then simulated: the shapes counted the same. The swap polarity now matches the whole statement (`const limit = isPro ? PRO : FREE;` / `return ...;`), the four SQL uses end with `(?!\\s*[-+*/%])`. Mutants red: FREE_LIMIT + 1, the ternary * 2 in index.ts and logic.ts, c_window / c_vest / c_stall doubled, c_scan halved. P2 folded: the rupee prefilter is as wide as its regex (and case-blind), a trailing form (`399 INR`, `349 rupees`), the `&#8377;` entity and up to three spaces after the sign read; two mutants. Not read, as stated in the test header: `\\u{20B9}`, a price in a Dart triple-quoted string."
+
+  - id: L4F2-R7-J-USE-LINES
+    title: "Round 7 J-F1..J-F9: nine P1, one class again (a hand-written use pin open on one side, or a use no pin reads); the mechanism is replaced by pinning every line that mentions a pinned number"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Seat J simulated each surviving edit in python on the real source (`+ 100`, `* 2` on the price ternaries and originalPaise, a promo price derived from the other plan's constant, the charged `amount: amountPaise * 2`, `v_days := 30 + 1`, the swap limit echo, the referral window refusal inverted, the grant passthrough, `OR true`, the body-composition divisor); all left the shape pins unchanged. Per feedback_remove_mechanism_when_rounds_chase_its_symptoms the shapes are not extended again: `kUseLines` pins, whole and whitespace-collapsed, every comment-free line of 12 sources and 6 SQL functions that mentions a pinned number or a name derived from it (210 lines after round 8, each read once against the tree), and `kSqlFingerprints` pins the body of the six SQL functions. The shape pins stay for their readable messages. Measured: 38 use-line mutants after round 8 (the nine edits and the P2 sites: the harness default price, plainEndDate, the telegram MRR, a new line, a new separate SQL line, plus the round-8 set); with the line check neutered the three mutant tests redden and the first mutant of each reports an empty problem list (the old pins missed it). Limit stated in the test header: a new line naming none of the names (a TS `if` guard) and a use through an alias."
+  - id: L4F2-R8-K-LINE-PINS
+    title: "Round 8 K-F1..K-F4: the line pins missed the writer of the 30-day stamp, renamed locals of the price and end date, line order, and redeem_referral_atomic"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Each read on the code first (assess-body-composition/index.ts:219,222 writes `last_bf_assessed_at` (the stamp value and the key), which no name matched; razorpay-webhook/index.ts:148,213,613,686 and verify-payment/index.ts:126,171,526,570 hold the price and end-date locals; consume-day-swap/logic.ts:115-118 two returns; migration 182:172-237 redeem_referral_atomic applies p_days). The name sets are widened (actualPaise, expectedPaise, finalPaise, pct, endDate, p_plan, the stamp key and coaching_notes, rpcResult / allowed, the founder MRR names) and `redeem_referral_atomic` and `consume_quota` (migration 128, the SQL enforcer of the swap limit) join the fingerprints; the lists are compared as ORDERED lists (a swapped, moved, duplicated or removed line reddens). Measured: 210 pinned lines, 6 fingerprints; the new mutants (stamp key renamed, actual amount doubled, promo percent, end-date start, stored final amount, stacked plan flipped, admin and digest MRR, the redeem grant, consume_quota's boundary, the two returns swapped, one of three identical lines deleted) are red, and with the line check neutered the first of them reports an empty problem list. The reviewer's P3 counts (152 / 31) were wrong in my records and are corrected above."
+  - id: L4F2-R9-L-READER-AND-PLAN
+    title: "Round 9 L-F1 / L-F2: a loose leading-digits reader on lines no name set reaches (the founder digest prices, a decimal in the legacy text), and the line that picks the plan"
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants"
+    verification: "Read on the code: founder_digest_content.ts:236-237 (`monthly: 349,` read as its leading digits, so `349.5` / `349 * 100` passed), razorpay-webhook/index.ts:641 and verify-payment/index.ts:559 (`const plan = derived.plan;`), create-razorpay-order/index.ts:249 (`const plan = String(body?.plan ?? \"\")`). `tsObjectKey` now reads the whole value and requires an integer literal; the rupee scan reads the whole figure (`349.99`, `3,49` are -1 and read as not an app price); the two digest price lines and the three `const plan` lines (and `plan ===` / `!==` tests) join the name sets. Measured: 218 pinned lines, 45 use-line mutant call sites; with the line pins neutered the first round-9 mutant (the flipped webhook plan) reports an empty problem list. Stopping rule applied to the round: P1 only for a false green inside the mechanism or a number-bearing / plan-bearing line no set reaches; the reviewer's P2/P3 (swap window lines, MAX_WEEKS_AHEAD, the trailing LANGUAGE clauses of the fingerprinted functions, anticipatory name alternatives) carry no pinned number and are the header's stated limit."
