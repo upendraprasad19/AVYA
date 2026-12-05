@@ -140,6 +140,13 @@ Deno.test("weekly-report never sends diet_supplements (the manual passage stays 
   assert(!stripComments(source).includes("diet_supplements"));
 });
 
+// Programme step 6d-iii: the manual's unknown-value sentence names
+// snapshot.meals_today rows. The report sends no snapshot, so the sentence is
+// inert here ONLY while nothing in this function mentions the key.
+Deno.test("weekly-report never reads meals_today (the manual's unknown-value sentence stays inert here)", () => {
+  assert(!stripComments(source).includes("meals_today"));
+});
+
 // ── Unit 3D-a (OI-175 / FOB-4): the hold week line ─────────────────────────────
 // The behavioural proof is `_shared/hold_week_test.ts` (the pure builders, the fail-closed phase filter and the
 // never-throwing read against a stub client). These pins (presence only) prove this file calls them the way the

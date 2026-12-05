@@ -118,6 +118,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `fn:ai-proxy` | scan + cart daily budget wording (captain manual) | - | - | - | OI-593 |
 | `fn:ai-proxy` | a bottle of water in ml (write-claim prompt) | - | - | - | OI-591 |
 | `fn:ai-proxy` | adherence read from the snapshot cadence | - | - | - | OI-613 |
+| `fn:ai-proxy` | an unknown protein, carbs or fat in a logged meal, left out of its number (captain manual unknownValues, meals_today rows), `lib/features/ai_coach/services/ai_snapshot_builder.dart` | - | - | - | test: `test/contracts/coach_meals_today_unknown_marker_test.dart` |
 | `fn:ai-proxy` | the free day-swap allowance in the coach's routing line | `lib/core/services/day_swap/day_swap_allowance.dart` `DaySwapAllowance.freeLimit` | `supabase/functions/_shared/day_swap_routing.ts` `DAY_SWAP_FREE_FALLBACK_LINE` | - | test: `test/contracts/server_constants_parity_test.dart` |
 | `fn:compute-coach-signals` | plateau_risk_score (written NULL, stripped by the app) | - | - | - | OI-606 |
 | `fn:consume-day-swap` | how far ahead a week may be swapped | - | - | - | OI-594 |

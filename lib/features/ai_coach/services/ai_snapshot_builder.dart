@@ -26,6 +26,8 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
     show kCustomFoodKeyPrefix;
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart'
+    show kEntryUnknownKey, normalizeUnknownFields;
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/template_names.dart';
@@ -931,6 +933,12 @@ class AiSnapshotBuilder {
 
     for (final log
         in NutritionReadService.instance.loggedRowsForDate(nowWall())) {
+      // Step 6d-iii (docs/plans/coach-unknown-marker.md): the ENTRY marker of
+      // a value the user left blank (6d-i), so the coach can say the number
+      // leaves it out. Never the items' markers: an Edit Macros that states a
+      // value clears the entry key on purpose. Absent when empty, so a day
+      // with no marked meal is byte-identical to before.
+      final unknown = normalizeUnknownFields(log[kEntryUnknownKey]);
       bySlot.putIfAbsent(mealCardSlotOf(log), () => []).add({
         // OI-493: the writer keeps names in items[] (never a top-level
         // food_name), so this read every meal as "Unknown".
@@ -939,6 +947,7 @@ class AiSnapshotBuilder {
         'protein_g': (log['total_protein'] as num?)?.round() ?? 0,
         'carbs_g': (log['total_carbs'] as num?)?.round() ?? 0,
         'fat_g': (log['total_fat'] as num?)?.round() ?? 0,
+        if (unknown.isNotEmpty) 'unknown_fields': unknown,
       });
     }
 

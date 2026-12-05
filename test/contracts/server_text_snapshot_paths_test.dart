@@ -242,6 +242,30 @@ Future<void> _seed() async {
     );
     expect(r.success, isTrue, reason: r.errorMessage);
   }
+  // Step 6d-iii: one marked meal today, so `meals_today[].items[].unknown_fields`
+  // (named by the manual's unknown-value sentence) is a key the app really sends.
+  // In the LUNCH slot on purpose: `_resolve` descends into the FIRST `meals_today`
+  // element (the first slot in breakfast, lunch, dinner, snack order that holds
+  // a meal), and lunch is the first slot this fixture seeds.
+  {
+    final r = await NutritionWriteService.instance.logMeal(
+      date: _day(0),
+      mealType: 'lunch',
+      items: [
+        FoodItem(
+            name: 'Home paneer curry',
+            quantityG: 200,
+            calories: 310,
+            protein: 0,
+            carbs: 12,
+            fat: 24,
+            fiber: 3,
+            unknown: ['protein']),
+      ],
+      source: NutritionWriteSource.manualSearch,
+    );
+    expect(r.success, isTrue, reason: r.errorMessage);
+  }
   for (final (offset, kg) in [(-9, 81.0), (-5, 80.6), (-2, 80.2)]) {
     final r = await HealthWriteService.instance.logWeight(
         date: _day(offset), weightKg: kg, source: WriteSource.manual);

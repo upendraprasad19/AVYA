@@ -285,7 +285,7 @@ keys:
 
   - key: meals_today
     type: list
-    writer_line: 249
+    writer_line: 255
     readers: []
     prompt_passthrough: true
     notes: |
@@ -293,6 +293,9 @@ keys:
       _compactContext (only per-turn meal log). OI-538 Landing 3b (N4): the
       rows TODAY'S MEALS shows (the `totalMacrosForDate` rows), each under
       the card's slot `mealCardSlotOf` (no type = snacks), values rounded.
+      Step 6d-iii: a row whose entry remembers an unknown value (6d-i) adds
+      `unknown_fields` (a list of protein / carbs / fat, only when non-empty);
+      the slot map and the other nutrition keys gain none.
 
   - key: nutrition_trend_7d
     type: list
