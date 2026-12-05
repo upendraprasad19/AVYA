@@ -5228,6 +5228,14 @@ test, the pair-numbers-swapped mutant, the founder alert's "(30 monthly, 365 yea
 stated (no literal; takes `p_days`), a naming row. The memoised readers bring the file to 39 s. Dart mutants re-run on
 the folded test: yearly 366, `8 -`, `clamp(0, 8)`, `clamp(-1, 7)`, `proLimit = 4` -> 4 red each; `codeApplied` +8 -> 3 red.
 
+**4f-ii round 4 folds (seat G, one fresh seat on the folded code).** Two P1, both read on the code first: (G-F1)
+`!isPro ? PRO : FREE` matched the unanchored polarity regex; it is now `(?<![!\w.])isPro` with `isPro` counted. (G-F2)
+`c_scan` (97 days) bounds which never-converted redemptions the hourly job reads at all, so a later migration shrinking
+it stops a day-31 payment converting while the app says 90 days; `c_scan` is pinned to `c_window + 7`, `c_stall` to
+`c_vest +` the days its alert states, and the four SQL uses are pinned with their comparison operators. P2 folded: the
+window start column (`referee.created_at`), `Rs` / `INR` figures, two migrations with one number refuse. Dart mutants
+re-run: 4 red each, `codeApplied` 3.
+
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).

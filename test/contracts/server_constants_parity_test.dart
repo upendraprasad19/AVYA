@@ -163,7 +163,8 @@ String sqlFunction(Map<String, String> repo, String fn) {
     final digits = RegExp(r'^(\d+)').firstMatch(base)?.group(1) ?? '';
     if (digits.length >= 8) throw StateError('$base (timestamp-named) defines $fn: order it by hand');
     final n = int.parse(digits);
-    if (n <= best) continue;
+    if (n == best) throw StateError('two migrations numbered $n define $fn: order them by hand');
+    if (n < best) continue;
     final rest = body.substring(m.start);
     final tag = RegExp(r'\$([A-Za-z_][A-Za-z0-9_]*)?\$').firstMatch(rest);
     if (tag == null) throw StateError('$base: $fn has no dollar-quoted body');
@@ -391,10 +392,19 @@ List<String> checkSwaps(Map<String, String> repo) {
     if (tsConst(idx, 'PRO_LIMIT') != DaySwapAllowance.proLimit) out.add('P4 $kSwapIndex: PRO_LIMIT');
     if (tsConst(logic, 'FREE_DAY_SWAP_LIMIT') != DaySwapAllowance.freeLimit) out.add('P4 $kSwapLogic: FREE_DAY_SWAP_LIMIT');
     if (tsConst(logic, 'PRO_DAY_SWAP_LIMIT') != DaySwapAllowance.proLimit) out.add('P4 $kSwapLogic: PRO_DAY_SWAP_LIMIT');
-    // Polarity and uses: `isPro ? PRO : FREE` once, each name declared and used once.
+    // Polarity and uses: a bare `isPro ? PRO : FREE` once (no `!`, no `.`, no
+    // comparison before the `?`), each name declared and used once, and isPro
+    // itself declared and read once.
     for (final (f, code, pro, free) in [(kSwapIndex, idx, 'PRO_LIMIT', 'FREE_LIMIT'), (kSwapLogic, logic, 'PRO_DAY_SWAP_LIMIT', 'FREE_DAY_SWAP_LIMIT')]) {
-      final shape = (count(code, 'isPro\\s*\\?\\s*$pro\\s*:\\s*$free\\b'), count(code, '\\b$pro\\b'), count(code, '\\b$free\\b'));
-      if (shape != (1, 2, 2)) out.add('P4 $f: polarity / $pro / $free uses $shape (want (1, 2, 2): `isPro ? $pro : $free` the only use)');
+      final shape = (
+        count(code, '(?<![!\\w.])isPro\\s*\\?\\s*$pro\\s*:\\s*$free\\b'),
+        count(code, '\\b$pro\\b'),
+        count(code, '\\b$free\\b'),
+        count(code, '\\bisPro\\b'),
+      );
+      if (shape != (1, 2, 2, 2)) {
+        out.add('P4 $f: polarity / $pro / $free / isPro uses $shape (want (1, 2, 2, 2): a bare `isPro ? $pro : $free` the only use)');
+      }
     }
     final routing = tsStringLiterals(repo[kRouting]!);
     final line = routing.where((l) => !l.isImport && l.text.contains('You have')).map((l) => l.text);
@@ -418,7 +428,8 @@ List<String> checkSwaps(Map<String, String> repo) {
   // The constants' only uses: the refusal compares above the window; the grant
   // passes DAYS_GRANTED (and echoes it in the reply).
   final tsShape = (
-    count(code, r'refereeSignupAge\s*>\s*SIGNUP_WINDOW_MS\s*\)'),
+    count(code, r'refereeSignupAge\s*>\s*SIGNUP_WINDOW_MS\s*\)') *
+        count(code, r'refereeSignupAge\s*=\s*Date\.now\(\)\s*-\s*new\s+Date\(\s*referee\.created_at\s*\)\.getTime\(\)\s*;'),
     count(code, r'p_days:\s*DAYS_GRANTED\s*,'),
     count(code, r'\bSIGNUP_WINDOW_MS\b'),
     count(code, r'\bDAYS_GRANTED\b'),
@@ -433,17 +444,30 @@ List<String> checkSwaps(Map<String, String> repo) {
     return int.parse(m.group(1)!);
   }
 
-  // Each interval constant has its one use, and no other day interval is written
-  // in the body (a use replaced by a literal reddens).
+  // Each interval constant has its one use, with its comparison operator, and no
+  // other day interval is written in the body (a use replaced by a literal, or a
+  // boundary moved, reddens). c_scan bounds which never-converted rows are read
+  // at all (the window plus a 7-day outage grace); c_stall is when a credited-late
+  // reward raises the alert (the vesting plus 3 days, stated in the alert text).
   final sqlShape = (
-    count(body, r'\+\s*c_window\b'),
-    count(body, r'now\(\)\s*-\s*c_vest\b'),
-    count(body, r'\bc_window\b'),
-    count(body, r'\bc_vest\b'),
+    count(body, r's\.start_date\s*<=\s*c\.created_at\s*\+\s*c_window\b'),
+    count(body, r'rr\.converted_at\s*<=\s*now\(\)\s*-\s*c_vest\b'),
+    count(body, r'rr\.created_at\s*>\s*now\(\)\s*-\s*c_scan\b'),
+    count(body, r'rr\.converted_at\s*<=\s*now\(\)\s*-\s*c_stall\b'),
+    count(body, r'\bc_window\b') + count(body, r'\bc_vest\b') + count(body, r'\bc_scan\b') + count(body, r'\bc_stall\b'),
     RegExp(r"interval\s*'\d+\s*days?'", caseSensitive: false).allMatches(body).length,
   );
   if (sqlShape != kReferralSqlShape) {
-    throw StateError('process_referral_conversions: c_window use / c_vest use / c_window / c_vest / day intervals $sqlShape (pinned $kReferralSqlShape)');
+    throw StateError('process_referral_conversions: c_window use / c_vest use / c_scan use / c_stall use / constant words / day intervals $sqlShape (pinned $kReferralSqlShape)');
+  }
+  final scan = interval('c_scan');
+  final stall = interval('c_stall');
+  final window = interval('c_window');
+  final vest = interval('c_vest');
+  if (scan != window + 7) throw StateError('process_referral_conversions: c_scan $scan days is not c_window $window + the 7-day grace');
+  final stallText = RegExp(r'more than (\d+) days past their vest').firstMatch(body);
+  if (stallText == null || stall != vest + int.parse(stallText.group(1)!)) {
+    throw StateError('process_referral_conversions: c_stall $stall days is not c_vest $vest + the days its alert states (${stallText?.group(1)})');
   }
   final cases = RegExp(r"CASE\s+calc\.plan\s+WHEN\s+'yearly'\s+THEN\s+(\d+)\s+WHEN\s+'monthly'\s+THEN\s+(\d+)\s+END", caseSensitive: false)
       .allMatches(body)
@@ -582,7 +606,7 @@ List<(String, int)> rupeeScan(Map<String, String> repo) {
       continue;
     }
     for (final s in strings) {
-      for (final m in RegExp(r'₹\s?([\d,]+)').allMatches(s)) {
+      for (final m in RegExp(r'(?:₹|\bRs\.?|\bINR)\s?([\d,]+)').allMatches(s)) {
         out.add((p, int.parse(m.group(1)!.replaceAll(',', ''))));
       }
     }
@@ -699,6 +723,8 @@ void main() {
       _redWith(_with(kLegacy, (s) => s.replaceFirst('₹2,999/year', '₹2,499/year')), 'is not an app price', 'legacy ₹');
       _redWith(_with('lib/core/services/razorpay_service.dart', (s) => '$s\nconst zz = "PRO is ₹399/month";\n'),
           'P2 lib/core/services/razorpay_service.dart: ₹399 is not an app price', 'a new rupee string anywhere');
+      _redWith(_with('lib/core/services/razorpay_service.dart', (s) => '$s\nconst zz = "PRO is Rs 399/month";\n'),
+          '₹399 is not an app price', 'a new Rs string');
     });
   });
 
@@ -753,6 +779,12 @@ void main() {
           'P4 $kSwapIndex: polarity', 'index arms swapped');
       _redWith(_with(kSwapLogic, (s) => s.replaceFirst('isPro ? PRO_DAY_SWAP_LIMIT : FREE_DAY_SWAP_LIMIT', 'isPro ? FREE_DAY_SWAP_LIMIT : PRO_DAY_SWAP_LIMIT')),
           'P4 $kSwapLogic: polarity', 'logic arms swapped');
+      _redWith(_with(kSwapIndex, (s) => s.replaceFirst('isPro ? PRO_LIMIT : FREE_LIMIT', '!isPro ? PRO_LIMIT : FREE_LIMIT')),
+          'P4 $kSwapIndex: polarity', 'index tier test negated');
+      _redWith(_with(kSwapLogic, (s) => s.replaceFirst('isPro ? PRO_DAY_SWAP_LIMIT', '!isPro ? PRO_DAY_SWAP_LIMIT')),
+          'P4 $kSwapLogic: polarity', 'logic tier test negated');
+      _redWith(_with(kSwapIndex, (s) => s.replaceFirst('isPro ? PRO_LIMIT : FREE_LIMIT', 'isPro === false ? PRO_LIMIT : FREE_LIMIT')),
+          'P4 $kSwapIndex: polarity', 'index tier test compared');
     });
   });
 
@@ -766,7 +798,9 @@ void main() {
       _redWith(_with(kWelcome, (s) => s.replaceFirst('within 7 days of signup', 'within 6 days of signup')),
           'welcome_screen states 6', 'welcome');
       const mig = 'supabase/migrations/182_play_subscriptions.sql';
-      _redWith(_with(mig, (s) => s.replaceFirst("c_window             CONSTANT interval := interval '90 days'", "c_window             CONSTANT interval := interval '60 days'")),
+      // The window moves with its scan bound (window + 7), so the copy is what reddens.
+      _redWith(_with(mig, (s) => s.replaceFirst("c_window             CONSTANT interval := interval '90 days'", "c_window             CONSTANT interval := interval '60 days'")
+              .replaceFirst("interval '97 days'", "interval '67 days'")),
           'conversion window states 90', 'c_window');
       _redWith(_with(mig, (s) => s.replaceFirst("c_vest               CONSTANT interval := interval '7 days'", "c_vest               CONSTANT interval := interval '5 days'")),
           'c_vest 5', 'c_vest');
@@ -791,10 +825,26 @@ void main() {
           'c_window use', 'c_window use replaced');
       _redWith(_with(mig, (s) => s.replaceFirst('rr.converted_at <= now() - c_vest', "rr.converted_at <= now() - interval '1 day'")),
           'c_window use', 'c_vest use replaced');
+      // The row-scan bound, the stall alert and the boundary operators.
+      _redWith(_with(mig, (s) => s.replaceFirst("c_scan               CONSTANT interval := interval '97 days'", "c_scan               CONSTANT interval := interval '30 days'")),
+          'c_scan 30 days', 'c_scan');
+      _redWith(_with(mig, (s) => s.replaceFirst("c_stall              CONSTANT interval := interval '10 days'", "c_stall              CONSTANT interval := interval '11 days'")),
+          'c_stall 11 days', 'c_stall');
+      _redWith(_with(mig, (s) => s.replaceFirst('s.start_date <= c.created_at + c_window', 's.start_date < c.created_at + c_window')),
+          'c_window use', 'window boundary moved');
+      _redWith(_with(mig, (s) => s.replaceFirst('rr.converted_at <= now() - c_vest', 'rr.converted_at < now() - c_vest')),
+          'c_window use', 'vest boundary moved');
+      _redWith(_with(mig, (s) => s.replaceFirst('rr.created_at > now() - c_scan', "rr.created_at > now() - interval '30 days'")),
+          'c_window use', 'c_scan use replaced');
+      _redWith(_with(kReferral, (s) => s.replaceFirst('new Date(referee.created_at)', 'new Date(referee.last_sign_in_at)')),
+          'window compare', 'window start column');
+      _redWith({..._repo, 'supabase/migrations/182_zz_same_number.sql': sqlFunction(_repo, 'process_referral_conversions')},
+          'two migrations numbered 182', 'same-number redefinition');
       // A later migration, lowercase and quoted, redefines the function.
       final body = sqlFunction(_repo, 'process_referral_conversions');
       final later = 'create or replace function "private"."process_referral_conversions"${body.substring(body.indexOf('('))}'
-          .replaceFirst("interval '90 days'", "interval '60 days'");
+          .replaceFirst("interval '90 days'", "interval '60 days'")
+          .replaceFirst("interval '97 days'", "interval '67 days'");
       _redWith({..._repo, 'supabase/migrations/990_zz_later.sql': '$later;\n'}, 'conversion window states 90 (want 60)',
           'later lowercase definition');
     });
@@ -840,9 +890,10 @@ const Map<String, (int, int, int)> kPaiseShapes = {
 /// `make_interval(days => v_days)` uses), measured on migration 161.
 const (int, int, int) kVDaysShape = (4, 2, 1);
 
-/// process_referral_conversions: (`+ c_window`, `now() - c_vest`, c_window
-/// words, c_vest words, `interval 'N days'` literals), measured on migration 182.
-const (int, int, int, int, int) kReferralSqlShape = (1, 1, 2, 2, 4);
+/// process_referral_conversions: (the c_window, c_vest, c_scan and c_stall uses
+/// with their operators, the four constants' words, `interval 'N days'`
+/// literals), measured on migration 182.
+const (int, int, int, int, int, int) kReferralSqlShape = (1, 1, 1, 1, 8, 4);
 
 // The scans' hits per file on the base tree (read once; a change must be read
 // and the pin updated).
