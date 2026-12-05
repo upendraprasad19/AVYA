@@ -14,6 +14,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_engine.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_merge.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_remote.dart';
@@ -33,7 +34,8 @@ Future<List<String>> _cloudContent(FakeNslotServer s) async {
   for (final raw in rows) {
     final r = NslotCloudRow.fromJson(raw)!;
     for (final e in r.toLocalEntries()) {
-      out.add('${r.date}|${r.mealType}|${e['entry_id']}|${nslotSignature(e)}');
+      out.add('${r.date}|${r.mealType}|${e['entry_id']}|${nslotSignature(e)}'
+          '|${nslotMarkerText(e)}');
     }
   }
   return out..sort();
@@ -115,6 +117,7 @@ Future<String?> _runSeed(int seed, Directory dir) async {
       }
     }
     final undo = <Dev, Map<String, dynamic>>{};
+    final mrng = Random(seed ^ 0x6d61726b);
     final steps = 20 + rng.nextInt(30);
     for (var step = 0; step < steps; step++) {
       final d = devs[rng.nextInt(devs.length)];
@@ -171,6 +174,30 @@ Future<String?> _runSeed(int seed, Directory dir) async {
       } else {
         await d.pull();
         await d.settle();
+      }
+      // Step 6d-ii marker ops, drawn from a SECOND stream so the main stream's
+      // draws (and every existing seed's script) are unchanged: toggle the
+      // entry marker, or one item's marker, of a random live meal.
+      if (mrng.nextDouble() < 0.12) {
+        final md = devs[mrng.nextInt(devs.length)];
+        final mkeys = [
+          for (final k in md.nut.keys)
+            if (nslotIsMealRow(k, md.nut.get(k))) k as String,
+        ];
+        if (mkeys.isNotEmpty) {
+          final k = mkeys[mrng.nextInt(mkeys.length)];
+          final row = md.nut.get(k) as Map;
+          final field = ['protein', 'carbs', 'fat'][mrng.nextInt(3)];
+          final nItems = (row['items'] as List?)?.length ?? 0;
+          if (mrng.nextBool() || nItems == 0) {
+            final has = (row[kEntryUnknownKey] as List?)?.isNotEmpty ?? false;
+            await (has ? md.clearMarker(k) : md.setMarker(k, [field]));
+          } else {
+            final idx = mrng.nextInt(nItems);
+            final has = ((row['items'] as List)[idx] as Map)[kItemUnknownKey] != null;
+            await md.setItemMarker(k, idx, has ? const [] : [field]);
+          }
+        }
       }
     }
     // Quiesce.

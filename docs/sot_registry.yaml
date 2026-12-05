@@ -964,6 +964,7 @@ concepts:
   - concept: nutrition_logged_unknown
     domain: nutrition
     behavioral_test_path: test/contracts/logged_unknown_behavioral_test.dart
+    behavioral_test_path_slot_sync: test/sync/nutrition_slot_unknown_marker_test.dart
     description: |
       A LOGGED entry remembers which values were UNKNOWN (programme step 6d-i, OI-587;
       plan docs/plans/custom-food-logged-unknown.md; bug class 2.190). An own food's blank
@@ -980,8 +981,17 @@ concepts:
       untouched unknown field is omitted from the update; a caller's updates map can never
       forge the key. Switch disable_logged_unknown_marker (SyncFlags.loggedUnknownMarkerEnabled,
       read in exactly one place, logMeal; removal OI filed with the step) stops creation only.
-      NOT in this step: the slot-sync carry (6d-ii), the coach key and manual (6d-iii), the
-      unit (step 7 reads and writes it).
+      Step 6d-ii (plan docs/plans/custom-food-slot-carry.md): the slot sync carries both
+      sets as the optional cloud entry keys `u` (the entry's set) and `ui` (a list of
+      per-item sets, position WITHIN the entry), present only when non-empty and named by
+      kEntryCloudUnknownKey / kEntryCloudItemUnknownKey; buildPayload writes them,
+      toLocalEntries rebuilds the local row exactly (no copy rule, every read normalised),
+      and nslotCanonicalText signs BOTH sets (so a marker-only change is pushed and equal
+      signatures mean equal markers; unmarked signatures are byte-identical). kLoggedUnknownFields is
+      a signature contract: a new member re-signs every marked entry. An older build's
+      buildPayload strips both keys from every entry of its slot (ledgered upstream_blocked).
+      NOT in this step: the coach key and manual (6d-iii), the unit (step 7 reads and
+      writes it).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 90-222
@@ -1035,6 +1045,20 @@ concepts:
         notes: |
           The legacy restore's merged row (kill-switch path): the entry key is DERIVED from
           the union items (entryUnknownOf), never copied from the cloud row, a stale key removed.
+      - file: lib/core/services/sync/nutrition_slot_engine.dart
+        line_range: 368-454
+        method: NslotEngine.buildPayload (the cloud entry and item builder; the u / ui keys)
+        notes: |
+          Step 6d-ii. Sends the normalised entry set as `u` and the per-item sets as `ui`
+          (built in the SAME loop as the items, so position = within the entry), each only
+          when non-empty; the creation switch is never read here.
+      - file: lib/core/services/sync/nutrition_slot_remote.dart
+        line_range: 116-179
+        method: NslotCloudRow.toLocalEntries (the cloud-to-local row rebuild; reads u / ui)
+        notes: |
+          Step 6d-ii. Writes `unknown_fields` and each item's `unknown` from `u` / `ui`
+          exactly as sent (normalised, an excess ui member ignored); an absent or empty set
+          writes NO key; the legacy-row branch writes none.
       - file: lib/core/services/sync_flags.dart
         line_range: 215-234
         method: loggedUnknownMarkerEnabled
@@ -1062,9 +1086,15 @@ concepts:
         fields_read: [unknown]
         notes: |
           Every copier that rebuilds items (template relog, undo, split, append, edit) goes
-          through it. The slot sync does not carry the key in either direction yet
-          (buildPayload and _localItem / toLocalEntries use fixed key sets; the RPC would store
-          it, migration 181): step 6d-ii.
+          through it.
+      - file: lib/core/services/sync/nutrition_slot_merge.dart
+        line_range: 56-115
+        method: nslotCanonicalText
+        semantic: derived
+        fields_read: [unknown_fields, unknown]
+        notes: |
+          Step 6d-ii. Both sets are part of the signature (`~u=<list>` after the fifth total
+          and after the marked item's fiber number), normalised inside the function.
 
   - concept: food_log_delete_with_undo
     domain: nutrition
@@ -4232,16 +4262,16 @@ concepts:
         line_range: 96-222
         method: logMeal (stamps entry_id = uuid v4 on every new meal row)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 469-623
+        line_range: 481-635
         method: NslotEngine.applyLocked (3-way merge of one date's cloud winners into nlog_ rows + ledger)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 627-794
+        line_range: 639-806
         method: NslotEngine.push / _pushSlot (conditional put / delete per slot; ledger written from the payload SENT on ok)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 928-991
+        line_range: 940-1003
         method: NslotEngine._applyWinners / restoreSteady (pull + restore apply)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 995-1328
+        line_range: 1007-1340
         method: NslotEngine.rebaseline (one-time FULL re-baseline: snapshot S0, replaceable set R, kept set K, inflight_sigs)
       - file: lib/core/services/sync/nutrition_slot_section.dart
         line_range: 124-393
@@ -4252,7 +4282,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 798-926
+        line_range: 810-938
         method: NslotEngine.pull / winnersOf (keyset cursor over rows and tombstones; newest rev per slot wins)
         semantic: latest
         fields_read: [rev, updated_at, entries, legacy_rev, nutrition_log_items.entry_key, nutrition_slot_tombstones.rev]

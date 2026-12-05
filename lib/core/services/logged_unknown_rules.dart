@@ -14,9 +14,19 @@ import 'custom_food_rules.dart' show customFoodUnknownFields;
 /// the ONE rule; fiber is optional and never listed). Canonical order.
 const List<String> kLoggedUnknownFields = ['protein', 'carbs', 'fat'];
 
-/// The entry-row key and the item key (the cloud entry key `u` is step 6d-ii).
+/// The entry-row key and the item key.
 const String kEntryUnknownKey = 'unknown_fields';
 const String kItemUnknownKey = 'unknown';
+
+/// Step 6d-ii (docs/plans/custom-food-slot-carry.md): the two optional keys the
+/// slot sync stores on a cloud ENTRY (`nutrition_logs.entries`, kept verbatim by
+/// `nutrition_slot_put`). `u` is the entry's marker, `ui` the markers of its
+/// items by position within the entry (a list of lists). The sender
+/// (`NslotEngine.buildPayload`) and the receiver (`NslotCloudRow.toLocalEntries`)
+/// both use these constants, so a one-sided rename cannot compile. Old rows in
+/// the cloud hold the literals `u` and `ui`: never change them.
+const String kEntryCloudUnknownKey = 'u';
+const String kEntryCloudItemUnknownKey = 'ui';
 
 /// [v] as a clean marker list: a non-list is `[]`, a member that is not a
 /// string in [kLoggedUnknownFields] is dropped, duplicates collapse, the order is

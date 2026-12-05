@@ -1,6 +1,7 @@
 // OI-348 Landing 1a-ii — the pure merge module (spec
 // docs/plans/nutrition-slot-sync.md §4.1-§4.5, §4.11 admission).
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_merge.dart';
 
 Map<String, dynamic> _entry({
@@ -473,6 +474,107 @@ void main() {
       for (final m in [null, '', 'snack', 'Lunch', 'supper', 3]) {
         expect(nslotAdmitMealType(m), isFalse, reason: '$m');
       }
+    });
+  });
+  // Step 6d-ii (docs/plans/custom-food-slot-carry.md): the unknown marker is part
+  // of the signature, normalised inside it; unmarked signatures do not move.
+  group('6d-ii unknown marker in the signature', () {
+    const base = '300.000|20.000|30.000|10.000|5.000';
+    const item = 'dal|150.000|300.000|20.000|30.000|10.000|5.000';
+
+    Map<String, dynamic> marked({Object? entry, Object? item0}) => {
+          ..._entry(),
+          if (entry != null) kEntryUnknownKey: entry,
+          'items': [
+            {
+              ...(_entry()['items'] as List).first as Map<String, dynamic>,
+              if (item0 != null) kItemUnknownKey: item0,
+            },
+          ],
+        };
+
+    test('the unmarked signature is the one captured at 95701aa09', () {
+      expect(nslotSignature(_entry()), 'c34d210e-33e8-55e5-bc7d-ed70352d329a');
+      expect(nslotCanonicalText(_entry()), '$base;$item');
+    });
+
+    test('the entry marker sits after the fifth total, before the first ;', () {
+      final t = nslotCanonicalText(marked(entry: ['protein', 'fat']));
+      expect(t, '$base~u=protein,fat;$item');
+      expect(t.indexOf('~u='), lessThan(t.indexOf(';')));
+    });
+
+    test('an item marker sits after THAT item\'s fiber number only', () {
+      final e = marked(item0: ['protein']);
+      expect(nslotCanonicalText(e), '$base;$item~u=protein');
+      final two = <String, dynamic>{
+        ..._entry(),
+        'items': [
+          {
+            ...(_entry()['items'] as List).first as Map<String, dynamic>,
+          },
+          {
+            'name': 'Rice',
+            'quantity_g': 100,
+            'calories': 130,
+            'protein': 3,
+            'carbs': 28,
+            'fat': 0,
+            'fiber': 1,
+            kItemUnknownKey: ['fat'],
+          },
+        ],
+      };
+      expect(nslotCanonicalText(two),
+          '$base;$item;rice|100.000|130.000|3.000|28.000|0.000|1.000~u=fat');
+    });
+
+    test('both sets are signed: each shape differs from unmarked and from the others',
+        () {
+      final sigs = {
+        nslotSignature(_entry()),
+        nslotSignature(marked(entry: ['protein'])),
+        nslotSignature(marked(item0: ['protein'])),
+        nslotSignature(marked(entry: ['protein'], item0: ['protein'])),
+        nslotSignature(marked(entry: ['fat'])),
+      };
+      expect(sigs, hasLength(5));
+    });
+
+    test('an empty, junk, unsorted or non-list marker signs as the normalised one',
+        () {
+      final plain = nslotSignature(_entry());
+      for (final junk in <Object?>[<String>[], ['bogus'], 'protein', 7, null]) {
+        expect(nslotSignature(marked(entry: junk, item0: junk)), plain,
+            reason: '$junk');
+      }
+      expect(nslotSignature(marked(entry: ['fat', 'protein', 'protein', 'x'])),
+          nslotSignature(marked(entry: ['protein', 'fat'])));
+      expect(nslotSignature(marked(item0: ['fat', 'protein'])),
+          nslotSignature(marked(item0: ['protein', 'fat'])));
+    });
+
+    test('an item named with ; and ~u= does not move the entry marker', () {
+      final e = <String, dynamic>{
+        ..._entry(),
+        kEntryUnknownKey: ['protein'],
+        'items': [
+          {
+            ...(_entry()['items'] as List).first as Map<String, dynamic>,
+            'name': 'a;b~u=fat',
+          },
+        ],
+      };
+      final t = nslotCanonicalText(e);
+      expect(t.startsWith('$base~u=protein;a;b~u=fat|'), isTrue);
+      expect(t.indexOf('~u='), lessThan(t.indexOf(';')));
+    });
+
+    test('the cloud keys and the allowlist are a contract', () {
+      expect(kEntryCloudUnknownKey, 'u');
+      expect(kEntryCloudItemUnknownKey, 'ui');
+      expect(kLoggedUnknownFields, ['protein', 'carbs', 'fat'],
+          reason: 'a new member re-signs every marked entry on the next sync');
     });
   });
 }

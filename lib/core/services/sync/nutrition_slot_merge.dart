@@ -5,6 +5,7 @@
 // Everything here must decide the same on the phone (Dart VM) and on the web
 // (dart2js): no `jsonEncode` of doubles, no `DateTime` round trip of server
 // timestamps, no locale-dependent lowercasing.
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:uuid/uuid.dart';
 
@@ -55,7 +56,8 @@ String nslotAsciiLower(String s) {
 /// §4.2: the canonical text of one entry (a local `nlog_` row, or an entry
 /// rebuilt from the cloud): its five totals, then each item in order as
 /// name|quantity|calories|protein|carbs|fat|fiber. Fields joined by `|`,
-/// items by `;`.
+/// items by `;`. Step 6d-ii: a non-empty unknown marker adds `~u=<list>` after
+/// the entry's fifth total and after the fiber number of the item that holds it.
 String nslotCanonicalText(Map<dynamic, dynamic> entry) {
   final b = StringBuffer()
     ..write(nslotNumText(entry['total_calories']))
@@ -67,6 +69,10 @@ String nslotCanonicalText(Map<dynamic, dynamic> entry) {
     ..write(nslotNumText(entry['total_fat']))
     ..write('|')
     ..write(nslotNumText(entry['total_fiber']));
+  // Step 6d-ii: the entry's unknown marker, only when non-empty and always
+  // normalised HERE (a stored [] / junk / unsorted list signs as unmarked, so
+  // every unmarked signature stays byte-identical). Before the first `;`.
+  _writeUnknown(b, entry[kEntryUnknownKey]);
   final items = entry['items'];
   if (items is List) {
     for (final raw in items) {
@@ -90,9 +96,21 @@ String nslotCanonicalText(Map<dynamic, dynamic> entry) {
         ..write(nslotNumText(raw['fat']))
         ..write('|')
         ..write(nslotNumText(raw['fiber']));
+      // Step 6d-ii: this item's marker, after its fiber number.
+      _writeUnknown(b, raw[kItemUnknownKey]);
     }
   }
   return b.toString();
+}
+
+/// `~u=<members joined by ,>` of the NORMALISED [marker], nothing when it is
+/// empty. `~` never occurs in a number text, `,` joins the canonical members.
+void _writeUnknown(StringBuffer b, Object? marker) {
+  final u = normalizeUnknownFields(marker);
+  if (u.isEmpty) return;
+  b
+    ..write('~u=')
+    ..write(u.join(','));
 }
 
 /// §4.2 signature: a v5 UUID (SHA-1 based, the same `uuid` package the

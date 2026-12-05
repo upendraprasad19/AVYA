@@ -148,6 +148,9 @@ const _engine = <String>[
   'lib/features/train/services/exercise_pr_series.dart',
   // Programme step 6d-i (B-pass fold): the logged-unknown marker rules; the legacy
   // restore merge (nutritionMergedSlotRow) derives the merged row's entry key through them.
+  // Step 6d-ii: the slot sync engine, merge and remote files also import them (the
+  // normaliser and the cloud entry key constants), so the platform tier is now reached
+  // by three more routes; the tier is unchanged.
   '${_services}logged_unknown_rules.dart',
 ];
 
