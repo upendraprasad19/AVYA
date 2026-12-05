@@ -21,6 +21,9 @@
 //     keyword, a number in words ("a week", "seven days") or a Dart string
 //     split across lines is not seen. The anchored pins cover the known ones,
 //     and the per-file hit pins force a reading of any new or moved string.
+//   - A price as `\u{20B9}` or in a Dart triple-quoted string is not read.
+//   - supabase/migrations/all_migrations_combined.sql has no leading number: if
+//     it ever defines a pinned function, the lookup refuses (by design).
 //   - redeem_referral_atomic (migration 159) takes its days from the caller's
 //     p_days (pinned here as DAYS_GRANTED); it holds no day literal.
 //   - lib/features/profile/services/est_seal_date.dart keeps its own 365 / 30:
@@ -407,7 +410,8 @@ List<String> checkSwaps(Map<String, String> repo) {
     // itself declared and read once.
     for (final (f, code, pro, free) in [(kSwapIndex, idx, 'PRO_LIMIT', 'FREE_LIMIT'), (kSwapLogic, logic, 'PRO_DAY_SWAP_LIMIT', 'FREE_DAY_SWAP_LIMIT')]) {
       final shape = (
-        count(code, '(?<![!\\w.])isPro\\s*\\?\\s*$pro\\s*:\\s*$free\\b'),
+        // The whole statement: `const limit = ...;` / `return ...;` (no arithmetic around the ternary).
+        count(code, '(?:const\\s+limit\\s*=|return)\\s*isPro\\s*\\?\\s*$pro\\s*:\\s*$free\\s*;'),
         count(code, '\\b$pro\\b'),
         count(code, '\\b$free\\b'),
         count(code, '\\bisPro\\b'),
@@ -463,10 +467,10 @@ List<String> checkSwaps(Map<String, String> repo) {
   // at all (the window plus a 7-day outage grace); c_stall is when a credited-late
   // reward raises the alert (the vesting plus 3 days, stated in the alert text).
   final sqlShape = (
-    count(body, r's\.start_date\s*<=\s*c\.created_at\s*\+\s*c_window\b'),
-    count(body, r'rr\.converted_at\s*<=\s*now\(\)\s*-\s*c_vest\b'),
-    count(body, r'rr\.created_at\s*>\s*now\(\)\s*-\s*c_scan\b'),
-    count(body, r'rr\.converted_at\s*<=\s*now\(\)\s*-\s*c_stall\b'),
+    count(body, r's\.start_date\s*<=\s*c\.created_at\s*\+\s*c_window\b(?!\s*[-+*/%])'),
+    count(body, r'rr\.converted_at\s*<=\s*now\(\)\s*-\s*c_vest\b(?!\s*[-+*/%])'),
+    count(body, r'rr\.created_at\s*>\s*now\(\)\s*-\s*c_scan\b(?!\s*[-+*/%])'),
+    count(body, r'rr\.converted_at\s*<=\s*now\(\)\s*-\s*c_stall\b(?!\s*[-+*/%])'),
     count(body, r'\bc_window\b') + count(body, r'\bc_vest\b') + count(body, r'\bc_scan\b') + count(body, r'\bc_stall\b'),
     RegExp(r"interval\s*'\d+\s*days?'", caseSensitive: false).allMatches(body).length,
   );
@@ -630,7 +634,7 @@ List<String> checkSwapScan(Map<String, String> repo) {
 /// is an app price.
 /// A file may state a price with the glyph, its escape (`\u20B9`, which
 /// dartStrings reads as `u20B9`: the backslash is dropped), `Rs` or `INR`.
-final RegExp _rupeeWord = RegExp(r'₹|u20[bB]9|\bRs\b|\bINR\b');
+final RegExp _rupeeWord = RegExp(r'₹|u20[bB]9|&#8377;|\bRs|\bINR|rupee', caseSensitive: false);
 final Map<String, bool> _rupeeWordMemo = Map.identity();
 bool _hasRupeeWord(String text) => _rupeeWordMemo[text] ??= _rupeeWord.hasMatch(text);
 
@@ -648,8 +652,14 @@ List<(String, int)> rupeeScan(Map<String, String> repo) {
       continue;
     }
     for (final s in strings) {
-      for (final m in RegExp(r'(?:₹|u20[bB]9|\bRs\.?|\bINR)\s?(\d[\d,]*)').allMatches(s)) {
-        out.add((p, int.parse(m.group(1)!.replaceAll(',', ''))));
+      // A sign or code before the figure, or `399 INR` / `349 rupees` after it.
+      for (final re in [
+        RegExp(r'(?:₹|u20[bB]9|&#8377;|\bRs\.?|\bINR)\s{0,3}(\d[\d,]*)'),
+        RegExp(r'(\d[\d,]*)\s{0,3}(?:INR\b|rupees?\b|Rs\b)', caseSensitive: false),
+      ]) {
+        for (final m in re.allMatches(s)) {
+          out.add((p, int.parse(m.group(1)!.replaceAll(',', ''))));
+        }
       }
     }
   }
@@ -777,6 +787,10 @@ void main() {
           'day_swap_copy.dart: ₹399 is not an app price', 'a new Rs string in a file with no glyph');
       _redWith(_with(kRouting, (s) => '$s\nexport const ZZ = "Refund of INR 399 initiated";\n'),
           'day_swap_routing.ts: ₹399 is not an app price', 'an INR figure in a ts file with no glyph');
+      _redWith(_with(kRouting, (s) => '$s\nexport const ZZ = "Only 399 INR a month";\n'),
+          'day_swap_routing.ts: ₹399 is not an app price', 'a trailing INR figure');
+      _redWith(_with(kRouting, (s) => '$s\nexport const ZZ = "&#8377;399";\n'),
+          'day_swap_routing.ts: ₹399 is not an app price', 'an HTML-entity price');
       // "in INR, billed monthly" has no figure: no crash, no hit.
       expect(rupeeScan({'lib/zz.dart': "const a = 'Paid in INR, billed monthly';"}), isEmpty);
       _redWith(_with('lib/core/services/day_swap/day_swap_copy.dart', (s) => '$s\nconst zz = "\\u20B9399/mo";\n'),
@@ -870,6 +884,12 @@ void main() {
       _redWith(_with('lib/features/profile/providers/referral_eligibility_provider.dart', (s) => s.replaceFirst('DateTime.parse(user.createdAt)', 'DateTime.now()')),
           'signup date source', 'app window start changed');
       _redWith(_with(kSwapIndex, (s) => s.replaceFirst('p_limit: limit,', 'p_limit: limit + 1,')), 'p_limit passthrough', 'swap limit altered after the ternary');
+      _redWith(_with(kSwapIndex, (s) => s.replaceFirst('isPro ? PRO_LIMIT : FREE_LIMIT;', 'isPro ? PRO_LIMIT : FREE_LIMIT + 1;')),
+          'P4 $kSwapIndex: polarity', 'arithmetic in the ternary arm');
+      _redWith(_with(kSwapIndex, (s) => s.replaceFirst('const limit = isPro ? PRO_LIMIT : FREE_LIMIT;', 'const limit = (isPro ? PRO_LIMIT : FREE_LIMIT) * 2;')),
+          'P4 $kSwapIndex: polarity', 'arithmetic around the ternary');
+      _redWith(_with(kSwapLogic, (s) => s.replaceFirst('return isPro ? PRO_DAY_SWAP_LIMIT : FREE_DAY_SWAP_LIMIT;', 'return (isPro ? PRO_DAY_SWAP_LIMIT : FREE_DAY_SWAP_LIMIT) * 2;')),
+          'P4 $kSwapLogic: polarity', 'logic arithmetic around the ternary');
       _redWith(_with(kSwapIndex, (s) => s.replaceFirst('const isPro = await isProUser(supabase, userId);', 'const isPro = !(await isProUser(supabase, userId));')),
           'isPro initialiser', 'isPro negated at its source');
       // The window moves with its scan bound (window + 7), so the copy is what reddens.
@@ -908,6 +928,14 @@ void main() {
           'c_stall 11 days', 'c_stall');
       _redWith(_with(mig, (s) => s.replaceFirst('s.start_date <= c.created_at + c_window', 's.start_date < c.created_at + c_window')),
           'c_window use', 'window boundary moved');
+      for (final (from, to, label) in [
+        ('c.created_at + c_window', 'c.created_at + c_window * 2', 'c_window doubled'),
+        ('rr.converted_at <= now() - c_vest', 'rr.converted_at <= now() - c_vest * 2', 'c_vest doubled'),
+        ('rr.created_at > now() - c_scan', 'rr.created_at > now() - c_scan / 2', 'c_scan halved'),
+        ('rr.converted_at <= now() - c_stall', 'rr.converted_at <= now() - c_stall * 2', 'c_stall doubled'),
+      ]) {
+        _redWith(_with(mig, (s) => s.replaceFirst(from, to)), 'c_window use', label);
+      }
       _redWith(_with(mig, (s) => s.replaceFirst('rr.converted_at <= now() - c_vest', 'rr.converted_at < now() - c_vest')),
           'c_window use', 'vest boundary moved');
       _redWith(_with(mig, (s) => s.replaceFirst('rr.created_at > now() - c_scan', "rr.created_at > now() - interval '30 days'")),

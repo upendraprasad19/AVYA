@@ -5248,6 +5248,12 @@ literal; `plan === "monthly" ? MONTHLY_PAISE : MONTHLY_PAISE` (a yearly checkout
 nothing, and the use count cannot tell the two names apart. Confirmed with the mutant on the unfixed code, then both
 arms are checked; mutants red for create-razorpay-order and razorpay-webhook.
 
+**4f-ii round 6 folds (seat I).** Two P1, one class (a pin closed on the left only): the swap ternary is pinned as a
+whole statement (`FREE_LIMIT + 1` and `(...) * 2` stay red) and the four SQL interval uses end with a negative
+lookahead for arithmetic (`c_window * 2` stays red). Rupee scan: prefilter as wide as the regex, trailing forms and the
+HTML entity. Lesson for the code-review skill: for every anchored use pin, ask what is allowed to the LEFT and the RIGHT
+of the match.
+
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).
