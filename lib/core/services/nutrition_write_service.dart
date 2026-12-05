@@ -21,6 +21,7 @@ import 'supabase_service.dart';
 import 'sync/nutrition_slot_engine.dart'
     show kDisableNutritionSlotSyncKey, nslotUndoRefusal;
 import 'sync_flags.dart';
+import 'logged_unknown_rules.dart';
 import 'sync_service.dart';
 import 'write_result.dart';
 
@@ -155,6 +156,19 @@ class NutritionWriteService {
       // Every caller (relog, coach, scan, ...) goes through here.
       'entry_id': _entryIdGen.v4(),
     };
+
+    // Programme step 6d-i (OI-587): remember which values were UNKNOWN (an own
+    // food's blank protein, carbs or fat counted as 0 above). The entry key is
+    // the union of the items' markers and is ABSENT when empty (every other row
+    // stays byte-identical). The switch gates creation only: engaged, no marker
+    // is written and the item key is stripped.
+    if (SyncFlags.loggedUnknownMarkerEnabled) {
+      withEntryUnknown(payload, entryUnknownOf(items.map((i) => i.toMap())));
+    } else {
+      for (final it in payload['items'] as List) {
+        (it as Map).remove(kItemUnknownKey);
+      }
+    }
 
     // 4. Hive write (FC6: clamp absurd calorie/macro values first)
     _clampMealPayload(payload);
@@ -314,6 +328,14 @@ class NutritionWriteService {
     final union = [...existing, ...additionalItems];
 
     m['items'] = union.map((i) => i.toMap()).toList();
+    // Programme step 6d-i: the entry marker follows the items and never loses
+    // what the entry already remembered.
+    withEntryUnknown(
+        m,
+        unionUnknown([
+          m[kEntryUnknownKey],
+          entryUnknownOf(union.map((i) => i.toMap())),
+        ]));
     m['total_calories'] =
         union.fold<double>(0, (a, i) => a + i.kcalWithFallback).round();
     m['total_protein'] = union.fold<double>(0, (a, i) => a + i.protein).round();
@@ -351,6 +373,7 @@ class NutritionWriteService {
   Future<WriteResult> editLog({
     required String logKey,
     required Map<String, dynamic> updates,
+    Set<String> statedFields = const {},
   }) async {
     final box = HiveService.instance.nutritionBox;
     final raw = box.get(logKey);
@@ -383,7 +406,17 @@ class NutritionWriteService {
       m['total_carbs'] = items.fold<double>(0, (a, i) => a + i.carbs).round();
       m['total_fat'] = items.fold<double>(0, (a, i) => a + i.fat).round();
       m['total_fiber'] = items.fold<double>(0, (a, i) => a + i.fiber).round();
+      // Programme step 6d-i: the entry marker follows the items, and never
+      // loses what the entry already remembered (a restored entry can hold a
+      // marker with no item markers).
+      withEntryUnknown(
+          m,
+          unionUnknown([
+            m[kEntryUnknownKey],
+            entryUnknownOf(items.map((i) => i.toMap())),
+          ]));
     }
+    _applyStatedFields(m, statedFields);
 
     m['logged_at'] = DateTime.now().toUtc().toIso8601String();
     _clampMealPayload(m); // FC6
@@ -433,6 +466,7 @@ class NutritionWriteService {
     required String logKey,
     required String newMealType,
     Map<String, dynamic>? macroUpdates,
+    Set<String> statedFields = const {},
   }) async {
     if (!isAllowedMealType(newMealType)) {
       return WriteResult.fail(
@@ -456,8 +490,12 @@ class NutritionWriteService {
     final row = Map<String, dynamic>.from(raw as Map);
     if (row['meal_type'] == newMealType) {
       // No-op move — just apply macro updates via the existing path.
-      if (macroUpdates != null && macroUpdates.isNotEmpty) {
-        return editLog(logKey: logKey, updates: macroUpdates);
+      if ((macroUpdates != null && macroUpdates.isNotEmpty) ||
+          statedFields.isNotEmpty) {
+        return editLog(
+            logKey: logKey,
+            updates: macroUpdates ?? const <String, dynamic>{},
+            statedFields: statedFields);
       }
       return WriteResult.ok(logKey);
     }
@@ -491,9 +529,11 @@ class NutritionWriteService {
       // the row (no current caller does this; guarded defensively per
       // review round 1).
       final safeMacroUpdates = Map<String, dynamic>.from(macroUpdates)
-        ..remove('items');
+        ..remove('items')
+        ..remove(kEntryUnknownKey);
       row.addAll(safeMacroUpdates);
     }
+    _applyStatedFields(row, statedFields);
 
     // FC6 — clamp AFTER macroUpdates, so whichever version of `row` gets
     // written (moved-only or macro-overridden) has its totals + per-item
@@ -1533,6 +1573,21 @@ class NutritionWriteService {
     instance._lastDeletedKey = null;
   }
 
+  /// Programme step 6d-i: the user typed a value for [stated] fields in the Edit
+  /// Macros sheet, so the entry no longer remembers them as unknown. Only the
+  /// ENTRY key is touched: the items keep what they remember (their per-food
+  /// split of a stated total is unknowable, and keeping the marker is the
+  /// conservative answer for a later split or template).
+  static void _applyStatedFields(
+      Map<String, dynamic> row, Set<String> stated) {
+    if (stated.isEmpty) return;
+    final kept = [
+      for (final f in normalizeUnknownFields(row[kEntryUnknownKey]))
+        if (!stated.contains(f)) f,
+    ];
+    withEntryUnknown(row, kept);
+  }
+
   /// Keys an `editLog` updates map may never set (§4.1).
   static const Set<String> kEditLogProtectedKeys = {
     'entry_id',
@@ -1540,6 +1595,9 @@ class NutritionWriteService {
     'log_key',
     'date',
     'meal_type',
+    // Programme step 6d-i: the marker is set only by the writer's own rules
+    // (`entryUnknownOf`, `statedFields`), never by a caller's updates map.
+    kEntryUnknownKey,
   };
 
   static const Uuid _entryIdGen = Uuid();
@@ -1803,6 +1861,12 @@ class NutritionWriteService {
       ..addAll(restTotals)
       ..['items'] = remaining
       ..['logged_at'] = nowIso;
+    // Programme step 6d-i: each row remembers what ITS items remember. The
+    // source row is a copy of the old row, so its key is REMOVED when the
+    // remainder holds no unknown (a known food moved out of a mixed entry is
+    // not marked; the unknown food moved out leaves the source clean).
+    withEntryUnknown(newRow, entryUnknownOf([moved]));
+    withEntryUnknown(rest, entryUnknownOf(remaining));
     return (newRow: newRow, sourceRow: rest);
   }
 

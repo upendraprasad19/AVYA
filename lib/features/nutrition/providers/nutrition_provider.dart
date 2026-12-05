@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
@@ -1072,6 +1073,12 @@ class FoodLogNotifier extends Notifier<void> {
           carbs: carb,
           fat: fat,
           fiber: fiber,
+          // Programme step 6d-i: an OWN food's blank protein, carbs or fat is
+          // counted as 0 above and REMEMBERED here (one rule: 6a's
+          // `customFoodUnknownFields`); any other food has none.
+          unknown: FoodRepository.isOwnFoodResult(food)
+              ? unknownOfCustomFoodRow(food)
+              : const [],
         ),
       ],
       source: NutritionWriteSource.manualSearch,
@@ -1145,23 +1152,30 @@ class FoodLogNotifier extends Notifier<void> {
   ///
   /// This wrapper edits TOTALS only (no items[]) — the service's
   /// `m.addAll(updates)` path applies the macro overrides verbatim.
+  /// Edit Macros save, plain route. Programme step 6d-i: a null [protein],
+  /// [carbs] or [fat] LEAVES the stored total untouched (an unknown field the
+  /// user did not type: rewriting it from its rounded prefill would change a
+  /// stored 20.4 to 20); [statedFields] are the fields the user typed, which the
+  /// entry stops remembering as unknown.
   Future<void> updateFoodLog({
     required String logId,
     required double calories,
-    required double protein,
-    required double carbs,
-    required double fat,
+    double? protein,
+    double? carbs,
+    double? fat,
     double fiber = 0,
+    Set<String> statedFields = const {},
   }) async {
     await NutritionWriteService.instance.editLog(
       logKey: logId,
       updates: <String, dynamic>{
         'total_calories': calories.round(),
-        'total_protein': protein.round(),
-        'total_carbs': carbs.round(),
-        'total_fat': fat.round(),
+        if (protein != null) 'total_protein': protein.round(),
+        if (carbs != null) 'total_carbs': carbs.round(),
+        if (fat != null) 'total_fat': fat.round(),
         'total_fiber': fiber.round(),
       },
+      statedFields: statedFields,
     );
   }
 }

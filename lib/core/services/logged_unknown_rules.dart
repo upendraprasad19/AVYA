@@ -1,0 +1,93 @@
+// Programme step 6d-i (OI-587, plan `docs/plans/custom-food-logged-unknown.md`):
+// the pure rules for the "unknown" marker of a LOGGED meal entry. No Hive, no
+// Flutter.
+//
+// A custom food's blank protein, carbs or fat is UNKNOWN (6a); a logged entry
+// still counts it as 0 in its totals (the day total is by design) but REMEMBERS
+// it: the entry row carries `unknown_fields` and each item carries `unknown`,
+// both lists of [kLoggedUnknownFields] in this canonical order, present ONLY
+// when non-empty (every other row stays byte-identical).
+import 'custom_food_rules.dart' show customFoodUnknownFields;
+
+/// The values a logged entry can remember as unknown: exactly the macros 6a
+/// already calls unknown on the food's own surfaces (`customFoodUnknownFields`,
+/// the ONE rule; fiber is optional and never listed). Canonical order.
+const List<String> kLoggedUnknownFields = ['protein', 'carbs', 'fat'];
+
+/// The entry-row key and the item key (the cloud entry key `u` is step 6d-ii).
+const String kEntryUnknownKey = 'unknown_fields';
+const String kItemUnknownKey = 'unknown';
+
+/// [v] as a clean marker list: a non-list is `[]`, a member that is not a
+/// string in [kLoggedUnknownFields] is dropped, duplicates collapse, the order is
+/// canonical. Never throws.
+List<String> normalizeUnknownFields(Object? v) {
+  if (v is! List) return const [];
+  final seen = <String>{};
+  for (final m in v) {
+    if (m is String && kLoggedUnknownFields.contains(m)) seen.add(m);
+  }
+  return [
+    for (final f in kLoggedUnknownFields)
+      if (seen.contains(f)) f,
+  ];
+}
+
+/// The union of several marker values (each normalised).
+List<String> unionUnknown(Iterable<Object?> lists) {
+  final seen = <String>{};
+  for (final l in lists) {
+    seen.addAll(normalizeUnknownFields(l));
+  }
+  return [
+    for (final f in kLoggedUnknownFields)
+      if (seen.contains(f)) f,
+  ];
+}
+
+/// THE function that sets an entry's marker from its items: the union of each
+/// item map's `unknown`. A non-map item counts as nothing.
+List<String> entryUnknownOf(Iterable<Object?> items) => unionUnknown([
+  for (final it in items)
+    if (it is Map) it[kItemUnknownKey],
+]);
+
+/// The unknown macros of an own custom food row (protein, carbs, fat that the
+/// row does not know), in canonical order. Delegates to 6a's rule, so an absent
+/// key counts as unknown and `<f>_std` is honoured.
+List<String> unknownOfCustomFoodRow(Map row) =>
+    normalizeUnknownFields(customFoodUnknownFields(row));
+
+/// [row] with its entry marker set to [fields]: the key is REMOVED when
+/// [fields] is empty (never left stale), written otherwise. Returns [row].
+Map<String, dynamic> withEntryUnknown(
+  Map<String, dynamic> row,
+  Iterable<Object?> fields,
+) {
+  final n = normalizeUnknownFields(fields.toList());
+  if (n.isEmpty) {
+    row.remove(kEntryUnknownKey);
+  } else {
+    row[kEntryUnknownKey] = n;
+  }
+  return row;
+}
+
+/// Which of [fields] the user TYPED in the Edit Macros sheet: a field counts only
+/// when its current text is non-empty, parses as a number, and differs from the
+/// text it was prefilled with ([initial]). An unchanged field (a stored 20.4
+/// shown as `20`) is never a statement, and neither is garbage.
+Set<String> typedFields({
+  required Map<String, String> initial,
+  required Map<String, String> current,
+}) {
+  final out = <String>{};
+  for (final e in current.entries) {
+    final text = e.value.trim();
+    if (text.isEmpty) continue;
+    if (double.tryParse(text) == null) continue;
+    if (text == (initial[e.key] ?? '').trim()) continue;
+    out.add(e.key);
+  }
+  return out;
+}

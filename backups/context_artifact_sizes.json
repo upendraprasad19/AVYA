@@ -1,54 +1,54 @@
 {
   ".claude/skills/code-review/SKILL.md": {
-    "bytes": 46052,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 47509,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   ".claude/skills/debugging/SKILL.md": {
-    "bytes": 95092,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 98155,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "CLAUDE.md": {
-    "bytes": 49542,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 50738,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "docs/audit/OPEN_INDEX.md": {
-    "bytes": 59964,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 66175,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "docs/audit/open_issues.md": {
-    "bytes": 912589,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 967931,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "lib/core/services/CLAUDE.md": {
-    "bytes": 59596,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 70971,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "lib/features/ai_coach/CLAUDE.md": {
-    "bytes": 48870,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 51175,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "lib/features/auth/CLAUDE.md": {
-    "bytes": 26004,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 27095,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "lib/features/onboarding/CLAUDE.md": {
     "bytes": 22459,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "lib/features/train/CLAUDE.md": {
-    "bytes": 38599,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 41400,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "lib/shared/repositories/plan_engine/CLAUDE.md": {
     "bytes": 48902,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "supabase/functions/CLAUDE.md": {
-    "bytes": 77065,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "bytes": 83087,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "supabase/migrations/CLAUDE.md": {
     "bytes": 27387,
-    "recorded_at": "2026-12-02T21:53:29.245735Z"
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
   }
 }
