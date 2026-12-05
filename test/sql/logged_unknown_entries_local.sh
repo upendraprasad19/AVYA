@@ -22,7 +22,7 @@ set -u -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 F="${F:-$HERE/../../supabase/migrations/181_nutrition_slot_sync.sql}"
-C="lue-slot-pgtest"
+C="lue-slot-pgtest-$$"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
 UID_="11111111-1111-4111-8111-111111111111"
 FAILS=0
@@ -108,9 +108,9 @@ u=$(pg -t -A -c "select entries->0->'u' from public.nutrition_logs")
 ui=$(pg -t -A -c "select entries->0->'ui' from public.nutrition_logs")
 [ "$ui" = '[["protein"], []]' ] && ok "entries->0->'ui' is stored verbatim (a list of per-item lists)" || bad "ui not stored verbatim: $ui"
 st=$(as_user "select public.nutrition_slot_state('2026-11-23', 'lunch')" 2>&1)
-echo "$st" | grep -q '"ui": \[\["protein"\], \[\]\]' && ok "nutrition_slot_state (the pull's read) returns both keys" || bad "the state read lost a key: $st"
+echo "$st" | grep -q '"ui": \[\["protein"\], \[\]\]' && echo "$st" | grep -q '"u": \["protein"\]' && ok "nutrition_slot_state (the pull's read) returns BOTH keys" || bad "the state read lost a key: $st"
 n=$(pg -t -A -c "select count(*) from public.nutrition_log_items")
-[ "$n" = "2" ] && ok "the items table has no marker column and keeps its two rows" || bad "unexpected item rows: $n"
+[ "$n" = "2" ] && ok "the two item rows are stored as before (their columns are fixed: the item sets travel in the entry, as ui)" || bad "unexpected item rows: $n"
 
 # A put WITHOUT the keys (what an older build sends) stores none: the strip of section 2.5.
 out=$(as_user "$PUT_PLAIN" 2>&1)

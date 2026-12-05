@@ -312,27 +312,43 @@ void main() {
 
   // ------------------------------------------------------------------ P5
 
-  test('P5: a conflict resolves to the winner whole, markers included', () async {
+  // The harness clock is virtual and deterministic (+1000 ms per write, each device
+  // with its own offset), so which side wins is DECIDED by the test with
+  // `advanceClock`, never read back from the clocks.
+  Future<(Dev, Dev, String)> conflictPair({required bool wEditsLater}) async {
     final (p, w, _) = await pairWithSpy();
     final k = await p.log(d1, 'lunch', [('Dal', 150, 200)]);
     await p.sync();
     await w.sync();
-    final wk = (w.meals.single['id'] as String);
+    final wk = only(w)['id'] as String;
+    if (wEditsLater) w.advanceClock(const Duration(seconds: 30));
     await p.setMarker(k, ['protein']);
     await w.editQty(wk, 300);
-    final pAt = (p.nut.get(k) as Map)['logged_at'] as String;
-    final wAt = (w.nut.get(wk) as Map)['logged_at'] as String;
     for (var i = 0; i < 3; i++) {
       await p.sync();
       await w.sync();
     }
     expect(w.content(), p.content());
-    final m = only(p);
-    if (nslotNormLoggedAt(pAt).compareTo(nslotNormLoggedAt(wAt)) > 0) {
-      expect(m[kEntryUnknownKey], ['protein']);
-    } else {
-      expect(m.containsKey(kEntryUnknownKey), isFalse);
-      expect(itemsOf(m).single['quantity_g'], 300);
+    return (p, w, k);
+  }
+
+  test('P5a: a conflict the marker edit wins keeps the marker on both devices',
+      () async {
+    final (p, w, _) = await conflictPair(wEditsLater: false);
+    for (final d in [p, w]) {
+      final m = only(d);
+      expect(m[kEntryUnknownKey], ['protein'], reason: d.name);
+      expect(itemsOf(m).single['quantity_g'], 150, reason: d.name);
+    }
+  });
+
+  test('P5b: a conflict the quantity edit wins takes the whole row, marker gone',
+      () async {
+    final (p, w, _) = await conflictPair(wEditsLater: true);
+    for (final d in [p, w]) {
+      final m = only(d);
+      expect(m.containsKey(kEntryUnknownKey), isFalse, reason: d.name);
+      expect(itemsOf(m).single['quantity_g'], 300, reason: d.name);
     }
   });
 

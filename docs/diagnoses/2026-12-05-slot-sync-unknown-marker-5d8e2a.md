@@ -24,12 +24,12 @@ sot_registry_entry: nutrition_logged_unknown
 writers:
   - { file: lib/core/services/sync/nutrition_slot_engine.dart, method: "NslotEngine.buildPayload — sends the normalised entry set as `u` and the per-item sets as `ui` (same loop as the items, position within the entry), each only when non-empty", line: 375 }
   - { file: lib/core/services/sync/nutrition_slot_remote.dart, method: "NslotCloudRow.toLocalEntries — rebuilds `unknown_fields` and each item's `unknown` from `u` / `ui` exactly as sent (every read through normalizeUnknownFields, an excess ui member ignored)", line: 120 }
-  - { file: lib/core/services/sync/nutrition_slot_merge.dart, method: "nslotCanonicalText / _writeUnknown — both sets are part of the signature (`~u=<list>` after the fifth total and after the marked item's fiber number, normalised inside the function)", line: 62 }
+  - { file: lib/core/services/sync/nutrition_slot_merge.dart, method: "nslotCanonicalText / _writeUnknown — both sets are part of the signature (`~u=<list>` after the fifth total and after the marked item's fiber number, normalised inside the function)", line: 61 }
   - { file: lib/core/services/logged_unknown_rules.dart, method: "kEntryCloudUnknownKey ('u') and kEntryCloudItemUnknownKey ('ui'): one constant per cloud key for both sides", line: 28 }
 readers:
-  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotLocalRow (signature of the local row), applyLocked / conflict path / re-baseline / snapshot restore (every cloud-to-local path goes through toLocalEntries)", line: 96 }
-  - { file: lib/core/services/nutrition_write_source.dart, method_or_widget: "FoodItem.fromMap — every copier downstream of a restored row", line: 79 }
-  - { file: lib/features/nutrition/widgets/edit_macros_sheet.dart, method_or_widget: "editMacrosInitialText / EditMacrosSheet — the sheet reads unknown_fields of the (now restored) row", line: 38 }
+  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotLocalRow (signature of the local row), applyLocked / conflict path / re-baseline / snapshot restore (every cloud-to-local path goes through toLocalEntries)", line: 92 }
+  - { file: lib/core/services/nutrition_write_source.dart, method_or_widget: "FoodItem.fromMap — every copier downstream of a restored row", line: 83 }
+  - { file: lib/features/nutrition/widgets/edit_macros_sheet.dart, method_or_widget: "editMacrosInitialText / EditMacrosSheet — the sheet reads unknown_fields of the (now restored) row", line: 41 }
 hive_key_prefix: nlog_
 hive_key_formula: "unchanged (nlog_<IST date>_<slot>_<8 hex>[_n])."
 sync_methods: [NslotEngine.buildPayload / push (nutrition_slot_put), NslotEngine.pull / applyLocked, rebaseline, restoreSteady]
@@ -64,8 +64,8 @@ proposed_fix: >
   the signature, after the fifth total (entry) and after the marked item's fiber number (item); `[]`, junk and unsorted lists
   sign as unmarked so every unmarked signature is unchanged.
 regression_test_planned: >
-  test/sync/nutrition_slot_unknown_marker_test.dart (23 tests on the two-device harness against the fake server: payload,
-  mixed entry, two-entry shuffled slot, marker-only and item-only edits, conflict, fresh device and snapshot restore, foreign cloud rows,
+  test/sync/nutrition_slot_unknown_marker_test.dart (24 tests on the two-device harness against the fake server: payload,
+  mixed entry, two-entry shuffled slot, marker-only and item-only edits, conflict (two tests, one per winner: the harness clock is deterministic, so the test decides who wins), fresh device and snapshot restore, foreign cloud rows,
   split / relog of a restored entry, the creation switch engaged, an older build's strip, the fake server's own copy, the upgrade
   state of 6d-i rows), the 7 pure signature tests in test/sync/nutrition_slot_merge_test.dart (the unmarked signature literal
   c34d210e-33e8-55e5-bc7d-ed70352d329a captured at 95701aa09), the marked round trip in test/contracts/nutrition_slot_sync_writer_to_reader_test.dart,
@@ -82,7 +82,7 @@ regression_test_planned: >
   read-only `select md5(prosrc)` of `public.nutrition_slot_put` (10178 bytes) and `public.nutrition_slot_state` (587 bytes) on
   dedsavbjuwgarrhphgnl equals the md5 of the bodies in migration 181 (`32356b28...`, `2af00753...`).
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "buildPayload, toLocalEntries, nslotCanonicalText and the constants; 26 mutants red; the existing 184 slot-sync, sync-engine-tier and logged-unknown tests green; whole-project flutter analyze is the gate." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "buildPayload, toLocalEntries, nslotCanonicalText and the constants; 26 mutants red; the existing slot-sync, sync-engine-tier and logged-unknown tests green (13 files run together: the new file, nutrition_slot_merge / sync_behavioral / split / store_readers / race_behavioral / harness_settle, nutrition_rebaseline, the writer-to-reader contract, server_on_target_parity, nlog_food_name_reader_guard, logged_unknown_rules and logged_unknown_behavioral: 184 tests); whole-project flutter analyze is the gate." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "real-Hive two-device tests: a pulled row carries unknown_fields and each item's unknown exactly as the sender had them, no key for an empty or absent set, no shared list instance." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "migration 181 validates only id k s la ca src n t and stores p_entries verbatim (lines 166-206, 292, 307); nutrition_log_items has fixed columns; no later migration redefines either function; the live prosrc md5 of nutrition_slot_put and nutrition_slot_state equals the file's." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data written or read; pre-launch every account is a testing account (CLAUDE.md 1)." }
@@ -101,11 +101,12 @@ impact_analysis: >
   different lists sign different text for one cloud entry (a silent divergence, not a loop); a literal-list test pins it. (3) UPGRADE: unmarked entries keep
   their signature; every 6d-i row with a marker (the entry key, or items only after a stated total) gets a NEW signature and is pushed once on the first
   sync after the upgrade (the push is what delivers the markers; no loop; a peer with an unmarked ledger takes the cloud copy by rule 2; a peer that edited
-  the same entry meanwhile is decided by rule 4, the newer `logged_at`). (4) An item name containing BOTH `|` and `;` can already forge whole items in the canonical
+  the same entry meanwhile is decided by rule 4, the newer `logged_at`). A re-baseline interrupted BEFORE the upgrade leaves `inflight_sigs` holding the old-algorithm signature of a
+  marked row; after the upgrade the row is classed as a user edit of the interrupted run's output and kept as is (`keptAsIs`), and the normal sync pushes it: a stale classification, nothing lost, no loop. (4) An item name containing BOTH `|` and `;` can already forge whole items in the canonical
   text at HEAD (a pre-existing ambiguity of the text); it reaches the new suffixes the same way, is not a ping-pong risk (both sides sign the same text) and is not
   introduced here. (5) The coach `meals_today` and the manual are 6d-iii (an `ai-proxy` deploy needs the founder's go); the unit is step 7; the switch removal is
   OI-617. (6) The random convergence test draws its marker ops from a SECOND random stream so the main stream's draws, and every existing seed's script, are unchanged.
-  Device check added to the programme's end list: log an own food with a blank protein on one device, open the other (web and phone both on the 6d-ii build): the
+  Device check added to the programme's end list (`docs/plans/2026-12-01-signout-foodlog-followups.md`, "Steps 6d-i and 6d-ii"): log an own food with a blank protein on one device, open the other (web and phone both on the 6d-ii build): the
   entry shows protein as unknown (caption, blank field with the hint) there too; state a protein total on one device and see the other stop reading it as unknown.
 ---
 
