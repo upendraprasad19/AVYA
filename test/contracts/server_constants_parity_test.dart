@@ -14,7 +14,16 @@
 // declaration. SQL definitions are found in any case, quoted or not, with block
 // and line comments stripped.
 //
+// Every source line that mentions a pinned number (or a name derived from it)
+// is also pinned whole (kUseLines), and the three SQL functions by a body
+// fingerprint (kSqlFingerprints): the hand-written shape pins of rounds 3 to 6
+// were each open on one side, so the line pins close what they cannot name.
+// When one reddens, READ the changed line, then update the pin.
+//
 // Stated limits:
+//   - A line that mentions none of the names is not line-pinned (a new `if`
+//     guard on its own line in a TS file); the shape pins and the fingerprints
+//     (SQL) cover the known ones. A use through an alias is not followed.
 //   - The scans S-ref, S-swap and the rupee scan read quoted strings on Dart
 //     code lines and TS string literals, one line of a string at a time, with
 //     a keyword (S-ref, S-swap) on that line; a number on a line without a
@@ -62,6 +71,7 @@ const String kRouting = 'supabase/functions/_shared/day_swap_routing.ts';
 const String kReferral = 'supabase/functions/redeem-referral/index.ts';
 const String kAlert = 'supabase/functions/_shared/payment_alert.ts';
 const String kBodyComp ='supabase/functions/assess-body-composition/index.ts';
+const String kStacking = 'supabase/functions/_shared/subscription_stacking.ts';
 const String kEditProfile = 'lib/features/profile/screens/edit_profile_screen.dart';
 const String kWelcome = 'lib/features/onboarding/screens/welcome_screen.dart';
 
@@ -689,6 +699,108 @@ List<String> checkBodyComposition(Map<String, String> repo) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Use-line pins: the mechanism that replaced hand-written shapes (round 7)
+// ---------------------------------------------------------------------------
+//
+// Rounds 3 to 7 each found a hand-written use pin open on one side (a left
+// anchor, a trailing `* 2`, a second statement, an `|| true`). A shape is
+// bounded by what its author imagined; so every comment-free source line that
+// MENTIONS a pinned number (or a name derived from it) is pinned whole, with
+// whitespace collapsed. An edit to any such line reddens whatever it is, and a
+// new line mentioning the name reddens too. The shape pins above stay: they
+// give the readable messages and prove the values; these prove nothing else
+// touches them. Limit: a use through an alias that mentions none of the names
+// (`const x = limit;` is caught, a use of `x` is not).
+
+/// file (or `sql:<function>`) -> the names whose lines are pinned.
+final Map<String, RegExp> kUseNames = {
+  kOrder: RegExp(r'_PAISE\b|amountPaise|discountPct|originalPaise'),
+  kWebhook: RegExp(r'_PAISE\b|amountPaise|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|setDate|plainEndDate'),
+  kVerify: RegExp(r'_PAISE\b|amountPaise|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|setDate|plainEndDate'),
+  kHarness: RegExp(r'_PAISE\b'),
+  kStacking: RegExp(r'setDate'),
+  kAdmin: RegExp(r'PRICE_INR'),
+  kTelegram: RegExp(r'PRICE_INR'),
+  kDigest: RegExp(r'PLAN_PRICES_RUPEES'),
+  kSwapIndex: RegExp(r'\blimit\b|_LIMIT\b|isPro|mapQuotaResult'),
+  kSwapLogic: RegExp(r'\blimit\b|_LIMIT\b|isPro|LIMIT'),
+  kReferral: RegExp(r'SIGNUP_WINDOW_MS|DAYS_GRANTED|refereeSignupAge|days_granted|p_days'),
+  kBodyComp: RegExp(r'daysSince|86_?400_?000|lastAssessed|nextAllowed|next_allowed'),
+  'sql:record_paid_subscription': RegExp(r'v_days|make_interval'),
+  'sql:process_referral_conversions': RegExp(r'c_(?:window|vest|scan|stall)\b|reward_days|grant_referral_days|calc\.plan|p_days'),
+  'sql:grant_referral_days': RegExp(r'p_days'),
+  'sql:grant_referral_days_direct': RegExp(r'p_days'),
+};
+
+/// The comment-free, whitespace-collapsed lines of [text] that match [names].
+List<String> useLines(String text, RegExp names) => [
+      for (final l in text.split('\n'))
+        if (names.hasMatch(l)) l.trim().replaceAll(RegExp(r'\s+'), ' '),
+    ].where((l) => l.isNotEmpty).toList();
+
+Map<String, List<String>> actualUseLines(Map<String, String> repo) {
+  final out = <String, List<String>>{};
+  for (final e in kUseNames.entries) {
+    final String text;
+    if (e.key.startsWith('sql:')) {
+      text = sqlFunction(repo, e.key.substring(4));
+    } else {
+      text = tsCommentsBlanked(repo[e.key]!);
+    }
+    out[e.key] = useLines(text, e.value);
+  }
+  return out;
+}
+
+/// FNV-1a (64-bit) of a SQL function body, comments stripped, whitespace
+/// collapsed: any edit to the function, on any line, changes it.
+int sqlFingerprint(String body) {
+  var h = 0xcbf29ce484222325;
+  for (final c in body.replaceAll(RegExp(r'\s+'), ' ').trim().codeUnits) {
+    h = (h ^ c) * 0x100000001b3;
+  }
+  return h;
+}
+
+Map<String, int> actualSqlFingerprints(Map<String, String> repo) => {
+      for (final k in kUseNames.keys)
+        if (k.startsWith('sql:')) k: sqlFingerprint(sqlFunction(repo, k.substring(4))),
+    };
+
+List<String> checkUseLines(Map<String, String> repo) {
+  final out = <String>[];
+  late final Map<String, List<String>> got;
+  try {
+    got = actualUseLines(repo);
+  } on StateError catch (e) {
+    return ['L ${e.message}'];
+  }
+  try {
+    for (final e in actualSqlFingerprints(repo).entries) {
+      if (kSqlFingerprints[e.key] != e.value) {
+        out.add('L ${e.key}: the function body changed (fingerprint ${e.value}, pinned ${kSqlFingerprints[e.key]}): read the change, then update the pin');
+      }
+    }
+  } on StateError catch (e) {
+    out.add('L ${e.message}');
+  }
+  for (final k in kUseNames.keys) {
+    final a = got[k]!;
+    final b = kUseLines[k] ?? const <String>[];
+    for (final l in a) {
+      if (!b.contains(l)) out.add('L $k: a line mentioning a pinned number is new or changed: `$l`');
+    }
+    for (final l in b) {
+      if (!a.contains(l)) out.add('L $k: a pinned line is gone or changed: `$l`');
+    }
+    if (a.length != b.length && out.where((x) => x.startsWith('L $k')).isEmpty) {
+      out.add('L $k: ${a.length} lines mention a pinned number (pinned ${b.length}): a line was duplicated or removed');
+    }
+  }
+  return out;
+}
+
 List<String> allProblems(Map<String, String> repo) => [
       ...checkPrices(repo),
       ...checkOtherPrices(repo),
@@ -697,6 +809,7 @@ List<String> allProblems(Map<String, String> repo) => [
       ...checkSwapScan(repo),
       ...checkReferral(repo),
       ...checkBodyComposition(repo),
+      ...checkUseLines(repo),
     ];
 
 // ---------------------------------------------------------------------------
@@ -964,6 +1077,49 @@ void main() {
     });
   });
 
+  group('use-line mutants: every edit to a line that mentions a pinned number reddens', () {
+    const changed = 'a line mentioning a pinned number is new or changed';
+    const body = 'the function body changed';
+    const sql161 = 'supabase/migrations/161_record_paid_subscription.sql';
+    const sql182 = 'supabase/migrations/182_play_subscriptions.sql';
+    void line(String path, String from, String to, String label, [String expected = changed]) {
+      _redWith(_with(path, (s) => s.replaceFirst(from, to)), expected, label);
+    }
+
+    test('prices (J-F1 to J-F4 and the harness)', () {
+      line(kOrder, 'plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;', 'plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE + 100;', 'order ternary + 100');
+      line(kWebhook, 'const fullPrice = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;', 'const fullPrice = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE * 2;', 'webhook ternary * 2');
+      line(kWebhook, 'originalPaise: MONTHLY_PAISE, discountPct: 0', 'originalPaise: MONTHLY_PAISE * 2, discountPct: 0', 'originalPaise * 2');
+      line(kVerify, 'if (amountPaise === MONTHLY_PAISE)', 'if (amountPaise + 1 === MONTHLY_PAISE)', 'compare left side');
+      line(kWebhook, 'Math.round(MONTHLY_PAISE * (100 - pct) / 100)', 'Math.round(YEARLY_PAISE * (100 - pct) / 100)', 'discountedMonthly from the yearly price');
+      line(kVerify, 'Math.round(YEARLY_PAISE * (100 - pct) / 100)', 'Math.round(YEARLY_PAISE * (100 - pct) / 50)', 'discountedYearly divisor');
+      line(kOrder, 'amount: amountPaise,', 'amount: amountPaise * 2,', 'the charged amount doubled');
+      line(kOrder, 'amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);', 'amountPaise = Math.round(amountPaise * (100 - discountPct) / 50);', 'promo divisor');
+      line(kHarness, 's.amount ?? MONTHLY_PAISE', 's.amount ?? YEARLY_PAISE', 'harness default price');
+      _redWith(_with(kWebhook, (s) => '$s\nconst zz = MONTHLY_PAISE * 3;\n'), changed, 'a new line using a price');
+    });
+
+    test('plan days, swaps, body composition, founder prices (J-F5, J-F6, J-F9)', () {
+      line(sql161, 'v_days := 30;', 'v_days := 30 + 1;', 'stacked monthly days', body);
+      line(sql161, 'v_base + make_interval(days => v_days)', 'v_base + make_interval(days => v_days) * 2', 'stacked end date doubled', body);
+      line(kStacking, 'end.getDate() + days', 'end.getDate() + days + 1', 'plainEndDate');
+      line(kSwapIndex, 'mapQuotaResult(rpcResult, limit)', 'mapQuotaResult(rpcResult, limit + 1)', 'swap limit echo');
+      line(kSwapLogic, 'used: limit, limit }', 'used: limit + 1, limit }', 'swap result echo');
+      line(kBodyComp, 'daysSince < 30)', 'daysSince < 30 || true)', 'body composition guard');
+      line(kBodyComp, '/ 86_400_000;', '/ 86_400_000 / 2;', 'body composition divisor');
+      line(kBodyComp, '30 * 86_400_000,', '30 * 86_400_000 * 2,', 'next allowed date doubled');
+      line(kTelegram, '(YEARLY_PRICE_INR / 12)', '(YEARLY_PRICE_INR / 6)', 'telegram MRR');
+    });
+
+    test('referral (J-F7, J-F8)', () {
+      line(kReferral, 'if (refereeSignupAge > SIGNUP_WINDOW_MS) {', 'if (!(refereeSignupAge > SIGNUP_WINDOW_MS)) {', 'window refusal inverted');
+      line(kReferral, 'days_granted: DAYS_GRANTED,', 'days_granted: DAYS_GRANTED + 1,', 'reply echo');
+      line(sql182, 'PERFORM private.grant_referral_days(r.referrer_id, r.reward_days);', 'PERFORM private.grant_referral_days(r.referrer_id, 7);', 'reward passthrough', body);
+      line(sql182, 'AND s.start_date <= c.created_at + c_window', 'AND s.start_date <= c.created_at + c_window OR true', 'window OR true', body);
+      line(sql182, 'AND rr.converted_at <= now() - c_vest', 'AND rr.converted_at <= now() - c_vest\n       AND false', 'a new separate line, no name on it', body);
+    });
+  });
+
   test('readers: escapes and // in Dart strings, an identifier product, an object key twice', () {
     expect(dartStrings(r"x = 'don\'t 8 days'; // '9 days'"), ["don't 8 days"]);
     expect(dartStrings("x = 'https://a' + ' 8 days';"), ['https://a', ' 8 days']);
@@ -1013,4 +1169,184 @@ const Map<String, List<int>> kRefScanFiles = {
 const Map<String, List<int>> kSwapScanFiles = {
   'lib/core/services/day_swap/day_swap_copy.dart': [1, 3],
   'supabase/functions/_shared/day_swap_routing.ts': [1],
+};
+
+/// The pinned lines (see the use-line pins above). Read each one when it changes.
+const Map<String, List<String>> kUseLines = {
+  kOrder: [
+    r'''const MONTHLY_PAISE = 34900;''',
+    r'''const YEARLY_PAISE = 299900;''',
+    r'''let amountPaise = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;''',
+    r'''let discountPct = 0;''',
+    r'''discountPct = promo!.discount_pct as number;''',
+    r'''amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);''',
+    r'''discountPct = promo.discount_pct as number;''',
+    r'''amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);''',
+    r'''amount: amountPaise,''',
+    r'''discount_pct: discountPct,''',
+  ],
+  kWebhook: [
+    r'''plainEndDate,''',
+    r'''const MONTHLY_PAISE = 34900;''',
+    r'''const YEARLY_PAISE = 299900;''',
+    r'''amountPaise: number,''',
+    r'''originalPaise: number;''',
+    r'''if (amountPaise === MONTHLY_PAISE) {''',
+    r'''return { plan: "monthly", promoApplied: false, promoCode: null, originalPaise: MONTHLY_PAISE, discountPct: 0 };''',
+    r'''if (amountPaise === YEARLY_PAISE) {''',
+    r'''return { plan: "yearly", promoApplied: false, promoCode: null, originalPaise: YEARLY_PAISE, discountPct: 0 };''',
+    r'''const discountedMonthly = Math.round(MONTHLY_PAISE * (100 - pct) / 100);''',
+    r'''const discountedYearly = Math.round(YEARLY_PAISE * (100 - pct) / 100);''',
+    r'''if (amountPaise === discountedMonthly) {''',
+    r'''return { plan: "monthly", promoApplied: true, promoCode, originalPaise: MONTHLY_PAISE, discountPct: pct };''',
+    r'''if (amountPaise === discountedYearly) {''',
+    r'''return { plan: "yearly", promoApplied: true, promoCode, originalPaise: YEARLY_PAISE, discountPct: pct };''',
+    r'''const fullPrice = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;''',
+    r'''return { expectedPaise: fullPrice, promoApplied: false, discountPct: 0 };''',
+    r'''return { expectedPaise: fullPrice, promoApplied: false, discountPct: 0 };''',
+    r'''const discountedPrice = Math.round(fullPrice * (100 - pct) / 100);''',
+    r'''originalPaise: number,''',
+    r'''original_amount: originalPaise,''',
+    r'''discount_applied: originalPaise - finalPaise,''',
+    r'''amountPaise: actualPaise,''',
+    r'''amountPaise: actualPaise,''',
+    r'''endDate.setDate(endDate.getDate() + 30);''',
+    r'''endDate.setDate(endDate.getDate() + 365);''',
+    r'''amountPaise: actualPaise,''',
+    r'''endDate = plainEndDate(now, plan === "monthly" ? 30 : 365);''',
+    r'''derived.originalPaise,''',
+  ],
+  kVerify: [
+    r'''plainEndDate,''',
+    r'''const MONTHLY_PAISE = 34900;''',
+    r'''const YEARLY_PAISE = 299900;''',
+    r'''amountPaise: number,''',
+    r'''originalPaise: number;''',
+    r'''if (amountPaise === MONTHLY_PAISE) {''',
+    r'''return { plan: "monthly", promoApplied: false, promoCode: null, originalPaise: MONTHLY_PAISE, discountPct: 0 };''',
+    r'''if (amountPaise === YEARLY_PAISE) {''',
+    r'''return { plan: "yearly", promoApplied: false, promoCode: null, originalPaise: YEARLY_PAISE, discountPct: 0 };''',
+    r'''const discountedMonthly = Math.round(MONTHLY_PAISE * (100 - pct) / 100);''',
+    r'''const discountedYearly = Math.round(YEARLY_PAISE * (100 - pct) / 100);''',
+    r'''if (amountPaise === discountedMonthly) {''',
+    r'''return { plan: "monthly", promoApplied: true, promoCode, originalPaise: MONTHLY_PAISE, discountPct: pct };''',
+    r'''if (amountPaise === discountedYearly) {''',
+    r'''return { plan: "yearly", promoApplied: true, promoCode, originalPaise: YEARLY_PAISE, discountPct: pct };''',
+    r'''originalPaise: number,''',
+    r'''original_amount: originalPaise,''',
+    r'''discount_applied: originalPaise - finalPaise,''',
+    r'''amountPaise: actualPaise,''',
+    r'''endDate.setDate(endDate.getDate() + 365);''',
+    r'''endDate.setDate(endDate.getDate() + 30);''',
+    r'''amountPaise: actualPaise,''',
+    r'''const storedEnd = plainEndDate(now, plan === "yearly" ? 365 : 30);''',
+    r'''derived.originalPaise,''',
+  ],
+  kHarness: [
+    r'''export const MONTHLY_PAISE = 34900;''',
+    r'''export const YEARLY_PAISE = 299900;''',
+    r'''amount: s.amount ?? MONTHLY_PAISE,''',
+    r'''amount: s.amount ?? MONTHLY_PAISE,''',
+  ],
+  kStacking: [
+    r'''end.setDate(end.getDate() + days);''',
+  ],
+  kAdmin: [
+    r'''const MONTHLY_PRICE_INR = 349;''',
+    r'''const YEARLY_PRICE_INR = 2999;''',
+    r'''monthlyInr: MONTHLY_PRICE_INR,''',
+    r'''yearlyInr: YEARLY_PRICE_INR,''',
+    r'''current_monthly_price_inr: MONTHLY_PRICE_INR,''',
+    r'''current_yearly_price_inr: YEARLY_PRICE_INR,''',
+  ],
+  kTelegram: [
+    r'''const MONTHLY_PRICE_INR = 349;''',
+    r'''const YEARLY_PRICE_INR = 2999;''',
+    r'''const mrr = monthly * MONTHLY_PRICE_INR + yearly * (YEARLY_PRICE_INR / 12);''',
+  ],
+  kDigest: [
+    r'''export const PLAN_PRICES_RUPEES: Readonly<Record<string, number>> = {''',
+    r'''const price = PLAN_PRICES_RUPEES[r.plan];''',
+    r'''`⚠ ${mrr.unknownPlanCount} subscription(s) with an unpriced plan value excluded from MRR — add to PLAN_PRICES_RUPEES`,''',
+  ],
+  kSwapIndex: [
+    r'''import { isProUser } from "../_shared/subscription.ts";''',
+    r'''mapQuotaResult,''',
+    r'''const FREE_LIMIT = 1;''',
+    r'''const PRO_LIMIT = 3;''',
+    r'''const isPro = await isProUser(supabase, userId);''',
+    r'''const limit = isPro ? PRO_LIMIT : FREE_LIMIT;''',
+    r'''p_limit: limit,''',
+    r'''const outcome = mapQuotaResult(rpcResult, limit);''',
+  ],
+  kSwapLogic: [
+    r'''export const FREE_DAY_SWAP_LIMIT = 1;''',
+    r'''export const PRO_DAY_SWAP_LIMIT = 3;''',
+    r'''export function limitForTier(isPro: boolean): number {''',
+    r'''return isPro ? PRO_DAY_SWAP_LIMIT : FREE_DAY_SWAP_LIMIT;''',
+    r'''limit: number;''',
+    r'''limit: number,''',
+    r'''return { allowed: false, used: limit, limit };''',
+    r'''return { allowed: true, used: rpcResult, limit };''',
+  ],
+  kReferral: [
+    r'''const SIGNUP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;''',
+    r'''const DAYS_GRANTED = 7;''',
+    r'''const refereeSignupAge = Date.now() - new Date(referee.created_at).getTime();''',
+    r'''if (refereeSignupAge > SIGNUP_WINDOW_MS) {''',
+    r'''p_days: DAYS_GRANTED,''',
+    r'''JSON.stringify({ success: true, days_granted: DAYS_GRANTED, request_id: requestId }),''',
+  ],
+  kBodyComp: [
+    r'''const lastAssessed = coachingNotes["last_bf_assessed_at"] as string | undefined;''',
+    r'''if (lastAssessed) {''',
+    r'''const daysSince =''',
+    r'''(Date.now() - new Date(lastAssessed).getTime()) / 86_400_000;''',
+    r'''if (daysSince < 30) {''',
+    r'''const nextAllowed = new Date(''',
+    r'''new Date(lastAssessed).getTime() + 30 * 86_400_000,''',
+    r'''next_allowed_at: nextAllowed,''',
+  ],
+  'sql:record_paid_subscription': [
+    r'''v_days integer;''',
+    r'''v_days := 30;''',
+    r'''v_days := 365;''',
+    r'''p_user_id, p_plan, 'active', v_now, v_base + make_interval(days => v_days),''',
+  ],
+  'sql:process_referral_conversions': [
+    r'''c_window CONSTANT interval := interval '90 days';''',
+    r'''c_vest CONSTANT interval := interval '7 days';''',
+    r'''c_scan CONSTANT interval := interval '97 days';''',
+    r'''c_stall CONSTANT interval := interval '10 days';''',
+    r'''AND rr.converted_at <= now() - c_stall''',
+    r'''AND (rr.created_at > now() - c_scan OR rr.converted_at IS NOT NULL)''',
+    r'''AND s.start_date <= c.created_at + c_window''',
+    r'''referrer_reward_days = CASE calc.plan WHEN 'yearly' THEN 30 WHEN 'monthly' THEN 7 END''',
+    r'''OR rr.referrer_reward_days IS DISTINCT FROM (CASE calc.plan WHEN 'yearly' THEN 30 WHEN 'monthly' THEN 7 END))''',
+    r'''SELECT rr.id, rr.referrer_id, rr.referrer_reward_days AS reward_days''',
+    r'''AND rr.converted_at <= now() - c_vest''',
+    r'''PERFORM private.grant_referral_days(r.referrer_id, r.reward_days);''',
+  ],
+  'sql:grant_referral_days': [
+    r'''CREATE OR REPLACE FUNCTION private.grant_referral_days(p_user_id uuid, p_days integer)''',
+    r'''IF p_user_id IS NULL OR p_days IS NULL OR p_days < 1 OR p_days > 30 THEN''',
+    r'''RAISE EXCEPTION 'grant_referral_days: a user and 1..30 days are required (got %, %)', p_user_id, p_days''',
+    r'''INSERT INTO store_reward_deferrals (user_id, store, days) VALUES (p_user_id, 'play', p_days);''',
+    r'''PERFORM private.grant_referral_days_direct(p_user_id, p_days);''',
+  ],
+  'sql:grant_referral_days_direct': [
+    r'''CREATE FUNCTION private.grant_referral_days_direct(p_user_id uuid, p_days integer)''',
+    r'''IF p_user_id IS NULL OR p_days IS NULL OR p_days < 1 OR p_days > 30 THEN''',
+    r'''RAISE EXCEPTION 'grant_referral_days_direct: a user and 1..30 days are required (got %, %)', p_user_id, p_days''',
+    r'''VALUES (p_user_id, 'referral_trial', 'active', now(), now() + (p_days || ' days')::interval);''',
+    r'''SET end_date = end_date + (p_days || ' days')::interval''',
+  ],
+};
+
+/// Whole-body fingerprints of the SQL functions that state a pinned number.
+const Map<String, int> kSqlFingerprints = {
+  'sql:record_paid_subscription': -8348894563337049133,
+  'sql:process_referral_conversions': 468317583597960297,
+  'sql:grant_referral_days': 1596462338958950679,
+  'sql:grant_referral_days_direct': -7245212747965166389,
 };

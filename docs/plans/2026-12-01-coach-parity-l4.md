@@ -5254,6 +5254,13 @@ lookahead for arithmetic (`c_window * 2` stays red). Rupee scan: prefilter as wi
 HTML entity. Lesson for the code-review skill: for every anchored use pin, ask what is allowed to the LEFT and the RIGHT
 of the match.
 
+**4f-ii round 7 (seat J): change of mechanism.** Nine P1, one class again (rounds 3 to 6 each found one). Hand-written
+use shapes are bounded by what their author imagined; extending them is the symptom-chasing the founder's rule forbids.
+`kUseLines` replaces them as the closing guarantee: every comment-free line of the payment, swap, referral,
+body-composition and founder-price sources that mentions a pinned number or a derived name is pinned whole, and the SQL
+function bodies by an FNV fingerprint; the shape pins stay for their messages. 31 mutants, each red with the mechanism
+and the first of each test silent without it. Limit: a new line naming none of the names; an alias.
+
 ## OIs
 OI-538 / OI-536 progress per piece; OI-548 closed by 4e; OI-550 closed by 4c; new OIs: remove `longest_gap_days` (OI-565, actionable) and `coach_memory.plateau_risk_score` (OI-606,
 upstream_blocked until store launch: store builds parse the field).
