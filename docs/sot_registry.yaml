@@ -1174,6 +1174,24 @@ concepts:
         semantic: derived
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The coach door; the same extras rule as the AI tab.
+      - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
+        line_range: 232-322
+        method: _buildItemRow
+        semantic: derived
+        fields_read: [unknown]
+        notes: The caption and the '?' in an unknown macro's column (the item's own marker, never the server keys).
+      - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
+        line_range: 324-458
+        method: _showEditItemSheet
+        semantic: derived
+        fields_read: [unknown]
+        notes: An unknown macro starts blank with the hint '?'; SAVE passes the typed fields as `stated`, digits only.
+      - file: lib/features/ai_coach/widgets/coach_meal_items_view.dart
+        line_range: 77-130
+        method: _row
+        semantic: derived
+        fields_read: [unknown]
+        notes: The coach card's caption and '?' for an unknown macro.
 
   - concept: food_log_delete_with_undo
     domain: nutrition

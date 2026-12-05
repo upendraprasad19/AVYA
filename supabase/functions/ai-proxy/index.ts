@@ -592,12 +592,13 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
         // Step 7: put the saved values on the items that ARE a saved food. The
         // resolver never throws and has its own guard: a failure here must never
         // reach the catch below (it would stamp failed_parse and burn a unit).
-        if (savedFoods.length > 0) {
-          try {
-            parsed = resolveSavedFoodItems(parsed, savedFoods, AI_PROXY_ITEM_KEYS).body;
-          } catch (_) {
-            // keep the model's own answer
-          }
+        // Always run (also with no candidates): the resolver is the ONLY
+        // producer of the saved keys, so a key a model typed is stripped from a
+        // reply that listed no saved food too (a clean reply is the same object).
+        try {
+          parsed = resolveSavedFoodItems(parsed, savedFoods, AI_PROXY_ITEM_KEYS).body;
+        } catch (_) {
+          // keep the model's own answer
         }
         // Success — resolve placeholder with real telemetry + parsed JSON.
         // Awaited (not fire-and-forget) so HTTP response truly reflects

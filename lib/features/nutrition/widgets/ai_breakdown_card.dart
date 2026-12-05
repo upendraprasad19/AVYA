@@ -324,9 +324,10 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
   void _showEditItemSheet(
       BuildContext context, WidgetRef ref, AiFoodItem item, int index) {
     final calCtrl = TextEditingController(text: '${item.calories}');
-    // Step 7: a macro the saved food has no value for starts BLANK (hint
-    // "unknown"), so an untouched Save keeps the marker and a typed number
-    // clears it. Every other field is prefilled as before.
+    // Step 7: a macro the saved food has no value for starts BLANK (hint "?",
+    // the same mark the row shows; a longer word does not fit a fifth of the
+    // sheet), so an untouched Save keeps the marker and a typed number clears it.
+    // Every other field is prefilled as before.
     String prefill(String field, String shown) =>
         item.unknown.contains(field) ? '' : shown.replaceAll('g', '');
     final proteinCtrl =
@@ -386,20 +387,20 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                       child: _editField('Protein (g)', proteinCtrl,
                           AppColors.accent,
                           hint: item.unknown.contains('protein')
-                              ? 'unknown'
+                              ? '?'
                               : null)),
                   const SizedBox(width: 6),
                   Expanded(
                       child: _editField('Carbs (g)', carbsCtrl,
                           AppColors.warn,
                           hint: item.unknown.contains('carbs')
-                              ? 'unknown'
+                              ? '?'
                               : null)),
                   const SizedBox(width: 6),
                   Expanded(
                       child: _editField('Fat (g)', fatCtrl, AppColors.bad,
                           hint: item.unknown.contains('fat')
-                              ? 'unknown'
+                              ? '?'
                               : null)),
                   const SizedBox(width: 6),
                   Expanded(
@@ -479,6 +480,10 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
             controller: ctrl,
             keyboardType:
                 const TextInputType.numberWithOptions(decimal: false),
+            // Whole numbers only: Save parses with int.tryParse, so a space, a
+            // sign or a point would save 0 (and, with a typed-field marker rule,
+            // must never read as a statement).
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: AppTypography.body.copyWith(
               fontWeight: FontWeight.w600,
               color: color,

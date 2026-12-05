@@ -177,6 +177,57 @@ Deno.test("buildLogMealIntent fails open: a throwing or hanging read is no candi
   }
 });
 
-Deno.test("the tool's intentBuilder is the shared builder with the real parser and loader", () => {
-  assertEquals(typeof logMealByTextTool.intentBuilder, "function");
+Deno.test("the tool's intentBuilder runs the REAL loader and parser: the saved food reaches the prompt and the payload", async () => {
+  const builder = {
+    select() { return builder; },
+    eq() { return builder; },
+    order() { return builder; },
+    limit() { return builder; },
+    then(res: (v: unknown) => void) { res({ data: [shake], error: null }); },
+  };
+  const sb = { from: (_t: string) => builder };
+  const answer = JSON.stringify({
+    food_name: "Shake",
+    total_calories: 999,
+    total_protein_g: 99,
+    total_carbs_g: 99,
+    total_fat_g: 99,
+    serving_description: "1 pack",
+    confidence: "high",
+    items: [{ name: "shake", quantity: "1 pack", calories: 111, protein_g: 5, carbs_g: 5, fat_g: 5, fiber_g: 0, saved_ref: "S1", amount: 1, amount_unit: "serving" }],
+  });
+  const { calls, restore } = installFakeFetch([okText(answer)]);
+  try {
+    // deno-lint-ignore no-explicit-any
+    const out: any = await logMealByTextTool.intentBuilder({ description: "amul shake please" } as never, { userId: U, sb } as never);
+    assertStringIncludes(calls[0].body.systemInstruction.parts[0].text, "S1 | name:");
+    assertEquals(calls[0].body.generationConfig.maxOutputTokens, 1200);
+    assertEquals(out.payload.items[0].saved_food_id, shake.id);
+    assertEquals(out.payload.total_calories, 150, "totals follow the resolved items");
+    assertEquals(out.payload.total_protein_g, 20);
+  } finally {
+    restore();
+  }
+  // no ctx at all: today's request (800 tokens, no saved block) and the model's own numbers
+  const second = installFakeFetch([okText(answer)]);
+  try {
+    // deno-lint-ignore no-explicit-any
+    const out: any = await logMealByTextTool.intentBuilder({ description: "amul shake please" } as never, undefined as never);
+    assertEquals(second.calls[0].body.generationConfig.maxOutputTokens, 800);
+    assert(!second.calls[0].body.systemInstruction.parts[0].text.includes("SAVED FOODS"));
+    assertEquals("saved_food_id" in out.payload.items[0], false);
+  } finally {
+    second.restore();
+  }
+});
+
+Deno.test("applySavedFoods with no candidates strips a key a model typed and leaves a clean meal as the same object", () => {
+  const clean = { food_name: "x", total_calories: 1, total_protein_g: 1, total_carbs_g: 1, total_fat_g: 1, serving_description: "s", confidence: "high", items: [{ name: "Dal", quantity: "1", calories: 1, protein_g: 1, carbs_g: 1, fat_g: 1, fiber_g: 0 }] } as ParsedMeal;
+  assert(applySavedFoods(clean, []) === clean);
+  const forged = { ...clean, items: [{ ...clean.items[0], saved_food_id: "forged", quantity_g: 3, unknown: ["fat"] }] } as ParsedMeal;
+  const out = applySavedFoods(forged, []);
+  assertEquals("saved_food_id" in out.items[0], false);
+  assertEquals("quantity_g" in out.items[0], false);
+  assertEquals("unknown" in out.items[0], false);
+  assertEquals(out.total_calories, 1, "nothing resolved keeps the model's totals");
 });

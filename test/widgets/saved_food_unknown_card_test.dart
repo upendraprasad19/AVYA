@@ -1,0 +1,182 @@
+// Programme step 7 (docs/plans/saved-food-values.md): the two cards that SHOW a
+// saved food with a blank value, and the edit sheet that clears it.
+//
+// Mutants (each reddens a test below): the caption or a '?' column dropped from
+// the AI breakdown card or the coach item view; the unknown macro prefilled with
+// its stored 0 instead of blank; the hint not '?'; `stated:` dropped from the
+// sheet's SAVE (a typed number then never clears a marker); the sheet stating a
+// field the user left alone; a space or a sign accepted by the number fields.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/nutrition_write_source.dart';
+import 'package:icanbefitter/features/ai_coach/widgets/coach_meal_items_view.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
+import 'package:icanbefitter/features/nutrition/widgets/ai_breakdown_card.dart';
+
+class _Notifier extends AiBreakdownNotifier {
+  @override
+  AiBreakdownData? build() => const AiBreakdownData(
+        mealName: 'Shake and dal',
+        totalKcal: 270,
+        items: [
+          AiFoodItem(
+            name: 'Amul Shake',
+            quantity: '250 ml',
+            calories: 150,
+            protein: '0g',
+            carbs: '12g',
+            fat: '0g',
+            fiber: 0,
+            quantityG: 250,
+            unknown: ['protein', 'fat'],
+          ),
+          AiFoodItem(
+            name: 'Dal',
+            quantity: '1 katori',
+            calories: 120,
+            protein: '6g',
+            carbs: '15g',
+            fat: '3g',
+            fiber: 4,
+          ),
+        ],
+      );
+}
+
+Future<ProviderContainer> _pump(WidgetTester tester) async {
+  late ProviderContainer container;
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [aiBreakdownProvider.overrideWith(() => _Notifier())],
+      child: Consumer(builder: (context, ref, _) {
+        container = ProviderScope.containerOf(context);
+        return const MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: AiBreakdownCard())),
+        );
+      }),
+    ),
+  );
+  return container;
+}
+
+List<AiFoodItem> _items(ProviderContainer c) => c.read(aiBreakdownProvider)!.items;
+
+void main() {
+  group('AiBreakdownCard', () {
+    testWidgets('a saved food with blank values says so: one caption, ? in its columns',
+        (tester) async {
+      await _pump(tester);
+      expect(find.byKey(const Key('ai_item_unknown_caption')), findsOneWidget,
+          reason: 'only the resolved item has a caption');
+      expect(find.text('Protein and fat unknown, count as 0'), findsOneWidget);
+      expect(find.text('?'), findsNWidgets(2), reason: 'PRO and FAT of the saved food only');
+      expect(find.text('12g'), findsOneWidget, reason: 'the known carbs keep their number');
+    });
+
+    testWidgets('the edit sheet starts an unknown macro BLANK with the hint ?',
+        (tester) async {
+      await _pump(tester);
+      await tester.tap(find.byIcon(Icons.edit).first);
+      await tester.pumpAndSettle();
+      final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+      // calories, protein, carbs, fat, fiber
+      expect(fields[1].controller!.text, '', reason: 'protein is unknown: blank, not 0');
+      expect(fields[1].decoration!.hintText, '?');
+      expect(fields[2].controller!.text, '12');
+      expect(fields[2].decoration!.hintText, isNull);
+      expect(fields[3].controller!.text, '', reason: 'fat is unknown too');
+      expect(fields[3].decoration!.hintText, '?');
+    });
+
+    testWidgets('an untouched SAVE keeps both markers and stores 0', (tester) async {
+      final c = await _pump(tester);
+      await tester.tap(find.byIcon(Icons.edit).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SAVE'));
+      await tester.pumpAndSettle();
+      final item = _items(c).first;
+      expect(item.unknown, ['protein', 'fat']);
+      expect(item.protein, '0g');
+      expect(item.quantityG, 250.0);
+    });
+
+    testWidgets('a typed number clears only its own field', (tester) async {
+      final c = await _pump(tester);
+      await tester.tap(find.byIcon(Icons.edit).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(1), '8');
+      await tester.tap(find.text('SAVE'));
+      await tester.pumpAndSettle();
+      final item = _items(c).first;
+      expect(item.unknown, ['fat'], reason: 'protein was stated, fat was not');
+      expect(item.protein, '8g');
+      expect(find.text('Fat unknown, counts as 0'), findsOneWidget);
+    });
+
+    testWidgets('a typed 0 is a statement; a space or a sign cannot be typed',
+        (tester) async {
+      final c = await _pump(tester);
+      await tester.tap(find.byIcon(Icons.edit).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(1), ' 5');
+      expect(tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text, '5',
+          reason: 'digits only: the space never reaches Save, which would parse it as null');
+      await tester.enterText(find.byType(TextField).at(3), '-3');
+      expect(tester.widget<TextField>(find.byType(TextField).at(3)).controller!.text, '3');
+      await tester.enterText(find.byType(TextField).at(3), '0');
+      await tester.tap(find.text('SAVE'));
+      await tester.pumpAndSettle();
+      expect(_items(c).first.unknown, isEmpty);
+      expect(_items(c).first.fat, '0g');
+    });
+
+    testWidgets('the digits-only formatter is on every number field', (tester) async {
+      await _pump(tester);
+      await tester.tap(find.byIcon(Icons.edit).first);
+      await tester.pumpAndSettle();
+      for (final f in tester.widgetList<TextField>(find.byType(TextField))) {
+        expect(f.inputFormatters, isNotNull);
+        expect(f.inputFormatters!.any((x) => x is FilteringTextInputFormatter), isTrue);
+      }
+    });
+  });
+
+  group('CoachMealItemsView', () {
+    Widget host(List<FoodItem> items) => MaterialApp(
+          home: Scaffold(
+            body: CoachMealItemsView(
+              items: items,
+              totalKcal: 270,
+              totalProtein: 6,
+              slot: 'Snacks',
+              showGrams: false,
+            ),
+          ),
+        );
+
+    testWidgets('an unknown macro prints ? and a caption; a known food does not', (tester) async {
+      await tester.pumpWidget(host(const [
+        FoodItem(
+          name: 'Amul Shake',
+          quantityG: 250,
+          calories: 150,
+          protein: 0,
+          carbs: 12,
+          fat: 0,
+          fiber: 0,
+          unknown: ['protein', 'fat'],
+        ),
+        FoodItem(name: 'Dal', quantityG: 100, calories: 120, protein: 6, carbs: 15, fat: 3, fiber: 4),
+      ]));
+      expect(find.byKey(const Key('coach_meal_item_unknown_0')), findsOneWidget);
+      expect(find.byKey(const Key('coach_meal_item_unknown_1')), findsNothing);
+      expect(find.text('?'), findsNWidgets(2));
+      expect(find.text('12g'), findsOneWidget);
+      expect(find.text('6g'), findsOneWidget);
+    });
+  });
+}

@@ -50,6 +50,8 @@ export const MIN_NAME_CHARS = 3;
 export const MAX_NAME_CHARS = 64;
 /** Caps on what a model answer may resolve to. */
 export const MAX_SERVINGS = 50;
+/** The least amount a resolved item may stand for (below it the values round to all zeros). */
+export const MIN_GRAMS = 0.1;
 export const MAX_GRAMS = 10000;
 export const READ_DEADLINE_MS = 1500;
 /** The prompt block is cut here (code units) so a long list cannot crowd the output. */
@@ -84,8 +86,15 @@ export interface SavedFoodCandidate {
   /** The short id the model echoes (`S1`..`S5`); the uuid never goes to the model. */
   ref: string;
   id: string;
-  /** The display name (sanitised, at most 64 characters). */
+  /** The prompt and match name (sanitised, at most 64 characters). */
   name: string;
+  /**
+   * The name as the user saved it (trimmed, at most 200 characters): what a
+   * resolved item is called, so the logged name equals the saved one even when
+   * it holds invisible characters or doubled spaces the prompt name drops.
+   * It never goes into a prompt. Absent = `name`.
+   */
+  shownName?: string;
   unit: "g" | "ml";
   /** Grams (ml) in one standard serving, or null when the food has no usable serving. */
   servingG: number | null;
@@ -216,6 +225,7 @@ export function candidateFromRow(row: SavedFoodRow): Omit<SavedFoodCandidate, "r
     key,
     id: row.id,
     name: sanitizeIdentifier(name, { maxLen: MAX_NAME_CHARS, fallback: "" }),
+    shownName: Array.from(row.name.trim()).slice(0, 200).join(""),
     unit: row.weight_unit === "ml" ? "ml" : "g",
     servingG,
     servingDesc: typeof row.standard_serving_desc === "string"
@@ -326,7 +336,7 @@ export function savedFoodPromptAddendum(candidates: SavedFoodCandidate[]): strin
     if (!Array.isArray(candidates) || candidates.length === 0) return "";
     let lines = candidates.map((c) => {
       const serving = c.servingG !== null
-        ? `1 serving = ${trimNum(c.servingG)} ${c.unit}${c.servingDesc ? ` (${c.servingDesc})` : ""}`
+        ? `1 serving = ${trimNum(c.servingG)} ${c.unit}${c.servingDesc ? ` (${sanitizeJsonForPrompt(c.servingDesc)})` : ""}`
         : "no serving size";
       return `${c.ref} | name: ${sanitizeJsonForPrompt(c.name)} | unit: ${c.unit} | ${serving}`;
     }).join("\n");
@@ -379,10 +389,19 @@ export function resolveSavedFoodItems(
   keys: ItemKeys,
 ): ResolveResult {
   try {
-    if (!Array.isArray(candidates) || candidates.length === 0) return { body, resolved: 0 };
+    if (!Array.isArray(candidates)) return { body, resolved: 0 };
     if (body === null || typeof body !== "object" || Array.isArray(body)) return { body, resolved: 0 };
     const items = (body as { items?: unknown }).items;
     if (!Array.isArray(items)) return { body, resolved: 0 };
+    if (candidates.length === 0) {
+      // Nothing to resolve: a clean reply is returned AS IS (same object); a
+      // reply that carries a stray key (a model can type any key) is stripped.
+      const dirty = items.some((it) =>
+        it !== null && typeof it === "object" && !Array.isArray(it) &&
+        STRAY_KEYS.some((k) => k in (it as Record<string, unknown>))
+      );
+      if (!dirty) return { body, resolved: 0 };
+    }
     const byRef = new Map(candidates.map((c) => [c.ref.toLowerCase(), c]));
     const used = new Set<string>();
     let resolved = 0;
@@ -391,8 +410,10 @@ export function resolveSavedFoodItems(
       const item = { ...(raw as Record<string, unknown>) };
       const ref = typeof item.saved_ref === "string" ? item.saved_ref.trim().toLowerCase() : "";
       const unit = amountUnitOf(item.amount_unit);
-      const amount = typeof item.amount === "number" || typeof item.amount === "string"
-        ? Number(item.amount)
+      const amount = typeof item.amount === "number"
+        ? item.amount
+        : typeof item.amount === "string" && /^\d+(\.\d+)?$/.test(item.amount.trim())
+        ? Number(item.amount.trim())
         : NaN;
       for (const k of STRAY_KEYS) delete item[k];
       const c = byRef.get(ref);
@@ -404,13 +425,13 @@ export function resolveSavedFoodItems(
       } else {
         grams = amount;
       }
-      if (!(grams > 0) || grams > MAX_GRAMS) return item;
+      if (!(grams >= MIN_GRAMS) || grams > MAX_GRAMS) return item;
       used.add(c.ref);
       resolved++;
       const scale = grams / 100;
       const unknown: MacroName[] = MACRO_ORDER.filter((m) => c[m] === null);
       const whole = (v: number | null) => (v === null ? 0 : Math.round(v * scale));
-      item.name = c.name;
+      item.name = c.shownName !== undefined && c.shownName !== "" ? c.shownName : c.name;
       item.quantity = `${trimNum(grams)} ${c.unit}`;
       item.calories = Math.round(c.calories * scale);
       item[keys.protein] = whole(c.protein);

@@ -117,8 +117,11 @@ String loggedUnknownItemCaption(List<String> unknown) {
 
 /// The macros of [initial] (the texts an edit sheet was prefilled with) that the
 /// user STATED in [current]: a field counts only when its text parses as a whole
-/// number (the sheet writes `int.tryParse`, so "3.5" is no statement) and differs
-/// from its prefill. Built on [typedFields] over the sheet's own parse.
+/// number and differs from its prefill. The parse is EXACTLY the one the sheet's
+/// Save makes (`int.tryParse` of the field text; Dart's parse ignores surrounding
+/// whitespace, so " 5" is a statement and Save stores 5): "3.5" is no statement
+/// because Save would store 0 for it (a statement that cleared the marker while
+/// saving 0 would lose both). Built on [typedFields].
 Set<String> statedByWholeNumber({
   required Map<String, String> initial,
   required Map<String, String> current,
@@ -127,7 +130,7 @@ Set<String> statedByWholeNumber({
       initial: initial,
       current: {
         for (final e in current.entries)
-          e.key: int.tryParse(e.value.trim()) != null ? e.value : '',
+          e.key: int.tryParse(e.value) != null ? e.value : '',
       },
     );
 

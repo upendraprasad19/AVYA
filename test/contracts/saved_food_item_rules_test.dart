@@ -114,6 +114,28 @@ void main() {
       );
     });
 
+    test('a statement is exactly what Save would store: a padded number is one (Dart ignores the padding), 3.5 is not', () {
+      // Save stores int.tryParse(text) ?? 0. Both sides use that one parse.
+      for (final padded in [' 5', '5 ', ' 5 ']) {
+        expect(int.tryParse(padded), 5, reason: 'the parse Save makes');
+        expect(
+          statedByWholeNumber(
+              initial: initial,
+              current: {'protein': padded, 'carbs': '20', 'fat': ''}),
+          {'protein'},
+          reason: 'Save stores 5 for "$padded", so the marker must clear',
+        );
+      }
+      expect(int.tryParse('3.5'), isNull);
+      expect(
+        statedByWholeNumber(
+            initial: initial,
+            current: {'protein': '3.5', 'carbs': '20', 'fat': ''}),
+        isEmpty,
+        reason: 'Save stores 0 for "3.5", so the marker must stay',
+      );
+    });
+
     test('3.5, garbage, an empty text and an unchanged text are none', () {
       expect(
         statedByWholeNumber(

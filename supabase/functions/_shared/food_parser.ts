@@ -131,7 +131,9 @@ export function applySavedFoods(
   candidates: SavedFoodCandidate[],
 ): ParsedMeal {
   try {
-    if (!Array.isArray(candidates) || candidates.length === 0) return parsed;
+    // With no candidates the resolver still strips a stray key a model typed
+    // (and returns a clean meal as the same object).
+    if (!Array.isArray(candidates)) return parsed;
     const r = resolveSavedFoodItems(parsed, candidates, COACH_ITEM_KEYS);
     const body = r.body as ParsedMeal | null;
     if (!body || typeof body !== "object" || !Array.isArray(body.items)) return parsed;

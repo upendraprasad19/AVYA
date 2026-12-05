@@ -53,6 +53,15 @@ void main() {
     expect(src, contains('savedFoods.length > 0 ? 1536 : 1024'));
   });
 
+  test('the resolver runs for EVERY reply (a key a model typed is stripped with no candidates too)', () {
+    final parse = src.indexOf('let parsed = JSON.parse(stripJsonFences(content))');
+    final call = src.indexOf('resolveSavedFoodItems(parsed, savedFoods');
+    expect(parse, greaterThan(0));
+    expect(call, greaterThan(parse));
+    expect(src.substring(parse, call), isNot(contains('savedFoods.length')),
+        reason: 'a candidate-count guard would let a stray saved_food_id reach the client');
+  });
+
   test('the response and the stored text carry the resolved body', () {
     // `parsed` is reassigned by the resolver, so the stored text and the
     // response (both `JSON.stringify(parsed)`) are the resolved body.

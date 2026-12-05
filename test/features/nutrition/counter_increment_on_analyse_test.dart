@@ -220,7 +220,9 @@ void main() {
           reason: 'Could not find _saveMealOnce in nutrition_provider');
 
       // The body should not have quantityG: 0
-      final saveMealBody = source.substring(saveMealIdx, saveMealIdx + 1600);
+      final saveMealEnd = source.indexOf('\n  }\n', saveMealIdx);
+      expect(saveMealEnd, greaterThan(saveMealIdx));
+      final saveMealBody = source.substring(saveMealIdx, saveMealEnd);
       expect(
         saveMealBody,
         isNot(contains('quantityG: 0')),

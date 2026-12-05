@@ -16,7 +16,6 @@
 // field; `coachItemsFromParsedMeal` ignoring the extras or trusting a stray key.
 library;
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 

@@ -65,18 +65,18 @@ proposed_fix: >
   writer. No unit is stored on the logged item (no reader exists). `suggestMeal` does not offer the user's foods (OI-623, a
   founder question).
 regression_test_planned: >
-  Server: `_shared/saved_foods_test.ts` (22 tests: fixture parity, matching, spans, candidate filter, resolution cells, strays,
-  prompt, size, read fail-open, switch), `_shared/food_parser_saved_foods_test.ts` (8: golden prompt and limit with no candidates,
-  with-candidates prompt and 1200, resolved item and recomputed totals, `applySavedFoods` edges, `buildLogMealIntent` happy path and fail-open).
+  Server: `_shared/saved_foods_test.ts` (30 tests: fixture parity both ways, matching, spans, candidate filter, resolution cells, strays with and without candidates,
+  prompt and its escaping, size, read order and fail-open, the stored name, tiny and hex amounts, the switch), `_shared/food_parser_saved_foods_test.ts` (9: golden prompt and limit with no candidates,
+  with-candidates prompt and 1200, resolved item and recomputed totals, `applySavedFoods` edges and strip, `buildLogMealIntent` happy path and fail-open, the tool's REAL intent builder end to end).
   Client: `test/contracts/saved_food_values_behavioral_test.dart` (6: the coach builder both shapes; the AI tab over real HTTP asks with
   `use_saved_foods: true` and reads the extras only for the saved item; a real Hive save stores the grams and the marker on the item and the
   entry; a typed number clears only its own marker, an untouched save keeps it), `saved_food_item_rules_test.dart` (12), `saved_food_parity_test.dart` (12,
-  the app's own functions over the SAME fixture the Deno test reads), `saved_food_values_ai_proxy_wiring_test.dart` (4, presence only, labelled).
+  the app's own functions over the SAME fixture the Deno test reads), `saved_food_values_ai_proxy_wiring_test.dart` (5, presence only, labelled), `test/widgets/saved_food_unknown_card_test.dart` (7: the card's caption and '?' columns, the sheet's blank field and hint, an untouched and a typed SAVE, digits only, the coach view).
   Two existing source-grep pins were repointed, not loosened (`counter_increment_on_analyse_test.dart`: the 100.0 sentinel is now the fallback of
   `item.quantityG ?? 100.0` and `extras.quantityG ?? 100.0`).
-  MUTATION PROOF (SELF-ATTESTED; the runners lived in the session scratchpad and are not committed): 25 live mutants, each applied once with its
+  MUTATION PROOF (SELF-ATTESTED; the runners lived in the session scratchpad and are not committed): 45 live mutants in three runs (25 at build, 10 widget and helper mutants W1 to W10 and 10 server mutants F1 to F10 after the B-pass fold, all listed below), each applied once with its
   match count asserted to be exactly 1 and the file restored from a backup copy after every run (md5 of every touched file equal before and after);
-  ALL 25 red. Client (11, runs of the two client files): use_saved_foods key dropped (1 red), sent as a string (1), analyse ignores the extras (3), save back to
+  ALL 45 red. Client (11, runs of the two client files): use_saved_foods key dropped (1 red), sent as a string (1), analyse ignores the extras (3), save back to
   the 100.0 sentinel (1), save drops the unknown mapping (2), updateItem clears every marker (1), clears none (1), extras trusted without a saved_food_id (5),
   grams cap dropped (1), coach builder ignores the grams (1), ignores the marker (1). Server (14): coach totals not recomputed (1 red), foreign ref accepted (2), stray
   keys not stripped (5), same food used twice (1), grams cap dropped (1), unknown not marked (2), values not whole numbers (2), coach read ignores the switch (1),
@@ -114,3 +114,12 @@ Round 1 found three P1s in the first draft: a prompt that left a fallback item w
 would log the model's guess), and a persisted unit nobody reads. The design answers each: the model still gives its own numbers for every item and only ADDS a ref and an amount for a listed
 food; the server replaces that item's numbers; the four coach totals are recomputed from the final items; no logged-item unit is stored (the resolved item's `quantity` text names it on the AI tab).
 Round 2 found no P0 or P1 and eleven P2s (short refs, stripping strays, the name-matching pipeline, caps, the `_std` rule, resolver ordering, the fail-open read, the registry shape), all folded.
+
+## Review fold (B-pass on `c0aa29dbd`, `docs/reviews/saved-food-values-bpass.md`)
+
+Two fresh seats, no P0 or P1, thirteen findings, one false alarm (a claim about `int.tryParse` and whitespace, disproved by a probe: Dart ignores the padding). Folded in the fold commit:
+
+- **A key a model typed reached the client when no food was listed** (seat A P2-1, bug class 2.191 itself): the resolver now strips the six keys with no candidates too (a clean reply is the same object), `ai-proxy` runs it for every reply, `applySavedFoods` no longer returns early. A pin forbids a candidate-count guard in front of the call. The registry's "ONLY producer" claim is true for every branch now.
+- **The logged name** is the name the user saved (`shownName`), not the prompt-sanitised one; **a tiny amount** (under 0.1 g) and **hex or exponent amount strings** stay the model's estimate; **the serving description** is JSON-escaped in the prompt like the name.
+- **Client:** the "unknown" hint did not fit a fifth of the sheet (about 50 px at 12 px), so the hint is "?"; the number fields take digits only (`-5`, `+5` and `0x10` do parse in Dart); widget tests exist for every changed widget; the match-key row is read on both sides.
+- **Mutation proof of the fold (self-attested):** widget and helper mutants W1 to W10 (caption dropped 2 red, protein '?' dropped 1, unknown prefilled 2, hint a word 1, `stated` never clears 2, formatter removed 2, coach '?' dropped 1, coach caption dropped 1, every text a statement 2, verb never plural 2) and server mutants F1 to F10 (strays not stripped with no candidates 2, resolver only with candidates 1 (the wiring pin), resolved item takes the prompt name 1, minimum grams dropped 1, strict amount strings dropped 1, serving description not escaped 2, coach strip only with candidates 1, id tiebreak dropped 1, default deadline raised 1, coach builder gets no loader 1); each applied once (match count 1), every touched file restored byte-identical (md5), all red.
