@@ -319,6 +319,32 @@ void main() {
       expect(lib.any((l) => l['id'] == 'E053'), isFalse, reason: 'a frozen original must be gone from the library, or it would be counted twice');
     });
 
+    // Library v32 (docs/plans/2026-12-05-media-codex-v32.md, K10): E282 / E283 lost variant_family (no automatic pick reaches
+    // them) and E254 joined biceps_curl. The builder keeps the sibling set the founder table was decided against.
+    test('v32: the frozen families E282 / E283 and the late member E254 are pinned, live and agree with the v13 table', () {
+      final src = File('scripts/build_library_injury_additions_v15.js').readAsStringSync();
+      expect(src, contains("const FROZEN_FAMILIES = { E282: 'biceps_curl', E283: 'biceps_curl' };"));
+      expect(src, contains("const LATE_FAMILY_ROWS = ['E254'];"));
+      final v13 = (jsonDecode(File('scripts/data/library_core_fields_v13.json').readAsStringSync()) as Map<String, dynamic>);
+      final v13Rows = (v13['rows'] ?? v13) as Map<String, dynamic>;
+      for (final id in ['E282', 'E283']) {
+        expect((v13Rows[id] as Map)['variant_family'], 'biceps_curl', reason: '$id frozen family must equal the v13 table');
+        final row = lib.firstWhere((l) => l['id'] == id);
+        expect(row.containsKey('variant_family'), isFalse, reason: '$id has a family again: the freeze is dead, drop it');
+      }
+      expect(lib.firstWhere((l) => l['id'] == 'E254')['variant_family'], 'biceps_curl', reason: 'E254 is the late member');
+    });
+
+    test('v32: the biceps_curl floor and majority are the same with and without the freeze', () {
+      final frozen = [
+        for (final l in lib)
+          if (l['id'] != 'E254') (l['id'] == 'E282' || l['id'] == 'E283') ? {...l, 'variant_family': 'biceps_curl'} : l,
+      ];
+      expect(floorOf('biceps_curl', lib), floorOf('biceps_curl', frozen));
+      expect(majorityOf('biceps_curl', lib), majorityOf('biceps_curl', frozen));
+      expect(floorOf('biceps_curl', lib), contains('elbow'), reason: 'denominator: the family floor is not empty');
+    });
+
     test('the twin rows carry their twin tags (frozen literals, mirrored against the base fixture)', () {
       final base = ((jsonDecode(File('test/fixtures/library_c2_base_depth.json').readAsStringSync()) as Map<String, dynamic>)['rows'] as List).cast<Map<String, dynamic>>();
       for (final e in kTwinLibraryRow.entries) {

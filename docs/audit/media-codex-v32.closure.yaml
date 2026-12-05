@@ -1,0 +1,61 @@
+# Closure ledger - library v32 (media-codex-v32). Gate 40. One terminal_state per item; no `deferred:` key.
+# `media-codex-v32@branch` is the in-branch commit form.
+
+batch: media-codex-v32
+plan_review_record: docs/plan-reviews/media-codex-v32.md
+bpass_review: docs/reviews/media-codex-v32-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-05-media-codex-v32-a9dcc7.md
+total_findings: 10
+closed_count: 10
+
+findings:
+  - id: C1-INGEST
+    title: "9 approved Codex animations and thumbnails added to the Wardroom folder with 9 ledger entries"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "build_library_media_v16.js --check reproduces the committed table (869 rows, 868 files)"
+  - id: C2-LIBRARY
+    title: "7 E rows (repicks; E132 released from held) and N22 / N05 (map _gif) gain media keys; 869 rows with media"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "test/contracts/library_media_codex_v32_contract_test.dart; add_library_batch_c_v15.js --check"
+  - id: C3-NO-AUTOPICK
+    title: "E282 off the core list; E282 and E283 lose variant_family (founder 2026-12-05: block both)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "library_media_codex_v32_contract_test.dart (retired shape); core_list_pool_gate_test.dart retired hard zero green"
+  - id: C4-E254-CORE
+    title: "E254 Doorframe Curl on the core list at every level and biceps_curl (founder: takes E282's place)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "library_s1_core_levels_test.dart Table A; per-level core counts unchanged 136/166/138"
+  - id: C5-INJURY-FREEZE
+    title: "injury-table builder keeps the sibling set the founder table was decided against (FROZEN_FAMILIES, LATE_FAMILY_ROWS)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "library_batch_c_injury_coverage_test.dart v32 pins; each constant mutated, the from-scratch test went red"
+  - id: C6-SCOPE-STILLS
+    title: "scope inputs_sha256 re-pinned; 9 stills bundled (868 files)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "library_batch_c_scope.js --check OK (C1 to C6); bundle_exercise_stills.js --check"
+  - id: C7-SEED
+    title: "seed version 31 to 32, the v16 to v31 upgrade tests and the beforeV32 digest helper"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "test/contracts/library_seed_v32_upgrade_behavioral_test.dart (v31 digest reproduced from git)"
+  - id: C8-PLAN-SNAPSHOTS
+    title: "plan snapshots and gate pins re-recorded for the library change (bodyweight personas only)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "diagnose a9dcc7 table; the gates green on the tree"
+  - id: C9-DOCS
+    title: "EXERCISE_MEDIA, GO_LIVE_CHECKLIST, naming conventions, library reference, plate_flags comment, SoT line ranges, OI-443, v31 ledger W1"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32@branch"
+    verification: "dart run scripts/check_sot_registry_parity.dart; grep for 859 / 860 / 642 in the edited docs returns nothing stale"
+  - id: L1-UPLOAD
+    title: "upload the 9 animation objects to live storage and verify"
+    terminal_state: blocked_on_user
+    reason: "a live storage write needs the founder's explicit go in chat (CLAUDE.md 4.3), after CI is green and the B-pass is accepted"

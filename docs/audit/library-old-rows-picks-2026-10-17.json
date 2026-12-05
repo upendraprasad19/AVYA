@@ -406,6 +406,41 @@
       "gif_id": "9209",
       "replaces": null,
       "decided_by": "founder chat 2026-12-02: 'Yeah, all these 95 reviewed. Okay, we can add it.' (docs/plans/2026-12-02-media-codex-95.md)"
+    },
+    "E132": {
+      "gif_id": "9105",
+      "replaces": "0979",
+      "decided_by": "founder chat 2026-12-05: 'Total now is 104 out of 107' + 'Yes, start v32' (docs/plans/2026-12-05-media-codex-v32.md)"
+    },
+    "E090": {
+      "gif_id": "9110",
+      "replaces": null,
+      "decided_by": "founder chat 2026-12-05: 'Total now is 104 out of 107' + 'Yes, start v32' (docs/plans/2026-12-05-media-codex-v32.md)"
+    },
+    "E246": {
+      "gif_id": "9137",
+      "replaces": null,
+      "decided_by": "founder chat 2026-12-05: 'Total now is 104 out of 107' + 'Yes, start v32' (docs/plans/2026-12-05-media-codex-v32.md)"
+    },
+    "E270": {
+      "gif_id": "9152",
+      "replaces": null,
+      "decided_by": "founder chat 2026-12-05: 'Total now is 104 out of 107' + 'Yes, start v32' (docs/plans/2026-12-05-media-codex-v32.md)"
+    },
+    "E080": {
+      "gif_id": "9169",
+      "replaces": null,
+      "decided_by": "founder chat 2026-12-05: 'Total now is 104 out of 107' + 'Yes, start v32' (docs/plans/2026-12-05-media-codex-v32.md)"
+    },
+    "E181": {
+      "gif_id": "9174",
+      "replaces": null,
+      "decided_by": "founder chat 2026-12-05: 'Total now is 104 out of 107' + 'Yes, start v32' (docs/plans/2026-12-05-media-codex-v32.md)"
+    },
+    "E208": {
+      "gif_id": "9205",
+      "replaces": null,
+      "decided_by": "founder chat 2026-12-05: 'Total now is 104 out of 107' + 'Yes, start v32' (docs/plans/2026-12-05-media-codex-v32.md)"
     }
   },
   "picks": [

@@ -142,8 +142,9 @@ void main() {
     for (final entry in {'0592-preacher-curl': 'G0592', '0979-band-horizontal-pallof-press': 'G0979'}.entries) {
       expect([for (final r in lib.values) if (r['media_slug'] == entry.key) r['id']], [entry.value]);
     }
-    // Library v31 released E095 with its own Codex animation (9138); the picture 0592 stays with G0592 alone. E132 waits for its cable art.
+    // Library v31 released E095 with its own Codex animation (9138) and library v32 E132 with its cable art (9105); the pictures 0592
+    // and 0979 stay with G0592 and G0979 alone.
     expect(lib['E095']!['media_slug'], '9138-preacher-curl');
-    expect(lib['E132']!.containsKey('media_slug'), isFalse);
+    expect(lib['E132']!['media_slug'], '9105-pallof-press');
   });
 }

@@ -6299,7 +6299,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "stretch_hip_flexor"
+    "variant_family": "stretch_hip_flexor",
+    "media_slug": "9169-hip-flexor-stretch",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E083",
@@ -6873,7 +6876,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "carry"
+    "variant_family": "carry",
+    "media_slug": "9110-suitcase-carry",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E091",
@@ -9588,7 +9594,10 @@
     "gym_availability": "standard_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "anti_rotation"
+    "variant_family": "anti_rotation",
+    "media_slug": "9105-pallof-press",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E133",
@@ -11870,7 +11879,10 @@
     "gym_availability": "standard_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "carry"
+    "variant_family": "carry",
+    "media_slug": "9174-zercher-carry",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E182",
@@ -13286,7 +13298,10 @@
     "discipline": "mobility",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false
+    "high_impact": false,
+    "media_slug": "9205-hip-circles",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E209",
@@ -15385,7 +15400,10 @@
     "gym_availability": "standard_gym",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "row"
+    "variant_family": "row",
+    "media_slug": "9137-machine-low-row",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "name": "Straight-Arm Pulldown",
@@ -15957,11 +15975,16 @@
     "standard_swap": "Hammer Curl",
     "priority_tier": 2,
     "rep_range": "8-12",
-    "core_levels": [],
+    "core_levels": [
+      "beginner",
+      "intermediate",
+      "advanced"
+    ],
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
+    "variant_family": "biceps_curl",
     "media_slug": "9184-doorframe-curl",
     "media_version": 1,
     "media_source": "wardroom"
@@ -17122,7 +17145,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "triceps_extension"
+    "variant_family": "triceps_extension",
+    "media_slug": "9152-self-resisted-triceps-extension",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "E271",
@@ -18025,16 +18051,11 @@
     "standard_swap": "Self-Resisted Bicep Curl",
     "priority_tier": 2,
     "rep_range": "20-30s",
-    "core_levels": [
-      "beginner",
-      "intermediate",
-      "advanced"
-    ],
+    "core_levels": [],
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false,
-    "variant_family": "biceps_curl"
+    "high_impact": false
   },
   {
     "id": "E283",
@@ -18111,8 +18132,7 @@
     "discipline": "strength",
     "gym_availability": "home",
     "requires_coaching": false,
-    "high_impact": false,
-    "variant_family": "biceps_curl"
+    "high_impact": false
   },
   {
     "id": "E284",
@@ -38605,7 +38625,10 @@
     "gym_availability": "home",
     "requires_coaching": false,
     "high_impact": false,
-    "variant_family": "mobility_hip"
+    "variant_family": "mobility_hip",
+    "media_slug": "9202-90-90-hip-switch",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G2611",
@@ -68286,7 +68309,10 @@
     "requires_coaching": false,
     "high_impact": false,
     "variant_family": "rotation_core",
-    "same_movement_as": "E059"
+    "same_movement_as": "E059",
+    "media_slug": "9109-weighted-russian-twist",
+    "media_version": 1,
+    "media_source": "wardroom"
   },
   {
     "id": "G0592",
