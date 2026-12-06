@@ -1,6 +1,6 @@
--- Intent: programme OI-624 (founder decision 2026-12-06): community vote integrity. (1) A reviewer cannot vote on their OWN item: a BEFORE INSERT trigger on community_reviews (SECURITY DEFINER, so it can read the owner's row that RLS hides from the voter) refuses a vote whose reviewer_id equals the item's user_id in user_custom_foods (item_type food) or user_custom_exercises (item_type exercise). The trigger acts only when reviewer_id equals auth.uid(): a spoofed reviewer_id is left to the insert policy, so the trigger is no ownership or existence oracle for another user's id. (2) A vote on an item that does not exist is refused too: without that rule the owner-check is bypassed by voting FIRST on a uuid of the voter's choosing (the insert policy of user_custom_foods and user_custom_exercises lets a client pick the id) and creating the item afterwards. (3) Votes do not outlive their item: BEFORE INSERT and BEFORE UPDATE OF id triggers on user_custom_foods and user_custom_exercises delete the votes of an id that no item row holds yet, so a deleted-and-recreated (or re-id'd) item starts with no votes and no old vote of its new owner. (4) A vote is immutable after insert: UPDATE on community_reviews is revoked from anon and authenticated (the privilege check runs before any row-level policy, so the leftover policy "Users can update own review" is inert; it is deliberately NOT dropped: any DROP POLICY takes ACCESS EXCLUSIVE locks on 23 live auth, realtime and storage tables). Nothing else changes: the AFTER INSERT approval trigger and its function are untouched; no existing row is written.
--- Destructive?: no   -- no data is read, written or lost; two functions, five triggers and one revoked privilege; no DROP of any kind, so none of the supautils auth-table locks
--- Rollback strategy: inline   -- the last block of this file drops the five triggers and two functions and re-grants UPDATE (nothing else depends on them); it runs as ONE transaction with its own lock_timeout
+-- Intent: programme OI-624 (founder decision 2026-12-06): community vote integrity. (1) A reviewer cannot vote on their OWN item: a BEFORE INSERT trigger on community_reviews (SECURITY DEFINER, so it can read the owner's row that RLS hides from the voter) refuses a vote whose reviewer_id equals the item's user_id in user_custom_foods (item_type food) or user_custom_exercises (item_type exercise). The trigger acts only when reviewer_id equals auth.uid(): a spoofed reviewer_id is left to the insert policy, so the trigger is no ownership or existence oracle for another user's id. (2) A vote on an item that does not exist is refused too: without that rule the owner-check is bypassed by voting FIRST on a uuid of the voter's choosing (the insert policy of user_custom_foods and user_custom_exercises lets a client pick the id) and creating the item afterwards. (3) Votes do not outlive their item: BEFORE INSERT and BEFORE UPDATE OF id triggers on user_custom_foods and user_custom_exercises delete the votes of an id that no item row holds yet, so a deleted-and-recreated (or re-id'd) item starts with no votes and no old vote of its new owner. (4) A vote is immutable after insert: UPDATE on community_reviews is revoked from anon and authenticated (the privilege check runs before any row-level policy, so the leftover policy "Users can update own review" is inert; it is deliberately NOT dropped: any DROP POLICY takes ACCESS EXCLUSIVE locks on 23 live auth, realtime and storage tables). (5) The client roles lose DELETE on public.users: the live policy users_delete_own let ONE account delete its own users row, which sets its items' user_id and its votes' reviewer_id to NULL by FK action (every FK touching this surface is ON DELETE SET NULL), after which its own items count as 'no owner' (the vote trigger accepts a vote on them, 2.8 of the plan) and its votes no longer collide on UNIQUE (reviewer_id, item_type, item_id): ten cycles of delete row, insert row, vote approve gave ten approves on its own item from one account (round 3, seat F, reproduced). Account deletion runs in the delete-account Edge Function with the service role (auth.admin.deleteUser; the public.users row goes by the FK from auth.users, run as the table owner), so no client path deletes that row. Nothing else changes: the AFTER INSERT approval trigger and its function are untouched; no existing row is written.
+-- Destructive?: no   -- no data is read, written or lost; two functions, five triggers and two revoked privileges; no DROP of any kind, so none of the supautils auth-table locks
+-- Rollback strategy: inline   -- the last block of this file drops the five triggers and two functions and re-grants UPDATE and DELETE (nothing else depends on them); it runs as ONE transaction with its own lock_timeout
 -- Linked diagnose-doc: docs/diagnoses/2026-12-06-community-vote-integrity-02f70d.md (plan docs/plans/community-vote-integrity.md)
 
 -- DRAFT until the founder's go (CLAUDE.md 4.3): rehearsed in a local database by
@@ -29,6 +29,11 @@
 -- does not affect), 7 votes, none by the owner of the item, none on a missing item. The owner
 -- tables each carry one trigger, trg_suppress_redundant_updates (BEFORE UPDATE), which this file
 -- does not touch. auth.uid() is the live coalesce(request.jwt.claim.sub, request.jwt.claims->>'sub').
+-- public.users: RLS on, policies users_select_own / users_insert_own / users_update_own / users_delete_own
+-- (all auth.uid() = id), ALL table privileges for anon and authenticated, no trigger; the foreign keys
+-- that reference it are CASCADE (the user's own data tables) or SET NULL (user_custom_foods,
+-- user_custom_exercises, community_reviews, food_corrections, promo_code_uses, subscription_events,
+-- referral_redemptions). The policy users_delete_own is left in place, inert behind the revoked privilege.
 -- An item whose owner column is NULL (a pseudonymised owner) has no owner to compare with: the
 -- vote is accepted as today. An item that does not exist is refused (23503): live 2026-12-06 has
 -- 0 votes on a missing item, the review list offers only existing items, and a vote on an item
@@ -146,6 +151,7 @@ CREATE OR REPLACE TRIGGER trg_purge_orphan_votes_id
   FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id)
   EXECUTE FUNCTION public.purge_orphan_community_votes('exercise');
 
+REVOKE DELETE ON public.users FROM anon, authenticated;
 REVOKE UPDATE ON public.community_reviews FROM anon, authenticated;
 END
 $mig$;
@@ -161,4 +167,5 @@ $mig$;
 -- DROP FUNCTION IF EXISTS public.purge_orphan_community_votes();
 -- DROP FUNCTION IF EXISTS public.refuse_own_community_vote();
 -- GRANT UPDATE ON public.community_reviews TO anon, authenticated;
+-- GRANT DELETE ON public.users TO anon, authenticated;
 -- COMMIT;

@@ -51,6 +51,12 @@ sleep 1
 
 pg <<'SQL'
 CREATE TABLE public.users (id uuid PRIMARY KEY);
+-- the LIVE policies of public.users (read 2026-12-06): every one is auth.uid() = id, including DELETE
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+CREATE POLICY users_select_own ON public.users FOR SELECT TO public USING ((SELECT auth.uid()) = id);
+CREATE POLICY users_insert_own ON public.users FOR INSERT TO public WITH CHECK ((SELECT auth.uid()) = id);
+CREATE POLICY users_update_own ON public.users FOR UPDATE TO public USING ((SELECT auth.uid()) = id) WITH CHECK ((SELECT auth.uid()) = id);
+CREATE POLICY users_delete_own ON public.users FOR DELETE TO public USING ((SELECT auth.uid()) = id);
 CREATE TABLE public.user_custom_foods (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
@@ -158,6 +164,14 @@ out="$(as authenticated "$OWNF" "insert into community_reviews (reviewer_id, ite
 out="$(as authenticated "$OWNF" "update community_reviews set vote = 'reject' where reviewer_id = '$OWNF' and item_id = '$FD'")"; rc=$?
 [ "$(val "select vote from community_reviews where reviewer_id='$OWNF' and item_id='$FD'")" = "reject" ] && ok "PRE: a reviewer can rewrite their own vote (defect 2)" || bad "PRE: defect 2 did not reproduce ($out)"
 pg -c "delete from community_reviews" >/dev/null
+# PRE (round 3, seat F): ONE account deletes its own users row; its item loses its owner and its vote its reviewer.
+PU=00000000-0000-0000-0000-00000000a0f1; PUI=00000000-0000-0000-0000-00000000a0f2
+pg -c "insert into users (id) values ('$PU')" >/dev/null; mkfood $PUI "'$PU'"
+pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$PU', 'food', '$FD', 'approve')" >/dev/null
+out="$(as authenticated "$PU" "delete from users where id = '$PU'")"; rc=$?
+[ $rc -eq 0 ] && [ "$(val "select count(*) from user_custom_foods where id='$PUI' and user_id is null")" = "1" ] && [ "$(val "select count(*) from community_reviews where item_id='$FD' and reviewer_id is null")" = "1" ] && ok "PRE: an account can delete its OWN users row, which NULLs its item's owner and its vote's reviewer (defect 3)" || bad "PRE: defect 3 did not reproduce ($rc: $out)"
+pg -c "delete from community_reviews" >/dev/null
+pg -c "delete from user_custom_foods where id='$PUI'" >/dev/null
 
 PRIV_BEFORE="$(val "select has_table_privilege('authenticated','public.community_reviews','INSERT')::text||has_table_privilege('authenticated','public.community_reviews','SELECT')::text")"
 POLS_BEFORE="$(val "select string_agg(policyname, ',' order by policyname) from pg_policies where tablename='community_reviews'")"
@@ -350,6 +364,30 @@ out="$(as authenticated "$REV" "insert into user_custom_foods (id, user_id) valu
 wait $BG2
 [ $rc -eq 0 ] && [ "$(val "select count(*) from user_custom_foods where id='$CZ' and user_id='$REV'")" = "1" ] && [ "$(votes $CZ)" = "0" ] && ok "C2: a vote in flight blocks the owner's DELETE until it commits, so the voter's re-created item does not keep that vote" || bad "C2 race: rc=$rc votes=$(votes $CZ) (REV's own vote on REV's own item survives): $out"
 
+# The same two races on the EXERCISE tables (the lock lives in a different statement of each function):
+# C1x: the owner's DELETE of Y is in flight; the voter creates Y as their own item; the old votes (and the voter's) must not survive.
+CYX=00000000-0000-0000-0000-0000000000e9
+mkex $CYX "'$OWNE'"
+pg -c "select cast_votes('exercise', '$CYX', 9)" >/dev/null
+as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'exercise', '$CYX', 'approve')" >/dev/null
+( printf "begin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','%s',true);\ndelete from user_custom_exercises where id='%s';\nselect pg_sleep(4);\ncommit;\n" "$OWNE" "$CYX" | pg -t -A >/dev/null 2>&1 ) &
+BG1X=$!
+sleep 1.5
+out="$(as authenticated "$REV" "insert into user_custom_exercises (id, user_id) values ('$CYX', '$REV')")"; rc=$?
+wait $BG1X
+[ $rc -eq 0 ] && [ "$(val "select count(*) from user_custom_exercises where id='$CYX' and user_id='$REV'")" = "1" ] && [ "$(votes $CYX)" = "0" ] && ok "C1x: re-creating an id while the owner's DELETE is in flight waits for it and purges (no inherited votes, no own vote left)" || bad "C1 race: rc=$rc votes=$(votes $CYX): $out"
+# C2x: the voter's VOTE is in flight (uncommitted) while the owner deletes the item and the voter re-creates it.
+CZX=00000000-0000-0000-0000-0000000000ea
+mkex $CZX "'$OWNE'"
+( printf "begin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','%s',true);\ninsert into community_reviews (reviewer_id, item_type, item_id, vote) values ('%s','exercise','%s','approve');\nselect pg_sleep(4);\ncommit;\n" "$REV" "$REV" "$CZX" | pg -t -A >/dev/null 2>&1 ) &
+BG2X=$!
+sleep 1.5
+as authenticated "$OWNE" "delete from user_custom_exercises where id = '$CZX'" >/dev/null
+out="$(as authenticated "$REV" "insert into user_custom_exercises (id, user_id) values ('$CZX', '$REV')")"; rc=$?
+wait $BG2X
+[ $rc -eq 0 ] && [ "$(val "select count(*) from user_custom_exercises where id='$CZX' and user_id='$REV'")" = "1" ] && [ "$(votes $CZX)" = "0" ] && ok "C2x: a vote in flight blocks the owner's DELETE until it commits, so the voter's re-created item does not keep that vote" || bad "C2 race: rc=$rc votes=$(votes $CZX) (REV's own vote on REV's own item survives): $out"
+
+
 # Account deletion with the live foreign keys and the real built-in suppress trigger: items keep a NULL owner and their votes.
 DU=00000000-0000-0000-0000-0000000000d2; DI=00000000-0000-0000-0000-0000000000d3
 pg -c "insert into users (id) values ('$DU')" >/dev/null; mkfood $DI "'$DU'"; pg -c "select cast_votes('food','$DI',3)" >/dev/null
@@ -375,6 +413,29 @@ out="$(as authenticated "$REV" "update community_reviews set vote = 'reject' whe
 [ "$(val "select vote from community_reviews where reviewer_id='$REV' and item_id='$V'")" = "approve" ] && ok "the vote is unchanged" || bad "the vote changed"
 out="$(as anon "$REV" "update community_reviews set vote = 'reject' where item_id = '$V'")"; rc=$?
 [ $rc -ne 0 ] && ok "anon cannot UPDATE a vote" || bad "anon UPDATE not refused"
+# the single-account bypass of round 3 (seat F) is closed: a client cannot delete its own users row any more
+BU=00000000-0000-0000-0000-00000000a0f3; BUI=00000000-0000-0000-0000-00000000a0f4
+pg -c "insert into users (id) values ('$BU')" >/dev/null; mkfood $BUI "'$BU'"
+out="$(as authenticated "$BU" "delete from users where id = '$BU'")"; rc=$?
+[ $rc -ne 0 ] && echo "$out" | grep -qi "permission denied" && [ "$(val "select count(*) from users where id='$BU'")" = "1" ] && [ "$(val "select user_id from user_custom_foods where id='$BUI'")" = "$BU" ] && ok "a client cannot DELETE its own users row (permission denied): the item keeps its owner" || bad "users DELETE not refused ($rc: $out)"
+out="$(as anon "$BU" "delete from users where id = '$BU'")"; rc=$?
+[ $rc -ne 0 ] && [ "$(val "select count(*) from users where id='$BU'")" = "1" ] && ok "anon cannot DELETE a users row either" || bad "anon users DELETE not refused"
+out="$(as authenticated "$BU" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$BU', 'food', '$BUI', 'approve')")"; rc=$?
+[ $rc -ne 0 ] && echo "$out" | grep -q "cannot vote on their own item" && ok "so the owner still cannot vote on their own item after trying to delete their account row" || bad "the own-vote refusal can be walked around ($out)"
+[ "$(val "select has_table_privilege('authenticated','public.users','DELETE')::text||has_table_privilege('anon','public.users','DELETE')::text||has_table_privilege('service_role','public.users','DELETE')::text")" = "falsefalsetrue" ] && ok "DELETE on public.users is gone for anon and authenticated, kept for service_role" || bad "users DELETE privilege state is wrong"
+[ "$(val "select has_table_privilege('authenticated','public.users','SELECT')::text||has_table_privilege('authenticated','public.users','INSERT')::text||has_table_privilege('authenticated','public.users','UPDATE')::text")" = "truetruetrue" ] && ok "SELECT, INSERT and UPDATE on public.users are untouched (the app upserts and updates its row)" || bad "another users privilege changed"
+# every statement form that could rewrite a vote is refused, not only a plain UPDATE (round 2 seat B / round 3 seat E)
+VF=00000000-0000-0000-0000-00000000a0f5; mkfood $VF "'$OWNF'"
+as authenticated "$REV" "insert into community_reviews (reviewer_id,item_type,item_id,vote) values ('$REV','food','$VF','approve')" >/dev/null
+for stmt in \
+ "insert into community_reviews (reviewer_id,item_type,item_id,vote) values ('$REV','food','$VF','reject') on conflict (reviewer_id,item_type,item_id) do update set vote=excluded.vote" \
+ "update community_reviews c set vote='reject' from users u where u.id=c.reviewer_id and c.reviewer_id='$REV' and c.item_id='$VF'" \
+ "merge into community_reviews c using (select '$REV'::uuid r) s on c.reviewer_id=s.r and c.item_id='$VF' when matched then update set vote='reject'" \
+ "select * from community_reviews where item_id='$VF' for update" ; do
+  out="$(as authenticated "$REV" "$stmt")"; rc=$?
+  [ $rc -ne 0 ] && echo "$out" | grep -qi "permission denied" && ok "refused (permission denied): ${stmt:0:58}" || bad "NOT refused ($rc): ${stmt:0:58} -> $out"
+done
+[ "$(val "select vote from community_reviews where reviewer_id='$REV' and item_id='$VF'")" = "approve" ] && ok "the vote is unchanged after every statement form" || bad "a vote changed"
 [ "$(val "select has_table_privilege('authenticated','public.community_reviews','UPDATE')::text||has_table_privilege('anon','public.community_reviews','UPDATE')::text")" = "falsefalse" ] && ok "UPDATE privilege is gone for anon and authenticated" || bad "UPDATE privilege still held"
 [ "$(val "select count(*) from pg_policies where tablename='community_reviews' and policyname='Users can update own review'")" = "1" ] && ok "the update policy is left in place on purpose (a DROP POLICY takes ACCESS EXCLUSIVE on 23 live auth/realtime/storage tables); it is inert behind the revoked privilege" || bad "the update policy was dropped or duplicated"
 [ "$(val "select string_agg(policyname, ',' order by policyname) from pg_policies where tablename='community_reviews'")" = "$POLS_BEFORE" ] && ok "all three policies are untouched ($POLS_BEFORE)" || bad "another policy changed"
@@ -410,13 +471,14 @@ EXE="$(grep -v '^[[:space:]]*--' "$F" | grep -v '^[[:space:]]*$')"
 [ "$(printf '%s\n' "$EXE" | sed -n '1,3p' | tr '\n' '|')" = "DO \$mig\$|BEGIN|SET LOCAL lock_timeout = '5s';|" ] && ok "the file is ONE DO block whose FIRST statement is SET LOCAL lock_timeout = '5s' (atomic, and the local cap holds whatever apply_migration does)" || bad "the DO wrapper or the first statement is wrong: $(printf '%s\n' "$EXE" | sed -n '1,3p' | tr '\n' '|')"
 [ "$(printf '%s\n' "$EXE" | tail -n 3 | tr '\n' '|')" = 'REVOKE UPDATE ON public.community_reviews FROM anon, authenticated;|END|$mig$;|' ] && ok "the block ends with the REVOKE UPDATE (the immutability statement)" || bad "the block does not end with REVOKE UPDATE: $(printf '%s\n' "$EXE" | tail -n 3 | tr '\n' '|')"
 [ "$(printf '%s\n' "$EXE" | grep -c '^DO ')" = "1" ] && ok "exactly one DO block (no statement outside it)" || bad "more than one DO block, or none"
-[ "$(printf '%s\n' "$EXE" | grep -c 'FOR KEY SHARE')" = "4" ] && ok "four FOR KEY SHARE item reads (two in each trigger function)" || bad "FOR KEY SHARE count is not 4"
+EXEC="$(printf '%s\n' "$EXE" | sed -E 's:/\*[^*]*\*/::g')"
+[ "$(printf '%s\n' "$EXEC" | grep -cE '^[[:space:]]*PERFORM 1 FROM public\.user_custom_(foods|exercises) [a-z] WHERE [a-z]\.id = NEW\.id FOR KEY SHARE;$')" = "2" ] && [ "$(printf '%s\n' "$EXEC" | grep -cE '^[[:space:]]*SELECT [a-z]\.user_id INTO v_owner FROM public\.user_custom_(foods|exercises) [a-z] WHERE [a-z]\.id = NEW\.item_id FOR KEY SHARE;$')" = "2" ] && ok "the four item reads are exactly the locking statements (an inline comment cannot hide a lock: two purge reads, two vote reads)" || bad "an item read is not an exact FOR KEY SHARE statement"
 [ "$(printf '%s\n' "$EXE" | grep -c 'DROP TRIGGER')" = "0" ] && ok "no executable DROP TRIGGER (CREATE OR REPLACE TRIGGER only: DROP TRIGGER takes the supautils auth locks)" || bad "an executable DROP TRIGGER is present"
 [ "$(printf '%s\n' "$EXE" | grep -ci 'DROP ')" = "0" ] && ok "no DROP of any kind (policy, trigger, function, ...) in the executable statements" || bad "an executable DROP is present"
 # STATEMENT INVENTORY: the column-0 statement starters are exactly these (an extra REVOKE / GRANT / ALTER fails here).
 INV="$(printf '%s\n' "$EXE" | grep -E '^(CREATE|REVOKE|GRANT|ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE|SET|COMMENT|DO) ' | sed -E 's/^(CREATE OR REPLACE (FUNCTION|TRIGGER)|CREATE [A-Z ]+|REVOKE [A-Z]+|GRANT [A-Z]+|SET LOCAL|[A-Z]+) .*/\1/' | sort | uniq -c | sed -E 's/^ +//' | tr '\n' ';')"
-EXPECTED_INV="2 CREATE OR REPLACE FUNCTION;5 CREATE OR REPLACE TRIGGER;1 DO;2 GRANT EXECUTE;2 REVOKE ALL;1 REVOKE UPDATE;1 SET LOCAL;"
-[ "$INV" = "$EXPECTED_INV" ] && ok "the statement inventory is exactly: 1 DO, 1 SET LOCAL, 2 functions, 5 triggers, 2 REVOKE ALL, 2 GRANT EXECUTE, 1 REVOKE UPDATE (nothing extra)" || bad "statement inventory differs: [$INV] expected [$EXPECTED_INV]"
+EXPECTED_INV="2 CREATE OR REPLACE FUNCTION;5 CREATE OR REPLACE TRIGGER;1 DO;2 GRANT EXECUTE;2 REVOKE ALL;1 REVOKE DELETE;1 REVOKE UPDATE;1 SET LOCAL;"
+[ "$INV" = "$EXPECTED_INV" ] && ok "the statement inventory is exactly: 1 DO, 1 SET LOCAL, 2 functions, 5 triggers, 2 REVOKE ALL, 2 GRANT EXECUTE, 1 REVOKE DELETE, 1 REVOKE UPDATE (nothing extra)" || bad "statement inventory differs: [$INV] expected [$EXPECTED_INV]"
 
 # LOCK FOOTPRINT, measured (supautils is loaded in this image): ACCESS EXCLUSIVE locks outside the pg_ catalogs.
 lockscan() { # file -> relations held ACCESS EXCLUSIVE at the end of the file
@@ -436,6 +498,7 @@ RB="$(awk '/^-- Rollback \(inline, run by hand\)/{f=1; next} f' "$F" | sed 's/^-
 printf '%s\n' "$RB" | grep -q '^BEGIN;' && printf '%s\n' "$RB" | grep -q "^SET LOCAL lock_timeout = '5s';" && printf '%s\n' "$RB" | grep -q '^COMMIT;' && ok "the rollback block is ONE capped transaction (BEGIN; SET LOCAL lock_timeout = '5s'; ... COMMIT;)" || bad "the rollback block is not a capped transaction"
 if [ -n "$RB" ] && printf '%s\n' "$RB" | pg >/dev/null 2>&1; then ok "the rollback block applies"; else bad "the rollback block failed"; fi
 [ "$(val "select has_table_privilege('authenticated','public.community_reviews','UPDATE')::text||has_table_privilege('anon','public.community_reviews','UPDATE')::text")" = "truetrue" ] && ok "after the rollback BOTH anon and authenticated hold UPDATE again (the pre-migration state)" || bad "the rollback did not restore UPDATE for both client roles"
+[ "$(val "select has_table_privilege('authenticated','public.users','DELETE')::text||has_table_privilege('anon','public.users','DELETE')::text")" = "truetrue" ] && ok "after the rollback BOTH client roles hold DELETE on public.users again" || bad "the rollback did not restore DELETE on public.users"
 [ "$(val "select count(*) from pg_trigger where tgname in ('trg_refuse_own_community_vote','trg_purge_orphan_votes_ins','trg_purge_orphan_votes_id')")" = "0" ] && [ "$(val "select count(*) from pg_proc where proname in ('refuse_own_community_vote','purge_orphan_community_votes')")" = "0" ] && ok "after the rollback the five triggers and two functions are gone" || bad "rollback left a trigger or function"
 [ "$(val "select count(*) from pg_trigger where tgname='trg_suppress_redundant_updates'")" = "2" ] && ok "the untouched suppress triggers survive the migration and its rollback" || bad "a suppress trigger was lost"
 out="$(as authenticated "$OWNF" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$OWNF', 'food', '$V', 'approve')")"; rc=$?
