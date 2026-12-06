@@ -97,4 +97,35 @@ class ProgressPhotoCopy {
   /// is on, shown only while that is not the photo's own day.
   static String viewerCursorReadout(String date, double? weightKg) =>
       weightKg == null ? date : '$date · ${weightKg.toStringAsFixed(1)} kg';
+
+  // --- Then vs now (weight photo timeline, slice 3a): two photos in one
+  // frame with a divider the finger moves. Plain lines.
+
+  /// The viewer's button that opens the screen.
+  static const String thenVsNowOpen = 'THEN VS NOW';
+  static const String thenVsNowTitle = 'Then vs now';
+  static const String thenVsNowThen = 'THEN';
+  static const String thenVsNowNow = 'NOW';
+  static const String thenVsNowPickTitle = 'Choose a photo';
+  static const String thenVsNowPickDone = 'DONE';
+
+  /// Screen-reader labels of the two date labels (each opens the photo list).
+  static const String thenVsNowPickThen = 'Choose the THEN photo';
+  static const String thenVsNowPickNow = 'Choose the NOW photo';
+
+  /// "−3.2 kg in 54 days"; [change] is the app's signed change text.
+  static String thenVsNowChangeInDays(String change, int days) =>
+      '$change in ${days == 1 ? '1 day' : '$days days'}';
+
+  static String thenVsNowChangeSameDay(String change) => '$change, same day';
+
+  /// A weight is unknown: only the time between the two photos.
+  static String thenVsNowDaysApart(int days) =>
+      days == 1 ? '1 day apart' : '$days days apart';
+  static const String thenVsNowSameDay = 'Same day';
+
+  /// Screen-reader name and value of the divider.
+  static const String thenVsNowSlider = 'Divider between the two photos';
+  static String thenVsNowSliderValue(int percent) =>
+      '$percent percent of THEN shown';
 }
