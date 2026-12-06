@@ -19770,6 +19770,48 @@ concepts:
       5. A new reader that needs rows older than the newest 400, or a signed URL, does not
          get them here.
 
+  - concept: goal_reached_seen
+    domain: auth_profile
+    description: |
+      Weight photo timeline, slice 3b (plan docs/plans/weight-photo-goal-reached.md).
+      The mark that the Home "target reached" card was dismissed: one userBox
+      key holding a String, the goal and the target in tenths of a kg
+      (for example lose_fat:780). Local only: never pushed, never restored,
+      wiped with the user box at sign-out. One key, so it remembers the last
+      dismissed goal and target.
+    writers:
+      - file: lib/features/profile/providers/goal_reached_provider.dart
+        line_range: 1-9999
+        method: dismiss
+      - file: lib/features/profile/services/goal_reached_seen.dart
+        line_range: 1-9999
+        method: write
+    readers:
+      - file: lib/features/profile/providers/goal_reached_provider.dart
+        line_range: 1-9999
+        method: goalReachedProvider
+        semantic: flag-check
+        fields_read: [goal_reached_seen]
+      - file: lib/features/profile/services/goal_reached_seen.dart
+        line_range: 1-9999
+        method: read
+        semantic: flag-check
+        fields_read: [goal_reached_seen]
+    regression_test: test/contracts/goal_reached_provider_behavioral_test.dart
+    behavioral_test_path: test/contracts/goal_reached_provider_behavioral_test.dart
+    hive:
+      box: userBox
+      key_formula: "GoalReachedSeen.key ('goal_reached_seen', one exact key) -> String '<goal>:<target in tenths>'"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. Read and written only in the user box, never the shared config box and never
+         through MigratedKey (its fallback is the shared box).
+      2. An unreadable mark (the box threw, another shape) means NO card.
+      3. dismiss writes only while the auth token and the Hive owner are the ones its
+         build answered for, checked in the same synchronous stretch as the write.
+      4. The provider returns null on the anonymous token and with no Hive owner
+         before the mark is read.
   - concept: schedule_arrangement_stamp
     domain: workout
     description: |

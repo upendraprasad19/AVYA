@@ -34,6 +34,7 @@ import '../widgets/quick_action_button.dart';
 import '../widgets/profile_nudge_card.dart';
 import '../widgets/phase_repeat_nudge_banner.dart';
 import '../widgets/measurement_due_slot.dart';
+import '../widgets/goal_reached_slot.dart';
 import '../widgets/referral_credit_slot.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import '../widgets/quote_card.dart';
@@ -509,6 +510,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // Unit C (OI-336): in-app notice for a referral credit; renders nothing
         // unless one is waiting, and checks once when it mounts.
         const ReferralCreditSlot(),
+        // Weight photo timeline 3b: the once-only "target reached" card.
+        const GoalReachedSlot(),
         // Unit 3 obs 6 — web-only "Add to Home Screen" prompt (kIsWeb-gated
         // inside the widget; SizedBox.shrink on Android/iOS + when not
         // installable). Below the safety banners, above the calendar.
