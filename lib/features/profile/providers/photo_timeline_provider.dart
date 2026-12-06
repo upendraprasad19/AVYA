@@ -4,6 +4,7 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
 import 'package:icanbefitter/features/profile/services/progress_photo_index.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
 /// One progress photo on the weight photo timeline (slice 2b-i, plan
 /// `docs/plans/weight-photo-markers.md`).
@@ -62,6 +63,15 @@ List<PhotoTimelineEntry> photoTimelineEntriesOf(
   });
   return out;
 }
+
+/// The entries as the weight graph takes them. The ONE conversion: the Home
+/// weight card and the viewer's graph both use it, so their rings agree.
+List<WeightTrendPhoto> weightTrendPhotosOf(List<PhotoTimelineEntry> entries) =>
+    [
+      for (final p in entries)
+        WeightTrendPhoto(
+            id: p.id, day: p.day, takenAt: p.takenAt, weightKg: p.weightKg),
+    ];
 
 /// The signed-in user's progress photos from the local [ProgressPhotoIndex].
 /// Rebuilds when the index is written (its `revision`), on sign-in / sign-out
