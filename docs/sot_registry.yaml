@@ -11112,7 +11112,7 @@ concepts:
           {items:[...]} per kind; submitter user_id stripped; .neq('user_id',
           callerId). The ONLY sanctioned cross-user reader of user_custom_*.
       - file: lib/shared/repositories/submissions_repository.dart
-        line_range: 100-115
+        line_range: 106-118
         method: castCommunityVote
         notes: SubmissionsRepository INSERT community_reviews (reviewer_id, item_type, item_id, vote).
     readers:
@@ -11127,15 +11127,15 @@ concepts:
           currentUserId param retained for signature stability; caller identity
           is derived server-side from the JWT.
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 307-383
-        method: _CommunityReviewBody._load
+        line_range: 340-391
+        method: _load
         semantic: display
         fields_read: [id, name, kind, calories_per_100g, protein_per_100g, category, logging_type]
         notes: |
           Filters already-voted items via fetchAlreadyReviewedKeys (own votes,
           own-only RLS). Both _load catches telemeter via recordNonFatal.
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 468-474
+        line_range: 476-482
         method: _CommunityReviewBodyState.build (the food row subtitle)
         semantic: display
         fields_read: [calories_per_100g, protein_per_100g, weight_unit]
@@ -24378,3 +24378,60 @@ concepts:
     class_constraints: |
       1. One rule: a server reader of a rank's open gates uses unmetGates, never its own comparisons.
       2. The coach never derives the next rank's time from the tool's gates; the snapshot carries it.
+
+  - concept: community_vote_integrity
+    domain: profile
+    behavioral_test_path: test/sql/community_vote_integrity_local.sh
+    behavioral_test_path_client: test/contracts/community_vote_item_refusal_test.dart
+    behavioral_test_path_pin: test/contracts/community_vote_integrity_migration_pin_test.dart
+    description: |
+      OI-624 (diagnose 02f70d, migration 203): a vote on a community item is refused
+      when the voter owns the item (42501) or the item does not exist or has no owner
+      (23503), and a vote row can no longer be changed by a client. One rule, in the
+      database: the trigger trg_refuse_own_community_vote on community_reviews (BEFORE
+      INSERT, SECURITY DEFINER, judges only auth.uid() = reviewer_id so a spoofed
+      reviewer_id is no ownership oracle). Votes of an id no item row holds are deleted by
+      purge_orphan_community_votes() when an item row is inserted or its id changes, so a
+      delete-and-recreate by name does not inherit votes. REVOKE UPDATE on
+      community_reviews and REVOKE DELETE on public.users from anon and authenticated
+      (a client that could delete its own users row NULLed its items' owner and its votes'
+      reviewer through the SET NULL foreign keys). The client drops an item the server
+      refuses (isCommunityVoteItemRefusal) instead of putting it back.
+    writers:
+      - file: supabase/migrations/203_community_vote_integrity.sql
+        line_range: 1-9999
+        method: refuse_own_community_vote
+        semantic: refuses-own-and-missing-item-votes
+      - file: supabase/migrations/203_community_vote_integrity.sql
+        line_range: 1-9999
+        method: purge_orphan_community_votes
+        semantic: deletes-votes-of-an-id-no-item-row-holds
+    readers:
+      - file: lib/shared/repositories/community_vote_refusal.dart
+        line_range: 1-9999
+        method: isCommunityVoteItemRefusal
+        semantic: classifies-the-two-refusals-by-code-and-message
+      - file: lib/features/profile/screens/submissions_screen.dart
+        line_range: 393-419
+        method: _vote
+        semantic: drops-a-refused-item-and-does-not-put-it-back
+    hive:
+      box: null
+      key: null
+      shape: "none: the vote is a cloud write only (SubmissionsRepository.castCommunityVote)"
+    cloud:
+      table: community_reviews
+      columns: [reviewer_id, item_type, item_id, vote]
+    forbidden_legacy_patterns:
+      - "a client write to community_reviews other than .insert("
+      - "a GRANT UPDATE on community_reviews or GRANT DELETE on public.users to anon or authenticated in a migration newer than 203"
+    class_constraints: |
+      1. A guard that compares a voter with an owner column must hold for every route that
+         can change that owner, including the delete of the parent row (ON DELETE SET NULL).
+      2. The item read in both triggers is FOR KEY SHARE (a plain read sees a row whose
+         DELETE is in flight under READ COMMITTED).
+      3. No DROP POLICY or DROP TRIGGER in this migration family: supautils takes ACCESS
+         EXCLUSIVE on the auth, realtime and storage tables for any of them.
+      4. Known limits: OI-619 (an owner who can PATCH approved), a second account made after
+         delete-account (sybil, out of scope by the founder's decision), votes the purge
+         already deleted cannot be restored by the rollback.

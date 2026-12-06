@@ -15,7 +15,7 @@
 set -u -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-F="${F:-$HERE/community_vote_integrity_draft.sql}"
+F="${F:-$HERE/../../supabase/migrations/203_community_vote_integrity.sql}"
 C="cvi-pgtest-$$"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
 FAILS=0
@@ -209,7 +209,7 @@ out="$(as authenticated "$OWNE" "insert into community_reviews (reviewer_id, ite
 [ $rc -ne 0 ] && echo "$out" | grep -q "cannot vote on their own item" && ok "the owner's vote on their own EXERCISE is refused" || bad "own exercise vote not refused ($rc: $out)"
 [ "$(votes $FD)$(votes $ED)" = "00" ] && ok "no refused vote left a row" || bad "a refused vote left a row"
 out="$(as authenticated "$OWNF" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$OWNF', 'food', '$FD', 'approve')" || true)"
-echo "$out" | grep -q "42501\|own item" && ok "the refusal carries the insufficient_privilege class (42501 maps to HTTP 403 in PostgREST)" || true
+echo "$out" | grep -q "42501\|own item" && ok "the refusal carries the insufficient_privilege class (42501 maps to HTTP 403 in PostgREST)" || bad "the refusal does not carry 42501 or its message ($out)"
 CODE="$(printf "begin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','%s',true);\ndo \$\$ begin insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('%s','food','%s','approve'); exception when others then raise notice 'SQLSTATE=%%', sqlstate; end \$\$;\nrollback;\n" "$OWNF" "$OWNF" "$FD" | docker exec -i "$C" psql -U postgres -X -q -t -A 2>&1 | grep -o "SQLSTATE=[0-9A-Z]*")"
 [ "$CODE" = "SQLSTATE=42501" ] && ok "SQLSTATE is 42501" || bad "SQLSTATE is '$CODE'"
 
@@ -491,6 +491,16 @@ pg -c 'create policy "cvi_probe" on public.community_reviews for update to publi
 L_DROP="$({ echo "begin;"; echo 'drop policy "cvi_probe" on public.community_reviews;'; echo "select coalesce(string_agg(distinct relation::regclass::text, ',' order by relation::regclass::text), 'none') from pg_locks where pid = pg_backend_pid() and mode = 'AccessExclusiveLock' and relation is not null and relation::regclass::text not like 'pg_%';"; echo "rollback;"; } | pg -t -A 2>&1 | tail -n 1)"
 pg -c 'drop policy if exists "cvi_probe" on public.community_reviews' >/dev/null
 echo "$L_DROP" | grep -q "auth\.users" && ok "(evidence) a DROP POLICY on this table DOES take ACCESS EXCLUSIVE on auth tables here ($L_DROP): why the file has none" || bad "the supautils DROP POLICY footprint was not observed: $L_DROP"
+
+# The runbook rollback (ONE DO block, test/sql/community_vote_integrity_rollback_do.sql) applies and
+# restores the same state; it runs inside BEGIN ... ROLLBACK here so the inline block below still
+# starts from the migrated state.
+RBDO="$HERE/community_vote_integrity_rollback_do.sql"
+[ -f "$RBDO" ] || bad "the runbook DO-block rollback file is missing"
+RBDO_OUT="$({ echo "begin;"; cat "$RBDO"; echo "select has_table_privilege('authenticated','public.community_reviews','UPDATE')::text || has_table_privilege('anon','public.users','DELETE')::text || (select count(*) from pg_trigger where tgname in ('trg_refuse_own_community_vote','trg_purge_orphan_votes_ins','trg_purge_orphan_votes_id'))::text || (select count(*) from pg_proc where proname in ('refuse_own_community_vote','purge_orphan_community_votes'))::text;"; echo "rollback;"; } | pg -t -A 2>&1 | tail -n 1)"
+[ "$RBDO_OUT" = "truetrue00" ] && ok "the runbook DO-block rollback applies and restores UPDATE, DELETE and removes the 5 triggers and 2 functions" || bad "the runbook DO-block rollback did not restore the state ($RBDO_OUT)"
+[ "$(val "select has_table_privilege('authenticated','public.community_reviews','UPDATE')::text")" = "false" ] && ok "the runbook rehearsal was rolled back (the migrated state is intact)" || bad "the runbook rehearsal leaked"
+grep -qxF 'DO $rb$' "$RBDO" && grep -qF "SET LOCAL lock_timeout = '5s';" "$RBDO" && ok "the runbook rollback is ONE DO block that starts with the 5 s cap" || bad "the runbook rollback is not a capped DO block"
 
 # The inline rollback block restores the live state: uncomment it and apply.
 RB="$(awk '/^-- Rollback \(inline, run by hand\)/{f=1; next} f' "$F" | sed 's/^-- \{0,1\}//')"
