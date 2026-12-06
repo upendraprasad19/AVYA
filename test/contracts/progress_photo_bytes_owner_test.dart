@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
 import 'package:icanbefitter/features/profile/services/progress_photo_bytes.dart';
+import 'package:icanbefitter/features/profile/services/progress_photo_file_bytes.dart';
 
 const _a = 'user-a';
 const _b = 'user-b';
@@ -190,10 +191,15 @@ void main() {
       return c;
     }
 
+    // Off the web the provider builds the file source (slice 1b PR 2); both
+    // sources say whether they were cleared.
+    bool cleared(ProgressPhotoBytesSource s) => s is MemoryProgressPhotoBytes
+        ? s.isClearedForTests
+        : (s as FileProgressPhotoBytes).isClearedForTests;
+
     test('a token change gives a new source and clears the old one', () {
       final c = container();
-      final first = c.read(progressPhotoBytesSourceProvider)
-          as MemoryProgressPhotoBytes;
+      final first = c.read(progressPhotoBytesSourceProvider);
       expect(identical(c.read(progressPhotoBytesSourceProvider), first), isTrue);
 
       c.read(token.notifier).state = _b;
@@ -202,8 +208,8 @@ void main() {
       // The old one was cleared by the provider's dispose. (Asked directly:
       // with no Hive session open here, `load` would refuse for the owner
       // rule alone and prove nothing.)
-      expect(first.isClearedForTests, isTrue);
-      expect((second as MemoryProgressPhotoBytes).isClearedForTests, isFalse);
+      expect(cleared(first), isTrue);
+      expect(cleared(second), isFalse);
     });
 
     test('the bytes provider asks the source with the token as the owner',

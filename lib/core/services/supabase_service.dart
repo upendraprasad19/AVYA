@@ -11,6 +11,7 @@ import 'coach_call_budget.dart';
 import 'auth_session_epoch.dart';
 import 'cross_tab_sign_out.dart';
 import 'error_telemetry.dart';
+import 'progress_photo_files/progress_photo_file_sweep.dart';
 
 /// Reads the `issue_referral_code` RPC answer (migration 186): a `List` with
 /// one row `{out_code, out_expires_at}`. Anything else (null, an empty list, a
@@ -108,6 +109,28 @@ class SupabaseService {
     _initialized = true;
     _attachCrossTabSignOutReload();
     _attachAuthSessionEpoch();
+    _attachProgressPhotoFileSweep();
+  }
+
+  /// Weight photo timeline, slice 1b: on-device progress-photo files exist
+  /// only for the user whose auth session is live
+  /// (`progress_photo_files/progress_photo_file_sweep.dart`). Attached HERE,
+  /// after `Supabase.initialize` restored the saved session, so a cold start
+  /// never reads a signed-in user as nobody. Its own try/catch: a throw must
+  /// never fail initialisation after `_initialized = true`.
+  void _attachProgressPhotoFileSweep() {
+    try {
+      attachProgressPhotoFileSweep(
+        Supabase.instance.client.auth.onAuthStateChange,
+        isReady: () => _initialized,
+        liveUid: () => Supabase.instance.client.auth.currentUser?.id,
+        root: progressPhotoFilesRoot,
+      );
+    } catch (e, st) {
+      debugPrint('[SupabaseService] progress photo sweep attach failed: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'progress_photo_sweep_attach'));
+    }
   }
 
   /// OI-526 gap 2: counts new sign-ins for the sign-out teardown's

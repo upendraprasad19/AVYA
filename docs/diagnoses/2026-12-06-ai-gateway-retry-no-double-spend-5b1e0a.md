@@ -20,7 +20,7 @@ sot_registry_entry: ai_request_replay
 writers:
   - { file: supabase/functions/ai-proxy/index.ts, method: "insertFood: the food reservation INSERT (the trigger spends the unit; plain INSERT carrying the id; lookup, 23505 re-resolve, column-missing fallback)", line: 507 }
   - { file: supabase/functions/ai-proxy/index.ts, method: "insertVision: the scan / cart reservation INSERT (the vision trigger spends the unit; same shape)", line: 787 }
-  - { file: lib/core/services/supabase_service.dart, method: "SupabaseService.retryColdStart: the loop that sends the call again; the cap, the last-ladder-entry wait and the handler-answered gate (the fix)", line: 680 }
+  - { file: lib/core/services/supabase_service.dart, method: "SupabaseService.retryColdStart: the loop that sends the call again; the cap, the last-ladder-entry wait and the handler-answered gate (the fix)", line: 703 }
 readers:
   - { file: lib/core/services/gateway_retry_plan.dart, method_or_widget: "GatewayRetryPlan.forTap: ONE id per tap and the cap value; the only place a call site gets either", line: 53 }
   - { file: lib/features/nutrition/providers/nutrition_provider.dart, method_or_widget: "AiBreakdownNotifier.analyse (food), ScanMealNotifier.scanImage, CartAuditorNotifier.analyseCart: each builds one plan per tap and passes the id in the body", line: 746 }

@@ -67,9 +67,9 @@ image cache (avatars, coach images) is not cleared at sign-out today.
 
 | # | Item | Status |
 |---|---|---|
-| 1b.1 | Plan (with slice 2's plan) + review 1 + review 2 | design in `docs/plans/weight-photo-viewer.md` section 8; its own two rounds run before it is built, after 2b |
-| 1b.2 | On-device photo store: fast, usable offline in the viewer, files really removed on sign-out and account delete | open |
-| 1b.3 | Tests, CI green, merge | open |
+| 1b.1 | Plan + review 1 + review 2 | the full plan (`docs/plans/weight-photo-device-store.md`) failed two rounds and was SPLIT: **PR 1, the wipe** (`docs/plans/weight-photo-device-wipe.md`, both rounds converged) and **PR 2, the cache** (`docs/plans/weight-photo-device-cache.md`: round 1 not converged with 3 P1, round 2 converged) |
+| 1b.2 | On-device photo store: fast, usable offline in the viewer, files really removed on sign-out and account delete | PR 1 done (PR 453, merge `035bc75d2`): files are removed for everyone but the user whose auth session is live. PR 2 built: a photo opened in the viewer is cached on the phone and opens again with no network; a deleted photo's copy is removed; 51 new tests, 58 mutations (55 red, 3 explained in the plan's section 11) |
+| 1b.3 | Tests, CI green, merge | PR 1 merged (B-pass accepted, 3 P3 closed); PR 2 in CI, then B-pass (account tier) |
 | 1b.4 | Device check (founder) | open |
 
 ### Slice 2a: weekly and monthly average points on the Home graph (D7)
@@ -92,7 +92,7 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 | 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | done: rings PR 448 (`04d94340b`), tap + viewer PR 449 (`588579ac6`, B-pass accepted) |
 | 2b.3 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | photo, date, weight, counter, next / back / close done (PR 449); stats line, cursor read-out and prediction built (2b-ii PR C, in CI and code review); the prediction rule is one shared function (PR 451 merged) |
 | 2b.4 | Viewer bottom graph: tap and finger-slide, "1 of N", next / back / close (D9, D10) | "1 of N", next / back / close done (PR 449); the graph with tap and slide done (2b-ii PR A, PR 450 merged) |
-| 2b.5 | Tests, CI green, merge | open |
+| 2b.5 | Tests, CI green, merge | done: PRs 448, 449 (2b-i), 450, 451, 452 (2b-ii, merge `2bba0ee89`, B-pass accepted) |
 | 2b.6 | Device check (founder) | open |
 
 ### Slice 3: then vs now, goal milestone, reports
@@ -146,3 +146,5 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 - 2026-12-06: `main` CI green for `588579ac6` (one APK build job re-run after a Maven 429); worktree `weight-photo-viewer-b` retired. 2b-ii round 1: not converged (2 P1: stats from averaged points, a stored cursor index). Plan v2: three PRs (A graph + cursor, B Journey function at account tier, C stats + read-out + prediction); stats from real weigh-ins through `weightChangeOver`, counted from the FIRST REAL weigh-in; round 2 dispatched.
 - 2026-12-06: 2b-ii round 2 converged (7 P2 folded as binding amendments, plan section 10). PR A built (graph + cursor in the viewer): 23 new tests, 25 mutations (23 red, 2 backed by a third guard). Readings to confirm with the founder (not blocking): the photo changes when the finger RESTS on (120 ms) or lifts from a photo point, not on every point crossed; a lose / gain user with zero or wrong-way progress sees the change line; "X of Y" counts from the first real weigh-in.
 - 2026-12-06: 2b-ii PR A merged (PR 450, `111907519`), PR B merged (PR 451, `801ee2cb9`, B-pass accepted: 2 P3). PR C built: stats line from real weigh-ins through `weightChangeOver`, cursor read-out, the Journey prediction line; 20 new tests, 21 mutations (20 red, 1 equivalent). Known and accepted (for the founder, not blocking): a photo on a day with no weigh-in shows the weight saved with it in the header while its stats use the last weigh-in on or before that day.
+- 2026-12-06: 2b-ii PR C merged (PR 452, `2bba0ee89`, `main` CI green, worktree `weight-photo-viewer-stats` retired): slice 2b-ii complete. Slice 1b: the full device-store plan failed two rounds and was split; PR 1 (the wipe) converged in its own two rounds and is built in worktree `weight-photo-device-wipe`. For the founder (not blocking): D3 is read as full photos, cached as they are opened (no refill on sign-in), in the cache directory (the OS may clear it; never in a backup).
+- 2026-12-06: 1b PR 1 (the wipe) merged as PR 453 (`035bc75d2`, `main` CI green, worktree retired). 1b PR 2 (the cache) planned in two rounds (not converged, then converged) and built in worktree `weight-photo-device-cache`. No kill switch: a compile-time constant is the one-line revert (accepted because the app is in no store).

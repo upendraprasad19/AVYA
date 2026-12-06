@@ -35,8 +35,10 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/progress_photo_files/progress_photo_file_sweep.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -477,6 +479,115 @@ void main() {
     test('_stepMayRun is not a Future and sits after the OI-51 method', () {
       final h = src.indexOf('bool _stepMayRun(TeardownGate gate, String step)');
       expect(h, greaterThan(end));
+    });
+  });
+
+  // Weight photo timeline, slice 1b PR 1
+  // (docs/plans/weight-photo-device-wipe.md): the on-device photo files are
+  // emptied by the gotrue `signedOut` event, with the binder wired as
+  // `SupabaseService._attachProgressPhotoFileSweep` wires it (the client's own
+  // stream, the client's own live user).
+  group('the on-device photo files follow the auth session', () {
+    late Directory photoRoot;
+    late ProgressPhotoFileQueue photoQueue;
+    StreamSubscription<AuthState>? photoSub;
+
+    setUp(() async {
+      photoRoot = Directory('${tempDir.path}/cache/$kProgressPhotoFilesDir');
+      await photoRoot.create(recursive: true);
+      photoQueue = ProgressPhotoFileQueue();
+      photoSub = attachProgressPhotoFileSweep(
+        client.auth.onAuthStateChange,
+        isReady: () => true,
+        liveUid: () => client.auth.currentUser?.id,
+        root: () async => photoRoot,
+        queue: photoQueue,
+        isWeb: false,
+      );
+      await photoQueue.pending;
+      // Events already on the stream (the sign-in of setUp) are replayed to
+      // this late listener asynchronously: let them be evaluated first.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await photoQueue.pending;
+    });
+
+    tearDown(() async {
+      await photoSub?.cancel();
+    });
+
+    Future<File> photoOf(String user) async {
+      final f = File('${photoRoot.path}/$user/photo.jpg');
+      await f.parent.create(recursive: true);
+      await f.writeAsString('bytes');
+      return f;
+    }
+
+    /// The event is delivered asynchronously: awaiting the queue alone could
+    /// pass before the sweep was even queued.
+    Future<void> untilEmpty() async {
+      final until = DateTime.now().add(const Duration(seconds: 2));
+      while (photoRoot.listSync().isNotEmpty) {
+        if (DateTime.now().isAfter(until)) {
+          fail('the photo files were not emptied within 2 s: '
+              '${photoRoot.listSync().length} entries left');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+
+    test('the harness user id is one the rule keeps (else this group proves '
+        'nothing)', () {
+      expect(photoFileSweepFor(ready: true, liveUid: _a),
+          isA<PhotoFileSweepKeep>());
+    });
+
+    test('signed in: an auth event keeps the user\'s own file', () async {
+      final mine = await photoOf(_a);
+      final theirs = await photoOf(_b);
+      await client.auth.refreshSession();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await photoQueue.pending;
+      expect(mine.existsSync(), isTrue);
+      expect(theirs.existsSync(), isFalse);
+    });
+
+    test('the real AuthNotifier.signOut(): the files are gone', () async {
+      final mine = await photoOf(_a);
+      expect(mine.existsSync(), isTrue);
+      await signOut();
+      expect(trace, [
+        'clearAllData:run',
+        'wipe:run',
+        'authSignOut:run',
+        'unbind:run',
+      ]);
+      await untilEmpty();
+      expect(photoRoot.existsSync(), isTrue);
+    });
+
+    test('deleting the account (clearAllData, then a global sign-out): the '
+        'files are gone', () async {
+      final mine = await photoOf(_a);
+      expect(mine.existsSync(), isTrue);
+      await UserRepository.instance.clearAllData();
+      expect(mine.existsSync(), isTrue,
+          reason: 'clearing Hive is not what empties the files');
+      await client.auth.signOut(scope: SignOutScope.global);
+      await untilEmpty();
+    });
+
+    test('a superseded sign-out that never reaches auth.signOut keeps the '
+        'files of the user who is still signed in', () async {
+      final mine = await photoOf(_a);
+      AuthNotifier.debugTeardownStepHook = (step) async {
+        if (step == 'authSignOut') AuthSessionEpoch.debugBump();
+      };
+      await signOut();
+      expect(trace.skip(2), ['authSignOut:skip', 'unbind:skip']);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await photoQueue.pending;
+      expect(client.auth.currentSession, isNotNull);
+      expect(mine.existsSync(), isTrue);
     });
   });
 }
