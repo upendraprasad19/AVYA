@@ -68,8 +68,8 @@ image cache (avatars, coach images) is not cleared at sign-out today.
 | # | Item | Status |
 |---|---|---|
 | 1b.1 | Plan + review 1 + review 2 | the full plan (`docs/plans/weight-photo-device-store.md`) failed two rounds and was SPLIT: **PR 1, the wipe** (`docs/plans/weight-photo-device-wipe.md`, both rounds converged) and **PR 2, the cache** (`docs/plans/weight-photo-device-cache.md`: round 1 not converged with 3 P1, round 2 converged) |
-| 1b.2 | On-device photo store: fast, usable offline in the viewer, files really removed on sign-out and account delete | PR 1 done (PR 453, merge `035bc75d2`): files are removed for everyone but the user whose auth session is live. PR 2 built: a photo opened in the viewer is cached on the phone and opens again with no network; a deleted photo's copy is removed; 51 new tests, 58 mutations (55 red, 3 explained in the plan's section 11) |
-| 1b.3 | Tests, CI green, merge | PR 1 merged (B-pass accepted, 3 P3 closed); PR 2 in CI, then B-pass (account tier) |
+| 1b.2 | On-device photo store: fast, usable offline in the viewer, files really removed on sign-out and account delete | PR 1 done (PR 453, merge `035bc75d2`): files are removed for everyone but the user whose auth session is live. PR 2 done (PR 454, merge `cf69430f8`): a photo opened in the viewer is cached on the phone and opens again with no network; a deleted photo's copy is removed |
+| 1b.3 | Tests, CI green, merge | done: PR 453 (B-pass accepted, 3 P3 closed) and PR 454 (B-pass accepted, 5 P3: 3 fixed, 2 accepted; review `docs/reviews/f9a9881c0-review.md`) |
 | 1b.4 | Device check (founder) | open |
 
 ### Slice 2a: weekly and monthly average points on the Home graph (D7)
@@ -99,8 +99,8 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 
 | # | Item | Status |
 |---|---|---|
-| 3.1 | Plan file + review 1 + review 2 | open |
-| 3.2 | Then vs now slider, pick any two photos (D13) | open |
+| 3.1 | Plan file + review 1 + review 2 | slice 3 is cut into three PRs: **3a then vs now** (`docs/plans/weight-photo-then-vs-now.md`: round 1 not converged with 2 P1, round 2 converged; both rounds' changes are binding sections 8 and 9), **3b the goal-reached card**, **3c report rings and the export rule** (3b and 3c: own plans, two rounds each) |
+| 3.2 | Then vs now slider, pick any two photos (D13) | built (3a): a THEN VS NOW button in the photo viewer opens two photos in one frame with a gold divider the finger moves, each photo's date and weight, the difference line; either label lists the photos to pick another. In CI, then B-pass (account tier). Readings for the founder: the button lives in the photo viewer; the pick list shows dates and weights, not thumbnails; no pinch-zoom on this screen; with exactly two photos there is nothing to pick |
 | 3.3 | Goal-reached celebration card (D14) | open |
 | 3.4 | Photo markers in reports; photos off by default in exports (D16) | open |
 | 3.5 | Tests, CI green, merge | open |
@@ -148,3 +148,4 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 - 2026-12-06: 2b-ii PR A merged (PR 450, `111907519`), PR B merged (PR 451, `801ee2cb9`, B-pass accepted: 2 P3). PR C built: stats line from real weigh-ins through `weightChangeOver`, cursor read-out, the Journey prediction line; 20 new tests, 21 mutations (20 red, 1 equivalent). Known and accepted (for the founder, not blocking): a photo on a day with no weigh-in shows the weight saved with it in the header while its stats use the last weigh-in on or before that day.
 - 2026-12-06: 2b-ii PR C merged (PR 452, `2bba0ee89`, `main` CI green, worktree `weight-photo-viewer-stats` retired): slice 2b-ii complete. Slice 1b: the full device-store plan failed two rounds and was split; PR 1 (the wipe) converged in its own two rounds and is built in worktree `weight-photo-device-wipe`. For the founder (not blocking): D3 is read as full photos, cached as they are opened (no refill on sign-in), in the cache directory (the OS may clear it; never in a backup).
 - 2026-12-06: 1b PR 1 (the wipe) merged as PR 453 (`035bc75d2`, `main` CI green, worktree retired). 1b PR 2 (the cache) planned in two rounds (not converged, then converged) and built in worktree `weight-photo-device-cache`. No kill switch: a compile-time constant is the one-line revert (accepted because the app is in no store).
+- 2026-12-06: 1b PR 2 (the cache) merged as PR 454 (`cf69430f8`) after its B-pass: slice 1b complete, `main` CI green, worktree `weight-photo-device-cache` retired. Slice 3 cut into 3a / 3b / 3c. 3a (then vs now) planned in two rounds and built in worktree `weight-photo-then-vs-now`: pure rules `photo_then_vs_now.dart`, screen `photo_then_vs_now_screen.dart`, the viewer's door, the viewer test's helpers moved to `test/helpers/photo_timeline_harness.dart`.
