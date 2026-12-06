@@ -464,3 +464,40 @@ are removed. Also taken:
   (replaced by "strictly nearer made non-strict", red). "The mark by a separate write" reddens
   only the source pin, as section 11 says.
 
+## 13. PR b as built (2026-12-06)
+
+- Files: `services/progress_photo_bytes.dart`, `services/photo_timeline_view.dart`,
+  `screens/photo_timeline_viewer.dart` (all new), `progress_photo_repository.dart`
+  (`downloadObject`), `progress_photo_copy.dart` (`viewer*`), `home_weight_trend_card.dart` (the
+  push).
+- Differences from the text above: the viewer's list, weigh-ins and bytes source are OVERRIDDEN
+  in its widget test (the list provider over real Hive is PR a's test); a shown photo that
+  disappears moves to the nearest by CAPTURE TIME (`photoTimelineIndexOf`), not by day; the
+  viewer's token listener is `ref.listenManual` in `initState` (fires on a change only).
+- Tests: `progress_photo_bytes_owner_test` (15), `photo_timeline_viewer_test` (14), one more case
+  in `home_weight_trend_card_test` (8), two more counts in the sign-out tripwire.
+- Mutations: 31, each applied, compiled and reddening at least one test. One survived at first:
+  "the provider's dispose no longer clears the source". Its test asserted that the old source
+  refuses a call, which it does anyway with no Hive session open (the owner rule): green for the
+  wrong reason. The test now reads the cleared flag itself, and the mutant is red.
+- Owed outside the tests: the founder's device check that a photo opens (the `download` call
+  needs the bucket's own-folder read policy, which no test here can prove).
+
+## 14. B-pass on PR b (2026-12-06, `docs/reviews/c4ec62fa4-review.md`, verdict accepted)
+
+Blast radius `account` (the repository file and `lib/core/copy/**`), so PR b took a B-pass and a
+plan-review record (`docs/plan-reviews/weight-photo-viewer-b.md`). No P0 / P1. Fixed on the
+branch before the merge:
+- P2 the close request was dropped when another route was on top of the viewer, and never asked
+  again (a stuck viewer after an account change): `_closeOnce` pops when current and removes the
+  route from under the top one otherwise. This replaces 10.7's "the route `isCurrent`" guard.
+- P3 the one-frame double-close test pinned neither guard: `didRemove` is counted, each guard
+  mutated alone.
+- P3 the counter counted a ring photo deleted while the viewer was open; RETRY could not succeed
+  for bytes that did not decode (they were cached): the group is intersected with the live list,
+  the source gains `evict`.
+- P3 the owner rule was a lexical prefix: `progressPhotoPathIsOwners` (exactly one path segment
+  after a non-empty owner).
+Tests after the fixes: `progress_photo_bytes_owner_test` 17, `photo_timeline_viewer_test` 17,
+`home_weight_trend_card_test` 8. Nine mutations of the fixes, each red.
+

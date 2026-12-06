@@ -21,6 +21,8 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/widgets/home_weight_trend_card.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
+import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -136,6 +138,22 @@ void main() {
     expect(chart.photos.single.id, 'p1');
     expect(chart.photos.single.day, DateTime.utc(2026, 12, 8));
     expect(chart.photos.single.weightKg, 78.0);
+  });
+
+  testWidgets('a tap on a ring opens the viewer on the ring\'s LATEST photo, '
+      'with the ring\'s photos as its group', (tester) async {
+    await pump(tester);
+    final chart = tester.widget<WeightTrendChart>(find.byType(WeightTrendChart));
+    chart.onPhotoMarkerTap!(const WeightTrendMarker(
+        x: 7, y: 78, bucketIndex: 1, photoIds: ['older', 'p1']));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final viewer =
+        tester.widget<PhotoTimelineViewer>(find.byType(PhotoTimelineViewer));
+    expect(viewer.initialPhotoId, 'p1');
+    expect(viewer.group, ['older', 'p1']);
+    // It shows the real index's photo (the bytes are not reachable here).
+    expect(find.text('8 Dec 2026'), findsOneWidget);
   });
 
   testWidgets('mounting with a stale index asks for one refresh',

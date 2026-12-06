@@ -107,6 +107,11 @@ const Duration progressPhotoOwnOrphanMinAge = Duration(minutes: 2);
 /// decide, a cleanup leaves the path to the sweep.
 const Duration progressPhotoStorageCallTimeout = Duration(seconds: 10);
 
+/// The bound of ONE photo download ([ProgressPhotoRepository.downloadObject]).
+/// Longer than a row read: a photo is up to 2048 px at quality 85 and may
+/// travel over mobile data.
+const Duration progressPhotoDownloadTimeout = Duration(seconds: 30);
+
 final RegExp _httpStatusOnly = RegExp(r'^\d{3}$');
 
 /// A 4xx that a proxy or the client side can produce while the request may
@@ -533,6 +538,32 @@ class ProgressPhotoRepository {
         .inFilter('storage_path', paths);
     return {for (final r in rows) r['storage_path'] as String? ?? ''}
       ..remove('');
+  }
+
+  /// Test seam for [downloadObject]'s Storage call (null in production).
+  @visibleForTesting
+  static Future<Uint8List> Function(String path)? debugDownloadOverride;
+
+  /// The bytes of the object at [path] in the private photo bucket, or null:
+  /// any failure, an empty body, or no answer within [timeout]. The caller
+  /// (`MemoryProgressPhotoBytes`) owns the "is this the signed-in user's
+  /// path" rule; the bucket's own-folder policy refuses anything else.
+  Future<Uint8List?> downloadObject(
+    String path, {
+    Duration timeout = progressPhotoDownloadTimeout,
+  }) async {
+    try {
+      final o = debugDownloadOverride;
+      final bytes = await (o != null
+              ? o(path)
+              : _s.client.storage.from(_bucket).download(path))
+          .timeout(timeout);
+      return bytes.isEmpty ? null : bytes;
+    } catch (e) {
+      // The path names the user: never logged.
+      _log('[ProgressPhotoRepository.downloadObject] ${e.runtimeType}');
+      return null;
+    }
   }
 
   Future<void> _removeObjects(List<String> paths) async {

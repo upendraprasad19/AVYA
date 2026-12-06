@@ -89,8 +89,8 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 | # | Item | Status |
 |---|---|---|
 | 2b.1 | Plan + reviews | SPLIT after two rounds not converged (4 P1, then 2 P1) on `docs/plans/weight-photo-viewer.md`. **2b-i** = rings on Home + a viewer with photo, date, weight, counter, next / back / close (`docs/plans/weight-photo-markers.md`, both rounds converged; PR a rings in build, PR b viewer next). **2b-ii** = the viewer's graph with tap and slide, stats line, prediction (planned after 2b-i lands) |
-| 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | rings built (PR a, in CI; 42 mutations caught); the tap opening the viewer is PR b |
-| 2b.3 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | open |
+| 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | done: rings PR 448 merged (`04d94340b`); the tap + viewer PR b in CI |
+| 2b.3 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | photo, date, weight, counter, next / back / close built (2b-i PR b, in CI); stats line and prediction are 2b-ii |
 | 2b.4 | Viewer bottom graph: tap and finger-slide, "1 of N", next / back / close (D9, D10) | open |
 | 2b.5 | Tests, CI green, merge | open |
 | 2b.6 | Device check (founder) | open |
@@ -141,3 +141,4 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 - 2026-12-06: the 2b + 1b plan failed two review rounds; split into 2b-i (rings + simple viewer), 2b-ii (viewer graph, stats, prediction) and 1b (device store). 2b-i plan sent to review.
 - 2026-12-06: 2b-i plan round 1 converged. Built as two PRs in one APK cycle: rings first, then the viewer. Readings to confirm with the founder (not blocking): D12 ring AT the saved weight (can sit slightly off an averaged line); D10 next / back walk all photos, the counter shows inside the tapped ring's photos only; a photo older than the first drawn point has no ring.
 - 2026-12-06: 2b-i plan round 2 converged. Building PR a (rings).
+- 2026-12-06: 2b-i PR a (rings) merged as PR 448. PR b (viewer + photo bytes source + the Home tap) built: 31 mutations caught. Next after it lands: plan 2b-ii (viewer graph, stats, prediction), then 1b.
