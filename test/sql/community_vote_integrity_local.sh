@@ -226,12 +226,12 @@ pg -c "select cast_votes('food', '$FD', 1)" >/dev/null
 # No owner to compare: a pseudonymised owner (user_id NULL), a missing item, a NULL reviewer.
 NOWN=00000000-0000-0000-0000-0000000000b1; mkfood $NOWN
 out="$(as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'food', '$NOWN', 'approve')")"; rc=$?
-[ $rc -eq 0 ] && ok "a vote on a food whose owner is NULL (pseudonymised) is accepted" || bad "NULL-owner vote refused ($out)"
+[ $rc -ne 0 ] && echo "$out" | grep -q "the item does not exist or has no owner" && [ "$(votes $NOWN)" = "0" ] && ok "a vote on a food whose owner is NULL (pseudonymised) is refused (23503): the own-vote rule does not depend on how an owner became NULL" || bad "NULL-owner vote not refused ($out)"
 MISSING=00000000-0000-0000-0000-0000000000b2
 out="$(as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'food', '$MISSING', 'approve')")"; rc=$?
-[ $rc -ne 0 ] && echo "$out" | grep -q "the item does not exist" && [ "$(votes $MISSING)" = "0" ] && ok "a vote on an item that does not exist is refused (23503) and stores nothing" || bad "missing-item vote not refused ($rc: $out)"
+[ $rc -ne 0 ] && echo "$out" | grep -q "the item does not exist or has no owner" && [ "$(votes $MISSING)" = "0" ] && ok "a vote on an item that does not exist is refused (23503) and stores nothing" || bad "missing-item vote not refused ($rc: $out)"
 out="$(as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'exercise', '$MISSING', 'approve')")"; rc=$?
-[ $rc -ne 0 ] && echo "$out" | grep -q "the item does not exist" && ok "the same for a missing exercise" || bad "missing-exercise vote not refused ($rc: $out)"
+[ $rc -ne 0 ] && echo "$out" | grep -q "the item does not exist or has no owner" && ok "the same for a missing exercise" || bad "missing-exercise vote not refused ($rc: $out)"
 sqlstate_of() { # role uid sql -> the SQLSTATE the statement raises (empty if it succeeds)
   printf "begin;\nset local role %s;\nselect set_config('request.jwt.claim.sub','%s',true);\ndo \$\$ begin %s; exception when others then raise notice 'SQLSTATE=%%', sqlstate; end \$\$;\nrollback;\n" "$1" "$2" "$3" | docker exec -i "$C" psql -U postgres -X -q -t -A 2>&1 | grep -o "SQLSTATE=[0-9A-Z]*"
 }

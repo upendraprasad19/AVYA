@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 ///
 /// Two refusals of the vote trigger on `community_reviews` (OI-624, migration
 /// `refuse_own_community_vote`):
-///  * `23503` whose message says "the item does not exist" (its owner deleted
+///  * `23503` whose message says "the item does not exist or has no owner" (its owner deleted
 ///    it after the list loaded). A BARE 23503 is not enough: the reviewer's own
 ///    foreign key (`community_reviews_reviewer_id_fkey`, a voter whose
 ///    `public.users` row is missing, for example mid account deletion) is a

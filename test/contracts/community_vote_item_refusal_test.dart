@@ -21,7 +21,8 @@ void main() {
       expect(
         isCommunityVoteItemRefusal(
           PostgrestException(
-            message: 'community_reviews: the item does not exist',
+            message:
+                'community_reviews: the item does not exist or has no owner',
             code: '23503',
           ),
         ),
