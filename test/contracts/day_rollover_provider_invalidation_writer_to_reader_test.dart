@@ -103,6 +103,18 @@ void main() {
               'reopens the weight sheet\'s check-in row');
     });
 
+    // Weight photo timeline, slice 3b: the "target reached" card may show for
+    // 6 days after the day the target was reached. Behavioural proof: Test I
+    // in day_rollover_provider_invalidation_behavioral_test.dart.
+    test('runRolloverNow invalidates goalReachedProvider (exact statement, '
+        'in the rollover function, outside comments)', () {
+      final body = functionBody(stripDartComments(rolloverSrc),
+          'Future<void> _doRolloverWithRef(');
+      expect(countOf(body, 'ref.invalidate(goalReachedProvider);'), 1,
+          reason: 'must invalidate goalReachedProvider: the card goes away '
+              'when its 7-day window ends');
+    });
+
     test('runRolloverNow invalidates weeklyReportDataProvider', () {
       expect(rolloverSrc.contains('weeklyReportDataProvider'), isTrue,
           reason: 'runRolloverNow must invalidate weeklyReportDataProvider — '

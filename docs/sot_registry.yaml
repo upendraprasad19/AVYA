@@ -2654,13 +2654,13 @@ concepts:
       test `test/contracts/day_rollover_no_session_behavioral_test.dart`.
     writers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 131-140
+        line_range: 132-141
         method: runRolloverNow
         notes: "Class is DayRolloverObserver (not DayRolloverService — stale name in registry)"
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 253-448
+        line_range: 254-452
         method: _doRolloverWithRef (self-contained)
         semantic: pass-through
         fields_read: [<provider invalidation only — no Hive read>]
@@ -2733,7 +2733,7 @@ concepts:
       - usageWeeksProvider  # bug ff3131, 2026-09-28 — had write-time invalidation, missing rollover leg only
       - bodyMeasurementsProvider  # L2b Landing B, 2026-10-12 — "due" reads the clock; a no-op until built (flag OFF)
     ist_sites:
-      - { file: lib/core/services/day_rollover_service.dart, line: 131, fn: runRolloverNow }
+      - { file: lib/core/services/day_rollover_service.dart, line: 132, fn: runRolloverNow }
     class_constraints: |
       All "today"-derived providers (todayWorkoutProvider,
       dailyNutritionProvider, streakProvider, aiInsightProvider,
@@ -6337,7 +6337,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 806-954
+        line_range: 809-957
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 532)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -6652,7 +6652,7 @@ concepts:
         semantic: pass-through
         fields_read: [healthBox keys starting with 'water_ml_']
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 358-358
+        line_range: 359-359
         method: _doRolloverWithRef (invalidate waterIntakeProvider at IST midnight)
         semantic: pass-through
         fields_read: [waterIntakeProvider (invalidate only — no value read)]
@@ -7264,7 +7264,7 @@ concepts:
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 160-196
+        line_range: 161-197
         method: reckonAndNotifyAfterRestore
         notes: |
           Post-restore: reckon + persist (gated by the marker), ONE best-effort LOW
@@ -7304,7 +7304,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 202-207
+        line_range: 203-208
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -11833,7 +11833,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 223-245
+        line_range: 224-246
         method: _maybeShowPendingPromotion
         semantic: read
         fields_read: [pending_promotion_rank_code]
@@ -19827,6 +19827,48 @@ concepts:
       5. A new reader that needs rows older than the newest 400, or a signed URL, does not
          get them here.
 
+  - concept: goal_reached_seen
+    domain: auth_profile
+    description: |
+      Weight photo timeline, slice 3b (plan docs/plans/weight-photo-goal-reached.md).
+      The mark that the Home "target reached" card was dismissed: one userBox
+      key holding a String, the goal and the target in tenths of a kg
+      (for example lose_fat:780). Local only: never pushed, never restored,
+      wiped with the user box at sign-out. One key, so it remembers the last
+      dismissed goal and target.
+    writers:
+      - file: lib/features/profile/providers/goal_reached_provider.dart
+        line_range: 1-9999
+        method: dismiss
+      - file: lib/features/profile/services/goal_reached_seen.dart
+        line_range: 1-9999
+        method: write
+    readers:
+      - file: lib/features/profile/providers/goal_reached_provider.dart
+        line_range: 1-9999
+        method: goalReachedProvider
+        semantic: flag-check
+        fields_read: [goal_reached_seen]
+      - file: lib/features/profile/services/goal_reached_seen.dart
+        line_range: 1-9999
+        method: read
+        semantic: flag-check
+        fields_read: [goal_reached_seen]
+    regression_test: test/contracts/goal_reached_provider_behavioral_test.dart
+    behavioral_test_path: test/contracts/goal_reached_provider_behavioral_test.dart
+    hive:
+      box: userBox
+      key_formula: "GoalReachedSeen.key ('goal_reached_seen', one exact key) -> String '<goal>:<target in tenths>'"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. Read and written only in the user box, never the shared config box and never
+         through MigratedKey (its fallback is the shared box).
+      2. An unreadable mark (the box threw, another shape) means NO card.
+      3. dismiss writes only while the auth token and the Hive owner are the ones its
+         build answered for, checked in the same synchronous stretch as the write.
+      4. The provider returns null on the anonymous token and with no Hive owner
+         before the mark is read.
   - concept: schedule_arrangement_stamp
     domain: workout
     description: |
@@ -21365,7 +21407,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 247-271
+        line_range: 248-272
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -22169,11 +22211,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 156-192
+        line_range: 157-193
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 505-508
+        line_range: 506-509
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
