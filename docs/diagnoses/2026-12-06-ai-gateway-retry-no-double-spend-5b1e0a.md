@@ -57,7 +57,7 @@ proposed_fix: >
   the invariant is made structural by the UNIQUE partial index (user_id, channel, client_request_id) WHERE the id is
   not null: a second plain INSERT of one id raises 23505 and the statement's own transaction rolls the trigger's
   consume_quota back (harness C5, C5d with two real sessions). Migration: two nullable columns, a CHECK on the id format, the
-  unique partial index; metadata-only, lock_timeout 5 s, inline rollback (draft `test/sql/ai_request_replay_draft.sql`).
+  unique partial index; metadata-only, lock_timeout 5 s, inline rollback (`supabase/migrations/204_ai_request_replay_columns.sql`, applied live 2026-12-06, cloud version 20261206165956).
 regression_test_planned: >
   Client (this commit): test/contracts/gateway_retry_cap_behavioral_test.dart (isHandlerAnswered table, the cap, the
   plan), test/contracts/gateway_retry_cap_loopback_test.dart (18 loopback tests through the real AiBreakdownNotifier,

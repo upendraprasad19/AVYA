@@ -28,13 +28,14 @@ RegExp _tsPattern() {
   return RegExp(m!.group(1)!);
 }
 
-/// The pattern in the SQL CHECK `client_request_id ~ '...'` of the draft (and, from the
-/// migration commit on, of every numbered migration that defines the column).
+/// The pattern in the SQL CHECK `client_request_id ~ '...'` of every numbered migration
+/// that defines the column (204_ai_request_replay_columns.sql).
 List<RegExp> _sqlPatterns() {
-  final files = <String>['test/sql/ai_request_replay_draft.sql'];
+  final files = <String>[];
   for (final f in Directory('supabase/migrations').listSync()) {
     if (f is File && f.path.contains('request_replay')) files.add(f.path);
   }
+  expect(files, isNotEmpty, reason: 'the migration that adds client_request_id is gone');
   final out = <RegExp>[];
   for (final path in files) {
     final src = _read(path);

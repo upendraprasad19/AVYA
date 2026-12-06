@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Local rehearsal of the OI-428 request-id migration (draft test/sql/ai_request_replay_draft.sql,
-# later the numbered migration) in a throwaway supabase/postgres container. Never touches prod.
+# Local rehearsal of the OI-428 request-id migration (supabase/migrations/204_ai_request_replay_columns.sql,
+# applied live 2026-12-06) in a throwaway supabase/postgres container. Never touches prod.
 #
 # Fixture: the live shape of ai_coach_interactions (columns, the three BEFORE INSERT quota
 # triggers enforce_food_text_daily_limit / enforce_vision_analysis_daily_limit and the redundant
@@ -18,7 +18,7 @@
 set -u -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-F="${F:-$HERE/ai_request_replay_draft.sql}"
+F="${F:-$HERE/../../supabase/migrations/204_ai_request_replay_columns.sql}"
 C="arr-pgtest-$$"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
 FAILS=0
