@@ -47,6 +47,8 @@ const _guardOwner = <String, String>{
   'pr_celebration': 'pr-detection',
   'rank_promotion': 'proactive-coach-promotion',
   're_engagement': 're-engagement',
+  // The Monday sentence (weight photo timeline, slice 4): morning-alert reads both keys.
+  'weekly_checkin_reminder': 'morning-alert',
 };
 
 /// The functions moved onto the shared helper by Unit E (plateau-alert back since OI-538 Landing 4d-iii).

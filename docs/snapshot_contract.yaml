@@ -818,14 +818,14 @@ extra_server_written_keys:
   - key: morning_alert
     written_by: morning-alert Edge Function (self)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 455 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/index.ts, line: 476 }
     notes: |
       Self-read (function stores its template alert for later display).
       Citation moved 505 -> 568 on 2026-07-26: the PRO-predicate fix added
       imports and explanatory comments above this line. Caught by this gate on
       the same commit, which is the first time it could have been — the
       `extra_server_written_keys:` parsing fix landed here too.
-      Citation moved 568 -> 413 on 2026-09-16 (cron-ai-removal batch), 413 -> 455 on 2026-12-02 (OI-538 4c, the handler seam):
+      Citation moved 568 -> 413 on 2026-09-16 (cron-ai-removal batch), 413 -> 455 on 2026-12-02 (OI-538 4c, the handler seam), 455 -> 476 on 2026-12-06 (weight photo timeline slice 4: the read is now the `alert:` argument of `morningPushFor`):
       removing the AI branch (generateProAlert + the Gemini call) deleted
       ~150 lines above this read.
       SHIFT-SENSITIVE (de-brittle sweep 2026-09-18): the consuming gate
@@ -834,7 +834,7 @@ extra_server_written_keys:
       code added or removed ABOVE this read re-fails the gate (drifted
       2026-07-26 and again 2026-09-16; this key is the repeat offender).
       After editing supabase/functions/morning-alert/index.ts above
-      line 455, re-derive the citation: `grep -n "morning_alert"
+      line 476, re-derive the citation: `grep -n "morning_alert"
       supabase/functions/morning-alert/index.ts`.
 
 # ── Orphan readers (cron functions reading keys the writer doesn't emit) ──
