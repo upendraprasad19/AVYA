@@ -1,0 +1,99 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
+import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
+
+import '../providers/home_provider.dart';
+
+/// Home's WEIGHT TREND card: the shared chart fed with the weigh-ins and the
+/// user's progress photos (gold rings, weight photo timeline slice 2b-i, plan
+/// `docs/plans/weight-photo-markers.md`).
+///
+/// It also keeps the local photo index fresh for the rings, WITHOUT a loop: a
+/// refresh is asked for from a listener callback and from the app-resume
+/// hook, never from a provider build, and only when the index's own mark is
+/// stale (`refreshIndexIfStale`). Callers: the first build for a signed-in
+/// user and every change to a signed-in user (the token listener, which fires
+/// at once), and the app coming back to the foreground (a launch with no
+/// network is retried then).
+class HomeWeightTrendCard extends ConsumerStatefulWidget {
+  const HomeWeightTrendCard({
+    super.key,
+    required this.targetWeight,
+    this.onViewFullHistory,
+  });
+
+  /// Goal weight in kg; `<= 0` hides the goal line.
+  final double targetWeight;
+
+  final VoidCallback? onViewFullHistory;
+
+  @override
+  ConsumerState<HomeWeightTrendCard> createState() =>
+      _HomeWeightTrendCardState();
+}
+
+class _HomeWeightTrendCardState extends ConsumerState<HomeWeightTrendCard>
+    with WidgetsBindingObserver {
+  /// The last token the listener saw (null before the first build).
+  String? _token;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Fires once now and on every token change. A listener callback, not a
+    // build: the refresh it may start bumps the index revision, which the
+    // providers' builds listen to.
+    ref.listenManual<String>(authUserIdTokenProvider, (_, next) {
+      _token = next;
+      _refreshPhotosIfStale();
+    }, fireImmediately: true);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshPhotosIfStale();
+  }
+
+  void _refreshPhotosIfStale() {
+    final token = _token;
+    if (token == null || token == '<anon>') return;
+    // Best effort and never awaited: the card draws from Hive.
+    unawaited(ProgressPhotoRepository.instance.refreshIndexIfStale());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = ref.watch(weightHistoryProvider);
+    final photos = ref.watch(photoTimelineProvider);
+    // The rich date-aware trend chart (range chips + dashed goal line): it
+    // carries the last pre-window point in so a post-gap weigh-in always
+    // shows a connecting line (Obs 4, 2026-06-02).
+    return WeightTrendChart(
+      entries: [
+        for (final e in entries)
+          WeightTrendPoint(date: e.date, weight: e.weight),
+      ],
+      targetWeight: widget.targetWeight,
+      chartHeight: 150,
+      onViewFullHistory: widget.onViewFullHistory,
+      photos: [
+        for (final p in photos)
+          WeightTrendPhoto(
+              id: p.id, day: p.day, takenAt: p.takenAt, weightKg: p.weightKg),
+      ],
+    );
+  }
+}

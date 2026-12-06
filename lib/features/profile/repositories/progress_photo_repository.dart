@@ -164,6 +164,15 @@ DateTime progressPhotoWeekStartUtc(DateTime now) {
   return istMidnightUtc(now.toUtc().subtract(Duration(days: daysFromMonday)));
 }
 
+/// How old the local photo index may be before the Home weight card refills
+/// it (the weight sheet refills it on every open, whatever its age).
+const Duration progressPhotoIndexMaxAge = Duration(hours: 6);
+
+/// Is an index last refilled at [mark] stale at [now]? No mark, a mark in the
+/// future (a clock that was moved), or [maxAge] old or older.
+bool progressPhotoIndexIsStale(DateTime? mark, DateTime now, Duration maxAge) =>
+    mark == null || mark.isAfter(now) || now.difference(mark) >= maxAge;
+
 /// Reads a Storage `created_at` string as an instant. Storage sends an offset
 /// (`...Z` or `+00:00`); a value WITHOUT one is read as UTC (a plain
 /// `DateTime.parse` would read it as device-local time). Null when unreadable.
@@ -578,6 +587,24 @@ class ProgressPhotoRepository {
     return run.whenComplete(() {
       _indexRefreshes.remove(key);
     });
+  }
+
+  /// [refreshIndex], but only when the index was never refilled, its mark is
+  /// in the future, or it is [maxAge] old or older (`progressPhotoIndexIsStale`).
+  /// The Home weight card calls this so photos taken on another device, or
+  /// before the index existed, get their rings without the weight sheet. A
+  /// refresh that fails or is skipped writes no mark, so the next call tries
+  /// again. Never called from a provider `build` (a refresh bumps the
+  /// index's `revision`, which those builds listen to).
+  Future<void> refreshIndexIfStale({
+    Duration maxAge = progressPhotoIndexMaxAge,
+    DateTime? now,
+  }) {
+    if (!progressPhotoIndexIsStale(
+        ProgressPhotoIndex.refreshedAt(), now ?? nowWall(), maxAge)) {
+      return Future<void>.value();
+    }
+    return refreshIndex();
   }
 
   Future<void> _refreshIndexFor(String owner) async {
