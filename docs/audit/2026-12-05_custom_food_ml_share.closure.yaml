@@ -81,7 +81,7 @@ findings:
   - id: B2-PART2-APPLY
     title: "Part 2: apply the migration food_database_weight_unit (additive column with a CHECK, backfill of the library's ml rows from the asset intersected with live ids)"
     terminal_state: blocked_on_user
-    reason: "A live apply needs the founder's own explicit go; code naming the column keeps Supabase Integration Tests red until it is applied, so none of Part 2 is committed. Design in OI-590: its own branch and PR, a SQL rehearsal in local docker, mint_migration.sh, cmp, apply, then one commit with the migration, the ledger entry, the hash and the regenerated backups/live_schema_columns.json."
+    reason: "A live apply needs the founder's own explicit go (corrected 2026-12-06: the earlier text said code naming the column keeps Supabase Integration Tests red; it does not, the binding order is the deploy order). Design in OI-590: branch ml-food-share-part2, one PR (the apply commit first, then the code, as migration 200), a SQL rehearsal in local docker, mint_migration.sh, cmp, apply, then one commit with the migration, the ledger entry, the hash and the regenerated backups/live_schema_columns.json."
 
   - id: B3-PART2-CODE-AND-DEPLOYS
     title: "Part 2: promoteFoods copies weight_unit and isPromotableFood drops its ml term; suggestMeal states serving_unit (one fixture, a Deno and a Dart test); deploys of promote-community-item and ai-proxy"

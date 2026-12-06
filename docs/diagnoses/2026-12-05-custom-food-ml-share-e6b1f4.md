@@ -20,7 +20,7 @@ writers:
   - { file: lib/core/services/custom_food_rules.dart, method: "customFoodShareable(row, {unitSent}): no ml term; an ml row is refused only when its unit would not reach the cloud", line: 196 }
   - { file: lib/core/services/nutrition_write_service.dart, method: "_upsertCustomFoodLocked: the EDIT call passes unitSent: unitOn on the merged row; the CREATE call passes unitSent: unitOn on the row plus the CHOSEN unit (its fields hold no unit key when the unit switch is engaged)", line: 1375 }
   - { file: supabase/functions/get-community-review-items/index.ts, method: "the food select gains weight_unit (code only: the deploy is the founder's own go)", line: 75 }
-  - { file: test/sql/custom_food_approve_guard_security_definer_draft.sql, method: "the draft's food UPDATE loses its ml term (never applied: edited, not replaced by a second migration)", line: 44 }
+  - { file: supabase/migrations/201_custom_food_approve_guard_security_definer.sql, method: "the food UPDATE of the guard migration (applied 2026-12-05 as 201) has no ml term (it was a draft edited before the apply, not replaced by a second migration)", line: 36 }
 readers:
   - { file: lib/core/services/custom_food_rules.dart, method_or_widget: "customFoodReviewSubtitle(item): the ONE line a reviewer reads (kcal/100g, kcal/100ml, or kcal per 100 g or ml for an item with no weight_unit key)", line: 206 }
   - { file: lib/features/profile/screens/submissions_screen.dart, method_or_widget: "_CommunityReviewBodyState.build: the food row subtitle calls the rule", line: 469 }
@@ -94,7 +94,7 @@ impact_analysis: >
   from a pre-6b build) stays submitted on an edit; before it was withdrawn. (8) With disable_custom_food_unit engaged an edit of a stored
   ml row is NOT shared and an untouched pending ml row is withdrawn (unitSent), and an engaged CREATE of an ml choice stores a grams row
   and shares it as grams: 6b behaviour, unchanged. (9) Part 2 (the column, the backfill, the promotion copy, the coach) waits for the
-  founder's apply and deploys; none of it is committed, because code naming food_database.weight_unit keeps Supabase Integration Tests red.
+  founder's apply and deploys; none of it is committed in that PR (correction 2026-12-06: the stated reason, that code naming food_database.weight_unit keeps Supabase Integration Tests red, was false; Part 2 is built on branch ml-food-share-part2, the migration first and the code after it, and only its deploys must follow the apply).
 ---
 
 # Share an ml custom food (programme step 6e, part 1)
