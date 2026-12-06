@@ -430,8 +430,8 @@ void main() {
       expect(body, contains("reason: 'progress_photo_sweep_attach'"));
       expect(body, contains('auth.onAuthStateChange'));
       expect(body, contains('auth.currentUser?.id'));
-      expect(body, contains('getApplicationCacheDirectory()'));
-      expect(body, contains(r'/$kProgressPhotoFilesDir'));
+      // The ONE root function, shared with the cache (slice 1b PR 2).
+      expect(body, contains('root: progressPhotoFilesRoot,'));
     });
 
     test('nothing else attaches it or starts Supabase for it', () {

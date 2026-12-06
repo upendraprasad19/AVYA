@@ -9923,7 +9923,7 @@ concepts:
           change is not a new sign-in (the departing user's own first open can
           be in flight).
       - file: lib/core/services/supabase_service.dart
-        line_range: 139-153
+        line_range: 136-150
         method: _attachAuthSessionEpoch
         semantic: pass-through
         fields_read: []
@@ -10025,7 +10025,7 @@ concepts:
         fields_read: []
         notes: Presence-pinned.
       - file: lib/core/services/supabase_service.dart
-        line_range: 164
+        line_range: 161
         method: ownSignOutRunning (cross-tab sign-out reload)
         semantic: pass-through
         fields_read: []
@@ -16672,24 +16672,24 @@ concepts:
       Precedent it mirrors: AuthNotifier._inFlightSignOut and SyncCoalescer.
     writers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 316
+        line_range: 313
         method: _inFlightRefresh
         semantic: the-shared-in-flight-future
       - file: lib/core/services/supabase_service.dart
-        line_range: 355
+        line_range: 352
         method: coalescedRefresh
         semantic: join-never-race-injectable-test-seam
       - file: lib/core/services/supabase_service.dart
-        line_range: 436
+        line_range: 433
         method: ensureFreshToken
         semantic: expiry-branch-delegates-to-the-join
       - file: lib/core/services/supabase_service.dart
-        line_range: 464
+        line_range: 461
         method: _refreshToken
         semantic: the-refresh-itself-single-call-site
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 360
+        line_range: 357
         method: disableRefreshJoin
         semantic: kill-switch-read
     hive:
@@ -17137,6 +17137,52 @@ concepts:
         method: _request
         semantic: pass-through
         notes: Batch M2a Task 9 - asks ensure once per objectName, ignores a stale completion, never raises. Behavioral test/contracts/exercise_animation_view_test.dart.
+
+  # Weight photo timeline, slice 1b (2026-12-06): on-device copies of a user's progress photos.
+  - concept: progress_photo_device_files
+    domain: auth_profile
+    behavioral_test_path: test/contracts/progress_photo_file_store_test.dart
+    contract_test_path: test/contracts/progress_photo_file_bytes_test.dart
+    description: |
+      A progress photo opened in the photo viewer is kept as a file under
+      `<application cache dir>/progress_photos/<lower-case user id>/<object name>` so it opens again
+      with no download and with no network. A file is only ever a faster copy of the user's own
+      Storage object: every miss and every failure falls through to the network.
+
+      WRITER: `ProgressPhotoFileStore.write` (`lib/core/services/progress_photo_files/progress_photo_file_store.dart`)
+      is the only code that creates such a file. It runs on `ProgressPhotoFileQueue`, acts only while BOTH the open
+      Hive session's owner AND the live auth user are the owner (before the write and again after the rename),
+      refuses a name the user deleted (`forget`), and trims the user's directory to 200 MB.
+
+      READERS: `ProgressPhotoFileStore.read` (waits for the queue at most 2 s; the owner rule before and after the
+      read), called only by `FileProgressPhotoBytes._fileThenNetwork`; and the sweep `sweepProgressPhotoFiles`,
+      which removes every file that is not the live auth user's at each auth event and at start.
+
+      WARNING: the root is ONE function, `progressPhotoFilesRoot`; a second spelling of the path would let the
+      cache write where no sweep looks. No kill switch: `kProgressPhotoDeviceCacheEnabled` is the one-line revert.
+    writers:
+      - file: lib/core/services/progress_photo_files/progress_photo_file_store.dart
+        line_range: 170-187
+        method: write
+      - file: lib/core/services/progress_photo_files/progress_photo_file_store.dart
+        line_range: 262-276
+        method: forget
+    readers:
+      - file: lib/core/services/progress_photo_files/progress_photo_file_store.dart
+        line_range: 135-165
+        method: read
+        semantic: pass-through
+        notes: bytes exactly as written, or null; never another user's.
+      - file: lib/features/profile/services/progress_photo_file_bytes.dart
+        line_range: 68-79
+        method: _fileThenNetwork
+        semantic: pass-through
+        notes: the cache before the network, behind the unchanged memory source. Behavioral test/contracts/progress_photo_file_bytes_test.dart.
+      - file: lib/core/services/progress_photo_files/progress_photo_file_sweep.dart
+        line_range: 131-164
+        method: sweepProgressPhotoFiles
+        semantic: existence
+        notes: removes every user's directory but the live auth user's. Behavioral test/contracts/progress_photo_file_sweep_test.dart.
 
   # Batch M2b Part B (2026-11-03): the four coaching fields of a library row, parsed once.
   - concept: exercise_coaching_content
@@ -21759,12 +21805,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 22-32
+        line_range: 20-30
         method: parseIssuedReferralCode (the RPC's List of {out_code, out_expires_at}; anything else is null)
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/core/services/supabase_service.dart
-        line_range: 227-292
+        line_range: 224-289
         method: getOrCreateReferralCode + regenerateReferralCode -> _issueReferralCode -> issueReferralCodeVia (signed out -> no call; token refresh, then one RPC with a 15 s timeout; every failure reported as supabase_service_issue_referral_code; an unusable answer as referral_code_issue_empty)
         semantic: decision
         fields_read: [out_code, out_expires_at]

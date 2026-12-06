@@ -5,9 +5,11 @@ import 'package:supabase_flutter/supabase_flutter.dart'
         SortBy, StorageException;
 
 import '../../../core/services/hive_user_session.dart';
+import '../../../core/services/progress_photo_files/progress_photo_file_store.dart';
 import '../../../core/services/subscription_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/ist_date.dart';
+import '../services/progress_photo_file_bytes.dart';
 import '../services/progress_photo_index.dart';
 
 /// Thrown by [ProgressPhotoRepository.capture] BEFORE the pick when a free (or
@@ -540,6 +542,11 @@ class ProgressPhotoRepository {
       ..remove('');
   }
 
+  /// Test seam: the on-device photo cache the delete and refresh calls use
+  /// (null in production: `ProgressPhotoFileStore.instance`).
+  @visibleForTesting
+  static ProgressPhotoFileStore? debugFileStoreOverride;
+
   /// Test seam for [downloadObject]'s Storage call (null in production).
   @visibleForTesting
   static Future<Uint8List> Function(String path)? debugDownloadOverride;
@@ -658,7 +665,11 @@ class ProgressPhotoRepository {
           for (final r in raw) Map<String, dynamic>.from(r as Map),
         ];
       }
-      await ProgressPhotoIndex.recordRefreshed(owner, rows, revisionAtStart);
+      final applied = await ProgressPhotoIndex.recordRefreshed(
+          owner, rows, revisionAtStart);
+      // Cached copies of photos deleted on another device (never for a
+      // refresh a local capture or delete overtook: `applied` is false).
+      pruneAfterRefresh(owner, rows, applied, store: debugFileStoreOverride);
     } catch (e) {
       _log('[ProgressPhotoRepository.refreshIndex] $e');
     }
@@ -744,6 +755,8 @@ class ProgressPhotoRepository {
           .eq('id', id)
           .eq('user_id', userId);
       await ProgressPhotoIndex.recordDeleted(indexOwner, id);
+      // The phone's cached copy goes too, whatever the index said.
+      forgetDeletedPhotoCopy(userId, path, store: debugFileStoreOverride);
 
       if (path.isNotEmpty) {
         await removeDeletedPhotoObject(path);
