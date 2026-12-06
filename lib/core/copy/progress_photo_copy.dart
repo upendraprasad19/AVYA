@@ -32,4 +32,34 @@ class ProgressPhotoCopy {
   /// The paywall subtitle for [paywallFeature].
   static const String paywallSubtitle =
       'One free photo a week. PRO has no weekly limit, so every check-in counts.';
+
+  // ── Weekly photo check-in on the weight sheet (weight photo timeline,
+  // slice 1). Founder decision D4: nothing on that sheet sells or names the
+  // paid tier, so none of these lines does, snackbars included. ──────────
+
+  /// The row's label while this IST week's photo is still open.
+  static const String checkInOpen = "THIS WEEK'S PHOTO CHECK-IN";
+
+  /// The row's label once a photo is held this IST week.
+  static const String checkInDone = "THIS WEEK'S PHOTO CHECK-IN DONE";
+
+  /// The row's button.
+  static const String checkInAdd = 'ADD PHOTO';
+
+  /// The link under the done label, for a user with no weekly limit.
+  static const String checkInAddAnother = 'ADD ANOTHER PHOTO';
+
+  /// Snackbar: the photo is in.
+  static const String checkInSaved = 'Photo check-in saved';
+
+  /// Snackbar: the week's photo is already held (client check or server).
+  static const String checkInWeeklyUsed =
+      "This week's photo is already in. Next one from Monday.";
+
+  /// Snackbar: the server could not take the photo right now.
+  static const String checkInTryLater =
+      "Couldn't add the photo just now. Try again in a minute.";
+
+  /// Snackbar: the upload failed.
+  static const String checkInFailed = 'Photo upload failed. Try again.';
 }

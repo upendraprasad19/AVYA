@@ -198,8 +198,19 @@ void main() {
       }
     });
 
-    wtest('prompt none: no link, and the Weight sheet is today\'s tree '
-        '(no scroll view)', (tester) async {
+    // Weight photo timeline, slice 1: the weekly photo check-in row also wraps
+    // the sheet in a scroll view. These two rows are about the measurements
+    // link ALONE, so they switch the photo row off (its own tree and latch are
+    // in weight_sheet_photo_check_in_test.dart).
+    Future<void> photoRowOff(WidgetTester tester) async {
+      // No cleanup needed: tearDown deletes this test's whole Hive directory.
+      await tester.runAsync(() => HiveService.instance.configBox
+          .put('disable_weight_photo_checkin', true));
+    }
+
+    wtest('prompt none (photo check-in off): no link, and the Weight sheet is '
+        'the bare tree (no scroll view)', (tester) async {
+      await photoRowOff(tester);
       await openA(
         tester,
         overrides(flag: true, prompt: MeasurementPrompt.none),
@@ -214,8 +225,9 @@ void main() {
       );
     });
 
-    wtest('flag OFF: no link, no scroll view, and the prompt provider is '
-        'never built', (tester) async {
+    wtest('flag OFF (photo check-in off): no link, no scroll view, and the '
+        'prompt provider is never built', (tester) async {
+      await photoRowOff(tester);
       await openA(
         tester,
         overrides(flag: false, prompt: MeasurementPrompt.due),

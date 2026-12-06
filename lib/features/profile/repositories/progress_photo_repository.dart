@@ -4,9 +4,11 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show FileObject, FileOptions, PostgrestException, SearchOptions,
         SortBy, StorageException;
 
+import '../../../core/services/hive_user_session.dart';
 import '../../../core/services/subscription_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/ist_date.dart';
+import '../services/progress_photo_index.dart';
 
 /// Thrown by [ProgressPhotoRepository.capture] BEFORE the pick when a free (or
 /// lapsed) user already holds this IST week's free photo (OI-348 Landing 3c,
@@ -240,10 +242,11 @@ List<String> progressPhotoOrphanCandidates(
 /// Progress photos — cloud-primary (F19).
 ///
 /// Photos are stored in the `progress-photos` Supabase Storage bucket and
-/// indexed in the `progress_photos` table (migration 022). Unlike workout
-/// logs etc., there's no Hive mirror — the images themselves are too large
-/// to keep local, and we only list metadata when the user opens the
-/// gallery. Listings are always freshly fetched.
+/// indexed in the `progress_photos` table (migration 022). The images are not
+/// kept on the device, and the gallery's listing is always freshly fetched.
+/// The ROWS have a local copy, [ProgressPhotoIndex] (weight photo timeline,
+/// slice 1): [capture] and [delete] record into it and [refreshIndex] refills
+/// it from the cloud; [listStrict] does not write it.
 ///
 /// Free for everyone to view; uploads are 1 per IST week for a free (or
 /// lapsed) user and uncapped for PRO (OI-348 Landing 3c). The screen decides
@@ -325,11 +328,16 @@ class ProgressPhotoRepository {
   /// Returns the new row id on success, null on failure or a cancelled pick.
   /// Throws [ProgressPhotoProRequiredException] when the server refused the
   /// photo (see [isProgressPhotoProRefusal]).
+  ///
+  /// [onPickCancelled] is called when the user backed out of the picker (the
+  /// return value is null for that and for a failure alike). A successful
+  /// capture also records its row in the local [ProgressPhotoIndex].
   Future<String?> capture({
     required ImageSource source,
     required String bodyArea,
     double? weightKgAtTime,
     String? notes,
+    void Function()? onPickCancelled,
   }) async {
     final override = debugCaptureOverride;
     if (override != null) return override(source, bodyArea);
@@ -339,6 +347,7 @@ class ProgressPhotoRepository {
       _log('[ProgressPhotoRepository.capture] no user — abort');
       return null;
     }
+    final indexOwner = _indexOwnerFor(userId);
 
     // `uploadStage` is false until the picker has returned a file: a cancelled
     // pick (null) and a picker error are never a server refusal.
@@ -353,7 +362,10 @@ class ProgressPhotoRepository {
         maxHeight: 2048,
         imageQuality: 85,
       );
-      if (xfile == null) return null;
+      if (xfile == null) {
+        onPickCancelled?.call();
+        return null;
+      }
       uploadStage = true;
 
       final type = progressPhotoContentType(xfile.name, xfile.mimeType);
@@ -385,7 +397,20 @@ class ProgressPhotoRepository {
         'weight_kg_at_time': weightKgAtTime,
         'notes': notes,
       }).select('id').single();
-      return row['id'] as String?;
+      final id = row['id'] as String?;
+      if (id != null) {
+        // `created_at` is the capture's own instant until the next refresh
+        // brings the server's value (same IST week either way).
+        await ProgressPhotoIndex.recordCaptured(indexOwner, {
+          'id': id,
+          'storage_path': storagePath,
+          'body_area': bodyArea,
+          'taken_at': progressPhotoTakenAtWire(takenAt),
+          'weight_kg_at_time': weightKgAtTime,
+          'created_at': progressPhotoTakenAtWire(takenAt),
+        });
+      }
+      return id;
     } catch (e) {
       _log('[ProgressPhotoRepository.capture] $e');
       if (uploadedPath != null) {
@@ -507,6 +532,74 @@ class ProgressPhotoRepository {
     await _s.client.storage.from(_bucket).remove(paths);
   }
 
+  /// The Hive owner an index write of this call may use: the open session's
+  /// owner, and only when it is the signed-in [userId] (read BEFORE the call's
+  /// first await; see the owner rule on [ProgressPhotoIndex]).
+  String? _indexOwnerFor(String userId) {
+    final owner = HiveUserSession.currentOwnerFullId;
+    return owner == userId ? owner : null;
+  }
+
+  /// Test seam for [refreshIndex]'s row read (null in production). Consulted
+  /// AFTER the owner and the revision were captured, so a test can change
+  /// either while the "read" is in flight.
+  @visibleForTesting
+  static Future<List<Map<String, dynamic>>> Function()? debugIndexRowsOverride;
+
+  /// Test seam for [refreshIndex]'s signed-in user id (null in production).
+  @visibleForTesting
+  static String? Function()? debugIndexUserIdOverride;
+
+  final Map<String, Future<void>> _indexRefreshes = {};
+
+  /// Refill the local [ProgressPhotoIndex] from the cloud: the newest 400
+  /// rows, no signed URLs. Best effort and silent: with no signed-in user, no
+  /// open session, Supabase not started or no network the index is left as it
+  /// is. Single flight PER OWNER (an account switch never joins the previous
+  /// account's read). A capture or delete that lands during the read wins.
+  Future<void> refreshIndex() {
+    String? owner;
+    try {
+      final resolve = debugIndexUserIdOverride;
+      final userId = resolve != null ? resolve() : _s.currentUser?.id;
+      if (userId != null) owner = _indexOwnerFor(userId);
+    } catch (_) {
+      owner = null;
+    }
+    final key = owner;
+    if (key == null) return Future<void>.value();
+    final running = _indexRefreshes[key];
+    if (running != null) return running;
+    final run = _refreshIndexFor(key);
+    _indexRefreshes[key] = run;
+    return run.whenComplete(() => _indexRefreshes.remove(key));
+  }
+
+  Future<void> _refreshIndexFor(String owner) async {
+    try {
+      final revisionAtStart = ProgressPhotoIndex.revision.value;
+      final override = debugIndexRowsOverride;
+      final List<Map<String, dynamic>> rows;
+      if (override != null) {
+        rows = await override();
+      } else {
+        final raw = await _s.client
+            .from('progress_photos')
+            .select(
+                'id, storage_path, body_area, taken_at, weight_kg_at_time, created_at')
+            .eq('user_id', owner)
+            .order('taken_at', ascending: false)
+            .limit(400);
+        rows = [
+          for (final r in raw) Map<String, dynamic>.from(r as Map),
+        ];
+      }
+      await ProgressPhotoIndex.recordRefreshed(owner, rows, revisionAtStart);
+    } catch (e) {
+      _log('[ProgressPhotoRepository.refreshIndex] $e');
+    }
+  }
+
   /// List all progress photos for the current user, newest first, and let a
   /// failure PROPAGATE. The screen uses this so a failed read is never mistaken
   /// for "no photos" (a lapsed user's photos must not vanish behind the upsell).
@@ -563,6 +656,7 @@ class ProgressPhotoRepository {
     if (override != null) return override(id);
     final userId = _s.currentUser?.id;
     if (userId == null) return false;
+    final indexOwner = _indexOwnerFor(userId);
 
     try {
       // Fetch the storage path first so we can delete the object too.
@@ -572,7 +666,12 @@ class ProgressPhotoRepository {
           .eq('id', id)
           .eq('user_id', userId)
           .limit(1);
-      if (rows.isEmpty) return false;
+      if (rows.isEmpty) {
+        // Already gone on the server (deleted on another device): the local
+        // index must not keep showing it.
+        await ProgressPhotoIndex.recordDeleted(indexOwner, id);
+        return false;
+      }
       final path = rows.first['storage_path'] as String? ?? '';
 
       await _s.client
@@ -580,6 +679,7 @@ class ProgressPhotoRepository {
           .delete()
           .eq('id', id)
           .eq('user_id', userId);
+      await ProgressPhotoIndex.recordDeleted(indexOwner, id);
 
       if (path.isNotEmpty) {
         await removeDeletedPhotoObject(path);
