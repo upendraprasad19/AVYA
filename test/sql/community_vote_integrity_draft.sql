@@ -1,18 +1,25 @@
--- Intent: programme OI-624 (founder decision 2026-12-06): community vote integrity. (1) A reviewer cannot vote on their OWN item: a BEFORE INSERT trigger on community_reviews (SECURITY DEFINER, so it can read the owner's row that RLS hides from the voter) refuses a vote whose reviewer_id equals the item's user_id in user_custom_foods (item_type food) or user_custom_exercises (item_type exercise). The trigger acts only when reviewer_id equals auth.uid(): a spoofed reviewer_id is left to the insert policy, so the trigger is no ownership or existence oracle for another user's id. (2) A vote on an item that does not exist is refused too: without that rule the owner-check is bypassed by voting FIRST on a uuid of the voter's choosing (the insert policy of user_custom_foods and user_custom_exercises lets a client pick the id) and creating the item afterwards. (3) Votes do not outlive their item: BEFORE INSERT and BEFORE UPDATE OF id triggers on user_custom_foods and user_custom_exercises delete the votes of an id that no item row holds yet, so a deleted-and-recreated (or re-id'd) item starts with no votes and no old vote of its new owner. (4) A vote is immutable after insert: the policy "Users can update own review" is dropped and UPDATE on community_reviews is revoked from anon and authenticated. Nothing else changes: the AFTER INSERT approval trigger and its function are untouched; no existing row is written.
--- Destructive?: yes   -- the block contains DROP POLICY IF EXISTS (the migration 154 precedent tags that yes: no data is read, written or lost, but supautils takes ACCESS EXCLUSIVE locks on auth, realtime and storage tables for any DROP POLICY, so the founder chooses a branch dry run or the always-aborting prod dry run and signs off before the apply)
--- Rollback strategy: inline   -- the last block of this file recreates the policy, re-grants UPDATE and drops the five triggers and two functions (nothing else depends on them)
+-- Intent: programme OI-624 (founder decision 2026-12-06): community vote integrity. (1) A reviewer cannot vote on their OWN item: a BEFORE INSERT trigger on community_reviews (SECURITY DEFINER, so it can read the owner's row that RLS hides from the voter) refuses a vote whose reviewer_id equals the item's user_id in user_custom_foods (item_type food) or user_custom_exercises (item_type exercise). The trigger acts only when reviewer_id equals auth.uid(): a spoofed reviewer_id is left to the insert policy, so the trigger is no ownership or existence oracle for another user's id. (2) A vote on an item that does not exist is refused too: without that rule the owner-check is bypassed by voting FIRST on a uuid of the voter's choosing (the insert policy of user_custom_foods and user_custom_exercises lets a client pick the id) and creating the item afterwards. (3) Votes do not outlive their item: BEFORE INSERT and BEFORE UPDATE OF id triggers on user_custom_foods and user_custom_exercises delete the votes of an id that no item row holds yet, so a deleted-and-recreated (or re-id'd) item starts with no votes and no old vote of its new owner. (4) A vote is immutable after insert: UPDATE on community_reviews is revoked from anon and authenticated (the privilege check runs before any row-level policy, so the leftover policy "Users can update own review" is inert; it is deliberately NOT dropped: any DROP POLICY takes ACCESS EXCLUSIVE locks on 23 live auth, realtime and storage tables). Nothing else changes: the AFTER INSERT approval trigger and its function are untouched; no existing row is written.
+-- Destructive?: no   -- no data is read, written or lost; two functions, five triggers and one revoked privilege; no DROP of any kind, so none of the supautils auth-table locks
+-- Rollback strategy: inline   -- the last block of this file drops the five triggers and two functions and re-grants UPDATE (nothing else depends on them); it runs as ONE transaction with its own lock_timeout
 -- Linked diagnose-doc: docs/diagnoses/2026-12-06-community-vote-integrity-02f70d.md (plan docs/plans/community-vote-integrity.md)
 
 -- DRAFT until the founder's go (CLAUDE.md 4.3): rehearsed in a local database by
--- test/sql/community_vote_integrity_local.sh; applied as one transaction (MCP
--- apply_migration); then committed as supabase/migrations/<N>_community_vote_integrity.sql
+-- test/sql/community_vote_integrity_local.sh; applied through MCP apply_migration (the whole
+-- body is ONE DO block, so it commits or rolls back together and SET LOCAL lock_timeout holds
+-- whatever apply_migration does with the file: migration 154's technique); then committed as supabase/migrations/<N>_community_vote_integrity.sql
 -- with its backups/applied_migrations.json entry (migration CLAUDE.md, draft-first).
--- Apply off-peak. LOCKS: CREATE OR REPLACE TRIGGER takes SHARE ROW EXCLUSIVE on its own table
--- only (community_reviews, user_custom_foods, user_custom_exercises); REVOKE takes no lock on the
--- auth schema. DROP POLICY is the one statement that does: the supautils hook takes ACCESS
--- EXCLUSIVE on the auth, realtime and storage tables (migration 154 header: deadlock risk with
--- GoTrue), so it is the LAST statement and lock_timeout = 5s turns a blocked apply into a
--- rolled-back, retryable one (the transaction holds only the earlier, table-local locks until then).
+-- LOCKS (measured in the harness, supautils loaded): CREATE OR REPLACE FUNCTION, CREATE OR REPLACE
+-- TRIGGER and REVOKE hold NO ACCESS EXCLUSIVE lock; the three triggers take SHARE ROW EXCLUSIVE on
+-- their own table (community_reviews, user_custom_foods, user_custom_exercises), which waits for
+-- running writers of that table and queues later ones behind it: at most lock_timeout = 5s, then the
+-- whole block rolls back and is retried. The file has no DROP POLICY and no DROP TRIGGER on purpose:
+-- supautils (supautils.policy_grants and supautils.drop_trigger_grants, 24 tables, 23 of them live,
+-- incl. storage.objects, auth.sessions and auth.users) takes ACCESS EXCLUSIVE on all of them for ANY
+-- DROP POLICY / DROP TRIGGER, even IF EXISTS (migration 154's header: deadlock risk with GoTrue).
+-- The inline ROLLBACK block below does contain DROP TRIGGER: run it off-peak, as the single
+-- transaction it is written as.
+-- Do not apply between 20:25 and 20:40 UTC: promote_community_item_daily and morning_alert_generate
+-- both run at 20:30 UTC (02:00 IST); the promote job reads community_reviews.
 -- The live state this was written against (read 2026-12-06, project dedsavbjuwgarrhphgnl):
 -- three policies on community_reviews (insert own, read own, update own), grants for anon and
 -- authenticated on the table (ALL privileges, the platform default), the trigger
@@ -30,10 +37,14 @@
 -- restore) has auth.uid() NULL, differs from any reviewer_id, and so passes the vote trigger
 -- unchecked. The purge triggers fire for every role: a restore of items AFTER their votes would
 -- purge those votes; restore the owner tables first (or set session_replication_role = replica).
--- KNOWN LIMIT (OI-619): until the owner's UPDATE of approved / approved_for_library is closed, an
--- owner can approve their own item directly; this migration makes the vote tally honest, not the
--- column it feeds.
+-- KNOWN LIMIT (OI-619), stated plainly: until the owner's own UPDATE of approved /
+-- approved_for_library is closed, a hostile client with ONE account can set that column itself in
+-- one request, so this migration protects nothing against it; it makes the vote TALLY honest (an
+-- owner's vote no longer counts, a vote cannot be rewritten, ids cannot carry votes over), not the
+-- column the tally feeds. Both fixes are needed for an item to be safe.
 
+DO $mig$
+BEGIN
 SET LOCAL lock_timeout = '5s';
 
 CREATE OR REPLACE FUNCTION public.refuse_own_community_vote()
@@ -55,11 +66,15 @@ BEGIN
   IF NEW.reviewer_id IS NULL THEN
     RETURN NEW;
   END IF;
+  -- FOR KEY SHARE: read the item row WITH a lock, so that a concurrent DELETE or id UPDATE of it
+  -- (which holds a conflicting lock until it commits) is waited for, and READ COMMITTED then
+  -- re-reads the row as gone. A plain SELECT would still see a row whose delete is in flight, accept
+  -- the vote, and let the voter re-create the id under the committed vote (round 2, seat B).
   IF NEW.item_type = 'food' THEN
-    SELECT f.user_id INTO v_owner FROM public.user_custom_foods f WHERE f.id = NEW.item_id;
+    SELECT f.user_id INTO v_owner FROM public.user_custom_foods f WHERE f.id = NEW.item_id FOR KEY SHARE;
     v_found := FOUND;
   ELSIF NEW.item_type = 'exercise' THEN
-    SELECT e.user_id INTO v_owner FROM public.user_custom_exercises e WHERE e.id = NEW.item_id;
+    SELECT e.user_id INTO v_owner FROM public.user_custom_exercises e WHERE e.id = NEW.item_id FOR KEY SHARE;
     v_found := FOUND;
   ELSE
     RETURN NEW;  -- an unknown item_type is rejected by the CHECK constraint, which runs after BEFORE triggers
@@ -91,10 +106,14 @@ BEGIN
   -- row holds (a new item, or an id update) must not inherit votes left behind by an earlier item.
   -- An id that an item already holds is left alone: a sync upsert of an existing item fires this
   -- BEFORE INSERT trigger too, and must not wipe its votes.
+  -- FOR KEY SHARE for the same reason as in refuse_own_community_vote: a delete or id update of the
+  -- item that is still in flight must be waited for, not read as 'the row still exists'.
   IF v_type = 'food' THEN
-    v_exists := EXISTS (SELECT 1 FROM public.user_custom_foods f WHERE f.id = NEW.id);
+    PERFORM 1 FROM public.user_custom_foods f WHERE f.id = NEW.id FOR KEY SHARE;
+    v_exists := FOUND;
   ELSIF v_type = 'exercise' THEN
-    v_exists := EXISTS (SELECT 1 FROM public.user_custom_exercises e WHERE e.id = NEW.id);
+    PERFORM 1 FROM public.user_custom_exercises e WHERE e.id = NEW.id FOR KEY SHARE;
+    v_exists := FOUND;
   ELSE
     RETURN NEW;
   END IF;
@@ -128,9 +147,12 @@ CREATE OR REPLACE TRIGGER trg_purge_orphan_votes_id
   EXECUTE FUNCTION public.purge_orphan_community_votes('exercise');
 
 REVOKE UPDATE ON public.community_reviews FROM anon, authenticated;
-DROP POLICY IF EXISTS "Users can update own review" ON public.community_reviews;
+END
+$mig$;
 
--- Rollback (inline, run by hand): back to the live state read 2026-12-06.
+-- Rollback (inline, run by hand): back to the live state read 2026-12-06. One transaction, capped.
+-- BEGIN;
+-- SET LOCAL lock_timeout = '5s';
 -- DROP TRIGGER IF EXISTS trg_purge_orphan_votes_ins ON public.user_custom_foods;
 -- DROP TRIGGER IF EXISTS trg_purge_orphan_votes_id ON public.user_custom_foods;
 -- DROP TRIGGER IF EXISTS trg_purge_orphan_votes_ins ON public.user_custom_exercises;
@@ -139,4 +161,4 @@ DROP POLICY IF EXISTS "Users can update own review" ON public.community_reviews;
 -- DROP FUNCTION IF EXISTS public.purge_orphan_community_votes();
 -- DROP FUNCTION IF EXISTS public.refuse_own_community_vote();
 -- GRANT UPDATE ON public.community_reviews TO anon, authenticated;
--- CREATE POLICY "Users can update own review" ON public.community_reviews FOR UPDATE TO public USING ((SELECT auth.uid()) = reviewer_id) WITH CHECK ((SELECT auth.uid()) = reviewer_id);
+-- COMMIT;

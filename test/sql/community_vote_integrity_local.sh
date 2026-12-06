@@ -53,14 +53,14 @@ pg <<'SQL'
 CREATE TABLE public.users (id uuid PRIMARY KEY);
 CREATE TABLE public.user_custom_foods (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid,
+  user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
   calories_per_100g numeric DEFAULT 100, protein_per_100g numeric DEFAULT 5,
   carbs_per_100g numeric DEFAULT 20, fat_per_100g numeric DEFAULT 3,
   submitted_to_db boolean DEFAULT true, approved boolean DEFAULT false
 );
 CREATE TABLE public.user_custom_exercises (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid,
+  user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
   approved_for_library boolean DEFAULT false
 );
 ALTER TABLE public.user_custom_foods ENABLE ROW LEVEL SECURITY;
@@ -74,10 +74,9 @@ CREATE POLICY foods_update_own ON public.user_custom_foods FOR UPDATE TO public 
 CREATE POLICY exercises_update_own ON public.user_custom_exercises FOR UPDATE TO public USING ((SELECT auth.uid()) = user_id) WITH CHECK ((SELECT auth.uid()) = user_id);
 CREATE POLICY foods_delete_own ON public.user_custom_foods FOR DELETE TO public USING ((SELECT auth.uid()) = user_id);
 CREATE POLICY exercises_delete_own ON public.user_custom_exercises FOR DELETE TO public USING ((SELECT auth.uid()) = user_id);
--- the live BEFORE UPDATE trigger on both owner tables (a stand-in body: the migration must not touch it)
-CREATE FUNCTION public.suppress_redundant_updates_trigger() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$;
-CREATE TRIGGER trg_suppress_redundant_updates BEFORE UPDATE ON public.user_custom_foods FOR EACH ROW EXECUTE FUNCTION public.suppress_redundant_updates_trigger();
-CREATE TRIGGER trg_suppress_redundant_updates BEFORE UPDATE ON public.user_custom_exercises FOR EACH ROW EXECUTE FUNCTION public.suppress_redundant_updates_trigger();
+-- the live BEFORE UPDATE trigger on both owner tables: the REAL built-in (it returns NULL for an unchanged row)
+CREATE TRIGGER trg_suppress_redundant_updates BEFORE UPDATE ON public.user_custom_foods FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
+CREATE TRIGGER trg_suppress_redundant_updates BEFORE UPDATE ON public.user_custom_exercises FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
 
 CREATE TABLE public.community_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -161,7 +160,7 @@ out="$(as authenticated "$OWNF" "update community_reviews set vote = 'reject' wh
 pg -c "delete from community_reviews" >/dev/null
 
 PRIV_BEFORE="$(val "select has_table_privilege('authenticated','public.community_reviews','INSERT')::text||has_table_privilege('authenticated','public.community_reviews','SELECT')::text")"
-POLS_BEFORE="$(val "select string_agg(policyname, ',' order by policyname) from pg_policies where tablename='community_reviews' and policyname <> 'Users can update own review'")"
+POLS_BEFORE="$(val "select string_agg(policyname, ',' order by policyname) from pg_policies where tablename='community_reviews'")"
 APPR_FN_BEFORE="$(val "select md5(pg_get_functiondef('public.auto_approve_community_item'::regproc))")"
 APPR_TRG_BEFORE="$(val "select pg_get_triggerdef(oid) from pg_trigger where tgname='trg_auto_approve_community'")"
 
@@ -252,7 +251,8 @@ o3="$(as anon "" "insert into community_reviews (reviewer_id, item_type, item_id
 o4="$(as anon "" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$OWNF', 'food', '$SPM', 'approve')")"; rc4=$?
 [ $rc1 -ne 0 ] && [ $rc2 -ne 0 ] && [ $rc3 -ne 0 ] && [ $rc4 -ne 0 ] && ok "a spoofed reviewer_id is refused for authenticated and anon, on a real and on a missing item" || bad "a spoofed vote was accepted ($rc1 $rc2 $rc3 $rc4)"
 for o in "$o1" "$o2" "$o3" "$o4"; do echo "$o" | grep -q "row-level security" && ! echo "$o" | grep -q "own item\|does not exist" || { bad "a spoof leaked the trigger's message: $o"; break; }; done && ok "every spoof gets the RLS message, never 'own item' or 'does not exist' (no ownership or existence oracle)"
-[ "$o1" = "$o2" ] && [ "$o3" = "$o4" ] && ok "the answer for a spoof is the same whether the item exists or not" || bad "a spoof's answer differs by item existence: [$o1] vs [$o2]"
+e1="$(printf '%s\n' "$o1" | grep -o 'ERROR:.*')"; e2="$(printf '%s\n' "$o2" | grep -o 'ERROR:.*')"; e3="$(printf '%s\n' "$o3" | grep -o 'ERROR:.*')"; e4="$(printf '%s\n' "$o4" | grep -o 'ERROR:.*')"
+[ -n "$e1" ] && [ "$e1" = "$e2" ] && [ -n "$e3" ] && [ "$e3" = "$e4" ] && ok "the answer for a spoof is the same whether the item exists or not" || bad "a spoof's answer differs by item existence: [$e1] vs [$e2]; [$e3] vs [$e4]"
 [ "$(votes $SP)$(votes $SPM)" = "00" ] && ok "no spoofed vote left a row" || bad "a spoofed vote left a row"
 # identity carried ONLY in request.jwt.claims (PostgREST 12+) is read the same way as the insert policy reads it
 JF=00000000-0000-0000-0000-0000000000e3; mkfood $JF "'$OWNF'"
@@ -327,6 +327,46 @@ mkex $Q10 "'$OWNE'"; pg -c "select cast_votes('exercise', '$Q10', 2)" >/dev/null
 mkitem_as $Q10 "$OWNF" "$OWNF" foods
 [ "$(votes $Q10)" = "2" ] && ok "creating a FOOD with an exercise's id leaves that exercise's votes (item_type scoping)" || bad "a food insert purged exercise votes ($(votes $Q10))"
 
+# CONCURRENCY (READ COMMITTED): the item reads take FOR KEY SHARE, so a delete or id update that is in flight is waited for.
+# C1: the owner's DELETE of Y is in flight; the voter creates Y as their own item; the old votes (and the voter's) must not survive.
+CY=00000000-0000-0000-0000-0000000000c9
+mkfood $CY "'$OWNE'"
+pg -c "select cast_votes('food', '$CY', 9)" >/dev/null
+as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'food', '$CY', 'approve')" >/dev/null
+( printf "begin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','%s',true);\ndelete from user_custom_foods where id='%s';\nselect pg_sleep(4);\ncommit;\n" "$OWNE" "$CY" | pg -t -A >/dev/null 2>&1 ) &
+BG1=$!
+sleep 1.5
+out="$(as authenticated "$REV" "insert into user_custom_foods (id, user_id) values ('$CY', '$REV')")"; rc=$?
+wait $BG1
+[ $rc -eq 0 ] && [ "$(val "select count(*) from user_custom_foods where id='$CY' and user_id='$REV'")" = "1" ] && [ "$(votes $CY)" = "0" ] && ok "C1: re-creating an id while the owner's DELETE is in flight waits for it and purges (no inherited votes, no own vote left)" || bad "C1 race: rc=$rc votes=$(votes $CY): $out"
+# C2: the voter's VOTE is in flight (uncommitted) while the owner deletes the item and the voter re-creates it.
+CZ=00000000-0000-0000-0000-0000000000ca
+mkfood $CZ "'$OWNE'"
+( printf "begin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','%s',true);\ninsert into community_reviews (reviewer_id, item_type, item_id, vote) values ('%s','food','%s','approve');\nselect pg_sleep(4);\ncommit;\n" "$REV" "$REV" "$CZ" | pg -t -A >/dev/null 2>&1 ) &
+BG2=$!
+sleep 1.5
+as authenticated "$OWNE" "delete from user_custom_foods where id = '$CZ'" >/dev/null
+out="$(as authenticated "$REV" "insert into user_custom_foods (id, user_id) values ('$CZ', '$REV')")"; rc=$?
+wait $BG2
+[ $rc -eq 0 ] && [ "$(val "select count(*) from user_custom_foods where id='$CZ' and user_id='$REV'")" = "1" ] && [ "$(votes $CZ)" = "0" ] && ok "C2: a vote in flight blocks the owner's DELETE until it commits, so the voter's re-created item does not keep that vote" || bad "C2 race: rc=$rc votes=$(votes $CZ) (REV's own vote on REV's own item survives): $out"
+
+# Account deletion with the live foreign keys and the real built-in suppress trigger: items keep a NULL owner and their votes.
+DU=00000000-0000-0000-0000-0000000000d2; DI=00000000-0000-0000-0000-0000000000d3
+pg -c "insert into users (id) values ('$DU')" >/dev/null; mkfood $DI "'$DU'"; pg -c "select cast_votes('food','$DI',3)" >/dev/null
+pg -c "delete from users where id='$DU'" >/dev/null 2>&1 && [ "$(val "select count(*) from user_custom_foods where id='$DI' and user_id is null")" = "1" ] && [ "$(votes $DI)" = "3" ] && ok "deleting an account keeps its items (owner NULL) and their 3 votes: the FK action updates user_id only, the purge does not fire" || bad "account deletion changed items or votes"
+# ON CONFLICT DO UPDATE SET id = <an orphaned id> is an id move: it purges too.
+OA=00000000-0000-0000-0000-0000000000d4; OB=00000000-0000-0000-0000-0000000000d5
+mkfood $OA "'$OWNF'"; mkfood $OB "'$OWNE'"; pg -c "select cast_votes('food','$OB',2)" >/dev/null; pg -c "delete from user_custom_foods where id='$OB'" >/dev/null
+as authenticated "$OWNF" "insert into user_custom_foods (id,user_id) values ('$OA','$OWNF') on conflict (id) do update set id='$OB'" >/dev/null
+[ "$(val "select count(*) from user_custom_foods where id='$OB'")" = "1" ] && [ "$(votes $OB)" = "0" ] && ok "an ON CONFLICT DO UPDATE that moves the id onto an orphaned id purges the orphan votes" || bad "upsert id move kept $(votes $OB) votes"
+# A statement with no user JWT (a postgres session: how onconflict_live_arbiter.sql block 7 runs) is not judged: it passes on a missing item.
+out="$(pg -c "insert into community_reviews (id, reviewer_id, item_type, item_id, vote) values (gen_random_uuid(), '$REV', 'exercise', gen_random_uuid(), 'approve') on conflict (id) do update set vote = excluded.vote" 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok "a no-JWT vote on a missing item with ON CONFLICT (id) DO UPDATE passes (block 7 of the arbiter script keeps its ok)" || bad "arbiter block 7 shape was refused ($out)"
+# Deleted server-side and re-inserted by the owner's sync: an intended consequence, written down.
+RS=00000000-0000-0000-0000-0000000000d6; mkfood $RS "'$OWNF'"; pg -c "select cast_votes('food','$RS',6)" >/dev/null; pg -c "delete from user_custom_foods where id='$RS'" >/dev/null
+as authenticated "$OWNF" "insert into user_custom_foods (id,user_id) values ('$RS','$OWNF') on conflict (id) do update set user_id = excluded.user_id" >/dev/null
+[ "$(votes $RS)" = "0" ] && ok "an item deleted server-side and re-inserted by its owner starts with no votes (intended; the plan says so)" || bad "a re-inserted item kept $(votes $RS) votes"
+
 # Immutable after insert.
 V=00000000-0000-0000-0000-0000000000c1; mkfood $V "'$OWNF'"
 as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'food', '$V', 'approve')" >/dev/null
@@ -336,8 +376,8 @@ out="$(as authenticated "$REV" "update community_reviews set vote = 'reject' whe
 out="$(as anon "$REV" "update community_reviews set vote = 'reject' where item_id = '$V'")"; rc=$?
 [ $rc -ne 0 ] && ok "anon cannot UPDATE a vote" || bad "anon UPDATE not refused"
 [ "$(val "select has_table_privilege('authenticated','public.community_reviews','UPDATE')::text||has_table_privilege('anon','public.community_reviews','UPDATE')::text")" = "falsefalse" ] && ok "UPDATE privilege is gone for anon and authenticated" || bad "UPDATE privilege still held"
-[ "$(val "select count(*) from pg_policies where tablename='community_reviews' and policyname='Users can update own review'")" = "0" ] && ok "the update policy is dropped" || bad "the update policy is still there"
-[ "$(val "select string_agg(policyname, ',' order by policyname) from pg_policies where tablename='community_reviews'")" = "$POLS_BEFORE" ] && ok "the insert and read policies are untouched ($POLS_BEFORE)" || bad "another policy changed"
+[ "$(val "select count(*) from pg_policies where tablename='community_reviews' and policyname='Users can update own review'")" = "1" ] && ok "the update policy is left in place on purpose (a DROP POLICY takes ACCESS EXCLUSIVE on 23 live auth/realtime/storage tables); it is inert behind the revoked privilege" || bad "the update policy was dropped or duplicated"
+[ "$(val "select string_agg(policyname, ',' order by policyname) from pg_policies where tablename='community_reviews'")" = "$POLS_BEFORE" ] && ok "all three policies are untouched ($POLS_BEFORE)" || bad "another policy changed"
 [ "$(val "select has_table_privilege('authenticated','public.community_reviews','INSERT')::text||has_table_privilege('authenticated','public.community_reviews','SELECT')::text")" = "$PRIV_BEFORE" ] && ok "INSERT and SELECT privileges of authenticated are untouched" || bad "INSERT or SELECT privilege changed"
 out="$(as authenticated "$REV" "delete from community_reviews where reviewer_id = '$REV' and item_id = '$V'")"
 [ "$(val "select count(*) from community_reviews where reviewer_id='$REV' and item_id='$V'")" = "1" ] && ok "a reviewer cannot DELETE their vote either (no policy; a delete then re-insert is no way round immutability)" || bad "a vote was deleted"
@@ -360,34 +400,42 @@ pg -c "set role service_role; update community_reviews set vote = vote where ite
 # Idempotent: the file applies twice.
 if pg -1 < "$F" >/dev/null 2>&1; then ok "the migration is re-runnable (idempotent)"; else bad "a second apply failed"; fi
 
-# Header: the four tags are present (nothing else enforces them: migration CLAUDE.md). Destructive? is yes
-# (DROP POLICY: the migration 154 precedent), which needs the founder's dry-run choice before the apply.
-for tag in 'Intent:' 'Destructive?: yes' 'Rollback strategy: inline' 'Linked diagnose-doc:'; do
+# Header: the four tags are present (nothing else enforces them: migration CLAUDE.md). Destructive? is no:
+# the file has no DROP of any kind (no data touched, no supautils auth-table lock).
+for tag in 'Intent:' 'Destructive?: no' 'Rollback strategy: inline' 'Linked diagnose-doc:'; do
   grep -q "^-- $tag" "$F" && ok "header tag $tag" || bad "header tag $tag missing"
 done
 # EXECUTABLE statements only (comments and blanks removed).
 EXE="$(grep -v '^[[:space:]]*--' "$F" | grep -v '^[[:space:]]*$')"
-[ "$(printf '%s\n' "$EXE" | head -n 1)" = "SET LOCAL lock_timeout = '5s';" ] && ok "the FIRST executable statement is SET LOCAL lock_timeout = '5s'" || bad "first statement is not the exact lock_timeout: $(printf '%s\n' "$EXE" | head -n 1)"
-[ "$(printf '%s\n' "$EXE" | tail -n 1)" = 'DROP POLICY IF EXISTS "Users can update own review" ON public.community_reviews;' ] && ok "DROP POLICY is the LAST executable statement (its auth-table locks are held for the shortest time)" || bad "last statement is not the DROP POLICY: $(printf '%s\n' "$EXE" | tail -n 1)"
+[ "$(printf '%s\n' "$EXE" | sed -n '1,3p' | tr '\n' '|')" = "DO \$mig\$|BEGIN|SET LOCAL lock_timeout = '5s';|" ] && ok "the file is ONE DO block whose FIRST statement is SET LOCAL lock_timeout = '5s' (atomic, and the local cap holds whatever apply_migration does)" || bad "the DO wrapper or the first statement is wrong: $(printf '%s\n' "$EXE" | sed -n '1,3p' | tr '\n' '|')"
+[ "$(printf '%s\n' "$EXE" | tail -n 3 | tr '\n' '|')" = 'REVOKE UPDATE ON public.community_reviews FROM anon, authenticated;|END|$mig$;|' ] && ok "the block ends with the REVOKE UPDATE (the immutability statement)" || bad "the block does not end with REVOKE UPDATE: $(printf '%s\n' "$EXE" | tail -n 3 | tr '\n' '|')"
+[ "$(printf '%s\n' "$EXE" | grep -c '^DO ')" = "1" ] && ok "exactly one DO block (no statement outside it)" || bad "more than one DO block, or none"
+[ "$(printf '%s\n' "$EXE" | grep -c 'FOR KEY SHARE')" = "4" ] && ok "four FOR KEY SHARE item reads (two in each trigger function)" || bad "FOR KEY SHARE count is not 4"
 [ "$(printf '%s\n' "$EXE" | grep -c 'DROP TRIGGER')" = "0" ] && ok "no executable DROP TRIGGER (CREATE OR REPLACE TRIGGER only: DROP TRIGGER takes the supautils auth locks)" || bad "an executable DROP TRIGGER is present"
-[ "$(printf '%s\n' "$EXE" | grep -c 'DROP POLICY')" = "1" ] && ok "exactly one DROP POLICY" || bad "DROP POLICY count is not 1"
+[ "$(printf '%s\n' "$EXE" | grep -ci 'DROP ')" = "0" ] && ok "no DROP of any kind (policy, trigger, function, ...) in the executable statements" || bad "an executable DROP is present"
+# STATEMENT INVENTORY: the column-0 statement starters are exactly these (an extra REVOKE / GRANT / ALTER fails here).
+INV="$(printf '%s\n' "$EXE" | grep -E '^(CREATE|REVOKE|GRANT|ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE|SET|COMMENT|DO) ' | sed -E 's/^(CREATE OR REPLACE (FUNCTION|TRIGGER)|CREATE [A-Z ]+|REVOKE [A-Z]+|GRANT [A-Z]+|SET LOCAL|[A-Z]+) .*/\1/' | sort | uniq -c | sed -E 's/^ +//' | tr '\n' ';')"
+EXPECTED_INV="2 CREATE OR REPLACE FUNCTION;5 CREATE OR REPLACE TRIGGER;1 DO;2 GRANT EXECUTE;2 REVOKE ALL;1 REVOKE UPDATE;1 SET LOCAL;"
+[ "$INV" = "$EXPECTED_INV" ] && ok "the statement inventory is exactly: 1 DO, 1 SET LOCAL, 2 functions, 5 triggers, 2 REVOKE ALL, 2 GRANT EXECUTE, 1 REVOKE UPDATE (nothing extra)" || bad "statement inventory differs: [$INV] expected [$EXPECTED_INV]"
 
-# LOCK FOOTPRINT, measured (supautils is loaded in this image): ACCESS EXCLUSIVE locks outside public.
-lockscan() { # file -> relations outside public (and community_reviews itself) held ACCESS EXCLUSIVE at the end of the file
+# LOCK FOOTPRINT, measured (supautils is loaded in this image): ACCESS EXCLUSIVE locks outside the pg_ catalogs.
+lockscan() { # file -> relations held ACCESS EXCLUSIVE at the end of the file
   { echo "begin;"; cat "$1"; echo "select coalesce(string_agg(distinct relation::regclass::text, ',' order by relation::regclass::text), 'none') from pg_locks where pid = pg_backend_pid() and mode = 'AccessExclusiveLock' and relation is not null and relation::regclass::text not like 'pg_%' and relation::regclass::text not like 'information_schema.%';"; echo "rollback;"; } | pg -t -A 2>&1 | tail -n 1
 }
-grep -v '^DROP POLICY' "$F" > "$HERE/.cvi_nodrop.$$.sql"
-L_NODROP="$(lockscan "$HERE/.cvi_nodrop.$$.sql")"; rm -f "$HERE/.cvi_nodrop.$$.sql"
-[ "$L_NODROP" = "none" ] && ok "without the DROP POLICY the file takes NO ACCESS EXCLUSIVE lock at all (triggers and REVOKE are light)" || bad "the non-DROP statements hold ACCESS EXCLUSIVE on: $L_NODROP"
-pg -c "create policy \"Users can update own review\" on public.community_reviews for update to public using ((select auth.uid()) = reviewer_id)" >/dev/null 2>&1
 L_FULL="$(lockscan "$F")"
-pg -c 'drop policy if exists "Users can update own review" on public.community_reviews' >/dev/null
-echo "$L_FULL" | grep -q "auth\.users" && ok "the DROP POLICY is the statement that locks the auth/realtime/storage tables (measured: $L_FULL); hence last + lock_timeout" || bad "the supautils footprint was not observed: $L_FULL"
+[ "$L_FULL" = "none" ] && ok "the file takes NO ACCESS EXCLUSIVE lock at all (functions, CREATE OR REPLACE TRIGGER and REVOKE are light)" || bad "the file holds ACCESS EXCLUSIVE on: $L_FULL"
+# The reason the file has no DROP POLICY, measured on the same image: a DROP POLICY locks auth tables.
+pg -c 'create policy "cvi_probe" on public.community_reviews for update to public using (false)' >/dev/null 2>&1
+L_DROP="$({ echo "begin;"; echo 'drop policy "cvi_probe" on public.community_reviews;'; echo "select coalesce(string_agg(distinct relation::regclass::text, ',' order by relation::regclass::text), 'none') from pg_locks where pid = pg_backend_pid() and mode = 'AccessExclusiveLock' and relation is not null and relation::regclass::text not like 'pg_%';"; echo "rollback;"; } | pg -t -A 2>&1 | tail -n 1)"
+pg -c 'drop policy if exists "cvi_probe" on public.community_reviews' >/dev/null
+echo "$L_DROP" | grep -q "auth\.users" && ok "(evidence) a DROP POLICY on this table DOES take ACCESS EXCLUSIVE on auth tables here ($L_DROP): why the file has none" || bad "the supautils DROP POLICY footprint was not observed: $L_DROP"
 
 # The inline rollback block restores the live state: uncomment it and apply.
 RB="$(awk '/^-- Rollback \(inline, run by hand\)/{f=1; next} f' "$F" | sed 's/^-- \{0,1\}//')"
 [ -n "$RB" ] && ok "the migration carries a rollback block" || bad "no rollback block"
-if [ -n "$RB" ] && printf '%s\n' "$RB" | pg -1 >/dev/null 2>&1; then ok "the rollback block applies"; else bad "the rollback block failed"; fi
+printf '%s\n' "$RB" | grep -q '^BEGIN;' && printf '%s\n' "$RB" | grep -q "^SET LOCAL lock_timeout = '5s';" && printf '%s\n' "$RB" | grep -q '^COMMIT;' && ok "the rollback block is ONE capped transaction (BEGIN; SET LOCAL lock_timeout = '5s'; ... COMMIT;)" || bad "the rollback block is not a capped transaction"
+if [ -n "$RB" ] && printf '%s\n' "$RB" | pg >/dev/null 2>&1; then ok "the rollback block applies"; else bad "the rollback block failed"; fi
+[ "$(val "select has_table_privilege('authenticated','public.community_reviews','UPDATE')::text||has_table_privilege('anon','public.community_reviews','UPDATE')::text")" = "truetrue" ] && ok "after the rollback BOTH anon and authenticated hold UPDATE again (the pre-migration state)" || bad "the rollback did not restore UPDATE for both client roles"
 [ "$(val "select count(*) from pg_trigger where tgname in ('trg_refuse_own_community_vote','trg_purge_orphan_votes_ins','trg_purge_orphan_votes_id')")" = "0" ] && [ "$(val "select count(*) from pg_proc where proname in ('refuse_own_community_vote','purge_orphan_community_votes')")" = "0" ] && ok "after the rollback the five triggers and two functions are gone" || bad "rollback left a trigger or function"
 [ "$(val "select count(*) from pg_trigger where tgname='trg_suppress_redundant_updates'")" = "2" ] && ok "the untouched suppress triggers survive the migration and its rollback" || bad "a suppress trigger was lost"
 out="$(as authenticated "$OWNF" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$OWNF', 'food', '$V', 'approve')")"; rc=$?

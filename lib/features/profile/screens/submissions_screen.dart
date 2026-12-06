@@ -406,7 +406,10 @@ class _CommunityReviewBodyState extends State<_CommunityReviewBody> {
       // The item can no longer be voted on (deleted since the list loaded, or the
       // voter's own): keep it out of the queue and say nothing, a put-back would
       // be refused again on every tap (OI-624).
-      if (isCommunityVoteItemRefusal(e)) return;
+      if (isCommunityVoteItemRefusal(e)) {
+        unawaited(ErrorTelemetry.logEvent('community_vote_item_refused'));
+        return;
+      }
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'submissions_community_vote'));
       if (mounted) {
