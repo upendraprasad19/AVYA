@@ -23,6 +23,8 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/gateway_retry_plan.dart';
+import 'package:icanbefitter/core/utils/request_id.dart';
 import 'custom_food_estimate.dart';
 
 enum EstimateFailure { rateLimited, auth, serviceError, unreadable, noEstimate }
@@ -90,11 +92,14 @@ class CustomFoodEstimator {
     FoodTextCaller? caller,
     Future<void> Function()? verifyFromServer,
     Future<void> Function()? refreshSession,
+    String Function()? requestIdMinter,
   })  : _call = caller ?? _defaultCaller,
+        _mint = requestIdMinter ?? newRequestId,
         _verify = verifyFromServer,
         _refresh = refreshSession ?? _defaultRefresh;
 
   final FoodTextCaller _call;
+  final String Function() _mint;
   final Future<void> Function()? _verify;
   final Future<void> Function() _refresh;
 
@@ -105,6 +110,11 @@ class CustomFoodEstimator {
         // Same budget as AiBreakdownNotifier.analyse: ai-proxy answers 500 on a
         // transient Gemini timeout.
         retryOn500: true,
+        // OI-428: the one-re-send cap. This seam carries the body only, so the
+        // cap is read here and the id in estimate(): one switch, two reads, a
+        // flip between them gives an id without the cap or the cap without an
+        // id, both harmless.
+        maxColdStartRetries: GatewayRetryFlags.capEngaged ? 1 : null,
       );
 
   static Future<void> _defaultRefresh() async {
@@ -123,7 +133,12 @@ class CustomFoodEstimator {
       }
       unawaited(ErrorTelemetry.logEvent('food_ai_call_initiated',
           message: 'fn=custom_food_estimate text_len=${text.length}'));
-      final response = await _call({'type': 'food_text_analysis', 'text': text});
+      final retryPlan = GatewayRetryPlan.forTap(mint: _mint);
+      final response = await _call({
+        'type': 'food_text_analysis',
+        'text': text,
+        ...retryPlan.bodyEntry,
+      });
       if (response.status != 200) {
         unawaited(ErrorTelemetry.logEvent('food_ai_call_failed',
             message:
@@ -146,6 +161,16 @@ class CustomFoodEstimator {
       }
       return EstimateOk(parsed);
     } catch (e, stack) {
+      // OI-428: an expected answer of the replay design (HTTP 409): its own
+      // copy, no bug row.
+      final replayCode = requestReplayCodeOf(e);
+      if (replayCode != null) {
+        unawaited(ErrorTelemetry.logEvent('food_ai_call_failed',
+            message:
+                'fn=custom_food_estimate ms=${stopwatch.elapsedMilliseconds} status=409 code=$replayCode'));
+        return EstimateFailed(
+            EstimateFailure.serviceError, requestReplayCopy(replayCode));
+      }
       final kind = classifyEstimateError(e);
       final status = e is FunctionException ? e.status : null;
       // Telemetry BEFORE the user-facing copy (Gate 15).

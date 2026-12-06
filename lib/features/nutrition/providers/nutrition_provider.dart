@@ -20,6 +20,7 @@ import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/gateway_retry_plan.dart';
 import 'package:icanbefitter/core/utils/meal_card_slot.dart';
 import 'package:icanbefitter/core/utils/effective_macro_targets.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -740,6 +741,9 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
       unawaited(ErrorTelemetry.logEvent('food_ai_call_initiated',
           message: 'fn=food_text_analysis text_len=${text.length}'));
 
+      // OI-428: one id for this tap and the one-re-send cap (null with the
+      // local switch set = the old four sends).
+      final retryPlan = GatewayRetryPlan.forTap();
       final response = await SupabaseService.instance.callFunction(
         AppConstants.aiProxyFunction,
         body: {
@@ -749,7 +753,9 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
           // text up among the user's saved foods. The custom food sheet's
           // estimate call (CustomFoodEstimator) sends no such key.
           'use_saved_foods': true,
+          ...retryPlan.bodyEntry,
         },
+        maxColdStartRetries: retryPlan.maxColdStartRetries,
         // Theme I — opt into 500-retry. ai-proxy returns 500 on transient
         // Gemini upstream timeouts; retry budget [2000, 6000, 12000] ms
         // catches those without changing global retry behavior for other
@@ -871,9 +877,13 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
       final serviceErrorMsg = httpStatus != null
           ? 'The AI is offline ($httpStatus). Please try again in a minute.'
           : 'The AI is temporarily unavailable. Please try again in a minute.';
+      // OI-428: the server's "request not available" answer (HTTP 409).
+      final replayCode = requestReplayCodeOf(e);
       final errorMsg = isRateLimitError
           ? PurchaseCopy.foodAnalysisLimit(
               purchaseUi: showsUpgradeAffordance())
+          : replayCode != null
+              ? requestReplayCopy(replayCode)
           : isAuthError
               ? 'Session refreshed. Please tap Analyse again.'
               : isMessageTooLong
@@ -1464,12 +1474,15 @@ class ScanMealNotifier extends Notifier<ScanMealState> {
 
       final base64Image = base64Encode(imageBytes);
 
+      final retryPlan = GatewayRetryPlan.forTap();
       final response = await SupabaseService.instance.callFunction(
         AppConstants.aiProxyFunction,
         body: {
           'type': 'scan_meal',
           'image': base64Image,
+          ...retryPlan.bodyEntry,
         },
+        maxColdStartRetries: retryPlan.maxColdStartRetries,
       );
 
       if (response.status == 200 && response.data != null) {
@@ -1515,6 +1528,13 @@ class ScanMealNotifier extends Notifier<ScanMealState> {
         error: 'Could not analyse the image. Please try again.',
       );
     } catch (e, st) {
+      // OI-428: an expected answer of the replay design, not a bug.
+      final replayCode = requestReplayCodeOf(e);
+      if (replayCode != null) {
+        state = state.copyWith(
+            isScanning: false, error: requestReplayCopy(replayCode));
+        return;
+      }
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'scan_meal_notifier_scan_image'));
       state = state.copyWith(
@@ -1575,12 +1595,15 @@ class CartAuditorNotifier extends Notifier<CartAuditorState> {
       }
       final base64Image = base64Encode(imageBytes);
 
+      final retryPlan = GatewayRetryPlan.forTap();
       final response = await SupabaseService.instance.callFunction(
         AppConstants.aiProxyFunction,
         body: {
           'type': 'cart_auditor',
           'image': base64Image,
+          ...retryPlan.bodyEntry,
         },
+        maxColdStartRetries: retryPlan.maxColdStartRetries,
       );
 
       if (response.status == 200 && response.data != null) {
@@ -1621,6 +1644,13 @@ class CartAuditorNotifier extends Notifier<CartAuditorState> {
         error: 'Could not analyse the cart. Please try again.',
       );
     } catch (e, st) {
+      // OI-428: an expected answer of the replay design, not a bug.
+      final replayCode = requestReplayCodeOf(e);
+      if (replayCode != null) {
+        state = state.copyWith(
+            isAnalysing: false, error: requestReplayCopy(replayCode));
+        return;
+      }
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'cart_auditor_notifier_analyse_cart'));
       state = state.copyWith(

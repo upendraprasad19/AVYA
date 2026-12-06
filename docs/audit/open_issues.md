@@ -6181,6 +6181,7 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Blocked on**: none (the founder decided 2026-12-06, see Founder decision)
 - **Verified**: 2026-10-25 - by reading (OI-414 census, self-attested): `lib/features/nutrition/providers/nutrition_provider.dart` calls `ai-proxy` for `food_text_analysis` (`:734`, with `retryOn500: true`), `scan_meal` (`:1400`) and `cart_auditor` (`:1511`) through `SupabaseService.callFunction`, which sends a 502/503/504 again after 2 s, 6 s and 12 s; `supabase/functions/ai-proxy/index.ts:385-393` de-duplicates a food-text send only against a `model_used='pending'` row created in the last 60 s, so a re-send after the first one finished is a second insert and a second trigger-counted unit; `supabase/functions/_shared/ai_limits.ts` has scan_meal and cart_auditor on ONE shared budget (free 4 per IST day, PRO 20). NOT observed live: a gateway 502/503/504 after the handler ran (the 30-day `client_errors` read shows `ai-proxy` 502 x9, one user, 2026-10-02, all recovered by the re-send).
 - **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `oi414-promo-no-gateway-retry`
+- **Progress (2026-12-06 evening)**: client half, resolver, migration 204 (APPLIED LIVE 2026-12-06, cloud version 20261206165956) and the `ai-proxy` wiring are built on branch `oi-428-gateway-retry` (diagnose `5b1e0a`, bug class 2.193); PR 457 CI-green; `ai-proxy` DEPLOYED as v135 on 2026-12-06; `ENABLE_REQUEST_REPLAY=true` set and PROVEN LIVE the same night (diagnose 5b1e0a tier 12: a re-sent id spends no unit and returns the first bytes; scan and cart not proven live). NOT delivered yet: the merge, the APK (the client half), a device check of a real gateway failure. Follow-ups: OI-633, OI-634, OI-635, OI-636, OI-637. Delivered promise when live: at most one unit per tap with replay on, not the literal sentence below.
 - **Founder decision (2026-12-06)**: a request that failed at the gateway (502/503/504) does not use up a daily unit; the retry is sent once and only a send that returned a result counts. Applies to `food_text_analysis`, `scan_meal`, `cart_auditor` and the custom food sheet's estimate. Next: plan with the x2 review (EF + client), then the deploy needs its own go.
 
 **Second `food_text_analysis` client call site (2026-12-04, programme step 6c; the AI tab's mic feeds `analyse`, it is not a site):** the custom food sheet's "Estimate with AI" (`lib/features/nutrition/services/custom_food_estimator.dart`) makes the same call with `retryOn500: true` and without `spendsQuotaPerCall`, like the AI tab; whatever is decided for `food_text_analysis` applies to it too (a one-tap action, a failed estimate shows an inline notice and the next tap is the retry).
@@ -7752,6 +7753,56 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `table:community_reviews`, `table:users`, `table:user_custom_foods`, `table:user_custom_exercises`
 - **What**: found by the security seat of the Hermes pass on migration 203 (2026-12-06, live `relacl` and a local-docker probe at the live ACL): `anon` and `authenticated` hold `TRUNCATE`, `TRIGGER` and `REFERENCES` on `public.community_reviews`, `public.users`, `public.user_custom_foods` and `public.user_custom_exercises` (the platform default grant; no migration line grants them). `TRUNCATE` bypasses row-level security and every row trigger, so it also bypasses the vote integrity rules of migration 203 (the BEFORE INSERT vote trigger, the purge triggers) and the approval trigger; the seat ran `TRUNCATE public.community_reviews` as `authenticated` in the harness and it succeeded (on `public.users` it needs `CASCADE` because of the foreign keys). PostgREST and pg_graphql do not expose `TRUNCATE`, so it is not reachable with the app's API key and a JWT; it matters only if a database credential or direct SQL access ever leaks. Other public tables very likely carry the same default grant (not measured here).
 - **Done when**: the founder decides whether the client roles keep these three privileges; if not, a migration (draft first, rehearsal, review, the founder's own go at the live apply, `supabase/migrations/CLAUDE.md`) revokes `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data, with a live `has_table_privilege` readback and a tripwire against a newer re-grant; or the decision to keep the platform default is written here with the reason.
+
+## OI-633 — OI-428 follow-up: a worker that dies leaves a pending ai_coach_interactions row for 150 s then refused: sweep dead-worker pending rows
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: by reading (OI-428 batch, self-attested): `supabase/functions/_shared/request_replay.ts` `IN_PROGRESS_MS = 150_000`; a worker killed between the reservation INSERT and its stamp leaves `model_used = 'pending'`
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `table:ai_coach_interactions`, `fn:ai-proxy`
+- **What**: found by the OI-428 design (limit c): a `pending` row of an id'd request counts as `in_progress` for 150 s and `refused` after that. The row is never closed, so the same tap's re-send is refused for good, and the stale row sits at `pending` (the existing pending rows of other channels have the same shape). A sweep that closes dead-worker `pending` rows of id'd requests (older than the window) to a failure label would let a user re-tap into a clean new request only if the id is also released (OI-634).
+- **Done when**: a cron or an in-handler sweep closes `pending` id'd rows older than 150 s, with a test that a closed row is `refused` (not replayed) and that no unit is refunded twice (the refund latch).
+
+## OI-634 — OI-428 follow-up: the client_request_id is not kept across a user re-tap after a gateway failure (a re-tap is a new tap and a new unit)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: by reading (OI-428 batch, self-attested): `GatewayRetryPlan.forTap` mints a new id on every tap
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `file:lib/core/services/gateway_retry_plan.dart`, `fn:ai-proxy`
+- **What**: found by the OI-428 design (limit d): the id lives for ONE tap. After a failure the user sees, a second tap is a NEW request with a new id and a new unit, even when the first tap's gateway error came after the handler finished and stored a result. Keeping the id across a visible retry of the same input (and only then) would let the server answer it from the first run.
+- **Done when**: a decision on when a retry reuses the id (same input, within the replay window, same screen), then the client keeps it and a test proves one unit for tap + visible retry; the server `refused` path for a differing input stays.
+
+## OI-635 — OI-428 follow-up: remove the local switch disable_gateway_retry_cap after the device check
+
+- **Status**: OPEN
+- **Blocked on**: the device check of the OI-428 build (founder)
+- **Verified**: by reading (OI-428 batch, self-attested): `GatewayRetryFlags.disableKey = 'disable_gateway_retry_cap'` (default engaged)
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `file:lib/core/services/gateway_retry_plan.dart`, `file:lib/core/services/supabase_service.dart`
+- **What**: the local switch added by OI-428 so a build can restore today's three re-sends and send no id. It is a rollback for the first device check, not a permanent mode.
+- **Done when**: after the device check on the build that carries it, the switch, `GatewayRetryFlags` and the second read in `CustomFoodEstimator._defaultCaller` are deleted in the same batch that records the check, with the tests that exercise the switched path.
+
+## OI-636 — OI-428 follow-up: remove the secret ENABLE_REQUEST_REPLAY (make replay unconditional) after the live proof and device check
+
+- **Status**: OPEN
+- **Blocked on**: the founder's go to turn the switch on, then the device check
+- **Verified**: by reading (OI-428 batch, self-attested): `isRequestReplayEnabled()` reads the ENABLING secret `ENABLE_REQUEST_REPLAY` (exactly `"true"`, default OFF)
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `fn:ai-proxy`, `file:supabase/functions/_shared/request_replay_db.ts`
+- **What**: the server switch added by OI-428 (ship dark). Once the live proof and the device check pass with it on, the secret and `isRequestReplayEnabled` are removed and the replay is unconditional.
+- **Done when**: the live proof (a re-sent tap spends one unit, a replay returns the first bytes) is recorded, the secret is deleted from the dashboard and the code in the same batch (CLAUDE.md 4.6 step 4), and `docs/architecture/ai.md` / `supabase/functions/CLAUDE.md` lose the switch wording.
+
+## OI-637 — OI-428 follow-up: scan and cart answer 409 in_progress with no bounded server wait, so a re-send during the first run shows the in-progress copy
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: by reading (OI-428 batch, self-attested): `ai-proxy/index.ts` scan and cart branches answer `in_progress` straight from `answerFor`
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `fn:ai-proxy`
+- **What**: found by the OI-428 design (limit f): for scan and cart a re-send that arrives while the first run is still working gets 409 `in_progress` at once (copy: wait a minute, then try again). Food falls through to the 60 s pending dedup instead. A bounded server wait (poll the row for up to a few seconds, then answer) would turn most of those into the first run's result.
+- **Done when**: a bounded wait (one query per second, at most the first run's remaining worst case under the platform limit) with a test over a fake that finishes the first run mid-wait; or a recorded decision that the copy is enough.
 
 ## OI-638 — Four 'target weight reached' rules disagree: Home chart (within 0.2 kg either way), Weekly Report callout (within 0.5 kg), morning alert (within 2 kg), goal-reached card (at or past the target)
 
