@@ -81,4 +81,20 @@ class ProgressPhotoCopy {
 
   /// Screen-reader label of the photo itself; [date] is "7 Dec 2026".
   static String viewerPhotoLabel(String date) => 'Progress photo, $date';
+
+  // --- The lines under the photo (slice 2b-ii PR C). Plain numbers; the
+  // prediction line is the Journey card's own sentence, not copy of this file.
+
+  /// "3.2 of 8.0 kg done": progress from the first weigh-in towards the target.
+  static String viewerDoneOfTotal(double done, double total) =>
+      '${done.toStringAsFixed(1)} of ${total.toStringAsFixed(1)} kg done';
+
+  /// "−1.4 kg since 12 Oct 2026"; [change] is the app's signed change text.
+  static String viewerChangeSince(String change, String date) =>
+      '$change since $date';
+
+  /// "12 Nov 2026 · 86.4 kg": the day (and its weigh-in) the graph's cursor
+  /// is on, shown only while that is not the photo's own day.
+  static String viewerCursorReadout(String date, double? weightKg) =>
+      weightKg == null ? date : '$date · ${weightKg.toStringAsFixed(1)} kg';
 }

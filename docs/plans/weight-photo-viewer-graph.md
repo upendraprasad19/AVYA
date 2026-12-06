@@ -443,3 +443,41 @@ Round 2 found no P0 / P1; seven P2 and five P3, all local. Each is binding on th
 - Test-fixture note: in a daily graph every photo day is a point (a free ring), so the 100-day
   slide uses one photo.
 
+## 12. PR B as built (PR 451, merged `801ee2cb9`)
+
+- `journeyTrajectory` and `journeyEndsOf` in `lib/features/onboarding/target_weight_check.dart`;
+  the card calls them on `ref.watch(weightHistoryProvider)`. The function and the list change
+  landed as ONE commit (the plan had two).
+- `test/contracts/journey_trajectory_test.dart`: the frozen oracle, a 22-row exact-number table,
+  the seeded 5,000-case sweep (more than 2,500 trajectories, 278 ETAs), `journeyEndsOf` cases, a
+  source pin of the card. 12 mutations red; 3 equivalent and green as declared (`weeksDiff >=
+  0.5`, `weeklyRate != 0`, the third `movingRight` arm `<= 0.5`, which can never yield an ETA
+  because the ETA also needs more than 0.5 kg remaining).
+- B-pass `docs/reviews/68558375d-review.md`: 2 P3 (the gap scan now reads the moved body; the
+  card's freshness equals the Home graph's, a recorded decision). Record
+  `docs/plan-reviews/journey-trajectory.md`.
+
+## 13. PR C as built
+
+- `lib/features/profile/services/photo_timeline_stats.dart` (`photoTimelineWeighIns`,
+  `photoTimelineWeighInAt`, `photoTimelineStatsLine`, `photoTimelineDayKey` through the shared
+  `istDateStr`: the date-key gate refuses a hand-built key); three copy functions in
+  `ProgressPhotoCopy`; the viewer's lines in the order read-out, stats, prediction, above the
+  graph, drawn only when the graph is.
+- `weightChangeOver(ins, first key, day key)` is the whole change rule; measuring from the
+  SECOND weigh-in gives the same number (the first becomes the rule's anchor), so that mutant is
+  equivalent and reported as such.
+- Tests: `test/contracts/photo_timeline_stats_test.dart` (11), the group "the stats line and the
+  read-out" in the viewer test (9; the file is 42). The viewer tests override
+  `userProfileProvider`.
+- Mutations, each alone, sources compared with a backup: 21, 20 red, 1 equivalent. Stats rule:
+  lose / gain swapped; cap removed; `goalTargetAgree` gate removed; `done > 0` -> `>= 0`; "on or
+  before" -> "before"; start = the second weigh-in; the empty guard removed. Viewer: the stats
+  day always the cursor point's / always the photo's; the read-out on the photo's own point; the
+  read-out weight from the drawn point; a missing target defaulting to 70; a missing goal
+  defaulting to Cut (survived first: the no-goal test now also sets a target); the lines without
+  the graph; a stale weigh-in cache. Prediction: from the graph's end points; the "Lost" line
+  instead of the ETA; without the graph; following the cursor day; hidden.
+- B-pass `docs/reviews/804ea9cbb-review.md`: 1 P3, fixed (the viewer type-checks `primary_goal` /
+  `target_weight_kg` instead of casting; a wrongly typed stored value reads as none). Record
+  `docs/plan-reviews/weight-photo-viewer-stats.md`.
