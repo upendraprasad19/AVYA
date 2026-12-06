@@ -99,6 +99,9 @@ class ProgressPhotoFileStore {
   /// and between a read's file read and its second owner check.
   @visibleForTesting
   Future<void> Function()? debugAfterRenameForTests;
+  /// Awaited just before the temp file is written (a slow disk).
+  @visibleForTesting
+  Future<void> Function()? debugBeforeWriteForTests;
   @visibleForTesting
   Future<void> Function()? debugAfterReadForTests;
 
@@ -194,6 +197,8 @@ class ProgressPhotoFileStore {
     if (dir == null) return;
     final file = File('${dir.path}/$name');
     final tmp = File('${dir.path}/$name.${_tmpCounter++}.tmp');
+    final stall = debugBeforeWriteForTests;
+    if (stall != null) await stall();
     try {
       await tmp.writeAsBytes(bytes, flush: true);
       await tmp.rename(file.path);
@@ -207,9 +212,10 @@ class ProgressPhotoFileStore {
     }
     final hook = debugAfterRenameForTests;
     if (hook != null) await hook();
-    // (A photo forgotten meanwhile needs no check here: `forget` always
-    // queues its own removal behind this write.)
-    if (!_owns(owner)) {
+    // The forgotten set again: a write that outlived [writeTimeout] is not
+    // cancelled, so a `forget` queued behind it may already have run (and
+    // found nothing to remove) before this rename.
+    if (!_owns(owner) || _forgotten.contains(key)) {
       if (_isPlainFile(file.path)) await file.delete();
       return;
     }
@@ -259,6 +265,8 @@ class ProgressPhotoFileStore {
   /// The user DELETED this photo: removes the cached copy and refuses every
   /// later write of the name (a download still in flight must not bring the
   /// file back). Object names carry their capture time and are never reused.
+  /// The names are remembered for this app run only, the newest
+  /// [forgottenMax]; that covers a download in flight, which is all it is for.
   Future<void> forget(String owner, String name) {
     try {
       if (!_valid(owner, name)) return _done();

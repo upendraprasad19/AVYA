@@ -286,6 +286,22 @@ void main() {
       expect(store.calls, isEmpty);
     });
 
+    test('the path of a photo found already gone comes from the local index',
+        () {
+      final rows = [
+        _row(_u, 'a'),
+        {'id': 'b', 'storage_path': ''},
+        {'id': 'c', 'storage_path': 7},
+        {'id': 'd'},
+      ];
+      expect(indexedPhotoPathOf(rows, 'a'), '$_u/a.jpg');
+      expect(indexedPhotoPathOf(rows, 'b'), isNull);
+      expect(indexedPhotoPathOf(rows, 'c'), isNull);
+      expect(indexedPhotoPathOf(rows, 'd'), isNull);
+      expect(indexedPhotoPathOf(rows, 'missing'), isNull);
+      expect(indexedPhotoPathOf(const [], 'a'), isNull);
+    });
+
     test('a cache that throws never reaches the caller (a delete that '
         'succeeded must not be reported as failed)', () async {
       final errors = <Object>[];
@@ -426,6 +442,17 @@ void main() {
       expect(forget, greaterThan(rowDelete));
       expect(object, greaterThan(forget));
       expect('forgetDeletedPhotoCopy('.allMatches(body).length, 1);
+      // A photo found already gone: its path is read from the index BEFORE
+      // the index row is removed, and its copy is forgotten too.
+      final gone = body.substring(body.indexOf('if (rows.isEmpty) {'), rowDelete);
+      final known = gone.indexOf(
+          'final known = indexOwner == null ? null : _indexedPath(id);');
+      final removed = gone.indexOf('ProgressPhotoIndex.recordDeleted(');
+      final forgotten =
+          gone.indexOf('if (known != null) _forgetCopy(userId, known);');
+      expect(known, greaterThanOrEqualTo(0));
+      expect(removed, greaterThan(known));
+      expect(forgotten, greaterThan(removed));
     });
 
     test('the refresh hands the prune what recordRefreshed answered', () {

@@ -455,3 +455,20 @@ restored and compared with backups): 58 run, 55 red, none a compile error. Not r
   that a removal queued BEFORE the read is waited for, and it still is; the test for that
   order (RETRY with a held queue) is red for "read does not wait" and for "evict keeps the
   file".
+
+B-pass (`docs/reviews/f9a9881c0-review.md`, 5 P3; the reviewer's nine mutations: eight red, one
+green = its finding 4):
+
+- A write that outlives its 30 s limit is not cancelled, so a `forget` queued behind it can run
+  (and find nothing) before the rename. The forgotten set IS therefore checked again after the
+  rename: the "redundant" removal above was wrong for that case. Test with a stalled write
+  (seam `debugBeforeWriteForTests`); the check removed again: 1 red.
+- A photo found already gone on the server (deleted on another device) now has its cached copy
+  forgotten too, with the path read from the local index before the index row is removed
+  (`indexedPhotoPathOf`); the call dropped: 1 red.
+- `prune` leaving a link alone is now pinned (the skip removed: 1 red).
+- Stated in the docs row: the forgotten names live for one app run (the newest 1,000); a photo
+  whose object name is not plain is never cached.
+- Accepted: every write lists the user's directory once for the cap; a read that waits more
+  than 2 s downloads again.
+

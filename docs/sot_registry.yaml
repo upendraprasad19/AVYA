@@ -17162,14 +17162,14 @@ concepts:
       cache write where no sweep looks. No kill switch: `kProgressPhotoDeviceCacheEnabled` is the one-line revert.
     writers:
       - file: lib/core/services/progress_photo_files/progress_photo_file_store.dart
-        line_range: 170-187
+        line_range: 173-190
         method: write
       - file: lib/core/services/progress_photo_files/progress_photo_file_store.dart
-        line_range: 262-276
+        line_range: 270-284
         method: forget
     readers:
       - file: lib/core/services/progress_photo_files/progress_photo_file_store.dart
-        line_range: 135-165
+        line_range: 138-168
         method: read
         semantic: pass-through
         notes: bytes exactly as written, or null; never another user's.

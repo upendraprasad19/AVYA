@@ -725,6 +725,19 @@ class ProgressPhotoRepository {
     }
   }
 
+  /// The path the local index holds for [id] (read before the index row is
+  /// removed), and the cache call for a photo found already gone.
+  String? _indexedPath(String id) {
+    try {
+      return indexedPhotoPathOf(ProgressPhotoIndex.read(), id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _forgetCopy(String userId, String path) =>
+      forgetDeletedPhotoCopy(userId, path, store: debugFileStoreOverride);
+
   /// Delete a progress photo (row + storage object).
   Future<bool> delete(String id) async {
     final override = debugDeleteOverride;
@@ -743,8 +756,10 @@ class ProgressPhotoRepository {
           .limit(1);
       if (rows.isEmpty) {
         // Already gone on the server (deleted on another device): the local
-        // index must not keep showing it.
+        // index must not keep showing it, nor the phone keep its copy.
+        final known = indexOwner == null ? null : _indexedPath(id);
         await ProgressPhotoIndex.recordDeleted(indexOwner, id);
+        if (known != null) _forgetCopy(userId, known);
         return false;
       }
       final path = rows.first['storage_path'] as String? ?? '';

@@ -330,6 +330,33 @@ void main() {
       expect(fileOf(_u, _n).existsSync(), isFalse);
     });
 
+    test('a write that OUTLIVED its time limit and finishes after the photo '
+        'was forgotten leaves no file', () async {
+      final s = ProgressPhotoFileStore(
+        root: () async => root,
+        hiveOwner: () => hive,
+        liveUid: () => live,
+        queue: queue,
+        writeTimeout: const Duration(milliseconds: 40),
+      );
+      final resumed = Completer<void>();
+      s.debugBeforeWriteForTests = () async {
+        await Future<void>.delayed(const Duration(milliseconds: 160));
+      };
+      s.debugAfterRenameForTests = () async => resumed.complete();
+      final w = s.write(_u, _n, _bytes(4)); // stalls, is abandoned at 40 ms
+      // The delete arrives once the write is already under way (past its
+      // first check); its removal runs next and finds nothing to remove.
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      final f = s.forget(_u, _n);
+      await w;
+      await f;
+      expect(resumed.isCompleted, isFalse, reason: 'the write is still out');
+      await resumed.future.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(fileOf(_u, _n).existsSync(), isFalse);
+    });
+
     test('the forgotten set is bounded: the OLDEST name is writable again, '
         'the newest is not', () async {
       final s = store(forgottenMax: 3);
@@ -350,15 +377,20 @@ void main() {
       }
       await File('${root.path}/$_u/live.9.tmp').writeAsBytes(_bytes(2));
       await Directory('${root.path}/$_u/sub').create();
+      // A link is not a cached photo: prune leaves it (the sweep owns it).
+      final outside = File('${temp.path}/outside.jpg');
+      await outside.writeAsBytes(_bytes(2));
+      await Link('${root.path}/$_u/zlink.jpg').create(outside.path);
       await Directory('${root.path}/$_v').create();
       await File('${root.path}/$_v/theirs.jpg').writeAsBytes(_bytes(2));
 
       await s.prune(_u, {'keep.jpg', 'not_cached.jpg'});
 
-      expect(namesOf(_u), ['keep.jpg', 'live.9.tmp', 'sub']);
+      expect(namesOf(_u), ['keep.jpg', 'live.9.tmp', 'sub', 'zlink.jpg']);
       expect(namesOf(_v), ['theirs.jpg']);
       await s.prune(_u, {});
-      expect(namesOf(_u), ['live.9.tmp', 'sub']);
+      expect(namesOf(_u), ['live.9.tmp', 'sub', 'zlink.jpg']);
+      expect(outside.existsSync(), isTrue);
       await s.prune('abc', {});
       await s.prune(_v, {'theirs.jpg'});
       expect(namesOf(_v), ['theirs.jpg']);

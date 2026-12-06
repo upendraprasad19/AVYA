@@ -105,6 +105,16 @@ Set<String> progressPhotoNamesOf(
   return names;
 }
 
+/// The `storage_path` the local index holds for photo [id], or null.
+String? indexedPhotoPathOf(List<Map<String, dynamic>> indexRows, String id) {
+  for (final r in indexRows) {
+    if (r['id'] != id) continue;
+    final path = r['storage_path'];
+    return path is String && path.isNotEmpty ? path : null;
+  }
+  return null;
+}
+
 /// The user deleted the photo at [storagePath]: its cached copy goes and may
 /// not come back. Called right after the row was removed on the server,
 /// whatever the local index said.
