@@ -43,12 +43,16 @@ const _readers = <String, String>{
       'removes cached files at sign-out',
   'lib/core/services/supabase_service.dart':
       'attaches the sign-out sweep',
+  'lib/features/home/widgets/goal_reached_slot.dart':
+      'the Home target-reached card (two in-app thumbnails, nothing shared)',
   'lib/features/home/widgets/home_weight_trend_card.dart':
       'Home graph rings; opens the viewer',
   'lib/features/home/widgets/weight_log_sheet.dart':
       'hosts the weekly photo check-in row',
   'lib/features/home/widgets/weight_photo_check_in_row.dart':
       'the weekly photo check-in row',
+  'lib/features/profile/providers/goal_reached_provider.dart':
+      'the target-reached state (weigh-ins only; a weigh-in helper by name)',
   'lib/features/profile/providers/photo_check_in_provider.dart':
       'check-in state (in-app)',
   'lib/features/profile/providers/photo_timeline_provider.dart':

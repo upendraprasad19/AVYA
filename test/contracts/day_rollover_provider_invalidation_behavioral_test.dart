@@ -51,6 +51,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/measurement_prompt_rules.dart';
@@ -638,6 +639,66 @@ void main() {
       expect(c.read(photoCheckInProvider).doneThisWeek, isFalse,
           reason: 'runRolloverNow must invalidate photoCheckInProvider: the '
               'new IST week has no photo yet');
+    });
+
+    // ── Test I: goalReachedProvider (weight photo timeline, slice 3b) ────
+    //
+    // The "target reached" card may show for 6 days after the day the target
+    // was reached, with no write in between: only the rollover tells the
+    // cached provider that the seventh day has begun.
+
+    testWidgets(
+        'a rollover into the seventh day after the target was reached '
+        'removes the "target reached" card', (tester) async {
+      await tester.runAsync(() async {
+        await HiveUserSession.openForUser(testUser);
+        await HiveService.instance.userBox.put('profile', {
+          'primary_goal': 'lose_fat',
+          'target_weight_kg': 78.0,
+        });
+        await HiveService.instance.healthBox.put('weight_2026-12-05', {
+          'date': '2026-12-05',
+          'type': 'weight_log',
+          'weight_kg': 80.0,
+        });
+        await HiveService.instance.healthBox.put('weight_2026-12-06', {
+          'date': '2026-12-06',
+          'type': 'weight_log',
+          'weight_kg': 77.5,
+        });
+        await HiveService.instance.configBox
+            .put('last_known_date', '2026-12-12');
+      });
+      setTestClockTo(DateTime.utc(2026, 12, 12, 17)); // 12 Dec 22:30 IST
+
+      final refCompleter =
+          Completer<({WidgetRef ref, ProviderContainer container})>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authUserIdTokenProvider.overrideWithValue(testUser)],
+          child: _RefCaptureWidget(onCapture: refCompleter.complete),
+        ),
+      );
+      await tester.pump();
+      final captured = await tester.runAsync(() => refCompleter.future);
+      final c = captured!.container;
+      final sub = c.listen(goalReachedProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      expect(c.read(goalReachedProvider), isNotNull,
+          reason: 'precondition: reached on 6 Dec, today is 12 Dec (day 6)');
+
+      setTestClockTo(DateTime.utc(2026, 12, 12, 19)); // 13 Dec 00:30 IST
+      expect(c.read(goalReachedProvider), isNotNull,
+          reason: 'cached: nothing has told the provider the day moved');
+
+      await tester.runAsync(() async {
+        await DayRolloverObserver.instance.runRolloverNow(captured.ref);
+      });
+
+      expect(c.read(goalReachedProvider), isNull,
+          reason: 'runRolloverNow must invalidate goalReachedProvider: the '
+              'seventh day is outside the window');
     });
 
     // ── Test G: bodyMeasurementsProvider (L2b Landing B) ────────────────
