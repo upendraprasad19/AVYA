@@ -31,6 +31,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 
 // ── Profile providers (biometrics from health sync) ──
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
+import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_eligibility_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
@@ -426,6 +427,10 @@ class DayRolloverObserver with WidgetsBindingObserver {
     ref.invalidate(aiTextLogRemainingProvider);
     ref.invalidate(scanMealRemainingProvider);
     ref.invalidate(cartAuditorRemainingProvider);
+    // Weekly photo check-in (weight photo timeline, slice 1): "done this
+    // week" is judged against Monday 00:00 IST, so the rollover into a new
+    // IST week reopens the weight sheet's row.
+    ref.invalidate(photoCheckInProvider);
 
     debugPrint('[DayRollover] All daily providers invalidated.');
 

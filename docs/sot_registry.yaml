@@ -2655,13 +2655,13 @@ concepts:
       test `test/contracts/day_rollover_no_session_behavioral_test.dart`.
     writers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 126-135
+        line_range: 131-140
         method: runRolloverNow
         notes: "Class is DayRolloverObserver (not DayRolloverService — stale name in registry)"
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 239-418
+        line_range: 253-448
         method: _doRolloverWithRef (self-contained)
         semantic: pass-through
         fields_read: [<provider invalidation only — no Hive read>]
@@ -2734,7 +2734,7 @@ concepts:
       - usageWeeksProvider  # bug ff3131, 2026-09-28 — had write-time invalidation, missing rollover leg only
       - bodyMeasurementsProvider  # L2b Landing B, 2026-10-12 — "due" reads the clock; a no-op until built (flag OFF)
     ist_sites:
-      - { file: lib/core/services/day_rollover_service.dart, line: 130, fn: runRolloverNow }
+      - { file: lib/core/services/day_rollover_service.dart, line: 131, fn: runRolloverNow }
     class_constraints: |
       All "today"-derived providers (todayWorkoutProvider,
       dailyNutritionProvider, streakProvider, aiInsightProvider,
@@ -6653,7 +6653,7 @@ concepts:
         semantic: pass-through
         fields_read: [healthBox keys starting with 'water_ml_']
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 357-357
+        line_range: 358-358
         method: _doRolloverWithRef (invalidate waterIntakeProvider at IST midnight)
         semantic: pass-through
         fields_read: [waterIntakeProvider (invalidate only — no value read)]
@@ -7266,7 +7266,7 @@ concepts:
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 159-195
+        line_range: 160-196
         method: reckonAndNotifyAfterRestore
         notes: |
           Post-restore: reckon + persist (gated by the marker), ONE best-effort LOW
@@ -9083,7 +9083,7 @@ concepts:
         semantic: pass-through
         fields_read: [weightEntriesOf(healthBox.toMap())]
       - file: lib/features/home/widgets/weight_log_sheet.dart
-        line_range: 51-73
+        line_range: 88-110
         method: _loadLastWeightData
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()).last]
@@ -19658,6 +19658,60 @@ concepts:
       local counter degrading to "always allow" on a bug would only ever
       UNDER-restrict, never brick the feature.
 
+  - concept: progress_photo_index
+    domain: auth_profile
+    description: |
+      Weight photo timeline, slice 1 (plan docs/plans/weight-photo-checkin.md).
+      The local copy of the signed-in user's progress_photos rows: one userBox
+      key holding a List of maps, newest first, with the row's own column
+      names and no signed URL, at most the newest 400. It is what lets the
+      weight sheet's weekly photo check-in row and Profile > Photos share one
+      "this week's photo is in" state without a network read. A copy of a
+      cloud table: never pushed, never restored; refreshIndex refills it.
+    writers:
+      - file: lib/features/profile/services/progress_photo_index.dart
+        line_range: 1-9999
+        method: recordCaptured
+      - file: lib/features/profile/services/progress_photo_index.dart
+        line_range: 1-9999
+        method: recordDeleted
+      - file: lib/features/profile/services/progress_photo_index.dart
+        line_range: 1-9999
+        method: recordRefreshed
+    readers:
+      - file: lib/features/profile/providers/photo_check_in_provider.dart
+        line_range: 1-9999
+        method: photoCheckInProvider
+        semantic: flag-check
+        fields_read: [created_at, taken_at]
+      - file: lib/features/profile/services/progress_photo_index.dart
+        line_range: 1-9999
+        method: photoHeldThisIstWeek
+        semantic: flag-check
+        fields_read: [created_at, taken_at]
+    regression_test: test/contracts/progress_photo_index_writer_to_reader_test.dart
+    behavioral_test_path: test/contracts/progress_photo_index_writer_to_reader_test.dart
+    behavioral_test_path_provider: test/contracts/photo_check_in_provider_behavioral_test.dart
+    hive:
+      box: userBox
+      key_formula: "ProgressPhotoIndex.key ('progress_photo_index', one exact key) -> List<Map{id, storage_path, body_area, taken_at, weight_kg_at_time, created_at}>"
+    cloud:
+      table: progress_photos
+      columns: [id, storage_path, body_area, taken_at, weight_kg_at_time, created_at]
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. Owner rule: every writer takes ownerAtStart (HiveUserSession.currentOwnerFullId read
+         before the caller's first await) and writes only while it is still the owner; the
+         repository passes it only when it equals the signed-in user id.
+      2. Revision rule: recordRefreshed is skipped when a local write landed since its read
+         began; a skipped refresh bumps nothing.
+      3. listStrict never writes the index (its page is 200 rows).
+      4. The reader photoHeldThisIstWeek uses the server's week (Monday 00:00 IST,
+         progressPhotoWeekStartUtc) on created_at, then taken_at.
+      5. A new reader that needs rows older than the newest 400, or a signed URL, does not
+         get them here.
+
   - concept: schedule_arrangement_stamp
     domain: workout
     description: |
@@ -22008,7 +22062,7 @@ concepts:
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
-        line_range: 37-46
+        line_range: 58-71
         method: initState
         notes: |
           _WeightLogSheetState.initState. The link decision, latched once: the flag is read first, and only then the
