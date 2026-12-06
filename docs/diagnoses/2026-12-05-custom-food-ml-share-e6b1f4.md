@@ -21,10 +21,14 @@ writers:
   - { file: lib/core/services/nutrition_write_service.dart, method: "_upsertCustomFoodLocked: the EDIT call passes unitSent: unitOn on the merged row; the CREATE call passes unitSent: unitOn on the row plus the CHOSEN unit (its fields hold no unit key when the unit switch is engaged)", line: 1375 }
   - { file: supabase/functions/get-community-review-items/index.ts, method: "the food select gains weight_unit (code only: the deploy is the founder's own go)", line: 75 }
   - { file: supabase/migrations/201_custom_food_approve_guard_security_definer.sql, method: "the food UPDATE of the guard migration (applied 2026-12-05 as 201) has no ml term (it was a draft edited before the apply, not replaced by a second migration)", line: 36 }
+  - { file: supabase/functions/promote-community-item/index.ts, method: "promoteFoods (part 2b): the copy into food_database carries weight_unit 'ml' for an ml food and no weight_unit key for a gram food; isPromotableFood no longer skips ml", line: 156 }
+  - { file: supabase/functions/_shared/serving_unit.ts, method: "servingUnitOf (part 2b): the one server rule, the port of customFoodServingUnit", line: 14 }
 readers:
   - { file: lib/core/services/custom_food_rules.dart, method_or_widget: "customFoodReviewSubtitle(item): the ONE line a reviewer reads (kcal/100g, kcal/100ml, or kcal per 100 g or ml for an item with no weight_unit key)", line: 206 }
   - { file: lib/features/profile/screens/submissions_screen.dart, method_or_widget: "_CommunityReviewBodyState.build: the food row subtitle calls the rule", line: 469 }
   - { file: lib/features/nutrition/widgets/custom_food_sheet.dart, method_or_widget: "the share Switch, hint and review notice no longer special-case ml", line: 440 }
+  - { file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts, method_or_widget: "both handlers select weight_unit and give each pick serving_unit; ONE note line when a final top pick is ml (part 2b)", line: 227 }
+  - { file: lib/features/nutrition/providers/diet_serving_view_provider.dart, method_or_widget: "isLiquidFood asks customFoodServingUnit (part 2b: the app has one unit rule)", line: 47 }
 hive_key_prefix: custom_food_
 hive_key_formula: "unchanged ('custom_food_<ms>' from the writer, 'custom_food_<cloud id>' from the restore)."
 sync_methods: [syncCustomItemsNow, pushCustomItemsForSyncDomain, _projectCustomFood]
@@ -94,7 +98,7 @@ impact_analysis: >
   from a pre-6b build) stays submitted on an edit; before it was withdrawn. (8) With disable_custom_food_unit engaged an edit of a stored
   ml row is NOT shared and an untouched pending ml row is withdrawn (unitSent), and an engaged CREATE of an ml choice stores a grams row
   and shares it as grams: 6b behaviour, unchanged. (9) Part 2 (the column, the backfill, the promotion copy, the coach) waits for the
-  founder's apply and deploys; none of it is committed in that PR (correction 2026-12-06: the stated reason, that code naming food_database.weight_unit keeps Supabase Integration Tests red, was false; Part 2 is built on branch ml-food-share-part2, the migration first and the code after it, and only its deploys must follow the apply). 2026-12-06: part 2a is APPLIED (migration 202, version 20261206025647: food_database.weight_unit, 145 ml rows, read back live and through PostgREST); part 2b (the promotion copy, the coach serving_unit) and the deploys remain.
+  founder's apply and deploys; none of it is committed in that PR (correction 2026-12-06: the stated reason, that code naming food_database.weight_unit keeps Supabase Integration Tests red, was false; Part 2 is built on branch ml-food-share-part2, the migration first and the code after it, and only its deploys must follow the apply). 2026-12-06: part 2a is APPLIED (migration 202, version 20261206025647: food_database.weight_unit, 145 ml rows, read back live and through PostgREST); part 2b (the promotion copy, the coach serving_unit, the one unit rule) is built on the same branch (see the Part 2b section below); the two deploys remain.
 ---
 
 # Share an ml custom food (programme step 6e, part 1)
@@ -128,3 +132,12 @@ and is not shared (pinned, mutants Y13/Y14).
 The deployed `get-community-review-items` selects no unit and sends no key, so until it is redeployed every item would read as grams. The
 client prints "kcal per 100 g or ml" for an item with NO key and the unit only when the key is present (null from a pre-6b row is grams).
 Inventing grams for a drink was the exact harm 6b named.
+
+## Part 2b (2026-12-06, branch `ml-food-share-part2`, plan `docs/plans/food-database-weight-unit.md` section 6)
+
+Migration 202 gave `food_database` the column; part 2b makes every reader and writer of a food row's unit ask ONE rule per side.
+
+- **Writers and readers.** Server: `_shared/serving_unit.ts` `servingUnitOf` (ml only for the exact stored `"ml"`), used by `suggestMeal` (both handlers: the select names `weight_unit`, each pick carries `serving_unit`, one note line `ML_PICK_NOTE` when a FINAL top pick is ml), by `saved_foods.ts` `candidateFromRow` and by `promoteFoods` (an ml food's copy carries `weight_unit: "ml"`; a gram food's insert has no such key, so it is byte-identical to the pre-202 insert and a rollback of the column cannot break it). App: `isLiquidFood` and the free-pick text call `customFoodServingUnit`. One fixture, `_shared/testdata/serving_unit_fixture.json`, is read by `serving_unit_test.ts` and by `test/contracts/serving_unit_parity_test.dart`; a source pin on each side says the decision is spelled once (coach-one-rule row `tool:suggestMeal`, `pinned`).
+- **Why a note and not the tool description.** The declarations are pinned byte for byte by `parity_texts_pre_3d_iii.json`; the unit travels in the data (`serving_unit`) and one `notes` line.
+- **Tests and mutants.** `serving_unit_test.ts` (5), `suggestMeal_serving_unit_test.ts` (14: a select spy that fails on any `food_database` select without the `weight_unit` token, both handlers, one note for several ml picks, none for an ml row outside the top five, excluded, or on the empty answer), `promote-community-item/index_test.ts` (6), `serving_unit_parity_test.dart` (15). 19 mutants, each applied once with the match count confirmed, each reddened at least one test: servingUnitOf truthy; a pick dropping `serving_unit` (default and legacy); `weight_unit` dropped from each `cols` (the select spy is the only thing that sees it, `fake_sb.ts` ignores the column list); the note missing in each handler, always pushed, or computed from "any pick"; the promote insert always carrying the key, never carrying it, the raw value copied, or the ml skip back; an inline comparison in `saved_foods.ts` and in `suggestMeal.ts` (the source pin); on the app side the rule loosened to non-null or case-insensitive and an own comparison back in `isLiquidFood` and in the free-pick text.
+- **Deploys.** `promote-community-item` (v24 to v25) and `ai-proxy` (v133 to v134), each its own founder go, after the merge (ledger B3b, B3c). Until `promote-community-item` is deployed an approved ml food would be copied without its unit; nothing reaches the loop today (OI-620).

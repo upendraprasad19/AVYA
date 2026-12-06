@@ -4,6 +4,8 @@
 // arithmetic of a free pick. Pure. A portion is a multiple of the row's
 // standard serving; the grams field is the same number in another unit
 // (grams = standard serving grams x multiple).
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show customFoodServingUnit;
 import 'curated_diet_plan_generator.dart';
 import 'diet_plan_generator.dart';
 
@@ -132,7 +134,7 @@ DietPlanFoodItem freePickItem({
   final onStep = ((multiple / step) - (multiple / step).round()).abs() < 1e-9;
   final text = onStep && servingDescParses(desc)
       ? _pluralizeExtra(desc, multiple, scaleServingDesc(desc, multiple))
-      : '${grams.round()} ${row['weight_unit'] == 'ml' ? 'ml' : 'g'}';
+      : '${grams.round()} ${customFoodServingUnit(row)}';
   final id = row['id'] as String? ?? '';
   return DietPlanFoodItem(
     foodId: id,

@@ -1,16 +1,18 @@
-# Closure ledger - ml-food-share (programme step 6e part 1: share an ml custom food, OI-590).
-# Gate 40. One terminal_state per finding; no `deferred:` key. The code and records land in `ml-food-share@branch`.
-# Part 2 (the food_database unit column, the promotion copy, the coach read) and the three Edge Function deploys are
-# founder-owned actions (a live apply and deploys each need the founder's own go), not leftovers of this step; OI-590 stays OPEN
-# with its body rewritten to the Part 2 design.
+# Closure ledger - ml-food-share (programme step 6e: share an ml custom food, OI-590; part 1 = the share rule, part 2 = the library unit).
+# Gate 40. One terminal_state per finding; no `deferred:` key. Part 1 landed in `ml-food-share@branch`; part 2 (the food_database
+# unit column, applied live as migration 202, and the code half: the promotion copy, the coach read, the one unit rule) lands in
+# `ml-food-share-part2@branch`. The two Edge Function deploys (promote-community-item, ai-proxy) are founder-owned actions (each
+# deploy needs the founder's own go), tracked as B3b and B3c, not leftovers of the code. OI-590 stays OPEN until they are done.
 
 batch: ml-food-share
 plan_review_record: docs/plan-reviews/ml-food-share.md
 bpass_review: docs/reviews/ml-food-share-bpass.md
+part2_plan_review_record: docs/plan-reviews/ml-food-share-part2.md
+part2_bpass_review: docs/reviews/ml-food-share-part2-bpass.md
 diagnose_docs:
   - docs/diagnoses/2026-12-05-custom-food-ml-share-e6b1f4.md
-total_findings: 23
-closed_count: 23
+total_findings: 26
+closed_count: 26
 
 findings:
   - id: C1-RULE
@@ -62,7 +64,7 @@ findings:
     verification: "check_sot_registry_parity PASS; Gate-DEU and the context-artifact budget in the pre-commit loop; grep for the old restriction wording returns only historical records"
 
   - id: C9-PROMOTE-COMMENT
-    title: "The stale comment in promote-community-item/index.ts (it said the client's customFoodShareable refuses ml) is reworded; isPromotableFood and its tests are unchanged"
+    title: "(superseded by B3a) The stale comment in promote-community-item/index.ts (it said the client's customFoodShareable refuses ml) is reworded; isPromotableFood and its tests are unchanged"
     terminal_state: closed_in_commit
     commit: "ml-food-share@branch"
     verification: "deno check passes; index_test.ts still pins isPromotableFood(ml) false; comment only, no deploy"
@@ -75,8 +77,8 @@ findings:
 
   - id: B1-DEPLOY-REVIEW-ITEMS
     title: "Deploy get-community-review-items (additive, one column that exists live): a PRECONDITION of any APK built from this branch (no /build-apk before it) and the stricter order for the web, which deploys at merge"
-    terminal_state: blocked_on_user
-    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3). Steps: emit_payload.js, deploy_via_api.js (project dedsavbjuwgarrhphgnl), the boot-verify smoke with an anon-key Bearer (a 503 is boot-broken), record the version in the diagnose doc, keep the rollback payload under backups/edge_function_payloads/get-community-review-items/. Until then the review list reads 'kcal per 100 g or ml' for every food."
+    terminal_state: verified_clean
+    evidence: "get-community-review-items is deployed: the live body (v14) read 2026-12-06 selects weight_unit for the food kind, and the project memory index records the deploy of 2026-12-05 (the APK precondition is met); read-only check, nothing deployed by this batch"
 
   - id: B2-PART2-APPLY
     title: "Part 2a: apply the migration food_database_weight_unit (additive column with a CHECK, backfill of the library's 145 ml rows from the asset behind a count guard)"
@@ -84,15 +86,27 @@ findings:
     commit: "ml-food-share-part2@branch"
     verification: "applied 2026-12-06 08:26 IST as migration 202 (version 20261206025647) after the founder's explicit go; read back live: 1431 rows, 145 ml, 0 other values, md5 of the ml id|name pairs equal to the asset's, CHECK validated, one policy and the ACL unchanged, an anon PostgREST read returns 145; rehearsal test/sql/food_database_weight_unit_local.sh (34 cases, ten mutants red), pin test test/contracts/food_database_weight_unit_migration_pin_test.dart (eight mutants red); plan docs/plans/food-database-weight-unit.md, SQL B-pass docs/reviews/food-database-weight-unit-sql-bpass.md; self-attested"
 
-  - id: B3-PART2-CODE-AND-DEPLOYS
-    title: "Part 2: promoteFoods copies weight_unit and isPromotableFood drops its ml term; suggestMeal states serving_unit (one fixture, a Deno and a Dart test); deploys of promote-community-item and ai-proxy"
+  - id: B3A-PART2-CODE
+    title: "Part 2b code: one server unit rule servingUnitOf (and customFoodServingUnit as the app's one rule: isLiquidFood and the free-pick text call it), suggestMeal gives each pick serving_unit and one ml note in both handlers, promoteFoods copies weight_unit for an ml food and isPromotableFood drops its ml term, the coach-one-rule row"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share-part2@branch"
+    verification: "_shared/serving_unit_test.ts, suggestMeal_serving_unit_test.ts (14), promote-community-item/index_test.ts (6), test/contracts/serving_unit_parity_test.dart (15), coach_one_rule_registry_test and server_text_snapshot_paths_test green; 19 mutants (15 TypeScript, 4 Dart) each applied once with the match count confirmed, each reddened at least one test; deno check of the whole functions tree and flutter analyze of the whole project clean; self-attested"
+
+  - id: B3B-DEPLOY-PROMOTE
+    title: "Deploy promote-community-item (v24 to v25): the copy then carries the unit; until then an approved ml food would be copied without it (nothing reaches the loop today, OI-620)"
     terminal_state: blocked_on_user
-    reason: "Needs B2 first, then the founder's own go per deploy. Deploy order: migration, promote-community-item, ai-proxy. The coach-one-rule row for suggestMeal's unit is added with that code."
+    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3). Protocol and commands: docs/plans/food-database-weight-unit.md section 6.3 (rollback payload from 6889c887f first, verify_jwt false, live-versus-sha hash comparison, smoke). Flip this entry in a docs PR after the deploy."
+
+  - id: B3C-DEPLOY-AI-PROXY
+    title: "Deploy ai-proxy (v133 to v134): the coach reads serving_unit from suggestMeal; saved-food units go through the one server rule"
+    terminal_state: blocked_on_user
+    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3), after B3b. Protocol and commands: docs/plans/food-database-weight-unit.md section 6.3; the boot-verify smoke with the anon key, then a suggestMeal drink check that returns serving_unit ml. Flip this entry in a docs PR after the deploy."
+
 
   - id: B4-DEVICE-CHECK
     title: "Device check (CLAUDE.md section 5 runtime row): share an ml drink on the phone and the web, see it in the review list of a second account labelled 'ml' (after B1), and see it locked once approved"
     terminal_state: blocked_on_user
-    reason: "Needs a phone or a browser session and a second test account, and an approved food (approve one by SQL on a test account); the founder runs it with the bunched device checks at the end of the programme."
+    reason: "Needs a phone or a browser session and a second test account, and an approved food (approve one by SQL on a test account); the founder runs it with the bunched device checks at the end of the programme. After B3c it also covers the coach read: ask the coach "what milk drinks can I have?" and see the serving named in ml."
 
   - id: U1-OLDER-BUILD-REVIEWER
     title: "A reviewer on a build older than this one prints 'kcal/100g' for an ml row whatever the server sends"
@@ -141,3 +155,9 @@ findings:
     title: "B-pass seat 1 finding 3: customFoodUnitEnabled is read in two places (writer, push projection), so a flip between save and push can differ"
     terminal_state: verified_clean
     evidence: "same debug-only rollback switch; the push sends the stored unit and never a guess; read-in-exactly-two-places is the 6b pin (custom_food_unit_sync_test); stated in the diagnose doc B-pass residuals"
+
+  - id: D1-OI-625
+    title: "Five library rows whose unit and serving text disagree (found by the plan review seats of part 2a)"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share-part2@branch"
+    verification: "filed as OI-625 on the board (an asset audit decision, not a change of part 2); the migration marks the audited 145 ids and the asset is unchanged"

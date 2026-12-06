@@ -10,7 +10,8 @@
 //
 // Mutants (each reddens a test below): the `submitted_to_db` guard removed; the
 // null check drops one of the four values / requires fiber; a skipped row is
-// marked approved or inserted; the skipped count not returned.
+// marked approved or inserted; the skipped count not returned; an ml food skipped again or inserted
+// without its unit; a gram food's insert gaining a weight_unit key (any value).
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -87,21 +88,47 @@ Deno.test("isPromotableFood: needs submitted_to_db true and calories, protein, c
   assertEquals(isPromotableFood(shared("a", { protein_per_100g: 0 })), true, "a known 0 is known");
 });
 
-Deno.test("isPromotableFood: an ml food is not promotable (step 6b); a g, null or absent unit is", async () => {
+Deno.test("isPromotableFood: the unit does not decide promotability (ml, g, null, absent all promotable)", async () => {
   const { isPromotableFood } = await import("./index.ts");
-  assertEquals(isPromotableFood(shared("a", { weight_unit: "ml" })), false, "ml");
+  assertEquals(isPromotableFood(shared("a", { weight_unit: "ml" })), true, "ml (migration 202 holds the unit)");
   assertEquals(isPromotableFood(shared("a", { weight_unit: "g" })), true, "g");
   assertEquals(isPromotableFood(shared("a", { weight_unit: null })), true, "null");
   assertEquals(isPromotableFood(shared("a")), true, "absent");
 });
 
-Deno.test("promoteFoods: an ml food over the threshold is skipped (counted), not inserted, not marked approved", async () => {
+Deno.test("promoteFoods: an ml food over the threshold is promoted WITH its unit (step 6e part 2b)", async () => {
   const { promoteFoods } = await import("./index.ts");
   const calls: Calls = { inserts: [], updates: [] };
   const out = await promoteFoods(fakeAdmin({ drink: shared("drink", { weight_unit: "ml" }) }, 10, calls));
-  assertEquals(out, { promoted: 0, skipped: 1 });
-  assertEquals(calls.inserts.length, 0);
-  assertEquals(calls.updates.length, 0);
+  assertEquals(out, { promoted: 1, skipped: 0 });
+  assertEquals(calls.inserts.length, 1);
+  assertEquals(calls.inserts[0].weight_unit, "ml");
+  assertEquals(calls.inserts[0].source, "community");
+  assertEquals(calls.updates.map((r) => r.id), ["drink"]);
+  assertEquals(calls.updates[0].approved, true);
+});
+
+Deno.test("promoteFoods: a gram food's insert has NO weight_unit key at all (g, null, absent, junk); the key set is the pre-202 one", async () => {
+  const { promoteFoods } = await import("./index.ts");
+  const calls: Calls = { inserts: [], updates: [] };
+  const sources: Record<string, Row> = {
+    g: shared("g", { weight_unit: "g" }),
+    nul: shared("nul", { weight_unit: null }),
+    absent: shared("absent"),
+    junk: shared("junk", { weight_unit: "ML" }),
+  };
+  const out = await promoteFoods(fakeAdmin(sources, 10, calls));
+  assertEquals(out, { promoted: 4, skipped: 0 });
+  assertEquals(calls.inserts.length, 4);
+  const preKeys = [
+    "calories_per_100g", "calories_std", "carbs_per_100g", "carbs_std", "category", "fat_per_100g", "fat_std",
+    "fiber_per_100g", "id", "name", "protein_per_100g", "protein_std", "source", "standard_serving_desc",
+    "standard_serving_g", "table",
+  ];
+  for (const ins of calls.inserts) {
+    assertEquals(Object.hasOwn(ins, "weight_unit"), false, `${ins.id}: no weight_unit key`);
+    assertEquals(Object.keys(ins).sort(), preKeys.slice().sort(), `${ins.id}: the key set`);
+  }
 });
 
 Deno.test("promoteFoods: an unknown or withdrawn food is skipped (counted), not inserted, not marked approved; a complete shared one is promoted", async () => {

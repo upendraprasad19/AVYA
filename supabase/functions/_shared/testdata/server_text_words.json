@@ -433,6 +433,14 @@
   "category": "tool_field",
   "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
  },
+ "serving_g": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "serving_unit": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
  "sessions_completed": {
   "category": "value",
   "file": "lib/core/services/workout_schedule_read_service.dart"
@@ -577,6 +585,10 @@
  "weight_reps": {
   "category": "value",
   "file": "lib/core/services/logging_type_repair_migrator.dart"
+ },
+ "weight_unit": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
  },
  "weighted_bodyweight": {
   "category": "value",

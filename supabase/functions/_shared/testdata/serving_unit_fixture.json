@@ -1,0 +1,17 @@
+{
+  "comment": "Rule 25 fixture: the unit of a food row's serving. ml only for the exact stored value 'ml'; every other row (null, 'g', an absent key, another spelling, a non-string) is grams. Read by supabase/functions/_shared/serving_unit_test.ts (servingUnitOf) and test/contracts/serving_unit_parity_test.dart (customFoodServingUnit).",
+  "rows": [
+    { "label": "ml", "row": { "weight_unit": "ml" }, "expected": "ml" },
+    { "label": "g", "row": { "weight_unit": "g" }, "expected": "g" },
+    { "label": "null", "row": { "weight_unit": null }, "expected": "g" },
+    { "label": "absent key", "row": {}, "expected": "g" },
+    { "label": "upper case ML", "row": { "weight_unit": "ML" }, "expected": "g" },
+    { "label": "empty string", "row": { "weight_unit": "" }, "expected": "g" },
+    { "label": "l", "row": { "weight_unit": "l" }, "expected": "g" },
+    { "label": "padded ml", "row": { "weight_unit": " ml" }, "expected": "g" },
+    { "label": "number", "row": { "weight_unit": 5 }, "expected": "g" },
+    { "label": "boolean", "row": { "weight_unit": true }, "expected": "g" },
+    { "label": "list holding ml", "row": { "weight_unit": ["ml"] }, "expected": "g" },
+    { "label": "other keys only", "row": { "name": "Cola", "standard_serving_g": 250 }, "expected": "g" }
+  ]
+}

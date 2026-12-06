@@ -7,6 +7,8 @@
 // value is read from Hive, never from the possibly stale state (the same
 // contract as `dietSupplementsInputsProvider`). Key absent = Portions.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show customFoodServingUnit;
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show restoreCompletedTickProvider;
@@ -45,7 +47,9 @@ String servingLabelFor(
 bool isLiquidFood(String foodId) {
   if (foodId.isEmpty) return false;
   try {
-    return FoodRepository.instance.getById(foodId)?['weight_unit'] == 'ml';
+    final row = FoodRepository.instance.getById(foodId);
+    // The ONE unit rule (programme step 6e part 2b): a missing row is grams.
+    return row != null && customFoodServingUnit(row) == 'ml';
   } catch (_) {
     return false;
   }

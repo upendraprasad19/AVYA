@@ -2,6 +2,7 @@ import { z } from "npm:zod@3.25.76";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { foodTypeLabel, type FoodTypeKey, normalizeFoodType } from "../../food_types.ts";
 import { type DietStrategyKey, normalizeDietStrategy } from "../../diet_strategies.ts";
+import { servingUnitOf } from "../../serving_unit.ts";
 
 const schemaFor = (isVegDescription: string) => z.object({
   remainingKcal: z.number().int().min(50).max(3000).describe(
@@ -43,6 +44,8 @@ interface SuggestionItem {
   name: string;
   category: string | null;
   serving_g: number;
+  /** The unit `serving_g` is in: "ml" for a drink (migration 202), else "g" (`_shared/serving_unit.ts`). */
+  serving_unit: "g" | "ml";
   serving_desc: string | null;
   calories: number;
   protein_g: number;
@@ -102,7 +105,8 @@ const NON_VEG_KEYWORDS = [
 // read through the one normaliser) filters the query with the table's own
 // is_veg / is_vegan columns; the model's isVeg only narrows further.
 // Kill switch: DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE exactly "true" = the
-// pre-2b handler verbatim (legacyHandler). Read per call.
+// pre-2b handler (legacyHandler: the pre-2b FILTERS, plus the unit key and note of
+// programme step 6e part 2b, which no switch restores). Read per call.
 export function suggestMealStoredFoodTypeOff(): boolean {
   return Deno.env.get("DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE") === "true";
 }
@@ -159,6 +163,7 @@ type FoodRow = {
   fat_std: number | null;
   standard_serving_desc: string | null;
   standard_serving_g: number | null;
+  weight_unit: string | null;
   is_indian: boolean | null;
 };
 
@@ -175,7 +180,7 @@ type FoodRow = {
 // they are the densest rows under 6 g and would fill the top five, while
 // the manual builds keto meals from food (3b-2 B-pass seat B finding 2).
 // The food-type switch DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE routes to the
-// verbatim pre-2b legacyHandler, which applies no cap either (accepted,
+// pre-2b legacyHandler, which applies no cap either (accepted,
 // B-pass finding 1: that switch restores the whole pre-2b tool).
 export const KETO_CARBS_STD_CAP = 6;
 export const LOW_CARB_CARBS_STD_CAP = 25;
@@ -225,7 +230,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<SuggestMealRespons
   const { sb } = ctx;
   const minProtein = args.remainingProteinG ?? 0;
   const cols =
-    "id, name, category, calories_std, protein_std, carbs_std, fat_std, standard_serving_desc, standard_serving_g, is_indian";
+    "id, name, category, calories_std, protein_std, carbs_std, fat_std, standard_serving_desc, standard_serving_g, weight_unit, is_indian";
   const buffer = 1.1;
   // Each query is bounded by a LITERAL limit in the statement that names
   // the table (the unbounded-read gate, L1b B8); filters chain after it.
@@ -328,6 +333,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<SuggestMealRespons
       name: row.name,
       category: row.category,
       serving_g: row.standard_serving_g ?? 100,
+      serving_unit: servingUnitOf(row),
       serving_desc: row.standard_serving_desc,
       calories: Math.round(calories),
       protein_g: Math.round(protein * 10) / 10,
@@ -366,6 +372,7 @@ async function handler(ctx: ToolContext, args: Args): Promise<SuggestMealRespons
   if (args.mealType) {
     notes.push(`Meal context: ${args.mealType}. Picks are not filtered by meal type — model should use this to narrate selection.`);
   }
+  pushMlPickNote(notes, topPicks);
 
   return {
     query_summary: summary,
@@ -377,7 +384,9 @@ async function handler(ctx: ToolContext, args: Args): Promise<SuggestMealRespons
   };
 }
 
-// The pre-2b handler, verbatim (switch-ON path). Deleted with the switch.
+// The pre-2b handler (switch-ON path): the pre-2b filters, unchanged; since programme step 6e
+// part 2b it also selects weight_unit and carries serving_unit (an ml drink must never read as
+// grams, whichever filters apply). Deleted with the switch.
 async function legacyHandler(ctx: ToolContext, args: Args): Promise<SuggestMealResponse> {
   const { sb } = ctx;
   const minProtein = args.remainingProteinG ?? 0;
@@ -392,7 +401,7 @@ async function legacyHandler(ctx: ToolContext, args: Args): Promise<SuggestMealR
   // Pre-computed *_std columns are the per-standard-serving macros — we use those
   // directly and skip per-100g math.
   const cols =
-    "id, name, category, calories_std, protein_std, carbs_std, fat_std, standard_serving_desc, standard_serving_g, is_indian";
+    "id, name, category, calories_std, protein_std, carbs_std, fat_std, standard_serving_desc, standard_serving_g, weight_unit, is_indian";
 
   // Cuisine: only 'indian' maps to a column we have. Other values are pass-through.
   // Cap candidates to avoid pulling the entire 5K-row table. Calorie filter happens
@@ -421,6 +430,7 @@ async function legacyHandler(ctx: ToolContext, args: Args): Promise<SuggestMealR
     fat_std: number | null;
     standard_serving_desc: string | null;
     standard_serving_g: number | null;
+    weight_unit: string | null;
     is_indian: boolean | null;
   }>;
 
@@ -465,6 +475,7 @@ async function legacyHandler(ctx: ToolContext, args: Args): Promise<SuggestMealR
       name: row.name,
       category: row.category,
       serving_g: row.standard_serving_g ?? 100,
+      serving_unit: servingUnitOf(row),
       serving_desc: row.standard_serving_desc,
       calories: Math.round(calories),
       protein_g: Math.round(protein * 10) / 10,
@@ -514,6 +525,7 @@ async function legacyHandler(ctx: ToolContext, args: Args): Promise<SuggestMealR
   if (args.mealType) {
     notes.push(`Meal context: ${args.mealType}. Picks are not filtered by meal type — model should use this to narrate selection.`);
   }
+  pushMlPickNote(notes, topPicks);
 
   return {
     query_summary: buildSummary(args, minProtein),
@@ -523,6 +535,24 @@ async function legacyHandler(ctx: ToolContext, args: Args): Promise<SuggestMealR
     top_picks: topPicks,
     notes,
   };
+}
+
+/**
+ * The ONE line that tells the model an ml pick's `serving_g` is a volume (programme step 6e part 2b,
+ * OI-590). The tool DESCRIPTION is not changed (the parity golden pins every declaration byte for
+ * byte), so the data carries it: the pick's `serving_unit` key and this note. Both handlers push it
+ * from the FINAL picks only, so it never appears on an empty answer or for an ml row that was
+ * filtered out or ranked below the top five.
+ */
+export const ML_PICK_NOTE =
+  "When a pick's serving_unit is ml, give its serving_g as millilitres (ml), never grams.";
+
+export function anyMlPick(picks: ReadonlyArray<{ serving_unit: "g" | "ml" }>): boolean {
+  return picks.some((p) => p.serving_unit === "ml");
+}
+
+function pushMlPickNote(notes: string[], picks: ReadonlyArray<{ serving_unit: "g" | "ml" }>): void {
+  if (anyMlPick(picks)) notes.push(ML_PICK_NOTE);
 }
 
 function buildSummary(args: Args, minProtein: number, foodType?: FoodTypeKey | null): string {
