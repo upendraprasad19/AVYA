@@ -28,7 +28,9 @@ void main() {
     // screen's call site (goal: from primary_goal) is pinned in
     // maintain_weight_callout_behavioral_test.dart.
     'lib/features/profile/widgets/weight_projection_callout.dart': 'projectionCalloutKind(',
-    'lib/features/profile/screens/profile/journey_timeline.dart': 'journeyEtaAllowed(',
+    // Slice 2b-ii PR B: the card's trend rule moved into journeyTrajectory, which
+    // is where journeyEtaAllowed is asked now (pinned below).
+    'lib/features/profile/screens/profile/journey_timeline.dart': 'journeyTrajectory(',
   };
 
   gated.forEach((path, call) {
@@ -44,6 +46,15 @@ void main() {
       expect(inline.hasMatch(_src(path)), isFalse,
           reason: '$path re-derived the gap gate; use the shared rule');
     }
+  });
+
+  test('journeyTrajectory asks journeyEtaAllowed for its ETA line', () {
+    final rule = _src('lib/features/onboarding/target_weight_check.dart');
+    final start = rule.indexOf('journeyTrajectory({');
+    expect(start, greaterThanOrEqualTo(0));
+    final end = rule.indexOf('journeyEndsOf(', start);
+    expect(end, greaterThan(start));
+    expect(rule.substring(start, end), contains('journeyEtaAllowed('));
   });
 
   test('the shared rule is the only home of the direction check', () {

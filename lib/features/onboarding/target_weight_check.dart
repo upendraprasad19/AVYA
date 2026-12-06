@@ -29,6 +29,8 @@
 // two weigh-ins a day apart already draw the line; Cut and Build keep the rule.
 library;
 
+import 'package:icanbefitter/core/utils/weight_entries.dart';
+
 /// Result of [validateTargetWeight].
 enum TargetWeightCheck {
   ok,
@@ -181,6 +183,80 @@ bool journeyEtaAllowed({
   required double target,
 }) =>
     goalTargetAgree(goal: goal, current: lastValue, target: target);
+
+/// The Journey card's two trend lines, from the FIRST and LAST weigh-in
+/// (`(day, kg)`): "Lost 2.0kg in 4 weeks" and "At this rate: ~6 weeks to goal".
+/// The ONE home of this rule (weight photo timeline, slice 2b-ii PR B): the
+/// Profile Journey card and the photo viewer both call it. Extracted from the
+/// card unchanged, and held to the card's old inline block by
+/// `test/contracts/journey_trajectory_test.dart`.
+///
+/// Both null without a target, with less than four days between the ends, or
+/// with a rate of 0.05 kg a week or less. The ETA only when the weight moves
+/// towards the goal (or the target is within 0.5 kg), more than 0.5 kg remains
+/// and [journeyEtaAllowed] agrees.
+({String? trajectoryText, String? etaText}) journeyTrajectory({
+  required String goal,
+  required double target,
+  required (DateTime, double) first,
+  required (DateTime, double) last,
+}) {
+  String? trajectoryText;
+  String? etaText;
+  if (target > 0) {
+    final weeksDiff = last.$1.difference(first.$1).inDays / 7.0;
+    if (weeksDiff > 0.5) {
+      final totalChange = last.$2 - first.$2;
+      final weeklyRate = totalChange / weeksDiff;
+      final remaining = target - last.$2;
+
+      if (weeklyRate.abs() > 0.05 &&
+          !weeklyRate.isNaN &&
+          !weeklyRate.isInfinite) {
+        final changeStr = totalChange.abs().toStringAsFixed(1);
+        final verb = totalChange < 0 ? 'Lost' : 'Gained';
+        trajectoryText =
+            '$verb ${changeStr}kg in ${weeksDiff.toStringAsFixed(0)} weeks';
+
+        // ETA: if moving in the right direction
+        final movingRight = (goal.contains('lose') && weeklyRate < 0) ||
+            (goal.contains('build') && weeklyRate > 0) ||
+            (remaining.abs() < 0.5);
+        // OI-191: the date line is allowed only when the goal and the target
+        // agree (judged on the last weigh-in); "Lost / Gained" is not gated.
+        if (movingRight &&
+            remaining.abs() > 0.5 &&
+            weeklyRate != 0 &&
+            journeyEtaAllowed(goal: goal, lastValue: last.$2, target: target)) {
+          final weeksToGo = (remaining / weeklyRate).abs().ceil();
+          etaText = 'At this rate: ~$weeksToGo weeks to goal';
+        }
+      }
+    }
+  }
+  return (trajectoryText: trajectoryText, etaText: etaText);
+}
+
+/// The first and last weigh-in of [weighIns] (the shared list, `weightEntriesOf`)
+/// as [journeyTrajectory] takes them, or null with fewer than two entries whose
+/// date parses. The day is parsed as the card always parsed it
+/// (`DateTime.tryParse`, device-local for a plain day key). Ordered by that
+/// parsed date; entries on one date keep their list order (the later row last).
+({(DateTime, double) first, (DateTime, double) last})? journeyEndsOf(
+    List<WeightEntryData> weighIns) {
+  (DateTime, double)? first;
+  (DateTime, double)? last;
+  var count = 0;
+  for (final e in weighIns) {
+    final d = DateTime.tryParse(e.date);
+    if (d == null) continue;
+    count++;
+    if (first == null || d.isBefore(first.$1)) first = (d, e.weight);
+    if (last == null || !d.isBefore(last.$1)) last = (d, e.weight);
+  }
+  if (count < 2 || first == null || last == null) return null;
+  return (first: first, last: last);
+}
 
 String _kg(double v) => v.toStringAsFixed(1);
 
