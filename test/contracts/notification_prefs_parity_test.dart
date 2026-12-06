@@ -55,9 +55,9 @@ void main() {
               'the toggle cannot be honoured:\n  ${missing.join("\n  ")}');
     });
 
-    test('the registry has exactly the 10 keys the UI and server agree on', () {
-      expect(NotificationPrefsRepository.allKeys.length, 10);
-      expect(NotificationPrefsRepository.allKeys.toSet().length, 10,
+    test('the registry has exactly the 11 keys the UI and server agree on', () {
+      expect(NotificationPrefsRepository.allKeys.length, 11);
+      expect(NotificationPrefsRepository.allKeys.toSet().length, 11,
           reason: 'a duplicate key would silently shadow itself in emissionMap');
     });
 

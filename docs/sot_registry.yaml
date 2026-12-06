@@ -1423,7 +1423,7 @@ concepts:
       - { file: lib/core/services/sync_service.dart, line: 1339, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
-      - { file: supabase/functions/morning-alert/index.ts, line: 455, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
+      - { file: supabase/functions/morning-alert/index.ts, line: 476, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
     cloud:
       table: user_daily_snapshots
       columns: [user_id, snapshot_date, snapshot_json]
@@ -16100,7 +16100,7 @@ concepts:
          can control" turns PRO-locked notifications ON for free users. Pinned by
          `notification_pro_key_scoping_test.dart` (OI-76, a7e3d1).
       2. `allKeys` must stay set-equal to the server's `ProactiveType` vocabulary
-         (`notification_prefs_parity_test.dart` — also hard-asserts length 10). A
+         (`notification_prefs_parity_test.dart` — also hard-asserts length 11). A
          key here but not server-side is a toggle that does nothing; a key
          server-side but not here is unreachable and defaults to SEND.
 
@@ -16119,7 +16119,7 @@ concepts:
       was the helper group only.
     writers:
       - file: lib/features/profile/services/notification_prefs_repository.dart
-        line_range: 205-231
+        line_range: 217-271
         method: write
         semantic: latest
         notes: |
@@ -16128,7 +16128,7 @@ concepts:
           snapshot so the server sees the change today rather than at next
           launch. Returns false rather than throwing when it did not persist.
       - file: lib/features/profile/services/notification_prefs_repository.dart
-        line_range: 194-204
+        line_range: 193-215
         method: emissionMap
         semantic: pass-through
         notes: |
@@ -16167,7 +16167,7 @@ concepts:
           and it used to name 'coaching_notes' unconditionally, nulling an
           Edge-Function-owned column the client does not own.
       - file: lib/features/profile/services/notification_prefs_repository.dart
-        line_range: 78-100
+        line_range: 81-103
         method: proOnlyKeys (const) + controllableKeys
         semantic: display-only
         notes: |
@@ -16177,7 +16177,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/services/notification_prefs_repository.dart
-        line_range: 155-186
+        line_range: 171-191
         method: read
         semantic: latest
         fields_read: [enabled]
@@ -16198,7 +16198,7 @@ concepts:
           `ownerChangedSince(userId)` re-check at the write sink. Already
           reached from all four restore call sites, so the leg added no wiring.
       - file: lib/features/profile/services/notification_prefs_repository.dart
-        line_range: 240-290
+        line_range: 273-374
         method: adoptFromCloud + mergeCloudNotificationPrefs (pure)
         semantic: latest
         fields_read: [enabled]

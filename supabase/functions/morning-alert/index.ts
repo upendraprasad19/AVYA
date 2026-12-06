@@ -56,6 +56,8 @@ import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { loadScheduleRequests } from "../_shared/schedule_rows.ts";
 import { loadDayVetoes } from "../_shared/schedule_vetoes.ts";
 import { loadMorningFacts, type MorningFacts, NO_FACTS } from "./today_facts.ts";
+import { morningPushFor, weeklyCheckinKillSwitchOn } from "./monday_reminder.ts";
+import { istDayOfWeek } from "../_shared/ist_date.ts";
 
 type MotivationTone = "tough_love" | "gentle" | "data_driven";
 
@@ -389,8 +391,21 @@ async function deliverAlerts(
   deps: MorningAlertDeps,
   now: Date,
   dryRun: boolean,
-): Promise<{ totalAlerts: number; pushSent: number; telegramSent: number; wouldSend: number }> {
+  reminderOff: boolean,
+): Promise<{
+  totalAlerts: number;
+  pushSent: number;
+  telegramSent: number;
+  wouldSend: number;
+  wouldSendFolded: number;
+  wouldSendReminderOnly: number;
+}> {
+  // The Monday weigh-in and photo sentence (slice 4, D15): IST Monday, once
+  // per run from the run's own clock.
+  const isMonday = istDayOfWeek(now) === 1;
   let wouldSend = 0;
+  let wouldSendFolded = 0;
+  let wouldSendReminderOnly = 0;
   let pushSent = 0;
   let telegramSent = 0;
   let totalAlerts = 0;
@@ -452,33 +467,29 @@ async function deliverAlerts(
 
       await Promise.allSettled(
         chunk.map(async (snap: MorningSnapRow) => {
-          const alertMsg = snap.snapshot_json?.morning_alert as
-            | string
-            | undefined;
-          if (!alertMsg) return;
+          // ONE decision per user per run: the morning alert, the alert with
+          // the Monday sentence, the sentence alone, or nothing
+          // (monday_reminder.ts). Preferences come from the LATEST row, not
+          // this yesterday-pinned snapshot (F7 / Unit E): the date pin is
+          // right for CONTENT and was wrong for PREFERENCES.
+          const push = morningPushFor({
+            alert: snap.snapshot_json?.morning_alert,
+            morningEnabled: isNotificationEnabled(deliverPrefs, snap.user_id, "morning_checkin"),
+            reminderEnabled: isNotificationEnabled(deliverPrefs, snap.user_id, "weekly_checkin_reminder"),
+            isMonday,
+            reminderOff,
+          });
+          if (!push) return;
 
-          // Notification preference — from the LATEST snapshot, not this
-          // yesterday-pinned one (F7 / Unit E).
-          //
-          // The date pin is right for CONTENT (the alert summarises
-          // yesterday) and was wrong for PREFERENCES: a user with no row for
-          // yesterday — most users, live — skipped this check entirely, so
-          // the toggle was inert while appearing implemented.
-          if (
-            !isNotificationEnabled(deliverPrefs, snap.user_id, "morning_checkin")
-          ) {
-            return;
-          }
-
-          // Proactive dedup: skip if morning_brief already sent today.
+          // Proactive dedup: skip if this push's type was already sent today.
           const allow = await shouldSendProactive(
             supabaseClient,
             snap.user_id,
-            "morning_brief",
+            push.type,
           );
           if (!allow) {
             console.log(
-              `[morning-alert] skipping ${snap.user_id}: dedup hit for morning_brief`,
+              `[morning-alert] skipping ${snap.user_id}: dedup hit for ${push.type}`,
             );
             return;
           }
@@ -486,6 +497,8 @@ async function deliverAlerts(
           // A dry run sends nothing and marks nothing (OI-538 Landing 4c).
           if (dryRun) {
             wouldSend++;
+            if (push.folded) wouldSendFolded++;
+            if (push.type === "weekly_checkin_reminder") wouldSendReminderOnly++;
             return;
           }
 
@@ -495,12 +508,18 @@ async function deliverAlerts(
             deps,
             snap.user_id,
             "ICANBEFITTER",
-            alertMsg,
+            push.body,
           );
           if (pushOk) {
             pushSent++;
-            await markProactiveSent(supabaseClient, snap.user_id, "morning_brief");
+            await markProactiveSent(supabaseClient, snap.user_id, push.type);
           }
+
+          // Dormant (Telegram is dropped, OI-476). Reached only by a push that
+          // carries the morning alert, with the ALERT alone: a reminder-only
+          // user turned the morning check-in off and must not get its text.
+          if (push.type !== "morning_brief") return;
+          const alertMsg = snap.snapshot_json?.morning_alert as string;
 
           // Try Telegram if connected
           const { data: tgConn } = await supabaseClient
@@ -522,7 +541,7 @@ async function deliverAlerts(
     }
   }
 
-  return { totalAlerts, pushSent, telegramSent, wouldSend };
+  return { totalAlerts, pushSent, telegramSent, wouldSend, wouldSendFolded, wouldSendReminderOnly };
 }
 
 // ── Main handler ──────────────────────────────────────────────────────
@@ -600,13 +619,19 @@ export const handler = async (
       // Read stored alerts page by page and deliver via push + Telegram
       console.log("morning-alert [deliver]: starting delivery run");
 
-      const { totalAlerts, pushSent, telegramSent, wouldSend } = await deliverAlerts(
-        supabaseClient,
-        todayIST,
-        deps,
-        now,
-        dryRun,
-      );
+      // Kill switch for the Monday sentence, read once per run.
+      const reminderOff = weeklyCheckinKillSwitchOn(Deno.env.get("DISABLE_WEEKLY_CHECKIN_REMINDER"));
+      console.log(`[morning-alert.deliver] weekly_checkin_reminder=${reminderOff ? "off" : "on"}`);
+
+      const { totalAlerts, pushSent, telegramSent, wouldSend, wouldSendFolded, wouldSendReminderOnly } =
+        await deliverAlerts(
+          supabaseClient,
+          todayIST,
+          deps,
+          now,
+          dryRun,
+          reminderOff,
+        );
 
       const elapsed = Date.now() - startTime;
       console.log(
@@ -623,7 +648,14 @@ export const handler = async (
           push_sent: pushSent,
           telegram_sent: telegramSent,
           elapsed_ms: elapsed,
-          ...(dryRun ? { dry_run: true, would_send: wouldSend } : {}),
+          ...(dryRun
+            ? {
+              dry_run: true,
+              would_send: wouldSend,
+              would_send_folded: wouldSendFolded,
+              would_send_reminder_only: wouldSendReminderOnly,
+            }
+            : {}),
         }),
         {
           status: 200,

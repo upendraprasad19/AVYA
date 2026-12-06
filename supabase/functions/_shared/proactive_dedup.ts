@@ -27,6 +27,10 @@ export type ProactiveType =
   | "weekly_recap"
   | "re_engagement"
   | "subscription_expiry"
+  // The Monday weigh-in and photo reminder sent ALONE by morning-alert (the
+  // user turned the morning check-in off). Folded into the morning push it
+  // stays `morning_brief`.
+  | "weekly_checkin_reminder"
   // Unit G — added so the vocabulary is complete and the notification key
   // `rank_promotion` is canonical rather than an ad-hoc payload string.
   //

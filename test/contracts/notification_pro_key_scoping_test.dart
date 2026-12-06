@@ -17,7 +17,7 @@
 //    direction: the server's rule is ABSENT ⇒ SEND (repository header, decision
 //    N2), so an omitted key turns the notification ON. A free user would start
 //    RECEIVING the two PRO notifications they were never supposed to get.
-//    `emissionMap()` must keep emitting all 10 keys no matter the tier — this
+//    `emissionMap()` must keep emitting all 11 keys no matter the tier — this
 //    test fails if a future change narrows it.
 //
 // Both assertions are negative-controlled: #1 fails if `controllableKeys`
@@ -93,7 +93,7 @@ void main() {
       final free =
           NotificationPrefsRepository.controllableKeys(isPro: false);
 
-      expect(free.length, 8,
+      expect(free.length, 9,
           reason: 'the free denominator must exclude the 2 PRO-only keys');
       expect(free, isNot(contains('protein_alerts')));
       expect(free, isNot(contains('plateau_alert')));
@@ -107,7 +107,7 @@ void main() {
     });
 
     test(
-        'emissionMap still emits ALL 10 keys — narrowing it would turn PRO '
+        'emissionMap still emits ALL 11 keys — narrowing it would turn PRO '
         'notifications ON for free users via the server ABSENT => SEND rule',
         () async {
       // Write a realistic partial map: the user has touched only one key.
@@ -132,6 +132,32 @@ void main() {
       // The one key the user did turn off is still honoured — proving the
       // emission map was not simply rebuilt from defaults.
       expect(emitted['streak_alerts']!['enabled'], isFalse);
+    });
+
+    // Weight photo timeline, slice 4 (D15): the Monday weigh-in and photo key.
+    test(
+        'weekly_checkin_reminder: free and PRO alike, emitted ON by default, '
+        'and a stored OFF survives the round trip', () async {
+      const key = 'weekly_checkin_reminder';
+      expect(NotificationPrefsRepository.proOnlyKeys, isNot(contains(key)));
+      expect(NotificationPrefsRepository.controllableKeys(isPro: false),
+          contains(key));
+
+      await NotificationPrefsRepository.write(<String, dynamic>{
+        'streak_alerts': <String, dynamic>{'enabled': false},
+      });
+      expect(NotificationPrefsRepository.emissionMap()[key]!['enabled'], isTrue,
+          reason: 'never touched = ON');
+
+      await NotificationPrefsRepository.write(<String, dynamic>{
+        key: <String, dynamic>{'enabled': false},
+      });
+      expect(NotificationPrefsRepository.read()[key]!['enabled'], isFalse);
+      expect(NotificationPrefsRepository.emissionMap()[key]!['enabled'], isFalse,
+          reason: 'the server guard only honours an explicit enabled:false');
+      expect(
+          NotificationPrefsRepository.emissionMap()['morning_checkin']!['enabled'],
+          isTrue);
     });
   });
 }

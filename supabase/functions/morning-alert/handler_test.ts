@@ -4,6 +4,7 @@
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handler, type MorningAlertDeps } from "./index.ts";
 import type { ScheduleDayRow } from "../_shared/schedule_rows.ts";
+import { MONDAY_REMINDER_TEXT } from "./monday_reminder.ts";
 
 const TEST_CRON_SECRET = "test-cron-secret-12345678901234567890";
 
@@ -97,6 +98,7 @@ function makeFake(tables: Record<string, any[]>, rpcRows: any[] = [], failWhen: 
         return { data: head ? null : rows.slice(rangeFrom, end), error: null, count: wantCount ? total : null };
       };
       b.maybeSingle = () => {
+        queries.push(q);
         const r: any = run();
         return Promise.resolve({ data: r.data?.[0] ?? null, error: r.error });
       };
@@ -195,7 +197,7 @@ function baseTables() {
   };
 }
 
-interface Seen { pushes: string[]; ends: Array<{ status: string; opts: any }>; created: number }
+interface Seen { pushes: string[]; messages: Record<string, string>; ends: Array<{ status: string; opts: any }>; created: number }
 
 interface DepOpts {
   scheduleFailed?: boolean;
@@ -204,6 +206,10 @@ interface DepOpts {
   scheduleFailedCalls?: number[];
   /** 0-based facts calls whose veto read fails for every asked user. */
   vetoFailAllCalls?: number[];
+  /** The run's clock (default NOW, a Monday in IST). */
+  now?: Date;
+  /** User ids whose push fails. */
+  pushFails?: string[];
 }
 
 function depsFor(
@@ -226,14 +232,19 @@ function depsFor(
         (o.vetoFailAllCalls ?? []).includes(vetoCall++) ? asks.map((a) => a.userId) : o.vetoFailed ? ["u1"] : [],
       ),
     })) as any,
-    sendPushNotification: (async (p: { userId: string }) => { seen.pushes.push(p.userId); return true; }) as any,
+    sendPushNotification: (async (p: { userId: string; message: string }) => {
+      if ((o.pushFails ?? []).includes(p.userId)) return false;
+      seen.pushes.push(p.userId);
+      seen.messages[p.userId] = p.message;
+      return true;
+    }) as any,
     logCronEnd: (async (_id: unknown, status: string, opts: any) => { seen.ends.push({ status, opts }); }) as any,
-    now: () => NOW,
+    now: () => o.now ?? NOW,
   };
 }
 
 async function run(body: string | null, fake: ReturnType<typeof makeFake>, days?: Record<string, ScheduleDayRow>, o: DepOpts = {}) {
-  const seen: Seen = { pushes: [], ends: [], created: 0 };
+  const seen: Seen = { pushes: [], messages: {}, ends: [], created: 0 };
   const res = await withFetchStub((urls) =>
     withCronSecret(async () => {
       const req = new Request("https://example.test/fn", {
@@ -241,9 +252,9 @@ async function run(body: string | null, fake: ReturnType<typeof makeFake>, days?
         headers: { Authorization: `Bearer ${TEST_CRON_SECRET}`, "Content-Type": "application/json" },
         ...(body === null ? {} : { body }),
       });
-      const { out } = await quiet(() => handler(req, depsFor(fake, seen, days, o)));
+      const { out, logs } = await quiet(() => handler(req, depsFor(fake, seen, days, o)));
       assertNoStrayRequests(urls);
-      return { status: out.status, body: await out.json() };
+      return { status: out.status, body: await out.json(), logs };
     })
   );
   const stored = fake.writes.filter((w) => w.table === "user_daily_snapshots" && w.op === "upsert");
@@ -280,6 +291,8 @@ Deno.test("deliver: a real run sends; a dry run sends nothing and marks nothing"
   const r1 = await run('{"mode":"deliver"}', real);
   assertEquals(r1.status, 200);
   assertEquals(r1.seen.pushes, ["u1"]);
+  // NOW is a Monday in IST: the one push carries the Monday sentence (slice 4).
+  assertEquals(r1.seen.messages.u1, `Good morning Rahul! ${MONDAY_REMINDER_TEXT}`);
 
   const dry = makeFake(baseTables(), rows);
   const r2 = await run('{"mode":"deliver","dry_run":true}', dry);
@@ -436,4 +449,181 @@ Deno.test("generate: a PR the app dated inside the window ending yesterday is na
   const after = await run('{"mode": "generate"}', makeFake(tablesWithPr(TODAY)), { [TODAY]: dayRow({}) });
   assertEquals(after.stored.length, 1);
   assertEquals((after.stored[0].payload.snapshot_json.morning_alert as string).includes("new PR"), false);
+});
+
+// ── Weight photo timeline, slice 4 (D15): the Monday weigh-in and photo sentence ───────────────────────────────
+
+// 07:00 IST on Tuesday 2031-03-11.
+const TUESDAY = new Date("2031-03-11T01:30:00Z");
+
+async function withEnv<T>(name: string, value: string | undefined, fn: () => Promise<T>): Promise<T> {
+  const prev = Deno.env.get(name);
+  if (value === undefined) Deno.env.delete(name);
+  else Deno.env.set(name, value);
+  try {
+    return await fn();
+  } finally {
+    if (prev === undefined) Deno.env.delete(name);
+    else Deno.env.set(name, prev);
+  }
+}
+
+const off = { enabled: false };
+// A: both on (no stored record). B: morning off. C: reminder off. D: both off. E: no morning text, both on.
+// F: no morning text, reminder off. G: explicit `enabled: true` on both.
+function mondayCast() {
+  const tables = baseTables();
+  tables.user_preferences = [
+    { user_id: "B", notification_preferences: { morning_checkin: off } },
+    { user_id: "C", notification_preferences: { weekly_checkin_reminder: off } },
+    { user_id: "D", notification_preferences: { morning_checkin: off, weekly_checkin_reminder: off } },
+    { user_id: "F", notification_preferences: { weekly_checkin_reminder: off } },
+    { user_id: "G", notification_preferences: { morning_checkin: { enabled: true }, weekly_checkin_reminder: { enabled: true } } },
+  ];
+  const rows = [
+    ...["A", "B", "C", "D", "G"].map((id) => ({ user_id: id, snapshot_json: { morning_alert: `Morning ${id}.` } })),
+    { user_id: "E", snapshot_json: { morning_alert: "" } },
+    { user_id: "F", snapshot_json: {} },
+  ];
+  return { tables, rows };
+}
+
+const marks = (fake: ReturnType<typeof makeFake>) =>
+  Object.fromEntries(
+    fake.writes.filter((w) => w.table === "coach_memory").map((w) => [w.payload.user_id, w.payload.last_proactive_type]),
+  );
+
+const TODAYS_SENDS = { A: "Morning A.", C: "Morning C.", G: "Morning G." };
+const TODAYS_MARKS = { A: "morning_brief", C: "morning_brief", G: "morning_brief" };
+
+Deno.test("Monday deliver: folded into the morning push, alone when the morning check-in is off, never two pushes", async () => {
+  const { tables, rows } = mondayCast();
+  const fake = makeFake(tables, rows);
+  const r = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () => run('{"mode":"deliver"}', fake));
+  assertEquals(r.status, 200);
+  assertEquals(r.seen.messages, {
+    A: `Morning A. ${MONDAY_REMINDER_TEXT}`,
+    B: MONDAY_REMINDER_TEXT,
+    C: "Morning C.",
+    E: MONDAY_REMINDER_TEXT,
+    G: `Morning G. ${MONDAY_REMINDER_TEXT}`,
+  });
+  // One push per user at most.
+  assertEquals([...r.seen.pushes].sort(), ["A", "B", "C", "E", "G"]);
+  assertEquals(marks(fake), {
+    A: "morning_brief",
+    B: "weekly_checkin_reminder",
+    C: "morning_brief",
+    E: "weekly_checkin_reminder",
+    G: "morning_brief",
+  });
+  assertEquals(r.body.push_sent, 5);
+  assert(r.logs.some((l) => l.includes("weekly_checkin_reminder=on")));
+});
+
+Deno.test("Tuesday deliver: exactly today's sends, no sentence anywhere", async () => {
+  const { tables, rows } = mondayCast();
+  const fake = makeFake(tables, rows);
+  const r = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () => run('{"mode":"deliver"}', fake, undefined, { now: TUESDAY }));
+  assertEquals(r.seen.messages, TODAYS_SENDS);
+  assertEquals(marks(fake), TODAYS_MARKS);
+});
+
+Deno.test("Monday deliver with the kill switch: exactly today's sends; only lowercase true is the switch", async () => {
+  const on = mondayCast();
+  const fakeOn = makeFake(on.tables, on.rows);
+  const r = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", "true", () => run('{"mode":"deliver"}', fakeOn));
+  assertEquals(r.seen.messages, TODAYS_SENDS);
+  assertEquals(marks(fakeOn), TODAYS_MARKS);
+  assert(r.logs.some((l) => l.includes("weekly_checkin_reminder=off")));
+
+  const loud = mondayCast();
+  const r2 = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", "TRUE", () => run('{"mode":"deliver"}', makeFake(loud.tables, loud.rows)));
+  assertEquals(r2.seen.messages.B, MONDAY_REMINDER_TEXT);
+});
+
+Deno.test("Monday dry run: nothing sent or marked; the folded and reminder-only counts are subsets of would_send", async () => {
+  const { tables, rows } = mondayCast();
+  const fake = makeFake(tables, rows);
+  const r = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () => run('{"mode":"deliver","dry_run":true}', fake));
+  assertEquals(r.seen.pushes, []);
+  assertEquals(marks(fake), {});
+  assertEquals(r.body.would_send, 5);
+  assertEquals(r.body.would_send_folded, 2);
+  assertEquals(r.body.would_send_reminder_only, 2);
+  assertEquals(r.seen.ends.at(-1)!.opts.errorSummary, "dry_run");
+
+  const tue = mondayCast();
+  const r2 = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () =>
+    run('{"mode":"deliver","dry_run":true}', makeFake(tue.tables, tue.rows), undefined, { now: TUESDAY }));
+  assertEquals(r2.body.would_send, 3);
+  assertEquals(r2.body.would_send_folded, 0);
+  assertEquals(r2.body.would_send_reminder_only, 0);
+});
+
+Deno.test("Monday deliver: a real run's response carries no dry-run counts", async () => {
+  const { tables, rows } = mondayCast();
+  const r = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () => run('{"mode":"deliver"}', makeFake(tables, rows)));
+  assertEquals("would_send" in r.body, false);
+  assertEquals("would_send_folded" in r.body, false);
+  assertEquals("would_send_reminder_only" in r.body, false);
+});
+
+Deno.test("Monday deliver: each push dedups on its own type, and a failed push marks nothing", async () => {
+  const { tables, rows } = mondayCast();
+  // The dedup compares the stamp's IST day with the REAL clock's (proactive_dedup.ts), not the handler's.
+  const stamp = new Date().toISOString();
+  // B already got the reminder-only push today; A already got the morning push; E's last push was another type.
+  tables.coach_memory = [
+    { user_id: "B", last_proactive_type: "weekly_checkin_reminder", updated_at: stamp },
+    { user_id: "A", last_proactive_type: "morning_brief", updated_at: stamp },
+    { user_id: "E", last_proactive_type: "morning_brief", updated_at: stamp },
+  ];
+  const fake = makeFake(tables, rows);
+  const r = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () =>
+    run('{"mode":"deliver"}', fake, undefined, { pushFails: ["G"] }));
+  assertEquals([...r.seen.pushes].sort(), ["C", "E"]);
+  assertEquals(marks(fake), { C: "morning_brief", E: "weekly_checkin_reminder" });
+});
+
+Deno.test("Monday deliver, preferences unreadable: everyone gets the alert with the sentence, nobody a reminder-only push", async () => {
+  const { tables, rows } = mondayCast();
+  const fake = makeFake(tables, rows, (q) => q.table === "user_preferences" || (q.table === "user_daily_snapshots" && q.select.includes("snapshot_json")));
+  const r = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () => run('{"mode":"deliver"}', fake));
+  assertEquals(r.seen.messages, {
+    A: `Morning A. ${MONDAY_REMINDER_TEXT}`,
+    B: `Morning B. ${MONDAY_REMINDER_TEXT}`,
+    C: `Morning C. ${MONDAY_REMINDER_TEXT}`,
+    D: `Morning D. ${MONDAY_REMINDER_TEXT}`,
+    E: MONDAY_REMINDER_TEXT,
+    F: MONDAY_REMINDER_TEXT,
+    G: `Morning G. ${MONDAY_REMINDER_TEXT}`,
+  });
+});
+
+Deno.test("the dormant Telegram block is reached only by a push that carries the morning alert", async () => {
+  const { tables, rows } = mondayCast();
+  const fake = makeFake(tables, rows);
+  await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () => run('{"mode":"deliver"}', fake));
+  const asked = fake.queries
+    .filter((q) => q.table === "telegram_connections")
+    .map((q) => q.filters.find(([op, col]) => op === "eq" && col === "user_id")?.[2]);
+  assertEquals([...asked].sort(), ["A", "C", "G"]);
+});
+
+// B-pass finding 1: the bot token is read at module load, so a real Telegram send cannot be asserted here. The pin
+// is on the source: the dormant block's text is built from the ALERT alone, never from the push body (which may end
+// with the Monday sentence), and it sits behind the morning_brief guard.
+Deno.test("the dormant Telegram block sends the alert alone, never the push body (source pin)", async () => {
+  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url)))
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+  const guard = src.indexOf('if (push.type !== "morning_brief") return;');
+  const alertDef = src.indexOf("const alertMsg = snap.snapshot_json?.morning_alert as string;");
+  const send = src.indexOf("await sendTelegramMessage(");
+  assert(guard > 0 && alertDef > guard && send > alertDef, `guard=${guard} alertDef=${alertDef} send=${send}`);
+  assertEquals(src.split("sendTelegramMessage(").length - 1, 2, "one definition, one call");
+  const call = src.slice(send, src.indexOf(");", send));
+  assertEquals(call.replace(/\s+/g, " "), "await sendTelegramMessage( tgConn.chat_id, `<b>Good Morning!</b>\\n\\n${alertMsg}`, ");
+  assertEquals(src.slice(alertDef).includes("push.body"), false);
 });
