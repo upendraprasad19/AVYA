@@ -9923,7 +9923,7 @@ concepts:
           change is not a new sign-in (the departing user's own first open can
           be in flight).
       - file: lib/core/services/supabase_service.dart
-        line_range: 113-127
+        line_range: 139-153
         method: _attachAuthSessionEpoch
         semantic: pass-through
         fields_read: []
@@ -10025,7 +10025,7 @@ concepts:
         fields_read: []
         notes: Presence-pinned.
       - file: lib/core/services/supabase_service.dart
-        line_range: 138
+        line_range: 164
         method: ownSignOutRunning (cross-tab sign-out reload)
         semantic: pass-through
         fields_read: []
@@ -16672,24 +16672,24 @@ concepts:
       Precedent it mirrors: AuthNotifier._inFlightSignOut and SyncCoalescer.
     writers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 290
+        line_range: 316
         method: _inFlightRefresh
         semantic: the-shared-in-flight-future
       - file: lib/core/services/supabase_service.dart
-        line_range: 329
+        line_range: 355
         method: coalescedRefresh
         semantic: join-never-race-injectable-test-seam
       - file: lib/core/services/supabase_service.dart
-        line_range: 410
+        line_range: 436
         method: ensureFreshToken
         semantic: expiry-branch-delegates-to-the-join
       - file: lib/core/services/supabase_service.dart
-        line_range: 438
+        line_range: 464
         method: _refreshToken
         semantic: the-refresh-itself-single-call-site
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 334
+        line_range: 360
         method: disableRefreshJoin
         semantic: kill-switch-read
     hive:
@@ -21759,12 +21759,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 19-29
+        line_range: 22-32
         method: parseIssuedReferralCode (the RPC's List of {out_code, out_expires_at}; anything else is null)
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/core/services/supabase_service.dart
-        line_range: 201-266
+        line_range: 227-292
         method: getOrCreateReferralCode + regenerateReferralCode -> _issueReferralCode -> issueReferralCodeVia (signed out -> no call; token refresh, then one RPC with a 15 s timeout; every failure reported as supabase_service_issue_referral_code; an unusable answer as referral_code_issue_empty)
         semantic: decision
         fields_read: [out_code, out_expires_at]
