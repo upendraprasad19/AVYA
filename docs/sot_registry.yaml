@@ -12938,6 +12938,9 @@ concepts:
       - file: lib/features/home/screens/home_screen.dart
         method: _buildWeightSparkline
         semantic: pass-through
+      - file: lib/features/home/widgets/home_weight_trend_card.dart
+        method: HomeWeightTrendCard.build
+        semantic: pass-through
     contract_test_path: test/contracts/weight_trend_chart_gap_connect_test.dart
     readers:
       - file: lib/features/train/widgets/keep_training_phase1_action.dart
@@ -19689,12 +19692,23 @@ concepts:
         method: photoHeldThisIstWeek
         semantic: flag-check
         fields_read: [created_at, taken_at]
+      - file: lib/features/profile/providers/photo_timeline_provider.dart
+        line_range: 1-9999
+        method: photoTimelineProvider
+        semantic: historical-series
+        fields_read: [id, storage_path, taken_at, weight_kg_at_time]
+      - file: lib/features/profile/services/progress_photo_index.dart
+        line_range: 1-9999
+        method: refreshedAt
+        semantic: flag-check
+        fields_read: [progress_photo_index_refreshed_ms]
     regression_test: test/contracts/progress_photo_index_writer_to_reader_test.dart
     behavioral_test_path: test/contracts/progress_photo_index_writer_to_reader_test.dart
     behavioral_test_path_provider: test/contracts/photo_check_in_provider_behavioral_test.dart
+    behavioral_test_path_timeline: test/contracts/photo_timeline_provider_behavioral_test.dart
     hive:
       box: userBox
-      key_formula: "ProgressPhotoIndex.key ('progress_photo_index', one exact key) -> List<Map{id, storage_path, body_area, taken_at, weight_kg_at_time, created_at}>"
+      key_formula: "ProgressPhotoIndex.key ('progress_photo_index', one exact key) -> List<Map{id, storage_path, body_area, taken_at, weight_kg_at_time, created_at}>; ProgressPhotoIndex.refreshedKey ('progress_photo_index_refreshed_ms', epoch ms of the last refill, written by recordRefreshed in the same putAll as the list)"
     cloud:
       table: progress_photos
       columns: [id, storage_path, body_area, taken_at, weight_kg_at_time, created_at]

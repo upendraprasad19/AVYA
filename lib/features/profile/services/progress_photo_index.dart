@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/services/hive_service.dart';
 import '../../../core/services/hive_user_session.dart';
+import '../../../core/utils/ist_date.dart';
 import '../repositories/progress_photo_repository.dart'
     show parseStorageInstant, progressPhotoWeekStartUtc;
 
@@ -34,6 +35,24 @@ class ProgressPhotoIndex {
   ProgressPhotoIndex._();
 
   static const String key = 'progress_photo_index';
+
+  /// When the index was last refilled from the cloud (epoch ms). Written in
+  /// the SAME `putAll` as the refreshed list, never on its own: a reader never
+  /// sees one without the other, and the mark cannot land in another
+  /// account's box. It lives in the box the sign-out wipes, so a user who
+  /// signs back in has no mark and refreshes again
+  /// (`ProgressPhotoRepository.refreshIndexIfStale`).
+  static const String refreshedKey = 'progress_photo_index_refreshed_ms';
+
+  /// The refresh mark, or null (never refreshed, closed box, another shape).
+  static DateTime? refreshedAt() {
+    try {
+      final raw = HiveService.instance.userBox.get(refreshedKey);
+      return raw is int ? DateTime.fromMillisecondsSinceEpoch(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Bumped once per successful write. `photoCheckInProvider` listens to it.
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
@@ -99,6 +118,7 @@ class ProgressPhotoIndex {
       ],
       // Judged inside this write's turn, after every earlier write finished.
       allowed: () => revision.value == revisionAtStart,
+      extra: () => {refreshedKey: nowWall().millisecondsSinceEpoch},
     );
   }
 
@@ -107,13 +127,18 @@ class ProgressPhotoIndex {
     List<Map<String, dynamic>> Function(List<Map<String, dynamic>> rows)
         change, {
     bool Function()? allowed,
+    Map<String, dynamic> Function()? extra,
   }) {
     final turn = _queue.then((_) async {
       try {
         if (!_ownerStillCurrent(ownerAtStart)) return false;
         if (allowed != null && !allowed()) return false;
         final next = change(read());
-        await HiveService.instance.userBox.put(key, next);
+        // ONE write on ONE box reference: the list and any extra key land
+        // together (a second awaited write would re-resolve the box, which
+        // can be another account's after a switch).
+        final box = HiveService.instance.userBox;
+        await box.putAll({key: next, if (extra != null) ...extra()});
         revision.value++;
         return true;
       } catch (_) {

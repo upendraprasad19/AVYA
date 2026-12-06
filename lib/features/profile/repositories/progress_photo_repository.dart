@@ -107,6 +107,11 @@ const Duration progressPhotoOwnOrphanMinAge = Duration(minutes: 2);
 /// decide, a cleanup leaves the path to the sweep.
 const Duration progressPhotoStorageCallTimeout = Duration(seconds: 10);
 
+/// The bound of ONE photo download ([ProgressPhotoRepository.downloadObject]).
+/// Longer than a row read: a photo is up to 2048 px at quality 85 and may
+/// travel over mobile data.
+const Duration progressPhotoDownloadTimeout = Duration(seconds: 30);
+
 final RegExp _httpStatusOnly = RegExp(r'^\d{3}$');
 
 /// A 4xx that a proxy or the client side can produce while the request may
@@ -163,6 +168,15 @@ DateTime progressPhotoWeekStartUtc(DateTime now) {
   final daysFromMonday = istDateOf(now).weekday - 1;
   return istMidnightUtc(now.toUtc().subtract(Duration(days: daysFromMonday)));
 }
+
+/// How old the local photo index may be before the Home weight card refills
+/// it (the weight sheet refills it on every open, whatever its age).
+const Duration progressPhotoIndexMaxAge = Duration(hours: 6);
+
+/// Is an index last refilled at [mark] stale at [now]? No mark, a mark in the
+/// future (a clock that was moved), or [maxAge] old or older.
+bool progressPhotoIndexIsStale(DateTime? mark, DateTime now, Duration maxAge) =>
+    mark == null || mark.isAfter(now) || now.difference(mark) >= maxAge;
 
 /// Reads a Storage `created_at` string as an instant. Storage sends an offset
 /// (`...Z` or `+00:00`); a value WITHOUT one is read as UTC (a plain
@@ -526,6 +540,32 @@ class ProgressPhotoRepository {
       ..remove('');
   }
 
+  /// Test seam for [downloadObject]'s Storage call (null in production).
+  @visibleForTesting
+  static Future<Uint8List> Function(String path)? debugDownloadOverride;
+
+  /// The bytes of the object at [path] in the private photo bucket, or null:
+  /// any failure, an empty body, or no answer within [timeout]. The caller
+  /// (`MemoryProgressPhotoBytes`) owns the "is this the signed-in user's
+  /// path" rule; the bucket's own-folder policy refuses anything else.
+  Future<Uint8List?> downloadObject(
+    String path, {
+    Duration timeout = progressPhotoDownloadTimeout,
+  }) async {
+    try {
+      final o = debugDownloadOverride;
+      final bytes = await (o != null
+              ? o(path)
+              : _s.client.storage.from(_bucket).download(path))
+          .timeout(timeout);
+      return bytes.isEmpty ? null : bytes;
+    } catch (e) {
+      // The path names the user: never logged.
+      _log('[ProgressPhotoRepository.downloadObject] ${e.runtimeType}');
+      return null;
+    }
+  }
+
   Future<void> _removeObjects(List<String> paths) async {
     final o = debugRemoveObjectsOverride;
     if (o != null) return o(paths);
@@ -578,6 +618,24 @@ class ProgressPhotoRepository {
     return run.whenComplete(() {
       _indexRefreshes.remove(key);
     });
+  }
+
+  /// [refreshIndex], but only when the index was never refilled, its mark is
+  /// in the future, or it is [maxAge] old or older (`progressPhotoIndexIsStale`).
+  /// The Home weight card calls this so photos taken on another device, or
+  /// before the index existed, get their rings without the weight sheet. A
+  /// refresh that fails or is skipped writes no mark, so the next call tries
+  /// again. Never called from a provider `build` (a refresh bumps the
+  /// index's `revision`, which those builds listen to).
+  Future<void> refreshIndexIfStale({
+    Duration maxAge = progressPhotoIndexMaxAge,
+    DateTime? now,
+  }) {
+    if (!progressPhotoIndexIsStale(
+        ProgressPhotoIndex.refreshedAt(), now ?? nowWall(), maxAge)) {
+      return Future<void>.value();
+    }
+    return refreshIndex();
   }
 
   Future<void> _refreshIndexFor(String owner) async {

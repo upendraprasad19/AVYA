@@ -11,7 +11,6 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/mixins/hive_tab_scaffold.dart';
 import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
-import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/pwa_install/pwa_install_banner.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
@@ -19,6 +18,7 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
 import 'package:icanbefitter/shared/widgets/sync_banner.dart';
 import '../widgets/completeness_nudge.dart';
+import '../widgets/home_weight_trend_card.dart';
 import '../providers/home_provider.dart';
 import '../providers/device_pr_flags_provider.dart';
 import '../../train/providers/train_provider.dart';
@@ -1003,22 +1003,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // -- Weight Sparkline -----------------------------------------------
 
   Widget _buildWeightSparkline(WidgetRef ref) {
-    final entries = ref.watch(weightHistoryProvider);
-    // Obs 4 (2026-06-02) — the rich date-aware trend chart (range chips +
-    // dashed goal line) replaces the old single-line sparkline, which drew a
-    // misleading lone dot when only one weigh-in fell in the window. The chart
-    // carries the last pre-window point in so a post-gap weigh-in always shows
-    // a connecting line.
+    // The card watches the weigh-ins and the progress photos itself
+    // (`widgets/home_weight_trend_card.dart`).
     final target =
         (UserRepository.instance.getProfile()?['target_weight_kg'] as num?)
                 ?.toDouble() ??
             0;
-    return WeightTrendChart(
-      entries: entries
-          .map((e) => WeightTrendPoint(date: e.date, weight: e.weight))
-          .toList(),
+    return HomeWeightTrendCard(
       targetWeight: target,
-      chartHeight: 150,
       onViewFullHistory: () => context.go('/profile/reports'),
     );
   }
