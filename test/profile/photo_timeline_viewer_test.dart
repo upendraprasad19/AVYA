@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
 import 'package:icanbefitter/features/profile/services/photo_timeline_view.dart';
 import 'package:icanbefitter/features/profile/services/progress_photo_bytes.dart';
@@ -57,6 +58,14 @@ class _WeighIns extends WeightHistoryNotifier {
   @override
   List<WeightEntryData> build() => _entries;
   void set(List<WeightEntryData> next) => state = next;
+}
+
+class _Profile extends UserProfileNotifier {
+  _Profile(this._initial);
+  final Map<String, dynamic> _initial;
+  @override
+  Map<String, dynamic> build() => _initial;
+  void set(Map<String, dynamic> next) => state = next;
 }
 
 /// A bytes source whose answers the test controls per path.
@@ -102,6 +111,8 @@ class _Harness {
   final _Pops pops;
   _Photos get photos =>
       container.read(photoTimelineProvider.notifier) as _Photos;
+  _Profile get profile =>
+      container.read(userProfileProvider.notifier) as _Profile;
   _WeighIns get weighIns =>
       container.read(weightHistoryProvider.notifier) as _WeighIns;
 }
@@ -114,6 +125,7 @@ Future<_Harness> _open(
   List<WeightEntryData> weighIns = const [],
   Uint8List? Function(String path)? answer,
   Size size = const Size(360, 800),
+  Map<String, dynamic> profile = const {},
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -124,6 +136,7 @@ Future<_Harness> _open(
     authUserIdTokenProvider.overrideWith((ref) => ref.watch(_token)),
     photoTimelineProvider.overrideWith(() => _Photos(photos)),
     weightHistoryProvider.overrideWith(() => _WeighIns(weighIns)),
+    userProfileProvider.overrideWith(() => _Profile(profile)),
     progressPhotoBytesSourceProvider.overrideWithValue(source),
   ]);
   addTearDown(container.dispose);
@@ -745,6 +758,283 @@ void main() {
           reason: "the deleted photo's ring is gone from the graph");
     });
   });
+
+  // Slice 2b-ii PR C (docs/plans/weight-photo-viewer-graph.md, sections 5 and
+  // 10): the stats line and the cursor read-out under the photo.
+  group('the stats line and the read-out', () {
+    // Daily graph, x 0 (p2), 1 (p3), 4 (no photo), 7 (p4). Cut from 80 to 74.
+    const weighIns = [
+      WeightEntryData(date: '2026-12-01', weight: 80.0),
+      WeightEntryData(date: '2026-12-02', weight: 79.5),
+      WeightEntryData(date: '2026-12-05', weight: 79.0),
+      WeightEntryData(date: '2026-12-08', weight: 78.0),
+    ];
+    const cut = {'primary_goal': 'lose_fat', 'target_weight_kg': 74.0};
+    final all = [_p1, _p2, _p3, _p4];
+    final graph = find.byKey(const Key('photo_viewer_graph'));
+    final stats = find.byKey(const Key('photo_viewer_stats'));
+    final readout = find.byKey(const Key('photo_viewer_cursor_readout'));
+
+    Offset at(WidgetTester tester, double x) {
+      final r = tester.getRect(graph);
+      final maxX = tester.widget<LineChart>(graph).data.maxX;
+      final dx = (r.left + 34 + x / maxX * (r.width - 34))
+          .clamp(r.left, r.right - 1);
+      return Offset(dx, r.top + (r.height - 20) / 2);
+    }
+
+    testWidgets('the photo\'s own day: X of Y from the first real weigh-in, '
+        'no read-out', (tester) async {
+      await _open(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          profile: cut,
+          answer: _png);
+      expect(_text(tester, 'photo_viewer_stats'), '2.0 of 6.0 kg done');
+      expect(readout, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a plain point: the read-out names its day and weigh-in, the '
+        'stats describe it, the photo stays; on a photo point the read-out '
+        'goes; the first day has no stats', (tester) async {
+      await _open(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          profile: cut,
+          answer: _png);
+      await tester.tapAt(at(tester, 4));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_text(tester, 'photo_viewer_cursor_readout'),
+          '5 Dec 2026 · 79.0 kg');
+      expect(_text(tester, 'photo_viewer_stats'), '1.0 of 6.0 kg done');
+      expect(_text(tester, 'photo_viewer_date'), '8 Dec 2026');
+
+      await tester.tapAt(at(tester, 1));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '2 Dec 2026');
+      expect(readout, findsNothing, reason: 'the cursor is on the photo');
+      expect(_text(tester, 'photo_viewer_stats'), '0.5 of 6.0 kg done');
+
+      await tester.tapAt(at(tester, 0));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '1 Dec 2026');
+      expect(stats, findsNothing, reason: 'the first weigh-in is the start');
+      expect(readout, findsNothing);
+    });
+
+    testWidgets('the stats follow the finger at every step of a slide',
+        (tester) async {
+      await _open(tester,
+          photos: [_p4],
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          profile: cut,
+          answer: _png);
+      final g = await tester.startGesture(at(tester, 7));
+      await tester.pump();
+      for (final (x, want) in [
+        (4.0, '1.0 of 6.0 kg done'),
+        (1.0, '0.5 of 6.0 kg done'),
+        (5.8, '2.0 of 6.0 kg done'),
+      ]) {
+        await g.moveTo(at(tester, x));
+        await tester.pump();
+        expect(_text(tester, 'photo_viewer_stats'), want, reason: 'day $x');
+      }
+      await g.moveTo(at(tester, 0));
+      await tester.pump();
+      expect(stats, findsNothing);
+      expect(_text(tester, 'photo_viewer_cursor_readout'),
+          '1 Dec 2026 · 80.0 kg');
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 200));
+    });
+
+    testWidgets('no goal and no target (D11): the change since the first '
+        'weigh-in; a goal set later turns it into X of Y', (tester) async {
+      final h = await _open(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          answer: _png);
+      expect(_text(tester, 'photo_viewer_stats'),
+          '−2.0 kg since 1 Dec 2026');
+      h.profile.set(cut);
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_stats'), '2.0 of 6.0 kg done');
+      h.profile.set(const {'primary_goal': 'lose_fat'});
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_stats'),
+          '−2.0 kg since 1 Dec 2026', reason: 'a missing target is 0');
+      h.profile.set(const {'target_weight_kg': 74.0});
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_stats'),
+          '−2.0 kg since 1 Dec 2026',
+          reason: 'a target with no goal is not a Cut');
+      // Wrongly typed stored values read as "none"; nothing throws.
+      h.profile.set(const {'primary_goal': 7, 'target_weight_kg': '74'});
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(_text(tester, 'photo_viewer_stats'),
+          '\u22122.0 kg since 1 Dec 2026');
+    });
+
+    testWidgets('a weekly graph: the numbers are real weigh-ins, not the '
+        'averaged points, and a photo is described on ITS day', (tester) async {
+      const weekly = [
+        WeightEntryData(date: '2026-10-05', weight: 90.0), // week mean 89.5
+        WeightEntryData(date: '2026-10-07', weight: 89.0),
+        WeightEntryData(date: '2026-10-14', weight: 88.5),
+        WeightEntryData(date: '2026-10-20', weight: 88.0),
+        WeightEntryData(date: '2026-10-28', weight: 87.0),
+        WeightEntryData(date: '2026-11-03', weight: 87.4), // Tuesday
+        WeightEntryData(date: '2026-11-08', weight: 86.8), // Sunday, same week
+        WeightEntryData(date: '2026-11-12', weight: 86.0),
+      ]; // weekly points at x 0, 7, 13, 21, 32, 36
+      final tue = _photo('tue', DateTime.utc(2026, 11, 3, 4));
+      await _open(tester,
+          photos: [tue],
+          initial: 'tue',
+          group: const ['tue'],
+          weighIns: weekly,
+          profile: const {'primary_goal': 'lose_fat', 'target_weight_kg': 82.0},
+          answer: _png);
+      expect(tester.widget<LineChart>(graph).data.lineBarsData.first.spots,
+          hasLength(6));
+      // The photo's week is drawn at Sun 8 Nov (86.8); the photo is Tue 3 Nov.
+      expect(_text(tester, 'photo_viewer_date'), '3 Nov 2026');
+      expect(_text(tester, 'photo_viewer_weight'), '87.4 kg');
+      expect(_text(tester, 'photo_viewer_stats'), '2.6 of 8.0 kg done',
+          reason: '90.0 - 87.4, the same day and weight as the header');
+      expect(readout, findsNothing);
+
+      // A plain weekly point: its last weigh-in day and that real weigh-in.
+      await tester.tapAt(at(tester, 21));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_text(tester, 'photo_viewer_cursor_readout'),
+          '28 Oct 2026 · 87.0 kg');
+      expect(_text(tester, 'photo_viewer_stats'), '3.0 of 8.0 kg done');
+
+      // The first weekly point is two days after the first weigh-in: 90 -> 89.
+      await tester.tapAt(at(tester, 0));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_text(tester, 'photo_viewer_cursor_readout'),
+          '7 Oct 2026 · 89.0 kg');
+      expect(_text(tester, 'photo_viewer_stats'), '1.0 of 8.0 kg done');
+
+      // Back onto the photo's week: the photo's own day again.
+      await tester.tapAt(at(tester, 32));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_text(tester, 'photo_viewer_stats'), '2.6 of 8.0 kg done');
+      expect(readout, findsNothing);
+    });
+
+    testWidgets('a new weigh-in while the viewer is open changes the stats',
+        (tester) async {
+      final h = await _open(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          profile: cut,
+          answer: _png);
+      expect(_text(tester, 'photo_viewer_stats'), '2.0 of 6.0 kg done');
+      h.weighIns.set([
+        ...weighIns.take(3),
+        const WeightEntryData(date: '2026-12-08', weight: 77.0),
+      ]);
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_stats'), '3.0 of 6.0 kg done');
+      expect(_text(tester, 'photo_viewer_weight'), '77.0 kg');
+    });
+
+    testWidgets('the prediction is the Journey card\'s sentence from the whole '
+        'history\'s first and last weigh-in; it does not follow the cursor',
+        (tester) async {
+      // 80.0 on 1 Dec -> 78.0 on 8 Dec: 2 kg a week, 4 kg to the target.
+      final h = await _open(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          profile: cut,
+          answer: _png);
+      const key = 'photo_viewer_prediction';
+      expect(_text(tester, key), 'At this rate: ~2 weeks to goal');
+      await tester.tapAt(at(tester, 1));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '2 Dec 2026');
+      expect(_text(tester, key), 'At this rate: ~2 weeks to goal');
+      // On the first day there is no stats line; the prediction still shows.
+      await tester.tapAt(at(tester, 0));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(stats, findsNothing);
+      expect(_text(tester, key), 'At this rate: ~2 weeks to goal');
+      // No goal, or a goal the trend moves away from: no prediction.
+      h.profile.set(const {});
+      await tester.pump();
+      expect(find.byKey(const Key(key)), findsNothing);
+      h.profile.set(
+          const {'primary_goal': 'build_muscle', 'target_weight_kg': 85.0});
+      await tester.pump();
+      expect(find.byKey(const Key(key)), findsNothing);
+      expect(stats, findsNothing);
+    });
+
+    testWidgets('on a weekly graph the prediction uses the real first and '
+        'last weigh-in, not the averaged end points', (tester) async {
+      const weekly = [
+        WeightEntryData(date: '2026-10-05', weight: 90.0), // week mean 89.5
+        WeightEntryData(date: '2026-10-07', weight: 89.0),
+        WeightEntryData(date: '2026-10-14', weight: 88.5),
+        WeightEntryData(date: '2026-10-20', weight: 88.0),
+        WeightEntryData(date: '2026-10-28', weight: 87.0),
+        WeightEntryData(date: '2026-11-03', weight: 87.4),
+        WeightEntryData(date: '2026-11-08', weight: 86.8),
+        WeightEntryData(date: '2026-11-12', weight: 86.0),
+      ];
+      final last = _photo('last', DateTime.utc(2026, 11, 12, 4));
+      await _open(tester,
+          photos: [last],
+          initial: 'last',
+          group: const ['last'],
+          weighIns: weekly,
+          profile: const {'primary_goal': 'lose_fat', 'target_weight_kg': 79.0},
+          answer: _png);
+      // 90.0 -> 86.0 in 38 days = 0.737 kg a week; 7 kg to go = 9.5 -> 10.
+      // (From the drawn points, 89.5 -> 86.0 in 36 days, it would be 11.)
+      expect(_text(tester, 'photo_viewer_prediction'),
+          'At this rate: ~10 weeks to goal');
+      expect(_text(tester, 'photo_viewer_stats'), '4.0 of 11.0 kg done');
+    });
+
+    testWidgets('a short screen draws neither the graph nor the lines',
+        (tester) async {
+      await _open(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          profile: cut,
+          answer: _png,
+          size: const Size(700, 400));
+      expect(graph, findsNothing);
+      expect(stats, findsNothing);
+      expect(find.byKey(const Key('photo_viewer_prediction')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
 
 Future<_Harness> _openPending(
@@ -763,6 +1053,7 @@ Future<_Harness> _openNoSettle(
     authUserIdTokenProvider.overrideWith((ref) => ref.watch(_token)),
     photoTimelineProvider.overrideWith(() => _Photos(photos)),
     weightHistoryProvider.overrideWith(() => _WeighIns(const [])),
+    userProfileProvider.overrideWith(() => _Profile(const {})),
     progressPhotoBytesSourceProvider.overrideWithValue(source),
   ]);
   addTearDown(container.dispose);
