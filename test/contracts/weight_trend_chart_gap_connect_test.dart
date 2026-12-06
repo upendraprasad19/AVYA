@@ -50,5 +50,26 @@ void main() {
       expect(shown.length, 1);
       expect(shown.first.date, '2026-06-02');
     });
+
+    // Slice 2a (docs/plans/weight-graph-density.md): "the later row of a
+    // same-day pair" must be defined. `List.sort` is stable only up to ~32
+    // elements, so the fixture is larger and arrives in reverse date order.
+    test('a same-day pair keeps its input order (stable sort)', () {
+      final entries = <WeightTrendPoint>[];
+      for (var day = 28; day >= 1; day--) {
+        final d = '2026-05-${day.toString().padLeft(2, '0')}';
+        entries.add(WeightTrendPoint(date: d, weight: 1)); // first row
+        entries.add(WeightTrendPoint(date: d, weight: 2)); // later row
+      }
+      for (final window in [null, const Duration(days: 90)]) {
+        final shown = weightTrendWindow(entries, window);
+        expect(shown, hasLength(56));
+        for (var i = 0; i < shown.length; i += 2) {
+          expect(shown[i].date, shown[i + 1].date);
+          expect([shown[i].weight, shown[i + 1].weight], [1, 2],
+              reason: 'pair ${shown[i].date} window $window');
+        }
+      }
+    });
   });
 }

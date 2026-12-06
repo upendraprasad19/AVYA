@@ -49,10 +49,10 @@ device-checked), `blocked on founder`.
 | # | Item | Status |
 |---|---|---|
 | 1.1 | Plan file (`docs/plans/weight-photo-checkin.md`) + reviews | done (3 rounds: not converged, not converged + split, converged; record `docs/plan-reviews/weight-photo-timeline.md`) |
-| 1.2 | Weight sheet: check-in row (open / done states), any pose | built (tests green, 9 mutations caught) |
-| 1.3 | Free path uses the existing weekly slot check; PRO gets "Add another photo"; no paywall or PRO wording on the sheet | built |
-| 1.4 | Local index of the user's photo rows; Profile > Photos and the sheet share one check-in state (D6) | built |
-| 1.5 | Tests, registry docs, CI green, B-pass, merge | CI green on the first commit (PR 446); B-pass accepted (`docs/reviews/d10e36af7-review.md`), its fixes on the branch; CI on the fix commit, then merge |
+| 1.2 | Weight sheet: check-in row (open / done states), any pose | done (merged in PR 446) |
+| 1.3 | Free path uses the existing weekly slot check; PRO gets "Add another photo"; no paywall or PRO wording on the sheet | done (merged in PR 446) |
+| 1.4 | Local index of the user's photo rows; Profile > Photos and the sheet share one check-in state (D6) | done (merged in PR 446) |
+| 1.5 | Tests, registry docs, CI green, B-pass, merge | done: PR 446 merged 2026-12-06 (`3f3cace6f`); B-pass `docs/reviews/d10e36af7-review.md` accepted |
 | 1.6 | Device check (founder) | open |
 
 ### Slice 1b: device photo store (D3), planned with slice 2
@@ -72,17 +72,28 @@ image cache (avatars, coach images) is not cleared at sign-out today.
 | 1b.3 | Tests, CI green, merge | open |
 | 1b.4 | Device check (founder) | open |
 
-### Slice 2: graph density, markers and the photo viewer
+### Slice 2a: weekly and monthly average points on the Home graph (D7)
+
+Split out of slice 2 on 2026-12-06: it needs neither photos nor the on-device store, so it ships
+alone. Plan `docs/plans/weight-graph-density.md`.
 
 | # | Item | Status |
 |---|---|---|
-| 2.1 | Plan file + review 1 + review 2 | open |
-| 2.2 | Home graph: weekly / monthly average points by range (D7) | open |
-| 2.3 | Gold photo markers; tap opens the viewer (D8, D12) | open |
-| 2.4 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | open |
-| 2.5 | Viewer bottom graph: tap and finger-slide, "1 of N", next / back / close (D9, D10) | open |
-| 2.6 | Tests, CI green, merge | open |
-| 2.7 | Device check (founder) | open |
+| 2a.1 | Plan + review 1 + review 2 | done (both rounds converged, no P0 / P1; `docs/plans/weight-graph-density.md`) |
+| 2a.2 | Pure bucket rule + the chart draws it (caption, tooltip, sparse fallback) | done (35 tests, 18 mutations each caught) |
+| 2a.3 | Tests, CI green, merge | in CI |
+| 2a.4 | Device check (founder) | open |
+
+### Slice 2b: photo markers and the photo viewer (with slice 1b)
+
+| # | Item | Status |
+|---|---|---|
+| 2b.1 | Plan (together with 1b) + review 1 + review 2 | open |
+| 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | open |
+| 2b.3 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | open |
+| 2b.4 | Viewer bottom graph: tap and finger-slide, "1 of N", next / back / close (D9, D10) | open |
+| 2b.5 | Tests, CI green, merge | open |
+| 2b.6 | Device check (founder) | open |
 
 ### Slice 3: then vs now, goal milestone, reports
 
@@ -124,3 +135,5 @@ image cache (avatars, coach images) is not cleared at sign-out today.
 - 2026-12-06 12:11 IST: board created, worktree `weight-photo-timeline` made. Slice 1 planning starts.
 - 2026-12-06: plan review rounds 1 and 2 not converged. Device cache split into slice 1b (planned with slice 2). Slice 1 is the check-in alone; round 3 dispatched.
 - 2026-12-06: round 3 converged. Slice 1 built inline; first commit on the branch, PR opened for CI.
+- 2026-12-06: slice 1 merged (PR 446, B-pass accepted, 5 review fixes). Slice 2 split into 2a (graph density, planned now) and 2b (markers + viewer, planned with 1b). New worktree `weight-photo-viewer`.
+- 2026-12-06: `main` CI green on the slice 1 merge; worktree `weight-photo-timeline` retired. Slice 2a built: averaged modes need at least 4 points (else every weigh-in), mean over days, caption line reserved.
