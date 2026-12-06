@@ -10,7 +10,9 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 
 import '../providers/photo_timeline_provider.dart';
+import '../providers/profile_provider.dart';
 import '../services/photo_timeline_graph.dart';
+import '../services/photo_timeline_stats.dart';
 import '../services/photo_timeline_view.dart';
 import '../services/progress_photo_bytes.dart';
 import '../widgets/photo_timeline_graph_view.dart';
@@ -70,6 +72,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
   PhotoTimelineGraph? _graph;
   List<WeightEntryData>? _graphWeighIns;
   List<PhotoTimelineEntry>? _graphPhotos;
+  List<(String, double)>? _ins;
+  List<WeightEntryData>? _insWeighIns;
 
   /// The photo last drawn, kept on screen while the next one loads.
   ({String id, String label, Uint8List bytes})? _kept;
@@ -111,6 +115,14 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     _graphWeighIns = weighIns;
     _graphPhotos = photos;
     return _graph = photoTimelineGraph(weighIns, photos);
+  }
+
+  /// The weigh-ins one per day, of the list they were computed from.
+  List<(String, double)> _insFor(List<WeightEntryData> weighIns) {
+    final cached = _ins;
+    if (cached != null && identical(_insWeighIns, weighIns)) return cached;
+    _insWeighIns = weighIns;
+    return _ins = photoTimelineWeighIns(weighIns);
   }
 
   /// The finger is on point [i] of the current graph.
@@ -205,6 +217,23 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
         ? photoTimelinePointOfDay(scrubDay, graph.points)
         : photoTimelinePointOfPhoto(photo.id, graph.points);
 
+    // The lines under the photo (PR C): the day they describe is the photo's
+    // own day, or while a finger has chosen another point, that point's day.
+    final statsDay = scrubDay != null && cursor >= 0
+        ? graph.points[cursor].day
+        : photo.day;
+    final ins = _insFor(weighIns);
+    final profile = ref.watch(userProfileProvider);
+    final goal = (profile['primary_goal'] as String?) ?? 'Not set';
+    final target = (profile['target_weight_kg'] as num?)?.toDouble() ?? 0;
+    final statsLine = photoTimelineStatsLine(
+        goal: goal, target: target, ins: ins, day: statsDay);
+    final readout = statsDay == photo.day
+        ? null
+        : ProgressPhotoCopy.viewerCursorReadout(
+            photoTimelineDateLabel(statsDay),
+            photoTimelineWeighInAt(ins, statsDay)?.weight);
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -280,6 +309,29 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                 ],
               ),
             ),
+            if (showGraph && (readout != null || statsLine != null))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (readout != null)
+                      Text(readout,
+                          key: const Key('photo_viewer_cursor_readout'),
+                          textAlign: TextAlign.center,
+                          style: AppTypography.monoXs.copyWith(
+                              color: AppColors.textMute, letterSpacing: 1.5)),
+                    if (readout != null && statsLine != null)
+                      const SizedBox(height: 4),
+                    if (statsLine != null)
+                      Text(statsLine,
+                          key: const Key('photo_viewer_stats'),
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodySm
+                              .copyWith(color: AppColors.accent)),
+                  ],
+                ),
+              ),
             if (showGraph)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 16, 12),
