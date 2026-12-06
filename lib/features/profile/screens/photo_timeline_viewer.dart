@@ -225,8 +225,12 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
         : photo.day;
     final ins = _insFor(weighIns);
     final profile = ref.watch(userProfileProvider);
-    final goal = (profile['primary_goal'] as String?) ?? 'Not set';
-    final target = (profile['target_weight_kg'] as num?)?.toDouble() ?? 0;
+    // Type-checked, never cast: a wrongly typed stored value must read as
+    // "no goal / no target", not throw inside this full-screen route's build.
+    final rawGoal = profile['primary_goal'];
+    final rawTarget = profile['target_weight_kg'];
+    final goal = rawGoal is String ? rawGoal : 'Not set';
+    final target = rawTarget is num ? rawTarget.toDouble() : 0.0;
     final statsLine = photoTimelineStatsLine(
         goal: goal, target: target, ins: ins, day: statsDay);
     // The Journey card's own sentence about TODAY's trend (the whole history's

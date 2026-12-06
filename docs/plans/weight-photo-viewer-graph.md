@@ -478,4 +478,6 @@ Round 2 found no P0 / P1; seven P2 and five P3, all local. Each is binding on th
   defaulting to Cut (survived first: the no-goal test now also sets a target); the lines without
   the graph; a stale weigh-in cache. Prediction: from the graph's end points; the "Lost" line
   instead of the ETA; without the graph; following the cursor day; hidden.
-
+- B-pass `docs/reviews/804ea9cbb-review.md`: 1 P3, fixed (the viewer type-checks `primary_goal` /
+  `target_weight_kg` instead of casting; a wrongly typed stored value reads as none). Record
+  `docs/plan-reviews/weight-photo-viewer-stats.md`.

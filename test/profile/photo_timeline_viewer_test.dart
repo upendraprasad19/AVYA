@@ -880,6 +880,12 @@ void main() {
       expect(_text(tester, 'photo_viewer_stats'),
           '−2.0 kg since 1 Dec 2026',
           reason: 'a target with no goal is not a Cut');
+      // Wrongly typed stored values read as "none"; nothing throws.
+      h.profile.set(const {'primary_goal': 7, 'target_weight_kg': '74'});
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(_text(tester, 'photo_viewer_stats'),
+          '\u22122.0 kg since 1 Dec 2026');
     });
 
     testWidgets('a weekly graph: the numbers are real weigh-ins, not the '
