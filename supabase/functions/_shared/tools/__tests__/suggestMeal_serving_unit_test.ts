@@ -33,13 +33,13 @@ const COLS_TOKEN = "weight_unit";
 
 async function run(
   foods: unknown[],
-  opts: { diet?: string; strategy?: string; legacy?: boolean; args?: Record<string, unknown> } = {},
+  opts: { diet?: string; strategy?: string; legacy?: boolean; failProfile?: boolean; args?: Record<string, unknown> } = {},
 ) {
   const selects: string[] = [];
   const base = fakeSb({
     user_profile: [{ user_id: "u1", diet_preference: opts.diet ?? "veg", diet_strategy: opts.strategy ?? "balanced" }],
     food_database: foods,
-  }).sb;
+  }, opts.failProfile ? { failTables: ["user_profile"] } : {}).sb;
   const sb: any = {
     from(t: string) {
       const b = base.from(t);
@@ -141,8 +141,24 @@ for (const legacy of [false, true]) {
   });
 }
 
+// B-pass seat A (P2): the note is pushed after the profile-dependent notes, never inside one of them.
+Deno.test("6e part 2b (default handler): the note still appears when the stored profile cannot be read", async () => {
+  const { res } = await run([row("Cola", 5, "ml"), row("Dal", 20, "g")], { failProfile: true });
+  assert(res.notes.includes("Could not read the user's food type; showing vegan options, which suit every food type."), "precondition: the read failed");
+  assertEquals(unitOf(res, "Cola"), "ml");
+  assertEquals(noteCount(res), 1);
+});
+
+Deno.test("6e part 2b (default handler): the note appears with a meal type and a carb cap too (no other note gates it)", async () => {
+  const { res } = await run([row("Cola", 5, "ml", { carbs_std: 2 })], { strategy: "keto", args: { mealType: "snack", cuisine: "indian" } });
+  assertEquals(noteCount(res), 1);
+});
+
 Deno.test("6e part 2b: the note names the unit rule and the tool declaration is untouched", () => {
-  assert(ML_PICK_NOTE.includes("serving_unit") && ML_PICK_NOTE.includes("ml"));
+  assertEquals(
+    ML_PICK_NOTE,
+    "When a pick's serving_unit is ml, give its serving_g as millilitres (ml), never grams.",
+  );
   // The declaration is pinned byte for byte by parity_text_rules_test.ts; the unit travels in the data.
   assert(!String(suggestMealTool.description).includes("serving_unit"));
 });

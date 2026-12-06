@@ -2447,7 +2447,7 @@ concepts:
         method: completeOnboarding profile map (diet_serving_view grams for a new user; saveProfile is a whole-map write, so a re-onboarding resets it)
     readers:
       - file: lib/features/nutrition/providers/diet_serving_view_provider.dart
-        line_range: 17-56
+        line_range: 20-56
         method: dietServingViewProvider (reads Hive, rebuilt on the restore tick, trigger = userProfileProvider select) + servingLabelFor + isLiquidFood
       - file: lib/features/nutrition/services/diet_serving_label.dart
         line_range: 1-91

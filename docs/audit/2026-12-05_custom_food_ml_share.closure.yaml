@@ -67,7 +67,7 @@ findings:
     title: "(superseded by B3a) The stale comment in promote-community-item/index.ts (it said the client's customFoodShareable refuses ml) is reworded; isPromotableFood and its tests are unchanged"
     terminal_state: closed_in_commit
     commit: "ml-food-share@branch"
-    verification: "deno check passes; index_test.ts still pins isPromotableFood(ml) false; comment only, no deploy"
+    verification: "a part 1 statement, reversed by B3a: part 1 changed a comment only and index_test.ts then pinned isPromotableFood(ml) false; since part 2b the ml term is gone and the test asserts true"
 
   - id: C10-4C-LEDGER-ML-TERM
     title: "The 4c ledger entry R-ML-TERM-AND-6E (the guard's ml term must go when ml sharing opens) is closed by this step"
@@ -90,17 +90,17 @@ findings:
     title: "Part 2b code: one server unit rule servingUnitOf (and customFoodServingUnit as the app's one rule: isLiquidFood and the free-pick text call it), suggestMeal gives each pick serving_unit and one ml note in both handlers, promoteFoods copies weight_unit for an ml food and isPromotableFood drops its ml term, the coach-one-rule row"
     terminal_state: closed_in_commit
     commit: "ml-food-share-part2@branch"
-    verification: "_shared/serving_unit_test.ts, suggestMeal_serving_unit_test.ts (14), promote-community-item/index_test.ts (6), test/contracts/serving_unit_parity_test.dart (15), coach_one_rule_registry_test and server_text_snapshot_paths_test green; 19 mutants (15 TypeScript, 4 Dart) each applied once with the match count confirmed, each reddened at least one test; deno check of the whole functions tree and flutter analyze of the whole project clean; self-attested"
+    verification: "_shared/serving_unit_test.ts (7), suggestMeal_serving_unit_test.ts (16), promote-community-item/index_test.ts (8), test/contracts/serving_unit_parity_test.dart and diet_serving_view_writer_to_reader_test.dart (the fixture through both app consumers), coach_one_rule_registry_test and server_text_snapshot_paths_test green; 28 mutants (TypeScript and Dart; the B-pass round added the profile-read, wording, failed-copy, import and consumer mutants) each applied once with the match count confirmed, each reddened at least one test; deno check of the whole functions tree and flutter analyze of the whole project clean; self-attested"
 
   - id: B3B-DEPLOY-PROMOTE
-    title: "Deploy promote-community-item (v24 to v25): the copy then carries the unit; until then an approved ml food would be copied without it (nothing reaches the loop today, OI-620)"
+    title: "Deploy promote-community-item (v24 to v25): the copy then carries the unit; until then v24 skips an ml food (nothing reaches the loop today, OI-620), and ai-proxy goes first so the library never holds an ml row that the coach would read as grams"
     terminal_state: blocked_on_user
-    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3). Protocol and commands: docs/plans/food-database-weight-unit.md section 6.3 (rollback payload from 6889c887f first, verify_jwt false, live-versus-sha hash comparison, smoke). Flip this entry in a docs PR after the deploy."
+    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3), AFTER B3c (ai-proxy first: the order matters once OI-620 lets an ml food reach the loop). Protocol and commands: docs/plans/food-database-weight-unit.md section 6.3 (rollback payload from 6889c887f first, verify_jwt false, live-versus-sha hash comparison, smoke). Flip this entry in a docs PR after the deploy."
 
   - id: B3C-DEPLOY-AI-PROXY
     title: "Deploy ai-proxy (v133 to v134): the coach reads serving_unit from suggestMeal; saved-food units go through the one server rule"
     terminal_state: blocked_on_user
-    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3), after B3b. Protocol and commands: docs/plans/food-database-weight-unit.md section 6.3; the boot-verify smoke with the anon key, then a suggestMeal drink check that returns serving_unit ml. Flip this entry in a docs PR after the deploy."
+    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3), FIRST of the two. Protocol and commands: docs/plans/food-database-weight-unit.md section 6.3; the boot-verify smoke with the anon key, then a suggestMeal drink check that returns serving_unit ml. Flip this entry in a docs PR after the deploy."
 
 
   - id: B4-DEVICE-CHECK

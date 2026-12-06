@@ -23,7 +23,7 @@ interface Calls {
 }
 
 // deno-lint-ignore no-explicit-any
-function fakeAdmin(sources: Record<string, Row>, votesPerItem: number, calls: Calls): any {
+function fakeAdmin(sources: Record<string, Row>, votesPerItem: number, calls: Calls, failInsert = false): any {
   const votes: Row[] = [];
   let n = 0;
   for (const id of Object.keys(sources)) {
@@ -43,7 +43,7 @@ function fakeAdmin(sources: Record<string, Row>, votesPerItem: number, calls: Ca
       b.maybeSingle = () => Promise.resolve({ data: sources[b._id] ?? null, error: null });
       b.insert = (row: Row) => {
         calls.inserts.push({ table, ...row });
-        return Promise.resolve({ error: null });
+        return Promise.resolve({ error: failInsert ? { message: "column weight_unit does not exist" } : null });
       };
       b.update = (patch: Row) => ({
         eq: (_c: string, id: string) => {
@@ -153,4 +153,18 @@ Deno.test("promoteFoods: an item under the vote threshold is untouched", async (
   const out = await promoteFoods(fakeAdmin({ few: shared("few") }, 9, calls));
   assertEquals(out, { promoted: 0, skipped: 0 });
   assertEquals(calls.inserts.length, 0);
+});
+
+Deno.test("promoteFoods: a failed copy of an ml food (the column gone) is counted nowhere and the source is not marked approved", async () => {
+  const { promoteFoods } = await import("./index.ts");
+  const calls: Calls = { inserts: [], updates: [] };
+  const out = await promoteFoods(fakeAdmin({ drink: shared("drink", { weight_unit: "ml" }) }, 10, calls, true));
+  assertEquals(out, { promoted: 0, skipped: 0 });
+  assertEquals(calls.inserts.length, 1, "the insert was tried");
+  assertEquals(calls.updates.length, 0, "never marked approved after a failed copy");
+});
+
+Deno.test("promoteFoods: the module imports the one unit rule and holds no inline ml test", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assertEquals(/import\s*\{[^}]*\bservingUnitOf\b[^}]*\}\s*from\s*"\.\.\/_shared\/serving_unit\.ts"/.test(src), true);
 });
