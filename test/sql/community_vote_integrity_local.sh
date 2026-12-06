@@ -61,6 +61,9 @@ ALTER TABLE public.user_custom_foods ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_custom_exercises ENABLE ROW LEVEL SECURITY;
 CREATE POLICY foods_select_own ON public.user_custom_foods FOR SELECT TO public USING ((SELECT auth.uid()) = user_id);
 CREATE POLICY exercises_select_own ON public.user_custom_exercises FOR SELECT TO public USING ((SELECT auth.uid()) = user_id);
+-- the live insert policies (a client picks the row id): the vote-first bypass depends on them
+CREATE POLICY foods_insert_own ON public.user_custom_foods FOR INSERT TO public WITH CHECK ((SELECT auth.uid()) = user_id);
+CREATE POLICY exercises_insert_own ON public.user_custom_exercises FOR INSERT TO public WITH CHECK ((SELECT auth.uid()) = user_id);
 
 CREATE TABLE public.community_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -182,8 +185,22 @@ out="$(as authenticated "$REV" "insert into community_reviews (reviewer_id, item
 [ $rc -eq 0 ] && ok "a vote on a food whose owner is NULL (pseudonymised) is accepted" || bad "NULL-owner vote refused ($out)"
 MISSING=00000000-0000-0000-0000-0000000000b2
 out="$(as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'food', '$MISSING', 'approve')")"; rc=$?
-[ $rc -eq 0 ] && ok "a vote on an item that does not exist is accepted, as today (no existence rule added)" || bad "missing-item vote refused ($out)"
+[ $rc -ne 0 ] && echo "$out" | grep -q "the item does not exist" && [ "$(votes $MISSING)" = "0" ] && ok "a vote on an item that does not exist is refused (23503) and stores nothing" || bad "missing-item vote not refused ($rc: $out)"
+out="$(as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'exercise', '$MISSING', 'approve')")"; rc=$?
+[ $rc -ne 0 ] && echo "$out" | grep -q "the item does not exist" && ok "the same for a missing exercise" || bad "missing-exercise vote not refused ($rc: $out)"
+sqlstate_of() { # role uid sql -> the SQLSTATE the statement raises (empty if it succeeds)
+  printf "begin;\nset local role %s;\nselect set_config('request.jwt.claim.sub','%s',true);\ndo \$\$ begin %s; exception when others then raise notice 'SQLSTATE=%%', sqlstate; end \$\$;\nrollback;\n" "$1" "$2" "$3" | docker exec -i "$C" psql -U postgres -X -q -t -A 2>&1 | grep -o "SQLSTATE=[0-9A-Z]*"
+}
+[ "$(sqlstate_of authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'food', '$MISSING', 'approve')")" = "SQLSTATE=23503" ] && ok "a vote on a missing item raises 23503 (foreign_key_violation, HTTP 409)" || bad "a missing-item vote raises another SQLSTATE"
+[ "$(sqlstate_of authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'banana', '$MISSING', 'approve')")" = "SQLSTATE=23514" ] && ok "an unknown item_type is rejected by the CHECK constraint (23514), not by the trigger" || bad "an unknown item_type raises $(sqlstate_of authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'banana', '$MISSING', 'approve')")"
+# THE BYPASS this rule closes: vote first on a uuid of your choosing, create the item afterwards.
+BP=00000000-0000-0000-0000-0000000000b5
+out="$(as authenticated "$OWNF" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$OWNF', 'food', '$BP', 'approve')")"; rc=$?
+[ $rc -ne 0 ] && ok "voting FIRST on a not-yet-created item is refused" || bad "vote-first bypass still open ($out)"
+out="$(as authenticated "$OWNF" "insert into user_custom_foods (id, user_id) values ('$BP', '$OWNF')")"; rc=$?
+[ $rc -eq 0 ] && [ "$(votes $BP)" = "0" ] && ok "creating the item afterwards leaves it with no vote of its owner" || bad "bypass: the item exists with $(votes $BP) vote(s) ($out)"
 pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values (NULL, 'food', '$FD', 'reject')" >/dev/null 2>&1 && ok "a NULL-reviewer insert (a deleted account's row shape) is accepted" || bad "a NULL-reviewer insert was refused"
+pg -c "insert into community_reviews (reviewer_id, item_type, item_id, vote) values (NULL, 'food', '$MISSING', 'reject')" >/dev/null 2>&1 && ok "a NULL-reviewer insert on a missing item is accepted too (the trusted-path shape is untouched)" || bad "a NULL-reviewer insert on a missing item was refused"
 EXR=00000000-0000-0000-0000-0000000000b3; pg -c "insert into user_custom_exercises (id, user_id) values ('$EXR', '$OWNE')" >/dev/null
 out="$(as authenticated "$REV" "insert into community_reviews (reviewer_id, item_type, item_id, vote) values ('$REV', 'exercise', '$EXR', 'approve')")"; rc=$?
 [ $rc -eq 0 ] && ok "a vote by another reviewer on an exercise is accepted" || bad "exercise vote refused ($out)"
