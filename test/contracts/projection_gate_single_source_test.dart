@@ -55,6 +55,12 @@ void main() {
     final end = rule.indexOf('journeyEndsOf(', start);
     expect(end, greaterThan(start));
     expect(rule.substring(start, end), contains('journeyEtaAllowed('));
+    // The inline-gap scan above reads the card, where the rule used to live;
+    // the moved body gets the same scan (B-pass finding 2).
+    final inline = RegExp(
+        r'\(\s*(first\.\$2|last\.\$2|lastKg|firstKg|current)\s*-\s*(targetKg|target|targetWeight)\s*\)\s*\.abs\(\)');
+    expect(inline.hasMatch(rule.substring(start, end)), isFalse,
+        reason: 'journeyTrajectory re-derived the gap gate; ask journeyEtaAllowed');
   });
 
   test('the shared rule is the only home of the direction check', () {
