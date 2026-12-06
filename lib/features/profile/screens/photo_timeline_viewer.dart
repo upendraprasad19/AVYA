@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -9,8 +10,10 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 
 import '../providers/photo_timeline_provider.dart';
+import '../services/photo_timeline_graph.dart';
 import '../services/photo_timeline_view.dart';
 import '../services/progress_photo_bytes.dart';
+import '../widgets/photo_timeline_graph_view.dart';
 
 /// The progress-photo viewer a gold ring on the Home weight graph opens
 /// (weight photo timeline, slice 2b-i; plan `docs/plans/weight-photo-markers.md`,
@@ -20,6 +23,12 @@ import '../services/progress_photo_bytes.dart';
 /// ring's photos, back (older) / next (newer) through ALL the user's photos,
 /// close. Everything but the photo's bytes is local (Hive-first): a slow or
 /// failed download never blocks the date, the weight or the buttons.
+///
+/// At the bottom, when there are at least two graph points and the screen is
+/// tall enough: the weight graph with a cursor (slice 2b-ii PR A, plan
+/// `docs/plans/weight-photo-viewer-graph.md`). A tap or a finger sliding along
+/// it moves the cursor to the nearest point; when the finger rests on or
+/// lifts from a point with a photo, that point's latest photo is shown.
 ///
 /// It closes itself when the account changes and when no photo is left
 /// ([_closeOnce]: exactly once, also when another route is on top of it).
@@ -49,13 +58,99 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
   DateTime? _lastTakenAt;
   bool _closing = false;
 
+  /// The day of the graph point the finger chose; null = the cursor follows
+  /// the shown photo. A DAY, never an index: the points can change under it.
+  DateTime? _scrubDay;
+
+  /// Runs [_commitScrub] once the finger has rested on a point.
+  Timer? _settle;
+
+  /// The graph of the lists it was computed from (recomputed only when a
+  /// provider hands out a new list, never per finger movement).
+  PhotoTimelineGraph? _graph;
+  List<WeightEntryData>? _graphWeighIns;
+  List<PhotoTimelineEntry>? _graphPhotos;
+
+  /// The photo last drawn, kept on screen while the next one loads.
+  ({String id, String label, Uint8List bytes})? _kept;
+
+  /// The body height from which the graph is drawn (a landscape phone keeps
+  /// the plain viewer instead of squeezing the photo).
+  static const double graphMinBodyHeight = 520;
+
+  /// How long the finger rests on a photo point before its photo is shown.
+  static const Duration scrubSettle = Duration(milliseconds: 120);
+
   @override
   void initState() {
     super.initState();
     // A sign-out, a sign-in or an account switch: these are not this
     // session's photos any more.
     ref.listenManual<String>(authUserIdTokenProvider, (previous, next) {
-      if (previous != next) _closeOnce();
+      if (previous == next) return;
+      // Never another account's photo, not even for the closing animation.
+      _kept = null;
+      _closeOnce();
+    });
+  }
+
+  @override
+  void dispose() {
+    _settle?.cancel();
+    super.dispose();
+  }
+
+  PhotoTimelineGraph _graphFor(
+      List<WeightEntryData> weighIns, List<PhotoTimelineEntry> photos) {
+    final cached = _graph;
+    if (cached != null &&
+        identical(_graphWeighIns, weighIns) &&
+        identical(_graphPhotos, photos)) {
+      return cached;
+    }
+    _graphWeighIns = weighIns;
+    _graphPhotos = photos;
+    return _graph = photoTimelineGraph(weighIns, photos);
+  }
+
+  /// The finger is on point [i] of the current graph.
+  void _onCursor(int i) {
+    if (_closing || !mounted) return;
+    final points = _graph?.points;
+    if (points == null || i < 0 || i >= points.length) return;
+    setState(() => _scrubDay = points[i].day);
+    _settle?.cancel();
+    _settle = Timer(scrubSettle, _commitScrub);
+  }
+
+  /// The finger rested or lifted: a scrubbed point WITH a photo shows its
+  /// latest photo, and the cursor follows that photo again (the same point).
+  /// Without a scrub in progress nothing changes, so a tap on the shown
+  /// photo's own point never swaps an older photo of that ring for the latest.
+  /// Reads the graph and the day as they are NOW, not as they were when the
+  /// timer started.
+  void _commitScrub() {
+    _settle?.cancel();
+    _settle = null;
+    if (_closing || !mounted) return;
+    final day = _scrubDay;
+    final points = _graph?.points;
+    if (day == null || points == null) return;
+    final i = photoTimelinePointOfDay(day, points);
+    if (i < 0 || points[i].photoIds.isEmpty) return;
+    setState(() {
+      _selectedId = points[i].photoIds.last;
+      _scrubDay = null;
+    });
+  }
+
+  /// Back / next: the cursor returns to the shown photo's point.
+  void _step(String id) {
+    _settle?.cancel();
+    _settle = null;
+    setState(() {
+      _selectedId = id;
+      _scrubDay = null;
     });
   }
 
@@ -71,6 +166,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     final route = ModalRoute.of(context);
     if (route == null) return;
     _closing = true;
+    _settle?.cancel();
+    _settle = null;
     final navigator = Navigator.of(context);
     if (route.isCurrent) {
       navigator.pop();
@@ -102,10 +199,19 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     final older = index > 0 ? photos[index - 1] : null;
     final newer = index < photos.length - 1 ? photos[index + 1] : null;
 
+    final graph = _graphFor(weighIns, photos);
+    final scrubDay = _scrubDay;
+    final cursor = scrubDay != null
+        ? photoTimelinePointOfDay(scrubDay, graph.points)
+        : photoTimelinePointOfPhoto(photo.id, graph.points);
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
-        child: Column(
+        child: LayoutBuilder(builder: (context, body) {
+          final showGraph = graph.points.length >= 2 &&
+              body.maxHeight >= graphMinBodyHeight;
+          return Column(
           children: [
             SizedBox(
               height: 48,
@@ -142,9 +248,7 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                     icon: const Icon(Icons.chevron_left),
                     color: AppColors.accent,
                     disabledColor: AppColors.line2,
-                    onPressed: older == null
-                        ? null
-                        : () => setState(() => _selectedId = older.id),
+                    onPressed: older == null ? null : () => _step(older.id),
                   ),
                   Expanded(
                     child: Column(
@@ -171,43 +275,76 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                     icon: const Icon(Icons.chevron_right),
                     color: AppColors.accent,
                     disabledColor: AppColors.line2,
-                    onPressed: newer == null
-                        ? null
-                        : () => setState(() => _selectedId = newer.id),
+                    onPressed: newer == null ? null : () => _step(newer.id),
                   ),
                 ],
               ),
             ),
+            if (showGraph)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 16, 12),
+                child: PhotoTimelineGraphView(
+                  graph: graph,
+                  cursorIndex: cursor,
+                  onCursor: _onCursor,
+                  onRelease: _commitScrub,
+                ),
+              ),
           ],
-        ),
+        );
+        }),
       ),
     );
   }
 
   Widget _photo(PhotoTimelineEntry photo) {
     final bytes = ref.watch(progressPhotoBytesProvider(photo.storagePath));
+    Widget failed() {
+      _kept = null;
+      return _failed(photo);
+    }
+
     return bytes.when(
-      loading: () => const _PhotoSkeleton(),
-      error: (_, _) => _failed(photo),
-      data: (Uint8List? data) => data == null
-          ? _failed(photo)
-          : InteractiveViewer(
-              key: const Key('photo_viewer_image'),
-              maxScale: 4,
-              child: Center(
-                child: Image.memory(
-                  data,
-                  semanticLabel: ProgressPhotoCopy.viewerPhotoLabel(
-                      photoTimelineDateLabel(photo.day)),
-                  fit: BoxFit.contain,
-                  cacheWidth: 2048,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => _failed(photo),
-                ),
-              ),
-            ),
+      // While the next photo loads, the last one drawn stays (under its own
+      // id and label); the very first load shows the skeleton.
+      loading: () {
+        final kept = _kept;
+        return kept == null
+            ? const _PhotoSkeleton()
+            : _image(kept.id, kept.label, kept.bytes,
+                onError: () => const _PhotoSkeleton());
+      },
+      error: (_, _) => failed(),
+      data: (Uint8List? data) {
+        if (data == null) return failed();
+        final label = ProgressPhotoCopy.viewerPhotoLabel(
+            photoTimelineDateLabel(photo.day));
+        _kept = (id: photo.id, label: label, bytes: data);
+        return _image(photo.id, label, data, onError: () => _failed(photo));
+      },
     );
   }
+
+  /// Keyed by the photo drawn, so a zoom never carries over to another photo.
+  Widget _image(String id, String label, Uint8List data,
+          {required Widget Function() onError}) =>
+      KeyedSubtree(
+        key: ValueKey('photo_viewer_zoom_$id'),
+        child: InteractiveViewer(
+          key: const Key('photo_viewer_image'),
+          maxScale: 4,
+          child: Center(
+            child: Image.memory(
+              data,
+              semanticLabel: label,
+              fit: BoxFit.contain,
+              cacheWidth: 2048,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => onError(),
+            ),
+          ),
+        ),
+      );
 
   Widget _failed(PhotoTimelineEntry photo) => Center(
         key: const Key('photo_viewer_failed'),

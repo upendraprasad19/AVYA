@@ -7,18 +7,20 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
-import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
 import 'package:icanbefitter/features/profile/services/photo_timeline_view.dart';
 import 'package:icanbefitter/features/profile/services/progress_photo_bytes.dart';
+import 'package:icanbefitter/features/profile/widgets/photo_timeline_graph_view.dart';
 
 import '../helpers/image_fixture.dart';
 
@@ -54,6 +56,7 @@ class _WeighIns extends WeightHistoryNotifier {
   final List<WeightEntryData> _entries;
   @override
   List<WeightEntryData> build() => _entries;
+  void set(List<WeightEntryData> next) => state = next;
 }
 
 /// A bytes source whose answers the test controls per path.
@@ -63,6 +66,9 @@ class _Source implements ProgressPhotoBytesSource {
   final List<String> evicted = [];
   Uint8List? Function(String path)? answer;
 
+  /// Paths that stay pending even when [answer] is set.
+  final Set<String> hold = {};
+
   @override
   void evict(String storagePath) => evicted.add(storagePath);
 
@@ -70,7 +76,9 @@ class _Source implements ProgressPhotoBytesSource {
   Future<Uint8List?> load(String ownerAtStart, String storagePath) {
     asked.add(storagePath);
     final a = answer;
-    if (a != null) return Future.value(a(storagePath));
+    if (a != null && !hold.contains(storagePath)) {
+      return Future.value(a(storagePath));
+    }
     return (pending[storagePath] = Completer<Uint8List?>()).future;
   }
 }
@@ -94,6 +102,8 @@ class _Harness {
   final _Pops pops;
   _Photos get photos =>
       container.read(photoTimelineProvider.notifier) as _Photos;
+  _WeighIns get weighIns =>
+      container.read(weightHistoryProvider.notifier) as _WeighIns;
 }
 
 Future<_Harness> _open(
@@ -103,8 +113,9 @@ Future<_Harness> _open(
   required List<String> group,
   List<WeightEntryData> weighIns = const [],
   Uint8List? Function(String path)? answer,
+  Size size = const Size(360, 800),
 }) async {
-  tester.view.physicalSize = const Size(360, 800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   final source = _Source()..answer = answer;
@@ -393,6 +404,345 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.pops.pops, 1);
       expect(find.text('open'), findsOneWidget);
+    });
+  });
+
+  // Slice 2b-ii PR A (docs/plans/weight-photo-viewer-graph.md, sections 3 and
+  // 10): the graph at the bottom and its cursor.
+  group('the graph and the cursor', () {
+    // Daily graph, x in days since 1 Dec: 0 (p2), 1 (p3), 4 (no photo),
+    // 7 (p4 and p4b). p1 (24 Nov) lies before the first point: no point.
+    const weighIns = [
+      WeightEntryData(date: '2026-12-01', weight: 80.0),
+      WeightEntryData(date: '2026-12-02', weight: 79.5),
+      WeightEntryData(date: '2026-12-05', weight: 79.0),
+      WeightEntryData(date: '2026-12-08', weight: 78.0),
+    ];
+    final p4b = _photo('p4b', DateTime.utc(2026, 12, 8, 9));
+    final all = [_p1, _p2, _p3, _p4];
+    final graph = find.byKey(const Key('photo_viewer_graph'));
+
+    LineChartData data(WidgetTester tester) =>
+        tester.widget<LineChart>(graph).data;
+    double? cursorX(WidgetTester tester) {
+      final lines = data(tester).extraLinesData.verticalLines;
+      return lines.isEmpty ? null : lines.single.x;
+    }
+
+    /// The screen position of data-x [x] on the graph's mid height.
+    Offset at(WidgetTester tester, double x) {
+      final r = tester.getRect(graph);
+      final plotW = r.width - 34;
+      // One pixel inside the right edge: the edge itself is outside the chart.
+      final dx = (r.left + 34 + x / data(tester).maxX * plotW)
+          .clamp(r.left, r.right - 1);
+      return Offset(dx, r.top + (r.height - 20) / 2);
+    }
+
+    Future<_Harness> open(WidgetTester tester,
+            {String initial = 'p4',
+            List<PhotoTimelineEntry>? photos,
+            List<WeightEntryData> w = weighIns,
+            Size size = const Size(360, 800)}) =>
+        _open(tester,
+            photos: photos ?? all,
+            initial: initial,
+            group: [initial],
+            weighIns: w,
+            answer: _png,
+            size: size);
+
+    testWidgets('drawn with two or more points; not with one weigh-in; not '
+        'on a short screen', (tester) async {
+      await open(tester);
+      expect(graph, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets('one weigh-in: the viewer without a graph', (tester) async {
+      await open(tester,
+          w: const [WeightEntryData(date: '2026-12-08', weight: 78.0)]);
+      expect(graph, findsNothing);
+      expect(find.byKey(const Key('photo_viewer_image')), findsOneWidget);
+    });
+    testWidgets('a 400 px high screen: no graph, no overflow', (tester) async {
+      await open(tester, size: const Size(700, 400));
+      expect(graph, findsNothing);
+      expect(find.byKey(const Key('photo_viewer_image')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the cursor starts on the opened photo\'s point; a photo with '
+        'no point has no cursor', (tester) async {
+      await open(tester);
+      expect(cursorX(tester), 7);
+      // Back three times: p3, p2, then p1 (before the first drawn point).
+      await tester.tap(find.byKey(const Key('photo_viewer_back')));
+      await tester.pump();
+      expect(cursorX(tester), 1);
+      await tester.tap(find.byKey(const Key('photo_viewer_back')));
+      await tester.pump();
+      expect(cursorX(tester), 0);
+      await tester.tap(find.byKey(const Key('photo_viewer_back')));
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '24 Nov 2026');
+      expect(cursorX(tester), isNull);
+      expect(data(tester).lineBarsData, hasLength(2),
+          reason: 'the line and the rings; no cursor dot');
+    });
+
+    testWidgets('a slide across a 100-day gap: the nearest point at every '
+        'finger position', (tester) async {
+      // Only p4, so no photo ring sits inside the gap.
+      await open(tester, photos: [_p4], w: const [
+        WeightEntryData(date: '2026-09-01', weight: 84.0),
+        WeightEntryData(date: '2026-09-02', weight: 83.8),
+        WeightEntryData(date: '2026-12-08', weight: 78.0),
+        WeightEntryData(date: '2026-12-09', weight: 77.9),
+      ]); // x 0, 1, 98, 99; p4 sits on x 98
+      expect(cursorX(tester), 98);
+      final g = await tester.startGesture(at(tester, 1));
+      await tester.pump();
+      expect(cursorX(tester), 1);
+      for (final (x, want) in [(20.0, 1.0), (45.0, 1.0), (55.0, 98.0), (80.0, 98.0)]) {
+        await g.moveTo(at(tester, x));
+        await tester.pump();
+        expect(cursorX(tester), want, reason: 'finger at day $x');
+      }
+      // Past the right edge of the plot: still the last point.
+      await g.moveTo(at(tester, 99) + const Offset(60, 0));
+      await tester.pump();
+      expect(cursorX(tester), 99);
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 200));
+    });
+
+    testWidgets('the photo follows a finger that RESTS on a photo point; a '
+        'point crossed in passing is never downloaded; a plain point keeps '
+        'the photo', (tester) async {
+      final h = await open(tester);
+      expect(h.source.asked, ['$_user/p4.jpg']);
+      final g = await tester.startGesture(at(tester, 7));
+      await tester.pump();
+      // Onto p3's point, and on to the plain point before 120 ms are over.
+      await g.moveTo(at(tester, 1));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(cursorX(tester), 1);
+      await g.moveTo(at(tester, 4));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pump(const Duration(milliseconds: 130));
+      expect(cursorX(tester), 4);
+      expect(_text(tester, 'photo_viewer_date'), '8 Dec 2026',
+          reason: 'resting on a point with no photo keeps the photo');
+      expect(h.source.asked, ['$_user/p4.jpg'],
+          reason: 'p3 was only crossed');
+      // Rest on p2's point.
+      await g.moveTo(at(tester, 0));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_text(tester, 'photo_viewer_date'), '8 Dec 2026',
+          reason: 'not yet 120 ms');
+      await tester.pump(const Duration(milliseconds: 30));
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '1 Dec 2026');
+      expect(cursorX(tester), 0);
+      expect(h.source.asked, ['$_user/p4.jpg', '$_user/p2.jpg']);
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_text(tester, 'photo_viewer_date'), '1 Dec 2026');
+    });
+
+    testWidgets('lifting the finger on a photo point shows its photo at once',
+        (tester) async {
+      await open(tester);
+      await tester.tapAt(at(tester, 1));
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '2 Dec 2026');
+      expect(cursorX(tester), 1);
+      await tester.pump(const Duration(milliseconds: 200));
+    });
+
+    testWidgets('a tap on a plain point moves the cursor and keeps the photo; '
+        'next / back bring the cursor back to the photo', (tester) async {
+      await open(tester, initial: 'p3');
+      await tester.tapAt(at(tester, 4));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(cursorX(tester), 4);
+      expect(_text(tester, 'photo_viewer_date'), '2 Dec 2026');
+      await tester.tap(find.byKey(const Key('photo_viewer_next')));
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '8 Dec 2026');
+      expect(cursorX(tester), 7, reason: 'the scrub is over');
+      await tester.tapAt(at(tester, 4));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(cursorX(tester), 4);
+      await tester.tap(find.byKey(const Key('photo_viewer_back')));
+      await tester.pump();
+      expect(cursorX(tester), 1);
+    });
+
+    testWidgets('a tap on the shown photo\'s own point changes nothing: an '
+        'older photo of a ring is not swapped for the latest', (tester) async {
+      await open(tester, initial: 'p4b', photos: [...all, p4b]);
+      await tester.tap(find.byKey(const Key('photo_viewer_back')));
+      await tester.pump();
+      await tester.pump();
+      expect(cursorX(tester), 7);
+      final shown = find.byKey(const ValueKey('photo_viewer_zoom_p4'));
+      expect(shown, findsOneWidget);
+      await tester.tapAt(at(tester, 7));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(shown, findsOneWidget, reason: 'still p4, not p4b');
+      // A scrub away and back does choose the point's latest photo.
+      await tester.tapAt(at(tester, 4));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tapAt(at(tester, 7));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('photo_viewer_zoom_p4b')),
+          findsOneWidget);
+    });
+
+    testWidgets('a mouse moving over the graph does nothing', (tester) async {
+      await open(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: at(tester, 4));
+      await tester.pump();
+      await mouse.moveTo(at(tester, 1));
+      await tester.pump(const Duration(milliseconds: 200));
+      await mouse.moveTo(at(tester, 0));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(cursorX(tester), 7);
+      expect(_text(tester, 'photo_viewer_date'), '8 Dec 2026');
+      await mouse.removePointer();
+    });
+
+    test('which chart events move the cursor and which end a touch', () {
+      ({bool moves, bool releases}) k(FlTouchEvent e) =>
+          photoTimelineTouchKind(e);
+      final hover = PointerHoverEvent(position: Offset.zero);
+      expect(k(FlPointerHoverEvent(hover)), (moves: false, releases: false));
+      expect(k(FlPointerEnterEvent(const PointerEnterEvent())),
+          (moves: false, releases: false));
+      expect(k(FlPointerExitEvent(const PointerExitEvent())),
+          (moves: false, releases: false));
+      expect(k(FlPanDownEvent(DragDownDetails())),
+          (moves: true, releases: false));
+      expect(k(FlPanUpdateEvent(DragUpdateDetails(globalPosition: Offset.zero))),
+          (moves: true, releases: false));
+      expect(k(FlTapUpEvent(TapUpDetails(kind: PointerDeviceKind.touch))),
+          (moves: true, releases: true));
+      expect(k(FlPanEndEvent(DragEndDetails())),
+          (moves: false, releases: true));
+      expect(k(const FlPanCancelEvent()), (moves: false, releases: true));
+      expect(k(const FlTapCancelEvent()), (moves: false, releases: false));
+    });
+
+    testWidgets('while the next photo loads the last one stays, under its own '
+        'key; a failed load clears it', (tester) async {
+      final h = await open(tester);
+      h.source.hold.addAll(['$_user/p3.jpg', '$_user/p2.jpg']);
+      await tester.tapAt(at(tester, 1));
+      await tester.pump();
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '2 Dec 2026');
+      expect(find.byKey(const Key('photo_viewer_loading')), findsNothing);
+      expect(find.byKey(const ValueKey('photo_viewer_zoom_p4')),
+          findsOneWidget, reason: 'the old image, still keyed as p4');
+      h.source.pending['$_user/p3.jpg']!.complete(Uint8List.fromList(kTinyPng));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('photo_viewer_zoom_p3')),
+          findsOneWidget, reason: 'a new key: the zoom starts afresh');
+      expect(find.byKey(const ValueKey('photo_viewer_zoom_p4')), findsNothing);
+
+      // p2 fails to load: no stale image under the failed state, and none
+      // while the photo after it loads.
+      await tester.tapAt(at(tester, 0));
+      await tester.pump();
+      h.source.pending['$_user/p2.jpg']!.complete(null);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('photo_viewer_failed')), findsOneWidget);
+      h.source.hold.add('$_user/p4.jpg');
+      h.container.invalidate(progressPhotoBytesProvider('$_user/p4.jpg'));
+      await tester.tapAt(at(tester, 7));
+      await tester.pump();
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '8 Dec 2026');
+      expect(find.byKey(const Key('photo_viewer_loading')), findsOneWidget);
+      expect(find.byKey(const Key('photo_viewer_image')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 200));
+    });
+
+    testWidgets('an account change never leaves the old account\'s photo on '
+        'screen while the viewer closes', (tester) async {
+      final h = await open(tester);
+      expect(find.byKey(const Key('photo_viewer_image')), findsOneWidget);
+      h.source.hold.add('$_user/p4.jpg');
+      h.container.read(_token.notifier).state = 'user-b';
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(PhotoTimelineViewer), findsOneWidget,
+          reason: 'still on screen for the closing animation');
+      expect(find.byKey(const Key('photo_viewer_image')), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.byType(PhotoTimelineViewer), findsNothing);
+    });
+
+    testWidgets('the account changes while a finger rests on a photo point: '
+        'the photo is not changed afterwards', (tester) async {
+      final h = await open(tester);
+      final g = await tester.startGesture(at(tester, 1));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(cursorX(tester), 1);
+      h.container.read(_token.notifier).state = 'user-b';
+      await tester.pump();
+      // More finger movement while it closes starts nothing either.
+      await g.moveTo(at(tester, 0));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(_text(tester, 'photo_viewer_date'), '8 Dec 2026');
+      expect(h.source.asked.where((p) => p != '$_user/p4.jpg'), isEmpty);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(PhotoTimelineViewer), findsNothing);
+    });
+
+    testWidgets('a weigh-in added mid-scrub that turns the graph weekly: the '
+        'cursor stays on the chosen day', (tester) async {
+      const w = [
+        WeightEntryData(date: '2026-11-02', weight: 82.0),
+        WeightEntryData(date: '2026-11-09', weight: 81.5),
+        WeightEntryData(date: '2026-11-16', weight: 81.0),
+        WeightEntryData(date: '2026-11-23', weight: 80.5),
+        WeightEntryData(date: '2026-12-01', weight: 80.0),
+      ]; // 29 days: daily, x 0, 7, 14, 21, 29
+      final h = await open(tester, w: w, initial: 'p2');
+      expect(cursorX(tester), 29);
+      await tester.tapAt(at(tester, 14)); // 16 Nov, no photo
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(cursorX(tester), 14);
+      // A back-dated weigh-in: 36 days now, so weekly, and every index shifts.
+      h.weighIns.set(
+          [const WeightEntryData(date: '2026-10-26', weight: 82.4), ...w]);
+      await tester.pump();
+      expect(data(tester).lineBarsData.first.spots, hasLength(6));
+      expect(cursorX(tester), 21, reason: '16 Nov is 21 days after 26 Oct');
+      expect(_text(tester, 'photo_viewer_date'), '1 Dec 2026');
+    });
+
+    testWidgets('the shown photo is deleted while the cursor is on a plain '
+        'point: the nearest photo shows, the cursor stays', (tester) async {
+      final h = await open(tester);
+      await tester.tapAt(at(tester, 4));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(cursorX(tester), 4);
+      expect(data(tester).lineBarsData[1].spots, hasLength(3));
+      h.photos.set([_p1, _p2, _p3]);
+      await tester.pump();
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '2 Dec 2026');
+      expect(cursorX(tester), 4);
+      expect(data(tester).lineBarsData[1].spots, hasLength(2),
+          reason: "the deleted photo's ring is gone from the graph");
     });
   });
 }
