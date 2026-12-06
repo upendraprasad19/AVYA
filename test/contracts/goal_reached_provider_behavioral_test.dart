@@ -328,5 +328,24 @@ void main() {
       c.invalidate(goalReachedProvider);
       expect(c.read(goalReachedProvider), isNull);
     });
+
+    // B-pass finding 2: the in-session mask is keyed on the MARKER, not on
+    // the user alone. A dismissed card must not hide the card of another
+    // target the same user reaches in the same session.
+    test('same token, another target reached: its own card shows', () async {
+      // The write never lands, so only the in-memory mask can hide a card.
+      GoalReachedSeen.debugWriteOverride = (_) async {};
+      final c = container();
+      expect(c.read(goalReachedProvider.notifier).dismiss(), isTrue);
+      expect(c.read(goalReachedProvider), isNull);
+      (c.read(userProfileProvider.notifier) as _Profile)
+          .set({'primary_goal': 'lose_fat', 'target_weight_kg': 77.8});
+      final r = c.read(goalReachedProvider);
+      expect(r, isNotNull);
+      expect(r!.marker, 'lose_fat:778');
+      // And the first target's card stays closed when the target goes back.
+      (c.read(userProfileProvider.notifier) as _Profile).set(_cut78);
+      expect(c.read(goalReachedProvider), isNull);
+    });
   });
 }
