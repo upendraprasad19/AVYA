@@ -67,7 +67,7 @@ image cache (avatars, coach images) is not cleared at sign-out today.
 
 | # | Item | Status |
 |---|---|---|
-| 1b.1 | Plan (with slice 2's plan) + review 1 + review 2 | open |
+| 1b.1 | Plan (with slice 2's plan) + review 1 + review 2 | design in `docs/plans/weight-photo-viewer.md` section 8; its own two rounds run before it is built, after 2b |
 | 1b.2 | On-device photo store: fast, usable offline in the viewer, files really removed on sign-out and account delete | open |
 | 1b.3 | Tests, CI green, merge | open |
 | 1b.4 | Device check (founder) | open |
@@ -81,15 +81,15 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 |---|---|---|
 | 2a.1 | Plan + review 1 + review 2 | done (both rounds converged, no P0 / P1; `docs/plans/weight-graph-density.md`) |
 | 2a.2 | Pure bucket rule + the chart draws it (caption, tooltip, sparse fallback) | done (35 tests, 18 mutations each caught) |
-| 2a.3 | Tests, CI green, merge | in CI |
+| 2a.3 | Tests, CI green, merge | done (PR 447, merge `c19e82537`) |
 | 2a.4 | Device check (founder) | open |
 
 ### Slice 2b: photo markers and the photo viewer (with slice 1b)
 
 | # | Item | Status |
 |---|---|---|
-| 2b.1 | Plan (together with 1b) + review 1 + review 2 | open |
-| 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | open |
+| 2b.1 | Plan + reviews | SPLIT after two rounds not converged (4 P1, then 2 P1) on `docs/plans/weight-photo-viewer.md`. **2b-i** = rings on Home + a viewer with photo, date, weight, counter, next / back / close (`docs/plans/weight-photo-markers.md`, both rounds converged; PR a rings in build, PR b viewer next). **2b-ii** = the viewer's graph with tap and slide, stats line, prediction (planned after 2b-i lands) |
+| 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | rings built (PR a, in CI; 42 mutations caught); the tap opening the viewer is PR b |
 | 2b.3 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | open |
 | 2b.4 | Viewer bottom graph: tap and finger-slide, "1 of N", next / back / close (D9, D10) | open |
 | 2b.5 | Tests, CI green, merge | open |
@@ -137,3 +137,7 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 - 2026-12-06: round 3 converged. Slice 1 built inline; first commit on the branch, PR opened for CI.
 - 2026-12-06: slice 1 merged (PR 446, B-pass accepted, 5 review fixes). Slice 2 split into 2a (graph density, planned now) and 2b (markers + viewer, planned with 1b). New worktree `weight-photo-viewer`.
 - 2026-12-06: `main` CI green on the slice 1 merge; worktree `weight-photo-timeline` retired. Slice 2a built: averaged modes need at least 4 points (else every weigh-in), mean over days, caption line reserved.
+- 2026-12-06: slice 2a merged (PR 447). One plan for 2b + 1b written, built as two PRs: markers + viewer first (photos from the network, held in memory), then the on-device store behind the same seam. Worktree `weight-photo-markers`.
+- 2026-12-06: the 2b + 1b plan failed two review rounds; split into 2b-i (rings + simple viewer), 2b-ii (viewer graph, stats, prediction) and 1b (device store). 2b-i plan sent to review.
+- 2026-12-06: 2b-i plan round 1 converged. Built as two PRs in one APK cycle: rings first, then the viewer. Readings to confirm with the founder (not blocking): D12 ring AT the saved weight (can sit slightly off an averaged line); D10 next / back walk all photos, the counter shows inside the tapped ring's photos only; a photo older than the first drawn point has no ring.
+- 2026-12-06: 2b-i plan round 2 converged. Building PR a (rings).

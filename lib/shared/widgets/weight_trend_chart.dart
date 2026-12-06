@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
 /// One weight sample: an IST date string (`YYYY-MM-DD`) + weight in kg.
 class WeightTrendPoint {
@@ -220,6 +221,12 @@ String weightTrendTooltipText(WeightTrendBucket b, WeightTrendGranularity g) {
   }
 }
 
+/// The pixels the chart reserves for its left and bottom axis titles. The plot
+/// area is the chart's size minus these, and the photo-ring tap rule uses the
+/// SAME constants, so the two cannot drift apart.
+const double kWeightTrendLeftReserved = 34;
+const double kWeightTrendBottomReserved = 20;
+
 /// Rich weight-trend line chart (fl_chart) with range chips, a dashed goal
 /// line, and a **date-proportional** x-axis so the gap between weigh-ins
 /// renders at its true width.
@@ -247,12 +254,23 @@ class WeightTrendChart extends StatefulWidget {
   /// Optional tap on the "View full history →" footer (Home → Reports).
   final VoidCallback? onViewFullHistory;
 
+  /// The user's progress photos (weight photo timeline, slice 2b-i): a drawn
+  /// point whose period holds one gets a gold ring (`weightTrendMarkers`).
+  /// Empty (the default) draws the chart exactly as without photos.
+  final List<WeightTrendPhoto> photos;
+
+  /// A tap ON a ring (`weightTrendMarkerHit`). Null: rings draw, taps do
+  /// nothing more than today.
+  final void Function(WeightTrendMarker marker)? onPhotoMarkerTap;
+
   const WeightTrendChart({
     super.key,
     required this.entries,
     this.targetWeight = 0,
     this.chartHeight = 150,
     this.onViewFullHistory,
+    this.photos = const [],
+    this.onPhotoMarkerTap,
   });
 
   @override
@@ -466,19 +484,78 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
       spots.add(FlSpot(p.at.difference(first).inDays.toDouble(), p.weight));
     }
 
-    final weights = shown.map((p) => p.weight);
+    // Photo rings (slice 2b-i). Empty for a user with no photos: everything
+    // below is then the chart as it was.
+    final markers = weightTrendMarkers(shown, granularity, widget.photos);
+
+    final weights = [
+      for (final p in shown) p.weight,
+      for (final m in markers) m.y, // a saved weight can lie off the line
+    ];
     double minY = weights.reduce((a, b) => a < b ? a : b) - 1;
     double maxY = weights.reduce((a, b) => a > b ? a : b) + 1;
     if (target > 0) {
       minY = minY < target ? minY : target - 1;
       maxY = maxY > target ? maxY : target + 1;
     }
-    final maxX = spots.last.x;
+    var maxX = spots.last.x;
+    if (markers.isNotEmpty && markers.last.x > maxX) maxX = markers.last.x;
+    final axisMaxX = maxX <= 0 ? 1.0 : maxX;
+
+    if (markers.isEmpty) {
+      return _lineChart(shown, granularity, target, spots, markers,
+          minY: minY, maxY: maxY, maxX: maxX, axisMaxX: axisMaxX);
+    }
+    return LayoutBuilder(builder: (context, constraints) {
+      final plot = Size(
+        constraints.maxWidth - kWeightTrendLeftReserved,
+        constraints.maxHeight - kWeightTrendBottomReserved,
+      );
+      return _lineChart(shown, granularity, target, spots, markers,
+          minY: minY,
+          maxY: maxY,
+          maxX: maxX,
+          axisMaxX: axisMaxX,
+          plotSize: plot);
+    });
+  }
+
+  Widget _lineChart(
+    List<WeightTrendBucket> shown,
+    WeightTrendGranularity granularity,
+    double target,
+    List<FlSpot> spots,
+    List<WeightTrendMarker> markers, {
+    required double minY,
+    required double maxY,
+    required double maxX,
+    required double axisMaxX,
+    Size? plotSize,
+  }) {
+    final first = shown.first.at;
+    final onMarkerTap = widget.onPhotoMarkerTap;
+
+    void onTouch(FlTouchEvent event, LineTouchResponse? response) {
+      // Tap-up only: press and hold keeps showing the tooltip as before.
+      if (event is! FlTapUpEvent || plotSize == null || onMarkerTap == null) {
+        return;
+      }
+      Offset px(double x, double y) => weightTrendPlotPixel(x, y,
+          minX: 0, maxX: axisMaxX, minY: minY, maxY: maxY, plotSize: plotSize);
+      // Every drawn point competes. A ring ON a point is at that point's own
+      // pixel, so the point is never strictly nearer than its ring.
+      final hit = weightTrendMarkerHit(
+        event.localPosition,
+        [for (final m in markers) px(m.x, m.y)],
+        [for (final s in spots) px(s.x, s.y)],
+      );
+      if (hit != null) onMarkerTap(markers[hit]);
+    }
 
     return LineChart(
       LineChartData(
         minX: 0,
-        maxX: maxX <= 0 ? 1 : maxX,
+        maxX: axisMaxX,
         minY: minY,
         maxY: maxY,
         gridData: FlGridData(
@@ -492,7 +569,7 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 34,
+              reservedSize: kWeightTrendLeftReserved,
               getTitlesWidget: (v, meta) => Text(v.toStringAsFixed(0),
                   style: AppTypography.monoXs.copyWith(color: AppColors.textDim)),
             ),
@@ -500,7 +577,7 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 20,
+              reservedSize: kWeightTrendBottomReserved,
               interval: (maxX / 4).clamp(1, 100000).toDouble(),
               getTitlesWidget: (v, meta) {
                 final d = first.add(Duration(days: v.round()));
@@ -517,8 +594,16 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
         ),
         borderData: FlBorderData(show: false),
         lineTouchData: LineTouchData(
+          touchCallback:
+              markers.isNotEmpty && onMarkerTap != null ? onTouch : null,
+          // The ring bar (zero width) never draws a touch indicator.
+          getTouchedSpotIndicator: (bar, indexes) => bar.barWidth == 0
+              ? [for (final _ in indexes) null]
+              : defaultTouchedIndicators(bar, indexes),
           touchTooltipData: LineTouchTooltipData(
             getTooltipItems: (touched) => touched.map((s) {
+              // One entry per touched spot; none for a ring (bar 1).
+              if (s.barIndex != 0) return null;
               // The point's period comes from its INDEX into the buckets
               // (`spotIndex` = `bar.spots.indexOf(spot)`), never from `s.x`.
               final i = s.spotIndex;
@@ -571,6 +656,23 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
               color: AppColors.accent.withValues(alpha: 0.06),
             ),
           ),
+          // Photo rings: a second bar that draws only its dots, so bar 0's
+          // spot indexes (the tooltip's key) and the 30-dot rule are untouched.
+          if (markers.isNotEmpty)
+            LineChartBarData(
+              spots: [for (final m in markers) FlSpot(m.x, m.y)],
+              color: Colors.transparent,
+              barWidth: 0,
+              dotData: FlDotData(
+                show: true,
+                getDotPainter: (s, pct, bar, i) => FlDotCirclePainter(
+                  radius: 6,
+                  color: AppColors.bg,
+                  strokeWidth: 2.5,
+                  strokeColor: AppColors.accent,
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -290,4 +290,25 @@ void main() {
           reason: "A's late rows were refused");
     });
   });
+
+  // Slice 2b-i (docs/plans/weight-photo-markers.md, 10.2 / 11): the refresh
+  // mark goes into the box in the SAME write as the list. PRESENCE ONLY: no
+  // seam reaches the moment between two awaited writes on real Hive, so that
+  // a second write is absent is pinned by source. (What the one write stores
+  // is behavioural: photo_timeline_provider_behavioral_test.dart.)
+  test('the index is written by exactly one putAll, and no put', () {
+    final src = File(
+            'lib/features/profile/services/progress_photo_index.dart')
+        .readAsStringSync();
+    final start = src.indexOf('static Future<bool> _write(');
+    final end = src.indexOf('static bool _ownerStillCurrent(');
+    expect(start, greaterThan(0));
+    expect(end, greaterThan(start));
+    final body = src.substring(start, end);
+    expect('putAll('.allMatches(body).length, 1);
+    expect(RegExp(r'\.put\(').hasMatch(body), isFalse);
+    // No writer of either key outside `_write`.
+    final outside = src.substring(0, start) + src.substring(end);
+    expect(RegExp(r'\.put(All)?\(').hasMatch(outside), isFalse);
+  });
 }

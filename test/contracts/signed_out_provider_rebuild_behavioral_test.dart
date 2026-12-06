@@ -52,6 +52,7 @@ import 'package:icanbefitter/features/profile/providers/measurement_flag_provide
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
+import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/promotion_history_provider.dart';
@@ -139,6 +140,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 18,
   'lib/features/home/providers/pr_series_provider.dart': 1,
+  'lib/features/home/widgets/home_weight_trend_card.dart': 1,
   'lib/features/home/widgets/insight_card.dart': 1,
   'lib/features/nutrition/providers/diet_plan_provider.dart': 1,
   'lib/features/nutrition/providers/diet_serving_view_provider.dart': 1,
@@ -155,6 +157,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/measurement_prompt_provider.dart': 1,
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
   'lib/features/profile/providers/photo_check_in_provider.dart': 1,
+  'lib/features/profile/providers/photo_timeline_provider.dart': 1,
   'lib/features/profile/providers/profile_completeness_provider.dart': 1,
   'lib/features/profile/providers/profile_provider.dart': 6,
   'lib/features/profile/providers/promotion_history_provider.dart': 1,
@@ -217,6 +220,22 @@ List<_Case> _cases() => <_Case>[
       }
     ]),
     isSeeded: (v) => v is PhotoCheckInState && v.doneThisWeek,
+  ),
+  _Case(
+    'photoTimelineProvider (weight photo timeline, slice 2b-i)',
+    photoTimelineProvider,
+    isEmpty: (v) => v is List && v.isEmpty,
+    seed: () => HiveService.instance.userBox.put('progress_photo_index', [
+      {
+        'id': 'p1',
+        'storage_path': 'u/p1.jpg',
+        'body_area': 'checkin',
+        'taken_at': nowWall().toUtc().toIso8601String(),
+        'weight_kg_at_time': null,
+        'created_at': nowWall().toUtc().toIso8601String(),
+      }
+    ]),
+    isSeeded: (v) => v is List && v.length == 1,
   ),
   _Case(
     'waterIntakeProvider',
