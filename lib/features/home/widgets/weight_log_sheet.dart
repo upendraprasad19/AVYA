@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:icanbefitter/core/copy/target_impact_copy.dart';
 import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:flutter/material.dart';
@@ -8,12 +10,16 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/weight_photo_flags.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import '../providers/home_provider.dart';
 import '../../profile/providers/measurement_flag_provider.dart';
 import '../../profile/providers/measurement_prompt_provider.dart';
 import '../../profile/providers/profile_provider.dart';
+import '../../profile/repositories/progress_photo_repository.dart';
 import '../../profile/services/measurement_prompt_rules.dart';
 import '../../profile/widgets/body_measurements_sheet.dart';
+import 'weight_photo_check_in_row.dart';
 
 /// Bottom sheet for quickly logging today's weight from the home screen.
 class WeightLogSheet extends ConsumerStatefulWidget {
@@ -37,13 +43,44 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
   /// tree verbatim.
   bool _showMeasurementsLink = false;
 
+  /// Weight photo timeline, slice 1: whether the weekly photo check-in row is
+  /// shown. LATCHED once in [initState] for the same reason as the link above
+  /// (the kill switch flipping while the sheet is open must not add or remove
+  /// the row or the scroll view around the autofocused field). Read without
+  /// `ref`; with the switch set, `build` returns the tree without the row.
+  bool _showPhotoCheckIn = false;
+
+  /// The text the weight field opened with. A field still showing it holds a
+  /// PREFILL (the last weigh-in, or the 70.0 placeholder), not a weight the
+  /// user typed: see [_photoWeight].
+  String _seedText = '';
+
   @override
   void initState() {
     super.initState();
     _loadLastWeightData();
     _controller = TextEditingController(text: _weight.toStringAsFixed(1));
+    _seedText = _controller.text;
     _showMeasurementsLink = ref.read(measurementsEnabledProvider) &&
         ref.read(measurementPromptProvider) != MeasurementPrompt.none;
+    _showPhotoCheckIn = !weightPhotoCheckInDisabled();
+    if (_showPhotoCheckIn) {
+      // Best effort and silent; returns at once with no signed-in user.
+      unawaited(ProgressPhotoRepository.instance.refreshIndex());
+    }
+  }
+
+  /// The weight stored with a photo added from this sheet: the field's value
+  /// (20-300 kg) only when the user TYPED it now (the text differs from the
+  /// prefill) or it is a weigh-in logged today; otherwise null. Never the
+  /// 70.0 placeholder and never an earlier day's weigh-in carried forward: the
+  /// weight graph will plot this number at the photo's date.
+  double? _photoWeight() {
+    final parsed = double.tryParse(_controller.text);
+    if (parsed == null || parsed < 20 || parsed > 300) return null;
+    final typedNow = _controller.text != _seedText;
+    final loggedToday = _lastDate != null && _lastDate == istTodayStr();
+    return (typedNow || loggedToday) ? parsed : null;
   }
 
   /// Read last weight from Hive — sets _weight, _lastWeight, _lastDate
@@ -243,6 +280,13 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
           ),
           const SizedBox(height: 24),
 
+          // Weekly photo check-in (weight photo timeline, slice 1). The row
+          // watches its own provider: this build stays free of `ref`.
+          if (_showPhotoCheckIn) ...[
+            WeightPhotoCheckInRow(currentWeight: _photoWeight),
+            const SizedBox(height: 16),
+          ],
+
           // Save button — sharp 2-px accent
           SizedBox(
             width: double.infinity,
@@ -297,12 +341,15 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
     );
   }
 
-  /// With the measurements link the body is wrapped in a scroll view: the sheet
-  /// is a bare Column with an autofocused field, and the extra row would
-  /// otherwise overflow small or large-text screens. Without the link (flag OFF,
-  /// or the prompt is `none`) the tree is exactly today's.
+  /// With the measurements link or the photo check-in row the body is wrapped
+  /// in a scroll view: the sheet is a bare Column with an autofocused field,
+  /// and an extra row would otherwise overflow small or large-text screens.
+  /// With neither (the link's flag OFF or its prompt `none`, AND the photo
+  /// check-in kill switch set) the tree is the bare Column.
   Widget _scrollIfLinked(Widget column) =>
-      _showMeasurementsLink ? SingleChildScrollView(child: column) : column;
+      (_showMeasurementsLink || _showPhotoCheckIn)
+          ? SingleChildScrollView(child: column)
+          : column;
 
   String _formatDate(String dateStr) {
     final parts = dateStr.split('-');

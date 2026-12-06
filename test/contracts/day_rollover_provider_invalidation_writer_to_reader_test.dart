@@ -91,6 +91,18 @@ void main() {
       expect(body.contains('//'), isFalse, reason: 'the slice is comment-free');
     });
 
+    // Weight photo timeline, slice 1: the weekly photo check-in is judged
+    // against Monday 00:00 IST. Behavioural proof: Test H in
+    // day_rollover_provider_invalidation_behavioral_test.dart.
+    test('runRolloverNow invalidates photoCheckInProvider (exact statement, '
+        'in the rollover function, outside comments)', () {
+      final body = functionBody(stripDartComments(rolloverSrc),
+          'Future<void> _doRolloverWithRef(');
+      expect(countOf(body, 'ref.invalidate(photoCheckInProvider);'), 1,
+          reason: 'must invalidate photoCheckInProvider: a new IST week '
+              'reopens the weight sheet\'s check-in row');
+    });
+
     test('runRolloverNow invalidates weeklyReportDataProvider', () {
       expect(rolloverSrc.contains('weeklyReportDataProvider'), isTrue,
           reason: 'runRolloverNow must invalidate weeklyReportDataProvider — '

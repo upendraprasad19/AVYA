@@ -51,6 +51,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
+import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/measurement_prompt_rules.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
@@ -579,6 +580,64 @@ void main() {
               'runRolloverNow must invalidate weeklyReportDataProvider so it '
               'rebuilds and picks up the 72.5kg entry written while the old '
               'build was cached');
+    });
+
+    // ── Test H: photoCheckInProvider (weight photo timeline, slice 1) ────
+    //
+    // "Done this week" is judged against Monday 00:00 IST with no write in
+    // between: a photo taken on Sunday is this week's check-in until midnight
+    // and last week's after it. Only the rollover tells the cached provider
+    // that the week moved.
+
+    testWidgets(
+        'a rollover from Sunday into Monday IST reopens the weekly photo '
+        'check-in', (tester) async {
+      await tester.runAsync(() async {
+        await HiveUserSession.openForUser(testUser);
+        // Sunday 6 Dec 2026, 20:00 IST = 14:30 UTC.
+        await HiveService.instance.userBox.put('progress_photo_index', [
+          {
+            'id': 'p1',
+            'storage_path': '$testUser/p1.jpg',
+            'body_area': 'checkin',
+            'taken_at': '2026-12-06T14:30:00.000Z',
+            'weight_kg_at_time': null,
+            'created_at': '2026-12-06T14:30:00.000Z',
+          }
+        ]);
+        await HiveService.instance.configBox
+            .put('last_known_date', '2026-12-06');
+      });
+      setTestClockTo(DateTime.utc(2026, 12, 6, 17)); // Sunday 22:30 IST
+
+      final refCompleter =
+          Completer<({WidgetRef ref, ProviderContainer container})>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authUserIdTokenProvider.overrideWithValue(testUser)],
+          child: _RefCaptureWidget(onCapture: refCompleter.complete),
+        ),
+      );
+      await tester.pump();
+      final captured = await tester.runAsync(() => refCompleter.future);
+      final c = captured!.container;
+      final sub = c.listen(photoCheckInProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      expect(c.read(photoCheckInProvider).doneThisWeek, isTrue,
+          reason: "precondition: Sunday's photo is this week's check-in");
+
+      setTestClockTo(DateTime.utc(2026, 12, 6, 19)); // Monday 00:30 IST
+      expect(c.read(photoCheckInProvider).doneThisWeek, isTrue,
+          reason: 'cached: nothing has told the provider the week moved');
+
+      await tester.runAsync(() async {
+        await DayRolloverObserver.instance.runRolloverNow(captured.ref);
+      });
+
+      expect(c.read(photoCheckInProvider).doneThisWeek, isFalse,
+          reason: 'runRolloverNow must invalidate photoCheckInProvider: the '
+              'new IST week has no photo yet');
     });
 
     // ── Test G: bodyMeasurementsProvider (L2b Landing B) ────────────────

@@ -51,6 +51,7 @@ import 'package:icanbefitter/features/profile/providers/body_measurements_provid
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
+import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/promotion_history_provider.dart';
@@ -153,6 +154,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/measurement_flag_provider.dart': 1,
   'lib/features/profile/providers/measurement_prompt_provider.dart': 1,
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
+  'lib/features/profile/providers/photo_check_in_provider.dart': 1,
   'lib/features/profile/providers/profile_completeness_provider.dart': 1,
   'lib/features/profile/providers/profile_provider.dart': 6,
   'lib/features/profile/providers/promotion_history_provider.dart': 1,
@@ -198,6 +200,23 @@ List<_Case> _cases() => <_Case>[
     seed: () => HiveService.instance.healthBox
         .put('weight_$_today', {'date': _today, 'weight_kg': 70.0}),
     isSeeded: (v) => v == true,
+  ),
+  _Case(
+    'photoCheckInProvider (weight photo timeline, slice 1)',
+    photoCheckInProvider,
+    isEmpty: (v) =>
+        v is PhotoCheckInState && !v.doneThisWeek && !v.canAddMore,
+    seed: () => HiveService.instance.userBox.put('progress_photo_index', [
+      {
+        'id': 'p1',
+        'storage_path': 'u/p1.jpg',
+        'body_area': 'checkin',
+        'taken_at': nowWall().toUtc().toIso8601String(),
+        'weight_kg_at_time': null,
+        'created_at': nowWall().toUtc().toIso8601String(),
+      }
+    ]),
+    isSeeded: (v) => v is PhotoCheckInState && v.doneThisWeek,
   ),
   _Case(
     'waterIntakeProvider',

@@ -159,7 +159,12 @@ void main() {
 
   test('uploadStage is true only between the picker and the end of the upload',
       () {
-    final pick = capture.indexOf('if (xfile == null) return null;');
+    // Weight photo timeline slice 1: the cancelled pick now tells the caller
+    // first (`onPickCancelled`), then returns null exactly as before.
+    final pick = capture.indexOf('if (xfile == null) {\n'
+        '        onPickCancelled?.call();\n'
+        '        return null;\n'
+        '      }');
     final on = capture.indexOf('uploadStage = true;');
     final upload = capture.indexOf('.uploadBinary(');
     final off = capture.lastIndexOf('uploadStage = false;');

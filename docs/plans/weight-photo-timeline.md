@@ -1,0 +1,139 @@
+# Weight photo timeline: programme task board
+
+Founder-approved 2026-12-06 (brainstorm in session, list and slicing confirmed: "the list is fine").
+This board IS the plan of record. A landing boundary is not a stopping point: after one slice
+lands, start the next open slice in the same turn. Stop only at the ask-points listed below.
+
+- Visual copy of this board (kept in step with this file at every status change): see the
+  agent memory `project_weight_photo_timeline_2026_12_06.md` for the artifact link.
+- Worktree / branch for slice 1: `weight-photo-timeline`.
+
+## How to resume (read this first in a new session)
+
+1. Read this file top to bottom. The first row whose status is not `done` is the next work.
+2. Each slice runs the full pipeline in its own plan file `docs/plans/weight-photo-<slice>.md`:
+   plan, review 1, review 2 (on the post-review-1 plan), build, gate loop + CI, B-pass at
+   `account` or above, merge, device check, worktree retirement.
+3. Update the status column here AND republish the artifact whenever a row changes.
+
+## Decisions (founder, 2026-12-06)
+
+| # | Decision |
+|---|---|
+| D1 | Photos stay in the cloud for everyone (existing `progress-photos` bucket and `progress_photos` table). No phone-only storage. |
+| D2 | Limits unchanged: free 1 photo per IST week, PRO unlimited, server-enforced (migration 193). Viewing free. |
+| D3 | A device cache of thumbnails makes the graph and viewer fast and usable offline. Cleared on sign-out, refills on sign-in. |
+| D4 | Weekly photo check-in lives on the weight sheet. Open from Monday; once used it reads "check-in done" for the rest of the IST week. PRO also gets "Add another photo". Free gets no add option and no paywall push on this sheet. |
+| D5 | Any pose. No forced "front". |
+| D6 | A photo added from Profile > Photos counts as the same weekly check-in. Deleting this week's photo reopens the slot (existing rule). |
+| D7 | Home weight graph density: short ranges show every weigh-in, up to 6 months weekly AVERAGE points, around 1 year monthly AVERAGE points. |
+| D8 | Points with a photo get a gold marker. Tap on the Home graph opens the viewer on that point. No finger-slide on the Home graph. |
+| D9 | Viewer: photo on top with its own date and the weight logged that day; below it the stats ("3.2 of 8 kg done") and the TREND-based prediction (the Journey card / Weekly Report rule, reused, never a second copy); at the bottom the weight graph. Tap a point or slide a finger along the graph: stats update at every point, the photo changes when the finger crosses a photo point. |
+| D10 | A weekly or monthly point with several photos opens the latest of that period, shows "1 of N", and steps through the rest week by week. Next / back / close. |
+| D11 | Users with no loss or gain goal see the change since their start instead of "X of Y kg done". |
+| D12 | A photo on a day with no weigh-in sits on the line at that date, using the weight saved with the photo. |
+| D13 | Then vs now: drag slider between two photos with the weight difference. Starts with first and latest; the user can pick any two. |
+| D14 | Goal milestone: ONE celebration card (first + latest photo) when the user reaches the target weight. No per-kg milestones. |
+| D15 | Monday reminder: one push every Monday morning for weigh-in plus photo, off switch in settings. Folded into any other morning push that day. |
+| D16 | Reports: photo markers wherever a report shows the weight graph. Photos OFF by default in exported or shared files. |
+| D17 | Not wanted: ghost overlay in the camera, per-kg milestone cards. |
+| D18 | Later, not in this programme: timelapse (in-app playback + shareable image card + manual face crop; no AI cost, runs on the phone). |
+
+## Slices
+
+Status values: `open`, `planning`, `in review`, `building`, `in CI`, `merged`, `done` (merged and
+device-checked), `blocked on founder`.
+
+### Slice 1: weekly photo check-in on the weight sheet
+
+| # | Item | Status |
+|---|---|---|
+| 1.1 | Plan file (`docs/plans/weight-photo-checkin.md`) + reviews | done (3 rounds: not converged, not converged + split, converged; record `docs/plan-reviews/weight-photo-timeline.md`) |
+| 1.2 | Weight sheet: check-in row (open / done states), any pose | done (merged in PR 446) |
+| 1.3 | Free path uses the existing weekly slot check; PRO gets "Add another photo"; no paywall or PRO wording on the sheet | done (merged in PR 446) |
+| 1.4 | Local index of the user's photo rows; Profile > Photos and the sheet share one check-in state (D6) | done (merged in PR 446) |
+| 1.5 | Tests, registry docs, CI green, B-pass, merge | done: PR 446 merged 2026-12-06 (`3f3cace6f`); B-pass `docs/reviews/d10e36af7-review.md` accepted |
+| 1.6 | Device check (founder) | open |
+
+### Slice 1b: device photo store (D3), planned with slice 2
+
+Split out of slice 1 on 2026-12-06 (root CLAUDE.md 4.12.1: two review rounds in a row found new
+material defects in the cache design). Inputs from those rounds, to be answered in its plan:
+`flutter_cache_manager`'s `emptyCache()` leaves the files on disk (delete the directory, or own
+the file store); the Photos gallery cannot open offline today (row read + signed URLs first), so
+the offline read path is designed with the slice 2 viewer; thumbnails or full-size; clearing on
+every release path (`releaseDeviceSessionIdentity`), never serving another account; the default
+image cache (avatars, coach images) is not cleared at sign-out today.
+
+| # | Item | Status |
+|---|---|---|
+| 1b.1 | Plan (with slice 2's plan) + review 1 + review 2 | open |
+| 1b.2 | On-device photo store: fast, usable offline in the viewer, files really removed on sign-out and account delete | open |
+| 1b.3 | Tests, CI green, merge | open |
+| 1b.4 | Device check (founder) | open |
+
+### Slice 2a: weekly and monthly average points on the Home graph (D7)
+
+Split out of slice 2 on 2026-12-06: it needs neither photos nor the on-device store, so it ships
+alone. Plan `docs/plans/weight-graph-density.md`.
+
+| # | Item | Status |
+|---|---|---|
+| 2a.1 | Plan + review 1 + review 2 | done (both rounds converged, no P0 / P1; `docs/plans/weight-graph-density.md`) |
+| 2a.2 | Pure bucket rule + the chart draws it (caption, tooltip, sparse fallback) | done (35 tests, 18 mutations each caught) |
+| 2a.3 | Tests, CI green, merge | in CI |
+| 2a.4 | Device check (founder) | open |
+
+### Slice 2b: photo markers and the photo viewer (with slice 1b)
+
+| # | Item | Status |
+|---|---|---|
+| 2b.1 | Plan (together with 1b) + review 1 + review 2 | open |
+| 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | open |
+| 2b.3 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | open |
+| 2b.4 | Viewer bottom graph: tap and finger-slide, "1 of N", next / back / close (D9, D10) | open |
+| 2b.5 | Tests, CI green, merge | open |
+| 2b.6 | Device check (founder) | open |
+
+### Slice 3: then vs now, goal milestone, reports
+
+| # | Item | Status |
+|---|---|---|
+| 3.1 | Plan file + review 1 + review 2 | open |
+| 3.2 | Then vs now slider, pick any two photos (D13) | open |
+| 3.3 | Goal-reached celebration card (D14) | open |
+| 3.4 | Photo markers in reports; photos off by default in exports (D16) | open |
+| 3.5 | Tests, CI green, merge | open |
+| 3.6 | Device check (founder) | open |
+
+### Slice 4: Monday reminder
+
+| # | Item | Status |
+|---|---|---|
+| 4.1 | Plan file + review 1 + review 2 (server push: L tier) | open |
+| 4.2 | Monday morning push, folded into the existing morning push (D15) | open |
+| 4.3 | Off switch in settings | open |
+| 4.4 | Tests, CI green, merge | open |
+| 4.5 | Edge Function deploy / cron change (founder go) | open |
+| 4.6 | Device check (founder) | open |
+
+### Later (not scheduled)
+
+| # | Item | Status |
+|---|---|---|
+| L1 | Timelapse: in-app playback, shareable image card, manual face crop (D18) | not scheduled |
+
+## Ask-points (the only places to stop for the founder)
+
+- Any live prod apply: a migration or an Edge Function deploy (each needs its own go).
+- An APK build (the founder starts it).
+- Device checks.
+- A new product decision that no row in "Decisions" settles (ask once, keep working on the rest).
+
+## Log
+
+- 2026-12-06 12:11 IST: board created, worktree `weight-photo-timeline` made. Slice 1 planning starts.
+- 2026-12-06: plan review rounds 1 and 2 not converged. Device cache split into slice 1b (planned with slice 2). Slice 1 is the check-in alone; round 3 dispatched.
+- 2026-12-06: round 3 converged. Slice 1 built inline; first commit on the branch, PR opened for CI.
+- 2026-12-06: slice 1 merged (PR 446, B-pass accepted, 5 review fixes). Slice 2 split into 2a (graph density, planned now) and 2b (markers + viewer, planned with 1b). New worktree `weight-photo-viewer`.
+- 2026-12-06: `main` CI green on the slice 1 merge; worktree `weight-photo-timeline` retired. Slice 2a built: averaged modes need at least 4 points (else every weigh-in), mean over days, caption line reserved.
