@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'coach_call_budget.dart';
@@ -126,8 +124,7 @@ class SupabaseService {
         Supabase.instance.client.auth.onAuthStateChange,
         isReady: () => _initialized,
         liveUid: () => Supabase.instance.client.auth.currentUser?.id,
-        root: () async => Directory(
-            '${(await getApplicationCacheDirectory()).path}/$kProgressPhotoFilesDir'),
+        root: progressPhotoFilesRoot,
       );
     } catch (e, st) {
       debugPrint('[SupabaseService] progress photo sweep attach failed: $e');

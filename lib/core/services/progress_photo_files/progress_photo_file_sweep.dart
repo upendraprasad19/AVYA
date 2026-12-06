@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 
 import '../error_telemetry.dart';
@@ -22,6 +23,13 @@ import '../error_telemetry.dart';
 /// The directory, under the application cache directory, that holds one
 /// sub-directory per user (named by the lower-case user id).
 const String kProgressPhotoFilesDir = 'progress_photos';
+
+/// THE root of the on-device photo files. The sweep (attached in
+/// `SupabaseService`) and the cache (`ProgressPhotoFileStore.instance`) both
+/// use this one function: a second spelling of the path would let the cache
+/// write where no sweep ever looks.
+Future<Directory> progressPhotoFilesRoot() async => Directory(
+    '${(await getApplicationCacheDirectory()).path}/$kProgressPhotoFilesDir');
 
 /// A `.tmp` file directly inside the kept user's directory is removed only
 /// when it is older than this (a live write is never touched).
@@ -52,6 +60,11 @@ class PhotoFileSweepKeep extends PhotoFileSweep {
 
 final RegExp _uuid = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+/// Is [id] usable as a user's directory name exactly as it is: a UUID, already
+/// lower-case (the only name the sweep keeps for that user)?
+bool progressPhotoOwnerDirOk(String id) =>
+    _uuid.hasMatch(id) && id == id.toLowerCase();
 
 /// The one rule. A live uid that is not a UUID is never used as a directory
 /// name: it reads as nobody.
