@@ -4,7 +4,11 @@
 // behind "Estimate with AI". A fake caller stands in for ai-proxy; the real
 // `FunctionResponse` / `FunctionException` shapes are used.
 //
-// Mutants (each reddens a test below): the body not exactly {type, text}; a
+// OI-428: the body is {type, text, client_request_id}, the id minted ONCE per tap
+// by the injected `requestIdMinter`; a 409 `in_progress` / `refused` answer is an
+// expected answer (its own copy, no bug row).
+//
+// Mutants (each reddens a test below): the body not exactly {type, text, id}; a
 // non-200 read as OK; a FunctionException classified by the exception's text
 // (the 429 body never carries food_text_daily_limit_reached); a plain 'No
 // active session' Exception read as a service error; the message built from the
@@ -61,16 +65,20 @@ void main() {
           return answer();
         },
         refreshSession: () async => refreshes++,
+        requestIdMinter: () => 'req_0123456789abcdef0123',
       );
 
-  test('success: exactly {type, text}, an EstimateOk, the three events', () async {
+  test('success: exactly {type, text, id}, an EstimateOk, the three events', () async {
     final r = await estimator(
             () async => FunctionResponse(status: 200, data: okReply()))
         .estimate('Coffee (1 cup, 250 ml)', amount: 250);
     expect(r, isA<EstimateOk>());
     expect((r as EstimateOk).estimate.calories, 40);
-    expect(bodies.single,
-        {'type': 'food_text_analysis', 'text': 'Coffee (1 cup, 250 ml)'});
+    expect(bodies.single, {
+      'type': 'food_text_analysis',
+      'text': 'Coffee (1 cup, 250 ml)',
+      'client_request_id': 'req_0123456789abcdef0123',
+    });
     expect(events, ['food_ai_call_initiated', 'food_ai_call_succeeded']);
     expect(nonFatal, isEmpty);
   });
@@ -180,5 +188,28 @@ void main() {
         EstimateFailure.auth);
     expect(classifyEstimateError(Exception('socket')),
         EstimateFailure.serviceError);
+  });
+
+  test('OI-428: a 409 in_progress / refused answer has its own copy and no bug row',
+      () async {
+    for (final code in ['in_progress', 'refused']) {
+      nonFatal.clear();
+      final r = await estimator(() async => throw FunctionException(
+            status: 409,
+            details: {'error': 'x', 'code': code},
+          )).estimate('x (1 serving, 100 g)', amount: 100);
+      expect(r, isA<EstimateFailed>());
+      expect((r as EstimateFailed).message,
+          code == 'in_progress' ? contains('Still working') : contains('no longer available'));
+      expect(nonFatal, isEmpty, reason: 'an expected answer is not a bug row');
+    }
+    // A 409 with no known code is an ordinary service error and IS logged.
+    nonFatal.clear();
+    final other = await estimator(() async => throw FunctionException(
+          status: 409,
+          details: {'error': 'x', 'code': 'something_else'},
+        )).estimate('x (1 serving, 100 g)', amount: 100);
+    expect((other as EstimateFailed).kind, EstimateFailure.serviceError);
+    expect(nonFatal, isNotEmpty);
   });
 }

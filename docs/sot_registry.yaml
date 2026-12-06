@@ -1249,7 +1249,7 @@ concepts:
           to NutritionWriteService.restoreFoodLog. Same provider also
           delegates DeleteNutritionLogNotifier.delete to WriteService.deleteLog.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1791-1806
+        line_range: 1821-1836
         method: DeleteNutritionLogNotifier.delete
         semantic: pass-through
         fields_read: [via NutritionWriteService.deleteLog(allowUndo: true)]
@@ -10746,6 +10746,63 @@ concepts:
       HealthSyncService HealthKit-pull / Migrators) is a regression. The list
       key `coachBox['sleep_logs']` write in conversational_log_handler is
       intentionally direct (list-append semantics, documented).
+
+  - concept: ai_request_replay
+    domain: ai_coach
+    behavioral_test_path: supabase/functions/_shared/request_replay_test.ts
+    description: |
+      OI-428 (diagnose 5b1e0a, plan docs/plans/ai-gateway-retry-no-double-spend.md). One
+      `client_request_id` per tap (`req_` + 20 lowercase hex) is sent in the body of
+      food_text_analysis, scan_meal and cart_auditor on EVERY send of that tap; `ai-proxy` stores it
+      on the reservation row (migration 204) and answers a re-send from the first run's `replay_body`
+      envelope `{h: sha256 of the input, b: exact response text}` (replay), 409 `in_progress`, or 409
+      `refused`. The UNIQUE partial index (user_id, channel, client_request_id) makes "one id spends
+      at most one unit" structural: a second plain INSERT raises 23505 and the BEFORE INSERT quota
+      trigger's consume_quota is rolled back with the statement. The reservation INSERT must NEVER be
+      an upsert / ON CONFLICT DO NOTHING (that keeps the unit; harness case C14). Server switch
+      ENABLE_REQUEST_REPLAY (exactly "true", default OFF): OFF ignores the id. Client: one capped
+      gateway re-send (`callFunction(maxColdStartRetries: 1)`), a handler-written failure is never
+      re-sent, local switch `disable_gateway_retry_cap`.
+    writers:
+      - file: lib/core/services/gateway_retry_plan.dart
+        line_range: 53-70
+        method: GatewayRetryPlan.forTap
+        notes: ONE id per tap and the cap value; the only place a call site gets either.
+      - file: lib/core/services/supabase_service.dart
+        line_range: 646-763
+        method: retryColdStart
+        notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
+      - file: supabase/functions/ai-proxy/index.ts
+        line_range: 444-540
+        method: insertFood
+        notes: food lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
+      - file: supabase/functions/ai-proxy/index.ts
+        line_range: 766-815
+        method: insertVision
+        notes: scan and cart lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
+      - file: supabase/functions/_shared/request_replay_db.ts
+        line_range: 32-60
+        method: lookupRequestRows
+        notes: the ONE query; a failed lookup is "no id", never a replay.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/_shared/request_replay.ts
+        line_range: 98-126
+        method: resolveRequestReplay
+        semantic: derived
+        fields_read: [user_id, channel, model_used, replay_body, created_at]
+        notes: the pure decision (fresh / replay / in_progress / refused); success = real model label and an envelope whose hash equals this input.
+      - file: lib/core/services/supabase_service.dart
+        line_range: 764-770
+        method: isHandlerAnswered
+        semantic: flag-check
+        fields_read: [status, details]
+        notes: a FunctionException whose Map body carries a String `error` is the handler's own answer and is never re-sent.
+    regression_test: test/contracts/ai_request_replay_wiring_test.dart
+    sot_decision: |
+      The id regex is spelled in three places (SQL CHECK, request_replay.ts, request_id.dart), tied by
+      test/contracts/request_id_pattern_triple_test.dart. The unit accounting is proven in the docker
+      harness test/sql/ai_request_replay_local.sh (36 cases), not in a unit test.
 
   - concept: ai_proxy_placeholder_resolution
     domain: ai_coach
