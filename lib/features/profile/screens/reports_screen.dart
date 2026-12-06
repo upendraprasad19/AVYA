@@ -31,7 +31,9 @@ import 'package:icanbefitter/shared/widgets/empty_state.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart' show weekOnTargetProvider;
 import '../providers/profile_provider.dart';
 import '../widgets/nutrition_on_target_card.dart';
+import '../services/report_photo_rings.dart';
 import '../services/weekly_report_refresh_policy.dart';
+import '../widgets/report_weight_chart_rings.dart';
 
 /// Whether the Weight Trend card draws the date label at position [idx] (the last
 /// position is [last]; [interval] is the label step). The chart library adds a
@@ -816,9 +818,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             )
           else ...[
             // Chart
-            SizedBox(
-              height: 180,
-              child: _buildLineChart(filtered, targetWeight),
+            ReportWeightChartWithRings(
+              entries: filtered,
+              chart: (rings) =>
+                  _buildLineChart(filtered, targetWeight, photoRings: rings),
             ),
 
             // Projection callout (OI-518: its own widget; it reads the goal and the target
@@ -842,7 +845,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     }
   }
 
-  Widget _buildLineChart(List<Map<String, dynamic>> entries, double targetWeight) {
+  Widget _buildLineChart(List<Map<String, dynamic>> entries, double targetWeight,
+      {required Set<int> photoRings}) {
     final spots = <FlSpot>[];
     final dates = <int, String>{};
 
@@ -915,17 +919,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             curveSmoothness: 0.2,
             color: AppColors.accent,
             barWidth: 2.5,
-            dotData: FlDotData(
-              show: entries.length <= 30,
-              getDotPainter: (spot, percent, barData, index) {
-                return FlDotCirclePainter(
-                  radius: 3,
-                  color: AppColors.accent,
-                  strokeWidth: 1,
-                  strokeColor: AppColors.bg,
-                );
-              },
-            ),
+            dotData: reportWeightDotData(entries.length, photoRings),
             belowBarData: BarAreaData(
               show: true,
               color: AppColors.accent.withValues(alpha: 0.06),
