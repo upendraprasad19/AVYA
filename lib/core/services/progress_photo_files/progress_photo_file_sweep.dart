@@ -223,7 +223,13 @@ void _report(PhotoFileSweep decision, PhotoFileSweepResult result) {
 /// after another, and a task that throws does not stop the next. The cache
 /// (a later PR) puts its writes and removals on the same queue.
 class ProgressPhotoFileQueue {
-  ProgressPhotoFileQueue();
+  ProgressPhotoFileQueue({this.taskTimeout = const Duration(minutes: 2)});
+
+  /// The longest the chain waits for ONE task. A file-system or plugin call
+  /// that never answers must not hold every later sweep (a later sign-out
+  /// would then never empty the files): after this the next task runs, and
+  /// the stuck one is left to finish or not on its own.
+  final Duration taskTimeout;
 
   static final ProgressPhotoFileQueue instance = ProgressPhotoFileQueue();
 
@@ -235,9 +241,10 @@ class ProgressPhotoFileQueue {
   Future<void> run(Future<void> Function() task) {
     final next = _tail.then((_) async {
       try {
-        await task();
+        await task().timeout(taskTimeout);
       } catch (_) {
-        // The task reports its own failures; the chain goes on.
+        // The task reports its own failures (and a task that ran out of
+        // time is abandoned); the chain goes on.
       }
     });
     _tail = next;

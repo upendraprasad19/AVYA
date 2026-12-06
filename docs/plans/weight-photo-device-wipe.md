@@ -350,3 +350,9 @@ replace, sources restored and compared by hash): 39 run, 38 red, none a compile 
 - Not red (1): `on Exception` instead of the catch-all around the two reads. A `StateError` then
   leaves the task and is swallowed by the queue's own catch, so nothing changes for the user: the
   binder's catch is a second guard behind the queue's, not separately observable.
+
+B-pass (`docs/reviews/d2dc3eebb-review.md`, 3 P3): added a test for a root that is itself a link
+(the reviewer's mutant, the root check following links, had stayed green; now 1 red) and a
+bound on one queue task (`taskTimeout`, 2 minutes; the bound removed: 1 red). The reviewer
+confirmed section 8 item 9 in the installed source: an undecodable stored session reads as
+nobody at attach and the files are emptied (cache loss only, accepted).

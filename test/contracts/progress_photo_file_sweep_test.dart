@@ -212,6 +212,28 @@ void main() {
       expect(reports, isEmpty);
     });
 
+    test('a root that is a LINK is never swept through to what it points at',
+        () async {
+      final outside = Directory('${temp.path}/outside');
+      await outside.create();
+      final precious = File('${outside.path}/precious.txt');
+      await precious.writeAsString('keep me');
+      await Directory('${outside.path}/$_v').create();
+      await root.delete();
+      await Link(root.path).create(outside.path);
+
+      final r = await sweepProgressPhotoFiles(root, const PhotoFileSweepAll());
+
+      expect(r.seen, 0);
+      expect(precious.existsSync(), isTrue);
+      expect(Directory('${outside.path}/$_v').existsSync(), isTrue);
+      expect(
+          FileSystemEntity.typeSync(root.path, followLinks: false),
+          FileSystemEntityType.link,
+          reason: 'the link itself is left alone too');
+      expect(reports, isEmpty);
+    });
+
     test('an entry that cannot be removed does not stop the rest, and is '
         'reported once with no path and no user id', () async {
       await file('$_v/c.jpg');
@@ -333,6 +355,20 @@ void main() {
       await queue.run(() => throw ArgumentError('sync boom'));
       await queue.run(() async => ran = true);
       expect(ran, isTrue);
+    });
+
+    test('a task that never finishes is abandoned after the bound: the next '
+        'task still runs', () async {
+      final queue =
+          ProgressPhotoFileQueue(taskTimeout: const Duration(milliseconds: 80));
+      final never = Completer<void>();
+      var ran = false;
+      unawaited(queue.run(() => never.future));
+      await queue
+          .run(() async => ran = true)
+          .timeout(const Duration(seconds: 5));
+      expect(ran, isTrue);
+      never.complete();
     });
 
     test('pending completes when everything queued so far has run', () async {
