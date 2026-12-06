@@ -2622,12 +2622,11 @@ concepts:
         notes: Counts the number of weight_* rows for the "log your weight N times" badge.
       - file: lib/features/profile/screens/profile/screen.dart
         line_range: 1-9999
-        method: profile weight trajectory builder
+        method: profile weight trajectory builder (journey_timeline.dart, a part of screen.dart) -> journeyEndsOf(weightHistoryProvider) -> journeyTrajectory
         semantic: historical-series
         fields_read: [weight_kg, date]
-        notes: Reads every healthBox weight_* row to compute weekly rate + ETA for the profile dossier.
+        notes: Slice 2b-ii PR B. The Journey card no longer reads the box; it takes the first and last entry of the shared weigh-in list (weightEntriesOf through weightHistoryProvider) and the one rule journeyTrajectory (lib/features/onboarding/target_weight_check.dart) gives the weekly-rate line and the ETA line.
     reader_allow_files:
-      - { file: lib/features/profile/screens/profile/journey_timeline.dart, reason: "profile journey timeline reads weight_* keys for milestone overlay" }
       - { file: lib/core/services/sync/sync_health.dart, reason: "cloud sync writer scans healthBox weight_* prefix" }
       - { file: lib/core/services/health_read_service.dart, reason: "OI-02 canonical READ service — latestWeightKg scans healthBox weight_* prefix" }
       - { file: lib/features/home/providers/home_provider.dart, reason: "goal-change-targets B2: WeightLogNotifier.logWeight hands the weight_ rows of the healthBox to recentWeighInKgs (READ-ONLY, inside the profile lock) for the 7-day mean that decides a target recompute" }
@@ -6871,11 +6870,10 @@ concepts:
         notes: Counts weight_* rows for the "log weight N times" badge.
       - file: lib/features/profile/screens/profile/screen.dart
         line_range: 1-9999
-        method: profile weight-trajectory builder
+        method: profile weight-trajectory builder (journey_timeline.dart) -> journeyEndsOf(weightHistoryProvider) -> journeyTrajectory; no box read since slice 2b-ii PR B
         semantic: historical-series
         fields_read: [weight_kg, date]
     reader_allow_files:
-      - { file: lib/features/profile/screens/profile/journey_timeline.dart, reason: "profile journey timeline reads weight_* logs for milestone overlay" }
       - { file: lib/core/services/sync/sync_health.dart, reason: "cloud sync writer scans healthBox weight_* prefix" }
       - { file: lib/core/services/health_read_service.dart, reason: "OI-02 canonical READ service — latestWeightKg" }
       - { file: lib/features/profile/services/weigh_in_target_refresh.dart, reason: "goal-change-targets B2: recentWeighInKgs reads the weight_<IST date> rows of the last 7 days (strict: type weight_log, 0 < kg <= 500) for the 7-day mean that decides a target recompute; READ-ONLY, the box entries are handed in by WeightLogNotifier" }
@@ -22929,7 +22927,7 @@ concepts:
         semantic: projectionCalloutKind decides, an exhaustive switch draws; Maintain is onTarget / offTarget by distance to the 3.0 kg window on the last weigh-in (OI-518, never a trend verdict or a date, and no half-week history rule); a Maintain line carries ' · as of <date>' when the last weigh-in is more than 7 days before today's IST date (maintainAsOfSuffix); Cut / Build date sentence only when goal and target agree
       - file: lib/features/profile/screens/profile/journey_timeline.dart
         method: _buildJourneyTimelineInner
-        semantic: journeyEtaAllowed gates the ETA line only
+        semantic: calls journeyTrajectory (target_weight_check.dart), inside which journeyEtaAllowed gates the ETA line only; the photo viewer reuses the same function
       - file: lib/core/utils/nutrition_targets_resolver.dart
         method: resolveBaseMacroTargets
         semantic: the stored daily_calories / protein / carbs / fat win over a recompute

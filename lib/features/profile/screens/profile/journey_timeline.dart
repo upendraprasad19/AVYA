@@ -17,53 +17,19 @@ extension _JourneyTimeline on _ProfileScreenState {
     final currentWeight = currentWeightKg ?? 0;
     final targetWeight = targetWeightKg ?? 0;
 
-    // Weight trajectory (from weight logs in healthBox)
-    final hive = HiveService.instance;
-    final weightEntries = <MapEntry<DateTime, double>>[];
-    for (final key in hive.healthBox.keys) {
-      if (key is! String || !key.startsWith('weight_')) continue;
-      final raw = hive.healthBox.get(key);
-      if (raw is! Map) continue;
-      final w = (raw['weight_kg'] as num?)?.toDouble();
-      final d = DateTime.tryParse(raw['date'] as String? ?? '');
-      if (w != null && d != null) weightEntries.add(MapEntry(d, w));
-    }
-    weightEntries.sort((a, b) => a.key.compareTo(b.key));
-
-    // Compute weekly rate and ETA
-    String? trajectoryText;
-    String? etaText;
-    if (weightEntries.length >= 2 && targetWeight > 0) {
-      final first = weightEntries.first;
-      final last = weightEntries.last;
-      final weeksDiff = last.key.difference(first.key).inDays / 7.0;
-      if (weeksDiff > 0.5) {
-        final totalChange = last.value - first.value;
-        final weeklyRate = totalChange / weeksDiff;
-        final remaining = targetWeight - last.value;
-
-        if (weeklyRate.abs() > 0.05 && !weeklyRate.isNaN && !weeklyRate.isInfinite) {
-          final changeStr = totalChange.abs().toStringAsFixed(1);
-          final verb = totalChange < 0 ? 'Lost' : 'Gained';
-          trajectoryText = '$verb ${changeStr}kg in ${weeksDiff.toStringAsFixed(0)} weeks';
-
-          // ETA: if moving in the right direction
-          final movingRight = (goal.contains('lose') && weeklyRate < 0) ||
-              (goal.contains('build') && weeklyRate > 0) ||
-              (remaining.abs() < 0.5);
-          // OI-191: the date line is allowed only when the goal and the target
-          // agree (judged on the last weigh-in); "Lost / Gained" is not gated.
-          if (movingRight &&
-              remaining.abs() > 0.5 &&
-              weeklyRate != 0 &&
-              journeyEtaAllowed(
-                  goal: goal, lastValue: last.value, target: targetWeight)) {
-            final weeksToGo = (remaining / weeklyRate).abs().ceil();
-            etaText = 'At this rate: ~$weeksToGo weeks to goal';
-          }
-        }
-      }
-    }
+    // Weight trajectory: the shared weigh-in list and the ONE rule
+    // (`journeyTrajectory`, lib/features/onboarding/target_weight_check.dart),
+    // which the photo viewer reuses.
+    final ends = journeyEndsOf(ref.watch(weightHistoryProvider));
+    final journey = ends == null
+        ? (trajectoryText: null, etaText: null)
+        : journeyTrajectory(
+            goal: goal,
+            target: targetWeight,
+            first: ends.first,
+            last: ends.last);
+    final trajectoryText = journey.trajectoryText;
+    final etaText = journey.etaText;
 
     // (Workout consistency data could be added here in future phases)
 
