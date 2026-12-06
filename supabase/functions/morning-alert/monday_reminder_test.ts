@@ -61,8 +61,21 @@ Deno.test("off Monday, or with the kill switch, the answer is the alert as store
   }
 });
 
-Deno.test("an alert that is blank or not text is no alert: the sentence alone on Monday, nothing otherwise", () => {
-  for (const alert of ["   ", "\n\t", 42, null, { text: "x" }, ["x"], true]) {
+Deno.test("a whitespace alert is still an alert, as before the rule (sent as stored)", () => {
+  for (const alert of ["   ", "\n\t"]) {
+    assertEquals(
+      morningPushFor({ alert, morningEnabled: true, reminderEnabled: true, isMonday: false, reminderOff: false }),
+      { body: alert, type: "morning_brief", folded: false },
+    );
+    assertEquals(
+      morningPushFor({ alert, morningEnabled: true, reminderEnabled: true, isMonday: true, reminderOff: false }),
+      { body: `${alert} ${SENTENCE}`, type: "morning_brief", folded: true },
+    );
+  }
+});
+
+Deno.test("an alert that is not text is no alert: the sentence alone on Monday, nothing otherwise", () => {
+  for (const alert of [42, null, { text: "x" }, ["x"], true]) {
     assertEquals(
       morningPushFor({ alert, morningEnabled: true, reminderEnabled: true, isMonday: true, reminderOff: false }),
       { body: SENTENCE, type: "weekly_checkin_reminder", folded: false },

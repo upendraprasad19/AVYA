@@ -32,7 +32,10 @@ export function morningPushFor(input: {
   /** The kill switch. */
   reminderOff: boolean;
 }): MorningPush | null {
-  const alert = typeof input.alert === "string" && input.alert.trim() !== ""
+  // Any non-empty text is an alert, blank-looking or not, exactly as the
+  // deliver path judged it before this rule existed (`if (!alertMsg) return`).
+  // A value that is not text is no alert (generate only ever writes text).
+  const alert = typeof input.alert === "string" && input.alert !== ""
     ? input.alert
     : null;
   const withAlert = alert !== null && input.morningEnabled;

@@ -610,3 +610,20 @@ Deno.test("the dormant Telegram block is reached only by a push that carries the
     .map((q) => q.filters.find(([op, col]) => op === "eq" && col === "user_id")?.[2]);
   assertEquals([...asked].sort(), ["A", "C", "G"]);
 });
+
+// B-pass finding 1: the bot token is read at module load, so a real Telegram send cannot be asserted here. The pin
+// is on the source: the dormant block's text is built from the ALERT alone, never from the push body (which may end
+// with the Monday sentence), and it sits behind the morning_brief guard.
+Deno.test("the dormant Telegram block sends the alert alone, never the push body (source pin)", async () => {
+  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url)))
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+  const guard = src.indexOf('if (push.type !== "morning_brief") return;');
+  const alertDef = src.indexOf("const alertMsg = snap.snapshot_json?.morning_alert as string;");
+  const send = src.indexOf("await sendTelegramMessage(");
+  assert(guard > 0 && alertDef > guard && send > alertDef, `guard=${guard} alertDef=${alertDef} send=${send}`);
+  assertEquals(src.split("sendTelegramMessage(").length - 1, 2, "one definition, one call");
+  const call = src.slice(send, src.indexOf(");", send));
+  assertEquals(call.replace(/\s+/g, " "), "await sendTelegramMessage( tgConn.chat_id, `<b>Good Morning!</b>\\n\\n${alertMsg}`, ");
+  assertEquals(src.slice(alertDef).includes("push.body"), false);
+});
