@@ -79,7 +79,8 @@ food_database (id uuid PK, name text, category text, calories_per_100g numeric,
   protein_per_100g numeric, carbs_per_100g numeric, fat_per_100g numeric,
   fiber_per_100g numeric, standard_serving_desc text, standard_serving_g numeric,
   calories_std numeric, protein_std numeric, carbs_std numeric, fat_std numeric,
-  common_additions text[], is_indian bool, source text)
+  common_additions text[], is_indian bool, source text, created_at timestamptz,
+  is_veg bool, is_vegan bool, weight_unit text CHECK (g, ml; NULL = grams; migration 202))
 
 nutrition_logs (id uuid PK, user_id uuid FK, date date,
   total_calories numeric, total_protein numeric, total_carbs numeric,

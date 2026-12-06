@@ -2500,7 +2500,9 @@ concepts:
       - file: assets/data/food_database.json
         method: weight_unit ml on the audited liquid rows (guarded by test/contracts/food_weight_unit_asset_test.dart)
       - file: lib/core/services/seed_service.dart
-        method: _foodLibraryVersion 8 (an installed box gains the field only through the bump)
+        method: _foodLibraryVersion 9 (an installed box gains the field only through the bump)
+      - file: supabase/migrations/202_food_database_weight_unit.sql
+        method: the cloud half (programme step 6e part 2a, OI-590, applied 2026-12-06) - adds food_database.weight_unit and marks the same 145 ids ml behind a count guard
     readers:
       - file: lib/features/nutrition/providers/diet_serving_view_provider.dart
         method: isLiquidFood (total: a missing id, a custom food or the shake read as grams) -> servingLabelFor
@@ -2508,14 +2510,18 @@ concepts:
       box: foodBox
       key_prefix: ""
     cloud:
-      table: ""
-      columns: []
+      table: food_database
+      columns: [weight_unit]
     sync_methods: []
     restore_methods: []
     provider_invalidation_set: []
     class_constraints: |
       Changing the audited set is an edit of BOTH the asset and the expected
-      list in food_weight_unit_asset_test.dart, plus a _foodLibraryVersion bump.
+      list in food_weight_unit_asset_test.dart, plus a _foodLibraryVersion bump,
+      plus (since migration 202) a migration that sets the cloud column
+      food_database.weight_unit for the new ids: the seed scripts do not name it
+      (test/contracts/food_database_weight_unit_migration_pin_test.dart pins the
+      asset's ml ids as a subset of the ids the migrations mark).
 
   - concept: food_is_everyday
     domain: nutrition

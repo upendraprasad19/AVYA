@@ -94,7 +94,7 @@ impact_analysis: >
   from a pre-6b build) stays submitted on an edit; before it was withdrawn. (8) With disable_custom_food_unit engaged an edit of a stored
   ml row is NOT shared and an untouched pending ml row is withdrawn (unitSent), and an engaged CREATE of an ml choice stores a grams row
   and shares it as grams: 6b behaviour, unchanged. (9) Part 2 (the column, the backfill, the promotion copy, the coach) waits for the
-  founder's apply and deploys; none of it is committed in that PR (correction 2026-12-06: the stated reason, that code naming food_database.weight_unit keeps Supabase Integration Tests red, was false; Part 2 is built on branch ml-food-share-part2, the migration first and the code after it, and only its deploys must follow the apply).
+  founder's apply and deploys; none of it is committed in that PR (correction 2026-12-06: the stated reason, that code naming food_database.weight_unit keeps Supabase Integration Tests red, was false; Part 2 is built on branch ml-food-share-part2, the migration first and the code after it, and only its deploys must follow the apply). 2026-12-06: part 2a is APPLIED (migration 202, version 20261206025647: food_database.weight_unit, 145 ml rows, read back live and through PostgREST); part 2b (the promotion copy, the coach serving_unit) and the deploys remain.
 ---
 
 # Share an ml custom food (programme step 6e, part 1)

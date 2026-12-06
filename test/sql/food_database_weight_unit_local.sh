@@ -15,7 +15,7 @@ set -u -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../.."
-F="${F:-$HERE/food_database_weight_unit_draft.sql}"   # after the number is minted: F=supabase/migrations/<n>_food_database_weight_unit.sql
+F="${F:-$ROOT/supabase/migrations/202_food_database_weight_unit.sql}"   # the draft was copied to this file byte for byte before the apply
 ASSET="$ROOT/assets/data/food_database.json"
 C="fdwu-pgtest"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
