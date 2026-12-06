@@ -8,7 +8,9 @@
 // the B-pass; F1303 ice cream is flagged only because its description IS
 // "100 ml"; sambar and curries stay grams) (never inferred at render time: a name match returns Broccoli (steamed) and
 // Tuna in Water). Changing the set is a deliberate edit of BOTH this list and
-// the asset, plus a `_foodLibraryVersion` bump in seed_service.dart.
+// the asset, plus a `_foodLibraryVersion` bump in seed_service.dart, plus (since
+// migration 202) a migration that marks the new ids in the cloud column
+// food_database.weight_unit (pinned by food_database_weight_unit_migration_pin_test.dart).
 import 'dart:convert';
 import 'dart:io';
 

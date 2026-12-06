@@ -65,6 +65,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `tool:getFormCues` | cues of a name shared by a community row and a bundled row | - | - | - | OI-611 |
 | `tool:suggestMeal` | food type of the user (diet preference) | `lib/core/constants/food_types.dart` `foodTypeOf` | `supabase/functions/_shared/food_types.ts` `normalizeFoodType` | `supabase/functions/_shared/testdata/food_type_vocabulary.json` | pinned |
 | `tool:suggestMeal` | diet strategy of the user | `lib/core/constants/diet_strategies.dart` `dietStrategyOf` | `supabase/functions/_shared/diet_strategies.ts` `normalizeDietStrategy` | `supabase/functions/_shared/testdata/diet_strategy_vocabulary.json` | pinned |
+| `tool:suggestMeal` | serving unit of a food (g or ml) | `lib/core/services/custom_food_rules.dart` `customFoodServingUnit` | `supabase/functions/_shared/serving_unit.ts` `servingUnitOf` | `supabase/functions/_shared/testdata/serving_unit_fixture.json` | pinned |
 | `tool:suggestMeal` | which foods pass the food type and the strategy carbs cap | - | - | - | OI-599 |
 | `tool:suggestMeal` | whether the user's own saved foods are offered | - | - | - | OI-623 |
 | `tool:logSet` | accepted weight / reps / sets bounds | - | - | - | OI-604 |

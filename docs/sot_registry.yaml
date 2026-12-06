@@ -1137,7 +1137,7 @@ concepts:
       item (no reader of one exists); the stored `quantity_g` is the amount and `unknown` fills the 6d-i marker.
     writers:
       - file: supabase/functions/_shared/saved_foods.ts
-        line_range: 375-428
+        line_range: 377-451
         method: resolveSavedFoodItems
         notes: The ONLY producer of saved_food_id, quantity_g and unknown; strips the model's stray keys.
       - file: supabase/functions/_shared/food_parser.ts
@@ -2185,7 +2185,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 165-378
+        line_range: 170-385
         method: readStoredProfile + handler (stored food type filters food_database by is_veg / is_vegan; egg/fish name rules for the is_veg = false rows; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE; the same row read carries diet_strategy since Unit 3b-2)
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
@@ -2304,8 +2304,8 @@ concepts:
         semantic: pass-through
         fields_read: [strategy_index]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 165-378
-        method: "carbsStdCapFor + readStoredProfile + handler (Unit 3b-2: user_profile.diet_strategy through normalizeDietStrategy; only when the read succeeded, ctx.isPro and DISABLE_SUGGESTMEAL_DIET_STRATEGY is not exactly 'true'; keto caps carbs_std at 6 g, a vegan keto caller and low carb at 25 g, inside foodQuery before its literal limit, protein powders (category supplements) left out under a cap; the note is pushed before any early return; with the switch on or a free caller the read selects diet_preference alone; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE routes to the pre-2b legacyHandler, which applies no cap)"
+        line_range: 170-385
+        method: "carbsStdCapFor + readStoredProfile + handler (Unit 3b-2: user_profile.diet_strategy through normalizeDietStrategy; only when the read succeeded, ctx.isPro and DISABLE_SUGGESTMEAL_DIET_STRATEGY is not exactly 'true'; keto caps carbs_std at 6 g, a vegan keto caller and low carb at 25 g, inside foodQuery before its literal limit, protein powders (category supplements) left out under a cap; the note is pushed before any early return; with the switch on or a free caller the read selects diet_preference alone; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE routes to legacyHandler, which keeps the pre-2b filters and applies no cap, and carries serving_unit and the ml note like the default handler)"
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
       - file: supabase/functions/_shared/captain_manual.ts
@@ -2447,7 +2447,7 @@ concepts:
         method: completeOnboarding profile map (diet_serving_view grams for a new user; saveProfile is a whole-map write, so a re-onboarding resets it)
     readers:
       - file: lib/features/nutrition/providers/diet_serving_view_provider.dart
-        line_range: 17-52
+        line_range: 20-56
         method: dietServingViewProvider (reads Hive, rebuilt on the restore tick, trigger = userProfileProvider select) + servingLabelFor + isLiquidFood
       - file: lib/features/nutrition/services/diet_serving_label.dart
         line_range: 1-91
@@ -2491,7 +2491,12 @@ concepts:
       145 rows; absent = grams; seed v9, OI-517). Since programme step 6b a custom
       food (customBox row, cloud column user_custom_foods.weight_unit, 'g' or 'ml')
       carries the same key and isLiquidFood reads it too (concept
-      custom_food_mutations). Decided row by row from
+      custom_food_mutations). Since migration 202 (OI-590 part 2a, applied 2026-12-06)
+      the cloud table food_database carries the column too (NULL = grams), and since
+      part 2b the server reads it through ONE rule, supabase/functions/_shared/serving_unit.ts
+      servingUnitOf, the port of the app's customFoodServingUnit (fixture
+      _shared/testdata/serving_unit_fixture.json, coach-one-rule row tool:suggestMeal).
+      Decided row by row from
       scripts/report_serving_weights.dart, never inferred from a name
       (a name match returns Broccoli (steamed) and Tuna in Water).
       standard_serving_g is never edited by this audit: it feeds every macro,
@@ -2500,22 +2505,41 @@ concepts:
       - file: assets/data/food_database.json
         method: weight_unit ml on the audited liquid rows (guarded by test/contracts/food_weight_unit_asset_test.dart)
       - file: lib/core/services/seed_service.dart
-        method: _foodLibraryVersion 8 (an installed box gains the field only through the bump)
+        method: _foodLibraryVersion 9 (an installed box gains the field only through the bump)
+      - file: supabase/migrations/202_food_database_weight_unit.sql
+        method: the cloud half (programme step 6e part 2a, OI-590, applied 2026-12-06) - adds food_database.weight_unit and marks the same 145 ids ml behind a count guard
+      - file: supabase/functions/promote-community-item/index.ts
+        line_range: 156-219
+        method: promoteFoods (part 2b) - the copy into food_database carries weight_unit 'ml' for an ml food and NO weight_unit key for a gram food (the library encodes grams as NULL); isPromotableFood no longer skips ml
     readers:
       - file: lib/features/nutrition/providers/diet_serving_view_provider.dart
-        method: isLiquidFood (total: a missing id, a custom food or the shake read as grams) -> servingLabelFor
+        method: isLiquidFood (total: a missing id, a custom food or the shake read as grams; asks customFoodServingUnit) -> servingLabelFor
+      - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
+        method: both handlers select weight_unit and give every pick serving_unit (servingUnitOf); ONE note line (ML_PICK_NOTE) when a final top pick is ml (part 2b)
+      - file: supabase/functions/_shared/serving_unit.ts
+        method: servingUnitOf - the one server rule (ml only for the exact stored value 'ml')
+      - file: supabase/functions/_shared/saved_foods.ts
+        line_range: 213-241
+        method: candidateFromRow - the unit of a saved food through servingUnitOf (user_custom_foods.weight_unit)
     hive:
       box: foodBox
       key_prefix: ""
     cloud:
-      table: ""
-      columns: []
+      table: food_database
+      columns: [weight_unit]
     sync_methods: []
     restore_methods: []
     provider_invalidation_set: []
     class_constraints: |
       Changing the audited set is an edit of BOTH the asset and the expected
-      list in food_weight_unit_asset_test.dart, plus a _foodLibraryVersion bump.
+      list in food_weight_unit_asset_test.dart, plus a _foodLibraryVersion bump,
+      plus (since migration 202) a migration that sets the cloud column
+      food_database.weight_unit for the new ids: the seed scripts do not name it
+      (test/contracts/food_database_weight_unit_migration_pin_test.dart pins the
+      asset's ml ids as a subset of the ids the migrations mark). The unit is decided
+      ONCE per side: servingUnitOf on the server, customFoodServingUnit in lib/ (source
+      pins in supabase/functions/_shared/serving_unit_test.ts and
+      test/contracts/serving_unit_parity_test.dart).
 
   - concept: food_is_everyday
     domain: nutrition
@@ -3248,9 +3272,9 @@ concepts:
       `servingUnit` on an edit keeps the stored unit), so the merge-duplicates push overwrites
       the cloud value; the push sends it only when exactly 'g' or 'ml' and the switch is on; the
       restore writes the cloud row whole. An ml food IS shareable since step 6e (`customFoodShareable`,
-      `unitSent` on an edit with the unit switch engaged); `promote-community-item` still skips it
-      until `food_database` carries the unit (OI-590 Part 2). The diet chart reads it through the existing
-      `isLiquidFood`. Behavioral tests: test/contracts/custom_food_unit_behavioral_test.dart,
+      `unitSent` on an edit with the unit switch engaged); `promote-community-item` copies it WITH its unit
+      since migration 202 and programme step 6e part 2b (OI-590; live once that function is deployed). The diet chart reads it
+      through `isLiquidFood`, which asks the one unit rule `customFoodServingUnit`. Behavioral tests: test/contracts/custom_food_unit_behavioral_test.dart,
       test/sync/custom_food_unit_sync_test.dart, test/widgets/custom_food_unit_sheet_test.dart.
       Switch disable_custom_food_unit (writer + projection only).
       Programme step 6c (diagnose 8c4f2e, plan docs/plans/custom-food-ai-estimate.md): "ESTIMATE
@@ -3726,7 +3750,7 @@ concepts:
         line_range: 51-104
         method: getCustomFoods
       - file: lib/features/nutrition/services/diet_plan_free_item.dart
-        line_range: 1-150
+        line_range: 1-152
         method: freePickItem + dietPortionStep
     notes: |
       Reader of the custom_food_mutations concept (the customBox rows).

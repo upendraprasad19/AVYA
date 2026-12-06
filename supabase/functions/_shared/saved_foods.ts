@@ -31,6 +31,7 @@ import {
   sanitizeIdentifier,
   sanitizeJsonForPrompt,
 } from "./sanitize_for_prompt.ts";
+import { servingUnitOf } from "./serving_unit.ts";
 import { withDeadline } from "./with_deadline.ts";
 
 /** The server switch: exactly "true" turns the lookup off for both surfaces. */
@@ -226,7 +227,7 @@ export function candidateFromRow(row: SavedFoodRow): Omit<SavedFoodCandidate, "r
     id: row.id,
     name: sanitizeIdentifier(name, { maxLen: MAX_NAME_CHARS, fallback: "" }),
     shownName: Array.from(row.name.trim()).slice(0, 200).join(""),
-    unit: row.weight_unit === "ml" ? "ml" : "g",
+    unit: servingUnitOf(row),
     servingG,
     servingDesc: typeof row.standard_serving_desc === "string"
       ? sanitizeIdentifier(row.standard_serving_desc, { maxLen: 64, fallback: "" })

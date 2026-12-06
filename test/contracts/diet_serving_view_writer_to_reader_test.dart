@@ -6,6 +6,7 @@
 // 'grams'). Reader: `dietServingViewProvider`. Absent key = Portions, so every
 // account that finished onboarding before this shipped is unchanged without a
 // write. Local only: the profile push is a column whitelist.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,5 +94,19 @@ void main() {
     expect(isLiquidFood('F0001'), isFalse);
     expect(isLiquidFood('F9999'), isFalse); // retired id in an old saved plan
     expect(isLiquidFood(''), isFalse);
+  });
+
+  // The ONE fixture of the unit rule (coach-one-rule row tool:suggestMeal): a junk unit is grams here too.
+  test('isLiquidFood: every row of the shared unit fixture (ml only for the exact stored ml)', () async {
+    final rows = ((jsonDecode(File('supabase/functions/_shared/testdata/serving_unit_fixture.json')
+            .readAsStringSync()) as Map)['rows'] as List)
+        .cast<Map<String, dynamic>>();
+    final box = HiveService.instance.foodBox;
+    var i = 0;
+    for (final r in rows) {
+      final id = 'FU${i++}';
+      await box.put(id, {'id': id, 'name': 'Probe', ...(r['row'] as Map<String, dynamic>)});
+      expect(isLiquidFood(id), r['expected'] == 'ml', reason: r['label'] as String);
+    }
   });
 }

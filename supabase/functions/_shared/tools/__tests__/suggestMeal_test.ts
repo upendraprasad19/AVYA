@@ -687,7 +687,7 @@ Deno.test("Unit 3b-2: no cap for a free caller, Balanced, an unknown value, or t
   }
 });
 
-Deno.test("Unit 3b-2: the food-type switch runs the verbatim pre-2b handler, which applies no strategy (accepted, B-pass finding 1)", async () => {
+Deno.test("Unit 3b-2: the food-type switch runs the pre-2b handler's filters, which apply no strategy (accepted, B-pass finding 1)", async () => {
   Deno.env.set("DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE", "true");
   try {
     const { res, calls } = await strategyRun({ diet_preference: "veg", diet_strategy: "keto" });

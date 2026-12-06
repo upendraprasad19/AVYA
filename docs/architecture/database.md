@@ -35,7 +35,7 @@ Two pairs of tables follow a **base seed + user-contributed growth** model. The 
 
 | Base library (canonical) | User-custom (growth source) | Bundled seed | Promotion writer |
 |---|---|---|---|
-| `food_database` (1,431 rows as of 2026-05-27) | `user_custom_foods` | migration 030 (93 base) + 041 (v2 expand) | `promote-community-item` Edge Function |
+| `food_database` (1,431 rows as of 2026-05-27) | `user_custom_foods` | migration 030 (93 base) + 041 (v2 expand) + 202 (`weight_unit`, 145 ml rows) | `promote-community-item` Edge Function |
 | `exercise_library` (seeded migration 074, 2026-05-27) | `user_custom_exercises` | `assets/data/exercise_library.json` (~17K-line JSON) | `promote-community-item` Edge Function |
 
 Cloud `exercise_library` was empty until migration 074 — `beat-my-coach` Edge Function (dropped under OI-395) had been silently returning zero bodyweight-exercise candidates. Closed 2026-05-27 (diagnose `2026-05-27-exercise-library-cloud-empty-*`).

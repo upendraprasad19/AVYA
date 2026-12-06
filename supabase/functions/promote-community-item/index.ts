@@ -24,6 +24,7 @@ import { clientError, corsHeaders, ok, serverError } from "../_shared/error.ts";
 import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
 import { fetchAllPages } from "../_shared/paged_fetch.ts";
+import { servingUnitOf } from "../_shared/serving_unit.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -138,15 +139,12 @@ if (import.meta.main) serve(handler);
  * This guards the CRON path only. The trigger `trg_auto_approve_community` has its
  * own server twin since migration 201 (step 4c, OI-588, applied 2026-12-05): it
  * approves at the 10th approve vote only a submitted food whose four per-100 g
- * values are known, and, unlike this function, an ml food too.
+ * values are known. An ml food is promotable too: since migration 202 (step 6e
+ * part 2, OI-590) `food_database.weight_unit` holds the unit and the copy below
+ * carries it.
  */
 export function isPromotableFood(source: Record<string, unknown>): boolean {
   if (source.submitted_to_db !== true) return false;
-  // The client shares an ml food since programme step 6e (OI-590), and the
-  // review list names its unit, but `food_database` has no unit column yet, so a
-  // copy would read as grams: an ml food is not promoted until the library can
-  // hold the unit (step 6e part 2, OI-590).
-  if (source.weight_unit === "ml") return false;
   return [
     source.calories_per_100g,
     source.protein_per_100g,
@@ -196,6 +194,10 @@ export async function promoteFoods(
       carbs_std: source.carbs_std,
       fat_std: source.fat_std,
       source: "community",
+      // The library encodes grams as NULL (its 1286 other rows hold none): only an ml
+      // food carries the key, so a gram food's insert is exactly what it was before
+      // migration 202 (a rollback of that column cannot break it).
+      ...(servingUnitOf(source) === "ml" ? { weight_unit: "ml" } : {}),
     });
     if (copyErr) {
       console.warn("[promote:food:copy]", row.item_id, copyErr);
