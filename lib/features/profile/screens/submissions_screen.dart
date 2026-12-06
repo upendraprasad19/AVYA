@@ -9,6 +9,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
+import '../../../shared/repositories/community_vote_refusal.dart';
 import '../../../shared/repositories/submissions_repository.dart';
 import '../../../shared/widgets/error_state.dart';
 
@@ -402,6 +403,13 @@ class _CommunityReviewBodyState extends State<_CommunityReviewBody> {
         approve: approve,
       );
     } catch (e, st) {
+      // The item can no longer be voted on (deleted since the list loaded, or the
+      // voter's own): keep it out of the queue and say nothing, a put-back would
+      // be refused again on every tap (OI-624).
+      if (isCommunityVoteItemRefusal(e)) {
+        unawaited(ErrorTelemetry.logEvent('community_vote_item_refused'));
+        return;
+      }
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'submissions_community_vote'));
       if (mounted) {
