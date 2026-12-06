@@ -94,13 +94,15 @@ findings:
 
   - id: B3B-DEPLOY-PROMOTE
     title: "Deploy promote-community-item (v24 to v25): the copy then carries the unit; until then v24 skips an ml food (nothing reaches the loop today, OI-620), and ai-proxy goes first so the library never holds an ml row that the coach would read as grams"
-    terminal_state: blocked_on_user
-    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3), AFTER B3c (ai-proxy first: the order matters once OI-620 lets an ml food reach the loop). Protocol and commands: docs/plans/food-database-weight-unit.md section 6.3 (rollback payload from 6889c887f first, verify_jwt false, live-versus-sha hash comparison, smoke). Flip this entry in a docs PR after the deploy."
+    terminal_state: closed_in_commit
+    commit: "9c4fcbbaa (deployed 2026-12-06, no further code commit)"
+    verification: "deployed promote-community-item v24 to v25 on 2026-12-06 after the founder's explicit go, from a throwaway clone of main 9c4fcbbaa (token file, verify_jwt false stated, rollback payload from 6889c887f kept outside the clone); live bundle equals main 9c4fcbbaa file for file (6 of 6); the smoke POST answered the module's own 401 'Missing authorization header' (promote-community-item/index.ts:58), the known 6.17 'Smoke FAIL' with no tolerated row; the last scheduled run on v24 (2026-12-05 20:30 UTC) is success 200; the first run on v25 is 2026-12-06 20:30 UTC (02:00 IST 12-07), to be read from cron_call_log; self-attested"
 
   - id: B3C-DEPLOY-AI-PROXY
     title: "Deploy ai-proxy (v133 to v134): the coach reads serving_unit from suggestMeal; saved-food units go through the one server rule"
-    terminal_state: blocked_on_user
-    reason: "An Edge Function deploy to production needs the founder's own explicit go (CLAUDE.md 4.3), FIRST of the two. Protocol and commands: docs/plans/food-database-weight-unit.md section 6.3; the boot-verify smoke with the anon key, then a suggestMeal drink check that returns serving_unit ml. Flip this entry in a docs PR after the deploy."
+    terminal_state: closed_in_commit
+    commit: "9c4fcbbaa (deployed 2026-12-06, no further code commit)"
+    verification: "deployed ai-proxy v133 to v134 on 2026-12-06 before promote-community-item, after the founder's explicit go, same clone and protocol; live bundle equals main 9c4fcbbaa in 90 of 91 files (the one mismatch is the type-only _shared/tools/types.ts, served empty); verify_jwt false, status ACTIVE; anon-key boot verification answered the module's own 401 'Invalid or expired token'; the coach drink check (suggestMeal returns serving_unit ml) is the device check B4; self-attested"
 
 
   - id: B4-DEVICE-CHECK
