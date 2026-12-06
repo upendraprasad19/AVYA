@@ -110,8 +110,13 @@ void main() {
   });
 
   test('an id\'d request closes its row to a FAILURE only while it is still pending', () {
-    expect(food.contains('if (foodIdOnRow && finalModel.startsWith("failed")) stamp = stamp.eq("model_used", "pending");'), isTrue);
-    expect(vision.contains('if (visionIdOnRow && finalModel.startsWith("failed")) stamp = stamp.eq("model_used", "pending");'), isTrue);
+    const allowed = 'stamp = stamp.in("model_used", ["pending", "failed_gemini"])';
+    expect(food.contains('(foodIdOnRow || (reservationReused && foodRequestId)) && finalModel.startsWith("failed")'), isTrue);
+    expect(food.contains(allowed), isTrue);
+    expect(vision.contains('if (visionIdOnRow && finalModel.startsWith("failed")) $allowed;'), isTrue);
+    // the allowed set must never include a finished label
+    expect(RegExp(r'\["pending", "failed_gemini"\]').allMatches(food).length, 1);
+    expect(RegExp(r'\["pending", "failed_gemini"\]').allMatches(vision).length, 1);
   });
 
   test('a missing column falls back to the id-less INSERT, matched on the column name', () {

@@ -21,7 +21,11 @@ void main() {
   final start = src.indexOf('use_saved_foods === true');
   final food = start < 0
       ? ''
-      : src.substring(start - 2000, (start + 8000).clamp(0, src.length));
+      : src.substring(
+          start - 2000,
+          // ends where the food branch ends (the vision branch starts), not at a magic length
+          src.indexOf('Vision abuse cap', start),
+        );
 
   test('the opt-in is strictly `=== true` and respects the server switch', () {
     expect(

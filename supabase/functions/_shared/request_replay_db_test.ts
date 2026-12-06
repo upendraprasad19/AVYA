@@ -62,7 +62,9 @@ Deno.test("a lookup error or throw is FAILED (behave as no id), never an empty a
 });
 
 Deno.test("23505 and the index name are a duplicate; nothing else is", () => {
-  assert(isDuplicateRequestError({ code: "23505", message: "duplicate key" }));
+  assert(isDuplicateRequestError({ code: "23505", message: "duplicate key", details: "Key (user_id, channel, client_request_id)=(u, scan_meal, req_x) already exists." }));
+  assert(!isDuplicateRequestError({ code: "23505", message: 'duplicate key value violates unique constraint "idx_other"', details: "Key (user_id, client_key)=(u, coach_1) already exists." }));
+  assert(!isDuplicateRequestError({ code: "23505", message: "duplicate key" }));
   assert(isDuplicateRequestError({ message: 'violates unique constraint "uq_ai_coach_interactions_user_channel_request"' }));
   assert(!isDuplicateRequestError({ code: "P0001", message: "food_text_daily_limit_reached" }));
   assert(!isDuplicateRequestError({ code: "23514", message: "client_request_id format" }));

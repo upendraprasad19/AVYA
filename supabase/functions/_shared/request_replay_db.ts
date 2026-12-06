@@ -56,13 +56,18 @@ export async function lookupRequestRows(
   }
 }
 
-type PgErr = { code?: string; message?: string } | null | undefined;
+type PgErr = { code?: string; message?: string; details?: string } | null | undefined;
 
-/** A second INSERT of one (user, channel, id): the unique index refused it. */
+/**
+ * A second INSERT of one (user, channel, id): THE replay index refused it. A 23505 from any
+ * other constraint is not a replay (it keeps its old 500): the message names the index, or
+ * the details name the key columns (`Key (user_id, channel, client_request_id)=...`).
+ */
 export function isDuplicateRequestError(e: PgErr): boolean {
   if (!e) return false;
   const msg = String(e.message ?? "");
-  return e.code === "23505" || msg.includes("uq_ai_coach_interactions_user_channel_request");
+  if (msg.includes("uq_ai_coach_interactions_user_channel_request")) return true;
+  return e.code === "23505" && String(e.details ?? "").includes("client_request_id");
 }
 
 /**

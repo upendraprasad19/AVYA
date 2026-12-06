@@ -631,9 +631,14 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
             ...(foodReplayEnvelope && !finalModel.startsWith("failed") ? { replay_body: foodReplayEnvelope } : {}),
           })
           .eq("id", reservationId);
-        // An id'd request closes its row to a FAILURE only while it is still pending, so a
-        // late failure can never overwrite a finished success of the same tap.
-        if (foodIdOnRow && finalModel.startsWith("failed")) stamp = stamp.eq("model_used", "pending");
+        // An id'd request (its own row, or the first run's row it reused through the 60 s
+        // dedup) closes the row to a FAILURE only while it is still pending, so a late
+        // failure can never overwrite a finished success of the same tap. `failed_gemini`
+        // is allowed too: refund_quota (migration 153) latches the row to it BEFORE this
+        // stamp, and the stamp then only adds the response text.
+        if ((foodIdOnRow || (reservationReused && foodRequestId)) && finalModel.startsWith("failed")) {
+          stamp = stamp.in("model_used", ["pending", "failed_gemini"]);
+        }
         const { error } = await stamp;
         if (error) {
           const requestId = crypto.randomUUID().split("-")[0];
@@ -868,7 +873,8 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
           ...(visionReplayEnvelope && !finalModel.startsWith("failed") ? { replay_body: visionReplayEnvelope } : {}),
         })
         .eq("id", visionReservationId);
-      if (visionIdOnRow && finalModel.startsWith("failed")) stamp = stamp.eq("model_used", "pending");
+      // Same rule as the food stamp: only while pending, or after the refund's own latch.
+      if (visionIdOnRow && finalModel.startsWith("failed")) stamp = stamp.in("model_used", ["pending", "failed_gemini"]);
       const { error } = await stamp;
       if (error) {
         console.error(

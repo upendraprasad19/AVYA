@@ -240,6 +240,33 @@ void main() {
       expect(bodies, hasLength(2));
     });
 
+    // OI-428 B-pass (client seat, P2): the other gateway statuses, and a 429.
+    for (final status in [503, 504]) {
+      test('the handler\'s own $status is never re-sent', () async {
+        script = [_handler(status)];
+        final data = await food(container());
+        expect(bodies, hasLength(1));
+        expect(data.error, isNotNull);
+        expect(events, isNot(contains('edge_function_retry_cap_reached')));
+      });
+
+      test('a gateway $status (an HTML body) is re-sent exactly once', () async {
+        script = [_Answer(status, '<html>gateway</html>', json: false)];
+        final data = await food(container());
+        expect(bodies, hasLength(2));
+        expect(data.error, isNotNull);
+        expect(events, contains('edge_function_retry_cap_reached'));
+      });
+    }
+
+    test('a 429 is never re-sent and is not a gateway outage', () async {
+      script = [_handler(429, 'Daily food analysis limit reached (10/day). Try again tomorrow.')];
+      final data = await food(container());
+      expect(bodies, hasLength(1));
+      expect(data.error, isNotNull);
+      expect(events, isNot(contains('edge_function_retry_cap_reached')));
+    });
+
     test('a 409 in_progress / refused is never re-sent and reads its own copy',
         () async {
       for (final code in ['in_progress', 'refused']) {
@@ -297,6 +324,21 @@ void main() {
       await scan(container());
       expect(bodies, hasLength(2));
     });
+
+    test('a 429 is never re-sent', () async {
+      script = [_handler(429, 'Daily vision analysis limit reached. Try again tomorrow.')];
+      final sc = await scan(container());
+      expect(bodies, hasLength(1));
+      expect(sc.error, isNotNull);
+    });
+
+    for (final status in [503, 504]) {
+      test('the handler\'s own $status is never re-sent', () async {
+        script = [_handler(status, 'Image analysis failed')];
+        await scan(container());
+        expect(bodies, hasLength(1));
+      });
+    }
   });
 
   group('cart (CartAuditorNotifier.analyseCart)', () {

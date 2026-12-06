@@ -87,7 +87,7 @@ impact_analysis: >
   (then `refused`); the sweep is an OI. (4) A tap after a failed one is a NEW tap with a new id (the id is not kept across
   a user re-tap); an OI. (5) Old app builds send no id and behave as today. (6) 409 `in_progress` for scan and cart makes
   no server wait; an OI. (7) Four separate live steps, each its own founder go: the migration, the ai-proxy deploy with
-  the switch off, ENABLE_REQUEST_REPLAY plus a live proof, and the APK.
+  the switch off, ENABLE_REQUEST_REPLAY plus a live proof, and the APK. (8) B-pass (docs/reviews/oi-428-gateway-retry-bpass.md): a FOOD `in_progress` that hits the 60 s pending dedup still makes a second model call for the same tap (no second unit: the reused row owns the unit); "no model call after in_progress" holds for scan and cart only. The failure stamp of an id'd request, or of a reused row, is conditional on `model_used IN ('pending','failed_gemini')` (the refund RPC latches `failed_gemini` first, the stamp then adds the text), so a late failure never overwrites a finished success. (9) The one capped re-send waits the LAST ladder step (12 s): a cold start under 12 s costs 12 s where the old ladder recovered after 2 s, and one over about 12 s fails after two sends where the old ladder had four; the recovery rate of the c01d57 case is not measured.
 related_bugs: [a6d2f9]
 recurrence: >
   Recurrence of the class closed by a6d2f9 / OI-414 (a gateway re-send spends a unit): that fix sends the call ONCE
