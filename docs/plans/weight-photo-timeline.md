@@ -89,9 +89,9 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 | # | Item | Status |
 |---|---|---|
 | 2b.1 | Plan + reviews | SPLIT after two rounds not converged (4 P1, then 2 P1) on `docs/plans/weight-photo-viewer.md`. **2b-i** = rings on Home + a viewer with photo, date, weight, counter, next / back / close (`docs/plans/weight-photo-markers.md`, both rounds converged; PR a rings in build, PR b viewer next). **2b-ii** = the viewer's graph with tap and slide, stats line, prediction (planned after 2b-i lands) |
-| 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | done: rings PR 448 merged (`04d94340b`); the tap + viewer PR b in CI |
-| 2b.3 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | photo, date, weight, counter, next / back / close built (2b-i PR b, in CI); stats line and prediction are 2b-ii |
-| 2b.4 | Viewer bottom graph: tap and finger-slide, "1 of N", next / back / close (D9, D10) | open |
+| 2b.2 | Gold photo markers; tap opens the viewer (D8, D12) | done: rings PR 448 (`04d94340b`), tap + viewer PR 449 (`588579ac6`, B-pass accepted) |
+| 2b.3 | Viewer: photo, date, weight, stats line, trend prediction reused (D9, D11) | photo, date, weight, counter, next / back / close done (PR 449); stats line and prediction are 2b-ii: plan `docs/plans/weight-photo-viewer-graph.md` in review |
+| 2b.4 | Viewer bottom graph: tap and finger-slide, "1 of N", next / back / close (D9, D10) | "1 of N", next / back / close done (PR 449); the graph with tap and slide is 2b-ii, plan in review |
 | 2b.5 | Tests, CI green, merge | open |
 | 2b.6 | Device check (founder) | open |
 
@@ -142,3 +142,6 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 - 2026-12-06: 2b-i plan round 1 converged. Built as two PRs in one APK cycle: rings first, then the viewer. Readings to confirm with the founder (not blocking): D12 ring AT the saved weight (can sit slightly off an averaged line); D10 next / back walk all photos, the counter shows inside the tapped ring's photos only; a photo older than the first drawn point has no ring.
 - 2026-12-06: 2b-i plan round 2 converged. Building PR a (rings).
 - 2026-12-06: 2b-i PR a (rings) merged as PR 448. PR b (viewer + photo bytes source + the Home tap) built: 31 mutations caught. Next after it lands: plan 2b-ii (viewer graph, stats, prediction), then 1b.
+- 2026-12-06: 2b-i complete: viewer PR 449 merged after a B-pass (1 P2 + 3 P3 fixed). Slice 2b-ii plan written (`docs/plans/weight-photo-viewer-graph.md`: PR 1 the Journey rule as one function, PR 2 the viewer graph, stats and prediction), round 1 dispatched. Reading to confirm with the founder (not blocking): "X of Y kg done" counts from the first GRAPH point.
+- 2026-12-06: `main` CI green for `588579ac6` (one APK build job re-run after a Maven 429); worktree `weight-photo-viewer-b` retired. 2b-ii round 1: not converged (2 P1: stats from averaged points, a stored cursor index). Plan v2: three PRs (A graph + cursor, B Journey function at account tier, C stats + read-out + prediction); stats from real weigh-ins through `weightChangeOver`, counted from the FIRST REAL weigh-in; round 2 dispatched.
+- 2026-12-06: 2b-ii round 2 converged (7 P2 folded as binding amendments, plan section 10). PR A built (graph + cursor in the viewer): 23 new tests, 25 mutations (23 red, 2 backed by a third guard). Readings to confirm with the founder (not blocking): the photo changes when the finger RESTS on (120 ms) or lifts from a photo point, not on every point crossed; a lose / gain user with zero or wrong-way progress sees the change line; "X of Y" counts from the first real weigh-in.

@@ -51,7 +51,9 @@ class WeightTrendMarker {
 /// A tap opens a ring only within this many pixels of its centre.
 const double kWeightTrendMarkerHitRadiusPx = 22;
 
-DateTime _periodOf(DateTime day, WeightTrendGranularity g) {
+/// The first day of the period [day] lies in at granularity [g]: the day
+/// itself, its Monday, or the 1st of its month (UTC days).
+DateTime weightTrendPeriodOf(DateTime day, WeightTrendGranularity g) {
   switch (g) {
     case WeightTrendGranularity.daily:
       return day;
@@ -93,7 +95,7 @@ List<WeightTrendMarker> weightTrendMarkers(List<WeightTrendBucket> buckets,
   final onBucket = <int, List<WeightTrendPhoto>>{};
   final free = <DateTime, List<WeightTrendPhoto>>{};
   for (final p in sorted) {
-    final period = _periodOf(p.day, effective);
+    final period = weightTrendPeriodOf(p.day, effective);
     final i = bucketOfPeriod[period];
     if (i != null) {
       (onBucket[i] ??= []).add(p);
