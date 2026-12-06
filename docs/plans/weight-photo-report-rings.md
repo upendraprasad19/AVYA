@@ -324,3 +324,31 @@ repository's `refreshIndexIfStale` signature. Binding additions:
    `photoRings:\s*rings`; plus a negative pin: no `FlDotData(` literal left in
    `_buildLineChart`.
 4. **(P3) `photoRings` is a REQUIRED named parameter** of `_buildLineChart`.
+
+## 12. Built (2026-12-06) and the mutation run
+
+Built as sections 3 to 11 say. Notes:
+
+- The comment stripper is `stripDartComments` (`test/helpers/dart_source_scan.dart`, string
+  aware) for the export test; the screen's presence pins strip with a line cut (the pinned
+  lines hold no `//` inside a string).
+- The exporter paths, verified: `lib/shared/widgets/video_share_button.dart` and
+  `lib/features/ai_coach/services/ai_snapshot_builder.dart` (not the paths guessed in 8.1).
+- The reader list has 29 files, generated with the fixed matcher on the tree AFTER the sync
+  with `main` (it includes slice 3a's files).
+
+Tests: `test/contracts/report_photo_rings_test.dart` (11), `test/profile/
+report_weight_chart_rings_test.dart` (9), `test/contracts/progress_photos_not_exported_test.dart`
+(5). The existing pins on `reports_screen.dart` pass unchanged (346 tests across the seven
+files of section 2 and the token-site map).
+
+Mutations (17, each alone, exact-count replace, restored and compared): 16 red. Red: a ring
+for every index; the key from the full string; the first entry of a day; `< 30`; rings ignored
+above 30; `show` left as the count rule; the painter swapped; the refresh removed; no
+`catchError`; the caption without a ring; rings from another list; the call site passing no
+rings; the unfiltered list; the dot literal reverted; a photo symbol added to
+`export_data.dart` (and the same line as a comment stays green, as it must).
+
+Survivor, explained: the `parseDayKey` check dropped. A key that is not a real day can never
+equal a photo's day key (those come from `photoTimelineDayKey`), so the check changes no
+answer; it is kept so a malformed stored date is rejected by rule rather than by coincidence.
