@@ -158,6 +158,9 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
   'lib/features/profile/providers/photo_check_in_provider.dart': 1,
   'lib/features/profile/providers/photo_timeline_provider.dart': 1,
+  'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
+  // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
+  'lib/features/profile/services/progress_photo_bytes.dart': 2,
   'lib/features/profile/providers/profile_completeness_provider.dart': 1,
   'lib/features/profile/providers/profile_provider.dart': 6,
   'lib/features/profile/providers/promotion_history_provider.dart': 1,

@@ -62,4 +62,20 @@ class ProgressPhotoCopy {
 
   /// Snackbar: the upload failed.
   static const String checkInFailed = 'Photo upload failed. Try again.';
+
+  // --- The photo viewer a gold ring on the Home weight graph opens (weight
+  // photo timeline, slice 2b-i). Plain lines; nothing here names the paid tier.
+
+  /// The photo could not be fetched (no network, a deleted photo).
+  static const String viewerLoadFailed = 'Could not load this photo';
+
+  static const String viewerRetry = 'RETRY';
+
+  /// "1 of 3": the position inside the tapped ring's photos, 1 = the latest.
+  static String viewerCounter(int k, int n) => '$k of $n';
+
+  /// Semantics / tooltip labels of the viewer's three buttons.
+  static const String viewerBack = 'Older photo';
+  static const String viewerNext = 'Newer photo';
+  static const String viewerClose = 'Close';
 }

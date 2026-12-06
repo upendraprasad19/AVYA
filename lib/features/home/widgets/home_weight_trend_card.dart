@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
+import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
@@ -94,6 +95,19 @@ class _HomeWeightTrendCardState extends ConsumerState<HomeWeightTrendCard>
           WeightTrendPhoto(
               id: p.id, day: p.day, takenAt: p.takenAt, weightKg: p.weightKg),
       ],
+      // A tap on a ring opens the viewer on that ring's LATEST photo, with
+      // the ring's photos as its "1 of N" group. Pushed on Home's own
+      // navigator (the tab bar stays; a sign-out redirect removes it with
+      // the shell, and the viewer also closes itself on a token change).
+      onPhotoMarkerTap: (marker) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => PhotoTimelineViewer(
+            initialPhotoId: marker.photoIds.last,
+            group: marker.photoIds,
+          ),
+        ),
+      ),
     );
   }
 }

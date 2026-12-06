@@ -464,3 +464,22 @@ are removed. Also taken:
   (replaced by "strictly nearer made non-strict", red). "The mark by a separate write" reddens
   only the source pin, as section 11 says.
 
+## 13. PR b as built (2026-12-06)
+
+- Files: `services/progress_photo_bytes.dart`, `services/photo_timeline_view.dart`,
+  `screens/photo_timeline_viewer.dart` (all new), `progress_photo_repository.dart`
+  (`downloadObject`), `progress_photo_copy.dart` (`viewer*`), `home_weight_trend_card.dart` (the
+  push).
+- Differences from the text above: the viewer's list, weigh-ins and bytes source are OVERRIDDEN
+  in its widget test (the list provider over real Hive is PR a's test); a shown photo that
+  disappears moves to the nearest by CAPTURE TIME (`photoTimelineIndexOf`), not by day; the
+  viewer's token listener is `ref.listenManual` in `initState` (fires on a change only).
+- Tests: `progress_photo_bytes_owner_test` (15), `photo_timeline_viewer_test` (14), one more case
+  in `home_weight_trend_card_test` (8), two more counts in the sign-out tripwire.
+- Mutations: 31, each applied, compiled and reddening at least one test. One survived at first:
+  "the provider's dispose no longer clears the source". Its test asserted that the old source
+  refuses a call, which it does anyway with no Hive session open (the owner rule): green for the
+  wrong reason. The test now reads the cleared flag itself, and the mutant is red.
+- Owed outside the tests: the founder's device check that a photo opens (the `download` call
+  needs the bucket's own-folder read policy, which no test here can prove).
+
