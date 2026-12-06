@@ -951,6 +951,68 @@ void main() {
       expect(_text(tester, 'photo_viewer_weight'), '77.0 kg');
     });
 
+    testWidgets('the prediction is the Journey card\'s sentence from the whole '
+        'history\'s first and last weigh-in; it does not follow the cursor',
+        (tester) async {
+      // 80.0 on 1 Dec -> 78.0 on 8 Dec: 2 kg a week, 4 kg to the target.
+      final h = await _open(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          profile: cut,
+          answer: _png);
+      const key = 'photo_viewer_prediction';
+      expect(_text(tester, key), 'At this rate: ~2 weeks to goal');
+      await tester.tapAt(at(tester, 1));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(_text(tester, 'photo_viewer_date'), '2 Dec 2026');
+      expect(_text(tester, key), 'At this rate: ~2 weeks to goal');
+      // On the first day there is no stats line; the prediction still shows.
+      await tester.tapAt(at(tester, 0));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(stats, findsNothing);
+      expect(_text(tester, key), 'At this rate: ~2 weeks to goal');
+      // No goal, or a goal the trend moves away from: no prediction.
+      h.profile.set(const {});
+      await tester.pump();
+      expect(find.byKey(const Key(key)), findsNothing);
+      h.profile.set(
+          const {'primary_goal': 'build_muscle', 'target_weight_kg': 85.0});
+      await tester.pump();
+      expect(find.byKey(const Key(key)), findsNothing);
+      expect(stats, findsNothing);
+    });
+
+    testWidgets('on a weekly graph the prediction uses the real first and '
+        'last weigh-in, not the averaged end points', (tester) async {
+      const weekly = [
+        WeightEntryData(date: '2026-10-05', weight: 90.0), // week mean 89.5
+        WeightEntryData(date: '2026-10-07', weight: 89.0),
+        WeightEntryData(date: '2026-10-14', weight: 88.5),
+        WeightEntryData(date: '2026-10-20', weight: 88.0),
+        WeightEntryData(date: '2026-10-28', weight: 87.0),
+        WeightEntryData(date: '2026-11-03', weight: 87.4),
+        WeightEntryData(date: '2026-11-08', weight: 86.8),
+        WeightEntryData(date: '2026-11-12', weight: 86.0),
+      ];
+      final last = _photo('last', DateTime.utc(2026, 11, 12, 4));
+      await _open(tester,
+          photos: [last],
+          initial: 'last',
+          group: const ['last'],
+          weighIns: weekly,
+          profile: const {'primary_goal': 'lose_fat', 'target_weight_kg': 79.0},
+          answer: _png);
+      // 90.0 -> 86.0 in 38 days = 0.737 kg a week; 7 kg to go = 9.5 -> 10.
+      // (From the drawn points, 89.5 -> 86.0 in 36 days, it would be 11.)
+      expect(_text(tester, 'photo_viewer_prediction'),
+          'At this rate: ~10 weeks to goal');
+      expect(_text(tester, 'photo_viewer_stats'), '4.0 of 11.0 kg done');
+    });
+
     testWidgets('a short screen draws neither the graph nor the lines',
         (tester) async {
       await _open(tester,
@@ -963,6 +1025,7 @@ void main() {
           size: const Size(700, 400));
       expect(graph, findsNothing);
       expect(stats, findsNothing);
+      expect(find.byKey(const Key('photo_viewer_prediction')), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

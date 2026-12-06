@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 
 import '../providers/photo_timeline_provider.dart';
 import '../providers/profile_provider.dart';
@@ -228,6 +229,14 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     final target = (profile['target_weight_kg'] as num?)?.toDouble() ?? 0;
     final statsLine = photoTimelineStatsLine(
         goal: goal, target: target, ins: ins, day: statsDay);
+    // The Journey card's own sentence about TODAY's trend (the whole history's
+    // first and last weigh-in); it does not follow the cursor.
+    final ends = journeyEndsOf(weighIns);
+    final prediction = ends == null
+        ? null
+        : journeyTrajectory(
+                goal: goal, target: target, first: ends.first, last: ends.last)
+            .etaText;
     final readout = statsDay == photo.day
         ? null
         : ProgressPhotoCopy.viewerCursorReadout(
@@ -309,7 +318,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                 ],
               ),
             ),
-            if (showGraph && (readout != null || statsLine != null))
+            if (showGraph &&
+                (readout != null || statsLine != null || prediction != null))
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: Column(
@@ -329,6 +339,15 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                           textAlign: TextAlign.center,
                           style: AppTypography.bodySm
                               .copyWith(color: AppColors.accent)),
+                    if (prediction != null) ...[
+                      if (readout != null || statsLine != null)
+                        const SizedBox(height: 4),
+                      Text(prediction,
+                          key: const Key('photo_viewer_prediction'),
+                          textAlign: TextAlign.center,
+                          style: AppTypography.monoXs.copyWith(
+                              color: AppColors.textMute, letterSpacing: 1)),
+                    ],
                   ],
                 ),
               ),
