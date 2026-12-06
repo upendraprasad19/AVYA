@@ -360,6 +360,24 @@ void main() {
     });
   });
 
+  group('the list shrinks while picking', () {
+    testWidgets('down to two photos the list closes and does not reopen by '
+        'itself when a third arrives', (tester) async {
+      final h = await _openCompare(tester, photos: [ptP2, ptP3, ptP4]);
+      await tester.tap(find.byKey(const Key('then_vs_now_pick_then')));
+      await tester.pump();
+      expect(find.byKey(const Key('then_vs_now_picker')), findsOneWidget);
+      h.photos.set([ptP3, ptP4]);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('then_vs_now_picker')), findsNothing);
+      expect(find.byKey(const Key('then_vs_now_frame')), findsOneWidget);
+      h.photos.set([ptP2, ptP3, ptP4]);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('then_vs_now_picker')), findsNothing);
+      expect(find.byKey(const Key('then_vs_now_frame')), findsOneWidget);
+    });
+  });
+
   group('the account changes', () {
     testWidgets('both screens close, once each, and nothing of the next '
         'account is ever drawn', (tester) async {
@@ -452,8 +470,10 @@ void main() {
       final h = await _openCompare(tester,
           answer: (p) => p.contains('p4') ? null : ptPng(p));
       expect(find.byKey(const Key('then_vs_now_retry_then')), findsNothing);
-      expect(_label(tester, 'then_vs_now_weight_now'), isNull,
-          reason: 'RETRY takes the weight\'s place');
+      // The weight is local: it stays beside RETRY and agrees with the
+      // difference line.
+      expect(ptText(tester, 'then_vs_now_weight_now'), '78.0 kg');
+      expect(find.byKey(const Key('then_vs_now_retry_now')), findsOneWidget);
       h.source.answer = ptPng;
       await tester.tap(find.byKey(const Key('then_vs_now_retry_now')));
       await tester.pumpAndSettle();

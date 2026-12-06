@@ -100,7 +100,7 @@ alone. Plan `docs/plans/weight-graph-density.md`.
 | # | Item | Status |
 |---|---|---|
 | 3.1 | Plan file + review 1 + review 2 | slice 3 is cut into three PRs: **3a then vs now** (`docs/plans/weight-photo-then-vs-now.md`: round 1 not converged with 2 P1, round 2 converged; both rounds' changes are binding sections 8 and 9), **3b the goal-reached card**, **3c report rings and the export rule** (3b and 3c: own plans, two rounds each) |
-| 3.2 | Then vs now slider, pick any two photos (D13) | built (3a): a THEN VS NOW button in the photo viewer opens two photos in one frame with a gold divider the finger moves, each photo's date and weight, the difference line; either label lists the photos to pick another. In CI, then B-pass (account tier). Readings for the founder: the button lives in the photo viewer; the pick list shows dates and weights, not thumbnails; no pinch-zoom on this screen; with exactly two photos there is nothing to pick |
+| 3.2 | Then vs now slider, pick any two photos (D13) | built (3a): a THEN VS NOW button in the photo viewer opens two photos in one frame with a gold divider the finger moves, each photo's date and weight, the difference line; either label lists the photos to pick another. PR 456. Readings for the founder: the button lives in the photo viewer; the pick list shows dates and weights, not thumbnails; no pinch-zoom on this screen; with exactly two photos there is nothing to pick; a photo chosen for THEN that is newer than NOW swaps the sides (always older on the left). B-pass accepted (`docs/reviews/b5ada1564-review.md`: 1 P2 + 2 P3 fixed) |
 | 3.3 | Goal-reached celebration card (D14) | open |
 | 3.4 | Photo markers in reports; photos off by default in exports (D16) | open |
 | 3.5 | Tests, CI green, merge | open |

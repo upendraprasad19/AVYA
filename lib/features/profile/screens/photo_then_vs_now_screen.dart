@@ -67,7 +67,10 @@ class _PhotoThenVsNowScreenState extends ConsumerState<PhotoThenVsNowScreen> {
     if (_closing || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null) return;
-    setState(() => _closing = true);
+    // No setState (the viewer's rule): this can run from a provider listener
+    // while another widget builds. Whatever rebuilds this screen next finds
+    // the flag and draws nothing.
+    _closing = true;
     final navigator = Navigator.of(context);
     if (route.isCurrent) {
       navigator.pop();
@@ -143,7 +146,10 @@ class _PhotoThenVsNowScreenState extends ConsumerState<PhotoThenVsNowScreen> {
     final thenSide = _sideOf(thenBytes, pair.then.storagePath);
     final nowSide = _sideOf(nowBytes, pair.now.storagePath);
     final canPick = photos.length > 2;
-    final picking = canPick ? _picking : null;
+    // Nothing to pick any more: the list must not reopen by itself when a
+    // third photo arrives later.
+    if (!canPick) _picking = null;
+    final picking = _picking;
 
     return PopScope(
       canPop: picking == null,
@@ -283,8 +289,8 @@ class _PhotoThenVsNowScreenState extends ConsumerState<PhotoThenVsNowScreen> {
 
   /// A photo's label under the frame: THEN / NOW, the date, the weight. With
   /// more than two photos it opens the photo list for its slot. A failed
-  /// photo keeps its date and shows RETRY beside (never inside) the tap
-  /// target.
+  /// photo keeps its date and weight (they are local and feed the difference
+  /// line) and shows RETRY beside (never inside) the tap target.
   Widget _label(PhotoTimelineEntry photo, double? kg, _Side side,
       {required bool then, required bool canPick, required bool picking}) {
     final slot = then ? 'then' : 'now';
@@ -311,7 +317,7 @@ class _PhotoThenVsNowScreenState extends ConsumerState<PhotoThenVsNowScreen> {
         Text(photoTimelineDateLabel(photo.day),
             key: Key('then_vs_now_date_$slot'),
             style: AppTypography.titleS.copyWith(color: AppColors.textPrimary)),
-        if (kg != null && side != _Side.failed) ...[
+        if (kg != null) ...[
           const SizedBox(height: 2),
           Text('${kg.toStringAsFixed(1)} kg',
               key: Key('then_vs_now_weight_$slot'),
