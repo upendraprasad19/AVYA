@@ -22,7 +22,7 @@ import '../services/progress_photo_bytes.dart';
 /// failed download never blocks the date, the weight or the buttons.
 ///
 /// It closes itself when the account changes and when no photo is left
-/// ([_closeOnce]: once, and only while it is the current route).
+/// ([_closeOnce]: exactly once, also when another route is on top of it).
 class PhotoTimelineViewer extends ConsumerStatefulWidget {
   const PhotoTimelineViewer({
     super.key,
@@ -59,15 +59,24 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     });
   }
 
-  /// Pops the viewer ONCE and only while it is the current route (a route
-  /// already animating out is not current), so two reasons to close in one
-  /// frame can never pop the page underneath.
+  /// Takes the viewer off the navigator exactly ONCE. On top: a pop. With
+  /// another route above it (a dialog, a pushed page): it is removed from
+  /// under that route, because the reason to close (the account changed, the
+  /// last photo is gone) does not come again and a dropped request would
+  /// leave the viewer open on another account's session. `_closing` makes a
+  /// second reason in the same frame a no-op, so the page underneath is
+  /// never popped.
   void _closeOnce() {
     if (_closing || !mounted) return;
     final route = ModalRoute.of(context);
-    if (route == null || !route.isCurrent) return;
+    if (route == null) return;
     _closing = true;
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
   }
 
   @override
@@ -84,7 +93,11 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     _selectedId = photo.id;
     _lastTakenAt = photo.takenAt;
 
-    final counter = photoTimelineCounter(photo.id, widget.group);
+    // The tapped ring's photos that still exist: one deleted while the viewer
+    // is open must not be counted.
+    final liveIds = {for (final p in photos) p.id};
+    final counter = photoTimelineCounter(
+        photo.id, [for (final id in widget.group) if (liveIds.contains(id)) id]);
     final weight = photoTimelineWeightFor(photo, weighIns);
     final older = index > 0 ? photos[index - 1] : null;
     final newer = index < photos.length - 1 ? photos[index + 1] : null;
@@ -184,6 +197,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
               child: Center(
                 child: Image.memory(
                   data,
+                  semanticLabel: ProgressPhotoCopy.viewerPhotoLabel(
+                      photoTimelineDateLabel(photo.day)),
                   fit: BoxFit.contain,
                   cacheWidth: 2048,
                   gaplessPlayback: true,
@@ -207,8 +222,14 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
             const SizedBox(height: 6),
             TextButton(
               key: const Key('photo_viewer_retry'),
-              onPressed: () => ref
-                  .invalidate(progressPhotoBytesProvider(photo.storagePath)),
+              onPressed: () {
+                // Bytes that arrived but would not decode are held by the
+                // source: forget them, or the retry would get them again.
+                ref
+                    .read(progressPhotoBytesSourceProvider)
+                    .evict(photo.storagePath);
+                ref.invalidate(progressPhotoBytesProvider(photo.storagePath));
+              },
               child: Text(ProgressPhotoCopy.viewerRetry,
                   style: AppTypography.mono.copyWith(
                       color: AppColors.accent,

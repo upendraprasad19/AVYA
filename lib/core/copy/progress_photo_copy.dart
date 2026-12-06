@@ -78,4 +78,7 @@ class ProgressPhotoCopy {
   static const String viewerBack = 'Older photo';
   static const String viewerNext = 'Newer photo';
   static const String viewerClose = 'Close';
+
+  /// Screen-reader label of the photo itself; [date] is "7 Dec 2026".
+  static String viewerPhotoLabel(String date) => 'Progress photo, $date';
 }

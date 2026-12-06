@@ -56,6 +56,36 @@ void main() {
       expect(downloads, isEmpty);
     });
 
+    test('only an object directly inside the owner folder is the owner\'s',
+        () async {
+      expect(progressPhotoPathIsOwners(_a, '$_a/p1.jpg'), isTrue);
+      expect(progressPhotoPathIsOwners(_a, '$_a/../$_b/p1.jpg'), isFalse,
+          reason: 'a hop out of the folder');
+      expect(progressPhotoPathIsOwners(_a, '$_a/sub/p1.jpg'), isFalse);
+      expect(progressPhotoPathIsOwners(_a, '$_a//p1.jpg'), isFalse);
+      expect(progressPhotoPathIsOwners(_a, '$_a/'), isFalse);
+      expect(progressPhotoPathIsOwners('', '/p1.jpg'), isFalse);
+      // And `load` uses it: none of these is downloaded.
+      final s = source();
+      expect(await s.load(_a, '$_a/../$_b/p1.jpg'), isNull);
+      expect(await s.load(_a, '$_a/sub/p1.jpg'), isNull);
+      owner = '';
+      expect(await s.load('', '/p1.jpg'), isNull);
+      expect(downloads, isEmpty);
+    });
+
+    test('evict forgets one photo, so the next load downloads it again',
+        () async {
+      final s = source();
+      await s.load(_a, '$_a/p1.jpg');
+      await s.load(_a, '$_a/p2.jpg');
+      s.evict('$_a/p1.jpg');
+      expect(s.cachedPathsForTests, ['$_a/p2.jpg']);
+      await s.load(_a, '$_a/p1.jpg');
+      await s.load(_a, '$_a/p2.jpg');
+      expect(downloads, ['$_a/p1.jpg', '$_a/p2.jpg', '$_a/p1.jpg']);
+    });
+
     test('the session is already another owner (or closed): refused with no '
         'download', () async {
       final s = source();
@@ -252,4 +282,7 @@ class _Recording implements ProgressPhotoBytesSource {
     calls.add((ownerAtStart, storagePath));
     return result;
   }
+
+  @override
+  void evict(String storagePath) {}
 }

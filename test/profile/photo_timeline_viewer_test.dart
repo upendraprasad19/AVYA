@@ -60,7 +60,11 @@ class _WeighIns extends WeightHistoryNotifier {
 class _Source implements ProgressPhotoBytesSource {
   final Map<String, Completer<Uint8List?>> pending = {};
   final List<String> asked = [];
+  final List<String> evicted = [];
   Uint8List? Function(String path)? answer;
+
+  @override
+  void evict(String storagePath) => evicted.add(storagePath);
 
   @override
   Future<Uint8List?> load(String ownerAtStart, String storagePath) {
@@ -73,8 +77,12 @@ class _Source implements ProgressPhotoBytesSource {
 
 class _Pops extends NavigatorObserver {
   int pops = 0;
+  int removes = 0;
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => pops++;
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      removes++;
 }
 
 final _token = StateProvider<String>((_) => _user);
@@ -271,7 +279,67 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(h.source.asked, ['$_user/p4.jpg', '$_user/p4.jpg']);
+      expect(h.source.evicted, ['$_user/p4.jpg'],
+          reason: 'RETRY forgets held bytes first (they may not decode)');
       expect(find.byKey(const Key('photo_viewer_image')), findsOneWidget);
+    });
+
+    testWidgets('a ring photo deleted while the viewer is open is no longer '
+        'counted', (tester) async {
+      final h = await _open(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p2', 'p3', 'p4'],
+          answer: _png);
+      expect(_text(tester, 'photo_viewer_counter'), '1 of 3');
+      h.photos.set([_p1, _p2, _p4]);
+      await tester.pumpAndSettle();
+      expect(_text(tester, 'photo_viewer_counter'), '1 of 2');
+      h.photos.set([_p1, _p4]);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('photo_viewer_counter')), findsNothing,
+          reason: 'a ring of one shows no counter');
+    });
+
+    testWidgets('an account change while ANOTHER route is on top still takes '
+        'the viewer away, and leaves that route alone', (tester) async {
+      final h = await _open(tester,
+          photos: all, initial: 'p4', group: const ['p4'], answer: _png);
+      final context = tester.element(find.byType(PhotoTimelineViewer));
+      unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('on top')))));
+      await tester.pumpAndSettle();
+      expect(find.text('on top'), findsOneWidget);
+
+      h.container.read(_token.notifier).state = '<anon>';
+      await tester.pumpAndSettle();
+      expect(h.pops.removes, 1, reason: 'the viewer, from under the top route');
+      expect(h.pops.pops, 0);
+      expect(find.text('on top'), findsOneWidget);
+
+      // Back from the top route: Home's page, not a stuck viewer.
+      Navigator.of(tester.element(find.text('on top'))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(PhotoTimelineViewer, skipOffstage: false),
+          findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('two reasons to close while another route is on top remove '
+        'the viewer once', (tester) async {
+      final h = await _open(tester,
+          photos: [_p4], initial: 'p4', group: const ['p4'], answer: _png);
+      final context = tester.element(find.byType(PhotoTimelineViewer));
+      unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('on top')))));
+      await tester.pumpAndSettle();
+      h.container.read(_token.notifier).state = 'user-b';
+      await tester.pump();
+      h.container.read(_token.notifier).state = 'user-c';
+      await tester.pumpAndSettle();
+      expect(h.pops.removes, 1);
+      expect(h.pops.pops, 0);
+      expect(find.text('on top'), findsOneWidget);
     });
 
     testWidgets('close pops once', (tester) async {

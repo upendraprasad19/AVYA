@@ -19,13 +19,26 @@ abstract class ProgressPhotoBytesSource {
   /// [ownerAtStart] is the user the caller is showing photos FOR, read before
   /// its first await; [storagePath] is the row's `storage_path`.
   Future<Uint8List?> load(String ownerAtStart, String storagePath);
+
+  /// Forget the bytes held for [storagePath], so the next [load] fetches them
+  /// again (the viewer's RETRY after bytes that would not decode).
+  void evict(String storagePath);
+}
+
+/// Is [storagePath] an object directly inside [owner]'s own folder: exactly
+/// `'<owner>/<name>'` with a non-empty owner and a name that holds no further
+/// `/` (so no `..` hop and no nested path)? The shape `capture` writes.
+bool progressPhotoPathIsOwners(String owner, String storagePath) {
+  if (owner.isEmpty || !storagePath.startsWith('$owner/')) return false;
+  final name = storagePath.substring(owner.length + 1);
+  return name.isNotEmpty && !name.contains('/');
 }
 
 /// The network source: the last [capacity] photos are kept in MEMORY only
 /// (nothing is written to disk), a miss downloads the object.
 ///
-/// **Owner rule.** A path that is not under `'<ownerAtStart>/'` is refused
-/// with no download, and so is any call whose owner is not the open Hive
+/// **Owner rule.** A path that is not an object directly inside the owner's
+/// folder ([progressPhotoPathIsOwners]) is refused with no download, and so is any call whose owner is not the open Hive
 /// session's owner; the same is checked again when the bytes arrive, and a
 /// late result is neither returned nor cached. One instance lives per auth
 /// token ([progressPhotoBytesSourceProvider]) and is cleared when it changes.
@@ -60,7 +73,7 @@ class MemoryProgressPhotoBytes implements ProgressPhotoBytesSource {
   @override
   Future<Uint8List?> load(String ownerAtStart, String storagePath) {
     if (_cleared ||
-        !storagePath.startsWith('$ownerAtStart/') ||
+        !progressPhotoPathIsOwners(ownerAtStart, storagePath) ||
         _currentOwner() != ownerAtStart) {
       return Future<Uint8List?>.value();
     }
@@ -97,6 +110,11 @@ class MemoryProgressPhotoBytes implements ProgressPhotoBytesSource {
       _cache.remove(_cache.keys.first);
     }
     return bytes;
+  }
+
+  @override
+  void evict(String storagePath) {
+    _cache.remove(storagePath);
   }
 
   /// Drops every photo and refuses every later call (the token changed).
