@@ -144,6 +144,10 @@ The old separate `ai-proxy-pro` function returns **410 Gone** for any orphan cli
 
 Input $0.075/M · output $0.30/M for Flash; $1.25/M · $10/M for Pro; Flash-Lite is the cheapest tier.
 
+## Request replay for food, scan and cart (OI-428, ENABLE_REQUEST_REPLAY)
+
+The unit of `food_text_analysis`, `scan_meal` and `cart_auditor` is spent by the BEFORE INSERT trigger of the reservation row, so a gateway error that arrives after the handler ran made every re-send spend another unit. The app now sends one `client_request_id` per tap and re-sends a gateway failure once; `ai-proxy` (behind `ENABLE_REQUEST_REPLAY`, default OFF) answers a re-send from the first run (`replay_body`), 409 `in_progress` or 409 `refused`, and a UNIQUE partial index on `(user_id, channel, client_request_id)` makes a second spend of one id impossible. Full contract: `supabase/functions/CLAUDE.md` `ai_request_replay`; plan `docs/plans/ai-gateway-retry-no-double-spend.md`.
+
 ## Input Validation (all AI Edge Functions)
 - **Message length:** Max 5,000 chars. Enforced server-side on `ai-proxy`, `ai-media-proxy`.
 - **Snapshot size:** Max 10,000 chars (stringified JSON). Enforced on `ai-proxy`.

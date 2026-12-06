@@ -117,7 +117,7 @@ void main() {
       // (both require `&& body.image`), orphaning a 'pending' row and
       // burning a cap slot on a malformed request.
       final capBlockStart = src.indexOf('Vision abuse cap');
-      final reservationInsertIdx = src.indexOf('visionReserved = await supabaseClient', capBlockStart);
+      final reservationInsertIdx = src.indexOf('visionReserved = await insertVision(true)', capBlockStart);
       final emptyCheckIdx = src.indexOf('imgB64.length === 0', capBlockStart);
       expect(emptyCheckIdx, greaterThan(-1),
           reason: 'must explicitly reject an empty-string image.');

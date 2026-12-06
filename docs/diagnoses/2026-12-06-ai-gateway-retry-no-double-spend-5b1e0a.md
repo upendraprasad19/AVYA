@@ -16,10 +16,10 @@ symptom: >
   and the day swap by sending those calls once (a6d2f9); those two have no result worth waiting for, these three do
   (the user wants the answer, so a single send would turn every cold start into a visible failure).
 concept: gateway_error_resend_spends_quota
-sot_registry_entry: ai_proxy_placeholder_resolution
+sot_registry_entry: ai_request_replay
 writers:
-  - { file: supabase/functions/ai-proxy/index.ts, method: "food_text_analysis reservation INSERT (the trigger spends the unit; commit B adds the id and the replay)", line: 462 }
-  - { file: supabase/functions/ai-proxy/index.ts, method: "scan_meal / cart_auditor reservation INSERT (the vision trigger spends the unit)", line: 682 }
+  - { file: supabase/functions/ai-proxy/index.ts, method: "insertFood: the food reservation INSERT (the trigger spends the unit; plain INSERT carrying the id; lookup, 23505 re-resolve, column-missing fallback)", line: 507 }
+  - { file: supabase/functions/ai-proxy/index.ts, method: "insertVision: the scan / cart reservation INSERT (the vision trigger spends the unit; same shape)", line: 787 }
   - { file: lib/core/services/supabase_service.dart, method: "SupabaseService.retryColdStart: the loop that sends the call again; the cap, the last-ladder-entry wait and the handler-answered gate (the fix)", line: 680 }
 readers:
   - { file: lib/core/services/gateway_retry_plan.dart, method_or_widget: "GatewayRetryPlan.forTap: ONE id per tap and the cap value; the only place a call site gets either", line: 53 }
@@ -44,15 +44,15 @@ forbidden_patterns_checked: >
   `ENABLE_REQUEST_REPLAY` is an ENABLING switch, default OFF (CLAUDE.md 4.6, ship dark): with it off the server
   behaves as today and an id in the body is ignored; the client cap has its own local switch and is engaged by
   default. `fromEnvironment` is not used. No upsert / ON CONFLICT on the reservation INSERT (a duplicate keeps its unit
-  under an upsert, harness case C14; a source pin lands with commit B). The 409 answers are expected answers with their
+  under an upsert, harness case C14; pinned by `test/contracts/ai_request_replay_wiring_test.dart`). The 409 answers are expected answers with their
   own copy and no recordNonFatal.
 proposed_fix: >
   Two halves with one invariant: ONE client_request_id spends AT MOST ONE unit per (user, channel). Client: one id per
   tap (`req_` + 20 lowercase hex, `newRequestId`) sent in the body on every send; `callFunction(maxColdStartRetries: 1)`
   re-sends a gateway-shaped failure once, after the LAST ladder wait (12 s); a failure the handler itself wrote (a
   FunctionException with a Map body carrying a String `error`, not a relay error) is thrown at once, never re-sent; a
-  status-0 failure is never re-sent; the cap is one local switch away. Server (commit B, behind `ENABLE_REQUEST_REPLAY`):
-  the reservation INSERT carries the id; a re-send is answered from the first run (replay of the stored exact response
+  status-0 failure is never re-sent; the cap is one local switch away. Server (`ai-proxy`, behind `ENABLE_REQUEST_REPLAY`, wired on this branch, NOT yet deployed):
+  the reservation INSERT (a plain INSERT, never an upsert) carries the id; a re-send is answered from the first run (replay of the stored exact response
   text in `replay_body`), 409 `in_progress` while the first run works, 409 `refused` for anything else, or runs fresh;
   the invariant is made structural by the UNIQUE partial index (user_id, channel, client_request_id) WHERE the id is
   not null: a second plain INSERT of one id raises 23505 and the statement's own transaction rolls the trigger's
@@ -70,13 +70,12 @@ regression_test_planned: >
   test/contracts/request_id_pattern_triple_test.dart. MUTATION PROOF (SELF-ATTESTED, scratchpad harness, not
   committed): client M1-M6 each red; resolver 8 of 8 mutants red; SQL 5 mutants red from the first harness plus two new
   ones (no lock_timeout reddens C15a and C15b; a rollback that also drops the old client_key index reddens C13c); a
-  discarded no-op mutant (appending an empty string) is noted as equivalent. Commit B adds the wiring pins and the counted-INSERT test over real
-  supabase-js.
+  discarded no-op mutant (appending an empty string) is noted as equivalent. The server side adds request_replay_db_test.ts (7 tests: the query shape, a failed lookup is "no id", the 23505 and missing-column classifiers, the replay bytes, the 409 bodies, the switch) and the Dart wiring pin test/contracts/ai_request_replay_wiring_test.dart (8 tests: lookup before the INSERT and before any reservation is opened, no upsert in code, the exact "success" stamp text twice, failure stamps conditional on pending, the secret read in ONE place). MUTATION (SELF-ATTESTED): 6 mutants of request_replay_db.ts all red in its test; 4 mutants of ai-proxy/index.ts (food upsert, vision failure stamp unconditional, scan success text changed, a vision answer ignored) all red in the wiring pin. Two existing source pins were REPOINTED, not loosened: saved_food_values_ai_proxy_wiring_test (the food window grew by the added code) and vision_analysis_daily_cap_test (the reservation call is now insertVision(true)). A counted-INSERT test over real supabase-js was not written: a fake PostgREST cannot run the quota trigger, so the unit count is proven only in the docker harness.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "callFunction cap, GatewayRetryPlan, three notifier call sites, the estimator; 34 new Dart tests plus the existing retry, estimator and counter tests green; whole-project flutter analyze has no errors." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "live ai_coach_interactions columns, the three BEFORE INSERT quota triggers and consume_quota read via information_schema / pg_trigger / pg_proc (SELECT only, 2026-12-06); the draft applies to a fixture of that shape and its structure survives apply and rollback (harness C11c, C13c); the SQL review seat found no P0." }
-  - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "nothing applied in this commit; the numbered migration, its ledger entry and the regenerated live_schema_columns.json land together after the founder's go (commit B)." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "no Edge Function changed in this commit; the resolver module is not imported by ai-proxy yet; ai-proxy wiring and its deploy are commit B and its own go." }
+  - { tier: 5, name: migrations_applied, status: verified, evidence: "migration 204 applied live 2026-12-06 on the founder's explicit go, cloud version 20261206165956 (list_migrations before: latest 203 community_vote_integrity); the backups/applied_migrations.json entry (Gate 39 passes) and the regenerated backups/live_schema_columns.json are in the same commit; read back live: both columns text and nullable, the unique partial index and the CHECK as written, 0 rows filled of 403." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "ai-proxy index.ts wiring plus _shared/request_replay_db.ts; deno check clean; the existing ai-proxy and _shared Deno suites (1590 tests) green plus 7 new; NOT deployed: the live ai-proxy is unchanged until the founder's separate go for the deploy with ENABLE_REQUEST_REPLAY off, and a separate go for turning it on." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "loopback tests send the id on every send of one tap, count sends per path, and prove the one capped re-send; the server half is traced in commit B against the real supabase-js builder over a fake PostgREST." }
 impact_analysis: >
   Stated limits (each becomes an OI or closure entry in commit B): (1) A handler-written 502 / 500 (a body with a String
