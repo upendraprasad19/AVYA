@@ -23,6 +23,13 @@ import '../repositories/progress_photo_repository.dart'
 /// cleared before the first close), so no separate wipe clause is needed.
 /// Writers and [read] never throw. A successful write bumps [revision]; a
 /// refused one bumps nothing.
+///
+/// ONE WRITE AT A TIME. A Hive `put` shows in the box only once its disk
+/// write has finished, so two writers that both read the list first would
+/// each drop the other's change, and a refresh could pass its revision check
+/// while a capture's `put` was still in flight and then overwrite it. Every
+/// writer therefore queues behind the previous one, and reads the list, checks
+/// the owner and (for a refresh) the revision INSIDE its turn.
 class ProgressPhotoIndex {
   ProgressPhotoIndex._();
 
@@ -30,6 +37,12 @@ class ProgressPhotoIndex {
 
   /// Bumped once per successful write. `photoCheckInProvider` listens to it.
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  /// The most rows the index keeps (the size of the refresh read).
+  static const int maxRows = 400;
+
+  /// The tail of the write queue (see ONE WRITE AT A TIME above).
+  static Future<void> _queue = Future<void>.value();
 
   /// The stored rows, newest first. Total: a closed box, a missing Hive, a
   /// value of another shape or a non-map entry all read as "no rows".
@@ -52,11 +65,12 @@ class ProgressPhotoIndex {
       String? ownerAtStart, Map<String, dynamic> row) {
     return _write(ownerAtStart, (rows) {
       final id = row['id'];
-      return [
+      final next = [
         Map<String, dynamic>.from(row),
         for (final r in rows)
           if (r['id'] != id) r,
       ];
+      return next.length > maxRows ? next.sublist(0, maxRows) : next;
     });
   }
 
@@ -78,25 +92,36 @@ class ProgressPhotoIndex {
     List<Map<String, dynamic>> rows,
     int revisionAtStart,
   ) {
-    if (revision.value != revisionAtStart) return Future.value(false);
-    return _write(ownerAtStart, (_) => [
-          for (final r in rows) Map<String, dynamic>.from(r),
-        ]);
+    return _write(
+      ownerAtStart,
+      (_) => [
+        for (final r in rows.take(maxRows)) Map<String, dynamic>.from(r),
+      ],
+      // Judged inside this write's turn, after every earlier write finished.
+      allowed: () => revision.value == revisionAtStart,
+    );
   }
 
   static Future<bool> _write(
     String? ownerAtStart,
-    List<Map<String, dynamic>> Function(List<Map<String, dynamic>> rows) change,
-  ) async {
-    try {
-      if (!_ownerStillCurrent(ownerAtStart)) return false;
-      final next = change(read());
-      await HiveService.instance.userBox.put(key, next);
-      revision.value++;
-      return true;
-    } catch (_) {
-      return false;
-    }
+    List<Map<String, dynamic>> Function(List<Map<String, dynamic>> rows)
+        change, {
+    bool Function()? allowed,
+  }) {
+    final turn = _queue.then((_) async {
+      try {
+        if (!_ownerStillCurrent(ownerAtStart)) return false;
+        if (allowed != null && !allowed()) return false;
+        final next = change(read());
+        await HiveService.instance.userBox.put(key, next);
+        revision.value++;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    });
+    _queue = turn.then<void>((_) {});
+    return turn;
   }
 
   static bool _ownerStillCurrent(String? ownerAtStart) =>

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/services/weight_photo_flags.dart';
 import 'package:icanbefitter/core/services/day_rollover_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
@@ -527,6 +528,16 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                     () => _toggleKillSwitch('disable_plateau_escalation',
                         enabledNow: PlanEngineFlags.plateauEscalationEnabled,
                         label: 'plateau escalation'),
+                  ),
+                  // Weight photo timeline, slice 1: the weight sheet's weekly
+                  // photo check-in row (read once, when the sheet opens).
+                  _btn(
+                    weightPhotoCheckInDisabled()
+                        ? 'Restore photo check-in row'
+                        : 'KILL photo check-in row',
+                    () => _toggleKillSwitch('disable_weight_photo_checkin',
+                        enabledNow: !weightPhotoCheckInDisabled(),
+                        label: 'photo check-in row'),
                   ),
                   // Use after every time-travel jump — the clock buttons above
                   // do NOT invalidate providers on their own.

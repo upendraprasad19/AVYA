@@ -7,7 +7,9 @@ import 'hive_service.dart';
 /// true` hides it, and the sheet's tree is then exactly what it was before
 /// the row existed. Total: an absent key, a value of another type, an
 /// unopened box or a missing Hive all read "not disabled". The debug-only dev
-/// panel is the only writer, and a stored `true` does not survive a sign-out
+/// panel is the only writer (`dev_panel_screen.dart`, "KILL photo check-in
+/// row"), so a release build has no switch, and a stored `true` does not
+/// survive a sign-out
 /// (`UserRepository.clearAllData` clears `configBox`), like the other
 /// `disable_*` switches kept there.
 bool weightPhotoCheckInDisabled() {

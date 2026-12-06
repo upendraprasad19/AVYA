@@ -374,6 +374,15 @@ void main() {
         expect(flow.weight, 78.6);
       });
 
+      wtest('weigh-in logged today AND a different weight typed: the typed '
+          'one', (tester) async {
+        await seedWeight(tester, _today, 79.2);
+        await open(tester);
+        await tester.enterText(find.byType(TextField), '78.9');
+        await addPhoto(tester);
+        expect(flow.weight, 78.9);
+      });
+
       wtest('a weight set with the + button counts as typed', (tester) async {
         await seedWeight(tester, '2026-11-18', 80.0);
         await open(tester);

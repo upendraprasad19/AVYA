@@ -52,7 +52,7 @@ device-checked), `blocked on founder`.
 | 1.2 | Weight sheet: check-in row (open / done states), any pose | built (tests green, 9 mutations caught) |
 | 1.3 | Free path uses the existing weekly slot check; PRO gets "Add another photo"; no paywall or PRO wording on the sheet | built |
 | 1.4 | Local index of the user's photo rows; Profile > Photos and the sheet share one check-in state (D6) | built |
-| 1.5 | Tests, registry docs, CI green, B-pass, merge | in CI (gate loop + analyze green locally; PR open, B-pass next) |
+| 1.5 | Tests, registry docs, CI green, B-pass, merge | CI green on the first commit (PR 446); B-pass accepted (`docs/reviews/d10e36af7-review.md`), its fixes on the branch; CI on the fix commit, then merge |
 | 1.6 | Device check (founder) | open |
 
 ### Slice 1b: device photo store (D3), planned with slice 2

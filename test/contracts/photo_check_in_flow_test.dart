@@ -108,7 +108,9 @@ void main() {
     final c = _Calls();
     final outcome = await run(tester, _deps(c), weightKg: 78.4);
     expect(outcome, PhotoCheckInOutcome.added);
-    expect(c.log, ['gate', 'slot', 'source', 'capture']);
+    // The trailing refresh brings the server's created_at and heals an index
+    // whose local record was refused.
+    expect(c.log, ['gate', 'slot', 'source', 'capture', 'refresh']);
     expect(c.weight, 78.4);
     expect(c.bodyArea, 'checkin');
     expect(c.source, ImageSource.camera);
@@ -141,7 +143,7 @@ void main() {
     final c = _Calls();
     final outcome = await run(tester, _deps(c, pro: true, slotUsed: true));
     expect(outcome, PhotoCheckInOutcome.added);
-    expect(c.log, ['gate', 'cleanup', 'source', 'capture']);
+    expect(c.log, ['gate', 'cleanup', 'source', 'capture', 'refresh']);
   });
 
   testWidgets('the gate gave no verdict: failed, nothing else runs',
@@ -252,6 +254,37 @@ void main() {
     final outcome = await runPhotoCheckIn(ctx, deps: deps);
     expect(outcome, PhotoCheckInOutcome.cancelled);
     expect(c.log, ['gate', 'slot']);
+  });
+
+  testWidgets('the host went away while the SOURCE sheet was up (SAVE closed '
+      'the weight sheet): the capture still runs and ends in added', (
+    tester,
+  ) async {
+    final c = _Calls();
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (b) {
+        ctx = b;
+        return const SizedBox();
+      }),
+    ));
+    final base = _deps(c);
+    final deps = PhotoCheckInDeps(
+      gate: base.gate,
+      ensureFreeSlotOpen: base.ensureFreeSlotOpen,
+      pickSource: (_) async {
+        c.log.add('source');
+        await tester.pumpWidget(const SizedBox()); // ctx is unmounted now
+        return ImageSource.camera;
+      },
+      capture: base.capture,
+      refreshIndex: base.refreshIndex,
+    );
+    final outcome = await runPhotoCheckIn(ctx, weightKg: 70.5, deps: deps);
+    expect(ctx.mounted, isFalse);
+    expect(outcome, PhotoCheckInOutcome.added);
+    expect(c.weight, 70.5);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the real source sheet offers Camera and Gallery and returns '

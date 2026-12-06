@@ -222,6 +222,21 @@ void main() {
       expect([for (final r in ProgressPhotoIndex.read()) r['id']], ['fresh']);
     });
 
+    test('a read that never answers is given up, and the next refresh '
+        'starts a new read (B-pass finding 2)', () async {
+      expect(progressPhotoStorageCallTimeout, const Duration(seconds: 10));
+      final src = File(
+              'lib/features/profile/repositories/progress_photo_repository.dart')
+          .readAsStringSync();
+      final start = src.indexOf('Future<void> _refreshIndexFor(String owner)');
+      final body = src.substring(
+          start, src.indexOf('Future<List<Map<String, dynamic>>> listStrict('));
+      expect(
+          '.timeout(progressPhotoStorageCallTimeout)'.allMatches(body).length,
+          2,
+          reason: 'the real read and the seam are both bounded');
+    });
+
     test('no signed-in user: no read at all', () async {
       var reads = 0;
       ProgressPhotoRepository.debugIndexUserIdOverride = () => null;

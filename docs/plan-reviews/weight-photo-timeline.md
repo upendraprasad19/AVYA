@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/d10e36af7-review.md
 ---
 
 # Plan-review record: weight photo timeline, slice 1 (account)
@@ -51,3 +53,11 @@ callers of `releaseDeviceSessionIdentity`, the auth-token contract, the cache li
 In the plan's section 12: outcome messages are drawn inside the row while the sheet is open (a
 snackbar sits behind a modal sheet; no round caught it), the index uses the raw `userBox` with an
 explicit owner rule, one extra test seam. Nine mutations, each reddening at least one test.
+
+## B-pass
+
+`docs/reviews/d10e36af7-review.md`, on CI green: verdict accept, 9 findings (3 P2, 6 P3), every
+actionable one fixed on the branch before the merge: a dev-panel writer for the kill switch, a
+timeout on the index refresh read, the index writes serialised (a real race, reproduced by the
+new test with the queue removed), the 400-row cap on captures, a refresh after `added`. Five more
+mutations, each reddening at least one test.

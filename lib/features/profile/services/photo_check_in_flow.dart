@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -131,13 +132,19 @@ Future<PhotoCheckInOutcome> runPhotoCheckIn(
           ? PhotoCheckInOutcome.tryLater
           : PhotoCheckInOutcome.weeklyUsed;
     }
-    if (id != null) return PhotoCheckInOutcome.added;
+    if (id != null) {
+      // Brings the server's own `created_at`, and heals the index when the
+      // capture's local record was refused (no open session for this user).
+      unawaited(refreshIndex());
+      return PhotoCheckInOutcome.added;
+    }
     if (pickCancelled) return PhotoCheckInOutcome.cancelled;
     // An insert that committed while its answer was lost leaves a row the
     // index does not know.
     unawaited(refreshIndex());
     return PhotoCheckInOutcome.failed;
-  } catch (_) {
+  } catch (e) {
+    if (kDebugMode) debugPrint('[runPhotoCheckIn] $e');
     return PhotoCheckInOutcome.failed;
   }
 }

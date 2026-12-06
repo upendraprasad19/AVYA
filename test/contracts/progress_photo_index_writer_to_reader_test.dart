@@ -94,6 +94,68 @@ void main() {
         reason: 'a skipped refresh bumps nothing (it cannot starve itself)');
   });
 
+  // B-pass finding 3: a Hive `put` shows in the box only after its disk write,
+  // so writers that are NOT awaited one after the other must still not lose
+  // each other's change. These start the second call while the first one's
+  // `put` is in flight.
+  test('a refresh that arrives while a capture is still being written does '
+      'not erase it', () async {
+    final revAtStart = ProgressPhotoIndex.revision.value;
+    final capture = ProgressPhotoIndex.recordCaptured(owner(), _row('fresh'));
+    final refresh =
+        ProgressPhotoIndex.recordRefreshed(owner(), const [], revAtStart);
+    expect(await capture, isTrue);
+    expect(await refresh, isFalse,
+        reason: 'judged after the capture finished: the revision has moved');
+    expect([for (final r in ProgressPhotoIndex.read()) r['id']], ['fresh']);
+  });
+
+  test('two captures started together both land', () async {
+    final a = ProgressPhotoIndex.recordCaptured(owner(), _row('a'));
+    final b = ProgressPhotoIndex.recordCaptured(owner(), _row('b'));
+    expect(await Future.wait([a, b]), [true, true]);
+    expect([for (final r in ProgressPhotoIndex.read()) r['id']], ['b', 'a']);
+  });
+
+  test('a capture and a delete started together both apply, in order',
+      () async {
+    await ProgressPhotoIndex.recordCaptured(owner(), _row('old'));
+    final add = ProgressPhotoIndex.recordCaptured(owner(), _row('new'));
+    final del = ProgressPhotoIndex.recordDeleted(owner(), 'old');
+    await Future.wait([add, del]);
+    expect([for (final r in ProgressPhotoIndex.read()) r['id']], ['new']);
+  });
+
+  test('a write that fails does not block the ones queued behind it',
+      () async {
+    final ownerNow = owner();
+    final refused = ProgressPhotoIndex.recordCaptured(null, _row('x'));
+    final ok = ProgressPhotoIndex.recordCaptured(ownerNow, _row('y'));
+    expect(await refused, isFalse);
+    expect(await ok, isTrue);
+    expect([for (final r in ProgressPhotoIndex.read()) r['id']], ['y']);
+  });
+
+  test('the index keeps at most maxRows, dropping the oldest', () async {
+    final rows = [
+      for (var i = 0; i < ProgressPhotoIndex.maxRows; i++) _row('r$i'),
+    ];
+    await ProgressPhotoIndex.recordRefreshed(
+        owner(), rows, ProgressPhotoIndex.revision.value);
+    expect(ProgressPhotoIndex.read().length, 400);
+
+    await ProgressPhotoIndex.recordCaptured(owner(), _row('newest'));
+    final after = ProgressPhotoIndex.read();
+    expect(after.length, 400);
+    expect(after.first['id'], 'newest');
+    expect(after.last['id'], 'r398', reason: 'r399, the oldest, fell off');
+
+    // A refresh longer than the cap is cut too.
+    await ProgressPhotoIndex.recordRefreshed(owner(),
+        [...rows, _row('extra')], ProgressPhotoIndex.revision.value);
+    expect(ProgressPhotoIndex.read().length, 400);
+  });
+
   test('no open session: nothing is written and nothing is bumped', () async {
     final rev = ProgressPhotoIndex.revision.value;
     expect(await ProgressPhotoIndex.recordCaptured(null, _row('a')), isFalse);

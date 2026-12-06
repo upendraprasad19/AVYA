@@ -557,6 +557,9 @@ class ProgressPhotoRepository {
   /// open session, Supabase not started or no network the index is left as it
   /// is. Single flight PER OWNER (an account switch never joins the previous
   /// account's read). A capture or delete that lands during the read wins.
+  /// The read is bounded ([progressPhotoStorageCallTimeout]): a request that
+  /// never answers must not hold the flight, and every later refresh, for the
+  /// rest of the app run.
   Future<void> refreshIndex() {
     String? owner;
     try {
@@ -572,7 +575,9 @@ class ProgressPhotoRepository {
     if (running != null) return running;
     final run = _refreshIndexFor(key);
     _indexRefreshes[key] = run;
-    return run.whenComplete(() => _indexRefreshes.remove(key));
+    return run.whenComplete(() {
+      _indexRefreshes.remove(key);
+    });
   }
 
   Future<void> _refreshIndexFor(String owner) async {
@@ -581,7 +586,7 @@ class ProgressPhotoRepository {
       final override = debugIndexRowsOverride;
       final List<Map<String, dynamic>> rows;
       if (override != null) {
-        rows = await override();
+        rows = await override().timeout(progressPhotoStorageCallTimeout);
       } else {
         final raw = await _s.client
             .from('progress_photos')
@@ -589,7 +594,8 @@ class ProgressPhotoRepository {
                 'id, storage_path, body_area, taken_at, weight_kg_at_time, created_at')
             .eq('user_id', owner)
             .order('taken_at', ascending: false)
-            .limit(400);
+            .limit(400)
+            .timeout(progressPhotoStorageCallTimeout);
         rows = [
           for (final r in raw) Map<String, dynamic>.from(r as Map),
         ];
