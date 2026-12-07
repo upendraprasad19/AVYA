@@ -45,8 +45,9 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
-import 'package:icanbefitter/features/train/widgets/plan_expired_card.dart';
-import 'package:icanbefitter/features/train/widgets/phase_generating_card.dart';
+import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
+import '../services/home_today_slot.dart';
+import '../widgets/home_phase_slot_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import '../widgets/pr_snapshot.dart';
@@ -377,10 +378,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             holdOrdinal: weekId.holdOrdinal,
             weekInPhase: weekId.weekInPhase,
           );
+          // OI-646: mid-build the week is the new window's and the phase is
+          // still the old number; the header says NEXT PHASE instead.
+          final planSegment = homeHeaderPlanSegment(
+            building: ref.watch(phaseBuildRunningProvider),
+            weekSegment: weekSegment,
+            phase: currentPhase,
+          );
           final eyebrow =
               'DAILY · ${weekdays[now.weekday - 1]} ${now.day} '
-              '${monthShort[now.month - 1]} · $weekSegment '
-              '· PHASE $currentPhase';
+              '${monthShort[now.month - 1]} · $planSegment';
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -817,19 +824,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // so it can fail or race) get a one-tap PhaseGeneratingCard instead of the
     // free "go PRO" card — REG-1 (a4e2d9). isPro is watched REACTIVELY (H-1) so
     // a mid-session upgrade flips the surface without a manual refresh.
-    if (schedule == null &&
-        WorkoutScheduleService.instance.isPhaseExpired()) {
-      final isPro = ref.watch(subscriptionInfoProvider).isPro;
-      if (isPro) {
-        return PhaseGeneratingCard(
-          onGenerated: () {
-            ref.invalidate(todayWorkoutProvider);
-            ref.invalidate(currentPlanProvider);
-          },
-        );
-      }
-      return PlanExpiredCard(
-        onRedoComplete: () {
+    // OI-646 (a7c3d1): while a phase advance is generating, the window is
+    // already the new one and today's row may not be written yet; that used to
+    // fall through to the rest-day card. The preparing card wins, for a row
+    // that exists too (its phase number is not committed yet).
+    final building = ref.watch(phaseBuildRunningProvider);
+    final isPro = ref.watch(subscriptionInfoProvider).isPro;
+    final slot = homeTodaySlot(
+      building: building,
+      hasRow: schedule != null,
+      phaseExpired: WorkoutScheduleService.instance.isPhaseExpired(),
+      isPro: isPro,
+    );
+    if (slot != HomeTodaySlot.day) {
+      return HomePhaseSlotCard(
+        slot: slot,
+        onChanged: () {
           ref.invalidate(todayWorkoutProvider);
           ref.invalidate(currentPlanProvider);
         },

@@ -30,6 +30,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_surface_invalidation.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart';
+import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
@@ -78,6 +79,7 @@ class CalendarWeekNotifier extends Notifier<List<CalendarDayData>> {
     // A raw box read throws there; serve the empty value, and the token
     // flipping back re-runs this with the real data.
     if (token == '<anon>') return const <CalendarDayData>[];
+    ref.watch(phaseBuildRunningProvider); // OI-646: as todayWorkoutProvider
     // A7 / B5 D9-D10 — canonical provider path.
     final service = ref.read(workoutScheduleServiceProvider);
 
@@ -550,6 +552,9 @@ class TodayWorkoutNotifier extends Notifier<Map<String, dynamic>?> {
     // A raw box read throws there; serve the empty value, and the token
     // flipping back re-runs this with the real data.
     if (token == '<anon>') return null;
+    // OI-646: re-read when a phase build starts and when it ends, whichever
+    // caller ran it (the splash pass and the card tap bump no restore tick).
+    ref.watch(phaseBuildRunningProvider);
     // Read today's schedule from WorkoutScheduleService (single source of truth)
     // A7 / B5 D9-D10 — canonical provider path.
     return ref
@@ -675,6 +680,10 @@ class AiInsightNotifier extends Notifier<String?> {
     // appended here (the last sentence of today's latest coach reply) is
     // removed. Measured over every reply of the 60 days before: it never
     // produced a tip, only follow-up questions, error lines and sign-offs.
+    // OI-646: while a phase build runs today's row is not to be believed.
+    if (ref.watch(phaseBuildRunningProvider)) {
+      return 'Your next phase is being prepared.';
+    }
     return _computeScheduleInsight(ref.watch(todayWorkoutProvider));
   }
 

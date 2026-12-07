@@ -25,7 +25,16 @@ class PhaseGeneratingCard extends ConsumerStatefulWidget {
   /// Called after a successful generation so the host can refresh its providers.
   final VoidCallback? onGenerated;
 
-  const PhaseGeneratingCard({super.key, this.onGenerated});
+  /// A phase advance is generating right now (OI-646): the card says so and
+  /// offers nothing to tap. The host flips this on the SAME card, so a tap that
+  /// started the build keeps its State and still reports its result.
+  final bool preparing;
+
+  const PhaseGeneratingCard({
+    super.key,
+    this.onGenerated,
+    this.preparing = false,
+  });
 
   @override
   ConsumerState<PhaseGeneratingCard> createState() =>
@@ -98,7 +107,9 @@ class _PhaseGeneratingCardState extends ConsumerState<PhaseGeneratingCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Phase complete, Officer.',
+            widget.preparing
+                ? 'Preparing your next phase, Officer.'
+                : 'Phase complete, Officer.',
             style: AppTypography.body.copyWith(
                 fontSize: 18,
                 fontWeight: FontWeight.w900,
@@ -106,14 +117,37 @@ class _PhaseGeneratingCardState extends ConsumerState<PhaseGeneratingCard> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Your next phase is ready. Generate it now to get fresh orders.',
+            widget.preparing
+                ? 'Your new orders are being drawn up. This takes a moment.'
+                : 'Your next phase is ready. Generate it now to get fresh orders.',
             style: AppTypography.body.copyWith(
                 fontSize: 13, color: AppColors.textDim, height: 1.4),
           ),
           const SizedBox(height: 18),
-          _generateCta(),
+          widget.preparing ? _preparingRow() : _generateCta(),
         ],
       ),
+    );
+  }
+
+  Widget _preparingRow() {
+    return Row(
+      key: const Key('phase_card_preparing'),
+      children: [
+        const SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.accent,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          'PREPARING',
+          style: AppTypography.mono.copyWith(color: AppColors.textDim),
+        ),
+      ],
     );
   }
 
