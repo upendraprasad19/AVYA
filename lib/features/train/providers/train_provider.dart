@@ -47,6 +47,7 @@ import '../services/exercise_pr_flags.dart';
 import '../services/finish_pr_lines.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'phase_build_running_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 
 // ── Last Performance Data ────────────────────────────────────────
@@ -947,6 +948,13 @@ class CurrentPlanNotifier extends Notifier<CurrentPlanData> {
     // A raw box read throws there; serve the empty value, and the token
     // flipping back re-runs this with the real data.
     if (token == '<anon>') return const CurrentPlanData();
+    // OI-646: re-read once a phase build is OVER, whichever caller ran it (the
+    // header's week and Train's list follow). The false edge only: on the true
+    // edge the new window can be written with no row yet, and a rebuild there
+    // would take the repair branch below.
+    ref.listen<bool>(phaseBuildRunningProvider, (prev, next) {
+      if (prev == true && next == false) ref.invalidateSelf();
+    });
     final repo = WorkoutRepository.instance;
     final progress = UserRepository.instance.getProgress();
     final phase = (progress?['current_phase'] as int?) ?? 1;
