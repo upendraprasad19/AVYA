@@ -192,7 +192,7 @@ each `(indexKey, killSwitchKey, opType, box)`:
 | `measurement` | `sync_measurement_payload_hash_index` | health | `disable_measurement_hash_skip` | `_syncMeasurements` (`sync_health.dart`) — SoT `sync_body_measurement_payload_hash_index`; wire body merge-safe, fingerprint of the legacy-shape content (point 3 exception), second switch `disable_measurement_merge_safe_push` |
 | `readiness` | `sync_readiness_payload_hash_index` | health | `disable_readiness_hash_skip` | `_syncReadiness` (`sync_health.dart`) — SoT `sync_readiness_daily_payload_hash_index` |
 | `savedMeal` | `sync_saved_meal_payload_hash_index` | nutrition | `disable_saved_meal_hash_skip` | `_syncSavedMeals` (`sync_nutrition.dart`) |
-| `customItem` | `sync_custom_item_payload_hash_index` | custom | `disable_custom_item_hash_skip` | `_syncCustomItems` (`sync_community.dart`, one shared index for `user_custom_exercises` + `user_custom_foods`, split by `opType` override) |
+| `customItem` | `sync_custom_item_payload_hash_index` | custom | `disable_custom_item_hash_skip` | `_syncCustomItems` (`sync_community.dart`, one shared index for `user_custom_exercises` + `user_custom_foods`, split by `opType` override). Since OI-579 `_restoreCustomFoods` also WRITES it (a first-time restored food, put-if-absent; an adopted edit, the written row's fingerprint) and `NutritionWriteService.adoptCloudFoodEdits` READS it inside the writer lock (a held food adopts another device's edit only when it still projects to the stored fingerprint) |
 
 `sched`, `exlog` and `nlog` are the original OI-204 domains and deliberately kept their
 pre-existing index/kill-switch names so already-stored fingerprints stay valid across this

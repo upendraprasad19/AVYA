@@ -589,9 +589,52 @@ extension SyncServiceCommunity on SyncService {
 
   /// [preFetched] (C3 single-call): injected `user_custom_foods` rows; legacy
   /// callers omit it → network read. Plan §4.
-  Future<void> _restoreCustomFoods(String userId,
-      {Object? preFetched = _kNoInject}) async {
+  /// OI-579 decision 2: per food id the stored (last confirmed) fingerprint and
+  /// the edit stamp of its local keys, read BEFORE the cloud rows are fetched.
+  /// An id with no stored fingerprint has no entry (it adopts nothing). Never
+  /// throws (a failure is an empty baseline: nothing is adopted).
+  Map<String, CustomFoodBaselineEntry> _readAdoptBaseline() {
     try {
+      final box = _hive.customBox;
+      final stored =
+          SyncSkipIndex.readIndex(box, SyncSkipDomain.customItem.indexKey);
+      final byId = <String, List<Map>>{};
+      for (final k in box.keys) {
+        if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
+        final v = box.get(k);
+        if (v is! Map) continue;
+        final id = storedUuidOf(v);
+        if (id != null) (byId[id] ??= <Map>[]).add(v);
+      }
+      return {
+        for (final e in byId.entries)
+          if ((stored['food:${e.key}'] ?? '').isNotEmpty)
+            e.key: CustomFoodBaselineEntry(
+                stored['food:${e.key}']!, customFoodEditStamp(e.value)),
+      };
+    } catch (_) {
+      return const <String, CustomFoodBaselineEntry>{};
+    }
+  }
+
+  /// OI-579 entry for tests: the single-call restore hands rows it fetched
+  /// earlier plus a baseline read before that fetch (the attempt itself cannot
+  /// be driven end to end: it needs an authed session and the whole bundle).
+  @visibleForTesting
+  Future<void> restoreCustomFoodsFromRowsForTest(String userId, List rows,
+          {Map<String, CustomFoodBaselineEntry>? adoptBaseline}) =>
+      _restoreCustomFoods(userId,
+          preFetched: rows, adoptBaseline: adoptBaseline);
+
+  Future<void> _restoreCustomFoods(String userId,
+      {Object? preFetched = _kNoInject,
+      Map<String, CustomFoodBaselineEntry>? adoptBaseline}) async {
+    try {
+      // OI-579: the baseline is taken BEFORE the fetch. A caller that already
+      // fetched (the single-call restore) passes the one it took before ITS
+      // fetch; a `preFetched` call without one adopts nothing.
+      final baseline = adoptBaseline ??
+          (identical(preFetched, _kNoInject) ? _readAdoptBaseline() : null);
       final rows = identical(preFetched, _kNoInject)
           ? await _readCustomRows('user_custom_foods', userId)
           : (preFetched as List? ?? const []);
@@ -614,9 +657,28 @@ extension SyncServiceCommunity on SyncService {
           if (item['id'] is String && item.containsKey('approved'))
             item['id'] as String: item['approved'] == true,
       };
-      await NutritionWriteService.instance
-          .adoptCloudApprovedFoods(userId, cloudApproved)
-          .timeout(SyncService.customItemRequestTimeout, onTimeout: () {});
+      // OI-579: a held food also takes the CONTENT of another device's edit
+      // (never over an unpushed local edit). Both adoptions share ONE stall
+      // budget: a timeout in the first means the second never starts this pass.
+      await Future<void>(() async {
+        await NutritionWriteService.instance
+            .adoptCloudApprovedFoods(userId, cloudApproved);
+        await NutritionWriteService.instance.adoptCloudFoodEdits(
+          userId,
+          items,
+          baseline: baseline,
+          fingerprint: (row) =>
+              SyncFingerprint.of(_projectCustomFood(row, userId)),
+          readStored: () => SyncSkipIndex.readIndex(
+              _hive.customBox, SyncSkipDomain.customItem.indexKey),
+          recordConfirmed: (fps) async {
+            if (_hashSkipKillSwitchOn(SyncSkipDomain.customItem)) return;
+            await SyncSkipIndex.recordConfirmedAll(
+                _hive.customBox, SyncSkipDomain.customItem, fps,
+                ownerChangedNow: () => ownerChangedSince(userId));
+          },
+        );
+      }).timeout(SyncService.customItemRequestTimeout, onTimeout: () {});
 
       // H-13 (audit-2026-05-11) — same per-key restore as
       // _restoreCustomExercises above. Local key uses cloud row's
@@ -650,6 +712,7 @@ extension SyncServiceCommunity on SyncService {
       // nor a stale snapshot). A delete queued DURING the loop can let one row
       // through: settle removes a restored `custom_food_<uuid>` key as a
       // remainder and the drain sends the DELETE at the next pass.
+      final firstTime = <String, Map<String, dynamic>>{};
       final deleteOn = SyncFlags.customFoodDeleteEnabled;
       final queuedIds = deleteOn
           ? PendingCustomFoodDeletes.read()
@@ -669,10 +732,31 @@ extension SyncServiceCommunity on SyncService {
           continue;
         }
         if (editSync && existingIds.contains(id)) continue;
-        await customBox.put(
-            'custom_food_$id', editSync ? {...item, 'type': 'food'} : item);
+        final restoredRow = editSync ? {...item, 'type': 'food'} : item;
+        await customBox.put('custom_food_$id', restoredRow);
         existingNames.add(name);
         existingIds.add(id);
+        // OI-579 decision 6: a row written for the first time holds the
+        // cloud's content, so it is recorded as confirmed (below).
+        if (item['id'] is String) firstTime[id] = restoredRow;
+      }
+      if (editSync &&
+          firstTime.isNotEmpty &&
+          SyncFlags.customFoodAdoptEditEnabled &&
+          !_hashSkipKillSwitchOn(SyncSkipDomain.customItem)) {
+        // PUT-IF-ABSENT: an id that already has a stored entry keeps it (a push
+        // that confirmed in between must not be overwritten by restored text).
+        final stored = SyncSkipIndex.readIndex(
+            customBox, SyncSkipDomain.customItem.indexKey);
+        final fps = <String, String>{
+          for (final e in firstTime.entries)
+            if (!stored.containsKey('food:${e.key}'))
+              'food:${e.key}':
+                  SyncFingerprint.of(_projectCustomFood(e.value, userId)),
+        };
+        await SyncSkipIndex.recordConfirmedAll(
+            customBox, SyncSkipDomain.customItem, fps,
+            ownerChangedNow: () => ownerChangedSince(userId));
       }
     } catch (e, st) {
       debugPrint('[SyncService._restoreCustomFoods] $e');
@@ -822,15 +906,6 @@ extension SyncServiceCommunity on SyncService {
 }
 
 /// The nine value columns of `user_custom_foods` the push may CLEAR with a null
-/// (programme step 6a): five per-100 g and four serving values (no `fiber_std`).
-const List<String> _kCustomFoodValueKeys = [
-  'calories_per_100g',
-  'protein_per_100g',
-  'carbs_per_100g',
-  'fat_per_100g',
-  'fiber_per_100g',
-  'calories_std',
-  'protein_std',
-  'carbs_std',
-  'fat_std',
-];
+/// (programme step 6a): [kCustomFoodValueKeys], owned by `custom_food_rules.dart`
+/// since OI-579 (the adoption compares the same columns).
+const List<String> _kCustomFoodValueKeys = kCustomFoodValueKeys;
