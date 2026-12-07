@@ -2560,9 +2560,8 @@ concepts:
       carbs + fat at most 105 g per 100 g (OI-626, seed v10, 2026-12-07). Four
       rows of the openfoodfacts_india_v2 import (F1211, F1346, F1388, F1219)
       each carried one wrong column; the asset is corrected and the seed bump
-      re-seeds installed boxes; the cloud rows are corrected by a guarded
-      UPDATE (founder's go at the live apply; the file is the draft until
-      then). The scan is the pure function foodRowsContradictingMacros in
+      re-seeds installed boxes; the cloud rows were corrected by a guarded
+      UPDATE (migration 205, applied 2026-12-07 on the founder's go). The scan is the pure function foodRowsContradictingMacros in
       test/contracts/food_library_calories_macros_test.dart, which pins its
       constants with boundary fixtures that do not use them. Serving text vs
       serving weight is OI-641, near-band rows OI-642.
@@ -2571,8 +2570,8 @@ concepts:
         method: the four corrected rows (guarded by test/contracts/food_library_calories_macros_test.dart)
       - file: lib/core/services/seed_service.dart
         method: _foodLibraryVersion 10 and _seedFoods (putAll keyed by id overwrites the old row)
-      - file: test/sql/food_database_calories_macros_repair_draft.sql
-        method: the cloud half, a DO block of four UPDATEs each guarded by the old wrong value and a row count (rehearsed by test/sql/food_database_calories_macros_repair_local.sh; becomes a numbered migration after the founder's go and the apply)
+      - file: supabase/migrations/205_food_database_calories_macros_repair.sql
+        method: the cloud half (OI-626, applied 2026-12-07 on the founder's go), a DO block of four UPDATEs each guarded by the old wrong value and a row count (rehearsed by test/sql/food_database_calories_macros_repair_local.sh)
     readers:
       - file: lib/shared/repositories/food_repository.dart
         method: the app reads the Hive copy of the asset rows (diet plan search, free picks, portion arithmetic)
@@ -2590,7 +2589,7 @@ concepts:
     class_constraints: |
       A change of a library row's nutrient value is an edit of the asset, a
       _foodLibraryVersion bump (needFoodUpgrade is stored < constant) and, for
-      the cloud rows, a UPDATE guarded by the old value; the contract scan
+      the cloud rows, a UPDATE guarded by the old value (migration 205); the contract scan
       must stay clean with its allowlist empty.
 
   - concept: food_is_everyday
