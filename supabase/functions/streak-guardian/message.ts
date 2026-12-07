@@ -1,10 +1,13 @@
 import type { PartialDayInfo } from "../_shared/partial_day_count.ts";
+import { targetReached } from "../_shared/target_reached.ts";
 
 export interface StreakInput {
   streakDays: number;
   streakWeeks: number;
   weight: number | null;
   targetWeight: number | null;
+  /** The snapshot's `profile.primary_goal`, raw. Absent or not text: the rule's no-direction arm. */
+  goal?: unknown;
 }
 
 export interface StreakMessage {
@@ -22,7 +25,7 @@ function standardVariants(weeks: number, days: number): string[] {
 }
 
 export function pickStreakMessage(input: StreakInput): StreakMessage {
-  const { streakDays, streakWeeks, weight, targetWeight } = input;
+  const { streakDays, streakWeeks, weight, targetWeight, goal } = input;
 
   if (streakDays === 7) {
     return { title: "1 week strong!", message: "You've hit 7 days straight — that's the hardest week done. Don't stop now!" };
@@ -45,7 +48,8 @@ export function pickStreakMessage(input: StreakInput): StreakMessage {
       message: `${streakDays} days of showing up. That's elite. Don't let today be the one you miss.`,
     };
   }
-  if (weight && targetWeight && Math.abs(weight - targetWeight) < 2) {
+  // Never for a user whose target already counts as reached by the app's one rule (OI-638).
+  if (weight && targetWeight && Math.abs(weight - targetWeight) < 2 && !targetReached(goal, weight, targetWeight)) {
     return { title: "Almost at your goal weight!", message: "You're within 2kg of your target. Don't miss today — every session counts now." };
   }
 

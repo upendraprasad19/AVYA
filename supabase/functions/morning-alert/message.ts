@@ -2,6 +2,7 @@ import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 import { istDayOfWeek } from "../_shared/ist_date.ts";
 import { type MorningFacts, NO_FACTS } from "./today_facts.ts";
 import { addDaysToKey } from "../_shared/schedule_rows.ts";
+import { targetReached } from "../_shared/target_reached.ts";
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -69,6 +70,8 @@ export function generateFreeAlert(
   const recentPR = recentPrLine(snap, yesterdayIST);
   const weight = snap.current_weight_kg as number | null;
   const targetWeight = snap.target_weight_kg as number | null;
+  // The goal lives only inside the snapshot's `profile` block (the app's builder writes no top-level alias).
+  const goal = (snap.profile as { primary_goal?: unknown } | null | undefined)?.primary_goal;
 
   // Check for milestone events first — these take priority
   // Streak milestones
@@ -101,8 +104,9 @@ export function generateFreeAlert(
     return `Good morning ${firstName}! You hit a new PR on ${recentPR.exercise} (${recentPR.text}) recently! Momentum is real. ${todayWorkout ? `${todayWorkout} today — keep pushing.` : "Ride that wave!"}`;
   }
 
-  // Weight milestone — close to target
-  if (weight && targetWeight && Math.abs(weight - targetWeight) < 2) {
+  // Weight milestone — close to target. Never for a user whose target already counts as reached by the app's one
+  // rule (OI-638, `_shared/target_reached.ts`): they fall through to the lines below.
+  if (weight && targetWeight && Math.abs(weight - targetWeight) < 2 && !targetReached(goal, weight, targetWeight)) {
     return `${firstName}, you're within 2kg of your goal weight! So close. ${todayWorkout ? `${todayWorkout} is scheduled today.` : "Every session brings you closer."} Keep going!`;
   }
 
