@@ -24,6 +24,10 @@ const double kBandLow = 0.5;
 const double kBandHigh = 1.6;
 const double kEstimateFloor = 30;
 const double kMacroSumLimit = 105;
+// A `*_std` value must sit within kStdAbs + kStdRel * expected of per-100 g * serving g / 100
+// (the asset's own worst rounding gap is 0.4, on F1354).
+const double kStdAbs = 1.0;
+const double kStdRel = 0.02;
 
 double _n(Object? v) => (v as num?)?.toDouble() ?? 0;
 
@@ -31,6 +35,9 @@ double _n(Object? v) => (v as num?)?.toDouble() ?? 0;
 /// `band_low` (calories under [kBandLow] times the Atwater estimate),
 /// `band_high` (over [kBandHigh] times it) and `macro_sum` (protein + carbs +
 /// fat above [kMacroSumLimit] g per 100 g; fibre is NOT part of the sum).
+/// `std_mismatch`: a `*_std` column further from per-100 g times serving g / 100
+/// than [kStdAbs] + [kStdRel] times it (the coach ranks by `protein_std * 100 /
+/// calories_std`, so a bad `_std` alone is the F1211 symptom).
 /// A row whose estimate is under [kEstimateFloor] is not band-scanned.
 List<(String, String)> foodRowsContradictingMacros(
     List<Map<String, dynamic>> rows) {
@@ -50,6 +57,24 @@ List<(String, String)> foodRowsContradictingMacros(
       }
     }
     if (p + c + f > kMacroSumLimit) out.add((id, 'macro_sum'));
+    final g = r['standard_serving_g'];
+    if (g is num) {
+      for (final pair in const [
+        ['calories_per_100g', 'calories_std'],
+        ['protein_per_100g', 'protein_std'],
+        ['carbs_per_100g', 'carbs_std'],
+        ['fat_per_100g', 'fat_std'],
+      ]) {
+        final per = r[pair[0]];
+        final std = r[pair[1]];
+        if (per is! num || std is! num) continue;
+        final expected = per.toDouble() * g.toDouble() / 100;
+        if ((std.toDouble() - expected).abs() > kStdAbs + kStdRel * expected.abs()) {
+          out.add((id, 'std_mismatch'));
+          break;
+        }
+      }
+    }
   }
   return out;
 }
@@ -82,12 +107,23 @@ const _draftPath = 'test/sql/food_database_calories_macros_repair_draft.sql';
 const _migrationGlob = 'food_database_calories_macros_repair';
 
 String _stripSqlComments(String sql) => sql
+    .replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '')
     .split('\n')
     .map((l) {
       final i = l.indexOf('--');
       return i < 0 ? l : l.substring(0, i);
     })
     .join('\n');
+
+/// The corrected values, literal: the asset (test (c)) and the SQL SET values
+/// (test (d)) are both compared to THIS, never the asset to the SQL, so a later
+/// legitimate edit of an asset row cannot redden the historical migration.
+const Map<String, Map<String, num>> _corrected = {
+  'F1211': {'calories_per_100g': 454, 'calories_std': 454},
+  'F1346': {'carbs_per_100g': 57.4, 'carbs_std': 11.5},
+  'F1388': {'fat_per_100g': 21.9, 'fat_std': 21.9},
+  'F1219': {'protein_per_100g': 7.5, 'protein_std': 7.5},
+};
 
 /// The uuid v5 of `food_database|<id>` in the namespace the seed migration
 /// used (same derivation as food_database_weight_unit_migration_pin_test).
@@ -138,6 +174,8 @@ void main() {
       expect(kBandHigh, 1.6);
       expect(kEstimateFloor, 30);
       expect(kMacroSumLimit, 105);
+      expect(kStdAbs, 1.0);
+      expect(kStdRel, 0.02);
     });
 
     // Every edge is exercised with numbers that do NOT come from the constants.
@@ -162,6 +200,37 @@ void main() {
       // protein 7.75 -> estimate 31.
       expect(foodRowsContradictingMacros([_row('over', p: 7.75, kcal: 1)]),
           [('over', 'band_low')]);
+    });
+
+    test('exact edges: estimate exactly 30 IS scanned, macro sum exactly 105 is clean',
+        () {
+      // protein 7.5 -> estimate exactly 30; kcal 1 is band_low if scanned.
+      expect(foodRowsContradictingMacros([_row('e30', p: 7.5, kcal: 1)]),
+          [('e30', 'band_low')]);
+      // carbs 105 -> sum exactly 105 (kcal inside the band): not flagged.
+      expect(foodRowsContradictingMacros([_row('s105', c: 105, kcal: 420)]),
+          isEmpty);
+    });
+
+    test('a null macro reads as 0 (never as a large value)', () {
+      final r = _row('n', p: 25, kcal: 100)..['carbs_per_100g'] = null;
+      expect(foodRowsContradictingMacros([r]), isEmpty);
+      final r2 = _row('n2', kcal: 5)..['fat_per_100g'] = null;
+      expect(foodRowsContradictingMacros([r2]), isEmpty,
+          reason: 'estimate 0 is under the floor, so a null fat adds nothing');
+    });
+
+    test('std edges: a _std 2.9 off per-100 g x serving is clean, 3.1 off is '
+        'flagged (expected 100: tolerance 1 + 2%)', () {
+      Map<String, dynamic> withStd(String id, double std) =>
+          _row(id, p: 25, kcal: 100)
+            ..['standard_serving_g'] = 100
+            ..['calories_std'] = std;
+      expect(foodRowsContradictingMacros([withStd('ok', 102.9)]), isEmpty);
+      expect(foodRowsContradictingMacros([withStd('bad', 103.1)]),
+          [('bad', 'std_mismatch')]);
+      expect(foodRowsContradictingMacros([withStd('bad2', 96.9)]),
+          [('bad2', 'std_mismatch')]);
     });
 
     test('macro sum: 104.9 clean, 105.1 flagged, fibre excluded', () {
@@ -202,20 +271,16 @@ void main() {
 
     test('(c) the four rows hold the corrected values, by id and name', () {
       final byId = {for (final r in _asset()) r['id'] as String: r};
-      void check(String id, String name, Map<String, num> want) {
-        final r = byId[id]!;
-        expect(r['name'], name);
-        want.forEach((k, v) => expect(r[k], v, reason: '$id $k'));
-      }
-
-      check('F1211', 'Parle G biscuit',
-          {'calories_per_100g': 454, 'calories_std': 454});
-      check('F1346', 'Haldiram khatta mitha',
-          {'carbs_per_100g': 57.4, 'carbs_std': 11.5});
-      check('F1388', 'Cadbury CHOCOBAKES CHOC- LAYERED CAKES',
-          {'fat_per_100g': 21.9, 'fat_std': 21.9});
-      check('F1219', 'Balaji wheels',
-          {'protein_per_100g': 7.5, 'protein_std': 7.5});
+      const names = {
+        'F1211': 'Parle G biscuit',
+        'F1346': 'Haldiram khatta mitha',
+        'F1388': 'Cadbury CHOCOBAKES CHOC- LAYERED CAKES',
+        'F1219': 'Balaji wheels',
+      };
+      _corrected.forEach((id, cols) {
+        expect(byId[id]!['name'], names[id]);
+        cols.forEach((k, v) => expect(byId[id]![k], v, reason: '$id $k'));
+      });
     });
 
     test('the fixture rows are the asset rows with only the named columns old',
@@ -256,12 +321,11 @@ void main() {
       return draft.existsSync() ? _draftPath : applied.single.path;
     }
 
-    test('four statements, SET equals the asset, WHERE equals the old rows',
+    test('four statements, SET equals the corrected values, WHERE equals the old rows',
         () {
       final sql = File(sqlPath()!).readAsStringSync();
       final ups = _parseUpdates(sql);
       expect(ups.length, 4, reason: 'a parser that finds nothing must not pass');
-      final byId = {for (final r in _asset()) r['id'] as String: r};
       final old = {for (final r in _oldRows()) r['id'] as String: r};
       const setCols = {
         'F1211': {'calories_per_100g', 'calories_std'},
@@ -277,8 +341,8 @@ void main() {
         seen.add(id);
         expect(u.set.keys.toSet(), setCols[id], reason: '$id SET columns');
         for (final e in u.set.entries) {
-          expect(e.value, (byId[id]![e.key] as num).toDouble(),
-              reason: '$id SET ${e.key} equals the asset');
+          expect(e.value, _corrected[id]![e.key]!.toDouble(),
+              reason: '$id SET ${e.key} equals the corrected constant');
         }
         expect(u.where.keys.toSet(), setCols[id], reason: '$id WHERE columns');
         for (final e in u.where.entries) {
@@ -289,18 +353,39 @@ void main() {
       expect(seen, setCols.keys.toSet());
     });
 
-    test('lock_timeout is the first statement and the count guard is present',
-        () {
+    test('lock_timeout 5s first; no other DML or DDL; each UPDATE is followed by '
+        'its own exact-one-row guard', () {
       final sql = _stripSqlComments(File(sqlPath()!).readAsStringSync());
       final stmts = sql
           .split(';')
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty)
+          .map((t) => t.trim())
+          .where((t) => t.isNotEmpty)
           .toList();
-      expect(stmts.first.toLowerCase(), startsWith('set local lock_timeout'));
-      expect(sql, contains('GET DIAGNOSTICS'));
-      expect(sql, contains('RAISE EXCEPTION'));
-      expect('GET DIAGNOSTICS'.allMatches(sql).length, 4);
+      expect(stmts.first.toLowerCase(), "set local lock_timeout = '5s'");
+      expect(
+          RegExp(r'\b(delete|insert|truncate|drop|alter|create|grant|revoke|copy)\b',
+                  caseSensitive: false)
+              .hasMatch(sql),
+          isFalse,
+          reason: 'the file may hold only the four UPDATEs and their guards');
+      expect(RegExp(r'\bupdate\b', caseSensitive: false).allMatches(sql).length,
+          4);
+      expect(
+          RegExp(r'\bupdate\s+public\.food_database\b', caseSensitive: false)
+              .allMatches(sql)
+              .length,
+          4,
+          reason: 'every UPDATE targets public.food_database');
+      for (final id in _corrected.keys) {
+        final uuid = _uuidV5('food_database|$id');
+        final block = RegExp(
+            "WHERE\\s+id\\s*=\\s*'$uuid'[^;]*;\\s*GET\\s+DIAGNOSTICS\\s+n\\s*=\\s*ROW_COUNT;"
+            "\\s*IF\\s+n\\s*<>\\s*1\\s+THEN\\s*RAISE\\s+EXCEPTION\\s+'[^']*$id expected 1 row, updated %',\\s*n;"
+            "\\s*END\\s+IF;",
+            caseSensitive: false);
+        expect(block.hasMatch(sql), isTrue,
+            reason: '$id: UPDATE, GET DIAGNOSTICS, IF n <> 1 THEN RAISE, END IF');
+      }
     });
   });
 

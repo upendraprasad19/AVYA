@@ -142,6 +142,19 @@ n=$(pg -t -A -c "select count(*) from public.food_database where (id='$I1211' an
 [ "$n" = "3" ] && ok "the three earlier rows are untouched after the abort (one transaction)" || bad "earlier rows changed after the abort ($n of 3 still old)"
 pg -c "update public.food_database set protein_per_100g = 75 where id = '$I1219'" >/dev/null
 
+# Abort A2: drift in a `_std` column ALONE (the per-100 g column still matches): the guard must cover both columns of each row.
+for spec in "$I1211:calories_std:3.5" "$I1346:carbs_std:0.5" "$I1388:fat_std:0.2" "$I1219:protein_std:70"; do
+  id="${spec%%:*}"; rest="${spec#*:}"; col="${rest%%:*}"; val="${rest#*:}"
+  oldv=$(pg -t -A -c "select $col from public.food_database where id = '$id'")
+  pg -c "update public.food_database set $col = $val where id = '$id'" >/dev/null
+  out=$(pg -1 < "$F" 2>&1); rc=$?
+  if [ $rc -eq 0 ]; then bad "applied although $col of $id drifted (the guard skips the _std column)"
+  elif echo "$out" | grep -q 'expected 1 row, updated 0'; then ok "a drift in $col alone aborts"
+  else bad "drift in $col failed for another reason: $(echo "$out" | head -n 2)"; fi
+  pg -c "update public.food_database set $col = $oldv where id = '$id'" >/dev/null
+done
+[ "$(pg -t -A -c "select md5(string_agg(public.fd_norm(f), ',' order by f.id::text)) from public.food_database f")" = "$all_before" ] && ok "after the _std drift cases the table equals the fixture" || bad "the table drifted after the _std cases"
+
 # Abort B: a missing row.
 pg -c "create table public.fd_backup as select * from public.food_database where id = '$I1346'" >/dev/null
 pg -c "delete from public.food_database where id = '$I1346'" >/dev/null
