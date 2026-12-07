@@ -905,7 +905,7 @@ concepts:
       disable_move_meal_item (MoveMealFlags) removes the per-food scope list.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 2071-2192
+        line_range: 2077-2198
         method: moveMealItem
         notes: |
           Identity-guarded (name, quantity, kcal of items[itemIndex]) so a
@@ -914,7 +914,7 @@ concepts:
           bad_slot / bad_date / not_found / bad_index / item_changed /
           move_in_progress. Test seam debugMoveItemFramesForTests.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1986-2069
+        line_range: 1992-2075
         method: splitMealRows
         notes: |
           Pure: per field moved = clamp(round(S * v / V), 0, S), source = S -
@@ -922,7 +922,7 @@ concepts:
           logged_at (slot-sync merge clock). The slot-sync test harness
           (test/sync/nutrition_slot_harness.dart splitItem) calls it too.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1975-1984
+        line_range: 1981-1990
         method: destinationKeyFor
         notes: |
           The key rule moveMealLog and moveMealItem share: firstFreeLogKey of
@@ -1022,11 +1022,11 @@ concepts:
           Retag route strips items and unknown_fields from macroUpdates, then applies
           statedFields; the same-slot route hands both to editLog (also with no macro map).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1774-1799
+        line_range: 1780-1805
         method: _applyStatedFields
         notes: The one place a stated field leaves the entry key; kEditLogProtectedKeys follows.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1986-2069
+        line_range: 1992-2075
         method: splitMealRows
         notes: Each row gets the union of ITS items; a stale source key is removed.
       - file: lib/core/services/nutrition_write_source.dart
@@ -1234,7 +1234,7 @@ concepts:
           meanwhile, on a copy (OI-493 Landing B, diagnose 4cb58f). Fires
           provider invalidation + cloud delete projection.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1050-1092
+        line_range: 1051-1093
         method: restoreFoodLog (Map-based restore for legacy snackbar)
         notes: |
           OI-493 Landing B: same owner rule and first-free-occurrence
@@ -3116,10 +3116,10 @@ concepts:
         line_range: 681-789
         method: restoreLastDeleted + owner record + _restoreTargetKey / _withLogKey
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1038-1092
+        line_range: 1039-1093
         method: restoreFoodLog (same owner rule and target)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1854-1876
+        line_range: 1860-1882
         method: kNlogKeyShape / baseLogKey / firstFreeLogKey
       - file: lib/core/services/nlog_key_migrator.dart
         line_range: 1-179
@@ -3360,9 +3360,19 @@ concepts:
       writes for the first time is recorded the same way (put-if-absent). Switch
       disable_custom_food_adopt_edit (read in exactly two places, removal OI-640). Behavioral tests:
       test/sync/custom_food_adopt_edit_test.dart, test/contracts/custom_food_adopt_edit_rules_test.dart.
+      OI-652 (plan docs/plan-reviews/oi652-custom-food-created-at-utc.md, diagnose
+      9c1e4b, recurrence of f3d704): `created_at` of a custom food and of a saved meal is an absolute UTC
+      instant, stamped by `utcInstantStamp(now)` (ends in Z); the writer used to store the phone's local
+      time with no offset, which the cloud read as UTC (5.5 h in the future for an IST phone). The ONE
+      reader rule for ordering or collapsing rows by `created_at` is `compareCustomFoodCreatedAt`
+      (instants, not strings): food_repository (collapse and newest-first sort), the edit winner and
+      the diet chart's newest-own-by-id. The push is UNCHANGED and sends the stored string verbatim: a
+      legacy no-offset value keeps its fingerprint (a push-time heal was rejected, it would re-push stale
+      content over another device's edit). Tests test/contracts/custom_food_created_at_utc_behavioral_test.dart,
+      test/contracts/custom_food_created_at_compare_test.dart, test/sync/custom_food_created_at_push_shape_test.dart.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1624-1747
+        line_range: 1630-1753
         method: adoptCloudFoodEdits
         semantic: hive-write (restore-time adoption of another device's edit, under the writer lock)
         notes: |
@@ -3370,7 +3380,7 @@ concepts:
           ownerChangedSince and the Hive owner; per id over all keys; one putAll; records the written row's
           fingerprint through the sync layer's closure (this file imports no sync internals).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1117-1400
+        line_range: 1118-1406
         method: upsertCustomFood + _upsertCustomFoodLocked
         semantic: hive-write (create and edit) + immediate sync
         notes: |
@@ -3421,7 +3431,7 @@ concepts:
           The "Your foods" list; one chip per food id (the repository collapses the
           keys of one id). The chip opens showCustomFoodSheet(existing: food).
       - file: lib/shared/repositories/food_repository.dart
-        line_range: 51-104
+        line_range: 53-108
         method: getCustomFoods + _ownFoods
         semantic: hive-read (diet chart v3; total and lossless since OI-557)
         notes: |
@@ -3467,7 +3477,7 @@ concepts:
       skips a queued or drained id. Switch `disable_custom_food_delete` (removal OI-583).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1402-1566
+        line_range: 1408-1572
         method: deleteCustomFood + _syncAfterCustomFoodDelete + _deleteCustomFoodLocked + settleQueuedCustomFoodDelete
         semantic: hive-write (delete) + queue-first cloud delete
         notes: |
@@ -3480,7 +3490,7 @@ concepts:
         notes: |
           cancelFor does NOT swallow an error (a failed cancel fails a create before its put).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1402-1408
+        line_range: 1408-1414
         method: _cancelQueuedCustomFoodDelete (called by create at 1222 and by edit at 1312, BEFORE their put)
         semantic: cancels a queued delete of the id being written, clears its drained mark
         notes: |
@@ -3537,7 +3547,7 @@ concepts:
         notes: |
           Edit mode only; not_found keeps the sheet open with a message.
       - file: lib/shared/repositories/food_repository.dart
-        line_range: 51-104
+        line_range: 53-108
         method: getCustomFoods + _ownFoods
         semantic: hive-read (a deleted food's keys are gone, so list, search and getById stop returning it)
         notes: |
@@ -3577,19 +3587,19 @@ concepts:
       PATCH under RLS is OI-619.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1305-1313
+        line_range: 1308-1316
         method: _upsertCustomFoodLocked (edit refusal)
         semantic: hive-write refusal (food_locked) before any write
         notes: |
           Any key decides; before duplicate_name, the queued-delete cancel and the put.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1452-1480
+        line_range: 1458-1486
         method: _deleteCustomFoodLocked (delete refusal)
         semantic: hive-write refusal (food_locked) before the queue add
         notes: |
           Any key decides; nothing is queued or removed.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1573-1622
+        line_range: 1579-1628
         method: adoptCloudApprovedFoods
         semantic: hive-write (approved only), under the writer lock
         notes: |
@@ -3661,7 +3671,7 @@ concepts:
       is REMOVED by default since OI-568 (concept community_pull_removed).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1117-1400
+        line_range: 1118-1406
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
@@ -3686,11 +3696,11 @@ concepts:
         semantic: hive-delete (account-owned foodBox rows, once per device)
     readers:
       - file: lib/shared/repositories/food_repository.dart
-        line_range: 31-49
+        line_range: 33-51
         method: isAccountOwnedRow + _sharedRows + getAll
         semantic: hive-read (shared rows only)
       - file: lib/shared/repositories/food_repository.dart
-        line_range: 51-104
+        line_range: 53-108
         method: getCustomFoods + _ownFoods
         semantic: hive-read (own foods, guarded, total)
       - file: lib/shared/repositories/food_repository.dart
@@ -3753,7 +3763,7 @@ concepts:
         method: isAccountOwnedExerciseRow
         semantic: the one exercise-row predicate (source community AND user_id)
       - file: lib/shared/repositories/food_repository.dart
-        line_range: 31-49
+        line_range: 33-51
         method: isAccountOwnedRow (shared with food_search_own_foods)
         semantic: the one food-row predicate
     hive:
@@ -3825,10 +3835,10 @@ concepts:
         method: _swapItem + _planItemOf (opens the sheet, builds the search closure, hands the pick to _applyPick)
     readers:
       - file: lib/features/nutrition/services/diet_plan_food_search.dart
-        line_range: 1-244
+        line_range: 1-249
         method: searchDietPlanFoods + searchFamilyOf + isProteinPowderRow
       - file: lib/shared/repositories/food_repository.dart
-        line_range: 51-104
+        line_range: 53-108
         method: getCustomFoods
       - file: lib/features/nutrition/services/diet_plan_free_item.dart
         line_range: 1-152
@@ -6782,7 +6792,7 @@ concepts:
         line_range: 1263-1333
         method: SavedMealsNotifier.saveMealPreset + relogSavedMeal + deleteSavedMeal (delegators — relogSavedMeal no longer bumps times_used, a8e3f1)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 942-1092
+        line_range: 942-1093
         method: saveMealPreset (keys Hive via savedMealKey(name) — diagnose b8d5c2) + deleteSavedMeal + restoreFoodLog (sole writers post-C-12)
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 805-932
@@ -11608,7 +11618,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1763-1763
+        line_range: 1769-1769
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
