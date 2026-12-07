@@ -7712,17 +7712,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: programme step 7 (`docs/plans/saved-food-values.md`) ships the saved-food lookup of the AI food log and the coach with ONE server kill switch, the secret `DISABLE_SAVED_FOOD_LOOKUP` (exactly `"true"`, `isSavedFoodLookupDisabled` in `supabase/functions/_shared/saved_foods.ts`, read in `ai-proxy` and in `buildLogMealIntent`). Off, both surfaces send and read exactly what they did before the step. It is not a field lever the app can pull; the field rollback is the secret. Remove the switch and its two reads once the founder's device checks of the step pass; the opt-in key `use_saved_foods` stays (the custom food sheet's estimate call must never look a food name up).
 - **Done when**: the switch and its reads are gone, the whole-tree Deno suite is green, and the ×2 plan review of the removal is recorded (CLAUDE.md §4.6 step 4).
 
-## OI-623 — Should the coach suggestMeal tool offer the user's own saved foods? (programme step 7 question for the founder)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-05 · filed via mint_oi.sh from branch `saved-food-values`
-- **Founder decision (2026-12-06)**: yes, the coach `suggestMeal` offers the user's own saved foods, using the step 7 rule (`saved_foods.ts`; a blank macro is unknown, not 0). Next: plan under the rule 25 pipeline, `coach-one-rule.md` row updated, a Deno test and a Dart parity test on one fixture; the ai-proxy deploy needs its own go.
-- **What**: step 7 makes the AI food log and the coach's `logMealByText` use the values of the user's own saved foods. The coach tool `suggestMeal` (`supabase/functions/_shared/tools/nutrition/suggestMeal.ts`) still suggests from the shared food library only; the app's own food search lists the user's own foods first (`food_search_own_foods`). Whether `suggestMeal` should offer the user's own foods is a product question, not a defect fix: it would put a user-typed name into a model reply and bring in the unknown-value rule (a blank macro is unknown, not 0).
-- **Surfaces**: `tool:suggestMeal`
-- **Done when**: the founder decides yes or no; yes = a plan under the rule 25 pipeline that reuses `saved_foods.ts`; no = this entry is closed with the decision recorded in `docs/architecture/coach-one-rule.md`.
-
 ## OI-625 — Library food rows whose serving text and unit disagree: F1228, F1229, F1379 are ml with a gram or bare serving text, F0876 and F0877 are liquid egg whites marked grams (found by the 6e part 2a review seats)
 
 - **Status**: OPEN
@@ -7814,3 +7803,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found by review round 1 of the weight photo timeline's goal-reached card plan (2026-12-06, `docs/plans/weight-photo-goal-reached.md` section 8.5). Four places say or act on "the target weight is reached", each with its own window: (1) the Home weight chart prints "You've reached your goal weight!" when the latest weigh-in is within 0.2 kg of the target in either direction, whatever the goal; (2) the Weekly Report callout's `ProjectionCalloutKind.reached` is within 0.5 kg (Cut or Build, at least half a week of history); (3) the morning alert says "within 2 kg of goal weight" (also OI-607's rows in `docs/architecture/coach-one-rule.md`); (4) the Home goal-reached card (slice 3b) needs the latest weigh-in AT or PAST the target in the goal's direction, in tenths. So with a Cut target of 78.0 a weigh-in of 78.2 prints the chart line and shows no card, and a weigh-in of 77.0 shows the card while the chart prints nothing. The card's PR changes none of the other three.
 - **Progress (2026-12-07)**: the founder decided "one rule: within 0.5 kg". Unit 1 (app, diagnose `7c2e9b`, plan `docs/plans/oi638-target-reached-one-rule.md`): `targetReached` is the one rule (within 0.5 kg short of the target or anywhere past it in the goal's direction), asked by the Home chart, the Weekly Report callout, the Home card and the date gate; `test/contracts/target_reached_one_rule_test.dart` reads them all. Still open: the two server push lines ("within 2 kg of your goal weight", morning alert and streak reminder) fire for a user who has reached the target; unit 2 ports the rule to `_shared` and needs two deploys on the founder's go.
 - **Done when**: the founder picks the one rule for "target reached" (or confirms that the four lines mean different things and may differ), and every surface that keeps the word uses that rule through one shared function, with a test that reads them all.
+
+## OI-639 — Remove the DISABLE_SUGGESTMEAL_OWN_FOODS switch once the Coach's suggestMeal offer of saved foods is checked on a device (OI-623 follow-up)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi-623-coach-saved-foods`
+- **Surfaces**: `tool:suggestMeal`
+- **What**: the Coach's `suggestMeal` offers the user's own saved foods (OI-623, plan `docs/plans/coach-suggest-own-foods.md`) behind ONE server kill switch, the secret `DISABLE_SUGGESTMEAL_OWN_FOODS` (exactly `"true"`, `suggestMealOwnFoodsOff` in `supabase/functions/_shared/tools/nutrition/suggestMeal.ts`, read once per call). On, `suggestMeal` never reads `user_custom_foods` and answers byte for byte as before. It is not a field lever the app can pull; the field rollback is the secret. Remove the switch and its one read once the founder has seen on a device that a PRO user's saved food is offered, marked as theirs, with the values the app shows (an unknown macro said to be unknown, an Indian-only request offering none).
+- **Done when**: the switch, its read and the OFF-answer tests are gone, the whole-tree Deno suite is green, and the x2 plan review of the removal is recorded (CLAUDE.md section 4.6 step 4).
