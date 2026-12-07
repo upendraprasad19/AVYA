@@ -39,6 +39,12 @@ lands, start the next open slice in the same turn. Stop only at the ask-points l
 | D17 | Not wanted: ghost overlay in the camera, per-kg milestone cards. |
 | D18 | Later, not in this programme: timelapse (in-app playback + shareable image card + manual face crop; no AI cost, runs on the phone). |
 
+**Changed 2026-12-07 (founder, web observations, `docs/plans/web-observations-2026-12-07.md`
+decisions W1 to W3):** D7 is REVERSED: every range draws every real weigh-in, no weekly or
+monthly average. D8 and D16 change: a weigh-in with a photo is a GREEN dot (`AppColors.ok`), a
+plain weigh-in a gold dot, no ring; the Home tap on a green dot still opens the viewer. Home and
+the photo viewer draw one shared graph since OI-645 PR A1; Reports follows in PR A2.
+
 ## Slices
 
 Status values: `open`, `planning`, `in review`, `building`, `in CI`, `merged`, `done` (merged and

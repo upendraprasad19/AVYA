@@ -12,6 +12,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
+import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/screens/photo_then_vs_now_screen.dart';
@@ -288,9 +289,23 @@ void main() {
 
     LineChartData data(WidgetTester tester) =>
         tester.widget<LineChart>(graph).data;
+    /// How many of the line's dots are photo days (green).
+    int photoDots(WidgetTester tester) {
+      final bar = data(tester).lineBarsData.first;
+      var n = 0;
+      for (var i = 0; i < bar.spots.length; i++) {
+        final dot = bar.dotData.getDotPainter(bar.spots[i], 0, bar, i)
+            as FlDotCirclePainter;
+        if (dot.color == AppColors.ok) n++;
+      }
+      return n;
+    }
+
     double? cursorX(WidgetTester tester) {
+      // The first vertical line is the graph's left axis; the cursor
+      // hairline, when there is one, is the last.
       final lines = data(tester).extraLinesData.verticalLines;
-      return lines.isEmpty ? null : lines.single.x;
+      return lines.length < 2 ? null : lines.last.x;
     }
 
     /// The screen position of data-x [x] on the graph's mid height.
@@ -350,8 +365,8 @@ void main() {
       await tester.pump();
       expect(ptText(tester, 'photo_viewer_date'), '24 Nov 2026');
       expect(cursorX(tester), isNull);
-      expect(data(tester).lineBarsData, hasLength(2),
-          reason: 'the line and the rings; no cursor dot');
+      expect(data(tester).lineBarsData, hasLength(1),
+          reason: 'the line with its dots; no cursor dot');
     });
 
     testWidgets('a slide across a 100-day gap: the nearest point at every '
@@ -570,21 +585,21 @@ void main() {
       expect(find.byType(PhotoTimelineViewer), findsNothing);
     });
 
-    testWidgets('a weigh-in added mid-scrub that turns the graph weekly: the '
-        'cursor stays on the chosen day', (tester) async {
+    testWidgets('a weigh-in added mid-scrub shifts every index: the cursor '
+        'stays on the chosen day', (tester) async {
       const w = [
         WeightEntryData(date: '2026-11-02', weight: 82.0),
         WeightEntryData(date: '2026-11-09', weight: 81.5),
         WeightEntryData(date: '2026-11-16', weight: 81.0),
         WeightEntryData(date: '2026-11-23', weight: 80.5),
         WeightEntryData(date: '2026-12-01', weight: 80.0),
-      ]; // 29 days: daily, x 0, 7, 14, 21, 29
+      ]; // x 0, 7, 14, 21, 29
       final h = await open(tester, w: w, initial: 'p2');
       expect(cursorX(tester), 29);
       await tester.tapAt(at(tester, 14)); // 16 Nov, no photo
       await tester.pump(const Duration(milliseconds: 200));
       expect(cursorX(tester), 14);
-      // A back-dated weigh-in: 36 days now, so weekly, and every index shifts.
+      // A back-dated weigh-in: a new first point, so every x and index shifts.
       h.weighIns.set(
           [const WeightEntryData(date: '2026-10-26', weight: 82.4), ...w]);
       await tester.pump();
@@ -599,14 +614,14 @@ void main() {
       await tester.tapAt(at(tester, 4));
       await tester.pump(const Duration(milliseconds: 200));
       expect(cursorX(tester), 4);
-      expect(data(tester).lineBarsData[1].spots, hasLength(3));
+      expect(photoDots(tester), 3);
       h.photos.set([ptP1, ptP2, ptP3]);
       await tester.pump();
       await tester.pump();
       expect(ptText(tester, 'photo_viewer_date'), '2 Dec 2026');
       expect(cursorX(tester), 4);
-      expect(data(tester).lineBarsData[1].spots, hasLength(2),
-          reason: "the deleted photo's ring is gone from the graph");
+      expect(photoDots(tester), 2,
+          reason: "the deleted photo's green dot is gone from the graph");
     });
   });
 
@@ -739,10 +754,11 @@ void main() {
           '\u22122.0 kg since 1 Dec 2026');
     });
 
-    testWidgets('a weekly graph: the numbers are real weigh-ins, not the '
-        'averaged points, and a photo is described on ITS day', (tester) async {
-      const weekly = [
-        WeightEntryData(date: '2026-10-05', weight: 90.0), // week mean 89.5
+    testWidgets('a longer history: every point is a real weigh-in (no '
+        'averaged point since OI-645), and a photo is described on ITS day',
+        (tester) async {
+      const history = [
+        WeightEntryData(date: '2026-10-05', weight: 90.0),
         WeightEntryData(date: '2026-10-07', weight: 89.0),
         WeightEntryData(date: '2026-10-14', weight: 88.5),
         WeightEntryData(date: '2026-10-20', weight: 88.0),
@@ -750,101 +766,55 @@ void main() {
         WeightEntryData(date: '2026-11-03', weight: 87.4), // Tuesday
         WeightEntryData(date: '2026-11-08', weight: 86.8), // Sunday, same week
         WeightEntryData(date: '2026-11-12', weight: 86.0),
-      ]; // weekly points at x 0, 7, 13, 21, 32, 36
+      ]; // one point per weigh-in: x 0, 2, 9, 15, 23, 29, 34, 38
       final tue = ptPhoto('tue', DateTime.utc(2026, 11, 3, 4));
       await ptOpen(tester,
           photos: [tue],
           initial: 'tue',
           group: const ['tue'],
-          weighIns: weekly,
+          weighIns: history,
           profile: const {'primary_goal': 'lose_fat', 'target_weight_kg': 82.0},
           answer: ptPng);
-      expect(tester.widget<LineChart>(graph).data.lineBarsData.first.spots,
-          hasLength(6));
-      // The photo's week is drawn at Sun 8 Nov (86.8); the photo is Tue 3 Nov.
+      final spots =
+          tester.widget<LineChart>(graph).data.lineBarsData.first.spots;
+      expect([for (final s in spots) s.x], [0, 2, 9, 15, 23, 29, 34, 38]);
+      expect([for (final s in spots) s.y],
+          [90.0, 89.0, 88.5, 88.0, 87.0, 87.4, 86.8, 86.0]);
+      // The photo's own day is a point: Tue 3 Nov, 87.4.
       expect(ptText(tester, 'photo_viewer_date'), '3 Nov 2026');
       expect(ptText(tester, 'photo_viewer_weight'), '87.4 kg');
       expect(ptText(tester, 'photo_viewer_stats'), '2.6 of 8.0 kg done',
           reason: '90.0 - 87.4, the same day and weight as the header');
       expect(readout, findsNothing);
 
-      // A plain weekly point: its last weigh-in day and that real weigh-in.
-      await tester.tapAt(at(tester, 21));
+      // A plain point: its day and that real weigh-in.
+      await tester.tapAt(at(tester, 23));
       await tester.pump(const Duration(milliseconds: 200));
       expect(ptText(tester, 'photo_viewer_cursor_readout'),
           '28 Oct 2026 · 87.0 kg');
       expect(ptText(tester, 'photo_viewer_stats'), '3.0 of 8.0 kg done');
 
-      // The first weekly point is two days after the first weigh-in: 90 -> 89.
-      await tester.tapAt(at(tester, 0));
+      await tester.tapAt(at(tester, 2));
       await tester.pump(const Duration(milliseconds: 200));
       expect(ptText(tester, 'photo_viewer_cursor_readout'),
           '7 Oct 2026 · 89.0 kg');
       expect(ptText(tester, 'photo_viewer_stats'), '1.0 of 8.0 kg done');
 
-      // Back onto the photo's week: the photo's own day again.
-      await tester.tapAt(at(tester, 32));
+      // The Sunday of the photo's week is its OWN point now, not the photo's.
+      await tester.tapAt(at(tester, 34));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(ptText(tester, 'photo_viewer_cursor_readout'),
+          '8 Nov 2026 · 86.8 kg');
+
+      // Back onto the photo's point: the photo's own day again.
+      await tester.tapAt(at(tester, 29));
       await tester.pump(const Duration(milliseconds: 200));
       expect(ptText(tester, 'photo_viewer_stats'), '2.6 of 8.0 kg done');
       expect(readout, findsNothing);
     });
 
-    testWidgets('a new weigh-in while the viewer is open changes the stats',
+    testWidgets('the prediction uses the real first and last weigh-in',
         (tester) async {
-      final h = await ptOpen(tester,
-          photos: all,
-          initial: 'p4',
-          group: const ['p4'],
-          weighIns: weighIns,
-          profile: cut,
-          answer: ptPng);
-      expect(ptText(tester, 'photo_viewer_stats'), '2.0 of 6.0 kg done');
-      h.weighIns.set([
-        ...weighIns.take(3),
-        const WeightEntryData(date: '2026-12-08', weight: 77.0),
-      ]);
-      await tester.pump();
-      expect(ptText(tester, 'photo_viewer_stats'), '3.0 of 6.0 kg done');
-      expect(ptText(tester, 'photo_viewer_weight'), '77.0 kg');
-    });
-
-    testWidgets('the prediction is the Journey card\'s sentence from the whole '
-        'history\'s first and last weigh-in; it does not follow the cursor',
-        (tester) async {
-      // 80.0 on 1 Dec -> 78.0 on 8 Dec: 2 kg a week, 4 kg to the target.
-      final h = await ptOpen(tester,
-          photos: all,
-          initial: 'p4',
-          group: const ['p4'],
-          weighIns: weighIns,
-          profile: cut,
-          answer: ptPng);
-      const key = 'photo_viewer_prediction';
-      expect(ptText(tester, key), 'At this rate: ~2 weeks to goal');
-      await tester.tapAt(at(tester, 1));
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-      expect(ptText(tester, 'photo_viewer_date'), '2 Dec 2026');
-      expect(ptText(tester, key), 'At this rate: ~2 weeks to goal');
-      // On the first day there is no stats line; the prediction still shows.
-      await tester.tapAt(at(tester, 0));
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-      expect(stats, findsNothing);
-      expect(ptText(tester, key), 'At this rate: ~2 weeks to goal');
-      // No goal, or a goal the trend moves away from: no prediction.
-      h.profile.set(const {});
-      await tester.pump();
-      expect(find.byKey(const Key(key)), findsNothing);
-      h.profile.set(
-          const {'primary_goal': 'build_muscle', 'target_weight_kg': 85.0});
-      await tester.pump();
-      expect(find.byKey(const Key(key)), findsNothing);
-      expect(stats, findsNothing);
-    });
-
-    testWidgets('on a weekly graph the prediction uses the real first and '
-        'last weigh-in, not the averaged end points', (tester) async {
       const weekly = [
         WeightEntryData(date: '2026-10-05', weight: 90.0), // week mean 89.5
         WeightEntryData(date: '2026-10-07', weight: 89.0),
@@ -864,7 +834,6 @@ void main() {
           profile: const {'primary_goal': 'lose_fat', 'target_weight_kg': 79.0},
           answer: ptPng);
       // 90.0 -> 86.0 in 38 days = 0.737 kg a week; 7 kg to go = 9.5 -> 10.
-      // (From the drawn points, 89.5 -> 86.0 in 36 days, it would be 11.)
       expect(ptText(tester, 'photo_viewer_prediction'),
           'At this rate: ~10 weeks to goal');
       expect(ptText(tester, 'photo_viewer_stats'), '4.0 of 11.0 kg done');

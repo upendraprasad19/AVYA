@@ -19,7 +19,7 @@ import '../services/progress_photo_bytes.dart';
 import '../widgets/photo_timeline_graph_view.dart';
 import 'photo_then_vs_now_screen.dart';
 
-/// The progress-photo viewer a gold ring on the Home weight graph opens
+/// The progress-photo viewer a green dot on the Home weight graph opens
 /// (weight photo timeline, slice 2b-i; plan `docs/plans/weight-photo-markers.md`,
 /// section 6).
 ///

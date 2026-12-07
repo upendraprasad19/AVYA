@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/services/photo_timeline_graph.dart';
-import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 
 WeightEntryData _w(String date, double kg) =>
     WeightEntryData(date: date, weight: kg);
@@ -22,8 +21,9 @@ DateTime _d(int m, int d) => DateTime.utc(2026, m, d);
 
 void main() {
   group('photoTimelineGraph', () {
-    test('daily: buckets, a ring on a bucket, free rings between and after, '
-        'a photo before the first point has no point', () {
+    test('one point per weigh-in day, a photo on a day joins its point, '
+        'photo-only days get points between and after, a photo before the '
+        'first point has no point', () {
       final g = photoTimelineGraph([
         _w('2026-12-01', 80),
         _w('2026-12-03', 79.5),
@@ -35,7 +35,8 @@ void main() {
         _p('after_a', _d(12, 12)),
         _p('after_b', _d(12, 12), hour: 9),
       ]);
-      expect(g.granularity, WeightTrendGranularity.daily);
+      expect([for (final d in g.days) d.day],
+          [_d(12, 1), _d(12, 3), _d(12, 10)]);
       expect([for (final p in g.points) p.x], [0, 2, 5, 9, 11]);
       expect([for (final p in g.points) p.y], [80, 79.5, 79.3, 79, 79]);
       expect([for (final p in g.points) p.day],
@@ -47,65 +48,22 @@ void main() {
         <String>[],
         ['after_a', 'after_b'],
       ]);
-      for (final p in g.points) {
-        expect(p.periodStart, p.day);
-        expect(p.periodEnd, p.day);
-      }
-      expect(photoTimelinePointOfPhoto('before', g.points), -1);
-      expect(photoTimelinePointOfPhoto('on', g.points), 1);
-      expect(photoTimelinePointOfPhoto('after_a', g.points), 4);
-      expect(photoTimelinePointOfPhoto('nobody', g.points), -1);
+      expect([for (final m in g.markers) m.dayIndex], [1, null, null]);
     });
 
-    final weekly = [
-      _w('2026-10-05', 90), // Monday
-      _w('2026-10-07', 89),
-      _w('2026-10-14', 88.5),
-      _w('2026-10-20', 88),
-      _w('2026-10-28', 87),
-      _w('2026-11-03', 86.5),
-      _w('2026-11-08', 86.3), // Sunday, the same week as 3 Nov
-      _w('2026-11-12', 86),
-    ];
-
-    test('weekly: one point per week at its last weigh-in day, the period '
-        'Monday to Sunday, a photo joins its week', () {
-      final g = photoTimelineGraph(weekly, [
-        _p('wk1', _d(10, 6)),
-        _p('gapless', _d(11, 10)),
-      ]);
-      expect(g.granularity, WeightTrendGranularity.weekly);
-      expect([for (final p in g.points) p.x], [0, 7, 13, 21, 32, 36]);
-      expect(g.points.first.y, 89.5, reason: 'the mean of 90 and 89');
-      expect(g.points.first.day, _d(10, 7));
-      expect(g.points.first.periodStart, _d(10, 5));
-      expect(g.points.first.periodEnd, _d(10, 11));
-      expect(g.points.first.photoIds, ['wk1']);
-      expect(g.points.last.photoIds, ['gapless']);
-      for (var i = 1; i < g.points.length; i++) {
-        expect(g.points[i].x, greaterThan(g.points[i - 1].x));
-      }
-    });
-
-    test('monthly: the period ends on the last day of the month', () {
+    test('a long history is still one point per weigh-in day (no averages, '
+        'OI-645)', () {
+      // 400 consecutive days: the old rule drew about 13 monthly averages.
+      final start = DateTime.utc(2025, 11, 1);
+      String key(DateTime t) => '${t.year.toString().padLeft(4, '0')}-'
+          '${t.month.toString().padLeft(2, '0')}-'
+          '${t.day.toString().padLeft(2, '0')}';
       final g = photoTimelineGraph([
-        _w('2026-01-15', 90),
-        _w('2026-02-10', 89),
-        _w('2026-03-05', 88),
-        _w('2026-04-20', 87),
-        _w('2026-05-11', 86),
-        _w('2026-08-01', 85),
-      ], [
-        _p('june', _d(6, 20)), // a month with no weigh-in: a free ring
-      ]);
-      expect(g.granularity, WeightTrendGranularity.monthly);
-      expect(g.points, hasLength(7));
-      expect(g.points[1].periodStart, _d(2, 1));
-      expect(g.points[1].periodEnd, _d(2, 28));
-      final june = g.points[photoTimelinePointOfPhoto('june', g.points)];
-      expect(june.day, _d(6, 20));
-      expect(june.periodStart, _d(6, 1));
-      expect(june.periodEnd, _d(6, 30));
+        for (var i = 0; i < 400; i++)
+          _w(key(start.add(Duration(days: i))), 90 - i / 100),
+      ], const []);
+      expect(g.points, hasLength(400));
+      expect(g.points[137].y, closeTo(90 - 1.37, 1e-9));
     });
 
     test('fewer than two drawn points: no graph', () {
@@ -140,17 +98,8 @@ void main() {
       expect(photoTimelineCursorAt(3, const []), -1);
     });
 
-    test('the point of a day: the period that contains it wins over a nearer '
-        'neighbour; else the nearest, a tie to the later', () {
-      final pts = photoTimelineGraph(weekly, const []).points;
-      // Mon 9 Nov is one day after the previous week's point (Sun 8 Nov) and
-      // three before its own week's (Thu 12 Nov): its own week wins.
-      expect(pts[photoTimelinePointOfDay(_d(11, 9), pts)].day, _d(11, 12));
-      expect(pts[photoTimelinePointOfDay(_d(10, 7), pts)].day, _d(10, 7));
-      // Before every period, after every period: the nearest.
-      expect(photoTimelinePointOfDay(_d(9, 1), pts), 0);
-      expect(photoTimelinePointOfDay(_d(12, 25), pts), pts.length - 1);
-
+    test('the point of a day: that day\'s own point, else the nearest, a tie '
+        'to the later', () {
       final daily = photoTimelineGraph([
         _w('2026-12-01', 80),
         _w('2026-12-03', 79.5),
@@ -161,6 +110,8 @@ void main() {
           reason: 'one day from each: the later');
       expect(photoTimelinePointOfDay(_d(12, 5), daily), 1);
       expect(photoTimelinePointOfDay(_d(12, 8), daily), 2);
+      expect(photoTimelinePointOfDay(_d(9, 1), daily), 0);
+      expect(photoTimelinePointOfDay(_d(12, 25), daily), 2);
       expect(photoTimelinePointOfDay(_d(12, 3), const []), -1);
     });
 
