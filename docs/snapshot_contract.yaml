@@ -624,7 +624,7 @@ keys:
     type: map
     writer_line: 310
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 27 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 28 }
     prompt_passthrough: true
     notes: |
       {total_prs, recent_prs[]}. Closes audit P1 G-10.
@@ -884,7 +884,7 @@ orphan_readers:
     expected_shape: int (top-level)
     actual_writer_path: snapshot.progress.total_workouts_done (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 68 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 69 }
     drift_class: nesting_mismatch
 
   - key: recent_pr_exercise
