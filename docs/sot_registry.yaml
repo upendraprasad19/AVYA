@@ -13093,6 +13093,9 @@ concepts:
       with a carry-forward anchor so a post-gap weigh-in always draws a connecting
       line, never a lone dot (fix e1c6a9, 2026-06-02). Reads weight_logs via
       home weightHistoryProvider (healthBox weight_* rows).
+      OI-645 (2026-12-07): the plot is the shared WeightTrendGraph; every range
+      draws every real weigh-in day (weightTrendDays), no averaged point; the photo
+      viewer draws the same widget in cursor mode.
     writers:
       - file: lib/core/services/health_write_service.dart
         method: logWeight
@@ -13109,6 +13112,14 @@ concepts:
         method: HomeWeightTrendCard.build
         semantic: pass-through
         notes: OI-638. Also watches userProfileProvider primary_goal and hands it to the chart, whose footer asks targetReached.
+      - file: lib/shared/widgets/weight_trend_graph.dart
+        method: WeightTrendGraph.build
+        semantic: display-only
+        notes: OI-645. THE weight graph (dots, axes, tooltip, tap, cursor mode); the only LineChart under lib/shared/widgets.
+      - file: lib/features/profile/services/photo_timeline_graph.dart
+        method: photoTimelineGraph
+        semantic: historical-series
+        notes: OI-645. The viewer's points are weightTrendDays of the whole series plus weightTrendMarkers.
     contract_test_path: test/contracts/weight_trend_chart_gap_connect_test.dart
     readers:
       - file: lib/features/train/widgets/keep_training_phase1_action.dart

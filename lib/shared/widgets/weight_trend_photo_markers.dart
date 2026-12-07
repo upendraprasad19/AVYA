@@ -1,6 +1,7 @@
-// Weight photo timeline, slice 2b-i (docs/plans/weight-photo-markers.md): which
-// points of the weight graph carry a gold photo ring, and which ring a tap
-// lands on. Pure rules; the chart (`weight_trend_chart.dart`) draws them.
+// Which points of the weight graph are photo days (green dots), and which dot a
+// tap lands on (weight photo timeline slice 2b-i; the day rule and the tap rule
+// are OI-645, docs/plans/web-obs-shared-weight-graph.md). Pure rules; the
+// shared graph (`weight_trend_graph.dart`) draws them.
 import 'dart:ui' show Offset, Size;
 
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
@@ -27,15 +28,15 @@ class WeightTrendPhoto {
   });
 }
 
-/// One gold ring on the graph.
+/// One photo dot on the graph: a day that has at least one progress photo.
 class WeightTrendMarker {
-  /// Days since the first drawn bucket's `at`; never negative.
+  /// Days since the first drawn day; never negative.
   final double x;
   final double y;
 
-  /// The drawn point the ring sits on; null for a ring between or after the
-  /// drawn points (a photo in a period with no weigh-in, D12).
-  final int? bucketIndex;
+  /// The drawn weigh-in the dot IS (that point is drawn green); null for a
+  /// photo on a day with no weigh-in, which gets a dot of its own (D12).
+  final int? dayIndex;
 
   /// Oldest first (capture time, then id). `.last` is the photo a tap opens.
   final List<String> photoIds;
@@ -43,97 +44,79 @@ class WeightTrendMarker {
   const WeightTrendMarker({
     required this.x,
     required this.y,
-    required this.bucketIndex,
+    required this.dayIndex,
     required this.photoIds,
   });
 }
 
-/// A tap opens a ring only within this many pixels of its centre.
-const double kWeightTrendMarkerHitRadiusPx = 22;
+/// A quick tap opens a photo dot only within this many pixels of its centre.
+/// 14, not the 22 of the old ring rule: with one point per day and a photo a
+/// week, 22 px reached every point of a year-long graph.
+const double kWeightTrendMarkerHitRadiusPx = 14;
 
-/// The first day of the period [day] lies in at granularity [g]: the day
-/// itself, its Monday, or the 1st of its month (UTC days).
-DateTime weightTrendPeriodOf(DateTime day, WeightTrendGranularity g) {
-  switch (g) {
-    case WeightTrendGranularity.daily:
-      return day;
-    case WeightTrendGranularity.weekly:
-      return day.subtract(Duration(days: day.weekday - 1));
-    case WeightTrendGranularity.monthly:
-      return DateTime.utc(day.year, day.month, 1);
-  }
-}
-
-/// The rings for [buckets] drawn at the [effective] granularity (what
-/// `weightTrendPlot` returned, never the requested one).
+/// The photo dots for the drawn [days] (the output of `weightTrendDays`).
 ///
-/// - A photo whose day lies in a drawn bucket's period (its day; its Monday to
-///   Sunday week; its calendar month) joins that bucket's ring, at the
-///   bucket's own spot.
-/// - A photo in a period with no drawn bucket gets a free ring at the LATEST
-///   photo day of that period: at the weight saved with the latest photo of
-///   it that has one, else on the straight line between the drawn points
-///   around it (the last point's weight after the last point).
+/// - A photo taken on a drawn day joins that day's marker, at the day's own
+///   point ([WeightTrendMarker.dayIndex] set).
+/// - The photos of a day with NO drawn weigh-in form one free marker at that
+///   day: at the weight saved with the latest photo of the day that has one,
+///   else on the straight line between the drawn points around it (the last
+///   point's weight after the last point).
 /// - A free photo before the first drawn point is dropped.
 ///
-/// Sorted by x, strictly increasing. Fewer than two buckets: no rings (the
-/// chart shows its single-point message). The input order is not trusted: the
+/// Sorted by x, strictly increasing. Fewer than two days: no markers (the
+/// card shows its single-point message). The input order is not trusted: the
 /// photos are sorted by (`takenAt`, `id`) here.
-List<WeightTrendMarker> weightTrendMarkers(List<WeightTrendBucket> buckets,
-    WeightTrendGranularity effective, List<WeightTrendPhoto> photos) {
-  if (buckets.length < 2 || photos.isEmpty) return const [];
+List<WeightTrendMarker> weightTrendMarkers(
+    List<WeightTrendDayPoint> days, List<WeightTrendPhoto> photos) {
+  if (days.length < 2 || photos.isEmpty) return const [];
   final sorted = [...photos]..sort((a, b) {
       final c = a.takenAt.compareTo(b.takenAt);
       return c != 0 ? c : a.id.compareTo(b.id);
     });
-  final first = buckets.first.at;
+  final first = days.first.day;
   double xOf(DateTime day) => day.difference(first).inDays.toDouble();
 
-  final bucketOfPeriod = <DateTime, int>{
-    for (var i = 0; i < buckets.length; i++) buckets[i].periodStart: i,
+  final indexOfDay = <DateTime, int>{
+    for (var i = 0; i < days.length; i++) days[i].day: i,
   };
-  final onBucket = <int, List<WeightTrendPhoto>>{};
+  final onDay = <int, List<WeightTrendPhoto>>{};
   final free = <DateTime, List<WeightTrendPhoto>>{};
   for (final p in sorted) {
-    final period = weightTrendPeriodOf(p.day, effective);
-    final i = bucketOfPeriod[period];
+    final i = indexOfDay[p.day];
     if (i != null) {
-      (onBucket[i] ??= []).add(p);
+      (onDay[i] ??= []).add(p);
     } else {
-      (free[period] ??= []).add(p);
+      (free[p.day] ??= []).add(p);
     }
   }
 
   double lineAt(double x) {
-    if (x >= xOf(buckets.last.at)) return buckets.last.weight;
-    for (var i = 1; i < buckets.length; i++) {
-      final x1 = xOf(buckets[i].at);
+    if (x >= xOf(days.last.day)) return days.last.weight;
+    for (var i = 1; i < days.length; i++) {
+      final x1 = xOf(days[i].day);
       if (x <= x1) {
-        final x0 = xOf(buckets[i - 1].at);
-        final y0 = buckets[i - 1].weight;
-        final y1 = buckets[i].weight;
+        final x0 = xOf(days[i - 1].day);
+        final y0 = days[i - 1].weight;
+        final y1 = days[i].weight;
         return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
       }
     }
-    return buckets.last.weight;
+    return days.last.weight;
   }
 
   final out = <WeightTrendMarker>[];
-  onBucket.forEach((i, group) {
+  onDay.forEach((i, group) {
     out.add(WeightTrendMarker(
-      x: xOf(buckets[i].at),
-      y: buckets[i].weight,
-      bucketIndex: i,
+      x: xOf(days[i].day),
+      y: days[i].weight,
+      dayIndex: i,
       photoIds: [for (final p in group) p.id],
     ));
   });
-  free.forEach((_, group) {
-    var latestDay = group.first.day;
-    for (final p in group) {
-      if (p.day.isAfter(latestDay)) latestDay = p.day;
-    }
-    final x = xOf(latestDay);
-    if (x < 0) return; // before the first drawn point: no ring on this chip
+  free.forEach((day, group) {
+    final x = xOf(day);
+    if (x < 0) return; // before the first drawn point: no dot on this chip
     double? saved;
     for (final p in group) {
       if (p.weightKg != null) saved = p.weightKg; // the latest that has one
@@ -141,7 +124,7 @@ List<WeightTrendMarker> weightTrendMarkers(List<WeightTrendBucket> buckets,
     out.add(WeightTrendMarker(
       x: x,
       y: saved ?? lineAt(x),
-      bucketIndex: null,
+      dayIndex: null,
       photoIds: [for (final p in group) p.id],
     ));
   });
@@ -167,25 +150,22 @@ Offset weightTrendPlotPixel(
   return Offset(dx, dy);
 }
 
-/// The index (into [markerPx]) of the ring a tap at [tap] opens, or null:
-/// the nearest ring within [kWeightTrendMarkerHitRadiusPx] (in both
-/// directions), unless a drawn point ([plainPointPx]) is STRICTLY nearer to
-/// the tap than that ring (the tap was for that point's tooltip). The point a
-/// ring sits on is at the ring's own pixel, so it never outbids its ring.
-int? weightTrendMarkerHit(
-    Offset tap, List<Offset> markerPx, List<Offset> plainPointPx) {
+/// The index (into [markerPx]) of the photo dot a quick tap at [tap] opens,
+/// or null: the nearest dot within [kWeightTrendMarkerHitRadiusPx]; a tie goes
+/// to the LATER dot. Plain weigh-in points do not compete: with one point per
+/// day a neighbour is almost always nearer than the dot the finger aimed at
+/// (their tooltips are read by pressing and holding or sliding, which never
+/// ends in a tap).
+int? weightTrendMarkerHit(Offset tap, List<Offset> markerPx) {
   int? best;
   var bestD = double.infinity;
   for (var i = 0; i < markerPx.length; i++) {
     final d = (markerPx[i] - tap).distance;
-    if (d < bestD) {
+    if (d <= bestD) {
       bestD = d;
       best = i;
     }
   }
   if (best == null || bestD > kWeightTrendMarkerHitRadiusPx) return null;
-  for (final p in plainPointPx) {
-    if ((p - tap).distance < bestD) return null;
-  }
   return best;
 }
