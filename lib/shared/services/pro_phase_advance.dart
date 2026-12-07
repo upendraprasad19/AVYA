@@ -416,7 +416,6 @@ Future<({bool generated, bool committed})> _runAdvanceWith({
   } finally {
     _lowerPhaseBuild(buildUid);
   }
-
 }
 
 /// ⑧ 3-a2/3-b: set the local-only low-adherence "you repeated — step it up?"

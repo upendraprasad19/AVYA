@@ -5,7 +5,8 @@ blast_radius: account
 review_rounds: 4
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/web-obs-home-preparing-bpass.md
 ---
 
 # Plan-review record: unit D of the web observations of 2026-12-07 (OI-646)
@@ -49,5 +50,10 @@ a failed build is stated; pins for all four arguments of the slot rule; a genera
 
 Two advance bodies cannot overlap with the real services, even with the lock switched off: the first body's window write is in the box before
 the second one's guard runs (a second ensure answers `deferredRestoreIncomplete`). The count is kept and tested on a fake schedule.
+
+## Code review (B-pass)
+
+One fresh seat on the CI-green head `223b8dc76`: no P0, P1 or P2; four P3 (one fixed, one written into OI-647, two accepted as stated).
+Review: `docs/reviews/web-obs-home-preparing-bpass.md`.
 
 ## Verdict: converged
