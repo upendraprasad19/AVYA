@@ -52,14 +52,14 @@ List<File> _productFiles() {
       p.contains('/testdata/');
   final out = <File>[];
   for (final f in Directory('lib').listSync(recursive: true)) {
-    if (f is File && f.path.endsWith('.dart')) out.add(f);
+    if (f is File && f.path.endsWith('.dart')) out.add(File(f.path.replaceAll(r'\', '/')));
   }
   for (final f in Directory('scripts').listSync()) {
-    if (f is File && f.path.endsWith('.dart')) out.add(f);
+    if (f is File && f.path.endsWith('.dart')) out.add(File(f.path.replaceAll(r'\', '/')));
   }
   for (final f in Directory('supabase/functions').listSync(recursive: true)) {
-    if (f is File && f.path.endsWith('.ts') && !isServerTest(f.path)) {
-      out.add(f);
+    if (f is File && f.path.endsWith('.ts') && !isServerTest(f.path.replaceAll(r'\', '/'))) {
+      out.add(File(f.path.replaceAll(r'\', '/')));
     }
   }
   return out;

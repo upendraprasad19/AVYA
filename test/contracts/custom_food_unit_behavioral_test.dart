@@ -405,7 +405,7 @@ void main() {
         final t = e.readAsStringSync();
         final n = 'customFoodUnitEnabled'.allMatches(t).length;
         if (n > 0 && !e.path.endsWith('sync_flags.dart')) {
-          hits.add('${e.path}:$n');
+          hits.add('${e.path.replaceAll(r'\', '/')}:$n');
         }
       }
       expect(hits.toSet(), {

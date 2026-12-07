@@ -114,7 +114,7 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.endsWith('.sql'))
         .where((f) => !f.path.endsWith('_custom_food_approve_guard_security_definer.sql'))
-        .where((f) => !earlier.contains(f.path.split('/').last))
+        .where((f) => !earlier.contains(f.path.replaceAll(r'\', '/').split('/').last))
         .where((f) => _normalise(f.readAsStringSync()).contains('auto_approve_community_item'))
         .toList();
     expect(others, isEmpty,
