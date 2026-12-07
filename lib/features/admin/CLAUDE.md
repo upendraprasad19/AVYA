@@ -115,6 +115,10 @@ Hive?". SoT registry concept: `admin_dashboard_metrics_snapshot`.
 | Cold-tab `/admin` bounces to `/home` | FIXED (diagnose `b3f9a1`, was B-pass Finding 4). `_authRedirect` now returns `/restoring?next=%2Fadmin` for a cold `/admin`, and `RestoringScreen.resolveRestoreDestination` (allowlist `{'/admin'}`, default `/home`) honors it at the three `context.go` sites. The `next` param is allowlisted so it can't be a general open-redirect. Only `/admin` is threaded — every other gated route still lands on `/home`. | `app_router.dart` `_authRedirect` + `restoring_screen.dart` |
 | Using `warning`/`high`/`medium` as an `alerts.severity` value | The live vocabulary is `info`/`warn`/`critical` (migration 076 CHECK). `warn` (not `warning`) is what every alert cron writes — map it explicitly or warnings render as neutral (B-pass Finding 2). | `ops_health_tab.dart` `_severityTone` |
 
+## A failed load shows its error at once (OI-649)
+
+`adminDashboardProvider` throws `AdminNotAuthorizedException` for a 403, which implements `FinalLoadAnswer`, so the app's retry rule (`lib/core/services/provider_retry.dart`) never asks again and the screen shows "Not authorized" at once instead of 50 s of skeleton boxes. The call passes `timeout: kAdminDashboardTimeout` (20 s) and `maxColdStartRetries: 1`: a hung function ends in the retry button after 20 s, repeated gateway answers after 52 s at the most. Test `test/contracts/call_function_timeout_behavioral_test.dart`.
+
 ## Tests pinning the rules here
 
 - `test/contracts/admin_dashboard_data_parsing_test.dart` — defensive parse of the

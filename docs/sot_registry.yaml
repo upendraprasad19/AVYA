@@ -10875,7 +10875,7 @@ concepts:
         fields_read: [user_id, channel, model_used, replay_body, created_at]
         notes: the pure decision (fresh / replay / in_progress / refused); success = real model label and an envelope whose hash equals this input.
       - file: lib/core/services/supabase_service.dart
-        line_range: 764-770
+        line_range: 778-784
         method: isHandlerAnswered
         semantic: flag-check
         fields_read: [status, details]
@@ -24716,3 +24716,84 @@ concepts:
       4. Known limits: OI-619 (an owner who can PATCH approved), a second account made after
          delete-account (sybil, out of scope by the founder's decision), votes the purge
          already deleted cannot be restored by the rollback.
+
+  - concept: provider_load_retry_rule
+    domain: cross_domain
+    behavioral_test_path: test/contracts/provider_retry_behavioral_test.dart
+    behavioral_test_path_end_to_end: test/contracts/call_function_timeout_behavioral_test.dart
+    behavioral_test_path_rule: test/contracts/provider_retry_rule_test.dart
+    description: |
+      OI-649 (diagnose c9a4e7): how a provider whose load threw is asked again. One rule at
+      the container, `appProviderRetry` (lib/core/services/provider_retry.dart), passed as
+      `ProviderScope(retry:)` at the three entry points: a FINAL answer (an Error, a
+      ProviderException, a FinalLoadAnswer, a TimeoutException, any FunctionException with a
+      status, a 4xx AuthException, a request / schema / auth / data / integrity / privilege
+      PostgrestException code) is never asked again; anything else at most twice (0.5 s, 1 s).
+      Riverpod 3's own rule asked ten times over 38 s and kept the screen on its skeleton
+      for all of it. Kill switch configBox['disable_provider_retry_rule'] (removal: its own OI).
+    writers:
+      - file: lib/core/services/provider_retry.dart
+        line_range: 1-9999
+        method: appProviderRetry
+        semantic: final-answer-never-asked-again-else-at-most-twice
+    readers:
+      - file: lib/main.dart
+        line_range: 1-9999
+        method: main
+        semantic: passes-the-rule-to-the-one-ProviderScope
+      - file: lib/features/admin/screens/admin_dashboard_screen.dart
+        line_range: 1-9999
+        method: build
+        semantic: shows-its-error-state-as-soon-as-the-provider-reports-it
+    hive:
+      box: configBox
+      key: disable_provider_retry_rule
+      shape: "bool, absent = rule ON; debug-set only"
+    cloud:
+      table: null
+      columns: []
+    forbidden_legacy_patterns:
+      - "a ProviderScope or ProviderContainer in lib/ without retry: appProviderRetry"
+    class_constraints: |
+      1. A new exception that is a final answer implements FinalLoadAnswer; the rule never
+         reads an exception's text.
+      2. callFunction owns the re-send of a gateway answer, so a provider re-ask of a
+         FunctionException with a status would multiply it: such an answer is final here.
+
+  - concept: edge_function_call_time_limit
+    domain: cross_domain
+    behavioral_test_path: test/contracts/call_function_timeout_behavioral_test.dart
+    behavioral_test_path_rule: test/contracts/function_timeout_rule_test.dart
+    description: |
+      OI-649 (diagnose c9a4e7): the limit of ONE attempt of `SupabaseService.callFunction`,
+      decided by `effectiveFunctionTimeout` (lib/core/services/function_call_timeout.dart):
+      an explicit `timeout:` wins; a call with a coach budget has none (the budget owns its
+      limits); any other call gets 120 s. Applied around the one raw invoke, so a
+      TimeoutException is not a FunctionException and is never re-sent. The admin call names
+      20 s and one gateway re-send; the weekly report names its gate's limit + 10 s;
+      delete-account names 150 s. The limit is per attempt: repeated gateway answers still
+      cost attempts x limit plus the backoff. Out of scope: direct functions.invoke sites and
+      callFunctionAnonymous. Kill switch configBox['disable_function_default_timeout'] (the
+      default only, never an explicit limit; removal: its own OI).
+    writers:
+      - file: lib/core/services/supabase_service.dart
+        line_range: 1-9999
+        method: callFunction
+        semantic: bounds-one-attempt-by-the-effective-limit
+    readers:
+      - file: lib/features/admin/repositories/admin_dashboard_repository.dart
+        line_range: 1-9999
+        method: fetch
+        semantic: ends-in-the-screens-error-state-after-20-s-of-silence
+    hive:
+      box: configBox
+      key: disable_function_default_timeout
+      shape: "bool, absent = default limit ON; debug-set only"
+    cloud:
+      table: null
+      columns: []
+    forbidden_legacy_patterns:
+      - "a callFunction call that hands a coach budget and a timeout both without a reason"
+    class_constraints: |
+      1. A new long-running caller (over 120 s) names its own timeout: the default would clip it.
+      2. A timeout never re-sends: the handler may still run.

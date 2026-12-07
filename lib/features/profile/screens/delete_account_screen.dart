@@ -85,6 +85,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final response = await SupabaseService.instance.callFunction(
       'delete-account',
       body: {'confirmation_token': confirmationToken},
+      // OI-649: an account cascade can run to the server's own 150 s cut-off; a
+      // client limit under it would report a failure for a deletion that
+      // succeeded, so it is the server's limit, not the 120 s default.
+      timeout: const Duration(seconds: 150),
     );
     return response.data as Map<String, dynamic>? ?? {};
   }
