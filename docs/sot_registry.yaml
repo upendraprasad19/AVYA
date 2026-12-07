@@ -774,12 +774,12 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, date]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1722-1782
+        line_range: 1724-1784
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1142-1166
+        line_range: 1144-1168
         method: FoodLogNotifier.deleteFoodLog (delegates to NutritionWriteService.deleteLog, OI-36)
         semantic: display-only
         fields_read: [total_calories, calories, items[], food_name (legacy flat row), name, meal_type, date]
@@ -1034,11 +1034,11 @@ concepts:
         method: FoodItem
         notes: toMap writes `unknown` only when non-empty; fromMap reads it normalised.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1060-1140
+        line_range: 1062-1142
         method: logFood
         notes: Own foods carry unknownOfCustomFoodRow(food); any other food has none.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1181-1215
+        line_range: 1183-1217
         method: updateFoodLog
         notes: A null protein/carbs/fat omits the total; statedFields reach editLog.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
@@ -1169,7 +1169,7 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: Reads the extras through savedFoodExtrasOf; sends use_saved_foods true.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 970-1000
+        line_range: 972-1002
         method: _saveMealOnce
         semantic: derived
         fields_read: [quantity_g, unknown]
@@ -1245,7 +1245,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1142-1179
+        line_range: 1144-1181
         method: FoodLogNotifier.deleteFoodLog + restoreFoodLog
         semantic: pass-through
         fields_read: [via box.get(logId), Hive nlog_* full map]
@@ -1255,7 +1255,7 @@ concepts:
           to NutritionWriteService.restoreFoodLog. Same provider also
           delegates DeleteNutritionLogNotifier.delete to WriteService.deleteLog.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1821-1836
+        line_range: 1823-1838
         method: DeleteNutritionLogNotifier.delete
         semantic: pass-through
         fields_read: [via NutritionWriteService.deleteLog(allowUndo: true)]
@@ -1776,7 +1776,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1823-1830
+        line_range: 1825-1832
         method: waterTargetProvider (Provider<int>)
         semantic: pass-through
         fields_read: [via WaterTargetService.instance.currentTargetMl()]
@@ -1784,7 +1784,7 @@ concepts:
           Canonical Riverpod entry. Rebuilds on authUserIdTokenProvider
           change (c4055a cross-account guard).
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1832-1835
+        line_range: 1834-1837
         method: waterGoalMetProvider (Provider<bool>)
         semantic: derived
         fields_read: [waterIntakeProvider, waterTargetProvider]
@@ -3216,7 +3216,7 @@ concepts:
         semantic: aggregated
         fields_read: [date, meal_type, is_saved_meal, items[]]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1722-1782
+        line_range: 1724-1784
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -3377,7 +3377,7 @@ concepts:
           The only place that puts a custom_food_* key by hand. Fires
           syncCustomItemsNow and pushSnapshot after a success.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1342-1420
+        line_range: 1344-1422
         method: CustomFoodNotifier (addCustomFood + editCustomFood)
         semantic: thin delegates to the writer (no Hive access)
         notes: |
@@ -3525,7 +3525,7 @@ concepts:
         notes: |
           Reset by _onUserChanged together with the drained set.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1405-1413
+        line_range: 1407-1415
         method: CustomFoodNotifier.deleteCustomFood (+ canDeleteCustomFood)
         semantic: thin delegate to the writer
         notes: |
@@ -3614,7 +3614,7 @@ concepts:
         notes: |
           The switch is a parameter; no Hive, no network.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1415-1420
+        line_range: 1417-1422
         method: isCustomFoodLocked (CustomFoodNotifier)
         semantic: the sheet's one read of the switch
         notes: |
@@ -6779,7 +6779,7 @@ concepts:
       Hive restore uses same hash key so cross-device restores don't duplicate.
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1263-1333
+        line_range: 1265-1335
         method: SavedMealsNotifier.saveMealPreset + relogSavedMeal + deleteSavedMeal (delegators — relogSavedMeal no longer bumps times_used, a8e3f1)
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 942-1092
@@ -6801,7 +6801,7 @@ concepts:
       - { file: lib/features/auth/screens/restoring_screen.dart, reason: "checks SavedMealKeyMigrator flag (config.get('saved_meal_key_migration_v1')) — not a saved_meal_* row reader; diagnose b8d5c2" }
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1225-1260
+        line_range: 1227-1262
         method: SavedMealsNotifier.build (savedMealsProvider)
         semantic: aggregated
         fields_read: [nutritionBox entries with is_saved_meal=true OR meal_*+is_template=true, times_used]
@@ -6827,7 +6827,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1746-1746
+        line_range: 1748-1748
         method: WeeklyNutritionNotifier (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -9797,7 +9797,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1021-1035
+        line_range: 1023-1037
         method: "AiBreakdownNotifier.saveMeal catch block"
         semantic: pass-through
         fields_read: []
@@ -10851,7 +10851,7 @@ concepts:
         method: GatewayRetryPlan.forTap
         notes: ONE id per tap and the cap value; the only place a call site gets either.
       - file: lib/core/services/supabase_service.dart
-        line_range: 646-763
+        line_range: 645-770
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
@@ -13493,7 +13493,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/admin/repositories/admin_dashboard_repository.dart
-        line_range: 1-38
+        line_range: 1-49
         method: AdminDashboardRepository.fetch
         semantic: pass-through
         fields_read: [full admin-dashboard-data response body]
@@ -17147,7 +17147,7 @@ concepts:
       the URL out from under a later read.
     writers:
       - file: lib/main.dart
-        line_range: 121-134
+        line_range: 122-135
         method: "main() — kIsWeb capture block"
         semantic: captures-Uri.base-before-GoRouter-boots
     readers:
@@ -18713,7 +18713,7 @@ concepts:
         method: build (contact card)
         semantic: display-only
       - file: lib/features/profile/screens/delete_account_screen.dart
-        line_range: 169
+        line_range: 171
         method: razorpay_cancel_failed error branch
         semantic: display-only
     readers: []

@@ -5,7 +5,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/oi649-load-error-timeout-bpass.md
 ---
 
 # Plan: OI-649 — a failed screen load shows its error at once; cloud calls get a time limit

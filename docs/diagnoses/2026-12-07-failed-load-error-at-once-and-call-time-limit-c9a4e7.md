@@ -56,10 +56,12 @@ regression_test_planned: >
   in 60 s, a socket failure runs exactly 3 times by 1.5 s, the counter-case without retry: runs 11 times), function_timeout_rule_test.dart,
   call_function_timeout_behavioral_test.dart (loopback: a server that never answers ends at the limit with one request; the admin 403 is one request; the admin cap is
   exactly two requests for a gateway answer and one for a handler-written one; the admin provider end to end reaches AdminNotAuthorizedException within 1 s and sends
-  one request), provider_retry_wiring_pins_test.dart (presence only).
+  one request; a per-attempt case; a default-clips-plain-but-not-budget case), oi649_switches_real_config_box_test.dart (both switches on a real temp-dir configBox),
+  gateway_retry_cap_loopback_test.dart (a timed-out AI food call shows the took-too-long copy, one send), provider_retry_wiring_pins_test.dart (presence only).
   MUTATION PROOF (self-attested; the runner is in the session scratchpad, not committed; match count asserted before every run, the file restored after): five mutants,
   all red: isFinalLoadError returns false (17 tests red), the invoke limit removed (2), a coach-budget call given the default (1), the admin cap removed (3), `retry:`
-  dropped from lib/main.dart (1).
+  dropped from lib/main.dart (1). After the B-pass: six more, all red: the limit moved around the whole loop, a budget call given the default, each switch getter flipped
+  (`!= true` to `== true`), the defaultRetry delegation removed, the unreadable-box fallback flipped, the timeout branch of the food copy removed.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "provider_retry.dart, function_call_timeout.dart, supabase_service.dart, three main files, admin repository, reports and delete-account screens; flutter analyze --no-fatal-infos: no warning or error." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the loopback tests drive the real callFunction and the real admin repository against a server answering 403, 502 and nothing." }

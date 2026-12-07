@@ -14,13 +14,25 @@
 //     (read silently, unreadable = ON, debug-set only, removal: its own OI).
 library;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'coach_call_budget.dart';
 import 'hive_service.dart';
+
+/// OI-649: what the AI food text call shows when its own time limit ran out
+/// (a `TimeoutException`, matched by TYPE never by text): say so, instead of
+/// asking for a "clearer description".
+const String kFoodAiTimeoutCopy = 'The AI took too long. Please try again.';
 
 /// 120 s: the longest limit an existing no-budget caller already chose (the
 /// weekly report's thinking-on call, `WeeklyReportCallGate.callTimeout`), and
 /// under the 150 s at which a Supabase function is cut off.
 const Duration kDefaultFunctionTimeout = Duration(seconds: 120);
+
+/// Test seam: replaces [kDefaultFunctionTimeout] where the DEFAULT applies (an
+/// explicit limit and a budget call are untouched). Null in production.
+@visibleForTesting
+Duration? debugDefaultFunctionTimeoutForTest;
 
 /// True unless `configBox['disable_function_default_timeout']` is `true`. An
 /// unreadable box (Hive not open, a closed box) is ON.
@@ -43,5 +55,5 @@ Duration? effectiveFunctionTimeout(
   if (timeout != null) return timeout;
   if (budget != null) return null;
   if (!(defaultEnabled ?? functionDefaultTimeoutEnabled)) return null;
-  return kDefaultFunctionTimeout;
+  return debugDefaultFunctionTimeoutForTest ?? kDefaultFunctionTimeout;
 }

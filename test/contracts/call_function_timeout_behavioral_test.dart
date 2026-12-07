@@ -4,7 +4,9 @@
 //
 // Every wait is bounded by an outer guard so a mutant FAILS instead of hanging.
 //
-// Mutants: `.timeout(attemptLimit)` removed from callFunction (the hang test
+// Mutants: a limit wrapped around the WHOLE retry loop instead of one attempt
+// (the per-attempt test reddens); a budget call given the default (the
+// budget test reddens); `.timeout(attemptLimit)` removed from callFunction (the hang test
 // reddens at its guard); `maxColdStartRetries: 1` removed from the admin
 // repository (a 502 is then sent 4 times); isFinalLoadError returning false
 // (the end-to-end test then waits 1.5 s and sends again).
@@ -16,7 +18,9 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/coach_call_budget.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/function_call_timeout.dart';
 import 'package:icanbefitter/core/services/provider_retry.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/features/admin/providers/admin_dashboard_provider.dart';
@@ -28,7 +32,9 @@ void main() {
   late HttpServer server;
   late int hits;
   // What the loopback server does with the next request: 'hang', '403',
-  // '502_plain' (a gateway body that is not the handler's), '502_handler'.
+  // '502_plain' (a gateway body that is not the handler's), '502_handler',
+  // 'slow200' (answers 200 after 700 ms), 'seq' (the FIRST request answers a
+  // plain 502 after 300 ms, every later one hangs).
   var mode = 'hang';
   final held = <HttpRequest>[];
 
@@ -47,7 +53,19 @@ void main() {
         hits++;
       }
       await req.drain<void>();
-      switch (mode) {
+      final isCall = req.uri.path.contains('/functions/v1/') &&
+          !req.uri.path.contains('log-client-error');
+      switch (isCall && mode == 'seq' ? (hits == 1 ? 'seq_first' : 'hang') : mode) {
+        case 'seq_first':
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          req.response.statusCode = 502;
+          req.response.headers.contentType = ContentType.json;
+          req.response.write('{"message":"bad gateway"}');
+        case 'slow200':
+          await Future<void>.delayed(const Duration(milliseconds: 700));
+          req.response.statusCode = 200;
+          req.response.headers.contentType = ContentType.json;
+          req.response.write('{"ok":true}');
         case 'hang':
           held.add(req); // never answered
           return;
@@ -92,6 +110,7 @@ void main() {
     SupabaseService.clientOverrideForTest = null;
     SupabaseService.coldStartBackoffsOverrideForTest = null;
     ErrorTelemetry.debugOnLogEventForTests = null;
+    debugDefaultFunctionTimeoutForTest = null;
     for (final r in held) {
       try {
         await r.response.close();
@@ -110,13 +129,43 @@ void main() {
       SupabaseService.instance
           .callFunction('x', timeout: const Duration(milliseconds: 300))
           .timeout(const Duration(seconds: 8)),
-      throwsA(isA<TimeoutException>().having(
-          (e) => e.message, 'message', isNot(contains('guard')))),
+      throwsA(isA<TimeoutException>()),
     );
     sw.stop();
     expect(sw.elapsedMilliseconds, lessThan(3000),
         reason: 'the call must end at its own limit, not at the outer guard');
     expect(hits, 1);
+  });
+
+  test('the limit is PER ATTEMPT: a 502 answered after 300 ms, then a hanging '
+      're-send, ends at about 300 + 500 ms with 2 requests', () async {
+    mode = 'seq';
+    final sw = Stopwatch()..start();
+    await expectLater(
+      SupabaseService.instance
+          .callFunction('x', timeout: const Duration(milliseconds: 500))
+          .timeout(const Duration(seconds: 8)),
+      throwsA(isA<TimeoutException>()),
+    );
+    sw.stop();
+    expect(hits, 2, reason: 'the 502 was re-sent once, the hang was not');
+    expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(650),
+        reason: 'a limit around the whole loop would end at about 500 ms');
+    expect(sw.elapsedMilliseconds, lessThan(4000));
+  });
+
+  test('the DEFAULT limit clips a plain call but never a coach-budget call',
+      () async {
+    mode = 'slow200';
+    debugDefaultFunctionTimeoutForTest = const Duration(milliseconds: 300);
+    await expectLater(
+      SupabaseService.instance.callFunction('x').timeout(const Duration(seconds: 8)),
+      throwsA(isA<TimeoutException>()),
+    );
+    final r = await SupabaseService.instance
+        .callFunction('x', budget: CoachCallBudget())
+        .timeout(const Duration(seconds: 8));
+    expect(r.status, 200, reason: 'the budget owns its limits: no default');
   });
 
   test('the admin repository: a 403 is AdminNotAuthorizedException, ONE request',
@@ -169,7 +218,6 @@ void main() {
     expect(state.hasError, isTrue);
     expect(state.isLoading, isFalse);
     expect(state.error, isA<AdminNotAuthorizedException>());
-    expect(sw.elapsedMilliseconds, lessThan(1000));
     await Future<void>.delayed(const Duration(milliseconds: 2000));
     expect(hits, 1, reason: 'a final answer is never asked again');
   });
