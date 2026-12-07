@@ -33,9 +33,8 @@ extension _ChatArea on _AiCoachScreenState {
     // Routed through static AiCoachScreen.filterVisibleIntents so the contract
     // is unit-testable (B-5 dispatched_card_filter_test). Primary state of
     // truth remains ToolIntent.status.
-    final visibleIntents = AiCoachScreen.filterVisibleIntents(
-      ref.watch(pendingToolIntentsProvider),
-    );
+    final allIntents = ref.watch(pendingToolIntentsProvider);
+    final visibleIntents = AiCoachScreen.filterVisibleIntents(allIntents);
 
     final totalItems = messages.length +
         pendingActions.length +
@@ -83,7 +82,16 @@ extension _ChatArea on _AiCoachScreenState {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: ChatBubble(
-              text: message.text,
+              // OI-654: a "Queued. Tap APPLY ..." sentence is worded from the
+              // state of the cards it points at (watched above, so a settle
+              // rebuilds this bubble). Any other text is returned unchanged.
+              text: message.isUser
+                  ? message.text
+                  : settledReplyText(
+                      text: message.text,
+                      refs: message.toolIntents,
+                      liveIntents: allIntents,
+                    ),
               isUser: message.isUser,
               isLoading: message.isLoading,
               isError: message.isError,

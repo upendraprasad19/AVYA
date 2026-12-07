@@ -7865,26 +7865,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found 2026-12-07 in the founder's web checks, UNCONFIRMED. After saving a custom food on the iPhone web app the message "Added ... to your foods" stayed until the founder dragged it away, and the founder had seen the same in other places; a few minutes later the founder said it does go away on its own. The code gives this message Flutter's default 4 s (`custom_food_sheet.dart:830-838`: no action, no duration), and the app has 233 `SnackBar(` sites in 63 files (Flutter 3.41.4 per `test.yml`). Not reproduced; no cause found.
 - **Done when**: reproduced on the iPhone web app with a stopwatch (open the app, save a custom food, time the message) or closed as not reproduced; if it reproduces, the cause is named by file and line and one fix covers the sites.
 
-## OI-654 — The Coach's Queued. Tap APPLY to log it. bubble stays in the chat after the card turns to Logged
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
-- **Surfaces**: `lib/features/ai_coach/widgets/tool_confirm_card.dart`, `lib/features/ai_coach/models/tool_intent.dart`, `lib/features/ai_coach/services/executed_message.dart`
-- **What**: found 2026-12-07 in the founder's web checks. After "log Amul shake" the Coach replied "Queued. Tap APPLY to log it." and showed the Log Meal card. After APPLY the card turned to a green "Logged" chip, but the "Queued. Tap APPLY to log it." bubble stayed in the chat (founder confirmed it remains). After the founder signed out and in again the green "Logged" chip was gone and only the old bubble remained, telling the user to tap APPLY with nothing to tap. The cloud log shows the tool call as `logMealByText` status `queued`. The source of the "Queued" text and where the card's applied state is stored are not yet located.
-- **Done when**: the writer of the bubble text and of the card's applied state are named by file and line; after APPLY (and after DISMISS) the bubble no longer asks the user to tap, and the Logged state survives a sign-out and sign-in (or the bubble says what happened); a behavioural test that applies the card, restarts the session and reads the bubble.
-
-## OI-655 — The AI breakdown card cuts its unknown-values caption to one line with an ellipsis (Protein, carbs and fat u...), so the user cannot read it
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
-- **Surfaces**: `lib/features/nutrition/widgets/ai_breakdown_card.dart`, `lib/features/nutrition/widgets/edit_macros_sheet.dart`
-- **What**: found 2026-12-07 in the founder's web checks of step 7. An AI-tab row for a saved food whose protein, carbs and fat are unknown shows "?" for each, correct, and a caption under the food name that reads "Protein, carbs and fat u..."; after the founder typed a protein value it reads "Carbs and fat unknow...". The row's text widgets are forced to one line with an ellipsis (`ai_breakdown_card.dart`, `maxLines: 1` with `TextOverflow.ellipsis`, around lines 252-275) so the sentence cannot be read. The source of the caption string is not yet located (`edit_macros_sheet.dart:108` `editMacrosUnknownCaption` builds a similar sentence).
-- **Done when**: the caption is readable (shorter wording or wrapping) on a 390 px wide phone for the longest case (three unknown fields), with a widget test that renders it and finds no ellipsis.
-
 ## OI-656 — log-client-error refuses signed-out error reports whose op_type is not on its allow-list: five 401s during one sign-out and Google sign-in, and the errors behind them are lost
 
 - **Status**: OPEN
@@ -7934,3 +7914,23 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `lib/core/services/provider_retry.dart` (`providerRetryRuleEnabled`), `lib/core/services/function_call_timeout.dart` (`functionDefaultTimeoutEnabled`), `docs/sot_registry.yaml` (`provider_load_retry_rule`, `edge_function_call_time_limit`)
 - **What**: flag protocol (root CLAUDE.md section 4.6): the old paths (the library's ten-ask retry and no default limit) stay reachable behind two debug-set configBox switches until the new rule is seen working. Each switch is read in exactly one place.
 - **Done when**: both switches, their getters and the library-default branch are deleted in the same batch that records the device check, with the tests that exercise the switch removed or repointed.
+
+## OI-663 — The outcome of a coach card (Applied, Dismissed) does not survive a sign-out and sign-in: the cloud keeps no record of it
+
+- **Status**: OPEN
+- **Blocked on**: founder decision, then the record needs a migration or a new cloud column (not applied without the founder's own go). Before store launch every account is a testing account, so this is `upstream_blocked`, `reopen_when: store launch`.
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi654-655-coach-queued-line-caption`
+- **Surfaces**: `lib/features/ai_coach/services/queued_line_settlement.dart`, `lib/core/services/sync/sync_coach.dart` (`coachRowFromCloud`), `lib/features/ai_coach/widgets/tool_confirm_card.dart`, `ai_coach_interactions` (cloud)
+- **What**: found by the OI-654 plan review (2026-12-07). A sign-out wipes the coach box (the intent markers and the reply's link), and the next sign-in rebuilds the chat from the cloud, which holds the reply text and no record that its card was applied or dismissed (the tool call stays `queued`). OI-654 therefore words a restored "Queued. Tap APPLY" bubble as "That card is no longer open." (true, but it does not say whether the action happened), and the green "Logged" chip cannot come back.
+- **Done when**: the founder decides between recording the outcome in the cloud row (a column or a field the server writes when an intent is applied or dismissed, read back by the restore) and accepting the neutral line; if recorded, a behavioural test applies a card, signs out and in and reads the bubble.
+
+## OI-664 — Other coach reply texts keep the same stale shape after their card is dealt with: the legacy tag-card lines, "Confirm below and it's done." and "Tap Complete workout on the tile below"
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi654-655-coach-queued-line-caption`
+- **Surfaces**: `supabase/functions/_shared/write_claim_detector.ts` (the `confirm` and `skip` lines), `supabase/functions/_shared/day_swap_routing.ts` (:51, :58), `supabase/functions/_shared/completion_tile_routing.ts` (:44), `lib/features/ai_coach/services/queued_line_settlement.dart`
+- **What**: found by the OI-654 plan review (2026-12-07). OI-654 settles the six prescribed "Tap APPLY" sentences. These texts have the same stale-bubble shape and are NOT covered: "Queued. Tap CONFIRM to log it." and "Queued. It logs in 5 seconds unless you tap SKIP." (the legacy tag cards, `pendingLogActionsProvider`), "Confirm below and it's done." (used when the write-claim rule is off) and "Tap Complete workout on the tile below..." (the completion tile). A paraphrase the model invents is also not covered (the prompt only asks for the prescribed words).
+- **Done when**: each text is either settled by the same render-time rule (its card's state linked and worded) or stated as not needing it with the reason; the parity test lists every prescribed sentence the client settles.

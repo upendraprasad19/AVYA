@@ -236,86 +236,95 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.line2)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Name & quantity
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  // Obs#7: the 5 fixed-width macro cols + edit button can
-                  // squeeze this Expanded to ~0 width on a narrow frame; without
-                  // maxLines the name then wrapped ONE CHARACTER PER LINE
-                  // (vertical). Single-line + ellipsis renders it horizontally.
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.body.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.quantity,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.textDim,
-                  ),
-                ),
-                // Step 7: a saved food with a blank value says so (one line,
-                // ellipsised: the macro columns are fixed width and must not
-                // squeeze this column).
-                if (item.unknown.isNotEmpty)
-                  Text(
-                    loggedUnknownItemCaption(item.unknown),
-                    key: const Key('ai_item_unknown_caption'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.warn,
+          Row(
+            children: [
+              // Name & quantity
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      // Obs#7: the 5 fixed-width macro cols + edit button can
+                      // squeeze this Expanded to ~0 width on a narrow frame; without
+                      // maxLines the name then wrapped ONE CHARACTER PER LINE
+                      // (vertical). Single-line + ellipsis renders it horizontally.
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.quantity,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.textDim,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Macros — PRO / CARB / FAT / FIBER / KCAL. Colors:
+              // protein=gold, carb=parchment, fat=ghee-amber, fiber=teal, kcal=parchment.
+              _macroCol(item.unknown.contains('protein') ? '?' : item.protein,
+                  'PRO', AppColors.accent),
+              const SizedBox(width: 6),
+              _macroCol(item.unknown.contains('carbs') ? '?' : item.carbs,
+                  'CARB', AppColors.textPrimary),
+              const SizedBox(width: 6),
+              _macroCol(item.unknown.contains('fat') ? '?' : item.fat,
+                  'FAT', AppColors.warn),
+              const SizedBox(width: 6),
+              _macroCol('${item.fiber}g', 'FIBER', AppColors.ok),
+              const SizedBox(width: 6),
+              _macroCol('${item.calories}', 'KCAL', AppColors.textPrimary),
+              const SizedBox(width: 8),
+
+              // Edit button — tappable
+              GestureDetector(
+                onTap: () => _showEditItemSheet(context, ref, item, index),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: AppColors.input,
+                    borderRadius: BorderRadius.circular(AppRadius.sharp),
+                    border: Border.all(
+                        color: AppColors.accent.withValues(alpha: 0.3)),
                   ),
-              ],
-            ),
-          ),
-
-          // Macros — PRO / CARB / FAT / FIBER / KCAL. Colors:
-          // protein=gold, carb=parchment, fat=ghee-amber, fiber=teal, kcal=parchment.
-          _macroCol(item.unknown.contains('protein') ? '?' : item.protein,
-              'PRO', AppColors.accent),
-          const SizedBox(width: 6),
-          _macroCol(item.unknown.contains('carbs') ? '?' : item.carbs,
-              'CARB', AppColors.textPrimary),
-          const SizedBox(width: 6),
-          _macroCol(item.unknown.contains('fat') ? '?' : item.fat,
-              'FAT', AppColors.warn),
-          const SizedBox(width: 6),
-          _macroCol('${item.fiber}g', 'FIBER', AppColors.ok),
-          const SizedBox(width: 6),
-          _macroCol('${item.calories}', 'KCAL', AppColors.textPrimary),
-          const SizedBox(width: 8),
-
-          // Edit button — tappable
-          GestureDetector(
-            onTap: () => _showEditItemSheet(context, ref, item, index),
-            child: Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: AppColors.input,
-                borderRadius: BorderRadius.circular(AppRadius.sharp),
-                border: Border.all(
-                    color: AppColors.accent.withValues(alpha: 0.3)),
+                  child: const Icon(
+                    Icons.edit,
+                    size: 12,
+                    color: AppColors.accent,
+                  ),
+                ),
               ),
-              child: const Icon(
-                Icons.edit,
-                size: 12,
-                color: AppColors.accent,
+            ],
+          ),
+          // OI-655 / step 7: a saved food with a blank value says so. The
+          // caption sits on its OWN full-width line under the row, wrapping
+          // with no clamp: the row's name column is squeezed by the macro
+          // columns and by text scale, and a caption in it was cut to "Protein,
+          // carbs and fat u...". The name and quantity lines keep their single
+          // line (Obs#7: a squeezed column wraps one character per line).
+          if (item.unknown.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                loggedUnknownItemCaption(item.unknown),
+                key: const Key('ai_item_unknown_caption'),
+                style: AppTypography.bodySm.copyWith(
+                  color: AppColors.warn,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
