@@ -10,7 +10,9 @@
 //       insert every tick).
 //   (2) The restore skips a cloud row whose id ANY local food key already holds
 //       (after a rename the old-name row of the same id would be written as a
-//       second key) and stamps `type: 'food'` (the coach snapshot read a
+//       second key; since OI-579 a held food ADOPTS another device's edit, but
+//       only when its stored fingerprint proves no unpushed edit, which these
+//       fixtures never have: see custom_food_adopt_edit_test.dart) and stamps `type: 'food'` (the coach snapshot read a
 //       restored food as an exercise).
 //
 // Also pins: a rename keeps the id on the wire; a 23505 (the unique name index)

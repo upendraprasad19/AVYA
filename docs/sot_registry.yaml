@@ -905,7 +905,7 @@ concepts:
       disable_move_meal_item (MoveMealFlags) removes the per-food scope list.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1946-2067
+        line_range: 2071-2192
         method: moveMealItem
         notes: |
           Identity-guarded (name, quantity, kcal of items[itemIndex]) so a
@@ -914,7 +914,7 @@ concepts:
           bad_slot / bad_date / not_found / bad_index / item_changed /
           move_in_progress. Test seam debugMoveItemFramesForTests.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1861-1944
+        line_range: 1986-2069
         method: splitMealRows
         notes: |
           Pure: per field moved = clamp(round(S * v / V), 0, S), source = S -
@@ -922,7 +922,7 @@ concepts:
           logged_at (slot-sync merge clock). The slot-sync test harness
           (test/sync/nutrition_slot_harness.dart splitItem) calls it too.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1850-1859
+        line_range: 1975-1984
         method: destinationKeyFor
         notes: |
           The key rule moveMealLog and moveMealItem share: firstFreeLogKey of
@@ -1022,11 +1022,11 @@ concepts:
           Retag route strips items and unknown_fields from macroUpdates, then applies
           statedFields; the same-slot route hands both to editLog (also with no macro map).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1649-1674
+        line_range: 1774-1799
         method: _applyStatedFields
         notes: The one place a stated field leaves the entry key; kEditLogProtectedKeys follows.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1861-1944
+        line_range: 1986-2069
         method: splitMealRows
         notes: Each row gets the union of ITS items; a stale source key is removed.
       - file: lib/core/services/nutrition_write_source.dart
@@ -1372,7 +1372,7 @@ concepts:
           Rebuilds the context via buildAiContext() between retry
           rounds so the snapshot reflects post-mutation Hive state.
       - file: lib/core/services/sync_service.dart
-        line_range: 1402-1546
+        line_range: 1409-1553
         method: pushSnapshot (coalesced) -> pushSnapshotNow (body)
         semantic: pass-through
         fields_read: [<full context map>]
@@ -2176,7 +2176,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/core/services/sync_service.dart
-        line_range: 1644-1707
+        line_range: 1651-1714
         method: _replayPendingOnboardingSync (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -3073,7 +3073,7 @@ concepts:
         line_range: 1038-1092
         method: restoreFoodLog (same owner rule and target)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1729-1751
+        line_range: 1854-1876
         method: kNlogKeyShape / baseLogKey / firstFreeLogKey
       - file: lib/core/services/nlog_key_migrator.dart
         line_range: 1-179
@@ -3258,8 +3258,9 @@ concepts:
       STORED row, writes the sorted-last key of the id with the winner's created_at,
       removes the other keys, keeps the id on a rename. The push projection sends
       `approved` only when true (the cloud trigger owns that column; since step 4c never,
-      concept custom_food_lock); the restore skips a held id for content, stamps `type: food`
-      and mirrors the cloud `approved` into a held id (4c); the coach snapshot reader skips `custom_food_`
+      concept custom_food_lock); the restore adopts another device's CONTENT edit into a held id
+      only under the OI-579 rule (below), else skips it, stamps `type: food` and mirrors the cloud
+      `approved` into a held id (4c); the coach snapshot reader skips `custom_food_`
       keys. Synced to user_custom_foods (onConflict `id`) by syncCustomItemsNow. Read by
       the custom-food list and the food search (concept `food_search_own_foods`).
       Programme step 6a (diagnose 6a7e2c, plan docs/plans/custom-food-values.md): a value is
@@ -3300,7 +3301,28 @@ concepts:
       one writer), test/widgets/custom_food_unit_sheet_test.dart (sheet). Presence-only:
       test/contracts/community_review_unit_label_wiring_test.dart (the screen calls the rule),
       test/contracts/community_review_rls_context_c7d4f1_test.dart (the Edge Function select).
+      OI-579 (plan docs/plans/custom-food-adopt-cloud-edit.md, diagnose 0addc4): a device that HOLDS
+      a food adopts the content of another device's edit on a restore, NEVER over an edit it has not
+      pushed. `NutritionWriteService.adoptCloudFoodEdits` runs under the writer's lock and decides per
+      food id over ALL its keys with the pure `shouldAdoptCloudFood`: the stored fingerprint and the edit
+      stamp read BEFORE the cloud fetch (`_readAdoptBaseline`) must still hold inside the lock (no push
+      confirmed and no edit made in between: the race and the edit-then-revert hole), the local row must
+      still project to the stored fingerprint (no unpushed edit), and the NORMALISED content must differ
+      (`customFoodContentDiffers`: never a fingerprint comparison, the cloud's created_at text, nulls and
+      doubles differ from the writer's). One putAll; never approved, created_at, updated_at, id, type;
+      the fingerprint of the WRITTEN local row is recorded so the next push skips it; a row the restore
+      writes for the first time is recorded the same way (put-if-absent). Switch
+      disable_custom_food_adopt_edit (read in exactly two places, removal OI-640). Behavioral tests:
+      test/sync/custom_food_adopt_edit_test.dart, test/contracts/custom_food_adopt_edit_rules_test.dart.
     writers:
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1624-1747
+        method: adoptCloudFoodEdits
+        semantic: hive-write (restore-time adoption of another device's edit, under the writer lock)
+        notes: |
+          OI-579. Re-reads the keys inside the lock; skips a queued or drained delete id; checks
+          ownerChangedSince and the Hive owner; per id over all keys; one putAll; records the written row's
+          fingerprint through the sync layer's closure (this file imports no sync internals).
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 1117-1400
         method: upsertCustomFood + _upsertCustomFoodLocked
@@ -3324,13 +3346,21 @@ concepts:
           body sends it as stored); since step 4c it is omitted while the lock switch is
           live (concept custom_food_lock).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-686
+        line_range: 590-773
         method: _restoreCustomFoods
         semantic: hive-write (restore)
         notes: |
-          Skips a cloud row whose id a local key holds (the stored id, or the key
-          suffix the repository injects) and stamps type food.
+          Skips a cloud row whose id a local key holds for content (the stored id, or the key
+          suffix the repository injects) EXCEPT the OI-579 adoption, hands the rows to
+          adoptCloudFoodEdits with a baseline read before the fetch (_readAdoptBaseline), records a
+          first-time restored row as confirmed, and stamps type food.
     readers:
+      - file: lib/core/services/sync_flags.dart
+        line_range: 274-292
+        method: customFoodAdoptEditEnabled
+        semantic: switch read (opt-out; an unreadable box means ON)
+        notes: |
+          configBox disable_custom_food_adopt_edit; read in exactly two places; removal OI-640.
       - file: lib/core/services/sync_flags.dart
         line_range: 158-176
         method: customFoodEditSyncEnabled
@@ -3411,7 +3441,7 @@ concepts:
           cancelFor does not swallow: a failed cancel fails the create or edit before the
           put. A NEW custom_food_* writer must call it for the id it writes.
       - file: lib/core/services/sync_service.dart
-        line_range: 236-242
+        line_range: 243-249
         method: _onUserChanged (PendingCustomFoodDeletes.resetForUser + _customItemsSlot.reset)
         semantic: per-account reset, placed beside the b4e7a1 marker
         notes: |
@@ -3431,7 +3461,7 @@ concepts:
           The failure report runs after the release; every request is bounded.
     readers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-686
+        line_range: 590-773
         method: _restoreCustomFoods
         semantic: hive-write (restore) that skips a queued or drained id
         notes: |
@@ -3443,7 +3473,7 @@ concepts:
         notes: |
           configBox disable_custom_food_delete; removal OI-583.
       - file: lib/core/services/sync_service.dart
-        line_range: 839-868
+        line_range: 846-875
         method: kCustomItemRequestTimeout + customItemRequestTimeoutForTests + _customItemsSlot
         semantic: request bound and the single-flight slot
         notes: |
@@ -3519,7 +3549,7 @@ concepts:
         notes: |
           Re-reads inside the lock; owner re-check inside the lock; skips queued and drained ids.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 603-621
+        line_range: 646-686
         method: _restoreCustomFoods (collects the cloud approved map, calls adoption under the bound)
         semantic: restore to the writer
         notes: |
@@ -3589,14 +3619,14 @@ concepts:
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-686
+        line_range: 590-773
         method: _restoreCustomFoods
         semantic: hive-write (customBox['custom_food_<id>'], the whole cloud row)
         notes: |
           Unchanged. The OI-212 half is fixed on the READ side: the row has
           `user_id` and no `type` / `is_custom`.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 701-808
+        line_range: 788-895
         method: syncCommunityItems (food leg, put at 530-532)
         semantic: hive-write into the SHARED foodBox (source community), ONLY behind disable_community_pull_removal
         notes: |
@@ -3660,7 +3690,7 @@ concepts:
       items is OI-96.
     writers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 701-808
+        line_range: 788-895
         method: syncCommunityItems (the early return, then the old body)
         semantic: no-op by default (hive-write into foodBox / exerciseBox only behind the switch)
       - file: lib/core/services/sync_flags.dart
@@ -4069,7 +4099,7 @@ concepts:
         line_range: 1-9999
         method: _syncScheduledWorkouts (confirmed :1778; constructs a SyncSkipIndex(domain: SyncSkipDomain.sched) and drives the FK-resilient upsert through its pushIfChanged closure -- the helper stores index[scheduled_date]=fp ON CONFIRMED ONLY; commit(liveKeys:) prunes to live schedule_ dates + persists after the loop)
       - file: lib/core/services/sync_service.dart
-        line_range: 470-500
+        line_range: 477-507
         method: schedPayloadFingerprint (pure static, byte-identical) + _schedHashSkipDisabled kill-switch getter
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-198
@@ -4305,7 +4335,7 @@ concepts:
         line_range: 237-480
         method: _syncNutritionLogs -> _syncNutritionLogsLegacy (legacy mode only; constructs a SyncSkipIndex(domain: SyncSkipDomain.nlog) and drives the parent + item + vacuum writes through its pushIfChanged closure -- stores index[slotId]=nlogFp ON CONFIRMED FULL-BUNDLE SUCCESS ONLY; commit(liveKeys:) prunes to live slots + persists after the loop, or CLEARS the index entirely when disabled)
       - file: lib/core/services/sync_service.dart
-        line_range: 489-549
+        line_range: 496-556
         method: nlogPayloadFingerprint / nlogHashSkipDisabledFor (pure statics, byte-identical -- plan D4) + _hashSkipKillSwitchOn(SyncSkipDomain) (generic kill-switch reader shared with exlog, replaces the deleted _nlogHashSkipDisabled getter)
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-198
@@ -4423,7 +4453,7 @@ concepts:
         line_range: 1087-1134
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 2837-2885
+        line_range: 2848-2896
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4680,7 +4710,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2452-2700
+        line_range: 2459-2711
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4759,7 +4789,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3418-3489
+        line_range: 3429-3500
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -4788,7 +4818,7 @@ concepts:
           Its own paging loop (a nested embed read) gets the same explicit-direction id
           term behind the same kill switch, and the same restore_row_ceiling_hit event.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 701-808
+        line_range: 788-895
         method: syncCommunityItems
         notes: |
           The community-catalogue pull (500 per page, created_at ascending): an id tie
@@ -4796,7 +4826,7 @@ concepts:
           never be refetched, because the pull stamps last_community_sync. A pull that
           fills its 10 x 500-row cap emits restore_row_ceiling_hit (community_pull:<table>).
       - file: lib/core/services/sync_flags.dart
-        line_range: 461-481
+        line_range: 481-501
         method: restorePagingFixEnabled
         notes: Opt-out polarity; with the box not open the fix stays ON.
     reader_manifest_complete: false
@@ -4810,7 +4840,7 @@ concepts:
           Writes schedule_<date> (and an additive wlog_<date>) per row; order-independent
           per date, so the fix changes WHICH rows arrive, not how they are applied.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 526-686
+        line_range: 526-773
         method: _restoreCustomExercises / _restoreCustomFoods
         semantic: aggregated
         fields_read: [id, name]
@@ -5079,7 +5109,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2064-2279
+        line_range: 2071-2286
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -5098,7 +5128,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2003-2009
+        line_range: 2010-2016
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -7235,20 +7265,20 @@ concepts:
       before the legacy fan-out re-runs the ops.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2159-2177
+        line_range: 2166-2184
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2190-2208
+        line_range: 2197-2215
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
           core inside `RestoreFailureCollector.run`, heals titles, THEN settles.
       - file: lib/core/services/sync_service.dart
-        line_range: 225-368
+        line_range: 232-375
         method: _onUserChanged
         notes: clears `_restoreSettledUserId` and the withheld reason on an account swap, as its FIRST statement (every later step can throw; B-pass F3).
       - file: lib/core/services/sync/sync_restore_failure_collector.dart
@@ -7266,7 +7296,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3245-3320
+        line_range: 3256-3331
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -9535,14 +9565,14 @@ concepts:
       OI-575.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 771-815
+        line_range: 778-822
         method: _ownerBearerFor
         notes: |
           The one place the token is read for a pinned push. Never reads
           ensureFreshToken's return value (its owner check reads currentUser,
           null in unit tests).
       - file: lib/core/services/sync_service.dart
-        line_range: 1426-1546
+        line_range: 1433-1553
         method: pushSnapshotNow
         notes: |
           Pins after compileDailySnapshot(); headers: ownerAuth on both the
@@ -9598,7 +9628,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3263-3263
+        line_range: 3274-3274
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -9616,7 +9646,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3215-3244
+        line_range: 3226-3255
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -9654,7 +9684,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3245-3320
+        line_range: 3256-3331
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -11532,7 +11562,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1638-1638
+        line_range: 1763-1763
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -15888,7 +15918,7 @@ concepts:
           at :969 (the cloud progress row; both cites re-derived 2026-11-14 from
           the 'current_week': 1 literal, the old 473 / 786 had drifted). NOT routed through the projection (no need).
       - file: lib/core/services/sync_service.dart
-        line_range: 1637-1648
+        line_range: 1644-1655
         method: _replayPendingOnboardingSync (NO LONGER writes current_week)
         notes: |
           B-pass F1: this boot-replay used to pass the frozen Hive current_week
@@ -16145,7 +16175,7 @@ concepts:
           Never throws: an escape here would kill the user's ENTIRE daily
           snapshot via compileDailySnapshot -> pushSnapshotNow, not just prefs.
       - file: lib/core/services/sync_service.dart
-        line_range: 1339-1400
+        line_range: 1346-1407
         method: compileDailySnapshot
         semantic: pass-through
         notes: >
@@ -16502,7 +16532,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3059-3059
+        line_range: 3070-3070
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -16513,7 +16543,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3082-3086
+        line_range: 3093-3097
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -16523,7 +16553,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3098-3100
+        line_range: 3109-3111
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -16539,7 +16569,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3081-3124
+        line_range: 3092-3135
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -19263,7 +19293,10 @@ concepts:
       Day-swapper + sync-load Task 17 (spec §5.9, §5.12): SyncSkipIndex for
       SyncSkipDomain.customItem, gating _syncCustomItems's PRIMARY per-key
       loop only (sync_community.dart) -- the legacy aggregate-list loop is
-      deleted by this same task (Decision 3, D18).
+      deleted by this same task (Decision 3, D18). OI-579: the restore (`_restoreCustomFoods`) also
+      WRITES this index (`recordConfirmedAll`: a first-time restored row, put-if-absent; the adoption of
+      another device's edit, the fingerprint of the written local row) and `adoptCloudFoodEdits` READS it
+      (`readStored`, inside the writer lock, plus the baseline `_readAdoptBaseline` read before the fetch).
     writers:
       - file: lib/core/services/sync/sync_community.dart
         line_range: 1-9999
