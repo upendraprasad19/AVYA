@@ -137,7 +137,57 @@ void debugResetAdvanceLockForTests() {
   final done = _advanceDone;
   _advanceDone = null;
   if (done != null && !done.isCompleted) done.complete();
+  if (_phaseBuildsByUser.isNotEmpty) {
+    _phaseBuildsByUser.clear();
+    _phaseBuildTick.value++;
+  }
 }
+
+// --- The phase-build signal (OI-646, diagnose a7c3d1) ----------------------
+// How many advances are GENERATING per user. A count, not a bool: with the
+// lock switched off two bodies can overlap, and the signal must stay up until
+// the last one ends. Keyed by user: a build still running for the account that
+// just signed out must not read as "preparing" for the next one.
+final Map<String, int> _phaseBuildsByUser = <String, int>{};
+final ValueNotifier<int> _phaseBuildTick = ValueNotifier<int>(0);
+
+/// Ticks whenever a phase build starts or ends for any user. Never ticked
+/// during a widget build: every caller raises from a service callback or after
+/// an await (`phaseBuildRunningProvider` invalidates itself from this).
+Listenable get phaseBuildTick => _phaseBuildTick;
+
+/// True while at least one phase advance is generating for [uid]: from the
+/// moment its guards passed until its commit (or its failure) is over. In that
+/// stretch the plan window, the day rows and `current_phase` disagree.
+bool phaseBuildRunningFor(String? uid) =>
+    uid != null && (_phaseBuildsByUser[uid] ?? 0) > 0;
+
+void _raisePhaseBuild(String? uid) {
+  if (uid == null) return;
+  _phaseBuildsByUser[uid] = (_phaseBuildsByUser[uid] ?? 0) + 1;
+  _phaseBuildTick.value++;
+}
+
+void _lowerPhaseBuild(String? uid) {
+  if (uid == null) return;
+  final left = (_phaseBuildsByUser[uid] ?? 0) - 1;
+  if (left > 0) {
+    _phaseBuildsByUser[uid] = left;
+  } else {
+    _phaseBuildsByUser.remove(uid);
+  }
+  _phaseBuildTick.value++;
+}
+
+/// Test seam: marks a phase build as running (or over) for [uid] without
+/// running one.
+@visibleForTesting
+void debugSetPhaseBuildRunning(String uid, bool running) =>
+    running ? _raisePhaseBuild(uid) : _lowerPhaseBuild(uid);
+
+/// Test seam: no user is left with a running build.
+@visibleForTesting
+bool get debugNoPhaseBuildLeft => _phaseBuildsByUser.isEmpty;
 
 /// Completes when the phase advance now holding [withPhaseAdvanceLock] ends;
 /// null when none is running (or the lock is switched off). Train's plan repair
@@ -272,90 +322,101 @@ Future<({bool generated, bool committed})> _runAdvanceWith({
   final readSvc = WorkoutScheduleReadService.instance;
   final oldPlanEnd = readSvc.getPlanEndDate();
 
-  final result = await schedule.autoGenerateNextPhaseIfNeeded(
-        goal: goal,
-        equipment: equipment,
-        daysPerWeek: daysPerWeek,
-        experienceLevel: experience,
-        currentPhase: currentPhase,
-        injuries: injuries,
-        sessionDuration: sessionDuration,
-        repeatContent: repeatContent,
-      );
+  // OI-646: from here to the commit the window, the rows and the phase
+  // counter disagree; Home shows "preparing" for exactly this stretch. The uid
+  // is read ONCE: the finally lowers the same key whatever happened to the
+  // owner meanwhile. Nothing above this line awaits.
+  final buildUid = expectedUid ?? HiveUserSession.currentOwnerFullId;
+  _raisePhaseBuild(buildUid);
+  try {
+    final result = await schedule.autoGenerateNextPhaseIfNeeded(
+          goal: goal,
+          equipment: equipment,
+          daysPerWeek: daysPerWeek,
+          experienceLevel: experience,
+          currentPhase: currentPhase,
+          injuries: injuries,
+          sessionDuration: sessionDuration,
+          repeatContent: repeatContent,
+        );
 
-  var committed = false;
-  if (result.generated) {
-    // Bump user_progress.current_phase + plan_generated_at (monotonic advance).
-    //
-    // Unit 3a (OI-45 finding 2): was saveProgress(wholeMapReadAtLine65) — a
-    // STALE snapshot carried across the autoGenerateNextPhaseIfNeeded await
-    // above (real plan-gen work, tens-hundreds of ms). Any OTHER progress
-    // writer landing during that window would have been silently clobbered
-    // by this whole-map overwrite. updateProgress(delta) calls getProgress()
-    // fresh at write time instead — same safe idiom
-    // graduation_screen.dart / phase_progress_reconciler.dart already use.
-    // Side effect (also a real fix): saveProgress does NOT sync cloud
-    // internally, so this path left user_progress stale in the cloud after
-    // every PRO phase advance until some unrelated updateProgress call
-    // happened to sync it. updateProgress fires syncProgressNow() itself.
-    //
-    // Unit 3c (OI-45 finding 5): that fix closed the whole-map clobber of OTHER
-    // fields but left `current_phase`'s own VALUE pre-await — `currentPhase` is
-    // still read at the top of this function, before the generate. Routed
-    // through [commitPhaseAdvance], which re-reads the live phase at write time
-    // and refuses to write a lower one.
-    // OI-83: this return used to be DISCARDED. A decline here means the
-    // generation above wrote schedule_* rows + a plan window for a phase the
-    // user is no longer advancing to — see [reconcileAfterDeclinedAdvance].
-    committed = await commitPhaseAdvance(
-      intendedPhase: currentPhase + 1,
-      source: 'pro_phase_advance',
-      expectedUid: expectedUid,
-    );
-    // The gap comes from the window that was ACTUALLY written (not a pre-read
-    // of the start date: a midnight rollover between the two could differ).
-    final newPlanStart = readSvc.getPlanStartDate();
-    // Leaving Phase 1 is a fresh start (the free phase): the one-time first-PRO
-    // freeze grant must survive it, so only a PRO phase (2+) resets freezes.
-    final resetGap = (committed &&
-            currentPhase > 1 &&
-            oldPlanEnd != null &&
-            newPlanStart != null)
-        ? freezeResetGapDays(
-            blankGapDays(planEnd: oldPlanEnd, newStart: newPlanStart))
-        : 0;
-    if (resetGap > 0) {
-      StreakProgressService.instance.resetFreezesAfterGap(gapDays: resetGap);
-    }
-    if (!committed) {
-      // The decline can be an OWNER change (expectedUid): the new owner's boxes
-      // may not be readable yet, and this telemetry read must not throw.
-      int livePhase;
-      try {
-        livePhase =
-            (UserRepository.instance.getProgress()?['current_phase'] as int?) ??
-                1;
-      } catch (_) {
-        livePhase = -1;
-      }
-      await reportDeclinedAdvanceLeftStaleRows(
-        source: 'pro_phase_advance',
+    var committed = false;
+    if (result.generated) {
+      // Bump user_progress.current_phase + plan_generated_at (monotonic advance).
+      //
+      // Unit 3a (OI-45 finding 2): was saveProgress(wholeMapReadAtLine65) — a
+      // STALE snapshot carried across the autoGenerateNextPhaseIfNeeded await
+      // above (real plan-gen work, tens-hundreds of ms). Any OTHER progress
+      // writer landing during that window would have been silently clobbered
+      // by this whole-map overwrite. updateProgress(delta) calls getProgress()
+      // fresh at write time instead — same safe idiom
+      // graduation_screen.dart / phase_progress_reconciler.dart already use.
+      // Side effect (also a real fix): saveProgress does NOT sync cloud
+      // internally, so this path left user_progress stale in the cloud after
+      // every PRO phase advance until some unrelated updateProgress call
+      // happened to sync it. updateProgress fires syncProgressNow() itself.
+      //
+      // Unit 3c (OI-45 finding 5): that fix closed the whole-map clobber of OTHER
+      // fields but left `current_phase`'s own VALUE pre-await — `currentPhase` is
+      // still read at the top of this function, before the generate. Routed
+      // through [commitPhaseAdvance], which re-reads the live phase at write time
+      // and refuses to write a lower one.
+      // OI-83: this return used to be DISCARDED. A decline here means the
+      // generation above wrote schedule_* rows + a plan window for a phase the
+      // user is no longer advancing to — see [reconcileAfterDeclinedAdvance].
+      committed = await commitPhaseAdvance(
         intendedPhase: currentPhase + 1,
-        livePhase: livePhase,
+        source: 'pro_phase_advance',
+        expectedUid: expectedUid,
       );
-    }
-    // Fire-and-forget snapshot push so the AI coach sees the new Phase.
-    unawaited(sync.pushSnapshot());
+      // The gap comes from the window that was ACTUALLY written (not a pre-read
+      // of the start date: a midnight rollover between the two could differ).
+      final newPlanStart = readSvc.getPlanStartDate();
+      // Leaving Phase 1 is a fresh start (the free phase): the one-time first-PRO
+      // freeze grant must survive it, so only a PRO phase (2+) resets freezes.
+      final resetGap = (committed &&
+              currentPhase > 1 &&
+              oldPlanEnd != null &&
+              newPlanStart != null)
+          ? freezeResetGapDays(
+              blankGapDays(planEnd: oldPlanEnd, newStart: newPlanStart))
+          : 0;
+      if (resetGap > 0) {
+        StreakProgressService.instance.resetFreezesAfterGap(gapDays: resetGap);
+      }
+      if (!committed) {
+        // The decline can be an OWNER change (expectedUid): the new owner's boxes
+        // may not be readable yet, and this telemetry read must not throw.
+        int livePhase;
+        try {
+          livePhase =
+              (UserRepository.instance.getProgress()?['current_phase'] as int?) ??
+                  1;
+        } catch (_) {
+          livePhase = -1;
+        }
+        await reportDeclinedAdvanceLeftStaleRows(
+          source: 'pro_phase_advance',
+          intendedPhase: currentPhase + 1,
+          livePhase: livePhase,
+        );
+      }
+      // Fire-and-forget snapshot push so the AI coach sees the new Phase.
+      unawaited(sync.pushSnapshot());
 
-    // ⑧ 3-a2/3-b: on an ACTUAL repeat (G5 gate passed → pins applied), flag the
-    // low-adherence "you repeated — step it up?" Home nudge via the SHARED
-    // writer (the cross-account belt lives in markPhaseRepeatNudgePending, so
-    // the graduation choice sheet's repeat branch inherits it too).
-    if (result.repeated) {
-      await markPhaseRepeatNudgePending();
+      // ⑧ 3-a2/3-b: on an ACTUAL repeat (G5 gate passed → pins applied), flag the
+      // low-adherence "you repeated — step it up?" Home nudge via the SHARED
+      // writer (the cross-account belt lives in markPhaseRepeatNudgePending, so
+      // the graduation choice sheet's repeat branch inherits it too).
+      if (result.repeated) {
+        await markPhaseRepeatNudgePending();
+      }
     }
+    return (generated: result.generated, committed: committed);
+  } finally {
+    _lowerPhaseBuild(buildUid);
   }
-  return (generated: result.generated, committed: committed);
+
 }
 
 /// ⑧ 3-a2/3-b: set the local-only low-adherence "you repeated — step it up?"

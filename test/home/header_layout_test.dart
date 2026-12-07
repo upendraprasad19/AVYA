@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/home/services/home_today_slot.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 
 /// F8 · Test #9 — Home header layout invariants.
@@ -33,8 +34,14 @@ void main() {
     expect(homeWeekSegment(holdOrdinal: null, weekInPhase: 2), 'WK 2',
         reason: 'the non-holding eyebrow segment IS the WK number; see '
             'test/contracts/hold_week_labels_test.dart for both arms');
-    expect(src.contains("PHASE \$currentPhase"), isTrue,
+    // OI-646: the phase part moved into homeHeaderPlanSegment (it reads NEXT
+    // PHASE while a phase build runs). Both halves again: the eyebrow sources
+    // the segment, and the segment carries the phase number.
+    expect(src.contains('homeHeaderPlanSegment('), isTrue,
         reason: 'eyebrow must include PHASE number');
+    expect(
+        homeHeaderPlanSegment(building: false, weekSegment: 'WK 2', phase: 3),
+        'WK 2 · PHASE 3');
   });
 
   test('_buildDateDisplay() helper is removed (date hero dropped)', () {
