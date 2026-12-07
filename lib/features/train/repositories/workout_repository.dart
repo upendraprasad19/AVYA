@@ -1025,56 +1025,26 @@ class WorkoutRepository {
     );
   }
 
-  /// Returns the number of workouts logged per week for the last 4 weeks.
+  /// Days trained in each of the last four IST Monday-to-Sunday weeks.
   ///
-  /// Index 0 = this week, 1 = last week, 2 = 2 weeks ago, 3 = 3 weeks ago.
+  /// Index 0 = the week that holds today (IST, seam-aware via [istTodayStr]),
+  /// 1 = the week before, 2 and 3 the two before that. The rule is the pure
+  /// [weeklyTrainedDayCounts]; this method only collects the `date` of every
+  /// `workout_log` row. Readers: the Reports "This Week" tile and the four
+  /// Workout Frequency bars.
   ///
-  /// e7a2c4: anchored on the IST calendar date (seam-aware via [istTodayStr])
-  /// and bucketed by WHOLE IST calendar days — both `today` and each row's
-  /// `date` are reduced to UTC-midnight so the diff is pure day arithmetic with
-  /// no timezone or time-of-day drift. Pre-fix it anchored on raw
-  /// `DateTime.now()` (device-local wall clock, with its time-of-day) vs a
-  /// local-parsed midnight, so the "This Week" count (reports tile + 4-week
-  /// frequency chart) could be off by a day near midnight or for a device in a
-  /// non-IST timezone, and ignored the dev time-travel / year-sim clock seam.
+  /// OI-644 (founder decision W4, 2026-12-07): it was rolling 7-day windows
+  /// counting rows, so a Monday morning showed last week's workouts as "This
+  /// Week". Earlier fixes on this reader: c2e8b4, e7a2c4.
   List<int> getWeeklyWorkoutCounts() {
-    final weekCounts = <int>[0, 0, 0, 0];
-    final today = _dayUtc(istTodayStr()); // seam-aware IST "today"
-    if (today == null) return weekCounts;
-
+    final dates = <String?>[];
     for (final raw in _hive.workoutBox.values) {
       if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['type'] != 'workout_log') continue;
-      final dateStr = log['date'] as String?;
-      if (dateStr == null) continue;
-      final date = _dayUtc(dateStr);
-      if (date == null) continue;
-
-      final daysAgo = today.difference(date).inDays;
-      if (daysAgo < 0) continue; // future-dated row — not in any past week
-      // Sliding 7-day windows: daysAgo 0..6 = this week, 7..13 = last week, etc.
-      // (a workout exactly 7 days ago is "last week" — intentional). B-pass P2.
-      if (daysAgo < 7) {
-        weekCounts[0]++;
-      } else if (daysAgo < 14) {
-        weekCounts[1]++;
-      } else if (daysAgo < 21) {
-        weekCounts[2]++;
-      } else if (daysAgo < 28) {
-        weekCounts[3]++;
-      }
+      if (raw['type'] != 'workout_log') continue;
+      final date = raw['date'];
+      dates.add(date is String ? date : null);
     }
-
-    return weekCounts;
-  }
-
-  /// UTC-midnight DateTime for a `YYYY-MM-DD` string — used for timezone-neutral
-  /// whole-day arithmetic (e7a2c4). Returns null on unparseable input.
-  static DateTime? _dayUtc(String ymd) {
-    final p = DateTime.tryParse(ymd);
-    if (p == null) return null;
-    return DateTime.utc(p.year, p.month, p.day);
+    return weeklyTrainedDayCounts(istTodayStr(), dates);
   }
 
   // ── Workout Adherence ────────────────────────────────────────────
@@ -1837,6 +1807,43 @@ class CreateTemplateException implements Exception {
   const CreateTemplateException(this.code, this.message);
   @override
   String toString() => 'CreateTemplateException($code): $message';
+}
+
+/// Days trained in each of the last four IST Monday-to-Sunday weeks (OI-644).
+/// Index 0 = the week that holds [todayIst] (`YYYY-MM-DD`), 1 = the week
+/// before, ... 3. A day counts once however many rows carry it; a day after
+/// [todayIst] and a date that does not start with `YYYY-MM-DD` count nowhere.
+/// UTC calendar arithmetic on the date parts (as [istWeekMondayOf]), so the
+/// result is the same in every device zone.
+@visibleForTesting
+List<int> weeklyTrainedDayCounts(String todayIst, Iterable<String?> logDates) {
+  final counts = <int>[0, 0, 0, 0];
+  DateTime? dayOf(String s) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(s);
+    if (m == null) return null;
+    return DateTime.utc(
+        int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+  }
+
+  DateTime mondayOf(DateTime day) =>
+      day.subtract(Duration(days: day.weekday - 1));
+
+  final today = dayOf(todayIst);
+  if (today == null) return counts;
+  final thisMonday = mondayOf(today);
+  // Sets of NORMALISED days: two rows of one day, or two spellings of it,
+  // are one day trained.
+  final weeks = [for (var i = 0; i < 4; i++) <DateTime>{}];
+  for (final date in logDates) {
+    if (date == null) continue;
+    final day = dayOf(date);
+    if (day == null || day.isAfter(today)) continue;
+    // Both are Mondays at UTC midnight: the division is exact.
+    final weeksAgo = thisMonday.difference(mondayOf(day)).inDays ~/ 7;
+    if (weeksAgo < 0 || weeksAgo > 3) continue;
+    weeks[weeksAgo].add(day);
+  }
+  return [for (final w in weeks) w.length];
 }
 
 /// One walked schedule day (OI-390). [weekMondayIstDate] groups IST Mon–Sun
