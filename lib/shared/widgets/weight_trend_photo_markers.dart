@@ -169,3 +169,108 @@ int? weightTrendMarkerHit(Offset tap, List<Offset> markerPx) {
   if (best == null || bestD > kWeightTrendMarkerHitRadiusPx) return null;
   return best;
 }
+
+// --- The photo lane (OI-648, docs/plans/weight-photo-lane.md): a row of
+// camera chips above the plot, one per photo day, merged when they would
+// overlap. Pure rules; the shared graph draws them.
+
+/// The height of the lane row above the plot.
+const double kWeightTrendLaneHeight = 26;
+
+/// Two chips whose centres are nearer than this draw as ONE chip.
+const double kWeightTrendLaneChipMinGapPx = 22;
+
+/// The drawn chip.
+const double kWeightTrendLaneChipWidth = 16;
+const double kWeightTrendLaneChipHeight = 12;
+
+/// The width of one chip's tap box (it is as high as the lane).
+const double kWeightTrendLaneHitWidth = 26;
+
+/// A dashed line drops from the lane to this many pixels above a photo dot.
+const double kWeightTrendLaneDropGapPx = 6;
+
+/// One chip of the lane: the markers [from]..[to] (indexes into the markers
+/// list, which is sorted by x) drawn as one chip centred at [centre], the
+/// lane centre of marker [to], the LATEST of them.
+class WeightTrendLaneChip {
+  final int from;
+  final int to;
+  final double centre;
+
+  const WeightTrendLaneChip({
+    required this.from,
+    required this.to,
+    required this.centre,
+  });
+}
+
+/// Where a chip for a marker drawn at lane-x [x] is centred in a lane
+/// [laneWidth] wide: at [x], pulled in so the whole chip is inside the lane
+/// (the latest weigh-in sits on the plot's right edge, and a lane clips and
+/// hit-tests at its own bounds).
+double weightTrendLaneChipCentre(double x, double laneWidth) {
+  const half = kWeightTrendLaneChipWidth / 2;
+  if (laneWidth <= kWeightTrendLaneChipWidth) return laneWidth / 2;
+  if (x < half) return half;
+  if (x > laneWidth - half) return laneWidth - half;
+  return x;
+}
+
+/// The chips for markers whose lane centres are [centres] (sorted, as the
+/// markers are). Walks from the LATEST marker backwards: a chip is anchored
+/// on the current marker and takes every earlier marker whose centre is less
+/// than [minGap] left of the ANCHOR. So the latest photo always anchors a
+/// chip and two chips are never nearer than [minGap]. Sorted by centre.
+List<WeightTrendLaneChip> weightTrendLaneChips(List<double> centres,
+    {double minGap = kWeightTrendLaneChipMinGapPx}) {
+  final out = <WeightTrendLaneChip>[];
+  var i = centres.length - 1;
+  while (i >= 0) {
+    final anchor = centres[i];
+    var from = i;
+    while (from > 0 && anchor - centres[from - 1] < minGap) {
+      from--;
+    }
+    out.add(WeightTrendLaneChip(from: from, to: i, centre: anchor));
+    i = from - 1;
+  }
+  return out.reversed.toList();
+}
+
+/// The marker a tap on [chip] reports: the chip's own marker when it holds
+/// one, else a marker at the LATEST day's place holding every photo id of the
+/// chip's days, oldest first (so `.last` is the latest photo and the ids are
+/// the viewer's "k of n" group).
+WeightTrendMarker weightTrendLaneMarker(
+    List<WeightTrendMarker> markers, WeightTrendLaneChip chip) {
+  final anchor = markers[chip.to];
+  if (chip.from == chip.to) return anchor;
+  return WeightTrendMarker(
+    x: anchor.x,
+    y: anchor.y,
+    dayIndex: anchor.dayIndex,
+    photoIds: [
+      for (var i = chip.from; i <= chip.to; i++) ...markers[i].photoIds,
+    ],
+  );
+}
+
+/// The dashed line under the lane for a marker drawn at plot pixel [markerPx]:
+/// from the plot's top straight down to [kWeightTrendLaneDropGapPx] above the
+/// dot; null when the dot is that near the top.
+({Offset from, Offset to})? weightTrendLaneDropLine(Offset markerPx) {
+  final end = markerPx.dy - kWeightTrendLaneDropGapPx;
+  if (end <= 0) return null;
+  return (from: Offset(markerPx.dx, 0), to: Offset(markerPx.dx, end));
+}
+
+/// What a screen reader says for a chip of [count] photos whose latest day is
+/// [date] (`7 Dec 2026`).
+String weightTrendLaneChipLabel(int count, String date) => count == 1
+    ? 'Progress photo, $date'
+    : '$count progress photos, latest $date';
+
+/// The legend's photo entry: with a tap handler, and without.
+const String kWeightTrendLegendPhotoTap = 'PHOTO · TAP TO VIEW';
+const String kWeightTrendLegendPhoto = 'PHOTO';

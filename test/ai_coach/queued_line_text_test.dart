@@ -1,0 +1,154 @@
+// OI-654: the text a coach reply bubble shows, through `settledReplyText` (the
+// one function chat_area.dart calls), with a real PendingToolIntentsNotifier,
+// the real dispatcher and real Hive. The reply says "Queued. Tap APPLY to log
+// it."; what the bubble shows follows the card.
+//
+// Mutants: the settle returning the text; the dispatched marker not read (the
+// restart case reddens); the unlinked branch worded as applied; the kill switch
+// ignored; a `pending` card treated as settled.
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+@Timeout(Duration(minutes: 3))
+library;
+
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
+import 'package:icanbefitter/features/ai_coach/models/tool_intent_ref.dart';
+import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
+import 'package:icanbefitter/features/ai_coach/services/hotel_workout_planner.dart';
+import 'package:icanbefitter/features/ai_coach/services/queued_line_settlement.dart';
+
+import '../helpers/hive_test_setup.dart';
+
+const _line = 'Queued. Tap APPLY to confirm.';
+const _reply = 'Aye, Recruit. A 3-day hotel plan. $_line';
+
+ToolIntent _hotel(String id) => ToolIntent(
+      id: id,
+      type: 'generate_hotel_workout',
+      payload: const <String, dynamic>{},
+      confirmationClass: ConfirmationClass.destructive,
+      previewSummary: '3-day hotel plan',
+      createdAt: DateTime.now(),
+    );
+
+void main() {
+  late Directory tempDir;
+  final today = nowWall();
+  String day(int offset) => istDateStr(today.add(Duration(days: offset)));
+
+  setUp(() async {
+    tempDir = await setUpHiveForTests();
+    SyncService.pausedForSimulation = true;
+  });
+  tearDown(() async {
+    SyncService.pausedForSimulation = false;
+    await tearDownHiveForTests(tempDir);
+  });
+
+  void cacheHotel(String id) => HotelWorkoutPlanner.instance.cache(
+        id,
+        const <HotelWorkoutDay>[],
+        [
+          for (final d in [day(1), day(2)])
+            <String, dynamic>{
+              'date': d,
+              'type': 'workout',
+              'workout_name': 'Hotel',
+              'status': 'planned',
+              'exercises': const <Map<String, dynamic>>[],
+            },
+        ],
+      );
+
+  String shown(List<ToolIntentRef> refs, List<ToolIntent> live) =>
+      settledReplyText(text: _reply, refs: refs, liveIntents: live);
+
+  const ref = ToolIntentRef(id: 'q1', type: 'generate_hotel_workout');
+
+  test('a card still waiting for APPLY: the sentence is true and stays', () {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c.read(pendingToolIntentsProvider.notifier).addIntents([_hotel('q1')]);
+    expect(shown([ref], c.read(pendingToolIntentsProvider)), _reply);
+  });
+
+  test('APPLY settles the sentence to Applied. (real dispatcher)', () async {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final n = c.read(pendingToolIntentsProvider.notifier);
+    n.addIntents([_hotel('q1')]);
+    cacheHotel('q1');
+    final result = await n.confirm('q1');
+    expect(result.success, isTrue);
+    expect(shown([ref], c.read(pendingToolIntentsProvider)),
+        'Aye, Recruit. A 3-day hotel plan. Applied.');
+    expect(HiveService.instance.coachBox.get(dispatchedMarkerKey('q1')),
+        isNotNull);
+  });
+
+  test('DISMISS settles it to Dismissed.', () {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final n = c.read(pendingToolIntentsProvider.notifier);
+    n.addIntents([_hotel('q1')]);
+    n.reject('q1');
+    expect(shown([ref], c.read(pendingToolIntentsProvider)),
+        'Aye, Recruit. A 3-day hotel plan. Dismissed.');
+  });
+
+  test('an app restart (a fresh container, the markers kept) still says '
+      'Applied.', () async {
+    final c1 = ProviderContainer();
+    final n = c1.read(pendingToolIntentsProvider.notifier);
+    n.addIntents([_hotel('q1')]);
+    cacheHotel('q1');
+    await n.confirm('q1');
+    c1.dispose();
+    final c2 = ProviderContainer();
+    addTearDown(c2.dispose);
+    expect(c2.read(pendingToolIntentsProvider), isEmpty);
+    expect(shown([ref], c2.read(pendingToolIntentsProvider)),
+        'Aye, Recruit. A 3-day hotel plan. Applied.');
+  });
+
+  test('the sign-out: the box is wiped and the row restored from the cloud, '
+      'so no link and no marker: the card is gone, said so', () async {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final n = c.read(pendingToolIntentsProvider.notifier);
+    n.addIntents([_hotel('q1')]);
+    cacheHotel('q1');
+    await n.confirm('q1');
+    await HiveService.instance.coachBox.clear();
+    final fresh = ProviderContainer();
+    addTearDown(fresh.dispose);
+    // a restored row carries no link
+    expect(shown(const [], fresh.read(pendingToolIntentsProvider)),
+        'Aye, Recruit. A 3-day hotel plan. That card is no longer open.');
+  });
+
+  test('a link whose card is not in state and left no marker reads '
+      'Not applied.', () {
+    expect(shown([ref], const []),
+        'Aye, Recruit. A 3-day hotel plan. Not applied.');
+  });
+
+  test('the kill switch returns the text unchanged', () async {
+    await HiveService.instance.configBox.put(kDisableQueuedLineSettleKey, true);
+    expect(shown(const [], const []), _reply);
+    expect(shown([ref], const []), _reply);
+  });
+
+  test('a reply with no prescribed sentence never reads the box', () {
+    expect(
+        settledReplyText(
+            text: 'Logged your set.', refs: [ref], liveIntents: const []),
+        'Logged your set.');
+  });
+}

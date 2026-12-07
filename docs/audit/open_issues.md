@@ -7825,26 +7825,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Done when**: the founder has decided which of (1) to (5) to build (each is a product or risk call, none blocks OI-646's fix); for each one built, a behavioural test holds a build (or a restore) open and reads the surface.
 
 
-## OI-648 — Weight graph photo marker: the green dot does not read as tappable and is overshadowed by neighbouring gold dots when weigh-ins are dense; founder idea: a small pin or bubble on photo days (brainstorm first)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-photo-marker-note`
-- **Surfaces**: `lib/shared/widgets/weight_trend_graph.dart`, `lib/shared/widgets/weight_trend_photo_markers.dart` (the one graph Home, Reports and the photo viewer draw)
-- **What**: founder observation 11 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`), made after units A1 and A2 (OI-645) put one graph on Home, Reports and the photo viewer. Decisions W1 and W3 made a photo day a green dot (`AppColors.ok`) of the same size as the gold weigh-in dots. Two things the founder saw: (1) nothing about a green dot says it can be tapped to open the photo; (2) when weigh-ins are dense the green dot is overshadowed by the gold dots next to it. Founder's idea: a small pin or bubble on the days where a photo was uploaded, so the user sees a picture is there; it must look decent. Not designed yet: the founder asked for a brainstorm first, after the 2026-12-07 batch is complete.
-- **Done when**: the founder has chosen a marker in a brainstorm (Wardroom design file read first; options shown as a before / after mock-up); the chosen marker is on the one shared graph, so on all three surfaces; a photo day is still visible between dense weigh-ins; the tap target and the tap rule on dense points (unit A's plan) still hold; a test pins it.
-
-## OI-649 — A failing screen load shows skeleton boxes for about 50 s: Riverpod 3 retries a failed FutureProvider ten times with backoff and nothing overrides it, so /admin (a final 403) waits out the retries, and SupabaseService.callFunction has no overall time limit (a 110-150 s function hang left the page on skeletons)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
-- **Surfaces**: `lib/features/admin/providers/admin_dashboard_provider.dart`, `lib/features/admin/screens/admin_dashboard_screen.dart`, `lib/core/services/supabase_service.dart`, `pubspec.yaml`
-- **What**: found 2026-12-07 in the founder's web checks. Opening `/admin` with an account that is not on the admin list showed skeleton boxes for about 53 s before the clean "Not authorized" screen, although the server answered 403 within 0.2 to 1.5 s. The cloud log shows the SAME request sent 9 times in 37 s (gaps about 0.4, 2, 2, 2, 3.5, 7, 7, 13 s), the shape of an automatic retry with backoff. `pubspec.yaml` pins `flutter_riverpod ^3.3.1` (Riverpod 3 retries a provider whose future throws, by default, up to 10 times with backoff), `grep "retry:" lib` finds no override, and `adminDashboardProvider` (`admin_dashboard_provider.dart:12-15`) throws `AdminNotAuthorizedException`, a final answer, so each retry only prolongs `ScreenLoadingSkeleton` (`admin_dashboard_screen.dart:58`). INFERRED from the log pattern and the library version: confirm with a probe test that reads the provider state during the retries. Second part: `SupabaseService.callFunction` (`supabase_service.dart` `_invokeRaw`, `client.functions.invoke`) has no overall time limit; on the first attempt the function hung 111 s and 150 s and died with `WORKER_RESOURCE_LIMIT` (546), and the page stayed on skeletons throughout. Likely systemic: every screen that renders `.when(loading: skeleton)` over a provider that can throw may show its skeleton for the whole retry ladder before its error and retry button (root CLAUDE.md rule 13). Related: OI-657 (the slow database made the first call hang).
-- **Done when**: a stated retry rule for providers (no retry for a final answer such as `AdminNotAuthorizedException`; a bounded retry for network errors), applied to the admin provider and checked for every provider behind a skeleton screen (list them in this entry); an overall time limit on `callFunction` that ends in the screen's error state with its retry button; a behavioural test that reads the provider state at t=0 and after the first failure and sees the error state, not loading.
-
 ## OI-650 — The Coach's suggestMeal is not forced on a meal ask (the model skipped it and quoted its own numbers) and drops every saved food whenever the model sets cuisine indian (no UI sets it); low-protein saved foods can never reach the top five
 
 - **Status**: OPEN
@@ -7875,26 +7855,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found 2026-12-07 in the founder's web checks, UNCONFIRMED. After saving a custom food on the iPhone web app the message "Added ... to your foods" stayed until the founder dragged it away, and the founder had seen the same in other places; a few minutes later the founder said it does go away on its own. The code gives this message Flutter's default 4 s (`custom_food_sheet.dart:830-838`: no action, no duration), and the app has 233 `SnackBar(` sites in 63 files (Flutter 3.41.4 per `test.yml`). Not reproduced; no cause found.
 - **Done when**: reproduced on the iPhone web app with a stopwatch (open the app, save a custom food, time the message) or closed as not reproduced; if it reproduces, the cause is named by file and line and one fix covers the sites.
 
-## OI-654 — The Coach's Queued. Tap APPLY to log it. bubble stays in the chat after the card turns to Logged
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
-- **Surfaces**: `lib/features/ai_coach/widgets/tool_confirm_card.dart`, `lib/features/ai_coach/models/tool_intent.dart`, `lib/features/ai_coach/services/executed_message.dart`
-- **What**: found 2026-12-07 in the founder's web checks. After "log Amul shake" the Coach replied "Queued. Tap APPLY to log it." and showed the Log Meal card. After APPLY the card turned to a green "Logged" chip, but the "Queued. Tap APPLY to log it." bubble stayed in the chat (founder confirmed it remains). After the founder signed out and in again the green "Logged" chip was gone and only the old bubble remained, telling the user to tap APPLY with nothing to tap. The cloud log shows the tool call as `logMealByText` status `queued`. The source of the "Queued" text and where the card's applied state is stored are not yet located.
-- **Done when**: the writer of the bubble text and of the card's applied state are named by file and line; after APPLY (and after DISMISS) the bubble no longer asks the user to tap, and the Logged state survives a sign-out and sign-in (or the bubble says what happened); a behavioural test that applies the card, restarts the session and reads the bubble.
-
-## OI-655 — The AI breakdown card cuts its unknown-values caption to one line with an ellipsis (Protein, carbs and fat u...), so the user cannot read it
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
-- **Surfaces**: `lib/features/nutrition/widgets/ai_breakdown_card.dart`, `lib/features/nutrition/widgets/edit_macros_sheet.dart`
-- **What**: found 2026-12-07 in the founder's web checks of step 7. An AI-tab row for a saved food whose protein, carbs and fat are unknown shows "?" for each, correct, and a caption under the food name that reads "Protein, carbs and fat u..."; after the founder typed a protein value it reads "Carbs and fat unknow...". The row's text widgets are forced to one line with an ellipsis (`ai_breakdown_card.dart`, `maxLines: 1` with `TextOverflow.ellipsis`, around lines 252-275) so the sentence cannot be read. The source of the caption string is not yet located (`edit_macros_sheet.dart:108` `editMacrosUnknownCaption` builds a similar sentence).
-- **Done when**: the caption is readable (shorter wording or wrapping) on a 390 px wide phone for the longest case (three unknown fields), with a widget test that renders it and finds no ellipsis.
-
 ## OI-656 — log-client-error refuses signed-out error reports whose op_type is not on its allow-list: five 401s during one sign-out and Google sign-in, and the errors behind them are lost
 
 - **Status**: OPEN
@@ -7924,6 +7884,46 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `supabase/functions/log-client-error/index.ts`, `lib/core/services/sync_service.dart`
 - **What**: found 2026-12-07 from `pg_stat_statements` on the live database (counts since the last stats reset; read-only). Heaviest by total time: the `client_errors` insert through PostgREST (13,923 calls, mean 165 ms, 2,295 s total), the Realtime change-poll query (226,800 calls, mean 8.8 ms), two near-identical `public.alerts` INSERT statements (1,718 and 1,719 calls, mean about 600 ms each, about 2,100 s together; slow for a small table), and a `client_errors` select (13,874 calls, mean 49 ms). 13.9k client error rows in a testing-only app is itself a finding (a loop or a noisy emitter). None of these is proven to be the cause of the slow database (OI-657); on a Nano each costs disk IO.
 - **Done when**: each of the four is measured with EXPLAIN on a copy (never a lock on production), and the cause is decided: the `alerts` insert (an index or the dedupe query), the `client_errors` volume (which `op_type`s dominate, and a rate limit or a fix at the emitter), and whether Realtime is needed (the Telegram and realtime chain is deferred); the numbers after the change are written here.
+
+## OI-660 — Direct client.functions.invoke sites and callFunctionAnonymous have no time limit (sync_service.dart four sites, video_render_provider.dart two, the pre-auth telemetry lane); OI-649 bounded only callFunction
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi649-load-error-timeout`
+- **Surfaces**: `lib/core/services/sync_service.dart` (`functions.invoke` at about :1117, :1476, :3221, :3315), `lib/features/profile/providers/video_render_provider.dart` (about :67, :109), `SupabaseService.callFunctionAnonymous`
+- **What**: found by review round 2 of OI-649's plan (2026-12-07). OI-649 put a per-attempt limit around the ONE raw invoke of `SupabaseService.callFunction` only. These sites call the Functions client directly or through the pre-auth lane, so a function that never answers still holds them for as long as the server does. Most are background pushes, so the visible harm is a held sync slot, not a screen.
+- **Done when**: each site is either routed through `callFunction` (with its own limit where 120 s is wrong) or given a stated limit with a test that a server that never answers ends the call.
+
+## OI-661 — Remove the two OI-649 switches (disable_provider_retry_rule, disable_function_default_timeout) and their old paths once the founder has seen /admin answer at once on a device
+
+- **Status**: OPEN
+- **Blocked on**: the founder's device check (open /admin with a non-admin account: "Not authorized" at once)
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi649-load-error-timeout`
+- **Surfaces**: `lib/core/services/provider_retry.dart` (`providerRetryRuleEnabled`), `lib/core/services/function_call_timeout.dart` (`functionDefaultTimeoutEnabled`), `docs/sot_registry.yaml` (`provider_load_retry_rule`, `edge_function_call_time_limit`)
+- **What**: flag protocol (root CLAUDE.md section 4.6): the old paths (the library's ten-ask retry and no default limit) stay reachable behind two debug-set configBox switches until the new rule is seen working. Each switch is read in exactly one place.
+- **Done when**: both switches, their getters and the library-default branch are deleted in the same batch that records the device check, with the tests that exercise the switch removed or repointed.
+
+## OI-663 — The outcome of a coach card (Applied, Dismissed) does not survive a sign-out and sign-in: the cloud keeps no record of it
+
+- **Status**: OPEN
+- **Blocked on**: founder decision, then the record needs a migration or a new cloud column (not applied without the founder's own go). Before store launch every account is a testing account, so this is `upstream_blocked`, `reopen_when: store launch`.
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi654-655-coach-queued-line-caption`
+- **Surfaces**: `lib/features/ai_coach/services/queued_line_settlement.dart`, `lib/core/services/sync/sync_coach.dart` (`coachRowFromCloud`), `lib/features/ai_coach/widgets/tool_confirm_card.dart`, `ai_coach_interactions` (cloud)
+- **What**: found by the OI-654 plan review (2026-12-07). A sign-out wipes the coach box (the intent markers and the reply's link), and the next sign-in rebuilds the chat from the cloud, which holds the reply text and no record that its card was applied or dismissed (the tool call stays `queued`). OI-654 therefore words a restored "Queued. Tap APPLY" bubble as "That card is no longer open." (true, but it does not say whether the action happened), and the green "Logged" chip cannot come back.
+- **Done when**: the founder decides between recording the outcome in the cloud row (a column or a field the server writes when an intent is applied or dismissed, read back by the restore) and accepting the neutral line; if recorded, a behavioural test applies a card, signs out and in and reads the bubble.
+
+## OI-664 — Other coach reply texts keep the same stale shape after their card is dealt with: the legacy tag-card lines, "Confirm below and it's done." and "Tap Complete workout on the tile below"
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi654-655-coach-queued-line-caption`
+- **Surfaces**: `supabase/functions/_shared/write_claim_detector.ts` (the `confirm` and `skip` lines), `supabase/functions/_shared/day_swap_routing.ts` (:51, :58), `supabase/functions/_shared/completion_tile_routing.ts` (:44), `lib/features/ai_coach/services/queued_line_settlement.dart`
+- **What**: found by the OI-654 plan review (2026-12-07). OI-654 settles the six prescribed "Tap APPLY" sentences. These texts have the same stale-bubble shape and are NOT covered: "Queued. Tap CONFIRM to log it." and "Queued. It logs in 5 seconds unless you tap SKIP." (the legacy tag cards, `pendingLogActionsProvider`), "Confirm below and it's done." (used when the write-claim rule is off) and "Tap Complete workout on the tile below..." (the completion tile). A paraphrase the model invents is also not covered (the prompt only asks for the prescribed words).
+- **Done when**: each text is either settled by the same render-time rule (its card's state linked and worded) or stated as not needing it with the reason; the parity test lists every prescribed sentence the client settles.
 
 ## OI-662 — The local-time created_at class of OI-652 remains in other writers, nothing gates it, and rows stored before the OI-652 fix stay future-dated in the cloud
 

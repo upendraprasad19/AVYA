@@ -774,12 +774,12 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, date]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1722-1782
+        line_range: 1724-1784
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1142-1166
+        line_range: 1144-1168
         method: FoodLogNotifier.deleteFoodLog (delegates to NutritionWriteService.deleteLog, OI-36)
         semantic: display-only
         fields_read: [total_calories, calories, items[], food_name (legacy flat row), name, meal_type, date]
@@ -1034,11 +1034,11 @@ concepts:
         method: FoodItem
         notes: toMap writes `unknown` only when non-empty; fromMap reads it normalised.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1060-1140
+        line_range: 1062-1142
         method: logFood
         notes: Own foods carry unknownOfCustomFoodRow(food); any other food has none.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1181-1215
+        line_range: 1183-1217
         method: updateFoodLog
         notes: A null protein/carbs/fat omits the total; statedFields reach editLog.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
@@ -1169,7 +1169,7 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: Reads the extras through savedFoodExtrasOf; sends use_saved_foods true.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 970-1000
+        line_range: 972-1002
         method: _saveMealOnce
         semantic: derived
         fields_read: [quantity_g, unknown]
@@ -1181,19 +1181,19 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The coach door; the same extras rule as the AI tab.
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 232-322
+        line_range: 232-331
         method: _buildItemRow
         semantic: derived
         fields_read: [unknown]
         notes: The caption and the '?' in an unknown macro's column (the item's own marker, never the server keys).
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 324-458
+        line_range: 333-467
         method: _showEditItemSheet
         semantic: derived
         fields_read: [unknown]
         notes: An unknown macro starts blank with the hint '?'; SAVE passes the typed fields as `stated`, digits only.
       - file: lib/features/ai_coach/widgets/coach_meal_items_view.dart
-        line_range: 77-130
+        line_range: 77-131
         method: _row
         semantic: derived
         fields_read: [unknown]
@@ -1245,7 +1245,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1142-1179
+        line_range: 1144-1181
         method: FoodLogNotifier.deleteFoodLog + restoreFoodLog
         semantic: pass-through
         fields_read: [via box.get(logId), Hive nlog_* full map]
@@ -1255,7 +1255,7 @@ concepts:
           to NutritionWriteService.restoreFoodLog. Same provider also
           delegates DeleteNutritionLogNotifier.delete to WriteService.deleteLog.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1821-1836
+        line_range: 1823-1838
         method: DeleteNutritionLogNotifier.delete
         semantic: pass-through
         fields_read: [via NutritionWriteService.deleteLog(allowUndo: true)]
@@ -1326,7 +1326,7 @@ concepts:
           delegation; existing callers (main.dart, ai_coach_provider,
           sync_service) need no changes.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 60-70
+        line_range: 61-71
         method: buildAiContext (shim forwarder)
         notes: |
           Forwarder kept for back-compat; the snapshot contract gate
@@ -1364,7 +1364,7 @@ concepts:
           _compactContext before serialising. Pre-compaction sites
           would 400 on the 10K server limit for historical queries.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 427-731
+        line_range: 437-754
         method: SendMessageNotifier._sendMessage retry path + media path
         semantic: pass-through
         fields_read: [<full context map>]
@@ -1776,7 +1776,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1823-1830
+        line_range: 1825-1832
         method: waterTargetProvider (Provider<int>)
         semantic: pass-through
         fields_read: [via WaterTargetService.instance.currentTargetMl()]
@@ -1784,7 +1784,7 @@ concepts:
           Canonical Riverpod entry. Rebuilds on authUserIdTokenProvider
           change (c4055a cross-account guard).
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1832-1835
+        line_range: 1834-1837
         method: waterGoalMetProvider (Provider<bool>)
         semantic: derived
         fields_read: [waterIntakeProvider, waterTargetProvider]
@@ -3216,7 +3216,7 @@ concepts:
         semantic: aggregated
         fields_read: [date, meal_type, is_saved_meal, items[]]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1722-1782
+        line_range: 1724-1784
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -3387,7 +3387,7 @@ concepts:
           The only place that puts a custom_food_* key by hand. Fires
           syncCustomItemsNow and pushSnapshot after a success.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1342-1420
+        line_range: 1344-1422
         method: CustomFoodNotifier (addCustomFood + editCustomFood)
         semantic: thin delegates to the writer (no Hive access)
         notes: |
@@ -3535,7 +3535,7 @@ concepts:
         notes: |
           Reset by _onUserChanged together with the drained set.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1405-1413
+        line_range: 1407-1415
         method: CustomFoodNotifier.deleteCustomFood (+ canDeleteCustomFood)
         semantic: thin delegate to the writer
         notes: |
@@ -3624,7 +3624,7 @@ concepts:
         notes: |
           The switch is a parameter; no Hive, no network.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1415-1420
+        line_range: 1417-1422
         method: isCustomFoodLocked (CustomFoodNotifier)
         semantic: the sheet's one read of the switch
         notes: |
@@ -6139,7 +6139,7 @@ concepts:
         semantic: pass-through
         fields_read: [type, id, name, created_at]
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 254-288
+        line_range: 257-291
         method: buildAiContext (saved templates projection)
         semantic: aggregated
         fields_read: [type, name, exercises (compact projection), assigned_days, days_count, exercise_count]
@@ -6789,7 +6789,7 @@ concepts:
       Hive restore uses same hash key so cross-device restores don't duplicate.
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1263-1333
+        line_range: 1265-1335
         method: SavedMealsNotifier.saveMealPreset + relogSavedMeal + deleteSavedMeal (delegators — relogSavedMeal no longer bumps times_used, a8e3f1)
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 942-1093
@@ -6811,7 +6811,7 @@ concepts:
       - { file: lib/features/auth/screens/restoring_screen.dart, reason: "checks SavedMealKeyMigrator flag (config.get('saved_meal_key_migration_v1')) — not a saved_meal_* row reader; diagnose b8d5c2" }
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1225-1260
+        line_range: 1227-1262
         method: SavedMealsNotifier.build (savedMealsProvider)
         semantic: aggregated
         fields_read: [nutritionBox entries with is_saved_meal=true OR meal_*+is_template=true, times_used]
@@ -6837,7 +6837,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1746-1746
+        line_range: 1748-1748
         method: WeeklyNutritionNotifier (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -8009,7 +8009,7 @@ concepts:
         semantic: display-only
         fields_read: [full_name]
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 45-55
+        line_range: 46-56
         method: buildAiContext (user.name field)
         semantic: display-only
         fields_read: [full_name]
@@ -8369,7 +8369,7 @@ concepts:
           Stamps both Hive bool AND profile.onboarding_completed_at
           timestamp before syncing profile via onboarding_sync.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 170-175
+        line_range: 173-178
         method: buildAiContext (onboarding_completed_at P2 marker)
         semantic: latest
         fields_read: [onboarding_completed_at]
@@ -8476,7 +8476,7 @@ concepts:
       model-role turn against a recent ai_coach_interactions.ai_response.
     writers:
       - file: lib/features/ai_coach/repositories/coach_interaction_repository.dart
-        line_range: 357-408
+        line_range: 370-421
         method: "`recentHistoryExchanges` (CoachInteractionRepository)"
         notes: |
           Reads replayable coach_<ms> rows — EXCLUDES kind-tagged (e.g.
@@ -8485,7 +8485,7 @@ concepts:
           (Hive iteration is insertion order, not chronological), slices the
           last `limit` EXCHANGES, expands each to a user turn then a model turn.
       - file: lib/features/ai_coach/repositories/coach_interaction_repository.dart
-        line_range: 248-277
+        line_range: 249-285
         method: "`updateInteractionWithResponse` (CoachInteractionRepository)"
         notes: |
           APK +43 obs 2 (diagnose a1c6b9) — writes entry['had_hard_failure']
@@ -8539,10 +8539,10 @@ concepts:
           recognizes the server's `'[Photo'`/`'[Video'` placeholder-text
           prefix; `mode` is now derived from it instead of hardcoded.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 171-176
+        line_range: 174-179
         method: recentHistoryExchanges (shim forwarder)
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 903-1293
+        line_range: 931-1330
         method: |
           SendMessageNotifier.send — assembles history ONCE (kill-switched) and
           threads it into BOTH chat() call sites (primary :948 + auth-retry :1028),
@@ -8651,7 +8651,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 178-371
+        line_range: 187-381
         method: build
         semantic: filter
         fields_read: [created_at, kind]
@@ -8659,12 +8659,12 @@ concepts:
           ChatHistoryNotifier.build hides rows at or before the marker; the
           completion_prompt kind is exempt (D3).
       - file: lib/features/ai_coach/repositories/coach_interaction_repository.dart
-        line_range: 406-461
+        line_range: 419-474
         method: recentHistoryExchanges
         semantic: filter
         fields_read: [created_at]
       - file: lib/features/ai_coach/repositories/coach_interaction_repository.dart
-        line_range: 207-244
+        line_range: 208-245
         method: _findRecentDuplicateMessageKey
         semantic: filter
         fields_read: [created_at]
@@ -8712,20 +8712,20 @@ concepts:
       cloud — see sync_methods notes below.
     writers:
       - file: lib/features/ai_coach/repositories/coach_interaction_repository.dart
-        line_range: 80-171
+        line_range: 81-172
         method: CoachInteractionRepository.saveInteraction + saveUserMessagePending
         notes: |
           Tech-debt audit 2026-05-20 finding A10 — canonical writer for
           coach_<ms> rows. Moved out of AiCoachRepository (now thin
           shim). id = 'coach_${DateTime.now().millisecondsSinceEpoch}'.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 73-100
+        line_range: 74-101
         method: saveInteraction (shim forwarder)
         notes: |
           Forwarder retained for back-compat with existing callers
           in main.dart / ai_coach_provider.dart / sync_service.dart.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 903-1293
+        line_range: 931-1330
         method: "`send` (SendMessageNotifier)"
         notes: |
           R3 (2026-07-07): was mislabeled `_sendMessage` (476-500, a method
@@ -8735,7 +8735,7 @@ concepts:
           wrapper, which claims the in-flight flag before the first await and
           releases it in `finally` (diagnose 3e7b41).
       - file: lib/features/ai_coach/repositories/coach_interaction_repository.dart
-        line_range: 180-188
+        line_range: 181-189
         method: recordMediaSaveDecision
         notes: |
           Unit 8 (coach-media-consent, OI-25, 2026-07-30) — in-place
@@ -8745,7 +8745,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 178-371
+        line_range: 187-381
         method: ChatHistoryNotifier.build (chat scroll buffer)
         semantic: historical-series
         fields_read: [created_at, user_message, ai_response, model_used, channel, tool_calls, media_url, media_type, media_storage_path, media_save_state]
@@ -8917,7 +8917,7 @@ concepts:
           (returns success WITHOUT rewriting when already 'completed') + stamps
           completed_via on the schedule + wlog rows.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 402-431
+        line_range: 412-441
         method: completeWorkoutFromPrompt
         notes: |
           Since 1b a thin call to CoachDayCompletion.completeOnTap (door
@@ -8936,7 +8936,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 176-371
+        line_range: 185-381
         method: build
         semantic: flag-check
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
@@ -8955,7 +8955,7 @@ concepts:
           (entries.sort), so the prompt row's stamp must be UTC with Z
           (diagnose f3d704; ordering test runs under two host zones).
       - file: lib/features/ai_coach/screens/ai_coach/chat_area.dart
-        line_range: 46-61
+        line_range: 45-60
         method: _buildChatArea completion-prompt branch
         semantic: display-only
         fields_read: [kind, planned, logged]
@@ -9394,13 +9394,13 @@ concepts:
         notes: Partitions auto-run intents out of state (queued cards are added first) and dispatches each once.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 176-371
+        line_range: 185-381
         method: build
         semantic: display-only
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
         notes: ChatHistoryNotifier.build renders the re-shown tile; its fresh UTC created_at sorts it under the reply that asked for it.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 87-128
+        line_range: 88-129
         method: filterVisibleIntents
         semantic: flag-check
         fields_read: [type]
@@ -9440,7 +9440,7 @@ concepts:
           moved out of AiCoachRepository (now thin shim forwarder).
           Appends to existing notes; runs nightly 11PM IST.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 148-160
+        line_range: 151-163
         method: extractCoachingNotes (shim forwarder)
         notes: |
           Legacy method name preserved on the shim for back-compat.
@@ -9807,7 +9807,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1021-1035
+        line_range: 1023-1037
         method: "AiBreakdownNotifier.saveMeal catch block"
         semantic: pass-through
         fields_read: []
@@ -10244,7 +10244,7 @@ concepts:
           (pre-#15.4 B2) these were null for new users → "Injuries"
           permanently flagged missing.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 38-200
+        line_range: 39-203
         method: buildAiContext (profile.* fields)
         semantic: pass-through
         fields_read: [injuries, wake_up_time, preferred_workout_time, physique_focus]
@@ -10861,7 +10861,7 @@ concepts:
         method: GatewayRetryPlan.forTap
         notes: ONE id per tap and the cap value; the only place a call site gets either.
       - file: lib/core/services/supabase_service.dart
-        line_range: 646-763
+        line_range: 645-770
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
@@ -10885,7 +10885,7 @@ concepts:
         fields_read: [user_id, channel, model_used, replay_body, created_at]
         notes: the pure decision (fresh / replay / in_progress / refused); success = real model label and an envelope whose hash equals this input.
       - file: lib/core/services/supabase_service.dart
-        line_range: 764-770
+        line_range: 778-784
         method: isHandlerAnswered
         semantic: flag-check
         fields_read: [status, details]
@@ -10936,7 +10936,7 @@ concepts:
           within 60s of an existing entry UPDATEs instead of inserting.
           Companion to the server-side placeholder dedup.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 171-337
+        line_range: 180-346
         method: ChatHistoryNotifier (display surface)
         semantic: historical-series
         fields_read: [failed, error_text, pending, ai_response, created_at]
@@ -13503,7 +13503,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/admin/repositories/admin_dashboard_repository.dart
-        line_range: 1-38
+        line_range: 1-49
         method: AdminDashboardRepository.fetch
         semantic: pass-through
         fields_read: [full admin-dashboard-data response body]
@@ -17157,7 +17157,7 @@ concepts:
       the URL out from under a later read.
     writers:
       - file: lib/main.dart
-        line_range: 121-134
+        line_range: 122-135
         method: "main() — kIsWeb capture block"
         semantic: captures-Uri.base-before-GoRouter-boots
     readers:
@@ -18681,7 +18681,7 @@ concepts:
         notes: pulls ALL ai_coach_interactions rows for the user, no channel filter of its own — the filter lives entirely on the render side.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 254-269
+        line_range: 263-278
         method: "ChatHistoryNotifier.build"
         semantic: flag-check
     hive:
@@ -18723,7 +18723,7 @@ concepts:
         method: build (contact card)
         semantic: display-only
       - file: lib/features/profile/screens/delete_account_screen.dart
-        line_range: 169
+        line_range: 171
         method: razorpay_cancel_failed error branch
         semantic: display-only
     readers: []
@@ -21710,7 +21710,7 @@ concepts:
         method: logMeasurement + logMeasurements
         notes: Writer tier. Both validate the ROUNDED value and emit tier=writer. logMeasurements (L2b Landing B) is the sheet's batch writer - all-or-nothing, one put, one fan-out, one event per call.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1832-1864
+        line_range: 1869-1901
         method: PendingLogActionsNotifier._parse (case log_measurement)
         notes: Chat parse tier. Type tests, never casts; checks the RAW value; emits tier=chat (a wrong-typed value of a registered site emits side=wrongtype).
       - file: lib/core/services/sync/sync_health.dart
@@ -22371,7 +22371,7 @@ concepts:
         method: body (MeasurementsCardFrame(child: _buildBody()))
         notes: L2b Landing C, E3. One line; the frame owns the flag and the height cap, so a flag-OFF screen returns its own body instance.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 381-387
+        line_range: 382-388
         method: MeasurementChipSlot (the mount line in build)
         notes: L2b Landing C, E4. Between the quick prompts and the input bar, with no condition of its own; the slot owns its flag, prompt, focus and sending checks and is given no send callback; onShown scrolls a chat that was at its bottom back to its bottom (keepBottomAfterChip).
     readers:
@@ -24212,6 +24212,74 @@ concepts:
     sync_methods: []
     regression_test: test/contracts/coach_recent_actions_writer_to_reader_test.dart
 
+  - concept: coach_queued_line_settlement
+    domain: cross_domain
+    behavioral_test_path: test/contracts/coach_tool_intents_link_behavioral_test.dart
+    behavioral_test_path_settle: test/ai_coach/queued_line_text_test.dart
+    behavioral_test_path_log: test/contracts/coach_queued_line_log_fallback_test.dart
+    description: |
+      OI-654 (plan docs/plan-reviews/oi654-655-coach-queued-line-caption.md, diagnose 5e8b3a).
+      A coach reply that says "Queued. Tap APPLY to log it." is the MODEL's own text
+      (prescribed by write_claim_prompt.ts, stored as is). After APPLY or DISMISS the sentence
+      is worded from the state of the card it points at, at render time; nothing stored changes
+      text. LINK: updateInteractionWithResponse writes the local-only coachBox key tool_intents
+      ([{id, type}] of the QUEUED intents, auto-run ones excluded) in the SAME put as
+      ai_response; every call sets it or removes it. The three reply sites register the queued
+      cards in provider state BEFORE the bubble is built. READER: ChatHistoryNotifier.build and
+      the live bubble carry ChatMessage.toolIntents; chat_area.dart calls settledReplyText,
+      which gathers the facts (the dispatched and dismissed markers in coachBox, the live
+      intent; after a prune or restart the CoachActionLog stored result) only when the reply holds
+      one of the six prescribed sentences. Any live card keeps
+      the sentence; otherwise Applied. / Applied in part. / No changes were made. / Dismissed. / Not applied.; a reply
+      with no link (older row, cloud-restored row) reads That card is no longer open. Switch
+      configBox disable_queued_line_settle. Stated residue: the outcome cannot survive a
+      sign-out (the cloud keeps no record of it).
+    writers:
+      - file: lib/features/ai_coach/repositories/coach_interaction_repository.dart
+        line_range: 1-9999
+        method: "updateInteractionWithResponse(toolIntents:) -- tool_intents set or removed in the same put as ai_response"
+        semantic: hive-write
+      - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
+        line_range: 1-9999
+        method: "updateInteractionWithResponse forwarder (passes toolIntents)"
+        semantic: pass-through
+      - file: lib/features/ai_coach/providers/ai_coach_provider.dart
+        line_range: 1-9999
+        method: "the three reply sites (media, send, auth re-send): _registerQueuedIntents before replaceLastMessage, toolIntents on the bubble and on the stored row"
+        semantic: hive-write
+      - file: lib/features/ai_coach/services/tool_dispatcher.dart
+        line_range: 1-9999
+        method: "ToolDispatcher._stampDispatched -- the intent_<id>_dispatched_at marker, only after a success"
+        semantic: hive-write
+      - file: lib/features/ai_coach/widgets/tool_confirm_card.dart
+        line_range: 1-9999
+        method: "ToolConfirmCard._skip -- the intent_<id>_dismissed_at marker (dismissedMarkerKey)"
+        semantic: hive-write
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/ai_coach/providers/ai_coach_provider.dart
+        line_range: 1-9999
+        method: "ChatHistoryNotifier.build -- ChatMessage.toolIntents from the row's tool_intents (ToolIntentRef.parseList, defensive)"
+        semantic: pass-through
+        fields_read: [tool_intents]
+      - file: lib/features/ai_coach/services/queued_line_settlement.dart
+        line_range: 1-9999
+        method: "settledReplyText / settleQueuedLines / intentFactOf / findQueuedSpans"
+        semantic: derived
+        fields_read: [tool_intents, intent_<id>_dispatched_at, intent_<id>_dismissed_at, recent_coach_actions]
+      - file: lib/features/ai_coach/screens/ai_coach/chat_area.dart
+        line_range: 1-9999
+        method: "_buildChatArea -- ChatBubble(text: settledReplyText(...)), the full pending intent list already watched"
+        semantic: pass-through
+    hive:
+      box: coachBox
+      key_prefix: tool_intents
+    cloud:
+      table: ""
+      columns: []
+    sync_methods: []
+    regression_test: test/contracts/coach_queued_line_settlement_writer_to_reader_test.dart
+
   - concept: coach_server_text_snapshot_paths
     domain: cross_domain
     behavioral_test_path: test/contracts/server_text_snapshot_paths_test.dart
@@ -24726,3 +24794,84 @@ concepts:
       4. Known limits: OI-619 (an owner who can PATCH approved), a second account made after
          delete-account (sybil, out of scope by the founder's decision), votes the purge
          already deleted cannot be restored by the rollback.
+
+  - concept: provider_load_retry_rule
+    domain: cross_domain
+    behavioral_test_path: test/contracts/provider_retry_behavioral_test.dart
+    behavioral_test_path_end_to_end: test/contracts/call_function_timeout_behavioral_test.dart
+    behavioral_test_path_rule: test/contracts/provider_retry_rule_test.dart
+    description: |
+      OI-649 (diagnose c9a4e7): how a provider whose load threw is asked again. One rule at
+      the container, `appProviderRetry` (lib/core/services/provider_retry.dart), passed as
+      `ProviderScope(retry:)` at the three entry points: a FINAL answer (an Error, a
+      ProviderException, a FinalLoadAnswer, a TimeoutException, any FunctionException with a
+      status, a 4xx AuthException, a request / schema / auth / data / integrity / privilege
+      PostgrestException code) is never asked again; anything else at most twice (0.5 s, 1 s).
+      Riverpod 3's own rule asked ten times over 38 s and kept the screen on its skeleton
+      for all of it. Kill switch configBox['disable_provider_retry_rule'] (removal: its own OI).
+    writers:
+      - file: lib/core/services/provider_retry.dart
+        line_range: 1-9999
+        method: appProviderRetry
+        semantic: final-answer-never-asked-again-else-at-most-twice
+    readers:
+      - file: lib/main.dart
+        line_range: 1-9999
+        method: main
+        semantic: passes-the-rule-to-the-one-ProviderScope
+      - file: lib/features/admin/screens/admin_dashboard_screen.dart
+        line_range: 1-9999
+        method: build
+        semantic: shows-its-error-state-as-soon-as-the-provider-reports-it
+    hive:
+      box: configBox
+      key: disable_provider_retry_rule
+      shape: "bool, absent = rule ON; debug-set only"
+    cloud:
+      table: null
+      columns: []
+    forbidden_legacy_patterns:
+      - "a ProviderScope or ProviderContainer in lib/ without retry: appProviderRetry"
+    class_constraints: |
+      1. A new exception that is a final answer implements FinalLoadAnswer; the rule never
+         reads an exception's text.
+      2. callFunction owns the re-send of a gateway answer, so a provider re-ask of a
+         FunctionException with a status would multiply it: such an answer is final here.
+
+  - concept: edge_function_call_time_limit
+    domain: cross_domain
+    behavioral_test_path: test/contracts/call_function_timeout_behavioral_test.dart
+    behavioral_test_path_rule: test/contracts/function_timeout_rule_test.dart
+    description: |
+      OI-649 (diagnose c9a4e7): the limit of ONE attempt of `SupabaseService.callFunction`,
+      decided by `effectiveFunctionTimeout` (lib/core/services/function_call_timeout.dart):
+      an explicit `timeout:` wins; a call with a coach budget has none (the budget owns its
+      limits); any other call gets 120 s. Applied around the one raw invoke, so a
+      TimeoutException is not a FunctionException and is never re-sent. The admin call names
+      20 s and one gateway re-send; the weekly report names its gate's limit + 10 s;
+      delete-account names 150 s. The limit is per attempt: repeated gateway answers still
+      cost attempts x limit plus the backoff. Out of scope: direct functions.invoke sites and
+      callFunctionAnonymous. Kill switch configBox['disable_function_default_timeout'] (the
+      default only, never an explicit limit; removal: its own OI).
+    writers:
+      - file: lib/core/services/supabase_service.dart
+        line_range: 1-9999
+        method: callFunction
+        semantic: bounds-one-attempt-by-the-effective-limit
+    readers:
+      - file: lib/features/admin/repositories/admin_dashboard_repository.dart
+        line_range: 1-9999
+        method: fetch
+        semantic: ends-in-the-screens-error-state-after-20-s-of-silence
+    hive:
+      box: configBox
+      key: disable_function_default_timeout
+      shape: "bool, absent = default limit ON; debug-set only"
+    cloud:
+      table: null
+      columns: []
+    forbidden_legacy_patterns:
+      - "a callFunction call that hands a coach budget and a timeout both without a reason"
+    class_constraints: |
+      1. A new long-running caller (over 120 s) names its own timeout: the default would clip it.
+      2. A timeout never re-sends: the handler may still run.

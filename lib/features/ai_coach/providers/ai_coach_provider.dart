@@ -32,6 +32,7 @@ import '../services/coach_meal_log.dart';
 import '../services/conversational_log_handler.dart';
 import 'pending_tool_intents_provider.dart';
 import '../models/tool_intent.dart';
+import '../models/tool_intent_ref.dart';
 
 // ── Chat Message Model ───────────────────────────────────────────
 
@@ -109,6 +110,12 @@ class ChatMessage {
   /// the confusing broken-image icon.
   final bool mediaFailed;
 
+  /// OI-654 — the queued cards ({id, type}) this AI reply points at, read from
+  /// the row's local-only `tool_intents` (written in the same put as the reply)
+  /// or taken from the live response. Empty for a user bubble, for a reply that
+  /// queued nothing and for a row written before the link existed.
+  final List<ToolIntentRef> toolIntents;
+
   const ChatMessage({
     required this.text,
     required this.isUser,
@@ -126,6 +133,7 @@ class ChatMessage {
     this.mediaStoragePath,
     this.mediaAnalysisComplete = false,
     this.mediaSaveState,
+    this.toolIntents = const [],
   });
 
   /// Unit 8 — returns a copy with media-consent fields overridden. Used by
@@ -154,6 +162,7 @@ class ChatMessage {
       mediaStoragePath: mediaStoragePath,
       mediaAnalysisComplete: mediaAnalysisComplete ?? this.mediaAnalysisComplete,
       mediaSaveState: mediaSaveState ?? this.mediaSaveState,
+      toolIntents: toolIntents,
     );
   }
 }
@@ -354,6 +363,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
           isUser: false,
           timestamp: createdAt.add(const Duration(seconds: 1)),
           mode: mode,
+          toolIntents: ToolIntentRef.parseList(interaction['tool_intents']),
         ));
       }
     }
@@ -513,6 +523,24 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
       return;
     }
   }
+}
+
+/// OI-654: register the QUEUED cards of a reply in provider state BEFORE the
+/// reply bubble is built. The bubble reads each linked intent's state to word a
+/// "Queued. Tap APPLY" sentence; an intent that is not registered yet reads as
+/// gone, so the order is load-bearing (`coach_queued_reply_order_test.dart`).
+/// Idempotent: `addIntents` skips an id it holds, and the later full call still
+/// carries the auto-run dispatch.
+///
+/// Returns the registered ids so a turn that fails AFTER the registration (the
+/// error bubble replaces the reply, a retry mints new cards) can take its own
+/// cards back with `retractPending`.
+List<String> _registerQueuedIntents(Ref ref, List<ToolIntent> intents) {
+  final queued =
+      intents.where((i) => !kAutoRunIntentTypes.contains(i.type)).toList();
+  if (queued.isEmpty) return const [];
+  ref.read(pendingToolIntentsProvider.notifier).addIntents(queued);
+  return [for (final i in queued) i.id];
 }
 
 final chatHistoryProvider =
@@ -730,6 +758,7 @@ class SendMessageNotifier extends Notifier<bool> {
       coachKey: coachKey,
     ));
 
+    var registeredQueued = const <String>[];
     try {
       final context = repo.buildAiContext();
 
@@ -754,12 +783,16 @@ class SendMessageNotifier extends Notifier<bool> {
       // A2a (2026-09-21) — strip a JSON/YAML-shaped Gemini reply before it
       // ever reaches the chat bubble. The Hive-persisted copy below keeps
       // the ORIGINAL aiResponse.reply — only the rendered bubble is cleaned.
+      // OI-654: the queued cards are in provider state BEFORE the bubble that
+      // points at them is built (see _registerQueuedIntents).
+      registeredQueued = _registerQueuedIntents(ref, aiResponse.toolIntents);
       chatNotifier.replaceLastMessage(ChatMessage(
         text: detectAndStripJsonShapedReply(aiResponse.reply,
                 allowYamlHeuristic: false) ??
             aiResponse.reply,
         isUser: false,
         timestamp: DateTime.now(),
+        toolIntents: ToolIntentRef.queuedOf(aiResponse.toolIntents),
       ));
 
       // Bug #19 — TWO-WRITE PATTERN, step 2: update the same pending row.
@@ -769,6 +802,7 @@ class SendMessageNotifier extends Notifier<bool> {
         modelUsed: aiResponse.modelUsed,
         hadHardFailure: aiResponse.hadHardFailure,
         refunded: aiResponse.refunded,
+        toolIntents: ToolIntentRef.queuedOf(aiResponse.toolIntents),
       );
 
       // Unit 8 — analysis just completed; flip the LIVE user photo bubble
@@ -808,6 +842,10 @@ class SendMessageNotifier extends Notifier<bool> {
       }
     } catch (e) {
       final errStr2 = e.toString();
+      // OI-654: cards registered for a reply that did not finish are taken back.
+      ref
+          .read(pendingToolIntentsProvider.notifier)
+          .retractPending(registeredQueued);
       // A5/OI-226 (f7a2c9, 2026-09-21): every branch below shows the user a
       // distinct AI/network-failure chat bubble (no internet, photo too
       // large, storage upload incomplete, Gemini 502/503/504, PRO-required),
@@ -1072,6 +1110,7 @@ class SendMessageNotifier extends Notifier<bool> {
     // catch included (a hard 90 s deadline, see [CoachCallBudget]).
     final turnWatch = Stopwatch()..start();
     var resendTimedOut = false;
+    var registeredQueued = const <String>[];
     try {
       // Build FULL context from all Hive boxes via repository,
       // then enrich with historical data if the message is a historical query.
@@ -1094,12 +1133,16 @@ class SendMessageNotifier extends Notifier<bool> {
       // A2a (2026-09-21) — strip a JSON/YAML-shaped Gemini reply before it
       // ever reaches the chat bubble. The Hive-persisted copy below keeps
       // the ORIGINAL aiResponse.reply — only the rendered bubble is cleaned.
+      // OI-654: the queued cards are in provider state BEFORE the bubble that
+      // points at them is built (see _registerQueuedIntents).
+      registeredQueued = _registerQueuedIntents(ref, aiResponse.toolIntents);
       chatNotifier.replaceLastMessage(ChatMessage(
         text: detectAndStripJsonShapedReply(aiResponse.reply,
                 allowYamlHeuristic: false) ??
             aiResponse.reply,
         isUser: false,
         timestamp: DateTime.now(),
+        toolIntents: ToolIntentRef.queuedOf(aiResponse.toolIntents),
       ));
 
       // Bug #19 — TWO-WRITE PATTERN, step 2: update the same pending entry
@@ -1110,6 +1153,7 @@ class SendMessageNotifier extends Notifier<bool> {
         modelUsed: aiResponse.modelUsed,
         hadHardFailure: aiResponse.hadHardFailure,
         refunded: aiResponse.refunded,
+        toolIntents: ToolIntentRef.queuedOf(aiResponse.toolIntents),
       );
 
       // Extract coaching notes after every AI response
@@ -1141,6 +1185,9 @@ class SendMessageNotifier extends Notifier<bool> {
             .addIntents(aiResponse.toolIntents);
       }
     } catch (e) {
+      ref
+          .read(pendingToolIntentsProvider.notifier)
+          .retractPending(registeredQueued);
       debugPrint('[AiCoachProvider.sendMessage] error: $e');
       final errStr = e.toString();
       final clipped = errStr.length > 500 ? errStr.substring(0, 500) : errStr;
@@ -1162,6 +1209,7 @@ class SendMessageNotifier extends Notifier<bool> {
 
       if (isAuthError && turnWatch.elapsed <= CoachCallBudget.effectiveLatestAuthResend) {
         debugPrint('[AiCoachProvider] Auth error detected, refreshing token + auto-retry...');
+        var retryRegistered = const <String>[];
         try {
           await (refreshSessionOverride?.call() ??
                   SupabaseService.instance.client.auth.refreshSession())
@@ -1190,12 +1238,15 @@ class SendMessageNotifier extends Notifier<bool> {
           // A2a (2026-09-21) — same guard as the primary send path above;
           // the auth-retry path renders a Gemini reply too and must not be
           // the one untouched site that reintroduces this bug.
+          // OI-654: queued cards first, then the bubble that points at them.
+          retryRegistered = _registerQueuedIntents(ref, retryResponse.toolIntents);
           chatNotifier.replaceLastMessage(ChatMessage(
             text: detectAndStripJsonShapedReply(retryResponse.reply,
                     allowYamlHeuristic: false) ??
                 retryResponse.reply,
             isUser: false,
             timestamp: DateTime.now(),
+            toolIntents: ToolIntentRef.queuedOf(retryResponse.toolIntents),
           ));
           // Bug #19 — update the SAME pending coachBox row, don't insert a new one.
           await repo.updateInteractionWithResponse(
@@ -1204,6 +1255,7 @@ class SendMessageNotifier extends Notifier<bool> {
             modelUsed: retryResponse.modelUsed,
             hadHardFailure: retryResponse.hadHardFailure,
             refunded: retryResponse.refunded,
+            toolIntents: ToolIntentRef.queuedOf(retryResponse.toolIntents),
           );
           await repo.extractCoachingNotes();
           ref.invalidate(coachInsightProvider);
@@ -1226,6 +1278,9 @@ class SendMessageNotifier extends Notifier<bool> {
           }
           return; // Success — skip error message below
         } catch (retryErr) {
+          ref
+              .read(pendingToolIntentsProvider.notifier)
+              .retractPending(retryRegistered);
           debugPrint('[AiCoachProvider] Auto-retry after refresh failed: $retryErr');
           // OI-505: a re-send (or its refresh) that timed out shows the timeout
           // copy, not the original auth error's text.
