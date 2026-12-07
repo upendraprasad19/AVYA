@@ -83,12 +83,8 @@ const _readers = <String, String>{
       'the bytes source over the device cache',
   'lib/features/profile/services/progress_photo_index.dart':
       'the local photo list (never pushed or restored)',
-  'lib/features/profile/services/report_photo_rings.dart':
-      'Reports ring indexes (day keys only, pure)',
   'lib/features/profile/widgets/photo_timeline_graph_view.dart':
       'the viewer graph',
-  'lib/features/profile/widgets/report_weight_chart_rings.dart':
-      'Reports rings (day keys only; draws no photo)',
   'lib/shared/widgets/paywall_sheet.dart':
       'copy lines only',
 };

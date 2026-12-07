@@ -23,6 +23,20 @@ class WeightTrendPoint {
 /// (`features/home/widgets/pr_trend_sheet.dart`) windows its series with it too.
 List<WeightTrendPoint> weightTrendWindow(
     List<WeightTrendPoint> entries, Duration? window) {
+  final parts = weightTrendWindowParts(entries, window);
+  final carried = parts.carried;
+  return [if (carried != null) carried, ...parts.inWindow];
+}
+
+/// [weightTrendWindow] in its two parts: the points INSIDE the window, and the
+/// one point carried in from before it (null for `All`, and when nothing is
+/// earlier). The graph draws both; a reader that describes "the range" (the
+/// Reports projection sentence, founder decision W9 of 2026-12-07) takes
+/// `inWindow` only. One function, so the joined-in point and the range are
+/// one decision (a second cutoff rule on UTC days could differ from this
+/// local-midnight one by a boundary day on a device in a DST zone).
+({WeightTrendPoint? carried, List<WeightTrendPoint> inWindow})
+    weightTrendWindowParts(List<WeightTrendPoint> entries, Duration? window) {
   DateTime? dayOf(WeightTrendPoint p) {
     final parsed = DateTime.tryParse(p.date);
     return parsed == null
@@ -43,7 +57,7 @@ List<WeightTrendPoint> weightTrendWindow(
     return c != 0 ? c : a.i.compareTo(b.i);
   });
   final all = [for (final e in indexed) e.p];
-  if (window == null || all.isEmpty) return all;
+  if (window == null || all.isEmpty) return (carried: null, inWindow: all);
 
   // Anchor the cutoff to the latest sample (not "now") so a user who hasn't
   // logged recently still sees their most recent stretch.
@@ -52,8 +66,10 @@ List<WeightTrendPoint> weightTrendWindow(
   // Carry-forward: prepend the last point strictly before the cutoff if one
   // exists, so a lone recent weigh-in still draws a connecting line.
   final beforeIdx = all.lastIndexWhere((p) => dayOf(p)!.isBefore(cutoff));
-  if (beforeIdx >= 0) return [all[beforeIdx], ...inWindow];
-  return inWindow;
+  return (
+    carried: beforeIdx >= 0 ? all[beforeIdx] : null,
+    inWindow: inWindow,
+  );
 }
 
 /// The calendar day of an IST date key as a UTC day (null when unparseable).
@@ -126,8 +142,8 @@ const double kWeightTrendBottomReserved = 20;
 /// A genuine single-ever weigh-in still shows one point (nothing to connect to).
 ///
 /// Self-contained card chrome (label + latest + chips + chart + optional goal
-/// footer + optional "View full history →"). Shared by Home; the Reports screen
-/// keeps its own framing.
+/// footer + optional "View full history →"). Home and Reports both mount it
+/// (through `HomeWeightTrendCard`); Reports adds its own footer.
 class WeightTrendChart extends StatefulWidget {
   /// Any order — the widget sorts by date ascending.
   final List<WeightTrendPoint> entries;
@@ -154,6 +170,13 @@ class WeightTrendChart extends StatefulWidget {
   /// draw, a tap opens nothing.
   final void Function(WeightTrendMarker marker)? onPhotoMarkerTap;
 
+  /// A footer of the host's own under the graph, built from the weigh-in days
+  /// INSIDE the chosen range (one per day, never the point joined in from
+  /// before it; one or more). When given, the built-in "reached your goal
+  /// weight" row is not drawn: the host's footer says it in its own words.
+  /// Null (Home): the built-in row.
+  final Widget Function(List<WeightTrendDayPoint> inRange)? footerBuilder;
+
   const WeightTrendChart({
     super.key,
     required this.entries,
@@ -163,6 +186,7 @@ class WeightTrendChart extends StatefulWidget {
     this.onViewFullHistory,
     this.photos = const [],
     this.onPhotoMarkerTap,
+    this.footerBuilder,
   });
 
   @override
@@ -215,8 +239,11 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
     }
 
     // Every range draws every weigh-in day of its window (W2).
+    final parts = weightTrendWindowParts(widget.entries, _rangeWindow());
+    final carried = parts.carried;
     final days =
-        weightTrendDays(weightTrendWindow(widget.entries, _rangeWindow()));
+        weightTrendDays([if (carried != null) carried, ...parts.inWindow]);
+    final footerBuilder = widget.footerBuilder;
     // Photo days (green dots). Empty for a user with no photos.
     final markers = weightTrendMarkers(days, widget.photos);
     final showGold =
@@ -306,7 +333,9 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
               height: widget.chartHeight,
               child: _buildChart(days, markers, target)),
 
-          if (reachedGoal) ...[
+          if (footerBuilder != null)
+            footerBuilder(weightTrendDays(parts.inWindow))
+          else if (reachedGoal) ...[
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

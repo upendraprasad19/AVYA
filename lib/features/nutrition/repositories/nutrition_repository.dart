@@ -106,27 +106,6 @@ class NutritionRepository {
 
   // ── Weight Trend ──────────────────────────────────────────────
 
-  /// Returns the last [limit] weight entries sorted by date ascending.
-  List<Map<String, dynamic>> getWeightEntries({int limit = 10}) {
-    final entries = <Map<String, dynamic>>[];
-
-    for (final raw in _hive.healthBox.values) {
-      if (raw is! Map) continue;
-      final log = Map<String, dynamic>.from(raw);
-      if (log['weight_kg'] != null && log['date'] != null) {
-        entries.add(log);
-      }
-    }
-
-    entries.sort((a, b) =>
-        (a['date'] as String? ?? '').compareTo(b['date'] as String? ?? ''));
-
-    if (entries.length > limit) {
-      return entries.sublist(entries.length - limit);
-    }
-    return entries;
-  }
-
   // ── Daily Macros ─────────────────────────────────────────────────
 
   /// Daily macros for a date range.
