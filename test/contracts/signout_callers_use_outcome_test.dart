@@ -187,7 +187,7 @@ void main() {
     final offenders = <String>[];
     for (final f in Directory('lib').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
-      if (f.path.endsWith('core/copy/sign_out_copy.dart')) continue;
+      if (f.path.replaceAll(r'\', '/').endsWith('core/copy/sign_out_copy.dart')) continue;
       final src = f.readAsStringSync();
       for (final h in heads) {
         if (src.contains(h)) offenders.add('${f.path} carries "$h..."');

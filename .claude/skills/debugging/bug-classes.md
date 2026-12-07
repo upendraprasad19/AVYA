@@ -1845,7 +1845,7 @@ added, false of the flip being performed.
 - **Root-cause shape:** `Directory.listSync` returns backslash paths on Windows. The test turns `.path` into a string and compares it, or uses it as a key, against a literal written with `/`. Building a path (`'${dir.path}/x'`) is fine; COMPARING one is the bug.
 - **Fix pattern:** normalise at the point the string is made: `.path.replaceAll(r'\', '/')` (the repo's existing inline idiom, e.g. `test/contracts/age_floor_pickers_test.dart:86`), or match on `f.uri.pathSegments`. Never loosen the expected literal.
 - **Test shape:** none can catch it on Linux CI. Proof is a Windows run with the normalisation reverted (confirm the revert by `git diff`, not by a grep).
-- **Prior incidents:** `2026-09-27-alert-threshold-test-windows-path-separator-d4a7c1.md`, `2026-09-30-migration-ledger-057-forward-slash-windows-path-d4e7c2.md` (id d4e7c2 is shared with an unrelated doc, so cite the filename), `9b1621` (2026-10-21, three contract tests).
+- **Prior incidents:** `2026-09-27-alert-threshold-test-windows-path-separator-d4a7c1.md`, `2026-09-30-migration-ledger-057-forward-slash-windows-path-d4e7c2.md` (id d4e7c2 is shared with an unrelated doc, so cite the filename), `9b1621` (2026-10-21, three contract tests). Fourth: `a7f3c9` (2026-12-07, six tests; a Windows MERGE commit was refused by the regression catalog).
 - **Regression test:** `test/contracts/lapse_gap_policy_writer_to_reader_test.dart`, `body_measurement_sites_derivation_test.dart`, `clean_orphan_media_pro_recheck_test.dart`.
 
 ### 2.112 A floating version in a dependency we do not own (a plugin's `x.y.+`, a POM's LATEST) fails builds and silently changes the shipped bytes (NEW 2026-10-21)

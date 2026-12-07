@@ -76,7 +76,7 @@ void main() {
     final hits = <String>[];
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.dart')) continue;
-      if (f.path.endsWith('lib/core/services/custom_food_rules.dart')) continue;
+      if (f.path.replaceAll(r'\', '/').endsWith('lib/core/services/custom_food_rules.dart')) continue;
       final text = _stripComments(f.readAsStringSync()).replaceAll(allowedLine, '');
       if (_mlCompare.hasMatch(text)) hits.add(f.path);
     }

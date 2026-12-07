@@ -303,7 +303,7 @@ void main() {
     for (final f in Directory('lib/shared/widgets').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       if (RegExp(r'\bLineChart\(').hasMatch(f.readAsStringSync())) {
-        withChart.add(f.path);
+        withChart.add(f.path.replaceAll(r'\', '/'));
       }
     }
     expect(withChart, ['lib/shared/widgets/weight_trend_graph.dart']);
