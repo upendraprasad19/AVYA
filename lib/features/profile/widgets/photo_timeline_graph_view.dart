@@ -1,6 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart'
+    show kWeightTrendBottomReserved;
 import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
 import '../services/photo_timeline_graph.dart';
 
@@ -22,6 +26,10 @@ class PhotoTimelineGraphView extends StatelessWidget {
     required this.cursorIndex,
     required this.onCursor,
     required this.onRelease,
+    this.onPhotoMarkerTap,
+    this.boxHeight = 146,
+    this.target = 0,
+    this.progress,
   });
 
   /// Must have at least two points.
@@ -32,7 +40,19 @@ class PhotoTimelineGraphView extends StatelessWidget {
   final ValueChanged<int> onCursor;
   final VoidCallback onRelease;
 
-  static const double height = 120;
+  /// A tap on a chip of the photo lane (OI-648).
+  final void Function(WeightTrendMarker marker)? onPhotoMarkerTap;
+
+  /// The height of the graph WITH its photo lane (the viewer's
+  /// `photoTimelineGraphHeight`); with no photo dot there is no lane and the
+  /// box is that much lower.
+  final double boxHeight;
+
+  /// Goal weight in kg; `<= 0` draws no goal line.
+  final double target;
+
+  /// The start line, the filled progress and the kg to go (OI-659), or null.
+  final WeightTrendProgress? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -40,13 +60,23 @@ class PhotoTimelineGraphView extends StatelessWidget {
     final at = cursorIndex >= 0 && cursorIndex < points.length
         ? points[cursorIndex]
         : null;
+    final lane = graph.markers.isNotEmpty;
+    final height = boxHeight - (lane ? 0 : kWeightTrendLaneHeight);
+    // One grid step per 44 px of plot, between 3 and 6.
+    final plotHeight = height -
+        (lane ? kWeightTrendLaneHeight : 0) -
+        kWeightTrendBottomReserved;
     return SizedBox(
       height: height,
       child: WeightTrendGraph(
         chartKey: const Key('photo_viewer_graph'),
         days: graph.days,
         markers: graph.markers,
-        maxYIntervals: 3,
+        target: target,
+        progress: progress,
+        maxYIntervals: (plotHeight / 44).floor().clamp(3, 6),
+        lane: lane,
+        onPhotoMarkerTap: onPhotoMarkerTap,
         cursor: WeightTrendCursor(
           x: at?.x,
           y: at?.y,

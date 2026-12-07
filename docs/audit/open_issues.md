@@ -7825,16 +7825,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Done when**: the founder has decided which of (1) to (5) to build (each is a product or risk call, none blocks OI-646's fix); for each one built, a behavioural test holds a build (or a restore) open and reads the surface.
 
 
-## OI-648 — Weight graph photo marker: the green dot does not read as tappable and is overshadowed by neighbouring gold dots when weigh-ins are dense; founder idea: a small pin or bubble on photo days (brainstorm first)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-photo-marker-note`
-- **Surfaces**: `lib/shared/widgets/weight_trend_graph.dart`, `lib/shared/widgets/weight_trend_photo_markers.dart` (the one graph Home, Reports and the photo viewer draw)
-- **What**: founder observation 11 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`), made after units A1 and A2 (OI-645) put one graph on Home, Reports and the photo viewer. Decisions W1 and W3 made a photo day a green dot (`AppColors.ok`) of the same size as the gold weigh-in dots. Two things the founder saw: (1) nothing about a green dot says it can be tapped to open the photo; (2) when weigh-ins are dense the green dot is overshadowed by the gold dots next to it. Founder's idea: a small pin or bubble on the days where a photo was uploaded, so the user sees a picture is there; it must look decent. Not designed yet: the founder asked for a brainstorm first, after the 2026-12-07 batch is complete.
-- **Done when**: the founder has chosen a marker in a brainstorm (Wardroom design file read first; options shown as a before / after mock-up); the chosen marker is on the one shared graph, so on all three surfaces; a photo day is still visible between dense weigh-ins; the tap target and the tap rule on dense points (unit A's plan) still hold; a test pins it.
-
 ## OI-650 — The Coach's suggestMeal is not forced on a meal ask (the model skipped it and quoted its own numbers) and drops every saved food whenever the model sets cuisine indian (no UI sets it); low-protein saved foods can never reach the top five
 
 - **Status**: OPEN
