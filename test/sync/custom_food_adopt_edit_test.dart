@@ -17,7 +17,7 @@
 // adopt a queued or drained id (T6); read the keys before the lock (T6c);
 // write `approved` (T11); write `created_at` / bump `updated_at` / drop `type`
 // / replace the row whole (T1); ignore the one-name rule (T5); ignore either
-// switch (T15, T16); write a no-op row (T1b, T8b); adopt a cloud null as the
+// switch (T15, T16); adopt a cloud null as the
 // old local value (T4); skip the first-time record (T14).
 //
 // A plain test(), not testWidgets (real file I/O hangs in a testWidgets body).
@@ -74,6 +74,9 @@ void main() {
   });
   tearDown(() async {
     PendingCustomFoodDeletes.drained.clear();
+    NutritionWriteService.debugAfterCustomFoodDeleteQueuedForTests = null;
+    NutritionWriteService.onStateChanged = null;
+    SyncService.customItemRequestTimeoutForTests = null;
     HiveUserSession.debugCurrentUidResolverForTests = null;
     await h.tearDown();
   });
@@ -146,7 +149,13 @@ void main() {
         'calories_per_100g': 150.0
       };
       expect(customFoodContentDiffers(before, edited), isTrue);
+      var wakes = 0;
+      NutritionWriteService.onStateChanged = () => wakes++;
       final events = await watchDuring('custom_food_1', () => restore([edited]));
+      expect(wakes, greaterThan(0),
+          reason: 'an adoption that wrote refreshes the providers (M: '
+              'the invalidation dropped: a late run after the request bound '
+              'cannot rely on restoreCompletedTick)');
       final after = row('custom_food_1');
       expect(after['name'], 'Dal Fry');
       expect(after['calories_per_100g'], 150.0);
@@ -167,9 +176,12 @@ void main() {
       final cloud = await pushed('custom_food_1', _local(_idA, 'Dal'));
       final before = row('custom_food_1');
       expect(customFoodContentDiffers(before, cloud), isFalse);
+      var wakes = 0;
+      NutritionWriteService.onStateChanged = () => wakes++;
       final events = await watchDuring('custom_food_1', () => restore([cloud]));
       expect(row('custom_food_1'), before);
       expect(events, isEmpty);
+      expect(wakes, 0, reason: 'nothing written, nothing woken');
     });
 
     test('T2 an UNPUSHED local edit is never overwritten, and the next push '
@@ -532,6 +544,93 @@ void main() {
       expect(await adopting, 0, reason: 'the edit moved the stamp first');
       expect(row('custom_food_1')['name'], 'Dal');
       expect(row('custom_food_1')['calories_per_100g'], 135);
+    });
+
+    test('T18 THE LATE RUN: the writer lock is parked by another food\'s '
+        'delete, a local edit queues behind it, the restore\'s adoption queues '
+        'behind the edit and the restore\'s request bound fires; once the lock '
+        'is released the late adoption sees the edit (the stamp moved) and '
+        'changes nothing (M: no stamp check / keys read before the lock)',
+        () async {
+      final cloud = await pushed('custom_food_1', _local(_idA, 'Dal'));
+      await HiveService.instance.customBox
+          .put('custom_food_2', _local(_idB, 'Roti'));
+      final parked = Completer<void>();
+      NutritionWriteService.debugAfterCustomFoodDeleteQueuedForTests =
+          () => parked.future;
+      SyncService.customItemRequestTimeoutForTests =
+          const Duration(milliseconds: 80);
+      final deleting = NutritionWriteService.instance.deleteCustomFood(_idB);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final editing = NutritionWriteService.instance.upsertCustomFood(
+        id: _idA,
+        name: 'Dal',
+        caloriesPer100g: 135,
+        proteinPer100g: 5,
+        carbsPer100g: 20,
+        fatPer100g: 3,
+        servingG: 100,
+      );
+      await restore([
+        {...cloud, 'name': 'Dal Fry'}
+      ]); // returns after the bound, the adoption still queued
+      expect(row('custom_food_1')['calories_per_100g'], 120,
+          reason: 'the edit has not run yet: the lock is parked');
+      expect(row('custom_food_1')['name'], 'Dal',
+          reason: 'the adoption is queued behind the parked lock: it has not '
+              'read or written anything yet (M: no lock)');
+      parked.complete();
+      await deleting;
+      expect((await editing).success, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(row('custom_food_1')['name'], 'Dal');
+      expect(row('custom_food_1')['calories_per_100g'], 135,
+          reason: 'the late adoption must not undo the edit');
+    });
+
+    test('T19 the keys are written BEFORE the fingerprint is recorded: when '
+        'the record runs the box already holds the adopted row (M: record '
+        'first, then putAll: a failed write would leave the adopted '
+        'fingerprint over the OLD row and the next push would re-send the old '
+        'content over the other device\'s edit)', () async {
+      final cloud = await pushed('custom_food_1', _local(_idA, 'Dal'));
+      final before = row('custom_food_1');
+      var seenAtRecord = '';
+      final adopted = await NutritionWriteService.instance.adoptCloudFoodEdits(
+          kTestUserId,
+          [
+            {...cloud, 'name': 'Dal Fry'}
+          ],
+          baseline: {
+            _idA: CustomFoodBaselineEntry('F', customFoodEditStamp([before])),
+          },
+          fingerprint: (_) => 'F',
+          readStored: () => {'food:$_idA': 'F'},
+          recordConfirmed: (_) async {
+            seenAtRecord = row('custom_food_1')['name'] as String;
+          });
+      expect(adopted, 1);
+      expect(seenAtRecord, 'Dal Fry');
+    });
+
+    test('T20 the edit-sync switch engaged: a first-time restored row is NOT '
+        'recorded (engaged = the old restore) (M: `editSync &&` dropped from '
+        'the first-time record)', () async {
+      await HiveService.instance.configBox
+          .put('disable_custom_food_edit_sync', true);
+      await restore([
+        {
+          'id': _idA,
+          'user_id': kTestUserId,
+          'name': 'Roti',
+          'calories_per_100g': 250.0,
+          'created_at': _atCloud,
+        }
+      ]);
+      expect(
+          SyncSkipIndex.readIndex(HiveService.instance.customBox,
+              SyncSkipDomain.customItem.indexKey),
+          isEmpty);
     });
 
     test('T15 the adopt switch engaged: today\'s restore, nothing adopted, '

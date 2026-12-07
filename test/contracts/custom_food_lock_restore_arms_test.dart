@@ -63,6 +63,14 @@ void main() {
         reason: 'exactly one call, outside any arm-specific branch');
     expect(body.split('.adoptCloudFoodEdits(').length - 1, 1,
         reason: 'exactly one content-adoption call');
+    // OI-579: both recordings are owner-guarded (presence-only; a mid-call
+    // account swap cannot be driven from a test).
+    expect(
+        'ownerChangedNow: () => ownerChangedSince(userId)'
+            .allMatches(body)
+            .length,
+        2,
+        reason: 'M: the adoption record or the first-time record without its owner guard');
     // OI-579 decision 2: the baseline is read BEFORE the rows are fetched.
     final iBaseline = body.indexOf('final baseline = adoptBaseline ??');
     expect(iBaseline, isNonNegative);

@@ -3346,7 +3346,7 @@ concepts:
           body sends it as stored); since step 4c it is omitted while the lock switch is
           live (concept custom_food_lock).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-770
+        line_range: 590-773
         method: _restoreCustomFoods
         semantic: hive-write (restore)
         notes: |
@@ -3361,7 +3361,6 @@ concepts:
         semantic: switch read (opt-out; an unreadable box means ON)
         notes: |
           configBox disable_custom_food_adopt_edit; read in exactly two places; removal OI-640.
-    readers:
       - file: lib/core/services/sync_flags.dart
         line_range: 158-176
         method: customFoodEditSyncEnabled
@@ -3462,7 +3461,7 @@ concepts:
           The failure report runs after the release; every request is bounded.
     readers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-770
+        line_range: 590-773
         method: _restoreCustomFoods
         semantic: hive-write (restore) that skips a queued or drained id
         notes: |
@@ -3550,7 +3549,7 @@ concepts:
         notes: |
           Re-reads inside the lock; owner re-check inside the lock; skips queued and drained ids.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 646-683
+        line_range: 646-686
         method: _restoreCustomFoods (collects the cloud approved map, calls adoption under the bound)
         semantic: restore to the writer
         notes: |
@@ -3620,14 +3619,14 @@ concepts:
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-770
+        line_range: 590-773
         method: _restoreCustomFoods
         semantic: hive-write (customBox['custom_food_<id>'], the whole cloud row)
         notes: |
           Unchanged. The OI-212 half is fixed on the READ side: the row has
           `user_id` and no `type` / `is_custom`.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 785-892
+        line_range: 788-895
         method: syncCommunityItems (food leg, put at 530-532)
         semantic: hive-write into the SHARED foodBox (source community), ONLY behind disable_community_pull_removal
         notes: |
@@ -3691,7 +3690,7 @@ concepts:
       items is OI-96.
     writers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 785-892
+        line_range: 788-895
         method: syncCommunityItems (the early return, then the old body)
         semantic: no-op by default (hive-write into foodBox / exerciseBox only behind the switch)
       - file: lib/core/services/sync_flags.dart
@@ -4819,7 +4818,7 @@ concepts:
           Its own paging loop (a nested embed read) gets the same explicit-direction id
           term behind the same kill switch, and the same restore_row_ceiling_hit event.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 785-892
+        line_range: 788-895
         method: syncCommunityItems
         notes: |
           The community-catalogue pull (500 per page, created_at ascending): an id tie
@@ -4841,7 +4840,7 @@ concepts:
           Writes schedule_<date> (and an additive wlog_<date>) per row; order-independent
           per date, so the fix changes WHICH rows arrive, not how they are applied.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 526-770
+        line_range: 526-773
         method: _restoreCustomExercises / _restoreCustomFoods
         semantic: aggregated
         fields_read: [id, name]

@@ -116,6 +116,26 @@ void main() {
           isFalse);
     });
 
+    test('the nine value columns are exactly these (the push projection '
+        'iterates the same list: dropping one loses it from the push AND the '
+        'adoption)', () {
+      expect(kCustomFoodValueKeys, [
+        'calories_per_100g',
+        'protein_per_100g',
+        'carbs_per_100g',
+        'fat_per_100g',
+        'fiber_per_100g',
+        'calories_std',
+        'protein_std',
+        'carbs_std',
+        'fat_std',
+      ]);
+      for (final k in kCustomFoodValueKeys) {
+        expect(customFoodContentDiffers(local, {...local, k: 7}), isTrue,
+            reason: k);
+      }
+    });
+
     test('a real change in any compared column is a difference', () {
       for (final e in <String, Object?>{
         'name': 'Dal Fry',

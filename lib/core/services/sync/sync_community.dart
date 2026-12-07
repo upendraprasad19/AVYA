@@ -659,7 +659,10 @@ extension SyncServiceCommunity on SyncService {
       };
       // OI-579: a held food also takes the CONTENT of another device's edit
       // (never over an unpushed local edit). Both adoptions share ONE stall
-      // budget: a timeout in the first means the second never starts this pass.
+      // budget. `Future.timeout` does not cancel the inner future: after a
+      // timeout a stuck first call, and then the second, still run LATER under
+      // the writer lock (T18 drives that late run; T6c pins that the keys and the
+      // stamp are read inside the lock).
       await Future<void>(() async {
         await NutritionWriteService.instance
             .adoptCloudApprovedFoods(userId, cloudApproved);

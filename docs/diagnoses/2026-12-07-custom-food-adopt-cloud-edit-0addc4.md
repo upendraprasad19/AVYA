@@ -40,7 +40,7 @@ recurrence: >
 ist_handling: not_applicable - no date key is read or written; created_at and updated_at are never written by the adoption.
 cross_account_guard: >
   `adoptCloudFoodEdits` re-checks `SyncService.ownerChangedSince` AND the Hive owner INSIDE the lock (the call can run late after the request bound), each
-  with its own test (T7); the index record is guarded by `ownerChangedNow` (`recordConfirmedAll`).
+  with its own test (T7); the two index recordings are guarded by `ownerChangedNow: () => ownerChangedSince(userId)` (`recordConfirmedAll`), pinned by presence in `custom_food_lock_restore_arms_test.dart` (a mid-call account swap cannot be driven from a test).
 provider_invalidations: >
   The adoption calls `_invalidateNutritionProviders()` after a write (a late run after the request bound cannot rely on `restoreCompletedTick`);
   `FoodRepository._ownFoods` reads the box per call.
@@ -60,12 +60,12 @@ proposed_fix: >
   or drained delete id, an empty cloud name, a name another food of a different id holds, a foreign owner, either switch engaged, the customItem
   hash-skip kill switch for the recording. Switch `disable_custom_food_adopt_edit` (read in exactly two places, removal OI-640).
 regression_test_planned: >
-  `test/sync/custom_food_adopt_edit_test.dart` (28 tests over the real-Hive harness, the cloud row built from a REAL push's payload in PostgREST format;
-  the stub gained a held GET), `test/contracts/custom_food_adopt_edit_rules_test.dart` (16: the truth table of `shouldAdoptCloudFood` over its six inputs,
+  `test/sync/custom_food_adopt_edit_test.dart` (30 tests over the real-Hive harness, the cloud row built from a REAL push's payload in PostgREST format;
+  the stub gained a held GET), `test/contracts/custom_food_adopt_edit_rules_test.dart` (17: the truth table of `shouldAdoptCloudFood` over its six inputs,
   `normalizedCustomFoodContent`, `adoptedCustomFoodRow`, `customFoodEditStamp`), `test/contracts/custom_food_adopt_edit_switch_reads_test.dart` (2: the
   read counts). The repointed pin `custom_food_lock_restore_arms_test.dart` keeps the one-call-after-`rows` shape for the new wrapper.
   MUTATION PROOF (self-attested; runner in the session scratchpad, a copy of the worktree, never the shared tree; each mutant applied once with its match
-  count asserted and the files restored): 27 mutants, all red on the final tests: the unpushed-edit check dropped, the raw fingerprint used for "differs",
+  count asserted and the files restored): 32 mutants of the author's set, all red on the final tests (26 from the build, 6 more after the B-pass survivors: the record before the putAll, the invalidation dropped, a value key dropped from the list, each record's owner guard, the edit-sync term of the first-time record; the two B-pass seats ran 9 and 51 mutants of their own, the survivors that were not equivalent became T19, T20 and the list pin): the unpushed-edit check dropped, the raw fingerprint used for "differs",
   the stamp check dropped, `storedFp == baselineFp` dropped, the baseline read after the fetch, a null baseline adopted, per-key instead of per-id, the cloud
   text recorded instead of the local row, the record skipped, no owner check (each of the two), a queued or drained id adopted, the one-name rule ignored,
   `approved` or `created_at` written, `updated_at` bumped, the row replaced whole, a cloud null keeping the old value, either switch ignored, the first-time
@@ -84,7 +84,7 @@ impact_analysis: >
   (c) a food another device DELETED is not removed here (OI-580); (d) a push pass already running when an adoption lands compares against its own
   snapshot and can push content equal to the cloud, overwriting a THIRD device's edit made in that window (the restore is not inside the push slot: taking
   it would stall behind a long pass and risks a deadlock across the restore callers); (e) a rename onto a name another food holds waits for the next
-  restore, a true name swap never adopts; (f) an id with two keys of different content is never adopted. It reaches users with the next APK; the device
+  restore, a true name swap never adopts; (f) an id with two keys of different content, or only of a different `created_at` (the fingerprint holds it), is never adopted (the push already alternates fingerprints on such an id); (g) the `putAll` of the adopted rows and the recording of their fingerprint are two writes: a kill between them leaves the adopted content with the old stored fingerprint, so the next push sends the adopted content back, which equals what the cloud held at fetch time (recording first would be worse: an unpushed old row would look pushed; one write is impossible because the index key literal must stay in `sync_skip_index.dart`, gate G1); (h) the adoption writes a `weight_unit` key and present nulls even with the debug-only switches `disable_custom_food_unit` or `disable_custom_food_unknown_values` engaged; (i) with the adopt switch engaged the restore still reads the baseline and takes the writer lock for a no-op call: the outcome is the old restore's, the timing is not byte for byte. It reaches users with the next APK; the device
   check (founder) is: edit a food on phone A, open phone B, see the edit after the next sync, then edit it on B and confirm A's earlier edit is kept.
 ---
 
@@ -106,8 +106,12 @@ that no caller pushes before a restore (so the whole protection is the local-equ
 the stored fingerprint to its old value; the stamp does not move back) and that the single-call restore cannot be driven end to end in a test (a
 `@visibleForTesting` forwarder carries the rows-plus-baseline contract; the wiring order is a source pin).
 
+## Review fold (B-pass on `8d6ed687c`, `docs/reviews/oi-579-adopt-cloud-edit-bpass.md`)
+
+Two fresh seats, no P0 or P1. Folded: the record-before-putAll ordering (T19), the provider invalidation (wake counter in T1/T1b), the nine value keys (exact-list pin and a loop over all nine), both owner guards (presence pin), the edit-sync term of the first-time record (T20), a duplicate `readers:` key in the registry (merged), the registry ranges after a 3-line comment, the false comment about the shared stall budget (T18 drives the late run), the T8b claim, test counts. Accepted with a reason: a true name swap and a multi-key id with different `created_at` never adopt, the `putAll` and the record are two writes, the debug-only switches, the engaged-switch timing (impact_analysis e to i).
+
 ## Evidence
 
 - `flutter test` of the three new files green; the lock and edit-sync suites (`custom_food_lock_*`, `custom_food_edit_sync_test.dart`) green.
-- Mutation proof above (27 mutants, all red; one equivalent-by-design note: the stamp makes `storedFp == baselineFp` redundant for an edit made AFTER the
+- Mutation proof above (32 mutants, all red; one equivalent-by-design note: the stamp makes `storedFp == baselineFp` redundant for an edit made AFTER the
   baseline, T10a covers the edit made BEFORE it).
