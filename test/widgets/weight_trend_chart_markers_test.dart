@@ -403,8 +403,8 @@ void main() {
         (tester) async {
       await _pump(tester, entries, photos: [onFirst, onLast]);
       final paint = tester.widget<CustomPaint>(find.byWidgetPredicate(
-          (w) => w is CustomPaint && w.painter is WeightTrendLanePainter));
-      final lines = (paint.painter! as WeightTrendLanePainter).lines;
+          (w) => w is CustomPaint && w.painter is WeightTrendUnderlayPainter));
+      final lines = (paint.painter! as WeightTrendUnderlayPainter).lines;
       final chart = tester.getRect(find.byType(LineChart));
       final plotHeight = chart.height - kWeightTrendBottomReserved;
       expect(lines, hasLength(2));

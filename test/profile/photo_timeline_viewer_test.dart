@@ -11,6 +11,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
 import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
@@ -901,6 +902,207 @@ void main() {
       expect(ptText(tester, 'photo_viewer_prediction'),
           'At this rate: ~10 weeks to goal');
       expect(ptText(tester, 'photo_viewer_stats'), '4.0 of 11.0 kg done');
+    });
+
+    group('the taller graph and the goal drawing (OI-659)', () {
+      final view = find.byType(PhotoTimelineGraphView);
+      final tapArea = find.byKey(const Key('photo_viewer_image_tap'));
+      final underlay = find.byWidgetPredicate((w) =>
+          w is CustomPaint && w.painter is WeightTrendUnderlayPainter);
+      WeightTrendUnderlayPainter painter(WidgetTester tester) => tester
+          .widget<CustomPaint>(underlay)
+          .painter! as WeightTrendUnderlayPainter;
+      Future<PtHarness> open(WidgetTester tester,
+              {Size size = const Size(360, 800),
+              Map<String, dynamic> profile = cut,
+              String initial = 'p4',
+              Uint8List? Function(String path)? answer = ptPng}) =>
+          ptOpen(tester,
+              photos: all,
+              initial: initial,
+              group: [initial],
+              weighIns: weighIns,
+              profile: profile,
+              answer: answer,
+              size: size);
+
+      testWidgets('800 px high: the graph box is 320 and the photo keeps 200 '
+          'or more; 520 px: the box is 146 and the photo keeps 170 or more',
+          (tester) async {
+        await open(tester);
+        expect(tester.getSize(view).height, 320);
+        expect(tester.getSize(tapArea).height, greaterThanOrEqualTo(200));
+        // One grid step per 44 px of plot: (320 - 26 - 20) / 44 = 6.
+        expect(tester.widget<WeightTrendGraph>(find.byType(WeightTrendGraph))
+            .maxYIntervals, 6);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('520 px high: the box is 146 (today\'s plot plus the lane) '
+          'and the photo keeps 170 or more', (tester) async {
+        await open(tester, size: const Size(360, 520));
+        expect(tester.getSize(view).height, 146);
+        expect(tester.getSize(tapArea).height, greaterThanOrEqualTo(170));
+        expect(tester.widget<WeightTrendGraph>(find.byType(WeightTrendGraph))
+            .maxYIntervals, 3);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('no photo dot on the graph (the only photo is older than '
+          'the first weigh-in): no lane, and the box is lower by the lane',
+          (tester) async {
+        await ptOpen(tester,
+            photos: [ptP1],
+            initial: 'p1',
+            group: const ['p1'],
+            weighIns: weighIns,
+            profile: cut,
+            answer: ptPng);
+        expect(find.byKey(const Key('weight_trend_lane_chip_0')), findsNothing);
+        expect(tester.getSize(view).height, 320 - 26);
+        // (294 - 20) / 44 = 6.
+        expect(tester.widget<WeightTrendGraph>(find.byType(WeightTrendGraph))
+            .lane, isFalse);
+      });
+
+      testWidgets('a Cut whose target agrees: the goal line, the start line '
+          'and the kg to go, which adds up with the stats line', (tester) async {
+        await open(tester);
+        final lines = tester
+            .widget<LineChart>(graph)
+            .data
+            .extraLinesData
+            .horizontalLines;
+        expect(lines, hasLength(3));
+        expect(lines[1].y, 80);
+        expect(lines[1].label.labelResolver(lines[1]), 'START 80.0');
+        expect(lines.last.y, 74);
+        expect(ptText(tester, 'photo_viewer_stats'), '2.0 of 6.0 kg done');
+        expect(painter(tester).toGoText, '4.0 KG TO GO');
+        expect(painter(tester).fill, isNotEmpty);
+      });
+
+      testWidgets('an OLDER photo shown: the stats line describes its day, '
+          'the kg to go still describes the latest weigh-in', (tester) async {
+        await open(tester, initial: 'p3');
+        expect(ptText(tester, 'photo_viewer_date'), '2 Dec 2026');
+        expect(ptText(tester, 'photo_viewer_stats'), '0.5 of 6.0 kg done');
+        expect(painter(tester).toGoText, '4.0 KG TO GO');
+      });
+
+      testWidgets('Maintain with a target: the goal line only; no target: '
+          'neither', (tester) async {
+        await open(tester, profile: const {
+          'primary_goal': 'general_fitness',
+          'target_weight_kg': 79.0
+        });
+        var lines = tester
+            .widget<LineChart>(graph)
+            .data
+            .extraLinesData
+            .horizontalLines;
+        expect(lines, hasLength(2));
+        expect(lines.last.y, 79);
+        expect(painter(tester).toGoText, isNull);
+        expect(painter(tester).fill, isEmpty);
+
+        await tester.pumpWidget(const SizedBox());
+        await open(tester, profile: const {});
+        lines = tester
+            .widget<LineChart>(graph)
+            .data
+            .extraLinesData
+            .horizontalLines;
+        expect(lines, hasLength(1));
+        expect(painter(tester).fill, isEmpty);
+      });
+
+      testWidgets('a large system font (1.5): the screen lays out with no '
+          'overflow', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, size: const Size(360, 520));
+        expect(tester.takeException(), isNull);
+        expect(view, findsOneWidget);
+      });
+
+      testWidgets('a tap on the photo shows it alone (close and THEN VS NOW '
+          'stay); a second tap brings everything back', (tester) async {
+        final handle = tester.ensureSemantics();
+        await open(tester);
+        final before = tester.getSize(tapArea).height;
+        expect(tester.getSemantics(tapArea),
+            matchesSemantics(label: 'Show photo full screen',
+                isButton: true, hasTapAction: true));
+        await tester.tap(tapArea);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('photo_viewer_date')), findsNothing);
+        expect(find.byKey(const Key('photo_viewer_back')), findsNothing);
+        expect(stats, findsNothing);
+        expect(view, findsNothing);
+        expect(find.byKey(const Key('photo_viewer_close')), findsOneWidget);
+        expect(find.byKey(const Key('photo_viewer_compare')), findsOneWidget);
+        expect(find.byKey(const Key('photo_viewer_image')), findsOneWidget);
+        expect(tester.getSize(tapArea).height, greaterThan(before + 300));
+        expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+        expect(tester.getSemantics(tapArea),
+            matchesSemantics(label: 'Show photo details',
+                isButton: true, hasTapAction: true));
+
+        await tester.tap(tapArea);
+        await tester.pumpAndSettle();
+        expect(ptText(tester, 'photo_viewer_date'), '8 Dec 2026');
+        expect(view, findsOneWidget);
+        expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+        handle.dispose();
+      });
+
+      testWidgets('system back leaves the photo-only view first, then closes '
+          'the viewer', (tester) async {
+        final h = await open(tester);
+        await tester.tap(tapArea);
+        await tester.pumpAndSettle();
+        expect(view, findsNothing);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(PhotoTimelineViewer), findsOneWidget);
+        expect(view, findsOneWidget);
+        expect(h.pops.pops, 0);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(PhotoTimelineViewer), findsNothing);
+        expect(h.pops.pops, 1);
+      });
+
+      testWidgets('photo-only with a photo that failed to load: a tap still '
+          'brings the screen back', (tester) async {
+        await open(tester, answer: (_) => null);
+        expect(find.byKey(const Key('photo_viewer_failed')), findsOneWidget);
+        // Clear of the centred message and its RETRY.
+        Offset corner() => tester.getRect(tapArea).topLeft + const Offset(20, 20);
+        await tester.tapAt(corner());
+        await tester.pumpAndSettle();
+        expect(view, findsNothing);
+        expect(find.byKey(const Key('photo_viewer_failed')), findsOneWidget);
+        await tester.tapAt(corner());
+        await tester.pumpAndSettle();
+        expect(view, findsOneWidget);
+      });
+
+      testWidgets('an account change while photo-only closes the viewer '
+          'exactly once', (tester) async {
+        final h = await open(tester);
+        await tester.tap(tapArea);
+        await tester.pumpAndSettle();
+        final before = h.pops.pops + h.pops.removes;
+        h.container.read(ptToken.notifier).state = 'user-b';
+        await tester.pumpAndSettle();
+        expect(find.byType(PhotoTimelineViewer), findsNothing);
+        expect(h.pops.pops + h.pops.removes, before + 1);
+        expect(tester.takeException(), isNull);
+      });
     });
 
     testWidgets('a short screen draws neither the graph nor the lines',

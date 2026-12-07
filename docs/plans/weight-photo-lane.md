@@ -486,3 +486,34 @@ during the build, and filed as an OI if one does).
   compile and was redone); chip tap dead in cursor mode 1; chip count by days 3. 14 of 14 red.
 - Not done from the plan: no separate "lane in cursor mode" test file; the viewer's merged
   chip test covers chips tappable in cursor mode and the cursor still reporting afterwards.
+
+### Landing 2 (the photo screen), built 2026-12-07
+
+- As planned in 4 with amendments 7 and 8. Files: `photo_timeline_view.dart`
+  (`photoTimelineGraphHeight`, the two tap-area labels), `photo_timeline_stats.dart`
+  (`_goalSpan`, `_doneOf`, `photoTimelineProgress`; the stats line now goes through the same
+  two helpers), `weight_trend_axis.dart` (`WeightTrendProgress`, `weightTrendProgressFill`,
+  `weightTrendToGoBracket`, the three label functions), `weight_trend_graph.dart`
+  (`progress`, the start line, the label sides, `WeightTrendUnderlayPainter`, which replaces
+  landing 1's lane painter and also draws the fill, the bracket and the text),
+  `photo_timeline_graph_view.dart` (`boxHeight`, `target`, `progress`, the grid steps),
+  `photo_timeline_viewer.dart` (the box height, the progress, `_photoOnly`, `PopScope`).
+- Differences from the plan: (1) one pull request carries both landings (two commits), not
+  two, to spend one CI run; (2) with the goal under 24 px from the line's end the to-go text
+  is drawn on the goal line's far side ONLY when it fits inside the plot, else not at all
+  (the plan did not say what happens with no room); (3) the tap-area labels live in
+  `photo_timeline_view.dart`, not in `ProgressPhotoCopy`, as the legend strings live with
+  the graph.
+- Coach check (rule 25): `grep` of `supabase/functions/_shared` for a "to go" or
+  "remaining kg" figure found none stated by a coach tool, so no row of
+  `docs/architecture/coach-one-rule.md` changes.
+- Mutations, each applied (count checked) and compiled; reds: share 0.40 to 0.50 3; photo
+  floor dropped 2; fill side swapped 3; to-go from the shown day 1; reached gate removed 1;
+  back not leaving photo-only 1; no crossing point in the fill 2; gold area kept 1; goal label
+  never a tenth 1; start label side 2; bracket clearance sign 3; photo-only keeping the date
+  row 1; grid steps fixed 1; box not lowered without a lane 1; regain as negative done 1;
+  stats gate at zero 1; tap never toggling off 2; no target passed 3; bracket span `<=` 1;
+  far-side text ignoring room 1. 20 of 20 red.
+- Not run on a device: both landings are proven by widget tests only. The founder's device
+  check covers the photo's size on a small phone and the look of the lane and the bracket.
+

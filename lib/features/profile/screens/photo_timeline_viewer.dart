@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
 
 import '../providers/photo_timeline_provider.dart';
 import '../providers/profile_provider.dart';
@@ -174,6 +175,9 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     });
   }
 
+  /// The photo alone: the date row, the lines and the graph are hidden.
+  bool _photoOnly = false;
+
   /// What back, next and a photo-lane chip call, for a test that needs to call
   /// it at a moment no real tap can be timed to (the viewer closing).
   @visibleForTesting
@@ -274,11 +278,24 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
             photoTimelineDateLabel(statsDay),
             photoTimelineWeighInAt(ins, statsDay)?.weight);
 
-    return Scaffold(
+    // What the graph draws about the goal (OI-659): from the same weigh-ins
+    // and the same gate as the stats line.
+    final goalDrawing =
+        photoTimelineProgress(goal: goal, target: target, ins: ins);
+    final photoOnly = _photoOnly;
+
+    return PopScope(
+      // Back first leaves the photo-only view; the next back closes.
+      canPop: !photoOnly,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && mounted) setState(() => _photoOnly = false);
+      },
+      child: Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
         child: LayoutBuilder(builder: (context, body) {
-          final showGraph = graph.points.length >= 2 &&
+          final showGraph = !photoOnly &&
+              graph.points.length >= 2 &&
               body.maxHeight >= graphMinBodyHeight;
           return Column(
           children: [
@@ -326,7 +343,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                 ],
               ),
             ),
-            Expanded(child: _photo(photo)),
+            Expanded(child: _photoArea(photo, photoOnly)),
+            if (!photoOnly)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
               child: Row(
@@ -412,14 +430,57 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                   onRelease: _commitScrub,
                   // A chip of the photo lane: that day's latest photo.
                   onPhotoMarkerTap: (m) => _step(m.photoIds.last),
+                  boxHeight: photoTimelineGraphHeight(body.maxHeight),
+                  target: target > 0 ? target : 0,
+                  progress: goalDrawing == null
+                      ? null
+                      : WeightTrendProgress(
+                          lose: goalDrawing.lose, toGoKg: goalDrawing.toGoKg),
                 ),
               ),
           ],
         );
         }),
       ),
+      ),
     );
   }
+
+  /// The photo with its tap area (OI-659): a tap shows the photo alone (the
+  /// date row, the lines and the graph are not built, so it takes the body),
+  /// a second tap brings them back. It wraps EVERY state of the photo, so a
+  /// loading or failed photo can still leave the photo-only view; the failed
+  /// tile's RETRY keeps its own tap.
+  Widget _photoArea(PhotoTimelineEntry photo, bool photoOnly) => Semantics(
+        button: true,
+        label:
+            photoOnly ? kPhotoViewerShowDetails : kPhotoViewerShowFullScreen,
+        child: GestureDetector(
+          key: const Key('photo_viewer_image_tap'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (_closing || !mounted) return;
+            setState(() => _photoOnly = !_photoOnly);
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _photo(photo),
+              // The hint that the photo can be tapped.
+              Positioned(
+                top: 6,
+                right: 14,
+                child: IgnorePointer(
+                  child: Icon(
+                      photoOnly ? Icons.fullscreen_exit : Icons.fullscreen,
+                      size: 18,
+                      color: AppColors.textDim),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   Widget _photo(PhotoTimelineEntry photo) {
     final bytes = ref.watch(progressPhotoBytesProvider(photo.storagePath));
