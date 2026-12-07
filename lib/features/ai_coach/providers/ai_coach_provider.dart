@@ -841,11 +841,11 @@ class SendMessageNotifier extends Notifier<bool> {
             .addIntents(aiResponse.toolIntents);
       }
     } catch (e) {
+      final errStr2 = e.toString();
       // OI-654: cards registered for a reply that did not finish are taken back.
       ref
           .read(pendingToolIntentsProvider.notifier)
           .retractPending(registeredQueued);
-      final errStr2 = e.toString();
       // A5/OI-226 (f7a2c9, 2026-09-21): every branch below shows the user a
       // distinct AI/network-failure chat bubble (no internet, photo too
       // large, storage upload incomplete, Gemini 502/503/504, PRO-required),
