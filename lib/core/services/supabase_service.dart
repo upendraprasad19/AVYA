@@ -8,6 +8,7 @@ import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'coach_call_budget.dart';
+import 'function_call_timeout.dart';
 import 'auth_session_epoch.dart';
 import 'cross_tab_sign_out.dart';
 import 'error_telemetry.dart';
@@ -517,6 +518,11 @@ class SupabaseService {
     int? maxColdStartRetries,
     // OI-505: a coach call's budget; an abandoned call stops sending.
     CoachCallBudget? budget,
+    // OI-649: the limit of ONE attempt (see function_call_timeout.dart): an
+    // explicit value wins; a call with a budget has none; any other call gets
+    // [defaultFunctionTimeout]. A call the server never answers ends in a
+    // TimeoutException the caller shows as its error state.
+    Duration? timeout,
   }) async {
     // Proactive token refresh — avoids sending an expired JWT
     final token = await ensureFreshToken();
@@ -558,8 +564,12 @@ class SupabaseService {
     // condition while keeping the const list + telemetry string intact).
     //
     // closes-diagnose: 2026-05-15-ai-proxy-cold-start-budget-c01d57
+    final attemptLimit = effectiveFunctionTimeout(timeout, budget);
     return retryColdStart(
-      () => _invokeRaw(name, headers: headers, body: body),
+      () => attemptLimit == null
+          ? _invokeRaw(name, headers: headers, body: body)
+          : _invokeRaw(name, headers: headers, body: body)
+              .timeout(attemptLimit),
       functionName: name,
       retryOn500: retryOn500,
       spendsQuotaPerCall: spendsQuotaPerCall,
@@ -568,6 +578,10 @@ class SupabaseService {
       budget: budget,
     );
   }
+
+  /// OI-649: the limit one attempt of a [callFunction] gets when its caller
+  /// names none and carries no coach budget.
+  static const Duration defaultFunctionTimeout = kDefaultFunctionTimeout;
 
   /// Test seam: a short schedule for [callFunction], so a loopback test of a
   /// real notifier does not sleep the real 2 s, 6 s and 12 s. Null in

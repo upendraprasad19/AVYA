@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:icanbefitter/core/services/provider_retry.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -152,6 +153,7 @@ Future<void> main() async {
     () async {
       runApp(
         const ProviderScope(
+          retry: appProviderRetry,
           child: ICanBeFitterApp(),
         ),
       );
