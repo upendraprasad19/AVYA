@@ -20,6 +20,7 @@ import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import '../models/tool_intent_ref.dart';
 import '../services/coach_memory_service.dart';
 
 /// Canonical persistence layer for AI Coach chat interactions.
@@ -269,12 +270,24 @@ class CoachInteractionRepository {
     // that was refunded does not count, one that was not (a content block, the
     // refund budget spent) still does. See [getTodayUserMessageCount].
     bool refunded = false,
+    // OI-654: the queued cards this reply points at, written in the SAME put
+    // as `ai_response` (no later read-modify-write can drop it, and no refresh
+    // can build an unlinked bubble in between). Every call states the key: a
+    // non-empty list sets it, null or empty REMOVES it (the 60-second dedup
+    // reuse can update one row twice; a stale link must not survive). Local
+    // only, like `media_save_state`: the cloud push sends a fixed column subset.
+    List<ToolIntentRef>? toolIntents,
   }) async {
     // gate16-exempt: in-place mutation + write-back. Map is not surfaced
     // to a List consumer; the key is held by the caller.
     final raw = _hive.coachBox.get(key);
     if (raw is! Map) return;
     final entry = Map<String, dynamic>.from(raw);
+    if (toolIntents == null || toolIntents.isEmpty) {
+      entry.remove('tool_intents');
+    } else {
+      entry['tool_intents'] = [for (final r in toolIntents) r.toMap()];
+    }
     entry['ai_response'] = aiResponse;
     entry['model_used'] = modelUsed;
     entry['pending'] = false;

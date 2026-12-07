@@ -46,6 +46,7 @@ import '../../widgets/coach_patterns_card.dart';
 import '../../widgets/coach_deep_analysis_card.dart';
 import '../../providers/pending_tool_intents_provider.dart';
 import '../../models/tool_intent.dart';
+import '../../services/queued_line_settlement.dart';
 import '../../widgets/tool_confirm_card.dart';
 import '../../widgets/tool_confirm_sheet.dart';
 import '../../widgets/diff_preview/swap_exercise_diff.dart';
@@ -96,7 +97,7 @@ class AiCoachScreen extends ConsumerStatefulWidget {
         // Defensive: drop if Hive marker says we already dispatched.
         if (coachBox.get(dispatchedMarkerKey(i.id)) != null) return false;
         // Drop dismissals — terminal pill renders elsewhere if needed.
-        if (coachBox.get('intent_${i.id}_dismissed_at') != null) return false;
+        if (coachBox.get(dismissedMarkerKey(i.id)) != null) return false;
         return true;
       }
       // audit-fixwave 2026-07-02 / F2 (+ B-pass fix) — a lingering green

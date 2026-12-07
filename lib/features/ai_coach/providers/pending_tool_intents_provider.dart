@@ -102,6 +102,7 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
                   outcomeLabel:
                       outcome.hasGaps ? partialPillLabel(outcome) : null,
                   outcomeNote: toolOutcomeNote(outcome),
+                  nothingChanged: isNothingChanged(result.data),
                 )
               : i)
           .toList();
@@ -120,6 +121,20 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
           errorMessage: result.errorMessage);
     }
     return result;
+  }
+
+  /// OI-654: take back cards that were registered ahead of a reply whose turn
+  /// then failed (the error bubble replaces the reply, and a retry mints a new
+  /// reply with new cards). Only a card still waiting for APPLY goes; one the
+  /// user already dealt with stays.
+  void retractPending(Iterable<String> ids) {
+    final drop = ids.toSet();
+    if (drop.isEmpty) return;
+    final next = state
+        .where((i) => !(drop.contains(i.id) &&
+            i.status == ToolIntentStatus.pending))
+        .toList();
+    if (next.length != state.length) state = next;
   }
 
   /// User explicitly rejected an intent.

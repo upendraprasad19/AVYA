@@ -59,6 +59,11 @@ const Duration kToolIntentTtl = Duration(hours: 1);
 /// `PendingToolIntentsNotifier.confirm`'s replay check (OI-538 Landing 3c).
 String dispatchedMarkerKey(String intentId) => 'intent_${intentId}_dispatched_at';
 
+/// The coachBox key `ToolConfirmCard._skip` stamps when the user dismisses a
+/// card (`intent_<id>_dismissed_at`). ONE formula for the writer and the
+/// readers (the chat screen's card filter, OI-654's settled reply line).
+String dismissedMarkerKey(String intentId) => 'intent_${intentId}_dismissed_at';
+
 /// A typed write intent emitted by the server-side AI coach tool registry.
 /// The client confirms with the user, then [ToolDispatcher.execute]s it
 /// against the right Hive repository.
@@ -101,6 +106,11 @@ class ToolIntent {
   final String? outcomeLabel;
   final String? outcomeNote;
 
+  /// OI-654: set together with `status == executed` when the dispatcher's
+  /// `nothing_changed` flag says the success changed nothing at all (the card
+  /// reads "No changes were made"). Provider state only, like [outcomeNote].
+  final bool nothingChanged;
+
   const ToolIntent({
     required this.id,
     required this.type,
@@ -112,6 +122,7 @@ class ToolIntent {
     this.errorMessage,
     this.outcomeLabel,
     this.outcomeNote,
+    this.nothingChanged = false,
   });
 
   /// Parse from the server's JSON shape returned by ai-proxy.
@@ -148,6 +159,7 @@ class ToolIntent {
     String? previewSummary,
     String? outcomeLabel,
     String? outcomeNote,
+    bool? nothingChanged,
   }) {
     return ToolIntent(
       id: id,
@@ -160,6 +172,7 @@ class ToolIntent {
       errorMessage: errorMessage ?? this.errorMessage,
       outcomeLabel: outcomeLabel ?? this.outcomeLabel,
       outcomeNote: outcomeNote ?? this.outcomeNote,
+      nothingChanged: nothingChanged ?? this.nothingChanged,
     );
   }
 

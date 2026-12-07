@@ -173,6 +173,52 @@ void main() {
     expect(find.text('8 Dec 2026'), findsOneWidget);
   });
 
+  testWidgets('the photo lane: a real tap on the day\'s chip opens the viewer '
+      'on that photo', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('weight_trend_lane_chip_0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final viewer =
+        tester.widget<PhotoTimelineViewer>(find.byType(PhotoTimelineViewer));
+    expect(viewer.initialPhotoId, 'p1');
+    expect(viewer.group, ['p1']);
+  });
+
+  testWidgets('the photo lane: two photo days too near to draw apart share one '
+      'chip; a tap opens the LATEST with both as the viewer\'s group',
+      (tester) async {
+    // A weigh-in 89 days back stretches the default range, so 7 and 8 Dec are
+    // a few pixels apart.
+    await tester.runAsync(() async {
+      final hive = HiveService.instance;
+      await hive.healthBox.put('weight_2026-09-10',
+          {'type': 'weight_log', 'date': '2026-09-10', 'weight_kg': 84.0});
+      await hive.userBox.put('progress_photo_index', [
+        for (final (id, day) in [('p1', '08'), ('p0', '07')])
+          {
+            'id': id,
+            'storage_path': '$kTestUserId/$id.jpg',
+            'body_area': 'checkin',
+            'taken_at': '2026-12-${day}T04:00:00.000Z',
+            'weight_kg_at_time': 78.0,
+            'created_at': '2026-12-${day}T04:00:00.000Z',
+          }
+      ]);
+    });
+    await pump(tester);
+    expect(find.byKey(const Key('weight_trend_lane_chip_1')), findsNothing);
+    final chip = find.byKey(const Key('weight_trend_lane_chip_0'));
+    expect(find.descendant(of: chip, matching: find.text('2')), findsOneWidget);
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final viewer =
+        tester.widget<PhotoTimelineViewer>(find.byType(PhotoTimelineViewer));
+    expect(viewer.initialPhotoId, 'p1');
+    expect(viewer.group, ['p0', 'p1']);
+  });
+
   testWidgets('mounting with a stale index asks for one refresh',
       (tester) async {
     await pump(tester);

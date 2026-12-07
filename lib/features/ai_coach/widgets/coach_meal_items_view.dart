@@ -108,12 +108,13 @@ class CoachMealItemsView extends StatelessWidget {
                 ],
                 // Step 7: a saved food with a blank value says so (the macro
                 // column below shows '?'; the stored number counts it as 0).
+                // OI-655: it wraps, never clipped to "Protein, carbs and fat u...".
+                // The macro columns here are fixed width, so text scale cannot
+                // squeeze this column further and no clamp is needed.
                 if (item.unknown.isNotEmpty)
                   Text(
                     loggedUnknownItemCaption(item.unknown),
                     key: Key('coach_meal_item_unknown_$index'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: AppTypography.bodySm.copyWith(color: AppColors.warn),
                   ),
               ],

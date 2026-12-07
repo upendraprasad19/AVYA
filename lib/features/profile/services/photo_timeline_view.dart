@@ -57,3 +57,20 @@ int photoTimelineIndexOf(
   }
   return best;
 }
+
+/// The height of the viewer's graph box, its photo lane included, for a body
+/// [bodyHeight] high (OI-659, founder: half and half): 40% of the body, but
+/// never so much that the photo keeps under 200 px (396 = the 196 px of rows
+/// around the photo and the graph, plus those 200), and never under today's
+/// 120 px plot plus the lane.
+double photoTimelineGraphHeight(double bodyHeight) {
+  final byShare = bodyHeight * 0.40;
+  final byPhoto = bodyHeight - 396;
+  final h = byShare < byPhoto ? byShare : byPhoto;
+  return h.clamp(146.0, 340.0).floorToDouble();
+}
+
+/// What a screen reader says for the photo's tap area: the photo alone, or
+/// back to the photo with its details and graph.
+const String kPhotoViewerShowFullScreen = 'Show photo full screen';
+const String kPhotoViewerShowDetails = 'Show photo details';

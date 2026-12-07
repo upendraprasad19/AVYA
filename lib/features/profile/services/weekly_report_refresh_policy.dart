@@ -42,8 +42,9 @@ bool isLifetimeFreeReportSpent({required int? status, required Object? details})
 class WeeklyReportCallGate {
   WeeklyReportCallGate._();
 
-  /// Upper bound on one call. `callFunction` has no timeout of its own and
-  /// retries cold-start 502/503/504 three times, so without this a hung call
+  /// Upper bound on the whole call. `callFunction` limits one ATTEMPT (OI-649:
+  /// this value plus 10 s here) and re-sends a cold-start 502/503/504 up to
+  /// three times, so without this outer limit a run of slow gateway answers
   /// would hold the gate (and disable Generate) for minutes.
   static const Duration callTimeout = Duration(seconds: 120);
 

@@ -199,6 +199,25 @@ class CoachActionLog {
     }
   }
 
+  /// OI-654: the stored `result` of the action of [intentId], or null (no
+  /// entry, older than [window], or the box cannot be read). The standing record
+  /// of a partly applied or no-change action once the card has left provider
+  /// state (the settled chat line reads it). Only the six list-applying types are
+  /// recorded, the last [maxEntries] of them.
+  static String? storedResultOf(String intentId) {
+    try {
+      final t = now();
+      for (final e in _decode(HiveService.instance.coachBoxGuarded
+          .get(storeKey))) {
+        if (e['id'] == intentId && _withinWindow(e, t)) {
+          final r = e['result'];
+          return r is String ? r : null;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// The entries the coach is told about: newest first, none older than
   /// [window], none at or before the user's last Clear conversation. Each
   /// carries `result`, `summary`, `at_ist`, `minutes_ago` and, when present,

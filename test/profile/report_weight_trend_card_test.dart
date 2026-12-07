@@ -8,6 +8,7 @@ library;
 
 import 'dart:io';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -164,6 +165,27 @@ void main() {
       expect(chart.onPhotoMarkerTap, isNotNull);
       expect(chart.footerBuilder, isNotNull);
       expect(tester.getSize(find.byType(WeightTrendGraph)).height, 200);
+    });
+
+    testWidgets('with a photo the card adds the photo lane above its 200 px '
+        'plot (OI-648)', (tester) async {
+      await seed(tester, {
+        '2026-12-01': 80,
+        '2026-12-08': 78
+      }, photos: [
+        {
+          'id': 'p1',
+          'storage_path': '$kTestUserId/p1.jpg',
+          'body_area': 'checkin',
+          'taken_at': '2026-12-08T04:00:00.000Z',
+          'weight_kg_at_time': 78.0,
+          'created_at': '2026-12-08T04:00:00.000Z',
+        }
+      ]);
+      await pump(tester);
+      expect(tester.getSize(find.byType(WeightTrendGraph)).height, 226);
+      expect(tester.getSize(find.byType(LineChart)).height, 200);
+      expect(find.byKey(const Key('weight_trend_lane_chip_0')), findsOneWidget);
     });
 
     testWidgets('a Cut with a falling series: the sentence is drawn under the '

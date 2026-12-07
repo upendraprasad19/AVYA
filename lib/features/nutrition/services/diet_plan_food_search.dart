@@ -23,9 +23,10 @@
 //     fish rows, so eggetarian and pescatarian users can find boiled eggs and
 //     fish;
 //   * a processed row stays, tagged.
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:icanbefitter/core/constants/food_types.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
-    show customFoodUnknownFields;
+    show compareCustomFoodCreatedAt, customFoodUnknownFields;
 import 'package:icanbefitter/features/nutrition/services/diet_plan_catalog.dart';
 
 import 'diet_plan_generator.dart';
@@ -107,14 +108,18 @@ Map<String, Map<String, dynamic>> _newestOwnById(
     if (id == null) continue;
     final prev = ownById[id];
     if (prev == null ||
-        ((c['created_at'] as String?) ?? '')
-                .compareTo((prev['created_at'] as String?) ?? '') >
-            0) {
+        compareCustomFoodCreatedAt(c['created_at'], prev['created_at']) > 0) {
       ownById[id] = c;
     }
   }
   return ownById;
 }
+
+/// OI-652 test seam: the newest-per-id rule, by instant.
+@visibleForTesting
+Map<String, Map<String, dynamic>> newestOwnByIdForTest(
+        List<Map<String, dynamic>> customFoods) =>
+    _newestOwnById(customFoods);
 
 /// How many of the user's own foods [searchDietPlanFoods] leaves out because a
 /// protein, carbs or fat value is unknown (programme step 6a), whatever the
