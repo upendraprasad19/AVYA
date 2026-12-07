@@ -21,7 +21,7 @@ sot_registry_entry: food_library_nutrient_values
 writers:
   - { file: assets/data/food_database.json, method: "the four corrected rows (8 values)", line: 1 }
   - { file: lib/core/services/seed_service.dart, method: "_foodLibraryVersion 9 -> 10; _seedFoods putAll keyed by id overwrites the installed rows", line: 261 }
-  - { file: test/sql/food_database_calories_macros_repair_draft.sql, method: "the cloud half: four guarded UPDATEs in one DO block (a draft until the founder's go and the apply)", line: 1 }
+  - { file: supabase/migrations/205_food_database_calories_macros_repair.sql, method: "the cloud half: four guarded UPDATEs in one DO block (applied 2026-12-07 on the founder's go, cloud version 20261207065606)", line: 1 }
 readers:
   - { file: lib/shared/repositories/food_repository.dart, method_or_widget: "the app reads the Hive copy of the asset rows", line: 1 }
   - { file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts, method_or_widget: "ranks the cloud rows by protein_std * 100 / calories_std", line: 1 }
@@ -46,7 +46,7 @@ forbidden_patterns_checked: >
   own go).
 proposed_fix: >
   Plan `docs/plans/food-library-calories-macros-repair.md` v3 (two review rounds, four fresh seats). Each of the four rows is CORRECTED in the asset (only the named
-  columns), `_foodLibraryVersion` 9 -> 10, a contract test with a pure scanner, the cloud UPDATE drafted as `test/sql/food_database_calories_macros_repair_draft.sql`
+  columns), `_foodLibraryVersion` 9 -> 10, a contract test with a pure scanner, the cloud UPDATE drafted as `test/sql/food_database_calories_macros_repair_draft.sql` (applied as migration 205 on 2026-12-07, the draft then copied byte for byte to `supabase/migrations/205_food_database_calories_macros_repair.sql` and deleted)
   and rehearsed in docker. Two PRs: A (this one: asset, seed, tests, draft, rehearsal, docs; OI-626 stays OPEN, blocked on the founder's go for the live UPDATE),
   then B after the apply (numbered migration via `mint_migration.sh`, ledger entry, `closes-oi: OI-626`, its own plan-review record and B-pass).
 regression_test_planned: >
@@ -71,6 +71,8 @@ impact_analysis: >
 
 # Library food rows whose own numbers contradict each other (OI-626)
 
+> **Status 2026-12-07:** fixed and live. PR A (asset, seed v10, scanner) merged as PR 467; migration 205 applied on the founder's go; PR B moved the reviewed draft to `supabase/migrations/205_food_database_calories_macros_repair.sql`. Wording below about a draft and a pending go is the diagnosis as written before the apply.
+
 ## Writer / reader map
 
 See the front matter. Before: nothing compared a row with itself. After: the contract scan runs over the whole asset on every test run.
@@ -93,3 +95,5 @@ that the scanner could not catch its own mutants on the four real rows (a loosen
 - Targeted tests green: `food_library_calories_macros_test.dart` and `food_library_v4_upgrade_behavioral_test.dart` (24 tests); docker rehearsal green (30 PASS, 0 FAIL after the B-pass added four `_std` drift cases) on the live column set, image `public.ecr.aws/supabase/postgres:17.6.1.084`.
 - Mutation proof (self-attested; a `git archive` copy of the tree, each mutant applied once with its match count asserted to be 1 and the file restored). Dart, run on the two test files: asset F1346 carbs back to 0.1 (5 red), asset F1219 protein back to 75 (5 red), band high 1.6 to 1.7 (2 red), band low 0.5 to 0.4 (2), estimate floor 30 to 100 (2), sum limit 105 to 150 (2), fibre added to the sum (2), one SET value changed in the draft SQL only (1), one WHERE old value changed (1), `_foodLibraryVersion` back to 9 (9), the scanner never flagging `band_low` (3): all 11 red. The first run of the asset mutant matched six places, so it was re-anchored on a string that occurs once; a mutant of F1388's fat was not run (its anchor occurs on another row too) and the F1346 and F1219 asset mutants cover the same test. Docker, six mutants of the draft run through the rehearsal script: guard removed (7 FAIL), a wrong value 445 for 454 (1), an extra column set (1), one UPDATE dropped (6), `lock_timeout` moved after the DO block (4), the old-value guard dropped from one WHERE (1): all red. The rehearsal fixture's row text is scale-normalised (`fd_norm`) because a restored `75` and an original `75.0` are the same numeric but print differently in jsonb; that was a fixture artefact found on the first run, not a draft defect.
 - B-pass fold (`docs/reviews/oi-626-food-calories-bpass.md`): the scanner gained the `std_mismatch` rule (tolerance 1.0 + 2%; the asset's worst gap is 0.4), exact-edge and null fixtures, and the SQL pin now checks each guard per statement, the allowed statement kinds and `/* */` comments, with SET values compared to literal corrected constants. 11 further mutants of these pins, each applied once on a `git archive` copy, all red: F1000 `calories_std` set to 1, one guard's RAISE replaced by NULL, `IF n < 0`, an appended DELETE, `lock_timeout` '0', the F1388 UPDATE block-commented, `>` for `>=` on the floor and on the sum, the null fallback 1000, `kStdAbs` 5.0, `kStdRel` 0.2. A draft with the four `_std` guards removed now fails the rehearsal (6 FAIL).
+
+- Live apply (2026-12-07, founder's go): project `dedsavbjuwgarrhphgnl` confirmed, the four rows read as old values first, `apply_migration` of the reviewed file verbatim returned success (cloud version 20261207065606), read back: the four rows hold 454/454, 57.4/11.5, 21.9/21.9, 7.5/7.5; the live band and macro-sum scan flags 0 of 1431 rows. The coach reads the corrected rows from now on (`suggestMeal` selects `calories_std` and `protein_std` per request, no cache).

@@ -69,3 +69,7 @@ Deno: `saved_foods_test.ts` (the extracted read: rows, `[]`, `null` on error / n
 ## 10. Review log, round 2
 
 Seat C (design correctness): no P0 or P1; 4 P2 (items 3 and 2 and 1 above, the over-block list), 5 P3. Comparator checked on 3000 random sets: a strict weak order, library-only order unchanged. Seat D (gates, registry grammar, merge path): no P0 or P1; 3 P2 (fixture divergences, the shared `SuggestionItem` type, the strict import clauses), 4 P3. Converged: the record is `docs/plan-reviews/oi-623-coach-saved-foods.md`.
+
+## 11. Deployed
+
+2026-12-07 on the founder's go: `ai-proxy` v136 to v137 (host-shell: `emit_payload.js` then `deploy_via_api.js` from a tree whose `supabase/functions` equals `origin/main` at `43cab2879`; `deno check` clean; 68 own-food and saved-food Deno tests green with CI's flags; smoke HTTP 401, the tolerated answer; rollback `node .claude/deploy_via_api.js --rollback ai-proxy 8a44b1d00`). Before the deploy the live bundle was compared file by file with git at `8a44b1d00`: identical except an empty `_shared/tools/types.ts` returned by the read (types only, no runtime export), and a deploy of `main` changes exactly `_shared/saved_foods.ts` and `_shared/tools/nutrition/suggestMeal.ts`. `DISABLE_SUGGESTMEAL_OWN_FOODS` is unset (the offer is ON). Not exercised end to end live: the device check (ask the coach for a meal idea as PRO with a saved food) is the founder's.
