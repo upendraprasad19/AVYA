@@ -24206,6 +24206,7 @@ concepts:
     domain: cross_domain
     behavioral_test_path: test/contracts/coach_tool_intents_link_behavioral_test.dart
     behavioral_test_path_settle: test/ai_coach/queued_line_text_test.dart
+    behavioral_test_path_log: test/contracts/coach_queued_line_log_fallback_test.dart
     description: |
       OI-654 (plan docs/plan-reviews/oi654-655-coach-queued-line-caption.md, diagnose 5e8b3a).
       A coach reply that says "Queued. Tap APPLY to log it." is the MODEL's own text
@@ -24217,8 +24218,9 @@ concepts:
       cards in provider state BEFORE the bubble is built. READER: ChatHistoryNotifier.build and
       the live bubble carry ChatMessage.toolIntents; chat_area.dart calls settledReplyText,
       which gathers the facts (the dispatched and dismissed markers in coachBox, the live
-      intent) only when the reply holds one of the six prescribed sentences. Any live card keeps
-      the sentence; otherwise Applied. / Applied in part. / Dismissed. / Not applied.; a reply
+      intent; after a prune or restart the CoachActionLog stored result) only when the reply holds
+      one of the six prescribed sentences. Any live card keeps
+      the sentence; otherwise Applied. / Applied in part. / No changes were made. / Dismissed. / Not applied.; a reply
       with no link (older row, cloud-restored row) reads That card is no longer open. Switch
       configBox disable_queued_line_settle. Stated residue: the outcome cannot survive a
       sign-out (the cloud keeps no record of it).
@@ -24254,7 +24256,7 @@ concepts:
         line_range: 1-9999
         method: "settledReplyText / settleQueuedLines / intentFactOf / findQueuedSpans"
         semantic: derived
-        fields_read: [tool_intents, intent_<id>_dispatched_at, intent_<id>_dismissed_at]
+        fields_read: [tool_intents, intent_<id>_dispatched_at, intent_<id>_dismissed_at, recent_coach_actions]
       - file: lib/features/ai_coach/screens/ai_coach/chat_area.dart
         line_range: 1-9999
         method: "_buildChatArea -- ChatBubble(text: settledReplyText(...)), the full pending intent list already watched"

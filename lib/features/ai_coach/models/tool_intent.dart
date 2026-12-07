@@ -106,6 +106,11 @@ class ToolIntent {
   final String? outcomeLabel;
   final String? outcomeNote;
 
+  /// OI-654: set together with `status == executed` when the dispatcher's
+  /// `nothing_changed` flag says the success changed nothing at all (the card
+  /// reads "No changes were made"). Provider state only, like [outcomeNote].
+  final bool nothingChanged;
+
   const ToolIntent({
     required this.id,
     required this.type,
@@ -117,6 +122,7 @@ class ToolIntent {
     this.errorMessage,
     this.outcomeLabel,
     this.outcomeNote,
+    this.nothingChanged = false,
   });
 
   /// Parse from the server's JSON shape returned by ai-proxy.
@@ -153,6 +159,7 @@ class ToolIntent {
     String? previewSummary,
     String? outcomeLabel,
     String? outcomeNote,
+    bool? nothingChanged,
   }) {
     return ToolIntent(
       id: id,
@@ -165,6 +172,7 @@ class ToolIntent {
       errorMessage: errorMessage ?? this.errorMessage,
       outcomeLabel: outcomeLabel ?? this.outcomeLabel,
       outcomeNote: outcomeNote ?? this.outcomeNote,
+      nothingChanged: nothingChanged ?? this.nothingChanged,
     );
   }
 

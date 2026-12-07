@@ -5,7 +5,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/oi654-655-coach-queued-line-caption-bpass.md
 ---
 
 # Plan v3: OI-654 (stale "Queued. Tap APPLY" bubble) and OI-655 (clipped unknown-values caption)

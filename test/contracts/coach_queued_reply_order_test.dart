@@ -56,6 +56,21 @@ void main() {
         reason: 'three bubbles + three updateInteractionWithResponse calls');
   });
 
+  test('a turn that fails after the registration takes its own cards back '
+      '(media, send and auth re-send each retract what they registered)', () {
+    // The registered ids are tracked per site and retracted in that site's catch.
+    expect(RegExp(r'\.retractPending\((registeredQueued|retryRegistered)\)')
+            .allMatches(src)
+            .length,
+        3);
+    expect(
+        RegExp(r'(registeredQueued|retryRegistered) = _registerQueuedIntents\(')
+            .allMatches(src)
+            .length,
+        3,
+        reason: 'every registration site records its ids');
+  });
+
   test('a bubble built after the registration keeps the line while its card '
       'waits for APPLY (the order the sites now have)', () async {
     final dir = await setUpHiveForTests();

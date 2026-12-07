@@ -219,6 +219,79 @@ void main() {
     });
   });
 
+  group('OI-654 B-pass: no-change, the action log, whitespace, pre-filter', () {
+    const ref = ToolIntentRef(id: 'i1', type: 'apply_diet_plan');
+    ToolIntent exec({bool nothing = false, String? note}) => ToolIntent(
+          id: 'i1',
+          type: 'apply_diet_plan',
+          payload: const {},
+          confirmationClass: ConfirmationClass.trivial,
+          previewSummary: '',
+          createdAt: DateTime(2026, 12, 7),
+          status: ToolIntentStatus.executed,
+          outcomeNote: note,
+          nothingChanged: nothing,
+        );
+    IntentFact fact(ToolIntent? l, {bool d = false, String? logged}) =>
+        intentFactOf(
+            ref: ref,
+            live: l,
+            hasDispatchedMarker: d,
+            hasDismissedMarker: false,
+            loggedResult: logged);
+    const line = 'Queued. Tap APPLY to log it.';
+
+    test('an executed intent that changed nothing is noChange, worded so', () {
+      expect(fact(exec(nothing: true)), IntentFact.noChange);
+      expect(fact(exec(nothing: true), d: true), IntentFact.noChange);
+      expect(
+          settleQueuedLines(line,
+              state: const QueuedLineState(
+                  linked: true, facts: [IntentFact.noChange])),
+          'No changes were made.');
+      // A mix of changed and unchanged is a partial truth.
+      expect(
+          settleQueuedLines(line,
+              state: const QueuedLineState(
+                  linked: true,
+                  facts: [IntentFact.noChange, IntentFact.applied])),
+          'Applied in part.');
+    });
+
+    test('a pruned intent with a dispatched marker reads the action log', () {
+      expect(fact(null, d: true), IntentFact.applied,
+          reason: 'no record: a full success');
+      expect(fact(null, d: true, logged: 'applied'), IntentFact.applied);
+      expect(fact(null, d: true, logged: 'applied_in_part'), IntentFact.partial);
+      expect(fact(null, d: true, logged: 'changed_not_finished'),
+          IntentFact.partial);
+      expect(fact(null, d: true, logged: 'nothing_changed'), IntentFact.noChange);
+    });
+
+    test('the live executed state wins over the log', () {
+      expect(fact(exec(), d: true, logged: 'applied_in_part'),
+          IntentFact.applied);
+    });
+
+    test('a space on each side of a stripped character is ONE space', () {
+      const t = 'Queued. Tap ** APPLY to log it.';
+      final spans = findQueuedSpans(t);
+      expect(spans, hasLength(1));
+      expect(settleQueuedLines(t, state: const QueuedLineState(
+              linked: true, facts: [IntentFact.applied])),
+          'Applied.');
+    });
+
+    test('a long text with no "apply" is left alone without a match', () {
+      final t = 'Aye. ' * 400;
+      expect(settledReplyText(text: t, refs: const [], liveIntents: const []), t);
+      expect(
+          settledReplyText(
+              text: 'ok', refs: const [], liveIntents: const []),
+          'ok');
+    });
+  });
+
   group('ToolIntentRef.parseList', () {
     test('reads what Hive returns (maps with dynamic keys) and skips junk', () {
       final refs = ToolIntentRef.parseList(<dynamic>[

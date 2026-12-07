@@ -22,6 +22,7 @@ library;
 import '../../../core/services/hive_service.dart';
 import '../models/tool_intent.dart';
 import '../models/tool_intent_ref.dart';
+import 'coach_action_log.dart';
 
 /// The prescribed "tap APPLY" sentences, exactly the server's:
 /// `write_claim_detector.ts` `QUEUED_LINES` (apply_log, apply_confirm,
@@ -43,6 +44,9 @@ const String kQueuedSettledAppliedInPart = 'Applied in part.';
 const String kQueuedSettledDismissed = 'Dismissed.';
 const String kQueuedSettledNotApplied = 'Not applied.';
 
+/// The card says "No changes were made" (the dispatcher's `nothing_changed`).
+const String kQueuedSettledNoChange = 'No changes were made.';
+
 /// A reply with no link: every reply written before the link existed, every
 /// cloud-restored row, a replayed reply with no card. It can never have a live
 /// card (the link is written in the same put as the reply).
@@ -61,7 +65,7 @@ bool get queuedLineSettleEnabled {
 }
 
 /// What is true of ONE linked intent right now.
-enum IntentFact { applied, partial, dismissed, live, gone }
+enum IntentFact { applied, partial, noChange, dismissed, live, gone }
 
 /// The facts a settled sentence is worded from.
 class QueuedLineState {
@@ -92,6 +96,7 @@ List<QueuedSpan> findQueuedSpans(String text) {
   final norm = StringBuffer();
   final startOf = <int>[]; // per normalised unit: first original index
   final endOf = <int>[]; // per normalised unit: last original index
+  var lastWasSpace = false;
   var i = 0;
   while (i < text.length) {
     final ch = text[i];
@@ -104,14 +109,22 @@ List<QueuedSpan> findQueuedSpans(String text) {
       while (j + 1 < text.length && _ws.hasMatch(text[j + 1])) {
         j++;
       }
-      norm.write(' ');
-      startOf.add(i);
-      endOf.add(j);
+      // A run of spaces separated only by a stripped character is ONE space
+      // (the server strips first, then collapses): extend the last unit.
+      if (lastWasSpace) {
+        endOf[endOf.length - 1] = j;
+      } else {
+        norm.write(' ');
+        startOf.add(i);
+        endOf.add(j);
+      }
+      lastWasSpace = true;
       i = j + 1;
       continue;
     }
-    var out = (ch == '‘' || ch == '’') ? "'" : ch;
+    var out = (ch == '\u2018' || ch == '\u2019') ? "'" : ch;
     out = out.toLowerCase();
+    lastWasSpace = false;
     for (var k = 0; k < out.length; k++) {
       norm.write(out[k]);
       startOf.add(i);
@@ -144,6 +157,7 @@ String? _settledWord(QueuedLineState state) {
   final facts = state.facts;
   if (facts.isEmpty) return kQueuedSettledNoCard;
   if (facts.contains(IntentFact.live)) return null;
+  if (facts.every((f) => f == IntentFact.noChange)) return kQueuedSettledNoChange;
   final applied = facts.where((f) => f == IntentFact.applied).length;
   final partial = facts.contains(IntentFact.partial);
   if (partial || (applied > 0 && applied < facts.length)) {
@@ -179,22 +193,46 @@ String settleQueuedLines(String text, {required QueuedLineState state}) {
 /// state across a restart), then the live intent. Reads only what the screen
 /// shows: a `pending` intent past its TTL still shows its APPLY card, so it
 /// stays `live` here.
+///
+/// [loggedResult] is the stored `CoachActionLog` result of the action (the six
+/// list-applying types, the last three, 24 h): the standing record of a partly
+/// applied or no-change action once the intent has left provider state (a
+/// prune, an app restart). Null means "no record", read as a full success.
 IntentFact intentFactOf({
   required ToolIntentRef ref,
   required ToolIntent? live,
   required bool hasDispatchedMarker,
   required bool hasDismissedMarker,
+  String? loggedResult,
 }) {
+  IntentFact fromLog() {
+    switch (loggedResult) {
+      case CoachActionResult.appliedInPart:
+      case CoachActionResult.changedNotFinished:
+        return IntentFact.partial;
+      case CoachActionResult.nothingChanged:
+        return IntentFact.noChange;
+      default:
+        return IntentFact.applied;
+    }
+  }
+
+  IntentFact fromExecuted(ToolIntent i) {
+    if (i.outcomeNote != null) return IntentFact.partial;
+    if (i.nothingChanged) return IntentFact.noChange;
+    return IntentFact.applied;
+  }
+
   if (hasDispatchedMarker) {
-    return live?.outcomeNote != null ? IntentFact.partial : IntentFact.applied;
+    return live != null && live.status == ToolIntentStatus.executed
+        ? fromExecuted(live)
+        : fromLog();
   }
   if (hasDismissedMarker) return IntentFact.dismissed;
   if (live == null) return IntentFact.gone;
   switch (live.status) {
     case ToolIntentStatus.executed:
-      return live.outcomeNote != null
-          ? IntentFact.partial
-          : IntentFact.applied;
+      return fromExecuted(live);
     case ToolIntentStatus.rejected:
       return IntentFact.dismissed;
     case ToolIntentStatus.pending:
@@ -207,15 +245,18 @@ IntentFact intentFactOf({
   }
 }
 
-/// The text a reply bubble shows. Cheap for every ordinary reply (one scan, no
-/// Hive read); the facts are gathered only when a prescribed sentence is there.
+/// The text a reply bubble shows. Cheap for an ordinary reply: a pre-filter
+/// (`_mayHoldQueuedLine`: the word "apply" must be there), then ONE scan of the
+/// text. The Hive reads (the kill switch, the markers, the action log) happen
+/// only when a prescribed sentence is found.
 String settledReplyText({
   required String text,
   required List<ToolIntentRef> refs,
   required List<ToolIntent> liveIntents,
 }) {
-  if (!queuedLineSettleEnabled) return text;
+  if (!_mayHoldQueuedLine(text)) return text;
   if (findQueuedSpans(text).isEmpty) return text;
+  if (!queuedLineSettleEnabled) return text;
   if (refs.isEmpty) {
     return settleQueuedLines(text, state: QueuedLineState.unlinked);
   }
@@ -237,13 +278,28 @@ String settledReplyText({
     } catch (_) {
       // An unreadable box is no marker: the live state decides.
     }
+    final needsLog = dispatched &&
+        (live == null || live.status != ToolIntentStatus.executed);
     facts.add(intentFactOf(
       ref: ref,
       live: live,
       hasDispatchedMarker: dispatched,
       hasDismissedMarker: dismissed,
+      loggedResult: needsLog ? CoachActionLog.storedResultOf(ref.id) : null,
     ));
   }
   return settleQueuedLines(text,
       state: QueuedLineState(linked: true, facts: facts));
+}
+
+/// Every prescribed sentence holds the word "apply". A text with none of the
+/// characters the matcher strips (`*`, `_`, backtick) that does not contain it
+/// (any case) cannot hold one, so it is skipped without a scan. A text with such
+/// a character is scanned (markdown inside the word is absurd but handled).
+bool _mayHoldQueuedLine(String text) {
+  if (text.length < 'tap apply'.length) return false;
+  if (text.contains('*') || text.contains('_') || text.contains('`')) {
+    return true;
+  }
+  return text.toLowerCase().contains('apply');
 }

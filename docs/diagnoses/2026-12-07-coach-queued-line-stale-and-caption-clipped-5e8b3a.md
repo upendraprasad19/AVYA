@@ -75,8 +75,10 @@ recurrence: >
   this closes the other half: the sentence stays true only while the card is live. The same shape in other texts is OI-664.
 impact_analysis: >-
   A "Queued. Tap APPLY ..." sentence now reads Applied., Applied in part., Dismissed., Not applied. or That card is no longer open. The coach's own next turn still replays the raw
-  stored reply (unchanged). Rows written before this build have no link and read "That card is no longer open." once their card is gone (true in every case). After an app restart the
-  partial detail (provider state) is lost, so a partly applied action reads Applied.; after a sign-out the outcome is unknown and the line says only that the card is gone (OI-663).
+  stored reply (unchanged). Rows written before this build have no link and read "That card is no longer open." once their card is gone (true in every case). After an app restart or a prune the
+  provider state is gone, and the outcome is read from `CoachActionLog` (`storedResultOf`: the last 3 list-applying actions of the last 24 h): a partly applied action still reads
+  Applied in part., one that changed nothing reads No changes were made. Past 24 h, or past the third newer action, or for a type the log does not record, no record exists and the
+  line reads Applied. (the marker proves it ran); after a sign-out the outcome is unknown and the line says only that the card is gone (OI-663).
   Reaches users with the next APK or web deploy; a device check is owed: say "log amul shake", tap APPLY, read the bubble.
 ---
 
@@ -95,3 +97,11 @@ Widget tests render Ahem, so the width pinned there is Ahem's. The real-font fig
 50.4 px, about 7.2 px a character as an upper bound): the longest caption (39 characters) is at most about 281 px at 12 px, about 365 px at text scale 1.3. The AI card's full-width
 line at 390 px is about 330 px (390 minus the page padding and the card's 28 px), so the caption takes one line at 1.0 and at most two lines at 1.3. The coach view's name column is
 narrower (fixed 38 px macro columns), so it wraps to two or three lines. Not re-measured from the font file in this batch (no font file is in the tree).
+
+## B-pass fixes (accepted after the fold)
+
+- P2-1: an executed intent that changed nothing (`nothing_changed`) read Applied. A `noChange` fact now words it "No changes were made." (a mix with applied reads Applied in part.).
+- P2-2: the partial detail was lost at the 5-minute prune. The settle now reads `CoachActionLog.storedResultOf` when the marker is set and the intent is no longer executed in provider state.
+- P3-3: a turn that failed after the cards were registered left orphan cards. The three reply sites now track the ids they registered and `PendingToolIntentsNotifier.retractPending` takes back the ones still pending in the catch.
+- P3-4: a space on each side of a stripped character (`Tap ** APPLY`) is one space, as on the server. P3-5: a cheap pre-filter ("apply" must be in the text) runs before the scan, and the kill switch is read only after a match.
+- Mutants run (each reddened at least one test): the log argument dropped (2 reddened), `nothingChanged` ignored, `retractPending` without the pending-status filter, the whitespace extension off, one `retractPending` call removed, the log window check removed. Tests: `queued_line_settlement_rules_test.dart` (extended), `coach_queued_line_log_fallback_test.dart` (new, real Hive and the real log writer), `coach_queued_reply_order_test.dart` (retract pin), `pending_tool_intents_provider_test.dart` (retractPending).

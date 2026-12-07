@@ -160,6 +160,24 @@ void main() {
       expect(result.errorMessage, contains('not found'));
     });
 
+    test('OI-654: retractPending takes back only the still-pending cards it '
+        'names', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(pendingToolIntentsProvider.notifier);
+
+      notifier.addIntents([_intent(id: 'a'), _intent(id: 'b'), _intent(id: 'c')]);
+      notifier.reject('b'); // the user already dealt with b
+      notifier.retractPending(['a', 'b', 'zzz']);
+      expect(
+        container.read(pendingToolIntentsProvider).map((i) => i.id).toList(),
+        ['b', 'c'],
+        reason: 'a (pending, named) goes; b (rejected) stays; c is not named',
+      );
+      notifier.retractPending(const []);
+      expect(container.read(pendingToolIntentsProvider), hasLength(2));
+    });
+
     test('confirm on expired intent returns failure', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
