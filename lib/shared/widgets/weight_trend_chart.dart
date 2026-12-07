@@ -1,9 +1,10 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
 /// One weight sample: an IST date string (`YYYY-MM-DD`) + weight in kg.
@@ -55,139 +56,44 @@ List<WeightTrendPoint> weightTrendWindow(
   return inWindow;
 }
 
-/// What a range chip draws (weight photo timeline D7,
-/// `docs/plans/weight-graph-density.md`): every weigh-in day, or one AVERAGE
-/// point per IST week (Monday to Sunday) / per calendar month. Display only:
-/// no stored value and no other reader changes.
-enum WeightTrendGranularity { daily, weekly, monthly }
-
-/// An averaged mode is drawn only when it yields at least this many points;
-/// with fewer the chart draws every weigh-in day instead (a new user on the
-/// default 3M chip keeps the points they have, not two averages).
-const int kWeightTrendMinAveragedBuckets = 4;
-
 /// The calendar day of an IST date key as a UTC day (null when unparseable).
 /// Same acceptance as [weightTrendWindow]'s parser, so a point that survives
-/// the window is never dropped here. UTC so that week arithmetic and
-/// `difference().inDays` are exact on a device in a DST zone (the
-/// `istWeekMondayOf` trap, OI-390): the function never reads the device zone.
+/// the window is never dropped here. UTC so that `difference().inDays` is
+/// exact on a device in a DST zone (the `istWeekMondayOf` trap, OI-390): the
+/// function never reads the device zone.
 DateTime? weightTrendDay(String date) {
   final p = DateTime.tryParse(date);
   return p == null ? null : DateTime.utc(p.year, p.month, p.day);
 }
 
-/// The granularity the [range] chip asks for. `All` goes by the span between
-/// the first and last weigh-in of [sortedAll] (the whole series, sorted).
-WeightTrendGranularity weightTrendGranularityFor(
-    String range, List<WeightTrendPoint> sortedAll) {
-  switch (range) {
-    case '1W':
-    case '1M':
-      return WeightTrendGranularity.daily;
-    case '3M':
-    case '6M':
-      return WeightTrendGranularity.weekly;
-    case '1Y':
-      return WeightTrendGranularity.monthly;
-  }
-  if (sortedAll.length < 2) return WeightTrendGranularity.daily;
-  final first = weightTrendDay(sortedAll.first.date);
-  final last = weightTrendDay(sortedAll.last.date);
-  if (first == null || last == null) return WeightTrendGranularity.daily;
-  final span = last.difference(first).inDays;
-  if (span <= 31) return WeightTrendGranularity.daily;
-  if (span <= 183) return WeightTrendGranularity.weekly;
-  return WeightTrendGranularity.monthly;
-}
+/// One drawn point: a day's real weigh-in. Every range draws every weigh-in
+/// day (founder decision W2, 2026-12-07, OI-645); there is no averaged point.
+class WeightTrendDayPoint {
+  /// The weigh-in's calendar day (UTC day).
+  final DateTime day;
 
-/// One drawn point: the average of the weigh-in DAYS of one period.
-class WeightTrendBucket {
-  /// The Monday (weekly), the 1st (monthly) or the day itself (daily). UTC day.
-  final DateTime periodStart;
-
-  /// X position: the LAST weigh-in day of the period (UTC day), so the
-  /// right-most point sits on the latest weigh-in day.
-  final DateTime at;
-
-  /// The mean over the period's weigh-in days, unrounded.
+  /// The weight logged that day (the later row of a same-day pair).
   final double weight;
 
-  /// How many weigh-in days the mean covers.
-  final int count;
-
-  const WeightTrendBucket({
-    required this.periodStart,
-    required this.at,
-    required this.weight,
-    required this.count,
-  });
+  const WeightTrendDayPoint({required this.day, required this.weight});
 }
 
-/// Buckets [sorted] (the output of [weightTrendWindow]) by [g]. First one
-/// value per day (a same-day pair keeps the LATER row, the one the header
-/// shows as latest), then one bucket per period that has a weigh-in. `at` is
-/// strictly increasing. Points whose date does not parse are skipped.
-List<WeightTrendBucket> weightTrendBuckets(
-    List<WeightTrendPoint> sorted, WeightTrendGranularity g) {
-  final days = <({DateTime day, double w})>[];
+/// One point per day of [sorted] (the output of [weightTrendWindow]): a
+/// same-day pair keeps the LATER row, the one the header shows as latest.
+/// `day` is strictly increasing. Points whose date does not parse are skipped.
+List<WeightTrendDayPoint> weightTrendDays(List<WeightTrendPoint> sorted) {
+  final out = <WeightTrendDayPoint>[];
   for (final p in sorted) {
     final day = weightTrendDay(p.date);
     if (day == null) continue;
-    if (days.isNotEmpty && days.last.day == day) {
-      days[days.length - 1] = (day: day, w: p.weight);
+    final point = WeightTrendDayPoint(day: day, weight: p.weight);
+    if (out.isNotEmpty && out.last.day == day) {
+      out[out.length - 1] = point;
     } else {
-      days.add((day: day, w: p.weight));
+      out.add(point);
     }
-  }
-
-  DateTime periodOf(DateTime d) {
-    switch (g) {
-      case WeightTrendGranularity.daily:
-        return d;
-      case WeightTrendGranularity.weekly:
-        // Exact on UTC days (no DST step).
-        return d.subtract(Duration(days: d.weekday - 1));
-      case WeightTrendGranularity.monthly:
-        return DateTime.utc(d.year, d.month, 1);
-    }
-  }
-
-  final out = <WeightTrendBucket>[];
-  var i = 0;
-  while (i < days.length) {
-    final period = periodOf(days[i].day);
-    var sum = 0.0;
-    var n = 0;
-    var last = days[i].day;
-    while (i < days.length && periodOf(days[i].day) == period) {
-      sum += days[i].w;
-      n++;
-      last = days[i].day;
-      i++;
-    }
-    out.add(WeightTrendBucket(
-        periodStart: period, at: last, weight: sum / n, count: n));
   }
   return out;
-}
-
-/// The ONE decision a build draws from: the [requested] granularity's buckets,
-/// or, when an averaged mode yields fewer than
-/// [kWeightTrendMinAveragedBuckets], every weigh-in day. The caption, the
-/// tooltip and the points all read the returned granularity.
-({WeightTrendGranularity granularity, List<WeightTrendBucket> buckets})
-    weightTrendPlot(
-        List<WeightTrendPoint> windowed, WeightTrendGranularity requested) {
-  if (requested != WeightTrendGranularity.daily) {
-    final averaged = weightTrendBuckets(windowed, requested);
-    if (averaged.length >= kWeightTrendMinAveragedBuckets) {
-      return (granularity: requested, buckets: averaged);
-    }
-  }
-  return (
-    granularity: WeightTrendGranularity.daily,
-    buckets: weightTrendBuckets(windowed, WeightTrendGranularity.daily),
-  );
 }
 
 const _kWeightTrendMonths = [
@@ -195,32 +101,10 @@ const _kWeightTrendMonths = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-/// The caption under the range chips; null in every-weigh-in mode.
-String? weightTrendCaption(WeightTrendGranularity g) {
-  switch (g) {
-    case WeightTrendGranularity.daily:
-      return null;
-    case WeightTrendGranularity.weekly:
-      return 'WEEKLY AVERAGE';
-    case WeightTrendGranularity.monthly:
-      return 'MONTHLY AVERAGE';
-  }
-}
-
-/// The two-line tooltip of a drawn point.
-String weightTrendTooltipText(WeightTrendBucket b, WeightTrendGranularity g) {
-  final kg = '${b.weight.toStringAsFixed(1)} kg';
-  switch (g) {
-    case WeightTrendGranularity.daily:
-      return '$kg\n${b.at.day} ${_kWeightTrendMonths[b.at.month - 1]}';
-    case WeightTrendGranularity.weekly:
-      return 'avg $kg\nWeek of ${b.periodStart.day} '
-          '${_kWeightTrendMonths[b.periodStart.month - 1]}';
-    case WeightTrendGranularity.monthly:
-      return 'avg $kg\n${_kWeightTrendMonths[b.periodStart.month - 1]} '
-          '${b.periodStart.year}';
-  }
-}
+/// The two-line tooltip of a drawn point: its real weight and its date.
+String weightTrendTooltipText(WeightTrendDayPoint p) =>
+    '${p.weight.toStringAsFixed(1)} kg\n'
+    '${p.day.day} ${_kWeightTrendMonths[p.day.month - 1]} ${p.day.year}';
 
 /// The pixels the chart reserves for its left and bottom axis titles. The plot
 /// area is the chart's size minus these, and the photo-ring tap rule uses the
@@ -228,9 +112,11 @@ String weightTrendTooltipText(WeightTrendBucket b, WeightTrendGranularity g) {
 const double kWeightTrendLeftReserved = 34;
 const double kWeightTrendBottomReserved = 20;
 
-/// Rich weight-trend line chart (fl_chart) with range chips, a dashed goal
-/// line, and a **date-proportional** x-axis so the gap between weigh-ins
-/// renders at its true width.
+/// The weight-trend card: range chips, a legend, the shared graph
+/// ([WeightTrendGraph]: every real weigh-in of the range, a gold dot per
+/// weigh-in and a green one where the day has a progress photo, a dashed goal
+/// line, a **date-proportional** x-axis so the gap between weigh-ins renders
+/// at its true width).
 ///
 /// Obs 4 (2026-06-02): the old Home sparkline drew a single dot when only one
 /// point fell in the range (the founder logged after a 7+ day gap → lone dot,
@@ -260,13 +146,12 @@ class WeightTrendChart extends StatefulWidget {
   /// Optional tap on the "View full history →" footer (Home → Reports).
   final VoidCallback? onViewFullHistory;
 
-  /// The user's progress photos (weight photo timeline, slice 2b-i): a drawn
-  /// point whose period holds one gets a gold ring (`weightTrendMarkers`).
-  /// Empty (the default) draws the chart exactly as without photos.
+  /// The user's progress photos: a drawn day that holds one gets a green dot
+  /// (`weightTrendMarkers`). Empty (the default) draws gold dots only.
   final List<WeightTrendPhoto> photos;
 
-  /// A tap ON a ring (`weightTrendMarkerHit`). Null: rings draw, taps do
-  /// nothing more than today.
+  /// A quick tap near a green dot (`weightTrendMarkerHit`). Null: the dots
+  /// draw, a tap opens nothing.
   final void Function(WeightTrendMarker marker)? onPhotoMarkerTap;
 
   const WeightTrendChart({
@@ -287,8 +172,6 @@ class WeightTrendChart extends StatefulWidget {
 class _WeightTrendChartState extends State<WeightTrendChart> {
   String _range = '3M';
   static const _ranges = ['All', '1Y', '6M', '3M', '1M', '1W'];
-
-  static const _months = _kWeightTrendMonths;
 
   Duration? _rangeWindow() {
     switch (_range) {
@@ -331,11 +214,14 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
       );
     }
 
-    // One decision per build (D7): which points, and at what granularity.
-    final plot = weightTrendPlot(
-        weightTrendWindow(widget.entries, _rangeWindow()),
-        weightTrendGranularityFor(_range, allPts));
-    final caption = weightTrendCaption(plot.granularity);
+    // Every range draws every weigh-in day of its window (W2).
+    final days =
+        weightTrendDays(weightTrendWindow(widget.entries, _rangeWindow()));
+    // Photo days (green dots). Empty for a user with no photos.
+    final markers = weightTrendMarkers(days, widget.photos);
+    final showGold =
+        days.length >= 2 && weightTrendGoldDotRadius(days.length) > 0;
+    final showGreen = days.length >= 2 && markers.isNotEmpty;
     final latest = allPts.last.weight;
     final target = widget.targetWeight;
     // The app's one rule of "reached" (OI-638).
@@ -396,24 +282,29 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
               }).toList(),
             ),
           ),
-          // The caption line is always reserved, so switching chips never
+          // The legend line is always reserved, so switching chips never
           // changes the card's height.
           SizedBox(
             height: 18,
-            child: caption == null
+            child: !(showGold || showGreen)
                 ? null
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(caption,
-                        key: const Key('weight_trend_caption'),
-                        style: AppTypography.monoXs.copyWith(
-                            color: AppColors.textMute, letterSpacing: 1.5)),
+                    child: Row(
+                      key: const Key('weight_trend_legend'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showGold) _legendEntry(AppColors.accent, 'WEIGH-IN'),
+                        if (showGold && showGreen) const SizedBox(width: 12),
+                        if (showGreen) _legendEntry(AppColors.ok, 'WITH PHOTO'),
+                      ],
+                    ),
                   ),
           ),
 
           SizedBox(
               height: widget.chartHeight,
-              child: _buildChart(plot.buckets, plot.granularity, target)),
+              child: _buildChart(days, markers, target)),
 
           if (reachedGoal) ...[
             const SizedBox(height: 8),
@@ -462,8 +353,23 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
         child: child,
       );
 
-  Widget _buildChart(List<WeightTrendBucket> shown,
-      WeightTrendGranularity granularity, double target) {
+  Widget _legendEntry(Color color, String label) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(label,
+              style: AppTypography.monoXs
+                  .copyWith(color: AppColors.textMute, letterSpacing: 1.5)),
+        ],
+      );
+
+  Widget _buildChart(List<WeightTrendDayPoint> shown,
+      List<WeightTrendMarker> markers, double target) {
     if (shown.length < 2) {
       // Genuine single weigh-in (no prior history to connect to). Show the one
       // point clearly rather than a misleading empty/flat line.
@@ -483,205 +389,11 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
         ),
       );
     }
-
-    // Date-proportional x: days since the first SHOWN point.
-    final first = shown.first.at;
-    final spots = <FlSpot>[];
-    for (final p in shown) {
-      spots.add(FlSpot(p.at.difference(first).inDays.toDouble(), p.weight));
-    }
-
-    // Photo rings (slice 2b-i). Empty for a user with no photos: everything
-    // below is then the chart as it was.
-    final markers = weightTrendMarkers(shown, granularity, widget.photos);
-
-    final weights = [
-      for (final p in shown) p.weight,
-      for (final m in markers) m.y, // a saved weight can lie off the line
-    ];
-    double minY = weights.reduce((a, b) => a < b ? a : b) - 1;
-    double maxY = weights.reduce((a, b) => a > b ? a : b) + 1;
-    if (target > 0) {
-      minY = minY < target ? minY : target - 1;
-      maxY = maxY > target ? maxY : target + 1;
-    }
-    var maxX = spots.last.x;
-    if (markers.isNotEmpty && markers.last.x > maxX) maxX = markers.last.x;
-    final axisMaxX = maxX <= 0 ? 1.0 : maxX;
-
-    if (markers.isEmpty) {
-      return _lineChart(shown, granularity, target, spots, markers,
-          minY: minY, maxY: maxY, maxX: maxX, axisMaxX: axisMaxX);
-    }
-    return LayoutBuilder(builder: (context, constraints) {
-      final plot = Size(
-        constraints.maxWidth - kWeightTrendLeftReserved,
-        constraints.maxHeight - kWeightTrendBottomReserved,
-      );
-      return _lineChart(shown, granularity, target, spots, markers,
-          minY: minY,
-          maxY: maxY,
-          maxX: maxX,
-          axisMaxX: axisMaxX,
-          plotSize: plot);
-    });
-  }
-
-  Widget _lineChart(
-    List<WeightTrendBucket> shown,
-    WeightTrendGranularity granularity,
-    double target,
-    List<FlSpot> spots,
-    List<WeightTrendMarker> markers, {
-    required double minY,
-    required double maxY,
-    required double maxX,
-    required double axisMaxX,
-    Size? plotSize,
-  }) {
-    final first = shown.first.at;
-    final onMarkerTap = widget.onPhotoMarkerTap;
-
-    void onTouch(FlTouchEvent event, LineTouchResponse? response) {
-      // Tap-up only: press and hold keeps showing the tooltip as before.
-      if (event is! FlTapUpEvent || plotSize == null || onMarkerTap == null) {
-        return;
-      }
-      Offset px(double x, double y) => weightTrendPlotPixel(x, y,
-          minX: 0, maxX: axisMaxX, minY: minY, maxY: maxY, plotSize: plotSize);
-      // Every drawn point competes. A ring ON a point is at that point's own
-      // pixel, so the point is never strictly nearer than its ring.
-      final hit = weightTrendMarkerHit(
-        event.localPosition,
-        [for (final m in markers) px(m.x, m.y)],
-        [for (final s in spots) px(s.x, s.y)],
-      );
-      if (hit != null) onMarkerTap(markers[hit]);
-    }
-
-    return LineChart(
-      LineChartData(
-        minX: 0,
-        maxX: axisMaxX,
-        minY: minY,
-        maxY: maxY,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          horizontalInterval: ((maxY - minY) / 4).clamp(0.5, 50.0),
-          getDrawingHorizontalLine: (v) =>
-              FlLine(color: AppColors.line2.withValues(alpha: 0.5), strokeWidth: 0.5),
-        ),
-        titlesData: FlTitlesData(
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: kWeightTrendLeftReserved,
-              getTitlesWidget: (v, meta) => Text(v.toStringAsFixed(0),
-                  style: AppTypography.monoXs.copyWith(color: AppColors.textDim)),
-            ),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: kWeightTrendBottomReserved,
-              interval: (maxX / 4).clamp(1, 100000).toDouble(),
-              getTitlesWidget: (v, meta) {
-                final d = first.add(Duration(days: v.round()));
-                return Text('${d.day} ${_months[d.month - 1]}',
-                    style: AppTypography.monoXs
-                        .copyWith(fontSize: 8, color: AppColors.textDim));
-              },
-            ),
-          ),
-          rightTitles:
-              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          topTitles:
-              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-        ),
-        borderData: FlBorderData(show: false),
-        lineTouchData: LineTouchData(
-          touchCallback:
-              markers.isNotEmpty && onMarkerTap != null ? onTouch : null,
-          // The ring bar (zero width) never draws a touch indicator.
-          getTouchedSpotIndicator: (bar, indexes) => bar.barWidth == 0
-              ? [for (final _ in indexes) null]
-              : defaultTouchedIndicators(bar, indexes),
-          touchTooltipData: LineTouchTooltipData(
-            getTooltipItems: (touched) => touched.map((s) {
-              // One entry per touched spot; none for a ring (bar 1).
-              if (s.barIndex != 0) return null;
-              // The point's period comes from its INDEX into the buckets
-              // (`spotIndex` = `bar.spots.indexOf(spot)`), never from `s.x`.
-              final i = s.spotIndex;
-              final text = i >= 0 && i < shown.length
-                  ? weightTrendTooltipText(shown[i], granularity)
-                  : '${s.y.toStringAsFixed(1)} kg';
-              return LineTooltipItem(
-                text,
-                AppTypography.bodySm.copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white),
-              );
-            }).toList(),
-          ),
-        ),
-        extraLinesData: target > 0
-            ? ExtraLinesData(horizontalLines: [
-                HorizontalLine(
-                  y: target,
-                  color: AppColors.ok.withValues(alpha: 0.5),
-                  strokeWidth: 1,
-                  dashArray: [4, 4],
-                  label: HorizontalLineLabel(
-                    show: true,
-                    labelResolver: (_) => 'Goal: ${target.toStringAsFixed(0)}kg',
-                    style: AppTypography.monoXs.copyWith(color: AppColors.ok),
-                  ),
-                ),
-              ])
-            : ExtraLinesData(),
-        lineBarsData: [
-          LineChartBarData(
-            spots: spots,
-            isCurved: true,
-            curveSmoothness: 0.2,
-            color: AppColors.accent,
-            barWidth: 2.5,
-            dotData: FlDotData(
-              show: spots.length <= 30,
-              getDotPainter: (s, pct, bar, i) => FlDotCirclePainter(
-                radius: 3,
-                color: AppColors.accent,
-                strokeWidth: 1,
-                strokeColor: AppColors.bg,
-              ),
-            ),
-            belowBarData: BarAreaData(
-              show: true,
-              color: AppColors.accent.withValues(alpha: 0.06),
-            ),
-          ),
-          // Photo rings: a second bar that draws only its dots, so bar 0's
-          // spot indexes (the tooltip's key) and the 30-dot rule are untouched.
-          if (markers.isNotEmpty)
-            LineChartBarData(
-              spots: [for (final m in markers) FlSpot(m.x, m.y)],
-              color: Colors.transparent,
-              barWidth: 0,
-              dotData: FlDotData(
-                show: true,
-                getDotPainter: (s, pct, bar, i) => FlDotCirclePainter(
-                  radius: 6,
-                  color: AppColors.bg,
-                  strokeWidth: 2.5,
-                  strokeColor: AppColors.accent,
-                ),
-              ),
-            ),
-        ],
-      ),
+    return WeightTrendGraph(
+      days: shown,
+      markers: markers,
+      target: target,
+      onPhotoMarkerTap: widget.onPhotoMarkerTap,
     );
   }
 }

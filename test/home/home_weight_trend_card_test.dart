@@ -159,7 +159,7 @@ void main() {
     await pump(tester);
     final chart = tester.widget<WeightTrendChart>(find.byType(WeightTrendChart));
     chart.onPhotoMarkerTap!(const WeightTrendMarker(
-        x: 7, y: 78, bucketIndex: 1, photoIds: ['older', 'p1']));
+        x: 7, y: 78, dayIndex: 1, photoIds: ['older', 'p1']));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final viewer =

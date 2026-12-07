@@ -1,38 +1,32 @@
 // Weight photo timeline, slice 2b-ii PR A (docs/plans/weight-photo-viewer-graph.md,
 // section 3.1): the points of the graph inside the photo viewer and where its
-// cursor lands. Pure rules over the Home graph's own bucket and ring rules.
+// cursor lands. Pure rules over the shared graph's own day and photo-dot rules
+// (one point per weigh-in day since OI-645).
 import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
 import '../providers/photo_timeline_provider.dart';
 
-/// One place the viewer's cursor can sit: a drawn weight point, or a photo
-/// ring in a period with no weigh-in.
+/// One place the viewer's cursor can sit: a drawn weigh-in, or a photo dot on
+/// a day with no weigh-in.
 class PhotoTimelinePoint {
   const PhotoTimelinePoint({
     required this.x,
     required this.y,
     required this.day,
-    required this.periodStart,
-    required this.periodEnd,
     required this.photoIds,
   });
 
   /// Days since the first drawn point.
   final double x;
 
-  /// Where the point is DRAWN: the bucket's weight (a mean when the graph is
-  /// averaged) or a free ring's height. For drawing only; no text reads it.
+  /// Where the point is drawn: the day's weigh-in, or a photo-only dot's
+  /// height. For drawing only; no text reads it.
   final double y;
 
-  /// The bucket's last weigh-in day, or the free ring's latest photo day.
+  /// The weigh-in's day, or the photo-only dot's day.
   final DateTime day;
-
-  /// The period the point stands for, both days inclusive (a daily point:
-  /// its own day twice).
-  final DateTime periodStart;
-  final DateTime periodEnd;
 
   /// Oldest first; empty for a point with no photo. `.last` is the photo the
   /// cursor shows.
@@ -41,80 +35,56 @@ class PhotoTimelinePoint {
 
 class PhotoTimelineGraph {
   const PhotoTimelineGraph({
-    required this.granularity,
-    required this.buckets,
+    required this.days,
     required this.markers,
     required this.points,
   });
 
-  final WeightTrendGranularity granularity;
-  final List<WeightTrendBucket> buckets;
+  final List<WeightTrendDayPoint> days;
   final List<WeightTrendMarker> markers;
 
   /// Sorted by x, strictly increasing. Empty when there is no graph to draw
-  /// (fewer than two drawn weight points).
+  /// (fewer than two drawn weigh-in days).
   final List<PhotoTimelinePoint> points;
 }
 
-DateTime _periodEnd(DateTime start, WeightTrendGranularity g) {
-  switch (g) {
-    case WeightTrendGranularity.daily:
-      return start;
-    case WeightTrendGranularity.weekly:
-      return start.add(const Duration(days: 6));
-    case WeightTrendGranularity.monthly:
-      return DateTime.utc(start.year, start.month + 1, 0);
-  }
-}
-
-/// The viewer's graph: the Home graph's `All` range (every weigh-in, or
-/// weekly / monthly averages by the span) with the photo rings.
+/// The viewer's graph: every weigh-in day of the whole series with the photo
+/// dots (the shared graph's own day and marker rules, OI-645).
 PhotoTimelineGraph photoTimelineGraph(
     List<WeightEntryData> weighIns, List<PhotoTimelineEntry> photos) {
-  final sorted = weightTrendWindow([
+  final days = weightTrendDays(weightTrendWindow([
     for (final e in weighIns) WeightTrendPoint(date: e.date, weight: e.weight),
-  ], null);
-  final plot =
-      weightTrendPlot(sorted, weightTrendGranularityFor('All', sorted));
-  final g = plot.granularity;
-  final buckets = plot.buckets;
-  if (buckets.length < 2) {
+  ], null));
+  if (days.length < 2) {
     return PhotoTimelineGraph(
-        granularity: g, buckets: buckets, markers: const [], points: const []);
+        days: days, markers: const [], points: const []);
   }
-  final markers = weightTrendMarkers(buckets, g, weightTrendPhotosOf(photos));
-  final first = buckets.first.at;
-  final ringOfBucket = <int, WeightTrendMarker>{
+  final markers = weightTrendMarkers(days, weightTrendPhotosOf(photos));
+  final first = days.first.day;
+  final markerOfDay = <int, WeightTrendMarker>{
     for (final m in markers)
-      if (m.bucketIndex != null) m.bucketIndex!: m,
+      if (m.dayIndex != null) m.dayIndex!: m,
   };
   final points = <PhotoTimelinePoint>[
-    for (var i = 0; i < buckets.length; i++)
+    for (var i = 0; i < days.length; i++)
       PhotoTimelinePoint(
-        x: buckets[i].at.difference(first).inDays.toDouble(),
-        y: buckets[i].weight,
-        day: buckets[i].at,
-        periodStart: buckets[i].periodStart,
-        periodEnd: _periodEnd(buckets[i].periodStart, g),
-        photoIds: ringOfBucket[i]?.photoIds ?? const [],
+        x: days[i].day.difference(first).inDays.toDouble(),
+        y: days[i].weight,
+        day: days[i].day,
+        photoIds: markerOfDay[i]?.photoIds ?? const [],
       ),
   ];
   for (final m in markers) {
-    if (m.bucketIndex != null) continue;
-    final day = first.add(Duration(days: m.x.round()));
-    final start = weightTrendPeriodOf(day, g);
+    if (m.dayIndex != null) continue;
     points.add(PhotoTimelinePoint(
       x: m.x,
       y: m.y,
-      day: day,
-      periodStart: start,
-      periodEnd: _periodEnd(start, g),
+      day: first.add(Duration(days: m.x.round())),
       photoIds: m.photoIds,
     ));
   }
   points.sort((a, b) => a.x.compareTo(b.x));
-  return PhotoTimelineGraph(
-      granularity: g, buckets: buckets, markers: markers, points: points);
+  return PhotoTimelineGraph(days: days, markers: markers, points: points);
 }
 
 /// The point a finger at data-x [x] chooses: the nearest one; exactly between
@@ -142,15 +112,11 @@ int photoTimelinePointOfPhoto(String photoId, List<PhotoTimelinePoint> points) {
   return -1;
 }
 
-/// The point for a remembered [day]: the one whose period contains it, else
-/// the nearest by its own day (a tie: the later). -1 for no points. A day is
-/// what the viewer remembers of a scrub, so the cursor stays on it when the
-/// points change under it (a weigh-in added, daily turning weekly).
+/// The point for a remembered [day]: the point of exactly that day, else the
+/// nearest by day (a tie: the later). -1 for no points. A day is what the
+/// viewer remembers of a scrub, so the cursor stays on it when the points
+/// change under it (a weigh-in added).
 int photoTimelinePointOfDay(DateTime day, List<PhotoTimelinePoint> points) {
-  for (var i = 0; i < points.length; i++) {
-    final p = points[i];
-    if (!day.isBefore(p.periodStart) && !day.isAfter(p.periodEnd)) return i;
-  }
   var best = -1;
   var bestD = 1 << 62;
   for (var i = 0; i < points.length; i++) {

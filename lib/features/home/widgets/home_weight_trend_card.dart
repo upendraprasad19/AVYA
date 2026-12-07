@@ -12,7 +12,7 @@ import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import '../providers/home_provider.dart';
 
 /// Home's WEIGHT TREND card: the shared chart fed with the weigh-ins and the
-/// user's progress photos (gold rings, weight photo timeline slice 2b-i, plan
+/// user's progress photos (green dots, weight photo timeline slice 2b-i, plan
 /// `docs/plans/weight-photo-markers.md`).
 ///
 /// It also keeps the local photo index fresh for the rings, WITHOUT a loop: a

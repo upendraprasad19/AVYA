@@ -1,289 +1,168 @@
-// Weight photo timeline, slice 2b-i (docs/plans/weight-photo-markers.md,
-// section 3 + 10.6): which graph points carry a photo ring, and which ring a
-// tap opens. Pure rules, hand-computed expectations.
-//
-// Calendar anchors: 2026-11-30, 2026-12-07 and 2026-12-14 are Mondays;
-// 2026-12-06 is a Sunday; 2026-12-02 a Wednesday.
+// Which drawn days of the weight graph are photo days (green dots), and which
+// dot a quick tap opens. Pure. The day rule and the tap rule are OI-645
+// (docs/plans/web-obs-shared-weight-graph.md): one point per weigh-in day, and
+// a tap goes to the nearest photo dot within 14 px (plain points no longer
+// compete: on a dense daily graph a neighbour was almost always nearer).
 import 'dart:ui' show Offset, Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
-WeightTrendPoint _w(String d, double kg) =>
-    WeightTrendPoint(date: d, weight: kg);
+DateTime _d(int m, int d) => DateTime.utc(2026, m, d);
 
-/// A photo taken at 06:30 UTC (noon IST) of [date] plus [hours].
-WeightTrendPhoto _photo(String id, String date,
-    {double? kg, int hours = 0}) {
-  final day = weightTrendDay(date)!;
-  return WeightTrendPhoto(
-    id: id,
-    day: day,
-    takenAt: day.add(Duration(hours: 6 + hours, minutes: 30)),
-    weightKg: kg,
-  );
-}
+WeightTrendDayPoint _day(DateTime day, double kg) =>
+    WeightTrendDayPoint(day: day, weight: kg);
 
-const _daily = WeightTrendGranularity.daily;
-const _weekly = WeightTrendGranularity.weekly;
-const _monthly = WeightTrendGranularity.monthly;
+WeightTrendPhoto _photo(String id, DateTime day, {int hour = 6, double? kg}) =>
+    WeightTrendPhoto(
+        id: id, day: day, takenAt: day.add(Duration(hours: hour)), weightKg: kg);
 
 void main() {
-  group('daily', () {
-    // Drawn points at x = 0 (80), 3 (77), 5 (76).
-    final buckets = weightTrendBuckets([
-      _w('2026-12-01', 80),
-      _w('2026-12-04', 77),
-      _w('2026-12-06', 76),
-    ], _daily);
+  final days = [
+    _day(_d(12, 1), 80),
+    _day(_d(12, 3), 79),
+    _day(_d(12, 10), 77.6),
+  ]; // x 0, 2, 9
 
-    test('a photo on a weigh-in day sits on that point', () {
-      final m = weightTrendMarkers(buckets, _daily, [_photo('p', '2026-12-04')])
-          .single;
-      expect(m.bucketIndex, 1);
-      expect(m.x, 3);
-      expect(m.y, 77);
-      expect(m.photoIds, ['p']);
-    });
-
-    test('a photo on a day with no weigh-in: its own ring at the saved weight',
-        () {
-      final m = weightTrendMarkers(
-              buckets, _daily, [_photo('p', '2026-12-02', kg: 78.5)])
-          .single;
-      expect(m.bucketIndex, isNull);
-      expect(m.x, 1);
-      expect(m.y, 78.5);
-    });
-
-    test('with no saved weight it sits on the straight line between the '
-        'points around it', () {
-      final m =
-          weightTrendMarkers(buckets, _daily, [_photo('p', '2026-12-02')])
-              .single;
-      // 80 -> 77 over 3 days, one day in.
-      expect(m.x, 1);
-      expect(m.y, closeTo(79, 1e-9));
-    });
-
-    test('after the last point with no saved weight: the last weight', () {
-      final m =
-          weightTrendMarkers(buckets, _daily, [_photo('p', '2026-12-08')])
-              .single;
-      expect(m.bucketIndex, isNull);
-      expect(m.x, 7);
-      expect(m.y, 76);
-    });
-
-    test('a photo before the first drawn point gets no ring', () {
-      expect(
-          weightTrendMarkers(
-              buckets, _daily, [_photo('p', '2026-11-29', kg: 81)]),
-          isEmpty);
-    });
-
-    test('photos of one day share one ring, in capture order, not id order',
-        () {
-      final m = weightTrendMarkers(buckets, _daily, [
-        _photo('a-later', '2026-12-04', hours: 5),
-        _photo('z-earlier', '2026-12-04'),
-      ]).single;
-      expect(m.photoIds, ['z-earlier', 'a-later']);
-    });
-
-    test('a daily period is the day: a Sunday photo does not join Monday',
-        () {
-      final b = weightTrendBuckets(
-          [_w('2026-11-30', 80), _w('2026-12-07', 78)], _daily);
-      final m = weightTrendMarkers(b, _daily, [_photo('p', '2026-12-06')])
-          .single;
-      expect(m.bucketIndex, isNull);
-      expect(m.x, 6);
-    });
-  });
-
-  group('weekly', () {
-    // Week of 30 Nov: Mon 80, Wed 78 -> one point at Wed (x 0), weight 79.
-    // Week of 14 Dec: Tue 15 Dec 75 -> one point at x 13.
-    final buckets = weightTrendBuckets([
-      _w('2026-11-30', 80),
-      _w('2026-12-02', 78),
-      _w('2026-12-15', 75),
-    ], _weekly);
-
-    test('a photo anywhere in the week joins the week point, at its x', () {
-      final markers = weightTrendMarkers(buckets, _weekly, [
-        _photo('mon', '2026-11-30'), // before the point's own day (Wed)
-        _photo('sun', '2026-12-06'), // the week's last day
-      ]);
-      final m = markers.single;
-      expect(m.bucketIndex, 0);
-      expect(m.x, 0);
+  group('weightTrendMarkers', () {
+    test('a photo on a weigh-in day is that day\'s own point', () {
+      final m = weightTrendMarkers(days, [_photo('a', _d(12, 3))]).single;
+      expect(m.dayIndex, 1);
+      expect(m.x, 2);
       expect(m.y, 79);
-      expect(m.photoIds, ['mon', 'sun']);
+      expect(m.photoIds, ['a']);
     });
 
-    test('a Sunday photo and the Monday after it are different weeks', () {
-      final markers = weightTrendMarkers(buckets, _weekly, [
-        _photo('sun', '2026-12-06'),
-        _photo('mon', '2026-12-07'),
-      ]);
-      expect([for (final m in markers) m.bucketIndex], [0, null]);
-      expect([for (final m in markers) m.x], [0, 5]);
+    test('photos of one day are one marker, oldest first (time, then id)', () {
+      final m = weightTrendMarkers(days, [
+        _photo('late', _d(12, 3), hour: 20),
+        _photo('b', _d(12, 3)),
+        _photo('a', _d(12, 3)),
+      ]).single;
+      expect(m.photoIds, ['a', 'b', 'late']);
     });
 
-    test('free photos of one week share one ring at the latest photo day',
+    test('a photo the day AFTER a weigh-in is not that weigh-in\'s (no week or '
+        'month period)', () {
+      final ms = weightTrendMarkers(days, [_photo('a', _d(12, 4))]);
+      expect(ms.single.dayIndex, isNull);
+      expect(ms.single.x, 3);
+    });
+
+    test('a photo-only day: at the saved weight of its latest photo that has '
+        'one', () {
+      final m = weightTrendMarkers(days, [
+        _photo('a', _d(12, 6), kg: 78.9),
+        _photo('b', _d(12, 6), hour: 9, kg: 78.7),
+        _photo('c', _d(12, 6), hour: 12),
+      ]).single;
+      expect(m.dayIndex, isNull);
+      expect(m.x, 5);
+      expect(m.y, 78.7);
+      expect(m.photoIds, ['a', 'b', 'c']);
+    });
+
+    test('a photo-only day with no saved weight sits on the line', () {
+      // Between x 2 (79) and x 9 (77.6): x 5 is 3/7 of the way.
+      final m = weightTrendMarkers(days, [_photo('a', _d(12, 6))]).single;
+      expect(m.y, closeTo(79 - 1.4 * 3 / 7, 1e-9));
+    });
+
+    test('after the last point: the last weight; before the first: dropped',
         () {
-      final m = weightTrendMarkers(buckets, _weekly, [
-        _photo('thu', '2026-12-10'),
-        _photo('mon', '2026-12-07'),
-      ]).single;
-      expect(m.bucketIndex, isNull);
-      expect(m.x, 8); // Thu 10 Dec, 8 days after Wed 2 Dec
-      expect(m.photoIds, ['mon', 'thu']);
-      // No saved weight: 79 -> 75 over 13 days, 8 days in.
-      expect(m.y, closeTo(79 - 4 * 8 / 13, 1e-9));
-    });
-
-    test('the saved weight of the latest photo that HAS one is used', () {
-      // Only the older photo has a weight.
-      var m = weightTrendMarkers(buckets, _weekly, [
-        _photo('mon', '2026-12-07', kg: 77.7),
-        _photo('thu', '2026-12-10'),
-      ]).single;
-      expect(m.y, 77.7);
-      // Both have one: the later photo's.
-      m = weightTrendMarkers(buckets, _weekly, [
-        _photo('mon', '2026-12-07', kg: 77.7),
-        _photo('thu', '2026-12-10', kg: 76.9),
-      ]).single;
-      expect(m.y, 76.9);
-    });
-
-    test('a free week before the first point gets no ring', () {
-      expect(weightTrendMarkers(buckets, _weekly, [_photo('p', '2026-11-28')]),
-          isEmpty);
-    });
-  });
-
-  group('monthly', () {
-    // Jan point at 5 Jan (x 0, 80), Mar point at 10 Mar (x 64, 76).
-    final buckets = weightTrendBuckets(
-        [_w('2027-01-05', 80), _w('2027-03-10', 76)], _monthly);
-
-    test('31 Jan joins January; 1 Feb is its own ring', () {
-      final markers = weightTrendMarkers(buckets, _monthly, [
-        _photo('jan', '2027-01-31'),
-        _photo('feb', '2027-02-01'),
+      final ms = weightTrendMarkers(days, [
+        _photo('before', _d(11, 20), kg: 82),
+        _photo('after', _d(12, 14)),
       ]);
-      expect(markers, hasLength(2));
-      expect(markers[0].bucketIndex, 0);
-      expect(markers[0].x, 0);
-      expect(markers[1].bucketIndex, isNull);
-      expect(markers[1].x, 27);
-      expect(markers[1].y, closeTo(80 - 4 * 27 / 64, 1e-9));
-    });
-  });
-
-  group('totals', () {
-    test('fewer than two drawn points: no rings', () {
-      final one = weightTrendBuckets([_w('2026-12-01', 80)], _daily);
-      expect(weightTrendMarkers(one, _daily, [_photo('p', '2026-12-01')]),
-          isEmpty);
-      expect(weightTrendMarkers(const [], _daily, [_photo('p', '2026-12-01')]),
-          isEmpty);
+      expect(ms.single.photoIds, ['after']);
+      expect(ms.single.x, 13);
+      expect(ms.single.y, 77.6);
     });
 
-    test('no photos: no rings', () {
-      final b = weightTrendBuckets(
-          [_w('2026-12-01', 80), _w('2026-12-04', 77)], _daily);
-      expect(weightTrendMarkers(b, _daily, const []), isEmpty);
-    });
-
-    test('x is strictly increasing across point rings and free rings', () {
-      final b = weightTrendBuckets([
-        _w('2026-11-30', 80),
-        _w('2026-12-02', 78),
-        _w('2026-12-15', 75),
-        _w('2026-12-29', 74),
-      ], _weekly);
-      final markers = weightTrendMarkers(b, _weekly, [
-        _photo('a', '2026-12-01'),
-        _photo('b', '2026-12-09'),
-        _photo('c', '2026-12-16'),
-        _photo('d', '2026-12-23'),
-        _photo('e', '2026-12-30'),
-        _photo('f', '2027-01-06'),
+    test('sorted by x, strictly increasing', () {
+      final ms = weightTrendMarkers(days, [
+        _photo('z', _d(12, 14)),
+        _photo('y', _d(12, 10)),
+        _photo('x', _d(12, 6)),
+        _photo('w', _d(12, 1)),
       ]);
-      expect(markers, hasLength(6));
-      for (var i = 1; i < markers.length; i++) {
-        expect(markers[i].x, greaterThan(markers[i - 1].x), reason: 'at $i');
-      }
+      expect([for (final m in ms) m.x], [0, 5, 9, 13]);
+      expect([for (final m in ms) m.dayIndex], [0, null, 2, null]);
+    });
+
+    test('fewer than two days, or no photos: no markers', () {
+      expect(weightTrendMarkers([days.first], [_photo('a', _d(12, 1))]),
+          isEmpty);
+      expect(weightTrendMarkers(days, const []), isEmpty);
     });
   });
 
   group('weightTrendPlotPixel', () {
-    const plot = Size(200, 100);
-    Offset px(double x, double y) => weightTrendPlotPixel(x, y,
-        minX: 0, maxX: 10, minY: 70, maxY: 80, plotSize: plot);
-
-    test('the four corners and the middle', () {
-      expect(px(0, 70), const Offset(0, 100)); // bottom-left
-      expect(px(0, 80), const Offset(0, 0)); // top-left
-      expect(px(10, 70), const Offset(200, 100));
+    const size = Size(200, 100);
+    test('the corners and the middle', () {
+      Offset px(double x, double y) => weightTrendPlotPixel(x, y,
+          minX: 0, maxX: 10, minY: 70, maxY: 80, plotSize: size);
+      expect(px(0, 70), const Offset(0, 100));
       expect(px(10, 80), const Offset(200, 0));
       expect(px(5, 75), const Offset(100, 50));
+    });
+
+    test('a zero range does not divide by zero', () {
+      expect(
+          weightTrendPlotPixel(3, 70,
+              minX: 3, maxX: 3, minY: 70, maxY: 70, plotSize: size),
+          Offset.zero);
     });
   });
 
   group('weightTrendMarkerHit', () {
-    const ring = Offset(100, 50);
-
-    test('on the ring, and just inside / outside 22 px', () {
-      expect(weightTrendMarkerHit(ring, const [ring], const []), 0);
-      expect(
-          weightTrendMarkerHit(const Offset(121, 50), const [ring], const []),
-          0);
-      expect(
-          weightTrendMarkerHit(const Offset(123, 50), const [ring], const []),
-          isNull);
-      expect(kWeightTrendMarkerHitRadiusPx, 22);
+    test('the radius is 14 px, inclusive', () {
+      expect(kWeightTrendMarkerHitRadiusPx, 14);
+      const dot = [Offset(100, 50)];
+      expect(weightTrendMarkerHit(const Offset(100, 64), dot), 0);
+      expect(weightTrendMarkerHit(const Offset(100, 64.5), dot), isNull);
+      expect(weightTrendMarkerHit(const Offset(100, 50), const []), isNull);
     });
 
-    test('far above the ring at the same x is not a hit', () {
-      expect(
-          weightTrendMarkerHit(const Offset(100, 10), const [ring], const []),
-          isNull);
+    test('the nearer of two dots; a tie goes to the later', () {
+      const dots = [Offset(100, 50), Offset(110, 50)];
+      expect(weightTrendMarkerHit(const Offset(103, 50), dots), 0);
+      expect(weightTrendMarkerHit(const Offset(107, 50), dots), 1);
+      expect(weightTrendMarkerHit(const Offset(105, 50), dots), 1);
     });
 
-    test('the nearest of two rings', () {
-      const other = Offset(118, 50);
-      expect(
-          weightTrendMarkerHit(
-              const Offset(112, 50), const [ring, other], const []),
-          1);
-      expect(
-          weightTrendMarkerHit(
-              const Offset(106, 50), const [ring, other], const []),
-          0);
-    });
-
-    test('a plain point nearer to the tap than the ring keeps its tooltip',
-        () {
-      const plain = Offset(120, 50);
-      // 12 px from the ring, 8 px from the plain point.
-      expect(
-          weightTrendMarkerHit(const Offset(112, 50), const [ring], const [plain]),
-          isNull);
-      // 8 px from the ring, 12 px from the plain point.
-      expect(
-          weightTrendMarkerHit(const Offset(108, 50), const [ring], const [plain]),
-          0);
-    });
-
-    test('no rings: null', () {
-      expect(weightTrendMarkerHit(ring, const [], const [ring]), isNull);
-    });
+    // The case the old rule failed (it gave the tap to any plain point that
+    // was strictly nearer than the dot): a daily series on a 250 px plot.
+    for (final span in [90, 365]) {
+      test('a $span-day daily series: a tap 4 px from a photo dot opens it, '
+          '15 px away opens nothing', () {
+        final start = DateTime.utc(2025, 12, 1);
+        final series = [
+          for (var i = 0; i <= span; i++)
+            _day(start.add(Duration(days: i)), 80),
+        ];
+        final photoDay = start.add(Duration(days: span ~/ 2));
+        final markers =
+            weightTrendMarkers(series, [_photo('p', photoDay)]);
+        const size = Size(250, 130);
+        final px = [
+          for (final m in markers)
+            weightTrendPlotPixel(m.x, m.y,
+                minX: 0,
+                maxX: span.toDouble(),
+                minY: 79,
+                maxY: 81,
+                plotSize: size),
+        ];
+        // Neighbouring days are under 3 px apart here, so some plain point
+        // is nearer to this tap than the dot is.
+        expect(250 / span < 3, isTrue);
+        expect(weightTrendMarkerHit(px.single + const Offset(4, 0), px), 0);
+        expect(weightTrendMarkerHit(px.single + const Offset(0, -4), px), 0);
+        expect(
+            weightTrendMarkerHit(px.single + const Offset(15, 0), px), isNull);
+      });
+    }
   });
 }

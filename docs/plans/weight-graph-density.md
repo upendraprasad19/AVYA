@@ -1,5 +1,9 @@
 # Weight photo timeline, slice 2a: weekly and monthly average points on the Home weight graph
 
+> **SUPERSEDED 2026-12-07** (founder decision W2, `docs/plans/web-observations-2026-12-07.md`, OI-645): the
+> averaged points, the caption and the `avg` tooltip are removed; every range draws every real
+> weigh-in. This file is the record of what slice 2a built.
+
 Programme board: `docs/plans/weight-photo-timeline.md`, decision **D7**: "Home weight graph
 density: short ranges show every weigh-in, up to 6 months weekly AVERAGE points, around 1 year
 monthly AVERAGE points." Branch / worktree `weight-photo-viewer` (this slice's commits only).
