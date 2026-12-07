@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
 /// One weight sample: an IST date string (`YYYY-MM-DD`) + weight in kg.
@@ -248,6 +249,11 @@ class WeightTrendChart extends StatefulWidget {
   /// Goal weight in kg; `<= 0` hides the goal line + footer.
   final double targetWeight;
 
+  /// The profile's goal key (`lose_fat`, `build_muscle`, ...). Decides which
+  /// side of the target counts as reached ([targetReached]); the default has
+  /// no direction.
+  final String goal;
+
   /// Chart-area height (px). Home uses a compact value.
   final double chartHeight;
 
@@ -267,6 +273,7 @@ class WeightTrendChart extends StatefulWidget {
     super.key,
     required this.entries,
     this.targetWeight = 0,
+    this.goal = '',
     this.chartHeight = 150,
     this.onViewFullHistory,
     this.photos = const [],
@@ -331,9 +338,9 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
     final caption = weightTrendCaption(plot.granularity);
     final latest = allPts.last.weight;
     final target = widget.targetWeight;
-    final reachedGoal = target > 0 &&
-        // "reached" = within 0.2 kg of goal (either direction).
-        (latest - target).abs() <= 0.2;
+    // The app's one rule of "reached" (OI-638).
+    final reachedGoal =
+        targetReached(goal: widget.goal, latest: latest, target: target);
 
     return _card(
       child: Column(

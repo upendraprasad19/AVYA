@@ -31,6 +31,9 @@ void main() {
     // Slice 2b-ii PR B: the card's trend rule moved into journeyTrajectory, which
     // is where journeyEtaAllowed is asked now (pinned below).
     'lib/features/profile/screens/profile/journey_timeline.dart': 'journeyTrajectory(',
+    // OI-638: the one rule of "target reached".
+    'lib/shared/widgets/weight_trend_chart.dart': 'targetReached(',
+    'lib/features/profile/services/goal_reached.dart': 'targetReached(',
   };
 
   gated.forEach((path, call) {
