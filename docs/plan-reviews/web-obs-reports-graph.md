@@ -5,7 +5,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/web-obs-reports-graph-bpass.md
 ---
 
 # Plan-review record: unit A2 of the web observations of 2026-12-07 (OI-645)
@@ -46,3 +47,8 @@ One change from the plan (plan section 9): the date key is `istDateStr(p.day)` o
 date-key gate refuses a hand-rolled `YYYY-MM-DD`; the result is the same string on every device.
 
 ## Verdict: converged
+
+## Code review (B-pass)
+
+One fresh seat on the CI-green head `1f1b44b82`: no P0, P1 or P2; three P3 (two fixed, one accepted as stated in the plan).
+Review: `docs/reviews/web-obs-reports-graph-bpass.md`.

@@ -655,6 +655,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         profile: UserRepository.instance.getProfile() ?? {});
   }
 
+  /// "Nutrition on target" over the last seven IST days, by the Nutrition
+  /// History rule (OI-538 Landing 4c; was "days logged / 7").
   Widget _buildNutritionCompliance() {
     final w = ref.watch(weekOnTargetProvider);
     return NutritionOnTargetCard(
