@@ -7822,16 +7822,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found 2026-12-07 by the OI-626 plan review. Rows inside the calorie band of the OI-626 scan (calories between 0.5 and 1.6 times the Atwater estimate of their own macros) but near its edge, so a wrong column is plausible: F1315 Happydent Gum (ratio 0.61), F1384 Sour belt (0.67), F1436 Soy Flour (446 kcal against an estimate of 330, 1.35), F1237 Farali Chivda (1.33). Two manual rows in the same range were read and judged benign, not filed: F0272 Cluster Beans (0.66) and F0435 Lemon (0.65). No label was read for the four, so none is claimed wrong.
 - **Done when**: each of the four is checked against a product record or label and either corrected (asset, seed version bump, cloud UPDATE with the founder's own go) or left with the reason written here.
 
-## OI-644 — Reports Workout Frequency and This Week count use rolling 7-day windows and count rows: 'This Week 1' on a Monday morning; the rest of the app uses IST Monday to Sunday weeks
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207`
-- **Surfaces**: `lib/features/train/repositories/workout_repository.dart`, `lib/features/profile/screens/reports_screen.dart`
-- **What**: founder web observation 4 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`, unit B). On a Monday morning Reports showed "Workout Frequency: This Week 1" with no workout logged that week. **Writer:** the `workout_log` rows of the workout box. **Reader:** `WorkoutRepository.getWeeklyWorkoutCounts` (the Reports "This Week" tile and the four Workout Frequency bars): it buckets by rolling 7-day windows (0 to 6 days ago is "this week") and counts rows, while every other weekly surface uses IST Monday to Sunday weeks (`istWeekMondayOf`). Earlier fixes on the same function, neither of which touched the boundary: `c2e8b4` (lifetime total under a "This Week" label), `e7a2c4` (device clock instead of the IST date). The bar labels also read "This Week / Last Week / 3w ago / 4w ago" for the weeks 0, 1, 2 and 3 back.
-- **Done when**: the counts are per IST Monday to Sunday week and count DAYS trained, not rows (founder decision W4); the bar labels name the right week; the diagnose doc says whether two workout logs can exist for one IST day (the founder asked); a behavioural test covers Sunday 23:59 / Monday 00:00 IST.
-
 ## OI-645 — Three different weight graphs (Home, Reports, photo viewer): overlapping axis labels, averaged points and 'avg' tooltips, gold rings; founder wants one shared graph with every real weigh-in, a gold dot for a weigh-in and a green dot for one with a photo
 
 - **Status**: OPEN

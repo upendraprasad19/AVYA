@@ -51,7 +51,7 @@ checked by the founder), `blocked on founder`.
 | Unit | What | Open issue | Plan file | Status |
 |---|---|---|---|---|
 | C | AVYA favicon and web app icons (observation 2) | OI-643 (closed) | none (files only) | merged with this board: the favicon (32 px), the two icons and the two maskable icons (artwork at 80% on `#02070F`) are made from `assets/avya_icon.png`; test `test/contracts/web_icons_are_avya_test.dart`. Reaches users with the next web deploy |
-| B | Workout Frequency: IST Monday to Sunday weeks, days trained (observation 4) | OI-644 | `docs/plans/web-obs-workout-frequency-weeks.md` | open |
+| B | Workout Frequency: IST Monday to Sunday weeks, days trained (observation 4) | OI-644 (closed) | `docs/plans/web-obs-workout-frequency-weeks.md` | in CI: built (`d8b2f57be`, diagnose `8b6b26`); two plan rounds converged; 10 test cases, 6 mutants red. "This Week" is 0 on Monday until the first workout; the bars are calendar weeks; the two oldest read "2w ago" and "3w ago". The founder's question: one workout log per IST day by key, so days and workouts are the same number |
 | A | One shared weight graph: green and gold dots, every real weigh-in, clear axes (observations 3, 5 to 10) | OI-645 | `docs/plans/web-obs-shared-weight-graph.md` | open |
 | D | Home "preparing your next phase" state (observation 1) | OI-646 | `docs/plans/web-obs-home-preparing-phase.md` | open |
 
@@ -68,3 +68,4 @@ or above, merge, worktree retirement.
 ## Log
 
 - 2026-12-07 12:21 IST: board created in worktree `web-obs-1207`; four open issues filed (OI-643 to OI-646). Unit C built in the same pull request (the five web icon files, one test, OI-643 closed).
+- 2026-12-07: PR 469 merged (the board, OI-643 to OI-646, unit C). Unit B planned in two rounds (both converged) and built in worktree `web-obs-frequency`. Unit A's plan failed its first round (3 P1: the tap rule on dense daily points, the cursor mechanism, an overlap test that cannot run under the test font) and is being split into two pull requests (Home and viewer first, Reports second); two readings go to the founder.

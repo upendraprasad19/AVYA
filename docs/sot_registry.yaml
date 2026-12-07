@@ -3060,6 +3060,7 @@ concepts:
         method: getWeeklyWorkoutCounts
         semantic: count
         fields_read: [type, date]
+        notes: days trained per IST Monday-to-Sunday week (OI-644, diagnose 8b6b26); a day counts once whatever the rows.
       - file: lib/features/train/repositories/workout_repository.dart
         line_range: 1-9999
         method: getWorkoutLogs
@@ -23651,7 +23652,7 @@ concepts:
         semantic: count
         fields_read: [via countBeatenPrs]
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1792-1801
+        line_range: 1762-1771
         method: getAllExerciseLogKeysForLifetimeSum
         semantic: aggregated
         fields_read: [sets, volume_kg, weight_kg, reps_completed]
