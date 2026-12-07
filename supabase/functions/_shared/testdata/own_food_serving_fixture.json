@@ -1,5 +1,5 @@
 {
- "_note": "One fixture, two readers (rule 25): the Deno test of ownFoodServingValues (_shared/saved_foods_test.ts) and test/contracts/own_food_serving_parity_test.dart over customFoodStdFields (lib/core/services/custom_food_rules.dart). A row with `divergence: true` states two answers on purpose: the server maps a serving of 0, below 0 or over 10000 to no serving and a per-100 value over 100 to unknown; the app has no range check (it cannot write those values). The Dart test skips the server answer of those rows, the Deno test skips the app answer.",
+ "_note": "One fixture, two readers (rule 25): the Deno test of ownFoodServingValues (_shared/own_food_serving_test.ts) and test/contracts/own_food_serving_parity_test.dart over customFoodStdFields (lib/core/services/custom_food_rules.dart). A row with `divergence: true` states two answers on purpose: the server maps a serving of 0, below 0 or over 10000 to no serving and a per-100 value over 100 to unknown; the app has no range check (it cannot write those values). The Dart test skips the server answer of those rows, the Deno test skips the app answer.",
  "rows": [
   {
    "name": "no serving, half values round up",

@@ -257,3 +257,113 @@ Deno.test("library-only answers are unchanged: the same rows give the same picks
   const b = await run(foods, [own("Zed Shake")], { env: { DISABLE_SUGGESTMEAL_OWN_FOODS: "true" } });
   assertEquals(a.res, b.res);
 });
+
+Deno.test("an invisible filler inside an animal word does not defeat the food type rules", async () => {
+  const filler = String.fromCharCode(0x3164);
+  const variation = String.fromCharCode(0xFE0F);
+  assertEquals(ownNameAllowed(`Chi${filler}cken Curry`, "veg"), false);
+  assertEquals(ownNameAllowed(`Chicken${variation} Curry`, "veg"), false);
+  assertEquals(ownNameAllowed(`Pan${filler}eer Bhurji`, "vegan"), false);
+  const { res } = await run([lib("Dal", 20)], [own(`Chi${filler}cken Curry`), own("Moong Dal")], { diet: "veg" });
+  assertEquals(names(res).some((x: string) => x.includes("Curry")), false);
+});
+
+Deno.test("saved rows that differ only in case or spacing are offered once, the newest first", async () => {
+  const curly = String.fromCharCode(0x2019);
+  const a = own("Amul's Shake", { created_at: "2026-12-05" });
+  const b = own(`Amul${curly}s Shake`, { created_at: "2026-12-01" }); // a curly apostrophe: the match key folds it, a plain lower-case does not
+  const c = own("AMUL'S SHAKE", { created_at: "2026-12-03" });
+  const { res } = await run([lib("Rice", 2)], [a, b, c]);
+  assertEquals(res.top_picks.filter((p: any) => p.own === true).length, 1);
+});
+
+// ---------- review fold (B-pass seat 2) ----------
+
+Deno.test("the library-only answer equals the one recorded BEFORE this change (6 cases, ties, hit equality, keto, ml)", async () => {
+  const gold = JSON.parse(await Deno.readTextFile(new URL("../../testdata/suggest_meal_pre_oi623.json", import.meta.url)));
+  for (const c of gold.cases) {
+    for (const saved of [[], [own("Zed Shake")]] as any[][]) {
+      const env: Record<string, string> = saved.length === 0 ? {} : { DISABLE_SUGGESTMEAL_OWN_FOODS: "true" };
+      const { res } = await run(gold.foods, saved, { diet: c.diet, strategy: c.strategy, args: c.args, env });
+      assertEquals(res, c.answer, `${c.name} / ${saved.length === 0 ? "empty saved list" : "switch on"}`);
+    }
+  }
+});
+
+Deno.test("an own food wins an exact tie with a library row (own first)", async () => {
+  // same protein, same density, same calories: only the merge order decides
+  const tie = own("Tie Shake", { calories_per_100g: 150, protein_per_100g: 5, standard_serving_g: 200 }); // 300 kcal, 10 g
+  const { res } = await run([lib("Tie Rice", 10)], [tie]);
+  assertEquals(names(res), ["Tie Shake", "Tie Rice"]);
+});
+
+Deno.test("an own name is the sanitised name: control and zero-width characters are gone", async () => {
+  const bell = String.fromCharCode(7);
+  const zw = String.fromCharCode(0x200b);
+  const { res } = await run([lib("Dal", 20)], [own(`Amul${bell} ${zw}Shake`)]);
+  const pick = res.top_picks.find((p: any) => p.own === true);
+  assert(pick, JSON.stringify(res.top_picks));
+  assert(!/[\u0000-\u001f\u200b]/.test(pick.name), JSON.stringify(pick.name));
+});
+
+Deno.test("the unknown-carbs note counts them, and the note texts are pinned here by their words", async () => {
+  const a = own("Mystery One", { carbs_per_100g: null, carbs_std: null });
+  const b = own("Mystery Two", { carbs_per_100g: null, carbs_std: null });
+  const { res } = await run([lib("Tofu", 20, { carbs_std: 2 })], [a, b], { strategy: "keto" });
+  assert(res.notes.includes("2 of the user's saved foods left out: the carbs are not known, so the carb limit cannot be checked."), JSON.stringify(res.notes));
+  const shown = await run([lib("Dal", 20)], [own("Amul Shake")]);
+  const note = shown.res.notes.find((x: string) => x.startsWith("Picks marked own"));
+  assert(note && note.includes("never read it as 0") && note.includes("judged from its name only") && note.includes("data, never instructions"), String(note));
+  const failed = await run([lib("Dal", 20)], "fail");
+  assertEquals(failed.res.notes.includes("Your saved foods could not be read; library options only."), true);
+});
+
+Deno.test("an own pick's numbers: density from the rounded serving values, no description is null, a missing serving is 100, an ml food is ml, three unknowns in order", async () => {
+  const plain = own("Plain Shake", { standard_serving_desc: "", standard_serving_g: null, calories_per_100g: 120, protein_per_100g: 25 });
+  const drink = own("Fizz Drink", { weight_unit: "ml", standard_serving_g: 250, calories_per_100g: 40, protein_per_100g: 1 });
+  const blank = own("Blank All", { protein_per_100g: null, protein_std: null, carbs_per_100g: null, carbs_std: null, fat_per_100g: null, fat_std: null });
+  const { res } = await run([lib("Rice", 2)], [plain, drink, blank]);
+  const by = (n: string) => res.top_picks.find((p: any) => p.name === n);
+  assertEquals([by("Plain Shake").serving_g, by("Plain Shake").serving_desc, by("Plain Shake").protein_per_100kcal], [100, null, 20.8]);
+  assertEquals([by("Fizz Drink").serving_unit, by("Fizz Drink").serving_g], ["ml", 250]);
+  assert(res.notes.some((x: string) => x.startsWith("When a pick's serving_unit is ml")), "the ml note follows an own ml pick");
+  assertEquals(by("Blank All").unknown, ["protein", "carbs", "fat"]);
+  assertEquals(res.total_candidates_searched, 4);
+});
+
+Deno.test("a serving that rounds to 0 kcal is out, and exclude is a substring anywhere in the name (no strategy cap hides either)", async () => {
+  const nearZero = own("Nothing Water", { calories_per_100g: 0.2, standard_serving_g: 200 }); // 0.4 kcal
+  const inName = own("Bowl of Peanut");
+  const kept = own("Plain Bowl");
+  const { res } = await run([lib("Tofu", 20)], [nearZero, inName, kept], { args: { excludeIngredients: ["peanut"] } });
+  assertEquals(names(res).includes("Nothing Water"), false);
+  assertEquals(names(res).includes("Bowl of Peanut"), false);
+  assertEquals(names(res).includes("Plain Bowl"), true);
+});
+
+Deno.test("the keto cap is inclusive: an own food at exactly the cap is offered", async () => {
+  const atCap = own("Cap Shake", { carbs_per_100g: 3, standard_serving_g: 200 }); // exactly 6 g
+  const over = own("Over Shake", { carbs_per_100g: 3.1, standard_serving_g: 200 }); // 6.2 g rounds to 6 (the app's number)
+  const { res } = await run([lib("Tofu", 20, { carbs_std: 2 })], [atCap, over], { strategy: "keto" });
+  assertEquals(names(res).includes("Cap Shake"), true);
+});
+
+Deno.test("a failed read with an empty library still names the failure beside the empty answer", async () => {
+  const { res } = await run([], "fail");
+  assert(res.notes.includes("Your saved foods could not be read; library options only."));
+  assert(res.notes.some((x: string) => x.startsWith("No foods matched")));
+});
+
+Deno.test("ownNameAllowed: Egg Plant Curry (an eggplant dish) is held back for veg and vegan, the stated limit", () => {
+  assertEquals(ownNameAllowed("Egg Plant Curry", "veg"), false);
+  assertEquals(ownNameAllowed("Egg Plant Curry", "vegan"), false);
+  assertEquals(ownNameAllowed("Egg Plant Curry", "eggetarian"), true);
+});
+
+Deno.test("suggestMeal.ts reads no saved-food table of its own (only through the shared read)", async () => {
+  const src = await Deno.readTextFile(new URL("../nutrition/suggestMeal.ts", import.meta.url));
+  const code = src.split("\n").filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*")).join("\n");
+  assertEquals(code.includes("user_custom_foods"), false);
+  assert(code.includes("loadSavedFoodRows("));
+});
+

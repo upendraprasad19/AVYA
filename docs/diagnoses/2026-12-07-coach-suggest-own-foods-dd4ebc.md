@@ -49,7 +49,7 @@ proposed_fix: >
   offers none, one note). Notes: a failed read, the cuisine and carbs notes, and `OWN_PICK_NOTE` from the FINAL top five. Switch
   `DISABLE_SUGGESTMEAL_OWN_FOODS` (removal OI-639).
 regression_test_planned: >
-  Deno: `suggestMeal_own_foods_test.ts` (20), `saved_foods_test.ts` (+5: the read, the per-row user check, rejected rows, the unknown rule over the
+  Deno: `suggestMeal_own_foods_test.ts` (32, with a golden recorded from the code BEFORE this change, `testdata/suggest_meal_pre_oi623.json`), `saved_foods_test.ts` (+6: the read, the per-row user check incl. a missing user_id, rejected rows, the unknown rule over the
   step 7 fixture), `own_food_serving_test.ts` (3: the serving fixture). Dart: `test/contracts/own_food_serving_parity_test.dart` (20 over both
   fixtures through `customFoodStdFields` and `customFoodValueKnown`), `coach_one_rule_registry_test.dart` (the three new rows). The Dart reading of
   the serving fixture found one wrong hand-written expectation (60 * 100.01 is 6001, not 6000) before the commit.
@@ -91,3 +91,25 @@ plain name (every own food would have vanished for an eggetarian), `null >= 0` i
 run is `--no-check`), the early "no foods matched" return would have hidden own foods when the library had none, and the registry grammar needed a Port symbol the
 surface itself imports. Round 2 found no P0 or P1; its P2s (the fixture rows the app and the server read differently, the shared `SuggestionItem` type that the
 pre-2b handler uses, a promoted food offered twice) were folded in plan v3.
+
+## Review fold (B-pass on `7c2c51d12`, `docs/reviews/oi-623-coach-saved-foods-bpass.md`)
+
+Two fresh seats, no P0. Seat 1 (server code): the library-only answer is byte for byte the one before the change (grid of 4 diets x 4 targets x cuisine x switch, bad=0), step 7's
+`loadSavedFoodCandidates` unchanged, no timer or rejection leak; one P2 and six P3. Seat 2 (tests, fixtures, registry, docs): one P1, four P2, three P3. Folded in the fold commit:
+
+- **P1 (seat 2): `docs/sot_registry.yaml` was corrupted** by my own insertion: the new `suggestMeal.ts` reader went in between the `saved_food_item.dart` reader's `file:` line and its own fields (duplicate keys, the
+  client reader deleted in effect). No gate saw it. Repaired and compared against the commit. Lesson: a registry edit is verified by READING the block, not by the gates.
+- **P2 (seat 1): a hidden filler defeated the name rule** (`sanitizeIdentifier` keeps U+3164, U+115F, U+1160, U+FFA0 and the variation selectors, so "Chi<filler>cken" passed for a veg user). `ownNameAllowed` reads the name without them.
+- **P2 (seat 2): 17 survivors** of its own mutants: own-first on a tie, the shown name, the unknown-carbs count, the note's words (the test imported the constant, so a changed text passed), the density value, the
+  empty description, a missing serving, an ml own food, `total_candidates_searched`, the unknown order, a missing `user_id` (the fake's `.eq` hid it before the re-check, so the test is now on `ownFoodCandidatesOf`
+  itself), a 0.4 kcal serving, the inclusive cap, exclude as `startsWith`, a failed read beside an empty library, a plain lower-case dedupe, and the library-only golden. All now red (19 further mutants, 42 in all, plus the 2
+  for the fold itself: filler and key dedupe).
+- **P2 (seat 2): "byte-identical" was proven only new against new.** A golden recorded by running the handler from `7c2c51d12^` over 6 cases (ties, hit equality, keto, ml, Indian-only, exclude) is replayed against the new one
+  with an empty saved list and with the switch ON.
+- **P3:** near-duplicate saved names ("Dal", "dal ") offered once by match key; the notes say "the user's", never "your"; the fixture note names the right test file; the third registry row says "values the app cannot write";
+  the CLAUDE.md row says an OFFERED own food drops its library twin; a source pin that `suggestMeal.ts` has no saved-food table read of its own; "Egg Plant Curry" in the name table.
+- **Accepted, with the reason (not deferred work):** (1) a saved name reaches the model unfenced: it is the user's own words, capped at 64 characters, sanitised, in a JSON field, and the note says it is data. (2) The carbs cap and
+  the calorie ceiling compare the ROUNDED serving value (the number the app shows and the coach says); a 6.4 g food passes a 6 g cap as 6. (3) An own food with a blank protein and no protein target ranks below every library row
+  and rarely reaches the top five: it is the "never a hit" rule, stated in the plan. (4) `finally { await ownRead }` can delay a thrown error by up to the 1.5 s deadline; no timer leaks.
+- **Process:** my brief to seat 2 told it to restore its mutants with `git checkout --` IN the shared worktree, which wiped my uncommitted fixes to `suggestMeal.ts` (bug class 2.129). They were re-applied from the report.
+  Reviewers mutate a `git archive` copy in their own scratch directory, never the worktree.

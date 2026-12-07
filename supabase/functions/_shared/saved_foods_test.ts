@@ -497,3 +497,9 @@ Deno.test("ownFoodCandidatesOf: a blank macro is unknown (null), never 0 (the fi
   }
 });
 
+Deno.test("ownFoodCandidatesOf: a row with no user_id, or a null one, is never offered", () => {
+  const noUser: Record<string, unknown> = row("Ghost Shake");
+  delete noUser.user_id;
+  assertEquals(ownFoodCandidatesOf([noUser, row("Null Shake", { user_id: null }), row("Mine Shake")], U).map((c) => c.name), ["Mine Shake"]);
+});
+
