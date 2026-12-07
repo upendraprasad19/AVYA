@@ -975,7 +975,8 @@ class NutritionWriteService {
       if (totalFiber > 0) 'total_fiber': totalFiber,
       'items': items,
       'times_used': priorTimesUsed,
-      'created_at': now.toIso8601String(),
+      // OI-652: a stored instant is UTC with a `Z`, never the phone's local time.
+      'created_at': utcInstantStamp(now),
     };
     try {
       await box.put(id, payload);
@@ -1288,7 +1289,9 @@ class NutritionWriteService {
               unitSent: unitOn,
             ),
         'approved': false,
-        'created_at': now.toIso8601String(),
+        // OI-652: UTC with a `Z` (a no-offset local string is read as UTC by the
+        // cloud's timestamptz column, hours in the future).
+        'created_at': utcInstantStamp(now),
       };
       await box.put(key, row);
       // NOT into foodBox (OI-557, diagnose a59977): foodBox is the device-wide
@@ -1332,9 +1335,12 @@ class NutritionWriteService {
     final candidates = named.isEmpty ? keys : named;
     var winKey = candidates.first;
     for (final k in candidates.skip(1)) {
-      final a = (entries[k]!['created_at'] ?? '').toString();
-      final b = (entries[winKey]!['created_at'] ?? '').toString();
-      if (a.compareTo(b) >= 0) winKey = k;
+      // OI-652: by instant (the stored forms differ: local no-offset, `Z`, `+00:00`).
+      if (compareCustomFoodCreatedAt(entries[k]!['created_at'],
+              entries[winKey]!['created_at']) >=
+          0) {
+        winKey = k;
+      }
     }
     final winning = entries[winKey]!;
 
@@ -1379,7 +1385,7 @@ class NutritionWriteService {
           ? afterEdit
           : afterEdit && customFoodShareable(merged, unitSent: unitOn),
       'created_at': (winning['created_at'] ?? '').toString().isEmpty
-          ? now.toIso8601String()
+          ? utcInstantStamp(now)
           : winning['created_at'],
       'updated_at': now.toIso8601String(),
     };

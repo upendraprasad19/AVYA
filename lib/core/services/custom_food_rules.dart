@@ -386,7 +386,7 @@ Object? _adoptComparable(String key, Object? v) {
 
 /// The comparable content of a food, the same keys for a LOCAL row and a CLOUD
 /// row (OI-579 decision 1). Why not a fingerprint: the cloud returns
-/// `created_at` as `+00:00` where the writer stored local time with no offset,
+/// `created_at` as `+00:00` where a pre-OI-652 writer stored local time with no offset,
 /// a null for every unknown column where a legacy local row has no key, and
 /// doubles for whole numbers, so two fingerprints of one unchanged food differ.
 Map<String, Object?> normalizedCustomFoodContent(Map row) => {
@@ -470,4 +470,32 @@ Map<String, dynamic> adoptedCustomFoodRow(Map local, Map cloud) {
   final unit = cloud['weight_unit'];
   out['weight_unit'] = normalizeCustomFoodUnit(unit is String ? unit : null);
   return out;
+}
+
+/// OI-652 (diagnose `9c1e4b`): the stamp a stored instant (`created_at`) is
+/// written with: ALWAYS UTC with a `Z` (`docs/naming_conventions.md`: an `_at`
+/// field is an absolute UTC instant). `DateTime.now().toIso8601String()` has NO
+/// offset, and PostgREST reads a `timestamptz` with no offset as UTC, so a phone
+/// at 16:50 IST stored 16:50 UTC, hours in the future. Named apart from
+/// `CompletionPromptStore.utcStamp(String)` (the same fix for the completion tile).
+String utcInstantStamp(DateTime now) => now.toUtc().toIso8601String();
+
+/// OI-652: the ONE comparison of two custom foods' (or saved meals') stored
+/// `created_at`, by INSTANT. Rows stamped before this fix hold the phone's local
+/// time with no offset (`DateTime.tryParse` reads such a string as the READING
+/// phone's local time: right for the phone that wrote it, the only phone that
+/// holds one, because a cloud row always carries an offset); rows stamped now
+/// hold a `Z`; a cloud-restored row `+00:00`. Compared as strings those no
+/// longer sort by instant. Both parse: instant order (`Z` and `+00:00` of one
+/// instant are equal); one parses: it is newer than an unparseable or empty
+/// stamp; neither parses: the old string order.
+int compareCustomFoodCreatedAt(Object? a, Object? b) {
+  final sa = (a ?? '').toString();
+  final sb = (b ?? '').toString();
+  final da = DateTime.tryParse(sa);
+  final db = DateTime.tryParse(sb);
+  if (da != null && db != null) return da.compareTo(db);
+  if (da != null) return 1;
+  if (db != null) return -1;
+  return sa.compareTo(sb);
 }

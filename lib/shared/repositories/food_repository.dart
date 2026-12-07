@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show compareCustomFoodCreatedAt;
 import 'package:icanbefitter/core/services/hive_service.dart';
 
 /// Queries the foods: the bundled library in the device-wide `foodBox`
@@ -80,7 +82,9 @@ class FoodRepository {
           row['id'] ??= key.substring(_ownPrefix.length);
           final id = row['id'].toString();
           final prev = byId[id];
-          if (prev == null || _createdAt(row).compareTo(_createdAt(prev)) >= 0) {
+          if (prev == null ||
+              compareCustomFoodCreatedAt(row['created_at'], prev['created_at']) >=
+                  0) {
             byId[id] = row;
           }
         } catch (_) {
@@ -95,17 +99,13 @@ class FoodRepository {
     }
     final out = byId.values.toList()
       ..sort((a, b) {
-        final byTime = _createdAt(b).compareTo(_createdAt(a));
+        final byTime = compareCustomFoodCreatedAt(b['created_at'], a['created_at']);
         return byTime != 0
             ? byTime
             : (a['name'] as String).compareTo(b['name'] as String);
       });
     return out;
   }
-
-  // ISO stamps compare as strings, the rule diet_plan_food_search.dart uses.
-  static String _createdAt(Map<String, dynamic> row) =>
-      (row['created_at'] ?? '').toString();
 
   /// Returns a single food item by its [id], or null: the shared library row,
   /// else the user's OWN food with that id (so a restored food answers too).
