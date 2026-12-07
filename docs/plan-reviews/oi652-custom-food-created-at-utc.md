@@ -5,7 +5,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/oi652-custom-food-created-at-utc-bpass.md
 ---
 
 # Plan: OI-652 — custom food (and saved meal) `created_at` is stamped in UTC
