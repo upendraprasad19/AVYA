@@ -7967,6 +7967,30 @@ Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.
 
 - **Outcome**: closed_in_commit at the unit 2 commit (diagnose `a91d4f`, plan `docs/plans/oi638-server-lines.md`). Founder decision 2026-12-07: "one rule: within 0.5 kg". Unit 1 (PR 464, diagnose `7c2e9b`): `targetReached` (`lib/features/onboarding/target_weight_check.dart`: within 0.5 kg short of the target or anywhere past it in the goal's direction; goals with no direction on either side) is asked by the Home chart footer, the Weekly Report callout, the Home card and the date gate; `test/contracts/target_reached_one_rule_test.dart` reads them all. Unit 2: the server port `_shared/target_reached.ts`, pinned to the app by one shared fixture, stops the morning alert and the streak reminder from sending "within 2kg of your goal weight" to a user whose target already counts as reached. What stays, on purpose: a user 0.6 to 1.99 kg short still gets "within 2kg", a true statement that is not a "reached" claim (the 2 kg number is OI-607's); the server asks the rule about the snapshot's profile weight, not the latest weigh-in. Live only after the `morning-alert` and `streak-guardian` deploys, each `blocked_on_user` (the founder's own go).
 
+## OI-643 — Web favicon and app icons are the Flutter scaffold defaults: the browser tab and the installed web app show no AVYA icon
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207`
+- **Surfaces**: `web/favicon.png`, `web/icons/Icon-192.png`, `web/icons/Icon-512.png`, `web/icons/Icon-maskable-192.png`, `web/icons/Icon-maskable-512.png`
+- **What**: founder web observation 2 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`, unit C). `web/favicon.png` (16 x 16) and the four files under `web/icons/` are the Flutter scaffold's own images, so the browser tab, a bookmark and an installed web app show the Flutter logo. The Android icons were replaced long ago (`flutter_launcher_icons.yaml` names `assets/avya_icon.png`); the web files never were. **Writer:** the files in `web/`. **Readers:** `web/index.html` (`rel="icon"`, `apple-touch-icon`) and `web/manifest.json` (`icons`).
+- **Done when**: the five files are made from `assets/avya_icon.png` (founder decision W5), the maskable two on the app background `#02070F` with the artwork inside the safe area, and a test fails if a scaffold default comes back. Reaches users with the next web deploy.
+
+- **Outcome**: closed_in_commit at the unit C commit of branch `web-obs-1207` (founder decision W5, 2026-12-07). The five files are made from `assets/avya_icon.png`: the favicon at 32 px, the two plain icons at 192 and 512 px, the two maskable icons with the artwork at 80% on the app background `#02070F`. `test/contracts/web_icons_are_avya_test.dart` pins each file's size and fails when a file has the scaffold default's byte length again (mutated once: the scaffold favicon restored, 1 test red). Presence only: no test can see what a picture shows. Reaches users with the next web deploy.
+
+## OI-644 — Reports Workout Frequency and This Week count use rolling 7-day windows and count rows: 'This Week 1' on a Monday morning; the rest of the app uses IST Monday to Sunday weeks
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207`
+- **Surfaces**: `lib/features/train/repositories/workout_repository.dart`, `lib/features/profile/screens/reports_screen.dart`
+- **What**: founder web observation 4 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`, unit B). On a Monday morning Reports showed "Workout Frequency: This Week 1" with no workout logged that week. **Writer:** the `workout_log` rows of the workout box. **Reader:** `WorkoutRepository.getWeeklyWorkoutCounts` (the Reports "This Week" tile and the four Workout Frequency bars): it buckets by rolling 7-day windows (0 to 6 days ago is "this week") and counts rows, while every other weekly surface uses IST Monday to Sunday weeks (`istWeekMondayOf`). Earlier fixes on the same function, neither of which touched the boundary: `c2e8b4` (lifetime total under a "This Week" label), `e7a2c4` (device clock instead of the IST date). The bar labels also read "This Week / Last Week / 3w ago / 4w ago" for the weeks 0, 1, 2 and 3 back.
+- **Done when**: the counts are per IST Monday to Sunday week and count DAYS trained, not rows (founder decision W4); the bar labels name the right week; the diagnose doc says whether two workout logs can exist for one IST day (the founder asked); a behavioural test covers Sunday 23:59 / Monday 00:00 IST.
+
+- **Outcome**: closed_in_commit `d8b2f57be` on branch `web-obs-frequency` (diagnose `8b6b26`, plan `docs/plans/web-obs-workout-frequency-weeks.md`, two plan review rounds, both converged; founder decision W4). `getWeeklyWorkoutCounts` calls the pure `weeklyTrainedDayCounts`: days trained per IST Monday-to-Sunday week, a day counted once whatever the rows, days after today counted nowhere. The bars read This Week / Last Week / 2w ago / 3w ago. The founder's question: one IST day holds one workout log by key (`wlog_<IST date>`); the only per-instant writer has no caller, and a legacy double row counts once. Tests `test/contracts/weekly_workout_counts_ist_test.dart` (10 cases, incl. Sunday 23:59 / Monday 00:00 IST), `reports_this_week_count_test.dart` (+1); 6 mutants, all red. Bug class 2.196. Reaches the web app with the next web deploy and phones with the next APK.
+
 ## OI-626 — Library food rows whose calories contradict their macros: F1211 Parle G biscuit has 3.4 kcal per 100 g and ranks first in every coach suggestMeal answer (found while checking the step 6e device check)
 
 - **Status**: CLOSED

@@ -538,9 +538,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   Widget _buildWeeklySummary(UserStatsData stats) {
     // APK +34 obs 2: this card showed lifetime total_workouts_done under a
-    // "This Week" label. Use the real current-week count — index 0 of the
-    // 4-week rolling window, the same source _buildWorkoutFrequency's
-    // "This Week" bar uses. closes-diagnose: c2e8b4.
+    // "This Week" label. Use the real current-week count: index 0 of the four
+    // IST Monday-to-Sunday weeks (days trained, OI-644), the same source
+    // _buildWorkoutFrequency's "This Week" bar uses. closes-diagnose: c2e8b4.
     final weekCounts = WorkoutRepository.instance.getWeeklyWorkoutCounts();
     final thisWeekWorkouts = weekCounts.isNotEmpty ? weekCounts.first : 0;
     return Container(
@@ -621,7 +621,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   ? 'This Week'
                   : i == 1
                       ? 'Last Week'
-                      : '${i + 1}w ago';
+                      // i weeks back (OI-644: it read '3w ago' for 2).
+                      : '${i}w ago';
               return _barColumn(
                 label: label,
                 value: weekCounts[i],

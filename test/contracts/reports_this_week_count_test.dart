@@ -40,6 +40,15 @@ void main() {
           reason: 'lifetime total_workouts_done must not back the "This Week" tile');
     });
 
+    test('the frequency bars name the week they show (OI-644)', () {
+      // Presence only. Bars 2 and 3 are 2 and 3 weeks back; the label was
+      // built from i + 1 and read "3w ago" / "4w ago".
+      final raw = File('lib/features/profile/screens/reports_screen.dart')
+          .readAsStringSync();
+      expect(raw.contains(r"'${i}w ago'"), isTrue);
+      expect(raw.contains(r"'${i + 1}w ago'"), isFalse);
+    });
+
     test('streak is labeled days (d), not weeks (w)', () {
       expect(src.contains(r"'${stats.currentStreak}w'"), isFalse,
           reason: 'currentStreak is the live DAY walk-back; "w" mislabels it');

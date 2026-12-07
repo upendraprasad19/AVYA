@@ -7810,3 +7810,23 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `data:assets/data/food_database.json`
 - **What**: found 2026-12-07 by the OI-626 plan review. Rows inside the calorie band of the OI-626 scan (calories between 0.5 and 1.6 times the Atwater estimate of their own macros) but near its edge, so a wrong column is plausible: F1315 Happydent Gum (ratio 0.61), F1384 Sour belt (0.67), F1436 Soy Flour (446 kcal against an estimate of 330, 1.35), F1237 Farali Chivda (1.33). Two manual rows in the same range were read and judged benign, not filed: F0272 Cluster Beans (0.66) and F0435 Lemon (0.65). No label was read for the four, so none is claimed wrong.
 - **Done when**: each of the four is checked against a product record or label and either corrected (asset, seed version bump, cloud UPDATE with the founder's own go) or left with the reason written here.
+
+## OI-645 — Three different weight graphs (Home, Reports, photo viewer): overlapping axis labels, averaged points and 'avg' tooltips, gold rings; founder wants one shared graph with every real weigh-in, a gold dot for a weigh-in and a green dot for one with a photo
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207`
+- **Surfaces**: `lib/shared/widgets/weight_trend_chart.dart`, `lib/shared/widgets/weight_trend_photo_markers.dart`, `lib/features/profile/screens/reports_screen.dart`, `lib/features/profile/widgets/photo_timeline_graph_view.dart`, `lib/features/profile/services/photo_timeline_graph.dart`, `lib/features/profile/services/report_photo_rings.dart`
+- **What**: founder web observations 3 and 5 to 10 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`, unit A). The weight graph is built three times: Home (`WeightTrendChart`: date-proportional, weekly or monthly AVERAGE points on longer ranges, tooltip "avg 78.0 kg Aug 2026", weight labels printed on top of each other at the axis ends), Reports (`_buildLineChart`: every stored row at equal spacing, "3/5" date labels, a large default touch circle) and the photo viewer (`PhotoTimelineGraphView`). Photo days are gold rings on all three. Founder decisions W1 to W3: ONE shared graph; every range shows every real weigh-in (no averages; reverses D7 of `docs/plans/weight-photo-timeline.md`); a gold dot for a weigh-in and a green dot (`AppColors.ok`) for a weigh-in with a photo, no rings; clear axes; a tap on a green dot on Home still opens the photo, Reports dots are display-only.
+- **Done when**: Home, Reports and the photo viewer draw the weight line through one shared widget with the same points, dots, axes and touch behaviour; no averaged point or "avg" text is left; the axis labels cannot overlap (tested at the sizes the founder saw); the nested CLAUDE.md files and `docs/plans/weight-photo-timeline.md` say what changed.
+
+## OI-646 — Home shows REST DAY while a PRO user's next phase is being built after login: Home never reads the phase-advance in-flight signal
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207`
+- **Surfaces**: `lib/features/home/screens/home_screen.dart`, `lib/shared/services/pro_phase_advance.dart`
+- **What**: founder web observation 1 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`, unit D). Right after a web login a PRO user whose phase had ended saw REST DAY with "WK 1 PHASE 5" on Home while the Workout tab said "generating"; a moment later Home showed the workout. The next phase is built at login (`ensureProPhaseAfterRestore`, from the day rollover and the background heal). **Writers:** the advance (`_runAdvanceWith`: the plan window, the day rows, then the phase counter) under `withPhaseAdvanceLock`. **Reader:** Home `_buildTodayRow`, which shows its expired-phase card only for `schedule == null && isPhaseExpired()` and otherwise draws a null today as a rest day; it never reads `phaseAdvanceInFlight`. Train waits on that signal (d9b3e7). Related: `a4e2d9` (the one-tap card), `d9b3e7`. The live sequence was NOT confirmed from telemetry (no `pro_phase_ensure` event was found for that morning): the unit's plan traces the write order first.
+- **Done when**: while a phase advance is running for a PRO user, Home's today card (and whatever else on Home reads today's row) says the next phase is being prepared instead of REST DAY, repaints by itself when the build ends, and falls back to the existing one-tap card when it fails (founder decision W6); Home does not start a build itself; a behavioural test holds an advance open and reads Home.
