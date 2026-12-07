@@ -1137,7 +1137,7 @@ concepts:
       item (no reader of one exists); the stored `quantity_g` is the amount and `unknown` fills the 6d-i marker.
     writers:
       - file: supabase/functions/_shared/saved_foods.ts
-        line_range: 377-451
+        line_range: 444-518
         method: resolveSavedFoodItems
         notes: The ONLY producer of saved_food_id, quantity_g and unknown; strips the model's stray keys.
       - file: supabase/functions/_shared/food_parser.ts
@@ -1151,6 +1151,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/saved_food_item.dart
+      - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
+        line_range: 258-536
+        method: ownNameAllowed + ownPicksFor + defaultHandler (OI-623, plan docs/plans/coach-suggest-own-foods.md)
+        semantic: derived
+        fields_read: [name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, standard_serving_g]
+        notes: The coach suggestMeal offers the user's own saved foods through loadSavedFoodRows and ownFoodCandidatesOf; the values of a serving are ownFoodServingValues (the app's customFoodStdFields); a blank macro is unknown, never 0.
         line_range: 32-44
         method: savedFoodExtrasOf
         semantic: derived
@@ -2185,7 +2191,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 170-385
+        line_range: 201-536
         method: readStoredProfile + handler (stored food type filters food_database by is_veg / is_vegan; egg/fish name rules for the is_veg = false rows; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE; the same row read carries diet_strategy since Unit 3b-2)
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
@@ -2304,7 +2310,7 @@ concepts:
         semantic: pass-through
         fields_read: [strategy_index]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 170-385
+        line_range: 201-536
         method: "carbsStdCapFor + readStoredProfile + handler (Unit 3b-2: user_profile.diet_strategy through normalizeDietStrategy; only when the read succeeded, ctx.isPro and DISABLE_SUGGESTMEAL_DIET_STRATEGY is not exactly 'true'; keto caps carbs_std at 6 g, a vegan keto caller and low carb at 25 g, inside foodQuery before its literal limit, protein powders (category supplements) left out under a cap; the note is pushed before any early return; with the switch on or a free caller the read selects diet_preference alone; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE routes to legacyHandler, which keeps the pre-2b filters and applies no cap, and carries serving_unit and the ml note like the default handler)"
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]

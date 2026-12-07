@@ -12,7 +12,9 @@ import {
   COACH_ITEM_KEYS,
   isSavedFoodLookupDisabled,
   loadSavedFoodCandidates,
+  loadSavedFoodRows,
   matchKey,
+  ownFoodCandidatesOf,
   resolveSavedFoodItems,
   type SavedFoodCandidate,
   savedFoodPromptAddendum,
@@ -444,3 +446,54 @@ Deno.test("the prompt block is cut at its size cap", () => {
   const block = a.split("\n").filter((l) => /^S\d \| /.test(l)).join("\n");
   assert(block.length <= 1500 + 50, String(block.length));
 });
+
+// ---------- OI-623: the shared read and the own-food candidates of the coach's suggestMeal ----------
+
+Deno.test("loadSavedFoodRows: rows for a good read, [] for none, null for every failed read", async () => {
+  const rows = [row("Amul Shake")];
+  assertEquals(await loadSavedFoodRows(fakeSb({ data: rows, error: null }).sb, U), rows);
+  assertEquals(await loadSavedFoodRows(fakeSb({ data: [], error: null }).sb, U), []);
+  assertEquals(await loadSavedFoodRows(null, U), null);
+  assertEquals(await loadSavedFoodRows({}, U), null);
+  assertEquals(await loadSavedFoodRows(fakeSb({ data: [], error: null }).sb, ""), null);
+  assertEquals(await loadSavedFoodRows(fakeSb({ data: null, error: { message: "x" } }).sb, U), null);
+  assertEquals(await loadSavedFoodRows(fakeSb(null, { reject: true }).sb, U), null);
+  assertEquals(await loadSavedFoodRows(fakeSb({ data: { not: "array" }, error: null }).sb, U), null);
+  const late = fakeSb({ data: [row("Dal")], error: null }, { delayMs: 150 });
+  assertEquals(await loadSavedFoodRows(late.sb, U, 10), null);
+  await new Promise((r) => setTimeout(r, 250));
+});
+
+Deno.test("loadSavedFoodRows reads the user's rows only, newest first, 200", async () => {
+  const { sb, calls } = fakeSb({ data: [], error: null });
+  await loadSavedFoodRows(sb, U);
+  assertEquals(calls.includes(`eq:user_id=${U}`), true);
+  assertEquals(calls.includes("limit:200"), true);
+  assertEquals(calls.includes("from:user_custom_foods"), true);
+});
+
+Deno.test("ownFoodCandidatesOf: another user's row is never offered (the second check behind the query's own filter)", () => {
+  const mine = row("Amul Shake");
+  const theirs = row("Their Shake", { user_id: "user-2" });
+  assertEquals(ownFoodCandidatesOf([theirs, mine], U).map((c) => c.name), ["Amul Shake"]);
+  assertEquals(ownFoodCandidatesOf([theirs], U), []);
+});
+
+Deno.test("ownFoodCandidatesOf: a row candidateFromRow rejects is not offered, a non-array is none, 200 rows at most", () => {
+  assertEquals(ownFoodCandidatesOf("nope", U), []);
+  assertEquals(ownFoodCandidatesOf(null, U), []);
+  assertEquals(ownFoodCandidatesOf([null, 3, "x", row("ab"), row("No calories", { calories_per_100g: null, calories_std: null })], U), []);
+  const many = Array.from({ length: 250 }, (_, i) => row(`Food number ${i}`));
+  assertEquals(ownFoodCandidatesOf(many, U).length, 200);
+});
+
+Deno.test("ownFoodCandidatesOf: a blank macro is unknown (null), never 0 (the fixture rows)", () => {
+  for (const f of fixture.rows) {
+    const bare = { id: "fx", user_id: U, name: "Probe food", ...f.row };
+    const cs = ownFoodCandidatesOf([bare], U);
+    assertEquals(cs.length, 1, f.case);
+    const unknown = (["protein", "carbs", "fat"] as const).filter((m) => cs[0][m] === null);
+    assertEquals(unknown, f.server_unknown, f.case);
+  }
+});
+
