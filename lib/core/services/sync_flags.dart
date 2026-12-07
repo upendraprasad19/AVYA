@@ -271,6 +271,26 @@ class SyncFlags {
     }
   }
 
+  /// OI-579 (plan `docs/plans/custom-food-adopt-cloud-edit.md`, removal OI-640):
+  /// a device that HOLDS a custom food adopts the content of another device's
+  /// edit when the restore reads it (never over an edit this device has not
+  /// pushed), and a row the restore writes for the first time is recorded as
+  /// confirmed so the device can adopt later. Opt-OUT polarity: live by default.
+  /// `configBox['disable_custom_food_adopt_edit'] = true` is today's restore: a
+  /// held id is skipped for content, nothing is recorded. Read in exactly TWO
+  /// places (pinned by `custom_food_adopt_edit_switch_reads_test.dart`). An
+  /// unreadable box means ON. Debug-set only (OI-95): a field rollback is a
+  /// revert of the merge.
+  static bool get customFoodAdoptEditEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_custom_food_adopt_edit') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill-switch for spec sec 5.7 L1 (day-swapper-sync-load): "never refill a
   /// rest row with workout content" in `PlanIntegrityReconciler
   /// .mergeScheduleEntry`. Opt-OUT polarity, same reasoning as

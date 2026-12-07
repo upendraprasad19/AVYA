@@ -336,3 +336,138 @@ bool customFoodLocked(Map row, {required bool enabled}) =>
 /// The chip's review notice applies to a food that is submitted and not approved.
 bool customFoodEditWithdrawsReview(Map row) =>
     row['submitted_to_db'] == true && row['approved'] != true;
+
+// ── OI-579: a device that holds a food adopts another device's newer edit ──
+// Plan `docs/plans/custom-food-adopt-cloud-edit.md` (v3). Pure: the restore
+// (`SyncService._restoreCustomFoods`) and `NutritionWriteService
+// .adoptCloudFoodEdits` apply them; the tests pin each on its own.
+
+/// The nine value columns of `user_custom_foods` a food may hold as UNKNOWN
+/// (null): five per-100 g and four serving values (no `fiber_std`). The push
+/// projection (`_projectCustomFood`) iterates this same list.
+const List<String> kCustomFoodValueKeys = [
+  'calories_per_100g',
+  'protein_per_100g',
+  'carbs_per_100g',
+  'fat_per_100g',
+  'fiber_per_100g',
+  'calories_std',
+  'protein_std',
+  'carbs_std',
+  'fat_std',
+];
+
+/// The columns an adoption writes besides the nine values: the food's name,
+/// its serving description and weight, its unit, its counters. `created_at`
+/// (the writer's tie-break key, a different text on each side), `approved`
+/// (step 4c's own adoption), `id`, `user_id`, `updated_at`, `type` and any
+/// local-only key are never compared and never written.
+const List<String> kCustomFoodAdoptExtraKeys = [
+  'name',
+  'standard_serving_desc',
+  'standard_serving_g',
+  'weight_unit',
+  'times_logged',
+  'submitted_to_db',
+];
+
+/// One comparable value: an absent key and a null are equal (null); a number or
+/// a numeric String is its `double` (120 and 120.0 and '120' are equal); the
+/// unit is `'ml'` or else `'g'` (the column is nullable, null = grams).
+Object? _adoptComparable(String key, Object? v) {
+  if (key == 'weight_unit') {
+    return normalizeCustomFoodUnit(v is String ? v : null);
+  }
+  if (v == null) return null;
+  if (key == 'name') return v is String ? v : v.toString();
+  if (key == 'standard_serving_desc' || key == 'submitted_to_db') return v;
+  return _numOrNull(v);
+}
+
+/// The comparable content of a food, the same keys for a LOCAL row and a CLOUD
+/// row (OI-579 decision 1). Why not a fingerprint: the cloud returns
+/// `created_at` as `+00:00` where the writer stored local time with no offset,
+/// a null for every unknown column where a legacy local row has no key, and
+/// doubles for whole numbers, so two fingerprints of one unchanged food differ.
+Map<String, Object?> normalizedCustomFoodContent(Map row) => {
+      for (final k in kCustomFoodValueKeys) k: _adoptComparable(k, row[k]),
+      for (final k in kCustomFoodAdoptExtraKeys)
+        k: _adoptComparable(k, row[k]),
+    };
+
+/// True when the cloud row's content differs from the local row's.
+bool customFoodContentDiffers(Map local, Map cloud) {
+  final a = normalizedCustomFoodContent(local);
+  final b = normalizedCustomFoodContent(cloud);
+  for (final k in a.keys) {
+    if (a[k] != b[k]) return true;
+  }
+  return false;
+}
+
+/// The stamp of one food id: the sorted `updated_at` strings of every local key
+/// that holds it. Every edit goes through `upsertCustomFood`, which sets
+/// `updated_at`, so the stamp moves with every edit and never moves back (an
+/// edit and its revert return the pushed fingerprint to its old value, the
+/// stamp does not: the ABA hole of plan review round 2).
+String customFoodEditStamp(Iterable<Map> rowsOfOneId) {
+  final s = [for (final r in rowsOfOneId) (r['updated_at'] ?? '').toString()]
+    ..sort();
+  return s.join('|');
+}
+
+/// OI-579 decision 1: adopt the cloud row's content into a HELD food only when
+/// ALL hold. [baselineFp] and [baselineStamp] were read BEFORE the cloud rows
+/// were fetched; [storedFp], [stampNow] and [localFp] are read inside the writer
+/// lock. `baselineFp` must be a non-empty string (the device had a confirmed
+/// state for this id); `storedFp == baselineFp` (no push of the user's own edit
+/// was confirmed between fetch and lock); `stampNow == baselineStamp` (no edit
+/// at all in between, a revert included); `localFp == storedFp` (the local row
+/// has no unpushed edit); and the content really differs. Anything missing
+/// means "cannot tell" and adopts nothing.
+bool shouldAdoptCloudFood({
+  required String? baselineFp,
+  required String? baselineStamp,
+  required String? storedFp,
+  required String? stampNow,
+  required String? localFp,
+  required bool contentDiffers,
+}) {
+  if (baselineFp == null || baselineFp.isEmpty) return false;
+  if (baselineStamp == null || stampNow == null) return false;
+  if (storedFp != baselineFp) return false;
+  if (stampNow != baselineStamp) return false;
+  if (localFp != storedFp) return false;
+  return contentDiffers;
+}
+
+/// What one food id looked like BEFORE the cloud rows were fetched: the stored
+/// (last confirmed) fingerprint of its push and the stamp of its keys.
+class CustomFoodBaselineEntry {
+  const CustomFoodBaselineEntry(this.fp, this.stamp);
+  final String fp;
+  final String stamp;
+}
+
+/// The row an adoption writes for one key: [local] with the cloud row's
+/// content. A cloud null is written as a present null (the step 6a unknown
+/// rule); the unit is `'ml'` or else `'g'`. `id`, `type`, `updated_at`,
+/// `created_at`, `approved` and every local-only key stay as they are.
+Map<String, dynamic> adoptedCustomFoodRow(Map local, Map cloud) {
+  final out = Map<String, dynamic>.from(local);
+  for (final k in kCustomFoodValueKeys) {
+    out[k] = cloud[k];
+  }
+  out['name'] = cloud['name'];
+  for (final k in const [
+    'standard_serving_desc',
+    'standard_serving_g',
+    'times_logged',
+    'submitted_to_db',
+  ]) {
+    out[k] = cloud[k];
+  }
+  final unit = cloud['weight_unit'];
+  out['weight_unit'] = normalizeCustomFoodUnit(unit is String ? unit : null);
+  return out;
+}
