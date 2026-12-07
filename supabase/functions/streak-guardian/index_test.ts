@@ -937,4 +937,9 @@ Deno.test("handler: the goal of the user's snapshot row reaches the message (a C
   assertEquals(await titleFor(79), NEAR_TITLE);
   // The goal only at the top level is no goal: 1 kg away on the no-direction arm, near goal.
   assertEquals(await titleFor(77, { current_weight_kg: 77, target_weight_kg: 78, primary_goal: "lose_fat" }), NEAR_TITLE);
+  // A snapshot with no goal at all stays no goal: 0.9 kg ABOVE the target is near on the no-direction arm, and would
+  // be reached (standard) if the handler defaulted the goal to a Build; 0.9 kg BELOW it likewise for a Cut default.
+  assertEquals(await titleFor(78.9, { current_weight_kg: 78.9, target_weight_kg: 78 }), NEAR_TITLE);
+  assertEquals(await titleFor(77.1, { current_weight_kg: 77.1, target_weight_kg: 78 }), NEAR_TITLE);
+  assertEquals(await titleFor(78.9, { current_weight_kg: 78.9, target_weight_kg: 78, profile: {} }), NEAR_TITLE);
 });
