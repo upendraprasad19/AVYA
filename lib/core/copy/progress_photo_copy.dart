@@ -63,7 +63,7 @@ class ProgressPhotoCopy {
   /// Snackbar: the upload failed.
   static const String checkInFailed = 'Photo upload failed. Try again.';
 
-  // --- The photo viewer a gold ring on the Home weight graph opens (weight
+  // --- The photo viewer a green dot on the weight graph opens (weight
   // photo timeline, slice 2b-i). Plain lines; nothing here names the paid tier.
 
   /// The photo could not be fetched (no network, a deleted photo).

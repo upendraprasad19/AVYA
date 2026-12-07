@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
-import 'package:icanbefitter/features/profile/widgets/weight_projection_callout.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -15,7 +13,6 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
-import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
@@ -31,92 +28,8 @@ import 'package:icanbefitter/shared/widgets/empty_state.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart' show weekOnTargetProvider;
 import '../providers/profile_provider.dart';
 import '../widgets/nutrition_on_target_card.dart';
-import '../services/report_photo_rings.dart';
 import '../services/weekly_report_refresh_policy.dart';
-import '../widgets/report_weight_chart_rings.dart';
-
-/// Whether the Weight Trend card draws the date label at position [idx] (the last
-/// position is [last]; [interval] is the label step). The chart library adds a
-/// label at the LAST point on top of the every-step ones, so a step label closer
-/// than one full step to it is skipped: the newest date wins. A half-step rule
-/// still overlapped with 10, 12, 19 or 28 weigh-ins on a 360 dp phone.
-@visibleForTesting
-bool weightTrendKeepsDateLabel(int idx, int last, double interval) =>
-    idx == last || last - idx >= interval;
-
-/// Whether the Weight Trend card draws the weight label at [value]. Ticks
-/// (multiples of [step]) are always drawn. The chart library also labels the
-/// axis [min] and [max]: such an end label is skipped only when a drawn tick is
-/// within half a step of it, where the two crowd or print the same rounded text
-/// ("74" twice). Elsewhere it stays, or the axis can show a single number.
-@visibleForTesting
-bool weightTrendKeepsWeightLabel(
-    double value, double min, double max, double step) {
-  const eps = 1e-6;
-  final rem = value % step;
-  if (rem <= eps || step - rem <= eps) return true;
-  final below = (value / step).floorToDouble() * step;
-  for (final tick in [below, below + step]) {
-    final drawn = tick >= min - eps && tick <= max + eps;
-    if (drawn && (value - tick).abs() <= step / 2 + eps) return false;
-  }
-  return true;
-}
-
-/// The Weight Trend card's axis labels (extracted so a test can render them).
-@visibleForTesting
-FlTitlesData weightTrendTitlesData(List<Map<String, dynamic>> entries) {
-  final dates = <int, String>{
-    for (var i = 0; i < entries.length; i++) i: entries[i]['date'] as String? ?? '',
-  };
-  final xInterval = (entries.length / 5).clamp(1, 100).roundToDouble();
-  final last = entries.length - 1;
-  return FlTitlesData(
-    leftTitles: AxisTitles(
-      sideTitles: SideTitles(
-        showTitles: true,
-        reservedSize: 40,
-        getTitlesWidget: (value, meta) {
-          final step = meta.appliedInterval;
-          if (!weightTrendKeepsWeightLabel(value, meta.min, meta.max, step)) {
-            return const SizedBox();
-          }
-          return Text(
-            // A step under 1 kg would print the same whole number on two ticks.
-            value.toStringAsFixed(step >= 1 ? 0 : 1),
-            style: AppTypography.monoXs.copyWith(color: AppColors.textDim),
-          );
-        },
-      ),
-    ),
-    bottomTitles: AxisTitles(
-      sideTitles: SideTitles(
-        showTitles: true,
-        reservedSize: 22,
-        interval: xInterval,
-        getTitlesWidget: (value, meta) {
-          final idx = value.toInt();
-          if (idx < 0 || idx >= entries.length) return const SizedBox();
-          if (!weightTrendKeepsDateLabel(idx, last, xInterval)) {
-            return const SizedBox();
-          }
-          final d = dates[idx] ?? '';
-          // Show abbreviated date: "3/12" or "12 Mar"
-          final parts = d.split('-');
-          if (parts.length == 3) {
-            return Text(
-              '${int.tryParse(parts[2]) ?? ""}/${int.tryParse(parts[1]) ?? ""}',
-              style: AppTypography.monoXs.copyWith(fontSize: 8, color: AppColors.textDim),
-            );
-          }
-          return const SizedBox();
-        },
-      ),
-    ),
-    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-  );
-}
+import '../widgets/report_weight_trend_card.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
@@ -132,7 +45,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   // WeeklyReportCallGate (its notifier wakes a screen opened mid-call).
   Map<String, dynamic>? _aiReport;
   String? _reportError;
-  String _weightFilter = '3M'; // All, 1Y, 6M, 3M, 1M, 1W
 
   // Hive cache keys
   static const String _reportCacheKey = 'weekly_report_cache';
@@ -662,8 +574,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
-  // ⑥ Batch 6 (W3.7) — readiness trend. A parallel colored-day strip (NOT
-  // _buildLineChart, which hardcodes weight_kg). Hidden entirely until there is
+  // ⑥ Batch 6 (W3.7) — readiness trend. A colored-day strip of its own (NOT
+  // the weight card, which draws weigh-ins). Hidden entirely until there is
   // ≥1 check-in. FREE for all since 2026-09-01 — the PRO gate and its paywall
   // teaser were removed when readiness went live (founder decision).
   Widget _buildReadinessTrend() {
@@ -737,202 +649,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Widget _buildWeightTrend() {
-    // Load ALL weight entries (no limit)
-    final allEntries = NutritionRepository.instance.getWeightEntries(limit: 9999);
-
-    // Filter by selected time window
-    final now = DateTime.now();
-    final cutoff = _weightFilterCutoff(now);
-    final filtered = cutoff == null
-        ? allEntries
-        : allEntries.where((e) {
-            final d = DateTime.tryParse(e['date'] as String? ?? '');
-            return d != null && d.isAfter(cutoff);
-          }).toList();
-
-    // Target weight for projection
-    final profile = UserRepository.instance.getProfile() ?? {};
-    final targetWeight = (profile['target_weight_kg'] as num?)?.toDouble() ?? 0;
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Weight Trend', style: AppTypography.titleS),
-          const SizedBox(height: 10),
-
-          // Time filter chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: ['All', '1Y', '6M', '3M', '1M', '1W'].map((label) {
-                final isActive = _weightFilter == label;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _weightFilter = label),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: isActive ? AppColors.accent : AppColors.input,
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(
-                          color: isActive
-                              ? AppColors.accent
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Text(
-                        label,
-                        style: AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: isActive ? Colors.black : AppColors.textDim),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          if (filtered.length < 2)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 28),
-                child: Column(
-                  children: [
-                    Icon(Icons.show_chart, size: 32, color: AppColors.textSecondary.withValues(alpha: 0.4)),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Log your weight daily to see your trend',
-                      style: AppTypography.bodyM.copyWith(color: AppColors.textSecondary),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else ...[
-            // Chart
-            ReportWeightChartWithRings(
-              entries: filtered,
-              chart: (rings) =>
-                  _buildLineChart(filtered, targetWeight, photoRings: rings),
-            ),
-
-            // Projection callout (OI-518: its own widget; it reads the goal and the target
-            // from the profile map itself, so this line hands over the raw profile and the
-            // filtered weigh-ins and nothing else).
-            WeightProjectionLine(profile: profile, entries: filtered),
-          ],
-        ],
-      ),
-    );
+    // OI-645: the same card as Home (the shared graph, the same weigh-ins and
+    // range rule), with the projection sentence as its footer.
+    return ReportWeightTrendCard(
+        profile: UserRepository.instance.getProfile() ?? {});
   }
 
-  DateTime? _weightFilterCutoff(DateTime now) {
-    switch (_weightFilter) {
-      case '1W':  return now.subtract(const Duration(days: 7));
-      case '1M':  return now.subtract(const Duration(days: 30));
-      case '3M':  return now.subtract(const Duration(days: 90));
-      case '6M':  return now.subtract(const Duration(days: 180));
-      case '1Y':  return now.subtract(const Duration(days: 365));
-      default:    return null; // 'All'
-    }
-  }
-
-  Widget _buildLineChart(List<Map<String, dynamic>> entries, double targetWeight,
-      {required Set<int> photoRings}) {
-    final spots = <FlSpot>[];
-    final dates = <int, String>{};
-
-    for (int i = 0; i < entries.length; i++) {
-      final w = (entries[i]['weight_kg'] as num).toDouble();
-      spots.add(FlSpot(i.toDouble(), w));
-
-      // Store date labels for tooltip and axis
-      final dateStr = entries[i]['date'] as String? ?? '';
-      dates[i] = dateStr;
-    }
-
-    // Calculate Y axis range (guard against empty spots list)
-    if (spots.isEmpty) return const SizedBox.shrink();
-    final weights = spots.map((s) => s.y);
-    double minY = weights.reduce((a, b) => a < b ? a : b) - 1;
-    double maxY = weights.reduce((a, b) => a > b ? a : b) + 1;
-    if (targetWeight > 0) {
-      minY = minY < targetWeight ? minY : targetWeight - 1;
-      maxY = maxY > targetWeight ? maxY : targetWeight + 1;
-    }
-
-    return LineChart(
-      LineChartData(
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          horizontalInterval: ((maxY - minY) / 4).clamp(0.5, 10.0),
-          getDrawingHorizontalLine: (value) => FlLine(
-            color: AppColors.border.withValues(alpha: 0.5),
-            strokeWidth: 0.5,
-          ),
-        ),
-        titlesData: weightTrendTitlesData(entries),
-        borderData: FlBorderData(show: false),
-        minY: minY,
-        maxY: maxY,
-        lineTouchData: LineTouchData(
-          touchTooltipData: LineTouchTooltipData(
-            getTooltipItems: (touchedSpots) {
-              return touchedSpots.map((spot) {
-                final dateStr = dates[spot.x.toInt()] ?? '';
-                return LineTooltipItem(
-                  '${spot.y.toStringAsFixed(1)} kg\n$dateStr',
-                  AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
-                );
-              }).toList();
-            },
-          ),
-        ),
-        extraLinesData: targetWeight > 0
-            ? ExtraLinesData(horizontalLines: [
-                HorizontalLine(
-                  y: targetWeight,
-                  color: AppColors.green.withValues(alpha: 0.4),
-                  strokeWidth: 1,
-                  dashArray: [4, 4],
-                  label: HorizontalLineLabel(
-                    show: true,
-                    labelResolver: (_) => 'Goal: ${targetWeight.toStringAsFixed(0)}kg',
-                    style: AppTypography.monoXs.copyWith(color: AppColors.ok),
-                  ),
-                ),
-              ])
-            : ExtraLinesData(),
-        lineBarsData: [
-          LineChartBarData(
-            spots: spots,
-            isCurved: true,
-            curveSmoothness: 0.2,
-            color: AppColors.accent,
-            barWidth: 2.5,
-            dotData: reportWeightDotData(entries.length, photoRings),
-            belowBarData: BarAreaData(
-              show: true,
-              color: AppColors.accent.withValues(alpha: 0.06),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// "Nutrition on target" over the last seven IST days, by the Nutrition
-  /// History rule (OI-538 Landing 4c; was "days logged / 7").
   Widget _buildNutritionCompliance() {
     final w = ref.watch(weekOnTargetProvider);
     return NutritionOnTargetCard(

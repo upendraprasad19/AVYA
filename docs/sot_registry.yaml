@@ -761,7 +761,7 @@ concepts:
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, date, is_saved_meal]
         notes: Sums daily totals; skips is_saved_meal=true template rows.
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
-        line_range: 154-207
+        line_range: 133-186
         method: getDailyMacros (last-N-days bucketing)
         semantic: historical-series
         fields_read: [total_calories, total_protein, total_carbs, total_fat, date]
@@ -769,7 +769,7 @@ concepts:
           Per-day map; also accepts legacy top-level 'calories' /
           'protein' / 'carbs' / 'fat' fallback for restored rows.
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
-        line_range: 406-418
+        line_range: 385-397
         method: getCaloriesForDate
         semantic: aggregated
         fields_read: [total_calories, date]
@@ -3206,7 +3206,7 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, total_protein, items[], meal_type, log_key, id, created_at]
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
-        line_range: 80-418
+        line_range: 80-397
         method: dailyMacros, getDailyMacros, getCaloriesForDate
         semantic: aggregated
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, date, is_saved_meal]
@@ -6707,7 +6707,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
-        line_range: 381-402
+        line_range: 360-381
         method: getHydrationDeficitStreak
         semantic: historical-series
         fields_read: [healthBox['water_ml_<date>'] for each of last 90 days]
@@ -13090,6 +13090,10 @@ concepts:
         method: photoTimelineGraph
         semantic: historical-series
         notes: OI-645. The viewer's points are weightTrendDays of the whole series plus weightTrendMarkers.
+      - file: lib/features/profile/widgets/report_weight_trend_card.dart
+        method: ReportWeightTrendCard.build
+        semantic: pass-through
+        notes: OI-645 A2. Reports mounts Home's host (HomeWeightTrendCard) with a 200 px plot and the projection sentence as the footer; the footer gets weightTrendWindowParts(...).inWindow, never the carried-in point.
     contract_test_path: test/contracts/weight_trend_chart_gap_connect_test.dart
     readers:
       - file: lib/features/train/widgets/keep_training_phase1_action.dart
@@ -23164,7 +23168,10 @@ concepts:
         semantic: canProjectGoalDate gate (the only way into the pace sheet)
       - file: lib/features/profile/screens/reports_screen.dart
         method: _buildWeightTrend
-        semantic: hands the raw profile map and the filtered weigh-ins to WeightProjectionLine (the call's exact arguments are pinned)
+        semantic: mounts ReportWeightTrendCard with the raw profile map (OI-645 A2)
+      - file: lib/features/profile/widgets/report_weight_trend_card.dart
+        method: ReportWeightTrendCard.build
+        semantic: hands the raw profile map and the weigh-in days INSIDE the chosen range (reportProjectionEntries) to WeightProjectionLine, as the shared card's footer (the call's exact arguments are pinned)
       - file: lib/features/profile/widgets/weight_projection_callout.dart
         method: WeightProjectionLine
         semantic: reads primary_goal and target_weight_kg from the profile map (no target or under two weigh-ins draws nothing) and passes goal (required) to WeightProjectionCallout

@@ -11,7 +11,8 @@ import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 
 import '../providers/home_provider.dart';
 
-/// Home's WEIGHT TREND card: the shared chart fed with the weigh-ins and the
+/// The WEIGHT TREND card of Home AND Reports (OI-645: one host, so the two
+/// screens cannot differ): the shared chart fed with the weigh-ins and the
 /// user's progress photos (green dots, weight photo timeline slice 2b-i, plan
 /// `docs/plans/weight-photo-markers.md`).
 ///
@@ -27,12 +28,22 @@ class HomeWeightTrendCard extends ConsumerStatefulWidget {
     super.key,
     required this.targetWeight,
     this.onViewFullHistory,
+    this.chartHeight = 150,
+    this.footerBuilder,
   });
 
   /// Goal weight in kg; `<= 0` hides the goal line.
   final double targetWeight;
 
   final VoidCallback? onViewFullHistory;
+
+  /// The plot's height (px). Home's is the default; Reports draws it taller.
+  final double chartHeight;
+
+  /// The host screen's own footer under the graph (`WeightTrendChart
+  /// .footerBuilder`): Reports puts its projection sentence there. Null on
+  /// Home.
+  final Widget Function(List<WeightTrendDayPoint> inRange)? footerBuilder;
 
   @override
   ConsumerState<HomeWeightTrendCard> createState() =>
@@ -94,7 +105,8 @@ class _HomeWeightTrendCardState extends ConsumerState<HomeWeightTrendCard>
       ],
       targetWeight: widget.targetWeight,
       goal: rawGoal is String ? rawGoal : '',
-      chartHeight: 150,
+      chartHeight: widget.chartHeight,
+      footerBuilder: widget.footerBuilder,
       onViewFullHistory: widget.onViewFullHistory,
       photos: weightTrendPhotosOf(photos),
       // A tap on a ring opens the viewer on that ring's LATEST photo, with
