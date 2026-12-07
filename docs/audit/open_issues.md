@@ -7825,16 +7825,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Done when**: the founder has decided which of (1) to (5) to build (each is a product or risk call, none blocks OI-646's fix); for each one built, a behavioural test holds a build (or a restore) open and reads the surface.
 
 
-## OI-649 — A failing screen load shows skeleton boxes for about 50 s: Riverpod 3 retries a failed FutureProvider ten times with backoff and nothing overrides it, so /admin (a final 403) waits out the retries, and SupabaseService.callFunction has no overall time limit (a 110-150 s function hang left the page on skeletons)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
-- **Surfaces**: `lib/features/admin/providers/admin_dashboard_provider.dart`, `lib/features/admin/screens/admin_dashboard_screen.dart`, `lib/core/services/supabase_service.dart`, `pubspec.yaml`
-- **What**: found 2026-12-07 in the founder's web checks. Opening `/admin` with an account that is not on the admin list showed skeleton boxes for about 53 s before the clean "Not authorized" screen, although the server answered 403 within 0.2 to 1.5 s. The cloud log shows the SAME request sent 9 times in 37 s (gaps about 0.4, 2, 2, 2, 3.5, 7, 7, 13 s), the shape of an automatic retry with backoff. `pubspec.yaml` pins `flutter_riverpod ^3.3.1` (Riverpod 3 retries a provider whose future throws, by default, up to 10 times with backoff), `grep "retry:" lib` finds no override, and `adminDashboardProvider` (`admin_dashboard_provider.dart:12-15`) throws `AdminNotAuthorizedException`, a final answer, so each retry only prolongs `ScreenLoadingSkeleton` (`admin_dashboard_screen.dart:58`). INFERRED from the log pattern and the library version: confirm with a probe test that reads the provider state during the retries. Second part: `SupabaseService.callFunction` (`supabase_service.dart` `_invokeRaw`, `client.functions.invoke`) has no overall time limit; on the first attempt the function hung 111 s and 150 s and died with `WORKER_RESOURCE_LIMIT` (546), and the page stayed on skeletons throughout. Likely systemic: every screen that renders `.when(loading: skeleton)` over a provider that can throw may show its skeleton for the whole retry ladder before its error and retry button (root CLAUDE.md rule 13). Related: OI-657 (the slow database made the first call hang).
-- **Done when**: a stated retry rule for providers (no retry for a final answer such as `AdminNotAuthorizedException`; a bounded retry for network errors), applied to the admin provider and checked for every provider behind a skeleton screen (list them in this entry); an overall time limit on `callFunction` that ends in the screen's error state with its retry button; a behavioural test that reads the provider state at t=0 and after the first failure and sees the error state, not loading.
-
 ## OI-650 — The Coach's suggestMeal is not forced on a meal ask (the model skipped it and quoted its own numbers) and drops every saved food whenever the model sets cuisine indian (no UI sets it); low-protein saved foods can never reach the top five
 
 - **Status**: OPEN
@@ -7924,3 +7914,23 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `supabase/functions/log-client-error/index.ts`, `lib/core/services/sync_service.dart`
 - **What**: found 2026-12-07 from `pg_stat_statements` on the live database (counts since the last stats reset; read-only). Heaviest by total time: the `client_errors` insert through PostgREST (13,923 calls, mean 165 ms, 2,295 s total), the Realtime change-poll query (226,800 calls, mean 8.8 ms), two near-identical `public.alerts` INSERT statements (1,718 and 1,719 calls, mean about 600 ms each, about 2,100 s together; slow for a small table), and a `client_errors` select (13,874 calls, mean 49 ms). 13.9k client error rows in a testing-only app is itself a finding (a loop or a noisy emitter). None of these is proven to be the cause of the slow database (OI-657); on a Nano each costs disk IO.
 - **Done when**: each of the four is measured with EXPLAIN on a copy (never a lock on production), and the cause is decided: the `alerts` insert (an index or the dedupe query), the `client_errors` volume (which `op_type`s dominate, and a rate limit or a fix at the emitter), and whether Realtime is needed (the Telegram and realtime chain is deferred); the numbers after the change are written here.
+
+## OI-660 — Direct client.functions.invoke sites and callFunctionAnonymous have no time limit (sync_service.dart four sites, video_render_provider.dart two, the pre-auth telemetry lane); OI-649 bounded only callFunction
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi649-load-error-timeout`
+- **Surfaces**: `lib/core/services/sync_service.dart` (`functions.invoke` at about :1117, :1476, :3221, :3315), `lib/features/profile/providers/video_render_provider.dart` (about :67, :109), `SupabaseService.callFunctionAnonymous`
+- **What**: found by review round 2 of OI-649's plan (2026-12-07). OI-649 put a per-attempt limit around the ONE raw invoke of `SupabaseService.callFunction` only. These sites call the Functions client directly or through the pre-auth lane, so a function that never answers still holds them for as long as the server does. Most are background pushes, so the visible harm is a held sync slot, not a screen.
+- **Done when**: each site is either routed through `callFunction` (with its own limit where 120 s is wrong) or given a stated limit with a test that a server that never answers ends the call.
+
+## OI-661 — Remove the two OI-649 switches (disable_provider_retry_rule, disable_function_default_timeout) and their old paths once the founder has seen /admin answer at once on a device
+
+- **Status**: OPEN
+- **Blocked on**: the founder's device check (open /admin with a non-admin account: "Not authorized" at once)
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi649-load-error-timeout`
+- **Surfaces**: `lib/core/services/provider_retry.dart` (`providerRetryRuleEnabled`), `lib/core/services/function_call_timeout.dart` (`functionDefaultTimeoutEnabled`), `docs/sot_registry.yaml` (`provider_load_retry_rule`, `edge_function_call_time_limit`)
+- **What**: flag protocol (root CLAUDE.md section 4.6): the old paths (the library's ten-ask retry and no default limit) stay reachable behind two debug-set configBox switches until the new rule is seen working. Each switch is read in exactly one place.
+- **Done when**: both switches, their getters and the library-default branch are deleted in the same batch that records the device check, with the tests that exercise the switch removed or repointed.

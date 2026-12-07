@@ -2,7 +2,7 @@ import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'dart:async';
 import 'dart:convert';
-
+import 'package:icanbefitter/core/services/function_call_timeout.dart' show kFoodAiTimeoutCopy;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
@@ -882,6 +882,8 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
       final errorMsg = isRateLimitError
           ? PurchaseCopy.foodAnalysisLimit(
               purchaseUi: showsUpgradeAffordance())
+          : e is TimeoutException
+              ? kFoodAiTimeoutCopy
           : replayCode != null
               ? requestReplayCopy(replayCode)
           : isAuthError

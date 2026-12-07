@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/constants/app_environment.dart';
+import 'package:icanbefitter/core/services/provider_retry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/razorpay_service.dart';
 import 'package:icanbefitter/core/services/usage_counter_service.dart';
@@ -33,6 +34,7 @@ Future<void> main() async {
 
   runApp(
     const ProviderScope(
+      retry: appProviderRetry,
       child: ICanBeFitterApp(),
     ),
   );

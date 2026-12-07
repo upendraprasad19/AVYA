@@ -903,6 +903,10 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 
 ---
 
+### Failed load and call time limit (OI-649, 2026-12-07, diagnose `c9a4e7`)
+
+`FinalLoadAnswer` (an exception that is a final answer, never asked again), `isFinalLoadError`, `appProviderRetry` (the `ProviderScope(retry:)` rule), `kProviderMaxRetries`, `effectiveFunctionTimeout` (the limit of one attempt of `callFunction`), `kDefaultFunctionTimeout` / `SupabaseService.defaultFunctionTimeout` (120 s), `kAdminDashboardTimeout` (20 s); configBox switches `disable_provider_retry_rule` and `disable_function_default_timeout` (debug-set only; a missing or unreadable key means the rule is ON). Files `lib/core/services/provider_retry.dart`, `lib/core/services/function_call_timeout.dart`.
+
 ## 10. Cross-references
 
 - **`docs/architecture/sync.md`** + **`docs/sot_registry.yaml`** — Source of Truth rules (NON-NEGOTIABLE), Hive field-name contract, sync fan-out contract, restore-completeness.
