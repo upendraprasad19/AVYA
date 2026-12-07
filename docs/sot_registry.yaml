@@ -774,12 +774,12 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, date]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1722-1782
+        line_range: 1724-1784
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1142-1166
+        line_range: 1144-1168
         method: FoodLogNotifier.deleteFoodLog (delegates to NutritionWriteService.deleteLog, OI-36)
         semantic: display-only
         fields_read: [total_calories, calories, items[], food_name (legacy flat row), name, meal_type, date]
@@ -1034,11 +1034,11 @@ concepts:
         method: FoodItem
         notes: toMap writes `unknown` only when non-empty; fromMap reads it normalised.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1060-1140
+        line_range: 1062-1142
         method: logFood
         notes: Own foods carry unknownOfCustomFoodRow(food); any other food has none.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1181-1215
+        line_range: 1183-1217
         method: updateFoodLog
         notes: A null protein/carbs/fat omits the total; statedFields reach editLog.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
@@ -1169,7 +1169,7 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: Reads the extras through savedFoodExtrasOf; sends use_saved_foods true.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 970-1000
+        line_range: 972-1002
         method: _saveMealOnce
         semantic: derived
         fields_read: [quantity_g, unknown]
@@ -1245,7 +1245,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1142-1179
+        line_range: 1144-1181
         method: FoodLogNotifier.deleteFoodLog + restoreFoodLog
         semantic: pass-through
         fields_read: [via box.get(logId), Hive nlog_* full map]
@@ -1255,7 +1255,7 @@ concepts:
           to NutritionWriteService.restoreFoodLog. Same provider also
           delegates DeleteNutritionLogNotifier.delete to WriteService.deleteLog.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1821-1836
+        line_range: 1823-1838
         method: DeleteNutritionLogNotifier.delete
         semantic: pass-through
         fields_read: [via NutritionWriteService.deleteLog(allowUndo: true)]
@@ -1776,7 +1776,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1823-1830
+        line_range: 1825-1832
         method: waterTargetProvider (Provider<int>)
         semantic: pass-through
         fields_read: [via WaterTargetService.instance.currentTargetMl()]
@@ -1784,7 +1784,7 @@ concepts:
           Canonical Riverpod entry. Rebuilds on authUserIdTokenProvider
           change (c4055a cross-account guard).
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1832-1835
+        line_range: 1834-1837
         method: waterGoalMetProvider (Provider<bool>)
         semantic: derived
         fields_read: [waterIntakeProvider, waterTargetProvider]
@@ -3216,7 +3216,7 @@ concepts:
         semantic: aggregated
         fields_read: [date, meal_type, is_saved_meal, items[]]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1722-1782
+        line_range: 1724-1784
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -3377,7 +3377,7 @@ concepts:
           The only place that puts a custom_food_* key by hand. Fires
           syncCustomItemsNow and pushSnapshot after a success.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1342-1420
+        line_range: 1344-1422
         method: CustomFoodNotifier (addCustomFood + editCustomFood)
         semantic: thin delegates to the writer (no Hive access)
         notes: |
@@ -3525,7 +3525,7 @@ concepts:
         notes: |
           Reset by _onUserChanged together with the drained set.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1405-1413
+        line_range: 1407-1415
         method: CustomFoodNotifier.deleteCustomFood (+ canDeleteCustomFood)
         semantic: thin delegate to the writer
         notes: |
@@ -3614,7 +3614,7 @@ concepts:
         notes: |
           The switch is a parameter; no Hive, no network.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1415-1420
+        line_range: 1417-1422
         method: isCustomFoodLocked (CustomFoodNotifier)
         semantic: the sheet's one read of the switch
         notes: |
@@ -6779,7 +6779,7 @@ concepts:
       Hive restore uses same hash key so cross-device restores don't duplicate.
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1263-1333
+        line_range: 1265-1335
         method: SavedMealsNotifier.saveMealPreset + relogSavedMeal + deleteSavedMeal (delegators — relogSavedMeal no longer bumps times_used, a8e3f1)
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 942-1092
@@ -6801,7 +6801,7 @@ concepts:
       - { file: lib/features/auth/screens/restoring_screen.dart, reason: "checks SavedMealKeyMigrator flag (config.get('saved_meal_key_migration_v1')) — not a saved_meal_* row reader; diagnose b8d5c2" }
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1225-1260
+        line_range: 1227-1262
         method: SavedMealsNotifier.build (savedMealsProvider)
         semantic: aggregated
         fields_read: [nutritionBox entries with is_saved_meal=true OR meal_*+is_template=true, times_used]
@@ -6827,7 +6827,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1746-1746
+        line_range: 1748-1748
         method: WeeklyNutritionNotifier (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -9797,7 +9797,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1021-1035
+        line_range: 1023-1037
         method: "AiBreakdownNotifier.saveMeal catch block"
         semantic: pass-through
         fields_read: []
@@ -10851,7 +10851,7 @@ concepts:
         method: GatewayRetryPlan.forTap
         notes: ONE id per tap and the cap value; the only place a call site gets either.
       - file: lib/core/services/supabase_service.dart
-        line_range: 646-763
+        line_range: 645-770
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
@@ -10875,7 +10875,7 @@ concepts:
         fields_read: [user_id, channel, model_used, replay_body, created_at]
         notes: the pure decision (fresh / replay / in_progress / refused); success = real model label and an envelope whose hash equals this input.
       - file: lib/core/services/supabase_service.dart
-        line_range: 764-770
+        line_range: 778-784
         method: isHandlerAnswered
         semantic: flag-check
         fields_read: [status, details]
@@ -13493,7 +13493,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/admin/repositories/admin_dashboard_repository.dart
-        line_range: 1-38
+        line_range: 1-49
         method: AdminDashboardRepository.fetch
         semantic: pass-through
         fields_read: [full admin-dashboard-data response body]
@@ -17147,7 +17147,7 @@ concepts:
       the URL out from under a later read.
     writers:
       - file: lib/main.dart
-        line_range: 121-134
+        line_range: 122-135
         method: "main() — kIsWeb capture block"
         semantic: captures-Uri.base-before-GoRouter-boots
     readers:
@@ -18713,7 +18713,7 @@ concepts:
         method: build (contact card)
         semantic: display-only
       - file: lib/features/profile/screens/delete_account_screen.dart
-        line_range: 169
+        line_range: 171
         method: razorpay_cancel_failed error branch
         semantic: display-only
     readers: []
@@ -24784,3 +24784,84 @@ concepts:
       4. Known limits: OI-619 (an owner who can PATCH approved), a second account made after
          delete-account (sybil, out of scope by the founder's decision), votes the purge
          already deleted cannot be restored by the rollback.
+
+  - concept: provider_load_retry_rule
+    domain: cross_domain
+    behavioral_test_path: test/contracts/provider_retry_behavioral_test.dart
+    behavioral_test_path_end_to_end: test/contracts/call_function_timeout_behavioral_test.dart
+    behavioral_test_path_rule: test/contracts/provider_retry_rule_test.dart
+    description: |
+      OI-649 (diagnose c9a4e7): how a provider whose load threw is asked again. One rule at
+      the container, `appProviderRetry` (lib/core/services/provider_retry.dart), passed as
+      `ProviderScope(retry:)` at the three entry points: a FINAL answer (an Error, a
+      ProviderException, a FinalLoadAnswer, a TimeoutException, any FunctionException with a
+      status, a 4xx AuthException, a request / schema / auth / data / integrity / privilege
+      PostgrestException code) is never asked again; anything else at most twice (0.5 s, 1 s).
+      Riverpod 3's own rule asked ten times over 38 s and kept the screen on its skeleton
+      for all of it. Kill switch configBox['disable_provider_retry_rule'] (removal: its own OI).
+    writers:
+      - file: lib/core/services/provider_retry.dart
+        line_range: 1-9999
+        method: appProviderRetry
+        semantic: final-answer-never-asked-again-else-at-most-twice
+    readers:
+      - file: lib/main.dart
+        line_range: 1-9999
+        method: main
+        semantic: passes-the-rule-to-the-one-ProviderScope
+      - file: lib/features/admin/screens/admin_dashboard_screen.dart
+        line_range: 1-9999
+        method: build
+        semantic: shows-its-error-state-as-soon-as-the-provider-reports-it
+    hive:
+      box: configBox
+      key: disable_provider_retry_rule
+      shape: "bool, absent = rule ON; debug-set only"
+    cloud:
+      table: null
+      columns: []
+    forbidden_legacy_patterns:
+      - "a ProviderScope or ProviderContainer in lib/ without retry: appProviderRetry"
+    class_constraints: |
+      1. A new exception that is a final answer implements FinalLoadAnswer; the rule never
+         reads an exception's text.
+      2. callFunction owns the re-send of a gateway answer, so a provider re-ask of a
+         FunctionException with a status would multiply it: such an answer is final here.
+
+  - concept: edge_function_call_time_limit
+    domain: cross_domain
+    behavioral_test_path: test/contracts/call_function_timeout_behavioral_test.dart
+    behavioral_test_path_rule: test/contracts/function_timeout_rule_test.dart
+    description: |
+      OI-649 (diagnose c9a4e7): the limit of ONE attempt of `SupabaseService.callFunction`,
+      decided by `effectiveFunctionTimeout` (lib/core/services/function_call_timeout.dart):
+      an explicit `timeout:` wins; a call with a coach budget has none (the budget owns its
+      limits); any other call gets 120 s. Applied around the one raw invoke, so a
+      TimeoutException is not a FunctionException and is never re-sent. The admin call names
+      20 s and one gateway re-send; the weekly report names its gate's limit + 10 s;
+      delete-account names 150 s. The limit is per attempt: repeated gateway answers still
+      cost attempts x limit plus the backoff. Out of scope: direct functions.invoke sites and
+      callFunctionAnonymous. Kill switch configBox['disable_function_default_timeout'] (the
+      default only, never an explicit limit; removal: its own OI).
+    writers:
+      - file: lib/core/services/supabase_service.dart
+        line_range: 1-9999
+        method: callFunction
+        semantic: bounds-one-attempt-by-the-effective-limit
+    readers:
+      - file: lib/features/admin/repositories/admin_dashboard_repository.dart
+        line_range: 1-9999
+        method: fetch
+        semantic: ends-in-the-screens-error-state-after-20-s-of-silence
+    hive:
+      box: configBox
+      key: disable_function_default_timeout
+      shape: "bool, absent = default limit ON; debug-set only"
+    cloud:
+      table: null
+      columns: []
+    forbidden_legacy_patterns:
+      - "a callFunction call that hands a coach budget and a timeout both without a reason"
+    class_constraints: |
+      1. A new long-running caller (over 120 s) names its own timeout: the default would clip it.
+      2. A timeout never re-sends: the handler may still run.

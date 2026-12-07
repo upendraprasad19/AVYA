@@ -28,6 +28,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/function_call_timeout.dart';
 import 'package:icanbefitter/core/services/gateway_retry_plan.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -39,10 +40,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../nutrition_write_service/helpers/nws_test_setup.dart';
 
 class _Answer {
-  const _Answer(this.status, this.body, {this.json = true});
+  const _Answer(this.status, this.body, {this.json = true, this.delayMs = 0});
   final int status;
   final String body;
   final bool json;
+  // OI-649: answers after this long (a slow server, for the call time limit).
+  final int delayMs;
 }
 
 /// What a gateway answers when it, not the handler, fails: no `error` key.
@@ -113,6 +116,9 @@ void main() {
         times.add(DateTime.now());
         final index = bodies.length - 1;
         final a = script[index < script.length ? index : script.length - 1];
+        if (a.delayMs > 0) {
+          await Future<void>.delayed(Duration(milliseconds: a.delayMs));
+        }
         req.response.statusCode = a.status;
         req.response.headers.contentType =
             a.json ? ContentType.json : ContentType.text;
@@ -149,6 +155,7 @@ void main() {
   tearDown(() async {
     SupabaseService.clientOverrideForTest = null;
     SupabaseService.coldStartBackoffsOverrideForTest = null;
+    debugDefaultFunctionTimeoutForTest = null;
     ErrorTelemetry.debugOnLogEventForTests = null;
     ErrorTelemetry.debugOnRecordNonFatalForTests = null;
     await server.close(force: true);
@@ -197,6 +204,16 @@ void main() {
   }
 
   group('food text (AiBreakdownNotifier.analyse)', () {
+    test('OI-649: a call the server answers too late ends at its time limit '
+        'with the "took too long" copy, ONE send', () async {
+      debugDefaultFunctionTimeoutForTest = const Duration(milliseconds: 250);
+      script = [_Answer(200, _foodOk.body, delayMs: 1500)];
+      final state = await food(container());
+      expect(state.error, kFoodAiTimeoutCopy);
+      expect(state.error, isNot(contains('clearer description')));
+      expect(bodies, hasLength(1), reason: 'a timeout is never re-sent');
+    });
+
     test('a gateway 502 then 200: two sends, ONE id, the re-send waits the LAST '
         'step', () async {
       script = [_gateway502, _foodOk];

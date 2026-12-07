@@ -165,6 +165,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           .callFunction(
             AppConstants.weeklyReportFunction,
             body: {'user_id': userId},
+            // OI-649: the call's own per-attempt limit sits just above the gate's
+            // outer limit, so the outer one (which also frees the gate) decides.
+            timeout: WeeklyReportCallGate.callTimeout +
+                const Duration(seconds: 10),
           )
           .timeout(WeeklyReportCallGate.callTimeout);
 

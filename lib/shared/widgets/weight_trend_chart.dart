@@ -117,10 +117,13 @@ const _kWeightTrendMonths = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+/// A calendar day as the graph words it: `12 Aug 2026`.
+String weightTrendDateLabel(DateTime day) =>
+    '${day.day} ${_kWeightTrendMonths[day.month - 1]} ${day.year}';
+
 /// The two-line tooltip of a drawn point: its real weight and its date.
 String weightTrendTooltipText(WeightTrendDayPoint p) =>
-    '${p.weight.toStringAsFixed(1)} kg\n'
-    '${p.day.day} ${_kWeightTrendMonths[p.day.month - 1]} ${p.day.year}';
+    '${p.weight.toStringAsFixed(1)} kg\n${weightTrendDateLabel(p.day)}';
 
 /// The pixels the chart reserves for its left and bottom axis titles. The plot
 /// area is the chart's size minus these, and the photo-ring tap rule uses the
@@ -249,6 +252,9 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
     final showGold =
         days.length >= 2 && weightTrendGoldDotRadius(days.length) > 0;
     final showGreen = days.length >= 2 && markers.isNotEmpty;
+    // The lane row is reserved whenever the user has ANY photo, whatever the
+    // chosen range holds, so switching chips never changes the card's height.
+    final lane = widget.photos.isNotEmpty;
     final latest = allPts.last.weight;
     final target = widget.targetWeight;
     // The app's one rule of "reached" (OI-638).
@@ -265,10 +271,15 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
               const Icon(Icons.monitor_weight_outlined,
                   size: 12, color: AppColors.textDim),
               const SizedBox(width: 6),
-              Text('WEIGHT TREND',
-                  style: AppTypography.mono
-                      .copyWith(color: AppColors.textMute, letterSpacing: 2)),
-              const Spacer(),
+              // Takes the spare width and shortens first: at a large system
+              // font the row overflowed (65 px at 1.5x on a 360 px screen).
+              Expanded(
+                child: Text('WEIGHT TREND',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.mono
+                        .copyWith(color: AppColors.textMute, letterSpacing: 2)),
+              ),
               Text(latest.toStringAsFixed(1),
                   style: AppTypography.h3.copyWith(color: AppColors.textPrimary)),
               const SizedBox(width: 3),
@@ -323,15 +334,15 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
                       children: [
                         if (showGold) _legendEntry(AppColors.accent, 'WEIGH-IN'),
                         if (showGold && showGreen) const SizedBox(width: 12),
-                        if (showGreen) _legendEntry(AppColors.ok, 'WITH PHOTO'),
+                        if (showGreen) Flexible(child: _photoLegendEntry()),
                       ],
                     ),
                   ),
           ),
 
           SizedBox(
-              height: widget.chartHeight,
-              child: _buildChart(days, markers, target)),
+              height: widget.chartHeight + (lane ? kWeightTrendLaneHeight : 0),
+              child: _buildChart(days, markers, target, lane)),
 
           if (footerBuilder != null)
             footerBuilder(weightTrendDays(parts.inWindow))
@@ -397,8 +408,38 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
         ],
       );
 
+  /// The legend's photo entry: the lane's chip, small, and what a tap does.
+  Widget _photoLegendEntry() => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 12,
+            height: 9,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.cardHi,
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(color: AppColors.ok),
+            ),
+            child:
+                const Icon(Icons.photo_camera, size: 6, color: AppColors.ok),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+                widget.onPhotoMarkerTap != null
+                    ? kWeightTrendLegendPhotoTap
+                    : kWeightTrendLegendPhoto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.monoXs
+                    .copyWith(color: AppColors.textMute, letterSpacing: 1.5)),
+          ),
+        ],
+      );
+
   Widget _buildChart(List<WeightTrendDayPoint> shown,
-      List<WeightTrendMarker> markers, double target) {
+      List<WeightTrendMarker> markers, double target, bool lane) {
     if (shown.length < 2) {
       // Genuine single weigh-in (no prior history to connect to). Show the one
       // point clearly rather than a misleading empty/flat line.
@@ -422,6 +463,7 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
       days: shown,
       markers: markers,
       target: target,
+      lane: lane,
       onPhotoMarkerTap: widget.onPhotoMarkerTap,
     );
   }

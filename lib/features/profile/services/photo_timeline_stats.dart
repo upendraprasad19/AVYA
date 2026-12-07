@@ -56,16 +56,11 @@ String? photoTimelineStatsLine({
   final c = weightChangeOver(ins, ins.first.$1, photoTimelineDayKey(day),
       keyLength: 10);
   if (c == null) return null;
-  final start = ins.first.$2;
-  final lose = goal == 'lose_fat';
-  final gain = goal == 'build_muscle';
-  if ((lose || gain) &&
-      goalTargetAgree(goal: goal, current: start, target: target)) {
-    final total = roundChange((start - target).abs());
-    var done = roundChange(lose ? -c.change : c.change);
-    if (done > total) done = total;
-    if (total >= 0.1 && done > 0) {
-      return ProgressPhotoCopy.viewerDoneOfTotal(done, total);
+  final span = _goalSpan(goal: goal, target: target, ins: ins);
+  if (span != null) {
+    final done = _doneOf(span, c.change);
+    if (done > 0) {
+      return ProgressPhotoCopy.viewerDoneOfTotal(done, span.total);
     }
   }
   final startDay = weightTrendDay(c.fromKey);
@@ -73,4 +68,58 @@ String? photoTimelineStatsLine({
     weightChangeText(c.change),
     startDay == null ? c.fromKey : photoTimelineDateLabel(startDay),
   );
+}
+
+/// The goal as a distance from the FIRST weigh-in: a Cut or Build goal whose
+/// [target] is on the goal's side of that weigh-in and at least 0.1 kg from
+/// it; else null. The one gate of "X of Y kg done" and of the graph's goal
+/// drawing, so the two cannot drift.
+({double total, bool lose})? _goalSpan({
+  required String goal,
+  required double target,
+  required List<(String, double)> ins,
+}) {
+  if (ins.isEmpty) return null;
+  final lose = goal == 'lose_fat';
+  final gain = goal == 'build_muscle';
+  if (!lose && !gain) return null;
+  final start = ins.first.$2;
+  if (!goalTargetAgree(goal: goal, current: start, target: target)) return null;
+  final total = roundChange((start - target).abs());
+  if (total < 0.1) return null;
+  return (total: total, lose: lose);
+}
+
+/// How much of [span] a weight [change] since the first weigh-in covers, in
+/// the goal's direction, never above the total.
+double _doneOf(({double total, bool lose}) span, double change) {
+  final done = roundChange(span.lose ? -change : change);
+  return done > span.total ? span.total : done;
+}
+
+/// What the viewer's graph draws about the goal (OI-659), or null when the
+/// goal has no agreed distance ([_goalSpan]): which way the goal lies, and
+/// the kg still to go at the LATEST weigh-in (the bracket hangs from the
+/// line's end, so it can only describe the latest).
+///
+/// [toGoKg] is the total minus the done part, the same numbers the stats line
+/// prints on the latest weigh-in's day, so there they add up. It is null when
+/// the app's one rule says the target is reached ([targetReached], OI-638) or
+/// nothing is left. A regain past the start counts as nothing done.
+({bool lose, double? toGoKg})? photoTimelineProgress({
+  required String goal,
+  required double target,
+  required List<(String, double)> ins,
+}) {
+  final span = _goalSpan(goal: goal, target: target, ins: ins);
+  if (span == null) return null;
+  final latest = ins.last;
+  if (targetReached(goal: goal, latest: latest.$2, target: target)) {
+    return (lose: span.lose, toGoKg: null);
+  }
+  final c = weightChangeOver(ins, ins.first.$1, latest.$1, keyLength: 10);
+  var done = c == null ? 0.0 : _doneOf(span, c.change);
+  if (done < 0) done = 0;
+  final toGo = roundChange(span.total - done);
+  return (lose: span.lose, toGoKg: toGo > 0 ? toGo : null);
 }

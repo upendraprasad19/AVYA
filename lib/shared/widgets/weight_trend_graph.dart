@@ -63,6 +63,8 @@ class WeightTrendGraph extends StatelessWidget {
     required this.markers,
     this.target = 0,
     this.maxYIntervals = 5,
+    this.lane = false,
+    this.progress,
     this.onPhotoMarkerTap,
     this.cursor,
   });
@@ -77,18 +79,38 @@ class WeightTrendGraph extends StatelessWidget {
   /// Goal weight in kg; `<= 0` draws no goal line.
   final double target;
   final int maxYIntervals;
+
+  /// Draws the photo lane (OI-648): a [kWeightTrendLaneHeight] row of camera
+  /// chips above the plot, one per photo day (merged when they would
+  /// overlap), each with a dashed line down to its day. A tap on a chip calls
+  /// [onPhotoMarkerTap], in cursor mode too. The row is kept when there is no
+  /// chip to draw, so the caller decides the height.
+  final bool lane;
+
+  /// The goal drawing of the photo viewer (OI-659): a start line at the first
+  /// drawn weigh-in, the progress filled in between it and the weight line on
+  /// the goal's side, and the kg still to go between the latest point and the
+  /// goal line ([target]). Null (Home, Reports): none of it.
+  final WeightTrendProgress? progress;
   final void Function(WeightTrendMarker marker)? onPhotoMarkerTap;
   final WeightTrendCursor? cursor;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) => _chart(Size(
-          constraints.maxWidth - kWeightTrendLeftReserved,
-          constraints.maxHeight - kWeightTrendBottomReserved,
-        )),
+        // ONE layout pass: the plot size here is the tap rule's, the lane's
+        // and the dashed lines' (the lane row sits above the chart).
+        builder: (context, constraints) => _chart(
+          Size(
+            constraints.maxWidth - kWeightTrendLeftReserved,
+            constraints.maxHeight -
+                (lane ? kWeightTrendLaneHeight : 0) -
+                kWeightTrendBottomReserved,
+          ),
+          constraints.maxWidth,
+        ),
       );
 
-  Widget _chart(Size plotSize) {
+  Widget _chart(Size plotSize, double fullWidth) {
     final first = days.first.day;
     final spots = [
       for (final d in days)
@@ -133,6 +155,19 @@ class WeightTrendGraph extends StatelessWidget {
     final cy = cursor?.y;
     final hasCursor = cx != null && cy != null;
     final onMarkerTap = onPhotoMarkerTap;
+    final goalDrawing = progress;
+
+    // Where each photo dot is drawn inside the plot: the tap rule's input,
+    // the lane chips' x and the dashed lines'.
+    final markerPx = [
+      for (final m in markers)
+        weightTrendPlotPixel(m.x, m.y,
+            minX: 0,
+            maxX: axisMaxX,
+            minY: axis.min,
+            maxY: axis.max,
+            plotSize: plotSize),
+    ];
 
     FlDotPainter photoDot() => FlDotCirclePainter(
           radius: kWeightTrendPhotoDotRadius,
@@ -157,19 +192,11 @@ class WeightTrendGraph extends StatelessWidget {
       if (event is! FlTapUpEvent || onMarkerTap == null || markers.isEmpty) {
         return;
       }
-      final hit = weightTrendMarkerHit(event.localPosition, [
-        for (final m in markers)
-          weightTrendPlotPixel(m.x, m.y,
-              minX: 0,
-              maxX: axisMaxX,
-              minY: axis.min,
-              maxY: axis.max,
-              plotSize: plotSize),
-      ]);
+      final hit = weightTrendMarkerHit(event.localPosition, markerPx);
       if (hit != null) onMarkerTap(markers[hit]);
     }
 
-    return LineChart(
+    final chart = LineChart(
       key: chartKey,
       // In cursor mode the cursor must sit under the finger, not ease to it.
       duration: cursorMode ? Duration.zero : const Duration(milliseconds: 150),
@@ -288,6 +315,24 @@ class WeightTrendGraph extends StatelessWidget {
           horizontalLines: [
             HorizontalLine(
                 y: axis.min, color: AppColors.border, strokeWidth: 1),
+            // The start: its label on the side away from the lane (below the
+            // line for a Cut, whose start is the top of the graph).
+            if (goalDrawing != null)
+              HorizontalLine(
+                y: spots.first.y,
+                color: AppColors.textDim.withValues(alpha: 0.55),
+                strokeWidth: 1,
+                dashArray: [2, 4],
+                label: HorizontalLineLabel(
+                  show: true,
+                  alignment: goalDrawing.lose
+                      ? Alignment.bottomRight
+                      : Alignment.topRight,
+                  labelResolver: (_) => weightTrendStartLabel(spots.first.y),
+                  style: AppTypography.monoXs.copyWith(color: AppColors.textDim),
+                ),
+              ),
+            // The goal line stays the LAST horizontal line.
             if (target > 0)
               HorizontalLine(
                 y: target,
@@ -296,7 +341,11 @@ class WeightTrendGraph extends StatelessWidget {
                 dashArray: [4, 4],
                 label: HorizontalLineLabel(
                   show: true,
-                  labelResolver: (_) => 'Goal: ${target.toStringAsFixed(0)}kg',
+                  alignment: goalDrawing != null && !goalDrawing.lose
+                      ? Alignment.bottomLeft
+                      : Alignment.topLeft,
+                  labelResolver: (_) => weightTrendGoalLabel(target,
+                      withTenths: goalDrawing != null),
                   style: AppTypography.monoXs.copyWith(color: AppColors.ok),
                 ),
               ),
@@ -328,8 +377,9 @@ class WeightTrendGraph extends StatelessWidget {
                       strokeColor: AppColors.bg,
                     ),
             ),
+            // With the goal drawing the filled progress takes its place.
             belowBarData: BarAreaData(
-              show: true,
+              show: goalDrawing == null,
               color: AppColors.accent.withValues(alpha: 0.06),
             ),
           ),
@@ -363,5 +413,245 @@ class WeightTrendGraph extends StatelessWidget {
         ],
       ),
     );
+    if (!lane && goalDrawing == null) return chart;
+
+    Offset px(double x, double y) => weightTrendPlotPixel(x, y,
+        minX: 0,
+        maxX: axisMaxX,
+        minY: axis.min,
+        maxY: axis.max,
+        plotSize: plotSize);
+    final startY = px(0, spots.first.y).dy;
+    final latestY = px(spots.last.x, spots.last.y).dy;
+    final goalY = px(0, target).dy;
+    final toGo = goalDrawing?.toGoKg;
+    // Under the chart (its background is transparent), so nothing drawn here
+    // crosses the weight line, a dot or a tooltip.
+    final plot = Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          child: CustomPaint(
+            painter: WeightTrendUnderlayPainter(
+              plotSize: plotSize,
+              lines: [
+                if (lane)
+                  for (final m in markerPx) ?weightTrendLaneDropLine(m),
+              ],
+              fill: goalDrawing == null
+                  ? const []
+                  : weightTrendProgressFill(
+                      [for (final s in spots) px(s.x, s.y)], startY,
+                      lose: goalDrawing.lose),
+              toGoText: toGo == null || target <= 0
+                  ? null
+                  : weightTrendToGoText(toGo),
+              toGoBracket: toGo == null || target <= 0
+                  ? null
+                  : weightTrendToGoBracket(latestY, goalY),
+              goalY: goalY,
+              latestY: latestY,
+            ),
+          ),
+        ),
+        chart,
+      ],
+    );
+    if (!lane) return plot;
+
+    final chips = weightTrendLaneChips([
+      for (final m in markerPx)
+        weightTrendLaneChipCentre(kWeightTrendLeftReserved + m.dx, fullWidth),
+    ]);
+    return Column(
+      children: [
+        SizedBox(
+          height: kWeightTrendLaneHeight,
+          child: Stack(
+            children: [
+              // Later chips are later children: where two tap boxes overlap
+              // the later day's chip takes the tap.
+              for (var i = 0; i < chips.length; i++)
+                Positioned(
+                  left: chips[i].centre - kWeightTrendLaneHitWidth / 2,
+                  top: 0,
+                  width: kWeightTrendLaneHitWidth,
+                  height: kWeightTrendLaneHeight,
+                  child: _laneChip(i, weightTrendLaneMarker(markers, chips[i])),
+                ),
+            ],
+          ),
+        ),
+        Expanded(child: plot),
+      ],
+    );
+  }
+
+  Widget _laneChip(int index, WeightTrendMarker marker) {
+    final onMarkerTap = onPhotoMarkerTap;
+    final onTap = onMarkerTap == null ? null : () => onMarkerTap(marker);
+    final count = marker.photoIds.length;
+    final day = days.first.day.add(Duration(days: marker.x.round()));
+    return Semantics(
+      key: Key('weight_trend_lane_chip_$index'),
+      button: onTap != null,
+      label: weightTrendLaneChipLabel(count, weightTrendDateLabel(day)),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Center(
+            child: Container(
+              width: kWeightTrendLaneChipWidth,
+              height: kWeightTrendLaneChipHeight,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.cardHi,
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: AppColors.ok),
+              ),
+              child: count > 1
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('$count',
+                          textScaler: TextScaler.noScaling,
+                          style: AppTypography.monoXs.copyWith(
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0,
+                              height: 1,
+                              color: AppColors.ok)),
+                    )
+                  : const Icon(Icons.photo_camera,
+                      size: 9, color: AppColors.ok),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the graph paints UNDER its chart: one dashed line per photo day of
+/// the lane (from the lane down to just above the day's dot), and the goal
+/// drawing of the photo viewer (the filled progress, the "to go" bracket and
+/// its text). Coordinates are plot pixels; the plot starts
+/// [kWeightTrendLeftReserved] from the left. It knows nothing of the cursor,
+/// so a cursor move never repaints it.
+class WeightTrendUnderlayPainter extends CustomPainter {
+  const WeightTrendUnderlayPainter({
+    required this.plotSize,
+    required this.lines,
+    this.fill = const [],
+    this.toGoText,
+    this.toGoBracket,
+    this.goalY = 0,
+    this.latestY = 0,
+  });
+
+  final Size plotSize;
+  final List<({Offset from, Offset to})> lines;
+
+  /// The outline of the filled progress; empty = none.
+  final List<Offset> fill;
+
+  /// `2.7 KG TO GO`, or null.
+  final String? toGoText;
+
+  /// The bracket's two ends (y), or null: the goal is too near to bracket.
+  final ({double from, double to})? toGoBracket;
+  final double goalY;
+  final double latestY;
+
+  /// The bracket stands this far inside the plot's right edge.
+  static const double bracketInset = 7;
+
+  /// Where the "to go" text is drawn (its top-left, plot pixels) for a text
+  /// [textSize] big, or null when it has no room. With a bracket: directly
+  /// left of it, at mid height. Without one (the goal is near): right-aligned
+  /// 4 px inside the plot's edge, on the side of the goal line AWAY from the
+  /// latest point, and only when that side has the room.
+  Offset? toGoTextOrigin(Size textSize) {
+    final bracket = toGoBracket;
+    if (bracket != null) {
+      return Offset(
+          plotSize.width - bracketInset - 7 - textSize.width,
+          (bracket.from + bracket.to) / 2 - textSize.height / 2);
+    }
+    final below = goalY >= latestY;
+    final top = below ? goalY + 4 : goalY - 4 - textSize.height;
+    if (top < 0 || top + textSize.height > plotSize.height) return null;
+    return Offset(plotSize.width - 4 - textSize.width, top);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(kWeightTrendLeftReserved, 0);
+    if (fill.length >= 3) {
+      canvas.drawPath(
+        Path()..addPolygon(fill, true),
+        Paint()..color = AppColors.ok.withValues(alpha: 0.13),
+      );
+    }
+    final dashed = Paint()
+      ..color = AppColors.ok.withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+    for (final line in lines) {
+      // Dash 2, gap 2.
+      for (var y = line.from.dy; y < line.to.dy; y += 4) {
+        final end = y + 2 < line.to.dy ? y + 2 : line.to.dy;
+        canvas.drawLine(
+            Offset(line.from.dx, y), Offset(line.from.dx, end), dashed);
+      }
+    }
+    final text = toGoText;
+    if (text == null) return;
+    final solid = Paint()
+      ..color = AppColors.ok
+      ..strokeWidth = 1.2;
+    final bracket = toGoBracket;
+    if (bracket != null) {
+      final x = plotSize.width - bracketInset;
+      canvas.drawLine(Offset(x, bracket.from), Offset(x, bracket.to), solid);
+      canvas.drawLine(
+          Offset(x - 3, bracket.from), Offset(x + 3, bracket.from), solid);
+      canvas.drawLine(
+          Offset(x - 3, bracket.to), Offset(x + 3, bracket.to), solid);
+    }
+    final painter = TextPainter(
+      text: TextSpan(
+          text: text,
+          style: AppTypography.monoXs.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: AppColors.ok)),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final origin = toGoTextOrigin(painter.size);
+    if (origin != null) painter.paint(canvas, origin);
+  }
+
+  @override
+  bool shouldRepaint(WeightTrendUnderlayPainter old) {
+    if (old.plotSize != plotSize ||
+        old.toGoText != toGoText ||
+        old.toGoBracket != toGoBracket ||
+        old.goalY != goalY ||
+        old.latestY != latestY ||
+        old.lines.length != lines.length ||
+        old.fill.length != fill.length) {
+      return true;
+    }
+    for (var i = 0; i < lines.length; i++) {
+      if (old.lines[i] != lines[i]) return true;
+    }
+    for (var i = 0; i < fill.length; i++) {
+      if (old.fill[i] != fill[i]) return true;
+    }
+    return false;
   }
 }
