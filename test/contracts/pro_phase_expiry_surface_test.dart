@@ -32,6 +32,10 @@ String _stripComments(String src) {
 void main() {
   final home = _stripComments(
       File('lib/features/home/screens/home_screen.dart').readAsStringSync());
+  // OI-646: the two expiry cards of Home moved, unchanged, into the slot card.
+  final homeSlotCard = _stripComments(
+      File('lib/features/home/widgets/home_phase_slot_card.dart')
+          .readAsStringSync());
   final train = _stripComments(
       File('lib/features/train/screens/train/screen.dart').readAsStringSync());
   final splash = _stripComments(
@@ -48,12 +52,12 @@ void main() {
           reason: 'isPro must be watched REACTIVELY (H-1), not snapshotted');
       expect(
           RegExp(r'if \(isPro\)\s*\{\s*return PhaseGeneratingCard')
-              .hasMatch(home),
+              .hasMatch(homeSlotCard),
           isTrue,
           reason: 'the expired branch must route a PRO to PhaseGeneratingCard');
     });
     test('a FREE user still gets the 3-door PlanExpiredCard', () {
-      expect(home.contains('PlanExpiredCard('), isTrue,
+      expect(homeSlotCard.contains('PlanExpiredCard('), isTrue,
           reason: 'free-tier expiry recovery is unchanged');
     });
   });
