@@ -258,7 +258,13 @@ class SeedService {
   /// `weight_unit: "ml"` (absent = grams). Without the bump an installed
   /// food box never gains the field and every liquid shows grams in the
   /// Grams view.
-  static const int _foodLibraryVersion = 9;
+  ///
+  /// v10 (2026-12-07 library calories and macros repair,
+  /// docs/plans/food-library-calories-macros-repair.md, OI-626): four rows
+  /// of the `openfoodfacts_india_v2` import carried one wrong column each
+  /// (F1211 calories, F1346 carbs, F1388 fat, F1219 protein). `putAll` keyed
+  /// by id overwrites them; without the bump an installed box keeps them.
+  static const int _foodLibraryVersion = 10;
   static const String _foodVersionKey = 'food_library_version';
 
   final HiveService _hive = HiveService.instance;
