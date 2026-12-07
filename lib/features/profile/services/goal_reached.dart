@@ -30,8 +30,9 @@ const int kGoalReachedWindowDays = 6;
 /// The reached target for [ins] (one weigh-in per day, sorted, as
 /// `photoTimelineWeighIns` gives them), or null.
 ///
-/// "Past" = at or past [target] in the goal's direction, in tenths of a kg
-/// (a Cut: at or below; a Build: at or above). All must hold:
+/// "Past" = the app's one rule of reached, [targetReached] (OI-638): within
+/// 0.5 kg short of [target] or anywhere past it, in the goal's direction, in
+/// tenths of a kg. All must hold:
 /// - [goal] is `lose_fat` or `build_muscle`, [target] is finite and above 0;
 /// - the latest weigh-in is past. The REACHED RUN is the unbroken stretch of
 ///   past weigh-ins that ends at the latest; its first day is the day the
@@ -55,11 +56,7 @@ GoalReached? goalReachedFor({
   if (!target.isFinite || target <= 0) return null;
   if (ins.length < 2) return null;
 
-  bool past(double kg) {
-    if (!kg.isFinite) return false;
-    final gap = weightGapTenths(kg, target); // target - kg, in tenths
-    return cut ? gap >= 0 : gap <= 0;
-  }
+  bool past(double kg) => targetReached(goal: goal, latest: kg, target: target);
 
   final last = ins.length - 1;
   if (!past(ins[last].$2)) return null;

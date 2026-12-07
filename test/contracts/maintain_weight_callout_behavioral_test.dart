@@ -98,8 +98,10 @@ void main() {
 
   group('one fixture per ProjectionCalloutKind, drawn through the real widget', () {
     final rows = <ProjectionCalloutKind, _Fixture>{
-      // Cut falling toward a target ABOVE the last weigh-in: the OI-191 none.
-      ProjectionCalloutKind.none: const _Fixture('lose_fat', 79, 77, 78),
+      // No target (0): not reached, moving right, and the pair does not agree.
+      // (Until OI-638 this row was a Cut past its target, which is `reached` now;
+      // with a real target and two weeks a Cut or Build is never `none`.)
+      ProjectionCalloutKind.none: const _Fixture('lose_fat', 79, 77, 0),
       ProjectionCalloutKind.adjust:
           const _Fixture('lose_fat', 77, 78, 70, text: 'Adjust your diet to stay on track'),
       ProjectionCalloutKind.reached:
@@ -250,14 +252,20 @@ void main() {
       expect(_color(tester, 'You\'ve reached your goal weight!'), AppColors.ok);
     });
 
-    testWidgets('a flat series with the target exactly 0.5 kg away draws nothing '
-        'and does not throw (it used to take Infinity.ceil())', (tester) async {
+    testWidgets('a flat series does not throw: 0.5 kg away draws the reached '
+        'line (OI-638), 0.6 kg away the adjust line', (tester) async {
       await _pump(tester, const _Fixture('lose_fat', 80.0, 80.0, 79.5));
       expect(tester.takeException(), isNull);
-      expect(_texts, findsNothing);
+      expect(find.text('You\'ve reached your goal weight!'), findsOneWidget);
       await _pump(tester, const _Fixture('build_muscle', 80.0, 80.0, 80.5));
       expect(tester.takeException(), isNull);
-      expect(_texts, findsNothing);
+      expect(find.text('You\'ve reached your goal weight!'), findsOneWidget);
+      await _pump(tester, const _Fixture('lose_fat', 80.0, 80.0, 79.4));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Adjust your diet to stay on track'), findsOneWidget);
+      await _pump(tester, const _Fixture('build_muscle', 80.0, 80.0, 80.6));
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('to stay on track'), findsOneWidget);
     });
   });
 
