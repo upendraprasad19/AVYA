@@ -7929,6 +7929,19 @@ Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.
 
 - **Outcome**: closed_in_commit at the OI-624 apply commit. Migration 203 (`supabase/migrations/203_community_vote_integrity.sql`, applied live 2026-12-06 17:37 IST with the founder's explicit go, diagnose `02f70d`, plan `docs/plans/community-vote-integrity.md`): a BEFORE INSERT trigger refuses the owner's own vote (42501) and a vote on a missing or ownerless item (23503); the votes of an id no item row holds are purged when an item row is inserted or its id changes; `UPDATE` on `community_reviews` is revoked from the client roles (a vote is immutable after insert); `DELETE` on `public.users` is revoked from the client roles (a scope extension the review found: a client deleting its own `users` row NULLed its items' owner and its votes' reviewer, so its own votes passed and repeated). Rehearsed by `test/sql/community_vote_integrity_local.sh` (118 checks after the Hermes fold, 50 mutants red); the client drops a refused item (`isCommunityVoteItemRefusal`, ships with the next APK). Not covered, by the founder's decision or by design: sybil accounts (a second account made after delete-account), an owner who can PATCH `approved` (OI-619), votes the purge already deleted cannot be restored by the rollback.
 
+## OI-623 — Should the coach suggestMeal tool offer the user's own saved foods? (programme step 7 question for the founder)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-05 · filed via mint_oi.sh from branch `saved-food-values`
+- **Founder decision (2026-12-06)**: yes, the coach `suggestMeal` offers the user's own saved foods, using the step 7 rule (`saved_foods.ts`; a blank macro is unknown, not 0). Next: plan under the rule 25 pipeline, `coach-one-rule.md` row updated, a Deno test and a Dart parity test on one fixture; the ai-proxy deploy needs its own go.
+- **What**: step 7 makes the AI food log and the coach's `logMealByText` use the values of the user's own saved foods. The coach tool `suggestMeal` (`supabase/functions/_shared/tools/nutrition/suggestMeal.ts`) still suggests from the shared food library only; the app's own food search lists the user's own foods first (`food_search_own_foods`). Whether `suggestMeal` should offer the user's own foods is a product question, not a defect fix: it would put a user-typed name into a model reply and bring in the unknown-value rule (a blank macro is unknown, not 0).
+- **Surfaces**: `tool:suggestMeal`
+- **Done when**: the founder decides yes or no; yes = a plan under the rule 25 pipeline that reuses `saved_foods.ts`; no = this entry is closed with the decision recorded in `docs/architecture/coach-one-rule.md`.
+
+- **Outcome**: closed_in_commit at the OI-623 build commit (PR to be merged; the `ai-proxy` deploy that makes it live is `blocked_on_user`: it needs the founder's own go). The founder decided yes on 2026-12-06. `suggestMeal` (default handler) now offers the user's own saved foods through ONE shared read and rule (`supabase/functions/_shared/saved_foods.ts` `loadSavedFoodRows`, `ownFoodCandidatesOf`, `ownFoodServingValues`; plan `docs/plans/coach-suggest-own-foods.md`, two review rounds, four seats): the values of a serving are the app's own rule (`customFoodStdFields`, fixture `own_food_serving_fixture.json`), a blank macro is unknown and never 0 (`null`, named in `unknown`, no protein-target hit, left out under a carbs cap), an own pick is marked `own`, the food type is judged from the name only (OI-599 class), no cuisine tag, the newest 200 only. Kill switch `DISABLE_SUGGESTMEAL_OWN_FOODS`, removal OI-639.
+
 ## OI-579 — A device that holds a custom food never adopts another device's edit of it on restore (step 4a residual)
 
 - **Status**: CLOSED
