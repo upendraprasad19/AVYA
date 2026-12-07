@@ -71,6 +71,8 @@ impact_analysis: >
 
 # Library food rows whose own numbers contradict each other (OI-626)
 
+> **Status 2026-12-07:** fixed and live. PR A (asset, seed v10, scanner) merged as PR 467; migration 205 applied on the founder's go; PR B moved the reviewed draft to `supabase/migrations/205_food_database_calories_macros_repair.sql`. Wording below about a draft and a pending go is the diagnosis as written before the apply.
+
 ## Writer / reader map
 
 See the front matter. Before: nothing compared a row with itself. After: the contract scan runs over the whole asset on every test run.
