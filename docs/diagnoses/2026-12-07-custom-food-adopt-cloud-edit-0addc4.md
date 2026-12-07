@@ -13,7 +13,7 @@ symptom: >
   held-id skip) and `_projectCustomFood` (the whole-row push). Reader: `FoodRepository._ownFoods` (`lib/shared/repositories/food_repository.dart:69`),
   the Search tab, the sheet, the coach snapshot.
 concept: >
-  Writer/reader drift between two devices' copies of one row (bug class 2.1 family) and a lost update under last-writer-wins. Fix shape: a device
+  Writer/reader drift between two devices' copies of one row (bug class 2.1 family) and a lost update under last-writer-wins; the new class is 2.195. Fix shape: a device
   adopts only when it can prove it holds no unpushed edit (its stored last-confirmed fingerprint still equals the local row's projection) and
   that the cloud content really differs; "the cloud moved" is decided by normalised CONTENT, never by comparing fingerprints (the cloud and the
   writer format `created_at`, nulls and numbers differently, so two fingerprints of one unchanged food always differ).
