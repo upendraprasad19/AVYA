@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
 import '../services/photo_timeline_graph.dart';
 
@@ -22,6 +23,7 @@ class PhotoTimelineGraphView extends StatelessWidget {
     required this.cursorIndex,
     required this.onCursor,
     required this.onRelease,
+    this.onPhotoMarkerTap,
   });
 
   /// Must have at least two points.
@@ -32,6 +34,10 @@ class PhotoTimelineGraphView extends StatelessWidget {
   final ValueChanged<int> onCursor;
   final VoidCallback onRelease;
 
+  /// A tap on a chip of the photo lane (OI-648).
+  final void Function(WeightTrendMarker marker)? onPhotoMarkerTap;
+
+  /// The plot and its axis; the lane row is added when there is a photo dot.
   static const double height = 120;
 
   @override
@@ -40,13 +46,16 @@ class PhotoTimelineGraphView extends StatelessWidget {
     final at = cursorIndex >= 0 && cursorIndex < points.length
         ? points[cursorIndex]
         : null;
+    final lane = graph.markers.isNotEmpty;
     return SizedBox(
-      height: height,
+      height: height + (lane ? kWeightTrendLaneHeight : 0),
       child: WeightTrendGraph(
         chartKey: const Key('photo_viewer_graph'),
         days: graph.days,
         markers: graph.markers,
         maxYIntervals: 3,
+        lane: lane,
+        onPhotoMarkerTap: onPhotoMarkerTap,
         cursor: WeightTrendCursor(
           x: at?.x,
           y: at?.y,

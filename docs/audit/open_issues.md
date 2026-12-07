@@ -7825,16 +7825,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Done when**: the founder has decided which of (1) to (5) to build (each is a product or risk call, none blocks OI-646's fix); for each one built, a behavioural test holds a build (or a restore) open and reads the surface.
 
 
-## OI-648 — Weight graph photo marker: the green dot does not read as tappable and is overshadowed by neighbouring gold dots when weigh-ins are dense; founder idea: a small pin or bubble on photo days (brainstorm first)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-photo-marker-note`
-- **Surfaces**: `lib/shared/widgets/weight_trend_graph.dart`, `lib/shared/widgets/weight_trend_photo_markers.dart` (the one graph Home, Reports and the photo viewer draw)
-- **What**: founder observation 11 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`), made after units A1 and A2 (OI-645) put one graph on Home, Reports and the photo viewer. Decisions W1 and W3 made a photo day a green dot (`AppColors.ok`) of the same size as the gold weigh-in dots. Two things the founder saw: (1) nothing about a green dot says it can be tapped to open the photo; (2) when weigh-ins are dense the green dot is overshadowed by the gold dots next to it. Founder's idea: a small pin or bubble on the days where a photo was uploaded, so the user sees a picture is there; it must look decent. Not designed yet: the founder asked for a brainstorm first, after the 2026-12-07 batch is complete.
-- **Done when**: the founder has chosen a marker in a brainstorm (Wardroom design file read first; options shown as a before / after mock-up); the chosen marker is on the one shared graph, so on all three surfaces; a photo day is still visible between dense weigh-ins; the tap target and the tap rule on dense points (unit A's plan) still hold; a test pins it.
-
 ## OI-649 — A failing screen load shows skeleton boxes for about 50 s: Riverpod 3 retries a failed FutureProvider ten times with backoff and nothing overrides it, so /admin (a final 403) waits out the retries, and SupabaseService.callFunction has no overall time limit (a 110-150 s function hang left the page on skeletons)
 
 - **Status**: OPEN
@@ -7934,3 +7924,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `supabase/functions/log-client-error/index.ts`, `lib/core/services/sync_service.dart`
 - **What**: found 2026-12-07 from `pg_stat_statements` on the live database (counts since the last stats reset; read-only). Heaviest by total time: the `client_errors` insert through PostgREST (13,923 calls, mean 165 ms, 2,295 s total), the Realtime change-poll query (226,800 calls, mean 8.8 ms), two near-identical `public.alerts` INSERT statements (1,718 and 1,719 calls, mean about 600 ms each, about 2,100 s together; slow for a small table), and a `client_errors` select (13,874 calls, mean 49 ms). 13.9k client error rows in a testing-only app is itself a finding (a loop or a noisy emitter). None of these is proven to be the cause of the slow database (OI-657); on a Nano each costs disk IO.
 - **Done when**: each of the four is measured with EXPLAIN on a copy (never a lock on production), and the cause is decided: the `alerts` insert (an index or the dedupe query), the `client_errors` volume (which `op_type`s dominate, and a rate limit or a fix at the emitter), and whether Realtime is needed (the Telegram and realtime chain is deferred); the numbers after the change are written here.
+
+## OI-659 — Photo viewer: the weight graph is only 120 px high, so the journey looks flat; founder wants half the screen for the graph, the whole photo visible, and the goal (kg to go) and the start (filled progress) drawn on it
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `weight-photo-lane`
+- **Surfaces**: `lib/features/profile/screens/photo_timeline_viewer.dart`, `lib/features/profile/widgets/photo_timeline_graph_view.dart`, `lib/features/profile/services/photo_timeline_stats.dart`, `lib/shared/widgets/weight_trend_graph.dart`
+- **What**: founder observation of 2026-12-07 (evening), made while choosing the photo marker of OI-648. On the photo viewer the graph is fixed at 120 px with a 75 to 85 kg scale and no goal line, so months of weigh-ins look like a gentle slope. Founder decisions (plan `docs/plans/weight-photo-lane.md`, L5 and L6): half and half (photo half, graph half); the whole photo stays visible, no crop and no blur at its sides; a tap on the photo shows it full screen; the graph draws the goal with the distance left ("kg to go") and the start with the progress filled in; no trend line and no per-kilo marks. Home and Reports graph heights are fine and stay.
+- **Done when**: on a 720 dp phone the viewer's graph is at least twice today's height and the photo keeps at least 200 px; a Cut or Build goal whose target agrees with the first weigh-in shows the goal line, the start line, the filled progress and the kg to go, and the kg to go agrees with the "of total kg done" line; Maintain or no target shows the plain graph; a tap on the photo shows it alone and a second tap or back restores the screen; tests pin the height rule, the progress rule and the photo-only state.

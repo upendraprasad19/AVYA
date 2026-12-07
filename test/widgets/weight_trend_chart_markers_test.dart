@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
 
 String _d(DateTime t) => '${t.year.toString().padLeft(4, '0')}-'
@@ -78,6 +79,18 @@ FlDotCirclePainter _dot(LineChartData data, int i) {
 
 final _legend = find.byKey(const Key('weight_trend_legend'));
 
+/// The legend's photo entry, whatever its wording (with or without a tap).
+final _photoLegend =
+    find.descendant(of: _legend, matching: find.textContaining('PHOTO'));
+
+Finder _chip(int i) => find.byKey(Key('weight_trend_lane_chip_$i'));
+final _anyChip = find.byWidgetPredicate((w) =>
+    w.key is ValueKey<String> &&
+    (w.key! as ValueKey<String>).value.startsWith('weight_trend_lane_chip_'));
+
+double _graphHeight(WidgetTester tester) =>
+    tester.getSize(find.byType(WeightTrendGraph)).height;
+
 void main() {
   // 13 weigh-ins over 14 days, none on day 5 (x = 0..13 without 5).
   final gapAtFive = _entries([0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]);
@@ -102,7 +115,8 @@ void main() {
     }
     expect(find.descendant(of: _legend, matching: find.text('WEIGH-IN')),
         findsOneWidget);
-    expect(find.text('WITH PHOTO'), findsNothing);
+    expect(_photoLegend, findsNothing);
+    expect(_anyChip, findsNothing);
   });
 
   testWidgets('photos that yield no dot: still one bar, no callback, no green '
@@ -112,7 +126,8 @@ void main() {
     final data = _data(tester);
     expect(data.lineBarsData, hasLength(1));
     expect(data.lineTouchData.touchCallback, isNull);
-    expect(find.text('WITH PHOTO'), findsNothing);
+    expect(_photoLegend, findsNothing);
+    expect(_anyChip, findsNothing);
   });
 
   testWidgets('a photo on a weigh-in day turns THAT dot green; a photo on a '
@@ -145,8 +160,8 @@ void main() {
     }
     expect(freeDot.strokeColor, AppColors.bg);
     expect(data.lineTouchData.touchCallback, isNotNull);
-    expect(find.descendant(of: _legend, matching: find.text('WITH PHOTO')),
-        findsOneWidget);
+    expect(_photoLegend, findsOneWidget);
+    expect(tester.widget<Text>(_photoLegend).data, 'PHOTO · TAP TO VIEW');
   });
 
   testWidgets('green dots draw with no callback given, and then no touch '
@@ -178,7 +193,7 @@ void main() {
     expect(bar.dotData.checkToShowDot(bar.spots[101], bar), isFalse);
     expect(_dot(data, 100).color, AppColors.ok);
     expect(find.text('WEIGH-IN'), findsNothing);
-    expect(find.text('WITH PHOTO'), findsOneWidget);
+    expect(_photoLegend, findsOneWidget);
 
     // The same series with no photo: no dots at all, an empty legend line.
     await _pump(tester, _entries(List.generate(130, (i) => i)));
@@ -323,6 +338,175 @@ void main() {
               localPosition: onDot, kind: PointerDeviceKind.touch)),
           null);
       expect(taps, hasLength(1));
+    });
+  });
+
+  group('the photo lane (OI-648)', () {
+    // Two weigh-ins 10 days apart (23 Nov and 3 Dec 2026), both 80: day 0 is
+    // the plot's LEFT edge, day 10 its RIGHT edge. Those two places need none
+    // of the lane's own arithmetic.
+    final entries = _entries([0, 10]);
+    final onFirst = _photo('first', _start);
+    final onLast = _photo('last', _start.add(const Duration(days: 10)));
+
+    testWidgets('no photo at all: no lane row; the first photo adds exactly '
+        'the lane\'s height, and a range change keeps it', (tester) async {
+      await _pump(tester, entries);
+      final bare = _graphHeight(tester);
+      expect(_anyChip, findsNothing);
+
+      // The photo list arrives after the first frame (the index refresh).
+      await _pump(tester, entries, photos: [onLast]);
+      expect(kWeightTrendLaneHeight, 26);
+      expect(_graphHeight(tester), bare + 26);
+      expect(_chip(0), findsOneWidget);
+
+      await tester.tap(find.text('1M'));
+      await tester.pumpAndSettle();
+      expect(_graphHeight(tester), bare + 26);
+    });
+
+    testWidgets('a photo that gives no dot in this range still reserves the '
+        'row (the height must not follow the range): no chip, no legend entry',
+        (tester) async {
+      await _pump(tester, entries);
+      final bare = _graphHeight(tester);
+      await _pump(tester, entries,
+          photos: [_photo('old', _start.subtract(const Duration(days: 3)))]);
+      expect(_graphHeight(tester), bare + 26);
+      expect(_anyChip, findsNothing);
+      expect(_photoLegend, findsNothing);
+      // The plot itself kept its height: the row is added, not carved out.
+      expect(tester.getSize(find.byType(LineChart)).height, bare);
+    });
+
+    testWidgets('one chip per photo day, over its day: the first day\'s chip '
+        'over the plot\'s left edge, the last day\'s pulled fully inside the '
+        'right edge; the lane sits directly on the chart', (tester) async {
+      await _pump(tester, entries, photos: [onFirst, onLast]);
+      final chart = tester.getRect(find.byType(LineChart));
+      final first = tester.getRect(_chip(0));
+      final last = tester.getRect(_chip(1));
+      expect(first.center.dx,
+          moreOrLessEquals(chart.left + kWeightTrendLeftReserved));
+      // The dot is at chart.right; a 16 px chip centred there would be half
+      // outside, so its centre is 8 px in.
+      expect(last.center.dx, moreOrLessEquals(chart.right - 8));
+      expect(first.bottom, moreOrLessEquals(chart.top));
+      expect(first.height, 26);
+      expect(first.width, 26);
+      expect(find.descendant(of: _chip(0), matching: find.byIcon(Icons.photo_camera)),
+          findsOneWidget);
+    });
+
+    testWidgets('a dashed line per photo day, under the chart, at the day\'s x',
+        (tester) async {
+      await _pump(tester, entries, photos: [onFirst, onLast]);
+      final paint = tester.widget<CustomPaint>(find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is WeightTrendLanePainter));
+      final lines = (paint.painter! as WeightTrendLanePainter).lines;
+      final chart = tester.getRect(find.byType(LineChart));
+      final plotHeight = chart.height - kWeightTrendBottomReserved;
+      expect(lines, hasLength(2));
+      expect(lines[0].from, const Offset(0, 0));
+      expect(lines[1].from.dx,
+          moreOrLessEquals(chart.width - kWeightTrendLeftReserved));
+      // Both days are 80 kg, mid height on the symmetric axis.
+      for (final l in lines) {
+        expect(l.to.dy, moreOrLessEquals(plotHeight / 2 - 6));
+        expect(l.to.dx, l.from.dx);
+      }
+      // Under the chart: the painter comes before the chart in its Stack.
+      final stack = tester.widget<Stack>(find
+          .ancestor(of: find.byType(LineChart), matching: find.byType(Stack))
+          .first);
+      expect(stack.children.last, isA<LineChart>());
+    });
+
+    testWidgets('a real tap on the last day\'s chip, at its centre, reports '
+        'that day (the chip at the right edge is tappable)', (tester) async {
+      final taps = await _pump(tester, entries, photos: [onFirst, onLast]);
+      await tester.tapAt(tester.getRect(_chip(1)).center);
+      await tester.pump();
+      expect(taps, hasLength(1));
+      expect(taps.single.photoIds, ['last']);
+      expect(taps.single.dayIndex, 1);
+
+      await tester.tapAt(tester.getRect(_chip(0)).center);
+      await tester.pump();
+      expect(taps, hasLength(2));
+      expect(taps.last.photoIds, ['first']);
+    });
+
+    testWidgets('photo days too near to draw apart share ONE chip with the '
+        'photo count; a tap reports every id, the latest last, at the latest '
+        'day', (tester) async {
+      // Days 0, 89, 90: the last two are under 3 px apart at this width.
+      final taps = await _pump(tester, _entries([0, 89, 90]), photos: [
+        _photo('a', _start.add(const Duration(days: 89))),
+        _photo('b1', _start.add(const Duration(days: 90))),
+        WeightTrendPhoto(
+            id: 'b2',
+            day: _start.add(const Duration(days: 90)),
+            takenAt: _start.add(const Duration(days: 90, hours: 12))),
+      ]);
+      expect(_anyChip, findsOneWidget);
+      expect(find.descendant(of: _chip(0), matching: find.text('3')),
+          findsOneWidget);
+      await tester.tap(_chip(0));
+      await tester.pump();
+      expect(taps.single.photoIds, ['a', 'b1', 'b2']);
+      expect(taps.single.dayIndex, 2);
+      expect(taps.single.x, 90);
+    });
+
+    testWidgets('with no tap handler: the chip is drawn, is no button, a tap '
+        'does nothing, and the legend says PHOTO', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, entries, photos: [onLast], withCallback: false);
+      expect(_chip(0), findsOneWidget);
+      expect(tester.widget<Text>(_photoLegend).data, 'PHOTO');
+      expect(
+          tester.getSemantics(_chip(0)),
+          matchesSemantics(label: 'Progress photo, 3 Dec 2026'));
+      await tester.tap(_chip(0));
+      await tester.pump();
+      handle.dispose();
+    });
+
+    testWidgets('with a tap handler: a labelled button; a merged chip says '
+        'how many', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, entries, photos: [onLast]);
+      expect(
+          tester.getSemantics(_chip(0)),
+          matchesSemantics(
+              label: 'Progress photo, 3 Dec 2026',
+              isButton: true,
+              hasTapAction: true));
+      await _pump(tester, _entries([0, 89, 90]), photos: [
+        _photo('a', _start.add(const Duration(days: 89))),
+        _photo('b', _start.add(const Duration(days: 90))),
+      ]);
+      expect(
+          tester.getSemantics(_chip(0)),
+          matchesSemantics(
+              label: '2 progress photos, latest 21 Feb 2027',
+              isButton: true,
+              hasTapAction: true));
+      handle.dispose();
+    });
+
+    testWidgets('a large system font: the legend line and the chip count do '
+        'not overflow', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(tester, _entries([0, 89, 90]), photos: [
+        _photo('a', _start.add(const Duration(days: 89))),
+        _photo('b', _start.add(const Duration(days: 90))),
+      ]);
+      expect(tester.takeException(), isNull);
+      expect(_photoLegend, findsOneWidget);
     });
   });
 }

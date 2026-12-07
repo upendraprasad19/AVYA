@@ -552,6 +552,70 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     });
 
+    group('the photo lane (OI-648)', () {
+      // From 1 Nov the graph spans 37 days in about 300 px: 24 Nov (p1, no
+      // weigh-in) stands alone, 1 and 2 Dec (p2, p3) are 8 px apart and share
+      // a chip, 8 Dec (p4) stands alone.
+      const long = [
+        WeightEntryData(date: '2026-11-01', weight: 82.0),
+        ...weighIns,
+      ];
+      Finder chip(int i) => find.byKey(Key('weight_trend_lane_chip_$i'));
+
+      testWidgets('a tap on a merged chip shows the LATEST photo of its days; '
+          'the cursor still follows a finger afterwards', (tester) async {
+        await ptOpen(tester,
+            photos: all,
+            initial: 'p4',
+            group: const ['p4'],
+            weighIns: long,
+            answer: ptPng);
+        expect(chip(2), findsOneWidget);
+        expect(chip(3), findsNothing);
+        expect(find.descendant(of: chip(1), matching: find.text('2')),
+            findsOneWidget);
+        expect(ptText(tester, 'photo_viewer_date'), '8 Dec 2026');
+
+        await tester.tap(chip(1));
+        await tester.pumpAndSettle();
+        expect(ptText(tester, 'photo_viewer_date'), '2 Dec 2026');
+
+        await tester.tap(chip(0));
+        await tester.pumpAndSettle();
+        expect(ptText(tester, 'photo_viewer_date'), '24 Nov 2026');
+
+        // The plot still reports a finger: the first weigh-in (a plain point).
+        final r = tester.getRect(graph);
+        await tester.tapAt(Offset(r.left + 34 + 1, r.top + 30));
+        await tester.pump();
+        expect(ptText(tester, 'photo_viewer_cursor_readout'),
+            contains('1 Nov 2026'));
+      });
+
+      testWidgets('while the viewer closes after an account change a chip tap '
+          'and a back tap show no other photo', (tester) async {
+        final h = await ptOpen(tester,
+            photos: all,
+            initial: 'p4',
+            group: const ['p4'],
+            weighIns: long,
+            answer: ptPng);
+        h.container.read(ptToken.notifier).state = 'user-b';
+        await tester.pump();
+        expect(find.byType(PhotoTimelineViewer), findsOneWidget);
+        final state = tester.state(find.byType(PhotoTimelineViewer));
+        // The handlers the chip and the back button call, on the closing
+        // viewer: nothing may change and nothing may throw.
+        // ignore: avoid_dynamic_calls
+        (state as dynamic).debugStep('p2');
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(h.source.asked.where((p) => p != '$ptUser/p4.jpg'), isEmpty);
+        await tester.pumpAndSettle();
+        expect(find.byType(PhotoTimelineViewer), findsNothing);
+      });
+    });
+
     testWidgets('an account change never leaves the old account\'s photo on '
         'screen while the viewer closes', (tester) async {
       final h = await open(tester);

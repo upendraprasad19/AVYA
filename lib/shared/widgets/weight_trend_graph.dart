@@ -63,6 +63,7 @@ class WeightTrendGraph extends StatelessWidget {
     required this.markers,
     this.target = 0,
     this.maxYIntervals = 5,
+    this.lane = false,
     this.onPhotoMarkerTap,
     this.cursor,
   });
@@ -77,18 +78,32 @@ class WeightTrendGraph extends StatelessWidget {
   /// Goal weight in kg; `<= 0` draws no goal line.
   final double target;
   final int maxYIntervals;
+
+  /// Draws the photo lane (OI-648): a [kWeightTrendLaneHeight] row of camera
+  /// chips above the plot, one per photo day (merged when they would
+  /// overlap), each with a dashed line down to its day. A tap on a chip calls
+  /// [onPhotoMarkerTap], in cursor mode too. The row is kept when there is no
+  /// chip to draw, so the caller decides the height.
+  final bool lane;
   final void Function(WeightTrendMarker marker)? onPhotoMarkerTap;
   final WeightTrendCursor? cursor;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) => _chart(Size(
-          constraints.maxWidth - kWeightTrendLeftReserved,
-          constraints.maxHeight - kWeightTrendBottomReserved,
-        )),
+        // ONE layout pass: the plot size here is the tap rule's, the lane's
+        // and the dashed lines' (the lane row sits above the chart).
+        builder: (context, constraints) => _chart(
+          Size(
+            constraints.maxWidth - kWeightTrendLeftReserved,
+            constraints.maxHeight -
+                (lane ? kWeightTrendLaneHeight : 0) -
+                kWeightTrendBottomReserved,
+          ),
+          constraints.maxWidth,
+        ),
       );
 
-  Widget _chart(Size plotSize) {
+  Widget _chart(Size plotSize, double fullWidth) {
     final first = days.first.day;
     final spots = [
       for (final d in days)
@@ -134,6 +149,18 @@ class WeightTrendGraph extends StatelessWidget {
     final hasCursor = cx != null && cy != null;
     final onMarkerTap = onPhotoMarkerTap;
 
+    // Where each photo dot is drawn inside the plot: the tap rule's input,
+    // the lane chips' x and the dashed lines'.
+    final markerPx = [
+      for (final m in markers)
+        weightTrendPlotPixel(m.x, m.y,
+            minX: 0,
+            maxX: axisMaxX,
+            minY: axis.min,
+            maxY: axis.max,
+            plotSize: plotSize),
+    ];
+
     FlDotPainter photoDot() => FlDotCirclePainter(
           radius: kWeightTrendPhotoDotRadius,
           color: AppColors.ok,
@@ -157,19 +184,11 @@ class WeightTrendGraph extends StatelessWidget {
       if (event is! FlTapUpEvent || onMarkerTap == null || markers.isEmpty) {
         return;
       }
-      final hit = weightTrendMarkerHit(event.localPosition, [
-        for (final m in markers)
-          weightTrendPlotPixel(m.x, m.y,
-              minX: 0,
-              maxX: axisMaxX,
-              minY: axis.min,
-              maxY: axis.max,
-              plotSize: plotSize),
-      ]);
+      final hit = weightTrendMarkerHit(event.localPosition, markerPx);
       if (hit != null) onMarkerTap(markers[hit]);
     }
 
-    return LineChart(
+    final chart = LineChart(
       key: chartKey,
       // In cursor mode the cursor must sit under the finger, not ease to it.
       duration: cursorMode ? Duration.zero : const Duration(milliseconds: 150),
@@ -363,5 +382,130 @@ class WeightTrendGraph extends StatelessWidget {
         ],
       ),
     );
+    if (!lane) return chart;
+
+    final chips = weightTrendLaneChips([
+      for (final px in markerPx)
+        weightTrendLaneChipCentre(kWeightTrendLeftReserved + px.dx, fullWidth),
+    ]);
+    return Column(
+      children: [
+        SizedBox(
+          height: kWeightTrendLaneHeight,
+          child: Stack(
+            children: [
+              // Later chips are later children: where two tap boxes overlap
+              // the later day's chip takes the tap.
+              for (var i = 0; i < chips.length; i++)
+                Positioned(
+                  left: chips[i].centre - kWeightTrendLaneHitWidth / 2,
+                  top: 0,
+                  width: kWeightTrendLaneHitWidth,
+                  height: kWeightTrendLaneHeight,
+                  child: _laneChip(i, weightTrendLaneMarker(markers, chips[i])),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Under the chart (its background is transparent), so a dashed
+              // line never crosses the weight line, a dot or a tooltip.
+              IgnorePointer(
+                child: CustomPaint(
+                  painter: WeightTrendLanePainter(
+                    lines: [
+                      for (final px in markerPx) ?weightTrendLaneDropLine(px),
+                    ],
+                  ),
+                ),
+              ),
+              chart,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _laneChip(int index, WeightTrendMarker marker) {
+    final onMarkerTap = onPhotoMarkerTap;
+    final onTap = onMarkerTap == null ? null : () => onMarkerTap(marker);
+    final count = marker.photoIds.length;
+    final day = days.first.day.add(Duration(days: marker.x.round()));
+    return Semantics(
+      key: Key('weight_trend_lane_chip_$index'),
+      button: onTap != null,
+      label: weightTrendLaneChipLabel(count, weightTrendDateLabel(day)),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Center(
+            child: Container(
+              width: kWeightTrendLaneChipWidth,
+              height: kWeightTrendLaneChipHeight,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.cardHi,
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: AppColors.ok),
+              ),
+              child: count > 1
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('$count',
+                          textScaler: TextScaler.noScaling,
+                          style: AppTypography.monoXs.copyWith(
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0,
+                              height: 1,
+                              color: AppColors.ok)),
+                    )
+                  : const Icon(Icons.photo_camera,
+                      size: 9, color: AppColors.ok),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the graph paints UNDER its chart when the lane is on: one dashed line
+/// per photo day, from the lane down to just above the day's dot. Coordinates
+/// are plot pixels; the plot starts [kWeightTrendLeftReserved] from the left.
+class WeightTrendLanePainter extends CustomPainter {
+  const WeightTrendLanePainter({required this.lines});
+
+  final List<({Offset from, Offset to})> lines;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.ok.withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+    for (final line in lines) {
+      final x = kWeightTrendLeftReserved + line.from.dx;
+      // Dash 2, gap 2.
+      for (var y = line.from.dy; y < line.to.dy; y += 4) {
+        final end = y + 2 < line.to.dy ? y + 2 : line.to.dy;
+        canvas.drawLine(Offset(x, y), Offset(x, end), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(WeightTrendLanePainter old) {
+    if (old.lines.length != lines.length) return true;
+    for (var i = 0; i < lines.length; i++) {
+      if (old.lines[i] != lines[i]) return true;
+    }
+    return false;
   }
 }

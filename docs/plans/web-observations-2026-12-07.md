@@ -23,7 +23,7 @@ pull request per unit, reviewers as context-blind subagents.
 | 8 | Both axes should be clearer | Small 8 px date labels, no axis lines, library-chosen weight steps | A |
 | 9 | Home, Reports and the photo viewer graph should look and behave the same | Three chart builds (`weight_trend_chart.dart`, `reports_screen.dart` `_buildLineChart`, `photo_timeline_graph_view.dart`) | A |
 | 10 | No rings | Founder: a GREEN dot for a weigh-in with a photo, a GOLD dot for a normal one | A |
-| 11 | (Seen after units A1 and A2.) The green photo dot does not look like something to tap, and between dense weigh-ins it is overshadowed by the gold dots next to it | The photo day is a dot of the same size as a weigh-in dot, in green (decisions W1, W3); nothing marks it as a button | none yet: OI-648, a brainstorm with the founder first (their idea: a small pin or bubble on photo days) |
+| 11 | (Seen after units A1 and A2.) The green photo dot does not look like something to tap, and between dense weigh-ins it is overshadowed by the gold dots next to it | The photo day is a dot of the same size as a weigh-in dot, in green (decisions W1, W3); nothing marks it as a button | the photo lane (OI-648, closed): the founder chose a row of camera chips above the plot from four mock-ups; plan `docs/plans/weight-photo-lane.md`, landing 1 |
 
 The founder also checked the "target reached" rule (OI-638) on the web: fine.
 
@@ -40,6 +40,12 @@ The founder also checked the "target reached" rule (OI-638) on the web: fine.
 | W7 | A photo on a day with no weigh-in shows as a green dot on Reports too, and a tap on a green dot opens the photo there as on Home. This replaces the "display-only" half of W1. (Founder, 2026-12-07, question Q1 of unit A's plan.) |
 | W8 | Reports' range chips and its projection sentence count back from the latest weigh-in, like Home, not from today. (Founder, 2026-12-07, question Q2.) |
 | W9 | The projection sentence uses only the weigh-ins inside the chosen range, never the older weigh-in the graph joins in; fewer than two weigh-in days in the range: no sentence. (Founder, 2026-12-07.) |
+| L1 | Photo days are marked by a PHOTO LANE: camera chips in a row above the plot, each over its day, with a faint line down to the weigh-in; on all three graphs. Green stays photo, gold stays weigh-in. (Founder, 2026-12-07 evening, from the mock-up of four options.) |
+| L2 | Chips that would overlap merge into one chip with a count, on the later day; a tap opens the latest photo. |
+| L3 | The legend entry reads `PHOTO · TAP TO VIEW`. |
+| L4 | Home and Reports graph heights are fine and stay; the lane adds its own 26 px row for a user with a photo. |
+| L5 | Photo screen: half and half; the whole photo stays visible (no crop, no blur at its sides); a tap on the photo shows it full screen. (OI-659) |
+| L6 | Photo screen graph: the goal with the kg to go, and the start with the progress filled in; no trend line, no per-kilo marks. (OI-659) |
 
 Not decided, with the working answer: Home does NOT start the phase build itself (the build
 already starts at login; my recommendation, the founder did not object).
@@ -77,3 +83,4 @@ or above, merge, worktree retirement.
 - 2026-12-07 (14:00 IST): unit D. Four plan review rounds (1 to 3 not converged, 4 converged). Cause confirmed by a live read: the build writes the new plan window first and commits the phase number last, so Home showed the new week beside the old phase ("WK 1 PHASE 5") and a rest day. Fix: a per-user phase-build signal; Home's today slot and header say the next phase is being prepared. The unit was SHRUNK in round 4 to Home only (three rounds had chased the Train tab); Train and four other states are filed as OI-647. Diagnose `a7c3d1`.
 - 2026-12-07 (17:15 IST): unit D merged (PR 473, main green, worktree retired; one CI job needed two reruns after 520/522 answers and a timeout from the live test backend). Unit A2: the founder answered Q1 and Q2 and one more question from plan review (W7, W8, W9); two plan rounds converged; built in worktree `web-obs-reports-graph` (Reports mounts `ReportWeightTrendCard` -> Home's host; its own chart, chips, rings and weigh-in reader are deleted; 18 mutants red); PR 475 CI green, code review accepted (three P3, two fixed). OI-645 closed. What is left of the batch: the founder's APK build and web deploy, the device checks, and the decisions of OI-647.
 - 2026-12-07 (17:40 IST): unit A2 merged (PR 475). All four units are merged. The founder added observation 11 (the green photo dot is not obviously tappable and is overshadowed between dense weigh-ins; idea: a small pin or bubble): filed as OI-648, to be brainstormed with the founder before any build.
+- 2026-12-07 (20:40 IST): observation 11 answered. The founder chose the photo lane (L1 to L3) and added the photo screen (L5, L6: filed as OI-659). Plan `docs/plans/weight-photo-lane.md`: two review rounds (round 1 not converged, 2 P1; round 2 converged). Landing 1 (the lane, OI-648 closed) built in worktree `weight-photo-lane`: 14 mutants, all red. Landing 2 (the photo screen, OI-659) follows in the same worktree; the two share one APK cycle.

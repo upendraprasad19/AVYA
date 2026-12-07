@@ -165,11 +165,19 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
   void _step(String id) {
     _settle?.cancel();
     _settle = null;
+    // A tap that lands while the viewer is closing (a token change) must not
+    // show another photo: the same guard as the cursor's two handlers.
+    if (_closing || !mounted) return;
     setState(() {
       _selectedId = id;
       _scrubDay = null;
     });
   }
+
+  /// What back, next and a photo-lane chip call, for a test that needs to call
+  /// it at a moment no real tap can be timed to (the viewer closing).
+  @visibleForTesting
+  void debugStep(String id) => _step(id);
 
   /// Opens then vs now above the viewer (slice 3a). The flag is set before
   /// the push, so a second tap in the same frame opens nothing.
@@ -402,6 +410,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                   cursorIndex: cursor,
                   onCursor: _onCursor,
                   onRelease: _commitScrub,
+                  // A chip of the photo lane: that day's latest photo.
+                  onPhotoMarkerTap: (m) => _step(m.photoIds.last),
                 ),
               ),
           ],
