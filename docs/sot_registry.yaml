@@ -12996,6 +12996,7 @@ concepts:
       - file: lib/features/home/widgets/home_weight_trend_card.dart
         method: HomeWeightTrendCard.build
         semantic: pass-through
+        notes: OI-638. Also watches userProfileProvider primary_goal and hands it to the chart, whose footer asks targetReached.
     contract_test_path: test/contracts/weight_trend_chart_gap_connect_test.dart
     readers:
       - file: lib/features/train/widgets/keep_training_phase1_action.dart
@@ -23024,7 +23025,9 @@ concepts:
       primary_goal and target_weight_kg are written together or not at all. ONE rule (lib/features/onboarding/
       target_weight_check.dart validateTargetWeight: Cut strictly below current, Build strictly above, Maintain within
       3.0 kg; a target or current weight <= 0 is missing) is shared by every door and every projection reader through
-      goalTargetAgree / canProjectGoalDate / projectionCalloutKind / journeyEtaAllowed. ONE function decides what a goal
+      goalTargetAgree / canProjectGoalDate / projectionCalloutKind / journeyEtaAllowed. OI-638: targetReached in the same
+      file is the ONE rule of "target reached" (the Home chart footer, projectionCalloutKind, canProjectGoalDate and
+      goalReachedFor ask it; test/contracts/target_reached_one_rule_test.dart). ONE function decides what a goal
       change writes (lib/features/profile/services/goal_change_patch.dart goalChange: the onboarding seed only when the
       stored target cannot stand beside the new goal, the whole recomputeDerivedTargets overlay only when the goal changed
       or a target was seeded). Doors: onboarding Stats (validated, popup), Edit Profile (prefill on a goal change and at

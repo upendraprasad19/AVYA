@@ -93,6 +93,32 @@ TargetWeightCheck validateTargetWeight({
   }
 }
 
+/// How close to the target counts as reached, in kg (founder 2026-12-07, OI-638).
+const double kTargetReachedWindowKg = 0.5;
+
+/// The ONE rule of "the target weight is reached" (OI-638): the Home chart's
+/// footer, the Weekly Report callout, the Home "Target reached" card and the
+/// date gate ([canProjectGoalDate]) all ask it.
+///
+/// [latest] is within [kTargetReachedWindowKg] short of [target], or anywhere
+/// past it, in the goal's direction: a Cut (`lose_fat`) at or under the target
+/// plus the window, a Build (`build_muscle`) at or over the target minus it.
+/// Any other goal key has no direction: within the window on either side.
+/// Inclusive, in integer tenths ([weightGapTenths]). Never reached: a target
+/// that is not finite or not above 0, a [latest] that is not finite.
+bool targetReached({
+  required String goal,
+  required double latest,
+  required double target,
+}) {
+  if (!latest.isFinite || !target.isFinite || target <= 0) return false;
+  final gap = weightGapTenths(latest, target);
+  final window = (kTargetReachedWindowKg * 10).round();
+  if (goal == 'lose_fat') return gap >= -window;
+  if (goal == 'build_muscle') return gap <= window;
+  return gap.abs() <= window;
+}
+
 /// True when the goal and the target weight point the same way (direction only,
 /// no gap rule): [validateTargetWeight] is `ok`. A goal with no rule agrees.
 bool goalTargetAgree({
@@ -106,7 +132,8 @@ bool goalTargetAgree({
 /// The ONE gate of every "you'll reach X on a date" surface that projects from
 /// the profile's own pair (Nutrition, Profile MY TARGETS, the pace sheet's tap):
 /// a Cut or Build goal, both weights present and positive, more than 0.1 kg apart,
-/// and the target on the side of the current weight the goal needs.
+/// the target not yet reached ([targetReached], OI-638), and the target on the
+/// side of the current weight the goal needs.
 bool canProjectGoalDate({
   required String goal,
   required double? current,
@@ -115,6 +142,8 @@ bool canProjectGoalDate({
   if (goal != 'lose_fat' && goal != 'build_muscle') return false;
   if (!_finite(current) || !_finite(target)) return false;
   if ((current! - target!).abs() <= 0.1) return false;
+  // OI-638: no date to a target that already counts as reached.
+  if (targetReached(goal: goal, latest: current, target: target)) return false;
   return goalTargetAgree(goal: goal, current: current, target: target);
 }
 
@@ -126,11 +155,11 @@ enum ProjectionCalloutKind { adjust, reached, eta, onTarget, offTarget, none }
 /// date sentence): too little history (under half a week between the first and the
 /// last weigh-in; NOT for Maintain, which has no trend to wait for) -> none;
 /// Maintain -> onTarget / offTarget by
-/// the window around the target, judged on the LAST weigh-in (OI-518); not moving
-/// the right way and not there yet -> adjust; within 0.5 kg of the target ->
-/// reached; a flat series -> none; otherwise the date sentence, but only when the
-/// goal and the target agree (judged on the LAST weigh-in, the callout's own
-/// "current").
+/// the window around the target, judged on the LAST weigh-in (OI-518); the target
+/// reached by the app's one rule ([targetReached], OI-638) -> reached, BEFORE the
+/// trend is looked at; not moving the right way -> adjust; a flat series -> none
+/// (see the line); otherwise the date sentence, but only when the goal and the
+/// target agree (judged on the LAST weigh-in, the callout's own "current").
 ProjectionCalloutKind projectionCalloutKind({
   required String goal,
   required double firstW,
@@ -159,15 +188,21 @@ ProjectionCalloutKind projectionCalloutKind({
         return ProjectionCalloutKind.none;
     }
   }
+  // OI-638: reached is asked first, so a user past the target is never told to
+  // adjust and never gets a date.
+  if (targetReached(goal: goal, latest: lastW, target: target)) {
+    return ProjectionCalloutKind.reached;
+  }
   final weeklyRate = (lastW - firstW) / weeksDiff;
   final remaining = target - lastW;
   final wantsLose = goal.contains('lose');
   final movingRight =
       (wantsLose && weeklyRate < 0) || (!wantsLose && weeklyRate > 0);
   if (!movingRight && remaining.abs() > 0.5) return ProjectionCalloutKind.adjust;
-  if (remaining.abs() < 0.5) return ProjectionCalloutKind.reached;
-  // OI-518 (round 3): a flat series with the target exactly 0.5 kg away skips both
-  // lines above and would divide by a zero rate in the date sentence.
+  // A flat series never reaches the date sentence (no divide by a zero rate).
+  // Since OI-638 only a target that is not positive or not finite gets here
+  // flat: with a real target, not reached means over 0.5 kg away, and a flat
+  // series is not moving right, so `adjust` returned above.
   if (weeklyRate == 0) return ProjectionCalloutKind.none;
   return goalTargetAgree(goal: goal, current: lastW, target: target)
       ? ProjectionCalloutKind.eta

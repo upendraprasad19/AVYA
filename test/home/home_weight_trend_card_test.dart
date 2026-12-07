@@ -20,6 +20,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/widgets/home_weight_trend_card.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
 import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
@@ -31,6 +32,14 @@ import '../helpers/hive_test_setup.dart';
 final _now = DateTime.utc(2026, 12, 9, 4, 30);
 
 final _tokenForTest = StateProvider<String>((_) => kTestUserId);
+
+class _Profile extends UserProfileNotifier {
+  _Profile(this._initial);
+  final Map<String, dynamic> _initial;
+  @override
+  Map<String, dynamic> build() => _initial;
+  void set(Map<String, dynamic> next) => state = next;
+}
 
 void main() {
   // GoogleFonts must cache every family the chart draws BEFORE the Hive setup
@@ -103,22 +112,26 @@ void main() {
   });
 
   Future<ProviderContainer> pump(WidgetTester tester,
-      {String token = kTestUserId}) async {
+      {String token = kTestUserId,
+      double target = 75,
+      Map<String, dynamic>? profile}) async {
     // Wide: the empty card's one-line message is wider in the test font.
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final container = ProviderContainer(overrides: [
       authUserIdTokenProvider.overrideWith((ref) => ref.watch(_tokenForTest)),
+      if (profile != null)
+        userProfileProvider.overrideWith(() => _Profile(profile)),
     ]);
     addTearDown(container.dispose);
     container.read(_tokenForTest.notifier).state = token;
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(
+      child: MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: HomeWeightTrendCard(targetWeight: 75),
+            child: HomeWeightTrendCard(targetWeight: target),
           ),
         ),
       ),
@@ -134,6 +147,7 @@ void main() {
     expect([for (final e in chart.entries) e.date],
         ['2026-12-01', '2026-12-08']);
     expect(chart.targetWeight, 75);
+    expect(chart.goal, '', reason: 'no profile row: the no-direction arm');
     expect(chart.photos, hasLength(1));
     expect(chart.photos.single.id, 'p1');
     expect(chart.photos.single.day, DateTime.utc(2026, 12, 8));
@@ -201,6 +215,45 @@ void main() {
     container.read(_tokenForTest.notifier).state = kTestUserId;
     await tester.pump();
     expect(reads, 1);
+  });
+
+  // OI-638: the profile's goal decides which side of the target counts as
+  // reached. The last weigh-in is 78.0; the target here is 80.
+  group('the goal reaches the chart', () {
+    const footer = "You've reached your goal weight!";
+
+    testWidgets('a Cut 2 kg past its target draws the footer; a Build 2 kg '
+        'short of the same target does not', (tester) async {
+      await pump(tester, target: 80, profile: {'primary_goal': 'lose_fat'});
+      expect(
+          tester.widget<WeightTrendChart>(find.byType(WeightTrendChart)).goal,
+          'lose_fat');
+      expect(find.text(footer), findsOneWidget);
+
+      await pump(tester, target: 80, profile: {'primary_goal': 'build_muscle'});
+      expect(
+          tester.widget<WeightTrendChart>(find.byType(WeightTrendChart)).goal,
+          'build_muscle');
+      expect(find.text(footer), findsNothing);
+    });
+
+    testWidgets('a goal change redraws the footer', (tester) async {
+      final container = await pump(tester,
+          target: 80, profile: {'primary_goal': 'build_muscle'});
+      expect(find.text(footer), findsNothing);
+      (container.read(userProfileProvider.notifier) as _Profile)
+          .set({'primary_goal': 'lose_fat'});
+      await tester.pump();
+      expect(find.text(footer), findsOneWidget);
+    });
+
+    testWidgets('a goal that is not text is the no-direction arm', (tester) async {
+      await pump(tester, target: 80, profile: {'primary_goal': 7});
+      expect(
+          tester.widget<WeightTrendChart>(find.byType(WeightTrendChart)).goal,
+          '');
+      expect(find.text(footer), findsNothing);
+    });
   });
   });
 }

@@ -42,10 +42,13 @@ void main() {
       expect(r.marker, 'lose_fat:780');
     });
 
-    test('exactly at the target counts; 0.1 above does not', () {
+    // OI-638 (founder 2026-12-07): reached = within 0.5 kg short of the
+    // target or anywhere past it, the app's one rule (`targetReached`).
+    test('0.5 kg above the target counts; 0.6 above does not', () {
       expect(_cut([80, 78.0])?.nowKg, 78.0);
-      expect(_cut([80, 78.04])?.nowKg, 78.0, reason: 'tenths: 78.04 is 78.0');
-      expect(_cut([80, 78.1]), isNull);
+      expect(_cut([80, 78.5])?.nowKg, 78.5);
+      expect(_cut([80, 78.54])?.nowKg, 78.5, reason: 'tenths: 78.54 is 78.5');
+      expect(_cut([80, 78.6]), isNull);
     });
 
     test('two weigh-ins are enough; one is not', () {
@@ -60,14 +63,18 @@ void main() {
       expect(_cut([77.5, 77.0, 76.5]), isNull);
     });
 
-    test('a start one tenth away still shows (the user set that target)', () {
-      final r = _cut([78.1, 77.9])!;
-      expect(r.startKg, 78.1);
+    test('a start just outside the window still shows; one inside it is no '
+        'approach', () {
+      final r = _cut([78.6, 77.9])!;
+      expect(r.startKg, 78.6);
       expect(r.nowKg, 77.9);
+      expect(_cut([78.1, 77.9]), isNull, reason: 'every weigh-in is reached');
+      expect(_cut([78.5, 77.9]), isNull);
     });
 
-    test('the latest back over the target hides the card', () {
-      expect(_cut([80, 77.9, 78.1]), isNull);
+    test('the latest back outside the window hides the card', () {
+      expect(_cut([80, 77.9, 78.6]), isNull);
+      expect(_cut([80, 77.9, 78.1]), isNotNull, reason: 'still inside it');
     });
   });
 
@@ -78,7 +85,8 @@ void main() {
       expect(r.startKg, 70);
       expect(r.nowKg, 75.0);
       expect(r.marker, 'build_muscle:750');
-      expect(_build([70, 74.9]), isNull);
+      expect(_build([70, 74.5])?.nowKg, 74.5, reason: '0.5 kg short counts');
+      expect(_build([70, 74.4]), isNull);
       expect(_build([75, 76]), isNull, reason: 'begins past the target');
     });
   });
@@ -133,10 +141,11 @@ void main() {
     });
 
     test('a bounce yesterday opens a new window', () {
-      final kgs = [80.0, for (var i = 0; i < 9; i++) 77.0, 78.5, 77.5];
+      // 78.6: outside the 0.5 kg window, so the run really breaks.
+      final kgs = [80.0, for (var i = 0; i < 9; i++) 77.0, 78.6, 77.5];
       final r = _cut(kgs)!;
       expect(r.reachedDayKey, '2026-12-10');
-      expect(r.startKg, 78.5);
+      expect(r.startKg, 78.6);
     });
 
     test('a reached day after today: no card', () {

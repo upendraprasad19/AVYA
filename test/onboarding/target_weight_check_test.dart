@@ -197,7 +197,14 @@ void main() {
     });
     test('a gap of 0.1 kg or less does not project', () {
       expect(c('lose_fat', 75, 74.95), isFalse);
-      expect(c('lose_fat', 75, 74.8), isTrue);
+    });
+    test('a target that counts as reached gets no date (OI-638)', () {
+      // Within 0.5 kg, inclusive, in tenths; 0.6 kg away projects.
+      expect(c('lose_fat', 75, 74.8), isFalse);
+      expect(c('lose_fat', 75, 74.5), isFalse);
+      expect(c('lose_fat', 75, 74.4), isTrue);
+      expect(c('build_muscle', 75, 75.5), isFalse);
+      expect(c('build_muscle', 75, 75.6), isTrue);
     });
     test('a missing or non-finite weight does not project', () {
       expect(c('lose_fat', null, 70), isFalse);
@@ -232,12 +239,32 @@ void main() {
       // comes first and stays.
       expect(k('lose_fat', 79, 78, 2, 78), ProjectionCalloutKind.reached);
     });
-    test('a Cut falling toward a target above the last weigh-in is none', () {
-      // last 77, target 78, rate negative: the old code printed an ETA.
-      expect(k('lose_fat', 79, 77, 2, 78), ProjectionCalloutKind.none);
+    // OI-638 (founder 2026-12-07): past the target is REACHED by the app's one
+    // rule. These two were `none` (OI-191 stopped an ETA there); still no ETA.
+    test('a Cut that fell past its target is reached', () {
+      expect(k('lose_fat', 79, 77, 2, 78), ProjectionCalloutKind.reached);
     });
-    test('a Build rising past a below-current target is none', () {
-      expect(k('build_muscle', 75, 77, 2, 75), ProjectionCalloutKind.none);
+    test('a Build that rose past its target is reached', () {
+      expect(k('build_muscle', 75, 77, 2, 75), ProjectionCalloutKind.reached);
+    });
+    test('past the target and moving the wrong way is reached, not adjust', () {
+      expect(k('lose_fat', 75, 76, 2, 78), ProjectionCalloutKind.reached);
+      expect(k('build_muscle', 79, 78, 2, 75), ProjectionCalloutKind.reached);
+    });
+    test('exactly 0.5 kg short is reached whatever the travel; 0.6 is not', () {
+      expect(k('lose_fat', 80, 78.5, 2, 78), ProjectionCalloutKind.reached);
+      expect(k('lose_fat', 78, 78.5, 2, 78), ProjectionCalloutKind.reached);
+      expect(k('build_muscle', 70, 74.5, 2, 75), ProjectionCalloutKind.reached);
+      expect(k('lose_fat', 80, 78.6, 2, 78), ProjectionCalloutKind.eta);
+      expect(k('lose_fat', 78, 78.6, 2, 78), ProjectionCalloutKind.adjust);
+    });
+    test('a legacy goal key has no direction: 0.5 kg either side', () {
+      for (final g in ['strength', 'recompose', '']) {
+        expect(k(g, 75, 78.5, 2, 78), ProjectionCalloutKind.reached);
+        expect(k(g, 75, 77.5, 2, 78), ProjectionCalloutKind.reached);
+        expect(k(g, 75, 78.6, 2, 78), isNot(ProjectionCalloutKind.reached));
+        expect(k(g, 75, 77.4, 2, 78), isNot(ProjectionCalloutKind.reached));
+      }
     });
     test('a Cut moving the wrong way is adjust', () {
       expect(k('lose_fat', 77, 78, 2, 70), ProjectionCalloutKind.adjust);
@@ -246,12 +273,16 @@ void main() {
       expect(k('lose_fat', 80, 78, 2, 70), ProjectionCalloutKind.eta);
       expect(k('build_muscle', 75, 76, 2, 80), ProjectionCalloutKind.eta);
     });
-    test('a flat Cut / Build series with the target exactly 0.5 kg away is none, '
-        'not a divide by a zero rate (OI-518, plan round 3)', () {
-      // remaining = -0.5 / +0.5 exactly: skips `adjust` (needs > 0.5) and
-      // `reached` (needs < 0.5); the date sentence used to take Infinity.ceil().
-      expect(k('lose_fat', 80.0, 80.0, 2, 79.5), ProjectionCalloutKind.none);
-      expect(k('build_muscle', 80.0, 80.0, 2, 80.5), ProjectionCalloutKind.none);
+    test('a flat series never reaches the date sentence (no divide by a zero '
+        'rate): reached at 0.5 kg, adjust at 0.6, none with no real target', () {
+      // OI-638: exactly 0.5 kg away is reached now (it was the one flat input
+      // that fell through to the zero-rate guard, OI-518 plan round 3).
+      expect(k('lose_fat', 80.0, 80.0, 2, 79.5), ProjectionCalloutKind.reached);
+      expect(k('build_muscle', 80.0, 80.0, 2, 80.5), ProjectionCalloutKind.reached);
+      expect(k('lose_fat', 80.0, 80.0, 2, 79.4), ProjectionCalloutKind.adjust);
+      expect(k('build_muscle', 80.0, 80.0, 2, 80.6), ProjectionCalloutKind.adjust);
+      // The guard's remaining input: a target that is not positive.
+      expect(k('lose_fat', 0.3, 0.3, 2, 0), ProjectionCalloutKind.none);
     });
   });
 
@@ -361,7 +392,9 @@ void main() {
     test('a gap of exactly 0.1 kg (0.2 - 0.1 is exactly 0.1 in doubles) is no date', () {
       expect(0.2 - 0.1 == 0.1, isTrue); // the premise, checked here
       expect(canProjectGoalDate(goal: 'lose_fat', current: 0.2, target: 0.1), isFalse);
-      expect(canProjectGoalDate(goal: 'lose_fat', current: 80.0, target: 79.8), isTrue);
+      // OI-638: 0.2 kg away is reached now; the first date is at 0.6 kg.
+      expect(canProjectGoalDate(goal: 'lose_fat', current: 80.0, target: 79.8), isFalse);
+      expect(canProjectGoalDate(goal: 'lose_fat', current: 80.0, target: 79.4), isTrue);
     });
   });
 

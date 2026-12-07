@@ -418,7 +418,7 @@ Round 4 read sections 1 to 10 as their sum against the code: the account guards,
 
 Built as sections 3 to 11 say. Notes:
 
-- The OI of 8.5 is **OI-638** (four "target reached" rules with four windows).
+- The OI of 8.5 is **OI-638** (four "target reached" rules with four windows). Decided 2026-12-07 ("one rule: within 0.5 kg"); the card's `past` is `targetReached` since `docs/plans/oi638-target-reached-one-rule.md`.
 - The card's change line is computed from the two PRINTED weights
   (`weightChangeText(nowKg - startKg)` on the rounded values), so the lines agree.
 - `GoalReachedSeen` has three test seams (`debugReads`, `debugReadOverride`,
