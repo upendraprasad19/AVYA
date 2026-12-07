@@ -51,6 +51,7 @@ import 'package:icanbefitter/features/profile/providers/body_measurements_provid
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
@@ -156,8 +157,11 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/measurement_flag_provider.dart': 1,
   'lib/features/profile/providers/measurement_prompt_provider.dart': 1,
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
+  // 2 = the watch in build() + the read in dismiss().
+  'lib/features/profile/providers/goal_reached_provider.dart': 2,
   'lib/features/profile/providers/photo_check_in_provider.dart': 1,
   'lib/features/profile/providers/photo_timeline_provider.dart': 1,
+  'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
   'lib/features/profile/services/progress_photo_bytes.dart': 2,
@@ -386,6 +390,33 @@ List<_Case> _cases() => <_Case>[
       'fat_grams': 60,
     }),
     isSeeded: (v) => v is NutritionSummaryData && v.calorieTarget == 2100,
+  ),
+  _Case(
+    'goalReachedProvider (weight photo timeline, slice 3b)',
+    goalReachedProvider,
+    isEmpty: (v) => v == null,
+    seed: () async {
+      final yesterday =
+          istDateStr(DateTime.now().subtract(const Duration(days: 1)));
+      await HiveService.instance.userBox.put('profile', {
+        'primary_goal': 'lose_fat',
+        'target_weight_kg': 78.0,
+      });
+      await HiveService.instance.healthBox.put('weight_$yesterday', {
+        'date': yesterday,
+        'type': 'weight_log',
+        'weight_kg': 80.0,
+      });
+      await HiveService.instance.healthBox.put('weight_$_today', {
+        'date': _today,
+        'type': 'weight_log',
+        'weight_kg': 77.5,
+      });
+    },
+    isSeeded: (v) => v != null,
+    listen: (c, onError) => c.listen(goalReachedProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(goalReachedProvider),
   ),
   _Case(
     'weightHistoryProvider',

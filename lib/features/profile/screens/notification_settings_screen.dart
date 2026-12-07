@@ -186,6 +186,14 @@ class _NotificationSettingsScreenState
                   ],
                   onTimeChanged: (t) => _setTime('morning_checkin', t),
                 ),
+                // Monday's one sentence (weigh-in + this week's photo). It rides
+                // in the morning push, or arrives alone when that is off.
+                _NotificationRow(
+                  icon: Icons.monitor_weight_outlined,
+                  title: 'Monday Weigh-in & Photo',
+                  enabled: _getEnabled('weekly_checkin_reminder'),
+                  onToggle: (v) => _toggle('weekly_checkin_reminder', v),
+                ),
                 _NotificationRow(
                   icon: Icons.fitness_center,
                   title: 'Workout Reminder',

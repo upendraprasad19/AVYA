@@ -1,0 +1,72 @@
+# Web observations of 2026-12-07: task board
+
+The founder tested the web app (app.icanbefitter.com) on 2026-12-07 and reported ten
+observations. All were gathered first, then investigated (code read by two context-blind
+readers), then proposed; the founder approved four units in chat the same day. This board is
+the plan of record. A landing boundary is not a stopping point: after one unit lands, the next
+open unit starts in the same turn. Stop only at the ask-points at the bottom.
+
+Execution mode (root CLAUDE.md 4.12.7), decided at the start: **inline**, one worktree and one
+pull request per unit, reviewers as context-blind subagents.
+
+## Observations
+
+| # | What the founder saw | Cause (code read) | Unit |
+|---|---|---|---|
+| 1 | Right after web login Home showed REST DAY / "WK 1 PHASE 5"; the Workout tab showed "generating"; then Home corrected itself | The next phase is already built at login (`ensureProPhaseAfterRestore`, `lib/shared/services/pro_phase_advance.dart`, called from `day_rollover_service.dart`). Home's `_buildTodayRow` (`lib/features/home/screens/home_screen.dart`) shows a card only when `schedule == null && isPhaseExpired()`; while the build is running and the new plan window is written before the day rows, a null today falls through to REST. Home never reads the in-flight signal. The live path was NOT confirmed from telemetry (no `pro_phase_ensure` rows found for that morning): unit D's plan must trace the write order first | D |
+| 2 | No AVYA icon in the browser tab | `web/favicon.png` and `web/icons/*` are the Flutter scaffold defaults | C |
+| 3 | Home weight chart: left labels overlap (81 / 80, 70 / 68) | The chart library prints a label at the axis minimum and maximum on top of the step labels; Reports filters them, Home and the photo viewer never did | A |
+| 4 | Reports "Workout Frequency: This Week 1" on a Monday morning | `getWeeklyWorkoutCounts` (`lib/features/train/repositories/workout_repository.dart`) buckets by rolling 7-day windows and counts rows; the rest of the app uses IST Monday to Sunday weeks | B |
+| 5 | The Home and the Reports weight graphs look different | Two separate charts: Home is date-proportional with averaged points, Reports draws every stored row at equal spacing with "3/5" date labels | A |
+| 6 | Home tooltip read "avg 78.0 kg Aug 2026" | Decision D7 of the weight photo timeline (weekly and monthly AVERAGE points on longer ranges) | A |
+| 7 | Reports: a big circle under the finger; rings not tappable | The library's default touched-point indicator; rings on Reports were display-only by design | A |
+| 8 | Both axes should be clearer | Small 8 px date labels, no axis lines, library-chosen weight steps | A |
+| 9 | Home, Reports and the photo viewer graph should look and behave the same | Three chart builds (`weight_trend_chart.dart`, `reports_screen.dart` `_buildLineChart`, `photo_timeline_graph_view.dart`) | A |
+| 10 | No rings | Founder: a GREEN dot for a weigh-in with a photo, a GOLD dot for a normal one | A |
+
+The founder also checked the "target reached" rule (OI-638) on the web: fine.
+
+## Decisions (founder, 2026-12-07, in chat)
+
+| # | Decision |
+|---|---|
+| W1 | Green dot = a weigh-in with a photo, gold dot = a normal weigh-in, on ALL three graphs. On Home a tap on a green dot still opens the photo; on Reports the dots are display-only. |
+| W2 | Every range shows every real weigh-in. No weekly or monthly averages, on all three graphs. This REVERSES decision D7 of `docs/plans/weight-photo-timeline.md`, and changes D8 (gold ring becomes a green dot) and D16 (rings in Reports become green dots). |
+| W3 | The photo dot's green is the app's existing success green (`AppColors.ok`). No new colour. |
+| W4 | Workout Frequency = true IST Monday to Sunday weeks, counting DAYS trained, not rows. |
+| W5 | Favicon and web app icons from `assets/avya_icon.png`. |
+| W6 | Home gets a "preparing your next phase" state. |
+
+Not decided, with the working answer: Home does NOT start the phase build itself (the build
+already starts at login; my recommendation, the founder did not object).
+
+Owed to the founder from the same chat: whether a user can log two workouts on one day. To be
+verified in unit B (the `wlog_` key) and written in its diagnose doc.
+
+## Units
+
+Status values: `open`, `planning`, `in review`, `building`, `in CI`, `merged`, `done` (merged and
+checked by the founder), `blocked on founder`.
+
+| Unit | What | Open issue | Plan file | Status |
+|---|---|---|---|---|
+| C | AVYA favicon and web app icons (observation 2) | OI-643 (closed) | none (files only) | merged with this board: the favicon (32 px), the two icons and the two maskable icons (artwork at 80% on `#02070F`) are made from `assets/avya_icon.png`; test `test/contracts/web_icons_are_avya_test.dart`. Reaches users with the next web deploy |
+| B | Workout Frequency: IST Monday to Sunday weeks, days trained (observation 4) | OI-644 (closed) | `docs/plans/web-obs-workout-frequency-weeks.md` | in CI: built (`d8b2f57be`, diagnose `8b6b26`); two plan rounds converged; 10 test cases, 6 mutants red. "This Week" is 0 on Monday until the first workout; the bars are calendar weeks; the two oldest read "2w ago" and "3w ago". The founder's question: one workout log per IST day by key, so days and workouts are the same number |
+| A | One shared weight graph: green and gold dots, every real weigh-in, clear axes (observations 3, 5 to 10) | OI-645 | `docs/plans/web-obs-shared-weight-graph.md` | PR A1 built (Home + photo viewer on the shared `WeightTrendGraph`); PR A2 (Reports) waits on founder answers Q1 and Q2 of the plan; A1 and A2 share one APK cycle |
+| D | Home "preparing your next phase" state (observation 1) | OI-646 | `docs/plans/web-obs-home-preparing-phase.md` | open |
+
+Build order: C (with this board), B, A, D. Each unit runs the full pipeline for its tier: plan,
+review 1, review 2 on the post-review-1 plan, build, gate loop and CI, code review at `account`
+or above, merge, worktree retirement.
+
+## Ask-points (the only places to stop for the founder)
+
+- Any live production apply: a migration or an Edge Function deploy (none is planned).
+- An APK build (the founder starts it). The web app needs a web deploy to show any of this.
+- A new product decision that no row in "Decisions" settles (ask once, keep working on the rest).
+
+## Log
+
+- 2026-12-07 12:21 IST: board created in worktree `web-obs-1207`; four open issues filed (OI-643 to OI-646). Unit C built in the same pull request (the five web icon files, one test, OI-643 closed).
+- 2026-12-07: PR 469 merged (the board, OI-643 to OI-646, unit C). Unit B planned in two rounds (both converged) and built in worktree `web-obs-frequency`. Unit A's plan failed its first round (3 P1: the tap rule on dense daily points, the cursor mechanism, an overlap test that cannot run under the test font) and is being split into two pull requests (Home and viewer first, Reports second); two readings go to the founder.
+- 2026-12-07 (13:25 IST): unit B merged (PR 471, OI-644 closed, main green, worktree retired). Unit A plan v2 converged in round 2 with binding amendments (plan section 9) and was split: A1 = the shared graph for Home and the photo viewer (built in worktree `web-obs-weight-graph`: every real weigh-in, gold and green dots, axis ends on step multiples, diagnose `12df59` for observation 3), A2 = Reports onto the same card. Unit D plan v2 is in its second review round.

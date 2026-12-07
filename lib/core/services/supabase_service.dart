@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'coach_call_budget.dart';
@@ -126,8 +124,7 @@ class SupabaseService {
         Supabase.instance.client.auth.onAuthStateChange,
         isReady: () => _initialized,
         liveUid: () => Supabase.instance.client.auth.currentUser?.id,
-        root: () async => Directory(
-            '${(await getApplicationCacheDirectory()).path}/$kProgressPhotoFilesDir'),
+        root: progressPhotoFilesRoot,
       );
     } catch (e, st) {
       debugPrint('[SupabaseService] progress photo sweep attach failed: $e');
@@ -514,6 +511,10 @@ class SupabaseService {
     // first answer instead of being sent again: the handler may already have
     // run, and a second send would spend a second unit.
     bool spendsQuotaPerCall = false,
+    // OI-428: at most this many re-sends of a gateway-shaped 502, 503 or 504
+    // (null = the whole schedule). A capped call waits the LAST step of the
+    // schedule, and an answer the handler itself wrote is thrown at once.
+    int? maxColdStartRetries,
     // OI-505: a coach call's budget; an abandoned call stops sending.
     CoachCallBudget? budget,
   }) async {
@@ -562,9 +563,17 @@ class SupabaseService {
       functionName: name,
       retryOn500: retryOn500,
       spendsQuotaPerCall: spendsQuotaPerCall,
+      maxColdStartRetries: maxColdStartRetries,
+      backoffsMs: coldStartBackoffsOverrideForTest ?? _coldStartBackoffsMs,
       budget: budget,
     );
   }
+
+  /// Test seam: a short schedule for [callFunction], so a loopback test of a
+  /// real notifier does not sleep the real 2 s, 6 s and 12 s. Null in
+  /// production.
+  @visibleForTesting
+  static List<int>? coldStartBackoffsOverrideForTest;
 
   /// The ONE raw `functions.invoke` call site in the app.
   ///
@@ -641,6 +650,7 @@ class SupabaseService {
     List<int> storageRaceBackoffsMs = _storageRaceBackoffsMs,
     bool retryOn500 = false,
     bool spendsQuotaPerCall = false,
+    int? maxColdStartRetries,
     CoachCallBudget? budget,
   }) async {
     int coldStartAttempt = 0;
@@ -684,9 +694,39 @@ class SupabaseService {
           rethrow;
         }
 
+        // OI-428 — a capped call never re-sends an answer the HANDLER wrote
+        // (an `{error: ...}` body from ai-proxy's own err()): its unit may be
+        // spent and a re-send could only spend another. After the spends gate
+        // and before the cold-start branch, so that predicate stays as it was.
+        if (maxColdStartRetries != null &&
+            isColdStart &&
+            isHandlerAnswered(e)) {
+          rethrow;
+        }
+
         if (isColdStart) {
-          if (coldStartAttempt >= backoffsMs.length) rethrow;
-          final backoffMs = backoffsMs[coldStartAttempt];
+          // OI-428: a cap shortens the schedule to its first N entries in
+          // COUNT, and the one re-send waits the LAST step (a cold start was
+          // measured up to 20 s, and a late re-send is the safe one for replay).
+          final allowed = maxColdStartRetries == null
+              ? backoffsMs.length
+              : (maxColdStartRetries < backoffsMs.length
+                  ? maxColdStartRetries
+                  : backoffsMs.length);
+          if (coldStartAttempt >= allowed) {
+            if (maxColdStartRetries != null &&
+                coldStartAttempt < backoffsMs.length) {
+              unawaited(ErrorTelemetry.logEvent(
+                'edge_function_retry_cap_reached',
+                message:
+                    'fn=$functionName status=${e.status} cap=$maxColdStartRetries',
+              ));
+            }
+            rethrow;
+          }
+          final backoffMs = maxColdStartRetries == null
+              ? backoffsMs[coldStartAttempt]
+              : backoffsMs[backoffsMs.length - 1];
           unawaited(ErrorTelemetry.logEvent(
             'edge_function_cold_start_retry',
             message:
@@ -713,6 +753,18 @@ class SupabaseService {
         rethrow;
       }
     }
+  }
+
+  /// OI-428: true when the answer is the HANDLER's own (`ai-proxy`'s `err()`
+  /// always sends an `application/json` body with a String `error`, which the
+  /// package decodes into a Map). A gateway, boot or timeout answer has no such
+  /// body (a Map with `message` and `code`, text, HTML, or an empty body), and a
+  /// relay error is by definition not the function's own answer.
+  @visibleForTesting
+  static bool isHandlerAnswered(FunctionException e) {
+    if (e is FunctionsRelayException) return false;
+    final details = e.details;
+    return details is Map && details['error'] is String;
   }
 
   /// Storage-race retry schedule. Sub-second-friendly because CDN

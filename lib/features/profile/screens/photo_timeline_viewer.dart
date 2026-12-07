@@ -17,8 +17,9 @@ import '../services/photo_timeline_stats.dart';
 import '../services/photo_timeline_view.dart';
 import '../services/progress_photo_bytes.dart';
 import '../widgets/photo_timeline_graph_view.dart';
+import 'photo_then_vs_now_screen.dart';
 
-/// The progress-photo viewer a gold ring on the Home weight graph opens
+/// The progress-photo viewer a green dot on the Home weight graph opens
 /// (weight photo timeline, slice 2b-i; plan `docs/plans/weight-photo-markers.md`,
 /// section 6).
 ///
@@ -60,6 +61,9 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
   /// the viewer moves to the photo nearest to it.
   DateTime? _lastTakenAt;
   bool _closing = false;
+
+  /// The then-vs-now screen is open above this one (one at a time).
+  bool _comparing = false;
 
   /// The day of the graph point the finger chose; null = the cursor follows
   /// the shown photo. A DAY, never an index: the points can change under it.
@@ -167,6 +171,21 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     });
   }
 
+  /// Opens then vs now above the viewer (slice 3a). The flag is set before
+  /// the push, so a second tap in the same frame opens nothing.
+  void _openCompare() {
+    if (_closing || _comparing || !mounted) return;
+    _comparing = true;
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => const PhotoThenVsNowScreen(),
+        ))
+        .then((_) {
+      if (mounted) _comparing = false;
+    });
+  }
+
   /// Takes the viewer off the navigator exactly ONCE. On top: a pop. With
   /// another route above it (a dialog, a pushed page): it is removed from
   /// under that route, because the reason to close (the account changed, the
@@ -265,7 +284,27 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                     icon: const Icon(Icons.close, color: AppColors.textPrimary),
                     onPressed: _closeOnce,
                   ),
-                  const Spacer(),
+                  Expanded(
+                    child: photos.length < 2
+                        ? const SizedBox.shrink()
+                        : Align(
+                            alignment: Alignment.centerRight,
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                  right: counter == null ? 16 : 12),
+                              child: TextButton(
+                                key: const Key('photo_viewer_compare'),
+                                onPressed: _closing ? null : _openCompare,
+                                child: Text(ProgressPhotoCopy.thenVsNowOpen,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.mono.copyWith(
+                                        color: AppColors.accent,
+                                        fontWeight: FontWeight.w700)),
+                              ),
+                            ),
+                          ),
+                  ),
                   if (counter != null)
                     Padding(
                       padding: const EdgeInsets.only(right: 16),

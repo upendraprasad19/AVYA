@@ -61,6 +61,9 @@ class NotificationPrefsRepository {
     'pr_celebration',
     'rank_promotion',
     're_engagement',
+    // The Monday weigh-in and photo sentence (weight photo timeline, slice 4):
+    // guarded in `morning-alert`, free and PRO alike.
+    'weekly_checkin_reminder',
   ];
 
   /// The subset of [allKeys] whose notifications only ever fire for a PRO user.
@@ -83,7 +86,7 @@ class NotificationPrefsRepository {
   /// The keys a user of the given tier can actually control — the denominator
   /// behind the profile row's "N/M enabled" subtitle.
   ///
-  /// A free user is shown 8, not 10: Protein Alerts and Plateau Check are
+  /// A free user is shown 9, not 11: Protein Alerts and Plateau Check are
   /// locked, their server functions PRO-gate anyway, and counting them left the
   /// subtitle permanently reading at least 2/10 "enabled" for notifications
   /// that could never fire.

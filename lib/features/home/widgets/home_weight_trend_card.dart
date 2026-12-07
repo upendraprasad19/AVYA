@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
 import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
@@ -11,7 +12,7 @@ import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import '../providers/home_provider.dart';
 
 /// Home's WEIGHT TREND card: the shared chart fed with the weigh-ins and the
-/// user's progress photos (gold rings, weight photo timeline slice 2b-i, plan
+/// user's progress photos (green dots, weight photo timeline slice 2b-i, plan
 /// `docs/plans/weight-photo-markers.md`).
 ///
 /// It also keeps the local photo index fresh for the rings, WITHOUT a loop: a
@@ -78,6 +79,11 @@ class _HomeWeightTrendCardState extends ConsumerState<HomeWeightTrendCard>
   Widget build(BuildContext context) {
     final entries = ref.watch(weightHistoryProvider);
     final photos = ref.watch(photoTimelineProvider);
+    // The goal decides which side of the target counts as reached (OI-638).
+    // Watched, so a goal change redraws the footer with the Home card; the
+    // same key and type check as `GoalReachedNotifier.build`.
+    final rawGoal =
+        ref.watch(userProfileProvider.select((p) => p['primary_goal']));
     // The rich date-aware trend chart (range chips + dashed goal line): it
     // carries the last pre-window point in so a post-gap weigh-in always
     // shows a connecting line (Obs 4, 2026-06-02).
@@ -87,6 +93,7 @@ class _HomeWeightTrendCardState extends ConsumerState<HomeWeightTrendCard>
           WeightTrendPoint(date: e.date, weight: e.weight),
       ],
       targetWeight: widget.targetWeight,
+      goal: rawGoal is String ? rawGoal : '',
       chartHeight: 150,
       onViewFullHistory: widget.onViewFullHistory,
       photos: weightTrendPhotosOf(photos),

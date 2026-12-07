@@ -6182,6 +6182,7 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Blocked on**: none (the founder decided 2026-12-06, see Founder decision)
 - **Verified**: 2026-10-25 - by reading (OI-414 census, self-attested): `lib/features/nutrition/providers/nutrition_provider.dart` calls `ai-proxy` for `food_text_analysis` (`:734`, with `retryOn500: true`), `scan_meal` (`:1400`) and `cart_auditor` (`:1511`) through `SupabaseService.callFunction`, which sends a 502/503/504 again after 2 s, 6 s and 12 s; `supabase/functions/ai-proxy/index.ts:385-393` de-duplicates a food-text send only against a `model_used='pending'` row created in the last 60 s, so a re-send after the first one finished is a second insert and a second trigger-counted unit; `supabase/functions/_shared/ai_limits.ts` has scan_meal and cart_auditor on ONE shared budget (free 4 per IST day, PRO 20). NOT observed live: a gateway 502/503/504 after the handler ran (the 30-day `client_errors` read shows `ai-proxy` 502 x9, one user, 2026-10-02, all recovered by the re-send).
 - **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `oi414-promo-no-gateway-retry`
+- **Progress (2026-12-06 evening)**: client half, resolver, migration 204 (APPLIED LIVE 2026-12-06, cloud version 20261206165956) and the `ai-proxy` wiring are built on branch `oi-428-gateway-retry` (diagnose `5b1e0a`, bug class 2.193); PR 457 CI-green; `ai-proxy` DEPLOYED as v135 on 2026-12-06; `ENABLE_REQUEST_REPLAY=true` set and PROVEN LIVE the same night (diagnose 5b1e0a tier 12: a re-sent id spends no unit and returns the first bytes; scan and cart not proven live). NOT delivered yet: the merge, the APK (the client half), a device check of a real gateway failure. Follow-ups: OI-633, OI-634, OI-635, OI-636, OI-637. Delivered promise when live: at most one unit per tap with replay on, not the literal sentence below.
 - **Founder decision (2026-12-06)**: a request that failed at the gateway (502/503/504) does not use up a daily unit; the retry is sent once and only a send that returned a result counts. Applies to `food_text_analysis`, `scan_meal`, `cart_auditor` and the custom food sheet's estimate. Next: plan with the x2 review (EF + client), then the deploy needs its own go.
 
 **Second `food_text_analysis` client call site (2026-12-04, programme step 6c; the AI tab's mic feeds `analyse`, it is not a site):** the custom food sheet's "Estimate with AI" (`lib/features/nutrition/services/custom_food_estimator.dart`) makes the same call with `retryOn500: true` and without `spendsQuotaPerCall`, like the AI tab; whatever is decided for `food_text_analysis` applies to it too (a one-tap action, a failed estimate shows an inline notice and the next tap is the retry).
@@ -7303,20 +7304,10 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: programme step 4a shipped two sync-side changes behind `configBox['disable_custom_food_edit_sync']` (`SyncFlags.customFoodEditSyncEnabled`, opt-out polarity): `_projectCustomFood` never sends `approved: false` (the local value is a default nothing writes back, and sending it after an edit overwrote a cloud `approved: true`), and `_restoreCustomFoods` skips a cloud row whose id any local food key already holds and stamps `type: 'food'`. The switch can only be set from a debug build (OI-95), so it is not a field lever; the field rollback is a revert of the merge. Remove, in one batch (CLAUDE.md 4.6 step 4): the switch, its getter and its row in `docs/naming_conventions.md`; the `|| !SyncFlags.customFoodEditSyncEnabled` term in `_projectCustomFood` and the `editSync` locals in `_restoreCustomFoods` (the new behaviour becomes unconditional); the switch-set cases of `test/sync/custom_food_edit_sync_test.dart` and the `disable_custom_food_edit_sync` mutants' proof lines; the registry entry's switch mention.
 - **Done when**: the switch and the old arms are gone and the full suite is green. The removal batch gets its own record (CLAUDE.md 4.6 step 4 applies; 4.12.4 does not: the change was not shipped dark).
 
-## OI-579 — A device that holds a custom food never adopts another device's edit of it on restore (step 4a residual)
-
-- **Status**: OPEN
-- **Blocked on**: none (the founder decided 2026-12-06, see Founder decision)
-- **Verified**: never
-- **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `custom-food-manage`
-- **Founder decision (2026-12-06)**: yes, a device that holds a food adopts a newer cloud edit on restore without ever overwriting an edit it has not pushed (the per-row pushed marker design in Done when; the delete/tombstone call stays with OI-577). Next: own plan, x2 review, two-device test.
-- **What**: found by the step 4a B-pass (seat B, finding 8). `_restoreCustomFoods` (`lib/core/services/sync/sync_community.dart`) skips a cloud row whose id any local key holds (step 4a, so a food renamed on this device and not yet pushed is not written a second time by its old-name cloud row). The old code wrote the cloud row over `custom_food_<id>` whenever the NAME was not held locally, so a rename made on another device reached a device whose local key was the restored one; the new code never adopts it. The push is a whole-row upsert, so device 1, still holding "Dal", that edits the calories later pushes "Dal" over device 2's rename "Dal Fry": the rename is lost without a message. Edits and renames of a custom food only exist since step 4a (before it a food could not be edited), so no behaviour a user had is lost; the gap is that a second device is not kept in step.
-- **Done when**: a device that holds a food adopts a newer cloud version of it on restore without ever overwriting an edit it has not pushed (e.g. a per-row `pushed_fingerprint` written by the push, and the restore adopts the cloud row only when the local row still equals its last pushed state), with a two-device test (real Hive, paging stub): rename on device 2, restore on device 1, device 1's later edit keeps the rename. Decide together with the delete/tombstone design (OI-577).
-
 ## OI-580 — Custom food delete does not reach another device: no tombstone, a second device re-pushes the food (step 4b residual)
 
 - **Status**: OPEN
-- **Blocked on**: a product call by the founder (whose delete wins across devices; a tombstone column or a server-side signal), decided together with OI-579. Status stays OPEN.
+- **Blocked on**: a product call by the founder (whose delete wins across devices; a tombstone column or a server-side signal). Its sibling OI-579 (edits) is built and closed; this one stays a separate decision. Status stays OPEN.
 - **Verified**: never
 - **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `custom-food-delete`
 - **What**: Programme step 4b deletes a custom food with a real `DELETE` (no tombstone column on `user_custom_foods`). Another device that still holds the food keeps it; it re-pushes it (a whole-row upsert) when its fingerprint changes (an edit), which re-creates the cloud row, and then the deleting device brings the food back at its next restore (its drained-id set is in memory only). A restore never removes a local food. Not a regression: before 4b no delete existed.
@@ -7683,10 +7674,11 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-620 — promote-community-item never copies a trigger-approved food to food_database: the cron skips approved = true, so a food approved by the 10th vote is never promoted
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's schedule: decided 2026-12-07 to build it (the cron copies an approved, not-yet-copied food once, AND the app reads community foods from `food_database` on launch, one new build); not started, `reopen_when`: the founder schedules it
 - **Verified**: never
 - **Identified**: 2026-12-05 · filed via mint_oi.sh from branch `custom-food-lock`
 - **Founder decision (2026-12-06)**: asked what the library should hold; the founder answered that it is decided later (`blocked_on_user`; nothing is copied today, 0 community rows in `food_database`, so nothing is at risk meanwhile). Recommendation: the cron also copies a row that is approved and not yet in `food_database`.
+- **Founder decision (2026-12-07)**: yes, a community-approved food is copied into `food_database` (the cron also copies a row that is approved and not yet in the library, once), and the app also reads those rows from the cloud library on launch (option B: the app reads the library only from the bundled asset today, `grep lib` finds no cloud read of `food_database`, the community pull is off since OI-568; B is one new build, after which a copied food reaches every phone without another build, while the coach reads the cloud table directly and sees a copied food at once). **Timing: later; the founder will schedule it, nothing is started.** Live 2026-12-07: 0 approved foods, 0 community rows in `food_database`.
 - **What**: found by the round 1 review of step 4c (noted in the 6a plan, `docs/plans/custom-food-values.md:97`, never filed): the trigger `trg_auto_approve_community` sets `user_custom_foods.approved = true` at the 10th approve vote, and the daily cron `promoteFoods` (`supabase/functions/promote-community-item/index.ts:173`) skips every source row with `approved === true`, so a food the community approved is never copied into `food_database` (live 2026-12-05: 0 `food_database` rows with source community). The promotion's own marking (`index.ts:204`, `approved: true` after the copy) is reachable only when the row reaches 10 votes WITHOUT the trigger having fired first (never, with the trigger live). Decide with the founder what the library should hold, then fix one side: the trigger stops setting `approved` (the cron owns it) or the cron promotes a row that is approved and not yet copied (needs a `promoted` marker or a check on `food_database`). A Deno test of the cron and a SQL rehearsal. The step 4c lock's rationale is worded as 'other users read this row' for this reason, not 'the promotion copies it'.
 - **Step 6e note (2026-12-05, updated 2026-12-06)**: an approved ml food was not copied either (`isPromotableFood` skipped ml until `food_database` carried the unit). Since migration 202 and part 2b (OI-590) the copy would carry the unit, once `promote-community-item` is deployed; as above, no approved food reaches this loop today, so the copy has no live effect until this OI is decided.
 - **Done when**: a food that reaches 10 approve votes is copied to `food_database` once (or the founder decides the library is not fed by the community and the cron is removed), pinned by a test.
@@ -7694,10 +7686,11 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-621 — A re-shared custom food is approved on the votes cast for its OLD content, and the 4c lock then makes that permanent (a withdrawn food keeps its community_reviews rows)
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's decision, parked: an approved food cannot be edited (the 4c lock refuses it), so this concerns only an edit of a shared NOT-approved food; live 2026-12-07 there are 0 approve votes and every account is a testing account; `reopen_when`: before the store launch and before OI-620's copy runs for real users (an approval on stale votes would be copied into the shared library)
 - **Verified**: never
 - **Identified**: 2026-12-05 · filed via mint_oi.sh from branch `custom-food-lock`
 - **Founder decision (2026-12-06)**: asked how votes behave after an edit; the founder answered that it is decided later (`blocked_on_user`; live there are 0 approve votes). Recommendation: delete the food's `community_reviews` rows when `submitted_to_db` goes true to false (reviewers vote again on the new values).
+- **Founder note (2026-12-07)**: an approved food cannot be edited, so this is only about editing a shared food that is not approved yet; it is decided later (`blocked_on_user`). The recommendation above stands. Decide it before the store launch and before OI-620's copy is live.
 - **What**: found by the B-pass of step 4c (seat 2, P2-2; traced, not reproduced against a live edit). An edit of a shared, not-approved food sets `submitted_to_db = false` (`submittedAfterEdit`, the sheet says "Votes already cast stay."); nothing deletes or versions the food's `community_reviews` rows (only delete-account touches them, and an owner cannot delete other users' rows). When the owner shares the food again, the next approve INSERT of a new reviewer (the trigger counts ALL approve rows, `>= 10`) or the daily cron `promoteFoods` (`approves >= 10`, then `isPromotableFood`) approves the food on votes cast for content the reviewers never saw. Before step 4c that was a stale review; with the lock an approved food can no longer be changed or deleted, so a food approved this way is permanent. The old trigger had the same hole. The fix needs a decision (the founder wrote the copy "Votes already cast stay."): count only the votes cast after the food's last edit (needs an edit-time column or a `reviewed_content_hash`), or clear the food's review rows when `submitted_to_db` goes true to false, or ask the reviewers again by design. Own plan, x2 review, B-pass; a migration (catastrophic by content if it touches the trigger function).
 - **Second case (Hermes L1 seat of step 4c, 2026-12-05)**: the vote can also land BEFORE the device pushes an edit. The client withdraws a content-edited submitted food locally (`submittedAfterEdit`) and pushes `submitted_to_db = false` and the new values without `approved` (`sync_community.dart` `_projectCustomFood`); if the 10th vote lands first, the cloud row ends as `approved = true`, `submitted_to_db = false` with values nobody voted on, My Submissions (`eq submitted_to_db true`) hides it and the food chip says APPROVED. Migration 201 narrows the window (a food already withdrawn at vote time is no longer approved) but cannot close this one, because the device only learns `approved` at the next restore (the lock window stated in `docs/plans/custom-food-lock.md` 2.3).
 - **Migration 203 (OI-624, 2026-12-06)**: deleting a food and creating it again by name (the app's ids are v5 of user, kind and lower(name), so the id is the same) no longer inherits the old votes: `purge_orphan_community_votes` deletes the votes of an id no item row holds when the row is inserted. Editing a SHARED food and sharing it again keeps its id and its votes (the case this OI describes is unchanged).
@@ -7712,17 +7705,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: programme step 7 (`docs/plans/saved-food-values.md`) ships the saved-food lookup of the AI food log and the coach with ONE server kill switch, the secret `DISABLE_SAVED_FOOD_LOOKUP` (exactly `"true"`, `isSavedFoodLookupDisabled` in `supabase/functions/_shared/saved_foods.ts`, read in `ai-proxy` and in `buildLogMealIntent`). Off, both surfaces send and read exactly what they did before the step. It is not a field lever the app can pull; the field rollback is the secret. Remove the switch and its two reads once the founder's device checks of the step pass; the opt-in key `use_saved_foods` stays (the custom food sheet's estimate call must never look a food name up).
 - **Done when**: the switch and its reads are gone, the whole-tree Deno suite is green, and the ×2 plan review of the removal is recorded (CLAUDE.md §4.6 step 4).
 
-## OI-623 — Should the coach suggestMeal tool offer the user's own saved foods? (programme step 7 question for the founder)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-05 · filed via mint_oi.sh from branch `saved-food-values`
-- **Founder decision (2026-12-06)**: yes, the coach `suggestMeal` offers the user's own saved foods, using the step 7 rule (`saved_foods.ts`; a blank macro is unknown, not 0). Next: plan under the rule 25 pipeline, `coach-one-rule.md` row updated, a Deno test and a Dart parity test on one fixture; the ai-proxy deploy needs its own go.
-- **What**: step 7 makes the AI food log and the coach's `logMealByText` use the values of the user's own saved foods. The coach tool `suggestMeal` (`supabase/functions/_shared/tools/nutrition/suggestMeal.ts`) still suggests from the shared food library only; the app's own food search lists the user's own foods first (`food_search_own_foods`). Whether `suggestMeal` should offer the user's own foods is a product question, not a defect fix: it would put a user-typed name into a model reply and bring in the unknown-value rule (a blank macro is unknown, not 0).
-- **Surfaces**: `tool:suggestMeal`
-- **Done when**: the founder decides yes or no; yes = a plan under the rule 25 pipeline that reuses `saved_foods.ts`; no = this entry is closed with the decision recorded in `docs/architecture/coach-one-rule.md`.
-
 ## OI-625 — Library food rows whose serving text and unit disagree: F1228, F1229, F1379 are ml with a gram or bare serving text, F0876 and F0877 are liquid egg whites marked grams (found by the 6e part 2a review seats)
 
 - **Status**: OPEN
@@ -7733,26 +7715,126 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found by two review seats of programme step 6e part 2 (2026-12-06, read against `assets/data/food_database.json` and live `food_database`): five library rows read wrongly in their unit. (1) Marked `weight_unit: "ml"` but their serving text is not a volume: F1228 `Maaza Original 600ml` (`standard_serving_desc` `"200"`, `standard_serving_g` 100), F1229 `Red bull sugar free` (`"250 g"`, 250), F1379 `B Natural Guava Juice 1ltr` (`"1 serving"`, 100); the app shows the serving text beside an ml amount, and since 6e part 2b the coach says the amount in ml next to that text. (2) Liquid egg whites marked grams: F0876 `Egg Whites Carton (250ml)` (`"1 cup"`, 240) and F0877 `Liquid Egg Whites` (`"1/2 cup"`, 120), absent from the audited ml set (`test/contracts/food_weight_unit_asset_test.dart`, OI-517, decided row by row). Neither is caused by migration 202, which mirrors the asset; changing any of them is an edit of the asset, the expected list in that test, a `_foodLibraryVersion` bump AND a migration that sets the cloud column (`docs/sot_registry.yaml` concept `food_weight_unit`).
 - **Done when**: each of the five rows is decided (the unit or the serving text corrected, or the row confirmed as it is with the reason written in the audit test), with the asset, the test, the seed version and the cloud column kept in step.
 
-## OI-626 — Library food rows whose calories contradict their macros: F1211 Parle G biscuit has 3.4 kcal per 100 g and ranks first in every coach suggestMeal answer (found while checking the step 6e device check)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-food-calories-contradict-macros`
-- **Surfaces**: `data:assets/data/food_database.json`
-- **What**: found 2026-12-06 while checking where an ml drink could appear in the coach's `suggestMeal` answer (the step 6e device check). A scan of `assets/data/food_database.json` (1444 rows) for rows whose `calories_per_100g` is under half or over 1.6 times the Atwater estimate from their own macros (4 x protein + 4 x carbs + 9 x fat, estimate at least 30) finds three, all from the import `openfoodfacts_india_v2`: **F1211 `Parle G biscuit`** (3.4 kcal and 6.9 g protein per 100 g, 77.3 g carbs, 13 g fat, serving text `180`, `standard_serving_g` 100; its macros imply about 454 kcal; the sibling rows F0676 `Parle G` is 450 and F1333 `Parle g dark biscuits` 457), F1346 `Haldiram khatta mitha` (530 kcal against an estimate of 301) and F1388 `Cadbury CHOCOBAKES CHOC- LAYERED CAKES` (466 against 274). The cloud `food_database` holds the same F1211 values (read live 2026-12-06: `calories_std` 3.4, `protein_std` 6.9).
-  **Reader that surfaces it:** `suggestMeal` (`supabase/functions/_shared/tools/nutrition/suggestMeal.ts`, ranking by `protein_std * 100 / calories_std`) gives F1211 a protein-per-100-kcal of 202.9, so it is the FIRST pick for every vegetarian (and vegan-allowed, it has no meat word) caller at every calorie budget; read live at 150, 250 and 400 kcal: Parle G biscuit, then four protein powders. The app reads the same row through the diet plan food search and the free-pick arithmetic (`calories_per_100g`, `calories_std`), so a user who picks it logs about 3 kcal for 100 g of biscuits. **Writer:** the import that produced the rows (`openfoodfacts_india_v2`), then the seed asset, `seed_service` into Hive, and the migration seeds into the cloud table; no gate compares a row's calories with its macros.
-- **Done when**: each of the three rows is decided (the calories corrected from the package label or the row removed; F1211 is not a rounding case, its calories are off by two orders of magnitude), with the asset, a seed version bump, a cloud UPDATE migration for the live rows, and a contract test that scans the asset for the same shape (calories outside the Atwater band of the macros), whose allowlist names every row it accepts and why. The scan above is the test's first draft. Needs the founder's go for the live UPDATE (draft, rehearsal and two plan reviews first, `supabase/migrations/CLAUDE.md`); the app and the coach read the corrected values after the next seed bump and the migration.
-
 ## OI-627 — Client roles hold TRUNCATE, TRIGGER and REFERENCES on community_reviews, public.users and the two custom-item tables (platform default ACL); TRUNCATE bypasses every row trigger of the vote integrity rules (found by the migration 203 Hermes security seat)
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's decision, parked: not critical (the three privileges are not reachable through the app's connection; they matter only if a database credential leaks); `reopen_when`: before the store launch
 - **Verified**: never
 - **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-624-vote-integrity`
 - **Surfaces**: `table:community_reviews`, `table:users`, `table:user_custom_foods`, `table:user_custom_exercises`
+- **Founder note (2026-12-07)**: explained in plain terms; not critical, decided later (`blocked_on_user`). Recommendation: revoke `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data (every public table to be measured first), with a live `has_table_privilege` readback and a tripwire; the live apply needs the founder's own go. Before the store launch.
 - **What**: found by the security seat of the Hermes pass on migration 203 (2026-12-06, live `relacl` and a local-docker probe at the live ACL): `anon` and `authenticated` hold `TRUNCATE`, `TRIGGER` and `REFERENCES` on `public.community_reviews`, `public.users`, `public.user_custom_foods` and `public.user_custom_exercises` (the platform default grant; no migration line grants them). `TRUNCATE` bypasses row-level security and every row trigger, so it also bypasses the vote integrity rules of migration 203 (the BEFORE INSERT vote trigger, the purge triggers) and the approval trigger; the seat ran `TRUNCATE public.community_reviews` as `authenticated` in the harness and it succeeded (on `public.users` it needs `CASCADE` because of the foreign keys). PostgREST and pg_graphql do not expose `TRUNCATE`, so it is not reachable with the app's API key and a JWT; it matters only if a database credential or direct SQL access ever leaks. Other public tables very likely carry the same default grant (not measured here).
 - **Done when**: the founder decides whether the client roles keep these three privileges; if not, a migration (draft first, rehearsal, review, the founder's own go at the live apply, `supabase/migrations/CLAUDE.md`) revokes `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data, with a live `has_table_privilege` readback and a tripwire against a newer re-grant; or the decision to keep the platform default is written here with the reason.
+
+## OI-633 — OI-428 follow-up: a worker that dies leaves a pending ai_coach_interactions row for 150 s then refused: sweep dead-worker pending rows
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: by reading (OI-428 batch, self-attested): `supabase/functions/_shared/request_replay.ts` `IN_PROGRESS_MS = 150_000`; a worker killed between the reservation INSERT and its stamp leaves `model_used = 'pending'`
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `table:ai_coach_interactions`, `fn:ai-proxy`
+- **What**: found by the OI-428 design (limit c): a `pending` row of an id'd request counts as `in_progress` for 150 s and `refused` after that. The row is never closed, so the same tap's re-send is refused for good, and the stale row sits at `pending` (the existing pending rows of other channels have the same shape). A sweep that closes dead-worker `pending` rows of id'd requests (older than the window) to a failure label would let a user re-tap into a clean new request only if the id is also released (OI-634).
+- **Done when**: a cron or an in-handler sweep closes `pending` id'd rows older than 150 s, with a test that a closed row is `refused` (not replayed) and that no unit is refunded twice (the refund latch).
+
+## OI-634 — OI-428 follow-up: the client_request_id is not kept across a user re-tap after a gateway failure (a re-tap is a new tap and a new unit)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: by reading (OI-428 batch, self-attested): `GatewayRetryPlan.forTap` mints a new id on every tap
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `file:lib/core/services/gateway_retry_plan.dart`, `fn:ai-proxy`
+- **What**: found by the OI-428 design (limit d): the id lives for ONE tap. After a failure the user sees, a second tap is a NEW request with a new id and a new unit, even when the first tap's gateway error came after the handler finished and stored a result. Keeping the id across a visible retry of the same input (and only then) would let the server answer it from the first run.
+- **Done when**: a decision on when a retry reuses the id (same input, within the replay window, same screen), then the client keeps it and a test proves one unit for tap + visible retry; the server `refused` path for a differing input stays.
+
+## OI-635 — OI-428 follow-up: remove the local switch disable_gateway_retry_cap after the device check
+
+- **Status**: OPEN
+- **Blocked on**: the device check of the OI-428 build (founder)
+- **Verified**: by reading (OI-428 batch, self-attested): `GatewayRetryFlags.disableKey = 'disable_gateway_retry_cap'` (default engaged)
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `file:lib/core/services/gateway_retry_plan.dart`, `file:lib/core/services/supabase_service.dart`
+- **What**: the local switch added by OI-428 so a build can restore today's three re-sends and send no id. It is a rollback for the first device check, not a permanent mode.
+- **Done when**: after the device check on the build that carries it, the switch, `GatewayRetryFlags` and the second read in `CustomFoodEstimator._defaultCaller` are deleted in the same batch that records the check, with the tests that exercise the switched path.
+
+## OI-636 — OI-428 follow-up: remove the secret ENABLE_REQUEST_REPLAY (make replay unconditional) after the live proof and device check
+
+- **Status**: OPEN
+- **Blocked on**: the founder's go to turn the switch on, then the device check
+- **Verified**: by reading (OI-428 batch, self-attested): `isRequestReplayEnabled()` reads the ENABLING secret `ENABLE_REQUEST_REPLAY` (exactly `"true"`, default OFF)
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `fn:ai-proxy`, `file:supabase/functions/_shared/request_replay_db.ts`
+- **What**: the server switch added by OI-428 (ship dark). Once the live proof and the device check pass with it on, the secret and `isRequestReplayEnabled` are removed and the replay is unconditional.
+- **Done when**: the live proof (a re-sent tap spends one unit, a replay returns the first bytes) is recorded, the secret is deleted from the dashboard and the code in the same batch (CLAUDE.md 4.6 step 4), and `docs/architecture/ai.md` / `supabase/functions/CLAUDE.md` lose the switch wording.
+
+## OI-637 — OI-428 follow-up: scan and cart answer 409 in_progress with no bounded server wait, so a re-send during the first run shows the in-progress copy
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: by reading (OI-428 batch, self-attested): `ai-proxy/index.ts` scan and cart branches answer `in_progress` straight from `answerFor`
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-428-gateway-retry`
+- **Surfaces**: `fn:ai-proxy`
+- **What**: found by the OI-428 design (limit f): for scan and cart a re-send that arrives while the first run is still working gets 409 `in_progress` at once (copy: wait a minute, then try again). Food falls through to the 60 s pending dedup instead. A bounded server wait (poll the row for up to a few seconds, then answer) would turn most of those into the first run's result.
+- **Done when**: a bounded wait (one query per second, at most the first run's remaining worst case under the platform limit) with a test over a fake that finishes the first run mid-wait; or a recorded decision that the copy is enough.
+
+## OI-639 — Remove the DISABLE_SUGGESTMEAL_OWN_FOODS switch once the Coach's suggestMeal offer of saved foods is checked on a device (OI-623 follow-up)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi-623-coach-saved-foods`
+- **Surfaces**: `tool:suggestMeal`
+- **What**: the Coach's `suggestMeal` offers the user's own saved foods (OI-623, plan `docs/plans/coach-suggest-own-foods.md`) behind ONE server kill switch, the secret `DISABLE_SUGGESTMEAL_OWN_FOODS` (exactly `"true"`, `suggestMealOwnFoodsOff` in `supabase/functions/_shared/tools/nutrition/suggestMeal.ts`, read once per call). On, `suggestMeal` never reads `user_custom_foods` and answers byte for byte as before. It is not a field lever the app can pull; the field rollback is the secret. Remove the switch and its one read once the founder has seen on a device that a PRO user's saved food is offered, marked as theirs, with the values the app shows (an unknown macro said to be unknown, an Indian-only request offering none).
+- **Done when**: the switch, its read and the OFF-answer tests are gone, the whole-tree Deno suite is green, and the x2 plan review of the removal is recorded (CLAUDE.md section 4.6 step 4).
+
+## OI-640 — Remove the OI-579 switch disable_custom_food_adopt_edit (custom food adopt-edit restore) once the next APK has run on the founder's two devices
+
+- **Status**: OPEN
+- **Blocked on**: the founder's two-device check of the next APK (edit a custom food on phone A; after the next sync phone B shows the edit and a later edit on B keeps it). Status stays OPEN.
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi-579-adopt-cloud-edit`
+- **What**: OI-579 (a device that holds a custom food adopts another device's newer edit on restore, never over an edit it has not pushed; plan `docs/plans/custom-food-adopt-cloud-edit.md`) ships behind the opt-out switch `disable_custom_food_adopt_edit` (`SyncFlags.customFoodAdoptEditEnabled`, read in exactly two places: `NutritionWriteService.adoptCloudFoodEdits` and the first-time record in `_restoreCustomFoods`, pinned by `test/contracts/custom_food_adopt_edit_switch_reads_test.dart`). Engaged = the old restore's outcome (the restore still reads the baseline and takes the writer lock for a no-op call). Per CLAUDE.md §4.6 step 4 the old path is deleted in the batch that rolls the gate; the founder schedules the roll after the device check, so it is tracked here.
+- **Done when**: after the founder's device check passes, the switch getter, its two reads, the engaged-path tests (T15 in `test/sync/custom_food_adopt_edit_test.dart`) and the switch-reads pin are deleted in one batch, and the restore always adopts.
+
+## OI-641 — Library food serving text contradicts the serving weight: 8 openfoodfacts_india_v2 rows with a bare-number serving text (F1211 180, F1217 25, F1218 22, F1228 200, F1245 52.3, F1349 19, F1374 16.5, F1375 48), 76 rows with 1 serving at 100 g (F1388 is one: the pack serving is 19 g or 17 g), two rounding rows (F1354, F1376); and 148 of 225 import rows with fibre 0 (F1219 manufacturer 4.9 g)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi-626-food-calories`
+- **Surfaces**: `data:assets/data/food_database.json`
+- **What**: found 2026-12-07 by the OI-626 plan review (round 2, seat D re-counted every figure on the asset). Class of `openfoodfacts_india_v2` import rows whose serving fields contradict each other. (1) Eight rows whose `standard_serving_desc` is a bare number that does not equal `standard_serving_g` (100): F1211 "180", F1217 "25", F1218 "22", F1228 "200" (also named in OI-590), F1245 "52.3", F1349 "19", F1374 "16.5", F1375 "48". (2) 76 rows with `standard_serving_desc` "1 serving" at `standard_serving_g` 100; F1388 Cadbury CHOCOBAKES is one (the pack serving is 19 g or 17 g, so one logged serving reads about 466 kcal). (3) Two "g"-suffixed rows that differ only by rounding: F1354 "13.65g" against 13.7, F1376 "18.75 g" against 18.8. (4) The import left `fiber_per_100g` 0 on 148 of its 225 rows; F1219 Balaji wheels has the manufacturer's 4.9 g against 0 in the asset. **Writer:** the import, then the seed asset and the cloud `food_database` rows (migration 041 and chunks). **Readers:** the diet plan food search and portion arithmetic (`standard_serving_g`, `*_std`), the coach `suggestMeal` (`*_std`).
+- **Done when**: each class is decided with label evidence (the serving text and grams corrected per product, or the row left with a stated reason), the asset, a seed version bump and a cloud UPDATE migration for the live rows (the founder's own go at the live apply), and a contract test that scans for a serving text that contradicts the serving weight; the fibre class is decided separately (re-import from the source records or leave it).
+
+## OI-642 — Library food rows inside the calorie band but suspect, to audit against labels: F1315 Happydent Gum (ratio 0.61), F1384 Sour belt (0.67), F1436 Soy Flour (446 kcal against 330, 1.35), F1237 Farali Chivda (1.33); manual rows F0272 Cluster Beans (0.66) and F0435 Lemon (0.65) seen and judged benign
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi-626-food-calories`
+- **Surfaces**: `data:assets/data/food_database.json`
+- **What**: found 2026-12-07 by the OI-626 plan review. Rows inside the calorie band of the OI-626 scan (calories between 0.5 and 1.6 times the Atwater estimate of their own macros) but near its edge, so a wrong column is plausible: F1315 Happydent Gum (ratio 0.61), F1384 Sour belt (0.67), F1436 Soy Flour (446 kcal against an estimate of 330, 1.35), F1237 Farali Chivda (1.33). Two manual rows in the same range were read and judged benign, not filed: F0272 Cluster Beans (0.66) and F0435 Lemon (0.65). No label was read for the four, so none is claimed wrong.
+- **Done when**: each of the four is checked against a product record or label and either corrected (asset, seed version bump, cloud UPDATE with the founder's own go) or left with the reason written here.
+
+## OI-645 — Three different weight graphs (Home, Reports, photo viewer): overlapping axis labels, averaged points and 'avg' tooltips, gold rings; founder wants one shared graph with every real weigh-in, a gold dot for a weigh-in and a green dot for one with a photo
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207`
+- **Surfaces**: `lib/shared/widgets/weight_trend_chart.dart`, `lib/shared/widgets/weight_trend_photo_markers.dart`, `lib/features/profile/screens/reports_screen.dart`, `lib/features/profile/widgets/photo_timeline_graph_view.dart`, `lib/features/profile/services/photo_timeline_graph.dart`, `lib/features/profile/services/report_photo_rings.dart`
+- **What**: founder web observations 3 and 5 to 10 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`, unit A). The weight graph is built three times: Home (`WeightTrendChart`: date-proportional, weekly or monthly AVERAGE points on longer ranges, tooltip "avg 78.0 kg Aug 2026", weight labels printed on top of each other at the axis ends), Reports (`_buildLineChart`: every stored row at equal spacing, "3/5" date labels, a large default touch circle) and the photo viewer (`PhotoTimelineGraphView`). Photo days are gold rings on all three. Founder decisions W1 to W3: ONE shared graph; every range shows every real weigh-in (no averages; reverses D7 of `docs/plans/weight-photo-timeline.md`); a gold dot for a weigh-in and a green dot (`AppColors.ok`) for a weigh-in with a photo, no rings; clear axes; a tap on a green dot on Home still opens the photo, Reports dots are display-only.
+- **Done when**: Home, Reports and the photo viewer draw the weight line through one shared widget with the same points, dots, axes and touch behaviour; no averaged point or "avg" text is left; the axis labels cannot overlap (tested at the sizes the founder saw); the nested CLAUDE.md files and `docs/plans/weight-photo-timeline.md` say what changed.
+- **Progress 2026-12-07**: PR A1 (branch `web-obs-weight-graph`) moves Home and the photo viewer onto one widget, `WeightTrendGraph` (`lib/shared/widgets/weight_trend_graph.dart`): every real weigh-in day, gold and green dots, no averaged point, axis ends on step multiples (diagnose `12df59`). STILL OPEN: Reports (`_buildLineChart`, `report_weight_chart_rings.dart`, `report_photo_rings.dart`) moves in PR A2, which waits on two founder answers (plan `docs/plans/web-obs-shared-weight-graph.md`, Q1 and Q2). A2 also rewords the one comment that still says "gold ring" (`lib/core/copy/progress_photo_copy.dart:66`, an account-tier file, left out of A1 so a comment did not change A1's review tier) and the Reports ring caption.
+
+## OI-646 — Home shows REST DAY while a PRO user's next phase is being built after login: Home never reads the phase-advance in-flight signal
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207`
+- **Surfaces**: `lib/features/home/screens/home_screen.dart`, `lib/shared/services/pro_phase_advance.dart`
+- **What**: founder web observation 1 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`, unit D). Right after a web login a PRO user whose phase had ended saw REST DAY with "WK 1 PHASE 5" on Home while the Workout tab said "generating"; a moment later Home showed the workout. The next phase is built at login (`ensureProPhaseAfterRestore`, from the day rollover and the background heal). **Writers:** the advance (`_runAdvanceWith`: the plan window, the day rows, then the phase counter) under `withPhaseAdvanceLock`. **Reader:** Home `_buildTodayRow`, which shows its expired-phase card only for `schedule == null && isPhaseExpired()` and otherwise draws a null today as a rest day; it never reads `phaseAdvanceInFlight`. Train waits on that signal (d9b3e7). Related: `a4e2d9` (the one-tap card), `d9b3e7`. The live sequence was NOT confirmed from telemetry (no `pro_phase_ensure` event was found for that morning): the unit's plan traces the write order first.
+- **Done when**: while a phase advance is running for a PRO user, Home's today card (and whatever else on Home reads today's row) says the next phase is being prepared instead of REST DAY, repaints by itself when the build ends, and falls back to the existing one-tap card when it fails (founder decision W6); Home does not start a build itself; a behavioural test holds an advance open and reads Home.
 
 ## OI-628 — Deleted-user Storage sweep (unit a4, founder-approved 2026-09-26, never built): a failed or raced delete-account purge leaves files that nothing removes, and account_deletion_log.storage_purge_status has no reader
 

@@ -109,6 +109,10 @@ void main() {
         'restoreCoachInteractionsForSyncDomain',
         'restoreCoachMemoryForSyncDomain',
         'restoreCustomItemsForSyncDomain',
+        // OI-579 (diagnose 0addc4) - @visibleForTesting seam: the single-call
+        // restore's rows-plus-baseline contract (the attempt itself cannot be
+        // driven end to end in a test).
+        'restoreCustomFoodsFromRowsForTest',
         'restoreExerciseLogsForSyncDomain',
         'restoreFreezesForSyncDomain',
         'restoreMeasurementsForSyncDomain',

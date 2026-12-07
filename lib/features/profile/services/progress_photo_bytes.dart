@@ -11,7 +11,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 
+import 'package:icanbefitter/core/services/progress_photo_files/progress_photo_file_store.dart';
+
 import '../repositories/progress_photo_repository.dart';
+import 'progress_photo_file_bytes.dart';
 
 /// Gives the bytes of one of the signed-in user's progress photos, or null
 /// (not this user's, not reachable, the account changed meanwhile).
@@ -131,10 +134,27 @@ class MemoryProgressPhotoBytes implements ProgressPhotoBytesSource {
 final progressPhotoBytesSourceProvider =
     Provider<ProgressPhotoBytesSource>((ref) {
   ref.watch(authUserIdTokenProvider);
-  final source = MemoryProgressPhotoBytes();
-  ref.onDispose(source.clear);
-  return source;
+  final built = buildProgressPhotoBytesSource();
+  ref.onDispose(built.clear);
+  return built.source;
 });
+
+/// The source for this platform and how to clear it: on the web (or with the
+/// device cache turned off) today's memory-only source, on a phone the same
+/// source in front of the on-device cache (`progress_photo_file_bytes.dart`).
+({ProgressPhotoBytesSource source, void Function() clear})
+    buildProgressPhotoBytesSource({
+  bool isWeb = kIsWeb,
+  bool enabled = kProgressPhotoDeviceCacheEnabled,
+  ProgressPhotoFileStore? store,
+}) {
+  if (isWeb || !enabled) {
+    final memory = MemoryProgressPhotoBytes();
+    return (source: memory, clear: memory.clear);
+  }
+  final file = FileProgressPhotoBytes(store: store);
+  return (source: file, clear: file.clear);
+}
 
 /// The bytes of the photo at a `storage_path`, for the signed-in user (the
 /// token IS the owner id whenever it is not anonymous). Null: not available.

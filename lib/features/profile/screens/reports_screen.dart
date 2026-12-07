@@ -31,7 +31,9 @@ import 'package:icanbefitter/shared/widgets/empty_state.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart' show weekOnTargetProvider;
 import '../providers/profile_provider.dart';
 import '../widgets/nutrition_on_target_card.dart';
+import '../services/report_photo_rings.dart';
 import '../services/weekly_report_refresh_policy.dart';
+import '../widgets/report_weight_chart_rings.dart';
 
 /// Whether the Weight Trend card draws the date label at position [idx] (the last
 /// position is [last]; [interval] is the label step). The chart library adds a
@@ -536,9 +538,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   Widget _buildWeeklySummary(UserStatsData stats) {
     // APK +34 obs 2: this card showed lifetime total_workouts_done under a
-    // "This Week" label. Use the real current-week count — index 0 of the
-    // 4-week rolling window, the same source _buildWorkoutFrequency's
-    // "This Week" bar uses. closes-diagnose: c2e8b4.
+    // "This Week" label. Use the real current-week count: index 0 of the four
+    // IST Monday-to-Sunday weeks (days trained, OI-644), the same source
+    // _buildWorkoutFrequency's "This Week" bar uses. closes-diagnose: c2e8b4.
     final weekCounts = WorkoutRepository.instance.getWeeklyWorkoutCounts();
     final thisWeekWorkouts = weekCounts.isNotEmpty ? weekCounts.first : 0;
     return Container(
@@ -619,7 +621,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   ? 'This Week'
                   : i == 1
                       ? 'Last Week'
-                      : '${i + 1}w ago';
+                      // i weeks back (OI-644: it read '3w ago' for 2).
+                      : '${i}w ago';
               return _barColumn(
                 label: label,
                 value: weekCounts[i],
@@ -816,9 +819,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             )
           else ...[
             // Chart
-            SizedBox(
-              height: 180,
-              child: _buildLineChart(filtered, targetWeight),
+            ReportWeightChartWithRings(
+              entries: filtered,
+              chart: (rings) =>
+                  _buildLineChart(filtered, targetWeight, photoRings: rings),
             ),
 
             // Projection callout (OI-518: its own widget; it reads the goal and the target
@@ -842,7 +846,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     }
   }
 
-  Widget _buildLineChart(List<Map<String, dynamic>> entries, double targetWeight) {
+  Widget _buildLineChart(List<Map<String, dynamic>> entries, double targetWeight,
+      {required Set<int> photoRings}) {
     final spots = <FlSpot>[];
     final dates = <int, String>{};
 
@@ -915,17 +920,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             curveSmoothness: 0.2,
             color: AppColors.accent,
             barWidth: 2.5,
-            dotData: FlDotData(
-              show: entries.length <= 30,
-              getDotPainter: (spot, percent, barData, index) {
-                return FlDotCirclePainter(
-                  radius: 3,
-                  color: AppColors.accent,
-                  strokeWidth: 1,
-                  strokeColor: AppColors.bg,
-                );
-              },
-            ),
+            dotData: reportWeightDotData(entries.length, photoRings),
             belowBarData: BarAreaData(
               show: true,
               color: AppColors.accent.withValues(alpha: 0.06),

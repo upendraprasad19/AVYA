@@ -419,6 +419,8 @@ export const handler = async (
       const streakDays = user.current_streak_days as number;
       const weight = snap?.current_weight_kg as number | null;
       const targetWeight = snap?.target_weight_kg as number | null;
+      // The goal of the same snapshot row: decides which side of the target counts as reached (OI-638).
+      const goal = (snap?.profile as { primary_goal?: unknown } | null | undefined)?.primary_goal;
 
       // A `recent_pr_exercise` branch used to sit here, titling the push "You
       // hit a PR recently!". It carried NO recency check: the field comes
@@ -432,6 +434,7 @@ export const handler = async (
         streakWeeks,
         weight,
         targetWeight,
+        goal,
         partialDay: partial.get(userId) ?? null,
       });
 

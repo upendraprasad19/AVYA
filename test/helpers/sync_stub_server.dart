@@ -86,7 +86,8 @@ class StubReadReply {
   final Object? body;
 }
 
-/// A held write (OI-538 4e-i-b1, plan B1.6 / fold L5): the FIRST request that
+/// A held write (OI-538 4e-i-b1, plan B1.6 / fold L5; a paged GET too since
+/// OI-579): the FIRST request that
 /// matches [method], [table] and [predicate] waits until [release] is called.
 /// One-shot: later matches pass through. [arrived] completes when the matched
 /// request is being held.
@@ -526,7 +527,17 @@ class SyncStubServer {
     final res = req.response..headers.contentType = ContentType.json;
     final before = r.isWrite ? beforeWrite[r.table] : null;
     if (before != null) await before(r);
-    if (r.isWrite) {
+    // OI-579: a hold may also be registered on a GET (`hold(t, method: 'GET')`).
+    // The paged answer is taken BEFORE the hold (the rows as they were when the
+    // request arrived), so a test can change the world while the read is held
+    // and the read still returns what it fetched. A hold with the default POST
+    // method never matches a GET: every other test is unchanged.
+    Object? heldPage;
+    final isPagedGet = r.method == 'GET' &&
+        r.table != null &&
+        !readReplies.containsKey(r.table) &&
+        pagedTables.containsKey(r.table);
+    if (r.isWrite || isPagedGet) {
       for (final h in holds) {
         if (h._matched ||
             h.method != r.method ||
@@ -535,6 +546,11 @@ class SyncStubServer {
           continue;
         }
         h._matched = true;
+        if (isPagedGet) {
+          try {
+            heldPage = _pagedAnswer(r);
+          } catch (_) {}
+        }
         h._arrived.complete(r);
         await h._release.future;
         break;
@@ -583,7 +599,7 @@ class SyncStubServer {
         r.table != null &&
         pagedTables.containsKey(r.table)) {
       try {
-        final page = _pagedAnswer(r);
+        final page = heldPage ?? _pagedAnswer(r);
         res
           ..statusCode = 200
           ..write(jsonEncode(page));

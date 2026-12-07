@@ -289,20 +289,22 @@ export function selectSavedFoodCandidates(
 }
 
 /**
- * The bounded read. Never throws: a missing client, a read error, a timeout or
- * a non-array answer is "no candidates". The whole body (`sb.from(...)` too) is
- * inside one try, so a client without the builder methods is also no candidates.
+ * The bounded read of the user's newest saved-food rows (shared by step 7's
+ * matcher and the coach's `suggestMeal`, OI-623). Never throws. Rows for a good
+ * read, `[]` for none, `null` for a failed read: a missing client or user id,
+ * a read error, a timeout or a non-array answer. The whole body (`sb.from(...)`
+ * too) is inside one try, so a client without the builder methods is a failed
+ * read.
  */
-export async function loadSavedFoodCandidates(
+export async function loadSavedFoodRows(
   // deno-lint-ignore no-explicit-any
   sb: any,
   userId: string,
-  sanitisedText: string,
   deadlineMs: number = READ_DEADLINE_MS,
-): Promise<SavedFoodCandidate[]> {
+): Promise<unknown[] | null> {
   try {
     if (sb === null || sb === undefined || typeof userId !== "string" || userId === "") {
-      return [];
+      return null;
     }
     const read = (async () => {
       const res = await sb
@@ -318,12 +320,77 @@ export async function loadSavedFoodCandidates(
     })();
     // A read that rejects after the deadline must not become an unhandled rejection.
     read.catch(() => {});
-    const rows = await withDeadline(read, deadlineMs, null);
+    return await withDeadline(read, deadlineMs, null);
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * The saved foods [sanitisedText] names (see `selectSavedFoodCandidates`).
+ * Never throws: a failed read is "no candidates".
+ */
+export async function loadSavedFoodCandidates(
+  // deno-lint-ignore no-explicit-any
+  sb: any,
+  userId: string,
+  sanitisedText: string,
+  deadlineMs: number = READ_DEADLINE_MS,
+): Promise<SavedFoodCandidate[]> {
+  try {
+    const rows = await loadSavedFoodRows(sb, userId, deadlineMs);
     if (rows === null) return [];
     return selectSavedFoodCandidates(rows, userId, sanitisedText);
   } catch (_) {
     return [];
   }
+}
+
+/** A saved food as an own pick of the coach's `suggestMeal` (OI-623): the candidate and its match key. */
+export type OwnFoodCandidate = Omit<SavedFoodCandidate, "ref"> & { key: string };
+
+/**
+ * Every usable saved food of [userId] in [rows] (pure, never throws): at most
+ * MAX_SAVED_FOOD_ROWS rows are looked at, a row of another user is skipped (the
+ * query filters by user too; this is the second check), and a row
+ * `candidateFromRow` rejects (a name under 3 or over 64 characters, calories
+ * missing or not above 0) is not offered.
+ */
+export function ownFoodCandidatesOf(rows: unknown, userId: string): OwnFoodCandidate[] {
+  if (!Array.isArray(rows)) return [];
+  const out: OwnFoodCandidate[] = [];
+  for (const r of rows.slice(0, MAX_SAVED_FOOD_ROWS)) {
+    try {
+      if (r === null || typeof r !== "object") continue;
+      if ((r as SavedFoodRow).user_id !== userId) continue;
+      const c = candidateFromRow(r as SavedFoodRow);
+      if (c !== null) out.push(c);
+    } catch (_) {
+      continue;
+    }
+  }
+  return out;
+}
+
+/**
+ * The values of ONE serving of a saved food, by the app's own rule
+ * (`customFoodStdFields`, lib/core/services/custom_food_rules.dart): the factor
+ * is `(servingG ?? 100) / 100` and each value is `per100 * factor` rounded to a
+ * whole number (never `per100 * servingG / 100`: a different operation order can
+ * differ by one ULP at a .5 edge). An UNKNOWN macro stays `null`. Pinned by
+ * `_shared/testdata/own_food_serving_fixture.json` (the Dart test reads it too).
+ */
+export function ownFoodServingValues(
+  c: Pick<SavedFoodCandidate, "servingG" | "calories" | "protein" | "carbs" | "fat">,
+): { calories: number; protein: number | null; carbs: number | null; fat: number | null } {
+  const factor = (c.servingG ?? 100) / 100;
+  const std = (v: number | null): number | null => v === null ? null : Math.round(v * factor);
+  return {
+    calories: Math.round(c.calories * factor),
+    protein: std(c.protein),
+    carbs: std(c.carbs),
+    fat: std(c.fat),
+  };
 }
 
 // ---------- the prompt ----------

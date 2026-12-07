@@ -57,6 +57,22 @@ import {
   savedFoodPromptAddendum,
 } from "../_shared/saved_foods.ts";
 import {
+  foodInputHash,
+  imageInputHash,
+  makeEnvelope,
+  parseRequestId,
+  resolveRequestReplay,
+} from "../_shared/request_replay.ts";
+import {
+  answerFor,
+  conflictResponse,
+  isDuplicateRequestError,
+  isRequestIdColumnMissing,
+  isRequestReplayEnabled,
+  lookupRequestRows,
+  replayResponse,
+} from "../_shared/request_replay_db.ts";
+import {
   fetchCoachMemory,
   renderCoachMemoryBlock,
 } from "../_shared/coach_memory.ts";
@@ -419,6 +435,36 @@ serve(async (req: Request) => {
       // only fires on INSERT — dedup also avoids artificially burning
       // rate-limit slots on retry-storm.
       const truncatedText = text.substring(0, 500);
+
+      // OI-428 (diagnose 5b1e0a): one client_request_id per tap. A re-send of the
+      // same tap is answered from the first run (replay), refused (409) or, while
+      // the first run still works, falls through to the 60 s pending dedup below
+      // (no INSERT of its own). Behind ENABLE_REQUEST_REPLAY (exactly "true",
+      // default OFF: the id in the body is then ignored). A failed lookup is "no id".
+      let foodRequestId: string | null = isRequestReplayEnabled() ? parseRequestId(body.client_request_id) : null;
+      let foodHashP: Promise<string> | null = null;
+      if (foodRequestId) {
+        foodHashP = foodInputHash(text, use_saved_foods);
+        foodHashP.catch(() => {});
+        const looked = await lookupRequestRows(supabaseClient, userId, "food_text_analysis", foodRequestId);
+        if (looked.failed) {
+          foodRequestId = null;
+          foodHashP = null;
+        } else {
+          const verdict = await resolveRequestReplay({
+            channel: "food_text_analysis",
+            userId,
+            rows: looked.rows,
+            nowMs: Date.now(),
+            inputHash: () => foodHashP!,
+          });
+          if (verdict.kind !== "fresh" && verdict.kind !== "in_progress") {
+            return answerFor(verdict, corsHeaders)!;
+          }
+        }
+      }
+      let foodIdOnRow = false;
+      let foodReplayEnvelope: string | null = null;
       const dedupSince = new Date(Date.now() - 60_000).toISOString();
       const { data: existingPending } = await supabaseClient
         .from("ai_coach_interactions")
@@ -458,18 +504,40 @@ serve(async (req: Request) => {
           );
         }
       } else {
-        const inserted = await supabaseClient
-          .from("ai_coach_interactions")
-          .insert({
-            user_id: userId,
+        const insertFood = (withId: boolean) =>
+          supabaseClient
+            .from("ai_coach_interactions")
+            .insert({
+              user_id: userId,
+              channel: "food_text_analysis",
+              user_message: truncatedText,
+              ai_response: "",
+              model_used: "pending",
+              tokens_used: 0,
+              ...(withId && foodRequestId ? { client_request_id: foodRequestId } : {}),
+            })
+            .select("id")
+            .single();
+        let inserted = await insertFood(true);
+        let foodSentId = true;
+        if (inserted.error && foodRequestId && isRequestIdColumnMissing(inserted.error)) {
+          // Column absent (a rollback): today's INSERT without the id.
+          inserted = await insertFood(false);
+          foodSentId = false;
+        } else if (inserted.error && foodRequestId && isDuplicateRequestError(inserted.error)) {
+          // The unique index refused a second INSERT of this tap (the trigger's unit was
+          // rolled back with the statement): answer from the first run, never run again.
+          const again = await lookupRequestRows(supabaseClient, userId, "food_text_analysis", foodRequestId);
+          const verdict = await resolveRequestReplay({
             channel: "food_text_analysis",
-            user_message: truncatedText,
-            ai_response: "",
-            model_used: "pending",
-            tokens_used: 0,
-          })
-          .select("id")
-          .single();
+            userId,
+            rows: again.rows,
+            nowMs: Date.now(),
+            inputHash: () => foodHashP!,
+          });
+          return answerFor(verdict, corsHeaders) ?? conflictResponse("in_progress", corsHeaders);
+        }
+        foodIdOnRow = !inserted.error && !!foodRequestId && foodSentId;
         reservation = inserted.data;
         insertErr = inserted.error as { message?: string } | null;
       }
@@ -554,14 +622,24 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
         tokens: number,
       ): Promise<void> => {
         if (!reservationId) return;
-        const { error } = await supabaseClient
+        let stamp = supabaseClient
           .from("ai_coach_interactions")
           .update({
             ai_response: finalResponse,
             model_used: finalModel,
             tokens_used: tokens,
+            ...(foodReplayEnvelope && !finalModel.startsWith("failed") ? { replay_body: foodReplayEnvelope } : {}),
           })
           .eq("id", reservationId);
+        // An id'd request (its own row, or the first run's row it reused through the 60 s
+        // dedup) closes the row to a FAILURE only while it is still pending, so a late
+        // failure can never overwrite a finished success of the same tap. `failed_gemini`
+        // is allowed too: refund_quota (migration 153) latches the row to it BEFORE this
+        // stamp, and the stamp then only adds the response text.
+        if ((foodIdOnRow || (reservationReused && foodRequestId)) && finalModel.startsWith("failed")) {
+          stamp = stamp.in("model_used", ["pending", "failed_gemini"]);
+        }
+        const { error } = await stamp;
         if (error) {
           const requestId = crypto.randomUUID().split("-")[0];
           console.error(
@@ -606,6 +684,13 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
         // ~80ms cross-region) but eliminates the orphaned-pending class.
         // Bug fix (2026-04-25 F11): the pre-pre-fix UPDATE omitted
         // `ai_response` entirely → empty placeholder forever.
+        if (foodIdOnRow && foodHashP) {
+          try {
+            foodReplayEnvelope = makeEnvelope(await foodHashP, JSON.stringify(parsed));
+          } catch (_) {
+            // no replay for this run: a re-send is then refused, never run twice
+          }
+        }
         await resolvePlaceholder(
           labelForModel(modelUsed),
           JSON.stringify(parsed),
@@ -647,6 +732,11 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
     // made there but consumed by the scan_meal/cart_auditor handler
     // blocks further down, which are sibling `if`s, not nested inside it.
     let visionReservationId: string | undefined;
+    // OI-428: the id of this tap, whether the INSERT carried it, the input hash and the
+    // envelope the success stamp writes into replay_body (see the food branch).
+    let visionIdOnRow = false;
+    let visionHashP: Promise<string> | null = null;
+    let visionReplayEnvelope: string | null = null;
     if (type === "scan_meal" || type === "cart_auditor") {
       // H-21 (audit-2026-05-11) — image size validation. Pre-fix
       // `body.image` was forwarded to Gemini unbounded — a 50MB
@@ -678,18 +768,59 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
         return err(400, imgB64 == null ? "Missing 'image' in request body" : "Image must be a base64 string");
       }
 
-      const visionReserved = await supabaseClient
-        .from("ai_coach_interactions")
-        .insert({
-          user_id: userId,
+      let visionRequestId: string | null = isRequestReplayEnabled() ? parseRequestId(body.client_request_id) : null;
+      if (visionRequestId) {
+        visionHashP = imageInputHash(imgB64);
+        visionHashP.catch(() => {});
+        const looked = await lookupRequestRows(supabaseClient, userId, type, visionRequestId);
+        if (looked.failed) {
+          visionRequestId = null;
+          visionHashP = null;
+        } else {
+          const verdict = await resolveRequestReplay({
+            channel: type,
+            userId,
+            rows: looked.rows,
+            nowMs: Date.now(),
+            inputHash: () => visionHashP!,
+          });
+          const answered = answerFor(verdict, corsHeaders);
+          if (answered) return answered;
+        }
+      }
+
+      const insertVision = (withId: boolean) =>
+        supabaseClient
+          .from("ai_coach_interactions")
+          .insert({
+            user_id: userId,
+            channel: type,
+            user_message: `[${type}] analysis`,
+            ai_response: "",
+            model_used: "pending",
+            tokens_used: 0,
+            ...(withId && visionRequestId ? { client_request_id: visionRequestId } : {}),
+          })
+          .select("id")
+          .single();
+      let visionReserved = await insertVision(true);
+      let visionSentId = true;
+      if (visionReserved.error && visionRequestId && isRequestIdColumnMissing(visionReserved.error)) {
+        visionReserved = await insertVision(false);
+        visionSentId = false;
+      } else if (visionReserved.error && visionRequestId && isDuplicateRequestError(visionReserved.error)) {
+        // The unique index refused a second INSERT of this tap; its unit was rolled back.
+        const again = await lookupRequestRows(supabaseClient, userId, type, visionRequestId);
+        const verdict = await resolveRequestReplay({
           channel: type,
-          user_message: `[${type}] analysis`,
-          ai_response: "",
-          model_used: "pending",
-          tokens_used: 0,
-        })
-        .select("id")
-        .single();
+          userId,
+          rows: again.rows,
+          nowMs: Date.now(),
+          inputHash: () => visionHashP!,
+        });
+        return answerFor(verdict, corsHeaders) ?? conflictResponse("in_progress", corsHeaders);
+      }
+      visionIdOnRow = !visionReserved.error && !!visionRequestId && visionSentId;
 
       if (visionReserved.error) {
         const msg = String((visionReserved.error as { message?: string })?.message ?? "");
@@ -733,10 +864,18 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
       // violation, 5xx) rather than rejecting, so a bare try/catch here
       // never observes it (feedback_postgrest_builder_no_catch.md). Must
       // destructure + log `.error`, mirroring resolvePlaceholder above.
-      const { error } = await supabaseClient
+      let stamp = supabaseClient
         .from("ai_coach_interactions")
-        .update({ ai_response: finalResponse, model_used: finalModel, tokens_used: tokens })
+        .update({
+          ai_response: finalResponse,
+          model_used: finalModel,
+          tokens_used: tokens,
+          ...(visionReplayEnvelope && !finalModel.startsWith("failed") ? { replay_body: visionReplayEnvelope } : {}),
+        })
         .eq("id", visionReservationId);
+      // Same rule as the food stamp: only while pending, or after the refund's own latch.
+      if (visionIdOnRow && finalModel.startsWith("failed")) stamp = stamp.in("model_used", ["pending", "failed_gemini"]);
+      const { error } = await stamp;
       if (error) {
         console.error(
           `[ai-proxy.vision] placeholder resolution failed model=${finalModel} id=${visionReservationId}:`,
@@ -776,6 +915,13 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
 
       try {
         const parsed = JSON.parse(stripJsonFences(content));
+        if (visionIdOnRow && visionHashP) {
+          try {
+            visionReplayEnvelope = makeEnvelope(await visionHashP, JSON.stringify(parsed));
+          } catch (_) {
+            // no replay for this run
+          }
+        }
         await resolveVisionPlaceholder(labelForModel(modelUsed), "success", tokensUsed);
         return new Response(JSON.stringify(parsed), {
           status: 200,
@@ -828,6 +974,13 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         const cartBody = cartBodyFor(cartShapeOn, parsed);
         const cartItems = cartItemCount(parsed);
         console.log(`[ai-proxy] cart_auditor cart_reply_shape=${cartShapeOn} items=${cartItems}`);
+        if (visionIdOnRow && visionHashP) {
+          try {
+            visionReplayEnvelope = makeEnvelope(await visionHashP, cartBody);
+          } catch (_) {
+            // no replay for this run
+          }
+        }
         await resolveVisionPlaceholder(labelForModel(modelUsed), "success", tokensUsed);
         return new Response(cartBody, {
           status: 200,

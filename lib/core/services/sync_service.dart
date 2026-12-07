@@ -11,7 +11,14 @@ import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/completed_title_healer.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
-    show isUuidShape, kCustomFoodKeyPrefix, shownCustomFoodId;
+    show
+        CustomFoodBaselineEntry,
+        customFoodEditStamp,
+        isUuidShape,
+        kCustomFoodKeyPrefix,
+        kCustomFoodValueKeys,
+        shownCustomFoodId,
+        storedUuidOf;
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart'
     show entryUnknownOf, withEntryUnknown;
@@ -2496,6 +2503,8 @@ class SyncService {
       // ── Fetch (one round-trip; e8a1c3 auth via callFunction/fresh token) ──
       // OI-530 (plan 5.6, Landing C): the request always asks for the week
       // rows; the plan is restored from them.
+      // OI-579: the custom-food adoption baseline, read BEFORE the fetch.
+      final customFoodBaseline = _readAdoptBaseline();
       final FunctionResponse resp = await _supabase
           .callFunction('restore-user-snapshot', body: kSingleCallRestoreBody);
 
@@ -2541,7 +2550,9 @@ class SyncService {
           _restoreCustomExercises(userId,
               preFetched: row('user_custom_exercises')));
       await _safeRestoreOp('custom_foods',
-          _restoreCustomFoods(userId, preFetched: row('user_custom_foods')));
+          _restoreCustomFoods(userId,
+              preFetched: row('user_custom_foods'),
+              adoptBaseline: customFoodBaseline));
       await _safeRestoreOp(
           'workout_templates',
           _restoreWorkoutTemplates(userId,

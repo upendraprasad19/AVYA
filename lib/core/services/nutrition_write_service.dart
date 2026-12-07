@@ -1621,6 +1621,131 @@ class NutritionWriteService {
     });
   }
 
+  /// OI-579 (plan `docs/plans/custom-food-adopt-cloud-edit.md` v3): the restore
+  /// hands over the cloud rows, and a food this device HOLDS takes the content
+  /// of another device's newer edit, never over an edit this device has not
+  /// pushed. The decision is [shouldAdoptCloudFood], per food id over ALL its
+  /// local keys: [baseline] (the stored fingerprint and the edit stamp read
+  /// BEFORE the rows were fetched), the stored map and the local fingerprints
+  /// (read INSIDE the lock, after the keys) and a real content difference
+  /// ([customFoodContentDiffers], never a fingerprint comparison: the two sides
+  /// write `created_at` and nulls differently). Under the writer's lock, the keys
+  /// are re-read inside it; a queued or drained delete id, a foreign owner
+  /// (checked inside the lock: the call can run late) and, with either switch
+  /// engaged, everything is skipped. Writes the keys of an id in ONE `putAll`
+  /// (never `updated_at`, `created_at`, `approved`, `id`, `type`, local-only
+  /// keys), then records the fingerprint of the WRITTEN local row through
+  /// [recordConfirmed] (the sync layer's closure; this service imports no sync
+  /// internals), so the next push skips the row. No sync fire. Total: never
+  /// throws. Returns the number of ids adopted. Never call it from the drain or
+  /// settle.
+  Future<int> adoptCloudFoodEdits(
+    String userId,
+    List<Map<String, dynamic>> cloudRows, {
+    required Map<String, CustomFoodBaselineEntry>? baseline,
+    required String Function(Map row) fingerprint,
+    required Map<String, String> Function() readStored,
+    required Future<void> Function(Map<String, String> fingerprints)
+        recordConfirmed,
+  }) {
+    if (baseline == null || baseline.isEmpty || cloudRows.isEmpty) {
+      return Future<int>.value(0);
+    }
+    return _withCustomFoodLock<int>(() async {
+      try {
+        if (!SyncFlags.customFoodAdoptEditEnabled) return 0;
+        if (!SyncFlags.customFoodEditSyncEnabled) return 0;
+        if (SyncService.instance.ownerChangedSince(userId)) return 0;
+        if (HiveUserSession.currentOwnerFullId != userId) return 0;
+        final queued = SyncFlags.customFoodDeleteEnabled
+            ? PendingCustomFoodDeletes.read()
+                .map((e) => e['id'] as String)
+                .toSet()
+            : const <String>{};
+        final box = HiveService.instance.customBox;
+        // Every local key of every food id (the id the push keys by).
+        final keysOf = <String, List<String>>{};
+        final rowOf = <String, Map>{};
+        for (final k in box.keys) {
+          if (k is! String || !k.startsWith(kCustomFoodKeyPrefix)) continue;
+          final raw = box.get(k);
+          if (raw is! Map) continue;
+          rowOf[k] = raw;
+          final id = storedUuidOf(raw);
+          if (id != null) (keysOf[id] ??= <String>[]).add(k);
+        }
+        final stored = readStored();
+        final changes = <String, Map<String, dynamic>>{};
+        final adoptedFps = <String, String>{};
+        for (final cloud in cloudRows) {
+          final id = cloud['id'];
+          if (id is! String) continue;
+          final keys = keysOf[id];
+          final b = baseline[id];
+          if (keys == null || b == null) continue;
+          if (queued.contains(id) ||
+              PendingCustomFoodDeletes.drained.contains(id)) {
+            continue;
+          }
+          final newName = customFoodNameKey(cloud['name']);
+          if (newName.isEmpty) continue;
+          var taken = false;
+          for (final e in rowOf.entries) {
+            if (storedUuidOf(e.value) != id &&
+                customFoodNameKey(e.value['name']) == newName) {
+              taken = true;
+              break;
+            }
+          }
+          if (taken) continue;
+          final rows = [for (final k in keys) rowOf[k]!];
+          try {
+            final storedFp = stored['food:$id'];
+            final fps = [for (final r in rows) fingerprint(r)];
+            final localFp = fps.every((f) => f == fps.first) ? fps.first : null;
+            if (!shouldAdoptCloudFood(
+              baselineFp: b.fp,
+              baselineStamp: b.stamp,
+              storedFp: storedFp,
+              stampNow: customFoodEditStamp(rows),
+              localFp: localFp,
+              contentDiffers:
+                  rows.any((r) => customFoodContentDiffers(r, cloud)),
+            )) {
+              continue;
+            }
+            final written = <String, Map<String, dynamic>>{};
+            for (final k in keys) {
+              final next = adoptedCustomFoodRow(rowOf[k]!, cloud);
+              final prev = rowOf[k]!;
+              final same = next.keys.every((f) => prev[f] == next[f]);
+              if (!same) written[k] = next;
+            }
+            if (written.isEmpty) continue;
+            changes.addAll(written);
+            adoptedFps['food:$id'] = fingerprint(written.values.first);
+          } catch (e, st) {
+            debugPrint('[NutritionWriteService.adoptCloudFoodEdits] $e');
+            unawaited(ErrorTelemetry.recordNonFatal(e, st,
+                reason: 'nutrition_write_service_adopt_cloud_food_edits'));
+          }
+        }
+        if (changes.isEmpty) return 0;
+        // The owner cannot change between the checks above and this put (no
+        // await in between), and the keys of an id go in ONE write.
+        await box.putAll(changes);
+        await recordConfirmed(adoptedFps);
+        _invalidateNutritionProviders();
+        return adoptedFps.length;
+      } catch (e, st) {
+        debugPrint('[NutritionWriteService.adoptCloudFoodEdits] $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'nutrition_write_service_adopt_cloud_food_edits'));
+        return 0;
+      }
+    });
+  }
+
   /// APK Test #12.4 / Task #3 — reactivity hook (same pattern as
   /// `SubscriptionService.onStateChanged`).
   ///
