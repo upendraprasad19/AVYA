@@ -130,10 +130,16 @@ void main() {
               child: WeightTrendChart(
                 entries: [
                   // An earlier weigh-in that would give the other answer if
-                  // the footer read it instead of the latest.
+                  // the footer read it instead of the latest: far on the
+                  // not-reached side (below a Build's target, above any
+                  // other), or at the target itself.
                   WeightTrendPoint(
                       date: '2026-12-01',
-                      weight: r.reached ? r.latest + 40 : r.target),
+                      weight: !r.reached
+                          ? r.target
+                          : r.goal == 'build_muscle'
+                              ? r.target - 40
+                              : r.latest + 40),
                   WeightTrendPoint(date: '2026-12-05', weight: r.latest),
                 ],
                 targetWeight: r.target,

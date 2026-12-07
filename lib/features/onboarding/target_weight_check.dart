@@ -200,9 +200,10 @@ ProjectionCalloutKind projectionCalloutKind({
       (wantsLose && weeklyRate < 0) || (!wantsLose && weeklyRate > 0);
   if (!movingRight && remaining.abs() > 0.5) return ProjectionCalloutKind.adjust;
   // A flat series never reaches the date sentence (no divide by a zero rate).
-  // Since OI-638 only a target that is not positive or not finite gets here
-  // flat: with a real target, not reached means over 0.5 kg away, and a flat
-  // series is not moving right, so `adjust` returned above.
+  // Since OI-638 a flat series gets here only without a real target (0 or
+  // less with a weigh-in within 0.5 kg of it, or NaN): with a real target,
+  // not reached means over 0.5 kg away, and a flat series is not moving
+  // right, so `adjust` returned above.
   if (weeklyRate == 0) return ProjectionCalloutKind.none;
   return goalTargetAgree(goal: goal, current: lastW, target: target)
       ? ProjectionCalloutKind.eta
