@@ -624,7 +624,7 @@ keys:
     type: map
     writer_line: 310
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 27 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 28 }
     prompt_passthrough: true
     notes: |
       {total_prs, recent_prs[]}. Closes audit P1 G-10.
@@ -884,7 +884,7 @@ orphan_readers:
     expected_shape: int (top-level)
     actual_writer_path: snapshot.progress.total_workouts_done (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 68 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 69 }
     drift_class: nesting_mismatch
 
   - key: recent_pr_exercise
@@ -909,7 +909,7 @@ orphan_readers:
       snapshot.latest_weight.current_kg (nested, different unit
       convention)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 70 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 71 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 152 }
     drift_class: nesting_mismatch
 
@@ -917,7 +917,7 @@ orphan_readers:
     expected_shape: num (top-level)
     actual_writer_path: snapshot.profile.target_weight_kg (nested)
     readers:
-      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 71 }
+      - { fn: morning-alert, file: supabase/functions/morning-alert/message.ts, line: 72 }
       - { fn: streak-guardian, file: supabase/functions/streak-guardian/index.ts, line: 153 }
     drift_class: nesting_mismatch
 

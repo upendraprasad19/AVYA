@@ -627,3 +627,20 @@ Deno.test("the dormant Telegram block sends the alert alone, never the push body
   assertEquals(call.replace(/\s+/g, " "), "await sendTelegramMessage( tgConn.chat_id, `<b>Good Morning!</b>\\n\\n${alertMsg}`, ");
   assertEquals(src.slice(alertDef).includes("push.body"), false);
 });
+
+// OI-638 unit 2, through the handler: the goal of yesterday's snapshot row reaches the near-goal line.
+Deno.test("generate: a Cut past its target gets no near-goal line; a Cut 1 kg short of it gets the line", async () => {
+  const stored = async (weight: number) => {
+    const t = baseTables();
+    t.user_daily_snapshots[0].snapshot_json = {
+      current_weight_kg: weight, target_weight_kg: 78, profile: { primary_goal: "lose_fat" },
+    } as any;
+    const r = await run('{"mode":"generate"}', makeFake(t));
+    assertEquals(r.status, 200);
+    return String((r.stored[0].payload as any).snapshot_json.morning_alert);
+  };
+  const past = await stored(77);
+  assertEquals(past.includes("within 2kg of your goal weight"), false, past);
+  const short = await stored(79);
+  assertEquals(short.includes("within 2kg of your goal weight"), true, short);
+});

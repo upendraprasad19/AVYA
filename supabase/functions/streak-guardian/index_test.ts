@@ -888,3 +888,58 @@ Deno.test("H-5 / H-6: one failed 100-user chunk skips only its users and the run
   assertEquals(body.veto_read_failed, 50);
   assertEquals(cronEnds, [{ status: "success", errorSummary: "veto_read_failed users=50" }]);
 });
+
+// OI-638 unit 2: the near-goal family is never picked for a user whose target already counts as reached by the
+// app's one rule (`_shared/target_reached.ts`).
+const NEAR_TITLE = "Almost at your goal weight!";
+const STD_TITLE = "Don't break your streak!";
+const nearInput = (weight: number, targetWeight: number, goal?: unknown) => ({
+  streakDays: 12, streakWeeks: 1, weight, targetWeight, ...(goal === undefined ? {} : { goal }),
+});
+
+Deno.test("pickStreakMessage near goal: a Cut past or within 0.5 kg of its target is the standard family; short of it, near goal", () => {
+  for (const [w, near] of [[77, false], [76.1, false], [78, false], [78.5, false], [78.6, true], [79, true]] as const) {
+    assertEquals(pickStreakMessage(nearInput(w, 78, "lose_fat")).title, near ? NEAR_TITLE : STD_TITLE, `Cut at ${w}`);
+  }
+});
+
+Deno.test("pickStreakMessage near goal: a Build mirrored", () => {
+  for (const [w, near] of [[76, false], [75, false], [74.5, false], [74.4, true], [74, true]] as const) {
+    assertEquals(pickStreakMessage(nearInput(w, 75, "build_muscle")).title, near ? NEAR_TITLE : STD_TITLE, `Build at ${w}`);
+  }
+});
+
+Deno.test("pickStreakMessage near goal: no goal, Maintain or a legacy key: standard only within 0.5 kg on either side", () => {
+  for (const goal of [undefined, "", "general_fitness", "strength", null, 7]) {
+    for (const [w, near] of [[78.4, false], [77.6, false], [78.5, false], [77.5, false], [78.6, true], [77.4, true], [79, true]] as const) {
+      assertEquals(pickStreakMessage(nearInput(w, 78, goal)).title, near ? NEAR_TITLE : STD_TITLE, `goal ${String(goal)} at ${w}`);
+    }
+  }
+});
+
+Deno.test("selectStreakMessage: a reached user on a partial day keeps the standard title with the partial line", () => {
+  const sel = selectStreakMessage({ ...nearInput(77, 78, "lose_fat"), partialDay: pdInfo({ left: 2 }) });
+  assertEquals(sel.title, STD_TITLE);
+});
+
+Deno.test("handler: the goal of the user's snapshot row reaches the message (a Cut past its target: standard; 1 kg short: near goal)", async () => {
+  const titleFor = async (weight: number, snapshotJson?: Record<string, unknown>) => {
+    const t = tables();
+    t.user_daily_snapshots.push({
+      id: 1, user_id: "u2", snapshot_date: YESTERDAY,
+      snapshot_json: snapshotJson ?? { current_weight_kg: weight, target_weight_kg: 78, profile: { primary_goal: "lose_fat" } },
+    });
+    const { deps, sent } = mkDeps(makeFake(t));
+    await run(deps);
+    return byUser(sent, "u2").title as string;
+  };
+  assertEquals(await titleFor(77), STD_TITLE);
+  assertEquals(await titleFor(79), NEAR_TITLE);
+  // The goal only at the top level is no goal: 1 kg away on the no-direction arm, near goal.
+  assertEquals(await titleFor(77, { current_weight_kg: 77, target_weight_kg: 78, primary_goal: "lose_fat" }), NEAR_TITLE);
+  // A snapshot with no goal at all stays no goal: 0.9 kg ABOVE the target is near on the no-direction arm, and would
+  // be reached (standard) if the handler defaulted the goal to a Build; 0.9 kg BELOW it likewise for a Cut default.
+  assertEquals(await titleFor(78.9, { current_weight_kg: 78.9, target_weight_kg: 78 }), NEAR_TITLE);
+  assertEquals(await titleFor(77.1, { current_weight_kg: 77.1, target_weight_kg: 78 }), NEAR_TITLE);
+  assertEquals(await titleFor(78.9, { current_weight_kg: 78.9, target_weight_kg: 78, profile: {} }), NEAR_TITLE);
+});

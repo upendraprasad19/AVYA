@@ -191,3 +191,50 @@ Deno.test("4c: yesterday on target (the app's rule) says so; otherwise not", () 
   );
   assertEquals(generateFreeAlert("Rahul", null, facts({ yesterdayOnTarget: false })).includes("on target"), false);
 });
+
+// OI-638 unit 2: the near-goal line is never sent to a user whose target already counts as reached by the app's
+// one rule (`_shared/target_reached.ts`); the goal is read from the snapshot's `profile.primary_goal`.
+const NEAR = "you're within 2kg of your goal weight!";
+const nearSnap = (weight: number, target: number, goal?: unknown, extra: Record<string, unknown> = {}) => ({
+  current_weight_kg: weight,
+  target_weight_kg: target,
+  ...(goal === undefined ? {} : { profile: { primary_goal: goal } }),
+  ...extra,
+});
+
+Deno.test("generateFreeAlert near goal: a Cut past or within 0.5 kg of its target gets no near-goal line; short of it, the line", () => {
+  for (const [w, sent] of [[77, false], [76.1, false], [78, false], [78.5, false], [78.6, true], [79, true], [79.9, true]] as const) {
+    const msg = generateFreeAlert("Rahul", nearSnap(w, 78, "lose_fat"));
+    assertEquals(msg.includes(NEAR), sent, `Cut at ${w} against 78`);
+  }
+});
+
+Deno.test("generateFreeAlert near goal: a Build mirrored", () => {
+  for (const [w, sent] of [[76, false], [75, false], [74.5, false], [74.4, true], [74, true], [73.1, true]] as const) {
+    const msg = generateFreeAlert("Rahul", nearSnap(w, 75, "build_muscle"));
+    assertEquals(msg.includes(NEAR), sent, `Build at ${w} against 75`);
+  }
+});
+
+Deno.test("generateFreeAlert near goal: no goal, Maintain or a legacy key: skipped only within 0.5 kg on either side", () => {
+  for (const goal of [undefined, "", "general_fitness", "strength", null, 7]) {
+    for (const [w, sent] of [[78.4, false], [77.6, false], [78.5, false], [77.5, false], [78.6, true], [77.4, true], [77, true], [79, true]] as const) {
+      const msg = generateFreeAlert("Rahul", nearSnap(w, 78, goal));
+      assertEquals(msg.includes(NEAR), sent, `goal ${String(goal)} at ${w} against 78`);
+    }
+  }
+});
+
+Deno.test("generateFreeAlert near goal: the goal is read from profile.primary_goal, never from a top-level key", () => {
+  // A Cut 1 kg PAST its target. With the goal only at the top level the server sees no goal: 1 kg away, line sent.
+  const top = generateFreeAlert("Rahul", { current_weight_kg: 77, target_weight_kg: 78, primary_goal: "lose_fat" });
+  assertEquals(top.includes(NEAR), true);
+  const nested = generateFreeAlert("Rahul", nearSnap(77, 78, "lose_fat"));
+  assertEquals(nested.includes(NEAR), false);
+});
+
+Deno.test("generateFreeAlert near goal: a skipped user falls through to a full greeting", () => {
+  const msg = generateFreeAlert("Rahul", nearSnap(77, 78, "lose_fat"));
+  assertStringIncludes(msg, "Rahul");
+  assertEquals(msg.includes("goal weight"), false);
+});

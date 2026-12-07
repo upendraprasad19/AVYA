@@ -1,6 +1,6 @@
 # OI-638: one rule for "target weight reached"
 
-Status: unit 1 built (three review rounds, the third converged; diagnose `7c2e9b`). Unit 2 (section 7) next. Execution mode: inline (one worktree, `oi638-target-reached-one-rule`).
+Status: unit 1 built (three review rounds, the third converged; diagnose `7c2e9b`). Unit 2: `docs/plans/oi638-server-lines.md` (diagnose `a91d4f`). Execution mode: inline (one worktree, `oi638-target-reached-one-rule`).
 Tier: M (touches `lib/shared/`, so not S). Unit 1 is app only; unit 2 (the two server lines) is section 7.
 
 ## 1. The founder's decision (2026-12-07)
