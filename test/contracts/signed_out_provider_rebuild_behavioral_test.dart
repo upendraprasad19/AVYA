@@ -61,6 +61,7 @@ import 'package:icanbefitter/features/profile/providers/referral_eligibility_pro
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
+import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
@@ -174,6 +175,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/widgets/measurements_card.dart': 1,
   'lib/features/profile/widgets/measurements_card_frame.dart': 1,
   'lib/features/train/providers/day_swap_provider.dart': 2,
+  'lib/features/train/providers/phase_build_running_provider.dart': 1,
   'lib/features/train/providers/preview_plan_provider.dart': 1,
   'lib/features/train/providers/train_provider.dart': 6,
   'lib/features/train/providers/video_render_provider.dart': 1,
@@ -682,6 +684,9 @@ List<_Case> _cases() => <_Case>[
   _Case('promotionHistoryProvider', promotionHistoryProvider),
   _Case('bodyMeasurementsProvider', bodyMeasurementsProvider),
   _Case('measurementsEnabledProvider', measurementsEnabledProvider),
+  // OI-646: reads no user box; '<anon>' answers false before anything else.
+  _Case('phaseBuildRunningProvider', phaseBuildRunningProvider,
+      isEmpty: (v) => v == false),
   _Case('referrerSummaryProvider', referrerSummaryProvider),
   _Case('referralEligibilityProvider', referralEligibilityProvider),
   _Case('notificationsInboxProvider', notificationsInboxProvider),
