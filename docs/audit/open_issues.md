@@ -7815,17 +7815,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found 2026-12-07 by the OI-626 plan review. Rows inside the calorie band of the OI-626 scan (calories between 0.5 and 1.6 times the Atwater estimate of their own macros) but near its edge, so a wrong column is plausible: F1315 Happydent Gum (ratio 0.61), F1384 Sour belt (0.67), F1436 Soy Flour (446 kcal against an estimate of 330, 1.35), F1237 Farali Chivda (1.33). Two manual rows in the same range were read and judged benign, not filed: F0272 Cluster Beans (0.66) and F0435 Lemon (0.65). No label was read for the four, so none is claimed wrong.
 - **Done when**: each of the four is checked against a product record or label and either corrected (asset, seed version bump, cloud UPDATE with the founder's own go) or left with the reason written here.
 
-## OI-645 — Three different weight graphs (Home, Reports, photo viewer): overlapping axis labels, averaged points and 'avg' tooltips, gold rings; founder wants one shared graph with every real weigh-in, a gold dot for a weigh-in and a green dot for one with a photo
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207`
-- **Surfaces**: `lib/shared/widgets/weight_trend_chart.dart`, `lib/shared/widgets/weight_trend_photo_markers.dart`, `lib/features/profile/screens/reports_screen.dart`, `lib/features/profile/widgets/photo_timeline_graph_view.dart`, `lib/features/profile/services/photo_timeline_graph.dart`, `lib/features/profile/services/report_photo_rings.dart`
-- **What**: founder web observations 3 and 5 to 10 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`, unit A). The weight graph is built three times: Home (`WeightTrendChart`: date-proportional, weekly or monthly AVERAGE points on longer ranges, tooltip "avg 78.0 kg Aug 2026", weight labels printed on top of each other at the axis ends), Reports (`_buildLineChart`: every stored row at equal spacing, "3/5" date labels, a large default touch circle) and the photo viewer (`PhotoTimelineGraphView`). Photo days are gold rings on all three. Founder decisions W1 to W3: ONE shared graph; every range shows every real weigh-in (no averages; reverses D7 of `docs/plans/weight-photo-timeline.md`); a gold dot for a weigh-in and a green dot (`AppColors.ok`) for a weigh-in with a photo, no rings; clear axes; a tap on a green dot on Home still opens the photo, Reports dots are display-only.
-- **Done when**: Home, Reports and the photo viewer draw the weight line through one shared widget with the same points, dots, axes and touch behaviour; no averaged point or "avg" text is left; the axis labels cannot overlap (tested at the sizes the founder saw); the nested CLAUDE.md files and `docs/plans/weight-photo-timeline.md` say what changed.
-- **Progress 2026-12-07**: PR A1 (branch `web-obs-weight-graph`) moves Home and the photo viewer onto one widget, `WeightTrendGraph` (`lib/shared/widgets/weight_trend_graph.dart`): every real weigh-in day, gold and green dots, no averaged point, axis ends on step multiples (diagnose `12df59`). STILL OPEN: Reports (`_buildLineChart`, `report_weight_chart_rings.dart`, `report_photo_rings.dart`) moves in PR A2, which waits on two founder answers (plan `docs/plans/web-obs-shared-weight-graph.md`, Q1 and Q2). A2 also rewords the one comment that still says "gold ring" (`lib/core/copy/progress_photo_copy.dart:66`, an account-tier file, left out of A1 so a comment did not change A1's review tier) and the Reports ring caption.
-
 ## OI-647 — Phase build: what OI-646 leaves open (Train during a build, a build that fails after the window write, a declined commit, Home during an unsettled restore, the unlocked plan repair)
 
 - **Status**: OPEN
@@ -7835,6 +7824,117 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `lib/features/train/screens/train/screen.dart`, `lib/features/train/widgets/plan_header.dart`, `lib/features/train/providers/train_provider.dart`, `lib/shared/services/pro_phase_advance.dart`, `lib/features/auth/screens/restoring_screen.dart`, `lib/features/home/providers/home_provider.dart`
 - **What**: OI-646 (diagnose `a7c3d1`, plan `docs/plans/web-obs-home-preparing-phase.md`) gave Home a "preparing your next phase" state driven by a per-user signal (`phaseBuildRunningFor`, `phaseBuildRunningProvider`). Its four plan review rounds found these states that the unit does NOT change; each is pre-existing unless marked. (1) **Train during a build**: the hero slot (`train/screen.dart`, shown only under `isPhaseExpired()`, which turns false once the new window is written), `emptyWeekUnlockCopy` (`screen.dart:342`, can print "Complete Phase III to unlock Phase IV" on the W5+ chip for the seconds of a build) and the header's phase number (`plan_header.dart`, old phase beside the new week) do not read the signal. Two plan drafts tried and were withdrawn: a card that follows the signal must stay mounted through its own tap, and a rebuild of `currentPlanProvider` on the signal's true edge reads a window whose rows are not written yet. (2) **A build that throws after the window write** (`generateAndSchedule` writes `plan_start` / `plan_end` at `workout_schedule_read_service.dart:254-255`, then the rows): `isPhaseExpired()` is false with rows missing, no ensure retries, Home can show a rest day. NEW with OI-646: when `currentPlanProvider` is alive it now re-reads at the end of every build, finds week 1 without workout rows and starts Train's repair (`_autoGeneratePlan`) at once, which regenerates the OLD phase from today; before, that repair ran only when something else rebuilt the provider. (3) **A declined commit** (the account changes mid-build): the rows of the new phase stay under the old phase number; `reportDeclinedAdvanceLeftStaleRows` reports it, nothing repairs it on screen. (4) **Home during an unsettled restore** (the returning-user path `_goHome`): Home draws from the device's Hive while the cloud restore is still writing; each restore path runs `user_progress` before `scheduled_workouts` (`sync_service.dart:2049` / `2056`, `2336` / `2377`), so a device whose local plan is older than the cloud's can show a null today as a rest day in between. A different signal (the restore, not an advance) and a different honest message. (5) **Train's plan repair takes no lock** (`CurrentPlanNotifier._autoGeneratePlan`, `train_provider.dart`): it only waits for an advance that is ALREADY running; a repair that starts first and an ensure that starts next generate at once, and the signal does not cover the repair's writes. (6) Smaller: during a build the weekly strip keeps the pre-build week; an unrelated invalidation mid-build can redraw it from the half-written week; `phaseRepeatNudgeProvider` is not invalidated after an advance on the ensure and splash paths; the coach snapshot's `progress.week_label` is not changed by the header's `NEXT PHASE`. On the ensure path the signal ends BEFORE the streak reckon and the restore-tick bump that follow the build, so Home repaints once at the end of the build and once more from the tick, and the streak chip can show the pre-reckon value for that moment (code review of OI-646, P3).
 - **Done when**: the founder has decided which of (1) to (5) to build (each is a product or risk call, none blocks OI-646's fix); for each one built, a behavioural test holds a build (or a restore) open and reads the surface.
+
+
+## OI-648 — Weight graph photo marker: the green dot does not read as tappable and is overshadowed by neighbouring gold dots when weigh-ins are dense; founder idea: a small pin or bubble on photo days (brainstorm first)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-photo-marker-note`
+- **Surfaces**: `lib/shared/widgets/weight_trend_graph.dart`, `lib/shared/widgets/weight_trend_photo_markers.dart` (the one graph Home, Reports and the photo viewer draw)
+- **What**: founder observation 11 of 2026-12-07 (board `docs/plans/web-observations-2026-12-07.md`), made after units A1 and A2 (OI-645) put one graph on Home, Reports and the photo viewer. Decisions W1 and W3 made a photo day a green dot (`AppColors.ok`) of the same size as the gold weigh-in dots. Two things the founder saw: (1) nothing about a green dot says it can be tapped to open the photo; (2) when weigh-ins are dense the green dot is overshadowed by the gold dots next to it. Founder's idea: a small pin or bubble on the days where a photo was uploaded, so the user sees a picture is there; it must look decent. Not designed yet: the founder asked for a brainstorm first, after the 2026-12-07 batch is complete.
+- **Done when**: the founder has chosen a marker in a brainstorm (Wardroom design file read first; options shown as a before / after mock-up); the chosen marker is on the one shared graph, so on all three surfaces; a photo day is still visible between dense weigh-ins; the tap target and the tap rule on dense points (unit A's plan) still hold; a test pins it.
+
+## OI-649 — A failing screen load shows skeleton boxes for about 50 s: Riverpod 3 retries a failed FutureProvider ten times with backoff and nothing overrides it, so /admin (a final 403) waits out the retries, and SupabaseService.callFunction has no overall time limit (a 110-150 s function hang left the page on skeletons)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `lib/features/admin/providers/admin_dashboard_provider.dart`, `lib/features/admin/screens/admin_dashboard_screen.dart`, `lib/core/services/supabase_service.dart`, `pubspec.yaml`
+- **What**: found 2026-12-07 in the founder's web checks. Opening `/admin` with an account that is not on the admin list showed skeleton boxes for about 53 s before the clean "Not authorized" screen, although the server answered 403 within 0.2 to 1.5 s. The cloud log shows the SAME request sent 9 times in 37 s (gaps about 0.4, 2, 2, 2, 3.5, 7, 7, 13 s), the shape of an automatic retry with backoff. `pubspec.yaml` pins `flutter_riverpod ^3.3.1` (Riverpod 3 retries a provider whose future throws, by default, up to 10 times with backoff), `grep "retry:" lib` finds no override, and `adminDashboardProvider` (`admin_dashboard_provider.dart:12-15`) throws `AdminNotAuthorizedException`, a final answer, so each retry only prolongs `ScreenLoadingSkeleton` (`admin_dashboard_screen.dart:58`). INFERRED from the log pattern and the library version: confirm with a probe test that reads the provider state during the retries. Second part: `SupabaseService.callFunction` (`supabase_service.dart` `_invokeRaw`, `client.functions.invoke`) has no overall time limit; on the first attempt the function hung 111 s and 150 s and died with `WORKER_RESOURCE_LIMIT` (546), and the page stayed on skeletons throughout. Likely systemic: every screen that renders `.when(loading: skeleton)` over a provider that can throw may show its skeleton for the whole retry ladder before its error and retry button (root CLAUDE.md rule 13). Related: OI-657 (the slow database made the first call hang).
+- **Done when**: a stated retry rule for providers (no retry for a final answer such as `AdminNotAuthorizedException`; a bounded retry for network errors), applied to the admin provider and checked for every provider behind a skeleton screen (list them in this entry); an overall time limit on `callFunction` that ends in the screen's error state with its retry button; a behavioural test that reads the provider state at t=0 and after the first failure and sees the error state, not loading.
+
+## OI-650 — The Coach's suggestMeal is not forced on a meal ask (the model skipped it and quoted its own numbers) and drops every saved food whenever the model sets cuisine indian (no UI sets it); low-protein saved foods can never reach the top five
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `supabase/functions/_shared/tools/nutrition/suggestMeal.ts`, `supabase/functions/_shared/gemini.ts`, `supabase/functions/_shared/tool-loop.ts`, `docs/plans/coach-suggest-own-foods.md`
+- **What**: found 2026-12-07 in the founder's web checks of OI-623 (deployed as `ai-proxy` v137). Three asks to the Coach by one PRO account with three saved foods, one of them 30 g protein per 100 kcal: (1) a meal-suggestion question used `suggestMeal` (no cuisine), (2) "Suggest a high protein dinner now again" made NO tool call (`ai_coach_interactions.tool_calls` null) and the Coach quoted its own foods and calorie numbers, (3) "Suggest me a dinner now" used the tool but the MODEL set `cuisine: "indian"` (no UI sets it; the enum is `suggestMeal.ts:22-30`), and an Indian-only request offers none of the user's saved foods by design (plan decision 4; the note at `suggestMeal.ts:269` is for the model and was not passed on to the user). So whether a saved food is offered depends on two model choices. The tool setting is `functionCallingConfig: { mode: "AUTO" }` (`gemini.ts:1039`): nothing forces the tool. Also by design (plan section 6): the picks are ranked by protein per 100 kcal and cut to five, so a saved food under about 22 g protein per 100 kcal (the cutoff measured that day under the low-carb cap) can never appear. Founder 2026-12-07: enforce the tool, after the web checks.
+- **Done when**: (1) a saved food is offered whatever `cuisine` the model sends (the tool ignores the Indian-only filter for the user's own foods, with the note kept); (2) the server forces `suggestMeal` as the first call when the user's latest message is a clear request for a meal, dinner, lunch, breakfast, snack or food suggestion (Gemini `functionCallingConfig` mode ANY for that first round only, then AUTO), behind a kill switch, with a test that a question about a food (is paneer a good dinner) is NOT forced; (3) the founder decides whether a low-protein saved food may ever be offered. Platform tier: plan reviewed twice, B-pass, behavioural tests, and the `ai-proxy` deploy needs the founder's own go.
+
+## OI-651 — The Coach says Keto while the cloud user_profile.diet_strategy of the same account is low_carb (the device and the cloud copy of the strategy disagree, or the snapshot labels it wrong)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `supabase/functions/_shared/diet_strategies.ts`, `supabase/functions/_shared/tools/nutrition/suggestMeal.ts`, `lib/features/ai_coach/services/ai_snapshot_builder.dart`
+- **What**: found 2026-12-07 in the founder's web checks. The Coach told one PRO account "You're on a Keto strategy" (and "Your current strategy is Keto" on 2026-12-06), while the cloud `user_profile.diet_strategy` of that account reads `low_carb`. `suggestMeal` reads the cloud value (`readStoredProfile`, `suggestMeal.ts` around line 380) and its note would say Low carb (25 g carbs per serving), whereas the chat prompt takes the strategy from the snapshot the phone sends. Either the phone and the cloud copy disagree (a strategy change that did not reach the cloud, or a stale cloud row), or one side labels it wrongly. Not yet determined which.
+- **Done when**: the writer of `user_profile.diet_strategy` and the snapshot's strategy key are named by file and line, the account's device value is read, and the disagreement is explained and fixed (or shown to be a one-off); a test that the cloud copy follows the device after a strategy change.
+
+## OI-652 — Custom food created_at is the phone's local time stamped as UTC (16:50 stored at 11:20 UTC), so the cloud row is dated hours in the future and any reader that orders or windows by it (the Coach reads the newest 200 saved foods) is wrong
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `lib/core/services/nutrition_write_service.dart`, `lib/shared/repositories/food_repository.dart`, `lib/core/services/sync/sync_community.dart`, `supabase/functions/_shared/saved_foods.ts`
+- **What**: found 2026-12-07 in the founder's web checks. A custom food created at 16:50 IST on 2026-12-07 is stored in `user_custom_foods` with `created_at = 2026-12-07 16:50:14.938+00` while the server clock read 11:20 UTC: the cloud row is dated 5.5 hours in the future. **Writer:** `nutrition_write_service.dart:1217` `final now = DateTime.now();` and `:1291` `'created_at': now.toIso8601String()` (local time, no offset; the sibling writers at `:154` and `:899` use `.toUtc()`), pushed unchanged by `sync_community.dart:444`; `custom_food_rules.dart:389` already notes that the cloud returns `created_at` as `+00:00` where the writer stored local time with no offset. **Readers:** `food_repository.dart:59-108` (the newest `created_at` wins when keys of one id collapse) and the Coach's saved-food read (`_shared/saved_foods.ts`, the newest 200 rows). A phone in another time zone stamps a different shift, so ordering across devices is wrong. Root CLAUDE.md pitfall: a timestamp built from the local clock without an offset.
+- **Done when**: every custom-food `created_at` writer (`:978` has the same shape) stamps UTC (`now.toUtc()`), existing rows are decided (a cloud UPDATE migration with the founder's own go, or left with a stated reason), and a behavioural test sets a non-UTC clock and reads the stored value.
+
+## OI-653 — Snackbars do not go away on their own on the founder's iPhone web app (the Added to your foods message has no action and no duration, so Flutter's 4 s default should apply); 233 SnackBar sites in 63 files, cause unknown
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `lib/features/nutrition/widgets/custom_food_sheet.dart`
+- **What**: found 2026-12-07 in the founder's web checks, UNCONFIRMED. After saving a custom food on the iPhone web app the message "Added ... to your foods" stayed until the founder dragged it away, and the founder had seen the same in other places; a few minutes later the founder said it does go away on its own. The code gives this message Flutter's default 4 s (`custom_food_sheet.dart:830-838`: no action, no duration), and the app has 233 `SnackBar(` sites in 63 files (Flutter 3.41.4 per `test.yml`). Not reproduced; no cause found.
+- **Done when**: reproduced on the iPhone web app with a stopwatch (open the app, save a custom food, time the message) or closed as not reproduced; if it reproduces, the cause is named by file and line and one fix covers the sites.
+
+## OI-654 — The Coach's Queued. Tap APPLY to log it. bubble stays in the chat after the card turns to Logged
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `lib/features/ai_coach/widgets/tool_confirm_card.dart`, `lib/features/ai_coach/models/tool_intent.dart`, `lib/features/ai_coach/services/executed_message.dart`
+- **What**: found 2026-12-07 in the founder's web checks. After "log Amul shake" the Coach replied "Queued. Tap APPLY to log it." and showed the Log Meal card. After APPLY the card turned to a green "Logged" chip, but the "Queued. Tap APPLY to log it." bubble stayed in the chat (founder confirmed it remains). After the founder signed out and in again the green "Logged" chip was gone and only the old bubble remained, telling the user to tap APPLY with nothing to tap. The cloud log shows the tool call as `logMealByText` status `queued`. The source of the "Queued" text and where the card's applied state is stored are not yet located.
+- **Done when**: the writer of the bubble text and of the card's applied state are named by file and line; after APPLY (and after DISMISS) the bubble no longer asks the user to tap, and the Logged state survives a sign-out and sign-in (or the bubble says what happened); a behavioural test that applies the card, restarts the session and reads the bubble.
+
+## OI-655 — The AI breakdown card cuts its unknown-values caption to one line with an ellipsis (Protein, carbs and fat u...), so the user cannot read it
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `lib/features/nutrition/widgets/ai_breakdown_card.dart`, `lib/features/nutrition/widgets/edit_macros_sheet.dart`
+- **What**: found 2026-12-07 in the founder's web checks of step 7. An AI-tab row for a saved food whose protein, carbs and fat are unknown shows "?" for each, correct, and a caption under the food name that reads "Protein, carbs and fat u..."; after the founder typed a protein value it reads "Carbs and fat unknow...". The row's text widgets are forced to one line with an ellipsis (`ai_breakdown_card.dart`, `maxLines: 1` with `TextOverflow.ellipsis`, around lines 252-275) so the sentence cannot be read. The source of the caption string is not yet located (`edit_macros_sheet.dart:108` `editMacrosUnknownCaption` builds a similar sentence).
+- **Done when**: the caption is readable (shorter wording or wrapping) on a 390 px wide phone for the longest case (three unknown fields), with a widget test that renders it and finds no ellipsis.
+
+## OI-656 — log-client-error refuses signed-out error reports whose op_type is not on its allow-list: five 401s during one sign-out and Google sign-in, and the errors behind them are lost
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `supabase/functions/log-client-error/index.ts`, `lib/core/services/error_telemetry.dart`
+- **What**: found 2026-12-07 in the founder's web console check. During one sign-out and Google sign-in on desktop Chrome the console showed `POST .../log-client-error 401 (Unauthorized)`, and the cloud log shows five such answers (four at 11:54:57 UTC, one at 11:56:14), each from a signed-out caller (role anon). `log-client-error/index.ts:335-340` answers 401 to a signed-out report whose `op_type` is not in `PRE_AUTH_OP_TYPES` (`:120`), by design. So the app tried to report some error while it had no user and the report was thrown away; which `op_type` was sent is not known (the file's own comment, `:110`, says every allow-listed type needs a real client emitter).
+- **Done when**: the `op_type` of each refused report is found (a debug run of the sign-out flow with the console open, or a counter in the function's refusal log), and each is either allow-listed with its emitter or no longer sent while signed out; a test that a sign-out and sign-in produces no refused report.
+
+## OI-657 — The database is a Nano on the Free plan: disk IO budget depleting, memory commitment SEVERE, restore 3-39 s, a 2.5-minute admin hang, no automatic backups; upgrade to Pro and at least Micro before store launch
+
+- **Status**: OPEN
+- **Blocked on**: the founder: upgrade the Supabase organisation to Pro and the database to at least Micro before the store launch (decided 2026-12-07); Status stays OPEN; reopen_when: before the store launch
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `docs/operations/SECRET_INVENTORY.md`
+- **What**: found 2026-12-07 in the founder's web checks. Dashboard readings that day: organisation on the Free plan, database compute Nano (about 0.5 GB RAM, baseline disk IO 5 MB/s), banner "about to deplete its Disk IO Budget", memory commitment SEVERE (1.37 GB against a limit near 1.46 GB, still after a restart at 11:03 UTC), swap near the size of RAM, IO-wait spikes, "Last backup: No backups" (the Free plan has no automatic backups). Effects seen: a 2.5-minute hang of the `admin-dashboard-data` function (`WORKER_RESOURCE_LIMIT`, OI-649), checkpoints that wrote 93 buffers in 31 s at 10:37 UTC, and `restore-user-snapshot` taking 3 to 39 s for the same account within 20 minutes (single reads of 23 to 34 s that normally take 0.1 s), so sign-in to Home took about 40 s. The data is only 71 MB, so this is size and IO, not volume. Related: OI-658 (our own load).
+- **Done when**: the organisation is on Pro with at least Micro compute and daily backups visible; the restore and the admin call are timed again (restore under 5 s typical) and the numbers are written here; the founder's go and billing are theirs.
+
+## OI-658 — Our own database load is heavy for a Nano: two alerts INSERT statements at about 600 ms each over 3.4k calls, 13.9k client_errors inserts at 165 ms, 227k realtime polls
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `supabase/functions/log-client-error/index.ts`, `lib/core/services/sync_service.dart`
+- **What**: found 2026-12-07 from `pg_stat_statements` on the live database (counts since the last stats reset; read-only). Heaviest by total time: the `client_errors` insert through PostgREST (13,923 calls, mean 165 ms, 2,295 s total), the Realtime change-poll query (226,800 calls, mean 8.8 ms), two near-identical `public.alerts` INSERT statements (1,718 and 1,719 calls, mean about 600 ms each, about 2,100 s together; slow for a small table), and a `client_errors` select (13,874 calls, mean 49 ms). 13.9k client error rows in a testing-only app is itself a finding (a loop or a noisy emitter). None of these is proven to be the cause of the slow database (OI-657); on a Nano each costs disk IO.
+- **Done when**: each of the four is measured with EXPLAIN on a copy (never a lock on production), and the cause is decided: the `alerts` insert (an index or the dedupe query), the `client_errors` volume (which `op_type`s dominate, and a rate limit or a fix at the emitter), and whether Realtime is needed (the Telegram and realtime chain is deferred); the numbers after the change are written here.
 
 ## OI-628 — Deleted-user Storage sweep (unit a4, founder-approved 2026-09-26, never built): a failed or raced delete-account purge leaves files that nothing removes, and account_deletion_log.storage_purge_status has no reader
 

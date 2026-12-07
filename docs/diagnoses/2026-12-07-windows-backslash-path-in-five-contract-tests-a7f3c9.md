@@ -89,3 +89,7 @@ mutation_evidence: >
 
 The same defect as 9b1621, in tests written since. It surfaced when a merge commit on Windows ran
 the regression catalog. The fix and the proof are in the front matter above.
+
+A sixth, test/widgets/weight_trend_graph_test.dart (added on main on 2026-12-07), failed the same way when main
+was merged in again; same fix inside that merge commit. A planted second LineChart( file under
+lib/shared/widgets turned it red. Other Windows-only failures seen in a wider run are NOT covered by this note.

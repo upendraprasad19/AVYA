@@ -710,8 +710,12 @@ void main() {
     });
   });
 
-  group('the Weekly Report screen hands the profile to the callout (presence only)', () {
-    final screen = _src('lib/features/profile/screens/reports_screen.dart');
+  // OI-645 part A2: the call moved, with the weight card, into ReportWeightTrendCard (the
+  // footer of the shared card). `screen` below is that card's file; the Reports screen
+  // itself must mount the card once and build no line of its own.
+  group('the Weekly Report card hands the profile to the callout (presence only)', () {
+    final screen = _src('lib/features/profile/widgets/report_weight_trend_card.dart');
+    final reports = _src('lib/features/profile/screens/reports_screen.dart');
 
     /// The text of the `WeightProjectionLine(` call: from its open paren to the matching
     /// close, whitespace and a trailing comma removed, so the pin compares the ARGUMENTS
@@ -734,8 +738,17 @@ void main() {
       fail('unbalanced call');
     }
 
-    test('the call hands over the raw profile and the filtered weigh-ins, nothing else', () {
-      expect(callArguments(), 'WeightProjectionLine(profile:profile,entries:filtered)');
+    test('the call hands over the raw profile and the weigh-ins INSIDE the range, nothing else', () {
+      expect(callArguments(),
+          'WeightProjectionLine(profile:profile,entries:reportProjectionEntries(inRange))');
+    });
+
+    test('the Reports screen mounts the card once and builds no line or chart of its own', () {
+      expect('ReportWeightTrendCard('.allMatches(reports).length, 1);
+      expect(reports.contains('WeightProjectionLine('), isFalse);
+      expect(reports.contains('_buildLineChart'), isFalse);
+      expect(reports.contains('weightTrendTitlesData'), isFalse);
+      expect(reports.contains('LineChart('), isFalse);
     });
 
     test('the screen builds the line exactly once', () {
@@ -743,8 +756,10 @@ void main() {
     });
 
     test('the screen no longer decides the callout itself', () {
-      expect(screen.contains('_buildProjectionCallout'), isFalse);
-      expect(screen.contains("goal.contains('lose')"), isFalse);
+      for (final src in [screen, reports]) {
+        expect(src.contains('_buildProjectionCallout'), isFalse);
+        expect(src.contains("goal.contains('lose')"), isFalse);
+      }
     });
   });
 }

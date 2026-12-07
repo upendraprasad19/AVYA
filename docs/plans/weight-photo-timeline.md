@@ -43,7 +43,9 @@ lands, start the next open slice in the same turn. Stop only at the ask-points l
 decisions W1 to W3):** D7 is REVERSED: every range draws every real weigh-in, no weekly or
 monthly average. D8 and D16 change: a weigh-in with a photo is a GREEN dot (`AppColors.ok`), a
 plain weigh-in a gold dot, no ring; the Home tap on a green dot still opens the viewer. Home and
-the photo viewer draw one shared graph since OI-645 PR A1; Reports follows in PR A2.
+the photo viewer draw one shared graph since OI-645 PR A1; Reports since PR A2 (slice 3c's rings
+and caption on the Reports chart are replaced by the same green dots, which open the photo there
+too).
 
 ## Slices
 

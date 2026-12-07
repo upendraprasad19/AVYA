@@ -303,7 +303,7 @@ void main() {
     for (final f in Directory('lib/shared/widgets').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       if (RegExp(r'\bLineChart\(').hasMatch(f.readAsStringSync())) {
-        withChart.add(f.path);
+        withChart.add(f.path.replaceAll(r'\', '/'));
       }
     }
     expect(withChart, ['lib/shared/widgets/weight_trend_graph.dart']);
@@ -312,5 +312,27 @@ void main() {
         .readAsStringSync();
     expect(RegExp(r'\bLineChart\(').hasMatch(view), isFalse);
     expect(view.contains('WeightTrendGraph('), isTrue);
+  });
+
+  test('one graph, Reports too (OI-645 part A2): no weight file of Home or '
+      'Profile builds a line chart of its own, and the Reports screen builds '
+      'none at all (presence only)', () {
+    final own = <String>[];
+    for (final dir in ['lib/features/home', 'lib/features/profile']) {
+      for (final f in Directory(dir).listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        final path = f.path.replaceAll(r'\', '/');
+        if (!path.contains('weight')) continue;
+        if (RegExp(r'\bLineChart\(').hasMatch(f.readAsStringSync())) {
+          own.add(path);
+        }
+      }
+    }
+    expect(own, isEmpty);
+    final reports = File('lib/features/profile/screens/reports_screen.dart')
+        .readAsStringSync();
+    expect(RegExp(r'\bLineChart\(').hasMatch(reports), isFalse);
+    expect(reports.contains('fl_chart'), isFalse);
+    expect(reports.contains('ReportWeightTrendCard('), isTrue);
   });
 }

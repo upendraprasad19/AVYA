@@ -147,6 +147,9 @@ void main() {
     expect([for (final e in chart.entries) e.date],
         ['2026-12-01', '2026-12-08']);
     expect(chart.targetWeight, 75);
+    expect(chart.chartHeight, 150, reason: 'Home\'s plot height (Reports asks for more)');
+    expect(chart.footerBuilder, isNull, reason: 'Home keeps the built-in footer');
+    expect(chart.onViewFullHistory, isNull);
     expect(chart.goal, '', reason: 'no profile row: the no-direction arm');
     expect(chart.photos, hasLength(1));
     expect(chart.photos.single.id, 'p1');
