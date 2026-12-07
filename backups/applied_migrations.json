@@ -1636,5 +1636,14 @@
     "diagnose": "5b1e0a",
     "slug": "ai_request_replay_columns",
     "note": "OI-428 gateway re-send no double spend (founder decision 2026-12-06: a request that failed at the gateway does not use up a daily unit). Adds ai_coach_interactions.client_request_id (text, nullable, CHECK ^req_[0-9a-f]{20}$) and replay_body (text, nullable) plus the UNIQUE partial index uq_ai_coach_interactions_user_channel_request (user_id, channel, client_request_id) WHERE client_request_id IS NOT NULL, so a second plain INSERT of one id raises 23505 and the statement rolls the BEFORE INSERT quota trigger back. Metadata-only on 403 rows, lock_timeout 5s, one apply_migration call, cloud version 20261206165956; read back live: both columns text/nullable, index and CHECK as written, 0 rows filled. Nothing reads the columns until the ai-proxy deploy (own go); ENABLE_REQUEST_REPLAY stays off until its own go. Limits: an upsert (ON CONFLICT DO NOTHING) would keep the unit, so the reservation INSERTs must stay plain (harness C14); RLS lets a client UPDATE these columns on its own rows (self only). Rollback: inline (DROP INDEX, DROP COLUMN replay_body, client_request_id under lock_timeout 5s; run after ai-proxy is redeployed or the switch is off)."
+  },
+  {
+    "migration": "205",
+    "applied_at": "2026-12-07T12:26:06+05:30",
+    "hash": "sha256:0b437409339a78c91cc90bf99757616c5497c60ba1158990f816596b320b8457",
+    "applier": "claude-via-mcp",
+    "diagnose": "a26d20",
+    "slug": "food_database_calories_macros_repair",
+    "note": "OI-626 four shared-library food rows with one wrong column each: F1211 Parle G biscuit calories 3.4 -> 454, F1346 Haldiram khatta mitha carbs 0.1 -> 57.4 (carbs_std 0 -> 11.5), F1388 Cadbury CHOCOBAKES fat 0.1 -> 21.9, F1219 Balaji wheels protein 75 -> 7.5 (each with its _std column). Data UPDATE only, forward-only, no schema change: four guarded UPDATEs in one DO block (each WHERE the old wrong value, GET DIAGNOSTICS must be 1 row, lock_timeout 5s), one apply_migration call on the founder's go 2026-12-07, cloud version 20261207065606; read back live: the four rows hold the corrected values, the band and macro-sum scan flags 0 of 1431 rows. Rehearsed in docker (30 cases, 7 mutants red) from test/sql/food_database_calories_macros_repair_local.sh; the draft was copied byte for byte (cmp identical) to this file. Rollback: inline (the reverse UPDATE, in the comment block at the end of the file)."
   }
 ]

@@ -22,7 +22,7 @@ if [ -z "${F:-}" ]; then
 fi
 ASSET="$ROOT/assets/data/food_database.json"
 OLD="$ROOT/test/fixtures/food_library_calories_macros_old_rows.json"
-C="fdcm-pgtest"
+C="fdcm-pgtest-$$"   # unique per run: two runs at once must not remove each other's container
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
 FAILS=0
 WORK="$(mktemp -d)"
@@ -69,11 +69,14 @@ TOTAL=$(cat "$WORK/count.txt")
 
 docker rm -f "$C" >/dev/null 2>&1 || true
 docker run -d --name "$C" -e POSTGRES_PASSWORD=pw "$IMG" >/dev/null || { echo "could not start the container"; exit 2; }
-for i in $(seq 1 60); do
-  docker exec "$C" pg_isready -U postgres >/dev/null 2>&1 && break
+# Ready = three answers to a real query over TCP in a row. The image first runs a temporary server on the unix socket only, then restarts it with TCP on:
+# pg_isready / a socket query plus a fixed sleep could land the fixture in the temporary server, which the restart throws away.
+ready=0
+for i in $(seq 1 120); do
+  if docker exec "$C" psql -h 127.0.0.1 -U postgres -X -q -t -A -c 'select 1' >/dev/null 2>&1; then ready=$((ready + 1)); [ "$ready" -ge 3 ] && break; else ready=0; fi
   sleep 1
 done
-sleep 2
+[ "$ready" -ge 3 ] || { echo "the container never became ready"; exit 2; }
 
 pg <<'SQL'
 CREATE TABLE public.food_database (
@@ -136,7 +139,7 @@ four_before=$(pg -t -A -c "select md5(string_agg(public.fd_norm(f), ',' order by
 pg -c "update public.food_database set protein_per_100g = 74 where id = '$I1219'" >/dev/null
 out=$(pg -1 < "$F" 2>&1); rc=$?
 if [ $rc -eq 0 ]; then bad "applied although the last row drifted (no old-value guard)"
-elif echo "$out" | grep -q 'F1219 expected 1 row, updated 0'; then ok "a drifted last row aborts with the guard's own message"
+elif grep -q 'F1219 expected 1 row, updated 0' <<<"$out"; then ok "a drifted last row aborts with the guard's own message"
 else bad "failed for another reason: $(echo "$out" | head -n 2)"; fi
 n=$(pg -t -A -c "select count(*) from public.food_database where (id='$I1211' and calories_per_100g=3.4) or (id='$I1346' and carbs_per_100g=0.1) or (id='$I1388' and fat_per_100g=0.1)")
 [ "$n" = "3" ] && ok "the three earlier rows are untouched after the abort (one transaction)" || bad "earlier rows changed after the abort ($n of 3 still old)"
@@ -149,7 +152,7 @@ for spec in "$I1211:calories_std:3.5" "$I1346:carbs_std:0.5" "$I1388:fat_std:0.2
   pg -c "update public.food_database set $col = $val where id = '$id'" >/dev/null
   out=$(pg -1 < "$F" 2>&1); rc=$?
   if [ $rc -eq 0 ]; then bad "applied although $col of $id drifted (the guard skips the _std column)"
-  elif echo "$out" | grep -q 'expected 1 row, updated 0'; then ok "a drift in $col alone aborts"
+  elif grep -q 'expected 1 row, updated 0' <<<"$out"; then ok "a drift in $col alone aborts"
   else bad "drift in $col failed for another reason: $(echo "$out" | head -n 2)"; fi
   pg -c "update public.food_database set $col = $oldv where id = '$id'" >/dev/null
 done
@@ -160,7 +163,7 @@ pg -c "create table public.fd_backup as select * from public.food_database where
 pg -c "delete from public.food_database where id = '$I1346'" >/dev/null
 out=$(pg -1 < "$F" 2>&1); rc=$?
 if [ $rc -eq 0 ]; then bad "applied although a row is missing"
-elif echo "$out" | grep -q 'F1346 expected 1 row, updated 0'; then ok "a missing row aborts with the guard's own message"
+elif grep -q 'F1346 expected 1 row, updated 0' <<<"$out"; then ok "a missing row aborts with the guard's own message"
 else bad "failed for another reason: $(echo "$out" | head -n 2)"; fi
 pg -c "insert into public.food_database select * from public.fd_backup" >/dev/null
 pg -c "drop table public.fd_backup" >/dev/null
@@ -186,7 +189,7 @@ n=$(pg -t -A -c "$SCAN")
 
 # A re-run aborts (the old-value guard no longer matches).
 out=$(pg -1 < "$F" 2>&1); rc=$?
-if [ $rc -ne 0 ] && echo "$out" | grep -q 'F1211 expected 1 row, updated 0'; then ok "a re-run aborts (nothing to correct twice)"; else bad "a re-run did not abort cleanly (rc=$rc)"; fi
+if [ $rc -ne 0 ] && grep -q 'F1211 expected 1 row, updated 0' <<<"$out"; then ok "a re-run aborts (nothing to correct twice)"; else bad "a re-run did not abort cleanly (rc=$rc)"; fi
 
 # Access is unchanged.
 n=$(docker exec -i "$C" psql -U postgres -X -q -t -A -c "set role anon; select count(*) from public.food_database where id = '$I1211' and calories_per_100g = 454")
@@ -218,7 +221,7 @@ done
 t0=$(date +%s)
 out=$(pg -1 < "$F" 2>&1); rc=$?
 t1=$(date +%s)
-if [ $rc -ne 0 ] && echo "$out" | grep -qi 'lock timeout'; then ok "a held lock makes the migration give up (lock timeout)"; else bad "no lock timeout on a held lock (rc=$rc): $(echo "$out" | head -n 2)"; fi
+if [ $rc -ne 0 ] && grep -qi 'lock timeout' <<<"$out"; then ok "a held lock makes the migration give up (lock timeout)"; else bad "no lock timeout on a held lock (rc=$rc): $(echo "$out" | head -n 2)"; fi
 [ $((t1 - t0)) -le 8 ] && ok "it gave up within 8 s ($((t1 - t0)) s)" || bad "it waited $((t1 - t0)) s"
 sleep 11
 if pg -1 < "$F" >/dev/null 2>&1; then ok "re-applied after the lock is released"; else bad "re-apply after the lock failed"; fi
