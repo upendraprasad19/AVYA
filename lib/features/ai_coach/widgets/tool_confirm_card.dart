@@ -76,7 +76,7 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     // the dismissal even if PendingToolIntentsNotifier state is lost.
     try {
       HiveService.instance.coachBox.put(
-        'intent_${widget.intent.id}_dismissed_at',
+        dismissedMarkerKey(widget.intent.id),
         DateTime.now().toIso8601String(),
       );
     } catch (_) {/* never block on telemetry */}

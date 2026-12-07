@@ -30,6 +30,7 @@
 // closes-finding: tech-debt-audit-2026-05-20-A10
 
 import 'package:meta/meta.dart';
+import '../models/tool_intent_ref.dart';
 import '../services/ai_snapshot_builder.dart';
 import '../services/coach_memory_service.dart';
 import '../services/pattern_detector.dart';
@@ -128,6 +129,7 @@ class AiCoachRepository {
     required String modelUsed,
     bool hadHardFailure = false,
     bool refunded = false,
+    List<ToolIntentRef>? toolIntents,
   }) =>
       CoachInteractionRepository.instance.updateInteractionWithResponse(
         key,
@@ -135,6 +137,7 @@ class AiCoachRepository {
         modelUsed: modelUsed,
         hadHardFailure: hadHardFailure,
         refunded: refunded,
+        toolIntents: toolIntents,
       );
 
   /// Bug 2026-05-22 / diagnose b4a09c — A10 refactor (commit d6e472c,

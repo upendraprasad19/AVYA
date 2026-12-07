@@ -59,6 +59,11 @@ const Duration kToolIntentTtl = Duration(hours: 1);
 /// `PendingToolIntentsNotifier.confirm`'s replay check (OI-538 Landing 3c).
 String dispatchedMarkerKey(String intentId) => 'intent_${intentId}_dispatched_at';
 
+/// The coachBox key `ToolConfirmCard._skip` stamps when the user dismisses a
+/// card (`intent_<id>_dismissed_at`). ONE formula for the writer and the
+/// readers (the chat screen's card filter, OI-654's settled reply line).
+String dismissedMarkerKey(String intentId) => 'intent_${intentId}_dismissed_at';
+
 /// A typed write intent emitted by the server-side AI coach tool registry.
 /// The client confirms with the user, then [ToolDispatcher.execute]s it
 /// against the right Hive repository.
