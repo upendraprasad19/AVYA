@@ -19,6 +19,7 @@
 // unreadable = ON, cleared with the box at sign-out like every `disable_*`).
 library;
 
+import '../../../core/services/coach_card_outcome_outbox.dart';
 import '../../../core/services/hive_service.dart';
 import '../models/tool_intent.dart';
 import '../models/tool_intent_ref.dart';
@@ -64,8 +65,11 @@ bool get queuedLineSettleEnabled {
   }
 }
 
-/// What is true of ONE linked intent right now.
-enum IntentFact { applied, partial, noChange, dismissed, live, gone }
+/// What is true of ONE linked intent right now. `unrecorded` (OI-663) is a
+/// card of a cloud-restored reply whose outcome the cloud does not hold: it
+/// may have been applied (a push that never landed) or never tapped, so the
+/// sentence keeps the neutral line.
+enum IntentFact { applied, partial, noChange, dismissed, live, gone, unrecorded }
 
 /// The facts a settled sentence is worded from.
 class QueuedLineState {
@@ -157,6 +161,9 @@ String? _settledWord(QueuedLineState state) {
   final facts = state.facts;
   if (facts.isEmpty) return kQueuedSettledNoCard;
   if (facts.contains(IntentFact.live)) return null;
+  // OI-663: the cloud cannot say "never applied", so one card with no
+  // recorded outcome keeps the whole sentence neutral (never `Not applied.`).
+  if (facts.contains(IntentFact.unrecorded)) return kQueuedSettledNoCard;
   if (facts.every((f) => f == IntentFact.noChange)) return kQueuedSettledNoChange;
   final applied = facts.where((f) => f == IntentFact.applied).length;
   final partial = facts.contains(IntentFact.partial);
@@ -229,6 +236,23 @@ IntentFact intentFactOf({
         : fromLog();
   }
   if (hasDismissedMarker) return IntentFact.dismissed;
+  // OI-663: a cloud-restored row has no marker and no live intent; its ref
+  // carries what the cloud recorded. A ref this device wrote has no outcome
+  // and falls through to the rules above and below, unchanged.
+  if (live == null && ref.outcome != null) {
+    switch (ref.outcome) {
+      case CoachCardOutcome.applied:
+        return IntentFact.applied;
+      case CoachCardOutcome.appliedInPart:
+        return IntentFact.partial;
+      case CoachCardOutcome.nothingChanged:
+        return IntentFact.noChange;
+      case CoachCardOutcome.dismissed:
+        return IntentFact.dismissed;
+      default:
+        return IntentFact.unrecorded;
+    }
+  }
   if (live == null) return IntentFact.gone;
   switch (live.status) {
     case ToolIntentStatus.executed:

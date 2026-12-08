@@ -206,6 +206,69 @@ void main() {
       expect(fact(null), IntentFact.gone);
     });
 
+    // OI-663: a cloud-restored row's ref carries the outcome the cloud holds.
+    test('a restored ref (no marker, no live intent) reads its recorded '
+        'outcome; anything else is unrecorded', () {
+      IntentFact restored(String? outcome,
+              {ToolIntent? l, bool d = false, bool x = false}) =>
+          intentFactOf(
+              ref: ToolIntentRef(
+                  id: 'i1', type: 'log_meal_by_text', outcome: outcome),
+              live: l,
+              hasDispatchedMarker: d,
+              hasDismissedMarker: x);
+      expect(restored('applied'), IntentFact.applied);
+      expect(restored('applied_in_part'), IntentFact.partial);
+      expect(restored('nothing_changed'), IntentFact.noChange);
+      expect(restored('dismissed'), IntentFact.dismissed);
+      expect(restored('unrecorded'), IntentFact.unrecorded);
+      expect(restored('failed'), IntentFact.unrecorded);
+      expect(restored(''), IntentFact.unrecorded);
+      // A ref this device wrote has no outcome: unchanged.
+      expect(restored(null), IntentFact.gone);
+      // The device's own truth wins over the cloud's word.
+      expect(restored('dismissed', d: true), IntentFact.applied);
+      expect(restored('applied', x: true), IntentFact.dismissed);
+      expect(restored('applied', l: live(ToolIntentStatus.pending)),
+          IntentFact.live);
+      expect(restored('unrecorded', l: live(ToolIntentStatus.rejected)),
+          IntentFact.dismissed);
+    });
+
+    test('any unrecorded card keeps the sentence neutral, never '
+        '"Not applied." and never "Applied."', () {
+      for (final facts in [
+        [IntentFact.unrecorded],
+        [IntentFact.applied, IntentFact.unrecorded],
+        [IntentFact.unrecorded, IntentFact.dismissed],
+        [IntentFact.partial, IntentFact.unrecorded, IntentFact.noChange],
+        [IntentFact.gone, IntentFact.unrecorded],
+      ]) {
+        expect(settleQueuedLines(line, state: _s(facts)),
+            kQueuedSettledNoCard,
+            reason: '$facts');
+      }
+      // A card still live keeps the sentence as it is, as before.
+      expect(
+          settleQueuedLines(line,
+              state: _s([IntentFact.live, IntentFact.unrecorded])),
+          line);
+    });
+
+    test('ToolIntentRef keeps the outcome through toMap / parseList, and '
+        'writes none for a device ref', () {
+      const r = ToolIntentRef(id: 'i1', type: 't', outcome: 'applied');
+      expect(r.toMap(), {'id': 'i1', 'type': 't', 'outcome': 'applied'});
+      expect(const ToolIntentRef(id: 'i1', type: 't').toMap(),
+          {'id': 'i1', 'type': 't'});
+      final back = ToolIntentRef.parseList([
+        r.toMap(),
+        {'id': 'i2', 'type': 't'},
+        {'id': 'i3', 'type': 't', 'outcome': 5},
+      ]);
+      expect([for (final b in back) b.outcome], ['applied', null, null]);
+    });
+
     test('a pending intent PAST the ttl is still live (its card is shown)', () {
       final old = ToolIntent(
         id: 'i1',

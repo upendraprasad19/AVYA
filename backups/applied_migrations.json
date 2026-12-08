@@ -1645,5 +1645,14 @@
     "diagnose": "a26d20",
     "slug": "food_database_calories_macros_repair",
     "note": "OI-626 four shared-library food rows with one wrong column each: F1211 Parle G biscuit calories 3.4 -> 454, F1346 Haldiram khatta mitha carbs 0.1 -> 57.4 (carbs_std 0 -> 11.5), F1388 Cadbury CHOCOBAKES fat 0.1 -> 21.9, F1219 Balaji wheels protein 75 -> 7.5 (each with its _std column). Data UPDATE only, forward-only, no schema change: four guarded UPDATEs in one DO block (each WHERE the old wrong value, GET DIAGNOSTICS must be 1 row, lock_timeout 5s), one apply_migration call on the founder's go 2026-12-07, cloud version 20261207065606; read back live: the four rows hold the corrected values, the band and macro-sum scan flags 0 of 1431 rows. Rehearsed in docker (30 cases, 7 mutants red) from test/sql/food_database_calories_macros_repair_local.sh; the draft was copied byte for byte (cmp identical) to this file. Rollback: inline (the reverse UPDATE, in the comment block at the end of the file)."
+  },
+  {
+    "migration": "206",
+    "applied_at": "2026-12-08T11:55:17+05:30",
+    "hash": "sha256:4f75c8b0d928ceb96fb0c4eca7e1f6bd7ce6c5057086e6a1a141e11da6bfdb58",
+    "applier": "claude-via-mcp",
+    "diagnose": "6c3d9e",
+    "slug": "coach_card_outcome",
+    "note": "OI-663 coach card outcome in the cloud (founder decision 2026-12-08). Adds ONE function public.set_coach_card_outcome(p_intent_id uuid, p_outcome text) returns boolean: SECURITY INVOKER, search_path public, pg_temp, finds the row by auth.uid() under the own-row RLS, adds outcome and outcome_at to the one queued tool_calls element with that intent_id, first write wins, reply rows newer than 8 days only. No table, column, index or row changes at apply time. Reviewed as the draft test/sql/coach_card_outcome_draft.sql (plan v4, three review rounds; B-pass docs/reviews/fc84ff0bd-review.md; rehearsed in local docker by test/sql/coach_card_outcome_local.sh, 52 checks), minted mig/206, copied byte for byte (cmp identical), rehearsed again on the numbered file (all pass), applied via MCP apply_migration (version 20261208062517) after the founder's explicit go. Live after the apply: EXECUTE false for anon, true for authenticated (and service_role, by the project's default privileges; auth.uid() is NULL there, so the function raises), prosecdef false, proconfig search_path=public, pg_temp, comment stored; triggers and policies of ai_coach_interactions unchanged. Nothing calls it until the client build with this branch; ai-proxy stores intent_id on queued records only after its own deploy (own go). Rollback: inline, DROP FUNCTION IF EXISTS public.set_coach_card_outcome(uuid, text)."
   }
 ]

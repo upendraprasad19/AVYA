@@ -534,6 +534,18 @@ overwrite a present local row (`if (box.get(key) != null) continue;`).
   the preferences upsert, a wholesale replace that would let an older device lower it.
   Hidden chat rows are still restored in full (`_restoreCoachInteractions`); the marker
   hides them at read time.
+- **Coach card outcome (OI-663, `6c3d9e`):** the outcome of a coach APPLY card (applied,
+  applied in part, nothing changed, dismissed) is kept in `coachBox['card_outcome_outbox']`
+  (`CoachCardOutcomeOutbox`) and sent by `pushCoachCardOutcomes` through the function
+  `set_coach_card_outcome` (first write wins; it adds `outcome` / `outcome_at` to the
+  card's own `queued` element of `ai_coach_interactions.tool_calls`, found by the
+  `intent_id` ai-proxy stores there). One pass at a time; an answer removes the entry,
+  a refusal by the server (`isCardOutcomeRefusal`; never an outage-shaped answer such as a 503) counts a try (dropped at 5), anything else keeps it. Retry legs:
+  the head of `_syncCoachInteractions` and the sign-out teardown (2 s, read-only on the
+  box). It never calls `_reportSyncFailure`. `coachRowFromCloud` spreads
+  `coachRestoredCardLink(tool_calls)`, so a restored reply row carries `tool_intents`
+  with each card's recorded outcome (or `unrecorded`); a local row that already exists
+  is not touched. Kill switch `disable_card_outcome_sync`.
 - **Shared turn key (coach chat, OI-503, `d4a7c9`):** a coach turn's identity is the
   phone's Hive key (`coach_<ms>`), carried through the server as
   `ai_coach_interactions.client_key` (migration 178; written by ai-proxy, ai-media-proxy

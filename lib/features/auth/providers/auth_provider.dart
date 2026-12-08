@@ -1248,6 +1248,17 @@ class AuthNotifier extends Notifier<AuthState2> {
       } catch (e) {
         debugPrint('[auth/signOut] target-history push skipped: $e');
       }
+      // OI-663 (diagnose 6c3d9e): a coach card outcome the cloud has not seen
+      // yet (applied or dismissed just before signing out) would be wiped
+      // below and the restored bubble could not say what happened. Same
+      // bounds: 2 s, never throws, session still live; read-only on the box.
+      try {
+        await SyncService.instance
+            .pushCoachCardOutcomes(clearMarkerUid, fromSignOut: true)
+            .timeout(const Duration(seconds: 2));
+      } catch (e) {
+        debugPrint('[auth/signOut] card-outcome push skipped: $e');
+      }
     }
     await debugTeardownStepHook?.call('clearAllData');
     if (_stepMayRun(gate, 'clearAllData')) {

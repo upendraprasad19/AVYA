@@ -7906,16 +7906,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: flag protocol (root CLAUDE.md section 4.6): the old paths (the library's ten-ask retry and no default limit) stay reachable behind two debug-set configBox switches until the new rule is seen working. Each switch is read in exactly one place.
 - **Done when**: both switches, their getters and the library-default branch are deleted in the same batch that records the device check, with the tests that exercise the switch removed or repointed.
 
-## OI-663 — The outcome of a coach card (Applied, Dismissed) does not survive a sign-out and sign-in: the cloud keeps no record of it
-
-- **Status**: OPEN
-- **Blocked on**: founder decision, then the record needs a migration or a new cloud column (not applied without the founder's own go). Before store launch every account is a testing account, so this is `upstream_blocked`, `reopen_when: store launch`.
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi654-655-coach-queued-line-caption`
-- **Surfaces**: `lib/features/ai_coach/services/queued_line_settlement.dart`, `lib/core/services/sync/sync_coach.dart` (`coachRowFromCloud`), `lib/features/ai_coach/widgets/tool_confirm_card.dart`, `ai_coach_interactions` (cloud)
-- **What**: found by the OI-654 plan review (2026-12-07). A sign-out wipes the coach box (the intent markers and the reply's link), and the next sign-in rebuilds the chat from the cloud, which holds the reply text and no record that its card was applied or dismissed (the tool call stays `queued`). OI-654 therefore words a restored "Queued. Tap APPLY" bubble as "That card is no longer open." (true, but it does not say whether the action happened), and the green "Logged" chip cannot come back.
-- **Done when**: the founder decides between recording the outcome in the cloud row (a column or a field the server writes when an intent is applied or dismissed, read back by the restore) and accepting the neutral line; if recorded, a behavioural test applies a card, signs out and in and reads the bubble.
-
 ## OI-664 — Other coach reply texts keep the same stale shape after their card is dealt with: the legacy tag-card lines, "Confirm below and it's done." and "Tap Complete workout on the tile below"
 
 - **Status**: OPEN
@@ -7995,3 +7985,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   - Siblings already open, not repeated here: OI-415, OI-446.
   - Why it matters: CI is Linux, so nothing that gates `main` sees these; on the laptop a red test can refuse a merge commit (PR #455 was refused twice) and a real failure can hide among them.
 - **Done when**: first the `sync_with_main` group is read and either the tool or the tests are fixed with a diagnose-doc; then the nine files pass on Windows with no test skipped or loosened, and `land_pr.sh` either runs on Windows or says plainly that it does not.
+
+## OI-665 — Remove the kill switch disable_card_outcome_sync (coach card outcome in the cloud, OI-663) after the device check
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-08 · filed via mint_oi.sh from branch `oi663-coach-card-outcome`
+- **Surfaces**: `lib/core/services/coach_card_outcome_outbox.dart` (`cardOutcomeSyncEnabled`, `kDisableCardOutcomeSyncKey`), `lib/core/services/sync/sync_coach.dart` (`pushCoachCardOutcomes`), `test/contracts/coach_card_outcome_writer_to_reader_test.dart` (the three-reads pin), `test/sync/coach_card_outcome_push_test.dart`
+- **What**: OI-663 ships the coach card outcome record behind `configBox['disable_card_outcome_sync']` (CLAUDE.md §4.6: default ON, the switch set to `true` records nothing, pushes nothing and restores no link, so the restored bubble is the one before OI-663). The old path it keeps reachable is "no link on a restored row". The switch is read in exactly three places (`CoachCardOutcomeOutbox.record`, `pushCoachCardOutcomes`, `coachRestoredCardLink`).
+- **Done when**: after the founder's device check (apply a coach card, sign out, sign in, the bubble reads "Applied."; dismiss one, same check, "Dismissed.") with migration `set_coach_card_outcome` applied and `ai-proxy` deployed, the switch, its constant, its three reads and the switch cases of the two tests are removed in one commit, and the nested docs stop naming it.
+

@@ -156,6 +156,7 @@ SoT concept's columns must stay in sync"):
 | `user_profile` | `onboarding_completed_at` + most profile fields | `ProfileWriteService` + onboarding |
 | `subscriptions` | `subscription_state`, `subscription_payment_grace_window` | `verify-payment` Edge Function + `razorpay-webhook` |
 | `ai_coach_interactions` | `coach_interactions`, `food_text_analysis_daily_cap` | `ai-proxy` Edge Function + `ai_coach_repository` |
+| `ai_coach_interactions` (`outcome` / `outcome_at` on a queued `tool_calls` element) | `coach_card_outcome` | `set_coach_card_outcome` RPC (migration 206), ONLY writer, called by `SyncService.pushCoachCardOutcomes` — never a plain UPDATE |
 | `coach_memory` | `coach_memory_coach_notes_upward_sync`, `coach_extraction_locked_fields` (conflict-marker half) | `ai_coach_repository` upward sync; `daily-snapshot`'s `mergeCoachingNotes` (conflict markers) |
 | `user_profile` (`coach_extraction_locked_fields` column) | `coach_extraction_locked_fields` | `lock_coach_extraction_fields` RPC (migration 148), ONLY writer — never a plain UPDATE |
 | `user_profile` (`target_history` column) | `nutrition_target_history` | `merge_target_history` RPC (migration 190), called by `SyncService.pushTargetHistory` |

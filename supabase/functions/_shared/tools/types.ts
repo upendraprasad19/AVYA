@@ -69,6 +69,15 @@ export interface ToolCallRecord {
   args?: Record<string, any>;
   latency_ms?: number;
   error?: string;
+  /**
+   * OI-663: on a `queued` record of an APPLY card only, the id and the type
+   * of the intent this call queued (the card's identity on the client). The
+   * client records the card's outcome on this element through the RPC
+   * `set_coach_card_outcome` (`outcome`, `outcome_at`), and a restore reads
+   * it back. The tile record and the legacy tag marker carry neither.
+   */
+  intent_id?: string;
+  intent_type?: string;
 }
 
 /** A tool definition — one of these per tool. Lives in supabase/functions/_shared/tools/<family>/<toolName>.ts. */

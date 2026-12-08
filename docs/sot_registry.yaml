@@ -1372,7 +1372,7 @@ concepts:
           Rebuilds the context via buildAiContext() between retry
           rounds so the snapshot reflects post-mutation Hive state.
       - file: lib/core/services/sync_service.dart
-        line_range: 1409-1553
+        line_range: 1410-1554
         method: pushSnapshot (coalesced) -> pushSnapshotNow (body)
         semantic: pass-through
         fields_read: [<full context map>]
@@ -2177,7 +2177,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/core/services/sync_service.dart
-        line_range: 1651-1714
+        line_range: 1652-1715
         method: _replayPendingOnboardingSync (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -3497,7 +3497,7 @@ concepts:
           cancelFor does not swallow: a failed cancel fails the create or edit before the
           put. A NEW custom_food_* writer must call it for the id it writes.
       - file: lib/core/services/sync_service.dart
-        line_range: 243-249
+        line_range: 244-250
         method: _onUserChanged (PendingCustomFoodDeletes.resetForUser + _customItemsSlot.reset)
         semantic: per-account reset, placed beside the b4e7a1 marker
         notes: |
@@ -3529,7 +3529,7 @@ concepts:
         notes: |
           configBox disable_custom_food_delete; removal OI-583.
       - file: lib/core/services/sync_service.dart
-        line_range: 846-875
+        line_range: 847-876
         method: kCustomItemRequestTimeout + customItemRequestTimeoutForTests + _customItemsSlot
         semantic: request bound and the single-flight slot
         notes: |
@@ -3949,7 +3949,7 @@ concepts:
       defect this concept exists to fix.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1613-1618
+        line_range: 1624-1629
         method: terms-write block inside _ensureLocalUser (not itself a named method)
         semantic: hive-write
         notes: |
@@ -4155,7 +4155,7 @@ concepts:
         line_range: 1-9999
         method: _syncScheduledWorkouts (confirmed :1778; constructs a SyncSkipIndex(domain: SyncSkipDomain.sched) and drives the FK-resilient upsert through its pushIfChanged closure -- the helper stores index[scheduled_date]=fp ON CONFIRMED ONLY; commit(liveKeys:) prunes to live schedule_ dates + persists after the loop)
       - file: lib/core/services/sync_service.dart
-        line_range: 477-507
+        line_range: 478-508
         method: schedPayloadFingerprint (pure static, byte-identical) + _schedHashSkipDisabled kill-switch getter
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-198
@@ -4391,7 +4391,7 @@ concepts:
         line_range: 237-480
         method: _syncNutritionLogs -> _syncNutritionLogsLegacy (legacy mode only; constructs a SyncSkipIndex(domain: SyncSkipDomain.nlog) and drives the parent + item + vacuum writes through its pushIfChanged closure -- stores index[slotId]=nlogFp ON CONFIRMED FULL-BUNDLE SUCCESS ONLY; commit(liveKeys:) prunes to live slots + persists after the loop, or CLEARS the index entirely when disabled)
       - file: lib/core/services/sync_service.dart
-        line_range: 496-556
+        line_range: 497-557
         method: nlogPayloadFingerprint / nlogHashSkipDisabledFor (pure statics, byte-identical -- plan D4) + _hashSkipKillSwitchOn(SyncSkipDomain) (generic kill-switch reader shared with exlog, replaces the deleted _nlogHashSkipDisabled getter)
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-198
@@ -4509,7 +4509,7 @@ concepts:
         line_range: 1087-1134
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 2848-2896
+        line_range: 2849-2897
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4766,7 +4766,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2459-2711
+        line_range: 2460-2712
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4845,7 +4845,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3429-3500
+        line_range: 3430-3501
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -5165,7 +5165,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2071-2286
+        line_range: 2072-2287
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -5184,7 +5184,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2010-2016
+        line_range: 2011-2017
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -7321,20 +7321,20 @@ concepts:
       before the legacy fan-out re-runs the ops.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2166-2184
+        line_range: 2167-2185
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2197-2215
+        line_range: 2198-2216
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
           core inside `RestoreFailureCollector.run`, heals titles, THEN settles.
       - file: lib/core/services/sync_service.dart
-        line_range: 232-375
+        line_range: 233-376
         method: _onUserChanged
         notes: clears `_restoreSettledUserId` and the withheld reason on an account swap, as its FIRST statement (every later step can throw; B-pass F3).
       - file: lib/core/services/sync/sync_restore_failure_collector.dart
@@ -7352,7 +7352,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3256-3331
+        line_range: 3257-3332
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -8517,7 +8517,7 @@ concepts:
           label is what dedupDecision reads on the next request):
           supabase/functions/_shared/row_model_label_test.ts.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 617-816
+        line_range: 714-913
         method: "`_restoreCoachInteractions` (SyncServiceCoach extension)"
         notes: |
           Plan-review round 1 finding, same diagnose — the RESTORE-path twin
@@ -8639,7 +8639,7 @@ concepts:
           failure -> upsert_coach_chat_cleared_at (a swept push), except
           fromSignOut, which only logs coach_chat_cleared_at_push_failed.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1219-1283
+        line_range: 1219-1294
         method: _teardown
         notes: |
           2 s best-effort push (fromSignOut) BEFORE clearAllData wipes userBox.
@@ -8783,7 +8783,7 @@ concepts:
           Nightly walks of coachBox.values to extract facts +
           patterns into coaching_notes singleton + memory_embeddings.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 361-816
+        line_range: 365-913
         method: _syncCoachInteractions (push) + _restoreCoachInteractions (pull)
         semantic: pass-through
         fields_read: [<all interaction fields>]
@@ -9389,7 +9389,7 @@ concepts:
         method: _executeRequestCompletionTile
         notes: Computes hasPendingLogSet from pendingIntents (else the provider) and returns success for every CompletionTileOutcome. The post-step early branch skips invalidation, sync and pushSnapshot, refreshes the chat and stamps the marker.
       - file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart
-        line_range: 36-65
+        line_range: 37-66
         method: addIntents
         notes: Partitions auto-run intents out of state (queued cards are added first) and dispatches each once.
     readers:
@@ -9467,7 +9467,7 @@ concepts:
           cap. Never truncate in the writer — truncation is the trimmer's
           job so the on-disk corpus stays complete.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 325-326
+        line_range: 329-330
         method: syncCoachMemoryNow upward projection
         semantic: pass-through
         fields_read: [coaching_notes]
@@ -9476,7 +9476,7 @@ concepts:
           cloud column 'coach_notes' (different word). Before this
           projection the column was 100% NULL across all users.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 830-886
+        line_range: 927-983
         method: _restoreCoachMemory downward sync
         semantic: pass-through
         fields_read: [coach_notes]
@@ -9621,14 +9621,14 @@ concepts:
       OI-575.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 778-822
+        line_range: 779-823
         method: _ownerBearerFor
         notes: |
           The one place the token is read for a pinned push. Never reads
           ensureFreshToken's return value (its owner check reads currentUser,
           null in unit tests).
       - file: lib/core/services/sync_service.dart
-        line_range: 1433-1553
+        line_range: 1434-1554
         method: pushSnapshotNow
         notes: |
           Pins after compileDailySnapshot(); headers: ownerAuth on both the
@@ -9684,7 +9684,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3274-3274
+        line_range: 3275-3275
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -9702,7 +9702,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3226-3255
+        line_range: 3227-3256
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -9740,7 +9740,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3256-3331
+        line_range: 3257-3332
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -10028,7 +10028,7 @@ concepts:
         notes: Bumped only where a NEW owner is assigned, never on the same-owner early return.
     readers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1219-1283
+        line_range: 1219-1294
         method: _teardown
         semantic: pass-through
         fields_read: []
@@ -10567,7 +10567,7 @@ concepts:
       reader drift instance).
     writers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 298-343
+        line_range: 302-347
         method: syncCoachMemoryNow
         notes: |
           The Hive read uses 'coaching_notes' (singular Hive key); the
@@ -10594,7 +10594,7 @@ concepts:
           Server-side reader. Pulls coach_memory.coach_notes for the
           nightly summary prompt context.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 830-886
+        line_range: 927-983
         method: _restoreCoachMemory (downward pull)
         semantic: pass-through
         fields_read: [coach_notes]
@@ -10918,7 +10918,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 361-558
+        line_range: 365-568
         method: _syncCoachInteractions (push side cross-channel dedup)
         semantic: flag-check
         fields_read: [id, channel, user_message, created_at]
@@ -16019,7 +16019,7 @@ concepts:
           at :969 (the cloud progress row; both cites re-derived 2026-11-14 from
           the 'current_week': 1 literal, the old 473 / 786 had drifted). NOT routed through the projection (no need).
       - file: lib/core/services/sync_service.dart
-        line_range: 1644-1655
+        line_range: 1645-1656
         method: _replayPendingOnboardingSync (NO LONGER writes current_week)
         notes: |
           B-pass F1: this boot-replay used to pass the frozen Hive current_week
@@ -16276,7 +16276,7 @@ concepts:
           Never throws: an escape here would kill the user's ENTIRE daily
           snapshot via compileDailySnapshot -> pushSnapshotNow, not just prefs.
       - file: lib/core/services/sync_service.dart
-        line_range: 1346-1407
+        line_range: 1347-1408
         method: compileDailySnapshot
         semantic: pass-through
         notes: >
@@ -16633,7 +16633,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3070-3070
+        line_range: 3071-3071
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -16644,7 +16644,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3093-3097
+        line_range: 3094-3098
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -16654,7 +16654,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3109-3111
+        line_range: 3110-3112
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -16670,7 +16670,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3092-3135
+        line_range: 3093-3136
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -18676,7 +18676,7 @@ concepts:
       proactive channel can't repeat the same silent drop.
     writers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 617-816
+        line_range: 714-913
         method: _restoreCoachInteractions
         notes: pulls ALL ai_coach_interactions rows for the user, no channel filter of its own — the filter lives entirely on the render side.
     readers:
@@ -24279,6 +24279,87 @@ concepts:
       columns: []
     sync_methods: []
     regression_test: test/contracts/coach_queued_line_settlement_writer_to_reader_test.dart
+
+  - concept: coach_card_outcome
+    domain: cross_domain
+    behavioral_test_path: test/contracts/coach_card_outcome_writer_to_reader_test.dart
+    behavioral_test_path_push: test/sync/coach_card_outcome_push_test.dart
+    behavioral_test_path_server: supabase/functions/_shared/tool-loop_intent_id_record_test.ts
+    description: |
+      OI-663 (plan docs/plan-reviews/oi663-coach-card-outcome.md, diagnose 6c3d9e).
+      The outcome of a coach APPLY card (applied, applied_in_part, nothing_changed,
+      dismissed) is recorded in the cloud, on the card's own element of the reply
+      row's ai_coach_interactions.tool_calls, so a sign-out and sign-in can read it
+      back. SERVER: tool-loop.ts stores intent_id and intent_type on the queued
+      record. WRITER: PendingToolIntentsNotifier.confirm (a success that is not a
+      replay) and reject (an actionable card) call CoachCardOutcomeOutbox.record,
+      which keeps the outcome in coachBox card_outcome_outbox (a JSON String; only a
+      UUID id, owner checked, one serialised queue for every mutation) and fires
+      SyncService.pushCoachCardOutcomes: one set_coach_card_outcome rpc per entry
+      (first write wins on the server), one pass at a time; an answer removes the
+      entry, a refusal by the server (isCardOutcomeRefusal, never an outage-shaped answer) counts a
+      try (dropped at 5), any other failure keeps it; retried by _syncCoachInteractions; sent read-only by the sign-out teardown
+      before the wipe. READER: coachRowFromCloud spreads coachRestoredCardLink, which
+      builds the restored row's tool_intents ([{id, type, outcome}], outcome =
+      the recorded one or unrecorded); intentFactOf reads the ref's outcome only when
+      there is no marker and no live intent, and any unrecorded card keeps the
+      sentence at That card is no longer open. (the cloud cannot say a card was never
+      applied). A row this device wrote carries no outcome and is unchanged. Switch
+      configBox disable_card_outcome_sync (three reads). Stated residue: an outcome
+      whose push never reached the cloud, a row restored before its outcome arrived,
+      the legacy restore loop under disable_coach_client_key_restore.
+    writers:
+      - file: supabase/functions/_shared/tool-loop.ts
+        line_range: 1-9999
+        method: "runToolLoop -- the queued record of an APPLY card carries intent_id and intent_type"
+        semantic: pass-through
+      - file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart
+        line_range: 1-9999
+        method: "PendingToolIntentsNotifier.confirm / reject -- CoachCardOutcomeOutbox.record after a non-replay success or an actionable dismissal"
+        semantic: hive-write
+      - file: lib/core/services/coach_card_outcome_outbox.dart
+        line_range: 1-9999
+        method: "CoachCardOutcomeOutbox.record / remove / countTry / claimFailureReport -- the one writer of coachBox card_outcome_outbox"
+        semantic: hive-write
+      - file: lib/core/services/sync/sync_coach.dart
+        line_range: 1-9999
+        method: "SyncService.pushCoachCardOutcomes -- rpc set_coach_card_outcome per pending entry"
+        semantic: cloud-write
+      - file: lib/features/auth/providers/auth_provider.dart
+        line_range: 1-9999
+        method: "_teardown -- pushCoachCardOutcomes(fromSignOut: true), 2 s, before clearAllData"
+        semantic: pass-through
+    reader_manifest_complete: true
+    readers:
+      - file: lib/core/services/coach_card_outcome_outbox.dart
+        line_range: 1-9999
+        method: "coachRestoredCardLink -- tool_calls elements with a String intent_id and status queued become tool_intents refs with their outcome"
+        semantic: derived
+        fields_read: [tool_calls, intent_id, intent_type, outcome, card_outcome_outbox]
+      - file: lib/core/services/sync/sync_coach.dart
+        line_range: 1-9999
+        method: "coachRowFromCloud -- spreads coachRestoredCardLink into the restored row"
+        semantic: pass-through
+        fields_read: [tool_calls]
+      - file: lib/features/ai_coach/models/tool_intent_ref.dart
+        line_range: 1-9999
+        method: "ToolIntentRef.parseList -- the ref's optional outcome"
+        semantic: pass-through
+        fields_read: [tool_intents]
+      - file: lib/features/ai_coach/services/queued_line_settlement.dart
+        line_range: 1-9999
+        method: "intentFactOf (ref.outcome when no marker and no live intent) / _settledWord (any unrecorded -> the neutral line)"
+        semantic: derived
+        fields_read: [tool_intents]
+    hive:
+      box: coachBox
+      key_prefix: card_outcome_outbox
+    cloud:
+      table: ai_coach_interactions
+      columns: [tool_calls]
+    sync_methods: [pushCoachCardOutcomes]
+    restore_methods: [_restoreCoachInteractions]
+    regression_test: test/contracts/coach_card_outcome_writer_to_reader_test.dart
 
   - concept: coach_server_text_snapshot_paths
     domain: cross_domain

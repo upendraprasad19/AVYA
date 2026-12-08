@@ -114,6 +114,7 @@ const _engine = <String>[
   // streak_progress_service.dart (settleRescueRefunds).
   '${_services}day_swap/missed_day_rescue_flag.dart',
   '${_services}coach_chat_clear.dart',
+  '${_services}coach_card_outcome_outbox.dart',
   '${_services}target_history_service.dart',
   // Unit 3B (diagnose 21da5f): the restore wrapper calls it on every succeeded
   // restore and it rewrites what the profile push sends (unlike the title

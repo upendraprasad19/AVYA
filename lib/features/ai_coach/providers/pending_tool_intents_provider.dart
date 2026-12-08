@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:icanbefitter/core/services/coach_card_outcome_outbox.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -119,6 +120,17 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
           success: result.success,
           data: result.data,
           errorMessage: result.errorMessage);
+      // OI-663: the outcome also goes to the cloud (the card's element of the
+      // reply row), so it survives a sign-out. A failed apply records nothing
+      // (the card keeps its retry); a replay records nothing.
+      final outcome = result.success
+          ? CoachCardOutcome.fromActionResult(
+              CoachActionLog.resultOf(intent.type, result.data))
+          : null;
+      if (outcome != null) {
+        unawaited(CoachCardOutcomeOutbox.record(intent.id, outcome,
+            expectedOwner: owner));
+      }
     }
     return result;
   }
@@ -148,8 +160,13 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
     final declines = intent != null && intent.isActionable;
     _updateStatus(intentId, ToolIntentStatus.rejected);
     if (declines) {
-      unawaited(CoachActionLog.record(intent,
-          expectedOwner: HiveUserSession.currentOwnerFullId, declined: true));
+      final owner = HiveUserSession.currentOwnerFullId;
+      unawaited(
+          CoachActionLog.record(intent, expectedOwner: owner, declined: true));
+      // OI-663: a real dismissal is recorded in the cloud too.
+      unawaited(CoachCardOutcomeOutbox.record(
+          intent.id, CoachCardOutcome.dismissed,
+          expectedOwner: owner));
     }
   }
 
