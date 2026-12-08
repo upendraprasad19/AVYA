@@ -64,6 +64,10 @@ void main() {
         // OI-479 (diagnose 5970aa): pushes the coach clear marker through the
         // monotonic RPC; called by CoachChatClear.clear and the sign-out teardown.
         'pushCoachChatClearedAt',
+        // OI-663 (diagnose 6c3d9e): sends the coach card outcomes waiting in the
+        // outbox; called by CoachCardOutcomeOutbox.record, the coach sync pass
+        // and the sign-out teardown.
+        'pushCoachCardOutcomes',
         // Target history cloud backup (docs/plans/target-history-cloud.md):
         // called by _syncUserProfile and the sign-out teardown.
         'pushTargetHistory',

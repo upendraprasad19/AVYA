@@ -3,7 +3,7 @@ import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show FunctionResponse, PostgrestBuilder;
+    show FunctionResponse, PostgrestBuilder, PostgrestException;
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
@@ -23,6 +23,7 @@ import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart'
     show entryUnknownOf, withEntryUnknown;
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/coach_card_outcome_outbox.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';

@@ -273,6 +273,10 @@ Map<String, dynamic> coachRowFromCloud(Map<String, dynamic> map) => {
         aiResponse: map['ai_response'] as String?,
         modelUsed: map['model_used'] as String?,
       ),
+      // OI-663: the link to the reply's cards and each card's recorded
+      // outcome, read from the cloud row's tool calls (empty for a row that
+      // names no card, and under the kill switch).
+      ...coachRestoredCardLink(map['tool_calls']),
     };
 
 /// The unkeyed restore key of a cloud row (the pre-OI-503 derivation).
@@ -359,6 +363,9 @@ extension SyncServiceCoach on SyncService {
   /// local-only entries" — those were always rare and the cost (4× row
   /// inflation) wasn't worth the catch.
   Future<void> _syncCoachInteractions(String userId) async {
+    // OI-663: the retry leg of a card outcome the tap's own push lost
+    // (offline, a timeout). Never throws.
+    await pushCoachCardOutcomes(userId);
     final coachBox = _hive.coachBox;
     // OI-505: cloud ids already stamped onto a local turn, by id -> its key, so
     // step 1 never stamps one server row onto two turns.
@@ -599,6 +606,85 @@ extension SyncServiceCoach on SyncService {
           if (e.value != key) e.key,
       },
     );
+  }
+
+  /// OI-663 (diagnose 6c3d9e): sends the coach card outcomes waiting in
+  /// [CoachCardOutcomeOutbox] to the cloud, one
+  /// `set_coach_card_outcome(p_intent_id, p_outcome)` call each (the function
+  /// writes the outcome onto the card's own element of the reply row's tool
+  /// calls, first write wins).
+  ///
+  /// NEVER throws. Callers: [CoachCardOutcomeOutbox.record] (fire-and-forget,
+  /// right after the tap), [_syncCoachInteractions] (the retry leg) and the
+  /// sign-out teardown ([fromSignOut], best effort before the wipe).
+  ///
+  /// An ANSWER (true: written; false: no row of this user holds the card, or
+  /// the outcome is already there) removes the entry. A `PostgrestException`
+  /// (the server refused: the function is missing, a refused value) counts a
+  /// try and the entry is dropped at [CoachCardOutcomeOutbox.maxTries]. Any
+  /// other failure (offline, a timeout) keeps the entry untouched and ends the
+  /// pass. This push never calls `_reportSyncFailure`: that would mark a sweep
+  /// owed and arm the retry controller for a cosmetic record. One
+  /// `coach_card_outcome_push_failed` event per IST day at most.
+  ///
+  /// One pass at a time ([CoachCardOutcomeOutbox.singleFlight]); a call during
+  /// a pass asks for one more pass after it.
+  ///
+  /// With [fromSignOut] the box is only READ: a timed-out sign-out push keeps
+  /// running after `clearAllData` and after the next account signed in, so it
+  /// removes nothing, counts nothing and stamps nothing (a late call under the
+  /// next user's session finds no card of theirs and answers false).
+  Future<void> pushCoachCardOutcomes(String userId,
+      {bool fromSignOut = false}) {
+    // The sign-out push must be attempted now, whatever else is running.
+    if (fromSignOut) return _pushCoachCardOutcomesPass(userId, fromSignOut: true);
+    return CoachCardOutcomeOutbox.singleFlight(
+        userId, (u) => _pushCoachCardOutcomesPass(u, fromSignOut: false));
+  }
+
+  Future<void> _pushCoachCardOutcomesPass(String userId,
+      {required bool fromSignOut}) async {
+    try {
+      if (!cardOutcomeSyncEnabled) return;
+      if (ownerChangedSince(userId)) return;
+      final pending = CoachCardOutcomeOutbox.pending();
+      if (pending.isEmpty) return;
+      await _supabase.ensureFreshToken();
+      String? refusal;
+      for (final entry in pending) {
+        if (ownerChangedSince(userId)) return;
+        try {
+          await _supabase.client.rpc('set_coach_card_outcome', params: {
+            'p_intent_id': entry.id,
+            'p_outcome': entry.outcome,
+          });
+          if (fromSignOut || ownerChangedSince(userId)) continue;
+          await CoachCardOutcomeOutbox.remove(entry.id, entry.outcome,
+              expectedOwner: userId);
+        } on PostgrestException catch (e) {
+          refusal ??= 'PostgrestException ${e.code ?? ''}'.trim();
+          if (fromSignOut || ownerChangedSince(userId)) continue;
+          await CoachCardOutcomeOutbox.countTry(entry.id, entry.outcome,
+              expectedOwner: userId);
+        }
+      }
+      if (refusal == null) return;
+      if (fromSignOut) {
+        unawaited(ErrorTelemetry.logEvent('coach_card_outcome_push_failed',
+            message: 'fromSignOut=true: $refusal'));
+        return;
+      }
+      if (ownerChangedSince(userId)) return;
+      if (await CoachCardOutcomeOutbox.claimFailureReport(
+          expectedOwner: userId)) {
+        unawaited(ErrorTelemetry.logEvent('coach_card_outcome_push_failed',
+            message: refusal));
+      }
+    } catch (e) {
+      // Offline, a timeout, a token refresh that failed: the entries stay for
+      // the next pass. Never the error's text (it can echo row data).
+      debugPrint('[SyncService.pushCoachCardOutcomes] ${e.runtimeType}');
+    }
   }
 
   /// OI-503 (round 3 F8): writes ONLY `id` onto a FRESH read of the row, with

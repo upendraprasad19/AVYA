@@ -726,6 +726,9 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
             name: call.name,
             status: "queued",
             args: parsed.data as Record<string, unknown>,
+            // OI-663: the card's identity, so its outcome can be recorded.
+            intent_id: intent.id,
+            intent_type: intent.type,
           });
           responseParts.push({
             functionResponse: {

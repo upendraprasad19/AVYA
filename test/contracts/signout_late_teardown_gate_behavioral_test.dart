@@ -457,6 +457,7 @@ void main() {
           reason: '_teardown must use the gate it is given, not capture its own');
       expect(body.indexOf('pushCoachChatClearedAt('), greaterThan(0));
       expect(body.indexOf('pushTargetHistory('), greaterThan(0));
+      expect(body.indexOf('pushCoachCardOutcomes('), greaterThan(0));
     });
 
     test('clearAllData and the wipe are handed their callback', () {

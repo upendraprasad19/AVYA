@@ -16633,7 +16633,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3070-3070
+        line_range: 3071-3071
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -16644,7 +16644,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3093-3097
+        line_range: 3094-3098
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -24279,6 +24279,87 @@ concepts:
       columns: []
     sync_methods: []
     regression_test: test/contracts/coach_queued_line_settlement_writer_to_reader_test.dart
+
+  - concept: coach_card_outcome
+    domain: cross_domain
+    behavioral_test_path: test/contracts/coach_card_outcome_writer_to_reader_test.dart
+    behavioral_test_path_push: test/sync/coach_card_outcome_push_test.dart
+    behavioral_test_path_server: supabase/functions/_shared/tool-loop_intent_id_record_test.ts
+    description: |
+      OI-663 (plan docs/plan-reviews/oi663-coach-card-outcome.md, diagnose 6c3d9e).
+      The outcome of a coach APPLY card (applied, applied_in_part, nothing_changed,
+      dismissed) is recorded in the cloud, on the card's own element of the reply
+      row's ai_coach_interactions.tool_calls, so a sign-out and sign-in can read it
+      back. SERVER: tool-loop.ts stores intent_id and intent_type on the queued
+      record. WRITER: PendingToolIntentsNotifier.confirm (a success that is not a
+      replay) and reject (an actionable card) call CoachCardOutcomeOutbox.record,
+      which keeps the outcome in coachBox card_outcome_outbox (a JSON String; only a
+      UUID id, owner checked, one serialised queue for every mutation) and fires
+      SyncService.pushCoachCardOutcomes: one set_coach_card_outcome rpc per entry
+      (first write wins on the server), one pass at a time; an answer removes the
+      entry, a PostgrestException counts a try (dropped at 5), any other failure keeps
+      it; retried by _syncCoachInteractions; sent read-only by the sign-out teardown
+      before the wipe. READER: coachRowFromCloud spreads coachRestoredCardLink, which
+      builds the restored row's tool_intents ([{id, type, outcome}], outcome =
+      the recorded one or unrecorded); intentFactOf reads the ref's outcome only when
+      there is no marker and no live intent, and any unrecorded card keeps the
+      sentence at That card is no longer open. (the cloud cannot say a card was never
+      applied). A row this device wrote carries no outcome and is unchanged. Switch
+      configBox disable_card_outcome_sync (three reads). Stated residue: an outcome
+      whose push never reached the cloud, a row restored before its outcome arrived,
+      the legacy restore loop under disable_coach_client_key_restore.
+    writers:
+      - file: supabase/functions/_shared/tool-loop.ts
+        line_range: 1-9999
+        method: "runToolLoop -- the queued record of an APPLY card carries intent_id and intent_type"
+        semantic: pass-through
+      - file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart
+        line_range: 1-9999
+        method: "PendingToolIntentsNotifier.confirm / reject -- CoachCardOutcomeOutbox.record after a non-replay success or an actionable dismissal"
+        semantic: hive-write
+      - file: lib/core/services/coach_card_outcome_outbox.dart
+        line_range: 1-9999
+        method: "CoachCardOutcomeOutbox.record / remove / countTry / claimFailureReport -- the one writer of coachBox card_outcome_outbox"
+        semantic: hive-write
+      - file: lib/core/services/sync/sync_coach.dart
+        line_range: 1-9999
+        method: "SyncService.pushCoachCardOutcomes -- rpc set_coach_card_outcome per pending entry"
+        semantic: cloud-write
+      - file: lib/features/auth/providers/auth_provider.dart
+        line_range: 1-9999
+        method: "_teardown -- pushCoachCardOutcomes(fromSignOut: true), 2 s, before clearAllData"
+        semantic: pass-through
+    reader_manifest_complete: true
+    readers:
+      - file: lib/core/services/coach_card_outcome_outbox.dart
+        line_range: 1-9999
+        method: "coachRestoredCardLink -- tool_calls elements with a String intent_id and status queued become tool_intents refs with their outcome"
+        semantic: derived
+        fields_read: [tool_calls, intent_id, intent_type, outcome, card_outcome_outbox]
+      - file: lib/core/services/sync/sync_coach.dart
+        line_range: 1-9999
+        method: "coachRowFromCloud -- spreads coachRestoredCardLink into the restored row"
+        semantic: pass-through
+        fields_read: [tool_calls]
+      - file: lib/features/ai_coach/models/tool_intent_ref.dart
+        line_range: 1-9999
+        method: "ToolIntentRef.parseList -- the ref's optional outcome"
+        semantic: pass-through
+        fields_read: [tool_intents]
+      - file: lib/features/ai_coach/services/queued_line_settlement.dart
+        line_range: 1-9999
+        method: "intentFactOf (ref.outcome when no marker and no live intent) / _settledWord (any unrecorded -> the neutral line)"
+        semantic: derived
+        fields_read: [tool_intents]
+    hive:
+      box: coachBox
+      key_prefix: card_outcome_outbox
+    cloud:
+      table: ai_coach_interactions
+      columns: [tool_calls]
+    sync_methods: [pushCoachCardOutcomes]
+    restore_methods: [_restoreCoachInteractions]
+    regression_test: test/contracts/coach_card_outcome_writer_to_reader_test.dart
 
   - concept: coach_server_text_snapshot_paths
     domain: cross_domain
