@@ -250,8 +250,10 @@ QueuedSpan _overUnpairedToken(
 
 const String _sentenceEnders = '.!?\u2026\u3002\u0964';
 
+final RegExp _lineBreak = RegExp('[\\n\\r\\u2028\\u2029\\u0085]');
+
 bool _hasLineBreak(String text, List<int> startOf, List<int> endOf, int unit) =>
-    text.substring(startOf[unit], endOf[unit] + 1).contains('\n');
+    _lineBreak.hasMatch(text.substring(startOf[unit], endOf[unit] + 1));
 
 final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}\p{M}]', unicode: true);
 const String _openBrackets = '([{';
@@ -273,8 +275,9 @@ const String _closeBrackets = ')]}';
 /// rest of its run (`...`, `!!`, `?!`, `!?`), except a lone `.` between two
 /// digits ("1.5") and the `!!` that opens an accent token. A closing bracket or quote right after it is taken only when
 /// it was opened inside the span. Also an end: a line break (kept), a closing
-/// bracket that was not opened inside the span (kept), the end of the text
-/// (trailing whitespace is not taken). No abbreviation list, no look at the
+/// bracket that was not opened inside the span (kept), an emoji or symbol
+/// (taken: it stands in for the full stop), a dash with a space before it
+/// (kept), the end of the text (trailing whitespace is not taken). No abbreviation list, no look at the
 /// next word: each of those let a span run into the next sentence (three review
 /// rounds, diagnose `9d2c7f`); the cost is a stale tail after "approx. 200 g".
 int? _variantSentenceEnd(String text, String n, List<int> startOf,
@@ -313,6 +316,15 @@ int? _variantSentenceEnd(String text, String n, List<int> startOf,
     if (ch == ' ') {
       if (_hasLineBreak(text, startOf, endOf, k)) return k;
       continue;
+    }
+    final cu = ch.codeUnitAt(0);
+    if (cu >= 0xD800 && cu <= 0xDBFF) {
+      // An emoji (a surrogate pair) or a symbol used as the terminator.
+      return k + 2 <= n.length ? k + 2 : k + 1;
+    }
+    if (cu >= 0x2600 && cu <= 0x27BF) return k + 1;
+    if ((ch == '\u2013' || ch == '\u2014') && k > 0 && n[k - 1] == ' ') {
+      return trimmed(k);
     }
     if (_openBrackets.contains(ch)) {
       depth++;

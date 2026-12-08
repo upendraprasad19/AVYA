@@ -578,6 +578,39 @@ void main() {
           'Applied. the card. Next.');
     });
 
+    test('an emoji, a symbol or a spaced dash stands in for the full stop '
+        '(round 4): the next sentence is never taken', () {
+      expect(settle('Queued. Tap APPLY to log it \u{1F44D} Next sentence here.'),
+          'Applied. Next sentence here.');
+      expect(settle('Queued. Tap APPLY to log it ✅ Next one.'),
+          'Applied. Next one.');
+      expect(settle('Queued. Tap APPLY to log it – Next sentence here.'),
+          'Applied. – Next sentence here.');
+      expect(settle('Queued. Tap APPLY to log it — Next sentence here.'),
+          'Applied. — Next sentence here.');
+      // A dash with no space before it is part of a word or a range.
+      expect(settle('Queued. Tap APPLY for 5–6 eggs. Next.'),
+          'Applied. Next.');
+    });
+
+    test('every line-break character ends a sentence with no full stop', () {
+      // (U+0085 is not whitespace to the normaliser's `\s`: not a break here.)
+      for (final br in ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
+        expect(settle('Queued. Tap APPLY to log it${br}Next line here. More'),
+            'Applied.${br}Next line here. More',
+            reason: 'break ${br.codeUnits}');
+      }
+    });
+
+    test('a number then a full stop at the end of the text, and a closer with '
+        'no opener after a space', () {
+      expect(settle('Queued. Tap APPLY to log 7.'), 'Applied.');
+      expect(settle('Queued. Tap APPLY to log 5.5.5 now. Next.'),
+          'Applied. Next.');
+      expect(settle('Queued. Tap APPLY to log it ) Next.'),
+          'Applied. ) Next.');
+    });
+
     test('a lone full stop after a digit and before a space IS an end', () {
       expect(settle('Queued. Tap APPLY for meal 7. Then eat.'),
           'Applied. Then eat.');
