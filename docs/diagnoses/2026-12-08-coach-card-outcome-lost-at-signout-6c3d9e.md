@@ -59,9 +59,9 @@ regression_test_planned:
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "files above; flutter analyze --no-fatal-infos: no warning or error; the new and neighbouring tests pass." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "the outbox and the restored link are written and read on real coachBox rows through HiveUserSession in the tests." }
-  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one new function, no table or column change; reviewed and rehearsed as test/sql/coach_card_outcome_draft.sql in local docker (52 checks); the live apply waits for the founder's own go and its result is recorded in this doc's 'Live steps' section." }
+  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one new function, no table or column change; reviewed and rehearsed as a draft in local docker (52 checks), then applied as supabase/migrations/206_coach_card_outcome.sql on 2026-12-08 after the founder's go; the result is in this doc's 'Live steps' section." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "live read 2026-12-08 (project dedsavbjuwgarrhphgnl): tool_calls is SQL NULL on 381 rows, an array on 7, an object on 27 (proactive-coach-promotion); queued records hold exactly args, name, status. No row is rewritten at apply time." }
-  - { tier: 5, name: migrations_applied, status: verified, evidence: "not applied yet: the migration file and its backups/applied_migrations.json entry are committed together after the founder's go (supabase/migrations/CLAUDE.md draft flow)." }
+  - { tier: 5, name: migrations_applied, status: verified, evidence: "migration 206 applied 2026-12-08 11:55 IST (cloud version 20261208062517); the file and its backups/applied_migrations.json entry are committed together." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "tool-loop.ts and tools/types.ts changed (additive record fields); deno check ai-proxy clean; the whole functions suite passes except the two known local port-8000 tests. The ai-proxy deploy waits for the founder's own go." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "live read 2026-12-08: authenticated holds UPDATE; policy ai_coach_interactions_update_own (auth.uid() = user_id, USING and WITH CHECK); triggers: three BEFORE INSERT rate limits and trg_suppress_redundant_updates BEFORE UPDATE. The function is SECURITY INVOKER; has_function_privilege('anon', ...) is checked false after the apply." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the end-to-end test sends the real rpc body {p_intent_id, p_outcome} and restores from rows shaped like the cloud's; a parity test reads the SQL file's accepted outcomes against CoachCardOutcome.recorded." }
@@ -121,6 +121,6 @@ recorded outcome is `unrecorded`, and one such card keeps the whole sentence at 
 
 ## Live steps (each needs the founder's own go; filled in as they happen)
 
-- Migration (function `set_coach_card_outcome`): pending.
+- Migration 206 (function `set_coach_card_outcome`): applied 2026-12-08 11:55 IST on the founder's go (cloud version 20261208062517, the draft copied byte for byte, rehearsed again on the numbered file). Read back live: EXECUTE false for `anon`, true for `authenticated`; not SECURITY DEFINER; `search_path=public, pg_temp`; the table's triggers and policies unchanged.
 - `ai-proxy` deploy: pending.
 - Device check (apply a card, sign out, sign in, read the bubble): owed, OI-665.
