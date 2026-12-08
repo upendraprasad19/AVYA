@@ -13,8 +13,9 @@
 //   * `queuedApplyLeadIns`: the model does not always use a prescribed
 //     sentence ("Queued. Tap APPLY on the card to log the curd and whey.",
 //     diagnose `9d2c7f`). A sentence that STARTS with a lead-in is matched to
-//     its end, so a self-worded queued sentence is settled too. A span that
-//     holds an unpaired emphasis run takes the run next to it along.
+//     its FIRST sentence end, so a self-worded queued sentence is settled
+//     too. A span that holds an unpaired `**`, `!!` or `++` takes the one
+//     next to it along.
 //   * `settleQueuedLines`: pure. Words from the facts of the linked intents.
 //   * `settledReplyText`: the one entry the chat bubble calls; gathers the
 //     facts (live provider state + the coach box markers) only for a reply that
@@ -162,11 +163,14 @@ List<QueuedSpan> findQueuedSpans(String text) {
   }
   final n = norm.toString();
   final found = <QueuedSpan>[];
+  final prescribed = <QueuedSpan>{};
   for (final line in queuedApplyLines) {
     final needle = line.toLowerCase();
     var at = n.indexOf(needle);
     while (at >= 0) {
-      found.add(QueuedSpan(startOf[at], endOf[at + needle.length - 1] + 1));
+      final span = QueuedSpan(startOf[at], endOf[at + needle.length - 1] + 1);
+      found.add(span);
+      prescribed.add(span);
       at = n.indexOf(needle, at + needle.length);
     }
   }
@@ -188,42 +192,60 @@ List<QueuedSpan> findQueuedSpans(String text) {
   });
   final out = <QueuedSpan>[];
   for (final s in found) {
-    if (out.isNotEmpty && s.start < out.last.end) continue;
-    final w = _overUnpairedEmphasis(text, s, out.isEmpty ? 0 : out.last.end);
-    out.add(w);
+    if (out.isNotEmpty && s.start < out.last.end) {
+      // A PRESCRIBED sentence that starts inside the span before it is part of
+      // the same stale stretch: its tail must not stay behind. A self-worded
+      // span never widens the one before it.
+      if (prescribed.contains(s) && s.end > out.last.end) {
+        out[out.length - 1] = QueuedSpan(out.last.start, s.end);
+      }
+      continue;
+    }
+    out.add(s);
+  }
+  for (var i = 0; i < out.length; i++) {
+    out[i] = _overUnpairedToken(
+      text,
+      out[i],
+      i == 0 ? 0 : out[i - 1].end,
+      i + 1 < out.length ? out[i + 1].start : text.length,
+    );
   }
   return out;
 }
 
-bool _isEmphasis(String ch) => ch == '*' || ch == '_' || ch == '`';
+/// The tokens `ChatBubble` renders in pairs (`**x**`, `!!x!!`, `++x++`). An
+/// unpaired one is shown as text.
+const List<String> _pairTokens = ['**', '!!', '++'];
 
-/// [s] widened over ONE run of emphasis characters next to it when the span
-/// holds an unpaired run: `**Queued.** Tap APPLY on the card.` would otherwise
-/// leave the opening `**` behind as text. An even number of runs inside pairs
-/// with itself and a span with none is wrapped as a whole (`**<sentence>**`
-/// stays bold), so both are left alone. The unpaired run pairs with the run
-/// just before the span, else with the one just after. Never past [floor].
-QueuedSpan _overUnpairedEmphasis(String text, QueuedSpan s, int floor) {
-  var runs = 0;
-  var inRun = false;
-  for (var i = s.start; i < s.end; i++) {
-    final e = _isEmphasis(text[i]);
-    if (e && !inRun) runs++;
-    inRun = e;
-  }
-  if (runs.isOdd) {
-    var start = s.start;
-    while (start > floor && _isEmphasis(text[start - 1])) {
-      start--;
+/// [s] widened over ONE pair token next to it when the span holds an ODD
+/// number of that token: `**Queued.** Tap APPLY on the card.` would otherwise
+/// leave the opening `**` behind as text. An even number inside pairs with
+/// itself and a span with none is wrapped as a whole (`**<sentence>**` stays
+/// accented), so both are left alone. The partner is the token right before
+/// the span, else the one right after; never past [floor] or [ceiling] (the
+/// neighbouring spans).
+QueuedSpan _overUnpairedToken(
+    String text, QueuedSpan s, int floor, int ceiling) {
+  var start = s.start;
+  var end = s.end;
+  for (final tok in _pairTokens) {
+    var count = 0;
+    var i = text.indexOf(tok, s.start);
+    while (i >= 0 && i + tok.length <= s.end) {
+      count++;
+      i = text.indexOf(tok, i + tok.length);
     }
-    if (start < s.start) return QueuedSpan(start, s.end);
-    var end = s.end;
-    while (end < text.length && _isEmphasis(text[end])) {
-      end++;
+    if (count.isEven) continue;
+    if (start - tok.length >= floor &&
+        text.substring(start - tok.length, start) == tok) {
+      start -= tok.length;
+    } else if (end + tok.length <= ceiling &&
+        text.substring(end, end + tok.length) == tok) {
+      end += tok.length;
     }
-    if (end > s.end) return QueuedSpan(s.start, end);
   }
-  return s;
+  return QueuedSpan(start, end);
 }
 
 const String _sentenceEnders = '.!?';
@@ -231,8 +253,13 @@ const String _sentenceEnders = '.!?';
 bool _hasLineBreak(String text, List<int> startOf, List<int> endOf, int unit) =>
     text.substring(startOf[unit], endOf[unit] + 1).contains('\n');
 
-final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
-const String _closers = ')]}"\'\u201D\u2019';
+final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}\p{M}]', unicode: true);
+final RegExp _lowerLetter = RegExp(r'\p{Ll}', unicode: true);
+const String _openBrackets = '([{';
+const String _closeBrackets = ')]}';
+
+/// Words whose full stop never ends a sentence, whatever follows.
+const Set<String> _abbreviations = {'approx', 'vs', 'no', 'eg', 'ie'};
 
 /// The exclusive end (a normalised index) of the self-worded queued sentence
 /// whose lead-in starts at [at], or null when this is not one: the lead-in is
@@ -243,10 +270,17 @@ const String _closers = ')]}"\'\u201D\u2019';
 /// character before it (spaces skipped) is not a letter, a digit, a comma or a
 /// semicolon. So "Aye. Queued. ...", "- Queued. ..." and an emoji before it
 /// are starts; "it says queued. tap apply ..." is prose.
-/// END: WITH its `.`, `!` or `?`, and any closing quote or bracket right after
-/// it, when a space or the end of the text follows (so "1.5 scoops" does not
-/// end it, and `the "curd." Then ...` ends at the quote); or BEFORE a line
-/// break; or at the end of the text (trailing whitespace is not taken).
+///
+/// END: the FIRST `.`, `!` or `?` that ends a sentence, whatever comes after
+/// it, so the span never runs into the next sentence (a stale tail is better
+/// than a lost sentence). NOT an end: one directly followed by a letter or a
+/// digit ("1.5", "p.m", "e.g"); one in a run of the same character ("...",
+/// the `!!` token); a `.` after a listed abbreviation; a `.` followed by a
+/// space and a lower-case letter ("e.g. paneer", "p.m. today"). A closing
+/// bracket or quote right after the end is taken only when it was opened
+/// inside the span. Also an end: a line break (kept), a closing bracket that
+/// was not opened inside the span (kept), the end of the text (trailing
+/// whitespace is not taken).
 int? _variantSentenceEnd(String text, String n, List<int> startOf,
     List<int> endOf, int at, String leadIn) {
   var p = at - 1;
@@ -268,23 +302,80 @@ int? _variantSentenceEnd(String text, String n, List<int> startOf,
       n[after] != ',') {
     return null;
   }
+  var depth = 0;
+  var quotes = 0;
+  int trimmed(int end) {
+    while (end > after && n[end - 1] == ' ') {
+      end--;
+    }
+    return end;
+  }
+
   for (var k = after; k < n.length; k++) {
     if (k - at >= kQueuedVariantMaxLength) return null;
     final ch = n[k];
-    if (_sentenceEnders.contains(ch)) {
+    if (ch == ' ') {
+      if (_hasLineBreak(text, startOf, endOf, k)) return k;
+      continue;
+    }
+    if (_openBrackets.contains(ch)) {
+      depth++;
+    } else if (_closeBrackets.contains(ch)) {
+      if (depth == 0) return trimmed(k);
+      depth--;
+    } else if (ch == '"' || ch == '“' || ch == '”') {
+      quotes++;
+    } else if (_sentenceEnders.contains(ch) &&
+        _endsSentence(text, n, startOf, k)) {
       var e = k + 1;
-      while (e < n.length && _closers.contains(n[e])) {
+      // "?!" and "!?" are one end.
+      if (e < n.length &&
+          ((ch == '?' && n[e] == '!') || (ch == '!' && n[e] == '?'))) {
         e++;
       }
-      if (e == n.length || n[e] == ' ') return e;
+      while (e < n.length) {
+        final c = n[e];
+        if (_closeBrackets.contains(c) && depth > 0) {
+          depth--;
+        } else if ((c == '"' || c == '”') && quotes.isOdd) {
+          quotes++;
+        } else {
+          break;
+        }
+        e++;
+      }
+      return e;
     }
-    if (ch == ' ' && _hasLineBreak(text, startOf, endOf, k)) return k;
   }
-  var end = n.length;
-  while (end > after && n[end - 1] == ' ') {
-    end--;
+  return trimmed(n.length);
+}
+
+/// Whether the `.`, `!` or `?` at normalised index [k] ends a sentence (the
+/// rules are on [_variantSentenceEnd]).
+bool _endsSentence(String text, String n, List<int> startOf, int k) {
+  final ch = n[k];
+  if (k > 0 && n[k - 1] == ch) return false;
+  if (k + 1 < n.length) {
+    final next = n[k + 1];
+    if (next == ch) return false;
+    if (_letterOrDigit.hasMatch(next)) return false;
   }
-  return end;
+  if (ch != '.') return true;
+  var w = k;
+  while (w > 0 && n[w - 1] != ' ') {
+    w--;
+  }
+  final word = n.substring(w, k).replaceAll('.', '');
+  if (_abbreviations.contains(word)) return false;
+  var j = k + 1;
+  while (j < n.length && n[j] == ' ') {
+    j++;
+  }
+  // The normalised copy is lower case: the case is read from the original.
+  if (j > k + 1 && j < n.length && _lowerLetter.hasMatch(text[startOf[j]])) {
+    return false;
+  }
+  return true;
 }
 
 /// The one word for a settled sentence, or null while a card is still live.

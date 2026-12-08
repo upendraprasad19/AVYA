@@ -8,6 +8,8 @@
 // replaced by `Applied.`; a mix of applied and not worded `Applied.`.
 library;
 
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent_ref.dart';
@@ -358,13 +360,9 @@ void main() {
 
   // Diagnose 9d2c7f: the model worded the queued sentence itself, so the
   // closed list missed it and the bubble kept "Queued. Tap APPLY ..." after the
-  // card was applied. Mutants (each reddens a test here): the lead-in loop
-  // removed; the sentence-start check removed; the end taken at the FIRST '.'
-  // (a decimal ends it); the closers not skipped; the line break not ending
-  // it; the length bound removed or moved by one; the equal-start tie given to
-  // the longer span; the longer-word check off; '?' not an ender; the
-  // emphasis widening off, or done for an even number of runs; the trailing
-  // whitespace taken.
+  // card was applied. The mutants run against this group are listed in the
+  // diagnose doc. The END rule is deliberately the FIRST sentence end: a stale
+  // tail is better than a lost sentence (B-pass finding 1).
   group('a self-worded queued sentence (lead-ins, 9d2c7f)', () {
     final applied = _s([IntentFact.applied]);
     String settle(String t) => settleQueuedLines(t, state: applied);
@@ -491,6 +489,68 @@ void main() {
       }
     });
 
+    test('the first sentence end, whatever follows it (B-pass F1): the next '
+        'sentence is never taken', () {
+      expect(
+          settle('Queued. Tap APPLY to log the curd.\u{1F44D} Your protein '
+              'is at 80 g today.'),
+          'Applied.\u{1F44D} Your protein is at 80 g today.');
+      expect(settle('Queued. Tap APPLY to log the curd.:) Protein is 80 g.'),
+          'Applied.:) Protein is 80 g.');
+      expect(settle('Queued. Tap APPLY. Ok'), 'Applied. Ok');
+      expect(settle('Queued. Tap APPLY! Ok'), 'Applied. Ok');
+    });
+
+    test('not a sentence end: an abbreviation, a lower-case word after the '
+        'full stop, a time, an ellipsis', () {
+      expect(
+          settle('Queued. Tap APPLY on the card to log approx. 200 g curd. Ok'),
+          'Applied. Ok');
+      expect(settle('Queued. Tap APPLY to log curd, e.g. paneer. Done.'),
+          'Applied. Done.');
+      expect(settle('Queued. Tap APPLY at 7.30 p.m. today. Next.'),
+          'Applied. Next.');
+      expect(settle('Queued. Tap APPLY... then wait. Next.'), 'Applied. Next.');
+      expect(settle('Queued. Tap APPLY for meal no. 2 today. Next.'),
+          'Applied. Next.');
+      expect(settle('Queued. Tap APPLY for curd vs. Paneer today. Next.'),
+          'Applied. Next.');
+      // An upper-case word after a full stop IS a new sentence.
+      expect(settle('Queued. Tap APPLY at 7.30 p.m. Then eat.'),
+          'Applied. Then eat.');
+    });
+
+    test('a quote or bracket opened BEFORE the lead-in keeps its closer', () {
+      expect(settle('He said "Queued. Tap APPLY to go." Then left.'),
+          'He said "Applied." Then left.');
+      expect(settle('Hmm (Queued. Tap APPLY on the card.) Then eat.'),
+          'Hmm (Applied.) Then eat.');
+      expect(settle('(queued. tap apply on it) Ok. Next.'),
+          '(Applied.) Ok. Next.');
+      expect(settle('[Queued. Tap APPLY on it] Ok'), '[Applied.] Ok');
+      // Opened INSIDE the span: the closer goes with it.
+      expect(settle('Queued. Tap APPLY on [the {card.}] Then rest.'),
+          'Applied. Then rest.');
+    });
+
+    test('a self-worded sentence that runs into a prescribed one is ONE '
+        'stretch (B-pass F2)', () {
+      expect(
+          settle("Queued. Tap APPLY to see it, I've queued that below. Review "
+              'the details and tap APPLY to confirm.'),
+          'Applied.');
+    });
+
+    test('a question mark ends the sentence too', () {
+      expect(settle('Queued. Tap APPLY now? Then eat.'), 'Applied. Then eat.');
+      expect(settle('Queued. Tap APPLY now?! Then eat.'), 'Applied. Then eat.');
+      expect(settle('Queued. Tap APPLY now!? Then eat.'), 'Applied. Then eat.');
+    });
+
+    test('a decomposed accent before the lead-in is a letter: prose', () {
+      expect(findQueuedSpans('café Queued. Tap APPLY now.'), isEmpty);
+    });
+
     test('a prescribed sentence is never widened by the lead-in rule', () {
       expect(settle('Queued. Tap APPLY to log it.Then go. Bye.'),
           'Applied.Then go. Bye.');
@@ -521,16 +581,74 @@ void main() {
       // wrapped sentence, both outer runs stay.
       expect(settle('**Queued. Tap **APPLY** on the card.** Bye'),
           '**Applied.** Bye');
-      // The first span took the whole run after it; the second must not widen
-      // back into it (the floor).
+      // The first span takes the token after it; the second must not take the
+      // same one back (the floor).
       expect(
-          settle('Queued. **Tap APPLY to log it.****Queued.** Tap APPLY on it. x'),
-          'Applied.Applied. x');
+          settle('Queued. Tap APPLY **to log it.**Queued.** Tap APPLY on it. Ok'),
+          'Applied.Applied. Ok');
+      // Only the tokens the bubble renders count: `_`, a backtick and a lone
+      // `*` inside a wrapped sentence leave the wrapper alone (round 2 F1).
+      expect(settle('**Queued. Tap APPLY to log_meal.**'), '**Applied.**');
+      expect(settle('**Queued. Tap APPLY to log 2 * 3 eggs.**'),
+          '**Applied.**');
+      expect(settle('- **Queued. Tap APPLY on the `log_meal` card.** Then eat.'),
+          '- **Applied.** Then eat.');
+      // The `!!` and `++` tokens (round 2 F2).
+      expect(settle('!!Queued. Tap APPLY on the card.!!'), '!!Applied.!!');
+      expect(settle('++Queued. Tap APPLY on the card.++ Ok'), '++Applied.++ Ok');
+      expect(settle('Queued. Tap APPLY on !!the card.!! Ok'), 'Applied. Ok');
+      // `!!` and `++` INSIDE the lead-in are not stripped (the server's
+      // normaliser strips only * _ and the backtick): not matched, a limit.
+      expect(findQueuedSpans('!!Queued.!! Tap APPLY on the card. Ok'), isEmpty);
+      expect(settle('Queued. Tap APPLY on !!the card!! now. Ok'), 'Applied. Ok');
+      // The token after the span belongs to the NEXT span: not taken.
+      expect(settle('Queued. **Tap APPLY on it.\n**Queued.** Tap APPLY. Ok'),
+          'Applied.\nApplied. Ok');
       // Two sentences: the second never widens back into the first.
       expect(
-          settle('Queued. Tap APPLY to log it.**Queued.** Tap APPLY on it. x'),
-          'Applied.Applied. x');
+          settle('Queued. Tap APPLY to log it.**Queued.** Tap APPLY on it. Ok'),
+          'Applied.Applied. Ok');
     });
+  });
+
+  // The settle runs inside `build` for every coach bubble: it must never throw
+  // and its spans must be ordered, apart and inside the text, whatever the
+  // model wrote. A fixed seed, so a failure is reproducible.
+  test('fuzz: spans are ordered, apart and in range; the settle never throws',
+      () {
+    const pieces = [
+      'Queued. Tap APPLY',
+      'queued! tap apply',
+      'Queued, tap APPLY',
+      ' to log it.',
+      ' to confirm.',
+      ' on each card.',
+      'Tap APPLY below to swap them.',
+      "I've queued that below. Review the details and tap APPLY to confirm.",
+      '**', '*', '_', '`', '!!', '++', '.', '..', '!', '?', ',', ';', ':',
+      ' ', '  ', '\n', '"', '“', '”', "'", '(', ')', '[', ']', '{',
+      '}', 'a', 'Z', '7', 'e.g. ', 'approx. ', ' p.m. ', '\u{1F44D}', 'é',
+      ' the card', ' Then eat.',
+    ];
+    final rnd = Random(9);
+    for (var i = 0; i < 20000; i++) {
+      final b = StringBuffer();
+      final n = 1 + rnd.nextInt(12);
+      for (var k = 0; k < n; k++) {
+        b.write(pieces[rnd.nextInt(pieces.length)]);
+      }
+      final text = b.toString();
+      final spans = findQueuedSpans(text);
+      var at = 0;
+      for (final sp in spans) {
+        expect(sp.start >= at && sp.end > sp.start && sp.end <= text.length,
+            isTrue,
+            reason: 'span ${sp.start}-${sp.end} of "$text"');
+        at = sp.end;
+      }
+      settleQueuedLines(text, state: _s([IntentFact.applied]));
+      settleQueuedLines(text, state: QueuedLineState.unlinked);
+    }
   });
 
   group('ToolIntentRef.parseList', () {

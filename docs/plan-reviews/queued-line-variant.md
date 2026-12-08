@@ -2,12 +2,14 @@
 branch: queued-line-variant
 plan: docs/plan-reviews/queued-line-variant.md
 blast_radius: account
-review_rounds: 0
-ground_truth_verified: false
+review_rounds: 2
+ground_truth_verified: true
 verdict: pending
+bpass: pending
+bpass_review: docs/reviews/queued-line-variant-bpass.md
 ---
 
-# Plan v2: a queued sentence the Coach words itself is settled too (diagnose 9d2c7f)
+# Plan v3: a queued sentence the Coach words itself is settled too (diagnose 9d2c7f)
 
 - **Execution mode (decided at start, §4.12.7):** INLINE in this worktree; reviews and the B-pass are context-blind subagents.
 - **Tier:** M (`lib/features/ai_coach` is not an S path; `docs/blast_radius.yaml` grades it `account`). Plan review x2, B-pass, record.
@@ -20,6 +22,14 @@ verdict: pending
   5. MINOR: a sentence ended by the end of the text no longer takes trailing whitespace.
   6. MINOR: "e.g." stated as a limit beside "approx.".
   Tests the reviewer found missing are added (`?`, the comma after the lead-in, the exact 160 boundary, the starts through the settled output, a lead-in over a line break). Mutants: 18, all red (three survived the first run and got a test each).
+- **Round 2 (one reviewer, on v2, CI green on `3c101f7aa`) said NOT CONVERGED, and the B-pass (a second, independent reviewer, same HEAD) found two more:** both reviewers found that the sentence-END rule kept opening holes (each fold of round 1 opened one). Folded in v3 by replacing the rule, not patching it:
+  7. (round 2 MATERIAL) the emphasis widening counted `_`, a backtick and a lone `*` as pair tokens, so `**Queued. Tap APPLY to log_meal.**` left a stray `**`. Now only the tokens the bubble renders in pairs count: `**`, `!!`, `++` (`_overUnpairedToken`).
+  8. (round 2 MATERIAL) `!` ends a sentence but `!!` is a token, so `!!Queued. Tap APPLY on the card.!!` lost half its wrapper. A run of one ender character ("...", `!!`) is never an end; the widening now covers `!!` and `++`.
+  9. (B-pass P2) a full stop followed by an emoji or any non-space character did not end the sentence, so the span swallowed the next one (`...curd.👍 Your protein is at 80 g today.`). The END is now the FIRST `.`, `!` or `?` that ends a sentence, whatever follows. Not an end: one directly followed by a letter or digit ("1.5", "p.m"), one inside a run of the same character, a `.` after `approx`, `vs`, `no`, `eg`, `ie`, a `.` followed by a space and a lower-case letter ("e.g. paneer", "p.m. today"). A closing bracket or quote is taken after the end only when it was opened INSIDE the span; one opened before the lead-in keeps its closer (`He said "Queued. Tap APPLY to go." Then left.` reads `He said "Applied." Then left.`); a closing bracket with no opener inside ends the span (kept). `?!` and `!?` are one end.
+  10. (B-pass P2) a self-worded span that ended inside the sixth prescribed sentence dropped it and left its tail. A PRESCRIBED span that starts inside the span before it now joins it (union). A self-worded span never widens the one before it.
+  11. (B-pass P3, round 2 MINOR) `\p{M}` added to the letter test (a decomposed accent is a letter); "approx.", "e.g.", "p.m.", an ellipsis are no longer listed limits (handled), the plan's §5 test count corrected (23 in the group, was claimed 19).
+  Added tests: the first-end rule, the abbreviation list, brackets opened before the lead-in, the union, `?` and `?!`, the pair tokens, and a 20,000-input seeded fuzz (spans ordered, apart, in range; no throw). Mutants: 33 run in total over the three rounds, each red once its test was added (`?` as an ender and one bracket case survived a first run and got a test each).
+
 
 ## 1. Ground truth
 
@@ -36,9 +46,9 @@ In `findQueuedSpans`, beside the exact sentences:
 
 1. `queuedApplyLeadIns = ['queued. tap apply', 'queued! tap apply', 'queued, tap apply']` (lower case, in the normalised form the function already builds).
 2. START (`_variantSentenceEnd`): the start of the text, after a line break, or when the nearest character before the lead-in (spaces skipped) is not a letter, a digit, a comma or a semicolon. The character after the lead-in must be a space, a sentence ender, a comma or the end.
-3. END: the sentence's `.`, `!` or `?` with any closing quote or bracket right after it, when a space or the end of the text follows (so "1.5 scoops" does not end it); or up to a line break (kept); or the end of the text without trailing whitespace. 160 normalised characters or more from the lead-in without an end: no match.
+3. END (`_variantSentenceEnd`, `_endsSentence`): the FIRST `.`, `!` or `?` that ends a sentence, whatever follows (a stale tail is better than a lost sentence). Not an end: one directly followed by a letter or digit, one in a run of the same character, a `.` after a listed abbreviation (`approx`, `vs`, `no`, `eg`, `ie`), a `.` followed by a space and a lower-case letter. A closing bracket or quote right after the end is taken only when opened inside the span; `?!` and `!?` are one end. Also an end: a line break (kept), a closing bracket with no opener inside the span (kept), the end of the text (trailing whitespace is not taken). 160 normalised characters or more from the lead-in without an end: no match.
 4. Spans are sorted by start; of two with one start the SHORTER wins, so a prescribed sentence keeps exactly the span it had. Overlaps keep the earlier span (as before).
-5. `_overUnpairedEmphasis`, for EVERY span (prescribed too): an odd number of emphasis runs inside the span widens it over the run next to it (before, else after), never past the end of the previous span.
+5. `_overUnpairedToken`, for EVERY span (prescribed too): an odd number of `**`, `!!` or `++` inside the span widens it over that token next to it (before, else after), never past the neighbouring spans. A prescribed span that starts inside the span before it joins it.
 6. `_settledWord`, `intentFactOf`, `settledReplyText`, the kill switch `disable_queued_line_settle` and the pre-filter (`apply` must be in the text) are unchanged. Every lead-in holds "apply".
 
 No server change: `write_claim_detector.ts` is telemetry and rewrites nothing; rule 25 does not apply (no number or rule the app shows is stated by the server here).
@@ -49,16 +59,17 @@ An unlinked reply (rows before OI-654, restored rows before OI-663) with a self-
 
 ## 4. Stated limits
 
-- An abbreviation with a full stop and a space inside the sentence ("approx. 200 g", "e.g. paneer") ends the span early and leaves the tail.
 - A sentence of 160 characters or more is left as it is.
-- A self-worded sentence that starts with no lead-in is not matched: "Tap APPLY below ...", "I've queued the curd below. Tap APPLY to log it.", "Queued — tap APPLY ...".
-- A reply whose text before the lead-in ends in a letter or digit with no punctuation ("Meal 2 queued. Tap APPLY ...") is read as prose.
+- A self-worded sentence that starts with no lead-in is not matched: "Tap APPLY below ...", "I've queued the curd below. Tap APPLY to log it.", "Queued \u2014 tap APPLY ...", `!!Queued.!! Tap APPLY ...` (the server's normaliser strips only `*`, `_` and the backtick).
+- A reply whose text before the lead-in ends in a letter or digit with no punctuation ("Meal 2 queued. Tap APPLY ...", `**Note** Queued. ...`) is read as prose.
+- An abbreviation not on the list ("approx.", "vs.", "no.", "e.g.", "i.e." are) that is followed by a capital letter ends the span early and leaves the tail.
+- A first sentence end followed directly by a non-space character ends the span there; what follows stays (`Queued. Tap APPLY to log it.\u{1F44D} Your protein ...` reads `Applied.\u{1F44D} Your protein ...`).
 
 ## 5. Tests
 
-- `test/contracts/queued_line_settlement_rules_test.dart`, group "a self-worded queued sentence" (19 tests): the two live sentences; the `!` and `,` lead-ins; a decimal; `!`, `?` and a comma after the lead-in; closing quotes and brackets; a line break; a lead-in over a line break; the end of the text and trailing whitespace; thirteen sentence starts through the settled output; seven prose inputs left alone (two of them "Tap APPLY below"); a longer word; the exact 160 boundary; a live card; the prescribed spans unchanged and never widened; the emphasis cases (unpaired before, unpaired after, wrapped, paired inside, a run on each side, the floor).
+- `test/contracts/queued_line_settlement_rules_test.dart`, group "a self-worded queued sentence" (23 tests): the two live sentences; the `!` and `,` lead-ins; a decimal; `!`, `?`, `?!` and a comma after the lead-in; the first sentence end whatever follows; abbreviations, a lower-case word after a full stop, a time, an ellipsis; closing quotes and brackets, opened before or inside the span; a self-worded span that runs into a prescribed one; a line break; a lead-in over a line break; the end of the text and trailing whitespace; thirteen sentence starts through the settled output; seven prose inputs left alone; a decomposed accent; a longer word; the exact 160 boundary; a live card; the prescribed spans unchanged and never widened; the pair-token cases (`**`, `!!`, `++`, `_`, a backtick, a lone `*`). Plus a 20,000-input seeded fuzz (spans ordered, apart, in range; the settle never throws).
 - `test/ai_coach/queued_line_text_test.dart`: the founder's reproduction through `settledReplyText` (restored ref with `outcome: applied`), and a live card keeps the sentence.
-- Mutation proof: 18 mutants, each red (listed in the diagnose doc).
+- Mutation proof (self-attested): 33 mutants over the three rounds, each red (listed in the diagnose doc).
 
 ## 6. Files
 
