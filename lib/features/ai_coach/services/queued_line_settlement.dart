@@ -10,6 +10,12 @@
 //     which ports the detector's normaliser (strip `*`, `_`, backtick; fold
 //     curly apostrophes; collapse whitespace; lower-case) and maps the span back
 //     to the ORIGINAL text.
+//   * `queuedApplyLeadIns`: the model does not always use a prescribed
+//     sentence ("Queued. Tap APPLY on the card to log the curd and whey.",
+//     diagnose `9d2c7f`). A sentence that STARTS with a lead-in is matched to
+//     its FIRST sentence end, so a self-worded queued sentence is settled
+//     too. A span that holds an unpaired `**`, `!!` or `++` takes the one
+//     next to it along.
 //   * `settleQueuedLines`: pure. Words from the facts of the linked intents.
 //   * `settledReplyText`: the one entry the chat bubble calls; gathers the
 //     facts (live provider state + the coach box markers) only for a reply that
@@ -38,6 +44,25 @@ const List<String> queuedApplyLines = [
   'Tap APPLY below to swap them.',
   "I've queued that below. Review the details and tap APPLY to confirm.",
 ];
+
+/// The lead-ins of a queued sentence the model worded ITSELF instead of using a
+/// prescribed one ("Queued. Tap APPLY on the card to log the curd and whey.",
+/// "Queued. Tap APPLY to confirm the goal switch to cutting."; both read live,
+/// diagnose `9d2c7f`). Lower case, in the normalised form `findQueuedSpans`
+/// builds. A lead-in counts only at the START of a sentence and the span runs
+/// to the END of that sentence, so the whole stale sentence is replaced.
+/// "Tap APPLY below ..." is NOT a lead-in: the prompt also uses those words
+/// for a reply with no card of its own, and its one prescribed sentence is in
+/// the list above (plan review round 1).
+const List<String> queuedApplyLeadIns = [
+  'queued. tap apply',
+  'queued! tap apply',
+  'queued, tap apply',
+];
+
+/// A self-worded queued sentence longer than this (normalised characters) is
+/// not one sentence the matcher understands: it is left as it is.
+const int kQueuedVariantMaxLength = 160;
 
 /// The words a settled sentence becomes.
 const String kQueuedSettledApplied = 'Applied.';
@@ -138,22 +163,240 @@ List<QueuedSpan> findQueuedSpans(String text) {
   }
   final n = norm.toString();
   final found = <QueuedSpan>[];
+  final prescribed = <QueuedSpan>{};
   for (final line in queuedApplyLines) {
     final needle = line.toLowerCase();
     var at = n.indexOf(needle);
     while (at >= 0) {
-      found.add(QueuedSpan(startOf[at], endOf[at + needle.length - 1] + 1));
+      final span = QueuedSpan(startOf[at], endOf[at + needle.length - 1] + 1);
+      found.add(span);
+      prescribed.add(span);
       at = n.indexOf(needle, at + needle.length);
     }
   }
-  found.sort((a, b) => a.start.compareTo(b.start));
+  for (final leadIn in queuedApplyLeadIns) {
+    var at = n.indexOf(leadIn);
+    while (at >= 0) {
+      final end = _variantSentenceEnd(text, n, startOf, endOf, at, leadIn);
+      if (end != null && end > at) {
+        found.add(QueuedSpan(startOf[at], endOf[end - 1] + 1));
+      }
+      at = n.indexOf(leadIn, at + leadIn.length);
+    }
+  }
+  // Earliest first; of two spans with one start the SHORTER wins (a prescribed
+  // sentence is never widened by the lead-in rule).
+  found.sort((a, b) {
+    final c = a.start.compareTo(b.start);
+    return c != 0 ? c : a.end.compareTo(b.end);
+  });
   final out = <QueuedSpan>[];
   for (final s in found) {
-    if (out.isNotEmpty && s.start < out.last.end) continue;
+    if (out.isNotEmpty && s.start < out.last.end) {
+      // A PRESCRIBED sentence that starts inside the span before it is part of
+      // the same stale stretch: its tail must not stay behind. A self-worded
+      // span never widens the one before it.
+      if (prescribed.contains(s) && s.end > out.last.end) {
+        out[out.length - 1] = QueuedSpan(out.last.start, s.end);
+      }
+      continue;
+    }
     out.add(s);
+  }
+  for (var i = 0; i < out.length; i++) {
+    out[i] = _overUnpairedToken(
+      text,
+      out[i],
+      i == 0 ? 0 : out[i - 1].end,
+      i + 1 < out.length ? out[i + 1].start : text.length,
+    );
   }
   return out;
 }
+
+/// The tokens `ChatBubble` renders in pairs (`**x**`, `!!x!!`, `++x++`). An
+/// unpaired one is shown as text.
+const List<String> _pairTokens = ['**', '!!', '++'];
+
+/// [s] widened over ONE pair token next to it when the span holds an ODD
+/// number of that token: `**Queued.** Tap APPLY on the card.` would otherwise
+/// leave the opening `**` behind as text. An even number inside pairs with
+/// itself and a span with none is wrapped as a whole (`**<sentence>**` stays
+/// accented), so both are left alone. The partner is the token right before
+/// the span, else the one right after; never past [floor] or [ceiling] (the
+/// neighbouring spans).
+QueuedSpan _overUnpairedToken(
+    String text, QueuedSpan s, int floor, int ceiling) {
+  var start = s.start;
+  var end = s.end;
+  for (final tok in _pairTokens) {
+    var count = 0;
+    var i = text.indexOf(tok, s.start);
+    while (i >= 0 && i + tok.length <= s.end) {
+      count++;
+      i = text.indexOf(tok, i + tok.length);
+    }
+    if (count.isEven) continue;
+    if (start - tok.length >= floor &&
+        text.substring(start - tok.length, start) == tok) {
+      start -= tok.length;
+    } else if (end + tok.length <= ceiling &&
+        text.substring(end, end + tok.length) == tok) {
+      end += tok.length;
+    }
+  }
+  return QueuedSpan(start, end);
+}
+
+const String _sentenceEnders = '.!?\u2026\u3002\u0964';
+
+final RegExp _lineBreak = RegExp('[\\n\\r\\u2028\\u2029\\u0085]');
+
+bool _hasLineBreak(String text, List<int> startOf, List<int> endOf, int unit) =>
+    _lineBreak.hasMatch(text.substring(startOf[unit], endOf[unit] + 1));
+
+final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}\p{M}]', unicode: true);
+const String _openBrackets = '([{';
+const String _closeBrackets = ')]}';
+
+/// The exclusive end (a normalised index) of the self-worded queued sentence
+/// whose lead-in starts at [at], or null when this is not one: the lead-in is
+/// not at the start of a sentence, is the start of a longer word, or the
+/// sentence runs past [kQueuedVariantMaxLength] (counted from the lead-in).
+///
+/// START: the start of the text, after a line break, or when the nearest
+/// character before it (spaces skipped) is not a letter, a digit, a comma or a
+/// semicolon. So "Aye. Queued. ...", "- Queued. ..." and an emoji before it
+/// are starts; "it says queued. tap apply ..." is prose.
+///
+/// END: the FIRST sentence end, whatever comes after it, so the span never
+/// runs into the next sentence (a stale tail is better than a lost sentence).
+/// An end is a `.`, `!`, `?`, `\u2026`, `\u3002` or `\u0964`, together with the
+/// rest of its run (`...`, `!!`, `?!`, `!?`), except a lone `.` between two
+/// digits ("1.5") and the `!!` that opens an accent token. A closing bracket or quote right after it is taken only when
+/// it was opened inside the span. Also an end: a line break (kept), a closing
+/// bracket that was not opened inside the span (kept), an emoji or symbol
+/// (taken: it stands in for the full stop), a dash with a space before it
+/// (kept), the end of the text (trailing whitespace is not taken). No abbreviation list, no look at the
+/// next word: each of those let a span run into the next sentence (three review
+/// rounds, diagnose `9d2c7f`); the cost is a stale tail after "approx. 200 g".
+int? _variantSentenceEnd(String text, String n, List<int> startOf,
+    List<int> endOf, int at, String leadIn) {
+  var p = at - 1;
+  var afterBreak = false;
+  while (p >= 0 && n[p] == ' ') {
+    if (_hasLineBreak(text, startOf, endOf, p)) afterBreak = true;
+    p--;
+  }
+  if (p >= 0 && !afterBreak) {
+    final prev = n[p];
+    if (prev == ',' || prev == ';' || _letterOrDigit.hasMatch(prev)) {
+      return null;
+    }
+  }
+  final after = at + leadIn.length;
+  if (after < n.length &&
+      n[after] != ' ' &&
+      !_sentenceEnders.contains(n[after]) &&
+      n[after] != ',') {
+    return null;
+  }
+  var depth = 0;
+  var quotes = 0;
+  int trimmed(int end) {
+    while (end > after && n[end - 1] == ' ') {
+      end--;
+    }
+    return end;
+  }
+
+  for (var k = after; k < n.length; k++) {
+    if (k - at >= kQueuedVariantMaxLength) return null;
+    final ch = n[k];
+    if (ch == ' ') {
+      if (_hasLineBreak(text, startOf, endOf, k)) return k;
+      continue;
+    }
+    final cu = ch.codeUnitAt(0);
+    if (_isPictographUnit(cu)) {
+      // An emoji or a symbol used as the terminator, with every part of it.
+      var e = k + 1;
+      while (e < n.length && _isPictographUnit(n.codeUnitAt(e))) {
+        e++;
+      }
+      return e;
+    }
+    if ((ch == '\u2013' || ch == '\u2014') && k > 0 && n[k - 1] == ' ') {
+      return trimmed(k);
+    }
+    if (_openBrackets.contains(ch)) {
+      depth++;
+    } else if (_closeBrackets.contains(ch)) {
+      if (depth == 0) return trimmed(k);
+      depth--;
+    } else if (ch == '"' || ch == '“' || ch == '”') {
+      quotes++;
+    } else if (_opensPairToken(n, k)) {
+      k++; // both characters of the token
+    } else if (_sentenceEnders.contains(ch) && !_isDecimalPoint(n, k)) {
+      var e = k + 1;
+      while (e < n.length && n[e] == ch) {
+        e++;
+      }
+      // "?!" and "!?" are one end.
+      if (e < n.length &&
+          ((ch == '?' && n[e] == '!') || (ch == '!' && n[e] == '?'))) {
+        e++;
+      }
+      while (e < n.length) {
+        final c = n[e];
+        if (_closeBrackets.contains(c) && depth > 0) {
+          depth--;
+        } else if ((c == '"' || c == '\u201D') && quotes.isOdd) {
+          quotes++;
+        } else {
+          break;
+        }
+        e++;
+      }
+      return e;
+    }
+  }
+  return trimmed(n.length);
+}
+
+/// The `!!` that OPENS an accent token (`!!the card!!`): a space before it and
+/// a non-space after it. The same two characters before a space close one or
+/// end a sentence.
+bool _opensPairToken(String n, int k) =>
+    n[k] == '!' &&
+    k + 2 < n.length &&
+    n[k + 1] == '!' &&
+    (k == 0 || n[k - 1] == ' ') &&
+    n[k + 2] != ' ' &&
+    n[k + 2] != '!';
+
+/// A UTF-16 unit of an emoji or symbol: a surrogate (a pair, a skin tone, a
+/// flag), a variation selector, a zero-width joiner, the keycap mark U+20E3,
+/// or U+2600-27BF. A lone
+/// high surrogate takes only itself (the next unit is then not a surrogate).
+bool _isPictographUnit(int cu) =>
+    (cu >= 0xD800 && cu <= 0xDFFF) ||
+    cu == 0xFE0E ||
+    cu == 0xFE0F ||
+    cu == 0x200D ||
+    cu == 0x20E3 ||
+    (cu >= 0x2600 && cu <= 0x27BF);
+
+/// A lone `.` between two digits ("1.5", "7.30") is a decimal point.
+bool _isDecimalPoint(String n, int k) =>
+    n[k] == '.' &&
+    k > 0 &&
+    k + 1 < n.length &&
+    _digit(n[k - 1]) &&
+    _digit(n[k + 1]);
+
+bool _digit(String c) => c.compareTo('0') >= 0 && c.compareTo('9') <= 0;
 
 /// The one word for a settled sentence, or null while a card is still live.
 String? _settledWord(QueuedLineState state) {
