@@ -501,23 +501,38 @@ void main() {
       expect(settle('Queued. Tap APPLY! Ok'), 'Applied. Ok');
     });
 
-    test('not a sentence end: an abbreviation, a lower-case word after the '
-        'full stop, a time, an ellipsis', () {
+    test('the first end is taken even where a smarter rule would read on: the '
+        'tail stays, the next sentence is never lost (3 review rounds)', () {
+      // No abbreviation list and no look at the next word: each let a span run
+      // into the next sentence. The cost is a stale tail.
       expect(
           settle('Queued. Tap APPLY on the card to log approx. 200 g curd. Ok'),
-          'Applied. Ok');
+          'Applied. 200 g curd. Ok');
       expect(settle('Queued. Tap APPLY to log curd, e.g. paneer. Done.'),
-          'Applied. Done.');
-      expect(settle('Queued. Tap APPLY at 7.30 p.m. today. Next.'),
+          'Applied.g. paneer. Done.');
+      // A decimal point is not an end.
+      expect(settle('Queued. Tap APPLY at 7.30 today. Next.'),
           'Applied. Next.');
-      expect(settle('Queued. Tap APPLY... then wait. Next.'), 'Applied. Next.');
-      expect(settle('Queued. Tap APPLY for meal no. 2 today. Next.'),
+    });
+
+    test('a run of enders is ONE end, and what follows it stays (round 3)', () {
+      expect(settle('Queued. Tap APPLY to log the curd!! Your protein is 80 g.'),
+          'Applied. Your protein is 80 g.');
+      expect(settle('Queued. Tap APPLY to log the curd?? Next.'),
           'Applied. Next.');
-      expect(settle('Queued. Tap APPLY for curd vs. Paneer today. Next.'),
+      expect(settle('Queued. Tap APPLY to log the curd... Your protein is 80 g.'),
+          'Applied. Your protein is 80 g.');
+      expect(settle('Queued. Tap APPLY to log the curd… Next.'),
           'Applied. Next.');
-      // An upper-case word after a full stop IS a new sentence.
-      expect(settle('Queued. Tap APPLY at 7.30 p.m. Then eat.'),
-          'Applied. Then eat.');
+      expect(settle('Queued. Tap APPLY to log the curd。Next.'),
+          'Applied.Next.');
+      expect(settle('Queued. Tap APPLY to log the curd। Next.'),
+          'Applied. Next.');
+      expect(settle('Queued. Tap APPLY to log the curd.**Next bold** rest'),
+          'Applied.**Next bold** rest');
+      expect(
+          settle('Queued. Tap APPLY to log the curd (approx. 200 g). Next.'),
+          'Applied. 200 g). Next.');
     });
 
     test('a quote or bracket opened BEFORE the lead-in keeps its closer', () {
@@ -549,6 +564,29 @@ void main() {
 
     test('a decomposed accent before the lead-in is a letter: prose', () {
       expect(findQueuedSpans('café Queued. Tap APPLY now.'), isEmpty);
+    });
+
+    test('the `!!` that opens a token is not an end; one glued to a word, or '
+        'before a space, is', () {
+      expect(settle('Queued. Tap APPLY on !!the card!! now. Ok'),
+          'Applied. now. Ok');
+      // Glued to a word (no space before): an end, the rest stays.
+      expect(settle('Queued. Tap APPLY now!!the end. Next.'),
+          'Applied.the end. Next.');
+      // A space after it: an end too.
+      expect(settle('Queued. Tap APPLY on !! the card. Next.'),
+          'Applied. the card. Next.');
+    });
+
+    test('a lone full stop after a digit and before a space IS an end', () {
+      expect(settle('Queued. Tap APPLY for meal 7. Then eat.'),
+          'Applied. Then eat.');
+    });
+
+    test('a prescribed span is never widened by a longer self-worded span from '
+        'the same start', () {
+      expect(settle('Queued. Tap APPLY to log it... Bye.'),
+          'Applied... Bye.');
     });
 
     test('a prescribed sentence is never widened by the lead-in rule', () {
@@ -600,7 +638,8 @@ void main() {
       // `!!` and `++` INSIDE the lead-in are not stripped (the server's
       // normaliser strips only * _ and the backtick): not matched, a limit.
       expect(findQueuedSpans('!!Queued.!! Tap APPLY on the card. Ok'), isEmpty);
-      expect(settle('Queued. Tap APPLY on !!the card!! now. Ok'), 'Applied. Ok');
+      expect(settle('Queued. Tap APPLY on !!the card!! now. Ok'),
+          'Applied. now. Ok');
       // The token after the span belongs to the NEXT span: not taken.
       expect(settle('Queued. **Tap APPLY on it.\n**Queued.** Tap APPLY. Ok'),
           'Applied.\nApplied. Ok');
@@ -627,11 +666,12 @@ void main() {
       "I've queued that below. Review the details and tap APPLY to confirm.",
       '**', '*', '_', '`', '!!', '++', '.', '..', '!', '?', ',', ';', ':',
       ' ', '  ', '\n', '"', '“', '”', "'", '(', ')', '[', ']', '{',
-      '}', 'a', 'Z', '7', 'e.g. ', 'approx. ', ' p.m. ', '\u{1F44D}', 'é',
+      '}', 'a', 'Z', '7', 'e.g. ', 'approx. ', ' p.m. ', '\u{1F44D}', '\u2026', '\u3002', '\u0964', '!!', '??', '...', '?!', '1.5',
+      '\u0939\u093F', '\uD83D', 'Queued. Tap APPLY Queued. Tap APPLY', 'é',
       ' the card', ' Then eat.',
     ];
     final rnd = Random(9);
-    for (var i = 0; i < 20000; i++) {
+    for (var i = 0; i < 60000; i++) {
       final b = StringBuffer();
       final n = 1 + rnd.nextInt(12);
       for (var k = 0; k < n; k++) {

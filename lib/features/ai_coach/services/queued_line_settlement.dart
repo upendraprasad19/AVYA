@@ -248,18 +248,14 @@ QueuedSpan _overUnpairedToken(
   return QueuedSpan(start, end);
 }
 
-const String _sentenceEnders = '.!?';
+const String _sentenceEnders = '.!?\u2026\u3002\u0964';
 
 bool _hasLineBreak(String text, List<int> startOf, List<int> endOf, int unit) =>
     text.substring(startOf[unit], endOf[unit] + 1).contains('\n');
 
 final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}\p{M}]', unicode: true);
-final RegExp _lowerLetter = RegExp(r'\p{Ll}', unicode: true);
 const String _openBrackets = '([{';
 const String _closeBrackets = ')]}';
-
-/// Words whose full stop never ends a sentence, whatever follows.
-const Set<String> _abbreviations = {'approx', 'vs', 'no', 'eg', 'ie'};
 
 /// The exclusive end (a normalised index) of the self-worded queued sentence
 /// whose lead-in starts at [at], or null when this is not one: the lead-in is
@@ -271,16 +267,16 @@ const Set<String> _abbreviations = {'approx', 'vs', 'no', 'eg', 'ie'};
 /// semicolon. So "Aye. Queued. ...", "- Queued. ..." and an emoji before it
 /// are starts; "it says queued. tap apply ..." is prose.
 ///
-/// END: the FIRST `.`, `!` or `?` that ends a sentence, whatever comes after
-/// it, so the span never runs into the next sentence (a stale tail is better
-/// than a lost sentence). NOT an end: one directly followed by a letter or a
-/// digit ("1.5", "p.m", "e.g"); one in a run of the same character ("...",
-/// the `!!` token); a `.` after a listed abbreviation; a `.` followed by a
-/// space and a lower-case letter ("e.g. paneer", "p.m. today"). A closing
-/// bracket or quote right after the end is taken only when it was opened
-/// inside the span. Also an end: a line break (kept), a closing bracket that
-/// was not opened inside the span (kept), the end of the text (trailing
-/// whitespace is not taken).
+/// END: the FIRST sentence end, whatever comes after it, so the span never
+/// runs into the next sentence (a stale tail is better than a lost sentence).
+/// An end is a `.`, `!`, `?`, `\u2026`, `\u3002` or `\u0964`, together with the
+/// rest of its run (`...`, `!!`, `?!`, `!?`), except a lone `.` between two
+/// digits ("1.5") and the `!!` that opens an accent token. A closing bracket or quote right after it is taken only when
+/// it was opened inside the span. Also an end: a line break (kept), a closing
+/// bracket that was not opened inside the span (kept), the end of the text
+/// (trailing whitespace is not taken). No abbreviation list, no look at the
+/// next word: each of those let a span run into the next sentence (three review
+/// rounds, diagnose `9d2c7f`); the cost is a stale tail after "approx. 200 g".
 int? _variantSentenceEnd(String text, String n, List<int> startOf,
     List<int> endOf, int at, String leadIn) {
   var p = at - 1;
@@ -325,9 +321,13 @@ int? _variantSentenceEnd(String text, String n, List<int> startOf,
       depth--;
     } else if (ch == '"' || ch == '“' || ch == '”') {
       quotes++;
-    } else if (_sentenceEnders.contains(ch) &&
-        _endsSentence(text, n, startOf, k)) {
+    } else if (_opensPairToken(n, k)) {
+      k++; // both characters of the token
+    } else if (_sentenceEnders.contains(ch) && !_isDecimalPoint(n, k)) {
       var e = k + 1;
+      while (e < n.length && n[e] == ch) {
+        e++;
+      }
       // "?!" and "!?" are one end.
       if (e < n.length &&
           ((ch == '?' && n[e] == '!') || (ch == '!' && n[e] == '?'))) {
@@ -337,7 +337,7 @@ int? _variantSentenceEnd(String text, String n, List<int> startOf,
         final c = n[e];
         if (_closeBrackets.contains(c) && depth > 0) {
           depth--;
-        } else if ((c == '"' || c == '”') && quotes.isOdd) {
+        } else if ((c == '"' || c == '\u201D') && quotes.isOdd) {
           quotes++;
         } else {
           break;
@@ -350,33 +350,26 @@ int? _variantSentenceEnd(String text, String n, List<int> startOf,
   return trimmed(n.length);
 }
 
-/// Whether the `.`, `!` or `?` at normalised index [k] ends a sentence (the
-/// rules are on [_variantSentenceEnd]).
-bool _endsSentence(String text, String n, List<int> startOf, int k) {
-  final ch = n[k];
-  if (k > 0 && n[k - 1] == ch) return false;
-  if (k + 1 < n.length) {
-    final next = n[k + 1];
-    if (next == ch) return false;
-    if (_letterOrDigit.hasMatch(next)) return false;
-  }
-  if (ch != '.') return true;
-  var w = k;
-  while (w > 0 && n[w - 1] != ' ') {
-    w--;
-  }
-  final word = n.substring(w, k).replaceAll('.', '');
-  if (_abbreviations.contains(word)) return false;
-  var j = k + 1;
-  while (j < n.length && n[j] == ' ') {
-    j++;
-  }
-  // The normalised copy is lower case: the case is read from the original.
-  if (j > k + 1 && j < n.length && _lowerLetter.hasMatch(text[startOf[j]])) {
-    return false;
-  }
-  return true;
-}
+/// The `!!` that OPENS an accent token (`!!the card!!`): a space before it and
+/// a non-space after it. The same two characters before a space close one or
+/// end a sentence.
+bool _opensPairToken(String n, int k) =>
+    n[k] == '!' &&
+    k + 2 < n.length &&
+    n[k + 1] == '!' &&
+    (k == 0 || n[k - 1] == ' ') &&
+    n[k + 2] != ' ' &&
+    n[k + 2] != '!';
+
+/// A lone `.` between two digits ("1.5", "7.30") is a decimal point.
+bool _isDecimalPoint(String n, int k) =>
+    n[k] == '.' &&
+    k > 0 &&
+    k + 1 < n.length &&
+    _digit(n[k - 1]) &&
+    _digit(n[k + 1]);
+
+bool _digit(String c) => c.compareTo('0') >= 0 && c.compareTo('9') <= 0;
 
 /// The one word for a settled sentence, or null while a card is still live.
 String? _settledWord(QueuedLineState state) {
