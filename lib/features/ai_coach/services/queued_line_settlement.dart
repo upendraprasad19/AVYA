@@ -13,7 +13,8 @@
 //   * `queuedApplyLeadIns`: the model does not always use a prescribed
 //     sentence ("Queued. Tap APPLY on the card to log the curd and whey.",
 //     diagnose `9d2c7f`). A sentence that STARTS with a lead-in is matched to
-//     its end, so a self-worded queued sentence is settled too.
+//     its end, so a self-worded queued sentence is settled too. A span that
+//     holds an unpaired emphasis run takes the run next to it along.
 //   * `settleQueuedLines`: pure. Words from the facts of the linked intents.
 //   * `settledReplyText`: the one entry the chat bubble calls; gathers the
 //     facts (live provider state + the coach box markers) only for a reply that
@@ -49,9 +50,13 @@ const List<String> queuedApplyLines = [
 /// diagnose `9d2c7f`). Lower case, in the normalised form `findQueuedSpans`
 /// builds. A lead-in counts only at the START of a sentence and the span runs
 /// to the END of that sentence, so the whole stale sentence is replaced.
+/// "Tap APPLY below ..." is NOT a lead-in: the prompt also uses those words
+/// for a reply with no card of its own, and its one prescribed sentence is in
+/// the list above (plan review round 1).
 const List<String> queuedApplyLeadIns = [
   'queued. tap apply',
-  'tap apply below',
+  'queued! tap apply',
+  'queued, tap apply',
 ];
 
 /// A self-worded queued sentence longer than this (normalised characters) is
@@ -169,7 +174,7 @@ List<QueuedSpan> findQueuedSpans(String text) {
     var at = n.indexOf(leadIn);
     while (at >= 0) {
       final end = _variantSentenceEnd(text, n, startOf, endOf, at, leadIn);
-      if (end != null) {
+      if (end != null && end > at) {
         found.add(QueuedSpan(startOf[at], endOf[end - 1] + 1));
       }
       at = n.indexOf(leadIn, at + leadIn.length);
@@ -184,9 +189,41 @@ List<QueuedSpan> findQueuedSpans(String text) {
   final out = <QueuedSpan>[];
   for (final s in found) {
     if (out.isNotEmpty && s.start < out.last.end) continue;
-    out.add(s);
+    final w = _overUnpairedEmphasis(text, s, out.isEmpty ? 0 : out.last.end);
+    out.add(w);
   }
   return out;
+}
+
+bool _isEmphasis(String ch) => ch == '*' || ch == '_' || ch == '`';
+
+/// [s] widened over ONE run of emphasis characters next to it when the span
+/// holds an unpaired run: `**Queued.** Tap APPLY on the card.` would otherwise
+/// leave the opening `**` behind as text. An even number of runs inside pairs
+/// with itself and a span with none is wrapped as a whole (`**<sentence>**`
+/// stays bold), so both are left alone. The unpaired run pairs with the run
+/// just before the span, else with the one just after. Never past [floor].
+QueuedSpan _overUnpairedEmphasis(String text, QueuedSpan s, int floor) {
+  var runs = 0;
+  var inRun = false;
+  for (var i = s.start; i < s.end; i++) {
+    final e = _isEmphasis(text[i]);
+    if (e && !inRun) runs++;
+    inRun = e;
+  }
+  if (runs.isOdd) {
+    var start = s.start;
+    while (start > floor && _isEmphasis(text[start - 1])) {
+      start--;
+    }
+    if (start < s.start) return QueuedSpan(start, s.end);
+    var end = s.end;
+    while (end < text.length && _isEmphasis(text[end])) {
+      end++;
+    }
+    if (end > s.end) return QueuedSpan(s.start, end);
+  }
+  return s;
 }
 
 const String _sentenceEnders = '.!?';
@@ -194,23 +231,35 @@ const String _sentenceEnders = '.!?';
 bool _hasLineBreak(String text, List<int> startOf, List<int> endOf, int unit) =>
     text.substring(startOf[unit], endOf[unit] + 1).contains('\n');
 
+final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
+const String _closers = ')]}"\'\u201D\u2019';
+
 /// The exclusive end (a normalised index) of the self-worded queued sentence
 /// whose lead-in starts at [at], or null when this is not one: the lead-in is
 /// not at the start of a sentence, is the start of a longer word, or the
-/// sentence runs past [kQueuedVariantMaxLength].
+/// sentence runs past [kQueuedVariantMaxLength] (counted from the lead-in).
 ///
-/// A sentence starts at the start of the text, after a line break, or after
-/// `.`, `!`, `?` or `:` and a space. It ends WITH its `.`, `!` or `?` when a
-/// space or the end of the text follows (so "1.5 scoops" does not end it),
-/// or BEFORE a line break, or at the end of the text.
+/// START: the start of the text, after a line break, or when the nearest
+/// character before it (spaces skipped) is not a letter, a digit, a comma or a
+/// semicolon. So "Aye. Queued. ...", "- Queued. ..." and an emoji before it
+/// are starts; "it says queued. tap apply ..." is prose.
+/// END: WITH its `.`, `!` or `?`, and any closing quote or bracket right after
+/// it, when a space or the end of the text follows (so "1.5 scoops" does not
+/// end it, and `the "curd." Then ...` ends at the quote); or BEFORE a line
+/// break; or at the end of the text (trailing whitespace is not taken).
 int? _variantSentenceEnd(String text, String n, List<int> startOf,
     List<int> endOf, int at, String leadIn) {
-  if (at > 0) {
-    if (n[at - 1] != ' ') return null;
-    final afterBreak = _hasLineBreak(text, startOf, endOf, at - 1);
-    final afterEnder =
-        at >= 2 && (_sentenceEnders.contains(n[at - 2]) || n[at - 2] == ':');
-    if (!afterBreak && !afterEnder && at != 1) return null;
+  var p = at - 1;
+  var afterBreak = false;
+  while (p >= 0 && n[p] == ' ') {
+    if (_hasLineBreak(text, startOf, endOf, p)) afterBreak = true;
+    p--;
+  }
+  if (p >= 0 && !afterBreak) {
+    final prev = n[p];
+    if (prev == ',' || prev == ';' || _letterOrDigit.hasMatch(prev)) {
+      return null;
+    }
   }
   final after = at + leadIn.length;
   if (after < n.length &&
@@ -222,13 +271,20 @@ int? _variantSentenceEnd(String text, String n, List<int> startOf,
   for (var k = after; k < n.length; k++) {
     if (k - at >= kQueuedVariantMaxLength) return null;
     final ch = n[k];
-    if (_sentenceEnders.contains(ch) &&
-        (k + 1 == n.length || n[k + 1] == ' ')) {
-      return k + 1;
+    if (_sentenceEnders.contains(ch)) {
+      var e = k + 1;
+      while (e < n.length && _closers.contains(n[e])) {
+        e++;
+      }
+      if (e == n.length || n[e] == ' ') return e;
     }
     if (ch == ' ' && _hasLineBreak(text, startOf, endOf, k)) return k;
   }
-  return n.length;
+  var end = n.length;
+  while (end > after && n[end - 1] == ' ') {
+    end--;
+  }
+  return end;
 }
 
 /// The one word for a settled sentence, or null while a card is still live.
