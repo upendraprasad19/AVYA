@@ -589,6 +589,22 @@ class SyncFlags {
     }
   }
 
+  /// OI-287 kill switch (plan docs/plan-reviews/oi287-swap-allowance-read.md
+  /// C4). On: `DaySwapAllowance.refreshFromServer` reads the account's swap
+  /// counts on launch restore, sign-in restore and app resume.
+  /// `configBox['disable_day_swap_allowance_read'] = true` makes every such
+  /// read a no-op (the phone copy is then corrected only by its own swaps'
+  /// replies, as before). With the box not open the read stays ON.
+  static bool get daySwapAllowanceReadEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_day_swap_allowance_read') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for the incremental `SyncSkipIndex` flush (plan
   /// sync-storm-first-sweep W2). On: every `kSkipIndexFlushEvery` confirmed
   /// rows are persisted while the pass runs. `configBox[

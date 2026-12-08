@@ -319,9 +319,11 @@ void main() {
     // The allowance line belongs to the current week only.
     expect(find.byType(DaySwapAllowanceLine), findsNothing);
 
-    // The count was read ONLY for the two days that store no exercises AND hold logs.
-    expect(calls.toSet(), {_ymd(3), _ymd(4)});
-    expect(calls.length, 2, reason: 'once each, no per-row scan');
+    // The count is read ONLY for a day that holds logs AND is completed (60e11c: a done day shows
+    // what was logged) or stores no exercises. Never for the missed day with no logs (i2). The fake
+    // answers 0 for the two completed days that store exercises, so they fall back to the plan count.
+    expect(calls.toSet(), {_ymd(0), _ymd(1), _ymd(3), _ymd(4)});
+    expect(calls.length, 4, reason: 'once each, no per-row scan');
     await _done(tester);
   });
 
@@ -472,7 +474,103 @@ void main() {
     await _pump(tester); // no countCalls => pastDayLoggedCountReaderProvider keeps its default
     await _pickPast(tester);
     expect(find.text('3 EX'), findsNWidgets(2)); // Leg Day: 3 stored; WORKOUT: 3 logged
-    expect(find.text('2 EX'), findsNWidgets(2)); // Pull + Core: 2 stored; Push Day: 2 logged
+    // 60e11c: a DONE day prints what was logged, not what was planned. Pull + Core planned two
+    // exercises and logged one (it read "2 EX" before); Pull Day planned one and logged one.
+    expect(find.text('2 EX'), findsOneWidget); // Push Day: 2 logged
+    expect(find.text('1 EX'), findsNWidgets(2)); // Pull Day, Pull + Core: 1 logged each
+    await _done(tester);
+  });
+
+  // 60e11c: the CURRENT phase list. Today's row plans one exercise; three are logged and the day is
+  // completed. The done row counts what was logged, follows a deleted log after the provider's own
+  // invalidation, and a planned row keeps its plan count.
+  testWidgets('current phase: a DONE row counts the logged exercises and follows a delete',
+      (tester) async {
+    await open(tester);
+    final today = istDateStr(_todayNoon);
+    late List<String> keys;
+    await tester.runAsync(() async {
+      keys = [];
+      for (final n in ['Squat', 'Lunge', 'Leg Curl']) {
+        final r = await WorkoutWriteService.instance.logExercise(
+          date: _todayNoon,
+          exerciseName: n,
+          sets: [
+            ExerciseSet(
+                weightKg: 50, reps: 8, loggedAtMs: DateTime.now().millisecondsSinceEpoch),
+          ],
+          source: WriteSource.aiCoach,
+        );
+        expect(r.success, isTrue, reason: r.errorMessage);
+        keys.add(r.logKey!);
+      }
+    });
+
+    WorkoutDayData todayRow(ProviderContainer c) => c
+        .read(currentPlanProvider)
+        .weeks
+        .expand((w) => w)
+        .firstWhere((d) => d.date != null && istDateStr(d.date!) == today);
+
+    final calls = <String>[];
+    final c = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWithValue('u'),
+      pastDayLoggedCountReaderProvider.overrideWith((ref) => (d) {
+            calls.add(d);
+            return ProviderContainer().read(pastDayLoggedCountReaderProvider)(d);
+          }),
+    ]);
+    addTearDown(c.dispose);
+
+    // A COMPLETED row whose date holds no logs (last week's Monday; today is in week 2): its count
+    // is never read either (one key scan per build decides, not a receipt per done row).
+    final noLogs = istDateStr(_lastMonday);
+    await tester.runAsync(() => HiveService.instance.workoutBox.put(
+        'schedule_$noLogs',
+        _row(_lastMonday, 1, type: 'workout', status: 'completed', name: 'Tap Day', exercises: [
+          {'exercise_name': 'Row', 'sets': 3, 'reps': '8'},
+          {'exercise_name': 'Curl', 'sets': 3, 'reps': '8'},
+        ])));
+
+    // Planned, with logs: the plan count, and the logs are not even read.
+    expect(todayRow(c).isDone, isFalse);
+    expect(todayRow(c).exerciseCount, 1);
+    expect(calls, isEmpty, reason: 'the count is read for completed rows only');
+
+    await tester.runAsync(() async {
+      final m = await WorkoutWriteService.instance
+          .markCompleted(date: _todayNoon, workoutName: 'Push Day', durationSec: 2727);
+      expect(m.success, isTrue);
+    });
+    c.invalidate(currentPlanProvider);
+    expect(todayRow(c).isDone, isTrue);
+    expect(todayRow(c).exerciseCount, 3, reason: 'logged 3, planned 1');
+    expect(calls, [today], reason: 'one read, for the one completed row that holds logs');
+    final tapDay = c
+        .read(currentPlanProvider)
+        .weeks
+        .expand((w) => w)
+        .firstWhere((d) => d.date != null && istDateStr(d.date!) == noLogs);
+    expect(tapDay.isDone, isTrue);
+    expect(tapDay.exerciseCount, 2, reason: 'done with nothing logged: the plan count');
+
+    await tester.runAsync(() async {
+      final d = await WorkoutWriteService.instance
+          .deleteLog(logKey: keys.last, allowUndo: false, source: WriteSource.aiCoach);
+      expect(d.success, isTrue, reason: d.errorMessage);
+    });
+    c.invalidate(currentPlanProvider);
+    expect(todayRow(c).exerciseCount, 2);
+
+    // A row the receipt cannot read must not blank the tab: the plan count.
+    await tester.runAsync(() async {
+      final wb = HiveService.instance.workoutBox;
+      final index = List<dynamic>.from(wb.get('exercise_log_index_$today') as List);
+      await wb.put('exlog_bad_$today', {'date': today, 'exercise_name': 42, 'sets': []});
+      await wb.put('exercise_log_index_$today', [...index, 'exlog_bad_$today']);
+    });
+    c.invalidate(currentPlanProvider);
+    expect(todayRow(c).exerciseCount, 1, reason: 'unreadable logs: the plan count, no throw');
     await _done(tester);
   });
 

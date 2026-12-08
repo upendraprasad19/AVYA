@@ -197,6 +197,9 @@ void main() {
         'restoreUserPreferencesForTest',
         'syncUserPreferencesForTest',
         'restoreCoachInteractionsForTest',
+        // OI-287 (diagnose 1e852c) - @visibleForTesting seam: runs the launch
+        // restore so a test can see the swap count refresh in its finally.
+        'restoreIfNeededForTest',
       };
 
       final files = <File>[

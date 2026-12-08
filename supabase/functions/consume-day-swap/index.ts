@@ -3,8 +3,12 @@
  * caller's IST week and reports the resulting allowance.
  *
  * Input:  { week_start: "YYYY-MM-DD" }  (must be an IST Monday)
- * Output: { allowed: boolean, used: number, limit: number }
+ * Output: { allowed: boolean, used: number, limit: number, pro: boolean }
  *     or: { error: <code>, request_id: <8-hex> }  (400 / 401 / 500)
+ *
+ * READ mode (OI-287, read_mode.ts): Input { mode: "read" } (no week_start),
+ * Output { limit, pro, weeks: { "<IST Monday>": used } }. Spends nothing: the
+ * branch returns before any validation and before the quota call.
  *
  * Requires JWT auth. This is the ONE call site for quota key `day_swap`
  * (spec 2026-09-26-day-swapper-design.md §5.3 — "one key, one call site, one
@@ -32,6 +36,7 @@ import {
   validateWeekStart,
   windowStartIso,
 } from "./logic.ts";
+import { isReadRequest, readAllowance, replyWithTier } from "./read_mode.ts";
 
 // founder_digest_caps_mirror_test.dart's consume_quota-site extractor reads
 // each EF's OWN index.ts source (it does not follow imports) and requires
@@ -93,6 +98,22 @@ serve(async (req: Request) => {
     const userId = authData.user.id;
 
     const body = await req.json().catch(() => ({})) as { week_start?: unknown };
+
+    // READ mode (OI-287): the caller's counts, nothing spent.
+    if (isReadRequest(body)) {
+      const read = await readAllowance(supabase, userId);
+      if (!read.ok) {
+        console.error(
+          `[consume-day-swap] request_id=${requestId} read mode: ledger unreadable ` +
+            `for user=${userId}: ${read.message}`,
+        );
+        return jsonError(500, "Internal server error", requestId);
+      }
+      return new Response(
+        JSON.stringify(read.reply),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     const validation = validateWeekStart(body.week_start);
     if (!validation.ok) {
       return jsonError(400, validation.error, requestId);
@@ -127,7 +148,7 @@ serve(async (req: Request) => {
 
     const outcome = mapQuotaResult(rpcResult, limit);
     return new Response(
-      JSON.stringify(outcome),
+      JSON.stringify(replyWithTier(outcome)),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {

@@ -205,8 +205,9 @@ void main() {
     });
 
     // Round 6 finding 2: a past swapped day that was not done takes the missed
-    // styling; the swap glyph still wins the indicator.
-    testWidgets('a past swapped day not done: missed tint, swap glyph',
+    // styling. Since 7eebe2 it also keeps the missed indicator, and the swap is
+    // the corner mark.
+    testWidgets('a past swapped day not done: missed tint, missed mark, swap mark',
         (tester) async {
       setTestClockTo(DateTime(2026, 12, 4, 10));
       final mon = DateTime(2026, 11, 30);
@@ -225,9 +226,11 @@ void main() {
       await tester.pumpAndSettle();
 
       final cell = find.byType(Expanded).at(0);
-      expect(
-          find.descendant(of: cell, matching: find.text('\u{1F504}')),
+      expect(find.descendant(of: cell, matching: find.byIcon(Icons.swap_horiz)),
           findsOneWidget);
+      expect(find.descendant(of: cell, matching: find.byIcon(Icons.remove)),
+          findsOneWidget);
+      expect(find.text('\u{1F504}'), findsNothing);
       final box = tester.widget<Container>(find
           .descendant(of: cell, matching: find.byType(Container))
           .first);

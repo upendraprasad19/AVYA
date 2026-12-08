@@ -28,6 +28,7 @@ import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/utils/phase_completion.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/detraining.dart';
+import 'package:icanbefitter/core/utils/done_day_numbers.dart';
 import 'package:icanbefitter/core/utils/readiness.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dart';
@@ -36,6 +37,7 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.d
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_estimate.dart';
 import '../repositories/workout_repository.dart';
+import '../services/logged_exercise_count.dart';
 import '../services/workout_completion_bookkeeping.dart';
 import '../services/superset_persist_logic.dart';
 import '../services/log_exercise_logic.dart';
@@ -283,10 +285,11 @@ class WorkoutDayData {
   /// (`WorkoutScheduleService.weekModeForRow`), or null (the label is omitted).
   final String? weekMode;
 
-  /// Past-week list only (docs/plans/train-past-week-in-place.md D1/D3): the number of LOGGED
-  /// exercises, used for `N EX` when the stored row carries no `exercises` (a restored
-  /// plan-generator row). null everywhere else, so every current reader is unchanged.
-  final int? exerciseCountFallback;
+  /// The number of LOGGED exercises (the day's workout card list, `loggedExerciseCountForYmd`), or
+  /// null when the builder did not read it. Set for a DONE row (60e11c: a done day shows what was
+  /// done, `doneDayExerciseCount`) and for a row that stores no `exercises` (a restored
+  /// plan-generator row, docs/plans/train-past-week-in-place.md D1/D3). null for a planned row.
+  final int? loggedExerciseCount;
 
   const WorkoutDayData({
     required this.dayNumber,
@@ -303,11 +306,13 @@ class WorkoutDayData {
     this.finisherSeconds = 0,
     this.budgetMinutes,
     this.weekMode,
-    this.exerciseCountFallback,
+    this.loggedExerciseCount,
   });
 
-  int get exerciseCount =>
-      exercises.isNotEmpty ? exercises.length : (exerciseCountFallback ?? 0);
+  int get exerciseCount => isDone
+      ? doneDayExerciseCount(
+          plannedCount: exercises.length, loggedCount: loggedExerciseCount ?? 0)
+      : (exercises.isNotEmpty ? exercises.length : (loggedExerciseCount ?? 0));
   String get estimatedDuration {
     if (isRest) return '';
     if (budgetMinutes != null) return '$budgetMinutes min';
@@ -804,13 +809,13 @@ WorkoutDayData? workoutDayForDate(DateTime date) {
 /// Extracted verbatim from `currentPlanProvider`'s day loop so the current-phase list and the PAST-week
 /// list (`pastWeekDaysProvider`) build their rows through the SAME code; the literal goldens in
 /// `test/contracts/workout_day_data_from_row_test.dart` were captured before the extraction.
-/// [w] only feeds the `dayNumber` label of a row without a date. [exerciseCountFallback] is the logged
+/// [w] only feeds the `dayNumber` label of a row without a date. [loggedExerciseCount] is the logged
 /// count the past list passes for a row that stores no exercises; null for the current phase.
 WorkoutDayData workoutDayDataFromScheduleRow(
   Map<String, dynamic> dayMap, {
   required int w,
   required FinisherShowContext finisherContext,
-  int? exerciseCountFallback,
+  int? loggedExerciseCount,
 }) {
   final type = dayMap['type'] as String? ?? 'rest';
   final isRest = PlanEngineFlags.isRestDayConsideringLogged(type);
@@ -862,7 +867,7 @@ WorkoutDayData workoutDayDataFromScheduleRow(
         ? null
         : WorkoutScheduleService.instance
             .weekModeForRow(dayMap, parsedDate),
-    exerciseCountFallback: exerciseCountFallback,
+    loggedExerciseCount: loggedExerciseCount,
   );
 }
 
@@ -1044,14 +1049,32 @@ class CurrentPlanNotifier extends Notifier<CurrentPlanData> {
     // Build weeks from Hive schedule data.
     // Unit 3C (OI-396): the finisher display rule's inputs, read ONCE for this build.
     final finisherContext = FinisherShowContextReader.read();
+    // 60e11c: a DONE row shows the logged count. The dates that hold logs are
+    // read ONCE per build (a key scan), and the count only for a completed
+    // row among them; neither read may fail the tab.
+    final countReader = ref.read(pastDayLoggedCountReaderProvider);
+    var logDates = const <String>{};
+    try {
+      logDates = WorkoutReadService.instance.datesWithExerciseLogs();
+    } catch (e) {
+      unawaited(ErrorTelemetry.logEvent('logged_count_failed',
+          message: 'logdates error=${e.runtimeType}'));
+    }
     final weeks = <List<WorkoutDayData>>[];
     for (int w = 1; w <= totalWeeks; w++) {
       final weekDays = repo.getWeek(w);
       final dayDataList = <WorkoutDayData>[];
 
       for (final dayMap in weekDays) {
+        final ymd = dayMap['date'];
         dayDataList.add(workoutDayDataFromScheduleRow(dayMap,
-            w: w, finisherContext: finisherContext));
+            w: w,
+            finisherContext: finisherContext,
+            loggedExerciseCount: dayMap['status'] == 'completed' &&
+                    ymd is String &&
+                    logDates.contains(ymd)
+                ? countReader(ymd)
+                : null));
       }
 
       // If no schedule data for this week, add placeholder days.
@@ -1264,8 +1287,8 @@ final pastWeekSelectionProvider =
 
 /// Seam: how many exercise logs a past date holds. Read only for a day that stores no exercises and
 /// whose date is known to hold logs (never a scan for a date without), overridable by a counting fake.
-final pastDayLoggedCountReaderProvider = Provider<int Function(String ymd)>(
-    (ref) => (d) => WorkoutReadService.instance.exerciseLogsForIstDate(d).length);
+final pastDayLoggedCountReaderProvider =
+    Provider<int Function(String ymd)>((ref) => loggedExerciseCountForYmd);
 
 /// The picked past week as the SAME [WorkoutDayData] objects the current week's list renders, or null
 /// (no selection, or a signed-out window). A malformed row is skipped and reported, never thrown.
@@ -1296,16 +1319,15 @@ final pastWeekDaysProvider = Provider<List<WorkoutDayData>?>((ref) {
       final view = pastDayView(
         row,
         wlogName: pastDayWantsLogName(row) ? reads.workoutLogNameForIstDate(ymd) : null,
-        loggedCount: (row['exercises'] is List && (row['exercises'] as List).isNotEmpty) ||
-                !logDates.contains(ymd)
-            ? null
-            : countReader(ymd),
+        loggedCount: pastDayWantsLoggedCount(row, hasLogs: logDates.contains(ymd))
+            ? countReader(ymd)
+            : null,
       );
       out.add(workoutDayDataFromScheduleRow(
         view.row,
         w: selection.weekInPhase,
         finisherContext: finisherContext,
-        exerciseCountFallback: view.loggedCount,
+        loggedExerciseCount: view.loggedCount,
       ));
     } catch (e, st) {
       unawaited(ErrorTelemetry.logEvent('past_week_row_skipped',

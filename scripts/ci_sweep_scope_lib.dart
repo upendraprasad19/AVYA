@@ -61,6 +61,13 @@ const List<(String path, String reason)> declaredNonInputs = <(String, String)>[
         'never executed by a sweep: the sweeps read the exercise library straight from disk and nothing '
         'under test/helpers or test/plan_generator uses SeedService, rootBundle or the food box '
         '(plan review round 2, 2026-11-24)',
+  ),  (
+    'assets/data/workout_quotes.json',
+    'named by lib/features/train/services/quote_picker.dart (rootBundle), which entered the import closure '
+        'through workout_receipt_card.dart when train_provider.dart began counting logged exercises from '
+        'WorkoutReceiptData (OI-287 batch, diagnose 60e11c). No sweep shows a receipt or picks a quote: nothing '
+        'under test/helpers or test/plan_generator uses QuotePicker, WorkoutReceiptData or rootBundle '
+        '(checked 2026-12-08)',
   ),
 ];
 

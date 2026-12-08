@@ -102,11 +102,31 @@ void main() {
   });
 
   group('pastDayView count', () {
-    test('only when the row stores NO exercises', () {
+    test('kept when the row stores NO exercises, or is COMPLETED (60e11c)', () {
       expect(pastDayView(_row(), loggedCount: 5).loggedCount, 5);
       expect(pastDayView(_row(exercises: null), loggedCount: 5).loggedCount, 5);
       expect(pastDayView(_row(exercises: [{'exercise_name': 'Squat'}]), loggedCount: 5).loggedCount,
-          isNull);
+          isNull, reason: 'a NOT-done row that stores exercises counts the stored ones');
+      expect(
+          pastDayView(_row(status: 'completed', exercises: [{'exercise_name': 'Squat'}]),
+                  loggedCount: 5)
+              .loggedCount,
+          5,
+          reason: 'a done day shows what was logged');
+    });
+  });
+
+  group('pastDayWantsLoggedCount', () {
+    final stored = [{'exercise_name': 'Squat'}];
+    test('never for a date without logs', () {
+      expect(pastDayWantsLoggedCount(_row(status: 'completed'), hasLogs: false), isFalse);
+      expect(pastDayWantsLoggedCount(_row(), hasLogs: false), isFalse);
+    });
+    test('with logs: a completed row, or a row that stores no exercises', () {
+      expect(pastDayWantsLoggedCount(_row(status: 'completed', exercises: stored), hasLogs: true),
+          isTrue);
+      expect(pastDayWantsLoggedCount(_row(), hasLogs: true), isTrue);
+      expect(pastDayWantsLoggedCount(_row(exercises: stored), hasLogs: true), isFalse);
     });
   });
 

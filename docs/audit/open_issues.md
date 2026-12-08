@@ -4814,13 +4814,6 @@ Fix shape: a cloud tombstone (or a cloud delete) written by `deleteLog`, and `_r
 - **Verified**: 2026-10-03 - code read: L3 arrangement-wins replaces a local swap silently; no user-visible signal exists.
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `swap-cross-device-reconcile`
 
-## OI-287 — Day-swap allowance is per-device: a swap on web leaves the phone showing the full weekly allowance; usage_counters has no client read path (needs EF read mode or RLS policy)
-
-- **Status**: OPEN
-- **Blocked on**: founder go on the read path: `usage_counters` has no RLS policy, so the read needs a `consume-day-swap` read-only mode (EF deploy = its own prod go) or a migration adding an owner-SELECT policy (apply = its own go).
-- **Verified**: 2026-10-03 - live: phone daily snapshot `swaps_left`=3 after a web swap while `usage_counters` day_swap used=1; `DaySwapAllowance` (`day_swap_allowance.dart:47-62`) reads only the per-device userBox copy, corrected only by its own `consume-day-swap` reply.
-- **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `swap-cross-device-reconcile`
-
 ## OI-288 — Discipline: accepted-residual wording in tests pinned a defect as correct (restore_merge_invariants R2); narrow residual-text gate + lens L55 + two-device walk row in §5
 
 - **Status**: OPEN
