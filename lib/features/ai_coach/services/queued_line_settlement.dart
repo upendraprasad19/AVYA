@@ -377,13 +377,15 @@ bool _opensPairToken(String n, int k) =>
     n[k + 2] != '!';
 
 /// A UTF-16 unit of an emoji or symbol: a surrogate (a pair, a skin tone, a
-/// flag), a variation selector, a zero-width joiner, or U+2600-27BF. A lone
+/// flag), a variation selector, a zero-width joiner, the keycap mark U+20E3,
+/// or U+2600-27BF. A lone
 /// high surrogate takes only itself (the next unit is then not a surrogate).
 bool _isPictographUnit(int cu) =>
     (cu >= 0xD800 && cu <= 0xDFFF) ||
     cu == 0xFE0E ||
     cu == 0xFE0F ||
     cu == 0x200D ||
+    cu == 0x20E3 ||
     (cu >= 0x2600 && cu <= 0x27BF);
 
 /// A lone `.` between two digits ("1.5", "7.30") is a decimal point.

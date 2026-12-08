@@ -2,14 +2,14 @@
 branch: queued-line-variant
 plan: docs/plan-reviews/queued-line-variant.md
 blast_radius: account
-review_rounds: 2
+review_rounds: 6
 ground_truth_verified: true
-verdict: pending
-bpass: pending
+verdict: converged
+bpass: accepted
 bpass_review: docs/reviews/queued-line-variant-bpass.md
 ---
 
-# Plan v6: a queued sentence the Coach words itself is settled too (diagnose 9d2c7f)
+# Plan v7: a queued sentence the Coach words itself is settled too (diagnose 9d2c7f)
 
 - **Execution mode (decided at start, §4.12.7):** INLINE in this worktree; reviews and the B-pass are context-blind subagents.
 - **Tier:** M (`lib/features/ai_coach` is not an S path; `docs/blast_radius.yaml` grades it `account`). Plan review x2, B-pass, record.
@@ -36,6 +36,8 @@ bpass_review: docs/reviews/queued-line-variant-bpass.md
 
 - **Round 5 (one reviewer, on the v5 delta at `e347f5535`) said NOT CONVERGED on one P2 and two P3s (500,000 fuzz cases: no throw, no overlap; the six prescribed sentences untouched; hyphen-minus is not a dash end):** the emoji branch took exactly one UTF-16 pair, so a multi-part emoji inside an accent token (`**👍🏽**`, a flag, `**✔️**`, a ZWJ family) left a stray `**` or a stray variation selector; a lone high surrogate took the next unit blindly. Folded in v6: after an emoji or symbol the span takes the WHOLE run of emoji parts (`_isPictographUnit`: any surrogate, U+FE0E, U+FE0F, U+200D, U+2600-27BF); a lone high surrogate then takes only itself. Tests: modifier, flag, both variation selectors, ZWJ family, the range ends U+2600 and U+27BF, U+25FF and U+2800 outside, a lone surrogate, hyphen-minus. 10 new mutants, all red (one survived the first run, the text variation selector, and got a case). Stated limit: an emoji followed by a full stop reads `Applied..`.
 
+
+- **Round 6 (one reviewer, on the v6 delta at `7f2060d50`) said CONVERGED:** no BLOCKER, MATERIAL, P1 or P2 finding (450,000 fuzz cases: no throw, no overlap; old vs new differ on 0 of 2,160 prescribed-sentence contexts; every listed emoji, inside and outside the accent tokens, taken whole). Two P3 notes and one test gap, all folded in v7: a keycap (digit, U+FE0F, U+20E3) left U+20E3 behind (`_isPictographUnit` now takes U+20E3); the upper bound U+27BF was not pinned from above (U+27C0 added as not-an-end). Two mutants, both red. Stated limits: an emoji glued to the next sentence's emoji is taken as one run; an emoji followed by a full stop reads `Applied..`.
 
 
 ## 1. Ground truth
@@ -78,7 +80,7 @@ An unlinked reply (rows before OI-654, restored rows before OI-663) with a self-
 
 - `test/contracts/queued_line_settlement_rules_test.dart`, group "a self-worded queued sentence" (31 tests): the two live sentences; the `!` and `,` lead-ins; a decimal; `!`, `?`, `?!` and a comma after the lead-in; the first sentence end whatever follows; an emoji, a symbol or a spaced dash as the terminator; every line-break character; a number then a full stop at the end of the text; a stale tail after an abbreviation; runs of enders (`!!`, `??`, `...`, `\u2026`, `\u3002`, `\u0964`) and `.**`; the `!!` opener; a digit then a full stop; closing quotes and brackets, opened before or inside the span; a self-worded span that runs into a prescribed one; a prescribed span never widened by a longer self-worded one; a line break; a lead-in over a line break; the end of the text and trailing whitespace; thirteen sentence starts through the settled output; seven prose inputs left alone; a decomposed accent; a longer word; the exact 160 boundary; a live card; the prescribed spans unchanged; the pair-token cases (`**`, `!!`, `++`, `_`, a backtick, a lone `*`). Plus a 60,000-input seeded fuzz (spans ordered, apart, in range; the settle never throws).
 - `test/ai_coach/queued_line_text_test.dart`: the founder's reproduction through `settledReplyText` (restored ref with `outcome: applied`), and a live card keeps the sentence.
-- Mutation proof (self-attested): 57 mutants of the v4, v5 and v6 code, every one red except two EQUIVALENT ones (the `n[k + 2] != '!'` clause of the `!!` opener, and the pair-token ceiling: a span always starts on a letter, so a token can never overlap the next span); listed in the diagnose doc.
+- Mutation proof (self-attested): 59 mutants of the v4, v5, v6 and v7 code, every one red except two EQUIVALENT ones (the `n[k + 2] != '!'` clause of the `!!` opener, and the pair-token ceiling: a span always starts on a letter, so a token can never overlap the next span); listed in the diagnose doc.
 
 ## 6. Files
 

@@ -618,6 +618,14 @@ void main() {
       // A lone high surrogate takes itself only: the space after it stays.
       expect(settle('Queued. Tap APPLY on the card \uD83D next'),
           'Applied. next');
+      // A keycap (digit, variation selector, U+20E3) is taken whole.
+      expect(settle('Queued. Tap APPLY on the card 1\uFE0F\u20E3 Next one.'),
+          'Applied. Next one.');
+      expect(settle('Queued. Tap APPLY on the card **1\uFE0F\u20E3** x'),
+          'Applied. x');
+      // U+27C0 (just above the range), U+25FF and U+2800 are not an end.
+      expect(settle('Queued. Tap APPLY on the card \u27C0 next. Ok'),
+          'Applied. Ok');
       // U+25FF and U+2800 are outside the range: not an end.
       expect(settle('Queued. Tap APPLY on the card ◿ next. Ok'),
           'Applied. Ok');

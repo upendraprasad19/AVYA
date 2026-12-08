@@ -1,10 +1,10 @@
 ---
 reviewed_at: 2026-12-08T18:49:29+05:30
-staged_against: 3c101f7aa
+staged_against: 7f2060d50
 blast_radius: account
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, guard_without_its_mirror, performance_in_build, unicode, test_mutation_survivors]
-findings_count: 8
+findings_count: 22
 verdict: accepted
 ---
 
@@ -45,8 +45,17 @@ One fresh, context-blind Sonnet reviewer, run in a scratch copy of the pure func
 - **claim:** the doc's "nineteen tests" and "eighteen mutants" looked high or unverified.
 - **status:** accepted, fixed: the group counts 23 tests (counted), the mutant proof is restated as self-attested with the run list.
 
+## Later rounds (the same lens set, one fresh reviewer each, on the evolving head)
+
+- **Round 2 and the B-pass on `3c101f7aa` (4 findings, 2 material):** the emphasis widening counted `_`, a backtick and a lone `*` (a stray `**` for a wrapped sentence); `!!` is a sentence ender but also a token (half of the wrapper lost). Fixed: only `**`, `!!`, `++` are tokens. Accepted.
+- **Round 3 on `e0c46404b` (4 findings, 2 material):** a run of one ender character was never an end, and the look-ahead read the stripped copy, so the next sentence could be lost. Fixed by SIMPLIFYING the end rule (first end with its run; no abbreviation list; no next-word look-ahead). Accepted.
+- **Round 4 on `a8653b7ed` (4 findings, 1 P2):** an emoji or a spaced dash used as the terminator let the span swallow the next sentence; carriage return, U+2028 and U+2029 were not line breaks; a RangeError mutant (a number then a full stop at the end of the text) had no test. Fixed in the safe direction. Accepted.
+- **Round 5 on `e347f5535` (3 findings, 1 P2):** the emoji end took exactly one UTF-16 pair (a stray `**` or variation selector after a multi-part emoji). Fixed: the whole run of emoji parts. Accepted.
+- **Round 6 on `7f2060d50`: CONVERGED** (two P3 and one test gap: the keycap mark U+20E3, the U+27C0 bound). Fixed and mutation-checked in the final commit. Accepted.
+- Totals: 22 findings over the six rounds (the first 8 are above); 0 false alarms; every fix carries a regression test and the final code was run against 59 mutants (two equivalent, stated in the diagnose doc).
+
 ## Founder triage notes
 Not applicable (agent-run review, all findings folded in the next commit).
 
 ## Tuning entry
-- **2026-12-08** - blast-radius account - 8 findings; 0 false_alarm; tuning: none (the lens set caught real holes in an end-of-sentence rule; keep "mutate the end rule" as a prompt line for the next text-matching review).
+- **2026-12-08** - blast-radius account - 22 findings over six rounds; 0 false_alarm; tuning: an end-of-sentence rule must be the simplest one that cannot swallow the next sentence (three folds of a clever rule each opened a hole); mutate the end rule and fuzz it before dispatching a review.

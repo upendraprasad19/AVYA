@@ -13,7 +13,7 @@ writers:
   - { file: lib/features/ai_coach/repositories/coach_interaction_repository.dart, method: "updateInteractionWithResponse (stores the model's reply as is; unchanged)", line: 249 }
 readers:
   - { file: lib/features/ai_coach/services/queued_line_settlement.dart, method_or_widget: "findQueuedSpans (the match; now also a sentence that starts with a lead-in)", line: 123 }
-  - { file: lib/features/ai_coach/services/queued_line_settlement.dart, method_or_widget: "settledReplyText (unchanged; calls findQueuedSpans)", line: 517 }
+  - { file: lib/features/ai_coach/services/queued_line_settlement.dart, method_or_widget: "settledReplyText (unchanged; calls findQueuedSpans)", line: 519 }
   - { file: lib/features/ai_coach/screens/ai_coach/chat_area.dart, method_or_widget: "_buildChatArea ChatBubble text (unchanged)", line: 90 }
 hive_key_prefix: tool_intents
 hive_key_formula: "unchanged: coachBox['coach_<ms>']['tool_intents'] and the reply text ai_response; this fix changes only how the reply text is matched at render time"
@@ -41,7 +41,7 @@ proposed_fix: >-
 regression_test_planned:
   - test/contracts/queued_line_settlement_rules_test.dart (group "a self-worded queued sentence", 31 tests, and a 60,000-input seeded fuzz: spans ordered, apart, in range; no throw)
   - test/ai_coach/queued_line_text_test.dart (the founder's reproduction through settledReplyText: a restored ref with outcome applied reads Applied.; a live card keeps the sentence)
-  MUTATION PROOF (self-attested; the match count asserted before each run, the file restored by cp and compared after): the final code was run against 57 mutants (36 of the end rule, 11 of the emoji, dash and line-break additions of round 4, 10 of the emoji-run rule of round 5). Every one reddened at least one
+  MUTATION PROOF (self-attested; the match count asserted before each run, the file restored by cp and compared after): the final code was run against 59 mutants (36 of the end rule, 11 of the emoji, dash and line-break additions of round 4, 10 of the emoji-run rule of round 5, 2 of the keycap and range bound of round 6). Every one reddened at least one
   test except two EQUIVALENT mutants (the third-character clause of the !! opener, which no input can tell apart, and the pair-token ceiling: a span always starts on a letter, so a token can never
   overlap the next span). Five survived the first run and got a test each (the !! opener's space-before and space-after clauses, the digit-after clause of the decimal point, the union for any span,
   the tie order of two spans with one start). Earlier rounds (three versions of the END rule, 33 mutants) found that the abbreviation list, the run-of-one-character rule and the next-word look-ahead each
@@ -81,7 +81,7 @@ impact_analysis: >-
 them, so `settledReplyText` returned the text untouched. The cloud record was right (OI-663 stored `applied`), and the restored link was right; the match never looked at them.
 
 ## Fix
-A lead-in rule beside the closed list (`queuedApplyLeadIns`, `_variantSentenceEnd`). Round 1 of the plan review added the closers after a full stop, the emphasis widening and the wider sentence-start rule, and removed the lead-in "Tap APPLY below". Round 2 and the B-pass found that the END rule kept opening holes and replaced it with a first-sentence-end rule, restricted the widening to the tokens the bubble renders (`_overUnpairedToken`), and joined a prescribed span that starts inside a self-worded one. Round 4 added emoji, symbol, spaced-dash and every line-break character as ends; round 5 made an emoji a whole run of emoji parts (modifier, flag, variation selector, joiner). Round 3 found the same class again (runs of enders, a look-ahead on the stripped copy) and the END rule was SIMPLIFIED to the first end with its run, no abbreviation list and no look at the next word (`_isDecimalPoint`, `_opensPairToken`). The closed list, the settled words and everything stored are unchanged.
+A lead-in rule beside the closed list (`queuedApplyLeadIns`, `_variantSentenceEnd`). Round 1 of the plan review added the closers after a full stop, the emphasis widening and the wider sentence-start rule, and removed the lead-in "Tap APPLY below". Round 2 and the B-pass found that the END rule kept opening holes and replaced it with a first-sentence-end rule, restricted the widening to the tokens the bubble renders (`_overUnpairedToken`), and joined a prescribed span that starts inside a self-worded one. Round 4 added emoji, symbol, spaced-dash and every line-break character as ends; round 5 made an emoji a whole run of emoji parts (modifier, flag, variation selector, joiner, keycap mark). Round 3 found the same class again (runs of enders, a look-ahead on the stripped copy) and the END rule was SIMPLIFIED to the first end with its run, no abbreviation list and no look at the next word (`_isDecimalPoint`, `_opensPairToken`). The closed list, the settled words and everything stored are unchanged.
 
 ## Not changed, on purpose
 The server detector (`write_claim_detector.ts`) still counts only prescribed sentences; it is telemetry and rewrites nothing. The prompt still asks for the prescribed words.
