@@ -33,7 +33,7 @@ ist_handling:
 provider_invalidations: "None added: chat_area already watches pendingToolIntentsProvider and the restore's own refresh rebuilds the chat."
 telemetry_op_types:
   success: []
-  failure: [coach_card_outcome_push_failed, coach_card_outcome_record, coach_card_outcome_outbox]
+  failure: [coach_card_outcome_push_failed, coach_card_outcome_push, coach_card_outcome_record, coach_card_outcome_outbox]
 cross_account_guard: "true: record checks the owner captured before the action inside its queued step; every outbox mutation re-checks the owner; the push re-checks ownerChangedSince after every await; the sign-out push never writes the box; the function finds the row by auth.uid() under own-row RLS."
 forbidden_patterns_checked:
   - { pattern: "tool_intents", absent: true, scope: "lib/core/services/sync/sync_coach.dart (the push never names the key; pin coach_tool_intents_link_behavioral_test.dart)" }

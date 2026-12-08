@@ -680,10 +680,13 @@ extension SyncServiceCoach on SyncService {
         unawaited(ErrorTelemetry.logEvent('coach_card_outcome_push_failed',
             message: refusal));
       }
-    } catch (e) {
+    } catch (e, st) {
       // Offline, a timeout, a token refresh that failed: the entries stay for
-      // the next pass. Never the error's text (it can echo row data).
+      // the next pass. Local telemetry only (it would repeat on every offline
+      // pass), and never the error's text in the log line.
       debugPrint('[SyncService.pushCoachCardOutcomes] ${e.runtimeType}');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'coach_card_outcome_push', skipServerPost: true));
     }
   }
 
