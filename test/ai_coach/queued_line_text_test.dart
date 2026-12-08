@@ -145,6 +145,30 @@ void main() {
     expect(shown([ref], const []), _reply);
   });
 
+  // Diagnose 9d2c7f: the founder's own reproduction (web, 2026-12-08). The
+  // model worded the sentence itself; the row restored after a sign-in carries
+  // the cloud's recorded outcome.
+  test('a self-worded queued sentence restored with outcome applied reads '
+      'Applied.; while its card waits it stays', () {
+    const said = 'Queued. Tap APPLY on the card to log the curd and whey.';
+    const restored = ToolIntentRef(
+        id: '711504f4-d7a1-4643-88b0-319954a7fe2a',
+        type: 'log_meal_by_text',
+        outcome: 'applied');
+    expect(
+        settledReplyText(text: said, refs: [restored], liveIntents: const []),
+        'Applied.');
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c.read(pendingToolIntentsProvider.notifier).addIntents([_hotel('q1')]);
+    expect(
+        settledReplyText(
+            text: said,
+            refs: [ref],
+            liveIntents: c.read(pendingToolIntentsProvider)),
+        said);
+  });
+
   test('a reply with no prescribed sentence never reads the box', () {
     expect(
         settledReplyText(
