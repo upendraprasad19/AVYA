@@ -13,7 +13,7 @@ writers:
   - { file: lib/features/ai_coach/repositories/coach_interaction_repository.dart, method: "updateInteractionWithResponse (stores the model's reply as is; unchanged)", line: 249 }
 readers:
   - { file: lib/features/ai_coach/services/queued_line_settlement.dart, method_or_widget: "findQueuedSpans (the match; now also a sentence that starts with a lead-in)", line: 123 }
-  - { file: lib/features/ai_coach/services/queued_line_settlement.dart, method_or_widget: "settledReplyText (unchanged; calls findQueuedSpans)", line: 504 }
+  - { file: lib/features/ai_coach/services/queued_line_settlement.dart, method_or_widget: "settledReplyText (unchanged; calls findQueuedSpans)", line: 517 }
   - { file: lib/features/ai_coach/screens/ai_coach/chat_area.dart, method_or_widget: "_buildChatArea ChatBubble text (unchanged)", line: 90 }
 hive_key_prefix: tool_intents
 hive_key_formula: "unchanged: coachBox['coach_<ms>']['tool_intents'] and the reply text ai_response; this fix changes only how the reply text is matched at render time"
@@ -39,7 +39,7 @@ proposed_fix: >-
   inside a self-worded span joins it. A span that holds an unpaired ** , !! or ++ (the tokens the bubble renders in pairs) takes the one next to it along. Nothing stored
   changes; the words come from the unchanged _settledWord. "Tap APPLY below" is NOT a lead-in (round 1: the prompt uses those words for a reply with no card).
 regression_test_planned:
-  - test/contracts/queued_line_settlement_rules_test.dart (group "a self-worded queued sentence", 30 tests, and a 60,000-input seeded fuzz: spans ordered, apart, in range; no throw)
+  - test/contracts/queued_line_settlement_rules_test.dart (group "a self-worded queued sentence", 31 tests, and a 60,000-input seeded fuzz: spans ordered, apart, in range; no throw)
   - test/ai_coach/queued_line_text_test.dart (the founder's reproduction through settledReplyText: a restored ref with outcome applied reads Applied.; a live card keeps the sentence)
   MUTATION PROOF (self-attested; the match count asserted before each run, the file restored by cp and compared after): the final code was run against 57 mutants (36 of the end rule, 11 of the emoji, dash and line-break additions of round 4, 10 of the emoji-run rule of round 5). Every one reddened at least one
   test except two EQUIVALENT mutants (the third-character clause of the !! opener, which no input can tell apart, and the pair-token ceiling: a span always starts on a letter, so a token can never
