@@ -21,7 +21,7 @@ cloud_table: none
 cloud_columns: [none]
 contract_test_path: test/contracts/coach_injury_severity_one_rule_test.dart
 ist_handling:
-  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, line: 83, fn: "istDateStr per planned day; unchanged by this fix" }
+  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, line: 82, fn: "istDateStr per planned day; unchanged by this fix" }
 provider_invalidations: "None: no write."
 telemetry_op_types:
   success: []
@@ -36,8 +36,10 @@ proposed_fix: >-
 regression_test_planned:
   - test/contracts/coach_injury_severity_one_rule_test.dart (the real planner over Hive gives one swap and unplaced list for the three severities; the tool file holds the new text exactly)
   - supabase/functions/_shared/parity_text_rules_test.ts (25 tool-text pairs; OFF byte-identical to the pre-3d-iii golden; ON equals the re-captured golden)
-  MUTATION PROOF (self-attested, applied count checked, files restored): a planner that skips secondary-muscle rows when mild reddens the planner case (1 of 2); the old
-  text restored reddens the text case (1 of 2). Before the fix the text case was red and the planner case green.
+  - >-
+    MUTATION PROOF (self-attested, applied count checked, files restored): a planner that skips secondary-muscle rows when mild reddens the planner case (1 of 2); a
+    planner that returns nothing for a severe knee reddens it too (1 of 2); the old text restored reddens the text case (1 of 2). Before the fix the text case was red and the
+    planner case green.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "no app code changed; the planner was read and run by the new test." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "one tool string and its parity pair; deno check ai-proxy clean; functions suite 2900 passed, 5 Windows path failures in untouched files (OI-666). NOT deployed yet: the deploy needs the founder's go." }

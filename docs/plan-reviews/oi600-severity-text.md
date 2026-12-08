@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/72e9cb421-review.md
 ---
 
 # OI-600 plan review

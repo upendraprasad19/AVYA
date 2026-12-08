@@ -2,6 +2,9 @@
 // `severity` and does not read it, so the coach's severity text must say the
 // swaps are the same for mild, moderate and severe. (a) holds the app side,
 // (b) holds the text side: change one without the other and this file reds.
+// Limit: (a) runs `InjurySwapPlanner.plan` for every body part the tool
+// offers; a severity rule added OUTSIDE `plan` (the preview or the dispatcher)
+// is not seen here.
 @Timeout(Duration(minutes: 2))
 library;
 
@@ -16,6 +19,12 @@ import '../helpers/hive_test_setup.dart';
 
 const _toolFile =
     'supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts';
+
+// The 13 parts of the tool's `bodyPart` enum.
+const _bodyParts = [
+  'shoulder', 'elbow', 'wrist', 'lower_back', 'upper_back', 'knee', 'ankle',
+  'hip', 'neck', 'chest', 'hamstring', 'quad', 'calf',
+];
 
 const _severityText = 'How bad the user says it is. It does NOT change the '
     'swaps: mild, moderate and severe get the same swap list, so never say '
@@ -52,6 +61,7 @@ void main() {
       _row('Triceps Pushdown', 'push', 'triceps'),
       _row('Bench Press', 'push', 'chest', 'triceps'),
       _row('Barbell Row', 'pull', 'back', 'biceps'),
+      _row('Squat', 'legs', 'quads', 'glutes'),
     ];
     final library = [
       ...planned,
@@ -71,9 +81,10 @@ void main() {
       });
     }
 
-    Future<(List<String>, List<String>)> planFor(String severity) async {
+    Future<(List<String>, List<String>)> planFor(
+        String bodyPart, String severity) async {
       final plan = await InjurySwapPlanner.instance
-          .plan(bodyPart: 'elbow', severity: severity, daysAhead: 2);
+          .plan(bodyPart: bodyPart, severity: severity, daysAhead: 2);
       return (
         [
           for (final s in plan.swaps)
@@ -83,13 +94,18 @@ void main() {
       );
     }
 
-    final mild = await planFor('mild');
-    expect(mild.$1, hasLength(4), reason: 'two swaps on each of two days');
-    expect(mild.$2, hasLength(2), reason: 'the row has no substitute');
-    for (final severity in ['moderate', 'severe']) {
-      final other = await planFor(severity);
-      expect(other.$1, mild.$1, reason: severity);
-      expect(other.$2, mild.$2, reason: severity);
+    final elbow = await planFor('elbow', 'mild');
+    expect(elbow.$1, hasLength(4), reason: 'two swaps on each of two days');
+    expect(elbow.$2, hasLength(2), reason: 'the row has no substitute');
+    final knee = await planFor('knee', 'mild');
+    expect(knee.$2, hasLength(2), reason: 'the squat is hit on both days');
+    for (final part in _bodyParts) {
+      final mild = await planFor(part, 'mild');
+      for (final severity in ['moderate', 'severe']) {
+        final other = await planFor(part, severity);
+        expect(other.$1, mild.$1, reason: '$part $severity');
+        expect(other.$2, mild.$2, reason: '$part $severity');
+      }
     }
   });
 
