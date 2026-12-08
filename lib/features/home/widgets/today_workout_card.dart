@@ -10,7 +10,7 @@ import 'package:icanbefitter/shared/widgets/tap_scale.dart';
 /// gives the right column enough width to show PROTEIN / STEPS in full):
 /// * **Left (50):** phase chip + meta eyebrow + Fraunces 24 title (maxLines:2)
 ///   with italic-gold pace mode separated by a mid-dot. CTA below:
-///   START button (active), DONE chip + VIEW CARD button (completed), or
+///   START button (active), a tappable DONE chip with a VIEW CARD line under it (completed), or
 ///   REST DAY badge (rest day). Best-lift line below CTA on completion.
 /// * **Right (50):** 3 stacked macro tiles (FUEL / PROTEIN / STEPS).
 ///   Each tile: eyebrow LEFT + inline number RIGHT on row 1, full-width
@@ -20,7 +20,8 @@ class TodayWorkoutCard extends StatelessWidget {
   final String? workoutTag;
   final String workoutName;
   final String? workoutMode;
-  final int durationMin;
+  /// Null prints no minutes (a DONE day with no recorded time, 60e11c).
+  final int? durationMin;
   final int exerciseCount;
   final VoidCallback onStart;
 
@@ -142,7 +143,7 @@ class _HeroCard extends StatelessWidget {
   final String? workoutTag;
   final String workoutName;
   final String? workoutMode;
-  final int durationMin;
+  final int? durationMin;
   final int exerciseCount;
   final bool isRestDay;
   final bool isDone;
@@ -235,31 +236,42 @@ class _HeroCard extends StatelessWidget {
                   letterSpacing: -0.3,
                 ),
               ),
-              if (!isRestDay && exerciseCount > 0) ...[
+              // 60e11c: each part is printed only when it exists. A planned
+              // day always has both (unchanged); a DONE day with no recorded
+              // time prints the count alone, never "0 MIN".
+              if (!isRestDay &&
+                  (exerciseCount > 0 || (isDone && durationMin != null))) ...[
                 const SizedBox(height: 6),
-                Row(
+                // A Wrap, so a narrow card moves the count to a second line
+                // instead of overflowing.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      '\u23F1 $durationMin MIN',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.textDim,
-                        letterSpacing: 1,
+                    if (durationMin != null)
+                      Text(
+                        '\u23F1 $durationMin MIN',
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.textDim,
+                          letterSpacing: 1,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '\u00B7',
-                      style: AppTypography.monoXs
-                          .copyWith(color: AppColors.textGhost),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '$exerciseCount EX',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.textDim,
-                        letterSpacing: 1,
+                    if (durationMin != null && exerciseCount > 0) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '\u00B7',
+                        style: AppTypography.monoXs
+                            .copyWith(color: AppColors.textGhost),
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                    ],
+                    if (exerciseCount > 0)
+                      Text(
+                        '$exerciseCount EX',
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.textDim,
+                          letterSpacing: 1,
+                        ),
+                      ),
                   ],
                 ),
               ],
@@ -331,8 +343,8 @@ class _HeroCta extends StatelessWidget {
     }
 
     if (isDone) {
-      // Completed state: DONE chip (gold fill, black text) + VIEW CARD
-      // outlined button occupy the full left-column width as a Row.
+      // Completed state: the DONE chip (gold fill, black text) is the button
+      // that opens the workout card, a VIEW CARD line under it.
       // Best-lift text sits on its own line below -- never inline.
       final bestLiftLine = bestLift ??
           (totalVolumeKg != null
@@ -343,55 +355,59 @@ class _HeroCta extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              // DONE chip -- gold fill, black mono text.
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  '✓ DONE',
-                  style: AppTypography.mono.copyWith(
-                    fontSize: 10,
-                    letterSpacing: 1.0,
-                    color: AppColors.bg,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // VIEW CARD outlined button -- takes remaining row width.
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onViewCard,
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.accent),
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    'VIEW CARD →',
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.mono.copyWith(
-                      fontSize: 11,
-                      letterSpacing: 1.2,
+          // Founder 2026-12-08 (60e11c): DONE itself is the button that
+          // opens the workout card, with a short line under it. The old
+          // side-by-side VIEW CARD button was cut to "VIE…" in a narrow
+          // card. With no card to open, the chip is plain and the line is
+          // not drawn.
+          Semantics(
+            button: onViewCard != null,
+            label: onViewCard != null ? 'Done. View workout card' : 'Done',
+            excludeSemantics: true,
+            onTap: onViewCard,
+            child: TapScale(
+              onTap: onViewCard,
+              child: Column(
+                key: const ValueKey('today_done_view_card'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
                       color: AppColors.accent,
-                      fontWeight: FontWeight.w800,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      '✓ DONE',
+                      style: AppTypography.mono.copyWith(
+                        fontSize: 10,
+                        letterSpacing: 1.0,
+                        color: AppColors.bg,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                ),
+                  if (onViewCard != null) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      'VIEW CARD →',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: AppTypography.mono.copyWith(
+                        fontSize: 9,
+                        letterSpacing: 1.2,
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ),
           if (bestLiftLine != null) ...[
             const SizedBox(height: 12),

@@ -241,22 +241,29 @@ void main() {
   // pins the STRUCTURAL half (source order); the behavioral half is
   // test/widgets/weekly_calendar_swap_precedence_test.dart.
 
-  test('_buildIndicator checks isCompleted before isSwapped (D8)', () {
+  // Repointed 2026-12-08 (diagnose 7eebe2): the swap is no longer an
+  // INDICATOR at all, so there is no order left to pin inside
+  // `_buildIndicator`. The swap is a corner mark drawn beside the day's own
+  // indicator, and "DONE wins" is the mark's own condition.
+  test('the swap never replaces the indicator, and DONE wins over the mark '
+      '(D8, 7eebe2)', () {
     final indicatorStart = calendarSource.indexOf('Widget _buildIndicator(');
     expect(indicatorStart, isNot(-1));
     final indicatorBody = calendarSource.substring(indicatorStart);
 
-    final posCompletedToday = indicatorBody.indexOf('isCompleted && isToday');
-    final posSwapped = indicatorBody.indexOf('if (isSwapped)');
-
-    expect(posCompletedToday, isNot(-1));
-    expect(posSwapped, isNot(-1));
-    expect(
-      posCompletedToday < posSwapped,
-      isTrue,
-      reason: 'D8: `isCompleted && isToday` (and the plain `isCompleted` '
-          'branch right after it) must appear BEFORE `if (isSwapped)`, so a '
-          'completed day never shows the 🔄 glyph instead of the tick.',
-    );
+    expect(indicatorBody.contains('isCompleted && isToday'), isTrue);
+    expect(indicatorBody.contains('isSwapped'), isFalse,
+        reason: 'the indicator must not branch on the swap again: a moved '
+            'day keeps its own symbol (dumbbell, dash, missed mark)');
+    expect(calendarSource.contains(r'\u{1F504}'), isFalse,
+        reason: 'the system emoji cannot take the theme colour');
+    // The cell's flag is the row's raw `is_swapped` (home_provider), so the
+    // mark's own condition carries "DONE wins": the behavioural half is
+    // test/widgets/weekly_calendar_swap_precedence_test.dart.
+    expect(calendarSource.contains('if (isSwapped && !isCompleted)'), isTrue,
+        reason: 'D8: a day that was moved and then finished shows the tick '
+            'and no swap mark');
+    expect(RegExp(r'if \(isSwapped\b').allMatches(calendarSource).length, 1,
+        reason: 'one place draws the swap');
   });
 }

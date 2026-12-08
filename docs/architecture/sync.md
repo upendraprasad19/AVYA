@@ -386,6 +386,7 @@ date already carried a template link; travels WITH the template so a swap-back c
 `disable_saved_meal_hash_skip` / `disable_custom_item_hash_skip` (per-domain, point 2 table);
 `disable_rest_row_refill_guard` (L1); `disable_swap_arrangement_merge` (L3);
 `disable_sched_unpushed_swap_guard` (OI-532, the unpushed-swap restore guard);
+`disable_day_swap_allowance_read` (OI-287: the swap-count read on launch restore, sign-in restore and resume);
 `disable_plan_merge_skip_when_known` (L2, both halves); `disable_restore_write_if_changed`
 (template / progress / profile restore writes); `disable_restore_single_plan_fetch`;
 `disable_restore_paging_fix` (every legacy paged restore read's tie-break, the three formerly

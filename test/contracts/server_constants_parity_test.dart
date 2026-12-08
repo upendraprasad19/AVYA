@@ -1414,7 +1414,10 @@ const Map<String, List<String>> kUseLines = {
     r'''if (rpcErr || typeof rpcResult !== "number") {''',
     r'''rpcErr ? rpcErr.message : `consume_quota returned ${JSON.stringify(rpcResult)}`,''',
     r'''const outcome = mapQuotaResult(rpcResult, limit);''',
-    r'''JSON.stringify(outcome),''',
+    // OI-287 (1e852c): the reply also names the tier its limit belongs to. The tier is
+    // read back from `outcome.limit` in read_mode.ts (`limitForTier`, the one rule), so
+    // no tier line above changed and P4's use counts hold.
+    r'''JSON.stringify(replyWithTier(outcome)),''',
   ],
   kSwapLogic: [
     r'''export const FREE_DAY_SWAP_LIMIT = 1;''',

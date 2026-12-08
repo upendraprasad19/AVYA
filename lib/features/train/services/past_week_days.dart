@@ -74,7 +74,8 @@ class PastDayView {
   /// A copy of the stored row with `workout_name` resolved.
   final Map<String, dynamic> row;
 
-  /// The logged-exercise count for `N EX`, set ONLY when the row stores no exercises.
+  /// The logged-exercise count for `N EX`: kept for a COMPLETED row (60e11c: a done day shows what
+  /// was done) and for a row that stores no exercises; null otherwise.
   final int? loggedCount;
 }
 
@@ -85,7 +86,8 @@ class PastDayView {
 /// - then a stored placeholder title other than the bare word `Workout` (e.g. `Chat Workout`), as the
 ///   current list shows it;
 /// - generic: `Rest Day` for a rest-type row, `Workout` otherwise (the Train builder upper-cases it);
-/// - count: [loggedCount] only when the row stores no `exercises` (null otherwise, the builder counts them).
+/// - count: [loggedCount] when the row is completed or stores no `exercises` (null otherwise, the
+///   builder counts the stored ones). The caller asks [pastDayWantsLoggedCount] before reading it.
 /// [wlogName] and [loggedCount] are read by the caller ONLY when needed ([pastDayWantsLogName], the date
 /// holds logs), so this function never asks for them.
 PastDayView pastDayView(
@@ -107,5 +109,15 @@ PastDayView pastDayView(
   final copy = Map<String, dynamic>.from(row)..['workout_name'] = name;
   final ex = row['exercises'];
   final hasExercises = ex is List && ex.isNotEmpty;
-  return PastDayView(row: copy, loggedCount: hasExercises ? null : loggedCount);
+  return PastDayView(
+      row: copy, loggedCount: completed || !hasExercises ? loggedCount : null);
+}
+
+/// Whether the caller should read the day's logged-exercise count for [row]: only for a date that
+/// holds logs ([hasLogs], never a scan for a date without), and only when [pastDayView] keeps it:
+/// a completed row, or a row that stores no exercises.
+bool pastDayWantsLoggedCount(Map<String, dynamic> row, {required bool hasLogs}) {
+  if (!hasLogs) return false;
+  final ex = row['exercises'];
+  return row['status'] == 'completed' || !(ex is List && ex.isNotEmpty);
 }
