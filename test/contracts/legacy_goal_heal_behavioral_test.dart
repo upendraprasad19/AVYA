@@ -292,7 +292,8 @@ void main() {
     expect(start, greaterThanOrEqualTo(0));
     final body = src.substring(start, src.indexOf('\n  }\n', start) + 4);
     final tail = RegExp(r'await restoreLightweightAlways\(userId\);\s*\}\s*'
-        r'await LegacyGoalHealer\.run\(userId, liveUid: \(\) => _liveUserId\);\s*\}$');
+        // OI-287: the body is wrapped in try / finally (the swap count refresh); the heal still follows both branches.
+        r'await LegacyGoalHealer\.run\(userId, liveUid: \(\) => _liveUserId\);\s*\}\s*finally\s*\{[^{}]*\}\s*\}$');
     expect(tail.hasMatch(body.trimRight()), isTrue, reason: body);
   });
 }
