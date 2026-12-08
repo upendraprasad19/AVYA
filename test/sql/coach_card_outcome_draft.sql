@@ -29,8 +29,11 @@
 --     caller holds the card, the row is older than 8 days, or the outcome is already
 --     there (the SET is then a no-op, the built-in suppress_redundant_updates_trigger
 --     skips the row and ROW_COUNT is 0). The client treats both answers as final.
---   * 8 days bounds the scan to idx_ai_coach_user_created (user_id, created_at DESC);
---     the client drops an unsent outcome after 7 days.
+--   * 8 days bounds the scan to idx_ai_coach_user_created (user_id, created_at DESC).
+--     The bound is on the REPLY row's age. A card can be applied or dismissed for one
+--     hour after its reply (the client's intent TTL), and the client keeps an unsent
+--     outcome for 7 days after the tap, so a pending outcome's reply is at most 7 days
+--     and 1 hour old. An older reply returns false on purpose.
 --   * Two cards of one row written at the same moment: under READ COMMITTED the second
 --     UPDATE waits on the row lock and re-evaluates its SET on the new row version, so
 --     neither outcome is lost (rehearsed, test/sql/coach_card_outcome_local.sh).

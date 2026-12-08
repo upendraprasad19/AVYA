@@ -16,6 +16,11 @@
 //
 // Seams: the stub server, the write service's forced result, the hotel
 // planner's cache (as the preview seeds it).
+//
+// The stub rpc models ONLY "the queued element with this intent id, first write
+// wins". The function's other rules (the caller's own rows, the 8-day bound,
+// the array guard, the uuid type, the grants) are proven on the real SQL by
+// test/sql/coach_card_outcome_local.sh, not here.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 @Timeout(Duration(minutes: 5))
 library;
@@ -57,12 +62,10 @@ ToolIntent _intent(int n) => ToolIntent(
       createdAt: DateTime.now(),
     );
 
-Future<void> _settle() async {
-  for (var i = 0; i < 40; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    if (CoachCardOutcomeOutbox.pending().isEmpty && i > 4) return;
-  }
-}
+/// Waits until the outbox has no queued step and no push pass is running (a
+/// condition, not a wall-clock guess), and fails if that takes over 20 s.
+Future<void> _settle() =>
+    CoachCardOutcomeOutbox.debugIdle().timeout(const Duration(seconds: 20));
 
 void main() {
   final h = SyncHarness();

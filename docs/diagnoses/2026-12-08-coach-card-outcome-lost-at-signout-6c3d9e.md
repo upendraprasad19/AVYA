@@ -13,8 +13,8 @@ writers:
   - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop: the queued record of an APPLY card now carries intent_id and intent_type", line: 730 }
   - { file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart, method: "PendingToolIntentsNotifier.confirm: CoachCardOutcomeOutbox.record after a success that is not a replay", line: 131 }
   - { file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart, method: "PendingToolIntentsNotifier.reject: CoachCardOutcomeOutbox.record(dismissed) for an actionable card", line: 167 }
-  - { file: lib/core/services/coach_card_outcome_outbox.dart, method: "CoachCardOutcomeOutbox.record (the one writer of coachBox card_outcome_outbox)", line: 216 }
-  - { file: lib/core/services/sync/sync_coach.dart, method: "SyncService.pushCoachCardOutcomes (rpc set_coach_card_outcome per entry)", line: 637 }
+  - { file: lib/core/services/coach_card_outcome_outbox.dart, method: "CoachCardOutcomeOutbox.record (the one writer of coachBox card_outcome_outbox)", line: 240 }
+  - { file: lib/core/services/sync/sync_coach.dart, method: "SyncService.pushCoachCardOutcomes (rpc set_coach_card_outcome per entry)", line: 641 }
   - { file: lib/features/auth/providers/auth_provider.dart, method: "_teardown: pushCoachCardOutcomes(fromSignOut: true) before clearAllData", line: 1257 }
 readers:
   - { file: lib/core/services/coach_card_outcome_outbox.dart, method_or_widget: "coachRestoredCardLink (tool_calls -> the restored row's tool_intents with each card's outcome)", line: 109 }
@@ -29,7 +29,7 @@ cloud_table: ai_coach_interactions
 cloud_columns: [tool_calls]
 contract_test_path: test/contracts/coach_card_outcome_writer_to_reader_test.dart
 ist_handling:
-  - { file: lib/core/services/coach_card_outcome_outbox.dart, line: 324, fn: "claimFailureReport: istDateStr(now()) bounds the failure event to one per IST day; no date key or cloud date column is written" }
+  - { file: lib/core/services/coach_card_outcome_outbox.dart, line: 348, fn: "claimFailureReport: istDateStr(now()) bounds the failure event to one per IST day; no date key or cloud date column is written" }
 provider_invalidations: "None added: chat_area already watches pendingToolIntentsProvider and the restore's own refresh rebuilds the chat."
 telemetry_op_types:
   success: []
@@ -49,7 +49,7 @@ regression_test_planned:
   - test/sync/coach_card_outcome_push_test.dart (the push: true and false remove, a refusal counts a try and drops at 5, one event a day, a dropped connection keeps the entry, an entry recorded mid-call survives, from sign-out the box is never written, a late sign-out push under the next account, an owner change; the outbox rules; the restore link over every tool_calls shape and through the real restore)
   - test/contracts/queued_line_settlement_rules_test.dart (extended: a restored ref's outcome, the unrecorded rule, ToolIntentRef round trip)
   - supabase/functions/_shared/tool-loop_intent_id_record_test.ts (the queued record carries the intent's id and type; the tile record, a refused call and the legacy marker do not; such a row is still never replayed)
-  - test/sql/coach_card_outcome_local.sh (local docker, 51 checks: one element, order and other elements kept, first write wins, another user's card, object-shaped / old / non-queued / NULL / empty rows, refused inputs, anon, two sessions on one row)
+  - test/sql/coach_card_outcome_local.sh (local docker, 52 checks: one element, order and other elements kept, first write wins, another user's card, object-shaped / old / non-queued / NULL / empty rows, refused inputs, anon, two sessions on one row)
   MUTATION PROOF (self-attested; runner in the session scratchpad, match count asserted before each run, file restored after). Dart, fourteen mutants, all red: the restore link removed
   (6 tests red), the unrecorded rule removed (4), confirm not recording (5), reject not recording (2), remove wiping the whole list (1), the sign-out push removing entries (1), the UUID
   check dropped (2), the owner check after the call dropped (1), a refusal not counting a try (1), the single flight removed (2), an unknown restored outcome read as applied (4), the kill
@@ -59,7 +59,7 @@ regression_test_planned:
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "files above; flutter analyze --no-fatal-infos: no warning or error; the new and neighbouring tests pass." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "the outbox and the restored link are written and read on real coachBox rows through HiveUserSession in the tests." }
-  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one new function, no table or column change; reviewed and rehearsed as test/sql/coach_card_outcome_draft.sql in local docker (51 checks); the live apply waits for the founder's own go and its result is recorded in this doc's 'Live steps' section." }
+  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one new function, no table or column change; reviewed and rehearsed as test/sql/coach_card_outcome_draft.sql in local docker (52 checks); the live apply waits for the founder's own go and its result is recorded in this doc's 'Live steps' section." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "live read 2026-12-08 (project dedsavbjuwgarrhphgnl): tool_calls is SQL NULL on 381 rows, an array on 7, an object on 27 (proactive-coach-promotion); queued records hold exactly args, name, status. No row is rewritten at apply time." }
   - { tier: 5, name: migrations_applied, status: verified, evidence: "not applied yet: the migration file and its backups/applied_migrations.json entry are committed together after the founder's go (supabase/migrations/CLAUDE.md draft flow)." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "tool-loop.ts and tools/types.ts changed (additive record fields); deno check ai-proxy clean; the whole functions suite passes except the two known local port-8000 tests. The ai-proxy deploy waits for the founder's own go." }
@@ -105,6 +105,19 @@ and set aside: it would need one lookup per card type (thirteen) and cannot repr
 
 The cloud can say "applied" or "dismissed". It cannot say "never applied": a push that did not land looks exactly like a card nobody tapped. So a restored card with no
 recorded outcome is `unrecorded`, and one such card keeps the whole sentence at the neutral line. The device's own markers and live state always win over the cloud's word.
+
+## B-pass (docs/reviews/fc84ff0bd-review.md): no P0 or P1; one P2 and five P3, all fixed
+
+- F1 (P2): every `PostgrestException` counted a try, so five passes during a short backend outage (a 503, PGRST002, a 429, an expired-token 401, a gateway page) would have
+  dropped a real outcome. A try is now counted only for a REFUSAL (`isCardOutcomeRefusal`: PGRST1xx / PGRST2xx, SQLSTATE classes 22, 23, 42 and P0, HTTP 400 / 404 / 406 / 422);
+  an outage-shaped answer keeps the entry untouched and ends the pass. Mutant (the check removed): the new outage test reddens.
+- F2 (P3): the single flight's owed slot held one user; it is a set now (a pass owed for the next account is not lost to a late call for the previous one). Mutant: red.
+- F3 (P3): the coach sync waits at most 5 s for the card push (the pass keeps running, single flight).
+- F4 (P3): the SQL header states that the 8-day bound is on the reply's age and why no pending outcome can be older (1 h card life + 7 days in the outbox).
+- F5 (P3): the end-to-end test waits on `CoachCardOutcomeOutbox.debugIdle()` (a condition), not on 200 ms of wall clock.
+- F6 (P3): the end-to-end test's header says which SQL rules only the docker harness proves.
+- Also found while re-running: the two-session SQL case raced a slow `docker exec` (one red run in four under load); it now waits until the first session's transaction is
+  really open (52 checks).
 
 ## Live steps (each needs the founder's own go; filled in as they happen)
 

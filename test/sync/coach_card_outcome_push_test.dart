@@ -134,6 +134,67 @@ void main() {
       expect(events, hasLength(2));
     });
 
+    test('an outage-shaped answer (503, PGRST002, 429, 401, an HTML gateway '
+        'page) keeps the entry for ever: no try counted, no event', () async {
+      final replies = <StubRpcReply>[
+        const StubRpcReply(503, {'code': 'PGRST002', 'message': 'schema cache'}),
+        const StubRpcReply(503, '<html>Service Unavailable</html>'),
+        const StubRpcReply(429, {'message': 'Too Many Requests'}),
+        const StubRpcReply(401, {'code': 'PGRST301', 'message': 'JWT expired'}),
+        const StubRpcReply(521, 'Web server is down'),
+        const StubRpcReply(500, {'code': 'XX000', 'message': 'internal'}),
+        const StubRpcReply(503, {'code': 'PGRST002', 'message': 'schema cache'}),
+      ];
+      await record(1);
+      await record(2);
+      for (final reply in replies) {
+        h.server.rpcResponders[_rpc] = (_) => reply;
+        await push();
+        expect(pendingIds(), [_id(1), _id(2)], reason: '${reply.status}');
+        expect(stored().every((e) => !e.containsKey('tries')), isTrue,
+            reason: '${reply.status} is not a refusal');
+      }
+      expect(events, isEmpty);
+      expect(sweepOwed(), isFalse);
+      expect(
+          rpcCalls().map((r) => (r.body! as Map)['p_intent_id']).toSet(),
+          {_id(1)},
+          reason: 'each pass ends at the first outage-shaped answer');
+    });
+
+    test('isCardOutcomeRefusal: refusals count, outages do not', () {
+      for (final c in ['PGRST202', 'PGRST203', 'PGRST204', 'PGRST100',
+          '42883', '42501', 'P0001', '22P02', '23505', '400', '404', '422']) {
+        expect(isCardOutcomeRefusal(c), isTrue, reason: c);
+      }
+      for (final c in <String?>[null, '', 'PGRST000', 'PGRST001', 'PGRST002',
+          'PGRST003', 'PGRST301', 'PGRST302', '401', '403', '408', '429',
+          '500', '502', '503', '504', '520', '521', 'XX000', '57014',
+          '08006', '53300', '40001']) {
+        expect(isCardOutcomeRefusal(c), isFalse, reason: '$c');
+      }
+    });
+
+    test('single flight: a pass owed for the next account is not lost to a '
+        'late call for the previous one', () async {
+      final ran = <String>[];
+      final gate = Completer<void>();
+      Future<void> run(String u) async {
+        ran.add(u);
+        if (ran.length == 1) await gate.future;
+      }
+
+      final first = CoachCardOutcomeOutbox.singleFlight('A', run);
+      unawaited(CoachCardOutcomeOutbox.singleFlight('B', run));
+      unawaited(CoachCardOutcomeOutbox.singleFlight('A', run));
+      gate.complete();
+      await first;
+      expect(ran.first, 'A');
+      expect(ran.skip(1).toSet(), {'A', 'B'},
+          reason: 'both owed passes run after the first');
+      expect(ran, hasLength(3));
+    });
+
     test('a dropped connection keeps the entry with its count and ends the '
         'pass', () async {
       h.server.rpcResponders[_rpc] =

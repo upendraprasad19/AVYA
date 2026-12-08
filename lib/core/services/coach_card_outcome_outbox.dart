@@ -129,6 +129,28 @@ Map<String, dynamic> coachRestoredCardLink(Object? toolCalls) {
   return <String, dynamic>{'tool_intents': refs};
 }
 
+/// True when a `PostgrestException` code says the SERVER REFUSED the call (a
+/// retry cannot help: the function is missing, it raised, a value was
+/// rejected, no permission), false when it is outage-shaped (a 5xx or a
+/// gateway page, PGRST000-003, a 401 / 429, no code at all), where the entry
+/// must wait for the next pass and never be dropped (B-pass F1: a short
+/// backend outage is five passes long in no time).
+///
+/// postgrest-dart puts the Postgres / PostgREST code there for a JSON error
+/// and the HTTP status for anything else.
+bool isCardOutcomeRefusal(String? code) {
+  if (code == null || code.isEmpty) return false;
+  // PostgREST: schema cache lookups (PGRST200-204: function or column not
+  // found) and request errors (PGRST1xx). PGRST0xx is connection, PGRST3xx
+  // is JWT: both outage-shaped here.
+  if (RegExp(r'^PGRST[12]\d\d$').hasMatch(code)) return true;
+  // SQLSTATE classes: 22 data exception (a bad uuid), 23 integrity, 42 syntax
+  // / access rule (undefined function, insufficient privilege), P0 a raise.
+  if (RegExp(r'^(22|23|42|P0)[0-9A-Z]{3}$').hasMatch(code)) return true;
+  // A non-JSON answer: the HTTP status. Only the request-refused ones.
+  return const {'400', '404', '406', '422'}.contains(code);
+}
+
 /// One outcome waiting for the cloud.
 class PendingCardOutcome {
   final String id;
@@ -170,7 +192,7 @@ class CoachCardOutcomeOutbox {
   }
 
   static Future<void>? _flight;
-  static String? _owedFor;
+  static final Set<String> _owed = <String>{};
 
   /// How long one push pass may hold the single flight (a call that never
   /// answers must not stop every later push).
@@ -184,22 +206,24 @@ class CoachCardOutcomeOutbox {
       String userId, Future<void> Function(String userId) run) {
     final live = _flight;
     if (live != null) {
-      _owedFor = userId;
+      // A set, not one slot: a call for the next account must not be
+      // overwritten by a late call for the previous one (B-pass F2).
+      _owed.add(userId);
       return live;
     }
     final flight = () async {
       try {
         String? next = userId;
         while (next != null) {
-          _owedFor = null;
+          _owed.remove(next);
           await run(next).timeout(flightLimit, onTimeout: () {});
-          next = _owedFor;
+          next = _owed.isEmpty ? null : _owed.first;
         }
       } catch (_) {
         // [run] never throws; nothing to do if it ever does.
       } finally {
         _flight = null;
-        _owedFor = null;
+        _owed.clear();
       }
     }();
     _flight = flight;
@@ -392,6 +416,22 @@ class CoachCardOutcomeOutbox {
     debugPushOverride = null;
     _tail = Future<void>.value();
     _flight = null;
-    _owedFor = null;
+    _owed.clear();
+  }
+
+  /// Completes once no outbox step is queued and no push pass is running
+  /// (checked twice in a row, a turn of the event loop apart). Tests wait on
+  /// this instead of a wall-clock delay.
+  @visibleForTesting
+  static Future<void> debugIdle() async {
+    var calm = 0;
+    while (calm < 2) {
+      final tail = _tail;
+      final flight = _flight;
+      await tail;
+      if (flight != null) await flight;
+      await Future<void>.delayed(Duration.zero);
+      calm = identical(tail, _tail) && _flight == null ? calm + 1 : 0;
+    }
   }
 }

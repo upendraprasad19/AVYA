@@ -364,8 +364,11 @@ extension SyncServiceCoach on SyncService {
   /// inflation) wasn't worth the catch.
   Future<void> _syncCoachInteractions(String userId) async {
     // OI-663: the retry leg of a card outcome the tap's own push lost
-    // (offline, a timeout). Never throws.
-    await pushCoachCardOutcomes(userId);
+    // (offline, a timeout). Never throws. Bounded: the record is cosmetic and
+    // must not hold the chat sync behind a call that does not answer (the
+    // pass itself keeps running and is single flight).
+    await pushCoachCardOutcomes(userId)
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
     final coachBox = _hive.coachBox;
     // OI-505: cloud ids already stamped onto a local turn, by id -> its key, so
     // step 1 never stamps one server row onto two turns.
@@ -619,11 +622,12 @@ extension SyncServiceCoach on SyncService {
   /// sign-out teardown ([fromSignOut], best effort before the wipe).
   ///
   /// An ANSWER (true: written; false: no row of this user holds the card, or
-  /// the outcome is already there) removes the entry. A `PostgrestException`
-  /// (the server refused: the function is missing, a refused value) counts a
-  /// try and the entry is dropped at [CoachCardOutcomeOutbox.maxTries]. Any
-  /// other failure (offline, a timeout) keeps the entry untouched and ends the
-  /// pass. This push never calls `_reportSyncFailure`: that would mark a sweep
+  /// the outcome is already there) removes the entry. A REFUSAL by the server
+  /// ([isCardOutcomeRefusal]: the function is missing, it raised, a refused
+  /// value) counts a try and the entry is dropped at
+  /// [CoachCardOutcomeOutbox.maxTries]. Any other failure (offline, a timeout,
+  /// an outage-shaped `PostgrestException` such as a 503) keeps the entry
+  /// untouched and ends the pass. This push never calls `_reportSyncFailure`: that would mark a sweep
   /// owed and arm the retry controller for a cosmetic record. One
   /// `coach_card_outcome_push_failed` event per IST day at most.
   ///
@@ -662,6 +666,10 @@ extension SyncServiceCoach on SyncService {
           await CoachCardOutcomeOutbox.remove(entry.id, entry.outcome,
               expectedOwner: userId);
         } on PostgrestException catch (e) {
+          // Outage-shaped (5xx, a gateway page, PGRST000-003, 401, 429): the
+          // entry waits, untouched, and the pass ends. Only a REFUSAL counts
+          // a try (B-pass F1).
+          if (!isCardOutcomeRefusal(e.code)) break;
           refusal ??= 'PostgrestException ${e.code ?? ''}'.trim();
           if (fromSignOut || ownerChangedSince(userId)) continue;
           await CoachCardOutcomeOutbox.countTry(entry.id, entry.outcome,

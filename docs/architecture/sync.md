@@ -540,7 +540,7 @@ overwrite a present local row (`if (box.get(key) != null) continue;`).
   `set_coach_card_outcome` (first write wins; it adds `outcome` / `outcome_at` to the
   card's own `queued` element of `ai_coach_interactions.tool_calls`, found by the
   `intent_id` ai-proxy stores there). One pass at a time; an answer removes the entry,
-  a refusal by the server counts a try (dropped at 5), no answer keeps it. Retry legs:
+  a refusal by the server (`isCardOutcomeRefusal`; never an outage-shaped answer such as a 503) counts a try (dropped at 5), anything else keeps it. Retry legs:
   the head of `_syncCoachInteractions` and the sign-out teardown (2 s, read-only on the
   box). It never calls `_reportSyncFailure`. `coachRowFromCloud` spreads
   `coachRestoredCardLink(tool_calls)`, so a restored reply row carries `tool_intents`

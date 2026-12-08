@@ -222,7 +222,14 @@ COMMIT;
 SQL
 ) &
 S1=$!
-sleep 1
+# Wait until session 1 really holds its transaction open (a fixed sleep raced a
+# slow `docker exec` under load): its pg_sleep is the active statement.
+for _ in $(seq 1 100); do
+  held=$(pg -t -A -c "select count(*) from pg_stat_activity where state = 'active' and query like '%pg_sleep(3)%' and pid <> pg_backend_pid()")
+  [ "$held" -ge 1 ] && break
+  sleep 0.1
+done
+check "C8 first session holds its transaction" "1" "$held"
 T0=$(date +%s)
 R2=$(call "$UA" "$I3" "'nothing_changed'")
 T1=$(date +%s)
