@@ -1,7 +1,7 @@
 ---
 branch: oi663-coach-card-outcome
 plan: docs/plan-reviews/oi663-coach-card-outcome.md
-blast_radius: pending
+blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
