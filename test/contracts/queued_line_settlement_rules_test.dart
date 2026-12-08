@@ -355,6 +355,125 @@ void main() {
     });
   });
 
+  // Diagnose 9d2c7f: the model worded the queued sentence itself, so the
+  // closed list missed it and the bubble kept "Queued. Tap APPLY ..." after the
+  // card was applied. Mutants (each reddens a test here): the lead-in loop
+  // removed; the sentence-start check removed; the end taken at the FIRST '.'
+  // (a decimal ends it); the line break not ending it; the length bound
+  // removed; the equal-start tie given to the longer span.
+  group('a self-worded queued sentence (lead-ins, 9d2c7f)', () {
+    final applied = _s([IntentFact.applied]);
+
+    test('the two sentences read live are replaced whole', () {
+      expect(
+          settleQueuedLines(
+              'Queued. Tap APPLY on the card to log the curd and whey.',
+              state: applied),
+          'Applied.');
+      expect(
+          settleQueuedLines(
+              'Queued. Tap APPLY to confirm the goal switch to cutting.',
+              state: _s([IntentFact.dismissed])),
+          'Dismissed.');
+    });
+
+    test('a decimal inside the sentence does not end it', () {
+      expect(
+          settleQueuedLines(
+              'Noted. Queued. Tap APPLY to log 1.5 scoops of whey. Carry on.',
+              state: applied),
+          'Noted. Applied. Carry on.');
+    });
+
+    test('a sentence that begins like a prescribed one is replaced whole', () {
+      // "Queued. Tap APPLY to confirm." is NOT here: the text has no full stop
+      // after "confirm". The lead-in span covers the whole sentence.
+      expect(
+          settleQueuedLines('Queued. Tap APPLY to confirm the swap! Good.',
+              state: applied),
+          'Applied. Good.');
+    });
+
+    test('"Tap APPLY below ..." in its own words, with markdown', () {
+      expect(
+          settleQueuedLines('Plan ready.\n**Tap APPLY below** to switch days.',
+              state: applied),
+          'Plan ready.\n**Applied.',
+          reason: 'a marker before the sentence stays, as for a prescribed one');
+    });
+
+    test('a line break ends a sentence with no full stop, and is kept', () {
+      expect(
+          settleQueuedLines('Queued. Tap APPLY on the card\nThen rest.',
+              state: applied),
+          'Applied.\nThen rest.');
+    });
+
+    test('the end of the text ends it', () {
+      expect(
+          settleQueuedLines('Queued. Tap APPLY on the card', state: applied),
+          'Applied.');
+    });
+
+    test('a lead-in in the MIDDLE of a sentence is prose, left alone', () {
+      const prose = 'When a card shows, tap APPLY below it to save the meal.';
+      expect(findQueuedSpans(prose), isEmpty);
+      expect(settleQueuedLines(prose, state: QueuedLineState.unlinked), prose);
+      const prose2 = 'It says queued. tap apply only when you are sure.';
+      expect(findQueuedSpans(prose2), isEmpty);
+      // After a sentence end, a colon or a line break it IS a sentence start.
+      expect(findQueuedSpans('Aye: Tap APPLY below when ready.'), hasLength(1));
+      expect(findQueuedSpans('Aye! Queued. Tap APPLY when ready.'),
+          hasLength(1));
+      expect(findQueuedSpans('Aye\nqueued. tap apply when ready'),
+          hasLength(1));
+      const prose3 = 'The card is not queued, tap APPLY below it first.';
+      expect(findQueuedSpans(prose3), isEmpty);
+    });
+
+    test('a lead-in that is the start of a longer word is not one', () {
+      expect(findQueuedSpans('Tap APPLY belowdecks is not a thing.'), isEmpty);
+    });
+
+    test('a run past the length bound is not one sentence: left alone', () {
+      final long = 'Queued. Tap APPLY ${'and then some more words ' * 8}end.';
+      expect(long.length, greaterThan(kQueuedVariantMaxLength));
+      expect(findQueuedSpans(long), isEmpty);
+      // The bound is on the sentence, not on the reply.
+      final ok = 'Queued. Tap APPLY to log it now. ${'More words here. ' * 20}';
+      expect(findQueuedSpans(ok), hasLength(1));
+    });
+
+    test('a live card keeps a self-worded sentence too', () {
+      const t = 'Queued. Tap APPLY on the card to log the curd and whey.';
+      expect(settleQueuedLines(t, state: _s([IntentFact.live])), t);
+    });
+
+    test('a prescribed sentence still gives the same span as before', () {
+      for (final l in queuedApplyLines) {
+        final spans = findQueuedSpans('Aye. $l Carry on.');
+        expect(spans, hasLength(1), reason: l);
+        expect('Aye. $l Carry on.'.substring(spans.single.start, spans.single.end),
+            l,
+            reason: l);
+      }
+    });
+
+    test('a prescribed sentence is never widened by the lead-in rule', () {
+      expect(
+          settleQueuedLines('Queued. Tap APPLY to log it.Then go. Bye.',
+              state: applied),
+          'Applied.Then go. Bye.');
+    });
+
+    test('a prescribed sentence inside another sentence still matches', () {
+      expect(
+          settleQueuedLines('Done, tap APPLY below to swap them.',
+              state: applied),
+          'Done, Applied.');
+    });
+  });
+
   group('ToolIntentRef.parseList', () {
     test('reads what Hive returns (maps with dynamic keys) and skips junk', () {
       final refs = ToolIntentRef.parseList(<dynamic>[

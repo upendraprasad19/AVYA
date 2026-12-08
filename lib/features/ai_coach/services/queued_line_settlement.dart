@@ -10,6 +10,10 @@
 //     which ports the detector's normaliser (strip `*`, `_`, backtick; fold
 //     curly apostrophes; collapse whitespace; lower-case) and maps the span back
 //     to the ORIGINAL text.
+//   * `queuedApplyLeadIns`: the model does not always use a prescribed
+//     sentence ("Queued. Tap APPLY on the card to log the curd and whey.",
+//     diagnose `9d2c7f`). A sentence that STARTS with a lead-in is matched to
+//     its end, so a self-worded queued sentence is settled too.
 //   * `settleQueuedLines`: pure. Words from the facts of the linked intents.
 //   * `settledReplyText`: the one entry the chat bubble calls; gathers the
 //     facts (live provider state + the coach box markers) only for a reply that
@@ -38,6 +42,21 @@ const List<String> queuedApplyLines = [
   'Tap APPLY below to swap them.',
   "I've queued that below. Review the details and tap APPLY to confirm.",
 ];
+
+/// The lead-ins of a queued sentence the model worded ITSELF instead of using a
+/// prescribed one ("Queued. Tap APPLY on the card to log the curd and whey.",
+/// "Queued. Tap APPLY to confirm the goal switch to cutting."; both read live,
+/// diagnose `9d2c7f`). Lower case, in the normalised form `findQueuedSpans`
+/// builds. A lead-in counts only at the START of a sentence and the span runs
+/// to the END of that sentence, so the whole stale sentence is replaced.
+const List<String> queuedApplyLeadIns = [
+  'queued. tap apply',
+  'tap apply below',
+];
+
+/// A self-worded queued sentence longer than this (normalised characters) is
+/// not one sentence the matcher understands: it is left as it is.
+const int kQueuedVariantMaxLength = 160;
 
 /// The words a settled sentence becomes.
 const String kQueuedSettledApplied = 'Applied.';
@@ -146,13 +165,70 @@ List<QueuedSpan> findQueuedSpans(String text) {
       at = n.indexOf(needle, at + needle.length);
     }
   }
-  found.sort((a, b) => a.start.compareTo(b.start));
+  for (final leadIn in queuedApplyLeadIns) {
+    var at = n.indexOf(leadIn);
+    while (at >= 0) {
+      final end = _variantSentenceEnd(text, n, startOf, endOf, at, leadIn);
+      if (end != null) {
+        found.add(QueuedSpan(startOf[at], endOf[end - 1] + 1));
+      }
+      at = n.indexOf(leadIn, at + leadIn.length);
+    }
+  }
+  // Earliest first; of two spans with one start the SHORTER wins (a prescribed
+  // sentence is never widened by the lead-in rule).
+  found.sort((a, b) {
+    final c = a.start.compareTo(b.start);
+    return c != 0 ? c : a.end.compareTo(b.end);
+  });
   final out = <QueuedSpan>[];
   for (final s in found) {
     if (out.isNotEmpty && s.start < out.last.end) continue;
     out.add(s);
   }
   return out;
+}
+
+const String _sentenceEnders = '.!?';
+
+bool _hasLineBreak(String text, List<int> startOf, List<int> endOf, int unit) =>
+    text.substring(startOf[unit], endOf[unit] + 1).contains('\n');
+
+/// The exclusive end (a normalised index) of the self-worded queued sentence
+/// whose lead-in starts at [at], or null when this is not one: the lead-in is
+/// not at the start of a sentence, is the start of a longer word, or the
+/// sentence runs past [kQueuedVariantMaxLength].
+///
+/// A sentence starts at the start of the text, after a line break, or after
+/// `.`, `!`, `?` or `:` and a space. It ends WITH its `.`, `!` or `?` when a
+/// space or the end of the text follows (so "1.5 scoops" does not end it),
+/// or BEFORE a line break, or at the end of the text.
+int? _variantSentenceEnd(String text, String n, List<int> startOf,
+    List<int> endOf, int at, String leadIn) {
+  if (at > 0) {
+    if (n[at - 1] != ' ') return null;
+    final afterBreak = _hasLineBreak(text, startOf, endOf, at - 1);
+    final afterEnder =
+        at >= 2 && (_sentenceEnders.contains(n[at - 2]) || n[at - 2] == ':');
+    if (!afterBreak && !afterEnder && at != 1) return null;
+  }
+  final after = at + leadIn.length;
+  if (after < n.length &&
+      n[after] != ' ' &&
+      !_sentenceEnders.contains(n[after]) &&
+      n[after] != ',') {
+    return null;
+  }
+  for (var k = after; k < n.length; k++) {
+    if (k - at >= kQueuedVariantMaxLength) return null;
+    final ch = n[k];
+    if (_sentenceEnders.contains(ch) &&
+        (k + 1 == n.length || n[k + 1] == ' ')) {
+      return k + 1;
+    }
+    if (ch == ' ' && _hasLineBreak(text, startOf, endOf, k)) return k;
+  }
+  return n.length;
 }
 
 /// The one word for a settled sentence, or null while a card is still live.
