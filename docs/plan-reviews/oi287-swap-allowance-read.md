@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 4
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/oi287-swap-allowance-read-bpass.md
 ---
 
 # Plan v4 (converged): three founder observations of 2026-12-08 (swap count across devices, Home swap mark, Home done card)

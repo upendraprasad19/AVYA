@@ -227,6 +227,9 @@ class DaySwapAllowance {
       final weeks = reply['weeks'];
       if (limit is! int || limit < 1 || pro is! bool || weeks is! Map) return;
       if (!box.isOpen || HiveUserSession.currentOwnerFullId != owner) return;
+      // `_consumesInFlight` is belt and braces: `recordSwap` bumps
+      // `_mutationGen` before it starts a consume, so the gen check alone
+      // already drops this reply (B-pass PR 487, mutant B10).
       if (gen != _mutationGen || _consumesInFlight > 0) return;
 
       final currentMonday = DaySwapRules.mondayOf(istTodayStr());

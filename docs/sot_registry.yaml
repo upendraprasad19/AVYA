@@ -19722,7 +19722,7 @@ concepts:
         method: "swapScheduledDays (confirmed :913 -- the two-date-lock atomic Hive write; writes all four keys or none; a completed live row is never moved (:948-953 status=='completed' guard); fires the ONE syncWorkoutData()/pushSnapshot() pair already covered by sync_fanout_workout_domain's whole-file WorkoutWriteService reader row)"
       - file: lib/core/services/day_swap/day_swap_allowance.dart
         line_range: 1-9999
-        method: "DaySwapAllowance.recordSwap (confirmed :66 -- called from swapDays on a confirmed swap; see day_swap_allowance concept. NOT `.consume` -- that method name does not exist on this class)"
+        method: "DaySwapAllowance.recordSwap (confirmed :77 -- called from swapDays on a confirmed swap; see day_swap_allowance concept. NOT `.consume` -- that method name does not exist on this class)"
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/widgets/swap_picker_sheet.dart
@@ -19902,7 +19902,7 @@ concepts:
       swapDays only commits the local increment after the write already
       succeeded (recordSwap runs +1 on the phone immediately, then the
       server call in the background per spec §5.3 "After a successful
-      write" -- confirmed day_swap_allowance.dart :64-76); any non-200/no
+      write" -- confirmed day_swap_allowance.dart :77-90); any non-200/no
       server response keeps the phone copy (fail open, confirmed :94-95,
       :98). OI-414 (diagnose a6d2f9): the server call passes
       spendsQuotaPerCall, so a gateway 502/503/504 is thrown on the first
@@ -19914,7 +19914,7 @@ concepts:
     writers:
       - file: lib/core/services/day_swap/day_swap_allowance.dart
         line_range: 1-9999
-        method: "DaySwapAllowance.recordSwap (confirmed :66 -- +1 on the phone now, then the background consume-day-swap call). The writer name in an earlier draft of this entry, `.consume`, does NOT exist on this class -- corrected to the real method."
+        method: "DaySwapAllowance.recordSwap (confirmed :77 -- +1 on the phone now, then the background consume-day-swap call). The writer name in an earlier draft of this entry, `.consume`, does NOT exist on this class -- corrected to the real method."
       - file: lib/core/services/day_swap/day_swap_allowance.dart
         line_range: 1-9999
         method: "DaySwapAllowance.refreshFromServer (OI-287, diagnose 1e852c): the account's counts from consume-day-swap's read mode become the phone copy (server wins both ways; an unlisted stored week reads 0; the stored pro is the server's). Triggered by SyncService._restoreIfNeeded and restoreFromCloudForUser (finally, forced) and _onAppResumed (2-minute throttle). Kill switch configBox['disable_day_swap_allowance_read']."

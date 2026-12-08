@@ -388,6 +388,71 @@ void main() {
       expect(allowance.revision.value, rev);
     });
 
+    // B-pass (PR 487) mutation survivors A7, B12b, B17, B16a, B16b, B29.
+    test('the resume window ends at exactly two minutes', () async {
+      answer(() => reply({week: 1}));
+      final t0 = DateTime.utc(2026, 9, 24, 4, 30);
+      await allowance.refreshFromServer();
+      expect(reads, 1);
+      setTestClockTo(t0.add(DaySwapAllowance.refreshEvery -
+          const Duration(seconds: 1)));
+      await allowance.refreshFromServer();
+      expect(reads, 1, reason: 'one second inside the window');
+      setTestClockTo(t0.add(DaySwapAllowance.refreshEvery));
+      await allowance.refreshFromServer();
+      expect(reads, 2, reason: 'the window is two minutes, not more');
+    });
+
+    test('a past stored week is dropped by a read, also when nothing else '
+        'changed', () async {
+      await HiveService.instance.userBox.put(DaySwapAllowance.hiveKey, {
+        lastWeek: {'used': 1, 'limit': 3, 'pro': true, 'server_seen_at_ms': 1},
+        week: {'used': 2, 'limit': 3, 'pro': true, 'server_seen_at_ms': 1},
+      });
+      final rev = allowance.revision.value;
+      answer(() => reply({week: 2}));
+      await allowance.refreshFromServer(force: true);
+      expect(stored().containsKey(lastWeek), isFalse);
+      expect(stored().keys.toSet(), {week});
+      expect(allowance.revision.value, rev + 1,
+          reason: 'dropping the past week is a change');
+    });
+
+    test('a tier-only change writes (same count, same limit, other tier)',
+        () async {
+      await HiveService.instance.userBox.put(DaySwapAllowance.hiveKey, {
+        week: {'used': 1, 'limit': 3, 'pro': true, 'server_seen_at_ms': 1},
+      });
+      final rev = allowance.revision.value;
+      answer(() => reply({week: 1}, limit: 3, pro: false));
+      await allowance.refreshFromServer(force: true);
+      expect((stored()[week] as Map)['pro'], false);
+      expect(allowance.revision.value, rev + 1);
+    });
+
+    test('a limit-only change writes (same count, same tier, other limit)',
+        () async {
+      await HiveService.instance.userBox.put(DaySwapAllowance.hiveKey, {
+        week: {'used': 1, 'limit': 1, 'pro': true, 'server_seen_at_ms': 1},
+      });
+      final rev = allowance.revision.value;
+      answer(() => reply({week: 1}, limit: 3, pro: true));
+      await allowance.refreshFromServer(force: true);
+      expect((stored()[week] as Map)['limit'], 3);
+      expect(allowance.revision.value, rev + 1);
+    });
+
+    test('a consume reply with a limit below 1 writes nothing', () async {
+      DaySwapAllowance.debugConsumeForTests = (_) async =>
+          {'allowed': true, 'used': 2, 'limit': 0, 'pro': true};
+      await allowance.recordSwap(week, isPro: true);
+      await allowance.lastConsumeForTests;
+      final w = stored()[week] as Map;
+      expect(w['used'], 1, reason: 'the phone copy stands');
+      expect(w['limit'], isNot(0));
+      expect(w['server_seen_at_ms'], isNull);
+    });
+
     group('the tier stamp is the server\'s, for both writers', () {
       for (final clientPro in [false, true]) {
         for (final serverPro in [false, true]) {

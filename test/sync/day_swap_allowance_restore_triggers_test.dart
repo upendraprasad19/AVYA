@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_allowance.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
@@ -112,6 +113,20 @@ void main() {
     resumed();
     await settle();
     expect(reads, 1, reason: 'a second resume inside the window');
+  });
+
+  test('no live user: a resume sends no read', () async {
+    // B-pass (PR 487) mutation survivor C2: the SyncService guard alone.
+    SyncService.instance;
+    final prior = HiveUserSession.debugCurrentUidResolverForTests;
+    HiveUserSession.debugCurrentUidResolverForTests = () => null;
+    try {
+      HiveService.instance.onAppResumed!();
+      await Future<void>.delayed(Duration.zero);
+    } finally {
+      HiveUserSession.debugCurrentUidResolverForTests = prior;
+    }
+    expect(reads, 0);
   });
 
   test('the kill switch stops every trigger', () async {
