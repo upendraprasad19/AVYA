@@ -318,11 +318,14 @@ int? _variantSentenceEnd(String text, String n, List<int> startOf,
       continue;
     }
     final cu = ch.codeUnitAt(0);
-    if (cu >= 0xD800 && cu <= 0xDBFF) {
-      // An emoji (a surrogate pair) or a symbol used as the terminator.
-      return k + 2 <= n.length ? k + 2 : k + 1;
+    if (_isPictographUnit(cu)) {
+      // An emoji or a symbol used as the terminator, with every part of it.
+      var e = k + 1;
+      while (e < n.length && _isPictographUnit(n.codeUnitAt(e))) {
+        e++;
+      }
+      return e;
     }
-    if (cu >= 0x2600 && cu <= 0x27BF) return k + 1;
     if ((ch == '\u2013' || ch == '\u2014') && k > 0 && n[k - 1] == ' ') {
       return trimmed(k);
     }
@@ -372,6 +375,16 @@ bool _opensPairToken(String n, int k) =>
     (k == 0 || n[k - 1] == ' ') &&
     n[k + 2] != ' ' &&
     n[k + 2] != '!';
+
+/// A UTF-16 unit of an emoji or symbol: a surrogate (a pair, a skin tone, a
+/// flag), a variation selector, a zero-width joiner, or U+2600-27BF. A lone
+/// high surrogate takes only itself (the next unit is then not a surrogate).
+bool _isPictographUnit(int cu) =>
+    (cu >= 0xD800 && cu <= 0xDFFF) ||
+    cu == 0xFE0E ||
+    cu == 0xFE0F ||
+    cu == 0x200D ||
+    (cu >= 0x2600 && cu <= 0x27BF);
 
 /// A lone `.` between two digits ("1.5", "7.30") is a decimal point.
 bool _isDecimalPoint(String n, int k) =>

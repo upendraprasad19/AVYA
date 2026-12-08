@@ -593,6 +593,41 @@ void main() {
           'Applied. Next.');
     });
 
+    test('a whole emoji is taken: modifier, flag, variation selector, joiner '
+        '(round 5), a lone surrogate takes only itself', () {
+      for (final e in [
+        '\u{1F44D}',
+        '\u{1F44D}\u{1F3FD}',
+        '\u{1F1EE}\u{1F1F3}',
+        '✔️',
+        '❤️',
+        '\u2764\uFE0E',
+        '\u{1F468}‍\u{1F469}‍\u{1F467}',
+        '☀',
+        '➿',
+      ]) {
+        expect(settle('Queued. Tap APPLY to log it $e Next one.'),
+            'Applied. Next one.',
+            reason: 'emoji ${e.codeUnits}');
+        expect(settle('Queued. Tap APPLY on the card **$e** to log'),
+            'Applied. to log',
+            reason: 'in a token ${e.codeUnits}');
+        expect(settle('Queued. Tap APPLY to log it $e'), 'Applied.',
+            reason: 'at the end ${e.codeUnits}');
+      }
+      // A lone high surrogate takes itself only: the space after it stays.
+      expect(settle('Queued. Tap APPLY on the card \uD83D next'),
+          'Applied. next');
+      // U+25FF and U+2800 are outside the range: not an end.
+      expect(settle('Queued. Tap APPLY on the card ◿ next. Ok'),
+          'Applied. Ok');
+      expect(settle('Queued. Tap APPLY on the card ⠀ next. Ok'),
+          'Applied. Ok');
+      // A hyphen-minus with spaces is not a dash end.
+      expect(settle('Queued. Tap APPLY on the card - 200 g curd - now. Ok'),
+          'Applied. Ok');
+    });
+
     test('every line-break character ends a sentence with no full stop', () {
       // (U+0085 is not whitespace to the normaliser's `\s`: not a break here.)
       for (final br in ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
