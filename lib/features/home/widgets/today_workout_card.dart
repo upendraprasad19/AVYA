@@ -45,6 +45,13 @@ class TodayWorkoutCard extends StatelessWidget {
   final String? bestLift;
   final VoidCallback? onViewCard;
 
+  /// Opens Nutrition from the FUEL and PROTEIN rows (the Meals quick action's
+  /// route). Null = those rows are not tappable.
+  final VoidCallback? onNutritionTap;
+
+  /// Opens the health-sync sheet from the STEPS row. Null = not tappable.
+  final VoidCallback? onStepsTap;
+
   const TodayWorkoutCard({
     super.key,
     this.workoutTag,
@@ -65,6 +72,8 @@ class TodayWorkoutCard extends StatelessWidget {
     this.totalVolumeKg,
     this.bestLift,
     this.onViewCard,
+    this.onNutritionTap,
+    this.onStepsTap,
   });
 
   @override
@@ -111,6 +120,8 @@ class TodayWorkoutCard extends StatelessWidget {
               proteinTarget: proteinTarget.round(),
               stepsCurrent: steps,
               stepsTarget: stepsGoal,
+              onNutritionTap: onNutritionTap,
+              onStepsTap: onStepsTap,
             ),
           ),
         ],
@@ -580,8 +591,12 @@ class _MacroColumn extends StatelessWidget {
     required this.proteinTarget,
     required this.stepsCurrent,
     required this.stepsTarget,
+    this.onNutritionTap,
+    this.onStepsTap,
   });
 
+  final VoidCallback? onNutritionTap;
+  final VoidCallback? onStepsTap;
   final int caloriesCurrent;
   final int caloriesTarget;
   final int proteinCurrent;
@@ -598,45 +613,68 @@ class _MacroColumn extends StatelessWidget {
     // bordered container. Rows separated by hairline `--line2` dividers
     // instead of the old 10px gaps. Bullet glyphs (◇ ◆ ▲) carry the
     // gold accent without per-row borders.
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.border),
+    // Material (not a decorated Container) so each row's InkWell ripple paints
+    // ABOVE the card colour; border and corners are as before. Each row is an
+    // Expanded third, so the whole third is the tap target.
+    return Material(
+      color: AppColors.card,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColors.border),
         borderRadius: BorderRadius.circular(AppRadius.cardS),
       ),
       child: Column(
-        // APK Test #12.1 — macro rows distribute evenly through the
-        // available height. Pre-fix `mainAxisSize: MainAxisSize.min`
-        // kept rows top-stacked, so when B-2's `IntrinsicHeight` +
-        // `crossAxisAlignment.stretch` made this card match the hero
-        // card's height, the lower half rendered as empty space below
-        // the third row. `MainAxisAlignment.spaceEvenly` spreads the
-        // 3 rows + 2 dividers across the full vertical extent.
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _MacroRow(
-            bullet: '◇', // ◇
-            label: 'FUEL',
-            currentLabel: '$caloriesCurrent',
-            targetLabel: '/$caloriesTarget',
-            progress: safePct(caloriesCurrent, caloriesTarget),
+          Expanded(
+            child: _MacroRow(
+              rowKey: const ValueKey('macro_row_fuel'),
+              semanticLabel:
+                  'Fuel, $caloriesCurrent of $caloriesTarget kilocalories',
+              semanticHint: 'Opens Nutrition',
+              bullet: '◇', // ◇
+              label: 'FUEL',
+              currentLabel: '$caloriesCurrent',
+              targetLabel: '/$caloriesTarget',
+              progress: safePct(caloriesCurrent, caloriesTarget),
+              // Fuel only: past the target the bar turns amber (never red;
+              // protein past target is good news and keeps the gold).
+              barColor: caloriesTarget > 0 && caloriesCurrent > caloriesTarget
+                  ? AppColors.warn
+                  : AppColors.accent,
+              onTap: onNutritionTap,
+            ),
           ),
           const Divider(height: 1, thickness: 1, color: AppColors.line2),
-          _MacroRow(
-            bullet: '◆', // ◆
-            label: 'PROTEIN',
-            currentLabel: '$proteinCurrent',
-            targetLabel: '/${proteinTarget}g',
-            progress: safePct(proteinCurrent, proteinTarget),
+          Expanded(
+            child: _MacroRow(
+              rowKey: const ValueKey('macro_row_protein'),
+              semanticLabel:
+                  'Protein, $proteinCurrent of $proteinTarget grams',
+              semanticHint: 'Opens Nutrition',
+              bullet: '◆', // ◆
+              label: 'PROTEIN',
+              currentLabel: '$proteinCurrent',
+              // No unit: the label already says PROTEIN, and a trailing "g"
+              // broke the shared right edge.
+              targetLabel: '/$proteinTarget',
+              progress: safePct(proteinCurrent, proteinTarget),
+              onTap: onNutritionTap,
+            ),
           ),
           const Divider(height: 1, thickness: 1, color: AppColors.line2),
-          _MacroRow(
-            bullet: '▲', // ▲
-            label: 'STEPS',
-            currentLabel: TodayWorkoutCard._abbreviateK(stepsCurrent),
-            targetLabel: '/${TodayWorkoutCard._abbreviateK(stepsTarget)}',
-            progress: safePct(stepsCurrent, stepsTarget),
+          Expanded(
+            child: _MacroRow(
+              rowKey: const ValueKey('macro_row_steps'),
+              semanticLabel: 'Steps, $stepsCurrent of $stepsTarget',
+              semanticHint: 'Opens health sync settings',
+              bullet: '▲', // ▲
+              label: 'STEPS',
+              currentLabel: TodayWorkoutCard._abbreviateK(stepsCurrent),
+              targetLabel: '/${TodayWorkoutCard._abbreviateK(stepsTarget)}',
+              progress: safePct(stepsCurrent, stepsTarget),
+              onTap: onStepsTap,
+            ),
           ),
         ],
       ),
@@ -646,12 +684,26 @@ class _MacroColumn extends StatelessWidget {
 
 class _MacroRow extends StatelessWidget {
   const _MacroRow({
+    required this.rowKey,
+    required this.semanticLabel,
+    this.semanticHint,
     required this.bullet,
     required this.label,
     required this.currentLabel,
     required this.targetLabel,
     required this.progress,
+    this.barColor = AppColors.accent,
+    this.onTap,
   });
+
+  final ValueKey<String> rowKey;
+
+  /// What a screen reader says for the whole row (the glyph and the bare
+  /// "545/2123" are not words); `excludeSemantics` drops the drawn text.
+  final String semanticLabel;
+  final String? semanticHint;
+  final Color barColor;
+  final VoidCallback? onTap;
 
   final String bullet;
   final String label;
@@ -661,8 +713,27 @@ class _MacroRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel,
+      hint: onTap != null ? semanticHint : null,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        key: rowKey,
+        onTap: onTap,
+        child: Center(child: _content()),
+      ),
+    );
+  }
+
+  Widget _content() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      // 7, not 8: with the 6 px bar the column's own minimum height was 4 px
+      // over the rest-day hero (card 124 -> 128). The rows are Expanded thirds,
+      // so on a taller hero this padding changes nothing visible.
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -683,17 +754,29 @@ class _MacroRow extends StatelessWidget {
               // the narrow right-column macro tile, not overflow (RenderFlex
               // right-overflow 12/29/9.5px on Home Today card). Label ellipsizes;
               // the number scales down via FittedBox so it never clips.
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.monoXs.copyWith(
-                    fontSize: 10,
-                    letterSpacing: 1.2,
-                    color: AppColors.accent,
-                    fontWeight: FontWeight.w700,
+              // Label and number get FIXED slots (5 : 6 of the row after the
+              // bullet and the gap), both scaling down inside their slot. A
+              // Flexible label left its unused share as slack, so the number
+              // slot stopped short of the right edge and FUEL's number was
+              // squeezed; here every row has the identical number slot, flush
+              // right, and nothing can overflow at any width. No LayoutBuilder
+              // (the card sits under an IntrinsicHeight).
+              Expanded(
+                flex: 5,
+                child: FittedBox(
+                  key: ValueKey('${rowKey.value}_label'),
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTypography.monoXs.copyWith(
+                      fontSize: 10,
+                      letterSpacing: 1.2,
+                      color: AppColors.accent,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -702,8 +785,13 @@ class _MacroRow extends StatelessWidget {
               // macro tile into a 2.5-15px right-overflow at ~390px. A fixed gap
               // lets the label + number share the remaining width and fit.
               const SizedBox(width: 8),
-              Flexible(
+              // Expanded (tight), not Flexible: a loose slot shrinks to the
+              // number's own width, so the row packed LEFT and each number
+              // ended at a different x. Tight + centerRight = one right edge.
+              Expanded(
+                flex: 6,
                 child: FittedBox(
+                  key: ValueKey('${rowKey.value}_number'),
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: RichText(
@@ -731,14 +819,15 @@ class _MacroRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
+          // 6 px (was 4, the Wardroom progress bar spec); the track is `line2`
+          // because `input` on the card colour was almost invisible.
           ClipRRect(
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(3),
             child: LinearProgressIndicator(
               value: progress,
-              minHeight: 4,
-              backgroundColor: AppColors.input,
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(AppColors.accent),
+              minHeight: 6,
+              backgroundColor: AppColors.line2,
+              valueColor: AlwaysStoppedAnimation<Color>(barColor),
             ),
           ),
         ],

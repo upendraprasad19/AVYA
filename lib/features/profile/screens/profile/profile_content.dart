@@ -424,7 +424,7 @@ extension _ProfileContent on _ProfileScreenState {
                   title: 'Health Sync',
                   subtitle: _buildHealthSyncSubtitle(biometric),
                   trailing: const ProfileRowChevron(),
-                  onTap: () => _showHealthSyncSheet(biometric),
+                  onTap: () => showHealthSyncSheet(context),
                 ),
                 ProfileRow(
                   icon: Icons.shield_outlined,

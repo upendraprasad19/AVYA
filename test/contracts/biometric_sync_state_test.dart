@@ -16,7 +16,7 @@ String _strip(String s) => s
 
 void main() {
   final sheet = _strip(File(
-          'lib/features/profile/screens/profile/health_sync_sheet.dart')
+          'lib/features/profile/widgets/health_sync_sheet.dart')
       .readAsStringSync());
   final sheetNoWs = sheet.replaceAll(RegExp(r'\s'), '');
   final provider = _strip(
@@ -38,15 +38,15 @@ void main() {
 
     test('toggleSync is awaited, not fire-and-forget', () {
       expect(
-        sheetNoWs
-            .contains('awaitref.read(biometricProvider.notifier).toggleSync'),
+        sheetNoWs.contains(
+            'awaitcontainer.read(biometricProvider.notifier).toggleSync'),
         isTrue,
         reason: 'await so the permission result + invalidateSelf settle before '
             'the handler returns',
       );
       expect(
         sheetNoWs.contains(
-            'unawaited(ref.read(biometricProvider.notifier).toggleSync'),
+            'unawaited(container.read(biometricProvider.notifier).toggleSync'),
         isFalse,
         reason: 'the pre-fix unawaited() toggleSync call must be gone',
       );

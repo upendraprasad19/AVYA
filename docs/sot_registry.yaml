@@ -5354,7 +5354,7 @@ concepts:
 
   - concept: biometric_sync_state
     domain: health
-    behavioral_test_path: test/contracts/biometric_sync_state_test.dart
+    behavioral_test_path: test/widgets/health_sync_sheet_open_test.dart
     description: |
       Health-Connect connection state on the BiometricSyncCard. The open
       sheet MUST rebuild on toggle (Obs 5 9a5c3f — card showed "Connect"
@@ -5367,7 +5367,7 @@ concepts:
           awaits permissions + syncToHive, writes health_sync_enabled,
           ref.invalidateSelf(). todayStr via istDateStr.
     readers:
-      - file: lib/features/profile/screens/profile/health_sync_sheet.dart
+      - file: lib/features/profile/widgets/health_sync_sheet.dart
         line_range: 1-9999
         method: BiometricSyncCard wrapped in Consumer(ref.watch(biometricProvider))
         semantic: latest
