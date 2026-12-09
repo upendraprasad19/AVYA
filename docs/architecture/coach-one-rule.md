@@ -76,6 +76,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `tool:createCustomTemplate` | accepted name length and the duplicate-name trim | - | - | - | OI-604 |
 | `tool:shortenWorkout` | accepted target minutes (10-120) | - | - | - | OI-604 |
 | `tool:modifyWorkoutForInjury` | what mild / moderate / severe change in the swaps | - | - | - | OI-600 |
+| `tool:modifyWorkoutForInjury` | severity changes no swap (the coach text says so) | `lib/features/ai_coach/services/injury_swap_planner.dart` `InjurySwapPlanner.plan` | - | - | test: `test/contracts/coach_injury_severity_one_rule_test.dart` |
 | `tool:logMealByText` | how a logged meal is confirmed (the description) | - | - | - | OI-601 |
 | `tool:logMealByText` | a saved food's name as the user typed it (the match key) | `lib/core/services/custom_food_rules.dart` `customFoodNameKey` | `supabase/functions/_shared/saved_foods.ts` `loadSavedFoodCandidates` | `supabase/functions/_shared/testdata/saved_food_fixture.json` | pinned |
 | `tool:logMealByText` | which of protein, carbs and fat a saved food has no value for (the unknown marker) | `lib/core/services/logged_unknown_rules.dart` `unknownOfCustomFoodRow` | `supabase/functions/_shared/saved_foods.ts` `loadSavedFoodCandidates` | `supabase/functions/_shared/testdata/saved_food_fixture.json` | pinned |

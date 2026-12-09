@@ -7491,6 +7491,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `tool:modifyWorkoutForInjury`
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts:22-24` promises mild / moderate / severe behaviours; `lib/features/ai_coach/services/injury_swap_planner.dart:68` takes `severity` and never reads it. `severity: mild` and `severity: severe` for one body part give the same swap list.
+- **Progress** 2026-12-08: founder chose the wording fix (not planner levels). Done on branch `oi600-severity-text`, diagnose `d8f4b2`; stays OPEN until `ai-proxy` is deployed with it. Closing removes this entry's `OI-600` row in `docs/architecture/coach-one-rule.md` (the `test:` row beside it stays).
 
 ## OI-601 — logMealByText description promises a 5-second auto-confirm card (removed in the app) and says suggestMeal is coming later (one rule, OI-538 4f)
 
@@ -7975,10 +7976,10 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   - Probably paths too, not confirmed, 2 files, 3 failures: `naming_audit_test.dart` (1, an allow-listed file reported as a hit), `progress_photo_file_store_test.dart` (2, one expects a bare file name and gets `outside...`).
   - `test/scripts/land_pr_replay_test.dart` (14): 13 are `SignalException: Failed to listen for SIGTERM ... errno = 50`, the same crash `scripts/land_pr.sh` gives on this laptop, so the landing script does not work on Windows at all; 1 is a temp file still held open.
   - `test/scripts/sync_with_main_state_e2e_test.dart` (11) and `sync_with_main_e2e_test.dart` (10): mostly "expected exit 1, got 0", plus 3 backup-folder listings that look for a doubled `sync_with_main_backup` path. NOT diagnosed: it is not known whether only the tests are wrong or `sync_with_main.sh` accepts on Windows a state it should refuse. Check that first.
+  - Server (Deno) tests, seen 2026-12-08 in a worktree on this laptop: 5 failures in `cart_reply_test.ts`, `food_parser_saved_foods_test.ts`, `own_food_serving_test.ts`, `saved_foods_test.ts`, `serving_unit_test.ts` (2900 passed). The three outputs read (cart_reply, own_food_serving, serving_unit) show a `/C:/...Claude%20Code...` path passed to a file or folder read; the other two failed at load and were not opened.
   - Siblings already open, not repeated here: OI-415, OI-446.
   - Why it matters: CI is Linux, so nothing that gates `main` sees these; on the laptop a red test can refuse a merge commit (PR #455 was refused twice) and a real failure can hide among them.
 - **Done when**: first the `sync_with_main` group is read and either the tool or the tests are fixed with a diagnose-doc; then the nine files pass on Windows with no test skipped or loosened, and `land_pr.sh` either runs on Windows or says plainly that it does not.
-
 
 ## OI-668 — No update prompt: an Android tester on an old build is never told a newer build is on Play, and there is no minimum-build floor to force an update when the backend changes
 
@@ -7992,3 +7993,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   - One coordinator owns both parts; the floor wins when both apply. Copy is Wardroom voice, founder approves it. iOS later (iTunes lookup + `url_launcher`), not in this OI.
   - Tier: L (new table, startup path). Plan reviewed twice before code, code review before merge, the migration apply needs the founder's explicit go, the migration number from `scripts/mint_migration.sh`.
 - **Done when**: a tester on an older Play build sees the soft prompt at most once a day, a build below `min_supported_build` sees the blocking screen and Update opens the Play update flow, an unreachable policy opens the app normally, each with a regression test mutated once; the founder confirms both on a Play-installed device.
+
+## OI-667 — A coach-applied injury note (body part, severity, date) in local coach_memory is overwritten by the next snapshot mirror
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-08 · filed via mint_oi.sh from branch `oi600-severity-text`
+
+- **What** (read in code 2026-12-08 while planning OI-600, not reproduced on a device): a confirmed coach `modifyWorkoutForInjury` appends `{part, severity, since}` to the local `coach_memory.injuries` list only (`lib/features/ai_coach/services/tool_dispatcher.dart` `_appendInjuryToCoachMemory`). The snapshot push then mirrors the server `coach_memory` row over the whole local map (`lib/core/services/sync_service.dart` `pushSnapshotNow`, `CoachMemory.writeToBox`), and no client path uploads `injuries` to that row. The body part also goes to `profile.injuries`, which survives; the severity and date do not.
+- **Done when**: the note survives a snapshot push (uploaded, or merged on the mirror) with a test that runs the append, then the mirror, then reads it; or the local append is removed as dead data.
+

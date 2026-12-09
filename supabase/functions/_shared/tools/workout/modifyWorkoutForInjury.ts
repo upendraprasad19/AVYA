@@ -20,7 +20,7 @@ const schema = z.object({
     "Affected body part. Use the closest match — e.g. for biceps tendinitis pick 'elbow', for SI joint pick 'lower_back'.",
   ),
   severity: z.enum(["mild", "moderate", "severe"]).describe(
-    "mild = work around it (avoid heavy direct loading); moderate = swap most affected exercises; severe = drop direct loading entirely + recommend rest.",
+    "How bad the user says it is. It does NOT change the swaps: mild, moderate and severe get the same swap list, so never say otherwise. When severe, also tell the user to rest that area and see a doctor before training it.",
   ),
   daysAhead: z.number().int().min(1).max(14).optional().describe(
     "How many upcoming scheduled days to modify. Defaults to 7.",
