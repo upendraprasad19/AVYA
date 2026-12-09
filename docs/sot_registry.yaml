@@ -5367,7 +5367,7 @@ concepts:
           awaits permissions + syncToHive, writes health_sync_enabled,
           ref.invalidateSelf(). todayStr via istDateStr.
     readers:
-      - file: lib/features/profile/screens/profile/health_sync_sheet.dart
+      - file: lib/features/profile/widgets/health_sync_sheet.dart
         line_range: 1-9999
         method: BiometricSyncCard wrapped in Consumer(ref.watch(biometricProvider))
         semantic: latest

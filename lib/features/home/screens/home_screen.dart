@@ -45,6 +45,7 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import '../services/home_today_slot.dart';
 import '../widgets/home_phase_slot_card.dart';
@@ -883,6 +884,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         proteinCurrent: nutrition.protein,
         proteinTarget: nutrition.proteinTarget,
         steps: ref.watch(todayStepsProvider),
+        onNutritionTap: () => context.go('/nutrition'),
+        onStepsTap: () => showHealthSyncSheet(context),
         stepsGoal: AppConstants.defaultDailyStepGoal,
       );
     }
@@ -943,6 +946,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         proteinCurrent: nutrition.protein,
         proteinTarget: nutrition.proteinTarget,
         steps: ref.watch(todayStepsProvider),
+        onNutritionTap: () => context.go('/nutrition'),
+        onStepsTap: () => showHealthSyncSheet(context),
         stepsGoal: AppConstants.defaultDailyStepGoal,
       );
     }
@@ -975,6 +980,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       proteinCurrent: nutrition.protein,
       proteinTarget: nutrition.proteinTarget,
       steps: ref.watch(todayStepsProvider),
+      onNutritionTap: () => context.go('/nutrition'),
+        onStepsTap: () => showHealthSyncSheet(context),
       stepsGoal: 10000,
     );
   }
