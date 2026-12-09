@@ -56,3 +56,9 @@ recurrence: >-
 # Coach severity levels the app does not have
 
 Plan: `docs/plans/oi600-severity-text.md`. Found on the way and filed, not fixed here: OI-667 (the local injury note is overwritten by the snapshot mirror).
+
+## Live steps
+
+- PR 486 merged 2026-12-09 12:44 UTC by the founder, merge commit `1a727703f`. Since v138 (`49e8d10d7`) the only `supabase/functions` changes were this fix and `consume-day-swap` (a different function), so the deploy changed nothing else.
+- `ai-proxy` v138 to v139 on 2026-12-09 on the founder's go ("ship"), from a clean clone of `main` at `1a727703f`, `verify_jwt=false` as before (read live first: v138, false). Dry run first (94 files). `deno check` clean. Smoke: the module's own 401, so it booted.
+- Read back through MCP `get_edge_function`: version 139, the new text present twice, the old text once (the switch-off copy in `parity_text_legacy.ts`). The OFF path is `DISABLE_COACH_PARITY_TEXT_RULES=true`; a targeted rollback is the forward deploy of the payload rebuilt from `49e8d10d7` with `verify_jwt=false`.

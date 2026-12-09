@@ -8125,3 +8125,14 @@ Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.
 - **What**: OI-663 ships the coach card outcome record behind `configBox['disable_card_outcome_sync']` (CLAUDE.md §4.6: default ON, the switch set to `true` records nothing, pushes nothing and restores no link, so the restored bubble is the one before OI-663). The old path it keeps reachable is "no link on a restored row". The switch is read in exactly three places (`CoachCardOutcomeOutbox.record`, `pushCoachCardOutcomes`, `coachRestoredCardLink`).
 - **Done when**: after the founder's device check (apply a coach card, sign out, sign in, the bubble reads "Applied."; dismiss one, same check, "Dismissed.") with migration `set_coach_card_outcome` applied and `ai-proxy` deployed, the switch, its constant, its three reads and the switch cases of the two tests are removed in one commit, and the nested docs stop naming it.
 - **Outcome**: closed_in_commit at the oi665-remove-card-outcome-switch merge. The switch `disable_card_outcome_sync`, its constant `kDisableCardOutcomeSyncKey`, its getter `cardOutcomeSyncEnabled` and its three reads are removed; the two switch cases and the read-count pin of the tests are removed; the nested docs, the registry entry and `sync.md` say no switch.
+
+## OI-600 — modifyWorkoutForInjury promises mild/moderate/severe behaviours; the app's InjurySwapPlanner ignores severity (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-09 - the live `ai-proxy` v139 bundle read back through MCP `get_edge_function`: the new severity text present twice (tool file and parity pair), the old text only in the switch-off copy; smoke answered the module's own 401. NOT run on a device: whether the coach quotes the new wording is a model behaviour.
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:modifyWorkoutForInjury`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts:22-24` promises mild / moderate / severe behaviours; `lib/features/ai_coach/services/injury_swap_planner.dart:68` takes `severity` and never reads it. `severity: mild` and `severity: severe` for one body part give the same swap list.
+- **Outcome**: closed_in_commit at the PR 486 merge `1a727703f` (diagnose `d8f4b2`), deployed 2026-12-09 as `ai-proxy` v139 on the founder's go. Founder chose the wording fix, not planner levels: the coach is told severity changes no swap, and to advise rest and a doctor when severe (best effort). The old text is restored by `DISABLE_COACH_PARITY_TEXT_RULES=true` together with every other parity text. The registry now holds `test/contracts/coach_injury_severity_one_rule_test.dart`. If the planner ever gets severity levels, that test reds and the text must change with it.

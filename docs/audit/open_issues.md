@@ -7482,17 +7482,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/nutrition/suggestMeal.ts:118-152` (`EGG_RE` / `FISH_RE` / `MEAT_RE`, `VEGAN_ABSOLUTE_RE`; re-cited 2026-12-06 after step 6e part 2b moved them by 4 and 5 lines) and `:185-186`, `:266` (keto 6 g / low carb 25 g of `carbs_std`) against `lib/features/nutrition/services/diet_plan_generator.dart:1339` `passesDiet`, `diet_plan_food_search.dart:52-64` word lists, `curated_diet_plan_generator.dart:147,368` (keto 6 g at the smallest portion; no low-carb item cap). Inputs: `Basa Fillet, Grilled` (`is_veg:false`) offered to a pescatarian by the coach, never by the app; `Pav Bhaji` (`is_vegan:true`) offered to a vegan by the app, dropped by the coach.
 
-## OI-600 — modifyWorkoutForInjury promises mild/moderate/severe behaviours; the app's InjurySwapPlanner ignores severity (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `tool:modifyWorkoutForInjury`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts:22-24` promises mild / moderate / severe behaviours; `lib/features/ai_coach/services/injury_swap_planner.dart:68` takes `severity` and never reads it. `severity: mild` and `severity: severe` for one body part give the same swap list.
-- **Progress** 2026-12-08: founder chose the wording fix (not planner levels). Done on branch `oi600-severity-text`, diagnose `d8f4b2`; stays OPEN until `ai-proxy` is deployed with it. Closing removes this entry's `OI-600` row in `docs/architecture/coach-one-rule.md` (the `test:` row beside it stays).
-
 ## OI-601 — logMealByText description promises a 5-second auto-confirm card (removed in the app) and says suggestMeal is coming later (one rule, OI-538 4f)
 
 - **Status**: OPEN
@@ -8004,3 +7993,23 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What** (read in code 2026-12-08 while planning OI-600, not reproduced on a device): a confirmed coach `modifyWorkoutForInjury` appends `{part, severity, since}` to the local `coach_memory.injuries` list only (`lib/features/ai_coach/services/tool_dispatcher.dart` `_appendInjuryToCoachMemory`). The snapshot push then mirrors the server `coach_memory` row over the whole local map (`lib/core/services/sync_service.dart` `pushSnapshotNow`, `CoachMemory.writeToBox`), and no client path uploads `injuries` to that row. The body part also goes to `profile.injuries`, which survives; the severity and date do not.
 - **Done when**: the note survives a snapshot push (uploaded, or merged on the mirror) with a test that runs the append, then the mirror, then reads it; or the local append is removed as dead data.
 
+
+## OI-669 — CI job Build Check (APK) fails when Maven Central answers 429 for io.ktor:ktor-bom:3.2.2; seen twice in two days on PR 486 and cleared by a re-run
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-09 · filed via mint_oi.sh from branch `oi600-close`
+- **What**: on PR 486 the CI job `Build Check (APK)` failed twice, on the 2026-12-08 run 48073281614 (job 147501510513) and on the 2026-12-09 run 48301860926 (job 148295973889), each time with `Could not GET https://repo.maven.apache.org/maven2/io/ktor/ktor-bom/3.2.2/ktor-bom-3.2.2.pom. Received status code 429 from server: Too Many Requests` in task `:app:checkDevDebugAarMetadata`. A re-run of the failed job passed; the change under test touched no build file. The same artifact both times.
+- **Why it matters**: a rate limit from the package server turns a PR red for no code reason, and each re-run waits on the founder or on the Auto-fix event. Related class: 2.112 (a floating or unpinned dependency source; this one is a download limit, not a version).
+- **Done when**: the build either caches or mirrors that dependency, or retries the download with a back-off, so a 429 does not fail the job; shown by two consecutive weeks of PRs without this failure, or by a log line proving the cache was used.
+
+## OI-670 — oi_numbering_gate_e2e_test fails in CI when a retried git checkout -b session finds its own first effect (bug class 2.172 recurrence in a fixture the 2.172 sweep missed)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-09 · filed via mint_oi.sh from branch `oi600-close`
+- **What**: on PR 486 (CI run 48292572429, job 148263591304, `Unit Tests shard 1/4`, head `b500e5485`) `test/scripts/oi_numbering_gate_e2e_test.dart` "Check C: a number already PUBLISHED on origin/main (same title) is exempt" failed with `Bad state: session branch (128): fatal: a branch named 'session' already exists`, right after `[spawn-retry] lost-status retry 1 of 1 git checkout -q -b session | exit=388084280`. A re-run of the shard passed. The branch changed nothing under `scripts/` or `test/scripts/`.
+- **Writer / reader**: the test's own fixture `_Fx.create` (`test/scripts/oi_numbering_gate_e2e_test.dart`, `_must` and the `git checkout -q -b session` line) runs git through the retrying spawn helper (`test/helpers/spawn.dart`), whose lost-status branch runs a non-idempotent command a second time. Diagnose `f2a8d6` (bug class 2.172) fixed this for `SyncCli.create` in `test/helpers/sync_cli_fixture.dart`; this fixture has its own copy of the chain and was not swept.
+- **Done when**: every fixture that builds a git repo through the retrying spawn helper is listed (grep for `retryingSpawn` callers that run `checkout -b`, `remote add`, `init`), the non-idempotent steps are made safe to repeat (or run without the retry), with a test that reds when the first attempt took effect and the retry runs again; this entry's test passes 20 runs in a row under load.
