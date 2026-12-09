@@ -32,3 +32,11 @@ Execution mode: inline, one worktree (`macro-column-redesign`). Tier: M (Unit 2 
 
 ## Out of scope
 Remaining-vs-target headline, number inside the bar, a fourth row (all considered and dropped by the founder).
+
+## Review round 1 (context-blind Sonnet, commit c01b5433c): no P0/P1; 3 low findings, all fixed in this batch
+1. **No behavioural pin for the sheet's toggle / steps invalidation** (CONFIRMED by mutation: removing `container.invalidate(todayStepsProvider)` reddened nothing). Fixed: `test/widgets/health_sync_sheet_open_test.dart` now taps CONNECT / SYNCED against a held-open fake `toggleSync`, asserts the call, that the steps provider is NOT refreshed while the permission flow is pending and IS refreshed after it settles, and that turning sync off refreshes nothing. Three mutants redden it (invalidate removed, invalidate on disable, `toggleSync` not awaited). The SoT entry `biometric_sync_state` now cites this test as its `behavioral_test_path`.
+2. **Rest-day card 4 px taller** (CONFIRMED, I re-measured base 124 vs HEAD 128 at 324 / 420 dp; non-rest days identical). Cause: the column's own minimum height sets a short card's height and the 6 px bar added 3 x 2 px. Fixed: row vertical padding 8 -> 7 (the rows are `Expanded` thirds, so a taller hero shows no change). Pinned by "the rest-day card is no taller than before" (<= 124 at 324 / 420 dp); padding 8 reddens it. The rest-day hero's own "REST DAY" chip overflows at 260 dp in the Ahem test font at the base commit too: out of scope, so 260 dp is left out of that test.
+3. Nits: an over-indented `onStepsTap` at the third Home call site, and a lowercase sentence start in `lib/features/home/CLAUDE.md`: fixed.
+
+Reviewer-verified clean: no layout exception from `_MacroRow` / `_MacroColumn` at widths 260-420 and text scales 1.0-2.0 (rest and non-rest); no stale reference to the deleted part file in lib / test / scripts / workflows; `context.go('/nutrition')` equals the Meals quick action's; amber rule edge cases (target 0, equal, negative; NaN throws at `.round()` exactly as before); protein and steps never amber.
+Reviewer caveat to keep: a nested `ProviderScope` between Home or Profile and the root would make `containerOf` differ from the old `ref` (none exists today, not exhaustively proven).

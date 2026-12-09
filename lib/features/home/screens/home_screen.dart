@@ -981,7 +981,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       proteinTarget: nutrition.proteinTarget,
       steps: ref.watch(todayStepsProvider),
       onNutritionTap: () => context.go('/nutrition'),
-        onStepsTap: () => showHealthSyncSheet(context),
+      onStepsTap: () => showHealthSyncSheet(context),
       stepsGoal: 10000,
     );
   }

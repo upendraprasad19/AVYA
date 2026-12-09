@@ -707,7 +707,10 @@ class _MacroRow extends StatelessWidget {
 
   Widget _content() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      // 7, not 8: with the 6 px bar the column's own minimum height was 4 px
+      // over the rest-day hero (card 124 -> 128). The rows are Expanded thirds,
+      // so on a taller hero this padding changes nothing visible.
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

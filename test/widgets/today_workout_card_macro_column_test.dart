@@ -19,6 +19,7 @@ Future<void> _pump(
   double proteinTarget = 140,
   int steps = 0,
   double width = 324, // a 360 dp phone minus the 18 dp screen padding
+  bool isRestDay = false,
   VoidCallback? onNutritionTap,
   VoidCallback? onStepsTap,
 }) async {
@@ -31,6 +32,7 @@ Future<void> _pump(
             width: width,
             child: TodayWorkoutCard(
               workoutName: 'PUSH',
+              isRestDay: isRestDay,
               onStart: () {},
               caloriesCurrent: calories,
               caloriesTarget: calorieTarget,
@@ -89,6 +91,29 @@ void main() {
     ];
     expect(edges[1], closeTo(edges[0], 0.5), reason: 'protein vs fuel');
     expect(edges[2], closeTo(edges[0], 0.5), reason: 'steps vs fuel');
+  });
+
+  testWidgets('the rest-day card is no taller than before the 6 px bars (124)', (
+    tester,
+  ) async {
+    // The macro column's own minimum height is what sets a short card's
+    // height (the rest-day hero is shorter than the column). It was 124 with
+    // 4 px bars; the first 6 px build made it 128 (reviewer round 1).
+    // (At 260 dp the rest-day HERO itself overflows, at the base commit too:
+    // not this card's column, so that width is left out.)
+    for (final w in [324.0, 420.0]) {
+      await _pump(tester, width: w, isRestDay: true);
+      // The rest-day hero's "REST DAY" chip overflows in the Ahem test font
+      // (every glyph one em wide; the base commit does the same). Not this
+      // column: its own overflow is pinned by the non-rest tests above, which
+      // run with no exception drained.
+      tester.takeException();
+      expect(
+        tester.getSize(find.byType(TodayWorkoutCard)).height,
+        lessThanOrEqualTo(124),
+        reason: 'width $w',
+      );
+    }
   });
 
   testWidgets('protein target carries no unit; fuel and steps unchanged', (
