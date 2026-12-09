@@ -10,7 +10,8 @@ import 'package:icanbefitter/shared/widgets/tap_scale.dart';
 /// gives the right column enough width to show PROTEIN / STEPS in full):
 /// * **Left (50):** phase chip + meta eyebrow + Fraunces 24 title (maxLines:2)
 ///   with italic-gold pace mode separated by a mid-dot. CTA below:
-///   START button (active), a tappable DONE chip with a VIEW CARD line under it (completed), or
+///   START button (active), or a DONE pill with VIEW CARD in the same button and row (completed; one pill
+///   shape for both, 9b4d3e), or
 ///   REST DAY badge (rest day). Best-lift line below CTA on completion.
 /// * **Right (50):** 3 stacked macro tiles (FUEL / PROTEIN / STEPS).
 ///   Each tile: eyebrow LEFT + inline number RIGHT on row 1, full-width
@@ -278,8 +279,8 @@ class _HeroCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          // _HeroCta fills full width so Expanded(VIEW CARD) can stretch.
-          // Individual states (START / REST DAY) shrink to content via
+          // _HeroCta fills the column's full width: START and DONE are the
+          // same full-width pill (_CtaPill); REST DAY shrinks to content via
           // mainAxisSize: MainAxisSize.min internally.
           _HeroCta(
             isRestDay: isRestDay,
@@ -343,8 +344,13 @@ class _HeroCta extends StatelessWidget {
     }
 
     if (isDone) {
-      // Completed state: the DONE chip (gold fill, black text) is the button
-      // that opens the workout card, a VIEW CARD line under it.
+      // Completed state. Founder 2026-12-09 (diagnose 9b4d3e): DONE and VIEW
+      // CARD are ONE button, one row: the same gold pill START uses (shared
+      // [_CtaPill], so the two states match in width, height and shape), a
+      // larger "DONE" and a smaller "VIEW CARD" inside it. The row scales
+      // down on a narrow card instead of clipping or wrapping (it read "VIE…"
+      // and then sat as a second row under the chip). With no card to open
+      // the pill is plain and the VIEW CARD part is not drawn.
       // Best-lift text sits on its own line below -- never inline.
       final bestLiftLine = bestLift ??
           (totalVolumeKg != null
@@ -355,11 +361,6 @@ class _HeroCta extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Founder 2026-12-08 (60e11c): DONE itself is the button that
-          // opens the workout card, with a short line under it. The old
-          // side-by-side VIEW CARD button was cut to "VIE…" in a narrow
-          // card. With no card to open, the chip is plain and the line is
-          // not drawn.
           Semantics(
             button: onViewCard != null,
             label: onViewCard != null ? 'Done. View workout card' : 'Done',
@@ -367,45 +368,9 @@ class _HeroCta extends StatelessWidget {
             onTap: onViewCard,
             child: TapScale(
               onTap: onViewCard,
-              child: Column(
+              child: _CtaPill(
                 key: const ValueKey('today_done_view_card'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(
-                      '✓ DONE',
-                      style: AppTypography.mono.copyWith(
-                        fontSize: 10,
-                        letterSpacing: 1.0,
-                        color: AppColors.bg,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  if (onViewCard != null) ...[
-                    const SizedBox(height: 5),
-                    Text(
-                      'VIEW CARD →',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: AppTypography.mono.copyWith(
-                        fontSize: 9,
-                        letterSpacing: 1.2,
-                        color: AppColors.accent,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ],
+                child: _DoneLabel(showViewCard: onViewCard != null),
               ),
             ),
           ),
@@ -422,40 +387,170 @@ class _HeroCta extends StatelessWidget {
       );
     }
 
-    // START button — full width gold pill (matches the left column width).
+    // START button: the same pill as DONE (full width of the left column).
     return TapScale(
       onTap: onStart,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 9,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.accent,
-          borderRadius: BorderRadius.circular(AppRadius.sharp),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.play_arrow,
-              size: 14,
-              color: AppColors.bgDeep,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              isInProgress ? 'RESUME' : 'START',
-              style: AppTypography.mono.copyWith(
+      child: _CtaPill(
+        key: const ValueKey('today_start_pill'),
+        // The same scale-down as the DONE row (review of 9b4d3e): at a very
+        // narrow card or a large text size neither state overflows.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.play_arrow,
+                size: 14,
                 color: AppColors.bgDeep,
-                letterSpacing: 2,
-                fontWeight: FontWeight.w900,
               ),
-            ),
-          ],
+              const SizedBox(width: 5),
+              Text(
+                isInProgress ? 'RESUME' : 'START',
+                maxLines: 1,
+                softWrap: false,
+                style: AppTypography.mono.copyWith(
+                  color: AppColors.bgDeep,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// The label inside the DONE pill: a larger "✓ DONE" and, beside it on the
+/// SAME row, a smaller "VIEW CARD →". The row scales down to fit, but never
+/// below [minScale]: when the pill is too narrow (a small phone, a large OS
+/// text size) the VIEW CARD part is left out instead of being drawn as
+/// unreadable specks. The whole pill stays the button either way, and its
+/// screen-reader label still says "View workout card".
+class _DoneLabel extends StatelessWidget {
+  const _DoneLabel({required this.showViewCard});
+
+  final bool showViewCard;
+
+  /// The smallest scale the row may be drawn at, by width OR height (JetBrains
+  /// Mono 9 px x 0.8 is about 7 px). Founder-checked: never specks.
+  static const double minScale = 0.8;
+  static const double _gap = 6;
+
+  TextStyle get _doneStyle => AppTypography.mono.copyWith(
+        fontSize: 12,
+        letterSpacing: 1.2,
+        color: AppColors.bgDeep,
+        fontWeight: FontWeight.w900,
+      );
+
+  TextStyle get _viewStyle => AppTypography.mono.copyWith(
+        fontSize: 9,
+        letterSpacing: 0.6,
+        color: AppColors.bgDeep,
+        fontWeight: FontWeight.w800,
+      );
+
+  static Size _size(String text, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final size = painter.size;
+    painter.dispose();
+    return size;
+  }
+
+  /// Whether the VIEW CARD part fits at [minScale] or better. The row is drawn
+  /// by a FittedBox, whose scale is the SMALLER of the width ratio and the
+  /// height ratio, so both count (a large OS text size makes the row taller
+  /// than the pill's fixed content height before it makes it too wide). A
+  /// non-finite limit is no limit.
+  @visibleForTesting
+  static bool viewCardFits({
+    required double availableWidth,
+    required double availableHeight,
+    required double doneWidth,
+    required double viewWidth,
+    required double rowHeight,
+  }) {
+    final naturalWidth = doneWidth + _gap + viewWidth;
+    final widthRatio =
+        availableWidth.isFinite ? availableWidth / naturalWidth : double.infinity;
+    final heightRatio = availableHeight.isFinite && rowHeight > 0
+        ? availableHeight / rowHeight
+        : double.infinity;
+    return (widthRatio < heightRatio ? widthRatio : heightRatio) >= minScale;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var withView = showViewCard;
+        if (withView) {
+          final done = _size('✓ DONE', _doneStyle, scaler);
+          final view = _size('VIEW CARD →', _viewStyle, scaler);
+          withView = viewCardFits(
+            availableWidth: constraints.maxWidth,
+            availableHeight: constraints.maxHeight,
+            doneWidth: done.width,
+            viewWidth: view.width,
+            rowHeight: done.height > view.height ? done.height : view.height,
+          );
+        }
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text('✓ DONE', maxLines: 1, softWrap: false, style: _doneStyle),
+              if (withView) ...[
+                const SizedBox(width: _gap),
+                Text('VIEW CARD →',
+                    maxLines: 1, softWrap: false, style: _viewStyle),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The one gold button shape of the Today card's bottom row: START / RESUME
+/// and DONE (with VIEW CARD) are drawn inside it, so the two states always
+/// match in width, height, padding and corner.
+class _CtaPill extends StatelessWidget {
+  const _CtaPill({super.key, required this.child});
+  final Widget child;
+
+  /// The label's height. FIXED, on purpose: both states are exactly
+  /// `contentHeight + 2 x 9` = 36 px tall at any text size (their label rows
+  /// scale down inside it), and a tight height answers the card's
+  /// `IntrinsicHeight` without asking [_DoneLabel]'s `LayoutBuilder`, which
+  /// cannot be measured that way.
+  static const double contentHeight = 18;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+      decoration: BoxDecoration(
+        color: AppColors.accent,
+        borderRadius: BorderRadius.circular(AppRadius.sharp),
+      ),
+      child: SizedBox(height: contentHeight, child: child),
     );
   }
 }
@@ -635,3 +730,21 @@ class _MacroRow extends StatelessWidget {
     );
   }
 }
+
+/// Test seam for [_DoneLabel.viewCardFits] (the 0.8 floor), so a test pins the
+/// boundary without building a widget.
+@visibleForTesting
+bool debugTodayCardViewCardFits({
+  required double availableWidth,
+  required double availableHeight,
+  required double doneWidth,
+  required double viewWidth,
+  required double rowHeight,
+}) =>
+    _DoneLabel.viewCardFits(
+      availableWidth: availableWidth,
+      availableHeight: availableHeight,
+      doneWidth: doneWidth,
+      viewWidth: viewWidth,
+      rowHeight: rowHeight,
+    );

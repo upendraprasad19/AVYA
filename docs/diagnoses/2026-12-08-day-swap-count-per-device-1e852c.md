@@ -91,3 +91,10 @@ A read mode on `consume-day-swap` (own file, `read_mode.ts`; the handler branch 
 ## Rollout
 1. PR merge. 2. Founder go: deploy `consume-day-swap`; verify with a real user token that two reads return the same `used` and `usage_counters.updated_at` does not move.
 3. Web deploy / APK; device check: swap on one device, open the other, the line matches.
+
+## Deploy record (2026-12-09)
+Founder's go in chat 2026-12-09. `consume-day-swap` v10 -> **v11** deployed from `main` at `cd8e6d999` (the merge of PR 487) with `node .claude/emit_payload.js consume-day-swap --auto` and
+`node .claude/deploy_via_api.js dedsavbjuwgarrhphgnl consume-day-swap <payload> true --yes` (6 files, 50,894 bytes, `verify_jwt` true, `ezbr_sha256` 008529c6...). Boot-verify: the gateway's
+smoke call (no auth header) got its own 401; an anon-key call got the module's own sanitized 401 with a `request_id`, so the module booted and its auth layer answers. The real-token check
+(two reads, `used` unchanged) was NOT run from the VPS: its `.env` holds no test-account login and no session was minted for a real account. It is the founder's device check (below) plus a read of
+`usage_counters` for the founder's account before and after. Rollback: `node .claude/deploy_via_api.js --rollback consume-day-swap <sha> --dry-run` rebuilds the v10 payload from git first.
