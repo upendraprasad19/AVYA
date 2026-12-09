@@ -424,8 +424,8 @@ class _HeroCta extends StatelessWidget {
   }
 }
 
-/// The label inside the DONE pill: a larger "✓ DONE" and, beside it on the
-/// SAME row, a smaller "VIEW CARD →". The row scales down to fit, but never
+/// The label inside the DONE pill: a check icon and a larger "DONE" and, beside
+/// it on the SAME row, a smaller "VIEW CARD →". The row scales down to fit, but never
 /// below [minScale]: when the pill is too narrow (a small phone, a large OS
 /// text size) the VIEW CARD part is left out instead of being drawn as
 /// unreadable specks. The whole pill stays the button either way, and its
@@ -439,6 +439,8 @@ class _DoneLabel extends StatelessWidget {
   /// Mono 9 px x 0.8 is about 7 px). Founder-checked: never specks.
   static const double minScale = 0.8;
   static const double _gap = 6;
+  static const double _iconSize = 13;
+  static const double _iconGap = 4;
 
   TextStyle get _doneStyle => AppTypography.mono.copyWith(
         fontSize: 12,
@@ -465,6 +467,11 @@ class _DoneLabel extends StatelessWidget {
     painter.dispose();
     return size;
   }
+
+  /// The width of the check icon, its gap and the word "DONE" ([wordWidth]).
+  @visibleForTesting
+  static double doneLabelWidth(double wordWidth) =>
+      _iconSize + _iconGap + wordWidth;
 
   /// Whether the VIEW CARD part fits at [minScale] or better. The row is drawn
   /// by a FittedBox, whose scale is the SMALLER of the width ratio and the
@@ -495,24 +502,33 @@ class _DoneLabel extends StatelessWidget {
       builder: (context, constraints) {
         var withView = showViewCard;
         if (withView) {
-          final done = _size('✓ DONE', _doneStyle, scaler);
+          final word = _size('DONE', _doneStyle, scaler);
           final view = _size('VIEW CARD →', _viewStyle, scaler);
+          final tallest = [word.height, view.height, _iconSize]
+              .reduce((a, b) => a > b ? a : b);
           withView = viewCardFits(
             availableWidth: constraints.maxWidth,
             availableHeight: constraints.maxHeight,
-            doneWidth: done.width,
+            doneWidth: doneLabelWidth(word.width),
             viewWidth: view.width,
-            rowHeight: done.height > view.height ? done.height : view.height,
+            rowHeight: tallest,
           );
         }
         return FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text('✓ DONE', maxLines: 1, softWrap: false, style: _doneStyle),
+              // The check is an ICON, not the "✓" glyph: JetBrains Mono has no
+              // such glyph, so the browser fell back to another font whose
+              // height made the 0.8 floor drop VIEW CARD at a normal width
+              // (founder, 2026-12-09). The text is all JetBrains Mono (every
+              // letter and the arrow are exactly 0.6 em wide), so the row's
+              // size is exact. START uses an icon the same way.
+              const Icon(Icons.check, size: _iconSize, color: AppColors.bgDeep),
+              const SizedBox(width: _iconGap),
+              Text('DONE', maxLines: 1, softWrap: false, style: _doneStyle),
               if (withView) ...[
                 const SizedBox(width: _gap),
                 Text('VIEW CARD →',
@@ -748,3 +764,8 @@ bool debugTodayCardViewCardFits({
       viewWidth: viewWidth,
       rowHeight: rowHeight,
     );
+
+/// Test seam for [_DoneLabel.doneLabelWidth].
+@visibleForTesting
+double debugTodayCardDoneLabelWidth(double wordWidth) =>
+    _DoneLabel.doneLabelWidth(wordWidth);
