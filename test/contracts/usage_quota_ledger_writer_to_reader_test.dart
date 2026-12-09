@@ -185,12 +185,25 @@ void main() {
       // dispatches `from(table)` on `table === "usage_counters"` to route to
       // a fake read builder for the `checkFreeImageQuota` tests — a literal
       // table-name check in test scaffolding, not a real query.
+      //
+      // consume-day-swap/read_mode.ts (OI-287, diagnose 1e852c) is the
+      // founder-digest shape again: the function's READ mode
+      // (`{mode: "read"}`) selects the caller's own `day_swap` rows so a
+      // second device can SHOW the count. It decides no quota from what it
+      // reads and holds no consume_quota (the sibling test below pins that by
+      // its absence from that allowlist; index.ts returns from the read
+      // branch before its one consume_quota call, pinned by
+      // day_swap_allowance_read_wiring_test.dart). read_mode_test.ts drives
+      // it with a recording fake client and asserts the table it queries,
+      // the founder-digest/index_test.ts shape.
       const allowed = {
         'supabase/functions/weekly-report/index.ts',
         'supabase/functions/ai-media-proxy/index.ts',
         'supabase/functions/ai-media-proxy/index_test.ts',
         'supabase/functions/_shared/founder_digest_content.ts',
         'supabase/functions/founder-digest/index_test.ts',
+        'supabase/functions/consume-day-swap/read_mode.ts',
+        'supabase/functions/consume-day-swap/read_mode_test.ts',
       };
       final offenders = <String>[];
       for (final e in _appSources()) {

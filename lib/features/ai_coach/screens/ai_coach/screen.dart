@@ -38,6 +38,7 @@ import '../../widgets/intent_terminal_pill.dart';
 import '../../widgets/completion_prompt_card.dart';
 import '../../widgets/prompt_chip.dart';
 import '../../widgets/log_confirm_card.dart';
+import '../../services/chat_row_layout.dart';
 import '../../widgets/measurement_chip_slot.dart';
 import '../../widgets/workout_draft_slot.dart';
 import '../../widgets/coach_insight_section.dart';
@@ -338,7 +339,11 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     // Scroll when messages change or log actions appear
     ref.listen(chatHistoryProvider, (_, _) => _scrollToBottom());
     ref.listen(pendingLogActionsProvider, (_, _) => _scrollToBottom());
-    ref.listen(pendingToolIntentsProvider, (_, _) => _scrollToBottom());
+    // A card that settles stays where it is (it is under its own reply now);
+    // only a NEW card scrolls (toolIntentChangeScrolls, diagnose a4d6f1).
+    ref.listen(pendingToolIntentsProvider, (prev, next) {
+      if (toolIntentChangeScrolls(prev, next)) _scrollToBottom();
+    });
     ref.listen(workoutDraftProvider, (prev, next) {
       if (workoutDraftChangeScrolls(prev, next)) _scrollToBottom();
     });

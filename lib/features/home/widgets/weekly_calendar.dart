@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import '../providers/home_provider.dart';
 
@@ -19,6 +20,8 @@ import '../providers/home_provider.dart';
 ///   - planned: sharp outline, small dumbbell
 ///   - rest: muted, em-dash
 ///   - missed: bad-tinted, minus glyph
+///   - moved (a day swap, done or not): the day's own state above plus a small
+///     gold swap mark in the top-right corner (7eebe2; kept on a done day, 3e8b5d)
 class WeeklyCalendar extends ConsumerWidget {
   final void Function(DateTime date, Map<String, dynamic>? schedule)? onDayTap;
   final void Function(DateTime date, Map<String, dynamic>? schedule)?
@@ -119,7 +122,15 @@ class WeeklyCalendar extends ConsumerWidget {
                   width: isToday ? 1.5 : 1,
                 ),
               ),
-              child: Column(
+              // Founder 2026-12-08 (diagnose 7eebe2): a moved day keeps its own
+              // symbol; the swap is a small gold mark in the corner. passthrough
+              // hands the Column the Container's own constraints, so the cell
+              // lays out exactly as it did without the Stack.
+              child: Stack(
+                fit: StackFit.passthrough,
+                alignment: Alignment.topCenter,
+                children: [
+                  Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -146,11 +157,29 @@ class WeeklyCalendar extends ConsumerWidget {
                       isCompleted: isCompleted,
                       isPlanned: isPlanned,
                       isRest: isRest,
-                      isSwapped: isSwapped,
                       isMissed: isMissed,
                       isPreOnboarding: isPreOnboarding,
                     ),
                   ),
+                ],
+              ),
+                  // `cell.isSwapped` is the row's raw `is_swapped`. A day that
+                  // was moved and then finished keeps the mark beside its tick
+                  // (founder 2026-12-09, diagnose 3e8b5d; this replaces D8).
+                  if (isSwapped)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Semantics(
+                        label: 'Moved',
+                        child: Icon(
+                          Icons.swap_horiz,
+                          key: ValueKey('swap_mark_${istDateStr(day)}'),
+                          size: 9,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -165,7 +194,6 @@ class WeeklyCalendar extends ConsumerWidget {
     required bool isCompleted,
     required bool isPlanned,
     required bool isRest,
-    required bool isSwapped,
     required bool isMissed,
     required bool isPreOnboarding,
   }) {
@@ -180,11 +208,8 @@ class WeeklyCalendar extends ConsumerWidget {
     if (isCompleted) {
       return const Icon(Icons.check, size: 10, color: AppColors.accent);
     }
-    // D8 (day-swapper batch, spec §13 #3): isSwapped now runs AFTER both
-    // isCompleted branches, so DONE always wins over the 🔄 marker.
-    if (isSwapped) {
-      return const Text('\u{1F504}', style: TextStyle(fontSize: 8));
-    }
+    // A moved day draws its own indicator below; the swap is the corner mark
+    // in the cell, never an indicator (7eebe2).
     if (isToday && isPlanned) {
       return const Icon(
         Icons.fitness_center,

@@ -20,11 +20,6 @@
 // card was never applied" (a lost push looks the same as no tap), so a card
 // with no recorded outcome is `unrecorded` and its bubble keeps the neutral
 // line, never "Not applied.".
-//
-// Kill switch `configBox['disable_card_outcome_sync']` (read silently,
-// unreadable = fix ON, cleared with the box at sign-out like every
-// `disable_*`): nothing is recorded, nothing is pushed, the restore builds no
-// link (the restored row is byte for byte the one before this unit).
 library;
 
 import 'dart:async';
@@ -37,18 +32,6 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'hive_user_session.dart';
 import 'sync_service.dart';
-
-const String kDisableCardOutcomeSyncKey = 'disable_card_outcome_sync';
-
-/// True unless `configBox['disable_card_outcome_sync']` is `true`.
-bool get cardOutcomeSyncEnabled {
-  try {
-    return HiveService.instance.configBox.get(kDisableCardOutcomeSyncKey) !=
-        true;
-  } catch (_) {
-    return true;
-  }
-}
 
 /// The outcome words. The four of [recorded] are the ones the server accepts
 /// (`set_coach_card_outcome`; one list, pinned by
@@ -100,15 +83,14 @@ final RegExp _serverCardId = RegExp(
 /// The local link of a cloud-restored reply row, read from the row's
 /// `tool_calls`: `{'tool_intents': [{id, type, outcome}, ...]}`, or the empty
 /// map when the row names no card (NULL, the object another function writes
-/// there, the legacy tag marker, a tile record, a row from before OI-663) or
-/// the kill switch is set. Spread into the restored row by `coachRowFromCloud`.
+/// there, the legacy tag marker, a tile record, or a row from before OI-663).
+/// Spread into the restored row by `coachRowFromCloud`.
 ///
 /// One entry per array element that is a map with a String `intent_id` and
 /// `status == 'queued'`. `outcome` is the recorded one when it is one of
 /// [CoachCardOutcome.recorded], else [CoachCardOutcome.unrecorded].
 Map<String, dynamic> coachRestoredCardLink(Object? toolCalls) {
   if (toolCalls is! List) return const <String, dynamic>{};
-  if (!cardOutcomeSyncEnabled) return const <String, dynamic>{};
   final refs = <Map<String, String>>[];
   for (final e in toolCalls) {
     if (e is! Map) continue;
@@ -232,7 +214,7 @@ class CoachCardOutcomeOutbox {
 
   /// Keeps [outcome] for the card [intentId] and fires the push. Returns true
   /// when the entry was written. Nothing is written (and nothing pushed) when
-  /// the kill switch is set, the id is not a server card's, the outcome is not
+  /// the id is not a server card's, the outcome is not
   /// one of [CoachCardOutcome.recorded], no user owns the Hive session, or the
   /// owner is not [expectedOwner] (captured by the caller BEFORE the action
   /// ran, so one account's outcome never lands in another account's box).
@@ -242,7 +224,6 @@ class CoachCardOutcomeOutbox {
     String outcome, {
     required String? expectedOwner,
   }) async {
-    if (!cardOutcomeSyncEnabled) return false;
     if (!_serverCardId.hasMatch(intentId)) return false;
     if (!CoachCardOutcome.recorded.contains(outcome)) return false;
     final wrote = await _queued<bool>(() async {

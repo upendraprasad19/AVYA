@@ -52,6 +52,8 @@ import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import '../widgets/pr_snapshot.dart';
 import '../widgets/recent_food_logs.dart';
+import 'package:icanbefitter/core/utils/done_day_numbers.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/features/train/widgets/swap_picker_sheet.dart';
@@ -886,7 +888,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
 
     if (isCompleted) {
-      final durationSecs = (schedule?['duration_seconds'] as int?) ?? 0;
+      // 60e11c: a DONE card shows what was done. The time lives on the
+      // `wlog_<date>` row only (`markCompleted` never writes it on the
+      // schedule row, which this card used to read: always "0 MIN").
+      final doneYmd = schedule?['date'] is String
+          ? schedule!['date'] as String
+          : istTodayStr();
+      final durationSecs = WorkoutReadService.instance
+          .workoutLogDurationSecondsForIstDate(doneYmd);
 
       // Compute best lift + volume from exercise logs
       // OI-538 4e-i-b2a-i: watched, so a PR-list invalidation rebuilds the
@@ -915,8 +924,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         workoutTag: 'PHASE $currentPhase',
         workoutName: workoutName.toUpperCase(),
         workoutMode: modeLabel,
-        durationMin: durationSecs > 0 ? (durationSecs / 60).round() : 0,
-        exerciseCount: exercises.length,
+        durationMin: doneDayMinutes(durationSecs),
+        // The count is the workout card's own list (the receipt built above),
+        // so the card and its View Card sheet cannot disagree.
+        exerciseCount: doneDayExerciseCount(
+            plannedCount: exercises.length,
+            loggedCount: receiptData?.exercises.length ?? 0),
         isRestDay: false,
         isDone: true,
         totalVolumeKg: volume,

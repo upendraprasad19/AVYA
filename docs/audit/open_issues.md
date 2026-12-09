@@ -4814,13 +4814,6 @@ Fix shape: a cloud tombstone (or a cloud delete) written by `deleteLog`, and `_r
 - **Verified**: 2026-10-03 - code read: L3 arrangement-wins replaces a local swap silently; no user-visible signal exists.
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `swap-cross-device-reconcile`
 
-## OI-287 — Day-swap allowance is per-device: a swap on web leaves the phone showing the full weekly allowance; usage_counters has no client read path (needs EF read mode or RLS policy)
-
-- **Status**: OPEN
-- **Blocked on**: founder go on the read path: `usage_counters` has no RLS policy, so the read needs a `consume-day-swap` read-only mode (EF deploy = its own prod go) or a migration adding an owner-SELECT policy (apply = its own go).
-- **Verified**: 2026-10-03 - live: phone daily snapshot `swaps_left`=3 after a web swap while `usage_counters` day_swap used=1; `DaySwapAllowance` (`day_swap_allowance.dart:47-62`) reads only the per-device userBox copy, corrected only by its own `consume-day-swap` reply.
-- **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `swap-cross-device-reconcile`
-
 ## OI-288 — Discipline: accepted-residual wording in tests pinned a defect as correct (restore_merge_invariants R2); narrow residual-text gate + lens L55 + two-device walk row in §5
 
 - **Status**: OPEN
@@ -7987,17 +7980,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   - Siblings already open, not repeated here: OI-415, OI-446.
   - Why it matters: CI is Linux, so nothing that gates `main` sees these; on the laptop a red test can refuse a merge commit (PR #455 was refused twice) and a real failure can hide among them.
 - **Done when**: first the `sync_with_main` group is read and either the tool or the tests are fixed with a diagnose-doc; then the nine files pass on Windows with no test skipped or loosened, and `land_pr.sh` either runs on Windows or says plainly that it does not.
-
-## OI-665 — Remove the kill switch disable_card_outcome_sync (coach card outcome in the cloud, OI-663) after the device check
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-08 · filed via mint_oi.sh from branch `oi663-coach-card-outcome`
-- **Surfaces**: `lib/core/services/coach_card_outcome_outbox.dart` (`cardOutcomeSyncEnabled`, `kDisableCardOutcomeSyncKey`), `lib/core/services/sync/sync_coach.dart` (`pushCoachCardOutcomes`), `test/contracts/coach_card_outcome_writer_to_reader_test.dart` (the three-reads pin), `test/sync/coach_card_outcome_push_test.dart`
-- **What**: OI-663 ships the coach card outcome record behind `configBox['disable_card_outcome_sync']` (CLAUDE.md §4.6: default ON, the switch set to `true` records nothing, pushes nothing and restores no link, so the restored bubble is the one before OI-663). The old path it keeps reachable is "no link on a restored row". The switch is read in exactly three places (`CoachCardOutcomeOutbox.record`, `pushCoachCardOutcomes`, `coachRestoredCardLink`).
-- **Done when**: after the founder's device check (apply a coach card, sign out, sign in, the bubble reads "Applied."; dismiss one, same check, "Dismissed.") with migration `set_coach_card_outcome` applied and `ai-proxy` deployed, the switch, its constant, its three reads and the switch cases of the two tests are removed in one commit, and the nested docs stop naming it.
-
 
 ## OI-667 — A coach-applied injury note (body part, severity, date) in local coach_memory is overwritten by the next snapshot mirror
 

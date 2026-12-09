@@ -308,6 +308,14 @@ class WorkoutReadService {
   String? workoutLogNameForIstDate(String istDate) =>
       workoutLogName(HiveService.instance.workoutBox.get('wlog_$istDate'));
 
+  /// [workoutLogDurationSeconds] of the `wlog_<istDate>` row: the time a
+  /// finished workout recorded, or null (no row, or no positive duration: a
+  /// one-tap completion). The Home Today card's DONE minutes (60e11c): the
+  /// duration lives on this row only, never on the schedule row.
+  int? workoutLogDurationSecondsForIstDate(String istDate) =>
+      workoutLogDurationSeconds(
+          HiveService.instance.workoutBox.get('wlog_$istDate'));
+
   /// TOTAL distance in km for an `exlog_*` row (OI-389), mirroring
   /// [aggregateDurationSeconds]:
   ///   1. SUM of per-set `distance_km` over [perSetList] (the longer of

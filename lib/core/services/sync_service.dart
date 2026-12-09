@@ -25,6 +25,7 @@ import 'package:icanbefitter/core/services/logged_unknown_rules.dart'
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/coach_card_outcome_outbox.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_allowance.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/paginate_all.dart';
@@ -190,7 +191,7 @@ class SyncService {
     // backgrounds (best-effort; the next login's full sweep is the backstop).
     _hive.onAppPaused = flushPendingSyncs;
     // OI-348 Landing 1a-ii (§4.9): meals from other devices on resume.
-    _hive.onAppResumed = _onAppResumedPullNutrition;
+    _hive.onAppResumed = _onAppResumed;
   }
   static final SyncService _instance = SyncService._();
 
@@ -314,6 +315,28 @@ class SyncService {
   /// §4.9 resume throttle (at most one pull per 2 minutes).
   DateTime? _lastNutritionResumePull;
   static const Duration _kNutritionResumePullEvery = Duration(minutes: 2);
+
+  /// App resume (on web: the tab becomes visible again). Each step guards
+  /// itself and throttles itself.
+  void _onAppResumed() {
+    _onAppResumedPullNutrition();
+    // OI-287: a swap made on another device while this one was in the
+    // background. Not forced: at most one read per two minutes.
+    _refreshDaySwapAllowance(force: false);
+  }
+
+  /// OI-287 (diagnose 1e852c): makes the account's swap counts the phone
+  /// copy. Fire-and-forget, never awaited by a restore, never throws; the
+  /// reader (`daySwapAllowanceProvider`) follows the copy's `revision`.
+  void _refreshDaySwapAllowance({required bool force}) {
+    try {
+      if (_liveUserId == null) return;
+      unawaited(DaySwapAllowance.instance.refreshFromServer(force: force));
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_service_day_swap_allowance_refresh'));
+    }
+  }
 
   void _onAppResumedPullNutrition() {
     try {
@@ -1855,6 +1878,11 @@ class SyncService {
   Future<void> markFreshDeviceForTest(String userId) =>
       _markFreshDeviceIfEmpty(userId);
 
+  /// OI-287: the launch restore as `checkAndSync` runs it (`checkAndSync`
+  /// itself cannot run in a test, see above).
+  @visibleForTesting
+  Future<void> restoreIfNeededForTest(String userId) => _restoreIfNeeded(userId);
+
   @visibleForTesting
   Future<bool> postponeFirstSweepForTest(String userId) =>
       _postponeFirstSweep(userId);
@@ -1866,19 +1894,25 @@ class SyncService {
     // exercise logs or workout logs, the user hasn't reinstalled.
     final hasLocalData = _hasLocalWorkoutHistory();
 
-    if (!hasLocalData) {
-      await restoreFromCloud(userId);
-    } else {
-      // F6 · Even when Hive has workout data, pull lightweight pieces that
-      // may have changed on another device or via an admin action —
-      // custom items, templates, profile, progress. These are cheap
-      // (small, indexed by user_id) and inexpensive to merge.
-      await restoreLightweightAlways(userId);
+    try {
+      if (!hasLocalData) {
+        await restoreFromCloud(userId);
+      } else {
+        // F6 · Even when Hive has workout data, pull lightweight pieces that
+        // may have changed on another device or via an admin action —
+        // custom items, templates, profile, progress. These are cheap
+        // (small, indexed by user_id) and inexpensive to merge.
+        await restoreLightweightAlways(userId);
+      }
+      // Unit 3B (OI-487, B-pass): both branches merge the cloud profile over the local one, so a legacy goal the cloud
+      // still holds (a failed push, an old build on another device) comes back on every launch with local data, which
+      // never passes through /restoring. Heal it here too (same owner check as the restore wrapper).
+      await LegacyGoalHealer.run(userId, liveUid: () => _liveUserId);
+    } finally {
+      // OI-287: the swap count is part of every launch restore, also one
+      // whose other steps threw (the caller swallows that).
+      _refreshDaySwapAllowance(force: true);
     }
-    // Unit 3B (OI-487, B-pass): both branches merge the cloud profile over the local one, so a legacy goal the cloud
-    // still holds (a failed push, an old build on another device) comes back on every launch with local data, which
-    // never passes through /restoring. Heal it here too (same owner check as the restore wrapper).
-    await LegacyGoalHealer.run(userId, liveUid: () => _liveUserId);
   }
 
   /// day-swapper + sync-load Task 20 (spec §5.10 rule 3): the last cloud
@@ -2197,22 +2231,28 @@ class SyncService {
   /// sink is a zone value so a concurrent lightweight restore cannot pollute it.
   Future<RestoreResult> restoreFromCloudForUser() async {
     final uid = _liveUserId;
-    final failures = <String>{};
-    final result = await RestoreFailureCollector.run(
-        failures, () => _restoreFromCloudForUserCore());
-    if (shouldHealAfterRestore(result)) {
-      await healCompletedTitlesAfterRestore();
+    try {
+      final failures = <String>{};
+      final result = await RestoreFailureCollector.run(
+          failures, () => _restoreFromCloudForUserCore());
+      if (shouldHealAfterRestore(result)) {
+        await healCompletedTitlesAfterRestore();
+      }
+      // Unit 3B (OI-487, d4 / d71 / d72): move a stored legacy goal (strength /
+      // recompose) after every SUCCEEDED restore, i.e. after the profile merge and
+      // before the background heal bumps restoreCompletedTick. Its own kill switch
+      // (`disable_legacy_goal_heal`), NOT behind the title heal's. The owner check is
+      // the marker's (`uid` captured before the await, `_liveUserId` read live).
+      if (result.succeeded) {
+        await LegacyGoalHealer.run(uid, liveUid: () => _liveUserId);
+      }
+      _settleRestoreMarker(uid, result, failures);
+      return result;
+    } finally {
+      // OI-287: the swap count is part of the sign-in restore too (a sign-out
+      // wiped the phone copy), whatever the restore's result.
+      _refreshDaySwapAllowance(force: true);
     }
-    // Unit 3B (OI-487, d4 / d71 / d72): move a stored legacy goal (strength /
-    // recompose) after every SUCCEEDED restore, i.e. after the profile merge and
-    // before the background heal bumps restoreCompletedTick. Its own kill switch
-    // (`disable_legacy_goal_heal`), NOT behind the title heal's. The owner check is
-    // the marker's (`uid` captured before the await, `_liveUserId` read live).
-    if (result.succeeded) {
-      await LegacyGoalHealer.run(uid, liveUid: () => _liveUserId);
-    }
-    _settleRestoreMarker(uid, result, failures);
-    return result;
   }
 
   /// OI-284 — heal only a restore that succeeded and only while the kill

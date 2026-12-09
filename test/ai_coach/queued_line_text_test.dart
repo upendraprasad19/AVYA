@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/services/coach_card_outcome_outbox.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent_ref.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
@@ -143,6 +144,145 @@ void main() {
     await HiveService.instance.configBox.put(kDisableQueuedLineSettleKey, true);
     expect(shown(const [], const []), _reply);
     expect(shown([ref], const []), _reply);
+  });
+
+  // Diagnose 9d2c7f: the founder's own reproduction (web, 2026-12-08). The
+  // model worded the sentence itself; the row restored after a sign-in carries
+  // the cloud's recorded outcome.
+  test('a self-worded queued sentence restored with outcome applied reads '
+      'Applied.; while its card waits it stays', () {
+    const said = 'Queued. Tap APPLY on the card to log the curd and whey.';
+    const restored = ToolIntentRef(
+        id: '711504f4-d7a1-4643-88b0-319954a7fe2a',
+        type: 'log_meal_by_text',
+        outcome: 'applied');
+    expect(
+        settledReplyText(text: said, refs: [restored], liveIntents: const []),
+        'Applied.');
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c.read(pendingToolIntentsProvider.notifier).addIntents([_hotel('q1')]);
+    expect(
+        settledReplyText(
+            text: said,
+            refs: [ref],
+            liveIntents: c.read(pendingToolIntentsProvider)),
+        said);
+  });
+
+  // Diagnose a4d6f1 (founder web check 2026-12-09): "log 1 egg" got "Queued. Tap
+  // APPLY to log it." with NO card made. A fresh reply that links no card says
+  // so; an old one stays the neutral "no longer open".
+  group('a "Queued" reply that made no card (a4d6f1)', () {
+    final now = DateTime(2026, 12, 9, 10, 40);
+    String shownAt(DateTime? repliedAt, {List<ToolIntentRef> refs = const []}) =>
+        settledReplyText(
+          text: 'Queued. Tap APPLY to log it.',
+          refs: refs,
+          liveIntents: const [],
+          repliedAt: repliedAt,
+          clock: () => now,
+        );
+
+    test('a UTC stamp against a local clock is compared as instants', () {
+      // The stored `created_at` is a UTC `Z` instant; the live clock is local.
+      final nowUtc = DateTime.utc(2026, 12, 9, 5, 10);
+      final nowLocal = nowUtc.toLocal();
+      String at(DateTime stamp) => settledReplyText(
+            text: 'Queued. Tap APPLY to log it.',
+            refs: const [],
+            liveIntents: const [],
+            repliedAt: stamp,
+            clock: () => nowLocal,
+          );
+      expect(at(nowUtc.subtract(const Duration(minutes: 5))),
+          kQueuedSettledUnbacked);
+      expect(at(nowUtc.subtract(const Duration(hours: 2))),
+          kQueuedSettledNoCard);
+    });
+
+    test('a reply restored from the cloud with its card link keeps the card '
+        'words, never the honest line (OI-663 restore)', () {
+      // A cloud row whose queued element carries an intent_id and no outcome.
+      final restored = coachRestoredCardLink([
+        {
+          'name': 'logMealByText',
+          'status': 'queued',
+          'intent_id': '711504f4-d7a1-4643-88b0-319954a7fe2a',
+          'intent_type': 'log_meal_by_text',
+        },
+      ]);
+      final refs = ToolIntentRef.parseList(restored['tool_intents']);
+      expect(refs, hasLength(1));
+      expect(
+          settledReplyText(
+            text: 'Queued. Tap APPLY to log it.',
+            refs: refs,
+            liveIntents: const [],
+            repliedAt: now.subtract(const Duration(minutes: 5)),
+            clock: () => now,
+          ),
+          kQueuedSettledNoCard);
+    });
+
+    test('the words (literal: a copy change is a decision, not a refactor)', () {
+      expect(kQueuedSettledUnbacked,
+          "I couldn't queue that. Please say it again.");
+      expect(kQueuedSettledUnbacked, isNot(kQueuedSettledNoCard));
+    });
+
+    test('a fresh reply with no card reads the honest line', () {
+      expect(shownAt(now.subtract(const Duration(seconds: 30))),
+          kQueuedSettledUnbacked);
+      expect(shownAt(now), kQueuedSettledUnbacked);
+      expect(shownAt(now.subtract(const Duration(minutes: 59))),
+          kQueuedSettledUnbacked);
+    });
+
+    test('an hour or older, a future stamp or no stamp keeps the neutral '
+        'line', () {
+      expect(shownAt(now.subtract(kToolIntentTtl)), kQueuedSettledNoCard);
+      expect(shownAt(now.subtract(const Duration(hours: 5))),
+          kQueuedSettledNoCard);
+      expect(shownAt(now.add(const Duration(minutes: 1))),
+          kQueuedSettledNoCard);
+      expect(shownAt(null), kQueuedSettledNoCard);
+    });
+
+    test('a reply that links a card never reads the honest line', () {
+      const applied = ToolIntentRef(
+          id: '711504f4-d7a1-4643-88b0-319954a7fe2a',
+          type: 'log_meal_by_text',
+          outcome: 'applied');
+      expect(shownAt(now.subtract(const Duration(seconds: 30)), refs: [applied]),
+          'Applied.');
+    });
+
+    test('a self-worded sentence and a reply with no queued sentence', () {
+      expect(
+          settledReplyText(
+            text: 'Aye. Queued. Tap APPLY on the card to log the egg.',
+            refs: const [],
+            liveIntents: const [],
+            repliedAt: now,
+            clock: () => now,
+          ),
+          'Aye. $kQueuedSettledUnbacked');
+      expect(
+          settledReplyText(
+            text: 'Logged your set.',
+            refs: const [],
+            liveIntents: const [],
+            repliedAt: now,
+            clock: () => now,
+          ),
+          'Logged your set.');
+    });
+
+    test('the kill switch returns the text unchanged', () async {
+      await HiveService.instance.configBox.put(kDisableQueuedLineSettleKey, true);
+      expect(shownAt(now), 'Queued. Tap APPLY to log it.');
+    });
   });
 
   test('a reply with no prescribed sentence never reads the box', () {
