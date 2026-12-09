@@ -7979,3 +7979,16 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   - Why it matters: CI is Linux, so nothing that gates `main` sees these; on the laptop a red test can refuse a merge commit (PR #455 was refused twice) and a real failure can hide among them.
 - **Done when**: first the `sync_with_main` group is read and either the tool or the tests are fixed with a diagnose-doc; then the nine files pass on Windows with no test skipped or loosened, and `land_pr.sh` either runs on Windows or says plainly that it does not.
 
+
+## OI-668 — No update prompt: an Android tester on an old build is never told a newer build is on Play, and there is no minimum-build floor to force an update when the backend changes
+
+- **Status**: OPEN
+- **Blocked on**: the founder's scheduling, no technical blocker. Device verification needs a Play-installed build (internal or closed track), never a debug build.
+- **Verified**: 2026-12-09 · repo read at `main` `dd74e30d8`: `pubspec.yaml` has no `in_app_update` and no `package_info_plus`; no `min_app_version` / `force_update` string in `lib/` or `supabase/functions/`; no app-config or settings table in `backups/live_schema_columns.json`; `minSdk = 26`. NOT checked: the closed-testing behaviour of the Play In-App Updates API (docs only), and the current `in_app_update` version beyond pub.dev's 5.0.0.
+- **Identified**: 2026-12-09 · filed via mint_oi.sh from branch `oi-app-update-prompt` (founder, after seeing another app do it: every new Play build needs the tester to open the Play Store by hand)
+- **What**: an installed Android build never learns a newer build exists, and there is no way to stop an old client that a backend change would break.
+  - Part 1, soft prompt (Android): `in_app_update` flexible flow, checked on start and on resume. Dismissible with "Later"; at most once per day per available version (a Hive key holds last-shown build + IST date). Founder approved this cadence 2026-12-09.
+  - Part 2, forced-update floor: a table `app_version_policy` (one row per platform: `min_supported_build`, `latest_build`), readable by anon (checked before login), written by service role only. The client reads it at startup, caches it in Hive, compares with the build number parsed from `AppConstants.appVersion`. Below the floor: a blocking Wardroom screen with one Update button (Android immediate flow, `market://` fallback). FAIL OPEN: an unreadable policy never locks a user out. Web excluded for now.
+  - One coordinator owns both parts; the floor wins when both apply. Copy is Wardroom voice, founder approves it. iOS later (iTunes lookup + `url_launcher`), not in this OI.
+  - Tier: L (new table, startup path). Plan reviewed twice before code, code review before merge, the migration apply needs the founder's explicit go, the migration number from `scripts/mint_migration.sh`.
+- **Done when**: a tester on an older Play build sees the soft prompt at most once a day, a build below `min_supported_build` sees the blocking screen and Update opens the Play update flow, an unreachable policy opens the app normally, each with a regression test mutated once; the founder confirms both on a Play-installed device.
