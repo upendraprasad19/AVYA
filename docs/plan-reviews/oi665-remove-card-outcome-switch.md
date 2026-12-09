@@ -2,9 +2,11 @@
 branch: oi665-remove-card-outcome-switch
 plan: docs/plan-reviews/oi665-remove-card-outcome-switch.md
 blast_radius: platform
-review_rounds: 0
-ground_truth_verified: false
-verdict: pending
+review_rounds: 2
+ground_truth_verified: true
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/oi665-remove-card-outcome-switch-bpass.md
 ---
 
 # Plan v1: remove the kill switch `disable_card_outcome_sync` (OI-665)
@@ -26,3 +28,9 @@ verdict: pending
 2. With the switch absent the live behaviour is byte-identical to the switch-OFF-of-the-switch behaviour (the only behaviour a user ever had: the key is a debug-set `configBox` value, never set by the app).
 3. Registry ranges for `sync_coach.dart` match the base's text shifted by one only after line 652.
 4. The remaining tests still pin the writer, the push single-flight, the restore link and the outcome words.
+
+## Review record
+
+- **Round 1** (fresh reviewer, head `c53c91e2e`): CONVERGED, no findings; every claim verified against code (key sweep, lib diff only removed lines, registry cites, tests, board files). The two items it could not verify (the moved registry ranges, the exact OI block removed) were checked by the author against the base file.
+- **Round 2** (second fresh reviewer, on the unchanged plan, different angle: behaviour with a closed or throwing config box, other tests that set the key, source-grep windows, Deno side): CONVERGED, no findings.
+- **B-pass:** one P3 (two stale comments naming the switch), folded. Verdict accepted, `docs/reviews/oi665-remove-card-outcome-switch-bpass.md`.

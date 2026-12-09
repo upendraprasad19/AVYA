@@ -83,8 +83,8 @@ final RegExp _serverCardId = RegExp(
 /// The local link of a cloud-restored reply row, read from the row's
 /// `tool_calls`: `{'tool_intents': [{id, type, outcome}, ...]}`, or the empty
 /// map when the row names no card (NULL, the object another function writes
-/// there, the legacy tag marker, a tile record, a row from before OI-663) or
-/// the kill switch is set. Spread into the restored row by `coachRowFromCloud`.
+/// there, the legacy tag marker, a tile record, or a row from before OI-663).
+/// Spread into the restored row by `coachRowFromCloud`.
 ///
 /// One entry per array element that is a map with a String `intent_id` and
 /// `status == 'queued'`. `outcome` is the recorded one when it is one of
@@ -214,7 +214,7 @@ class CoachCardOutcomeOutbox {
 
   /// Keeps [outcome] for the card [intentId] and fires the push. Returns true
   /// when the entry was written. Nothing is written (and nothing pushed) when
-  /// the kill switch is set, the id is not a server card's, the outcome is not
+  /// the id is not a server card's, the outcome is not
   /// one of [CoachCardOutcome.recorded], no user owns the Hive session, or the
   /// owner is not [expectedOwner] (captured by the caller BEFORE the action
   /// ran, so one account's outcome never lands in another account's box).
