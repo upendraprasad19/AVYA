@@ -435,8 +435,8 @@ class _DoneLabel extends StatelessWidget {
 
   final bool showViewCard;
 
-  /// The smallest scale the row may be drawn at (JetBrains Mono 9 px x 0.8 is
-  /// about 7 px).
+  /// The smallest scale the row may be drawn at, by width OR height (JetBrains
+  /// Mono 9 px x 0.8 is about 7 px). Founder-checked: never specks.
   static const double minScale = 0.8;
   static const double _gap = 6;
 
@@ -454,24 +454,38 @@ class _DoneLabel extends StatelessWidget {
         fontWeight: FontWeight.w800,
       );
 
-  static double _width(String text, TextStyle style, TextScaler scaler) {
+  static Size _size(String text, TextStyle style, TextScaler scaler) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
       textScaler: scaler,
       maxLines: 1,
     )..layout();
-    final w = painter.width;
+    final size = painter.size;
     painter.dispose();
-    return w;
+    return size;
   }
 
-  /// Whether the VIEW CARD part fits at [minScale] or better in [available].
+  /// Whether the VIEW CARD part fits at [minScale] or better. The row is drawn
+  /// by a FittedBox, whose scale is the SMALLER of the width ratio and the
+  /// height ratio, so both count (a large OS text size makes the row taller
+  /// than the pill's fixed content height before it makes it too wide). A
+  /// non-finite limit is no limit.
   @visibleForTesting
-  static bool viewCardFits(double available, double doneWidth, double viewWidth) {
-    if (!available.isFinite) return true;
-    final natural = doneWidth + _gap + viewWidth;
-    return available / natural >= minScale;
+  static bool viewCardFits({
+    required double availableWidth,
+    required double availableHeight,
+    required double doneWidth,
+    required double viewWidth,
+    required double rowHeight,
+  }) {
+    final naturalWidth = doneWidth + _gap + viewWidth;
+    final widthRatio =
+        availableWidth.isFinite ? availableWidth / naturalWidth : double.infinity;
+    final heightRatio = availableHeight.isFinite && rowHeight > 0
+        ? availableHeight / rowHeight
+        : double.infinity;
+    return (widthRatio < heightRatio ? widthRatio : heightRatio) >= minScale;
   }
 
   @override
@@ -479,12 +493,18 @@ class _DoneLabel extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final withView = showViewCard &&
-            viewCardFits(
-              constraints.maxWidth,
-              _width('✓ DONE', _doneStyle, scaler),
-              _width('VIEW CARD →', _viewStyle, scaler),
-            );
+        var withView = showViewCard;
+        if (withView) {
+          final done = _size('✓ DONE', _doneStyle, scaler);
+          final view = _size('VIEW CARD →', _viewStyle, scaler);
+          withView = viewCardFits(
+            availableWidth: constraints.maxWidth,
+            availableHeight: constraints.maxHeight,
+            doneWidth: done.width,
+            viewWidth: view.width,
+            rowHeight: done.height > view.height ? done.height : view.height,
+          );
+        }
         return FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
@@ -714,5 +734,17 @@ class _MacroRow extends StatelessWidget {
 /// Test seam for [_DoneLabel.viewCardFits] (the 0.8 floor), so a test pins the
 /// boundary without building a widget.
 @visibleForTesting
-bool debugTodayCardViewCardFits(double available, double done, double view) =>
-    _DoneLabel.viewCardFits(available, done, view);
+bool debugTodayCardViewCardFits({
+  required double availableWidth,
+  required double availableHeight,
+  required double doneWidth,
+  required double viewWidth,
+  required double rowHeight,
+}) =>
+    _DoneLabel.viewCardFits(
+      availableWidth: availableWidth,
+      availableHeight: availableHeight,
+      doneWidth: doneWidth,
+      viewWidth: viewWidth,
+      rowHeight: rowHeight,
+    );

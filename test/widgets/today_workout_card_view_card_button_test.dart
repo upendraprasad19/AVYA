@@ -14,8 +14,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/home/widgets/today_workout_card.dart';
 
 /// The card's own floor rule, through its test seam.
-bool debugViewCardFits(double available, double done, double view) =>
-    debugTodayCardViewCardFits(available, done, view);
+bool debugViewCardFits(double w, double h, double done, double view, double rowH) =>
+    debugTodayCardViewCardFits(
+      availableWidth: w,
+      availableHeight: h,
+      doneWidth: done,
+      viewWidth: view,
+      rowHeight: rowH,
+    );
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -160,15 +166,18 @@ void main() {
     },
   );
 
-  testWidgets('a larger OS text size drops VIEW CARD at a width that holds it at '
-      'normal size (the floor counts the text scale)', (tester) async {
-    await _pump(tester, width: 520, onViewCard: () {});
-    expect(find.text('VIEW CARD →'), findsOneWidget, reason: 'normal size');
-    await _pump(tester, width: 520, onViewCard: () {}, textScale: 2.0);
-    expect(tester.takeException(), isNull);
-    expect(find.text('VIEW CARD →'), findsNothing, reason: 'text x2');
-    expect(find.text('✓ DONE'), findsOneWidget);
-  });
+  testWidgets(
+    'a larger OS text size drops VIEW CARD at a width that holds it at '
+    'normal size (the floor counts the text scale)',
+    (tester) async {
+      await _pump(tester, width: 520, onViewCard: () {});
+      expect(find.text('VIEW CARD →'), findsOneWidget, reason: 'normal size');
+      await _pump(tester, width: 520, onViewCard: () {}, textScale: 2.0);
+      expect(tester.takeException(), isNull);
+      expect(find.text('VIEW CARD →'), findsNothing, reason: 'text x2');
+      expect(find.text('✓ DONE'), findsOneWidget);
+    },
+  );
 
   testWidgets('the whole pill is the tap target: its corners open the card', (
     tester,
@@ -195,16 +204,45 @@ void main() {
     expect(done, greaterThan(view));
   });
 
-  test(
-    'the 0.8 floor: exactly 0.8 fits, just under does not, no limit fits',
-    () {
-      // natural = 100 + 6 + 94 = 200
-      expect(debugViewCardFits(160, 100, 94), isTrue);
-      expect(debugViewCardFits(159.9, 100, 94), isFalse);
-      expect(debugViewCardFits(200, 100, 94), isTrue);
-      expect(debugViewCardFits(double.infinity, 100, 94), isTrue);
-    },
-  );
+  test('the 0.8 floor: width, height, the smaller ratio counts, no limit fits', () {
+    // natural width = 100 + 6 + 94 = 200; row height 20.
+    expect(debugViewCardFits(160, 18, 100, 94, 20), isTrue,
+        reason: 'exactly 0.8 wide, 0.9 high');
+    expect(debugViewCardFits(159.9, 18, 100, 94, 20), isFalse,
+        reason: 'just under 0.8 wide');
+    expect(debugViewCardFits(400, 16, 100, 94, 20), isTrue,
+        reason: 'exactly 0.8 high');
+    expect(debugViewCardFits(400, 15.9, 100, 94, 20), isFalse,
+        reason: 'wide enough, but just under 0.8 high (large text)');
+    expect(debugViewCardFits(200, 18, 100, 94, 20), isTrue);
+    expect(debugViewCardFits(double.infinity, double.infinity, 100, 94, 20),
+        isTrue);
+  });
+
+  testWidgets(
+      'large text on a WIDE card: the row is too tall for the fixed pill, so '
+      'VIEW CARD is dropped (the floor counts the height)', (tester) async {
+    // 1200 px: width is no limit even at text x2 (Ahem natural width 381 px).
+    await _pump(tester, width: 1200, onViewCard: () {});
+    expect(find.text('VIEW CARD →'), findsOneWidget, reason: 'normal size');
+    await _pump(tester, width: 1200, onViewCard: () {}, textScale: 2.0);
+    expect(tester.takeException(), isNull);
+    expect(find.text('VIEW CARD →'), findsNothing,
+        reason: 'text x2: a 24 px row in an 18 px pill');
+  });
+
+  testWidgets(
+      'a narrow card at x3 text: plain DONE, no overflow, still a button',
+      (tester) async {
+    var opened = 0;
+    await _pump(tester, width: 260, onViewCard: () => opened++, textScale: 3.0);
+    expect(tester.takeException(), isNull);
+    expect(find.text('VIEW CARD →'), findsNothing);
+    expect(find.text('✓ DONE'), findsOneWidget);
+    await tester.tapAt(tester.getCenter(_done));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+  });
 
   testWidgets('the DONE pill and the START / RESUME pill match: width, height, '
       'corner, fill, at every width and text size', (tester) async {
