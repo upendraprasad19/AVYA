@@ -145,6 +145,43 @@ void main() {
         isEmpty);
   });
 
+  test('a duplicate id inside the visible list is drawn once; a legacy card '
+      'does not move a linked card', () {
+    final rows = layoutChatRows(
+      messages: [_user('x'), _ai('Applied.', ['a'])],
+      visibleIntents: [
+        _intent('a', ToolIntentStatus.executed),
+        _intent('a', ToolIntentStatus.executed),
+        _intent('tail', ToolIntentStatus.pending),
+      ],
+      legacyActionCount: 1,
+      hasWorkoutDraft: false,
+    );
+    expect(_read(rows), 'm0 m1 i:a a0 i:tail');
+  });
+
+  // Plan review a4d6f1 round 1 (MATERIAL): a card is mid-list now, so a status
+  // change (APPLY, Skip, a prune) must NOT scroll the chat to the bottom and
+  // take the user's own result pill off the screen; only a NEW card scrolls.
+  group('toolIntentChangeScrolls', () {
+    final a = _intent('a', ToolIntentStatus.pending);
+    final aDone = _intent('a', ToolIntentStatus.executed);
+    final b = _intent('b', ToolIntentStatus.pending);
+
+    test('a new card scrolls', () {
+      expect(toolIntentChangeScrolls([a], [a, b]), isTrue);
+      expect(toolIntentChangeScrolls(const [], [a]), isTrue);
+      expect(toolIntentChangeScrolls(null, [a]), isTrue);
+    });
+
+    test('a status change, a removal and no change do not scroll', () {
+      expect(toolIntentChangeScrolls([a], [aDone]), isFalse);
+      expect(toolIntentChangeScrolls([a, b], [a]), isFalse);
+      expect(toolIntentChangeScrolls([a], [a]), isFalse);
+      expect(toolIntentChangeScrolls(null, const []), isFalse);
+    });
+  });
+
   // The wiring (presence only; the order itself is the behavioural tests above).
   group('chat_area.dart wiring', () {
     final src = File('lib/features/ai_coach/screens/ai_coach/chat_area.dart')
@@ -171,6 +208,26 @@ void main() {
         expect(RegExp('row is $k').allMatches(src).length, 1, reason: k);
       }
       expect(src.contains('repliedAt: message.timestamp'), isTrue);
+      // The row index reaches the right list, with no offset (an off-by-one
+      // here would draw the wrong message or card).
+      expect(src.contains('messages[row.index]'), isTrue);
+      expect(src.contains('pendingActions[row.index]'), isTrue);
+      expect(src.contains('row.index +'), isFalse);
+      expect(src.contains('row.index -'), isFalse);
+      expect(src.contains('ConfirmationClass.destructive'), isTrue);
+    });
+
+    test('the screen scrolls on a NEW card only', () {
+      final screen = File('lib/features/ai_coach/screens/ai_coach/screen.dart')
+          .readAsStringSync()
+          .split('\n')
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(screen.contains('toolIntentChangeScrolls(prev, next)'), isTrue);
+      expect(
+          screen.contains(
+              'ref.listen(pendingToolIntentsProvider, (_, _) => _scrollToBottom())'),
+          isFalse);
     });
   });
 }

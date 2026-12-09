@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/services/coach_card_outcome_outbox.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent_ref.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
@@ -182,6 +183,47 @@ void main() {
           repliedAt: repliedAt,
           clock: () => now,
         );
+
+    test('a UTC stamp against a local clock is compared as instants', () {
+      // The stored `created_at` is a UTC `Z` instant; the live clock is local.
+      final nowUtc = DateTime.utc(2026, 12, 9, 5, 10);
+      final nowLocal = nowUtc.toLocal();
+      String at(DateTime stamp) => settledReplyText(
+            text: 'Queued. Tap APPLY to log it.',
+            refs: const [],
+            liveIntents: const [],
+            repliedAt: stamp,
+            clock: () => nowLocal,
+          );
+      expect(at(nowUtc.subtract(const Duration(minutes: 5))),
+          kQueuedSettledUnbacked);
+      expect(at(nowUtc.subtract(const Duration(hours: 2))),
+          kQueuedSettledNoCard);
+    });
+
+    test('a reply restored from the cloud with its card link keeps the card '
+        'words, never the honest line (OI-663 restore)', () {
+      // A cloud row whose queued element carries an intent_id and no outcome.
+      final restored = coachRestoredCardLink([
+        {
+          'name': 'logMealByText',
+          'status': 'queued',
+          'intent_id': '711504f4-d7a1-4643-88b0-319954a7fe2a',
+          'intent_type': 'log_meal_by_text',
+        },
+      ]);
+      final refs = ToolIntentRef.parseList(restored['tool_intents']);
+      expect(refs, hasLength(1));
+      expect(
+          settledReplyText(
+            text: 'Queued. Tap APPLY to log it.',
+            refs: refs,
+            liveIntents: const [],
+            repliedAt: now.subtract(const Duration(minutes: 5)),
+            clock: () => now,
+          ),
+          kQueuedSettledNoCard);
+    });
 
     test('the words (literal: a copy change is a decision, not a refactor)', () {
       expect(kQueuedSettledUnbacked,

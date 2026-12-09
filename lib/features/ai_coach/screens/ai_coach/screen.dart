@@ -339,7 +339,11 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     // Scroll when messages change or log actions appear
     ref.listen(chatHistoryProvider, (_, _) => _scrollToBottom());
     ref.listen(pendingLogActionsProvider, (_, _) => _scrollToBottom());
-    ref.listen(pendingToolIntentsProvider, (_, _) => _scrollToBottom());
+    // A card that settles stays where it is (it is under its own reply now);
+    // only a NEW card scrolls (toolIntentChangeScrolls, diagnose a4d6f1).
+    ref.listen(pendingToolIntentsProvider, (prev, next) {
+      if (toolIntentChangeScrolls(prev, next)) _scrollToBottom();
+    });
     ref.listen(workoutDraftProvider, (prev, next) {
       if (workoutDraftChangeScrolls(prev, next)) _scrollToBottom();
     });

@@ -59,12 +59,26 @@ List<ChatRow> layoutChatRows({
       owner[ref.id] = i;
     }
   }
-  final placed = <String>{};
+  // One pass over the intents: group by owner message (keeping their order),
+  // the rest are the tail. An id is drawn once.
+  final byOwner = <int, List<ToolIntent>>{};
+  final tail = <ToolIntent>[];
+  final seen = <String>{};
+  for (final intent in visibleIntents) {
+    if (!seen.add(intent.id)) continue;
+    final at = owner[intent.id];
+    if (at == null) {
+      tail.add(intent);
+    } else {
+      (byOwner[at] ??= <ToolIntent>[]).add(intent);
+    }
+  }
   final rows = <ChatRow>[];
   for (var i = 0; i < messages.length; i++) {
     rows.add(ChatMessageRow(i));
-    for (final intent in visibleIntents) {
-      if (owner[intent.id] == i && placed.add(intent.id)) {
+    final own = byOwner[i];
+    if (own != null) {
+      for (final intent in own) {
         rows.add(ChatIntentRow(intent));
       }
     }
@@ -73,8 +87,20 @@ List<ChatRow> layoutChatRows({
     rows.add(ChatLegacyActionRow(j));
   }
   if (hasWorkoutDraft) rows.add(const ChatWorkoutDraftRow());
-  for (final intent in visibleIntents) {
-    if (!placed.contains(intent.id)) rows.add(ChatIntentRow(intent));
+  for (final intent in tail) {
+    rows.add(ChatIntentRow(intent));
   }
   return rows;
+}
+
+/// Whether a change of the visible tool intents should scroll the chat to the
+/// bottom: only when a NEW card arrived. A card now sits under its own reply,
+/// possibly mid-list; tapping APPLY or Skip on it changes its status, and
+/// scrolling away would take the user's own result pill off the screen
+/// (plan review a4d6f1, round 1). A new reply's card arrives with its chat
+/// message, which scrolls anyway.
+bool toolIntentChangeScrolls(List<ToolIntent>? prev, List<ToolIntent> next) {
+  if (prev == null) return next.isNotEmpty;
+  final known = {for (final i in prev) i.id};
+  return next.any((i) => !known.contains(i.id));
 }

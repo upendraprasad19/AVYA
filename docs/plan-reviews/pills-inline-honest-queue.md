@@ -7,12 +7,20 @@ ground_truth_verified: false
 verdict: pending
 ---
 
-# Plan v1: card pills under their own reply, and an honest line for a "Queued" reply that made no card (diagnose a4d6f1)
+# Plan v2: card pills under their own reply, and an honest line for a "Queued" reply that made no card (diagnose a4d6f1)
 
 - **Execution mode (§4.12.7):** INLINE in this worktree; reviews and the B-pass are context-blind subagents.
 - **Tier:** M (`lib/features/ai_coach` is not an S path; `docs/blast_radius.yaml` grades it `account`). Plan review x2, B-pass, record.
 - **Founder go:** 2026-12-09 ("ok" to: pills inline + honest message as one app change; the server retry is held until the failure is seen again).
 - **Lessons applied from diagnose 9d2c7f (six review rounds on a text matcher):** keep every rule the simplest one; a pure function with a fuzz-free but exhaustive-order test; mutate before dispatching.
+- **Round 1 (one reviewer, on v1 at `731ac0203`, CI green) said NOT CONVERGED: one MATERIAL, four MINOR. The B-pass (a second reviewer, same head) found 6, no P0/P1, "accept the layout change".** Folded in v2:
+  1. (MATERIAL) a card is now mid-list, so `ref.listen(pendingToolIntentsProvider, ... _scrollToBottom())` would scroll to the bottom when the user taps APPLY or Skip on an older card, taking the user's own result pill off the screen. Now only a NEW card scrolls: `toolIntentChangeScrolls(prev, next)` (pure, in `chat_row_layout.dart`); a new reply's card arrives with its chat message, which scrolls anyway. Tests: new card, a status change, a removal, no change; a source pin that the screen uses it.
+  2. (B-pass P2, claimed) "a restored reply loses its link, so it would read the honest line": checked and FALSE for the current code: `coachRowFromCloud` spreads `coachRestoredCardLink` (OI-663), so a restored reply with a card gets its link (outcome `unrecorded` when none is recorded) and keeps the card words; a test pins it. The nested `CLAUDE.md` sentence "Never pushed, never restored" that misled the reviewer was stale (it predates OI-663) and is corrected. Two real residues, added to the stated limits: the kill switch `disable_card_outcome_sync` on returns no link on restore; a row from before ai-proxy v138 has no `intent_id`.
+  3. (MINOR) all six prescribed sentences take the honest line when a fresh reply links no card (including "Tap APPLY below to swap them." when the swap tool built no card): stated.
+  4. (MINOR) the draw code in `chat_area.dart` is not rendered by a test: the wiring pins now also fix `messages[row.index]`, `pendingActions[row.index]`, no offset, and the destructive branch; the real render is the founder's web check. A pure test of duplicate ids and of a legacy card beside a linked one was added.
+  5. (MINOR/P3) one clock read in `settledReplyText`; `layoutChatRows` is O(messages + intents) (one pass, grouped by owner); a UTC `Z` stamp against a local clock is pinned.
+  Mutants: 10 more, all red except one EQUIVALENT (an empty intent id).
+
 
 ## 1. Ground truth
 
@@ -31,16 +39,18 @@ verdict: pending
 
 ## 3. Stated limits
 
-- An unbacked reply older than an hour reads "That card is no longer open." (a stale row), not the honest line.
-- A restored (signed-out) reply made within the last hour with a card whose `tool_calls` lack an `intent_id` (a row from before ai-proxy v138, 2026-12-08 12:33 IST) would read the honest line wrongly; no such row can be under an hour old by the time this ships.
+- An unbacked reply older than an hour reads "That card is no longer open." (a stale row), not the honest line; the verdict flips with the next rebuild after the hour, not at the instant.
+- A restored (signed-out) reply made within the last hour whose card has no link reads the honest line wrongly: with the kill switch `disable_card_outcome_sync` ON, or a row from before ai-proxy v138 (2026-12-08 12:33 IST; none can be under an hour old by the time this ships).
+- All six prescribed queued sentences take the honest line when a fresh reply links no card.
 - The server still lets the model say "Queued" without a card; the retry is owed (a separate, deploy-gated unit) if it recurs.
-- The pill of a settled card is still visible for its existing window; only its place changes.
+- The pill of a settled card keeps its existing window; only its place changes (and a status change no longer scrolls).
+- The draw code is not rendered by a test (the screen extension needs the whole screen); the layout is a pure tested function plus source pins, and the real render is the founder's web check.
 
 ## 4. Tests
 
 - `test/contracts/chat_row_layout_test.dart`: the founder's order, a live card under its reply, two cards, the tail order (legacy, draft, orphan), an id linked twice, a link to an invisible intent, empty; source pins that `chat_area.dart` builds from `layoutChatRows` and passes `repliedAt`.
 - `test/ai_coach/queued_line_text_test.dart` (group "a Queued reply that made no card"): fresh, 59 minutes, exactly an hour, five hours, future, no stamp, a linked reply, a self-worded sentence, no queued sentence, the literal copy, the kill switch.
-- Mutation proof: 12 mutants, each red (listed in the diagnose doc).
+- Mutation proof: 22 mutants, each red except one equivalent (listed in the diagnose doc).
 
 ## 5. Files
 

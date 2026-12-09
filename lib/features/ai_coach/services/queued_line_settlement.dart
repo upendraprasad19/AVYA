@@ -543,9 +543,10 @@ String settledReplyText({
   if (refs.isEmpty) {
     // Diagnose a4d6f1: a reply younger than a card can live that links no card
     // never had one ("Queued" with no card made); an older one is a stale row.
-    final fresh = repliedAt != null &&
-        !(clock ?? DateTime.now)().difference(repliedAt).isNegative &&
-        (clock ?? DateTime.now)().difference(repliedAt) < kToolIntentTtl;
+    final age = repliedAt == null
+        ? null
+        : (clock ?? DateTime.now)().difference(repliedAt);
+    final fresh = age != null && !age.isNegative && age < kToolIntentTtl;
     return settleQueuedLines(text,
         state: fresh ? QueuedLineState.unbackedFresh : QueuedLineState.unlinked);
   }

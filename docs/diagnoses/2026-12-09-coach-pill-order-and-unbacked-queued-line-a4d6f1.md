@@ -41,12 +41,13 @@ proposed_fix: >-
   visibility window (filterVisibleIntents) is unchanged: only WHERE it is drawn. (2) Honest line: a reply that holds a "Queued. Tap APPLY" sentence, links no
   card, and is younger than a card can live (`kToolIntentTtl`, one hour, never in the future) reads "I couldn't queue that. Please say it again." (the model said
   queued and made no card); an older or undated one keeps "That card is no longer open." (a stale row). A linked reply is unchanged. Nothing stored changes.
+  (3) Scroll: a card is mid-list now, so a status change (APPLY, Skip) must not scroll the chat to the bottom: the screen scrolls on a new card only (`toolIntentChangeScrolls`).
   NOT in this unit (owed, the founder chose to see whether it recurs after a cleared conversation): a server retry that forces the card when the model says
   "Queued" with no tool call, and the history-copying cause below.
 regression_test_planned:
   - test/contracts/chat_row_layout_test.dart (the founder's order through layoutChatRows, a live card under its reply, two cards, the tail order, an id linked twice, empty; source pins on chat_area)
   - test/ai_coach/queued_line_text_test.dart (group "a Queued reply that made no card": fresh, the 59 minute and exact-hour boundaries, future and no stamp, a linked reply, a self-worded sentence, the literal copy, the kill switch)
-  MUTATION PROOF (self-attested; match count asserted before each run, files restored by cp and compared): 12 mutants, each reddened at least one test: the intent rows dropped from the message loop, the FIRST linking
+  MUTATION PROOF (self-attested; match count asserted before each run, files restored by cp and compared): 22 mutants (12 + 10 after the plan review: the scroll rule, the one-pass grouping, the freshness bounds; one equivalent, an empty intent id), each reddened at least one test: the intent rows dropped from the message loop, the FIRST linking
   message owning an id, orphans dropped, `placed` not tracked, the tail order swapped (legacy and draft), the honest line not picked first, the freshness bound `<=` instead of `<`, the future-stamp check removed,
   freshness always true, an unlinked reply always the neutral line, always the honest line, and the honest line's copy changed to the neutral one (the first run missed it: a literal-copy test was added).
 touched_layers_checked:
