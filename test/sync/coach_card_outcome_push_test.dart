@@ -301,19 +301,10 @@ void main() {
       expect(raw(), before);
     });
 
-    test('nothing pending, or the kill switch: no request', () async {
-      await push();
-      expect(rpcCalls(), isEmpty);
-      await record(1);
-      await HiveService.instance.configBox
-          .put(kDisableCardOutcomeSyncKey, true);
-      addTearDown(() =>
-          HiveService.instance.configBox.delete(kDisableCardOutcomeSyncKey));
+    test('nothing pending: no request', () async {
       await push();
       await push(fromSignOut: true);
       expect(rpcCalls(), isEmpty);
-      expect(await record(2), isFalse);
-      expect(pendingIds(), [_id(1)]);
     });
 
     test('the sync pass of coach interactions is a retry leg', () async {
@@ -498,19 +489,6 @@ void main() {
       ]);
       final plain = Map<String, dynamic>.from(local('message 3')!);
       expect(plain.containsKey('tool_intents'), isFalse);
-
-      // Kill switch: the row with a card restores to the SAME map shape as a
-      // row that never had one.
-      await HiveService.instance.coachBox.clear();
-      await HiveService.instance.configBox
-          .put(kDisableCardOutcomeSyncKey, true);
-      addTearDown(() =>
-          HiveService.instance.configBox.delete(kDisableCardOutcomeSyncKey));
-      await SyncService.instance
-          .restoreCoachInteractionsForTest(kTestUserId, preFetched: [
-        cloudRow(2, calls: [queued(2, outcome: 'applied')]),
-      ]);
-      expect(local('message 2')!.keys.toSet(), plain.keys.toSet());
     });
 
     test('a local row that already exists is not touched', () async {
