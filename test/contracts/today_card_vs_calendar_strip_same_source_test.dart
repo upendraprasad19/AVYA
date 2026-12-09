@@ -260,9 +260,11 @@ void main() {
     // The cell's flag is the row's raw `is_swapped` (home_provider), so the
     // mark's own condition carries "DONE wins": the behavioural half is
     // test/widgets/weekly_calendar_swap_precedence_test.dart.
-    expect(calendarSource.contains('if (isSwapped && !isCompleted)'), isTrue,
-        reason: 'D8: a day that was moved and then finished shows the tick '
-            'and no swap mark');
+    expect(calendarSource.contains('if (isSwapped)'), isTrue,
+        reason: 'a day that was moved and then finished shows the tick AND '
+            'the swap mark (founder 2026-12-09, 3e8b5d)');
+    expect(calendarSource.contains('isSwapped && !isCompleted'), isFalse,
+        reason: 'the old D8 rule (no mark on a done day) must not return');
     expect(RegExp(r'if \(isSwapped\b').allMatches(calendarSource).length, 1,
         reason: 'one place draws the swap');
   });

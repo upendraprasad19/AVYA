@@ -20,8 +20,8 @@ import '../providers/home_provider.dart';
 ///   - planned: sharp outline, small dumbbell
 ///   - rest: muted, em-dash
 ///   - missed: bad-tinted, minus glyph
-///   - moved (a day swap, not done): the day's own state above plus a small
-///     gold swap mark in the top-right corner (7eebe2)
+///   - moved (a day swap, done or not): the day's own state above plus a small
+///     gold swap mark in the top-right corner (7eebe2; kept on a done day, 3e8b5d)
 class WeeklyCalendar extends ConsumerWidget {
   final void Function(DateTime date, Map<String, dynamic>? schedule)? onDayTap;
   final void Function(DateTime date, Map<String, dynamic>? schedule)?
@@ -163,9 +163,10 @@ class WeeklyCalendar extends ConsumerWidget {
                   ),
                 ],
               ),
-                  // `cell.isSwapped` is the row's raw `is_swapped`; a day that
-                  // was moved and then finished is DONE, with no mark (D8).
-                  if (isSwapped && !isCompleted)
+                  // `cell.isSwapped` is the row's raw `is_swapped`. A day that
+                  // was moved and then finished keeps the mark beside its tick
+                  // (founder 2026-12-09, diagnose 3e8b5d; this replaces D8).
+                  if (isSwapped)
                     Positioned(
                       top: 0,
                       right: 0,

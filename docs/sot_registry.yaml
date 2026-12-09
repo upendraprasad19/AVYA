@@ -9050,7 +9050,7 @@ concepts:
         semantic: transformed
         fields_read: [stripWeek(getScheduleForDate, nowWall()) status; counts isStripTrainingDay days as planned, completed days as completed, completed_today]
       - file: lib/features/home/widgets/weekly_calendar.dart
-        line_range: 33-189
+        line_range: 33-190
         method: WeeklyCalendar.build (the visible strip)
         semantic: pass-through
         fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
