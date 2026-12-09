@@ -31,15 +31,20 @@ cross_account_guard: "n/a: display of the open session's row."
 forbidden_patterns_checked:
   - { pattern: "OutlinedButton", absent: true, scope: "lib/features/home/widgets/today_workout_card.dart" }
 proposed_fix: >-
-  Founder decision (chat 2026-12-09): ONE gold pill, one row. DONE and START share a private pill ([_CtaPill]: full width, minimum height 36, the same
-  padding, fill and 2 px corner) so the two states cannot drift apart. Inside the DONE pill a FittedBox(scaleDown) row holds a 12 px "DONE" and a 9 px
-  "VIEW CARD" beside it; on a narrow card the row shrinks, it never clips or wraps. With no card to open the pill is plain and VIEW CARD is not drawn.
-  Semantics unchanged ("Done. View workout card" button).
+  Founder decision (chat 2026-12-09): ONE gold pill, one row. DONE and START / RESUME share a private pill ([_CtaPill]: full width, 8 px side padding, a FIXED 18 px
+  content height so both are exactly 36 px tall at any text size, the same fill and 2 px corner). Inside the DONE pill [_DoneLabel] draws a 12 px "DONE" and a 9 px
+  "VIEW CARD" beside it in a FittedBox(scaleDown) row, but never below a 0.8 scale: when the pill is too narrow for that (a small phone, a large OS text size; the
+  rule counts the text scale) the VIEW CARD part is left out and the pill stays the button (same screen-reader label). START's row scales down the same way. With
+  no card to open the pill is plain and VIEW CARD is not drawn. Semantics unchanged ("Done. View workout card" button). The 36 px height equals the old START
+  (reviewer P3, accepted: a taller START would change a button the founder did not ask to change).
+  Found by the review of this diff (P2, all folded): a plain FittedBox could shrink VIEW CARD to unreadable specks (the 0.8 floor), START was not scaled and
+  could differ in height at large text (the shared fixed height and START's FittedBox), and the first draft's new tests could not see either. Found by the new tests
+  while folding: a LayoutBuilder under the card's IntrinsicHeight crashes layout, so the fixed content height is also what answers that query.
 regression_test_planned:
-  - test/widgets/today_workout_card_view_card_button_test.dart (one row inside one pill at 400, 340, 300 and 200 px; DONE larger than VIEW CARD; the DONE and START pills match in width, height, fill and corner)
-  MUTATION PROOF (self-attested, applied by grep count and restored): the row turned into a column (2 tests red); the FittedBox replaced by a plain container (the narrow-width cases red, 9 failures); the pill minimum height changed (1 red); both words the same size (1 red); START moved off the shared pill (1 red).
+  - test/widgets/today_workout_card_view_card_button_test.dart (one row inside one pill at 520 and 460 px with an effective scale of at least 0.8; at 340, 300 and 200 px VIEW CARD is dropped and the pill still opens the card from its corners; the floor counts the OS text size; DONE larger than VIEW CARD; the DONE, START and RESUME pills match in width, height, fill and corner at text x1, x2 and x3; the 0.8 boundary itself)
+  MUTATION PROOF (self-attested, each applied by grep count and restored, none a compile error): floor 0.8 to 0 (2 red); floor boundary >= to > (1 red); floor ignoring the text scale (survived the first tests, 1 red after the text-scale test was added); fixed content height removed (12 red, the IntrinsicHeight crash); START without its FittedBox (1 red); DONE without its FittedBox (3 red); VIEW CARD under DONE as a column (1 red). The widths in the tests are for the test font (Ahem, wider than JetBrains Mono), chosen by the card's own rule.
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "today_workout_card.dart; the card test (11), today_card_done_numbers_behavioral_test, start_button_inventory_test and session_estimate_display_test pass; flutter analyze clean on lib/features/home and the test." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "today_workout_card.dart; the card test (15), today_card_done_numbers_behavioral_test, start_button_inventory_test and session_estimate_display_test pass; flutter analyze of the whole project clean." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "display only." }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "display only." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "display only." }
