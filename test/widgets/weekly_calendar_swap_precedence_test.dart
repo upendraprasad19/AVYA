@@ -60,7 +60,7 @@ void main() {
     });
 
     testWidgets(
-        'a completed AND swapped day shows the check and no swap mark',
+        'a completed AND swapped day shows the check AND the swap mark',
         (tester) async {
       final today = DateTime.now();
       final todayKey = istDateStr(today);
@@ -83,7 +83,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byIcon(Icons.check), findsOneWidget);
-      expect(find.byIcon(Icons.swap_horiz), findsNothing);
+      expect(find.byKey(ValueKey('swap_mark_$todayKey')), findsOneWidget);
+      expect(find.byIcon(Icons.swap_horiz), findsOneWidget);
       expect(find.text('\u{1F504}'), findsNothing);
     });
 
