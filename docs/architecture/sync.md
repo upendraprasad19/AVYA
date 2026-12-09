@@ -546,7 +546,7 @@ overwrite a present local row (`if (box.get(key) != null) continue;`).
   box). It never calls `_reportSyncFailure`. `coachRowFromCloud` spreads
   `coachRestoredCardLink(tool_calls)`, so a restored reply row carries `tool_intents`
   with each card's recorded outcome (or `unrecorded`); a local row that already exists
-  is not touched. Kill switch `disable_card_outcome_sync`.
+  is not touched. No switch since OI-665.
 - **Shared turn key (coach chat, OI-503, `d4a7c9`):** a coach turn's identity is the
   phone's Hive key (`coach_<ms>`), carried through the server as
   `ai_coach_interactions.client_key` (migration 178; written by ai-proxy, ai-media-proxy

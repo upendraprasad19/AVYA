@@ -356,30 +356,6 @@ void main() {
     expect(CoachCardOutcomeOutbox.pending(), isEmpty);
   });
 
-  test('kill switch: nothing recorded, nothing pushed, the restored row has '
-      'no link (the bubble before this unit)', () async {
-    await HiveService.instance.configBox
-        .put(kDisableCardOutcomeSyncKey, true);
-    addTearDown(() =>
-        HiveService.instance.configBox.delete(kDisableCardOutcomeSyncKey));
-    cloud.add(cloudRow(1, _reply, [12]));
-    // The cloud already holds an outcome (written by another device).
-    ((cloud.single['tool_calls'] as List)[1] as Map)['outcome'] = 'applied';
-    final notifier = newContainer().read(pendingToolIntentsProvider.notifier);
-    notifier.addIntents([_intent(12)]);
-    notifier.reject(_uuid(12));
-    await _settle();
-
-    expect(rpcCalls(), isEmpty);
-    expect(HiveService.instance.coachBox.get(CoachCardOutcomeOutbox.storeKey),
-        isNull);
-    expect(await signOutSignInAndRead(_reply), 'Roger. $kQueuedSettledNoCard');
-    final row = HiveService.instance.coachBox.values
-        .whereType<Map>()
-        .singleWhere((m) => m['ai_response'] == _reply);
-    expect(row.containsKey('tool_intents'), isFalse);
-  });
-
   group('one list of outcome words', () {
     test('the SQL file accepts exactly CoachCardOutcome.recorded', () {
       final migration = Directory('supabase/migrations')
@@ -423,32 +399,6 @@ void main() {
         CoachActionResult.failed: null,
         CoachActionResult.declined: CoachCardOutcome.dismissed,
       });
-    });
-
-    test('the kill switch is read in exactly three places', () {
-      // record (the notifier's one call), the push, the restore link.
-      final reads = <String, int>{};
-      for (final f in Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))) {
-        final src = f.readAsStringSync();
-        final n = RegExp(r'\bcardOutcomeSyncEnabled\b').allMatches(src).length;
-        if (n > 0) reads[f.path.replaceAll(r'\', '/')] = n;
-      }
-      expect(reads, {
-        // the getter's own declaration + record + coachRestoredCardLink
-        'lib/core/services/coach_card_outcome_outbox.dart': 3,
-        'lib/core/services/sync/sync_coach.dart': 1,
-      });
-      final outbox = File('lib/core/services/coach_card_outcome_outbox.dart')
-          .readAsStringSync();
-      expect(
-          RegExp(RegExp.escape(kDisableCardOutcomeSyncKey))
-              .allMatches(outbox.replaceAll(RegExp(r'//.*'), ''))
-              .length,
-          1,
-          reason: 'the key is named once, in its constant');
     });
   });
 }

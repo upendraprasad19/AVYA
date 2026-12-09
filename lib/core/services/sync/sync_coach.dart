@@ -649,7 +649,6 @@ extension SyncServiceCoach on SyncService {
   Future<void> _pushCoachCardOutcomesPass(String userId,
       {required bool fromSignOut}) async {
     try {
-      if (!cardOutcomeSyncEnabled) return;
       if (ownerChangedSince(userId)) return;
       final pending = CoachCardOutcomeOutbox.pending();
       if (pending.isEmpty) return;

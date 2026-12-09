@@ -20,11 +20,6 @@
 // card was never applied" (a lost push looks the same as no tap), so a card
 // with no recorded outcome is `unrecorded` and its bubble keeps the neutral
 // line, never "Not applied.".
-//
-// Kill switch `configBox['disable_card_outcome_sync']` (read silently,
-// unreadable = fix ON, cleared with the box at sign-out like every
-// `disable_*`): nothing is recorded, nothing is pushed, the restore builds no
-// link (the restored row is byte for byte the one before this unit).
 library;
 
 import 'dart:async';
@@ -37,18 +32,6 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'hive_user_session.dart';
 import 'sync_service.dart';
-
-const String kDisableCardOutcomeSyncKey = 'disable_card_outcome_sync';
-
-/// True unless `configBox['disable_card_outcome_sync']` is `true`.
-bool get cardOutcomeSyncEnabled {
-  try {
-    return HiveService.instance.configBox.get(kDisableCardOutcomeSyncKey) !=
-        true;
-  } catch (_) {
-    return true;
-  }
-}
 
 /// The outcome words. The four of [recorded] are the ones the server accepts
 /// (`set_coach_card_outcome`; one list, pinned by
@@ -108,7 +91,6 @@ final RegExp _serverCardId = RegExp(
 /// [CoachCardOutcome.recorded], else [CoachCardOutcome.unrecorded].
 Map<String, dynamic> coachRestoredCardLink(Object? toolCalls) {
   if (toolCalls is! List) return const <String, dynamic>{};
-  if (!cardOutcomeSyncEnabled) return const <String, dynamic>{};
   final refs = <Map<String, String>>[];
   for (final e in toolCalls) {
     if (e is! Map) continue;
@@ -242,7 +224,6 @@ class CoachCardOutcomeOutbox {
     String outcome, {
     required String? expectedOwner,
   }) async {
-    if (!cardOutcomeSyncEnabled) return false;
     if (!_serverCardId.hasMatch(intentId)) return false;
     if (!CoachCardOutcome.recorded.contains(outcome)) return false;
     final wrote = await _queued<bool>(() async {

@@ -8517,7 +8517,7 @@ concepts:
           label is what dedupDecision reads on the next request):
           supabase/functions/_shared/row_model_label_test.ts.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 714-913
+        line_range: 713-912
         method: "`_restoreCoachInteractions` (SyncServiceCoach extension)"
         notes: |
           Plan-review round 1 finding, same diagnose — the RESTORE-path twin
@@ -8783,7 +8783,7 @@ concepts:
           Nightly walks of coachBox.values to extract facts +
           patterns into coaching_notes singleton + memory_embeddings.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 365-913
+        line_range: 365-912
         method: _syncCoachInteractions (push) + _restoreCoachInteractions (pull)
         semantic: pass-through
         fields_read: [<all interaction fields>]
@@ -9476,7 +9476,7 @@ concepts:
           cloud column 'coach_notes' (different word). Before this
           projection the column was 100% NULL across all users.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 927-983
+        line_range: 926-982
         method: _restoreCoachMemory downward sync
         semantic: pass-through
         fields_read: [coach_notes]
@@ -10594,7 +10594,7 @@ concepts:
           Server-side reader. Pulls coach_memory.coach_notes for the
           nightly summary prompt context.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 927-983
+        line_range: 926-982
         method: _restoreCoachMemory (downward pull)
         semantic: pass-through
         fields_read: [coach_notes]
@@ -18688,7 +18688,7 @@ concepts:
       proactive channel can't repeat the same silent drop.
     writers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 714-913
+        line_range: 713-912
         method: _restoreCoachInteractions
         notes: pulls ALL ai_coach_interactions rows for the user, no channel filter of its own — the filter lives entirely on the render side.
     readers:
@@ -24363,8 +24363,8 @@ concepts:
       the recorded one or unrecorded); intentFactOf reads the ref's outcome only when
       there is no marker and no live intent, and any unrecorded card keeps the
       sentence at That card is no longer open. (the cloud cannot say a card was never
-      applied). A row this device wrote carries no outcome and is unchanged. Switch
-      configBox disable_card_outcome_sync (three reads). Stated residue: an outcome
+      applied). A row this device wrote carries no outcome and is unchanged. No
+      switch since OI-665. Stated residue: an outcome
       whose push never reached the cloud, a row restored before its outcome arrived,
       the legacy restore loop under disable_coach_client_key_restore.
     writers:

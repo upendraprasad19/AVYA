@@ -7979,13 +7979,3 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   - Why it matters: CI is Linux, so nothing that gates `main` sees these; on the laptop a red test can refuse a merge commit (PR #455 was refused twice) and a real failure can hide among them.
 - **Done when**: first the `sync_with_main` group is read and either the tool or the tests are fixed with a diagnose-doc; then the nine files pass on Windows with no test skipped or loosened, and `land_pr.sh` either runs on Windows or says plainly that it does not.
 
-## OI-665 — Remove the kill switch disable_card_outcome_sync (coach card outcome in the cloud, OI-663) after the device check
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-08 · filed via mint_oi.sh from branch `oi663-coach-card-outcome`
-- **Surfaces**: `lib/core/services/coach_card_outcome_outbox.dart` (`cardOutcomeSyncEnabled`, `kDisableCardOutcomeSyncKey`), `lib/core/services/sync/sync_coach.dart` (`pushCoachCardOutcomes`), `test/contracts/coach_card_outcome_writer_to_reader_test.dart` (the three-reads pin), `test/sync/coach_card_outcome_push_test.dart`
-- **What**: OI-663 ships the coach card outcome record behind `configBox['disable_card_outcome_sync']` (CLAUDE.md §4.6: default ON, the switch set to `true` records nothing, pushes nothing and restores no link, so the restored bubble is the one before OI-663). The old path it keeps reachable is "no link on a restored row". The switch is read in exactly three places (`CoachCardOutcomeOutbox.record`, `pushCoachCardOutcomes`, `coachRestoredCardLink`).
-- **Done when**: after the founder's device check (apply a coach card, sign out, sign in, the bubble reads "Applied."; dismiss one, same check, "Dismissed.") with migration `set_coach_card_outcome` applied and `ai-proxy` deployed, the switch, its constant, its three reads and the switch cases of the two tests are removed in one commit, and the nested docs stop naming it.
-
