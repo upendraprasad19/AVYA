@@ -629,6 +629,9 @@ class _MacroColumn extends StatelessWidget {
           Expanded(
             child: _MacroRow(
               rowKey: const ValueKey('macro_row_fuel'),
+              semanticLabel:
+                  'Fuel, $caloriesCurrent of $caloriesTarget kilocalories',
+              semanticHint: 'Opens Nutrition',
               bullet: '◇', // ◇
               label: 'FUEL',
               currentLabel: '$caloriesCurrent',
@@ -646,6 +649,9 @@ class _MacroColumn extends StatelessWidget {
           Expanded(
             child: _MacroRow(
               rowKey: const ValueKey('macro_row_protein'),
+              semanticLabel:
+                  'Protein, $proteinCurrent of $proteinTarget grams',
+              semanticHint: 'Opens Nutrition',
               bullet: '◆', // ◆
               label: 'PROTEIN',
               currentLabel: '$proteinCurrent',
@@ -660,6 +666,8 @@ class _MacroColumn extends StatelessWidget {
           Expanded(
             child: _MacroRow(
               rowKey: const ValueKey('macro_row_steps'),
+              semanticLabel: 'Steps, $stepsCurrent of $stepsTarget',
+              semanticHint: 'Opens health sync settings',
               bullet: '▲', // ▲
               label: 'STEPS',
               currentLabel: TodayWorkoutCard._abbreviateK(stepsCurrent),
@@ -677,6 +685,8 @@ class _MacroColumn extends StatelessWidget {
 class _MacroRow extends StatelessWidget {
   const _MacroRow({
     required this.rowKey,
+    required this.semanticLabel,
+    this.semanticHint,
     required this.bullet,
     required this.label,
     required this.currentLabel,
@@ -687,6 +697,11 @@ class _MacroRow extends StatelessWidget {
   });
 
   final ValueKey<String> rowKey;
+
+  /// What a screen reader says for the whole row (the glyph and the bare
+  /// "545/2123" are not words); `excludeSemantics` drops the drawn text.
+  final String semanticLabel;
+  final String? semanticHint;
   final Color barColor;
   final VoidCallback? onTap;
 
@@ -698,10 +713,18 @@ class _MacroRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      key: rowKey,
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel,
+      hint: onTap != null ? semanticHint : null,
+      excludeSemantics: true,
       onTap: onTap,
-      child: Center(child: _content()),
+      child: InkWell(
+        key: rowKey,
+        onTap: onTap,
+        child: Center(child: _content()),
+      ),
     );
   }
 
@@ -741,6 +764,7 @@ class _MacroRow extends StatelessWidget {
               Expanded(
                 flex: 5,
                 child: FittedBox(
+                  key: ValueKey('${rowKey.value}_label'),
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(

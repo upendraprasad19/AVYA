@@ -7,6 +7,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/home/widgets/today_workout_card.dart';
@@ -65,6 +66,8 @@ LinearProgressIndicator _bar(WidgetTester tester, String id) =>
       ),
     );
 
+Finder _numberFinder(String id) => find.byKey(ValueKey('macro_row_${id}_number'));
+
 String _plain(WidgetTester tester, String id) =>
     tester.widget<RichText>(_numberText(id)).text.toPlainText();
 
@@ -114,6 +117,71 @@ void main() {
         reason: 'width $w',
       );
     }
+  });
+
+  testWidgets('label and number slots keep the 5 : 6 split on every row', (
+    tester,
+  ) async {
+    await _pump(tester);
+    for (final id in ['fuel', 'protein', 'steps']) {
+      final label = tester.getSize(find.byKey(ValueKey('macro_row_${id}_label')));
+      final number = tester.getSize(_numberFinder(id));
+      expect(label.width / number.width, closeTo(5 / 6, 0.01), reason: id);
+    }
+  });
+
+  testWidgets('the card clips a row ripple to its rounded corners', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final material = tester.widget<Material>(
+      find.ancestor(of: _row('fuel'), matching: find.byType(Material)).first,
+    );
+    expect(material.clipBehavior, Clip.antiAlias);
+  });
+
+  testWidgets('amber follows the ROUNDED calories (the Nutrition tab rounds too)', (
+    tester,
+  ) async {
+    await _pump(tester, calories: 2000.6, calorieTarget: 2000);
+    expect(_bar(tester, 'fuel').valueColor!.value, AppColors.warn,
+        reason: '2000.6 shows as 2001, over 2000');
+    await _pump(tester, calories: 2000.4, calorieTarget: 2000);
+    expect(_bar(tester, 'fuel').valueColor!.value, AppColors.accent,
+        reason: '2000.4 shows as 2000, not over');
+  });
+
+  testWidgets('a screen reader hears words, a button and a hint, not glyphs', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, onNutritionTap: () {}, onStepsTap: () {});
+    SemanticsData of(String id) =>
+        tester.getSemantics(_row(id)).getSemanticsData();
+    final fuel = of('fuel');
+    expect(fuel.label, 'Fuel, 545 of 2123 kilocalories');
+    expect(fuel.hint, 'Opens Nutrition');
+    expect(fuel.flagsCollection.isButton, isTrue);
+    expect(fuel.hasAction(SemanticsAction.tap), isTrue);
+    expect(of('protein').label, 'Protein, 35 of 140 grams');
+    final steps = of('steps');
+    expect(steps.label, 'Steps, 0 of 10000');
+    expect(steps.hint, 'Opens health sync settings');
+    expect(steps.hasAction(SemanticsAction.tap), isTrue);
+    handle.dispose();
+  });
+
+  testWidgets('a row with no callback is named but is not a button', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+    final d = tester.getSemantics(_row('fuel')).getSemanticsData();
+    expect(d.label, 'Fuel, 545 of 2123 kilocalories');
+    expect(d.flagsCollection.isButton, isFalse);
+    expect(d.hasAction(SemanticsAction.tap), isFalse);
+    expect(d.hint, isEmpty);
+    handle.dispose();
   });
 
   testWidgets('protein target carries no unit; fuel and steps unchanged', (
