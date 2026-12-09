@@ -2,12 +2,14 @@
 branch: pills-inline-honest-queue
 plan: docs/plan-reviews/pills-inline-honest-queue.md
 blast_radius: account
-review_rounds: 0
-ground_truth_verified: false
-verdict: pending
+review_rounds: 2
+ground_truth_verified: true
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/pills-inline-honest-queue-bpass.md
 ---
 
-# Plan v2: card pills under their own reply, and an honest line for a "Queued" reply that made no card (diagnose a4d6f1)
+# Plan v3: card pills under their own reply, and an honest line for a "Queued" reply that made no card (diagnose a4d6f1)
 
 - **Execution mode (§4.12.7):** INLINE in this worktree; reviews and the B-pass are context-blind subagents.
 - **Tier:** M (`lib/features/ai_coach` is not an S path; `docs/blast_radius.yaml` grades it `account`). Plan review x2, B-pass, record.
@@ -20,6 +22,8 @@ verdict: pending
   4. (MINOR) the draw code in `chat_area.dart` is not rendered by a test: the wiring pins now also fix `messages[row.index]`, `pendingActions[row.index]`, no offset, and the destructive branch; the real render is the founder's web check. A pure test of duplicate ids and of a legacy card beside a linked one was added.
   5. (MINOR/P3) one clock read in `settledReplyText`; `layoutChatRows` is O(messages + intents) (one pass, grouped by owner); a UTC `Z` stamp against a local clock is pinned.
   Mutants: 10 more, all red except one EQUIVALENT (an empty intent id).
+
+- **Round 2 (one reviewer, on v2 at `59a45006e`, the round-1 fold) said CONVERGED: no BLOCKER, MATERIAL, P1 or P2.** Round 1's scroll finding verified fixed (a new reply's card and chat message arrive in one synchronous run, one post-frame scroll; a copyWith with the same ids, a reorder, a prune, `retractPending` do not scroll; 200,000 fuzz cases: the one-pass `layoutChatRows` equals the two-loop version on every input with unique ids). Folded: the scroll wiring pin now matches the whole statement (a negated condition or an empty body is red). Stated, not fixed: a local row left `pending` (app closed mid-turn) is completed from the cloud by `sync_coach.dart` copying only `ai_response` and the model fields, without `coachRestoredCardLink`, so a reply under an hour old reads "I couldn't queue that" although the server made a card; the card is not in provider state after a restart and cannot be applied, so the line is harmless, and the fix is in the sync engine (a platform-tier file, its own gates and registry ranges) for a case that gives the user nothing to act on. The plan's "identical to the two-loop version" holds for unique visible ids (the app dedups by id in `addIntents`).
 
 
 ## 1. Ground truth
@@ -44,6 +48,7 @@ verdict: pending
 - All six prescribed queued sentences take the honest line when a fresh reply links no card.
 - The server still lets the model say "Queued" without a card; the retry is owed (a separate, deploy-gated unit) if it recurs.
 - The pill of a settled card keeps its existing window; only its place changes (and a status change no longer scrolls).
+- A local reply row left `pending` and completed from the cloud has no card link (the sync completion copies the reply text only): under an hour old it reads the honest line although the server made a card that can no longer be applied after the restart. Harmless; the fix is in `sync_coach.dart` (platform tier).
 - The draw code is not rendered by a test (the screen extension needs the whole screen); the layout is a pure tested function plus source pins, and the real render is the founder's web check.
 
 ## 4. Tests

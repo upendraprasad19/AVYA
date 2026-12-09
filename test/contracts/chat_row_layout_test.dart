@@ -223,7 +223,11 @@ void main() {
           .split('\n')
           .where((l) => !l.trimLeft().startsWith('//'))
           .join('\n');
-      expect(screen.contains('toolIntentChangeScrolls(prev, next)'), isTrue);
+      // The whole statement, so a negated condition or an empty body is red.
+      expect(
+          RegExp(r'if \(toolIntentChangeScrolls\(prev, next\)\) _scrollToBottom\(\);')
+              .hasMatch(screen),
+          isTrue);
       expect(
           screen.contains(
               'ref.listen(pendingToolIntentsProvider, (_, _) => _scrollToBottom())'),
