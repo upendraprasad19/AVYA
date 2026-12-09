@@ -44,7 +44,7 @@ Pieces:
 ```
 
 **Today's Workout Card — Completed State:**
-- Shows: the gold DONE chip, which IS the button that opens the workout card (a small `VIEW CARD →` line under it; no separate button since 60e11c, 2026-12-08), then the best lift or total volume
+- Shows: ONE gold pill, one row, the same pill (`_CtaPill`: width, height, padding, corner) the START button uses: a larger `✓ DONE` and a smaller `VIEW CARD →` beside it, scaled down (never clipped, never wrapped) on a narrow card; a tap anywhere on it opens the workout card (9b4d3e, 2026-12-09; before that a chip with the line under it, 60e11c; no separate button). With no card to open the pill is plain and the VIEW CARD part is not drawn. Then the best lift or total volume
 - The numbers are what was DONE (`doneDayNumbers`, `lib/core/utils/done_day_numbers.dart`): minutes from the `wlog_<date>` row (`WorkoutReadService.workoutLogDurationSecondsForIstDate`; none recorded = no minutes printed, never "0 MIN") and the count of the workout card's own exercise list (`receiptData.exercises.length`; nothing logged = the plan count). Never read either off the schedule row: `markCompleted` writes no duration there. The meta row is a `Wrap`. Tests `test/contracts/today_card_done_numbers_behavioral_test.dart`, `test/widgets/today_workout_card_view_card_button_test.dart`, `test/core/done_day_numbers_test.dart`
 - The chip opens `WorkoutReceiptSheet` with receipt reconstructed from Hive exercise logs
 - Calendar day detail sheet also shows "View Workout Card" button for completed days

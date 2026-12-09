@@ -5,6 +5,9 @@
 // DONE itself is the button that opens the workout card, with a short VIEW
 // CARD line under it; the side-by-side button is gone. The same diagnose makes
 // the minutes optional: a DONE day with no recorded time prints no "0 MIN".
+// 2026-12-09 (diagnose 9b4d3e, founder on the same screen): the line under the
+// chip still read as a second row. DONE and VIEW CARD are now ONE gold pill,
+// one row (a larger DONE, a smaller VIEW CARD), the same pill START uses.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,25 +65,58 @@ void main() {
     expect(opened, 2);
   });
 
-  testWidgets('the VIEW CARD line sits under the chip and is never cut, down to a narrow card',
+  testWidgets('DONE and VIEW CARD are one button on ONE row, never cut, down to a narrow card',
       (tester) async {
     // 300 px is narrower than the founder's web window (the hero is half of it).
-    for (final width in [400.0, 340.0, 300.0]) {
+    for (final width in [400.0, 340.0, 300.0, 200.0]) {
       await _pump(tester, width: width, onViewCard: () {});
       expect(tester.takeException(), isNull, reason: 'overflow at $width');
       final line = find.text('VIEW CARD →');
+      final word = find.text('✓ DONE');
       expect(line, findsOneWidget);
-      expect(tester.getTopLeft(line).dy,
-          greaterThan(tester.getBottomLeft(find.text('✓ DONE')).dy),
-          reason: 'under the chip, not beside it');
+      final pill = tester.getRect(_done);
+      expect(pill.contains(tester.getRect(word).center), isTrue);
+      expect(pill.contains(tester.getRect(line).center), isTrue,
+          reason: 'VIEW CARD is INSIDE the button at $width');
+      expect((tester.getCenter(line).dy - tester.getCenter(word).dy).abs(),
+          lessThan(6),
+          reason: 'one row, not two, at $width');
+      expect(tester.getRect(line).left, greaterThan(tester.getRect(word).right - 0.01),
+          reason: 'beside DONE, not over it');
       final para = tester.renderObject<RenderParagraph>(line);
       expect(para.didExceedMaxLines, isFalse, reason: 'cut at $width');
-      expect(para.size.width, lessThanOrEqualTo(tester.getSize(_done).width + 0.01));
-      final hero = tester.getRect(find
-          .ancestor(of: line, matching: find.byType(Container))
-          .last);
-      expect(tester.getRect(line).right, lessThanOrEqualTo(hero.right),
-          reason: 'inside the card at $width');
+      expect(tester.getRect(line).right, lessThanOrEqualTo(pill.right + 0.01),
+          reason: 'inside the pill at $width');
+    }
+  });
+
+  testWidgets('DONE is the larger word, VIEW CARD the smaller', (tester) async {
+    await _pump(tester, width: 400, onViewCard: () {});
+    final done = tester.widget<Text>(find.text('✓ DONE')).style!.fontSize!;
+    final view = tester.widget<Text>(find.text('VIEW CARD →')).style!.fontSize!;
+    expect(done, greaterThan(view));
+  });
+
+  testWidgets('the DONE pill and the START pill match: width, height, corner, fill',
+      (tester) async {
+    for (final width in [400.0, 300.0]) {
+      await _pump(tester, width: width, isDone: false);
+      final start = tester.getRect(find.byKey(const ValueKey('today_start_pill')));
+      final startBox = tester
+          .widget<Container>(find.descendant(
+              of: find.byKey(const ValueKey('today_start_pill')),
+              matching: find.byType(Container)))
+          .decoration! as BoxDecoration;
+      await _pump(tester, width: width, onViewCard: () {});
+      final done = tester.getRect(_done);
+      final doneBox = tester
+          .widget<Container>(
+              find.descendant(of: _done, matching: find.byType(Container)))
+          .decoration! as BoxDecoration;
+      expect(done.width, start.width, reason: 'same width at $width');
+      expect(done.height, start.height, reason: 'same height at $width');
+      expect(doneBox.color, startBox.color);
+      expect(doneBox.borderRadius, startBox.borderRadius);
     }
   });
 

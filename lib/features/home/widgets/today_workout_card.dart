@@ -10,7 +10,8 @@ import 'package:icanbefitter/shared/widgets/tap_scale.dart';
 /// gives the right column enough width to show PROTEIN / STEPS in full):
 /// * **Left (50):** phase chip + meta eyebrow + Fraunces 24 title (maxLines:2)
 ///   with italic-gold pace mode separated by a mid-dot. CTA below:
-///   START button (active), a tappable DONE chip with a VIEW CARD line under it (completed), or
+///   START button (active), or a DONE pill with VIEW CARD in the same button and row (completed; one pill
+///   shape for both, 9b4d3e), or
 ///   REST DAY badge (rest day). Best-lift line below CTA on completion.
 /// * **Right (50):** 3 stacked macro tiles (FUEL / PROTEIN / STEPS).
 ///   Each tile: eyebrow LEFT + inline number RIGHT on row 1, full-width
@@ -343,8 +344,13 @@ class _HeroCta extends StatelessWidget {
     }
 
     if (isDone) {
-      // Completed state: the DONE chip (gold fill, black text) is the button
-      // that opens the workout card, a VIEW CARD line under it.
+      // Completed state. Founder 2026-12-09 (diagnose 9b4d3e): DONE and VIEW
+      // CARD are ONE button, one row: the same gold pill START uses (shared
+      // [_CtaPill], so the two states match in width, height and shape), a
+      // larger "DONE" and a smaller "VIEW CARD" inside it. The row scales
+      // down on a narrow card instead of clipping or wrapping (it read "VIE…"
+      // and then sat as a second row under the chip). With no card to open
+      // the pill is plain and the VIEW CARD part is not drawn.
       // Best-lift text sits on its own line below -- never inline.
       final bestLiftLine = bestLift ??
           (totalVolumeKg != null
@@ -355,11 +361,6 @@ class _HeroCta extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Founder 2026-12-08 (60e11c): DONE itself is the button that
-          // opens the workout card, with a short line under it. The old
-          // side-by-side VIEW CARD button was cut to "VIE…" in a narrow
-          // card. With no card to open, the chip is plain and the line is
-          // not drawn.
           Semantics(
             button: onViewCard != null,
             label: onViewCard != null ? 'Done. View workout card' : 'Done',
@@ -367,45 +368,43 @@ class _HeroCta extends StatelessWidget {
             onTap: onViewCard,
             child: TapScale(
               onTap: onViewCard,
-              child: Column(
+              child: _CtaPill(
                 key: const ValueKey('today_done_view_card'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(
-                      '✓ DONE',
-                      style: AppTypography.mono.copyWith(
-                        fontSize: 10,
-                        letterSpacing: 1.0,
-                        color: AppColors.bg,
-                        fontWeight: FontWeight.w800,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        '✓ DONE',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: AppTypography.mono.copyWith(
+                          fontSize: 12,
+                          letterSpacing: 1.5,
+                          color: AppColors.bgDeep,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
-                    ),
+                      if (onViewCard != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          'VIEW CARD →',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: AppTypography.mono.copyWith(
+                            fontSize: 9,
+                            letterSpacing: 1.0,
+                            color: AppColors.bgDeep,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (onViewCard != null) ...[
-                    const SizedBox(height: 5),
-                    Text(
-                      'VIEW CARD →',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: AppTypography.mono.copyWith(
-                        fontSize: 9,
-                        letterSpacing: 1.2,
-                        color: AppColors.accent,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
@@ -422,19 +421,11 @@ class _HeroCta extends StatelessWidget {
       );
     }
 
-    // START button — full width gold pill (matches the left column width).
+    // START button: the same pill as DONE (full width of the left column).
     return TapScale(
       onTap: onStart,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 9,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.accent,
-          borderRadius: BorderRadius.circular(AppRadius.sharp),
-        ),
+      child: _CtaPill(
+        key: const ValueKey('today_start_pill'),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
@@ -456,6 +447,33 @@ class _HeroCta extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The one gold button shape of the Today card's bottom row: START / RESUME
+/// and DONE (with VIEW CARD) are drawn inside it, so the two states always
+/// match in width, height, padding and corner.
+class _CtaPill extends StatelessWidget {
+  const _CtaPill({super.key, required this.child});
+  final Widget child;
+
+  /// Both states are this tall at least (the DONE row's larger word would
+  /// otherwise make it a few pixels taller than START).
+  static const double minHeight = 36;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: minHeight),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: AppColors.accent,
+        borderRadius: BorderRadius.circular(AppRadius.sharp),
+      ),
+      child: child,
     );
   }
 }

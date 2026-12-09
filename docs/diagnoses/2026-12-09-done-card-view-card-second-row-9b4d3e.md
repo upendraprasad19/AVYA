@@ -1,0 +1,66 @@
+---
+bug_id: 9b4d3e
+date: 2026-12-09
+batch: done-card-one-button (founder web observation 2026-12-09, follow-up to 60e11c obs 5)
+status: fixed
+blast_radius: feature
+symptom: >-
+  On the Home Today card (web, half-width card) a finished day showed the gold DONE chip with VIEW CARD as a second line underneath, so it read as two
+  rows. The founder had asked for DONE and VIEW CARD to be ONE button on one row, DONE a bit larger, VIEW CARD smaller, and for the DONE state to match
+  the START button.
+concept: home_today_card_cta
+sot_registry_entry: none (display rule; documented in lib/features/home/CLAUDE.md "Today's Workout Card - Completed State")
+writers:
+  - { file: lib/features/home/screens/home_screen.dart, method: "_buildTodayRow (passes onViewCard only when a workout card can be built)", line: 937 }
+readers:
+  - { file: lib/features/home/widgets/today_workout_card.dart, method_or_widget: "_HeroCta (the done and start branches), _CtaPill (the one shared pill)", line: 346 }
+hive_key_prefix: none
+hive_key_formula: "none: display only"
+sync_methods: [none changed]
+restore_methods: [none changed]
+cloud_table: not_applicable
+cloud_columns: []
+contract_test_path: test/widgets/today_workout_card_view_card_button_test.dart
+ist_handling:
+  - { file: lib/features/home/widgets/today_workout_card.dart, line: 346, fn: "not applicable: no date logic in this change" }
+provider_invalidations: "None: the card already rebuilds from todayWorkoutProvider."
+telemetry_op_types:
+  success: []
+  failure: []
+cross_account_guard: "n/a: display of the open session's row."
+forbidden_patterns_checked:
+  - { pattern: "OutlinedButton", absent: true, scope: "lib/features/home/widgets/today_workout_card.dart" }
+proposed_fix: >-
+  Founder decision (chat 2026-12-09): ONE gold pill, one row. DONE and START share a private pill ([_CtaPill]: full width, minimum height 36, the same
+  padding, fill and 2 px corner) so the two states cannot drift apart. Inside the DONE pill a FittedBox(scaleDown) row holds a 12 px "DONE" and a 9 px
+  "VIEW CARD" beside it; on a narrow card the row shrinks, it never clips or wraps. With no card to open the pill is plain and VIEW CARD is not drawn.
+  Semantics unchanged ("Done. View workout card" button).
+regression_test_planned:
+  - test/widgets/today_workout_card_view_card_button_test.dart (one row inside one pill at 400, 340, 300 and 200 px; DONE larger than VIEW CARD; the DONE and START pills match in width, height, fill and corner)
+  MUTATION PROOF (self-attested, applied by grep count and restored): the row turned into a column (2 tests red); the FittedBox replaced by a plain container (the narrow-width cases red, 9 failures); the pill minimum height changed (1 red); both words the same size (1 red); START moved off the shared pill (1 red).
+touched_layers_checked:
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "today_workout_card.dart; the card test (11), today_card_done_numbers_behavioral_test, start_button_inventory_test and session_estimate_display_test pass; flutter analyze clean on lib/features/home and the test." }
+  - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "display only." }
+  - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "display only." }
+  - { tier: 4, name: postgres_data, status: not_applicable, evidence: "display only." }
+  - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "No migration." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "No function in this batch." }
+  - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "No cron." }
+  - { tier: 8, name: rls_policies, status: not_applicable, evidence: "No policy." }
+  - { tier: 9, name: storage_buckets_and_objects, status: not_applicable, evidence: "No storage." }
+  - { tier: 10, name: secrets_and_api_keys, status: not_applicable, evidence: "No secret." }
+  - { tier: 11, name: external_services, status: not_applicable, evidence: "No external service." }
+  - { tier: 12, name: client_to_server_contract, status: not_applicable, evidence: "display only." }
+related_bugs:
+  - 60e11c  # the previous step of the same card: DONE became the button, VIEW CARD a line under it
+recurrence: >
+  Not a recurrence of a defect; a design step on 60e11c. That step fixed the "VIE..." clipping by moving VIEW CARD under the chip, which the founder then
+  read as a second row. The test that pinned "under the chip" is replaced by one that pins one row inside one pill.
+impact_analysis: >-
+  The completed Today card shows one gold pill "DONE  VIEW CARD" the same size as START; a tap anywhere on it opens the workout card. Reaches users with the
+  next web deploy / APK.
+---
+
+# DONE and VIEW CARD were two rows (9b4d3e)
+
+The completed Today card drew the chip and a VIEW CARD line under it. Now both are inside one pill, one row, sharing the START pill's shape.
