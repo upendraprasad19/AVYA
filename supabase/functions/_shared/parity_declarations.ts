@@ -77,6 +77,9 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
   // OI-538 Landing 4e-iii: the app's own cues (`_shared/exercise_cues.ts`), found by the app's name or alias only.
   { id: "getFormCues.description", tool: "getFormCues", path: "description", new:
     "Returns the app's own form cues for a named exercise: coaching cues, common mistakes, breathing cue and warm-up (what the app's form panel shows), plus instructions, target muscles, difficulty level, and logging type. Call when the user asks how to do an exercise, requests a form check, asks 'what should I focus on for X', or asks about technique, breathing, or mistakes to avoid. When matched_via is 'alias', tell the user which exercise's cues you are giving (exercise_name). When breathing_cue or warmup_protocol is null, none is saved: do not invent one." },
+  // OI-600: the app's injury swap planner does not read severity, so the text says it changes no swap.
+  { id: "modifyWorkoutForInjury.severity", tool: "modifyWorkoutForInjury", path: "severity", new:
+    "How bad the user says it is. It does NOT change the swaps: mild, moderate and severe get the same swap list, so never say otherwise. When severe, also tell the user to rest that area and see a doctor before training it." },
   { id: "getFormCues.exercise_name", tool: "getFormCues", path: "exercise_name", new:
     "The exercise's name as the app shows it, or another name the library lists for it (e.g. 'Bench Press', 'Romanian Deadlift', 'Pull Up'). Use the name from the user's workout if available." },
 ];
