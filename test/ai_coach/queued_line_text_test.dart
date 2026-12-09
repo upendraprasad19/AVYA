@@ -169,6 +169,80 @@ void main() {
         said);
   });
 
+  // Diagnose a4d6f1 (founder web check 2026-12-09): "log 1 egg" got "Queued. Tap
+  // APPLY to log it." with NO card made. A fresh reply that links no card says
+  // so; an old one stays the neutral "no longer open".
+  group('a "Queued" reply that made no card (a4d6f1)', () {
+    final now = DateTime(2026, 12, 9, 10, 40);
+    String shownAt(DateTime? repliedAt, {List<ToolIntentRef> refs = const []}) =>
+        settledReplyText(
+          text: 'Queued. Tap APPLY to log it.',
+          refs: refs,
+          liveIntents: const [],
+          repliedAt: repliedAt,
+          clock: () => now,
+        );
+
+    test('the words (literal: a copy change is a decision, not a refactor)', () {
+      expect(kQueuedSettledUnbacked,
+          "I couldn't queue that. Please say it again.");
+      expect(kQueuedSettledUnbacked, isNot(kQueuedSettledNoCard));
+    });
+
+    test('a fresh reply with no card reads the honest line', () {
+      expect(shownAt(now.subtract(const Duration(seconds: 30))),
+          kQueuedSettledUnbacked);
+      expect(shownAt(now), kQueuedSettledUnbacked);
+      expect(shownAt(now.subtract(const Duration(minutes: 59))),
+          kQueuedSettledUnbacked);
+    });
+
+    test('an hour or older, a future stamp or no stamp keeps the neutral '
+        'line', () {
+      expect(shownAt(now.subtract(kToolIntentTtl)), kQueuedSettledNoCard);
+      expect(shownAt(now.subtract(const Duration(hours: 5))),
+          kQueuedSettledNoCard);
+      expect(shownAt(now.add(const Duration(minutes: 1))),
+          kQueuedSettledNoCard);
+      expect(shownAt(null), kQueuedSettledNoCard);
+    });
+
+    test('a reply that links a card never reads the honest line', () {
+      const applied = ToolIntentRef(
+          id: '711504f4-d7a1-4643-88b0-319954a7fe2a',
+          type: 'log_meal_by_text',
+          outcome: 'applied');
+      expect(shownAt(now.subtract(const Duration(seconds: 30)), refs: [applied]),
+          'Applied.');
+    });
+
+    test('a self-worded sentence and a reply with no queued sentence', () {
+      expect(
+          settledReplyText(
+            text: 'Aye. Queued. Tap APPLY on the card to log the egg.',
+            refs: const [],
+            liveIntents: const [],
+            repliedAt: now,
+            clock: () => now,
+          ),
+          'Aye. $kQueuedSettledUnbacked');
+      expect(
+          settledReplyText(
+            text: 'Logged your set.',
+            refs: const [],
+            liveIntents: const [],
+            repliedAt: now,
+            clock: () => now,
+          ),
+          'Logged your set.');
+    });
+
+    test('the kill switch returns the text unchanged', () async {
+      await HiveService.instance.configBox.put(kDisableQueuedLineSettleKey, true);
+      expect(shownAt(now), 'Queued. Tap APPLY to log it.');
+    });
+  });
+
   test('a reply with no prescribed sentence never reads the box', () {
     expect(
         settledReplyText(

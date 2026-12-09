@@ -78,6 +78,10 @@ const String kQueuedSettledNoChange = 'No changes were made.';
 /// card (the link is written in the same put as the reply).
 const String kQueuedSettledNoCard = 'That card is no longer open.';
 
+/// A fresh reply that says "Queued" and made no card (nothing is waiting).
+const String kQueuedSettledUnbacked =
+    "I couldn't queue that. Please say it again.";
+
 const String kDisableQueuedLineSettleKey = 'disable_queued_line_settle';
 
 /// True unless `configBox['disable_queued_line_settle']` is `true`.
@@ -101,9 +105,18 @@ class QueuedLineState {
   /// False for a reply that links no intent.
   final bool linked;
   final List<IntentFact> facts;
-  const QueuedLineState({required this.linked, this.facts = const []});
+
+  /// True for a FRESH reply (younger than a card can live, `kToolIntentTtl`)
+  /// that holds a "Queued. Tap APPLY" sentence and links NO card: the model
+  /// said "queued" but made no card (diagnose `a4d6f1`, founder web check
+  /// 2026-12-09), so there never was a card to be "no longer open".
+  final bool unbacked;
+  const QueuedLineState(
+      {required this.linked, this.facts = const [], this.unbacked = false});
 
   static const QueuedLineState unlinked = QueuedLineState(linked: false);
+  static const QueuedLineState unbackedFresh =
+      QueuedLineState(linked: false, unbacked: true);
 }
 
 /// One matched sentence: `[start, end)` in the ORIGINAL text.
@@ -400,6 +413,7 @@ bool _digit(String c) => c.compareTo('0') >= 0 && c.compareTo('9') <= 0;
 
 /// The one word for a settled sentence, or null while a card is still live.
 String? _settledWord(QueuedLineState state) {
+  if (state.unbacked) return kQueuedSettledUnbacked;
   if (!state.linked) return kQueuedSettledNoCard;
   final facts = state.facts;
   if (facts.isEmpty) return kQueuedSettledNoCard;
@@ -520,12 +534,20 @@ String settledReplyText({
   required String text,
   required List<ToolIntentRef> refs,
   required List<ToolIntent> liveIntents,
+  DateTime? repliedAt,
+  DateTime Function()? clock,
 }) {
   if (!_mayHoldQueuedLine(text)) return text;
   if (findQueuedSpans(text).isEmpty) return text;
   if (!queuedLineSettleEnabled) return text;
   if (refs.isEmpty) {
-    return settleQueuedLines(text, state: QueuedLineState.unlinked);
+    // Diagnose a4d6f1: a reply younger than a card can live that links no card
+    // never had one ("Queued" with no card made); an older one is a stale row.
+    final fresh = repliedAt != null &&
+        !(clock ?? DateTime.now)().difference(repliedAt).isNegative &&
+        (clock ?? DateTime.now)().difference(repliedAt) < kToolIntentTtl;
+    return settleQueuedLines(text,
+        state: fresh ? QueuedLineState.unbackedFresh : QueuedLineState.unlinked);
   }
   final facts = <IntentFact>[];
   for (final ref in refs) {

@@ -38,6 +38,7 @@ import '../../widgets/intent_terminal_pill.dart';
 import '../../widgets/completion_prompt_card.dart';
 import '../../widgets/prompt_chip.dart';
 import '../../widgets/log_confirm_card.dart';
+import '../../services/chat_row_layout.dart';
 import '../../widgets/measurement_chip_slot.dart';
 import '../../widgets/workout_draft_slot.dart';
 import '../../widgets/coach_insight_section.dart';
