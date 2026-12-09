@@ -24325,6 +24325,11 @@ concepts:
         line_range: 1-9999
         method: "_buildChatArea -- ChatBubble(text: settledReplyText(...)), the full pending intent list already watched"
         semantic: pass-through
+      - file: lib/features/ai_coach/services/chat_row_layout.dart
+        line_range: 1-9999
+        method: "layoutChatRows -- a card or result pill under the reply whose toolIntents link it (a4d6f1)"
+        semantic: derived
+        fields_read: [tool_intents]
     hive:
       box: coachBox
       key_prefix: tool_intents

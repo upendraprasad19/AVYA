@@ -36,19 +36,36 @@ extension _ChatArea on _AiCoachScreenState {
     final allIntents = ref.watch(pendingToolIntentsProvider);
     final visibleIntents = AiCoachScreen.filterVisibleIntents(allIntents);
 
-    final totalItems = messages.length +
-        pendingActions.length +
-        (hasWorkoutDraft ? 1 : 0) +
-        visibleIntents.length;
+    // Diagnose a4d6f1: a card or result pill sits directly under the reply that
+    // links it, never after a later message (the order is `layoutChatRows`).
+    final rows = layoutChatRows(
+      messages: messages,
+      visibleIntents: visibleIntents,
+      legacyActionCount: pendingActions.length,
+      hasWorkoutDraft: hasWorkoutDraft,
+    );
 
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
-      itemCount: totalItems,
+      itemCount: rows.length,
       itemBuilder: (context, index) {
-        // Chat messages first
-        if (index < messages.length) {
-          final message = messages[index];
+        final row = rows[index];
+        if (row is ChatIntentRow) {
+          final intent = row.intent;
+          if (intent.confirmationClass == ConfirmationClass.destructive) {
+            return _buildDestructiveIntentTile(context, intent);
+          }
+          return ToolConfirmCard(intent: intent);
+        }
+        if (row is ChatLegacyActionRow) {
+          return LogConfirmCard(action: pendingActions[row.index]);
+        }
+        if (row is ChatWorkoutDraftRow) {
+          return const WorkoutDraftSlot();
+        }
+        if (row is ChatMessageRow) {
+          final message = messages[row.index];
 
           // Unit 1 (coach-completion-tap-card) — a completion-prompt row
           // renders a dedicated two-button coach tile, NOT a chat bubble.
@@ -91,6 +108,7 @@ extension _ChatArea on _AiCoachScreenState {
                       text: message.text,
                       refs: message.toolIntents,
                       liveIntents: allIntents,
+                      repliedAt: message.timestamp,
                     ),
               isUser: message.isUser,
               isLoading: message.isLoading,
@@ -135,29 +153,7 @@ extension _ChatArea on _AiCoachScreenState {
           );
         }
 
-        // Pending instant log action cards
-        final offset = index - messages.length;
-        if (offset < pendingActions.length) {
-          return LogConfirmCard(action: pendingActions[offset]);
-        }
-
-        // Workout draft confirm card (after legacy log actions)
-        var afterActions = offset - pendingActions.length;
-        if (hasWorkoutDraft && afterActions == 0) {
-          return const WorkoutDraftSlot();
-        }
-        if (hasWorkoutDraft) afterActions -= 1;
-
-        // Phase A.11 — typed tool intent confirmation widgets
-        if (afterActions < visibleIntents.length) {
-          final intent = visibleIntents[afterActions];
-          if (intent.confirmationClass == ConfirmationClass.destructive) {
-            return _buildDestructiveIntentTile(context, intent);
-          }
-          return ToolConfirmCard(intent: intent);
-        }
-
-        // Defensive fallback — shouldn't be reached given totalItems math
+        // Defensive fallback — every ChatRow kind is handled above.
         return const SizedBox.shrink();
       },
     );
