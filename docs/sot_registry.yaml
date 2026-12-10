@@ -78,7 +78,7 @@ concepts:
           log resurrecting on the next full restore, and (151) a re-log after
           such a delete being silently dropped.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1811-1825
+        line_range: 2009-2023
         method: resolveSummarySetCount
         notes: |
           OI-246 (2026-09-28, round-2 review finding P3 — split from deleteLog's
@@ -440,7 +440,7 @@ concepts:
       key_formula: "'exercise_log_index_${istDateStr(date)}'"
     ist_sites:
       - { file: lib/core/utils/date_utils.dart, line: 27, fn: formatDateKey }
-      - { file: lib/core/services/workout_write_service.dart, line: 1809, fn: wlogKey }
+      - { file: lib/core/services/workout_write_service.dart, line: 1997, fn: wlogKey }
     forbidden_legacy_patterns:
       - { pattern: "workoutBox\\.keys.*manually.*date", reason: "O(n) scan — use the index key instead" }
       - { pattern: "DateTime\\.now\\(\\)\\.toIso8601String\\(\\)\\.substring\\(0,\\s*10\\)", reason: "UTC date, disagrees with IST-keyed reader; use istDateStr(DateTime.now())" }
@@ -677,7 +677,7 @@ concepts:
     restore_methods: [_restoreScheduledWorkouts, _restoreScheduleCompletions]
     provider_invalidation_set: [currentPlanProvider, calendarWeekProvider, todayWorkoutProvider]
     ist_sites:
-      - { file: lib/core/services/workout_write_service.dart, line: 1838, fn: scheduleKey }
+      - { file: lib/core/services/workout_write_service.dart, line: 2026, fn: scheduleKey }
     forbidden_legacy_patterns:
       - { pattern: "workoutBox\\.put\\('schedule_", reason: "Never write schedule keys directly from a widget — use WorkoutScheduleService" }
     class_constraints: |
@@ -3412,7 +3412,7 @@ concepts:
           first-time restored row as confirmed, and stamps type food.
     readers:
       - file: lib/core/services/sync_flags.dart
-        line_range: 274-292
+        line_range: 325-343
         method: customFoodAdoptEditEnabled
         semantic: switch read (opt-out; an unreadable box means ON)
         notes: |
@@ -4882,7 +4882,7 @@ concepts:
           never be refetched, because the pull stamps last_community_sync. A pull that
           fills its 10 x 500-row cap emits restore_row_ceiling_hit (community_pull:<table>).
       - file: lib/core/services/sync_flags.dart
-        line_range: 481-501
+        line_range: 534-554
         method: restorePagingFixEnabled
         notes: Opt-out polarity; with the box not open the fix stays ON.
     reader_manifest_complete: false
@@ -11061,6 +11061,48 @@ concepts:
       `HealthWriteService`. Any divergence in IST handling between
       writer + reader is a writer/reader drift instance.
 
+  - concept: custom_exercise_delete
+    domain: workout
+    behavioral_test_path: test/contracts/custom_exercise_delete_behavioral_test.dart
+    description: |
+      Deleting a custom exercise (plan docs/plans/custom-exercise-delete.md, founder 2026-12-10:
+      no cascade, an approved exercise is not deleted). ONE writer,
+      `WorkoutWriteService.deleteCustomExercise(hiveKey)`, under the SAME lock as
+      `upsertCustomExercise` (`_withCustomExerciseLock`): every `custom_exercise_*` key showing
+      the tapped row's id (`shownCustomExerciseId`: the stored id, else the WHOLE key) goes;
+      when a row has a STORED cloud uuid the delete is queued FIRST in
+      `PendingCustomExerciseDeletes` (userBox `pending_custom_exercise_deletes`, entries
+      {id, name, deleted_at_ms}); a failed removal cancels the entry by id and returns fail; a row
+      whose `approved_for_library` is true is refused (`exercise_locked`) before the queue step.
+      `settleQueuedCustomExerciseDelete` is the ONE judge of a half-done delete, by the KEY alone
+      (a writer-minted `custom_exercise_<digits>` with digits >= deleted_at_ms is a re-create:
+      entry cancelled; any other key is the remainder: removed). `upsertCustomExercise` cancels a
+      queued entry of the id it writes before its put, and with `mustExist` refuses a key that
+      holds no row. Templates, planned days and logs that name the exercise are never changed.
+      Switch `disable_custom_exercise_delete` (removal OI-671).
+    writers:
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 1791-1960
+        method: deleteCustomExercise + _deleteCustomExerciseLocked + settleQueuedCustomExerciseDelete + _withCustomExerciseLock
+        semantic: hive-write (delete) + queue-first cloud delete
+        notes: |
+          Queue first, then the keys; settle under the writer's lock; a failed removal cancels
+          the entry by id.
+      - file: lib/core/services/pending_custom_exercise_deletes.dart
+        line_range: 1-106
+        method: PendingCustomExerciseDeletes (add, read, isQueued, remove by pair, cancelFor, drained)
+        semantic: queue (userBox) + in-memory drained set
+        notes: |
+          cancelFor does NOT swallow an error (a failed cancel fails a create or edit before its put).
+      - file: lib/features/train/repositories/workout_repository.dart
+        line_range: 1410-1414
+        method: deleteCustomExercise
+        semantic: the door (repository pattern); returns the writer's WriteResult
+    readers:
+      - file: lib/shared/repositories/exercise_repository.dart
+        line_range: 541-562
+        method: getCustomExercises
+        semantic: a deleted exercise's keys are gone; the pickers and the chip row no longer show it
   - concept: custom_exercises_mutations
     domain: workout
     behavioral_test_path: test/contracts/custom_exercises_mutations_behavioral_test.dart
@@ -11095,10 +11137,14 @@ concepts:
           every hand-pick list shows every row (81a2dd). Test
           test/contracts/custom_exercise_name_unique_behavioral_test.dart.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1726-1768
+        line_range: 1737-1789
         method: upsertCustomExercise
         notes: |
-          Canonical writer (audit 2026-05-21 / A3). Locks per-key,
+          Canonical writer (audit 2026-05-21 / A3). ONE lock for every
+          custom-exercise write (`_withCustomExerciseLock`, was per key; plan
+          docs/plans/custom-exercise-delete.md 2.2); `mustExist` (the sheet's
+          EDIT) refuses a key with no row; a queued delete of the written id
+          is cancelled before the put (concept custom_exercise_delete),
           fans out to syncCustomItemsNow + pushSnapshot, telemetry pair,
           stamps source/updated_at and back-fills created_at when absent.
           custom-picker-fix (2026-09-17): the sheet's EDIT mode now routes
@@ -20627,7 +20673,7 @@ concepts:
       eligibility and has no personal-hour gate.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 744-744
+        line_range: 748-748
         method: upsertScheduled
         notes: Every schedule_<date> row the app writes; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
       - file: lib/features/train/services/workout_completion_bookkeeping.dart
@@ -20832,7 +20878,7 @@ concepts:
       future-prediction onto it through loadCompletionInputs (the same reads, without the rate).
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 744-744
+        line_range: 748-748
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
     reader_manifest_complete: true
@@ -20897,7 +20943,7 @@ concepts:
       the app's own code.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 744-744
+        line_range: 748-748
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
       - file: lib/core/services/sync/sync_workout.dart

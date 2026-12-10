@@ -251,6 +251,47 @@ class SyncFlags {
     }
   }
 
+  /// Deleting a custom exercise (plan `docs/plans/custom-exercise-delete.md`).
+  /// Opt-OUT polarity: live by default.
+  /// `configBox['disable_custom_exercise_delete'] = true` removes the feature:
+  /// no DELETE EXERCISE button, `deleteCustomExercise` returns a failure, no
+  /// drain, no queued-id restore skip and no cancel in the upsert. The writer's
+  /// one lock and `mustExist` are NOT behind it. An unreadable box means ON.
+  /// Debug-set only (OI-95): a field rollback is a revert of the merge.
+  /// Removal: its own OI.
+  static bool get customExerciseDeleteEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_custom_exercise_delete') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// `approved_for_library` of a custom exercise is server-owned (plan
+  /// `docs/plans/custom-exercise-delete.md`). Opt-OUT polarity: live by
+  /// default. `configBox['disable_custom_exercise_approved_sync'] = true`
+  /// restores the old behaviour in exactly THREE places: the push sends the
+  /// flag as stored, `adoptCloudApprovedExercises` returns at once, and
+  /// `upsertCustomExercise` writes the caller's flag over the stored one. An
+  /// unreadable box means ON. Debug-set only (OI-95). Removal: its own OI.
+  static bool get customExerciseApprovedSyncEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_custom_exercise_approved_sync') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// The custom-items pass runs one at a time, with every request bounded,
+  /// while EITHER custom delete is live (the food drain and the exercise drain
+  /// both need it). Both switches engaged: the old unserialised body.
+  static bool get customItemsSerialised =>
+      customFoodDeleteEnabled || customExerciseDeleteEnabled;
+
   /// Programme step 4c (OI-588, plan `docs/plans/custom-food-lock.md`): a
   /// community-approved custom food is locked. Opt-OUT polarity: live by
   /// default. `configBox['disable_custom_food_lock'] = true` restores the old

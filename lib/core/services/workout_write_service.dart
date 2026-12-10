@@ -10,9 +10,13 @@ import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 
+import 'custom_exercise_rules.dart';
+import 'custom_food_rules.dart' show isUuidShape, storedUuidOf;
 import 'error_telemetry.dart';
 import 'hive_service.dart';
+import 'pending_custom_exercise_deletes.dart';
 import 'pending_exlog_deletes.dart';
+import 'sync_flags.dart';
 import 'pending_template_deletes.dart';
 import 'sync_service.dart';
 import 'template_identity.dart';
@@ -1726,15 +1730,32 @@ class WorkoutWriteService {
 
   /// Upsert a user-created custom exercise at customBox key.
   /// Triggers `syncCustomItemsNow` + snapshot push.
+  ///
+  /// [mustExist] (the sheet's EDIT passes true): no row at [key] (read inside
+  /// the lock) is `fail('not_found')` with no put and no cancel, so an edit
+  /// that waited behind a delete cannot write the exercise back.
   Future<WriteResult> upsertCustomExercise({
     required String key,
     required Map<String, dynamic> exercise,
     required WriteSource source,
     WidgetRef? ref,
-  }) async {
-    final c = await _acquireLock('custom_exercise::$key');
+    bool mustExist = false,
+  }) {
+    return _withCustomExerciseLock<WriteResult>(() async {
     try {
       final customBox = HiveService.instance.customBox;
+      if (mustExist && customBox.get(key) is! Map) {
+        return WriteResult.fail('not_found');
+      }
+      // 2.3 (b) stored-flag rule goes here (unit C3).
+      final writtenId = exercise['id'];
+      if (SyncFlags.customExerciseDeleteEnabled && isUuidShape(writtenId)) {
+        // The exercise is written again: a queued DELETE of its id and a
+        // "drained in this run" mark must not survive it. A throw fails the
+        // write (the catch below) BEFORE the put.
+        await PendingCustomExerciseDeletes.cancelFor(writtenId as String);
+        PendingCustomExerciseDeletes.drained.remove(writtenId);
+      }
       final stamped = <String, dynamic>{
         ...exercise,
         'source': source.code,
@@ -1763,10 +1784,177 @@ class WorkoutWriteService {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'workout_write_service_upsert_custom_exercise'));
       return WriteResult.fail(e.toString());
-    } finally {
-      _releaseLock('custom_exercise::$key', c);
     }
+    });
   }
+
+  // ── Custom exercise delete (plan docs/plans/custom-exercise-delete.md) ──
+
+  /// ONE lock for every custom-exercise write (a per-key lock cannot order a
+  /// delete, which acts on every key of an id, against an upsert of another
+  /// key holding the same id). The food promise-tail shape.
+  Future<void> _customExerciseTail = Future<void>.value();
+
+  Future<T> _withCustomExerciseLock<T>(Future<T> Function() body) {
+    final prev = _customExerciseTail;
+    final done = Completer<void>();
+    _customExerciseTail = done.future;
+    return prev.then((_) => body()).whenComplete(done.complete);
+  }
+
+  /// The refusal sentence of an approved exercise (the sheet shows its own copy).
+  static const String kCustomExerciseLockedMessage =
+      'Approved for the community. It cannot be deleted.';
+
+  /// Test seam: awaited between the queue step and the key removal of
+  /// [deleteCustomExercise], while the writer still holds the lock.
+  @visibleForTesting
+  static Future<void> Function()? debugAfterCustomExerciseDeleteQueuedForTests;
+
+  /// Test seam: called with a key INSIDE the removal's try, before its delete;
+  /// a throw takes the failed-removal branch.
+  @visibleForTesting
+  static void Function(String key)? debugRemoveCustomExerciseKeyForTests;
+
+  /// Deletes a custom exercise (plan `docs/plans/custom-exercise-delete.md`
+  /// 2.4): every `custom_exercise_*` key showing the same id goes and, when a
+  /// row has a STORED cloud uuid, the delete is QUEUED FIRST
+  /// (`PendingCustomExerciseDeletes`). No cascade: templates, planned days and
+  /// logs are not touched. An approved exercise is refused (`exercise_locked`).
+  Future<WriteResult> deleteCustomExercise(String hiveKey) async {
+    if (!SyncFlags.customExerciseDeleteEnabled) {
+      return WriteResult.fail('custom_exercise_delete_disabled');
+    }
+    final result = await _withCustomExerciseLock<WriteResult>(() async {
+      try {
+        return await _deleteCustomExerciseLocked(hiveKey);
+      } catch (e, st) {
+        debugPrint('[WorkoutWriteService.deleteCustomExercise] $e\n$st');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'workout_write_service_delete_custom_exercise'));
+        return WriteResult.fail(e.toString());
+      }
+    });
+    if (result.success) {
+      unawaited(SyncService.instance.syncCustomItemsNow());
+      unawaited(SyncService.instance.pushSnapshot());
+    }
+    return result;
+  }
+
+  Future<WriteResult> _deleteCustomExerciseLocked(String hiveKey) async {
+    final box = HiveService.instance.customBox;
+    final row = box.get(hiveKey);
+    if (row is! Map) return WriteResult.fail('not_found');
+    final id = shownCustomExerciseId(hiveKey, row);
+    final keys = <String>[];
+    String? cloudId;
+    var name = '';
+    var locked = false;
+    for (final k in box.keys) {
+      if (k is! String || !k.startsWith(kCustomExerciseKeyPrefix)) continue;
+      final raw = box.get(k);
+      if (raw is! Map) continue;
+      if (shownCustomExerciseId(k, raw) != id) continue;
+      keys.add(k);
+      if (customExerciseLocked(raw)) locked = true;
+      cloudId ??= storedUuidOf(raw);
+      final n = raw['name'];
+      if (name.isEmpty && n is String) name = n.trim();
+    }
+    // A row at a key WITHOUT the prefix (found only by `type == 'exercise'`)
+    // is not collected: nothing to remove, and "ok" would be a lie.
+    if (keys.isEmpty) return WriteResult.fail('not_found');
+    if (locked) {
+      return WriteResult.invalid('exercise_locked', kCustomExerciseLockedMessage);
+    }
+
+    // Queue FIRST, the time read inside the lock after the keys were collected.
+    if (cloudId != null) {
+      await PendingCustomExerciseDeletes.add(
+        id: cloudId,
+        name: name,
+        deletedAtMs: DateTime.now().millisecondsSinceEpoch,
+      );
+    }
+    await debugAfterCustomExerciseDeleteQueuedForTests?.call();
+
+    try {
+      for (final k in keys) {
+        debugRemoveCustomExerciseKeyForTests?.call(k);
+        await box.delete(k);
+      }
+    } catch (e, st) {
+      // The sheet will say it failed and the exercise must still be there at
+      // the next pass: cancel the entry BY ID, or settle would call the
+      // surviving keys a remainder.
+      if (cloudId != null) {
+        try {
+          await PendingCustomExerciseDeletes.cancelFor(cloudId);
+        } catch (e2, st2) {
+          unawaited(ErrorTelemetry.recordNonFatal(e2, st2,
+              reason: 'workout_write_service_custom_exercise_delete_cancel'));
+        }
+      }
+      debugPrint('[WorkoutWriteService.deleteCustomExercise] removal: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'workout_write_service_delete_custom_exercise_remove'));
+      return WriteResult.fail(e.toString());
+    }
+    return WriteResult.ok(hiveKey);
+  }
+
+  /// What the drain does with a queued delete after
+  /// [settleQueuedCustomExerciseDelete]: `skip` (nothing to send now),
+  /// `recreated` (the user made the exercise again; entry cancelled), `ready`
+  /// (no local key holds the id).
+  static const String kCustomExerciseSettleSkip = 'skip';
+  static const String kCustomExerciseSettleRecreated = 'recreated';
+  static const String kCustomExerciseSettleReady = 'ready';
+
+  /// The drain's view of one queued delete, decided UNDER the writer's lock.
+  /// Each local key showing the id is classified BY THE KEY, no clock: a
+  /// writer-minted `custom_exercise_<digits>` (whole suffix an int) with digits
+  /// `>=` the entry's `deleted_at_ms` is a RE-CREATE (entry cancelled); every
+  /// other key (a restored `custom_exercise_<uuid>`, a smaller ms) is the
+  /// remainder of THIS delete and is removed. Total: never throws.
+  Future<String> settleQueuedCustomExerciseDelete(String id) =>
+      _withCustomExerciseLock<String>(() async {
+        try {
+          final entry = PendingCustomExerciseDeletes.read()
+              .where((e) => e['id'] == id)
+              .toList();
+          if (entry.isEmpty) return kCustomExerciseSettleSkip;
+          final deletedAtMs = entry.first['deleted_at_ms'] as int;
+          final box = HiveService.instance.customBox;
+          final remainder = <String>[];
+          for (final k in box.keys) {
+            if (k is! String || !k.startsWith(kCustomExerciseKeyPrefix)) {
+              continue;
+            }
+            final raw = box.get(k);
+            if (raw is! Map) continue;
+            if (shownCustomExerciseId(k, raw) != id) continue;
+            final ms =
+                int.tryParse(k.substring(kCustomExerciseKeyPrefix.length));
+            if (ms != null && ms >= deletedAtMs) {
+              await PendingCustomExerciseDeletes.cancelFor(id);
+              return kCustomExerciseSettleRecreated;
+            }
+            remainder.add(k);
+          }
+          for (final k in remainder) {
+            await box.delete(k);
+          }
+          return kCustomExerciseSettleReady;
+        } catch (e, st) {
+          debugPrint(
+              '[WorkoutWriteService.settleQueuedCustomExerciseDelete] $e');
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'workout_write_service_settle_custom_exercise_delete'));
+          return kCustomExerciseSettleSkip;
+        }
+      });
 
   // ─────────────────────────────────────────────────────────────
   //  Helpers (used by methods implemented in later tasks)
