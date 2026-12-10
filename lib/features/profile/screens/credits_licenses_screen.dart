@@ -40,7 +40,7 @@ class CreditsLicensesScreen extends StatelessWidget {
             children: [
               const SizedBox(height: 16),
               Text(
-                'ICANBEFITTER',
+                'AVYA',
                 style: AppTypography.h1.copyWith(fontSize: 22),
               ),
               const SizedBox(height: 12),
@@ -73,7 +73,7 @@ class CreditsLicensesScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.card),
                   onTap: () => showLicensePage(
                     context: context,
-                    applicationName: 'ICANBEFITTER',
+                    applicationName: 'AVYA',
                     applicationLegalese:
                         'Exercise artwork CC BY-SA 4.0 — workout-guide '
                         '(Bryl Lim), traced from Everkinetic.',

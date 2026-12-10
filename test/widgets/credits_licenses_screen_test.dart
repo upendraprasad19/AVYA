@@ -15,7 +15,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ICANBEFITTER'), findsOneWidget);
+    expect(find.text('AVYA'), findsOneWidget);
     expect(
       find.textContaining('workout-guide'),
       findsOneWidget,
