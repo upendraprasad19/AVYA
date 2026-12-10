@@ -717,4 +717,74 @@ void main() {
       expect(await s, WorkoutWriteService.kCustomExerciseSettleReady);
     });
   });
+
+  // Plan 2.3 (b), R1 P1: `approved_for_library` is server-owned, so an edit
+  // built from a stale snapshot never writes the flag.
+  group('the stored-flag rule (2.3 b)', () {
+    const approvedSwitch = 'disable_custom_exercise_approved_sync';
+
+    Map<String, dynamic> staleEdit(String? id, {Object? flag = false}) => {
+          ..._stored(id, 'A'),
+          'approved_for_library': flag,
+          'default_sets': 5,
+        };
+
+    test('after the flag was raised in the box, an edit whose payload says '
+        'false saves its other fields and the stored flag stays true (M: the '
+        'rule removed)', () async {
+      await _put('custom_exercise_1', _stored(_uuidA, 'A', approved: true));
+      final r = await _upsert('custom_exercise_1', staleEdit(_uuidA),
+          mustExist: true);
+      expect(r.success, isTrue);
+      final row = HiveService.instance.customBox.get('custom_exercise_1') as Map;
+      expect(row['approved_for_library'], isTrue);
+      expect(row['default_sets'], 5, reason: 'the other fields are saved');
+    });
+
+    test('MIRROR: an edit of a never-approved row keeps false', () async {
+      await _put('custom_exercise_1', _stored(_uuidA, 'A', approved: false));
+      await _upsert('custom_exercise_1', staleEdit(_uuidA, flag: true),
+          mustExist: true);
+      final row = HiveService.instance.customBox.get('custom_exercise_1') as Map;
+      expect(row['approved_for_library'], isFalse,
+          reason: 'a caller cannot raise the flag either');
+      expect(row['default_sets'], 5);
+    });
+
+    test('a stored row with NO flag key stays without the key', () async {
+      await _put('custom_exercise_1', _stored(_uuidA, 'A'));
+      expect((HiveService.instance.customBox.get('custom_exercise_1') as Map)
+          .containsKey('approved_for_library'), isFalse);
+      await _upsert('custom_exercise_1', staleEdit(_uuidA), mustExist: true);
+      final row = HiveService.instance.customBox.get('custom_exercise_1') as Map;
+      expect(row.containsKey('approved_for_library'), isFalse);
+      expect(row['default_sets'], 5);
+    });
+
+    test('a create (no row at the key) still writes the caller value false',
+        () async {
+      final r = await _upsert('custom_exercise_9', staleEdit(_uuidB));
+      expect(r.success, isTrue);
+      final row = HiveService.instance.customBox.get('custom_exercise_9') as Map;
+      expect(row['approved_for_library'], isFalse);
+    });
+
+    test('switch engaged: the caller value is written over the stored one',
+        () async {
+      await HiveService.instance.configBox.put(approvedSwitch, true);
+      await _put('custom_exercise_1', _stored(_uuidA, 'A', approved: true));
+      await _upsert('custom_exercise_1', staleEdit(_uuidA), mustExist: true);
+      final row = HiveService.instance.customBox.get('custom_exercise_1') as Map;
+      expect(row['approved_for_library'], isFalse);
+    });
+
+    test('the delete is still refused after such an edit (the lock holds)',
+        () async {
+      await _put('custom_exercise_1', _stored(_uuidA, 'A', approved: true));
+      await _upsert('custom_exercise_1', staleEdit(_uuidA), mustExist: true);
+      final r = await _delete('custom_exercise_1');
+      expect(r.success, isFalse);
+      expect(_exKeys(), ['custom_exercise_1']);
+    });
+  });
 }

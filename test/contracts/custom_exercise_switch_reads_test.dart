@@ -42,11 +42,7 @@ void main() {
       'lib/core/services/sync/sync_community.dart',
       'lib/features/train/widgets/create_custom_exercise_sheet.dart',
     };
-    const required = {
-      'lib/core/services/sync_flags.dart',
-      'lib/core/services/workout_write_service.dart',
-      'lib/features/train/widgets/create_custom_exercise_sheet.dart',
-    };
+    const required = allowed;
     final readers = _readers('customExerciseDeleteEnabled');
     expect(readers.difference(allowed), isEmpty,
         reason: 'a new reader of the delete switch needs the plan updated');
@@ -61,7 +57,7 @@ void main() {
       'lib/core/services/workout_write_service.dart',
       'lib/core/services/sync/sync_community.dart',
     };
-    const required = {'lib/core/services/sync_flags.dart'};
+    const required = allowed;
     final readers = _readers('customExerciseApprovedSyncEnabled');
     expect(readers.difference(allowed), isEmpty,
         reason: 'a new reader of the approved-sync switch needs the plan updated');

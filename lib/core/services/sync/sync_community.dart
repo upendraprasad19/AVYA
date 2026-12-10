@@ -214,6 +214,13 @@ extension SyncServiceCommunity on SyncService {
 
         if (key.startsWith('custom_exercise_')) {
           final payload = _projectCustomExercise(raw, userId);
+          // The FINGERPRINT keeps today's content (the projection WITH the
+          // flag as stored), the measurement precedent
+          // (`measurementFingerprintContent` vs `measurementMergeSafeBody`):
+          // `pushIfChanged` takes the fingerprint and the send as separate
+          // closures, so a body change re-pushes nothing on shipping.
+          final fpPayload =
+              _projectCustomExercise(raw, userId, forFingerprint: true);
           final id = payload['id'] as String?;
           if (id == null || id.isEmpty) continue;
           final rowKey = 'exercise:$id';
@@ -226,7 +233,7 @@ extension SyncServiceCommunity on SyncService {
           }
           final ok = await index.pushIfChanged(
             rowKey,
-            () => SyncFingerprint.of(payload),
+            () => SyncFingerprint.of(fpPayload),
             () async {
               await _boundCustomItemRequest(_supabase.client
                   .from('user_custom_exercises')
@@ -515,10 +522,18 @@ extension SyncServiceCommunity on SyncService {
   ///   default_reps text, default_rest_secs int, default_duration_secs
   ///   int, submitted_to_library bool, approved_for_library bool,
   ///   times_used int, created_at timestamptz.
+  ///
+  /// `approved_for_library` is server-owned (plan
+  /// `docs/plans/custom-exercise-delete.md` 3): with the approved-sync switch
+  /// live it is never SENT (the column default covers an insert). The
+  /// [forFingerprint] projection keeps today's content (the flag as stored) so
+  /// the skip index sees no change on shipping, as
+  /// `measurementFingerprintContent` does for `measurementMergeSafeBody`.
   Map<String, dynamic> _projectCustomExercise(
     Map source,
-    String userId,
-  ) {
+    String userId, {
+    bool forFingerprint = false,
+  }) {
     final src = Map<String, dynamic>.from(source);
     final defaultDur = src['default_duration_seconds'] ?? src['default_duration_secs'];
     return <String, dynamic>{
@@ -540,7 +555,8 @@ extension SyncServiceCommunity on SyncService {
       if (defaultDur != null) 'default_duration_secs': defaultDur,
       if (src['submitted_to_library'] != null)
         'submitted_to_library': src['submitted_to_library'],
-      if (src['approved_for_library'] != null)
+      if (src['approved_for_library'] != null &&
+          (forFingerprint || !SyncFlags.customExerciseApprovedSyncEnabled))
         'approved_for_library': src['approved_for_library'],
       if (src['times_used'] != null) 'times_used': src['times_used'],
       if (src['created_at'] != null) 'created_at': src['created_at'],
@@ -672,6 +688,19 @@ extension SyncServiceCommunity on SyncService {
       // A row the user deleted is not written back. The queue is read ONCE,
       // after the rows are in hand (so the pre-fetched path is covered); the
       // in-memory drained set is checked PER ROW.
+      // Plan 2.6: what the cloud holds for `approved_for_library` reaches a
+      // HELD exercise too (the name loop skips it). Collected from EVERY row in
+      // hand; a row whose map lacks the key says nothing. Bounded like the
+      // food twin (the switch is read inside the adoption).
+      final cloudApproved = <String, bool>{
+        for (final item in items)
+          if (item['id'] is String && item.containsKey('approved_for_library'))
+            item['id'] as String: item['approved_for_library'] == true,
+      };
+      await WorkoutWriteService.instance
+          .adoptCloudApprovedExercises(userId, cloudApproved)
+          .timeout(SyncService.customItemRequestTimeout, onTimeout: () {});
+
       final deleteOn = SyncFlags.customExerciseDeleteEnabled;
       final queuedIds = deleteOn
           ? PendingCustomExerciseDeletes.read()

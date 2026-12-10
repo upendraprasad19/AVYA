@@ -14,6 +14,7 @@ import 'custom_exercise_rules.dart';
 import 'custom_food_rules.dart' show isUuidShape, storedUuidOf;
 import 'error_telemetry.dart';
 import 'hive_service.dart';
+import 'hive_user_session.dart';
 import 'pending_custom_exercise_deletes.dart';
 import 'pending_exlog_deletes.dart';
 import 'sync_flags.dart';
@@ -1747,7 +1748,21 @@ class WorkoutWriteService {
       if (mustExist && customBox.get(key) is! Map) {
         return WriteResult.fail('not_found');
       }
-      // 2.3 (b) stored-flag rule goes here (unit C3).
+      // 2.3 (b) stored-flag rule: `approved_for_library` is server-owned. When
+      // a row already exists at [key], the put carries the STORED row's value
+      // (or no key when the stored row has none), whatever the caller's map
+      // says: the sheet's payload is a snapshot from when it opened and would
+      // write a stale `false` over a flag the restore adopted meanwhile. A
+      // create (no row) is unchanged. Switch engaged: the caller's value.
+      final storedRow = customBox.get(key);
+      if (SyncFlags.customExerciseApprovedSyncEnabled && storedRow is Map) {
+        exercise = Map<String, dynamic>.from(exercise);
+        if (storedRow.containsKey('approved_for_library')) {
+          exercise['approved_for_library'] = storedRow['approved_for_library'];
+        } else {
+          exercise.remove('approved_for_library');
+        }
+      }
       final writtenId = exercise['id'];
       if (SyncFlags.customExerciseDeleteEnabled && isUuidShape(writtenId)) {
         // The exercise is written again: a queued DELETE of its id and a
@@ -1955,6 +1970,62 @@ class WorkoutWriteService {
           return kCustomExerciseSettleSkip;
         }
       });
+
+  /// Plan `docs/plans/custom-exercise-delete.md` 2.6 (the exercise twin of
+  /// `NutritionWriteService.adoptCloudApprovedFoods`): the restore tells the
+  /// device what the cloud holds for `approved_for_library`, so an exercise the
+  /// community approved is locked on every device. [cloudApproved] maps an
+  /// exercise id to the cloud row's flag (a row whose cloud map lacks the key
+  /// is never passed). Under the writer's lock, keys re-read INSIDE it; ONLY
+  /// `approved_for_library` changes, on every key showing a flagged id, in both
+  /// directions: no `updated_at`, no content, no sync fire. Skips a queued or
+  /// drained delete id (delete switch live), a foreign owner (checked inside
+  /// the lock: the call can run late) and, with the approved-sync switch
+  /// engaged, everything. Total: never throws. Never call it from the drain or
+  /// settle.
+  Future<void> adoptCloudApprovedExercises(
+      String userId, Map<String, bool> cloudApproved) {
+    if (cloudApproved.isEmpty) return Future<void>.value();
+    return _withCustomExerciseLock<void>(() async {
+      try {
+        if (!SyncFlags.customExerciseApprovedSyncEnabled) return;
+        if (SyncService.instance.ownerChangedSince(userId)) return;
+        if (HiveUserSession.currentOwnerFullId != userId) return;
+        final queued = SyncFlags.customExerciseDeleteEnabled
+            ? PendingCustomExerciseDeletes.read()
+                .map((e) => e['id'] as String)
+                .toSet()
+            : const <String>{};
+        final box = HiveService.instance.customBox;
+        final changes = <String, Map<String, dynamic>>{};
+        for (final k in box.keys) {
+          if (k is! String || !k.startsWith(kCustomExerciseKeyPrefix)) continue;
+          final raw = box.get(k);
+          if (raw is! Map) continue;
+          final id = shownCustomExerciseId(k, raw);
+          final cloud = cloudApproved[id];
+          if (cloud == null) continue;
+          if (SyncFlags.customExerciseDeleteEnabled &&
+              (queued.contains(id) ||
+                  PendingCustomExerciseDeletes.drained.contains(id))) {
+            continue;
+          }
+          if ((raw['approved_for_library'] == true) == cloud) continue;
+          changes[k] = {
+            ...Map<String, dynamic>.from(raw),
+            'approved_for_library': cloud,
+          };
+        }
+        for (final e in changes.entries) {
+          await box.put(e.key, e.value);
+        }
+      } catch (e, st) {
+        debugPrint('[WorkoutWriteService.adoptCloudApprovedExercises] $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'workout_write_service_adopt_cloud_approved_exercise'));
+      }
+    });
+  }
 
   // ─────────────────────────────────────────────────────────────
   //  Helpers (used by methods implemented in later tasks)

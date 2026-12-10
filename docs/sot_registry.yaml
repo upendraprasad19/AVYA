@@ -78,7 +78,7 @@ concepts:
           log resurrecting on the next full restore, and (151) a re-log after
           such a delete being silently dropped.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 2009-2023
+        line_range: 2080-2094
         method: resolveSummarySetCount
         notes: |
           OI-246 (2026-09-28, round-2 review finding P3 — split from deleteLog's
@@ -440,7 +440,7 @@ concepts:
       key_formula: "'exercise_log_index_${istDateStr(date)}'"
     ist_sites:
       - { file: lib/core/utils/date_utils.dart, line: 27, fn: formatDateKey }
-      - { file: lib/core/services/workout_write_service.dart, line: 1997, fn: wlogKey }
+      - { file: lib/core/services/workout_write_service.dart, line: 2068, fn: wlogKey }
     forbidden_legacy_patterns:
       - { pattern: "workoutBox\\.keys.*manually.*date", reason: "O(n) scan — use the index key instead" }
       - { pattern: "DateTime\\.now\\(\\)\\.toIso8601String\\(\\)\\.substring\\(0,\\s*10\\)", reason: "UTC date, disagrees with IST-keyed reader; use istDateStr(DateTime.now())" }
@@ -677,7 +677,7 @@ concepts:
     restore_methods: [_restoreScheduledWorkouts, _restoreScheduleCompletions]
     provider_invalidation_set: [currentPlanProvider, calendarWeekProvider, todayWorkoutProvider]
     ist_sites:
-      - { file: lib/core/services/workout_write_service.dart, line: 2026, fn: scheduleKey }
+      - { file: lib/core/services/workout_write_service.dart, line: 2097, fn: scheduleKey }
     forbidden_legacy_patterns:
       - { pattern: "workoutBox\\.put\\('schedule_", reason: "Never write schedule keys directly from a widget — use WorkoutScheduleService" }
     class_constraints: |
@@ -3402,7 +3402,7 @@ concepts:
           body sends it as stored); since step 4c it is omitted while the lock switch is
           live (concept custom_food_lock).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-773
+        line_range: 606-802
         method: _restoreCustomFoods
         semantic: hive-write (restore)
         notes: |
@@ -3517,7 +3517,7 @@ concepts:
           The failure report runs after the release; every request is bounded.
     readers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-773
+        line_range: 606-802
         method: _restoreCustomFoods
         semantic: hive-write (restore) that skips a queued or drained id
         notes: |
@@ -3675,7 +3675,7 @@ concepts:
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 590-773
+        line_range: 606-802
         method: _restoreCustomFoods
         semantic: hive-write (customBox['custom_food_<id>'], the whole cloud row)
         notes: |
@@ -4862,7 +4862,7 @@ concepts:
           on purpose (a 4000-character source-grep window and a Future<void> slice
           boundary in two existing tests).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 611-624
+        line_range: 627-640
         method: _readCustomRows
         notes: |
           Shared by _restoreCustomExercises and _restoreCustomFoods: kill switch off -> the
@@ -11082,7 +11082,7 @@ concepts:
       Switch `disable_custom_exercise_delete` (removal OI-671).
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1791-1960
+        line_range: 1806-1972
         method: deleteCustomExercise + _deleteCustomExerciseLocked + settleQueuedCustomExerciseDelete + _withCustomExerciseLock
         semantic: hive-write (delete) + queue-first cloud delete
         notes: |
@@ -11098,11 +11098,62 @@ concepts:
         line_range: 1410-1414
         method: deleteCustomExercise
         semantic: the door (repository pattern); returns the writer's WriteResult
+      - file: lib/core/services/sync/sync_community.dart
+        line_range: 417-512
+        method: _anyLocalCustomExerciseKeyHolds + _drainPendingCustomExerciseDeletes
+        semantic: cloud DELETE drain
+        notes: |
+          After the food drain in `_syncCustomItemsPass`. Settle under the writer's lock, the
+          synchronous pre-send checks, DELETE by id and user_id with a third filter that keeps a
+          row the cloud approved, drained before the entry leaves, never throws. The pass is single
+          flight and bounded while EITHER custom delete is live (SyncFlags.customItemsSerialised).
     readers:
+      - file: lib/core/services/sync/sync_community.dart
+        line_range: 651-730
+        method: _restoreCustomExercises
+        semantic: skips a cloud row whose id is queued or drained
       - file: lib/shared/repositories/exercise_repository.dart
         line_range: 541-562
         method: getCustomExercises
         semantic: a deleted exercise's keys are gone; the pickers and the chip row no longer show it
+  - concept: custom_exercise_approved_flag
+    domain: workout
+    behavioral_test_path: test/sync/custom_exercise_approved_flag_test.dart
+    description: |
+      `approved_for_library` of a custom exercise is SERVER-OWNED (plan
+      docs/plans/custom-exercise-delete.md, diagnose e3b9d1). Before: the create writer stored
+      `false`, nothing wrote the cloud's value back to a held row, and the push sent the stored
+      flag whenever non-null, so an edit after approval pushed the stale `false` over the cloud's
+      `true`. Now the push never sends the flag (its fingerprint keeps the old content, so
+      shipping re-pushed nothing), `upsertCustomExercise` writes the STORED row's flag over the
+      caller's on an existing key, and `adoptCloudApprovedExercises` is the only writer of a held
+      row's flag (the restore hands it the cloud's value for every row in hand). Switch
+      `disable_custom_exercise_approved_sync` (removal OI-672).
+    writers:
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 1986-2028
+        method: adoptCloudApprovedExercises
+        semantic: hive-write of ONE field on a held row, under the custom-exercise lock
+        notes: |
+          Keys re-read inside the lock, owner checked inside it, a queued or drained delete id
+          skipped, both directions, no sync fire, never throws.
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 1738-1804
+        method: upsertCustomExercise
+        semantic: keeps the stored row's flag on an existing key (the stored-flag rule)
+      - file: lib/core/services/sync/sync_community.dart
+        line_range: 651-730
+        method: _restoreCustomExercises
+        semantic: collects {id: cloud flag} from every cloud row before the name loop and calls the adoption under a timeout
+    readers:
+      - file: lib/core/services/sync/sync_community.dart
+        line_range: 532-566
+        method: _projectCustomExercise
+        semantic: the push body omits the flag; forFingerprint keeps the old content
+      - file: lib/core/services/custom_exercise_rules.dart
+        line_range: 22-24
+        method: customExerciseLocked
+        semantic: the delete's refusal and the sheet's approved line read the local flag
   - concept: custom_exercises_mutations
     domain: workout
     behavioral_test_path: test/contracts/custom_exercises_mutations_behavioral_test.dart
@@ -20673,7 +20724,7 @@ concepts:
       eligibility and has no personal-hour gate.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 748-748
+        line_range: 749-749
         method: upsertScheduled
         notes: Every schedule_<date> row the app writes; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
       - file: lib/features/train/services/workout_completion_bookkeeping.dart
@@ -20878,7 +20929,7 @@ concepts:
       future-prediction onto it through loadCompletionInputs (the same reads, without the rate).
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 748-748
+        line_range: 749-749
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
     reader_manifest_complete: true
@@ -20943,7 +20994,7 @@ concepts:
       the app's own code.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 748-748
+        line_range: 749-749
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
       - file: lib/core/services/sync/sync_workout.dart
