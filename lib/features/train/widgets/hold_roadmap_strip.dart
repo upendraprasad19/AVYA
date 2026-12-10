@@ -48,7 +48,7 @@ class HoldRoadmapStrip extends ConsumerWidget {
           Row(
             children: [
               Text(
-                '12-WEEK ROADMAP',
+                'YOUR ROADMAP',
                 style: AppTypography.monoXs.copyWith(
                   color: AppColors.textMute,
                   letterSpacing: 1.6,

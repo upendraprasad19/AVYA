@@ -390,7 +390,7 @@ class _TrainScreenState extends ConsumerState<TrainScreen>
                                   size: 16, color: AppColors.accent),
                               const SizedBox(width: 8),
                               Text(
-                                'VIEW THE 12-WEEK ROADMAP',
+                                'VIEW YOUR ROADMAP',
                                 style: AppTypography.mono.copyWith(
                                   fontSize: 11,
                                   letterSpacing: 1.2,

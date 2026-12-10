@@ -251,7 +251,7 @@ class _WorkoutPreviewBody extends StatelessWidget {
             child: GestureDetector(
               onTap: () => context.go('/train/roadmap'),
               child: Text(
-                'See the 12-week roadmap →',
+                'See your roadmap →',
                 style: AppTypography.mono.copyWith(
                   fontSize: 10,
                   color: AppColors.accent,
