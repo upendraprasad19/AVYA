@@ -43,7 +43,7 @@ void main() {
     test('pill comes AFTER the PRs block (PrSnapshot, 83e031) and is not above the week rows',
         () {
       final stats = at('PrSnapshot(seeAll: PrSeeAll.button)');
-      final pill = at('VIEW THE 12-WEEK ROADMAP');
+      final pill = at('VIEW YOUR ROADMAP');
       final weeks = at('WeekSelector(');
       expect(stats, greaterThan(-1));
       expect(pill, greaterThan(-1));
@@ -53,11 +53,11 @@ void main() {
       expect(weeks, lessThan(stats),
           reason: 'the week schedule stays above the PRs block');
       // Exactly one pill (a move, not a copy).
-      expect('VIEW THE 12-WEEK ROADMAP'.allMatches(screen).length, 1);
+      expect('VIEW YOUR ROADMAP'.allMatches(screen).length, 1);
     });
 
     test('the hold-week roadmap strip travels with the pill', () {
-      final pill = at('VIEW THE 12-WEEK ROADMAP');
+      final pill = at('VIEW YOUR ROADMAP');
       final strip = at('HoldRoadmapStrip(');
       expect(strip, greaterThan(pill),
           reason: 'HoldRoadmapStrip belongs directly under the pill');

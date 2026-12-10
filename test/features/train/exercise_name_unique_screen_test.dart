@@ -13,6 +13,7 @@ import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/widgets/create_custom_exercise_sheet.dart';
+import 'package:icanbefitter/features/train/widgets/picker_chip_hint.dart';
 
 import 'log_exercise/card_harness.dart';
 
@@ -350,9 +351,18 @@ void main() {
       expect(_inSheet(find.text('Floor Press Test')), findsNothing,
           reason: 'mirror: with nothing typed the chip still narrows');
 
-      // A typed name is found whatever chip is selected: the duplicate-name refusal
-      // tells the user to search it (81a2dd).
+      // A typed name can always be reached, whatever chip is selected: the
+      // duplicate-name refusal tells the user to search it (81a2dd). Since the
+      // founder's 2026-12-10 call the chip narrows a search too, and the one hint
+      // line counts what it hides and shows it in one tap.
       await tester.enterText(_inSheet(find.byType(TextField)).first, 'floor');
+      await _settle(tester);
+      expect(_inSheet(find.text('Floor Press Test')), findsNothing,
+          reason: 'a Push row under the CORE chip is hidden by the chip');
+      expect(_inSheet(find.byKey(PickerChipHint.hintKey)), findsOneWidget);
+      expect(find.textContaining('1 MORE IN OTHER CATEGORIES', findRichText: true),
+          findsOneWidget);
+      await tester.tap(_inSheet(find.byKey(PickerChipHint.hintKey)));
       await _settle(tester);
       expect(_inSheet(find.text('Floor Press Test')), findsOneWidget);
       expect(_inSheet(find.text('Twin Test')), findsNothing,

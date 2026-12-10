@@ -7,6 +7,8 @@ import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/repositories/picker_rows.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/train_provider.dart';
+import '../services/picker_narrowing.dart';
+import 'picker_chip_hint.dart';
 
 /// Bottom sheet for swapping an exercise or adding a new one.
 /// Reads from Hive exerciseBox, with category chips and search.
@@ -109,19 +111,16 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
   bool _isTaken(Map<String, dynamic> ex) =>
       _takenName(ex['name'] as String? ?? '');
 
-  /// A search reads every category. With no search the chip narrows the
-  /// library rows.
-  List<Map<String, dynamic>> _filtered(List<Map<String, dynamic>> rows) {
-    if (_searchQuery.isNotEmpty) return _searched(rows);
-    if (_selectedCategory == 'All') return rows;
-    return rows
-        .where((e) => PickerRows.inCategory(e, _selectedCategory))
-        .toList();
-  }
+  /// The query and the chip both narrow the library rows (one rule with the
+  /// add sheet, [narrowPickerRows]).
+  ({List<PickerRow> shown, int hiddenByChip}) _filtered(
+          List<Map<String, dynamic>> rows) =>
+      narrowPickerRows(rows,
+          query: _searchQuery, category: _selectedCategory);
 
   /// The user's own exercises ignore the chip: many are filed under another
   /// category, or under one that has no chip.
-  List<Map<String, dynamic>> get _filteredCustom => _searchQuery.isEmpty
+  List<Map<String, dynamic>> get _filteredCustom => !isPickerSearch(_searchQuery)
       ? _customExercises
       : _searched(_customExercises);
 
@@ -138,8 +137,12 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
   @override
   Widget build(BuildContext context) {
     _takenName = PickerRows.takenMatcher(widget.takenNames);
-    final matching = _filtered(_matchingLibrary);
-    final other = _filtered(_otherLibrary);
+    final matchingNarrowed = _filtered(_matchingLibrary);
+    final otherNarrowed = _filtered(_otherLibrary);
+    final matching = matchingNarrowed.shown;
+    final other = otherNarrowed.shown;
+    final hiddenByChip =
+        matchingNarrowed.hiddenByChip + otherNarrowed.hiddenByChip;
     final filtered = [...matching, ...other];
     final filteredCustom = _filteredCustom;
 
@@ -309,8 +312,10 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
                   child: Text(
-                    _searchQuery.isNotEmpty
-                        ? 'RESULTS · ALL CATEGORIES'
+                    isPickerSearch(_searchQuery)
+                        ? (_selectedCategory == 'All'
+                            ? 'RESULTS · ALL CATEGORIES'
+                            : 'RESULTS · ${_selectedCategory.toUpperCase()}')
                         : _selectedCategory == 'All'
                             ? 'LIBRARY · ALL EXERCISES'
                             : 'LIBRARY · ${_selectedCategory.toUpperCase()}',
@@ -373,7 +378,13 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
                   ...other.map(_libraryItem),
                 ],
 
-                if (filtered.isEmpty && filteredCustom.isEmpty)
+                if (hiddenByChip > 0)
+                  PickerChipHint(
+                    hiddenByChip: hiddenByChip,
+                    onShowAll: () => setState(() => _selectedCategory = 'All'),
+                  ),
+
+                if (filtered.isEmpty && filteredCustom.isEmpty && hiddenByChip == 0)
                   Padding(
                     padding: const EdgeInsets.all(22),
                     child: Text(

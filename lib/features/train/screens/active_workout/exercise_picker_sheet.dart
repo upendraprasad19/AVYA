@@ -20,6 +20,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   String _selectedCategory = 'All';
   List<Map<String, dynamic>> _allExercises = [];
   List<Map<String, dynamic>> _filtered = [];
+  int _hiddenByChip = 0;
 
   static const _categoryFilters = [
     'All', 'Push', 'Pull', 'Legs', 'Core', 'Cardio', 'Flexibility',
@@ -41,6 +42,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       capability: TrainingHistoryAnalyzer.resolveCapabilityFromProfile(),
     ).merged;
     _filtered = _allExercises;
+    _hiddenByChip = 0;
   }
 
   @override
@@ -50,33 +52,16 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   }
 
   void _applyFilter() {
-    final typed = _searchController.text;
-    final query = typed.isEmpty ? '' : exerciseDuplicateKey(typed);
+    // One rule with the swap sheet: the query and the chip both narrow, and
+    // the matches the chip hides are counted for the hint line.
+    final narrowed = narrowPickerRows(
+      _allExercises,
+      query: _searchController.text,
+      category: _selectedCategory,
+    );
     setState(() {
-      _filtered = _allExercises.where((e) {
-        // Category filter. A typed search ignores the chip, as in the swap
-        // sheet, so a name the create guard calls taken is always found.
-        if (query.isEmpty &&
-            _selectedCategory != 'All' &&
-            !PickerRows.inCategory(e, _selectedCategory)) {
-          return false;
-        }
-        // Search filter
-        if (query.isNotEmpty) {
-          final name = exerciseDuplicateKey(e['name'] as String? ?? '');
-          if (!name.contains(query)) {
-            final aliases = e['name_aliases'];
-            if (aliases is List) {
-              final aliasMatch = aliases.any((a) =>
-                  exerciseDuplicateKey(a.toString()).contains(query));
-              if (!aliasMatch) return false;
-            } else {
-              return false;
-            }
-          }
-        }
-        return true;
-      }).toList();
+      _filtered = narrowed.shown;
+      _hiddenByChip = narrowed.hiddenByChip;
     });
   }
 
@@ -223,7 +208,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
 
           // Exercise list
           Flexible(
-            child: _filtered.isEmpty
+            child: _filtered.isEmpty && _hiddenByChip == 0
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(32),
@@ -236,8 +221,18 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.only(bottom: 20),
-                    itemCount: _filtered.length,
+                    itemCount: _filtered.length + (_hiddenByChip > 0 ? 1 : 0),
                     itemBuilder: (_, i) {
+                      if (i == _filtered.length) {
+                        return PickerChipHint(
+                          hiddenByChip: _hiddenByChip,
+                          horizontalPadding: 16,
+                          onShowAll: () {
+                            setState(() => _selectedCategory = 'All');
+                            _applyFilter();
+                          },
+                        );
+                      }
                       final ex = _filtered[i];
                       final name = ex['name'] as String? ?? 'Unknown';
                       final category = ex['category'] as String? ?? '';
