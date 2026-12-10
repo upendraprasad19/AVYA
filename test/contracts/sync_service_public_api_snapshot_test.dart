@@ -117,6 +117,7 @@ void main() {
         // restore's rows-plus-baseline contract (the attempt itself cannot be
         // driven end to end in a test).
         'restoreCustomFoodsFromRowsForTest',
+        'restoreCustomExercisesFromRowsForTest',
         'restoreExerciseLogsForSyncDomain',
         'restoreFreezesForSyncDomain',
         'restoreMeasurementsForSyncDomain',
