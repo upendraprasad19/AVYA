@@ -43,6 +43,7 @@ import 'package:icanbefitter/core/services/custom_exercise_rules.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/pending_custom_exercise_deletes.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -446,8 +447,42 @@ void main() {
       expect((stillThere.single as Map)['logging_type'], 'bodyweight_reps');
     });
 
-    test('stays gone after a restore that holds the cloud row', () {},
-        skip: 'C2: restore skip');
+    test('stays gone after a restore that holds the cloud row: while the '
+        'entry is queued AND after the drain confirmed it (drained)', () async {
+      await _put('custom_exercise_1', _stored(_uuidA, 'Dips'));
+      expect((await _delete('custom_exercise_1')).success, isTrue);
+      final cloudRow = {..._stored(_uuidA, 'Dips')..remove('is_custom'),
+          'user_id': 'u1'};
+      await SyncService.instance
+          .restoreCustomExercisesFromRowsForTest('u1', [cloudRow]);
+      expect(_exKeys(), isEmpty, reason: 'queued: the restore skips the row');
+
+      // The drain confirmed the DELETE: the entry left, the id is drained.
+      PendingCustomExerciseDeletes.drained.add(_uuidA);
+      await PendingCustomExerciseDeletes.remove(
+          _uuidA, _queue().single['deleted_at_ms'] as int);
+      expect(_queue(), isEmpty);
+      await SyncService.instance
+          .restoreCustomExercisesFromRowsForTest('u1', [cloudRow]);
+      expect(_exKeys(), isEmpty, reason: 'drained: the restore skips the row');
+    });
+
+    test('MIRROR: an exercise never deleted IS restored, and the switch SET '
+        'restores a queued id too', () async {
+      final cloudRow = {..._stored(_uuidA, 'Dips')..remove('is_custom'),
+          'user_id': 'u1'};
+      await SyncService.instance
+          .restoreCustomExercisesFromRowsForTest('u1', [cloudRow]);
+      expect(_exKeys(), ['custom_exercise_$_uuidA']);
+
+      await HiveService.instance.customBox.delete('custom_exercise_$_uuidA');
+      await HiveService.instance.configBox.put(_switch, true);
+      await PendingCustomExerciseDeletes.add(
+          id: _uuidA, name: 'Dips', deletedAtMs: 5);
+      await SyncService.instance
+          .restoreCustomExercisesFromRowsForTest('u1', [cloudRow]);
+      expect(_exKeys(), ['custom_exercise_$_uuidA']);
+    });
   });
 
   group('upsertCustomExercise: mustExist and the cancel', () {

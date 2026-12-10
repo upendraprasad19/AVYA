@@ -106,6 +106,8 @@ const _engine = <String>[
   '${_services}pending_exlog_deletes.dart',
   '${_services}pending_template_deletes.dart',
   '${_services}pending_custom_food_deletes.dart',
+  '${_services}pending_custom_exercise_deletes.dart',
+  '${_services}custom_exercise_rules.dart',
   '${_services}plan_integrity_reconciler.dart',
   '${_services}plan_window_reanchor.dart',
   '${_services}streak_progress_service.dart',

@@ -30,10 +30,14 @@ import 'sync_no_now_fallback_lib.dart'
 /// `_drainPendingCustomFoodDeletes` (OI-577, programme step 4b): the same
 /// queue shape for custom foods, a real `DELETE ... WHERE id AND user_id`
 /// per entry, removed from `PendingCustomFoodDeletes` once it lands.
+/// `_drainPendingCustomExerciseDeletes` (plan `custom-exercise-delete.md`): the
+/// same shape for custom exercises, removed from `PendingCustomExerciseDeletes`
+/// once its DELETE lands.
 const Set<String> kSyncWriteAllowlist = {
   '_drainPendingTemplateDeletes',
   '_drainPendingExlogDeletes',
   '_drainPendingCustomFoodDeletes',
+  '_drainPendingCustomExerciseDeletes',
   '_executeUserProfileUpsert',
   '_syncUserProfile',
   '_syncUserPreferences',

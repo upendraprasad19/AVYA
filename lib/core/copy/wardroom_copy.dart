@@ -207,6 +207,20 @@ class WardroomCopy {
   static const customExerciseNameTakenTemplate =
       '“{exercise}” is already in the exercise list. Search its name to add it.';
 
+  /// Delete a custom exercise (plan `docs/plans/custom-exercise-delete.md`, section 4).
+  static const customExerciseDeleteButton = 'DELETE EXERCISE';
+  static const customExerciseDeleteTitleTemplate = 'Delete {exercise}?';
+  static const customExerciseDeleteBody =
+      'Templates and planned days that use it keep it. Past workouts are unchanged. '
+      'You can create it again later.';
+  static const customExerciseDeleteCancel = 'CANCEL';
+  static const customExerciseDeleteConfirm = 'DELETE';
+  static const customExerciseApprovedLine =
+      'Approved for the community. It cannot be deleted.';
+  static const customExerciseGoneLine = 'This exercise was deleted.';
+  static const customExerciseDeleteFailed =
+      'Could not delete exercise. Try again.';
+
   /// First-use hint for the two icons (shown once per account).
   static const activeSwapMoveHintTitle = 'On every exercise';
   static const activeSwapMoveHintSwap = 'Swap — use a different exercise';
