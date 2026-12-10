@@ -305,10 +305,12 @@ void main() {
         // after the slot's release, outside that block, so it is no longer a
         // pair: -1) and `_drainPendingCustomFoodDeletes` adds two NEW pairs, its
         // per-entry catch and its outer catch (+2), both flagged from the start.
+        // 80 with the custom-exercise delete plan: `_drainPendingCustomExercise
+        // Deletes` adds the same two pairs (+2), flagged from the start.
         expect(
           pairedSiteCount,
-          equals(78),
-          reason: 'expected exactly 78 caller-level H-42 telemetry-pair '
+          equals(80),
+          reason: 'expected exactly 80 caller-level H-42 telemetry-pair '
               'sites across sync_service.dart + lib/core/services/sync/ '
               '(verified live 2026-09-28) — if this count changes, a new '
               'pair was added (it needs skipServerPost:true from the '

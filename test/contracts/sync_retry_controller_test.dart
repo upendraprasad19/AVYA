@@ -523,6 +523,8 @@ void main() {
         'sync_saved_diet_plan',
         'sync_notifications_inbox_entry',
         'upsert_coach_memory_induction',
+        'delete_custom_food',
+        'delete_custom_exercise',
       ]));
     });
 

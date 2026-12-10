@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/services/custom_exercise_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
@@ -219,7 +223,8 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
 
   /// In-flight guard: a double-tapped SAVE must not start a second write
   /// (B-pass F2). The repository also serializes creates, so this is the
-  /// UX half — the duplicate guard is the correctness half.
+  /// UX half — the duplicate guard is the correctness half. ONE flag covers
+  /// SAVE and DELETE EXERCISE: neither starts while the other runs.
   bool _saving = false;
 
   Future<void> _save() async {
@@ -229,6 +234,86 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
       await _saveOnce();
     } finally {
       _saving = false;
+    }
+  }
+
+  /// A refusal or failure shown INSIDE the sheet. A snackbar belongs to the
+  /// page behind a modal sheet and is covered by it (B-pass 2026-12-10).
+  String? _error;
+
+  void _showError(String text) {
+    if (!mounted) return;
+    setState(() => _error = text);
+  }
+
+  /// Edit mode: confirm, then delete through the repository door.
+  Future<void> _delete() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _deleteOnce();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _deleteOnce() async {
+    final existing = widget.existing;
+    final key = existing?['_key'] as String?;
+    if (existing == null || key == null || key.isEmpty) {
+      _showError(WardroomCopy.customExerciseDeleteFailed);
+      return;
+    }
+    final name = (existing['name'] as String?) ?? '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.card)),
+        title: Text(
+          WardroomCopy.customExerciseDeleteTitleTemplate
+              .replaceAll('{exercise}', name),
+          style: AppTypography.h3,
+        ),
+        content: Text(
+          WardroomCopy.customExerciseDeleteBody,
+          key: const Key('custom_exercise_delete_text'),
+          style: AppTypography.body.copyWith(color: AppColors.textDim),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('custom_exercise_delete_cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(WardroomCopy.customExerciseDeleteCancel,
+                style: AppTypography.mono.copyWith(
+                  color: AppColors.textDim,
+                  letterSpacing: 2,
+                )),
+          ),
+          TextButton(
+            key: const Key('custom_exercise_delete_confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(WardroomCopy.customExerciseDeleteConfirm,
+                style: AppTypography.mono.copyWith(
+                  color: AppColors.bad,
+                  letterSpacing: 2,
+                )),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    final res = await WorkoutRepository.instance.deleteCustomExercise(key);
+    if (!mounted) return;
+    if (res.success) {
+      Navigator.of(context).pop();
+    } else if (res.code == 'exercise_locked') {
+      _showError(res.errorMessage ?? WardroomCopy.customExerciseDeleteFailed);
+    } else if (res.errorMessage == 'not_found') {
+      _showError(WardroomCopy.customExerciseGoneLine);
+    } else {
+      _showError(WardroomCopy.customExerciseDeleteFailed);
     }
   }
 
@@ -245,14 +330,7 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
         // B-pass F5: a malformed entry point must not produce a dead SAVE
         // button. Unreachable via the sole current entry
         // (your_exercises_section injects _key), guarded with feedback.
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not update exercise. Try again.',
-                style: AppTypography.bodyS),
-            backgroundColor: AppColors.card,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        _showError(WardroomCopy.customExerciseUpdateFailed);
         return;
       }
       final updated = CreateCustomExerciseSheet.buildEditPayload(
@@ -273,19 +351,15 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
         key: key,
         exercise: updated,
         source: WriteSource.editSheet,
+        mustExist: true,
       );
       if (!mounted) return;
       if (res.success) {
         Navigator.of(context).pop();
+      } else if (res.errorMessage == 'not_found') {
+        _showError(WardroomCopy.customExerciseGoneLine);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not update exercise. Try again.',
-                style: AppTypography.bodySm),
-            backgroundColor: AppColors.card,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        _showError(WardroomCopy.customExerciseUpdateFailed);
       }
       return;
     }
@@ -539,11 +613,37 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
             ),
             const SizedBox(height: 12),
 
+            if (_error != null) ...[
+              Text(
+                _error!,
+                key: const Key('custom_exercise_error'),
+                style: AppTypography.bodyS.copyWith(color: AppColors.bad),
+              ),
+              const SizedBox(height: 10),
+            ],
             // Sharp 2-px SAVE slab
             WardButton(
               label: 'SAVE',
               onPressed: _save,
             ),
+            if (isEdit && customExerciseLocked(widget.existing!)) ...[
+              const SizedBox(height: 12),
+              Text(
+                WardroomCopy.customExerciseApprovedLine,
+                key: const Key('custom_exercise_approved_line'),
+                style: AppTypography.bodyS.copyWith(
+                  color: AppColors.textMute,
+                ),
+              ),
+            ] else if (isEdit && SyncFlags.customExerciseDeleteEnabled) ...[
+              const SizedBox(height: 10),
+              WardButton(
+                key: const Key('custom_exercise_delete'),
+                label: WardroomCopy.customExerciseDeleteButton,
+                variant: WardButtonVariant.danger,
+                onPressed: _delete,
+              ),
+            ],
           ],
         ),
       ),

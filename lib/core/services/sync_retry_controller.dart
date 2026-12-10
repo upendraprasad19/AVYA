@@ -107,6 +107,9 @@ const Set<String> kNotSweptOpTypes = {
   // Step 4b (OI-577): the custom-food DELETE drain. No sweep re-sends it, so a
   // failed delete is retried at the next relaunch or custom write (OI-582).
   'delete_custom_food',
+  // Custom-exercise delete (plan `docs/plans/custom-exercise-delete.md` 3): the
+  // same drain for exercises, retried the same way.
+  'delete_custom_exercise',
   'sync_freezes',
   'sync_saved_diet_plan',
   'sync_notifications_inbox_entry',

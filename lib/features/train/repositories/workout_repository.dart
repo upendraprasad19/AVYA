@@ -1407,6 +1407,12 @@ class WorkoutRepository {
     return id;
   }
 
+  /// Deletes the custom exercise at [hiveKey] (plan
+  /// `docs/plans/custom-exercise-delete.md` 2.7): the writer's result, so the
+  /// sheet can word `exercise_locked` and `not_found`.
+  Future<WriteResult> deleteCustomExercise(String hiveKey) =>
+      WorkoutWriteService.instance.deleteCustomExercise(hiveKey);
+
   // ── Custom Template Creation (Phase D.6) ─────────────────────
 
   /// The rows one [createTemplate] call will write, in day order. Pure, and

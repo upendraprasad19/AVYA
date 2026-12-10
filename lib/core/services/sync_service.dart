@@ -19,6 +19,8 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
         kCustomFoodValueKeys,
         shownCustomFoodId,
         storedUuidOf;
+import 'package:icanbefitter/core/services/custom_exercise_rules.dart'
+    show kCustomExerciseKeyPrefix, shownCustomExerciseId;
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart'
     show entryUnknownOf, withEntryUnknown;
@@ -65,6 +67,7 @@ import 'package:icanbefitter/core/services/sync/telemetry_resend_queue.dart';
 import 'package:icanbefitter/core/services/sync_error.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
+import 'package:icanbefitter/core/services/pending_custom_exercise_deletes.dart';
 import 'package:icanbefitter/core/services/pending_custom_food_deletes.dart';
 import 'package:icanbefitter/core/services/pending_exlog_deletes.dart';
 import 'package:icanbefitter/core/services/pending_template_deletes.dart';
@@ -248,6 +251,7 @@ class SyncService {
     // Step 4b (OI-577): per-account custom-food state; up here so nothing
     // below can throw first (the slot reset only clears the tail).
     PendingCustomFoodDeletes.resetForUser();
+    PendingCustomExerciseDeletes.resetForUser();
     _customItemsSlot.reset();
     // OI-538 4e-i-b1: the exercise-log push tracker is per user. Up here with
     // the b4e7a1 marker for the same reason: nothing below may throw first and
@@ -890,6 +894,13 @@ class SyncService {
   /// NO await there (the checks stay synchronous with the settle's return).
   @visibleForTesting
   static Future<void> Function()? debugAfterCustomFoodSettleForTests;
+
+  /// The exercise twin of [debugAfterCustomFoodSettleForTests]: awaited by
+  /// `_drainPendingCustomExerciseDeletes` between the settle and its
+  /// synchronous pre-send checks. Null in production, and then there is NO
+  /// await there.
+  @visibleForTesting
+  static Future<void> Function()? debugAfterCustomExerciseSettleForTests;
 
   /// Step 4b: ONE custom-items pass at a time (`syncCustomItemsNow` is a bare
   /// call, so two passes could otherwise overlap: an upsert of food X in flight

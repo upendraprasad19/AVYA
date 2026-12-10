@@ -109,7 +109,7 @@ extension SyncServiceCommunity on SyncService {
   /// legacy list-key path for any old-shape boxes still in the wild.
   Future<void> _syncCustomItems() async {
     Object? error;
-    if (!SyncFlags.customFoodDeleteEnabled) {
+    if (!SyncFlags.customItemsSerialised) {
       // Switch set (OI-583): the old unserialised body, no drain, no bound.
       try {
         await _syncCustomItemsPass();
@@ -161,7 +161,7 @@ extension SyncServiceCommunity on SyncService {
   /// timed-out upsert or DELETE no longer stays open to land late; the
   /// `.timeout` backstop covers a platform client that ignores the abort.
   Future<T> _boundCustomItemRequest<T>(PostgrestBuilder<T, T, T> request) {
-    if (!SyncFlags.customFoodDeleteEnabled) return request;
+    if (!SyncFlags.customItemsSerialised) return request;
     return request
         .retry(
             enabled: false, requestTimeout: SyncService.customItemRequestTimeout)
@@ -182,6 +182,11 @@ extension SyncServiceCommunity on SyncService {
       // The drain has its own try/catch: a failure never skips the push loop.
       if (SyncFlags.customFoodDeleteEnabled) {
         await _drainPendingCustomFoodDeletes(userId);
+      }
+      // Custom-exercise delete (plan `docs/plans/custom-exercise-delete.md` 3):
+      // the same drain for exercises, right after the food one.
+      if (SyncFlags.customExerciseDeleteEnabled) {
+        await _drainPendingCustomExerciseDeletes(userId);
       }
 
       final customBox = _hive.customBox;
@@ -209,6 +214,13 @@ extension SyncServiceCommunity on SyncService {
 
         if (key.startsWith('custom_exercise_')) {
           final payload = _projectCustomExercise(raw, userId);
+          // The FINGERPRINT keeps today's content (the projection WITH the
+          // flag as stored), the measurement precedent
+          // (`measurementFingerprintContent` vs `measurementMergeSafeBody`):
+          // `pushIfChanged` takes the fingerprint and the send as separate
+          // closures, so a body change re-pushes nothing on shipping.
+          final fpPayload =
+              _projectCustomExercise(raw, userId, forFingerprint: true);
           final id = payload['id'] as String?;
           if (id == null || id.isEmpty) continue;
           final rowKey = 'exercise:$id';
@@ -221,7 +233,7 @@ extension SyncServiceCommunity on SyncService {
           }
           final ok = await index.pushIfChanged(
             rowKey,
-            () => SyncFingerprint.of(payload),
+            () => SyncFingerprint.of(fpPayload),
             () async {
               await _boundCustomItemRequest(_supabase.client
                   .from('user_custom_exercises')
@@ -399,6 +411,103 @@ extension SyncServiceCommunity on SyncService {
     }
   }
 
+  /// True when any `custom_exercise_*` key of the box shows [id] (the stored
+  /// `id`, else the WHOLE key: `shownCustomExerciseId`). Synchronous on
+  /// purpose: the drain's pre-send and post-await checks must not yield.
+  bool _anyLocalCustomExerciseKeyHolds(String id) {
+    final box = _hive.customBox;
+    for (final k in box.keys) {
+      if (k is! String || !k.startsWith(kCustomExerciseKeyPrefix)) continue;
+      final raw = box.get(k);
+      if (raw is! Map) continue;
+      if (shownCustomExerciseId(k, raw) == id) return true;
+    }
+    return false;
+  }
+
+  /// The exercise twin of [_drainPendingCustomFoodDeletes] (plan
+  /// `docs/plans/custom-exercise-delete.md` section 3). Total: never throws.
+  /// The DELETE carries a third filter: a row the cloud approved while this
+  /// device still held the stale `false` is NOT deleted (the answer is empty,
+  /// the entry leaves, and the next restore writes it back approved and
+  /// locked). `delete_custom_exercise` is in `kNotSweptOpTypes`.
+  Future<void> _drainPendingCustomExerciseDeletes(String userId) async {
+    if (ownerChangedSince(userId)) return;
+    var reported = false;
+    try {
+      for (final entry in PendingCustomExerciseDeletes.read()) {
+        if (ownerChangedSince(userId)) return;
+        final id = entry['id'] as String;
+        final at = entry['deleted_at_ms'] as int;
+        if (!isUuidShape(id)) {
+          // A poison entry must leave the queue: a DELETE of a non-uuid id
+          // raises 22P02 on every pass.
+          if (ownerChangedSince(userId)) return;
+          await PendingCustomExerciseDeletes.remove(id, at);
+          continue;
+        }
+        // The first settle timeout ends this pass's drain (see the food drain).
+        var settleTimedOut = false;
+        final outcome = await WorkoutWriteService.instance
+            .settleQueuedCustomExerciseDelete(id)
+            .timeout(SyncService.customItemRequestTimeout, onTimeout: () {
+          settleTimedOut = true;
+          return WorkoutWriteService.kCustomExerciseSettleSkip;
+        });
+        if (settleTimedOut) break;
+        if (outcome != WorkoutWriteService.kCustomExerciseSettleReady) continue;
+        final afterSettle = SyncService.debugAfterCustomExerciseSettleForTests;
+        if (afterSettle != null) await afterSettle();
+
+        // Synchronous, immediately before the send: a create waiting on the
+        // writer's lock can run its cancel and put between the settle and here.
+        if (ownerChangedSince(userId)) return;
+        if (!PendingCustomExerciseDeletes.isQueued(id, at)) continue;
+        if (_anyLocalCustomExerciseKeyHolds(id)) continue;
+
+        try {
+          final rows = await _boundCustomItemRequest(_supabase.client
+              .from('user_custom_exercises')
+              .delete()
+              .eq('id', id)
+              .eq('user_id', userId)
+              .or('approved_for_library.is.null,approved_for_library.eq.false')
+              .select('id'));
+          if (ownerChangedSince(userId)) return;
+          if (!PendingCustomExerciseDeletes.isQueued(id, at)) continue;
+          if (_anyLocalCustomExerciseKeyHolds(id)) continue;
+          if (rows.isEmpty) {
+            // No row matched: never in the cloud, deleted elsewhere, approved
+            // in the cloud (the third filter), or an RLS-silent no-op.
+            unawaited(ErrorTelemetry.logEvent('custom_exercise_delete_no_row',
+                message: 'id=$id'));
+          }
+          PendingCustomExerciseDeletes.drained.add(id);
+          await PendingCustomExerciseDeletes.remove(id, at);
+        } catch (e, st) {
+          debugPrint('[SyncService._drainPendingCustomExerciseDeletes] $e');
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'sync_service_drain_custom_exercise_delete',
+              skipServerPost: true));
+          if (!reported) {
+            reported = true;
+            unawaited(_reportSyncFailure(
+                opType: 'delete_custom_exercise', error: e));
+          }
+        }
+      }
+    } catch (e, st) {
+      debugPrint('[SyncService._drainPendingCustomExerciseDeletes] outer: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_service_drain_custom_exercise_delete_outer',
+          skipServerPost: true));
+      if (!reported) {
+        unawaited(
+            _reportSyncFailure(opType: 'delete_custom_exercise', error: e));
+      }
+    }
+  }
+
   /// Projects a Hive custom-exercise map to ONLY the columns that exist
   /// on the `user_custom_exercises` Supabase table. The Hive map carries
   /// extras (`is_custom`, `type`) that PostgREST 400-rejects; before
@@ -413,10 +522,18 @@ extension SyncServiceCommunity on SyncService {
   ///   default_reps text, default_rest_secs int, default_duration_secs
   ///   int, submitted_to_library bool, approved_for_library bool,
   ///   times_used int, created_at timestamptz.
+  ///
+  /// `approved_for_library` is server-owned (plan
+  /// `docs/plans/custom-exercise-delete.md` 3): with the approved-sync switch
+  /// live it is never SENT (the column default covers an insert). The
+  /// [forFingerprint] projection keeps today's content (the flag as stored) so
+  /// the skip index sees no change on shipping, as
+  /// `measurementFingerprintContent` does for `measurementMergeSafeBody`.
   Map<String, dynamic> _projectCustomExercise(
     Map source,
-    String userId,
-  ) {
+    String userId, {
+    bool forFingerprint = false,
+  }) {
     final src = Map<String, dynamic>.from(source);
     final defaultDur = src['default_duration_seconds'] ?? src['default_duration_secs'];
     return <String, dynamic>{
@@ -438,7 +555,8 @@ extension SyncServiceCommunity on SyncService {
       if (defaultDur != null) 'default_duration_secs': defaultDur,
       if (src['submitted_to_library'] != null)
         'submitted_to_library': src['submitted_to_library'],
-      if (src['approved_for_library'] != null)
+      if (src['approved_for_library'] != null &&
+          (forFingerprint || !SyncFlags.customExerciseApprovedSyncEnabled))
         'approved_for_library': src['approved_for_library'],
       if (src['times_used'] != null) 'times_used': src['times_used'],
       if (src['created_at'] != null) 'created_at': src['created_at'],
@@ -521,6 +639,13 @@ extension SyncServiceCommunity on SyncService {
     return _fetchAllRows(table, userId, tieBreak: const ['id']);
   }
 
+  /// Entry for tests (the exercise twin of [restoreCustomFoodsFromRowsForTest]):
+  /// a restore handed the cloud rows directly, no session and no network.
+  @visibleForTesting
+  Future<void> restoreCustomExercisesFromRowsForTest(
+          String userId, List rows) =>
+      _restoreCustomExercises(userId, preFetched: rows);
+
   /// [preFetched] (C3 single-call): injected `user_custom_exercises` rows;
   /// legacy callers omit it → network read. Plan §4.
   Future<void> _restoreCustomExercises(String userId,
@@ -560,12 +685,40 @@ extension SyncServiceCommunity on SyncService {
         }
       }
 
+      // A row the user deleted is not written back. The queue is read ONCE,
+      // after the rows are in hand (so the pre-fetched path is covered); the
+      // in-memory drained set is checked PER ROW.
+      // Plan 2.6: what the cloud holds for `approved_for_library` reaches a
+      // HELD exercise too (the name loop skips it). Collected from EVERY row in
+      // hand; a row whose map lacks the key says nothing. Bounded like the
+      // food twin (the switch is read inside the adoption).
+      final cloudApproved = <String, bool>{
+        for (final item in items)
+          if (item['id'] is String && item.containsKey('approved_for_library'))
+            item['id'] as String: item['approved_for_library'] == true,
+      };
+      await WorkoutWriteService.instance
+          .adoptCloudApprovedExercises(userId, cloudApproved)
+          .timeout(SyncService.customItemRequestTimeout, onTimeout: () {});
+
+      final deleteOn = SyncFlags.customExerciseDeleteEnabled;
+      final queuedIds = deleteOn
+          ? PendingCustomExerciseDeletes.read()
+              .map((e) => e['id'] as String)
+              .toSet()
+          : const <String>{};
+
       for (final item in items) {
         final name = (item['name'] as String? ?? '').toLowerCase().trim();
         if (name.isEmpty) continue;
         if (existingNames.contains(name)) continue;
         final id = (item['id'] as String?) ??
             'restore_${DateTime.now().microsecondsSinceEpoch}';
+        if (deleteOn &&
+            (queuedIds.contains(id) ||
+                PendingCustomExerciseDeletes.drained.contains(id))) {
+          continue;
+        }
         // APK Test #15.4 / A5 — stamp `type: 'exercise'` so legacy
         // readers that filter by `ex['type'] == 'exercise'` see the
         // restored entry. Cloud `user_custom_exercises` has no `type`

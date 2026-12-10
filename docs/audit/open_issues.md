@@ -8013,3 +8013,21 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: on PR 486 (CI run 48292572429, job 148263591304, `Unit Tests shard 1/4`, head `b500e5485`) `test/scripts/oi_numbering_gate_e2e_test.dart` "Check C: a number already PUBLISHED on origin/main (same title) is exempt" failed with `Bad state: session branch (128): fatal: a branch named 'session' already exists`, right after `[spawn-retry] lost-status retry 1 of 1 git checkout -q -b session | exit=388084280`. A re-run of the shard passed. The branch changed nothing under `scripts/` or `test/scripts/`.
 - **Writer / reader**: the test's own fixture `_Fx.create` (`test/scripts/oi_numbering_gate_e2e_test.dart`, `_must` and the `git checkout -q -b session` line) runs git through the retrying spawn helper (`test/helpers/spawn.dart`), whose lost-status branch runs a non-idempotent command a second time. Diagnose `f2a8d6` (bug class 2.172) fixed this for `SyncCli.create` in `test/helpers/sync_cli_fixture.dart`; this fixture has its own copy of the chain and was not swept.
 - **Done when**: every fixture that builds a git repo through the retrying spawn helper is listed (grep for `retryingSpawn` callers that run `checkout -b`, `remote add`, `init`), the non-idempotent steps are made safe to repeat (or run without the retry), with a test that reds when the first attempt took effect and the retry runs again; this entry's test passes 20 runs in a row under load.
+
+## OI-671 — Remove the kill switch disable_custom_exercise_delete once the custom-exercise delete is device-verified
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-10 · filed via mint_oi.sh from branch `custom-exercise-delete`
+- **What**: delete the opt-out switch `disable_custom_exercise_delete`: `SyncFlags.customExerciseDeleteEnabled` and its old paths (the writer refusal, the drain gate, the restore skip gate, the upsert cancel gate, the sheet button gate; `customItemsSerialised` then reads the food switch alone or goes with OI-583), plus its tests' engaged-switch cases and the naming entry. Plan `docs/plans/custom-exercise-delete.md` (CLAUDE.md 4.6: the old path goes once the new one is verified).
+- **Reopen / do when**: the founder has checked the custom-exercise delete on a phone build.
+
+## OI-672 — Remove the kill switch disable_custom_exercise_approved_sync once the approved-flag sync is device-verified
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-10 · filed via mint_oi.sh from branch `custom-exercise-delete`
+- **What**: delete the opt-out switch `disable_custom_exercise_approved_sync`: `SyncFlags.customExerciseApprovedSyncEnabled` and its three old paths (the push sending the stored flag, the adoption returning at once, the upsert writing the caller's flag), plus its tests' engaged-switch cases and the naming entry. Plan `docs/plans/custom-exercise-delete.md` (CLAUDE.md 4.6: the old path goes once the new one is verified).
+- **Reopen / do when**: the founder has checked the custom-exercise delete on a phone build.
