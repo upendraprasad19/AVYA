@@ -946,8 +946,9 @@ void main() {
       expect(RegExp(r'\bproceed = true;').allMatches(src).length, 1);
       expect(RegExp(r'\b_capture\b').allMatches(src).length, 2,
           reason: 'the definition and the call inside _pickAndCapture');
-      expect(RegExp(r'\b_delete\b').allMatches(src).length, 2,
-          reason: 'the definition and the long-press on a gallery tile');
+      expect(RegExp(r'\b_delete\b').allMatches(src).length, 3,
+          reason: 'the definition, the long-press on a gallery tile and the '
+              'Delete button of the full-screen preview opened by a tap');
       expect(RegExp(r'\b_repo\b').allMatches(src).length, 6,
           reason: 'the field, then listStrict, ensureFreeSlotOpen, '
               'cleanupOrphanedStorage (PRO Add, unawaited), capture, delete: '

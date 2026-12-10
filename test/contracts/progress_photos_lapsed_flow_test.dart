@@ -198,6 +198,111 @@ void main() {
 
     // ── LAPSED ────────────────────────────────────────────────────────────
 
+    // ── TAP-TO-ENLARGE PREVIEW (a tap opens it; Delete lives under the photo) ──
+
+    Map<String, dynamic> withUrl(Map<String, dynamic> p) =>
+        {...p, 'signed_url': 'http://invalid.test/${p['id']}.png'};
+
+    // The preview's image spinner never settles under the test HttpClient, so
+    // pumpAndSettle would time out while a preview is open: pump fixed frames.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> openPreview(WidgetTester tester) async {
+      await tester.tap(find.text('FRONT'));
+      await settle(tester);
+    }
+
+    final previewDelete = find.byKey(const Key('photo_preview_delete'));
+
+    testWidgets('a tap opens the preview; Delete photo + confirm removes the '
+        'photo and closes the preview', (tester) async {
+      await makeFree(tester);
+      readFn = () async => [for (final p in _three) withUrl(p)];
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await openPreview(tester);
+      expect(previewDelete, findsOneWidget);
+
+      readFn = () async => [withUrl(_three[1]), withUrl(_three[2])];
+      await tester.tap(previewDelete);
+      await settle(tester);
+      await tester.tap(find.text('Delete'));
+      await settle(tester);
+
+      expect(deleted, ['a']);
+      expect(previewDelete, findsNothing, reason: 'the preview closes');
+      expect(find.text('FRONT'), findsNothing);
+      expect(find.text('SIDE'), findsOneWidget);
+    });
+
+    testWidgets('cancelling the confirm keeps the preview open and deletes '
+        'nothing', (tester) async {
+      await makeFree(tester);
+      readFn = () async => [for (final p in _three) withUrl(p)];
+      await tester.pumpWidget(_app());
+      await settle(tester);
+      await openPreview(tester);
+      await tester.tap(previewDelete);
+      await settle(tester);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(deleted, isEmpty);
+      expect(previewDelete, findsOneWidget);
+    });
+
+    testWidgets('a failed delete keeps the preview open (photo still there)',
+        (tester) async {
+      await makeFree(tester);
+      readFn = () async => [for (final p in _three) withUrl(p)];
+      ProgressPhotoRepository.debugDeleteOverride = (id) async => false;
+      await tester.pumpWidget(_app());
+      await settle(tester);
+      await openPreview(tester);
+      await tester.tap(previewDelete);
+      await settle(tester);
+      await tester.tap(find.text('Delete'));
+      await settle(tester);
+      expect(previewDelete, findsOneWidget);
+      expect(find.text('Couldn\'t delete that photo — try again'),
+          findsOneWidget);
+    });
+
+    testWidgets('delete answers false but the photo is already gone (deleted '
+        'on another device): the preview closes, no failure snackbar',
+        (tester) async {
+      await makeFree(tester);
+      readFn = () async => [for (final p in _three) withUrl(p)];
+      ProgressPhotoRepository.debugDeleteOverride = (id) async => false;
+      await tester.pumpWidget(_app());
+      await settle(tester);
+      await openPreview(tester);
+      readFn = () async => [withUrl(_three[1]), withUrl(_three[2])];
+      await tester.tap(previewDelete);
+      await settle(tester);
+      await tester.tap(find.text('Delete'));
+      await settle(tester);
+      expect(previewDelete, findsNothing);
+      expect(find.text('Couldn\'t delete that photo — try again'),
+          findsNothing);
+    });
+
+    testWidgets('a tile with no url is not tappable, long-press still deletes',
+        (tester) async {
+      await makeFree(tester);
+      readFn = () async => _three; // signed_url null
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FRONT'));
+      await tester.pumpAndSettle();
+      expect(previewDelete, findsNothing);
+      await deleteTile(tester, 'FRONT');
+      expect(deleted, ['a']);
+    });
+
     testWidgets('LAPSED with photos: the gallery with the free caption and the '
         'Add button', (tester) async {
       await makeFree(tester);
