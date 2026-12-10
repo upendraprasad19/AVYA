@@ -273,6 +273,20 @@ void main() {
       expect(row('custom_exercise_1')[_flag], isFalse);
     });
 
+    test('only the Hive owner differs (the sync view names the caller): '
+        'nothing is written', () async {
+      const other = '99999999-aaaa-bbbb-cccc-dddddddddddd';
+      await putEx('custom_exercise_1', _local(_idA, 'Dips'));
+      HiveUserSession.debugCurrentUidResolverForTests = () => other;
+      try {
+        await WorkoutWriteService.instance
+            .adoptCloudApprovedExercises(other, {_idA: true});
+      } finally {
+        HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+      }
+      expect(row('custom_exercise_1')[_flag], isFalse);
+    });
+
     test('the owner changes while the adoption waits for the lock: nothing '
         'is written', () async {
       const other = '99999999-aaaa-bbbb-cccc-dddddddddddd';
