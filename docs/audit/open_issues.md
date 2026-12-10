@@ -8020,6 +8020,8 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Blocked on**: none
 - **Verified**: never
 - **Identified**: 2026-12-10 · filed via mint_oi.sh from branch `custom-exercise-delete`
+- **What**: delete the opt-out switch `disable_custom_exercise_delete`: `SyncFlags.customExerciseDeleteEnabled` and its old paths (the writer refusal, the drain gate, the restore skip gate, the upsert cancel gate, the sheet button gate; `customItemsSerialised` then reads the food switch alone or goes with OI-583), plus its tests' engaged-switch cases and the naming entry. Plan `docs/plans/custom-exercise-delete.md` (CLAUDE.md 4.6: the old path goes once the new one is verified).
+- **Reopen / do when**: the founder has checked the custom-exercise delete on a phone build.
 
 ## OI-672 — Remove the kill switch disable_custom_exercise_approved_sync once the approved-flag sync is device-verified
 
@@ -8027,3 +8029,5 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Blocked on**: none
 - **Verified**: never
 - **Identified**: 2026-12-10 · filed via mint_oi.sh from branch `custom-exercise-delete`
+- **What**: delete the opt-out switch `disable_custom_exercise_approved_sync`: `SyncFlags.customExerciseApprovedSyncEnabled` and its three old paths (the push sending the stored flag, the adoption returning at once, the upsert writing the caller's flag), plus its tests' engaged-switch cases and the naming entry. Plan `docs/plans/custom-exercise-delete.md` (CLAUDE.md 4.6: the old path goes once the new one is verified).
+- **Reopen / do when**: the founder has checked the custom-exercise delete on a phone build.

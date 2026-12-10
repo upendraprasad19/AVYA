@@ -2,7 +2,9 @@
 
 Status: v4, 2026-12-10. Rewritten after the founder dropped the cascade (v3); review
 round 1 of v3 (1 P1, 8 P2, folded in, marked R1) and round 2 of v4 (verdict converged: no
-P0 / P1, 4 P2, folded in, marked R2) are done. CONVERGED; awaiting the founder's go. v2 (cascade, 2 review rounds, not converged) is superseded: its
+P0 / P1, 4 P2, folded in, marked R2) are done. CONVERGED; founder's go 2026-12-10 ("Yes,
+build it"). BUILT on branch `custom-exercise-delete`: C0 + C1 `8f2a27851`, C2 + C4
+`ea14cb4dd`, C3 + docs `0ddf3572b` (diagnose `e3b9d1`, removal OIs OI-671 / OI-672). v2 (cascade, 2 review rounds, not converged) is superseded: its
 PR 3 is gone and its PR 2 corrections are folded in below.
 
 ## Founder decisions (2026-12-10)
