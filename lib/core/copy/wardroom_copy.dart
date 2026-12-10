@@ -218,6 +218,8 @@ class WardroomCopy {
   static const customExerciseApprovedLine =
       'Approved for the community. It cannot be deleted.';
   static const customExerciseGoneLine = 'This exercise was deleted.';
+  static const customExerciseUpdateFailed =
+      'Could not update exercise. Try again.';
   static const customExerciseDeleteFailed =
       'Could not delete exercise. Try again.';
 

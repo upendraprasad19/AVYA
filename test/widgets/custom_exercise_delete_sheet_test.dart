@@ -36,6 +36,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -200,6 +201,18 @@ void main() {
     final confirm = find.byKey(const Key('custom_exercise_delete_confirm'));
     final cancel = find.byKey(const Key('custom_exercise_delete_cancel'));
     final sheet = find.byType(CreateCustomExerciseSheet);
+    // A refusal is shown INSIDE the sheet (a snackbar sits behind a modal
+    // sheet; `find.text` alone would find a covered one): the keyed line, a
+    // descendant of the sheet, and no snackbar at all.
+    Finder inSheetError(String text) => find.descendant(
+        of: sheet,
+        matching: find.byWidgetPredicate((w) =>
+            w is Text &&
+            w.key == const Key('custom_exercise_error') &&
+            w.data == text));
+    expect(WardroomCopy.customExerciseApprovedLine,
+        WorkoutWriteService.kCustomExerciseLockedMessage,
+        reason: 'one sentence, two constants: they must not drift');
 
     // 1. Edit mode, not approved: the button shows, the line does not.
     await tester.runAsync(() => box.put(_key(1), _row('Cable Fly')));
@@ -281,11 +294,56 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(confirm);
     await settleReal(tester);
-    expect(find.text('Approved for the community. It cannot be deleted.'),
+    expect(inSheetError('Approved for the community. It cannot be deleted.'),
         findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     expect(sheet, findsOneWidget);
     expect(box.containsKey(_key(2)), isTrue);
     await tester.runAsync(() => box.delete(_key(2)));
+    await closeSheet();
+
+    // 8b. The row removed while the sheet is open, then DELETE: the "deleted"
+    // line, inside the sheet (M: the not_found branch swapped or dropped).
+    await tester.runAsync(() => box.put(_key(21), _row('Face Pull')));
+    await openSheet(snapshot(_key(21), _row('Face Pull')));
+    await tester.runAsync(() => box.delete(_key(21)));
+    await tester.tap(deleteButton);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await settleReal(tester);
+    expect(inSheetError('This exercise was deleted.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(sheet, findsOneWidget);
+    await closeSheet();
+
+    // 8c. The removal itself fails: the generic line, inside the sheet, the
+    // row still there (M: the generic branch swapped or dropped).
+    await tester.runAsync(() => box.put(_key(22), _row('Shrug')));
+    await openSheet(snapshot(_key(22), _row('Shrug')));
+    WorkoutWriteService.debugRemoveCustomExerciseKeyForTests =
+        (_) => throw StateError('disk');
+    await tester.tap(deleteButton);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await settleReal(tester);
+    WorkoutWriteService.debugRemoveCustomExerciseKeyForTests = null;
+    expect(inSheetError(WardroomCopy.customExerciseDeleteFailed),
+        findsOneWidget);
+    expect(inSheetError('This exercise was deleted.'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(sheet, findsOneWidget);
+    expect(box.containsKey(_key(22)), isTrue);
+    await tester.runAsync(() => box.delete(_key(22)));
+    await closeSheet();
+
+    // 8d. An edit snapshot with no `_key`: DELETE says so, opens no dialog
+    // (M: the silent early return).
+    await openSheet(_row('No Key'));
+    await tester.tap(deleteButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(inSheetError(WardroomCopy.customExerciseDeleteFailed),
+        findsOneWidget);
     await closeSheet();
     ScaffoldMessenger.of(hostContext).clearSnackBars();
     await tester.pumpAndSettle();
@@ -298,7 +356,8 @@ void main() {
     await tester.runAsync(() => box.delete(_key(3)));
     await tester.tap(find.text('SAVE'));
     await settleReal(tester);
-    expect(find.text('This exercise was deleted.'), findsOneWidget);
+    expect(inSheetError('This exercise was deleted.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     expect(sheet, findsOneWidget);
     expect(box.containsKey(_key(3)), isFalse,
         reason: 'the edit must not write the exercise back');

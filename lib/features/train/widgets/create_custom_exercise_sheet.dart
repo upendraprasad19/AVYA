@@ -237,14 +237,13 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
     }
   }
 
-  void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(text, style: AppTypography.bodySm),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  /// A refusal or failure shown INSIDE the sheet. A snackbar belongs to the
+  /// page behind a modal sheet and is covered by it (B-pass 2026-12-10).
+  String? _error;
+
+  void _showError(String text) {
+    if (!mounted) return;
+    setState(() => _error = text);
   }
 
   /// Edit mode: confirm, then delete through the repository door.
@@ -261,7 +260,10 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
   Future<void> _deleteOnce() async {
     final existing = widget.existing;
     final key = existing?['_key'] as String?;
-    if (existing == null || key == null || key.isEmpty) return;
+    if (existing == null || key == null || key.isEmpty) {
+      _showError(WardroomCopy.customExerciseDeleteFailed);
+      return;
+    }
     final name = (existing['name'] as String?) ?? '';
     final confirmed = await showDialog<bool>(
       context: context,
@@ -307,11 +309,11 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
     if (res.success) {
       Navigator.of(context).pop();
     } else if (res.code == 'exercise_locked') {
-      _snack(res.errorMessage ?? WardroomCopy.customExerciseDeleteFailed);
+      _showError(res.errorMessage ?? WardroomCopy.customExerciseDeleteFailed);
     } else if (res.errorMessage == 'not_found') {
-      _snack(WardroomCopy.customExerciseGoneLine);
+      _showError(WardroomCopy.customExerciseGoneLine);
     } else {
-      _snack(WardroomCopy.customExerciseDeleteFailed);
+      _showError(WardroomCopy.customExerciseDeleteFailed);
     }
   }
 
@@ -328,14 +330,7 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
         // B-pass F5: a malformed entry point must not produce a dead SAVE
         // button. Unreachable via the sole current entry
         // (your_exercises_section injects _key), guarded with feedback.
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not update exercise. Try again.',
-                style: AppTypography.bodyS),
-            backgroundColor: AppColors.card,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        _showError(WardroomCopy.customExerciseUpdateFailed);
         return;
       }
       final updated = CreateCustomExerciseSheet.buildEditPayload(
@@ -362,16 +357,9 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
       if (res.success) {
         Navigator.of(context).pop();
       } else if (res.errorMessage == 'not_found') {
-        _snack(WardroomCopy.customExerciseGoneLine);
+        _showError(WardroomCopy.customExerciseGoneLine);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not update exercise. Try again.',
-                style: AppTypography.bodySm),
-            backgroundColor: AppColors.card,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        _showError(WardroomCopy.customExerciseUpdateFailed);
       }
       return;
     }
@@ -625,6 +613,14 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
             ),
             const SizedBox(height: 12),
 
+            if (_error != null) ...[
+              Text(
+                _error!,
+                key: const Key('custom_exercise_error'),
+                style: AppTypography.bodyS.copyWith(color: AppColors.bad),
+              ),
+              const SizedBox(height: 10),
+            ],
             // Sharp 2-px SAVE slab
             WardButton(
               label: 'SAVE',

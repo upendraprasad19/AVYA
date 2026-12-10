@@ -54,11 +54,11 @@ concepts:
       workout_log_id filter scopes a multi-session day.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 140-359
+        line_range: 145-364
         method: logExercise
         notes: stamps workout_log_id on every exlog row (Test #12 / Task A-3)
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1524-1604
+        line_range: 1529-1609
         method: deleteLog (queues PendingExlogDeletes)
         notes: |
           OI-246 (2026-09-28). deleteLog queues the row's exact natural key
@@ -78,7 +78,7 @@ concepts:
           log resurrecting on the next full restore, and (151) a re-log after
           such a delete being silently dropped.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 2080-2094
+        line_range: 2070-2084
         method: resolveSummarySetCount
         notes: |
           OI-246 (2026-09-28, round-2 review finding P3 — split from deleteLog's
@@ -362,7 +362,7 @@ concepts:
       Falls back to a once-built date-keyed map for legacy rows.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 140-359
+        line_range: 145-364
         method: logExercise
         notes: |
           appends to exercise_log_index_YYYY-MM-DD on every write. Both coach
@@ -370,7 +370,7 @@ concepts:
           submitWorkoutDraft) refresh the readers through
           invalidateWorkoutSurfaces (concept workout_surface_invalidation).
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1087-1313
+        line_range: 1092-1318
         method: moveExerciseLogs
         notes: |
           C2 (e8f4a3) — re-keys partial exlog_<fromDate>_* rows onto the
@@ -510,15 +510,15 @@ concepts:
       drain checks ownerChangedSince at each write sink.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1524-1604
+        line_range: 1529-1609
         method: deleteLog
         notes: PendingExlogDeletes.add at local-delete time (count = resolveSummarySetCount)
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1087-1313
+        line_range: 1092-1318
         method: moveExerciseLogs
         notes: add for the SOURCE day (both branches), cancelFor the TARGET day
       - file: lib/core/services/workout_write_service.dart
-        line_range: 140-359
+        line_range: 145-364
         method: logExercise
         notes: cancelFor (time-less entries only) after the index append
       - file: lib/core/services/exlog_key_migrator.dart
@@ -1372,7 +1372,7 @@ concepts:
           Rebuilds the context via buildAiContext() between retry
           rounds so the snapshot reflects post-mutation Hive state.
       - file: lib/core/services/sync_service.dart
-        line_range: 1433-1577
+        line_range: 1444-1588
         method: pushSnapshot (coalesced) -> pushSnapshotNow (body)
         semantic: pass-through
         fields_read: [<full context map>]
@@ -2177,7 +2177,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/core/services/sync_service.dart
-        line_range: 1675-1738
+        line_range: 1686-1749
         method: _replayPendingOnboardingSync (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2630,7 +2630,7 @@ concepts:
       Consumed only by WeeklyReportCard.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 140-359
+        line_range: 145-364
         method: logExercise (workout series)
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 90-222
@@ -2813,7 +2813,7 @@ concepts:
       Behavioral test/contracts/exlog_canonical_name_behavioral_test.dart.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 140-359
+        line_range: 145-364
         method: logExercise
     reader_manifest_complete: true
     readers:
@@ -3394,7 +3394,7 @@ concepts:
           CustomFoodNotifier never touches Hive; both return the WriteResult
           (`duplicate_name`, `not_found`).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 550-609
+        line_range: 566-625
         method: _projectCustomFood
         semantic: cloud push projection
         notes: |
@@ -3402,7 +3402,7 @@ concepts:
           body sends it as stored); since step 4c it is omitted while the lock switch is
           live (concept custom_food_lock).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 606-802
+        line_range: 743-926
         method: _restoreCustomFoods
         semantic: hive-write (restore)
         notes: |
@@ -3412,7 +3412,7 @@ concepts:
           first-time restored row as confirmed, and stamps type food.
     readers:
       - file: lib/core/services/sync_flags.dart
-        line_range: 325-343
+        line_range: 315-333
         method: customFoodAdoptEditEnabled
         semantic: switch read (opt-out; an unreadable box means ON)
         notes: |
@@ -3497,27 +3497,27 @@ concepts:
           cancelFor does not swallow: a failed cancel fails the create or edit before the
           put. A NEW custom_food_* writer must call it for the id it writes.
       - file: lib/core/services/sync_service.dart
-        line_range: 245-251
+        line_range: 248-255
         method: _onUserChanged (PendingCustomFoodDeletes.resetForUser + _customItemsSlot.reset)
         semantic: per-account reset, placed beside the b4e7a1 marker
         notes: |
           Before every statement that may throw; pinned by a source-order test.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 312-400
+        line_range: 324-412
         method: _drainPendingCustomFoodDeletes
         semantic: cloud DELETE drain
         notes: |
           Owner checks at the sinks, settle under the writer's lock, pre-send checks, one failure
           report per pass, never throws.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 110-296
+        line_range: 110-308
         method: _syncCustomItems + _syncCustomItemsPass (single flight)
         semantic: serial slot, user captured before the ticket, release in finally
         notes: |
           The failure report runs after the release; every request is bounded.
     readers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 606-802
+        line_range: 743-926
         method: _restoreCustomFoods
         semantic: hive-write (restore) that skips a queued or drained id
         notes: |
@@ -3529,7 +3529,7 @@ concepts:
         notes: |
           configBox disable_custom_food_delete; removal OI-583.
       - file: lib/core/services/sync_service.dart
-        line_range: 870-899
+        line_range: 874-910
         method: kCustomItemRequestTimeout + customItemRequestTimeoutForTests + _customItemsSlot
         semantic: request bound and the single-flight slot
         notes: |
@@ -3605,13 +3605,13 @@ concepts:
         notes: |
           Re-reads inside the lock; owner re-check inside the lock; skips queued and drained ids.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 646-686
+        line_range: 799-839
         method: _restoreCustomFoods (collects the cloud approved map, calls adoption under the bound)
         semantic: restore to the writer
         notes: |
           Collected before the name and id skips; a row without the key says nothing.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 494-508
+        line_range: 612-626
         method: _projectCustomFood (approved omitted under the lock switch)
         semantic: cloud push projection
         notes: |
@@ -3675,14 +3675,14 @@ concepts:
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 606-802
+        line_range: 743-926
         method: _restoreCustomFoods
         semantic: hive-write (customBox['custom_food_<id>'], the whole cloud row)
         notes: |
           Unchanged. The OI-212 half is fixed on the READ side: the row has
           `user_id` and no `type` / `is_custom`.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 912-1019
+        line_range: 941-1048
         method: syncCommunityItems (food leg, put at 530-532)
         semantic: hive-write into the SHARED foodBox (source community), ONLY behind disable_community_pull_removal
         notes: |
@@ -3746,7 +3746,7 @@ concepts:
       items is OI-96.
     writers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 912-1019
+        line_range: 941-1048
         method: syncCommunityItems (the early return, then the old body)
         semantic: no-op by default (hive-write into foodBox / exerciseBox only behind the switch)
       - file: lib/core/services/sync_flags.dart
@@ -4155,7 +4155,7 @@ concepts:
         line_range: 1-9999
         method: _syncScheduledWorkouts (confirmed :1778; constructs a SyncSkipIndex(domain: SyncSkipDomain.sched) and drives the FK-resilient upsert through its pushIfChanged closure -- the helper stores index[scheduled_date]=fp ON CONFIRMED ONLY; commit(liveKeys:) prunes to live schedule_ dates + persists after the loop)
       - file: lib/core/services/sync_service.dart
-        line_range: 501-531
+        line_range: 505-535
         method: schedPayloadFingerprint (pure static, byte-identical) + _schedHashSkipDisabled kill-switch getter
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-198
@@ -4391,7 +4391,7 @@ concepts:
         line_range: 237-480
         method: _syncNutritionLogs -> _syncNutritionLogsLegacy (legacy mode only; constructs a SyncSkipIndex(domain: SyncSkipDomain.nlog) and drives the parent + item + vacuum writes through its pushIfChanged closure -- stores index[slotId]=nlogFp ON CONFIRMED FULL-BUNDLE SUCCESS ONLY; commit(liveKeys:) prunes to live slots + persists after the loop, or CLEARS the index entirely when disabled)
       - file: lib/core/services/sync_service.dart
-        line_range: 520-580
+        line_range: 524-584
         method: nlogPayloadFingerprint / nlogHashSkipDisabledFor (pure statics, byte-identical -- plan D4) + _hashSkipKillSwitchOn(SyncSkipDomain) (generic kill-switch reader shared with exlog, replaces the deleted _nlogHashSkipDisabled getter)
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-198
@@ -4509,7 +4509,7 @@ concepts:
         line_range: 1087-1134
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 2889-2937
+        line_range: 2900-2948
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4766,7 +4766,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2500-2752
+        line_range: 2511-2763
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4845,7 +4845,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3470-3541
+        line_range: 3481-3552
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -4874,7 +4874,7 @@ concepts:
           Its own paging loop (a nested embed read) gets the same explicit-direction id
           term behind the same kill switch, and the same restore_row_ceiling_hit event.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 912-1019
+        line_range: 941-1048
         method: syncCommunityItems
         notes: |
           The community-catalogue pull (500 per page, created_at ascending): an id tie
@@ -4882,7 +4882,7 @@ concepts:
           never be refetched, because the pull stamps last_community_sync. A pull that
           fills its 10 x 500-row cap emits restore_row_ceiling_hit (community_pull:<table>).
       - file: lib/core/services/sync_flags.dart
-        line_range: 534-554
+        line_range: 522-542
         method: restorePagingFixEnabled
         notes: Opt-out polarity; with the box not open the fix stays ON.
     reader_manifest_complete: false
@@ -4896,7 +4896,7 @@ concepts:
           Writes schedule_<date> (and an additive wlog_<date>) per row; order-independent
           per date, so the fix changes WHICH rows arrive, not how they are applied.
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 526-773
+        line_range: 651-926
         method: _restoreCustomExercises / _restoreCustomFoods
         semantic: aggregated
         fields_read: [id, name]
@@ -5165,7 +5165,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2106-2327
+        line_range: 2117-2338
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -5184,7 +5184,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2045-2051
+        line_range: 2056-2062
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -5759,7 +5759,7 @@ concepts:
       pending a founder decision on removal — not fixed in this batch.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 612-742
+        line_range: 617-747
         method: markCompleted
         notes: |
           The canonical LIVE completion writer (there is no `completeWorkout`
@@ -6074,7 +6074,7 @@ concepts:
         line_range: 1-9999
         method: "createTemplate / resolveTemplateExercises / plannedTemplateRows -- every exercise resolved to a real row first (SwapService.coachExerciseById, then coachExerciseByName on exerciseName, then on exerciseId; unknown_exercise refuses before any write; OI-538 3d-ii), one upsertTemplate (WriteSource.aiCoach) per planned day storing the resolved exercise_id and exercise_name, the name check before the first write, created_at one millisecond apart per day, a failed write deletes the rows the call had written (deleteTemplate)"
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1616-1676
+        line_range: 1621-1681
         method: newTemplateKey / upsertTemplate
         notes: |
           Canonical writer scaffolded 2026-05-21 / audit A3. Routes
@@ -6086,7 +6086,7 @@ concepts:
           (train_provider.saveTemplate, template_builder_screen,
           workout_repository's createTemplate) routes through it.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1686-1725
+        line_range: 1691-1730
         method: deleteTemplate
         notes: |
           OI-252 — the canonical delete writer. Hive-only (layering:
@@ -6248,11 +6248,11 @@ concepts:
       allExercisePRsProvider is the single read path for the UI PR list.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 140-359
+        line_range: 145-364
         method: logExercise
         notes: writes the exlog_ row the rule reads; no is_pr (4e-i-b3-ii-b)
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1369-1522
+        line_range: 1374-1527
         method: editLog
         notes: the edit sheet's write (EditWorkoutLogSheet.save delegates here); no rescan since 4e-i-b3-ii-b
     # audit-2026-05-16 reader-side — full enumeration (was 3 sample
@@ -7321,20 +7321,20 @@ concepts:
       before the legacy fan-out re-runs the ops.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2201-2219
+        line_range: 2212-2230
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2232-2256
+        line_range: 2243-2267
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
           core inside `RestoreFailureCollector.run`, heals titles, THEN settles.
       - file: lib/core/services/sync_service.dart
-        line_range: 234-399
+        line_range: 237-403
         method: _onUserChanged
         notes: clears `_restoreSettledUserId` and the withheld reason on an account swap, as its FIRST statement (every later step can throw; B-pass F3).
       - file: lib/core/services/sync/sync_restore_failure_collector.dart
@@ -7352,7 +7352,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3297-3372
+        line_range: 3308-3383
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -8909,7 +8909,7 @@ concepts:
           then runs WorkoutCompletionBookkeeping.afterCompletion (count,
           streaks, badges, rank), the same step as every other door.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 618-742
+        line_range: 623-747
         method: markCompleted
         notes: |
           Canonical completion writer. Unit 1 added completedVia (default 'app';
@@ -9621,14 +9621,14 @@ concepts:
       OI-575.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 802-846
+        line_range: 806-850
         method: _ownerBearerFor
         notes: |
           The one place the token is read for a pinned push. Never reads
           ensureFreshToken's return value (its owner check reads currentUser,
           null in unit tests).
       - file: lib/core/services/sync_service.dart
-        line_range: 1457-1577
+        line_range: 1468-1588
         method: pushSnapshotNow
         notes: |
           Pins after compileDailySnapshot(); headers: ownerAuth on both the
@@ -9684,7 +9684,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3315-3315
+        line_range: 3326-3326
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -9702,7 +9702,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3267-3296
+        line_range: 3278-3307
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -9740,7 +9740,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3297-3372
+        line_range: 3308-3383
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -9915,7 +9915,7 @@ concepts:
           reopen only the closed boxes (never delete, 60 s cool-down per box);
           test: test/contracts/hive_session_same_owner_repair_behavioral_test.dart.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 744-833
+        line_range: 749-838
         method: upsertScheduled
         notes: |
           upserts a scheduled workout entry to workoutBox under schedule_
@@ -9924,7 +9924,7 @@ concepts:
           line count further; caught by check_sot_registry_parity.dart
           and fixed opportunistically while touching this file.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1524-1604
+        line_range: 1529-1609
         method: deleteLog
         notes: removes an exlog_* entry + updates exercise_log_index; fires cloud delete
       - file: lib/core/services/nutrition_write_service.dart
@@ -11099,7 +11099,7 @@ concepts:
         method: deleteCustomExercise
         semantic: the door (repository pattern); returns the writer's WriteResult
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 417-512
+        line_range: 417-509
         method: _anyLocalCustomExerciseKeyHolds + _drainPendingCustomExerciseDeletes
         semantic: cloud DELETE drain
         notes: |
@@ -11109,7 +11109,7 @@ concepts:
           flight and bounded while EITHER custom delete is live (SyncFlags.customItemsSerialised).
     readers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 651-730
+        line_range: 651-741
         method: _restoreCustomExercises
         semantic: skips a cloud row whose id is queued or drained
       - file: lib/shared/repositories/exercise_repository.dart
@@ -11142,16 +11142,16 @@ concepts:
         method: upsertCustomExercise
         semantic: keeps the stored row's flag on an existing key (the stored-flag rule)
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 651-730
+        line_range: 651-741
         method: _restoreCustomExercises
         semantic: collects {id: cloud flag} from every cloud row before the name loop and calls the adoption under a timeout
     readers:
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 532-566
+        line_range: 532-564
         method: _projectCustomExercise
         semantic: the push body omits the flag; forFingerprint keeps the old content
       - file: lib/core/services/custom_exercise_rules.dart
-        line_range: 22-24
+        line_range: 25-27
         method: customExerciseLocked
         semantic: the delete's refusal and the sheet's approved line read the local flag
   - concept: custom_exercises_mutations
@@ -11188,7 +11188,7 @@ concepts:
           every hand-pick list shows every row (81a2dd). Test
           test/contracts/custom_exercise_name_unique_behavioral_test.dart.
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1737-1789
+        line_range: 1731-1802
         method: upsertCustomExercise
         notes: |
           Canonical writer (audit 2026-05-21 / A3). ONE lock for every
@@ -11201,7 +11201,7 @@ concepts:
           custom-picker-fix (2026-09-17): the sheet's EDIT mode now routes
           through here (source `edit_sheet`).
       - file: lib/features/train/widgets/create_custom_exercise_sheet.dart
-        line_range: 218-354
+        line_range: 222-428
         method: _save
         notes: |
           CREATE mode calls WorkoutRepository.createCustomExercise (d5c2e8,
@@ -11215,7 +11215,7 @@ concepts:
           id/created_at/equipment_needed/approved_for_library
           (buildEditPayload — round-2 P1-1/P1-2).
       - file: lib/core/services/sync/sync_community.dart
-        line_range: 635-712
+        line_range: 651-741
         method: _restoreCustomExercises
         notes: cloud → Hive restore at sign-in
     reader_manifest_complete: true
@@ -16116,7 +16116,7 @@ concepts:
           at :969 (the cloud progress row; both cites re-derived 2026-11-14 from
           the 'current_week': 1 literal, the old 473 / 786 had drifted). NOT routed through the projection (no need).
       - file: lib/core/services/sync_service.dart
-        line_range: 1668-1679
+        line_range: 1679-1690
         method: _replayPendingOnboardingSync (NO LONGER writes current_week)
         notes: |
           B-pass F1: this boot-replay used to pass the frozen Hive current_week
@@ -16264,7 +16264,7 @@ concepts:
       enforced at merge.
     writers:
       - file: docs/blast_radius.yaml
-        line_range: 39-721
+        line_range: 39-723
         method: paths list (declaration order, first match wins)
         notes: |
           THE canonical writer. Exact-path rules must be declared ABOVE the
@@ -16373,7 +16373,7 @@ concepts:
           Never throws: an escape here would kill the user's ENTIRE daily
           snapshot via compileDailySnapshot -> pushSnapshotNow, not just prefs.
       - file: lib/core/services/sync_service.dart
-        line_range: 1370-1431
+        line_range: 1381-1442
         method: compileDailySnapshot
         semantic: pass-through
         notes: >
@@ -18855,7 +18855,7 @@ concepts:
       is ON (default OFF, ship-dark, OI-126).
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 675-684
+        line_range: 680-689
         method: markCompleted (no-prior-schedule branch)
         notes: stamps type:'logged' for AI-coach-only logging with no prior scheduled day
       - file: lib/core/services/sync/sync_workout.dart
@@ -21123,7 +21123,7 @@ concepts:
       unavailable); a library read with no cloud row is unavailable.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 140-359
+        line_range: 145-364
         method: logExercise
         notes: The exercise summary + set rows the scan reads (workout_log_exercises, workout_log_sets), pushed by the sync fan-out.
       - file: lib/core/services/health_write_service.dart
@@ -23825,7 +23825,7 @@ concepts:
       'exercise_log' in lib/ outside the restore writer's one map entry.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 140-359
+        line_range: 145-364
         method: logExercise (device writer; no type field)
         semantic: per-row
       - file: lib/core/services/sync/sync_workout.dart
@@ -23860,7 +23860,7 @@ concepts:
         semantic: count
         fields_read: [via countBeatenPrs]
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1762-1771
+        line_range: 1768-1777
         method: getAllExerciseLogKeysForLifetimeSum
         semantic: aggregated
         fields_read: [sets, volume_kg, weight_kg, reps_completed]
@@ -23909,11 +23909,11 @@ concepts:
         method: loggedNameForPlannedExercise
         semantic: per-row
       - file: lib/core/services/workout_write_service.dart
-        line_range: 296-307
+        line_range: 301-312
         method: logExercise (coach_logged carry-forward)
         semantic: per-row
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1255-1265
+        line_range: 1260-1270
         method: moveExerciseLogs collision (coach_logged OR)
         semantic: per-row
       - file: lib/core/services/exlog_key_migrator.dart

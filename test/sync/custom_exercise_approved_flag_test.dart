@@ -44,6 +44,8 @@
 // A plain test(), not testWidgets (real file I/O hangs in a testWidgets body).
 library;
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -255,6 +257,79 @@ void main() {
       await WorkoutWriteService.instance.adoptCloudApprovedExercises(
           '99999999-aaaa-bbbb-cccc-dddddddddddd', {_idA: true});
       expect(row('custom_exercise_1')[_flag], isFalse);
+    });
+
+    test('only the sync owner view changed (Hive owner unchanged): nothing '
+        'is written', () async {
+      const other = '99999999-aaaa-bbbb-cccc-dddddddddddd';
+      await putEx('custom_exercise_1', _local(_idA, 'Dips'));
+      HiveUserSession.debugCurrentUidResolverForTests = () => other;
+      try {
+        await WorkoutWriteService.instance
+            .adoptCloudApprovedExercises(kTestUserId, {_idA: true});
+      } finally {
+        HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+      }
+      expect(row('custom_exercise_1')[_flag], isFalse);
+    });
+
+    test('the owner changes while the adoption waits for the lock: nothing '
+        'is written', () async {
+      const other = '99999999-aaaa-bbbb-cccc-dddddddddddd';
+      await putEx('custom_exercise_1', _local(_idA, 'Dips'));
+      await putEx('custom_exercise_2', _local(_idB, 'Rows'));
+      final gate = Completer<void>();
+      final parked = Completer<void>();
+      WorkoutWriteService.debugAfterCustomExerciseDeleteQueuedForTests =
+          () async {
+        parked.complete();
+        await gate.future;
+      };
+      final parkedDelete =
+          WorkoutWriteService.instance.deleteCustomExercise('custom_exercise_2');
+      await parked.future;
+      final adoption = WorkoutWriteService.instance
+          .adoptCloudApprovedExercises(kTestUserId, {_idA: true});
+      HiveUserSession.debugCurrentUidResolverForTests = () => other;
+      gate.complete();
+      try {
+        await parkedDelete;
+        await adoption;
+      } finally {
+        WorkoutWriteService.debugAfterCustomExerciseDeleteQueuedForTests = null;
+        HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+      }
+      expect(row('custom_exercise_1')[_flag], isFalse);
+    });
+
+    test('a writer stuck in its lock does not stall the restore past the '
+        'bound (M: no .timeout)', () async {
+      SyncService.customItemRequestTimeoutForTests =
+          const Duration(milliseconds: 200);
+      await putEx('custom_exercise_1', _local(_idA, 'Dips'));
+      await putEx('custom_exercise_2', _local(_idB, 'Rows'));
+      final gate = Completer<void>();
+      final parked = Completer<void>();
+      WorkoutWriteService.debugAfterCustomExerciseDeleteQueuedForTests =
+          () async {
+        parked.complete();
+        await gate.future;
+      };
+      final parkedDelete =
+          WorkoutWriteService.instance.deleteCustomExercise('custom_exercise_2');
+      await parked.future;
+      try {
+        final sw = Stopwatch()..start();
+        await restore([_cloud(_idA, 'Dips')])
+            .timeout(const Duration(seconds: 10));
+        expect(sw.elapsed, lessThan(const Duration(seconds: 5)),
+            reason: 'the restore returned although the lock was held');
+      } finally {
+        gate.complete();
+        await parkedDelete;
+        WorkoutWriteService.debugAfterCustomExerciseDeleteQueuedForTests = null;
+        SyncService.customItemRequestTimeoutForTests = null;
+      }
     });
 
     test('an empty map writes nothing and returns', () async {

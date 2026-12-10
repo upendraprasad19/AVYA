@@ -10,10 +10,13 @@ library;
 /// exercise made on this device, `custom_exercise_<cloud id>` for one restored).
 const String kCustomExerciseKeyPrefix = 'custom_exercise_';
 
-/// The id the repository SHOWS for a custom-exercise row
-/// (`ExerciseRepository.getCustomExercises`): the stored `id` when it is a
-/// non-empty String, else the WHOLE Hive key (NOT the food rule, which returns
-/// the key suffix). The delete and the settle use THIS one rule.
+/// The id the delete, the settle and the drain group a custom-exercise row by:
+/// the stored `id` when it is a non-empty String, else the WHOLE Hive key (NOT
+/// the food rule, which returns the key suffix). It agrees with what
+/// `ExerciseRepository.getCustomExercises` shows for every row a writer makes
+/// (a String id, or none); the repository substitutes the key only for a NULL
+/// id, so a hand-made row with an empty or non-String id is shown with that
+/// value and grouped here by its key.
 String shownCustomExerciseId(String key, Map row) {
   final id = row['id'];
   return id is String && id.isNotEmpty ? id : key;

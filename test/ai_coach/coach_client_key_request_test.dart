@@ -338,7 +338,7 @@ void main() {
     test('the account switch clears the counter', () {
       final sync = File('lib/core/services/sync_service.dart').readAsStringSync();
       final start = sync.indexOf('void _onUserChanged() {');
-      expect(sync.substring(start, start + 1300),
+      expect(sync.substring(start, start + 1250),
           contains('CoachInteractionRepository.clearInFlight();'));
     });
   });
