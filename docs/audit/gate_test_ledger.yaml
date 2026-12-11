@@ -1395,6 +1395,8 @@ check_snackbar_action_persist.dart:
     SnackBar parameter actionOverflowThreshold was added as a fixture and
     killed it, 1 red); `:` check dropped from the argument-name test (1 red);
     main() never fails (1 red, e2e); the empty-tree guard dropped (1 red,
-    e2e). The widget test pins the SDK default itself (an action bar without
+    e2e); the SnackBar.new( spelling branch removed (1 red); raw-string
+    handling off (1 red); the ${...} interpolation branch disabled (1 red).
+    The widget test pins the SDK default itself (an action bar without
     `persist: false` stays past its duration) so a Flutter upgrade that
     changes it is noticed.

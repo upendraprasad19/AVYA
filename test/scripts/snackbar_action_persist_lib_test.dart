@@ -82,6 +82,20 @@ void f() {
           hasLength(1));
     });
 
+    test('a raw string ending in a backslash does not swallow the code after '
+        'it', () {
+      expect(
+          _scan("x = r'\\'; y = SnackBar(content: a, action: b);"),
+          hasLength(1));
+    });
+
+    test('a quote inside a \${...} interpolation does not end the string',
+        () {
+      expect(
+          _scan("x = \"\${'\"'}\"; y = SnackBar(content: a, action: b);"),
+          hasLength(1));
+    });
+
     test('the constructor tear-off spelling SnackBar.new( is scanned too', () {
       expect(_scan("x = SnackBar.new(content: a, action: b);"), hasLength(1));
       expect(
