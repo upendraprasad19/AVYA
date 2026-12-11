@@ -1579,7 +1579,7 @@ concepts:
         semantic: display-only
         fields_read: [isPro]
       - file: lib/features/train/screens/phase_roadmap_screen.dart
-        line_range: 154-160
+        line_range: 147-153
         method: PhaseRoadmapScreen build
         semantic: display-only
         fields_read: [isPro]
@@ -12126,7 +12126,7 @@ concepts:
           so a read failure is NextRankFailed, never SD2 or top);
           _getNextRankFromLadder / _getEtaNextPromotion are gone.
       - file: lib/features/train/screens/phase_roadmap_screen.dart
-        line_range: 152-190
+        line_range: 145-183
         method: PhaseRoadmapScreen.build → getCurrentRank / getNextRank
         semantic: display-only
         fields_read: [current_rank_code]
@@ -12477,7 +12477,7 @@ concepts:
         semantic: latest
         fields_read: [schedule_<date>.* via getScheduleForDate]
       - file: lib/features/train/screens/phase_roadmap_screen.dart
-        line_range: 159-189
+        line_range: 152-182
         method: build → getProgramWeek (derives from getCurrentWeekNumber; the screen no longer calls getCurrentWeekNumber itself, roadmap marker follows rank 2026-12-11)
         semantic: latest
         fields_read: [computed week-1-to-4 from plan_start_date]

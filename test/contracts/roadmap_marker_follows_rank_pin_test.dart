@@ -45,7 +45,7 @@ void main() {
             .hasMatch(src),
         isTrue);
     expect(
-        RegExp(r'roadmapSafeNextTag\(\s*\(\) => RankService\.instance\.getNextRank\(\)\?\.daysUntilEligible')
+        RegExp(r'roadmapSafeNextTag\(\s*\(\) => RankService\.instance\.getNextRank\(\)')
             .hasMatch(src),
         isTrue,
         reason: 'getNextRank has no catch; it must go through the guard');

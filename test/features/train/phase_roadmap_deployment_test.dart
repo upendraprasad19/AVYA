@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
+import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/features/train/screens/phase_roadmap_screen.dart';
 
 Future<void> _pump(
@@ -99,12 +100,14 @@ void main() {
       }
     });
 
-    test('the next row is the ordinal above, none at the top', () {
-      expect(roadmapNextRowCode('SD2'), 'SD1');
-      expect(roadmapNextRowCode('SD1'), 'LS');
-      expect(roadmapNextRowCode('LS'), 'PO');
-      expect(roadmapNextRowCode('PO'), 'CPO');
-      expect(roadmapNextRowCode('Cdr'), 'Capt');
+    test('the next row is the ordinal above for EVERY rank, none at the top',
+        () {
+      for (var i = 0; i < kRankLadder.length; i++) {
+        final code = kRankLadder[i].code;
+        expect(roadmapNextRowCode(code),
+            i + 1 < kRankLadder.length ? kRankLadder[i + 1].code : isNull,
+            reason: code);
+      }
       expect(roadmapNextRowCode('Capt'), isNull);
     });
 
@@ -119,8 +122,12 @@ void main() {
     });
 
     test('a next-rank read that throws drops the tag and does not throw', () {
-      expect(roadmapSafeNextTag(() => 46), 'NEXT · 46 DAYS TO GO');
-      expect(roadmapSafeNextTag(() => null), 'NEXT RANK');
+      RankInfo next(int? days) =>
+          RankInfo(entry: rankByCode('PO')!, daysUntilEligible: days);
+      expect(roadmapSafeNextTag(() => next(46)), 'NEXT · 46 DAYS TO GO');
+      expect(roadmapSafeNextTag(() => next(null)), 'NEXT RANK');
+      // No next rank (the top rank) is no tag, not NEXT RANK.
+      expect(roadmapSafeNextTag(() => null), isNull);
       expect(roadmapSafeNextTag(() => throw StateError('hive closed')), isNull);
     });
   });
@@ -221,6 +228,40 @@ void main() {
       await _pump(tester, phase: 4, weekInPhase: 1, rankCode: 'ls');
       expect(find.text('YOU ARE HERE · SEAMAN 2ND CLASS'), findsOneWidget);
       expect(_dy(tester, _marker), lessThan(_dy(tester, _row('Seaman 1st Class'))));
+    });
+
+    testWidgets('every rank renders exactly one marker, and the tag sits on '
+        'the next rank row', (tester) async {
+      for (final r in kRankLadder) {
+        final next = roadmapNextRowCode(r.code);
+        await _pump(
+          tester,
+          phase: 6,
+          weekInPhase: 1,
+          rankCode: r.code,
+          nextTag: next == null ? null : 'NEXT · 9 DAYS TO GO',
+        );
+        expect(_marker, findsOneWidget, reason: r.code);
+        expect(find.text('YOU ARE HERE · ${r.displayName.toUpperCase()}'),
+            findsOneWidget,
+            reason: r.code);
+        expect(_tag, next == null ? findsNothing : findsOneWidget,
+            reason: r.code);
+        if (next != null) {
+          final i = kRankLadder.indexWhere((e) => e.code == next);
+          final tagY = _dy(tester, _tag);
+          // The tag is the second line of the NEXT row: under its name and,
+          // when another row follows, above that row's name.
+          expect(tagY,
+              greaterThan(_dy(tester, _row(kRankLadder[i].displayName))),
+              reason: r.code);
+          if (i + 1 < kRankLadder.length) {
+            expect(tagY,
+                lessThan(_dy(tester, _row(kRankLadder[i + 1].displayName))),
+                reason: r.code);
+          }
+        }
+      }
     });
 
     testWidgets('hold arm: counter suppressed, the marker does not move', (

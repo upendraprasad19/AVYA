@@ -120,6 +120,10 @@ tag on the held row instead of the next; `days != null` arm swapped.
 - A marker above the highlighted phase block is expected for ranks earned earlier in the deployment: the founder case
   (LS, Hypertrophy active) puts the marker between the LS row and the Strength block, two blocks above the highlight. No
   special handling of the Foundation block. (R1-6)
+- The rank is read imperatively, like this screen's other reads (progress, program week): a promotion that lands while the
+  Roadmap is open shows after the screen is reopened. A `userProfileProvider` watch was tried in the B-pass and removed: a
+  corrupt stored profile makes that provider rethrow and the screen's existing `weekIdentityProvider` fails first on the same
+  data, so the extra watch cannot be tested in isolation and adds a red-screen path. (B-pass F3)
 - Local Hive is the reader, as for the chip: a rank promoted on another device appears after that device's restore.
 
 ## 7. Out of scope

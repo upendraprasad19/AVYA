@@ -75,6 +75,28 @@ void main() {
     expect(find.textContaining('PROGRAM WEEK'), findsNothing);
   });
 
+  testWidgets('getNextRank throws (a non-numeric deployments_complete): the '
+      'screen still shows the marker at the rank held, no tag, no exception',
+      (tester) async {
+    await ensureHive(tester);
+    await tester.runAsync(() async {
+      final box = HiveService.instance.userBox;
+      await box.put('profile', {'current_rank_code': 'LS'});
+      // Only rankEvaluationInputs reads this key (`as int?` throws); the
+      // screen and getCurrentRank never do.
+      await box.put('progress', {
+        'current_phase': 6,
+        'deployments_complete': 'x',
+      });
+    });
+    expect(() => RankService.instance.getNextRank(), throwsA(isA<TypeError>()),
+        reason: 'the premise: getNextRank has no catch');
+    await _pump(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('YOU ARE HERE · LEADING SEAMAN'), findsOneWidget);
+    expect(find.byKey(const ValueKey('roadmap_next_tag')), findsNothing);
+  });
+
   testWidgets('a lowercase code in the profile reads as Seaman 2nd Class',
       (tester) async {
     await ensureHive(tester);

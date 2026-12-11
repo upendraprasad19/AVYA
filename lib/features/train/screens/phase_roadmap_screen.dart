@@ -44,16 +44,7 @@ String? roadmapMarkerAfterRow(String rankCode) =>
 
 /// Every rank that has a row on the roadmap (SD2 has none).
 const Set<String> _kRowCodes = {
-  'SD1',
-  'LS',
-  'PO',
-  'CPO',
-  'MCPO',
-  'SubLt',
-  'Lt',
-  'LtCdr',
-  'Cdr',
-  'Capt',
+  'SD1', 'LS', 'PO', 'CPO', 'MCPO', 'SubLt', 'Lt', 'LtCdr', 'Cdr', 'Capt', //
 };
 
 /// Code of the row after the held rank (the one that carries the NEXT tag), or
@@ -78,10 +69,12 @@ String roadmapNextTag(int? daysUntilEligible) => daysUntilEligible == null
 
 /// [roadmapNextTag] over a read that may throw (`RankService.getNextRank` has
 /// no catch and walks Hive and the streak): a throw is reported and the tag is
-/// dropped, the marker still shows, the screen never goes red.
-String? roadmapSafeNextTag(int? Function() read) {
+/// dropped, the marker still shows, the screen never goes red. No next rank
+/// (the top rank) is no tag, never `NEXT RANK`.
+String? roadmapSafeNextTag(RankInfo? Function() read) {
   try {
-    return roadmapNextTag(read());
+    final next = read();
+    return next == null ? null : roadmapNextTag(next.daysUntilEligible);
   } catch (e, st) {
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'phase_roadmap_next_tag'));
@@ -171,7 +164,7 @@ class PhaseRoadmapScreen extends ConsumerWidget {
     // never the raw profile string). getNextRank has no catch: guarded.
     final rank = RankService.instance.getCurrentRank();
     final nextTag = roadmapSafeNextTag(
-      () => RankService.instance.getNextRank()?.daysUntilEligible,
+      () => RankService.instance.getNextRank(),
     );
     // FOB-1 (OI-60): getProgramWeek is programWeekFor(phase,
     // getCurrentWeekNumber()), and that inner call clamps to [1,4] — so a

@@ -14,7 +14,7 @@ sot_registry_entry: rank_monotonic_current_code (reader row added: PhaseRoadmapS
 writers:
   - { file: lib/core/services/rank_service.dart, method_or_widget: "evaluateAndPromote writes profile.current_rank_code (Hive + cloud); unchanged", line: 75 }
 readers:
-  - { file: lib/features/train/screens/phase_roadmap_screen.dart, method_or_widget: "PhaseRoadmapScreen.build: getCurrentRank().entry.code and getNextRank().daysUntilEligible (guarded) -> RoadmapBody", line: 172 }
+  - { file: lib/features/train/screens/phase_roadmap_screen.dart, method_or_widget: "PhaseRoadmapScreen.build: getCurrentRank().entry.code and getNextRank() (guarded) -> RoadmapBody", line: 165 }
   - { file: lib/features/train/screens/phase_roadmap_screen.dart, method_or_widget: "roadmapMarkerAfterRow / RoadmapBody placement of _YouAreHere", line: 42 }
 hive_key_prefix: none
 hive_key_formula: "not applicable: display only, no new key"
@@ -33,6 +33,7 @@ forbidden_patterns_checked:
   - { pattern: "roadmapLadderMarkerIndex / roadmapAbsoluteWeek / PROGRAM WEEK / HOLDING AFTER / getCurrentWeekNumber in phase_roadmap_screen.dart", absent: true }
 proposed_fix: |
   The marker follows the rank held. `roadmapMarkerAfterRow(code)` names the row the marker goes after (null = before SD1 for Seaman 2nd Class, which has no row; an unknown, empty or wrongly cased code reads as SD2, like getCurrentRank). The row after the held rank carries `NEXT · N DAYS TO GO` (the rank detail sheet's own wording, the chip's own number `nextRankEta` through RankInfo.daysUntilEligible) or `NEXT RANK`. The screen passes `getCurrentRank().entry.code`, never the raw profile string, and reads getNextRank (which has NO try/catch and walks Hive and the streak) through `roadmapSafeNextTag`, which reports a throw to ErrorTelemetry and drops the tag, so a failing read never turns the Roadmap red. The week-based helpers (`roadmapAbsoluteWeek`, `roadmapLadderMarkerIndex`, the PROGRAM WEEK / HOLDING caption) and the `weekInPhase` read are deleted; the header WK n/12 and the highlighted phase block still show the training week.
+  B-pass (2026-12-11) folded: the guard takes the `RankInfo?` so no next rank is no tag (never NEXT RANK at the top); a profile-provider watch was tried and removed (see plan section 6); tests now cover all 11 ranks (one marker each, tag on the next row) and a getNextRank that throws (non-numeric deployments_complete) with the marker still shown.
   Stated consequences (plan section 6): a marker above the highlighted phase block is expected for ranks earned earlier in the deployment; a first-deployment user now sees a marker; the next-row number ignores gates other than weeks and streak (as the chip and the sheet do); a failed getCurrentRank read shows SD2 (as the chip does).
 regression_test_planned: |
   test/features/train/phase_roadmap_deployment_test.dart (RoadmapBody: the founder case LS/phase 6 puts the marker below LS and above PO with the tag on PO; SD2, PO, CPO, Capt, unknown code, hold arm; pure helpers over all 11 codes); test/features/train/phase_roadmap_shell_test.dart (Hive profile rank -> PhaseRoadmapScreen, the writer-to-reader leg); test/contracts/roadmap_marker_follows_rank_pin_test.dart (PRESENCE-ONLY: the week-based machinery is gone, build passes `rank.entry.code` and the guarded tag).
