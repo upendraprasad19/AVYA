@@ -790,6 +790,9 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
         ),
         backgroundColor: AppColors.card,
         duration: const Duration(seconds: 10),
+        // OI-676: an action makes Flutter persist the bar and ignore the
+        // duration; a late tap on an old UNDO restored an old delete.
+        persist: false,
         action: SnackBarAction(
           label: 'UNDO',
           textColor: AppColors.accent,
@@ -961,6 +964,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
         ),
         backgroundColor: AppColors.card,
         duration: const Duration(seconds: 5),
+        persist: false, // OI-676 (see the 10 s bar above)
         action: SnackBarAction(
           label: 'UNDO',
           textColor: AppColors.accent,

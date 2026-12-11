@@ -260,6 +260,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text(ProgressPhotoCopy.weeklyUsed),
+        persist: false, // OI-676
         action: showsUpgradeAffordance()
             ? SnackBarAction(
                 label: ProgressPhotoCopy.goPro,

@@ -752,19 +752,49 @@ class NutritionWriteService {
   final Map<String, String?> _deletedOwnerByKey = <String, String?>{};
   static const int _kDeleteOwnerMemory = 16;
 
+  /// OI-676: how long after a delete an UNDO may still restore it. Every UNDO
+  /// snackbar lasts 5-10 s, but the stash had no lifetime of its own, so a tap
+  /// on a bar that never went away restored a delete from hours earlier. The
+  /// window is generous (a bar that is still fading) and a refusal is silent.
+  static const Duration kUndoWindow = Duration(seconds: 30);
+
+  /// The clock the window reads; a test replaces it (and restores it).
+  @visibleForTesting
+  static DateTime Function() undoNow = DateTime.now;
+
+  /// When each remembered delete was made, in step with [_deletedOwnerByKey].
+  final Map<String, DateTime> _deletedAtByKey = <String, DateTime>{};
+
   void _rememberDeleteOwner(String key) {
     _deletedOwnerByKey.remove(key);
     _deletedOwnerByKey[key] = HiveUserSession.currentOwnerHash;
+    _deletedAtByKey[key] = undoNow();
     while (_deletedOwnerByKey.length > _kDeleteOwnerMemory) {
-      _deletedOwnerByKey.remove(_deletedOwnerByKey.keys.first);
+      final oldest = _deletedOwnerByKey.keys.first;
+      _deletedOwnerByKey.remove(oldest);
+      _deletedAtByKey.remove(oldest);
     }
+    // A restore or refusal removes the owner entry on its own; keep the two
+    // maps the same size.
+    _deletedAtByKey.removeWhere((k, _) => !_deletedOwnerByKey.containsKey(k));
   }
 
-  /// True only when [key]'s delete was recorded and both the recorded and
-  /// the current owner hash are non-null and equal. A null on either side
-  /// (signed out, a full delete) refuses.
+  /// True while [key]'s delete is inside [kUndoWindow]. A clock stepped back
+  /// since the delete reads as expired too (a frozen window would never
+  /// close: debugging class 2.140).
+  bool _undoWindowOpen(String key) {
+    final at = _deletedAtByKey[key];
+    if (at == null) return false;
+    final age = undoNow().difference(at);
+    return !age.isNegative && age <= kUndoWindow;
+  }
+
+  /// True only when [key]'s delete was recorded, is still inside the undo
+  /// window, and both the recorded and the current owner hash are non-null
+  /// and equal. A null on either side (signed out, a full delete) refuses.
   bool _deleteOwnedByCurrentOwner(String key) {
     if (!_deletedOwnerByKey.containsKey(key)) return false;
+    if (!_undoWindowOpen(key)) return false;
     final recorded = _deletedOwnerByKey[key];
     final current = HiveUserSession.currentOwnerHash;
     return recorded != null && current != null && recorded == current;
