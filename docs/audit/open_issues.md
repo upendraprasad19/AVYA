@@ -8042,3 +8042,32 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Why it is not urgent**: pushes already skip unchanged rows by fingerprint (`SyncSkipIndex`), the whole-set reads are small for these tables, and the full restore runs only on an empty device. Measure the real cost on a phone build first (rows fetched and seconds per launch) before designing.
 - **Related**: the second-device limit of the custom exercise delete (PR 497: a second device keeps its copy), which a general tombstone would also close.
 - **Do when**: the store launch is out and a phone measurement shows the whole-set reads cost enough to justify a schema change (needs migrations, so the plan goes through the full review x2).
+
+## OI-675 — Discipline process review: match strictness to risk, cap review rounds, shrink the rulebook
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-11 · filed via mint_oi.sh from branch `oi-discipline-process-review`
+- **What**: the 2026-12-06 / 12-11 review of the discipline process (CLAUDE.md sections 4.1 to 4.13, the hooks, the gates, the review pipeline) found it strong on mechanical enforcement and heavy on ceremony. The founder asked for it to be filed so the work can be done later. Measured on 2026-12-06 (re-derive before acting, figures are point-in-time):
+  - 111 `scripts/check_*.dart` gates, pre-commit about 98 s; zero reverts since 2026-11-01.
+  - Plan-review records added since 2026-11-01: 187. Rounds: 57 at 2, 62 at 3, 28 at 4, 40 at 5 or more (max 18). 319 of 485 records overall are tiered `platform`, so the tier does not separate cheap from risky work.
+  - S-tier (4.12.6) is rare: 13 of 864 diagnose-docs; `docs/audit/s_tier_escapes.yaml` is empty, so nothing shows whether an escape was checked for.
+  - Process tooling is about 44k lines of scripts plus 45k of their tests, against about 208k lines of `lib/`. 209 of 1219 commits since 2026-11-01 are docs-only.
+  - Every session loads about 12.7k tokens of root `CLAUDE.md`, a 19 KB memory index (over its soft cap), about 10 KB of SessionStart output and 1.6 KB per prompt; nested `CLAUDE.md` files total 595 KB (supabase/functions 86 KB).
+  - Doc drift seen: `docs/architecture/hooks.md` says 96 gates (live 111); `.claude/skills/hermes-pass/SKILL.md` still says Opus against the founder's Sonnet-only rule.
+  - Reviewer subagents ignored a "read-only" brief twice (DB cleanup functions run in BEGIN..ROLLBACK, 2026-09-26; a `check_*.dart` sweep POSTed SQL to prod, 2026-10-03); the fix so far is prose in briefs.
+  - Industry direction (vendor blogs, weak evidence): short instruction files and judgement over rules for Claude 5 generation models; enforcement in hooks, permissions and CI; independent, ideally cross-model, verification; review strictness routed by risk; least-privilege agents.
+- **Proposed work (eight items, each needs the founder's pick before a plan)**:
+  1. Three lanes by danger: small change = gates + CI only; medium = one review of the built diff; dangerous (payment, auth, migrations, account deletion, live deploys, plan engine) = the full process.
+  2. Cap plan-review rounds at 2; a needed third round means split the unit (4.12.1 already says so; make it checked, not hoped).
+  3. Fewer, stronger reviewers instead of several identical Sonnet seats; a different model for the dangerous lane. Needs the founder's decision on the Sonnet-only rule (2026-10-07) and the hermes-pass Opus wording.
+  4. Shrink root `CLAUDE.md` to the true hard rules; delete rules a script already enforces and rules written for weaker models; keep detail in on-demand docs (note `check_context_artifact_budget.dart` and source-grep tests that read these files: repoint, never loosen).
+  5. Replace prose with locks for subagents: tool allowlists in agent definitions, no DB credentials in a reviewer's environment.
+  6. One document per fix instead of diagnose-doc + review record + closure + registry + retrospective (keep the gate-enforced ones, merge the rest).
+  7. Spend the saved effort on runtime verification on a device (section 5, the one row no gate checks; many shipped batches owe a device check).
+  8. Record escapes: when a bug is found after merge, note which step should have caught it, so later pruning rests on data (extend `s_tier_escapes.yaml` to all tiers).
+- **Kept unchanged**: the gates, CI, mutation proof (rule 21), one worktree per session, explicit go for live changes, the safe merge scripts.
+- **Not measured, so do first**: which review round catches which finding. Without it item 2 and 3 are judgement. A cheap test: replay one old many-round plan with two models and compare which finds the late P1 first.
+- **Scope note**: changing root `CLAUDE.md` is L tier (4.12.6), so the plan goes through the full review x2 and the B-pass for process/docs changes.
+- **Reopen / do when**: the founder picks which of the eight items to take; the app is not live, so there is no deadline.
