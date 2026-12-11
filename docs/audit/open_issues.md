@@ -8031,3 +8031,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-10 · filed via mint_oi.sh from branch `custom-exercise-delete`
 - **What**: delete the opt-out switch `disable_custom_exercise_approved_sync`: `SyncFlags.customExerciseApprovedSyncEnabled` and its three old paths (the push sending the stored flag, the adoption returning at once, the upsert writing the caller's flag), plus its tests' engaged-switch cases and the naming entry. Plan `docs/plans/custom-exercise-delete.md` (CLAUDE.md 4.6: the old path goes once the new one is verified).
 - **Reopen / do when**: the founder has checked the custom-exercise delete on a phone build.
+
+## OI-673 — Sync: a 'changes since' (differential) restore and launch pull, instead of whole-set re-reads
+
+- **Status**: OPEN
+- **Blocked on**: founder's call (2026-12-10): treat as a post-launch project, not started; reopen when the store launch is out and real accounts exist.
+- **Verified**: never
+- **Identified**: 2026-12-10 · filed via mint_oi.sh from branch `oi-sync-changes-since`
+- **What**: sync is differential only in two places today: nutrition slots (keyset cursor, `sync/nutrition_slot_engine.dart`) and plan week rows (watermark `sched_week_pull_wm`, `sync/sync_sched_weeks.dart`). Everything else is a whole-set read: a launch re-reads the small sets whole, and a restore on an empty device reads every table since a fixed `2020-01-01` floor (never the onboarding date). Deletes sync only per type (the custom food and custom exercise queues, the exercise-log pending deletes, the slot tombstones); there is no general "what changed or was deleted since T". A "changes since" design would give every user-data table an updated-at watermark plus a tombstone (or a deleted-at column) so a launch and a restore fetch only the delta, and a delete on one device reaches the others.
+- **Why it is not urgent**: pushes already skip unchanged rows by fingerprint (`SyncSkipIndex`), the whole-set reads are small for these tables, and the full restore runs only on an empty device. Measure the real cost on a phone build first (rows fetched and seconds per launch) before designing.
+- **Related**: the second-device limit of the custom exercise delete (PR 497: a second device keeps its copy), which a general tombstone would also close.
+- **Do when**: the store launch is out and a phone measurement shows the whole-set reads cost enough to justify a schema change (needs migrations, so the plan goes through the full review x2).
