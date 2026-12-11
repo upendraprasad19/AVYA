@@ -122,7 +122,7 @@ List<SnackBarPersistFinding> findActionSnackBarsWithoutPersist(
   final code = blankStringsAndComments(source);
   final findings = <SnackBarPersistFinding>[];
   // `\bSnackBar\s*\(` never matches `SnackBarAction(` or `SnackBarThemeData(`.
-  final re = RegExp(r'\bSnackBar\s*\(');
+  final re = RegExp(r'\bSnackBar\s*(?:\.\s*new\s*)?\(');
   for (final m in re.allMatches(code)) {
     final open = m.end - 1;
     var depth = 0;
@@ -182,7 +182,7 @@ List<SnackBarPersistFinding> findActionSnackBarsWithoutPersist(
 /// Number of `SnackBar(` constructions in [source] (a sanity count for the
 /// real-tree run: a scan that sees none is not scanning).
 int countSnackBars(String source) =>
-    RegExp(r'\bSnackBar\s*\(').allMatches(blankStringsAndComments(source)).length;
+    RegExp(r'\bSnackBar\s*(?:\.\s*new\s*)?\(').allMatches(blankStringsAndComments(source)).length;
 
 /// A named argument `name:` that starts right after `(` or `,` (skipping
 /// whitespace), so `backgroundAction:` or a nested field never matches.

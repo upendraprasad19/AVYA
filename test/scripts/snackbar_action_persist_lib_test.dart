@@ -82,6 +82,14 @@ void f() {
           hasLength(1));
     });
 
+    test('the constructor tear-off spelling SnackBar.new( is scanned too', () {
+      expect(_scan("x = SnackBar.new(content: a, action: b);"), hasLength(1));
+      expect(
+          _scan("x = SnackBar.new(content: a, action: b, persist: false);"),
+          isEmpty);
+      expect(countSnackBars('x = SnackBar.new(content: a);'), 1);
+    });
+
     test('a persist: false that belongs to a NESTED call does not count', () {
       expect(
           _scan("x = SnackBar(content: Foo(persist: false), action: b);"),
