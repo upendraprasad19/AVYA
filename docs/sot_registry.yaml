@@ -1874,7 +1874,7 @@ concepts:
           so a plan built Balanced after a fallback still loads for its
           request (B-pass P1).
       - file: lib/core/services/sync/sync_restore_completeness.dart
-        line_range: 588-621
+        line_range: 593-626
         method: _restoreSavedDietPlan
         notes: |
           Pulls plan_json from cloud saved_diet_plans table on restore
@@ -7236,7 +7236,7 @@ concepts:
           Clamps streak_freezes_available to 1 on lapse. Does NOT touch
           the flag — preserving grant history across lapse+re-buy cycles.
       - file: lib/core/services/sync/sync_restore_completeness.dart
-        line_range: 389-514
+        line_range: 410-519
         method: _restoreFreezes
         notes: |
           On restore: reads flag from cloud, writes true to Hive if cloud
@@ -22048,7 +22048,7 @@ concepts:
         fields_read: [subscriptions.user_id, subscriptions.plan, subscriptions.razorpay_payment_id]
         notes: Any status counts; a `referral_trial` row or a hand grant with a NULL payment id does not.
       - file: lib/core/services/sync/sync_restore_completeness.dart
-        line_range: 717-755
+        line_range: 722-760
         method: _restoreReferralRedemptions
         semantic: restore-raw
         fields_read: [referral_redemptions.code, referral_redemptions.referrer_id, referral_redemptions.referee_id, referral_redemptions.days_granted_each, referral_redemptions.created_at]
@@ -22243,7 +22243,7 @@ concepts:
         semantic: decision
         fields_read: [user_id, expires_at]
       - file: lib/core/services/sync/sync_restore_completeness.dart
-        line_range: 677-711
+        line_range: 682-716
         method: _restoreReferralCodes (read only)
         semantic: restore
         fields_read: [code, expires_at]

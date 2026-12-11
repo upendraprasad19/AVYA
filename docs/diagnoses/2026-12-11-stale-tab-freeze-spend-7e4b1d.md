@@ -213,3 +213,8 @@ Report: `docs/audit/2026-12-11-hermes-streak-freeze-server-settle.md` (26 findin
   drafted in `test/sql/streak_freeze_guard_draft.sql` (fires only for a statement run as `authenticated` or `anon`; keeps the stored values;
   refuses a delete of an owned row) and proven by cases G0 to G13 of `test/sql/streak_settle_local.sh` (136 checks in all) and 21 mutants, all
   red. It is NOT applied: the live apply needs the founder's go. The live schema does not hold the guard until then.
+- **Two older source pins.** The round's first push failed CI on three tests that read a fixed window of source: the 5000-character body
+  of `_restoreFreezes` (`test/sync/restore_completeness_test.dart`) and 4000 characters after the first mention of
+  `_restoreScheduleCompletions(` (`test/contracts/orphan_completion_synthesizes_wlog_test.dart`). The server-mode replace is now its own
+  method, `_replaceFreezeCacheFromCloud`, so the old body is shorter than before; the second pin now starts at the method's definition (its
+  first mention had become a call site in `applySettledCompletions`). Neither window was widened.

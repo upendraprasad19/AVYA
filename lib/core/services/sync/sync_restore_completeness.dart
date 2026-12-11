@@ -386,6 +386,27 @@ extension SyncServiceRestoreCompleteness on SyncService {
 
   // ── Restore completeness — pull side (Theme A) ─────────────
 
+  /// OI-674 (server mode): the cloud row IS the freeze state. Replaces the five
+  /// keys (never lower-wins / union) and pushes nothing. Await-free between the
+  /// owner check and the put: the caller's fetch was an await, and a REPLACE of
+  /// another account's row is worse than the old merge was. The row is the
+  /// cloud's as FETCHED (a newer answer may have been adopted meanwhile and is
+  /// now overwritten), so a replace that changed the cache asks again.
+  Future<void> _replaceFreezeCacheFromCloud(
+      String userId, Map<String, dynamic> existingMap, Map res) async {
+    if (ownerChangedSince(userId) ||
+        HiveUserSession.currentOwnerFullId != userId) {
+      return;
+    }
+    final next =
+        StreakProgressService.replaceFreezeKeysFromCloud(existingMap, res);
+    if (!StreakProgressService.freezeKeysDiffer(existingMap, next)) return;
+    existingMap.addAll(next);
+    await _hive.userBox.put('progress', existingMap);
+    StreakProgressService.instance.freezeCacheTick.value++;
+    StreakSettle.instance.request('restore');
+  }
+
   /// A1 — Restores streak-freeze state from `user_progress` cloud columns
   /// (migration 048) into the `progress` map in `userBox`.
   ///
@@ -425,25 +446,9 @@ extension SyncServiceRestoreCompleteness on SyncService {
           ? Map<String, dynamic>.from(existing)
           : <String, dynamic>{};
 
-      // OI-674 (server mode): the cloud row IS the freeze state. Replace the
-      // five keys (never lower-wins / union) and push nothing. Await-free
-      // between the owner check and the put: the fetch above is an await, and
-      // a REPLACE of another account's row is worse than the old merge was.
+      // OI-674 (server mode): the cloud row IS the freeze state.
       if (StreakSettle.serverMode) {
-        if (ownerChangedSince(userId) ||
-            HiveUserSession.currentOwnerFullId != userId) {
-          return;
-        }
-        final next =
-            StreakProgressService.replaceFreezeKeysFromCloud(existingMap, res);
-        if (StreakProgressService.freezeKeysDiffer(existingMap, next)) {
-          existingMap.addAll(next);
-          await box.put('progress', existingMap);
-          StreakProgressService.instance.freezeCacheTick.value++;
-          // The row was fetched before an await: a newer answer may have been
-          // adopted meanwhile and is now overwritten. Ask again.
-          StreakSettle.instance.request('restore');
-        }
+        await _replaceFreezeCacheFromCloud(userId, existingMap, res);
         return;
       }
 
