@@ -178,6 +178,10 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // Target history (plan nutrition-history T3), BEFORE the tick below so
     // every surface the tick refreshes reads the reconciled list.
     TargetHistoryService.reconcile();
+    // OI-674: the restore just wrote the cloud's freeze row as it was when
+    // FETCHED; ask the server once more (always runs, before the reckon so the
+    // reckon's own request joins this run instead of sending a second call).
+    StreakSettle.instance.request('restore');
     if (SyncFlags.streakReckonUserGateEnabled) {
       try {
         WorkoutRepository.instance.reckonStreakDecayAndPersist();

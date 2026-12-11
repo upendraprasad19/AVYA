@@ -449,6 +449,30 @@ void main() {
       expect(body, contains('capCandidates(dates)'));
     });
 
+    test('R04 every writer of the merged cloud progress asks again when a freeze key was replaced', () {
+      // Presence only (the rule itself: W10 of streak_settle_wire_test.dart).
+      // A third caller of mergeCloudProgress owes the same call.
+      final sites = <String, int>{};
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart')) continue;
+        final src = stripComments(f.readAsStringSync());
+        final merges = 'UserRepository.mergeCloudProgress('.allMatches(src).length;
+        if (merges == 0) continue;
+        final path = f.path.replaceAll('\\', '/');
+        sites[path] = merges;
+        expect('requestIfRestoreReplaced('.allMatches(src).length, merges,
+            reason: '$path: one ask per merge site');
+        final put = src.indexOf(RegExp(r"put\('progress',\s*\w+\.merged\)"));
+        expect(put, isNonNegative, reason: path);
+        expect(src.indexOf('requestIfRestoreReplaced('), greaterThan(put),
+            reason: '$path: asked before the cache holds the row');
+      }
+      expect(sites, {
+        'lib/core/services/sync/sync_profile.dart': 1,
+        'lib/core/services/auth_session_bootstrapper.dart': 1,
+      });
+    });
+
     test('the pins themselves: stripComments keeps strings, bodyOf cuts by braces', () {
       const sample = "void f() { var s = '// not a comment {'; if (x) { y(); } } // tail\nvoid g() { z(); }";
       final stripped = stripComments(sample);

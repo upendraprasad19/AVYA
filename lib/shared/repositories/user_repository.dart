@@ -1044,6 +1044,16 @@ class UserRepository {
     unawaited(SyncService.instance.syncProgressNow());
   }
 
+  /// OI-674: a delta write of device-cache keys that is NEVER pushed and never
+  /// invents the rest of the map (no default phase, week or counters, unlike
+  /// [updateProgress]): the server's freeze answer can arrive before the
+  /// restore has written the real progress. Synchronous up to the Hive put.
+  Future<void> patchProgressLocal(Map<String, dynamic> fields) async {
+    final current = getProgress() ?? <String, dynamic>{};
+    current.addAll(fields);
+    await _hive.userBox.put('progress', current);
+  }
+
   /// Clears the session-scoped "a freeze was just spent" notice: the flag, the
   /// count of freezes it covers and the `streak_freeze_remaining_after_use`
   /// snapshot, in ONE delta write (never a whole-map replace, see

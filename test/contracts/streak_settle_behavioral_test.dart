@@ -348,6 +348,30 @@ void main() {
       expect(settle.lastOutcome, SettleOutcome.ok);
     });
 
+    test('D6b a restore request waiting for the run to end is not replaced by a later ordinary one', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final gate = Completer<void>();
+      final spent = ok(
+          available: 0,
+          usedDates: ['2026-12-10'],
+          verdicts: {'2026-12-10': 'spent'},
+          spent: ['2026-12-10']);
+      answers.add((_) async {
+        await gate.future;
+        return spent;
+      });
+      settle.request('reckon');
+      await Future<void>.delayed(Duration.zero);
+      settle.request('restore'); // a restore overwrote the cache meanwhile
+      settle.request('tick'); // not due on the fresh answer
+      answers.add((_) => spent);
+      gate.complete();
+      await settle.idle;
+      expect(sent, hasLength(2),
+          reason: 'the restore must be answered by a new call');
+    });
+
     test('D7 the owner changes before the answer: the answer is dropped', () async {
       await founderWeek();
       await progress(stock: 1);

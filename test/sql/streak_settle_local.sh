@@ -1124,6 +1124,87 @@ check "S24d one credit, one debit" "0|2026-12-09|2026-12-07|f|-|t|1" "$(pg -t -A
 check "S27c no row ever left the 0..3 range or lost ownership bookkeeping" "0" \
   "$(pg -t -A -c "select count(*) from public.user_progress where streak_freezes_available not between 0 and 3")"
 
+# ── G: the direct-write guard (the migration *_streak_freeze_guard.sql, else its draft) ──
+GSQL_DEFAULT="$(ls "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_streak_freeze_guard.sql 2>/dev/null | head -1)"
+[ -n "$GSQL_DEFAULT" ] || GSQL_DEFAULT="$HERE/streak_freeze_guard_draft.sql"
+GSQL="${GSQL:-$GSQL_DEFAULT}"
+[ -f "$GSQL" ] || { echo "MISSING FILE: $GSQL"; exit 2; }
+echo "rehearsing: $GSQL"
+# The live table's door: the owner's own-row policy and the table grant.
+pg <<'SQL' || { echo "guard fixture failed"; exit 2; }
+CREATE POLICY user_progress_own ON public.user_progress FOR ALL
+  USING ((SELECT auth.uid()) = user_id) WITH CHECK ((SELECT auth.uid()) = user_id);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_progress TO authenticated, service_role;
+SQL
+grow() { pg -t -A -c "select concat_ws('|', streak_freezes_available, array_to_string(streak_freezes_used_dates, ','), coalesce(streak_freezes_last_refill::text, '-'), streak_freezes_first_pro_grant_done, coalesce(streak_freezes_last_gap_reset::text, '-'), streak_freezes_server_owned, streak_progress_version, coalesce(current_streak_days::text, '-')) from public.user_progress where user_id='$1'" | sed 's/|true/|t/g;s/|false/|f/g'; }
+UG='aaaaaaaa-0000-4000-8000-0000000000e1'
+UH='aaaaaaaa-0000-4000-8000-0000000000e2'
+ATTACK="UPDATE public.user_progress SET streak_freezes_available = 3, streak_freezes_used_dates = ARRAY['1999-01-01'], streak_freezes_last_refill = '2020-01-06', streak_freezes_first_pro_grant_done = true, streak_freezes_server_owned = NOT streak_freezes_server_owned, streak_freezes_last_gap_reset = '2020-01-01', current_streak_days = 7 WHERE user_id ="
+# Without the guard the door is open (the cases below are not vacuous).
+as_user authenticated "$UG" "SELECT public.settle_streak_freezes('$TODAY', '[]');" >/dev/null 2>&1
+G0="$(grow "$UG")"
+as_user authenticated "$UG" "$ATTACK '$UG';" >/dev/null 2>&1
+check "G0 control: WITHOUT the guard a direct write changes an owned row's freezes and ownership" "3|1999-01-01|2020-01-06|t|2020-01-01|f" "$(grow "$UG" | cut -d'|' -f1-6)"
+pg -c "DELETE FROM public.user_progress WHERE user_id='$UG'" >/dev/null
+
+pg -f - < "$GSQL" >/dev/null 2>&1 || { echo "FAIL the guard file does not apply"; FAILS=$((FAILS + 1)); }
+out=$(pg -f - < "$GSQL" 2>&1 | grep -c -i 'error')
+check "G1 the guard file applies twice" "0" "$out"
+
+as_user authenticated "$UG" "SELECT public.settle_streak_freezes('$TODAY', '[]');" >/dev/null 2>&1
+check "G2 (setup) the row is server-owned" "$G0" "$(grow "$UG")"
+as_user authenticated "$UG" "$ATTACK '$UG';" >/dev/null 2>&1
+check "G3 a direct write to an owned row keeps every freeze column and the ownership; another column still lands" "$(echo "$G0" | cut -d'|' -f1-7)|7" "$(grow "$UG")"
+as_user authenticated "$UG" "INSERT INTO public.user_progress (user_id, streak_freezes_first_pro_grant_done, streak_freezes_available) VALUES ('$UG', true, 3) ON CONFLICT (user_id) DO UPDATE SET streak_freezes_first_pro_grant_done = excluded.streak_freezes_first_pro_grant_done, streak_freezes_available = excluded.streak_freezes_available;" >/dev/null 2>&1
+check "G4 an older build's upsert of the first-PRO flag changes nothing on an owned row (and does not fail)" "$(echo "$G0" | cut -d'|' -f1-7)|7" "$(grow "$UG")"
+
+as_user authenticated "$UG" "UPDATE public.user_progress SET streak_progress_version = 9223372036854775807 WHERE user_id = '$UG';" >/dev/null 2>&1
+check "G5 a direct write cannot move the version (up: every later settle would fail at version + 1)" "$(echo "$G0" | cut -d'|' -f7)" "$(grow "$UG" | cut -d'|' -f7)"
+as_user authenticated "$UG" "UPDATE public.user_progress SET streak_progress_version = 0 WHERE user_id = '$UG';" >/dev/null 2>&1
+check "G5b ... nor down" "$(echo "$G0" | cut -d'|' -f7)" "$(grow "$UG" | cut -d'|' -f7)"
+
+pg -c "UPDATE public.streak_settle_config SET enabled = false" >/dev/null
+as_user authenticated "$UG" "UPDATE public.user_progress SET streak_freezes_available = 2, streak_freezes_first_pro_grant_done = true, streak_freezes_server_owned = false WHERE user_id = '$UG';" >/dev/null 2>&1
+check "G6 switch off: the freeze columns are writable again (the old path), the ownership flag still is not" "2|t|t" "$(grow "$UG" | cut -d'|' -f1,4,6)"
+pg -c "UPDATE public.streak_settle_config SET enabled = true" >/dev/null
+
+as_user authenticated "$UH" "INSERT INTO public.user_progress (user_id, streak_freezes_available, streak_freezes_server_owned, streak_freezes_last_gap_reset, streak_progress_version) VALUES ('$UH', 3, true, '2020-01-01', 9223372036854775807);" >/dev/null 2>&1
+check "G7 a direct INSERT cannot create an owned row, a gap date or a maximal version" "3||-|f|-|f|1000000000000|-" "$(grow "$UH")"
+UI='aaaaaaaa-0000-4000-8000-0000000000e3'
+as_user authenticated "$UI" "INSERT INTO public.user_progress (user_id, streak_progress_version) VALUES ('$UI', -5);" >/dev/null 2>&1
+check "G7b ... nor a negative one" "0" "$(grow "$UI" | cut -d'|' -f7)"
+as_user authenticated "$UH" "$ATTACK '$UH';" >/dev/null 2>&1
+check "G8 a row that is NOT owned yet: the old path's direct writes still land; ownership and the gap date do not" "3|1999-01-01|2020-01-06|t|-|f" "$(grow "$UH" | cut -d'|' -f1-6)"
+
+out=$(as_user authenticated "$UH" "SELECT (public.settle_streak_freezes('$TODAY', '[]')) ->> 'status';" 2>&1 | grep -v '^$' | tail -1)
+check "G9 the settle function still writes through the guard: status ok" "ok" "$out"
+check "G9b ... the row became owned and the version moved by one" "t|1000000000001" "$(grow "$UH" | cut -d'|' -f6,7)"
+
+pg -c "UPDATE public.streak_settle_config SET enabled = false" >/dev/null
+out=$(as_user authenticated "$UH" "SELECT coalesce(public.update_streak_progress('$UH', 1000000000001, 1, ARRAY['2026-12-01'], null)::text, 'NULL');" 2>&1 | grep -v '^$' | tail -1)
+check "G10 switch off: the old RPC writes an owned row; the guard does not fire inside a SECURITY DEFINER function (its version write lands)" "1000000000002|1|2026-12-01" "$out|$(grow "$UH" | cut -d'|' -f1,2)"
+pg -c "UPDATE public.streak_settle_config SET enabled = true" >/dev/null
+
+as_user service_role "" "UPDATE public.user_progress SET streak_freezes_available = 0, streak_freezes_server_owned = false WHERE user_id = '$UH';" >/dev/null 2>&1
+check "G11 server code (the service role) is not held by the guard" "0|f" "$(grow "$UH" | cut -d'|' -f1,6)"
+
+# G13: delete, then insert again, must not hand an owned row back to the old path.
+as_user authenticated "$UG" "SELECT public.settle_streak_freezes('$TODAY', '[]');" >/dev/null 2>&1
+out=$(as_user authenticated "$UG" "DELETE FROM public.user_progress WHERE user_id = '$UG';" 2>&1 | grep -c 'cannot be deleted by a client')
+check "G13 a direct DELETE of an owned row is refused, the row stays" "1|1" "$out|$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UG'")"
+out=$(as_user authenticated "$UI" "DELETE FROM public.user_progress WHERE user_id = '$UI';" 2>&1 | grep -c 'cannot be deleted')
+check "G13b a row that is not owned can still be deleted by its user" "0|0" "$out|$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UI'")"
+pg -c "UPDATE public.streak_settle_config SET enabled = false" >/dev/null
+as_user authenticated "$UG" "DELETE FROM public.user_progress WHERE user_id = '$UG';" >/dev/null 2>&1
+check "G13c switch off: an owned row can be deleted (the old path owns the columns again)" "0" "$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UG'")"
+pg -c "UPDATE public.streak_settle_config SET enabled = true" >/dev/null
+as_user authenticated "$UG" "SELECT public.settle_streak_freezes('$TODAY', '[]');" >/dev/null 2>&1
+as_user service_role "" "DELETE FROM public.user_progress WHERE user_id = '$UG';" >/dev/null 2>&1
+check "G13d the service role (account deletion) deletes an owned row" "0" "$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UG'")"
+
+check "G12 the guard function: SECURITY DEFINER, empty search_path, not executable by a user; one trigger with the role condition" 't|{"search_path=\"\""}|f|f|1' \
+  "$(pg -t -A -c "select concat_ws('|', p.prosecdef, p.proconfig::text, has_function_privilege('authenticated', p.oid, 'execute'), has_function_privilege('anon', p.oid, 'execute'), (select count(*) from pg_trigger g where g.tgrelid = 'public.user_progress'::regclass and not g.tgisinternal and pg_get_triggerdef(g.oid) ilike '%BEFORE INSERT OR DELETE OR UPDATE%WHEN (%current_user%authenticated%anon%')) from pg_proc p where p.oid = 'public._user_progress_guard_freezes()'::regprocedure" | sed 's/^true/t/;s/|true/|t/g;s/|false/|f/g')"
+
 echo
 if [ "$FAILS" -eq 0 ]; then echo "ALL CASES PASSED"; exit 0; fi
 echo "$FAILS CASE(S) FAILED"; exit 1

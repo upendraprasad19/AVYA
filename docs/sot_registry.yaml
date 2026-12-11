@@ -1854,7 +1854,7 @@ concepts:
       TodaysMealsCard for "FROM YOUR DIET PLAN" hints on empty slots.
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1222-1233
+        line_range: 1232-1243
         method: saveDietPlan + getSavedDietPlan
         notes: |
           Wrappers over MigratedKey.write/read for the
@@ -1874,7 +1874,7 @@ concepts:
           so a plan built Balanced after a fallback still loads for its
           request (B-pass P1).
       - file: lib/core/services/sync/sync_restore_completeness.dart
-        line_range: 580-613
+        line_range: 588-621
         method: _restoreSavedDietPlan
         notes: |
           Pulls plan_json from cloud saved_diet_plans table on restore
@@ -2711,7 +2711,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 265-463
+        line_range: 269-467
         method: _doRolloverWithRef (self-contained)
         semantic: pass-through
         fields_read: [<provider invalidation only — no Hive read>]
@@ -3990,7 +3990,7 @@ concepts:
           investigation, not folded into this fix).
     readers:
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 777-1141
+        line_range: 778-1145
         method: hydrateFromCloud
         semantic: cloud-projection + restore
         notes: |
@@ -4786,7 +4786,7 @@ concepts:
           Pure. Behavioural test test/sync/restore_readiness_prefetch_test.dart (also
           pins the call site's order and the shared _fetchReadinessRows read).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2394-2765
+        line_range: 2402-2773
         method: _restoreScheduledWorkouts
         semantic: pass-through
         fields_read: [template]
@@ -4853,7 +4853,7 @@ concepts:
           range(offset, offset + pageSize - 1) until a short page or the 50,000-row
           ceiling. tieBreak is gated by SyncFlags.restorePagingFixEnabled.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1468-1493
+        line_range: 1476-1501
         method: _readScheduleCompletionRows
         notes: |
           Kill switch off -> the pre-fix single un-paged read, verbatim; on ->
@@ -4888,7 +4888,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1387-1472
+        line_range: 1387-1480
         method: _restoreScheduleCompletions
         semantic: aggregated
         fields_read: [scheduled_date, completed_at, duration_seconds, workout_name]
@@ -5515,7 +5515,7 @@ concepts:
         semantic: pass-through
         fields_read: [is_pro, expires_at, plan, paymentInFlightOrder]
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1087-1089
+        line_range: 1097-1099
         method: isOnboarded
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -5530,7 +5530,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 506-1118
+        line_range: 507-1122
         method: AuthSessionBootstrapper.hydrateFromCloud + resolveDestination
         semantic: flag-check
         fields_read: [onboarding_completed, onboarding_completed_at]
@@ -5780,7 +5780,7 @@ concepts:
           — see SyncService._restoreScheduledWorkouts below, whose guard
           assumed that field would be present.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2322-2693
+        line_range: 2330-2701
         method: _restoreScheduledWorkouts
         notes: |
           Timestamp-aware MERGE writer (deliberate design, not redundant with
@@ -6098,7 +6098,7 @@ concepts:
           circular-dependency avoidance; that stays the caller's
           responsibility (`TemplatesNotifier.deleteTemplate`).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1785-1836
+        line_range: 1793-1844
         method: _drainPendingTemplateDeletes
         notes: |
           OI-252 — drains the queue by UPSERTing a tombstone per id
@@ -6149,7 +6149,7 @@ concepts:
           contract — upsertTemplate stamps it). Listed in
           `templatesInLibraryOrder` (Landing 2b), as Train lists them.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1838-2062
+        line_range: 1846-2070
         method: _syncWorkoutTemplates (cloud projection)
         semantic: pass-through
         fields_read: [all tmpl_* fields]
@@ -6158,7 +6158,7 @@ concepts:
           (legacy-key rekey gate, scoped to this function only — never
           `_restoreIfNeeded` as a whole) then `_drainPendingTemplateDeletes`.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2022-2179
+        line_range: 2030-2187
         method: _restoreWorkoutTemplates
         semantic: pass-through
         fields_read: [id, name, workout_type, deleted_at, template_exercises]
@@ -6186,7 +6186,7 @@ concepts:
           this concept's delete semantics leaking into a sibling concept's
           restore path.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2299-2704
+        line_range: 2307-2712
         method: _restoreScheduledWorkouts
         semantic: cross-concept ghost-day filter
         fields_read: [template_id, template.deleted_at (embed)]
@@ -6744,7 +6744,7 @@ concepts:
         semantic: pass-through
         fields_read: [healthBox keys starting with 'water_ml_']
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 370-370
+        line_range: 374-374
         method: _doRolloverWithRef (invalidate waterIntakeProvider at IST midnight)
         semantic: pass-through
         fields_read: [waterIntakeProvider (invalidate only — no value read)]
@@ -7236,7 +7236,7 @@ concepts:
           Clamps streak_freezes_available to 1 on lapse. Does NOT touch
           the flag — preserving grant history across lapse+re-buy cycles.
       - file: lib/core/services/sync/sync_restore_completeness.dart
-        line_range: 389-506
+        line_range: 389-514
         method: _restoreFreezes
         notes: |
           On restore: reads flag from cloud, writes true to Hive if cloud
@@ -7356,7 +7356,7 @@ concepts:
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 172-208
+        line_range: 172-212
         method: reckonAndNotifyAfterRestore
         notes: |
           Post-restore: reckon + persist (gated by the marker), ONE best-effort LOW
@@ -7379,7 +7379,7 @@ concepts:
           lookup could not answer" (null) as "none deleted": it skips every
           `tmpl_<uuid>` day then (B-pass reviewer B F1).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2142-2143
+        line_range: 2150-2151
         method: deletedTemplateCloudIdsForUser
         notes: |
           Public forwarder of `_deletedTemplateCloudIdsOrNull`: `null` = could not
@@ -7576,7 +7576,7 @@ concepts:
         method: _mergeFreezeFamily
         notes: the post-pass; delegates to StreakProgressService.mergeFreezeProgress.
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 1042-1140
+        line_range: 1051-1149
         method: _restoreUserProgress
         notes: owner guard before the put, then `unawaited(syncFreezes())` when the merge scheduled a push.
       - file: lib/core/services/auth_session_bootstrapper.dart
@@ -7645,7 +7645,7 @@ concepts:
         method: mergeCloudProgress
         notes: the date branch inside the cloud-copy loop; laterIsoDate at 125.
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 1042-1140
+        line_range: 1051-1149
         method: _restoreUserProgress
         notes: passes istToday; the push sends p_last_workout_date.
       - file: lib/core/services/auth_session_bootstrapper.dart
@@ -7658,7 +7658,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 1042-1140
+        line_range: 1051-1149
         method: _restoreUserProgress
         semantic: pass-through
         fields_read: [last_workout_date, current_streak_weeks]
@@ -7923,7 +7923,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 853-1024
+        line_range: 862-1033
         method: _restoreUserProfile
         semantic: pass-through
         fields_read: [full_name, email]
@@ -8128,7 +8128,7 @@ concepts:
           after Unit 3b's own P1 fix (pushOnboardingProgressSnapshot, inserted
           earlier in the file) shifted both down ~80 lines each.
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 853-1024
+        line_range: 862-1033
         method: _restoreUserProfile
         semantic: pass-through
         fields_read: [avatar_url, banner_url]
@@ -8189,10 +8189,10 @@ concepts:
           stayed NULL -> forced re-onboard on a new device. Now carries the
           column (guarded SyncService._hasValue, never clobbers with null).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1092-1094
+        line_range: 1102-1104
         method: setOnboarded
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 761-1118
+        line_range: 762-1122
         method: AuthSessionBootstrapper.hydrateFromCloud
         notes: |
           Audit 2026-05-20 / A1 — owns the post-sign-in user_profile
@@ -8200,7 +8200,7 @@ concepts:
           the inline block at auth_provider._ensureLocalUser (was
           lines 477-770).
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 434-452
+        line_range: 435-453
         method: stampOnboardingCompletedAt
         notes: |
           e5b2a9 (evidence-first routing) - the ONE writer of the Plan A
@@ -8276,7 +8276,7 @@ concepts:
           Hive routes to resume-onboarding. NOT NULL routes to /home
           (15s timeout safety).
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 506-564
+        line_range: 507-565
         method: AuthSessionBootstrapper.resolveDestination
         semantic: flag-check
         fields_read: [user_id, onboarding_completed_at, date_of_birth, primary_goal, current_weight_kg, fitness_experience]
@@ -8639,14 +8639,14 @@ concepts:
           The ONE local writer (max-wins, no await between read and put);
           CoachChatClear.clear stamps the device now and fires the push.
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 1199-1290
+        line_range: 1212-1303
         method: _restoreUserPreferences
         notes: |
           Removes the column before the generic merge (never lands in
           userBox['preferences']); adopts it max-wins, capped at device now,
           in its own block with a fresh ownerChangedSince.
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 1308-1336
+        line_range: 1321-1349
         method: pushCoachChatClearedAt
         notes: |
           Cloud push through raise_coach_chat_cleared_at; IST-day pushed-memory;
@@ -9549,7 +9549,7 @@ concepts:
       - { file: supabase/functions/assess-body-composition/index.ts, line_range: 86-224, method: "serve handler — 30-day rate-limit block", notes: "Also read-merge-write: selects existing coaching_notes, JSON.parse, sets last_bf_assessed_at, re-upserts onConflict user_id — never a blind overwrite of daily-snapshot's keys." }
     reader_manifest_complete: false
     readers:
-      - { file: lib/core/services/sync/sync_profile.dart, line_range: 1199-1290, method: _restoreUserPreferences, semantic: pass-through, notes: "Generic .select() on user_preferences pulls the whole row, incl. coaching_notes, into Hive on restore. The client never writes this key back (see class_constraints below) — reader_manifest_complete is false because nothing in lib/ currently parses this JSON's individual keys client-side; it round-trips opaquely." }
+      - { file: lib/core/services/sync/sync_profile.dart, line_range: 1212-1303, method: _restoreUserPreferences, semantic: pass-through, notes: "Generic .select() on user_preferences pulls the whole row, incl. coaching_notes, into Hive on restore. The client never writes this key back (see class_constraints below) — reader_manifest_complete is false because nothing in lib/ currently parses this JSON's individual keys client-side; it round-trips opaquely." }
       - { file: supabase/functions/restore-user-snapshot/restore_reads.ts, line: 62, method: "READS user_preferences tuple (OI-348 B10: moved from index.ts)", semantic: pass-through, notes: "Server-side restore endpoint selects user_preferences.* (incl. coaching_notes) back to a fresh install / reinstall." }
     cloud:
       table: user_preferences
@@ -9648,7 +9648,7 @@ concepts:
           Pins after compileDailySnapshot(); headers: ownerAuth on both the
           callFunction branch and the disable_pushsnapshot_via_callfunction twin.
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 742-851
+        line_range: 751-860
         method: _syncUserPreferences
         notes: |
           Pins the merge_notification_preferences RPC with setHeader after the
@@ -10051,7 +10051,7 @@ concepts:
           _stepMayRun before clearAllData, the wipe, auth.signOut and
           unbindSessionIdentity.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1237-1298
+        line_range: 1247-1308
         method: clearAllData
         semantic: pass-through
         fields_read: []
@@ -16115,7 +16115,7 @@ concepts:
       the banner is week-model work, out of scope here.
     writers:
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 467-541
+        line_range: 467-550
         method: _syncUserProgress
         notes: |
           THE canonical writer. Projects the program week into the current_week
@@ -16212,7 +16212,7 @@ concepts:
       read gives no hold and today's text. Stated limits: a stale current_phase is read as it is; rows of a failed or
       crash-partial hold that already synced can name a hold the app does not show until the next generation's sweep.
     writers:
-      - { file: lib/core/services/sync/sync_workout.dart, line: 2440, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
+      - { file: lib/core/services/sync/sync_workout.dart, line: 2448, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
     reader_manifest_complete: true
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
@@ -16410,7 +16410,7 @@ concepts:
           record, so an unrestored device can no longer assert an all-enabled
           default over the stored copy.
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 742-851
+        line_range: 751-860
         method: _syncUserPreferences
         semantic: latest
         notes: |
@@ -16448,7 +16448,7 @@ concepts:
           a corrupted or half-written value cannot silently darken a
           notification. Swallows storage errors and returns {} (=> all-enabled).
       - file: lib/core/services/sync/sync_profile.dart
-        line_range: 1199-1290
+        line_range: 1212-1303
         method: _restoreUserPreferences
         semantic: latest
         fields_read: [enabled]
@@ -20574,7 +20574,7 @@ concepts:
           without this, the very next extraction pass would silently
           overwrite every pre-existing user's genuine profile values.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1451-1471
+        line_range: 1461-1481
         method: lockCoachExtractionFields
         notes: |
           Client call site: `.rpc('lock_coach_extraction_fields', params: {'p_fields': fields})`.
@@ -20598,7 +20598,7 @@ concepts:
           actually added; a lock that throws or times out is non-fatal
           (accepted residue: an extraction may run before it lands).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1346-1448
+        line_range: 1356-1458
         method: "syncOnboardingToSupabase (onboarding injuries trigger) + shouldLockOnboardingInjuries (pure decision, line 941)"
         notes: |
           Locks 'injuries' when onboarding collected a REAL selection (not
@@ -20759,7 +20759,7 @@ concepts:
         method: afterCompletion (step 4)
         notes: current_streak_days (only once the restore settled) and last_workout_date (later-wins), the two values the freshness guard compares.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2347-2445
+        line_range: 2355-2453
         method: _syncScheduledWorkouts
         notes: scheduled_workouts.status = the local row's own status (planned when absent), pushed at once by the fan-out; read by the vetoes (hermes folds H-1 / H-2b).
     reader_manifest_complete: true
@@ -21025,7 +21025,7 @@ concepts:
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2417-2446
+        line_range: 2425-2454
         method: _syncScheduledWorkouts (payload)
         notes: The fan-out's scheduled_workouts status and completed_at (from completed_at_ms), read by the overlay.
     reader_manifest_complete: true
@@ -21221,7 +21221,7 @@ concepts:
         line_range: 318-549
         method: _buildExlogPushBundle (sends 'is_pr' from its required isPr argument)
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 3156-3215
+        line_range: 3164-3223
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
         line_range: 25-311
@@ -21716,7 +21716,7 @@ concepts:
           streak_freezes_available. The three notice keys are local-only: every progress
           payload builder names its keys (sync_profile.dart _buildUserProgressRpcParams).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1054-1070
+        line_range: 1064-1080
         method: clearStreakFreezeNotice
         notes: |
           The ONE clearer: the flag, the count and the snapshot in ONE updateProgress delta
@@ -22048,7 +22048,7 @@ concepts:
         fields_read: [subscriptions.user_id, subscriptions.plan, subscriptions.razorpay_payment_id]
         notes: Any status counts; a `referral_trial` row or a hand grant with a NULL payment id does not.
       - file: lib/core/services/sync/sync_restore_completeness.dart
-        line_range: 709-747
+        line_range: 717-755
         method: _restoreReferralRedemptions
         semantic: restore-raw
         fields_read: [referral_redemptions.code, referral_redemptions.referrer_id, referral_redemptions.referee_id, referral_redemptions.days_granted_each, referral_redemptions.created_at]
@@ -22243,7 +22243,7 @@ concepts:
         semantic: decision
         fields_read: [user_id, expires_at]
       - file: lib/core/services/sync/sync_restore_completeness.dart
-        line_range: 669-703
+        line_range: 677-711
         method: _restoreReferralCodes (read only)
         semantic: restore
         fields_read: [code, expires_at]
@@ -22286,7 +22286,7 @@ concepts:
       Conflict rule: the last pushed change wins at every device's next restore.
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1135-1152
+        line_range: 1145-1162
         method: setUnitsMetric (profile units_system through ProfileWriteService.patchProfileWith(stillOwner:); no owner or no profile -> no write)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 100-154
@@ -22302,7 +22302,7 @@ concepts:
         line_range: 1-56
         method: metricFromProfileValue + inchesFromProfileValue + unitPrefsPushEntries (the one rule)
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1110-1133
+        line_range: 1120-1143
         method: getUnitsMetric (profile first, legacy device key until adopted; TOTAL, a throw answers metric and logs units_pref_read_failed)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 162-193
@@ -22314,7 +22314,7 @@ concepts:
         line_range: 49-80
         method: _SwitchGoalDiffState initState (coach goal-change preview unit; was a raw configBox read)
       - file: lib/core/services/sync/sync_profile.dart
-        line: 857
+        line: 866
         method: _restoreUserProfile (per-key merge, cloud non-null wins, cloud null never wipes)
     additional_tests:
       - test/sync/unit_preference_push_restore_test.dart  # the real profile push (stub server) and the real restore merge

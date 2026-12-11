@@ -316,8 +316,12 @@ class StreakSettle {
       if (owner == null) return;
       if (SyncService.instance.ownerChangedSince(owner)) return;
       if (_running) {
+        // An always-run trigger waiting for the run to end is not replaced
+        // by a later ordinary one (which may not be due on the fresh answer).
+        if (!(_again && _alwaysRun.contains(_againTrigger))) {
+          _againTrigger = trigger;
+        }
         _again = true;
-        _againTrigger = trigger;
         return;
       }
       if (!_due(trigger)) return;
@@ -329,6 +333,21 @@ class StreakSettle {
       _running = false;
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'streak_settle_request'));
+    }
+  }
+
+  /// A restore merged the cloud's progress row into the cache: when that
+  /// changed a freeze key, the cache now holds the row as it was FETCHED (a
+  /// newer answer adopted during the fetch is overwritten), so ask again.
+  /// Only the freeze keys count; any other progress key changing asks nothing.
+  void requestIfRestoreReplaced(
+      Map<String, dynamic> before, Map<String, dynamic> after) {
+    final freeze = <String, dynamic>{
+      for (final k in StreakProgressService.freezeCacheKeys)
+        if (after.containsKey(k)) k: after[k],
+    };
+    if (StreakProgressService.freezeKeysDiffer(before, freeze)) {
+      request('restore');
     }
   }
 
@@ -352,7 +371,15 @@ class StreakSettle {
 
   /// Triggers whose cause lives on the SERVER (a subscription row, a lapse),
   /// so nothing local changes: they run even on a fresh answer.
-  static const Set<String> _alwaysRun = <String>{'retry', 'pro_grant', 'lapse'};
+  /// `restore`: a restore may have written an OLDER cloud row over a newer
+  /// answer (its fetch is an await), and a call sent before the restore
+  /// settled judged no day and gave no credit; only a new answer repairs both.
+  static const Set<String> _alwaysRun = <String>{
+    'retry',
+    'pro_grant',
+    'lapse',
+    'restore',
+  };
 
   /// Run when what would be sent changed; or when the last run did not end
   /// `ok` and no retry is already waiting (a forced trigger does not wait);
@@ -666,7 +693,10 @@ class StreakSettle {
 
   /// How many dates of [unanswered] (sent by a call of this device that got no
   /// answer) the answer's ledger holds as a plain spend that the cache did not
-  /// hold and this answer's own `spent_now` does not name.
+  /// hold and this answer's own `spent_now` does not name. An estimate: when
+  /// ANOTHER device spent the same date between the lost call and this answer,
+  /// the notice counts it as this device's (the user sees one notice for a
+  /// freeze that was really used; never a wrong count of stock).
   @visibleForTesting
   static int lostSpends({
     required Object? unanswered,

@@ -7,7 +7,9 @@ library;
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/day_rollover_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/streak_settle.dart';
@@ -207,6 +209,180 @@ void main() {
     expect(prog()['streak_freezes_available'], 1);
     expect(prog()['streak_freezes_last_refill'], '2026-12-07');
     expect(rpc('update_streak_progress'), isEmpty);
+  });
+
+  test('W4b a server-mode restore whose account is no longer the live one replaces nothing', () async {
+    // The fetch is an await: by the time the row is in hand the box may be
+    // another account's, and a REPLACE would hand it this account's freezes.
+    final before = Map<String, dynamic>.from(prog());
+    HiveUserSession.debugCurrentUidResolverForTests = () => 'someone-else';
+    addTearDown(() =>
+        HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId);
+    final tick = StreakProgressService.instance.freezeCacheTick.value;
+    await SyncService.instance.restoreFreezesForTest(kTestUserId, preFetched: {
+      'streak_freezes_available': 3,
+      'streak_freezes_used_dates': ['2026-12-10'],
+      'streak_freezes_last_refill': '2026-12-07',
+      'streak_freezes_first_pro_grant_done': true,
+      'streak_progress_version': 99,
+    });
+    expect(prog(), before);
+    expect(StreakProgressService.instance.freezeCacheTick.value, tick);
+  });
+
+  test('W4c ... nor when the open Hive session is another account\'s', () async {
+    // The live account IS the restore's user, but the boxes are not theirs.
+    const other = '9a0b13b2-aaaa-bbbb-cccc-eeeeeeeeeeee';
+    final before = Map<String, dynamic>.from(prog());
+    HiveUserSession.debugCurrentUidResolverForTests = () => other;
+    addTearDown(() =>
+        HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId);
+    await SyncService.instance.restoreFreezesForTest(other, preFetched: {
+      'streak_freezes_available': 3,
+      'streak_freezes_used_dates': ['2026-12-10'],
+      'streak_freezes_last_refill': '2026-12-07',
+      'streak_freezes_first_pro_grant_done': true,
+      'streak_progress_version': 99,
+    });
+    expect(prog(), before);
+  });
+
+  test('W6 a completion restore stops before the workout-log row when the account changed during the day-row write', () async {
+    // Calls of the live-account resolver inside the writer: (1) the loop top,
+    // (2) the check after the awaited day-row put. The account changes between.
+    var calls = 0;
+    HiveUserSession.debugCurrentUidResolverForTests =
+        () => ++calls <= 2 ? kTestUserId : 'someone-else';
+    addTearDown(() =>
+        HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId);
+    final wrote = await SyncService.instance.applySettledCompletions(kTestUserId, [
+      {
+        'scheduled_date': '2026-11-20',
+        'workout_name': 'Push',
+        'completed_at': '2026-11-20T10:00:00Z',
+        'duration_seconds': 1800,
+      },
+    ]);
+    expect(wrote, isTrue);
+    expect(calls, 3, reason: 'entry, loop top, after the day-row put');
+    expect(HiveService.instance.workoutBox.get('wlog_2026-11-20'), isNull);
+  });
+
+  test('W7 an answer adopted BEFORE the restore wrote any progress invents no phase and pushes no progress', () async {
+    // A reinstall: the session is open, the restore has not read the cloud yet.
+    await HiveService.instance.userBox.delete('progress');
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+    h.server.rpcResponders['settle_streak_freezes'] =
+        (r) => StubRpcReply(200, okAnswer(available: 3));
+    settle.request('resume');
+    await settle.idle;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final sentBody = rpc('settle_streak_freezes').single.body;
+    expect(sentBody is Map && sentBody['p_history_ready'] == false, isTrue);
+    final p = Map<String, dynamic>.from(
+        HiveService.instance.userBox.get('progress')! as Map);
+    expect(p['streak_freezes_available'], 3, reason: 'the answer is cached');
+    expect(p.containsKey('current_phase'), isFalse,
+        reason: 'a default phase 1 here is pushed over the cloud phase');
+    expect(p.containsKey('current_week'), isFalse);
+    expect(rpc('update_user_progress_snapshot'), isEmpty);
+    expect(progressWrites(), isEmpty);
+
+    // A progress push that runs before the restore (the sweep, a queued
+    // marker) must not send this cache as progress: no phase means the week of
+    // a defaulted phase 1 would overwrite the cloud's.
+    await SyncService.instance.syncUserProgressForTest(kTestUserId);
+    expect(rpc('update_user_progress_snapshot'), isEmpty);
+    // Positive control: with a phase the same call does push.
+    await HiveService.instance.userBox
+        .put('progress', {...p, 'current_phase': 2, 'current_week': 5});
+    await SyncService.instance.syncUserProgressForTest(kTestUserId);
+    expect(rpc('update_user_progress_snapshot'), hasLength(1));
+  });
+
+  test('W8 a restore that replaced the cache asks the server again, even on a fresh answer', () async {
+    h.server.rpcResponders['settle_streak_freezes'] =
+        (r) => StubRpcReply(200, okAnswer(available: 1));
+    await sched('2026-12-10', 'completed'); // nothing to judge
+    settle.request('resume');
+    await settle.idle;
+    expect(rpc('settle_streak_freezes'), hasLength(1));
+    settle.request('tick');
+    await settle.idle;
+    expect(rpc('settle_streak_freezes'), hasLength(1),
+        reason: 'control: a fresh ok answer is not asked again');
+
+    // The restore's row was fetched earlier and is OLDER than the answer.
+    await SyncService.instance.restoreFreezesForTest(kTestUserId, preFetched: {
+      'streak_freezes_available': 0,
+      'streak_freezes_used_dates': <String>[],
+      'streak_freezes_last_refill': '2026-12-07',
+      'streak_freezes_first_pro_grant_done': true,
+      'streak_progress_version': 59,
+    });
+    await settle.idle;
+    expect(rpc('settle_streak_freezes'), hasLength(2));
+    expect(prog()['streak_freezes_available'], 1,
+        reason: 'the new answer repaired the older content');
+
+    // A restore that changes nothing asks nothing.
+    await SyncService.instance.restoreFreezesForTest(kTestUserId, preFetched: {
+      'streak_freezes_available': 1,
+      'streak_freezes_used_dates': <String>[],
+      'streak_freezes_last_refill': '2026-12-07',
+      'streak_freezes_first_pro_grant_done': true,
+      'streak_progress_version': 60,
+    });
+    await settle.idle;
+    expect(rpc('settle_streak_freezes'), hasLength(2));
+  });
+
+  test('W10 a progress restore that replaced a freeze key asks again; one that changed only another key does not', () async {
+    h.server.rpcResponders['settle_streak_freezes'] =
+        (r) => StubRpcReply(200, okAnswer(available: 1));
+    await sched('2026-12-10', 'completed');
+    settle.request('resume');
+    await settle.idle;
+    expect(rpc('settle_streak_freezes'), hasLength(1));
+    Map<String, dynamic> cloud({required int available, required int phase}) => {
+          'user_id': kTestUserId,
+          'current_phase': phase,
+          'current_week': 1,
+          'streak_freezes_available': available,
+          'streak_freezes_used_dates': <String>[],
+          'streak_freezes_last_refill': '2026-12-07',
+          'streak_freezes_first_pro_grant_done': true,
+          'streak_progress_version': 60,
+        };
+    // Only the phase differs from the cache: nothing to ask.
+    await SyncService.instance
+        .restoreUserProgressForTest(kTestUserId, preFetched: [cloud(available: 1, phase: 2)]);
+    await settle.idle;
+    expect(prog()['current_phase'], 2);
+    expect(rpc('settle_streak_freezes'), hasLength(1));
+    // The fetched row holds an older count: it replaces the cache, so ask.
+    await SyncService.instance
+        .restoreUserProgressForTest(kTestUserId, preFetched: [cloud(available: 0, phase: 2)]);
+    await settle.idle;
+    expect(rpc('settle_streak_freezes'), hasLength(2));
+    expect(prog()['streak_freezes_available'], 1);
+  });
+
+  test('W9 the post-restore step asks ONCE, also when the last answer is fresh', () async {
+    h.server.rpcResponders['settle_streak_freezes'] =
+        (r) => StubRpcReply(200, okAnswer(available: 1));
+    await sched('2026-12-10', 'completed');
+    settle.request('resume');
+    await settle.idle;
+    expect(rpc('settle_streak_freezes'), hasLength(1));
+
+    DayRolloverObserver.debugRankCatchUp = () async {};
+    addTearDown(() => DayRolloverObserver.debugRankCatchUp = null);
+    DayRolloverObserver.instance.reckonAndNotifyAfterRestore();
+    await settle.idle;
+    expect(rpc('settle_streak_freezes'), hasLength(2),
+        reason: 'one call for the restore');
   });
 
   test('W1b an unpushed swap goes out on the wire as local_newer: true', () async {

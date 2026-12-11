@@ -1393,7 +1393,10 @@ extension SyncServiceWorkout on SyncService {
 
       for (final row in rows) {
         // OI-674: every put below belongs to [userId]'s box.
-        if (ownerChangedSince(userId)) return;
+        if (ownerChangedSince(userId) ||
+            HiveUserSession.currentOwnerFullId != userId) {
+          return;
+        }
         final map = Map<String, dynamic>.from(row as Map);
         final date = map['scheduled_date'] as String? ?? '';
         final key = 'schedule_$date';
@@ -1447,6 +1450,11 @@ extension SyncServiceWorkout on SyncService {
           // Additive / local-wins: only fill the gap, never overwrite a real
           // logged session (which carries duration + per-exercise data).
           final wlogKey = 'wlog_$date';
+          // The put above was an await: the box may be another owner's now.
+          if (ownerChangedSince(userId) ||
+              HiveUserSession.currentOwnerFullId != userId) {
+            return;
+          }
           if (_hive.workoutBox.get(wlogKey) == null) {
             await _hive.workoutBox.put(wlogKey, {
               'type': 'workout_log',

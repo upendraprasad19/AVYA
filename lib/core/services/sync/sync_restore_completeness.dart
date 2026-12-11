@@ -427,14 +427,22 @@ extension SyncServiceRestoreCompleteness on SyncService {
 
       // OI-674 (server mode): the cloud row IS the freeze state. Replace the
       // five keys (never lower-wins / union) and push nothing. Await-free
-      // between the read above and the put.
+      // between the owner check and the put: the fetch above is an await, and
+      // a REPLACE of another account's row is worse than the old merge was.
       if (StreakSettle.serverMode) {
+        if (ownerChangedSince(userId) ||
+            HiveUserSession.currentOwnerFullId != userId) {
+          return;
+        }
         final next =
             StreakProgressService.replaceFreezeKeysFromCloud(existingMap, res);
         if (StreakProgressService.freezeKeysDiffer(existingMap, next)) {
           existingMap.addAll(next);
           await box.put('progress', existingMap);
           StreakProgressService.instance.freezeCacheTick.value++;
+          // The row was fetched before an await: a newer answer may have been
+          // adopted meanwhile and is now overwritten. Ask again.
+          StreakSettle.instance.request('restore');
         }
         return;
       }

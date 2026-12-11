@@ -191,3 +191,25 @@ Four context-blind seats read the committed diff (the function, the device code,
   candidates.
 - **Records:** two registry ranges that had swallowed new code, six older stale ranges in files this change touches, the harness count (the first
   commit said 88; the file had 93), the order of the bug-class index.
+
+## Deep review after the live apply (Hermes pass, 2026-12-11)
+
+Report: `docs/audit/2026-12-11-hermes-streak-freeze-server-settle.md` (26 findings, no P0). What it changed:
+
+- **An answer before the restore.** `adoptServerRow` wrote through `UserRepository.updateProgress`, which on a device with no progress map
+  invents `current_phase: 1` and pushes the map: on a reinstall the cloud's phase could be overwritten. It now writes through
+  `UserRepository.patchProgressLocal` (no defaults, no push), and `_syncUserProgress` pushes nothing while the map holds no phase.
+  Mutated: `patchProgressLocal` back to `updateProgress`, a default phase put into `patchProgressLocal`, the phase guard removed
+  (3 mutants, W7 red each time).
+- **A restore over a newer answer.** A restore writes the cloud freeze row as it was when fetched. New always-run trigger `restore`, asked by
+  `_restoreFreezes` after a replace that changed the cache, by both `mergeCloudProgress` sites (`StreakSettle.requestIfRestoreReplaced`) and by
+  `DayRolloverObserver.reckonAndNotifyAfterRestore`; an always-run trigger that is waiting for a run to end is not replaced by a later ordinary
+  one. Mutated: the trigger removed from the always-run set, each of the four requests removed, the helper comparing every progress key, the
+  waiting rule removed or inverted (8 mutants; W8, W9, W10, R04, D6b, C-U2 red).
+- **Account change during a restore.** `_restoreFreezes` (server mode) and the workout-log write of `_restoreScheduleCompletions` re-check the
+  live account and the Hive owner after their awaits. Mutated: each check removed, each term of the pair removed (4 mutants; W4b, W4c, W6 red).
+- **Direct client writes (server).** RLS lets the owner PATCH, upsert or delete their own `user_progress` row, so an older build's flag upsert
+  or a crafted request could still change the freeze columns, the ownership flag or the version of a server-owned row. A guard trigger is
+  drafted in `test/sql/streak_freeze_guard_draft.sql` (fires only for a statement run as `authenticated` or `anon`; keeps the stored values;
+  refuses a delete of an owned row) and proven by cases G0 to G13 of `test/sql/streak_settle_local.sh` (136 checks in all) and 21 mutants, all
+  red. It is NOT applied: the live apply needs the founder's go. The live schema does not hold the guard until then.

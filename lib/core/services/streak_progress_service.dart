@@ -665,7 +665,11 @@ class StreakProgressService {
       }
     }
     if (fields.isEmpty) return false;
-    UserRepository.instance.updateProgress(fields);
+    // Local only: nothing adopted here is pushed in server mode, and an
+    // answer can arrive BEFORE the restore (an unready call), when
+    // `updateProgress` would invent `current_phase: 1` and push it over the
+    // cloud's phase.
+    UserRepository.instance.patchProgressLocal(fields);
     freezeCacheTick.value++;
     return true;
   }

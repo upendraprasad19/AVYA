@@ -7,6 +7,8 @@ ground_truth_verified: true
 verdict: converged
 bpass: accepted
 bpass_review: docs/reviews/a56f8ff6b-review.md
+hermes: accepted
+hermes_report: docs/audit/2026-12-11-hermes-streak-freeze-server-settle.md
 ---
 
 # Plan review - streak freeze: the server decides (OI-674, closes OI-448)
@@ -45,3 +47,10 @@ kept verbatim behind them and stays pinned by its own 20 test files. Its removal
 ## The apply
 
 Migration `207_streak_settle` was applied live on 2026-12-11 21:54 IST on the founder's go ("Yes, apply and merge"), before this branch merges. It changed no row.
+
+## Deep review (Hermes), 2026-12-11
+
+Run after the live apply of migration 207, because the merge gate grades the branch catastrophic by content. Eight lens seats and two delta
+seats, report `docs/audit/2026-12-11-hermes-streak-freeze-server-settle.md` (26 findings, no P0; the one P1, a default phase pushed by an
+answer that arrives before the restore, is fixed). The server gap it found (a direct client write to the freeze columns) is closed by a guard
+trigger that is drafted and proven locally (`test/sql/streak_freeze_guard_draft.sql`); its live apply waits for the founder's own go.
