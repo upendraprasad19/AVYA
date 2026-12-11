@@ -1,9 +1,12 @@
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
@@ -30,18 +33,54 @@ String roadmapDeploymentEyebrow(int phase, String phaseName) =>
     'DEPLOYMENT ${roadmapDeploymentNumber(phase).toString().padLeft(2, '0')}'
     ' · ${phaseName.toUpperCase()}';
 
-/// Weeks of program done across ALL deployments: `(phase - 1) * 4` plus the
-/// week within the phase (1-4, the clamped value, so a holder reads the last
-/// week they finished). `programWeekFor` folds this back into 1-12.
-int roadmapAbsoluteWeek(int phase, int weekInPhase) =>
-    ((phase < 1 ? 1 : phase) - 1) * 4 + weekInPhase;
+/// Code of the row the "you are here" marker goes AFTER, for the rank held.
+/// `null` = BEFORE the first row (SD1): Seaman 2nd Class has no row. An unknown,
+/// empty or wrongly cased code reads as SD2, like `RankService.getCurrentRank`
+/// (`rankByCode` is an exact match). The marker follows the rank held, never
+/// the program week: a rank is earned by its gates, not by the calendar
+/// (diagnose 2026-12-11 roadmap-marker-follows-rank, reversing d214ed).
+String? roadmapMarkerAfterRow(String rankCode) =>
+    _kRowCodes.contains(rankCode) ? rankCode : null;
 
-/// "You are here" caption on the rank ladder. A holder sits OUTSIDE the
-/// phase's weeks, so the caption says HOLDING instead of claiming a new one.
-String roadmapYouAreHereLabel({required int absoluteWeek, int? holdOrdinal}) =>
-    holdOrdinal != null
-    ? 'YOU ARE HERE · HOLDING AFTER WEEK $absoluteWeek'
-    : 'YOU ARE HERE · PROGRAM WEEK $absoluteWeek';
+/// Every rank that has a row on the roadmap (SD2 has none).
+const Set<String> _kRowCodes = {
+  'SD1', 'LS', 'PO', 'CPO', 'MCPO', 'SubLt', 'Lt', 'LtCdr', 'Cdr', 'Capt', //
+};
+
+/// Code of the row after the held rank (the one that carries the NEXT tag), or
+/// null at the top rank. Same walk as `RankService.getNextRank`: ordinal + 1.
+String? roadmapNextRowCode(String rankCode) {
+  final held = rankByCode(rankCode) ?? rankByCode('SD2')!;
+  if (held.isTerminal) return null;
+  final next = held.ordinal + 1;
+  return next >= kRankLadder.length ? null : kRankLadder[next].code;
+}
+
+/// "You are here" caption: the rank held.
+String roadmapYouAreHereLabel(String displayName) =>
+    'YOU ARE HERE · ${displayName.toUpperCase()}';
+
+/// The second line on the next rank's row: the chip's own number
+/// (`nextRankEta`, via `RankInfo.daysUntilEligible`), the wording the rank
+/// detail sheet uses ("N days to go"); `NEXT RANK` when weeks and streak are met.
+String roadmapNextTag(int? daysUntilEligible) => daysUntilEligible == null
+    ? 'NEXT RANK'
+    : 'NEXT · $daysUntilEligible DAYS TO GO';
+
+/// [roadmapNextTag] over a read that may throw (`RankService.getNextRank` has
+/// no catch and walks Hive and the streak): a throw is reported and the tag is
+/// dropped, the marker still shows, the screen never goes red. No next rank
+/// (the top rank) is no tag, never `NEXT RANK`.
+String? roadmapSafeNextTag(RankInfo? Function() read) {
+  try {
+    final next = read();
+    return next == null ? null : roadmapNextTag(next.daysUntilEligible);
+  } catch (e, st) {
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'phase_roadmap_next_tag'));
+    return null;
+  }
+}
 
 /// The rank ladder below the 12-week deployment, in order. `week` is the
 /// number printed in `whenLabel` and is what the marker is placed against.
@@ -79,15 +118,6 @@ const List<_LadderRow> _ladder = [
   _LadderRow('Cdr', 208, 'WEEK 208'),
   _LadderRow('Capt', 260, 'WEEK 260', faint: true),
 ];
-
-/// Index into [_ladder] the "you are here" row goes BEFORE (`_ladder.length` =
-/// after the last row), or null while [absoluteWeek] is still inside the first
-/// deployment: there the active phase block already says where the user is.
-int? roadmapLadderMarkerIndex(int absoluteWeek) {
-  if (absoluteWeek <= 12) return null;
-  final i = _ladder.indexWhere((r) => r.week > absoluteWeek);
-  return i == -1 ? _ladder.length : i;
-}
 
 /// 12-week + lifetime phase roadmap.
 ///
@@ -130,11 +160,12 @@ class PhaseRoadmapScreen extends ConsumerWidget {
     final currentWeek = ref
         .read(workoutScheduleReadServiceProvider)
         .getProgramWeek(currentPhase);
-    // OI-447: the week WITHIN the phase (1-4, clamped), kept so the ladder
-    // marker can place the user on the ABSOLUTE program week.
-    final weekInPhase = ref
-        .read(workoutScheduleReadServiceProvider)
-        .getCurrentWeekNumber();
+    // The marker follows the rank held (canonical code from getCurrentRank,
+    // never the raw profile string). getNextRank has no catch: guarded.
+    final rank = RankService.instance.getCurrentRank();
+    final nextTag = roadmapSafeNextTag(
+      () => RankService.instance.getNextRank(),
+    );
     // FOB-1 (OI-60): getProgramWeek is programWeekFor(phase,
     // getCurrentWeekNumber()), and that inner call clamps to [1,4] — so a
     // phase-1 holder read "WK 4 / 12" at every ordinal, forever. The PERCENT
@@ -165,7 +196,8 @@ class PhaseRoadmapScreen extends ConsumerWidget {
       ),
       body: RoadmapBody(
         phase: currentPhase,
-        weekInPhase: weekInPhase,
+        rankCode: rank.entry.code,
+        nextTag: nextTag,
         programWeek: currentWeek,
         phaseName: phaseName,
         holdOrdinal: holdOrdinal,
@@ -210,7 +242,8 @@ class RoadmapBody extends StatelessWidget {
   const RoadmapBody({
     super.key,
     required this.phase,
-    required this.weekInPhase,
+    required this.rankCode,
+    this.nextTag,
     required this.programWeek,
     required this.phaseName,
     required this.isPro,
@@ -220,8 +253,11 @@ class RoadmapBody extends StatelessWidget {
   /// `user_progress.current_phase` (1-12).
   final int phase;
 
-  /// Week within the phase, 1-4 (clamped; a holder reads 4).
-  final int weekInPhase;
+  /// The rank held (`getCurrentRank().entry.code`): where "you are here" goes.
+  final String rankCode;
+
+  /// Second line on the next rank's row (`roadmapSafeNextTag`); null = none.
+  final String? nextTag;
 
   /// Week within the CURRENT 12-week deployment (`getProgramWeek`), 1-12.
   final int programWeek;
@@ -235,8 +271,13 @@ class RoadmapBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final currentWeek = programWeek;
     final completePct = ((currentWeek / 12) * 100).clamp(0, 100).round();
-    final absoluteWeek = roadmapAbsoluteWeek(phase, weekInPhase);
-    final markerAt = roadmapLadderMarkerIndex(absoluteWeek);
+    final markerSlot = roadmapMarkerAfterRow(rankCode);
+    final nextCode = roadmapNextRowCode(rankCode);
+    final held = rankByCode(rankCode) ?? rankByCode('SD2')!;
+    final youAreHere = _YouAreHere(
+      label: roadmapYouAreHereLabel(held.displayName),
+    );
+    String? tagFor(String code) => code == nextCode ? nextTag : null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
       children: [
@@ -261,8 +302,19 @@ class RoadmapBody extends StatelessWidget {
           isActive: currentWeek <= 4,
         ),
 
-        _PromotionMarker(rankCode: 'SD1', whenLabel: 'WEEK 2'),
-        _PromotionMarker(rankCode: 'LS', whenLabel: 'WEEK 4'),
+        if (markerSlot == null) youAreHere,
+        _PromotionMarker(
+          rankCode: 'SD1',
+          whenLabel: 'WEEK 2',
+          tag: tagFor('SD1'),
+        ),
+        if (markerSlot == 'SD1') youAreHere,
+        _PromotionMarker(
+          rankCode: 'LS',
+          whenLabel: 'WEEK 4',
+          tag: tagFor('LS'),
+        ),
+        if (markerSlot == 'LS') youAreHere,
 
         // ── Phase II (PRO) ────────────────────────────
         _PhaseBlock(
@@ -294,26 +346,21 @@ class RoadmapBody extends StatelessWidget {
           rankCode: 'PO',
           whenLabel: 'WEEK 12 — DEBRIEF + DEPLOYMENT 02',
           emphasised: true,
+          tag: tagFor('PO'),
         ),
+        if (markerSlot == 'PO') youAreHere,
 
         // ── Rank ladder (Year 1 → Years 3-5) ──────────
-        for (var i = 0; i <= _ladder.length; i++) ...[
-          if (i == markerAt)
-            _YouAreHere(
-              label: roadmapYouAreHereLabel(
-                absoluteWeek: absoluteWeek,
-                holdOrdinal: holdOrdinal,
-              ),
-            ),
-          if (i < _ladder.length) ...[
-            if (_ladder[i].band != null) _YearBand(label: _ladder[i].band!),
-            _PromotionMarker(
-              rankCode: _ladder[i].rankCode,
-              whenLabel: _ladder[i].whenLabel,
-              emphasised: _ladder[i].emphasised,
-              faint: _ladder[i].faint,
-            ),
-          ],
+        for (final row in _ladder) ...[
+          if (row.band != null) _YearBand(label: row.band!),
+          _PromotionMarker(
+            rankCode: row.rankCode,
+            whenLabel: row.whenLabel,
+            emphasised: row.emphasised,
+            faint: row.faint,
+            tag: tagFor(row.rankCode),
+          ),
+          if (markerSlot == row.rankCode) youAreHere,
         ],
         const SizedBox(height: 20),
       ],
@@ -568,12 +615,16 @@ class _PromotionMarker extends StatelessWidget {
     required this.whenLabel,
     this.emphasised = false,
     this.faint = false,
+    this.tag,
   });
 
   final String rankCode;
   final String whenLabel;
   final bool emphasised;
   final bool faint;
+
+  /// Second line (NEXT · N DAYS TO GO) on the next rank's row.
+  final String? tag;
 
   @override
   Widget build(BuildContext context) {
@@ -621,6 +672,19 @@ class _PromotionMarker extends StatelessWidget {
                         color: AppColors.textDim,
                       ),
                     ),
+                    if (tag != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        tag!,
+                        key: const ValueKey('roadmap_next_tag'),
+                        style: AppTypography.mono.copyWith(
+                          fontSize: 10,
+                          letterSpacing: 1.3,
+                          color: AppColors.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
