@@ -41,7 +41,7 @@ void main() {
       final body =
           src.substring(repoCallIdx, (repoCallIdx + 700).clamp(0, src.length));
       final ifOkIdx = body.indexOf('if (ok)');
-      final returnIdx = body.indexOf('return;', ifOkIdx);
+      final returnIdx = body.indexOf('return true;', ifOkIdx);
       final snackBarIdx = body.indexOf('showSnackBar');
       expect(ifOkIdx, greaterThan(-1));
       expect(returnIdx, greaterThan(ifOkIdx));

@@ -6,6 +6,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../shared/widgets/error_state.dart';
 import '../../ai_coach/repositories/coach_media_repository.dart';
+import '../widgets/photo_preview_screen.dart';
 
 /// Saved coach-media photos gallery (Unit 8, coach-media-consent, OI-25).
 ///
@@ -49,7 +50,8 @@ class _SavedCoachPhotosScreenState
     }
   }
 
-  Future<void> _delete(String path) async {
+  /// True only when the photo is really gone (the preview screen closes on it).
+  Future<bool> _delete(String path) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -67,13 +69,13 @@ class _SavedCoachPhotosScreenState
         ],
       ),
     );
-    if (confirm != true) return;
+    if (confirm != true) return false;
     final ok = await _repo.delete(path);
     if (ok) {
       await _load();
-      return;
+      return true;
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     // B-pass finding (2026-07-30) — mirrors _onSaveCoachMedia's own
     // failure-feedback pattern (chat_area.dart): a mutation that fails
     // silently is indistinguishable from one that succeeded but didn't
@@ -87,6 +89,7 @@ class _SavedCoachPhotosScreenState
         backgroundColor: AppColors.card,
       ),
     );
+    return false;
   }
 
   @override
@@ -170,11 +173,23 @@ class _SavedCoachPhotosScreenState
         final url = p['signed_url'] as String?;
         final path = p['path'] as String;
         return GestureDetector(
+          onTap: url == null
+              ? null
+              : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => PhotoPreviewScreen(
+                      imageUrl: url,
+                      title: 'Saved photo',
+                      onDelete: () => _delete(path),
+                    ),
+                  )),
           onLongPress: () => _delete(path),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: url != null
-                ? Image.network(url, fit: BoxFit.cover)
+                ? Image.network(url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) =>
+                        Container(color: AppColors.card))
                 : Container(color: AppColors.card),
           ),
         );

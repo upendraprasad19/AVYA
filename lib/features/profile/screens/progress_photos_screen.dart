@@ -16,6 +16,7 @@ import '../../../shared/widgets/error_state.dart';
 import '../../../shared/widgets/paywall_sheet.dart';
 import '../providers/profile_provider.dart';
 import '../repositories/progress_photo_repository.dart';
+import '../widgets/photo_preview_screen.dart';
 
 /// Full-screen progress photos gallery (F19).
 ///
@@ -296,7 +297,8 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
     );
   }
 
-  Future<void> _delete(String id) async {
+  /// True only when the photo is really gone (the preview screen closes on it).
+  Future<bool> _delete(String id) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -314,14 +316,23 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
         ],
       ),
     );
-    if (confirm != true) return;
+    if (confirm != true) return false;
     final ok = await _repo.delete(id);
-    if (!mounted) return;
+    if (!mounted) return ok;
     if (!ok) {
+      // The repository also answers false for a photo already deleted on another
+      // device (and drops it from the local index): re-read, and if the photo is
+      // really gone treat it as deleted, so the preview does not stay open on it.
+      await _reload(keepGallery: true, knownPro: _lastVerdictPro);
+      if (!mounted) return false;
+      if (!(_photos ?? const <Map<String, dynamic>>[])
+          .any((p) => p['id'] == id)) {
+        return true;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Couldn\'t delete that photo — try again')),
       );
-      return;
+      return false;
     }
     // Take the tile off at once, so a failed refresh cannot leave a ghost tile
     // whose long-press would delete an id that is already gone.
@@ -330,6 +341,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
             if (p['id'] != id) p
         ]);
     await _reload(keepGallery: true, knownPro: _lastVerdictPro);
+    return true;
   }
 
   @override
@@ -557,6 +569,15 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
         final url = p['signed_url'] as String?;
         final area = (p['body_area'] as String? ?? '').toUpperCase();
         return GestureDetector(
+          onTap: url == null
+              ? null
+              : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => PhotoPreviewScreen(
+                      imageUrl: url,
+                      title: area.isEmpty ? 'Photo' : area,
+                      onDelete: () => _delete(p['id'] as String),
+                    ),
+                  )),
           onLongPress: () => _delete(p['id'] as String),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
@@ -564,7 +585,10 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
               fit: StackFit.expand,
               children: [
                 if (url != null)
-                  Image.network(url, fit: BoxFit.cover)
+                  Image.network(url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) =>
+                        Container(color: AppColors.card))
                 else
                   Container(color: AppColors.card),
                 Positioned(
