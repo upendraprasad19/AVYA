@@ -2533,3 +2533,9 @@ added, false of the flip being performed.
 - **Test:** `test/contracts/chat_row_layout_test.dart`.
 - **Prior incidents:** none; sibling of 2.200 (the same card/reply link, `5e8b3a`).
 
+### 2.203 A framework default that depends on ANOTHER argument silently overrides the one you set: SnackBar `persist` defaults to `action != null`, so `duration` is ignored (NEW 2026-12-11, diagnose `5f1c9e`, OI-676)
+- **Telltale:** a transient message (an UNDO bar with `duration: 10 s`) stays on screen across tabs until tapped; a late tap acts on old state. Every site of that shape behaves the same; sites without the second argument (no `action`) dismiss normally, which hides the class.
+- **Root-cause shape:** the SDK constructor derives one default from a sibling argument (Flutter 3.41.4 `snack_bar.dart:303`, `persist = persist ?? action != null`, and `scaffold.dart:622` skips the timer), and the app never states it. Behind it, the thing the bar guards (the undo stash) had no lifetime of its own, so the UI timer was its only bound.
+- **Fix pattern:** state the argument at every site, enforce it with a gate over the call's own arguments (`scripts/check_snackbar_action_persist.dart`, a depth-1 walk with strings and comments blanked), pin the SDK default in a widget test so an upgrade is noticed, and give the guarded state its own time bound (`NutritionWriteService.kUndoWindow`, clock stepped back reads as expired).
+- **Test:** `test/widgets/action_snackbar_dismisses_test.dart`, `test/contracts/undo_window_behavioral_test.dart`, `test/scripts/snackbar_action_persist_lib_test.dart`.
+- **Prior incidents:** none; OI-653 (a bar without an action that also stays) is NOT explained by it.

@@ -460,6 +460,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 4),
+        persist: false, // OI-676
         action: SnackBarAction(
           label: 'SHARE AS PDF',
           textColor: AppColors.accent,

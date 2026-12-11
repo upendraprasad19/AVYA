@@ -253,6 +253,7 @@ void _openCreateAndAutoSwap(
               behavior: SnackBarBehavior.floating,
               backgroundColor: AppColors.card,
               duration: const Duration(seconds: 5),
+              persist: false, // OI-676
               content: Text(
                 'Swapped "${original.name}" → "$newName"',
                 style: AppTypography.bodySm,

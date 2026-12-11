@@ -7838,6 +7838,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `lib/features/nutrition/widgets/custom_food_sheet.dart`
 - **What**: found 2026-12-07 in the founder's web checks, UNCONFIRMED. After saving a custom food on the iPhone web app the message "Added ... to your foods" stayed until the founder dragged it away, and the founder had seen the same in other places; a few minutes later the founder said it does go away on its own. The code gives this message Flutter's default 4 s (`custom_food_sheet.dart:830-838`: no action, no duration), and the app has 233 `SnackBar(` sites in 63 files (Flutter 3.41.4 per `test.yml`). Not reproduced; no cause found.
 - **Done when**: reproduced on the iPhone web app with a stopwatch (open the app, save a custom food, time the message) or closed as not reproduced; if it reproduces, the cause is named by file and line and one fix covers the sites.
+- **Note 2026-12-11 (OI-676)**: Flutter 3.41.4 keeps a SnackBar WITH an action on screen for ever (`persist` defaults to `action != null`). That explains the UNDO bars, not this case: "Added to your foods" has no action, so the 4 s default applies. OI-676 fixed the six action sites; this entry stays open for the iPhone case.
 
 ## OI-656 — log-client-error refuses signed-out error reports whose op_type is not on its allow-list: five 401s during one sign-out and Google sign-in, and the errors behind them are lost
 
@@ -8071,3 +8072,23 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Not measured, so do first**: which review round catches which finding. Without it item 2 and 3 are judgement. A cheap test: replay one old many-round plan with two models and compare which finds the late P1 first.
 - **Scope note**: changing root `CLAUDE.md` is L tier (4.12.6), so the plan goes through the full review x2 and the B-pass for process/docs changes.
 - **Reopen / do when**: the founder picks which of the eight items to take; the app is not live, so there is no deadline.
+
+## OI-676 — Snackbar with an action ignores its duration and never dismisses (Flutter 3.41.4 persist defaults to action != null); late UNDO restores an old delete; 6 action sites
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-11 · filed via mint_oi.sh from branch `snackbar-persist-and-slot-delete-sync`
+- **Surfaces**: `lib/features/nutrition/screens/nutrition_screen.dart`, `lib/core/services/nutrition_write_service.dart`, `scripts/check_snackbar_action_persist.dart`
+- **What**: found 2026-12-11 in the founder's phone walk (Android 1.0.0+51). The "Meal deleted" bar with UNDO stayed across every tab and never went away, and a later accidental tap restored an item deleted long before (`nlog_2026-12-11_lunch_b9b6dcf7`, original id and creation time). Cause: Flutter 3.41.4 `SnackBar` sets `persist = persist ?? action != null` (`snack_bar.dart:303`) and a persistent bar ignores `duration` (`scaffold.dart:622`); the app passed `persist:` nowhere. Six action sites (`nutrition_screen.dart` two, `diet_plan_screen.dart`, `progress_photos_screen.dart`, `swap_sheets.dart`, `active_workout/screen.dart`). The undo stash also had no lifetime. Fixed on this branch (diagnose `5f1c9e`): `persist: false` at all six, a 30 s undo window in `NutritionWriteService`, and the gate `check_snackbar_action_persist.dart`. Related: OI-653 (its case, "Added to your foods", has no action, so this cause does not explain it).
+- **Done when**: merged; a delete on the phone shows the bar for about 10 s and it goes away by itself; founder device check on the next APK.
+
+## OI-677 — Web tab shows another device's meal delete only after a manual refresh: nutrition slot pull runs at launch and on resume only (2 min throttle), no timer or realtime; product decision
+
+- **Status**: OPEN
+- **Blocked on**: founder decision 2026-12-11: not building now (most users use one device). reopen_when: real users turn out to use the phone and the web together. The cheap option when reopened: on web, pull on tab visibility with a short guard instead of the 2 minute throttle; first check that Flutter web fires `resumed` on tab refocus.
+- **Verified**: never
+- **Identified**: 2026-12-11 · filed via mint_oi.sh from branch `snackbar-persist-and-slot-delete-sync`
+- **Surfaces**: `lib/core/services/sync_service.dart`, `lib/core/services/sync/nutrition_slot_section.dart`, `lib/core/services/sync/nutrition_slot_engine.dart`
+- **What**: found 2026-12-11 in the founder's phone-and-web test (same account, both 1.0.0+51). A food added on the phone appeared on the web without a refresh; a delete (one item out of two, slot rewritten to rev 5 with 1 entry at 08:08:34 UTC) did not, until a manual refresh. The cloud was right. A MISSING FEATURE, not a merge defect: the pull handles a rewritten slot (`nutrition_slot_merge.dart:201-203`, rule 2 removes an entry absent from the cloud row), but it runs only at launch (`sync_service.dart:1298`), on app resume throttled to once per 2 minutes (`:325-358`, on web the tab becoming visible, not verified) and when owed after a push. No timer and no realtime channel. No `nutrition`/`nslot` client errors in the window, so no pull failed. A user on one device never meets it.
+- **Done when**: reopened and decided, or closed as not wanted.

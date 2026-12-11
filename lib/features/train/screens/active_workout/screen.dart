@@ -168,6 +168,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.card,
         duration: const Duration(seconds: 5),
+        persist: false, // OI-676
         content: Text(
           WardroomCopy.activeMovedTemplate
               .replaceAll('{exercise}', p.exerciseName)

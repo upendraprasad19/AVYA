@@ -1375,3 +1375,26 @@ check_sync_no_now_fallback.dart:
     Task 32 (day-swapper + sync-load): default flipped to hard-fail after the
     24 h baseline; setting _hardFailByDefault back to false reddens exactly
     "default run FAILS (exit 1)" (1 test).
+
+check_snackbar_action_persist.dart:
+  mutation_proven: true
+  test_path:
+    - test/scripts/snackbar_action_persist_lib_test.dart
+    - test/scripts/snackbar_action_persist_e2e_test.dart
+    - test/widgets/action_snackbar_dismisses_test.dart
+  evidence: >
+    OI-676 (diagnose 2026-12-11-snackbar-action-persist-*.md), 2026-12-11.
+    Flutter 3.41.4 gives a SnackBar with an action `persist = true` by default,
+    which ignores `duration`; the gate fails any `SnackBar(` whose own
+    arguments hold `action:` and no `persist: false`. On the unfixed tree it
+    named exactly the 6 sites. Mutants, each confirmed applied with grep -c
+    before the run: the real nutrition_screen site loses `persist: false`
+    (1 red: the real-tree test); findActionSnackBars never flags (6 red);
+    `persist: true` accepted (1 red); strings and comments not blanked (2 red);
+    `action:` matched anywhere at depth 1 (survived the first set; the real
+    SnackBar parameter actionOverflowThreshold was added as a fixture and
+    killed it, 1 red); `:` check dropped from the argument-name test (1 red);
+    main() never fails (1 red, e2e); the empty-tree guard dropped (1 red,
+    e2e). The widget test pins the SDK default itself (an action bar without
+    `persist: false` stays past its duration) so a Flutter upgrade that
+    changes it is noticed.
