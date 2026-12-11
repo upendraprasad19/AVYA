@@ -34,6 +34,7 @@ import 'package:icanbefitter/core/services/paginate_all.dart';
 import 'package:icanbefitter/core/services/plan_integrity_reconciler.dart';
 import 'package:icanbefitter/core/services/plan_window_reanchor.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
+import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/result.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -261,6 +262,9 @@ class SyncService {
     CoachInteractionRepository.clearInFlight();
     // OI-532: the in-memory swap dates belong to the previous account's box.
     SchedUnpushedSwaps.resetForUser();
+    // OI-674: retry timers, the `disabled` answer and the outcome memory are
+    // the previous account's.
+    StreakSettle.instance.resetForUser();
 
     // Complete any in-flight health-sync waiter so callers awaiting
     // the previous user's pass do not hang on the new user's session.
@@ -327,6 +331,10 @@ class SyncService {
     // OI-287: a swap made on another device while this one was in the
     // background. Not forced: at most one read per two minutes.
     _refreshDaySwapAllowance(force: false);
+    // OI-674: a workout completed or moved on another device while this one
+    // was in the background changes what the server answers (a refund, a day
+    // that is no longer a miss). Guards and throttles itself.
+    StreakSettle.instance.request('resume');
   }
 
   /// OI-287 (diagnose 1e852c): makes the account's swap counts the phone

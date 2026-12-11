@@ -48,6 +48,7 @@
 // See diagnose-doc:
 //   docs/diagnoses/2026-05-21-a6-sync-domain-full-migration-<hash>.md
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:icanbefitter/core/services/hive_service.dart';
 
 /// Per-domain feature flag for the [SyncDomain] migration. Reads from
@@ -476,6 +477,31 @@ class SyncFlags {
     try {
       return HiveService.instance.configBox
               .get('disable_settle_before_refill') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Tests that pin the OLD on-device freeze bodies select them here (the
+  /// same getter the device switch feeds) without needing the box open at
+  /// setUp time. Null = read the switch.
+  @visibleForTesting
+  static bool? serverFreezeSettleOverrideForTests;
+
+  /// Device switch for the server-decided streak freeze (OI-674, plan
+  /// `docs/plans/streak-freeze-spend-integrity.md` 2.6). Opt-OUT polarity:
+  /// `configBox['disable_server_freeze_settle'] = true` makes this device run
+  /// the old local bodies (spend, credit, grant, clamp, gap reset, merge). With
+  /// the box not open, or the key absent, the NEW mode is on. Read through
+  /// `StreakSettle.serverMode`, which also folds in the simulation pause and a
+  /// `disabled` answer from the server.
+  static bool get serverFreezeSettleEnabled {
+    final forced = serverFreezeSettleOverrideForTests;
+    if (forced != null) return forced;
+    try {
+      return HiveService.instance.configBox
+              .get('disable_server_freeze_settle') !=
           true;
     } catch (_) {
       return true;

@@ -17,11 +17,14 @@ import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 const _pluralKey = 'streak_freezes_first_pro_grant_done';
 const _singularDrift = 'streak_freeze_first_pro_grant_done'; // the bug shape
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   late Directory tempDir;
 
   setUp(() async {

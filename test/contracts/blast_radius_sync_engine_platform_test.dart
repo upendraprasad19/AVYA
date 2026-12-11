@@ -111,6 +111,9 @@ const _engine = <String>[
   '${_services}plan_integrity_reconciler.dart',
   '${_services}plan_window_reanchor.dart',
   '${_services}streak_progress_service.dart',
+  // OI-674: asks the server for the freeze row and replaces the device's
+  // cache with the answer (the restore merge sites call the same rule).
+  '${_services}streak_settle.dart',
   '${_services}day_swap/day_swap_rules.dart',
   // OI-348 P3: the rescue kill switch gates the freeze refund in
   // streak_progress_service.dart (settleRescueRefunds).

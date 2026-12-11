@@ -39,6 +39,12 @@ extension SyncServiceRestoreCompleteness on SyncService {
       // session (diagnose c9d2f6, plan round-3 P1).
       final userId = _liveUserId;
       if (userId == null) return;
+      // OI-674 (server mode): the server owns the freeze row. No device push,
+      // no flag upsert; the device asks instead (not owed = no call).
+      if (StreakSettle.serverMode) {
+        StreakSettle.instance.request('sync_freezes');
+        return;
+      }
       final progress = _hive.userBox.get('progress');
       if (progress == null) return;
       final p = Map<String, dynamic>.from(progress as Map);
@@ -141,6 +147,9 @@ extension SyncServiceRestoreCompleteness on SyncService {
     // round never restamps it, since stamping a version whose freeze columns
     // were not merged into Hive would let the next push overwrite another
     // device's values and defeat the e6b9c4 lock.
+    // OI-674: nothing pushes in server mode; a retry that was in flight when
+    // the mode turned on stops here instead of merging.
+    if (StreakSettle.serverMode) return;
     final maxRounds = SyncFlags.freezePushAttemptsEnabled
         ? SyncFlags.freezePushRetryAttempts
         : 1;
@@ -377,6 +386,27 @@ extension SyncServiceRestoreCompleteness on SyncService {
 
   // ── Restore completeness — pull side (Theme A) ─────────────
 
+  /// OI-674 (server mode): the cloud row IS the freeze state. Replaces the five
+  /// keys (never lower-wins / union) and pushes nothing. Await-free between the
+  /// owner check and the put: the caller's fetch was an await, and a REPLACE of
+  /// another account's row is worse than the old merge was. The row is the
+  /// cloud's as FETCHED (a newer answer may have been adopted meanwhile and is
+  /// now overwritten), so a replace that changed the cache asks again.
+  Future<void> _replaceFreezeCacheFromCloud(
+      String userId, Map<String, dynamic> existingMap, Map res) async {
+    if (ownerChangedSince(userId) ||
+        HiveUserSession.currentOwnerFullId != userId) {
+      return;
+    }
+    final next =
+        StreakProgressService.replaceFreezeKeysFromCloud(existingMap, res);
+    if (!StreakProgressService.freezeKeysDiffer(existingMap, next)) return;
+    existingMap.addAll(next);
+    await _hive.userBox.put('progress', existingMap);
+    StreakProgressService.instance.freezeCacheTick.value++;
+    StreakSettle.instance.request('restore');
+  }
+
   /// A1 — Restores streak-freeze state from `user_progress` cloud columns
   /// (migration 048) into the `progress` map in `userBox`.
   ///
@@ -415,6 +445,12 @@ extension SyncServiceRestoreCompleteness on SyncService {
       final existingMap = existing is Map
           ? Map<String, dynamic>.from(existing)
           : <String, dynamic>{};
+
+      // OI-674 (server mode): the cloud row IS the freeze state.
+      if (StreakSettle.serverMode) {
+        await _replaceFreezeCacheFromCloud(userId, existingMap, res);
+        return;
+      }
 
       // Refill-aware merge. D1 (f9d2e7): `used_dates` is now a PERMANENT ledger
       // (commitRefill prunes >365d, never clears), so mergeFreezeProgress ALWAYS

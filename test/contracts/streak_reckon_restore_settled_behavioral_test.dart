@@ -50,6 +50,7 @@ import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart' show StubReadReply;
 import '../sync/sync_domain_skip_harness.dart';
 import '../helpers/sched_week_restore_fixture.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 const _otherUser = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';
 
@@ -58,6 +59,8 @@ String _strip(String s) => s
     .replaceAll(RegExp(r'(?<!:)//[^\n]*'), '');
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   final today = nowWall();
   DateTime daysAgo(int n) => today.subtract(Duration(days: n));
   String key(DateTime d) => istDateStr(d);

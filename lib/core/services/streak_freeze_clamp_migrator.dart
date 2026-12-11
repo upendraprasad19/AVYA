@@ -41,6 +41,7 @@ import 'package:flutter/foundation.dart';
 
 import 'error_telemetry.dart';
 import 'hive_service.dart';
+import 'streak_settle.dart';
 import 'subscription_service.dart';
 import 'sync_service.dart';
 
@@ -63,6 +64,12 @@ class StreakFreezeClampMigrator {
     final hive = HiveService.instance;
     final migBox = hive.migrationBox;
     if (migBox.get(_flagKey) == true) {
+      return const StreakFreezeClampResult.noop();
+    }
+    // OI-674 (server mode): the server owns the count (CHECK 0..3 and the tier
+    // cap live there) and the chip clamps on read. The flag is left unset so
+    // the old path still repairs if the switch is ever engaged.
+    if (StreakSettle.serverMode) {
       return const StreakFreezeClampResult.noop();
     }
 
