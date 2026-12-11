@@ -24,10 +24,13 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 String _src(String relPath) => File(relPath).readAsStringSync();
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   late Directory tempDir;
 
   setUp(() async {

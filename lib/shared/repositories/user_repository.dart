@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
+import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
@@ -851,6 +852,17 @@ class UserRepository {
   ) {
     final cloudAvailableRaw = cloud['streak_freezes_available'];
     if (cloudAvailableRaw is! num) return false;
+    // OI-674 (server mode): the cloud row IS the freeze state. The ONE replace
+    // rule, by index assignment; the version follows the general rule of
+    // [mergeCloudProgress] (the cloud's). Nothing to push.
+    if (StreakSettle.serverMode) {
+      final next = StreakProgressService.replaceFreezeKeysFromCloud(local, cloud);
+      for (final key in StreakProgressService.freezeCacheKeys) {
+        if (key == 'streak_progress_version') continue;
+        if (next.containsKey(key)) merged[key] = next[key];
+      }
+      return false;
+    }
     final cloudAvailable = cloudAvailableRaw.toInt();
 
     final localAvailableRaw = local['streak_freezes_available'];

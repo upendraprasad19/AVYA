@@ -787,6 +787,36 @@ anon revoked, a no-op-suppressing touch trigger that stamps `updated_at`.
   if a value came back). Orphan week rows are kept (readers ignore unlisted weeks). Rehearsal:
   `test/sql/oi530_plan_json_cleanup_local.sh`.
 
+### Streak freezes: the server decides (OI-674, diagnose `7e4b1d`, 2026-12-11)
+
+The freeze columns of `user_progress` (`streak_freezes_available`, `_used_dates`, `_last_refill`,
+`_first_pro_grant_done`, plus `streak_freezes_server_owned` and `streak_freezes_last_gap_reset`) are NOT synced by
+push and merge any more. One database function, `settle_streak_freezes(p_client_ist_date, p_candidates,
+p_gap_start)`, is their only writer; a device asks and replaces its cache with the answer. Plan
+`docs/plans/streak-freeze-spend-integrity.md`; device row in `lib/core/services/CLAUDE.md`
+(`streak_freeze_server_settle`).
+
+Why: every device used to decide a spend from its OWN copy of the schedule, and two devices then reconciled by
+"lower count wins, union of the ledger". A long-open web tab spent a freeze on a day the phone had completed
+hours earlier (2026-12-10), and that merge cannot give a wrong spend back.
+
+- **What a device sends:** the fresh missed days its read-only streak walk visits (at most 60), each with
+  `local_newer` (it holds an unpushed swap of that day, or its copy of the week differs from the fingerprint the
+  week push last confirmed), its IST date, and a gap date still to be acknowledged.
+- **What the function reads:** `workout_schedule_completions` (a completion = never a miss), the cloud day row
+  `user_schedule_weeks.days->'schedule_<date>'` of a week listed in `user_workout_plan.weeks` (anything else is
+  "no cloud evidence", never "not a workout day"), `subscriptions` (tier; the lapse clamp waits 72 hours).
+- **Verdicts:** `covered`, `completed`, `unknown` (the device is newer than the cloud: nothing is spent, the
+  device pushes its plan once and asks again), `not_workout`, `unfundable`, `spent`, `no_stock`, `beyond_break`.
+- **Order:** refunds for spends that were not misses, gap reset, days before this IST Monday from the old stock,
+  the weekly +1, this week's days.
+- **Old builds:** `update_streak_progress` answers NULL (their "version mismatch") for a row the function owns, so
+  an old build can no longer change the cloud count; it retries three times and drops.
+- **Restore:** `_restoreFreezes` and the progress merge's freeze family REPLACE the local keys with the cloud's
+  (`StreakProgressService.replaceFreezeKeysFromCloud`); nothing is pushed back.
+- **Switches:** `streak_settle_config.enabled` (server: `false` restores the old RPC and makes devices run the old
+  bodies), `configBox['disable_server_freeze_settle']` (one device), `pausedForSimulation`.
+
 ### Restore-completeness sync (Theme A — Test #11, 2026-05-04)
 
 Three additional ad-hoc sync methods exist outside the workout/nutrition

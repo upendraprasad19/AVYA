@@ -21,6 +21,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart';
 import '../sync/sync_domain_skip_harness.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 const _used = ['2026-10-24', '2026-10-31'];
 
@@ -42,6 +43,8 @@ class _Cloud {
 }
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   final h = SyncHarness();
   late _Cloud cloud;
   final events = <String>[];

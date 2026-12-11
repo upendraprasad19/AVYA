@@ -18,6 +18,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 const m1 = '2026-09-21'; // a Monday (last_refill)
 const m2 = '2026-09-28'; // the next Monday
@@ -53,6 +54,8 @@ S asState(FreezeMergeResult m) =>
     (a: m.available, u: List<String>.of(m.usedDates), lr: m.lastRefill);
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   group('merge rule', () {
     test('M1 cloud never saw the spend: the refund stands, and is pushed', () {
       final m = merge((a: 1, u: [wed, r(wed)], lr: m1), (a: 1, u: [], lr: m1));

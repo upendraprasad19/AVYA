@@ -28,6 +28,7 @@ import 'package:icanbefitter/features/train/widgets/swap_picker_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 // Week of Mon 21 - Sun 27 Sep 2026; "today" is Fri 25 (a rest day).
 const tue = '2026-09-22';
@@ -72,6 +73,8 @@ Future<void> pumpUntil(WidgetTester tester, bool Function() condition,
 }
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   testWidgets('typography warmup', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(

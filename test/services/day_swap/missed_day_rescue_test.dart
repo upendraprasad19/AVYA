@@ -27,6 +27,7 @@ import 'package:icanbefitter/features/train/widgets/day_swap_drag_wrapper.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../../helpers/hive_test_setup.dart';
+import '../../helpers/legacy_freeze_path.dart';
 
 const mon = '2026-09-21';
 const tue = '2026-09-22';
@@ -90,6 +91,8 @@ List<String> ledger() =>
         .toList();
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   late Directory dir;
   final nonFatals = <String>[];
 

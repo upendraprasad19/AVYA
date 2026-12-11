@@ -21,6 +21,7 @@ void main() {
         'cancelInflightRestore',
         // Obs 4 (2026-06-05) — bg-restore home-refresh tick bump (intentional).
         'bumpRestoreCompleted',
+        'applySettledCompletions',
         'checkAndSync',
         'drainTelemetryQueue',
         // H1a (Unit H, 2026-06-27) — app-pause best-effort flush.

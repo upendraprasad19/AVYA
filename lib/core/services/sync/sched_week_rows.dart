@@ -12,6 +12,7 @@ library;
 
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
+import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 
 class SchedWeekRows {
   SchedWeekRows._();
@@ -118,6 +119,17 @@ class SchedWeekRows {
     }
     return (byWeek: byWeek, invalid: invalid);
   }
+
+  /// The fingerprint of the LOCAL rows of the IST week starting [weekStart], or null when the device holds no row of
+  /// that week (OI-674). The ONE rule both the week push (`_pushScheduleWeeks`) and the streak settle's "is my copy
+  /// of this week confirmed by the cloud" question use, so the two can never fingerprint different row sets.
+  static String? weekFingerprint(Box<dynamic> box, String weekStart) {
+    final days = groupByWeek(collectSchedules(box.keys, box.get)).byWeek[weekStart];
+    return days == null ? null : fingerprintOfWeek(days);
+  }
+
+  /// The fingerprint of one week's rows as the push sends them.
+  static String fingerprintOfWeek(Map<String, dynamic> days) => SyncFingerprint.of(days);
 
   /// The manifest for a set of week starts: sorted, distinct.
   static List<String> manifestOf(Iterable<String> weekStarts) => (weekStarts.toSet().toList()..sort());

@@ -23,6 +23,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 // The two removed status words. No product code names them any more
 // (pause_travel_copy_week_removed_test.dart); a test device could still hold
@@ -31,6 +32,8 @@ const String kOldPauseStatus = 'paused';
 const String kOldTravelStatus = 'travel';
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   late Directory tempDir;
 
   setUp(() async {

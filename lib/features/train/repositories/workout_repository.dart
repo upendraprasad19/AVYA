@@ -8,6 +8,11 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/swap_service.dart' show SwapService;
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
+import 'package:icanbefitter/core/services/streak_settle.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
+import 'package:icanbefitter/core/services/sync/sched_unpushed_swaps.dart';
+import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
+import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/template_names.dart';
@@ -315,6 +320,44 @@ class WorkoutRepository {
   int consumeMissedDayIfFreezeAvailable() =>
       _calculateStreak(consume: true);
 
+  /// OI-674 — the missed days this device would ask the server about: the
+  /// fresh misses the READ-ONLY walk visits (newest first, at most
+  /// [StreakSettle.maxCandidates]), each with `localNewer` = this device holds
+  /// a change of that day the cloud has not confirmed (an unpushed swap, or a
+  /// week whose confirmed fingerprint differs from the local rows). No index
+  /// entry for the week is NOT newer: a positive marker, never an absence.
+  List<SettleCandidate> settleCandidates() {
+    final dates = <String>[];
+    _calculateStreak(consume: false, collector: dates.add);
+    if (dates.isEmpty) return const <SettleCandidate>[];
+    final box = _hive.workoutBox;
+    final confirmed =
+        SyncSkipIndex.readIndex(box, SyncSkipDomain.schedWeek.indexKey);
+    final localWeeks = confirmed.isEmpty
+        ? const <String, Map<String, dynamic>>{}
+        : SchedWeekRows.groupByWeek(
+                SchedWeekRows.collectSchedules(box.keys, box.get))
+            .byWeek;
+    final weekNewer = <String, bool>{};
+    bool newerWeek(String date) {
+      final week = DaySwapRules.mondayOf(date);
+      return weekNewer.putIfAbsent(week, () {
+        final stored = confirmed[week];
+        if (stored == null) return false;
+        final days = localWeeks[week];
+        return days == null || SchedWeekRows.fingerprintOfWeek(days) != stored;
+      });
+    }
+
+    return [
+      for (final d in dates.take(StreakSettle.maxCandidates))
+        SettleCandidate(
+          date: d,
+          localNewer: SchedUnpushedSwaps.isPending(box, d) || newerWeek(d),
+        ),
+    ];
+  }
+
   bool _reckonInFlight = false;
 
   /// D2 (f9d2e7) — the SINGLE streak-decay reckon site. Runs the schedule
@@ -356,6 +399,17 @@ class WorkoutRepository {
       final restoreSettled = SyncFlags.streakReckonUserGateEnabled
           ? SyncService.instance.restoreSettledForCurrentUser
           : SyncService.instance.restoreCompletedTick.value > 0;
+      // OI-674 (server mode): this device spends nothing. It asks the server
+      // (which needs no settled restore: it reads the cloud itself) and stores
+      // the read-only count under the same gates as before.
+      if (StreakSettle.serverMode) {
+        StreakSettle.instance.request('reckon');
+        final streak = currentStreak();
+        if (restoreSettled && _hasAnyScheduleRow()) {
+          _persistCurrentStreakDays(streak);
+        }
+        return streak;
+      }
       if (restoreSettled && _hasAnyScheduleRow()) {
         final streak = consumeMissedDayIfFreezeAvailable(); // persist freezes + count
         _persistCurrentStreakDays(streak); // OBS-8b: keep cloud count fresh on decay
@@ -434,7 +488,15 @@ class WorkoutRepository {
   /// [consume] — when true, persist freeze consumption to Hive + sync to
   /// cloud. When false, the walk produces the same count but does not
   /// mutate state. C-14 audit-2026-05-11.
-  int _calculateStreak({required bool consume}) {
+  ///
+  /// [collector] (OI-674) — called once, newest first, for every FRESH missed
+  /// day the walk visits (a past scheduled workout day, not completed, not in
+  /// the ledger), before the walk decides what the miss costs. It changes no
+  /// branch and no result.
+  int _calculateStreak({
+    required bool consume,
+    void Function(String date)? collector,
+  }) {
     int streak = 0;
     final today = nowWall(); // seam-aware (dev time-travel / year-sim)
 
@@ -499,6 +561,13 @@ class WorkoutRepository {
       if (v != null) scheduleCache[date] = v;
     }
 
+    // OI-674 (server mode only): days the server answered `not_workout` for.
+    // An entry hides its day ONLY while the local row still has the
+    // fingerprint it had at the answer.
+    final Map<String, String> settledNotWorkout = StreakSettle.serverMode
+        ? StreakSettle.instance.notWorkoutDates()
+        : const <String, String>{};
+
     // Latest schedule row date (future rows included); null when none.
     String? lastRowKey;
     for (final d in scheduleCache.keys) {
@@ -545,14 +614,26 @@ class WorkoutRepository {
       if (type == 'rest' || type == 'off') continue;
       // Terminal moved/dropped rows are invisible (see isInvisibleToStreak).
       if (isInvisibleToStreak(status)) continue;
+      // OI-674: the cloud holds this day as not a workout day (another device
+      // moved it); hidden while this device's row is unchanged since.
+      if (settledNotWorkout.isNotEmpty &&
+          i != 0 &&
+          status != 'completed' &&
+          settledNotWorkout[dateStr] == StreakSettle.rowFingerprint(raw)) {
+        continue;
+      }
 
-      // Workout day
+      // Workout day. The fresh-miss test is read ONCE here (OI-674) so the
+      // collector and the branches below see the same answer.
+      final bool isFreshMiss =
+          status != 'completed' && i != 0 && !usedDates.contains(dateStr);
+      if (isFreshMiss) collector?.call(dateStr);
       if (status == 'completed') {
         streak += 1;
       } else if (i == 0) {
         // Today's workout not done YET — don't penalize
         continue;
-      } else if (usedDates.contains(dateStr)) {
+      } else if (!isFreshMiss) {
         // Diagnose 2026-05-31 (5e8a1c): this missed day was ALREADY protected
         // by a freeze consumed (and persisted) on an earlier walk. A spent
         // freeze protects its day permanently — treat it as covered, skip it,
@@ -599,7 +680,8 @@ class WorkoutRepository {
     // as the sole writer. Both refill (home_provider) and consume
     // (here) use commitRefill/commitConsume. Cross-device race
     // protected by migration 056's update_streak_progress RPC.
-    if (consume && freezeConsumedThisCalc) {
+    // OI-674: in server mode no walk persists a spend (the server decides).
+    if (consume && freezeConsumedThisCalc && !StreakSettle.serverMode) {
       StreakProgressService.instance.commitConsume(
         freezesAvailableAfterConsume: freezesAvailable,
         usedDatesAfterConsume: usedDates,

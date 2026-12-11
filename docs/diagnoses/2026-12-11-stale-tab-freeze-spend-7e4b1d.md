@@ -1,0 +1,148 @@
+---
+bug_id: 7e4b1d
+date: 2026-12-11
+batch: stale-tab-freeze-spend
+tier: l_fix
+status: fixed
+blast_radius: platform
+symptom: >
+  OI-674 (founder, 2026-12-11). A web tab that had been open since 2026-12-09 spent a streak freeze at IST midnight of 2026-12-11 on Thursday 2026-12-10,
+  a day completed on the phone that morning (completion row stamped 2026-12-10 04:28:55Z). The freeze count went 1 to 0 on every device and never came
+  back. Side observation, same family: a fresh web boot logs `streak_freeze_first_pro_grant before=0 after=3` and the grant is then discarded by the merge
+  (OI-448). Writer of the wrong spend: `WorkoutRepository._calculateStreak(consume: true)` through `reckonStreakDecayAndPersist`
+  (`lib/features/train/repositories/workout_repository.dart`), fired by the midnight timer of `DayRolloverObserver`, persisted by
+  `StreakProgressService.commitConsume` and pushed by `SyncService.syncFreezes` (`update_streak_progress`). Readers that made it permanent:
+  `StreakProgressService.mergeFreezeProgress` at `_restoreFreezes`, the conflict retry and `UserRepository._mergeFreezeFamily` (lower count wins, union of
+  the ledger, no refund for a completed day).
+concept: >
+  Bug class 2.203 (new): each device decides a shared countable resource from its OWN copy of the evidence, and the devices then reconcile the COUNT by
+  a monotone merge that cannot undo a wrong decision. The decision "is this day a miss" read the device-local `schedule_<date>` row; the gate in front of
+  it (`restoreSettledForCurrentUser`, b4e7a1) is set once per process and never ages; a web tab keeps its own in-memory Hive copy and a resume pulls only
+  nutrition slots and the swap allowance. Fix shape: the decision moves to the place that holds every device's evidence. One database function decides,
+  under a row lock; devices ask and cache.
+sot_registry_entry: streak_freeze_server_settle
+writers:
+  - { file: test/sql/streak_settle_draft.sql, method: "_settle_streak_freezes_at (the rule; the migration file once applied): the ONE writer of the freeze columns of user_progress", line: 84 }
+  - { file: test/sql/streak_settle_draft.sql, method: "settle_streak_freezes (the door: auth.uid() and now())", line: 421 }
+  - { file: test/sql/streak_settle_draft.sql, method: "update_streak_progress (live body plus one early return for a server-owned row)", line: 444 }
+  - { file: lib/core/services/streak_settle.dart, method: "StreakSettle.request / _runOnce / _adopt: asks, then caches the answer; never decides", line: 272 }
+  - { file: lib/core/services/streak_progress_service.dart, method: "adoptServerRow + replaceFreezeKeysFromCloud (the ONE replace rule); the old bodies only request in server mode", line: 635 }
+  - { file: lib/features/train/repositories/workout_repository.dart, method: "settleCandidates (the walk's collector) and the server-mode branch of reckonStreakDecayAndPersist; the persist site refuses", line: 329 }
+  - { file: lib/core/services/sync/sync_restore_completeness.dart, method: "syncFreezes (no push in server mode), _restoreFreezes (replace)", line: 34 }
+  - { file: lib/shared/repositories/user_repository.dart, method: "_mergeFreezeFamily (replace in server mode)", line: 848 }
+  - { file: lib/core/services/sync/sync_workout.dart, method: "applySettledCompletions (the completions the answer carried, through the restore's writer, owner checked)", line: 1368 }
+readers:
+  - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "StreakNotifier / StreakFreezeNotifier (follow freezeCacheTickProvider)", line: 262 }
+  - { file: lib/features/home/screens/home_screen.dart, method_or_widget: "_checkStreakFreezeUsed (listens to freezeCacheTick; the notice is read and cleared in one call)", line: 261 }
+  - { file: lib/features/train/repositories/workout_repository.dart, method_or_widget: "_calculateStreak (cached stock, ledger, and the not-workout memory in server mode)", line: 496 }
+  - { file: lib/core/services/day_rollover_service.dart, method_or_widget: "DayRolloverObserver: the midnight timer and the 15-minute tick both reach StreakSettle.request", line: 67 }
+  - { file: lib/core/services/sync_service.dart, method_or_widget: "_onAppResumed -> StreakSettle.request('resume')", line: 329 }
+hive_key_prefix: streak_settle_state
+hive_key_formula: "userBox['streak_settle_state'] = {digest, owed, ok_at_ms, not_workout: {date: local row fingerprint}, gap_owed}; user-scoped, local only. The five freeze keys stay inside userBox['progress'] under their old names."
+sync_methods: [settle_streak_freezes, syncFreezes (no-op in server mode), pushWorkoutPlanForSyncDomain (once per digest after an unknown verdict)]
+restore_methods: [_restoreFreezes, mergeCloudProgress (_mergeFreezeFamily), applySettledCompletions]
+cloud_table: user_progress
+cloud_columns: "added: streak_freezes_server_owned boolean not null default false, streak_freezes_last_gap_reset date. New table streak_settle_config (id, enabled, updated_at): RLS on, no policy, no grant. Read only: workout_schedule_completions, user_schedule_weeks, user_workout_plan, subscriptions."
+contract_test_path: test/contracts/streak_settle_behavioral_test.dart
+related_bugs: [9c4a17, a8f3d1, b4e7a1, e5c9b1, c9d2f6, a7d2e6, f9d2e7]
+recurrence: >
+  Fourth defect of the freeze family (class 2.92 line: 9c4a17 restore max-merge, a8f3d1 same-week overwrite, b4e7a1 restore-settled marker, plus e5c9b1
+  and c9d2f6 on the push and the progress merge). Each earlier fix repaired one path of "devices decide and merge"; this is a new variant none of them
+  covered (a session whose settled restore is old), and two plan review rounds showed a device-side freshness check cannot close it. The known-good
+  pattern from those fixes (one merge rule for every site) is kept as ONE replace rule; the mechanism they all patched is removed from the default path.
+ist_handling: >
+  The function derives "today" and this week's Monday in Asia/Kolkata from its own clock and refuses a call whose device IST date differs
+  (clock_mismatch). The refund window for a completed day is [D 00:00 IST, D+1 06:00 IST), measured on live rows (48 same-day, 2 next-day before 06:00).
+  The device sends istTodayStr(); the gap date is the IST day the reset was decided.
+cross_account_guard: >
+  The function takes the user from auth.uid() only; the inner function that accepts a user and a clock is revoked from PUBLIC, anon and authenticated
+  (harness S21). On the device the owner is captured before the call and re-checked after the answer (Hive owner AND live user; D7); the completions
+  writer checks the owner before each put (D7b); retry timers, the disabled answer and the outcome memory are cleared in SyncService._onUserChanged.
+provider_invalidations: >
+  StreakProgressService.freezeCacheTick (ValueNotifier) is bumped by adoptServerRow and a server-mode restore; freezeCacheTickProvider makes
+  streakProvider and streakFreezeProvider rebuild; Home listens to it for the notice; completions written by an answer bump restoreCompletedTick.
+telemetry_op_types: "streak_settle (LOW, one event per outcome change: ok, unknown, clockMismatch, disabled, failed), streak_settle_request / _run / _state_write / _plan_push / _old_bodies (non-fatal)."
+forbidden_patterns_checked: >
+  No Supabase or Hive call from a widget; no device path writes a freeze key in server mode (D10, W2); no second copy of the walk's predicates (the
+  candidates come from the walk's own collector, D9/D20); the grant flag is no longer upserted by a device; no cloud write other than the one RPC and the
+  existing plan push; SECURITY DEFINER functions with search_path = '' and explicit REVOKEs (classes 2.32, 2.36, 2.119); CREATE OR REPLACE keeps the old
+  RPC's ACL, pinned before and after (S38b). No live write was made by this batch: the migration is a draft until the founder's apply go.
+proposed_fix: >
+  Plan `docs/plans/streak-freeze-spend-integrity.md` v7 (six independent review rounds; v1 and v2, device-side designs, did not converge; founder
+  decision 2026-12-11 "Server decides"). Landing A: `settle_streak_freezes(p_client_ist_date, p_candidates, p_gap_start)`: clock check, tier, lapse clamp
+  after 72 h, first-PRO grant, refunds for spends that were not misses (completed in the day's window, moved away before the day ended, rescued),
+  gap reset by date, then days before this IST Monday from the old stock, the weekly +1 (never lowers a count above the cap), this week's days. Verdicts:
+  covered, completed, unknown (the device is newer than the cloud), not_workout, unfundable, spent, no_stock, beyond_break. `update_streak_progress`
+  returns NULL for a row the function owns. Landing B: `StreakSettle` asks (digest, retry ladder, 10-minute staleness, resume and tick triggers) and
+  caches with one replace rule; every device freeze body only requests in server mode. Switches: server `streak_settle_config.enabled`, device
+  `disable_server_freeze_settle`, simulation. The founder's 2026-12-10 freeze comes back at the first settle (S19 pins his row shape).
+regression_test_planned: >
+  `test/sql/streak_settle_local.sh` (88 checks in a local docker Postgres, the SQL file applied verbatim twice), `test/contracts/streak_settle_behavioral_test.dart`
+  (34 tests: real Hive, the real walk, a stub for the one call), `test/sync/streak_settle_wire_test.dart` (5 tests: the real SDK client against the stub
+  server). The old bodies stay pinned by their 19 files through `test/helpers/legacy_freeze_path.dart` (none loosened).
+  MUTATION PROOF (self-attested; each mutant applied once with its match count asserted, files restored after every run). SQL: 60 mutants of the function,
+  59 red, 1 equivalent (`greatest(available, 3)` against a flat 3: the CHECK keeps the count at 3 or below). First-run survivors that became tests: the row
+  lock (the first S24 passed with FOR UPDATE removed, because a session that has already written serialises the next one by itself; S24c/d hold the first
+  session INSIDE the function with a sleeping BEFORE UPDATE trigger) and the marker-exists test with room left (S12d second call); a flaky case (S37,
+  stdout and stderr interleaved) was split. Dart: 58 mutants, 56 red, 2 equivalent (the 60-candidate cap, which no walk can reach because it stops at
+  the first unfunded miss; `.retry(enabled: false)` on a POST, which the SDK does not retry). First-run survivors that became tests: the device push in
+  server mode (W2, observable only on the wire), a request that arrives during a run (D6c), one plan push per digest (D16 second answer), the
+  not-workout memory forgetting a day that got another verdict (D2 tail). The D6b case found a real defect before any review: a gap reset decided while
+  a call was in flight was never sent (the stored digest already contained it); fixed (`revealed` now includes a gap that was not in the call).
+touched_layers_checked:
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "streak_settle.dart (new), streak_progress_service.dart, workout_repository.dart, sync_restore_completeness.dart, sync_workout.dart, user_repository.dart, sched_week_rows.dart, sync_flags.dart, day_rollover_service.dart, home_provider.dart, home_screen.dart, streak_freeze_clamp_migrator.dart; flutter analyze --no-fatal-infos: no error, no warning." }
+  - { tier: 2, name: hive_local_state, status: verified, evidence: "the behavioral tests read userBox['progress'], userBox['streak_settle_state'] and the schedule rows after every step (D1, D2, D3, D10, D14)." }
+  - { tier: 3, name: postgres_schema, status: verified, evidence: "live column shapes of user_progress, user_schedule_weeks, user_workout_plan, subscriptions and workout_schedule_completions read through information_schema on 2026-12-11; UNIQUE(user_id, scheduled_date) on completions (migration 009:55); the two new columns and the config table exist only in the draft until the apply go." }
+  - { tier: 4, name: postgres_data, status: verified, evidence: "read-only queries on the founder's rows (the 2026-12-10 completion at 04:28:55Z, the ledger, the week rows, the swap of 12-10 and 12-12) and the completion-time distribution; no write." }
+  - { tier: 5, name: migrations_applied, status: deferred, evidence: "the migration is NOT applied: it needs the founder's own go (CLAUDE.md 4.3). The number is minted and the ledger and schema snapshot updated in the apply commit." }
+  - { tier: 8, name: rls_policies, status: verified, evidence: "streak_settle_config: RLS on, no policy, all revoked (S21h); the pre-existing gap (user_progress_update_own lets a user PATCH their own freeze columns) is not closed here and is filed as its own OI." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "W1 pins the exact request body on the wire against the function's parameter names; the answer shape the device parses is the one the harness reads (status, row, verdicts, spent_now, refunded_now, completions)." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "no Edge Function changed." }
+  - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "no cron reads or writes the freeze columns." }
+impact_analysis: >
+  Stated behaviour changes (plan 2.7): offline or with the cloud unreachable nothing is spent, credited, granted or refunded (the chip shows the last
+  known stock, the streak keeps its simulated cover) and it lands at the first reachable trigger; the Monday +1 is earned in a week in which the app
+  reached the cloud at least once; a lapsed PRO count is cut to 1 only 72 hours after the subscription ended; a refund the cap holds back stays owed and
+  is paid when there is room; a refunded day stays covered; the swap sheet no longer says "freeze given back" at the tap (the count rises when the
+  server's answer lands, seconds later once the plan push is in). A build older than this one keeps computing locally but can no longer change the
+  cloud count after the account's first settle (three short retries and one drop event per local freeze change); testers only, pre-launch. Residuals: a
+  workout done on a device that never syncs stays a miss; a workout finished after 06:00 the next morning is never charged once known, but a spend
+  already made for it is not refunded; a day turned into rest by a regenerate or a hold week on another device carries no arrangement stamp, so a spend
+  made before that push is not refunded. Order of landing: the migration is applied live BEFORE the device code merges (without it every run ends
+  `failed` and nothing is accounted). Founder checks: the 2026-12-10 freeze is back after the first launch of the new build; a missed day on one device
+  with the workout done on another costs nothing; a real missed day costs one freeze on every device.
+---
+
+# A long-open session spent a streak freeze on a day completed on another device (OI-674)
+
+## What happened (measured)
+
+- 2026-12-10 04:28:55Z: the phone completes "Push + Core" for Thursday 2026-12-10 and pushes the completion.
+- The web tab opened on 2026-12-09 (last settled restore 2026-12-09 16:35Z) stays open. Its copy of `schedule_2026-12-10` stays `planned`: a web tab
+  keeps its own in-memory Hive copy, and a resume pulls only nutrition slots and the swap allowance.
+- IST midnight of 2026-12-11: the tab's midnight timer runs the rollover; `reckonStreakDecayAndPersist` passes its gate (the restore-settled marker is
+  set once per process and never ages), the walk reads Thursday as a missed workout, `commitConsume` writes `1 -> 0` with `2026-12-10` in the ledger and
+  `syncFreezes` pushes it.
+- Every other device then takes the LOWER count and the union of the ledger. No path refunds a spend on a completed day.
+- The swap of 12-10 and 12-12 made that morning (arranged 04:25Z) was checked and is not the cause: both days were workout days before and after.
+
+## Why the fix is on the server
+
+Two device-side designs were reviewed and did not converge: (v1) confirm against a fresh completions read before spending; (v2) refresh the local rows,
+then run the old accounting. The reviews found, among others: the week-row merge never adopts a cloud `completed`; a "since" bound for the read cannot
+be chosen for a future stamp or an early completion; a stale token returns an empty 200 that looks like "no completion"; a pending spend has no defined
+order against the Monday credit and the horizon; two tabs still cover two days with one freeze. Every one of those sits in the same mechanism (a local
+decision plus a count merge), so the mechanism was removed from the default path instead of patched a fifth time.
+
+## The rule, in one place
+
+`settle_streak_freezes` (plan 2.1). A candidate the cloud holds as completed, or as a day that is not a workout day, is never charged. A spend that was
+not a miss is given back with the existing `refund:<date>` marker. A device that holds a newer copy of a week than the cloud says so and nothing is
+spent until it has pushed. The weekly credit keeps the founder's rule (settle, then credit; a7d2e6).
+
+## Evidence
+
+- `bash test/sql/streak_settle_local.sh`: ALL CASES PASSED (88 checks); 60 mutants, 59 red, 1 equivalent.
+- `flutter test test/contracts/streak_settle_behavioral_test.dart test/sync/streak_settle_wire_test.dart`: 39 tests green; 58 mutants, 56 red, 2 equivalent.
+- The 68 existing test files that touch the freeze paths: green (19 of them through the legacy selector).
+- S19 replays the founder's row (ledger of eight dates, stock 0, stamp 2026-12-07, the completion at 04:28:55Z): the answer refunds 2026-12-10.

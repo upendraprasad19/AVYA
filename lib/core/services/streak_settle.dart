@@ -1,0 +1,602 @@
+// lib/core/services/streak_settle.dart
+//
+// OI-674 (plan docs/plans/streak-freeze-spend-integrity.md 2.3-2.6): the
+// server decides every streak-freeze spend, weekly credit, refund, first-PRO
+// grant, lapse clamp and gap reset (`settle_streak_freezes`). A device only
+// ASKS: it sends the missed days its own read-only streak walk found and
+// caches the answer. Nothing here spends, credits or refunds.
+//
+// Ref-free (rollover, restore heal, completion bookkeeping, subscription
+// writes and the resume hook all reach it without a WidgetRef).
+library;
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import '../../features/train/repositories/workout_repository.dart';
+import '../utils/ist_date.dart';
+import 'error_telemetry.dart';
+import 'hive_service.dart';
+import 'hive_user_session.dart';
+import 'streak_progress_service.dart';
+import 'supabase_service.dart';
+import 'sync/sync_skip_index.dart';
+import 'sync_flags.dart';
+import 'sync_service.dart';
+
+/// One missed day the device asks the server about.
+@immutable
+class SettleCandidate {
+  const SettleCandidate({required this.date, required this.localNewer});
+
+  /// IST `YYYY-MM-DD`.
+  final String date;
+
+  /// This device holds a change of the day's row the cloud has not confirmed.
+  final bool localNewer;
+
+  Map<String, dynamic> toJson() =>
+      <String, dynamic>{'d': date, 'local_newer': localNewer};
+
+  String get token => localNewer ? '$date!' : date;
+}
+
+/// How one run ended.
+enum SettleOutcome { ok, unknown, clockMismatch, disabled, failed, dropped }
+
+class StreakSettle {
+  StreakSettle._();
+  static final StreakSettle instance = StreakSettle._();
+
+  /// The function refuses more.
+  static const int maxCandidates = 60;
+
+  /// An `ok` answer older than this is asked again at the next trigger even
+  /// when nothing changed locally: another device's completion or swap changes
+  /// nothing here, and this is what brings its refund.
+  static const Duration staleAfter = Duration(minutes: 10);
+
+  /// A visible app asks this often (wired by `DayRolloverObserver`).
+  static const Duration tickEvery = Duration(minutes: 15);
+
+  /// Waits after a run that did not end `ok` (the last one repeats).
+  static const List<Duration> retryLadder = <Duration>[
+    Duration(seconds: 20),
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+    Duration(minutes: 15),
+  ];
+
+  /// The wait after an `unknown` verdict (the plan push it fired has to land).
+  static const Duration unknownRetry = Duration(minutes: 15);
+
+  static const Duration rpcTimeout = Duration(seconds: 15);
+
+  /// At most this many back-to-back runs for one request (each adopted answer
+  /// can reveal older missed days the walk could not reach before).
+  static const int maxRunsPerRequest = 5;
+
+  /// userBox key (user-scoped, local only): `{digest, owed, ok_at_ms,
+  /// not_workout: {date: row fingerprint}, gap_owed}`.
+  static const String stateKey = 'streak_settle_state';
+
+  // ── mode ──
+
+  bool _serverDisabled = false;
+
+  /// True when this device defers to the server: the device switch
+  /// `disable_server_freeze_settle` is not set, no dev simulation is running,
+  /// and the server has not answered `disabled` in this session.
+  static bool get serverMode =>
+      SyncFlags.serverFreezeSettleEnabled &&
+      !SyncService.pausedForSimulation &&
+      !instance._serverDisabled;
+
+  // ── seams (tests) ──
+
+  /// The one network call. Null = the real RPC.
+  @visibleForTesting
+  Future<Object?> Function(Map<String, dynamic> params)? rpcForTests;
+
+  @visibleForTesting
+  int Function() nowMs = _realNowMs;
+  static int _realNowMs() => DateTime.now().millisecondsSinceEpoch;
+
+  /// Null = the real plan push.
+  @visibleForTesting
+  Future<void> Function()? planPushForTests;
+
+  /// Null = the app lifecycle (no binding state yet reads as visible).
+  @visibleForTesting
+  bool Function()? visibleForTests;
+
+  /// Null = real timers.
+  @visibleForTesting
+  Timer Function(Duration wait, void Function() fire)? timerForTests;
+
+  /// Completes when the run loop that is in flight (if any) has ended.
+  @visibleForTesting
+  Future<void> get idle => _loopDone ?? Future<void>.value();
+
+  @visibleForTesting
+  SettleOutcome? lastOutcome;
+
+  // ── session state ──
+
+  bool _running = false;
+  bool _again = false;
+  String _againTrigger = 'again';
+  Future<void>? _loopDone;
+  Timer? _retry;
+  int _failures = 0;
+  String? _reportedOutcome;
+  String? _planPushedForDigest;
+
+  /// Forgets everything that belongs to the previous user or session. Called
+  /// from `SyncService._onUserChanged` and by tests.
+  void resetForUser() {
+    _retry?.cancel();
+    _retry = null;
+    _failures = 0;
+    _again = false;
+    _serverDisabled = false;
+    _reportedOutcome = null;
+    _planPushedForDigest = null;
+    lastOutcome = null;
+  }
+
+  @visibleForTesting
+  void resetForTests() {
+    resetForUser();
+    _running = false;
+    _loopDone = null;
+    rpcForTests = null;
+    planPushForTests = null;
+    visibleForTests = null;
+    timerForTests = null;
+    nowMs = _realNowMs;
+  }
+
+  // ── local state ──
+
+  Map<String, dynamic> _readState() {
+    try {
+      final raw = HiveService.instance.userBox.get(stateKey);
+      if (raw is Map) return Map<String, dynamic>.from(raw);
+    } catch (_) {}
+    return <String, dynamic>{};
+  }
+
+  void _writeState(Map<String, dynamic> state) {
+    try {
+      unawaited(HiveService.instance.userBox.put(stateKey, state));
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'streak_settle_state_write'));
+    }
+  }
+
+  /// The days the server answered `not_workout` for: date -> the fingerprint
+  /// the LOCAL row had at the answer. The streak walk hides such a day only
+  /// while its row still has that fingerprint. Never throws.
+  Map<String, String> notWorkoutDates() {
+    final raw = _readState()['not_workout'];
+    if (raw is! Map) return const <String, String>{};
+    return <String, String>{
+      for (final e in raw.entries)
+        if (e.key is String && e.value is String)
+          e.key as String: e.value as String,
+    };
+  }
+
+  /// The fingerprint of one local schedule row (key order ignored).
+  static String rowFingerprint(Object? row) => SyncFingerprint.of(row);
+
+  /// Remembers that the freezes must be zeroed for the gap decided on
+  /// [istDate], until an answer acknowledges it. A later date replaces an
+  /// earlier one. Then asks.
+  void noteGapReset(String istDate) {
+    try {
+      final state = _readState();
+      final held = state['gap_owed'];
+      if (held is! String || held.compareTo(istDate) < 0) {
+        state['gap_owed'] = istDate;
+        _writeState(state);
+      }
+    } catch (e, st) {
+      unawaited(
+          ErrorTelemetry.recordNonFatal(e, st, reason: 'streak_settle_gap'));
+    }
+    request('gap_reset');
+  }
+
+  /// The gap date still to be acknowledged, or null.
+  String? get gapOwed {
+    final v = _readState()['gap_owed'];
+    return v is String ? v : null;
+  }
+
+  // ── digest ──
+
+  /// What a run would send, as one comparable string: IST today, the
+  /// candidates with their flags, whether the cached stamp is before this IST
+  /// Monday (a credit is due), and the gap date owed.
+  @visibleForTesting
+  String digestOf(List<SettleCandidate> candidates) {
+    final today = istTodayStr();
+    final stamp = _cachedStamp();
+    final creditDue =
+        stamp == null || stamp.compareTo(istMondayKey(nowWall())) < 0;
+    return '$today|${candidates.map((c) => c.token).join(',')}'
+        '|${creditDue ? 'due' : 'credited'}|${gapOwed ?? ''}'
+        '|${_rescueOwed().join(',')}';
+  }
+
+  /// Spent days this device rescued and the server has not refunded yet.
+  List<String> _rescueOwed() {
+    try {
+      final p = HiveService.instance.userBox.get('progress');
+      final used = p is Map ? p['streak_freeze_used_dates'] : null;
+      if (used is! List) return const <String>[];
+      return StreakProgressService.rescueRefundsOwed(
+          [for (final e in used) e.toString()]);
+    } catch (_) {
+      return const <String>[];
+    }
+  }
+
+  String? _cachedStamp() {
+    try {
+      final p = HiveService.instance.userBox.get('progress');
+      final v = p is Map ? p['streak_freezes_last_refill'] : null;
+      return v is String ? v : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<SettleCandidate> _candidates() =>
+      WorkoutRepository.instance.settleCandidates();
+
+  // ── request ──
+
+  bool _guardsPass(String owner) =>
+      serverMode &&
+      HiveUserSession.currentOwnerFullId == owner &&
+      !SyncService.instance.ownerChangedSince(owner);
+
+  /// Asks the server when something is owed or the last answer is stale.
+  /// Fire-and-forget; never throws. One run at a time: a request during a run
+  /// makes ONE more check follow it.
+  void request(String trigger) {
+    try {
+      if (!serverMode) return;
+      final owner = HiveUserSession.currentOwnerFullId;
+      if (owner == null) return;
+      if (SyncService.instance.ownerChangedSince(owner)) return;
+      if (_running) {
+        _again = true;
+        _againTrigger = trigger;
+        return;
+      }
+      if (!_due(trigger)) return;
+      _running = true;
+      final done = _loop(owner, trigger);
+      _loopDone = done;
+      unawaited(done);
+    } catch (e, st) {
+      _running = false;
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'streak_settle_request'));
+    }
+  }
+
+  /// A visible app's periodic ask.
+  void tick() {
+    final visible = visibleForTests?.call() ?? _appVisible();
+    if (!visible) return;
+    request('tick');
+  }
+
+  static bool _appVisible() {
+    try {
+      final s = WidgetsBinding.instance.lifecycleState;
+      return s == null || s == AppLifecycleState.resumed;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  bool _forced(String trigger) => trigger == 'retry' || trigger == 'resume';
+
+  /// Triggers whose cause lives on the SERVER (a subscription row, a lapse),
+  /// so nothing local changes: they run even on a fresh answer.
+  static const Set<String> _alwaysRun = <String>{'retry', 'pro_grant', 'lapse'};
+
+  /// Run when what would be sent changed; or when the last run did not end
+  /// `ok` and no retry is already waiting (a forced trigger does not wait);
+  /// or when the last `ok` answer is stale.
+  bool _due(String trigger) {
+    if (_alwaysRun.contains(trigger)) return true;
+    final state = _readState();
+    final digest = digestOf(_candidates());
+    if (state['digest'] != digest) return true;
+    if (state['owed'] == true) {
+      return _forced(trigger) || !(_retry?.isActive ?? false);
+    }
+    final okAt = state['ok_at_ms'];
+    if (okAt is! num) return true;
+    final age = nowMs() - okAt.toInt();
+    return age < 0 || age >= staleAfter.inMilliseconds;
+  }
+
+  Future<void> _loop(String owner, String trigger) async {
+    try {
+      var t = trigger;
+      for (var n = 0; n < maxRunsPerRequest; n++) {
+        _again = false;
+        final more = await _runOnce(owner, t);
+        if (!_guardsPass(owner)) break;
+        if (!more && !_again) break;
+        t = _again ? _againTrigger : 'follow';
+        if (!more && !_due(t)) break;
+      }
+    } catch (e, st) {
+      unawaited(
+          ErrorTelemetry.recordNonFatal(e, st, reason: 'streak_settle_run'));
+    } finally {
+      _running = false;
+      _again = false;
+    }
+  }
+
+  // ── one run ──
+
+  /// Returns true when the adopted answer revealed something the server has
+  /// not judged yet (another run should follow at once).
+  Future<bool> _runOnce(String owner, String trigger) async {
+    if (!_guardsPass(owner)) return false;
+
+    try {
+      if (rpcForTests == null) {
+        await SupabaseService.instance.ensureFreshToken();
+      }
+    } catch (_) {
+      // The call below fails on its own if there is no usable token.
+    }
+    if (!_guardsPass(owner)) return false;
+
+    // Everything sent is read in one synchronous step.
+    final sent = _candidates();
+    final sentDigest = digestOf(sent);
+    final gap = gapOwed;
+    final params = <String, dynamic>{
+      'p_client_ist_date': istTodayStr(),
+      'p_candidates': [for (final c in sent) c.toJson()],
+      'p_gap_start': gap,
+    };
+
+    Object? answer;
+    try {
+      final call = rpcForTests ?? _realRpc;
+      answer = await call(params).timeout(rpcTimeout);
+    } catch (e) {
+      if (!_guardsPass(owner)) return false;
+      _notOk(SettleOutcome.failed, trigger, sentDigest,
+          detail: e.runtimeType.toString());
+      return false;
+    }
+
+    // After the answer: the owner must be the one who asked.
+    if (HiveUserSession.currentOwnerFullId != owner ||
+        SyncService.instance.ownerChangedSince(owner)) {
+      lastOutcome = SettleOutcome.dropped;
+      return false;
+    }
+    if (answer is! Map) {
+      _notOk(SettleOutcome.failed, trigger, sentDigest, detail: 'shape');
+      return false;
+    }
+    final status = answer['status'];
+    if (status == 'disabled') {
+      _serverDisabled = true;
+      _retry?.cancel();
+      _retry = null;
+      _report(SettleOutcome.disabled, trigger);
+      // The old bodies own the freezes for the rest of this session; run the
+      // rollover's two steps once so this trigger is not lost.
+      scheduleMicrotask(_runOldBodiesOnce);
+      return false;
+    }
+    if (status == 'clock_mismatch') {
+      _notOk(SettleOutcome.clockMismatch, trigger, sentDigest,
+          detail: 'server=${answer['server_ist_date']}');
+      return false;
+    }
+    if (status != 'ok' || answer['row'] is! Map) {
+      _notOk(SettleOutcome.failed, trigger, sentDigest, detail: 'status');
+      return false;
+    }
+
+    return _adopt(owner, trigger, answer, sent, sentDigest, gap);
+  }
+
+  Future<Object?> _realRpc(Map<String, dynamic> params) =>
+      SupabaseService.instance.client
+          .rpc('settle_streak_freezes', params: params)
+          .retry(enabled: false);
+
+  void _runOldBodiesOnce() {
+    try {
+      StreakProgressService.instance.refillIfNewWeek();
+      WorkoutRepository.instance.reckonStreakDecayAndPersist();
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'streak_settle_old_bodies'));
+    }
+  }
+
+  static List<String> _strings(Object? raw) =>
+      raw is List ? [for (final e in raw) e.toString()] : const <String>[];
+
+  Future<bool> _adopt(
+    String owner,
+    String trigger,
+    Map<dynamic, dynamic> answer,
+    List<SettleCandidate> sent,
+    String sentDigest,
+    String? gapSent,
+  ) async {
+    final row = answer['row'] as Map;
+    final spent = _strings(answer['spent_now']);
+    final refunded = _strings(answer['refunded_now']);
+
+    // 1. The cache (synchronous).
+    StreakProgressService.instance.adoptServerRow(
+      StreakProgressService.cloudRowOfSettleAnswer(row),
+      spentNow: spent.length,
+      refundedNow: refunded.length,
+    );
+
+    // 2. Verdicts.
+    final verdicts = <String, String>{};
+    final rawVerdicts = answer['verdicts'];
+    if (rawVerdicts is List) {
+      for (final v in rawVerdicts) {
+        if (v is Map && v['d'] is String && v['verdict'] is String) {
+          verdicts[v['d'] as String] = v['verdict'] as String;
+        }
+      }
+    }
+    final state = _readState();
+    final notWorkout = Map<String, String>.from(notWorkoutDates());
+    final horizon =
+        istDateStr(nowWall().subtract(const Duration(days: 365)));
+    notWorkout.removeWhere((d, _) => d.compareTo(horizon) < 0);
+    var hasUnknown = false;
+    for (final e in verdicts.entries) {
+      if (e.value == 'not_workout') {
+        final local = HiveService.instance.workoutBox.get('schedule_${e.key}');
+        if (local != null) notWorkout[e.key] = rowFingerprint(local);
+      } else {
+        notWorkout.remove(e.key);
+        if (e.value == 'unknown' || e.value == 'after_unknown') {
+          hasUnknown = true;
+        }
+      }
+    }
+    state['not_workout'] = notWorkout;
+
+    // 3. The gap date, once the server holds it.
+    final ackGap = row['last_gap_reset'];
+    final heldGap = state['gap_owed'];
+    if (heldGap is String &&
+        ackGap is String &&
+        ackGap.compareTo(heldGap) >= 0) {
+      state.remove('gap_owed');
+    }
+    _writeState(state);
+
+    // 4. Completions the cloud holds and this device did not: through the
+    //    restore's own writer (owner checked before each put).
+    final completions = answer['completions'];
+    var wroteCompletions = false;
+    if (completions is List && completions.isNotEmpty) {
+      wroteCompletions = await SyncService.instance
+          .applySettledCompletions(owner, completions);
+      if (!_guardsPass(owner)) return false;
+    }
+
+    // 5. What would be sent NOW. A date or flag the server has not seen yet
+    //    (the adopted stock let the walk reach further back) asks again.
+    final nowCandidates = _candidates();
+    final nowDigest = digestOf(nowCandidates);
+    final sentTokens = {for (final c in sent) c.token};
+    final gapNow = gapOwed;
+    final revealed = nowCandidates.any((c) => !sentTokens.contains(c.token)) ||
+        // A gap decided while the call was out was not in it.
+        (gapNow != null && gapNow != gapSent);
+
+    final fresh = _readState();
+    if (hasUnknown) {
+      // The cloud lacks this device's newer copy of a week: push the plan
+      // once per digest and stay owed; nothing was spent for those days.
+      fresh['digest'] = nowDigest;
+      fresh['owed'] = true;
+      _writeState(fresh);
+      if (_planPushedForDigest != sentDigest) {
+        _planPushedForDigest = sentDigest;
+        final push = planPushForTests ??
+            SyncService.instance.pushWorkoutPlanForSyncDomain;
+        unawaited(push().catchError((Object e, StackTrace st) {
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'streak_settle_plan_push'));
+        }));
+      }
+      _armRetry(unknownRetry);
+      _report(SettleOutcome.unknown, trigger);
+    } else if (_rescueOwed().isNotEmpty) {
+      // A rescued day's refund has not come yet: the cloud does not hold the
+      // rescued row (its plan push is still on the way) or the count is at the
+      // cap. Ask again on the ladder; nothing is lost meanwhile.
+      fresh['digest'] = nowDigest;
+      fresh['owed'] = true;
+      fresh['ok_at_ms'] = nowMs();
+      _writeState(fresh);
+      final wait = retryLadder[_failures < retryLadder.length
+          ? _failures
+          : retryLadder.length - 1];
+      _failures++;
+      _armRetry(wait);
+      _report(SettleOutcome.ok, trigger);
+    } else {
+      fresh['digest'] = nowDigest;
+      fresh['owed'] = false;
+      fresh['ok_at_ms'] = nowMs();
+      _writeState(fresh);
+      _failures = 0;
+      _retry?.cancel();
+      _retry = null;
+      _report(SettleOutcome.ok, trigger);
+    }
+
+    StreakProgressService.instance.freezeCacheTick.value++;
+    if (wroteCompletions) SyncService.instance.bumpRestoreCompleted();
+    return revealed && !hasUnknown;
+  }
+
+  // ── not ok ──
+
+  void _notOk(SettleOutcome outcome, String trigger, String sentDigest,
+      {String? detail}) {
+    final state = _readState();
+    state['digest'] = sentDigest;
+    state['owed'] = true;
+    _writeState(state);
+    final wait = retryLadder[
+        _failures < retryLadder.length ? _failures : retryLadder.length - 1];
+    _failures++;
+    _armRetry(wait);
+    _report(outcome, trigger, detail: detail);
+  }
+
+  void _armRetry(Duration wait) {
+    _retry?.cancel();
+    void fire() => request('retry');
+    _retry = timerForTests?.call(wait, fire) ?? Timer(wait, fire);
+  }
+
+  /// One LOW event per outcome CHANGE.
+  void _report(SettleOutcome outcome, String trigger, {String? detail}) {
+    lastOutcome = outcome;
+    final name = outcome.name;
+    if (_reportedOutcome == name) return;
+    _reportedOutcome = name;
+    unawaited(ErrorTelemetry.logEvent(
+      'streak_settle',
+      message: 'outcome=$name trigger=$trigger'
+          '${detail == null ? '' : ' detail=$detail'}',
+    ));
+  }
+}

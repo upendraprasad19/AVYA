@@ -91,10 +91,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // is unchanged; Nutrition, Train and Profile now get it too, which they
     // never did while it was wired here. Do not re-add it locally: it would
     // double-invalidate.
+    //
+    // OI-674: a server answer can say "a freeze was spent" while Home is
+    // already on screen (the server decides, the answer arrives later). The
+    // notice is read-and-cleared in one call, so this cannot double-fire with
+    // the first-mount check.
+    StreakProgressService.instance.freezeCacheTick
+        .addListener(_checkStreakFreezeUsed);
   }
 
   @override
   void dispose() {
+    StreakProgressService.instance.freezeCacheTick
+        .removeListener(_checkStreakFreezeUsed);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

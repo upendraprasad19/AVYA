@@ -39,6 +39,7 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'sync_flags.dart';
 import 'sync_service.dart';
+import 'streak_settle.dart';
 import 'subscription_service.dart';
 import '../utils/ist_date.dart';
 import '../../features/train/repositories/workout_repository.dart';
@@ -72,6 +73,11 @@ class StreakProgressService {
     final progress = UserRepository.instance.getProgress() ?? {};
     final currentAvailable =
         (progress['streak_freezes_available'] as int?) ?? 0;
+    // OI-674: the server credits; a device never does.
+    if (StreakSettle.serverMode) {
+      StreakSettle.instance.request('refill');
+      return currentAvailable;
+    }
     final newAvailable = (currentAvailable + 1).clamp(0, maxFreezes);
 
     // D1 (f9d2e7): the used-dates ledger is PERMANENT. Pre-fix this CLEARED
@@ -144,31 +150,20 @@ class StreakProgressService {
   /// under the kill switch.
   int settleRescueRefunds({required bool isPro}) {
     if (!missedDayRescueEnabled()) return 0;
-    final today = istTodayStr();
-    final monday = DaySwapRules.mondayOf(today);
     final progress = UserRepository.instance.getProgress() ?? {};
     final used = (progress['streak_freeze_used_dates'] as List?)
             ?.map((e) => e.toString())
             .toList() ??
         const <String>[];
-    final refunded = FreezeLedger.refunds(used);
-    final owed = <String>[];
-    for (final d in FreezeLedger.dates(used).toSet()) {
-      if (d.compareTo(monday) < 0 || d.compareTo(today) >= 0) continue;
-      if (refunded.contains(d)) continue;
-      final raw = HiveService.instance.workoutBox.get('schedule_$d');
-      if (raw is! Map) continue;
-      if (raw['type'] != 'rest') continue;
-      final into = raw[DaySwapRules.rescuedIntoKey];
-      if (into is! String ||
-          into.compareTo(d) <= 0 ||
-          DaySwapRules.mondayOf(into) != DaySwapRules.mondayOf(d)) {
-        continue;
-      }
-      owed.add(d);
-    }
+    final owed = rescueRefundsOwed(used);
     if (owed.isEmpty) return 0;
-    owed.sort();
+    // OI-674: the server refunds (step 4 of settle_streak_freezes reads the
+    // rescued row from the cloud week once the plan push landed); the device
+    // asks, and the answer's `refunded_now` lowers the notice.
+    if (StreakSettle.serverMode) {
+      StreakSettle.instance.request('rescue');
+      return 0;
+    }
 
     final rawAvail = progress['streak_freezes_available'];
     final before = rawAvail is num ? rawAvail.toInt() : 0;
@@ -203,6 +198,37 @@ class StreakProgressService {
           'dates=${owed.join(",")}',
     ));
     return given;
+  }
+
+  /// The plain ledger dates of this IST week (Monday <= D < today) with no
+  /// `refund:D` marker whose LOCAL `schedule_<D>` row is a rescued past day
+  /// (type rest, `rescued_into` a later day of D's own week). Sorted. The
+  /// device-side twin of the server's rescue refund test; never throws.
+  static List<String> rescueRefundsOwed(List<String> used) {
+    final owed = <String>[];
+    try {
+      final today = istTodayStr();
+      final monday = DaySwapRules.mondayOf(today);
+      final refunded = FreezeLedger.refunds(used);
+      for (final d in FreezeLedger.dates(used).toSet()) {
+        if (d.compareTo(monday) < 0 || d.compareTo(today) >= 0) continue;
+        if (refunded.contains(d)) continue;
+        final raw = HiveService.instance.workoutBox.get('schedule_$d');
+        if (raw is! Map) continue;
+        if (raw['type'] != 'rest') continue;
+        final into = raw[DaySwapRules.rescuedIntoKey];
+        if (into is! String ||
+            into.compareTo(d) <= 0 ||
+            DaySwapRules.mondayOf(into) != DaySwapRules.mondayOf(d)) {
+          continue;
+        }
+        owed.add(d);
+      }
+      owed.sort();
+    } catch (_) {
+      return const <String>[];
+    }
+    return owed;
   }
 
   /// How many freezes the (still unshown) notice covers once a debit of
@@ -269,6 +295,14 @@ class StreakProgressService {
     List<String>? newlyConsumedDates,
     String? walkStartDate,
   }) {
+    // OI-674: the server spends; a device never does. The walk's own persist
+    // site already refuses, this is the writer's own guard.
+    if (StreakSettle.serverMode) {
+      StreakSettle.instance.request('consume');
+      final raw =
+          UserRepository.instance.getProgress()?['streak_freezes_available'];
+      return raw is num ? raw.toInt() : 0;
+    }
     UserRepository.instance.updateProgress({
       'streak_freezes_available': freezesAvailableAfterConsume,
       'streak_freeze_used_dates': usedDatesAfterConsume,
@@ -321,6 +355,14 @@ class StreakProgressService {
       message: 'monday=$thisMondayStr lastRefill=${lastRefill ?? "null"} '
           'willRefill=$willRefill',
     ));
+
+    // OI-674: the server credits (settle, then credit, then this week's days).
+    // The request is not owed when nothing changed, so asking on every check
+    // costs no call.
+    if (StreakSettle.serverMode) {
+      StreakSettle.instance.request('refill_check');
+      return null;
+    }
 
     if (!willRefill) {
       return null;
@@ -397,6 +439,14 @@ class StreakProgressService {
   /// the progress map) is open and owned by the correct user. The
   /// flag itself is the final safety net.
   void grantFirstProFreezes() {
+    // OI-674 (closes OI-448): the grant exists only in the server function.
+    if (StreakSettle.serverMode) {
+      // Called on every PRO boot: ask only while the cached flag is unset.
+      final cached = UserRepository.instance.getProgress();
+      if (cached?['streak_freezes_first_pro_grant_done'] == true) return;
+      StreakSettle.instance.request('pro_grant');
+      return;
+    }
     final progress = UserRepository.instance.getProgress() ?? {};
     final alreadyGranted =
         (progress['streak_freezes_first_pro_grant_done'] as bool?) ?? false;
@@ -429,6 +479,15 @@ class StreakProgressService {
   /// (the weekly refill at the start of the new PRO week is the
   /// correct restore path).
   void resetToFreeCapOnLapse() {
+    // OI-674: the server clamps (72 hours after the subscription ended).
+    if (StreakSettle.serverMode) {
+      final raw =
+          UserRepository.instance.getProgress()?['streak_freezes_available'];
+      // Nothing above the free cap = nothing to clamp = no reason to ask now.
+      StreakSettle.instance
+          .request(raw is num && raw > 1 ? 'lapse' : 'lapse_check');
+      return;
+    }
     final progress = UserRepository.instance.getProgress() ?? {};
     final currentAvailable =
         (progress['streak_freezes_available'] as int?) ?? 1;
@@ -464,6 +523,16 @@ class StreakProgressService {
   /// week, so a zero cannot be refunded by a stale cloud row). Kill switch
   /// `disable_lapse_gap_policy` (checked by the caller via `lapseGapPolicyEnabled`).
   void resetFreezesAfterGap({required int gapDays}) {
+    // OI-674: the server zeroes. The device remembers WHICH gap (the IST day
+    // the reset was decided) until an answer acknowledges it.
+    if (StreakSettle.serverMode) {
+      StreakSettle.instance.noteGapReset(istTodayStr());
+      unawaited(ErrorTelemetry.logEvent(
+        'streak_freeze_gap_reset',
+        message: 'server_mode gap_days=$gapDays',
+      ));
+      return;
+    }
     final progress = UserRepository.instance.getProgress() ?? {};
     final before = (progress['streak_freezes_available'] as int?) ?? 0;
     if (before != 0) {
@@ -474,6 +543,128 @@ class StreakProgressService {
       ));
     }
     unawaited(SyncService.instance.syncFreezes());
+  }
+
+  // ── OI-674: the server owns the freeze row ─────────────────
+
+  /// Bumped whenever the cached freeze keys were replaced by a server answer or
+  /// a restore in server mode. `streakProvider`, `streakFreezeProvider` and
+  /// Home's freeze notice follow it.
+  final ValueNotifier<int> freezeCacheTick = ValueNotifier<int>(0);
+
+  /// The five local freeze keys.
+  static const List<String> freezeCacheKeys = <String>[
+    'streak_freezes_available',
+    'streak_freeze_used_dates',
+    'streak_freezes_last_refill',
+    'streak_freezes_first_pro_grant_done',
+    'streak_progress_version',
+  ];
+
+  /// OI-674 — the ONE replace rule of server mode. Returns the values the five
+  /// local freeze keys take from a cloud `user_progress` row: the cloud's
+  /// values EXACTLY (no lower-wins, no union), except the version, which is
+  /// `max(local, cloud)`. The cloud column `streak_freezes_used_dates` maps to
+  /// the local key `streak_freeze_used_dates`. Pure; a cloud field of the wrong
+  /// type keeps the local value (a half-read row must not blank the cache).
+  static Map<String, dynamic> replaceFreezeKeysFromCloud(
+    Map<String, dynamic> local,
+    Map<dynamic, dynamic> cloudRow,
+  ) {
+    final out = <String, dynamic>{};
+    final avail = cloudRow['streak_freezes_available'];
+    if (avail is num && avail.isFinite) {
+      out['streak_freezes_available'] = avail.toInt().clamp(0, 3);
+    }
+    final used = cloudRow['streak_freezes_used_dates'];
+    if (used is List) {
+      out['streak_freeze_used_dates'] = [for (final e in used) e.toString()];
+    }
+    if (cloudRow.containsKey('streak_freezes_last_refill')) {
+      final stamp = cloudRow['streak_freezes_last_refill'];
+      out['streak_freezes_last_refill'] = stamp?.toString();
+    }
+    final grant = cloudRow['streak_freezes_first_pro_grant_done'];
+    if (grant is bool) out['streak_freezes_first_pro_grant_done'] = grant;
+    final cloudVersion = cloudRow['streak_progress_version'];
+    final localVersion = local['streak_progress_version'];
+    if (cloudVersion is num && cloudVersion.isFinite) {
+      final l = localVersion is num && localVersion.isFinite
+          ? localVersion.toInt()
+          : 0;
+      final c = cloudVersion.toInt();
+      out['streak_progress_version'] = c > l ? c : l;
+    }
+    return out;
+  }
+
+  /// The settle answer's `row` object as a cloud `user_progress` row (the
+  /// function names its fields shortly).
+  static Map<String, dynamic> cloudRowOfSettleAnswer(Map<dynamic, dynamic> row) =>
+      <String, dynamic>{
+        'streak_freezes_available': row['available'],
+        'streak_freezes_used_dates': row['used_dates'],
+        'streak_freezes_last_refill': row['last_refill'],
+        'streak_freezes_first_pro_grant_done': row['grant_done'],
+        'streak_progress_version': row['version'],
+      };
+
+  /// True when [next] changes one of [local]'s values.
+  static bool freezeKeysDiffer(
+      Map<String, dynamic> local, Map<String, dynamic> next) {
+    for (final e in next.entries) {
+      final a = local[e.key];
+      final b = e.value;
+      if (a is List && b is List) {
+        if (a.length != b.length) return true;
+        for (var i = 0; i < a.length; i++) {
+          if (a[i].toString() != b[i].toString()) return true;
+        }
+      } else if (a != b) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// OI-674 — makes the server's row the device's freeze cache, and keeps the
+  /// "a freeze was just used" notice honest: [spentNow] dates raise it,
+  /// [refundedNow] dates lower it (the rule of [settleRescueRefunds]). Writes
+  /// nothing when nothing changes. Synchronous up to the Hive write. Returns
+  /// true when the cache changed.
+  bool adoptServerRow(
+    Map<dynamic, dynamic> cloudRow, {
+    int spentNow = 0,
+    int refundedNow = 0,
+  }) {
+    final progress = UserRepository.instance.getProgress() ?? <String, dynamic>{};
+    final next = replaceFreezeKeysFromCloud(progress, cloudRow);
+    final fields = <String, dynamic>{
+      for (final e in next.entries)
+        if (freezeKeysDiffer(progress, {e.key: e.value})) e.key: e.value,
+    };
+    if (spentNow > 0 || refundedNow > 0) {
+      final unshown = progress['streak_freeze_just_used'] == true;
+      final rawCount = progress['streak_freeze_just_used_count'];
+      final stored = rawCount is num && rawCount.isFinite
+          ? rawCount.toInt()
+          : (unshown ? 1 : 0);
+      final carried = unshown ? (stored < 1 ? 1 : stored) : 0;
+      final left = carried + spentNow - refundedNow;
+      if (spentNow > 0 || unshown) {
+        fields.addAll(<String, dynamic>{
+          'streak_freeze_just_used': left > 0,
+          'streak_freeze_just_used_count': left > 0 ? left : 0,
+          if (left > 0 && next['streak_freezes_available'] != null)
+            'streak_freeze_remaining_after_use':
+                next['streak_freezes_available'],
+        });
+      }
+    }
+    if (fields.isEmpty) return false;
+    UserRepository.instance.updateProgress(fields);
+    freezeCacheTick.value++;
+    return true;
   }
 
   /// Pure merge of local vs cloud streak-freeze state for the restore path
