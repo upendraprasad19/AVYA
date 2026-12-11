@@ -4,8 +4,13 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path); in
+  // server mode the walk never persists a spend, so 'no freeze consumed'
+  // would hold whatever the anchor did.
+  setUp(useLegacyFreezePath);
   late Directory tempDir;
 
   setUp(() async {

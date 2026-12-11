@@ -20,6 +20,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart';
 import '../sync/sync_domain_skip_harness.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 class _CountingStreak extends StreakNotifier {
   static int builds = 0;
@@ -31,6 +32,8 @@ class _CountingStreak extends StreakNotifier {
 }
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   final h = SyncHarness();
 
   setUp(() async {

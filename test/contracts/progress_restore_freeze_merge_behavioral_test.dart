@@ -50,6 +50,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show User;
 import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart' show StubRequest;
 import '../sync/sync_domain_skip_harness.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 // IST Mondays: W = this week, P = last week, O = the week before.
 const _w = '2026-10-05';
@@ -108,6 +109,8 @@ ProgressMergeResult _merge(
 const String kTestIstToday = '2026-10-07';
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   // ── Group A — the pure merge (no Hive: the kill-switch getters FAIL CLOSED
   //    when the box is not open, so the new behaviour is ACTIVE here). ──────
   group('A. mergeCloudProgress freeze post-pass (pure)', () {

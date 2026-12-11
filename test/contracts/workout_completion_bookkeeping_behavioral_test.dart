@@ -37,11 +37,14 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/features/train/services/workout_completion_bookkeeping.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 final _mon = DateTime(2026, 6, 1);
 DateTime _d(int offset) => _mon.add(Duration(days: offset));
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   late Directory dir;
   final bk = WorkoutCompletionBookkeeping.instance;
   final events = <String>[];

@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
+import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
@@ -50,6 +51,11 @@ class DayRolloverObserver with WidgetsBindingObserver {
   bool _attached = false;
   Timer? _midnightTimer;
 
+  /// OI-674: while the app is attached, ask the server about the streak
+  /// freezes every [StreakSettle.tickEvery] (the request itself skips a hidden
+  /// app, a missing session and an answer that is still fresh).
+  Timer? _settleTick;
+
   /// Call once from a [ConsumerStatefulWidget.initState] or similar.
   void init(WidgetRef ref) {
     _ref = ref;
@@ -57,6 +63,9 @@ class DayRolloverObserver with WidgetsBindingObserver {
       WidgetsBinding.instance.addObserver(this);
       _attached = true;
       _scheduleMidnightTimer();
+      _settleTick?.cancel();
+      _settleTick = Timer.periodic(
+          StreakSettle.tickEvery, (_) => StreakSettle.instance.tick());
     }
     // Store today's date on init so we can compare later.
     _storeCurrentDate();
@@ -69,6 +78,8 @@ class DayRolloverObserver with WidgetsBindingObserver {
     }
     _midnightTimer?.cancel();
     _midnightTimer = null;
+    _settleTick?.cancel();
+    _settleTick = null;
     _ref = null;
   }
 
@@ -167,6 +178,10 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // Target history (plan nutrition-history T3), BEFORE the tick below so
     // every surface the tick refreshes reads the reconciled list.
     TargetHistoryService.reconcile();
+    // OI-674: the restore just wrote the cloud's freeze row as it was when
+    // FETCHED; ask the server once more (always runs, before the reckon so the
+    // reckon's own request joins this run instead of sending a second call).
+    StreakSettle.instance.request('restore');
     if (SyncFlags.streakReckonUserGateEnabled) {
       try {
         WorkoutRepository.instance.reckonStreakDecayAndPersist();

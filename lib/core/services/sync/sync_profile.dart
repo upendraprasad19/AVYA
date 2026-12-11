@@ -487,6 +487,15 @@ extension SyncServiceProfile on SyncService {
       }
 
       final p = Map<String, dynamic>.from(progress as Map);
+      // OI-674: a map with no phase is only the freeze cache (a server answer
+      // or a freeze restore that landed before the progress restore). Pushing
+      // it would send the week of a defaulted phase 1 over the cloud's.
+      if (p['current_phase'] == null) {
+        if (fromQueue) {
+          throw StateError('local progress holds no phase yet (queued marker)');
+        }
+        return;
+      }
       final rpcParams = _buildUserProgressRpcParams(p);
 
       final expectedVersion =
@@ -1173,6 +1182,10 @@ extension SyncServiceProfile on SyncService {
       if (!unchanged) {
         await _hive.userBox.put('progress', result.merged);
       }
+      // OI-674: the freeze keys now hold the cloud row as it was FETCHED; a
+      // newer answer adopted meanwhile is overwritten. Ask again (a no-op
+      // outside server mode).
+      StreakSettle.instance.requestIfRestoreReplaced(existingMap, result.merged);
       reportProgressDemotionsDeclined(result, source: 'restore_user_progress');
       // c9d2f6: the freeze merge kept local AHEAD of a stale cloud row (a
       // consume or refill this device made that the row has not seen) — push

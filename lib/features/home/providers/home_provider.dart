@@ -13,6 +13,8 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/services/streak_progress_service.dart'
+    show StreakProgressService;
 // OI-38 (2026-05-17) — streak_progress_service + ist_date imports
 // dropped. _refillIfNewWeek() moved to StreakProgressService.refillIfNewWeek()
 // and is now invoked from DayRolloverObserver / splash, not from
@@ -241,6 +243,22 @@ final restoreCompletedTickProvider = Provider<int>((ref) {
   return tick.value;
 });
 
+/// OI-674: bumped when the cached freeze keys were replaced by a server answer
+/// (`StreakSettle`) or a server-mode restore. The streak count and the freeze
+/// chip follow it.
+final freezeCacheTickProvider = Provider<int>((ref) {
+  final ValueNotifier<int> tick;
+  try {
+    tick = StreakProgressService.instance.freezeCacheTick;
+  } catch (_) {
+    return 0;
+  }
+  void onTick() => ref.invalidateSelf();
+  tick.addListener(onTick);
+  ref.onDispose(() => tick.removeListener(onTick));
+  return tick.value;
+});
+
 class StreakNotifier extends Notifier<int> {
   @override
   int build() {
@@ -250,6 +268,7 @@ class StreakNotifier extends Notifier<int> {
     // flipping back re-runs this with the real data.
     if (token == '<anon>') return 0;
     ref.watch(restoreCompletedTickProvider); // freeze-refill-sync: restore tick
+    ref.watch(freezeCacheTickProvider); // OI-674: a server answer landed
     // APK Test #12.7 — single source of truth for streak count.
     // Previously read cached `current_streak_days` from `user_progress`,
     // which was only refreshed inside `completeWorkout`. The rank-chip
@@ -314,8 +333,13 @@ class StreakFreezeNotifier extends Notifier<int> {
     // an auth change or app relaunch. Pattern from profile_provider.dart:308.
     // OI-538 Landing 3b (N2): the ONE freeze rule (stored ?? 1, clamped to
     // the tier's cap), shared with the Profile record and the coach snapshot.
-    return shownStreakFreezes(progress,
+    final shown = shownStreakFreezes(progress,
         isPro: ref.watch(subscriptionInfoProvider).isPro);
+    // OI-674: rebuild when a server answer replaced the cached freeze keys.
+    // (Watched down here: `streak_freeze_value_clamped_on_read_test.dart` pins
+    // the rule call inside a fixed source window from the class start.)
+    ref.watch(freezeCacheTickProvider);
+    return shown;
   }
 }
 

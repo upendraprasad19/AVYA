@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
+import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
@@ -851,6 +852,17 @@ class UserRepository {
   ) {
     final cloudAvailableRaw = cloud['streak_freezes_available'];
     if (cloudAvailableRaw is! num) return false;
+    // OI-674 (server mode): the cloud row IS the freeze state. The ONE replace
+    // rule, by index assignment; the version follows the general rule of
+    // [mergeCloudProgress] (the cloud's). Nothing to push.
+    if (StreakSettle.serverMode) {
+      final next = StreakProgressService.replaceFreezeKeysFromCloud(local, cloud);
+      for (final key in StreakProgressService.freezeCacheKeys) {
+        if (key == 'streak_progress_version') continue;
+        if (next.containsKey(key)) merged[key] = next[key];
+      }
+      return false;
+    }
     final cloudAvailable = cloudAvailableRaw.toInt();
 
     final localAvailableRaw = local['streak_freezes_available'];
@@ -1030,6 +1042,16 @@ class UserRepository {
     // Fire-and-forget cloud sync — never block the UI. SyncService
     // captures failures via recordNonFatal + _reportSyncFailure.
     unawaited(SyncService.instance.syncProgressNow());
+  }
+
+  /// OI-674: a delta write of device-cache keys that is NEVER pushed and never
+  /// invents the rest of the map (no default phase, week or counters, unlike
+  /// [updateProgress]): the server's freeze answer can arrive before the
+  /// restore has written the real progress. Synchronous up to the Hive put.
+  Future<void> patchProgressLocal(Map<String, dynamic> fields) async {
+    final current = getProgress() ?? <String, dynamic>{};
+    current.addAll(fields);
+    await _hive.userBox.put('progress', current);
   }
 
   /// Clears the session-scoped "a freeze was just spent" notice: the flag, the

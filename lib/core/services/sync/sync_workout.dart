@@ -1361,6 +1361,27 @@ extension SyncServiceWorkout on SyncService {
     }
   }
 
+  /// OI-674: writes the completions a settle answer carried (days the cloud
+  /// holds as completed and this device did not) through the restore's own
+  /// writer. Returns true when a local row may have been written. Never throws
+  /// (the writer reports its own failures).
+  Future<bool> applySettledCompletions(
+      String userId, List<dynamic> completions) async {
+    if (completions.isEmpty) return false;
+    if (ownerChangedSince(userId) ||
+        HiveUserSession.currentOwnerFullId != userId) {
+      return false;
+    }
+    final rows = <Map<String, dynamic>>[
+      for (final c in completions)
+        if (c is Map && c['scheduled_date'] is String)
+          Map<String, dynamic>.from(c),
+    ];
+    if (rows.isEmpty) return false;
+    await _restoreScheduleCompletions(userId, '', preFetched: rows);
+    return true;
+  }
+
   /// [preFetched] (C3 single-call): injected `workout_schedule_completions`
   /// rows; legacy callers omit it → network read. Plan §4.
   Future<void> _restoreScheduleCompletions(String userId, String since,
@@ -1371,6 +1392,11 @@ extension SyncServiceWorkout on SyncService {
           : (preFetched as List? ?? const []);
 
       for (final row in rows) {
+        // OI-674: every put below belongs to [userId]'s box.
+        if (ownerChangedSince(userId) ||
+            HiveUserSession.currentOwnerFullId != userId) {
+          return;
+        }
         final map = Map<String, dynamic>.from(row as Map);
         final date = map['scheduled_date'] as String? ?? '';
         final key = 'schedule_$date';
@@ -1424,6 +1450,11 @@ extension SyncServiceWorkout on SyncService {
           // Additive / local-wins: only fill the gap, never overwrite a real
           // logged session (which carries duration + per-exercise data).
           final wlogKey = 'wlog_$date';
+          // The put above was an await: the box may be another owner's now.
+          if (ownerChangedSince(userId) ||
+              HiveUserSession.currentOwnerFullId != userId) {
+            return;
+          }
           if (_hive.workoutBox.get(wlogKey) == null) {
             await _hive.workoutBox.put(wlogKey, {
               'type': 'workout_log',
@@ -1640,7 +1671,7 @@ extension SyncServiceWorkout on SyncService {
       final days = grouped.byWeek[weekStart]!;
       final ok = await weekIndex.pushIfChanged(
         weekStart,
-        () => SyncFingerprint.of(days),
+        () => SchedWeekRows.fingerprintOfWeek(days),
         () async {
           await _supabase.client.from('user_schedule_weeks').upsert({
             'user_id': userId,

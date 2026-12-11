@@ -683,6 +683,7 @@ paths:
   # the merge (the engine calls its mergeFreezeProgress on restore); day_swap/day_swap_rules.dart is shared with the
   # schedule merge, which delegates its hybrid-rest predicate and its week bounds there so the two cannot disagree.
   - { glob: "lib/core/services/streak_progress_service.dart", tier: platform }   # restore freeze merge (mergeFreezeProgress); also the streak-freeze writer
+  - { glob: "lib/core/services/streak_settle.dart", tier: platform }   # OI-674: asks settle_streak_freezes and replaces the device's freeze cache with the answer; selects server mode for the freeze writer and the restore merges
   - { glob: "lib/core/services/day_swap/day_swap_rules.dart", tier: platform }   # rules the schedule merge delegates to; writes the arranged_at_ms stamp it compares
   - { glob: "lib/core/utils/streak_freezes.dart", tier: platform }   # OI-538 L3b: streakFreezeCap, the cap the freeze writer and the restore freeze merge (above) clamp to
   - { glob: "lib/core/utils/exercise_volume.dart", tier: platform }   # OI-538 4e-ii-a1: volumeOfSetMaps, the volume_kg the exercise-log restore and the key migrator store

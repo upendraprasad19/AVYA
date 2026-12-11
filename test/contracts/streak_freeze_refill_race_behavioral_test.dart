@@ -49,6 +49,7 @@ import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import '../helpers/legacy_freeze_path.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -61,6 +62,8 @@ class _FakePathProvider extends PathProviderPlatform
 }
 
 void main() {
+  // OI-674: this file pins the on-device freeze bodies (the old path).
+  setUp(useLegacyFreezePath);
   late Directory tempDir;
 
   setUpAll(() async {

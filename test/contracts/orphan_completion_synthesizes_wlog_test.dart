@@ -25,7 +25,9 @@ void main() {
     setUpAll(() {
       final src =
           File('lib/core/services/sync/sync_workout.dart').readAsStringSync();
-      final idx = src.indexOf('_restoreScheduleCompletions(');
+      // The DEFINITION: the first mention is now a call site in
+      // applySettledCompletions (OI-674), a different method.
+      final idx = src.indexOf('Future<void> _restoreScheduleCompletions(');
       expect(idx, isNot(-1),
           reason: '_restoreScheduleCompletions method must exist');
       final raw = src.substring(idx, (idx + 4000).clamp(0, src.length));

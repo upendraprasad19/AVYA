@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/services/local_onboarding_evidence.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -942,6 +943,9 @@ class AuthSessionBootstrapper {
                 istToday: istDateStr(nowWall()),
               );
               await userBox.put('progress', progressMerge.merged);
+              // OI-674: the cloud freeze row as FETCHED replaced the cache.
+              StreakSettle.instance.requestIfRestoreReplaced(
+                  existingProgressMap, progressMerge.merged);
               reportProgressDemotionsDeclined(progressMerge,
                   source: 'auth_session_bootstrapper');
               // c9d2f6: the freeze merge kept local ahead of the cloud row.
