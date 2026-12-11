@@ -59,3 +59,5 @@ touched_layers_checked:
 # Roadmap stuck in Deployment 01 (OI-447)
 
 Writer: `commitPhaseAdvance` moves `current_phase` forward. Reader: the Roadmap screen, which folded the phase into 1-12 with `programWeekFor` for the counter and printed a literal for the deployment. Not device-checked: the founder's check on a phase-4+ account (a hold-free phase 5 is the case in the OI) is the remaining step.
+
+> **Superseded in part, 2026-12-11 (`c7d5a1`):** the "Decision for review" above (the marker uses PROGRAM weeks) is reversed. The marker now follows the rank held; see `docs/diagnoses/2026-12-11-roadmap-marker-follows-rank-c7d5a1.md`. The deployment-number half of this fix stands.
