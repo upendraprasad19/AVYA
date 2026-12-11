@@ -812,9 +812,10 @@ hours earlier (2026-12-10), and that merge cannot give a wrong spend back.
   device pushes its plan once and asks again), `not_workout`, `unfundable`, `spent`, `no_stock`, `beyond_break`.
 - **Order:** refunds for spends that were not misses, gap reset, days before this IST Monday from the old stock,
   the weekly +1, this week's days.
-- **When a device asks:** never before the restore for its account settled (an empty-handed call would credit
-  and stamp the new week, and last week's miss would then be beyond the stamp); a sign-out or account change
-  detaches a call that is still out, and its answer is dropped.
+- **A device whose restore has not settled** sends no candidates and `p_history_ready: false`: the function
+  judges no day and gives no weekly credit (a credit stamped then would put last week's miss, sent after the
+  restore, beyond the stamp), and still does the first-PRO grant, the lapse clamp, the refunds and the gap
+  reset. A sign-out or account change detaches a call that is still out, and its answer is dropped.
 - **Old builds:** `update_streak_progress` answers NULL (their "version mismatch") for a row the function owns, so
   an old build can no longer change the cloud count; it retries three times and drops.
 - **Restore:** `_restoreFreezes` and the progress merge's freeze family REPLACE the local keys with the cloud's

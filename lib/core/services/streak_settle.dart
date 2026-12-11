@@ -251,7 +251,8 @@ class StreakSettle {
         stamp == null || stamp.compareTo(istMondayKey(nowWall())) < 0;
     return '$today|${candidates.map((c) => c.token).join(',')}'
         '|${creditDue ? 'due' : 'credited'}|${gapOwed ?? ''}'
-        '|${_rescueOwed().join(',')}';
+        '|${_rescueOwed().join(',')}'
+        '|${historyReady ? '' : 'unready'}';
   }
 
   /// Spent days this device rescued and the server has not refunded yet.
@@ -277,24 +278,29 @@ class StreakSettle {
     }
   }
 
-  List<SettleCandidate> _candidates() =>
-      WorkoutRepository.instance.settleCandidates();
+  /// What a run may send: the walk's fresh misses, or nothing while the
+  /// device's history is not ready (see [historyReady]).
+  List<SettleCandidate> _candidates() => historyReady
+      ? WorkoutRepository.instance.settleCandidates()
+      : const <SettleCandidate>[];
 
   // ── request ──
 
   bool _guardsPass(String owner, int gen) =>
       gen == _gen &&
       serverMode &&
-      historyReady &&
       HiveUserSession.currentOwnerFullId == owner &&
       !SyncService.instance.ownerChangedSince(owner);
 
   /// The restore for this account has settled (the gate of the streak reckon,
   /// `reckonStreakDecayAndPersist`). Before it, this device may hold none of
-  /// last week's rows: a call would send no candidates, the server would credit
-  /// and stamp the new week, and a miss of last week that the restore then
-  /// brings would be beyond the stamp for good (settle, THEN credit: a7d2e6).
-  /// The post-restore reckon asks as soon as the marker is set.
+  /// last week's rows, so it sends NO candidates and says so
+  /// (`p_history_ready: false`): the server then judges no day and gives no
+  /// weekly credit (a credit stamped now would put a miss of last week, sent
+  /// after the restore, beyond the stamp for good: settle, THEN credit,
+  /// a7d2e6), and still does what needs no device history: the first-PRO
+  /// grant, the lapse clamp, the refunds, the gap reset. The flag is part of
+  /// the digest, so the first request after the marker is set runs in full.
   @visibleForTesting
   static bool get historyReady => SyncFlags.streakReckonUserGateEnabled
       ? SyncService.instance.restoreSettledForCurrentUser
@@ -423,6 +429,7 @@ class StreakSettle {
     if (!_guardsPass(owner, gen)) return false;
 
     // Everything sent is read in one synchronous step.
+    final ready = historyReady;
     final sent = _candidates();
     final sentDigest = digestOf(sent);
     final gap = gapOwed;
@@ -430,6 +437,7 @@ class StreakSettle {
       'p_client_ist_date': istTodayStr(),
       'p_candidates': [for (final c in sent) c.toJson()],
       'p_gap_start': gap,
+      'p_history_ready': ready,
     };
 
     Object? answer;
@@ -438,7 +446,11 @@ class StreakSettle {
       answer = await call(params).timeout(rpcTimeout);
     } catch (e) {
       if (!_guardsPass(owner, gen)) return false;
+      // The server may have applied this call although its answer never
+      // arrived (a timeout): the dates are remembered so the notice of a spend
+      // made by THIS call still shows when a later row carries it.
       _notOk(SettleOutcome.failed, trigger, sentDigest,
+          unanswered: [for (final c in sent) c.date],
           detail: e is PostgrestException
               ? 'PostgrestException code=${e.code}'
               : e.runtimeType.toString());
@@ -512,10 +524,20 @@ class StreakSettle {
     final spent = _strings(answer['spent_now']);
     final refunded = _strings(answer['refunded_now']);
 
-    // 1. The cache (synchronous).
+    // 1. The cache (synchronous). The notice counts this call's spends, plus
+    //    a spend of an earlier call of THIS device whose answer was lost: a
+    //    date that call sent, that the ledger now holds and the cache did not.
+    //    (Never a bare ledger difference: that would announce another
+    //    device's spends here.)
+    final lost = lostSpends(
+      unanswered: _readState()['unanswered'],
+      cachedLedger: _cachedLedger(),
+      answerLedger: row['used_dates'],
+      spentNow: spent,
+    );
     StreakProgressService.instance.adoptServerRow(
       StreakProgressService.cloudRowOfSettleAnswer(row),
-      spentNow: spent.length,
+      spentNow: spent.length + lost,
       refundedNow: refunded.length,
     );
 
@@ -557,6 +579,7 @@ class StreakSettle {
         ackGap.compareTo(heldGap) >= 0) {
       state.remove('gap_owed');
     }
+    state.remove('unanswered');
     _writeState(state);
 
     // 4. Completions the cloud holds and this device did not: through the
@@ -631,6 +654,35 @@ class StreakSettle {
     return revealed && !hasUnknown;
   }
 
+  List<String> _cachedLedger() {
+    try {
+      final p = HiveService.instance.userBox.get('progress');
+      final used = p is Map ? p['streak_freeze_used_dates'] : null;
+      return used is List ? [for (final e in used) e.toString()] : const [];
+    } catch (_) {
+      return const <String>[];
+    }
+  }
+
+  /// How many dates of [unanswered] (sent by a call of this device that got no
+  /// answer) the answer's ledger holds as a plain spend that the cache did not
+  /// hold and this answer's own `spent_now` does not name.
+  @visibleForTesting
+  static int lostSpends({
+    required Object? unanswered,
+    required List<String> cachedLedger,
+    required Object? answerLedger,
+    required List<String> spentNow,
+  }) {
+    if (unanswered is! List || answerLedger is! List) return 0;
+    final now = {for (final e in answerLedger) e.toString()};
+    final had = cachedLedger.toSet();
+    final named = spentNow.toSet();
+    return {for (final e in unanswered) e.toString()}
+        .where((d) => now.contains(d) && !had.contains(d) && !named.contains(d))
+        .length;
+  }
+
   static bool _sameMap(Map<String, String> a, Map<String, String> b) {
     if (a.length != b.length) return false;
     for (final e in a.entries) {
@@ -642,10 +694,18 @@ class StreakSettle {
   // ── not ok ──
 
   void _notOk(SettleOutcome outcome, String trigger, String sentDigest,
-      {String? detail}) {
+      {String? detail, List<String> unanswered = const <String>[]}) {
     final state = _readState();
     state['digest'] = sentDigest;
     state['owed'] = true;
+    if (unanswered.isNotEmpty) {
+      final held = state['unanswered'];
+      state['unanswered'] = <String>{
+        if (held is List)
+          for (final e in held) e.toString(),
+        ...unanswered,
+      }.toList();
+    }
     _writeState(state);
     final wait = retryLadder[
         _failures < retryLadder.length ? _failures : retryLadder.length - 1];

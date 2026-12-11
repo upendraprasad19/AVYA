@@ -243,10 +243,11 @@ pg < "$FSQL" || { echo "the SQL file is not re-runnable"; exit 2; }
 
 pg <<'SQL' || { echo "helper t.s failed"; exit 2; }
 -- The settle call with the clock pinned; the device's date is the server's unless given.
-CREATE FUNCTION t.s(p_u uuid, p_now timestamptz, p_c jsonb, p_gap date DEFAULT NULL, p_client date DEFAULT NULL)
+CREATE FUNCTION t.s(p_u uuid, p_now timestamptz, p_c jsonb, p_gap date DEFAULT NULL, p_client date DEFAULT NULL,
+                    p_ready boolean DEFAULT true)
 RETURNS jsonb LANGUAGE sql AS $$
   SELECT public._settle_streak_freezes_at(p_u, p_now,
-           coalesce(p_client, (p_now AT TIME ZONE 'Asia/Kolkata')::date), p_c, p_gap)
+           coalesce(p_client, (p_now AT TIME ZONE 'Asia/Kolkata')::date), p_c, p_gap, p_ready)
 $$;
 SQL
 
@@ -932,6 +933,42 @@ select t.up(:'u', 0, '{}', null);
 select t.sum(t.s(:'u', :'thu', t.c('12-09,12-08,12-07')));
 SQL
 
+# ---------------------------------------------------------------- a device whose restore has not settled (delta review)
+run "S47a history not ready: no day is judged and no credit is given; the ready call then settles last week FIRST, then credits" "ok v[] sp[] rf[] f[];1||2026-11-30|f|-|t|1;ok v[12-05=spent] sp[12-05] rf[] f[c];1|2026-12-05|2026-12-07|f|-|t|2" <<'SQL'
+select t.up(:'u', 1, '{}', '2026-11-30');
+select t.sum(t.s(:'u', :'thu', t.c('12-05'), null, null, false));
+select t.r(:'u');
+select t.sum(t.s(:'u', :'thu', t.c('12-05')));
+select t.r(:'u');
+SQL
+
+run "S47b history not ready: the first-PRO grant is still given (and the week is not stamped)" "ok v[] sp[] rf[] f[g];3||2026-11-30|t|-|t|1" <<'SQL'
+select t.up(:'u', 0, '{}', '2026-11-30', false);
+select t.sub(:'u', 'active', '2027-01-01', '2026-12-01');
+select t.sum(t.s(:'u', :'thu', t.c('12-05'), null, null, false));
+select t.r(:'u');
+SQL
+
+run "S47c history not ready: a refund, the lapse clamp and the gap reset still happen" "ok v[] sp[] rf[12-08] f[];1|2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|1;ok v[] sp[] rf[] f[k];1||2026-12-07|t|-|t|1;ok v[] sp[] rf[] f[z];0||2026-12-07|f|2026-12-08|t|1" <<'SQL'
+select t.up(:'u', 0, '{2026-12-08}', '2026-12-07');
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]', null, null, false));
+select t.r(:'u');
+select gen_random_uuid() as u2 \gset
+select t.up(:'u2', 3, '{}', '2026-12-07', true);
+select t.sum(t.s(:'u2', :'thu', '[]', null, null, false));
+select t.r(:'u2');
+select gen_random_uuid() as u3 \gset
+select t.up(:'u3', 1, '{}', '2026-12-07');
+select t.sum(t.s(:'u3', :'thu', '[]', '2026-12-08', null, false));
+select t.r(:'u3');
+SQL
+
+run "S47d a NULL flag is ready (an older caller): the day is judged" "ok v[12-09=spent] sp[12-09] rf[] f[]" <<'SQL'
+select t.up(:'u', 1, '{}', '2026-12-07');
+select t.sum(t.s(:'u', :'thu', t.c('12-09'), null, null, null));
+SQL
+
 # ---------------------------------------------------------------- switch
 run "S23 switch off: disabled, nothing read or written, no row inserted" "disabled;1||2026-11-30|f|-|f|0;disabled;NO ROW" <<'SQL'
 begin;
@@ -1002,6 +1039,8 @@ YDAY=$(pg -t -A -c "select to_char((now() at time zone 'Asia/Kolkata')::date - 1
 out=$(as_user authenticated "$UA" "SELECT (public.settle_streak_freezes('$TODAY', '[{\"d\":\"$YDAY\"}]')) #>> '{verdicts,0,verdict}';" 2>&1 | grep -v '^$' | tail -1)
 check "S21a the wrapper settles the CALLER's row with the real clock" "spent" "$out"
 check "S21b ... and only the caller's row" "t|f" "$(pg -t -A -c "select (select streak_freezes_server_owned from public.user_progress where user_id='$UA') || '|' || (select streak_freezes_server_owned from public.user_progress where user_id='$UB')" | sed 's/true/t/;s/false/f/')"
+out=$(as_user authenticated "$UA" "SELECT jsonb_array_length((public.settle_streak_freezes('$TODAY', '[{\"d\":\"$YDAY\"}]', null, false)) -> 'verdicts');" 2>&1 | grep -v '^$' | tail -1)
+check "S21k the wrapper passes the history flag through: not ready, the candidate is not judged" "0" "$out"
 out=$(as_user authenticated "" "SELECT public.settle_streak_freezes('$TODAY', '[]');" 2>&1 | grep -c 'no authenticated user')
 check "S21c authenticated with no subject: exception" "1" "$out"
 out=$(as_user anon "" "SELECT public.settle_streak_freezes('$TODAY', '[]');" 2>&1 | grep -c 'permission denied for function settle_streak_freezes')
@@ -1011,14 +1050,14 @@ check "S21e service role with no subject: exception" "1" "$out"
 out=$(as_user authenticated "$UA" "SELECT public._settle_streak_freezes_at('$UB', now(), '$TODAY', '[]', null);" 2>&1 | grep -c 'permission denied for function _settle_streak_freezes_at')
 check "S21f a user cannot call the inner function (no spoofed user or clock)" "1" "$out"
 check "S21g ACL: only the wrapper is executable, and only by authenticated (+ owner roles)" "f|f|f|f|f|f|f|t" "$(pg -t -A -c "select concat_ws('|',
-  has_function_privilege('anon','public._settle_streak_freezes_at(uuid,timestamptz,date,jsonb,date)','execute'),
-  has_function_privilege('authenticated','public._settle_streak_freezes_at(uuid,timestamptz,date,jsonb,date)','execute'),
+  has_function_privilege('anon','public._settle_streak_freezes_at(uuid,timestamptz,date,jsonb,date,boolean)','execute'),
+  has_function_privilege('authenticated','public._settle_streak_freezes_at(uuid,timestamptz,date,jsonb,date,boolean)','execute'),
   has_function_privilege('anon','public._streak_cloud_day(uuid,date)','execute'),
   has_function_privilege('authenticated','public._streak_cloud_day(uuid,date)','execute'),
   has_function_privilege('anon','public._streak_try_date(text)','execute'),
   has_function_privilege('authenticated','public._streak_try_date(text)','execute'),
-  has_function_privilege('anon','public.settle_streak_freezes(date,jsonb,date)','execute'),
-  has_function_privilege('authenticated','public.settle_streak_freezes(date,jsonb,date)','execute'))" | sed 's/true/t/g;s/false/f/g')"
+  has_function_privilege('anon','public.settle_streak_freezes(date,jsonb,date,boolean)','execute'),
+  has_function_privilege('authenticated','public.settle_streak_freezes(date,jsonb,date,boolean)','execute'))" | sed 's/true/t/g;s/false/f/g')"
 out=$(as_user authenticated "$UA" "SELECT count(*) FROM public.streak_settle_config;" 2>&1 | grep -c 'permission denied for table streak_settle_config')
 check "S21h the switch table is not readable by a user" "1" "$out"
 out=$(as_user authenticated "$UA" "SELECT coalesce(public.update_streak_progress('$UB', 0, 3, '{}', null)::text, 'NULL');" 2>&1 | grep -c 'cross-account streak write blocked')

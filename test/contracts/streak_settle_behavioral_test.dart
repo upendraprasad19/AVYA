@@ -971,40 +971,79 @@ void main() {
 
   // Code review of PR 501 (B-pass): one case per finding.
   group('B-pass', () {
-    test('R1 no call before the restore settled (the credit must not land before last week\'s rows); the post-restore reckon asks',
+    test('R1 history not ready (the restore has not settled): the call goes out with NO candidates and says so; the post-restore reckon sends them',
         () async {
       await founderWeek();
       await progress(stock: 0, stamp: '2026-11-30');
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
       expect(StreakSettle.historyReady, isFalse);
-      for (final t in ['refill_check', 'resume', 'tick', 'pro_grant', 'lapse', 'retry', 'reckon']) {
-        await ask(t);
-      }
-      expect(sent, isEmpty, reason: 'an empty-handed call would credit and stamp the new week');
+      // The server judges no day and gives no credit for such a call
+      // (harness S47a): the row comes back as it was.
+      answers.add((_) => ok(available: 0, stamp: '2026-11-30', version: 3));
+      await ask('refill_check');
+      expect(sent, hasLength(1));
+      expect(sent[0]['p_history_ready'], false);
+      expect(sent[0]['p_candidates'], isEmpty,
+          reason: 'a device that may lack last week\'s rows names no missed day');
+      expect(prog()['streak_freezes_last_refill'], '2026-11-30');
 
+      // Nothing changed: no second call inside the stale bound.
+      await ask('refill_check');
+      expect(sent, hasLength(1));
+
+      // The marker is set: the flag is part of the digest, so the post-restore
+      // reckon asks at once, in full.
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'spent'}));
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
       WorkoutRepository.instance.reckonStreakDecayAndPersist();
       await settle.idle;
-      expect(sent, hasLength(1));
-      expect(sentDates(0), ['2026-12-10']);
+      expect(sent, hasLength(2));
+      expect(sent[1]['p_history_ready'], true);
+      expect(sentDates(1), ['2026-12-10']);
     });
 
-    test('R1b the restore marker is lost while a call is out: the answer is not adopted', () async {
+    test('R1b history not ready: a server-side cause is still asked and adopted (a new user who buys PRO in the first session gets the grant)',
+        () async {
+      await progress(stock: 1, grant: false);
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      answers.add((_) => ok(available: 3, grant: true, version: 4));
+      StreakProgressService.instance.grantFirstProFreezes();
+      await settle.idle;
+      await Future<void>.delayed(Duration.zero);
+      expect(sent, hasLength(1));
+      expect(sent[0]['p_history_ready'], false);
+      expect(stock(), 3);
+      expect(prog()['streak_freezes_first_pro_grant_done'], true);
+    });
+
+    test('R1d no missed day at all: the moment the history is ready the device asks again (the credit does not wait for the stale bound)',
+        () async {
+      for (final d in ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']) {
+        await sched(d, 'completed');
+      }
+      await sched('2026-12-11', 'pending');
+      await progress(stock: 0, stamp: '2026-11-30');
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      answers.add((_) => ok(available: 0, stamp: '2026-11-30', version: 3));
+      await ask('refill_check');
+      expect(sent, hasLength(1));
+
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      expect(WorkoutRepository.instance.settleCandidates(), isEmpty,
+          reason: 'control: what is sent differs ONLY by the flag');
+      answers.add((_) => ok(available: 1, stamp: '2026-12-07', version: 4));
+      await ask('refill_check');
+      expect(sent, hasLength(2));
+      expect(sent[1]['p_history_ready'], true);
+      expect(stock(), 1);
+    });
+
+    test('R1c a ready device sends the flag true', () async {
       await founderWeek();
       await progress(stock: 1);
-      final gate = Completer<void>();
-      answers.add((_) async {
-        await gate.future;
-        return ok(available: 0, usedDates: ['2026-12-10'], spent: ['2026-12-10']);
-      });
-      settle.request('reckon');
-      await Future<void>.delayed(Duration.zero);
-      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
-      gate.complete();
-      await settle.idle;
-      expect(stock(), 1);
-      expect(used(), isEmpty);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'completed'}));
+      await ask('reckon');
+      expect(sent[0]['p_history_ready'], true);
     });
 
     test('R2 a session reset while a call is out: the next request starts its own run at once, and the old answer is dropped',
@@ -1124,35 +1163,46 @@ void main() {
         () async {
       await founderWeek();
       await progress(stock: 1);
-      answers.add((_) => ok(available: 0, usedDates: ['2026-12-10'], verdicts: {'2026-12-10': 'covered'}));
+      // The server applied the call; the answer never arrived.
+      answers.add((_) => throw TimeoutException('lost'));
       await ask('reckon');
+      expect(state()['unanswered'], ['2026-12-10']);
+      expect(prog()['streak_freeze_just_used'], isNot(true));
+
+      answers.add((_) => ok(available: 0, usedDates: ['2026-12-10'], verdicts: {'2026-12-10': 'covered'}));
+      await ask('retry');
       expect(stock(), 0);
       expect(prog()['streak_freeze_just_used'], true);
       expect(prog()['streak_freeze_just_used_count'], 1);
+      expect(state().containsKey('unanswered'), isFalse, reason: 'consumed by the adoption');
 
       // The same row again announces nothing new.
       clockMs += StreakSettle.staleAfter.inMilliseconds;
       answers.add((_) => ok(available: 0, usedDates: ['2026-12-10'], verdicts: {'2026-12-10': 'covered'}));
       await ask('tick');
-      expect(sent, hasLength(2));
       expect(prog()['streak_freeze_just_used_count'], 1);
-
-      // A refund marker the cache did not hold lowers it.
-      clockMs += StreakSettle.staleAfter.inMilliseconds;
-      answers.add((_) => ok(available: 1, usedDates: ['2026-12-10', 'refund:2026-12-10']));
-      await ask('tick');
-      expect(prog()['streak_freeze_just_used'], false);
-      expect(prog()['streak_freeze_just_used_count'], 0);
     });
 
-    test('R6b ledgerDelta: new plain dates and new markers, each once; no cache list means nothing to announce', () {
-      expect(StreakProgressService.ledgerDelta(null, ['2026-12-10']), (spent: 0, refunded: 0));
-      expect(StreakProgressService.ledgerDelta(<String>[], ['2026-12-10', '2026-12-10']), (spent: 1, refunded: 0));
-      expect(
-          StreakProgressService.ledgerDelta(
-              ['2026-12-08'], ['2026-12-08', '2026-12-10', 'refund:2026-12-08', '2026-12-09']),
-          (spent: 2, refunded: 1));
-      expect(StreakProgressService.ledgerDelta(['2026-12-10'], <String>[]), (spent: 0, refunded: 0));
+    test('R6b a spend made by ANOTHER device (no unanswered call here) is adopted without a notice', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 0, usedDates: ['2026-12-10'], verdicts: {'2026-12-10': 'covered'}));
+      await ask('reckon');
+      expect(stock(), 0);
+      expect(used(), ['2026-12-10']);
+      expect(prog()['streak_freeze_just_used'], isNot(true));
+    });
+
+    test('R6d lostSpends: only a date this device sent, that the ledger gained, that the cache lacked and spent_now does not name', () {
+      int n(Object? un, List<String> cache, Object? ans, List<String> now) => StreakSettle.lostSpends(
+          unanswered: un, cachedLedger: cache, answerLedger: ans, spentNow: now);
+      expect(n(null, [], ['2026-12-10'], []), 0);
+      expect(n(['2026-12-10'], [], null, []), 0);
+      expect(n(['2026-12-10', '2026-12-10'], [], ['2026-12-10', '2026-12-09'], []), 1);
+      expect(n(['2026-12-10'], ['2026-12-10'], ['2026-12-10'], []), 0, reason: 'the cache already held it');
+      expect(n(['2026-12-10'], [], ['2026-12-10'], ['2026-12-10']), 0, reason: 'this answer names it itself');
+      expect(n(['2026-12-10'], [], ['refund:2026-12-10'], []), 0, reason: 'a marker is not a spend');
+      expect(n(['2026-12-10', '2026-12-09'], [], ['2026-12-10', '2026-12-09'], ['2026-12-09']), 1);
     });
 
     test('R6c spent_now and the ledger name the same spend: counted once', () async {
@@ -1517,7 +1567,9 @@ void main() {
       WorkoutRepository.instance.reckonStreakDecayAndPersist();
       await settleIdle();
       expect(prog()['current_streak_days'], 99, reason: 'gated off: no persist');
-      expect(sent, isEmpty);
+      expect(sent, hasLength(1), reason: 'the ask itself goes out, naming no day');
+      expect(sent[0]['p_history_ready'], false);
+      expect(sent[0]['p_candidates'], isEmpty);
 
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
       WorkoutRepository.instance.reckonStreakDecayAndPersist();

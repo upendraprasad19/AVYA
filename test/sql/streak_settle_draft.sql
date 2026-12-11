@@ -86,7 +86,8 @@ CREATE OR REPLACE FUNCTION public._settle_streak_freezes_at(
   p_now timestamptz,
   p_client_ist_date date,
   p_candidates jsonb,
-  p_gap_start date
+  p_gap_start date,
+  p_history_ready boolean DEFAULT true
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -176,6 +177,14 @@ BEGIN
       WHERE x.d IS NOT NULL AND x.d >= v_today - 365 AND x.d < v_today
       GROUP BY x.d
     ) y;
+  END IF;
+  -- A device whose restore has not settled may hold none of last week's rows. It still calls
+  -- (the grant, the lapse clamp, the refunds and the gap reset read the cloud and need no device
+  -- history), but no day is judged and no weekly credit is given: a credit stamped now would put
+  -- a miss of last week, sent after the restore, beyond the stamp for good (settle, THEN credit).
+  IF NOT coalesce(p_history_ready, true) THEN
+    v_dates := ARRAY[]::date[];
+    v_newer := ARRAY[]::boolean[];
   END IF;
   v_n := coalesce(array_length(v_dates, 1), 0);
   IF v_n > 0 THEN
@@ -280,7 +289,7 @@ BEGIN
 
   -- 6. Stamp facts (parity with _calculateStreak).
   v_stamp0 := v_stamp;
-  v_credit_due := v_stamp0 IS NULL OR v_stamp0 < v_monday;
+  v_credit_due := coalesce(p_history_ready, true) AND (v_stamp0 IS NULL OR v_stamp0 < v_monday);
   v_horizon_on := v_stamp0 IS NOT NULL AND v_stamp0 <= v_monday;
 
   -- 7-9. Passes, newest first. Pass 2 runs only when a credit is due, after the credit.
@@ -430,21 +439,22 @@ $fn$;
 CREATE OR REPLACE FUNCTION public.settle_streak_freezes(
   p_client_ist_date date,
   p_candidates jsonb,
-  p_gap_start date DEFAULT NULL
+  p_gap_start date DEFAULT NULL,
+  p_history_ready boolean DEFAULT true
 )
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = ''
 AS $fn$
-  SELECT public._settle_streak_freezes_at(auth.uid(), now(), p_client_ist_date, p_candidates, p_gap_start)
+  SELECT public._settle_streak_freezes_at(auth.uid(), now(), p_client_ist_date, p_candidates, p_gap_start, p_history_ready)
 $fn$;
 
 REVOKE ALL ON FUNCTION public._streak_try_date(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._streak_cloud_day(uuid, date) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public._settle_streak_freezes_at(uuid, timestamptz, date, jsonb, date) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.settle_streak_freezes(date, jsonb, date) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.settle_streak_freezes(date, jsonb, date) TO authenticated;
+REVOKE ALL ON FUNCTION public._settle_streak_freezes_at(uuid, timestamptz, date, jsonb, date, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.settle_streak_freezes(date, jsonb, date, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.settle_streak_freezes(date, jsonb, date, boolean) TO authenticated;
 
 -- update_streak_progress: the LIVE body (migration 115's text, read with pg_get_functiondef on
 -- 2026-12-11) plus ONE early return: a row the settle function owns is no longer written by a
@@ -531,8 +541,8 @@ COMMIT;
 --   1. CREATE OR REPLACE FUNCTION public.update_streak_progress(...) with the body above MINUS the
 --      "OI-674" IF block (that is the live text of 2026-12-11, migration 115's).
 --   2. UPDATE public.user_progress SET streak_freezes_server_owned = false WHERE streak_freezes_server_owned;
---   3. DROP FUNCTION public.settle_streak_freezes(date, jsonb, date);
---      DROP FUNCTION public._settle_streak_freezes_at(uuid, timestamptz, date, jsonb, date);
+--   3. DROP FUNCTION public.settle_streak_freezes(date, jsonb, date, boolean);
+--      DROP FUNCTION public._settle_streak_freezes_at(uuid, timestamptz, date, jsonb, date, boolean);
 --      DROP FUNCTION public._streak_cloud_day(uuid, date);
 --      DROP FUNCTION public._streak_try_date(text);
 --   4. DROP TABLE public.streak_settle_config;

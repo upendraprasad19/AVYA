@@ -7415,16 +7415,19 @@ concepts:
           re-run evaluateAndPromote once settled (seat B F1). Behaviour:
           rank_evaluation_inputs_behavioral_test.dart.
       - file: lib/core/services/streak_settle.dart
-        line_range: 292-301
+        line_range: 295-307
         method: historyReady
         semantic: flag-check
         fields_read: [restoreSettledForCurrentUser]
         notes: |
-          OI-674 (7e4b1d, code review of PR 501): no settle call, and no
-          adoption of an answer, before the restore for this account settled;
-          an empty-handed call would credit and stamp the new week before last
-          week's rows arrive. Behaviour: streak_settle_behavioral_test.dart
-          (R1, R1b).
+          OI-674 (7e4b1d, code review of PR 501): while the restore for this
+          account has not settled the device sends no candidates and
+          p_history_ready false; the function then judges no day and gives no
+          weekly credit (an empty-handed call would otherwise credit and stamp
+          the new week before last week's rows arrive) and still grants,
+          clamps, refunds and resets a gap. Behaviour:
+          streak_settle_behavioral_test.dart (R1, R1b, R1c, R1d); harness
+          S47a to S47d.
     behavioral_test_path: test/contracts/streak_reckon_restore_settled_behavioral_test.dart
     additional_tests:
       - test/contracts/streak_decay_reckon_permanent_ledger_test.dart  # f9d2e7 ledger + D2 reckon, repointed to the marker gate

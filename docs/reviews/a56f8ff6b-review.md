@@ -4,7 +4,7 @@ staged_against: a56f8ff6b
 blast_radius: platform
 reviewer: claude-sonnet-via-skill (four context-blind seats: A the function, B the device code, C test strength by mutation, D records)
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror, missing_input, asserted_fixture_value]
-findings_count: 24
+findings_count: 28
 verdict: accepted
 verdict_note: PR 501 (OI-674), committed diff origin/main...a56f8ff6b, CI green on that head before dispatch. Every finding is accepted and fixed on the branch, false_alarm with the reason, or pre-existing and listed for an OI. Triage by the author; the founder has not read this file.
 ---
@@ -47,7 +47,7 @@ No P0 or P1. No finding showed a wrong spend, credit or refund in the function.
 - **file:line:** lib/core/services/streak_settle.dart request / _guardsPass; lib/core/services/streak_progress_service.dart refillIfNewWeek
 - **claim:** no restore gate: a fresh device's empty-handed Monday call credits and stamps the new week; last week's miss, sent after the restore, is then unfundable. The plan had dropped the old path's wait.
 - **verification:** test R1, R1b; mutants e02, e03
-- **status:** accepted - fixed (`historyReady` in every guard). Reverses plan step 1 of the run; the plan says why
+- **status:** accepted - fixed, then redesigned by finding 25. Changes plan step 1 of the run; the plan says why
 
 ### Finding 7 - P2 - guard_without_its_mirror (dropped once-only request)
 - **file:line:** lib/core/services/streak_settle.dart request / _loop / resetForUser
@@ -134,7 +134,30 @@ No P0 or P1. No finding showed a wrong spend, credit or refund in the function.
 - **claim:** Edge Functions and integration tests: no caller of update_streak_progress, no reader that needs the two new columns.
 - **status:** verified clean
 
+## Delta round - the fix round itself (06dfd730a against a56f8ff6b, one fresh seat, read-only)
+
+### Finding 25 - P2 - guard_without_its_mirror (the fix was worse for the mirror case)
+- **file:line:** lib/core/services/streak_settle.dart _guardsPass / historyReady (as of 06dfd730a)
+- **claim:** the restore gate of finding 6 stopped every call while the marker was unset, including what never needed device history: a new user who buys PRO in the first session got no grant until the next start; refunds, the lapse clamp and the gap reset stopped in any session whose restore did not settle; nothing re-asked.
+- **verification:** tests R1, R1b, R1c, R1d; harness S47a to S47d, S21k; mutants m79 to m82, g01 to g06
+- **status:** accepted - the fix was redesigned: the device always calls and sends `p_history_ready`; when false it names no day and the function judges none and gives no weekly credit, and still grants, clamps, refunds and resets a gap
+
+### Finding 26 - P3 - dropped once-only request
+- **claim:** an answer dropped after the server applied it left no owed marker.
+- **status:** false_alarm after the redesign - the only same-session drop left is a mode change (the old bodies own the cache then); an owner or session change is a new session
+
+### Finding 27 - P3 - writer_reader_drift
+- **claim:** the ledger-difference notice of finding 11 would announce another device's spends on a long-lived second device.
+- **verification:** tests R6, R6b, R6d; mutants g07 to g13
+- **status:** accepted - replaced: only the dates of this device's own unanswered call are counted
+
+### Finding 28 - P3 - records
+- **claim:** the new capCandidates sat between settleCandidates and its doc comment.
+- **status:** accepted - fixed
+
+The delta seat checked and found nothing on: the stamp bound's boundaries, the subscription statuses actually written (active, expired, cancelled only), the generation counter's every post-await statement, a permanent retry loop on the run limit, the tick, the PostgrestException import.
+
 ## Founder triage notes
 
 ## Tuning entry
-- **2026-12-11** - blast-radius platform - 24 findings; 3 false_alarm; tuning: none to the lenses. Two notes for the next author: a seat that mutates should be told the fix round's own mutants are owed too (three of the fix round's first-run survivors were found only because the author mutated the fixes), and the records seat's instruction to recompute every count from the files caught a count the author had copied from memory (88 for 93).
+- **2026-12-11** - blast-radius platform - 28 findings; 4 false_alarm; tuning: none to the lenses. The delta seat on the fix round found the round's most important defect (a guard added for one finding stopped the mirror case), so a fix round that adds guards gets its own fresh seat, as lens 6 says. Two notes for the next author: a seat that mutates should be told the fix round's own mutants are owed too (three of the fix round's first-run survivors were found only because the author mutated the fixes), and the records seat's instruction to recompute every count from the files caught a count the author had copied from memory (88 for 93).

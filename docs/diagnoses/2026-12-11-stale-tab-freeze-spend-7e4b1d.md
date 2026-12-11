@@ -77,8 +77,8 @@ proposed_fix: >
   caches with one replace rule; every device freeze body only requests in server mode. Switches: server `streak_settle_config.enabled`, device
   `disable_server_freeze_settle`, simulation. The founder's 2026-12-10 freeze comes back at the first settle (S19 pins his row shape).
 regression_test_planned: >
-  `test/sql/streak_settle_local.sh` (111 checks in a local docker Postgres, the SQL file applied verbatim twice), `test/contracts/streak_settle_behavioral_test.dart`
-  (76 tests: real Hive, the real walk, a stub for the one call), `test/sync/streak_settle_wire_test.dart` (8 tests: the real SDK client against the stub
+  `test/sql/streak_settle_local.sh` (116 checks in a local docker Postgres, the SQL file applied verbatim twice), `test/contracts/streak_settle_behavioral_test.dart`
+  (79 tests: real Hive, the real walk, a stub for the one call), `test/sync/streak_settle_wire_test.dart` (8 tests: the real SDK client against the stub
   server), `test/contracts/streak_settle_wiring_test.dart` (12 tests: providers, Home listener, resume, user change, the 15-minute tick),
   `test/contracts/streak_freeze_server_settle_writer_to_reader_test.dart` (6 tests: the names the SQL answer and the device share). The old bodies stay pinned by their 19 files through `test/helpers/legacy_freeze_path.dart` (none loosened).
   MUTATION PROOF (self-attested; each mutant applied once with its match count asserted, files restored after every run; the numbers in this paragraph are
@@ -147,8 +147,8 @@ spent until it has pushed. The weekly credit keeps the founder's rule (settle, t
 
 ## Evidence
 
-- `bash test/sql/streak_settle_local.sh`: ALL CASES PASSED (111 checks after the code review; 93 at the first commit); `python3 test/sql/streak_settle_mutations.py`: 78 mutants, 77 red, 1 equivalent (m57).
-- `flutter test` of the four new files (behavioral 76, wire 8, wiring 12, names 6): 102 tests green. Dart mutants: 58 at the first build (56 red, 2 equivalent), then the code review's (below).
+- `bash test/sql/streak_settle_local.sh`: ALL CASES PASSED (116 checks after the code review; 93 at the first commit); `python3 test/sql/streak_settle_mutations.py`: 82 mutants, 81 red, 1 equivalent (m57).
+- `flutter test` of the four new files (behavioral 79, wire 8, wiring 12, names 6): 105 tests green. Dart mutants: 58 at the first build (56 red, 2 equivalent), then the code review's (below).
 - The existing test files that touch the freeze paths (68 by the first build's grep; 177 by the wider grep of the review round, which adds rollover, restore and registry tests): green; 20 of them select the old path through the legacy selector (19 at the first build, `test/train/streak_anchor_test.dart` added by the review).
 - S19 replays the founder's row (ledger of eight dates, stock 0, stamp 2026-12-07, the completion at 04:28:55Z): the answer refunds 2026-12-10.
 
@@ -164,11 +164,17 @@ Four context-blind seats read the committed diff (the function, the device code,
   their end and any row by its creation (S43a/b/c).
 - **Device, two P2 and five smaller.** (1) A fresh or reinstalled device asked before its restore settled: an empty-handed Monday call credits and
   stamps the new week, and last week's miss, sent after the restore, is then beyond the stamp. The plan had dropped the old path's wait on reasoning
-  that holds for the spend and not for the credit. `StreakSettle.historyReady` is now part of every guard (R1, R1b). (2) A request raised for the
+  that holds for the spend and not for the credit. First fix: `StreakSettle.historyReady` in every guard. The delta review of the fix round showed
+  that this also stopped what never needed device history (a new user who buys PRO in the first session would get no grant until the next start;
+  refunds, the lapse clamp and the gap reset stopped in any session whose restore did not settle). Final fix: the device always calls, sends no
+  candidates and `p_history_ready: false` while its history is not ready, and the function then judges no day and gives no weekly credit but still
+  grants, clamps, refunds and resets a gap (R1, R1b, R1c, R1d; harness S47a to S47d, S21k; mutants m79 to m82 and g01 to g06, all red). (2) A request raised for the
   next user while the previous user's call was out was folded into a run that ended without reading it; `resetForUser` now detaches that run by a
   generation counter (R2). (3) The answer is not adopted when the mode changed while the call was out, and `adoptServerRow` refuses outside server
   mode (R3). (4) The run limit ending a chain with something still to ask stays owed and arms a retry (R4). (5) The "a freeze was used" notice
-  follows the ledger, so a spend whose answer was lost still shows once (R6, R6b, R6c). (6) The cache tick moves only when something the walk reads
+  also counts a spend made by this device's own call whose answer was lost: the dates of a failed call are kept until the next adoption and
+  counted when the ledger then holds them (R6, R6b, R6c, R6d). The first fix used a bare ledger difference; the delta review showed it would
+  announce another device's spends, so it was replaced. (6) The cache tick moves only when something the walk reads
   changed (R9). (7) A failure's telemetry carries the PostgREST code. A state write's rejected future is caught.
 - **Harness gaps closed (seat A):** the write test per column (S44a to S44e: a second call that changes only the stamp, the grant flag, the gap
   date or the ledger is written), the 365-day boundaries, the gap's own Monday, `local_newer` as a string, refund for `off` / `dropped`, refund

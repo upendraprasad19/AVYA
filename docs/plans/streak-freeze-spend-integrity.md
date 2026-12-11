@@ -192,10 +192,15 @@ changes nothing local) still reaches step 4's refund without a resume (round 4 F
 
 `run`:
 1. Guards before any await: new mode on (2.6), not `pausedForSimulation`, Hive owner open and == live user. Owner
-   captured. `restoreSettledForCurrentUser` IS required (changed by the code review of PR 501; this step first
-   said it was not, on the reasoning that a device with few local rows only sends fewer candidates. That holds
-   for the spend and not for the credit: an empty-handed Monday call credits and stamps the new week, and last
-   week's miss, sent after the restore, is then beyond the stamp for good. The gate is the reckon's own.)
+   captured. `restoreSettledForCurrentUser` is not a guard, it is SENT (changed twice by the code review of PR
+   501). This step first said the marker did not matter, on the reasoning that a device with few local rows only
+   sends fewer candidates. That holds for the spend and not for the credit: an empty-handed Monday call credits
+   and stamps the new week, and last week's miss, sent after the restore, is then beyond the stamp for good. The
+   first fix made the marker a guard; the delta review showed that this also stops what never needed device
+   history (a new user who buys PRO in the first session got no grant until the next start). So: while the
+   marker is unset the device sends no candidates and `p_history_ready: false`; the function then judges no
+   day and gives no weekly credit, and still clamps, grants, refunds and resets a gap. The flag is in the digest,
+   so the post-restore reckon runs in full at once.)
 2. `ensureFreshToken()`.
 3. Candidates = the fresh misses the READ-ONLY walk itself visits (round 4 F10): `_calculateStreak` gains one
    optional collector argument. The if / else-if chain is one statement, so the fresh-miss condition (not
@@ -487,7 +492,7 @@ Landing A (the function), as built in `test/sql/streak_settle_draft.sql`:
   PUBLIC, anon and authenticated (harness S21f, S21g), so no caller can choose the user or the clock; the split
   exists so the harness can pin "now".
 - Step 10: every `ok` call leaves the row server-owned, also when nothing else changed (S27b).
-- Harness: 93 checks at the first commit (this line first said 88), 111 after the code review. Mutation run (first build): 60 mutants; 59 red; 1 equivalent (`greatest(available, 3)` against a flat 3:
+- Harness: 93 checks at the first commit (this line first said 88), 116 after the code review. Mutation run (first build): 60 mutants; 59 red; 1 equivalent (`greatest(available, 3)` against a flat 3:
   the CHECK keeps the count at 3 or below). Two first-run survivors became tests: the row lock (S24c/d: the first
   session is held INSIDE the function by a sleeping BEFORE UPDATE trigger, so only the lock taken at the read
   serialises the two) and the marker-exists test with room left (S12d, second call). One flaky check (S37) was two
@@ -511,7 +516,8 @@ Landing B (the device), as built:
   longer appears at the tap; the count rises when the answer lands. Stated to the founder.
 - The gap date sent is the IST day the reset was decided (the function ignores a future date).
 - `reckonStreakDecayAndPersist` in server mode stores the read-only count under the same two gates as before
-  (restore settled, a schedule row exists); the request needs the first (code review, below).
+  (restore settled, a schedule row exists); the request needs neither, it says whether the first holds (code
+  review, below).
 - The 15-minute tick is a periodic timer owned by `DayRolloverObserver` (beside its midnight timer).
 - Old-path tests: 19 files register `setUp(useLegacyFreezePath)` (`test/helpers/legacy_freeze_path.dart`), which
   sets `SyncFlags.serverFreezeSettleOverrideForTests` (the getter the device switch feeds) because those files
@@ -522,10 +528,14 @@ Code review of PR 501 (B-pass, 2026-12-11; four seats, record in `docs/reviews/`
 - Function: a millisecond stamp outside 1970..2100 is no stamp (`to_timestamp` raised on a huge number; the
   refund loop revisits a ledger date on every call, so one bad day row made every later call of that account
   fail); the lapse clamp's lag guard reads only `active` / `expired` rows by their end date.
-- Device: no call before the restore settled (step 1 above); a session reset detaches a call that is still out
+- Function, from the delta review: a fourth argument `p_history_ready boolean DEFAULT true` on the wrapper and
+  the inner function (S47a to S47d, S21k).
+- Device: an unready device says so and names no day (step 1 above); a session reset detaches a call that is still out
   (a generation counter: its answer is dropped and the next user's first request runs at once); the answer is
   not adopted when the mode changed while the call was out, and `adoptServerRow` refuses outside server mode;
   the run limit ending a chain with something still to ask stays owed and arms the first ladder step; the
-  "a freeze was used" notice follows the ledger (a spend whose answer was lost still shows once); the cache
+  "a freeze was used" notice also counts a spend of this device's own call whose answer was lost (the dates of
+  a failed call are kept in `streak_settle_state.unanswered` until the next adoption; a bare ledger difference
+  is not used, it would announce another device's spends); the cache
   tick moves only when something the walk reads changed; a failure's telemetry carries the PostgREST code.
 - Kept as decided: a missing function is a failure, never a fall back to local spending (W3).

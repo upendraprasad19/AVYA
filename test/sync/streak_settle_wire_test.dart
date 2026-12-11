@@ -125,6 +125,7 @@ void main() {
         {'d': '2026-12-10', 'local_newer': false}
       ],
       'p_gap_start': null,
+      'p_history_ready': true,
     });
     expect(prog()['streak_freezes_available'], 0);
     expect(prog()['streak_freeze_used_dates'], ['2026-12-10']);

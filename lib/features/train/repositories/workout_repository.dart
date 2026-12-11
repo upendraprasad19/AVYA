@@ -320,12 +320,6 @@ class WorkoutRepository {
   int consumeMissedDayIfFreezeAvailable() =>
       _calculateStreak(consume: true);
 
-  /// OI-674 — the missed days this device would ask the server about: the
-  /// fresh misses the READ-ONLY walk visits (newest first, at most
-  /// [StreakSettle.maxCandidates]), each with `localNewer` = this device holds
-  /// a change of that day the cloud has not confirmed (an unpushed swap, or a
-  /// week whose confirmed fingerprint differs from the local rows). No index
-  /// entry for the week is NOT newer: a positive marker, never an absence.
   /// The function refuses more than [StreakSettle.maxCandidates]: keeps the
   /// first (newest) ones, in order.
   @visibleForTesting
@@ -334,6 +328,12 @@ class WorkoutRepository {
           ? newestFirst
           : newestFirst.sublist(0, StreakSettle.maxCandidates);
 
+  /// OI-674 — the missed days this device would ask the server about: the
+  /// fresh misses the READ-ONLY walk visits (newest first, at most
+  /// [StreakSettle.maxCandidates]), each with `localNewer` = this device holds
+  /// a change of that day the cloud has not confirmed (an unpushed swap, or a
+  /// week whose confirmed fingerprint differs from the local rows). No index
+  /// entry for the week is NOT newer: a positive marker, never an absence.
   List<SettleCandidate> settleCandidates() {
     final dates = <String>[];
     _calculateStreak(consume: false, collector: dates.add);

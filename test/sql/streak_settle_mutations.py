@@ -63,12 +63,12 @@ M=[
 ('m51_disabled_ignored', "IF NOT coalesce(v_enabled, false) THEN", "IF false THEN"),
 ('m52_no_oversize_bound', "CASE WHEN pg_column_size(w.days) <= 262144 THEN jsonb_typeof(w.days) = 'object' ELSE false END", "jsonb_typeof(w.days) = 'object'"),
 ('m53_day_value_any_type', "WHEN jsonb_typeof(w.days -> ('schedule_' || to_char(p_day, 'YYYY-MM-DD'))) = 'object'", "WHEN true"),
-('m54_wrapper_granted_to_anon', "REVOKE ALL ON FUNCTION public.settle_streak_freezes(date, jsonb, date) FROM PUBLIC, anon;", ""),
-('m55_inner_callable', "REVOKE ALL ON FUNCTION public._settle_streak_freezes_at(uuid, timestamptz, date, jsonb, date) FROM PUBLIC, anon, authenticated;", ""),
+('m54_wrapper_granted_to_anon', "REVOKE ALL ON FUNCTION public.settle_streak_freezes(date, jsonb, date, boolean) FROM PUBLIC, anon;", ""),
+('m55_inner_callable', "REVOKE ALL ON FUNCTION public._settle_streak_freezes_at(uuid, timestamptz, date, jsonb, date, boolean) FROM PUBLIC, anon, authenticated;", ""),
 ('m56_never_owned', "           streak_freezes_server_owned = true,\n", ""),
 ('m57_grant_sets_3_flat', "v_avail := greatest(v_avail, 3);", "v_avail := 3 - 0 * v_avail;"),
 ('m58_horizon_on_future_stamp', "v_horizon_on := v_stamp0 IS NOT NULL AND v_stamp0 <= v_monday;", "v_horizon_on := v_stamp0 IS NOT NULL;"),
-('m59_credit_on_future_stamp', "v_credit_due := v_stamp0 IS NULL OR v_stamp0 < v_monday;", "v_credit_due := v_stamp0 IS NULL OR v_stamp0 <> v_monday;"),
+('m59_credit_on_future_stamp', "v_credit_due := coalesce(p_history_ready, true) AND (v_stamp0 IS NULL OR v_stamp0 < v_monday);", "v_credit_due := coalesce(p_history_ready, true) AND (v_stamp0 IS NULL OR v_stamp0 <> v_monday);"),
 ('m60_wrapper_trusts_client_uid', "SELECT public._settle_streak_freezes_at(auth.uid(), now(),", "SELECT public._settle_streak_freezes_at(coalesce(auth.uid(), gen_random_uuid()), now(),"),
 # Code review of PR 501: the range bounds, the clamp statuses, the write test per column, the boundaries.
  ('m61_ms_site1',"IF v_ms >= 0 AND v_ms <= c_ms_max THEN","IF true THEN"),
@@ -89,6 +89,11 @@ M=[
  ('m76_gap_today_lt',"p_gap_start <= v_today AND","p_gap_start < v_today AND"),
  ('m77_gap_364',"p_gap_start >= v_today - 365","p_gap_start >= v_today - 364"),
  ('m78_pass2_label',"v_verd[i] IN ('no_stock', 'beyond_break')","v_verd[i] IN ('no_stock')"),
+# Delta review of the fix round: a device whose history is not ready.
+ ('m79_unready_still_credits', "v_credit_due := coalesce(p_history_ready, true) AND (", "v_credit_due := ("),
+ ('m80_unready_still_judges', "  IF NOT coalesce(p_history_ready, true) THEN\n    v_dates := ARRAY[]::date[];", "  IF false THEN\n    v_dates := ARRAY[]::date[];"),
+ ('m81_wrapper_drops_ready', "p_client_ist_date, p_candidates, p_gap_start, p_history_ready)\n$fn$;", "p_client_ist_date, p_candidates, p_gap_start, true)\n$fn$;"),
+ ('m82_null_ready_is_unready', "  IF NOT coalesce(p_history_ready, true) THEN\n    v_dates", "  IF NOT coalesce(p_history_ready, false) THEN\n    v_dates"),
 ]
 only=sys.argv[1:]
 def one(m):

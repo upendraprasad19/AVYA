@@ -1,0 +1,209 @@
+# Closure ledger - streak freeze: the server decides (OI-674, closes OI-448), PR 501.
+# Gate 40 (validate_audit_closure.dart). One terminal_state per entry; no deferred key.
+# Entries: the two landings, then the 24 findings of the code review
+# (docs/reviews/a56f8ff6b-review.md), then what waits for the founder.
+
+batch: 2026-12-11_streak_freeze_server_settle
+plan_review_record: docs/plan-reviews/stale-tab-freeze-spend.md
+bpass_review: docs/reviews/a56f8ff6b-review.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-11-stale-tab-freeze-spend-7e4b1d.md
+total_findings: 34
+closed_count: 34
+
+findings:
+  - id: LANDING-A-FUNCTION
+    title: "settle_streak_freezes is the one writer of the freeze columns (draft SQL, local harness, mutants)"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "bash test/sql/streak_settle_local.sh: 116 checks; python3 test/sql/streak_settle_mutations.py: 82 mutants, 81 red, 1 equivalent (m57)"
+
+  - id: LANDING-B-DEVICE
+    title: "devices ask and cache; no device path writes a freeze key in server mode; old path behind two switches"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "behavioral 79, wire 8, wiring 12, names 6 tests; the old bodies stay pinned by 20 files through test/helpers/legacy_freeze_path.dart"
+
+  - id: OI-448-PHANTOM-GRANT
+    title: "the first-PRO grant exists only in the function"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "harness S16a to S16d; behavioral D8c, D6c"
+
+  - id: R-01
+    title: "P2 - a millisecond stamp out of range raised and wedged the account's settle calls"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "S42a, S42b, S42c; mutants m61 to m63"
+
+  - id: R-02
+    title: "P2 - the lapse clamp's lag guard counted a row of any status"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "S43a, S43b, S43c; mutants m64, m65"
+
+  - id: R-03
+    title: "P2 - the write test's stamp, grant, gap and ledger clauses were unpinned"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "S44a to S44e; mutants m66 to m69"
+
+  - id: R-04
+    title: "P3 - harness boundary and branch gaps (365 days, gap bounds, string flag, refund branches and order, pass-2 labels, S23)"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "S25b, S25c, S45a to S45c, S46a to S46c, S23; mutants m70 to m78"
+
+  - id: R-05
+    title: "P3 - a full rollback is unsafe once the device code has shipped"
+    terminal_state: verified_clean
+    evidence: "no code change needed: the switch streak_settle_config.enabled is the rollback after that point; stated in the PR body"
+
+  - id: R-06
+    title: "P2 - no restore gate: the weekly credit could land before last week's rows"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "R1, R1b; mutants e02, e03; the marker's reader list test names the new reader"
+
+  - id: R-07
+    title: "P2 - the next user's first request was dropped while the previous user's call was out"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "R2; mutants e04 to e07"
+
+  - id: R-08
+    title: "P3 - the adoption sink did not re-check the mode"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "R3; mutants e08, e09"
+
+  - id: R-09
+    title: "P3 - the run limit left dates never sent marked as not owed"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "R4; mutants e10 to e13"
+
+  - id: R-10
+    title: "P3 - a rejected state-write future was not caught"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    notes: "catchError added; no test (a Hive put cannot be made to reject from a test)"
+
+  - id: R-11
+    title: "P3 - the freeze notice was lost when the spending answer was lost"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "R6, R6b, R6c; mutants e14 to e19"
+
+  - id: R-12
+    title: "P3 - failure telemetry carried only the exception type; suggested fall back on a missing function"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    notes: "the PostgREST code is logged. The fall back is refused: a missing function is a failure, never local spending (wire test W3); the PR is not merged before the migration is live"
+
+  - id: R-13
+    title: "P3 - three registry ranges wrong at the reviewed head"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    notes: "two re-cited; the third starts one blank line early, carried over from main"
+
+  - id: R-14
+    title: "P3 - the cache tick moved on every ok answer"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "R9; mutants e20 to e22"
+
+  - id: R-15
+    title: "P3 - a refund the cap holds back polls every 15 minutes"
+    terminal_state: verified_clean
+    evidence: "bounded by the week and by design (plan section 10); the ladder advance is pinned by C-J1"
+
+  - id: R-16
+    title: "P2 - 76 of 170 new mutants survived the first build's Dart tests"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "groups 'B-pass seat C' and 'B-pass owner change mid-write', W1b / W2c / W5, test/contracts/streak_settle_wiring_test.dart; each proven by its own mutant, two re-run by the coordinator"
+
+  - id: R-17
+    title: "P3 - vacuous assertions (a constant against itself, a literal against a constant, comment matches, the migration-name matcher, W2 without a control)"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "D16 literal, C-W, the names test on comment-stripped source, the matcher test, W2c"
+
+  - id: R-18
+    title: "P3 - one telemetry event per outcome change has no test"
+    terminal_state: verified_clean
+    evidence: "telemetry-only effect with no seam; read at streak_settle.dart _report"
+
+  - id: R-19
+    title: "P2 - two registry ranges swallowed new code"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "streak_progress_service.dart 525-546 and 151-201 read against the file"
+
+  - id: R-20
+    title: "P2 - three documents said 88 harness checks; the file had 93"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "grep -cE '^(run|check) \"' test/sql/streak_settle_local.sh = 116"
+
+  - id: R-21
+    title: "P2 - test/train/streak_anchor_test.dart held for the wrong reason in server mode"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "the file selects the old path; R10 pins the anchor for the candidates"
+
+  - id: R-22
+    title: "P3 - records (the spending tab stated as fact, index order, two tests not cited, an unreproducible count)"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    notes: "the tab is by elimination, said so in the diagnose doc and on the OI"
+
+  - id: R-23
+    title: "P3 - older stale registry ranges in files this change touches"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    notes: "eight re-cited to signature and closing brace; the rest is R-23b"
+
+  - id: R-23b
+    title: "pre-existing mid-body registry ranges in sync_workout.dart and four stale prose cites (on main unchanged)"
+    terminal_state: blocked_on_user
+    reason: "not this change's; needs an OI, and minting one pushes a ref the founder has not approved in this task"
+
+  - id: R-24
+    title: "Edge Functions and integration tests: no caller of the old RPC, no reader of the new columns"
+    terminal_state: verified_clean
+    evidence: "git grep update_streak_progress supabase/functions integration_test: no caller; restore-user-snapshot selects the five old columns only"
+
+  - id: R-25
+    title: "P2 (delta round) - the restore gate of R-06 also stopped the grant, the clamp, the refunds and the gap reset"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "R1, R1b, R1c, R1d; harness S47a to S47d, S21k; mutants m79 to m82, g01 to g06"
+
+  - id: R-26
+    title: "P3 (delta round) - a dropped answer left no owed marker"
+    terminal_state: verified_clean
+    evidence: "after R-25 the only same-session drop is a mode change, where the old bodies own the cache; read at streak_settle.dart _runOnce"
+
+  - id: R-27
+    title: "P3 (delta round) - the ledger-difference notice of R-11 would announce another device's spends"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "R6, R6b, R6d; mutants g07 to g13"
+
+  - id: R-28
+    title: "P3 (delta round) - a doc comment detached from settleCandidates"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    notes: "capCandidates moved above the doc comment"
+
+  - id: F-APPLY
+    title: "the migration is applied live (number minted, ledger and column snapshot updated) before the merge"
+    terminal_state: blocked_on_user
+    reason: "a live prod apply needs the founder's own go (CLAUDE.md 4.3); asked 2026-12-11"
+
+  - id: F-DEVICE-CHECK
+    title: "web deploy and device checks: a day completed on the phone is not charged by an open web tab; the founder's 2026-12-10 freeze comes back"
+    terminal_state: blocked_on_user
+    reason: "founder actions after the merge (web deploy, APK, two-device check)"
