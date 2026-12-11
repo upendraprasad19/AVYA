@@ -1579,7 +1579,7 @@ concepts:
         semantic: display-only
         fields_read: [isPro]
       - file: lib/features/train/screens/phase_roadmap_screen.dart
-        line_range: 117-126
+        line_range: 147-153
         method: PhaseRoadmapScreen build
         semantic: display-only
         fields_read: [isPro]
@@ -12136,6 +12136,19 @@ concepts:
           RankService.nextRankView (which reads current_rank_code itself,
           so a read failure is NextRankFailed, never SD2 or top);
           _getNextRankFromLadder / _getEtaNextPromotion are gone.
+      - file: lib/features/train/screens/phase_roadmap_screen.dart
+        line_range: 145-183
+        method: PhaseRoadmapScreen.build → getCurrentRank / getNextRank
+        semantic: display-only
+        fields_read: [current_rank_code]
+        notes: |
+          Roadmap marker follows rank (2026-12-11, plan
+          docs/plans/roadmap-marker-follows-rank.md): the screen hands
+          RoadmapBody getCurrentRank().entry.code (canonical, never the raw
+          profile string) and a next-rank tag from getNextRank().daysUntilEligible
+          through the guarded roadmapSafeNextTag. Behavioural test
+          test/features/train/phase_roadmap_shell_test.dart; presence-only pin
+          test/contracts/roadmap_marker_follows_rank_pin_test.dart.
     cloud_table: user_profile
     cloud_columns:
       - current_rank_code
@@ -12475,8 +12488,8 @@ concepts:
         semantic: latest
         fields_read: [schedule_<date>.* via getScheduleForDate]
       - file: lib/features/train/screens/phase_roadmap_screen.dart
-        line_range: 116-137
-        method: build → getCurrentWeekNumber
+        line_range: 152-182
+        method: build → getProgramWeek (derives from getCurrentWeekNumber; the screen no longer calls getCurrentWeekNumber itself, roadmap marker follows rank 2026-12-11)
         semantic: latest
         fields_read: [computed week-1-to-4 from plan_start_date]
     forbidden_legacy_patterns:
