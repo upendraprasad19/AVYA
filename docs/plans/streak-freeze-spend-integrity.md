@@ -81,7 +81,9 @@ Steps when enabled, in this order:
    predicate; measured 2026-12-11: every row has an `end_date`, referral trials are rows of this table, so a
    trial is PRO here as on the device). `v_cap := 3 if v_pro else 1`.
 2. Lapse clamp, NON-destructive during a lag (round 3 F5): only when NOT `v_pro` AND no `subscriptions` row of
-   the user has `end_date > now() - interval '72 hours'` AND none was created in the last 72 hours:
+   the user with status `active` or `expired` has `end_date > now() - interval '72 hours'` AND none (any status)
+   was created in the last 72 hours (the status filter was added by the code review of PR 501: a `cancelled` or
+   `refunded` row with months left held the clamp back until its end date):
    `available := least(available, 1)`. (A purchase whose row the webhook has not written yet, a renewal a few
    minutes late or a RevenueCat mirror lag never clamps. Every "+1" below is `least(available + 1,
    greatest(v_cap, available))`: a count above the cap is never lowered by a credit or a refund, as
@@ -190,8 +192,10 @@ changes nothing local) still reaches step 4's refund without a resume (round 4 F
 
 `run`:
 1. Guards before any await: new mode on (2.6), not `pausedForSimulation`, Hive owner open and == live user. Owner
-   captured. (`restoreSettledForCurrentUser` is NOT required: the server decides, and a device with few local
-   rows only sends fewer candidates.)
+   captured. `restoreSettledForCurrentUser` IS required (changed by the code review of PR 501; this step first
+   said it was not, on the reasoning that a device with few local rows only sends fewer candidates. That holds
+   for the spend and not for the credit: an empty-handed Monday call credits and stamps the new week, and last
+   week's miss, sent after the restore, is then beyond the stamp for good. The gate is the reckon's own.)
 2. `ensureFreshToken()`.
 3. Candidates = the fresh misses the READ-ONLY walk itself visits (round 4 F10): `_calculateStreak` gains one
    optional collector argument. The if / else-if chain is one statement, so the fresh-miss condition (not
@@ -483,7 +487,7 @@ Landing A (the function), as built in `test/sql/streak_settle_draft.sql`:
   PUBLIC, anon and authenticated (harness S21f, S21g), so no caller can choose the user or the clock; the split
   exists so the harness can pin "now".
 - Step 10: every `ok` call leaves the row server-owned, also when nothing else changed (S27b).
-- Harness: 88 checks. Mutation run: 60 mutants; 59 red; 1 equivalent (`greatest(available, 3)` against a flat 3:
+- Harness: 93 checks at the first commit (this line first said 88), 111 after the code review. Mutation run (first build): 60 mutants; 59 red; 1 equivalent (`greatest(available, 3)` against a flat 3:
   the CHECK keeps the count at 3 or below). Two first-run survivors became tests: the row lock (S24c/d: the first
   session is held INSIDE the function by a sleeping BEFORE UPDATE trigger, so only the lock taken at the read
   serialises the two) and the marker-exists test with room left (S12d, second call). One flaky check (S37) was two
@@ -507,8 +511,21 @@ Landing B (the device), as built:
   longer appears at the tap; the count rises when the answer lands. Stated to the founder.
 - The gap date sent is the IST day the reset was decided (the function ignores a future date).
 - `reckonStreakDecayAndPersist` in server mode stores the read-only count under the same two gates as before
-  (restore settled, a schedule row exists); the request itself needs neither.
+  (restore settled, a schedule row exists); the request needs the first (code review, below).
 - The 15-minute tick is a periodic timer owned by `DayRolloverObserver` (beside its midnight timer).
 - Old-path tests: 19 files register `setUp(useLegacyFreezePath)` (`test/helpers/legacy_freeze_path.dart`), which
   sets `SyncFlags.serverFreezeSettleOverrideForTests` (the getter the device switch feeds) because those files
   open Hive in their own, later setUps. The real `configBox` switch is exercised in the new file (D12, D24, D11c).
+
+Code review of PR 501 (B-pass, 2026-12-11; four seats, record in `docs/reviews/`), what changed:
+
+- Function: a millisecond stamp outside 1970..2100 is no stamp (`to_timestamp` raised on a huge number; the
+  refund loop revisits a ledger date on every call, so one bad day row made every later call of that account
+  fail); the lapse clamp's lag guard reads only `active` / `expired` rows by their end date.
+- Device: no call before the restore settled (step 1 above); a session reset detaches a call that is still out
+  (a generation counter: its answer is dropped and the next user's first request runs at once); the answer is
+  not adopted when the mode changed while the call was out, and `adoptServerRow` refuses outside server mode;
+  the run limit ending a chain with something still to ask stays owed and arms the first ladder step; the
+  "a freeze was used" notice follows the ledger (a spend whose answer was lost still shows once); the cache
+  tick moves only when something the walk reads changed; a failure's telemetry carries the PostgREST code.
+- Kept as decided: a missing function is a failure, never a fall back to local spending (W3).

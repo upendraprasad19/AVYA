@@ -326,6 +326,14 @@ class WorkoutRepository {
   /// a change of that day the cloud has not confirmed (an unpushed swap, or a
   /// week whose confirmed fingerprint differs from the local rows). No index
   /// entry for the week is NOT newer: a positive marker, never an absence.
+  /// The function refuses more than [StreakSettle.maxCandidates]: keeps the
+  /// first (newest) ones, in order.
+  @visibleForTesting
+  static List<T> capCandidates<T>(List<T> newestFirst) =>
+      newestFirst.length <= StreakSettle.maxCandidates
+          ? newestFirst
+          : newestFirst.sublist(0, StreakSettle.maxCandidates);
+
   List<SettleCandidate> settleCandidates() {
     final dates = <String>[];
     _calculateStreak(consume: false, collector: dates.add);
@@ -350,7 +358,7 @@ class WorkoutRepository {
     }
 
     return [
-      for (final d in dates.take(StreakSettle.maxCandidates))
+      for (final d in capCandidates(dates))
         SettleCandidate(
           date: d,
           localNewer: SchedUnpushedSwaps.isPending(box, d) || newerWeek(d),
@@ -400,8 +408,9 @@ class WorkoutRepository {
           ? SyncService.instance.restoreSettledForCurrentUser
           : SyncService.instance.restoreCompletedTick.value > 0;
       // OI-674 (server mode): this device spends nothing. It asks the server
-      // (which needs no settled restore: it reads the cloud itself) and stores
-      // the read-only count under the same gates as before.
+      // (the request waits for the settled restore itself, so the credit never
+      // lands before last week's rows) and stores the read-only count under
+      // the same gates as before.
       if (StreakSettle.serverMode) {
         StreakSettle.instance.request('reckon');
         final streak = currentStreak();

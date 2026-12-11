@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../features/train/repositories/workout_repository.dart';
 import '../utils/ist_date.dart';
@@ -115,6 +116,11 @@ class StreakSettle {
   @visibleForTesting
   Timer Function(Duration wait, void Function() fire)? timerForTests;
 
+  /// Null = the real token refresh (only when no [rpcForTests] is set). When
+  /// set, it runs INSTEAD of the real refresh, so a test sees the step.
+  @visibleForTesting
+  Future<void> Function()? freshTokenForTests;
+
   /// Completes when the run loop that is in flight (if any) has ended.
   @visibleForTesting
   Future<void> get idle => _loopDone ?? Future<void>.value();
@@ -125,6 +131,10 @@ class StreakSettle {
   // ── session state ──
 
   bool _running = false;
+
+  /// Bumped by [resetForUser]: a run started before it belongs to the previous
+  /// user or session, so it may neither adopt an answer nor clear [_running].
+  int _gen = 0;
   bool _again = false;
   String _againTrigger = 'again';
   Future<void>? _loopDone;
@@ -139,6 +149,11 @@ class StreakSettle {
     _retry?.cancel();
     _retry = null;
     _failures = 0;
+    // Detach a run that is still out: its answer is dropped (generation), and
+    // the next user's first request starts its own run at once instead of
+    // being folded into a run that will end without looking at it.
+    _gen++;
+    _running = false;
     _again = false;
     _serverDisabled = false;
     _reportedOutcome = null;
@@ -155,6 +170,7 @@ class StreakSettle {
     planPushForTests = null;
     visibleForTests = null;
     timerForTests = null;
+    freshTokenForTests = null;
     nowMs = _realNowMs;
   }
 
@@ -170,7 +186,12 @@ class StreakSettle {
 
   void _writeState(Map<String, dynamic> state) {
     try {
-      unawaited(HiveService.instance.userBox.put(stateKey, state));
+      unawaited(HiveService.instance.userBox
+          .put(stateKey, state)
+          .catchError((Object e, StackTrace st) {
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'streak_settle_state_write'));
+      }));
     } catch (e, st) {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'streak_settle_state_write'));
@@ -261,10 +282,23 @@ class StreakSettle {
 
   // ── request ──
 
-  bool _guardsPass(String owner) =>
+  bool _guardsPass(String owner, int gen) =>
+      gen == _gen &&
       serverMode &&
+      historyReady &&
       HiveUserSession.currentOwnerFullId == owner &&
       !SyncService.instance.ownerChangedSince(owner);
+
+  /// The restore for this account has settled (the gate of the streak reckon,
+  /// `reckonStreakDecayAndPersist`). Before it, this device may hold none of
+  /// last week's rows: a call would send no candidates, the server would credit
+  /// and stamp the new week, and a miss of last week that the restore then
+  /// brings would be beyond the stamp for good (settle, THEN credit: a7d2e6).
+  /// The post-restore reckon asks as soon as the marker is set.
+  @visibleForTesting
+  static bool get historyReady => SyncFlags.streakReckonUserGateEnabled
+      ? SyncService.instance.restoreSettledForCurrentUser
+      : SyncService.instance.restoreCompletedTick.value > 0;
 
   /// Asks the server when something is owed or the last answer is stale.
   /// Fire-and-forget; never throws. One run at a time: a request during a run
@@ -282,7 +316,7 @@ class StreakSettle {
       }
       if (!_due(trigger)) return;
       _running = true;
-      final done = _loop(owner, trigger);
+      final done = _loop(owner, trigger, _gen);
       _loopDone = done;
       unawaited(done);
     } catch (e, st) {
@@ -331,23 +365,41 @@ class StreakSettle {
     return age < 0 || age >= staleAfter.inMilliseconds;
   }
 
-  Future<void> _loop(String owner, String trigger) async {
+  Future<void> _loop(String owner, String trigger, int gen) async {
     try {
       var t = trigger;
+      var unfinished = false;
       for (var n = 0; n < maxRunsPerRequest; n++) {
         _again = false;
-        final more = await _runOnce(owner, t);
-        if (!_guardsPass(owner)) break;
-        if (!more && !_again) break;
+        final more = await _runOnce(owner, t, gen);
+        if (!_guardsPass(owner, gen)) return;
+        unfinished = more || _again;
+        if (!unfinished) break;
         t = _again ? _againTrigger : 'follow';
-        if (!more && !_due(t)) break;
+        if (!more && !_due(t)) {
+          unfinished = false;
+          break;
+        }
+      }
+      if (unfinished) {
+        // The run limit ended the chain with something still to ask (dates the
+        // last answer revealed, or a request that arrived during it). The
+        // stored digest already covers them, so nothing else would ask before
+        // the stale bound: stay owed and ask again on the ladder's first step.
+        final state = _readState();
+        state['owed'] = true;
+        _writeState(state);
+        _armRetry(retryLadder.first);
       }
     } catch (e, st) {
       unawaited(
           ErrorTelemetry.recordNonFatal(e, st, reason: 'streak_settle_run'));
     } finally {
-      _running = false;
-      _again = false;
+      // A run detached by [resetForUser] leaves the new session's flags alone.
+      if (gen == _gen) {
+        _running = false;
+        _again = false;
+      }
     }
   }
 
@@ -355,17 +407,20 @@ class StreakSettle {
 
   /// Returns true when the adopted answer revealed something the server has
   /// not judged yet (another run should follow at once).
-  Future<bool> _runOnce(String owner, String trigger) async {
-    if (!_guardsPass(owner)) return false;
+  Future<bool> _runOnce(String owner, String trigger, int gen) async {
+    if (!_guardsPass(owner, gen)) return false;
 
     try {
-      if (rpcForTests == null) {
+      final freshToken = freshTokenForTests;
+      if (freshToken != null) {
+        await freshToken();
+      } else if (rpcForTests == null) {
         await SupabaseService.instance.ensureFreshToken();
       }
     } catch (_) {
       // The call below fails on its own if there is no usable token.
     }
-    if (!_guardsPass(owner)) return false;
+    if (!_guardsPass(owner, gen)) return false;
 
     // Everything sent is read in one synchronous step.
     final sent = _candidates();
@@ -382,16 +437,20 @@ class StreakSettle {
       final call = rpcForTests ?? _realRpc;
       answer = await call(params).timeout(rpcTimeout);
     } catch (e) {
-      if (!_guardsPass(owner)) return false;
+      if (!_guardsPass(owner, gen)) return false;
       _notOk(SettleOutcome.failed, trigger, sentDigest,
-          detail: e.runtimeType.toString());
+          detail: e is PostgrestException
+              ? 'PostgrestException code=${e.code}'
+              : e.runtimeType.toString());
       return false;
     }
 
-    // After the answer: the owner must be the one who asked.
-    if (HiveUserSession.currentOwnerFullId != owner ||
-        SyncService.instance.ownerChangedSince(owner)) {
-      lastOutcome = SettleOutcome.dropped;
+    // After the answer: the owner and the session must be the ones that
+    // asked, and the server must still be the one that decides (a switch
+    // flipped or a simulation started while the call was out: the old bodies
+    // own the cache now, the answer is not written over it).
+    if (!_guardsPass(owner, gen)) {
+      if (gen == _gen) lastOutcome = SettleOutcome.dropped;
       return false;
     }
     if (answer is! Map) {
@@ -419,7 +478,7 @@ class StreakSettle {
       return false;
     }
 
-    return _adopt(owner, trigger, answer, sent, sentDigest, gap);
+    return _adopt(owner, gen, trigger, answer, sent, sentDigest, gap);
   }
 
   Future<Object?> _realRpc(Map<String, dynamic> params) =>
@@ -442,6 +501,7 @@ class StreakSettle {
 
   Future<bool> _adopt(
     String owner,
+    int gen,
     String trigger,
     Map<dynamic, dynamic> answer,
     List<SettleCandidate> sent,
@@ -470,7 +530,8 @@ class StreakSettle {
       }
     }
     final state = _readState();
-    final notWorkout = Map<String, String>.from(notWorkoutDates());
+    final notWorkoutBefore = notWorkoutDates();
+    final notWorkout = Map<String, String>.from(notWorkoutBefore);
     final horizon =
         istDateStr(nowWall().subtract(const Duration(days: 365)));
     notWorkout.removeWhere((d, _) => d.compareTo(horizon) < 0);
@@ -505,7 +566,7 @@ class StreakSettle {
     if (completions is List && completions.isNotEmpty) {
       wroteCompletions = await SyncService.instance
           .applySettledCompletions(owner, completions);
-      if (!_guardsPass(owner)) return false;
+      if (!_guardsPass(owner, gen)) return false;
     }
 
     // 5. What would be sent NOW. A date or flag the server has not seen yet
@@ -561,9 +622,21 @@ class StreakSettle {
       _report(SettleOutcome.ok, trigger);
     }
 
-    StreakProgressService.instance.freezeCacheTick.value++;
+    // The freeze keys bump the tick inside adoptServerRow; here only what
+    // else the walk reads (the not-workout memory, a completion written).
+    if (wroteCompletions || !_sameMap(notWorkoutBefore, notWorkout)) {
+      StreakProgressService.instance.freezeCacheTick.value++;
+    }
     if (wroteCompletions) SyncService.instance.bumpRestoreCompleted();
     return revealed && !hasUnknown;
+  }
+
+  static bool _sameMap(Map<String, String> a, Map<String, String> b) {
+    if (a.length != b.length) return false;
+    for (final e in a.entries) {
+      if (b[e.key] != e.value) return false;
+    }
+    return true;
   }
 
   // ── not ok ──

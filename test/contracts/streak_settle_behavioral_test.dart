@@ -13,9 +13,11 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/streak_freeze_clamp_migrator.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/sync/sched_unpushed_swaps.dart';
@@ -690,7 +692,8 @@ void main() {
       // stops the walk. (`maxCandidates` = 60 is the function's own limit and is
       // kept as a guard; no walk can reach it.)
       expect(WorkoutRepository.instance.settleCandidates(), hasLength(4));
-      expect(4, lessThanOrEqualTo(StreakSettle.maxCandidates));
+      expect(WorkoutRepository.instance.settleCandidates().length,
+          lessThanOrEqualTo(StreakSettle.maxCandidates));
     });
   });
 
@@ -707,6 +710,8 @@ void main() {
       expect(state()['owed'], true);
       expect(settle.lastOutcome, SettleOutcome.unknown);
       expect(timers.last.wait, StreakSettle.unknownRetry);
+      expect(timers.last.wait, const Duration(minutes: 15),
+          reason: 'the literal, not only the constant');
 
       // Bursts of triggers while the push is on its way: no call, no second push.
       for (final t in ['reckon', 'refill_check', 'tick']) {
@@ -961,6 +966,788 @@ void main() {
           StreakProgressService.cloudRowOfSettleAnswer(
               {'available': 1, 'used_dates': <String>[], 'last_refill': '2026-12-07', 'grant_done': false, 'version': 9}));
       expect(prog()['streak_progress_version'], 12);
+    });
+  });
+
+  // Code review of PR 501 (B-pass): one case per finding.
+  group('B-pass', () {
+    test('R1 no call before the restore settled (the credit must not land before last week\'s rows); the post-restore reckon asks',
+        () async {
+      await founderWeek();
+      await progress(stock: 0, stamp: '2026-11-30');
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      expect(StreakSettle.historyReady, isFalse);
+      for (final t in ['refill_check', 'resume', 'tick', 'pro_grant', 'lapse', 'retry', 'reckon']) {
+        await ask(t);
+      }
+      expect(sent, isEmpty, reason: 'an empty-handed call would credit and stamp the new week');
+
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'spent'}));
+      WorkoutRepository.instance.reckonStreakDecayAndPersist();
+      await settle.idle;
+      expect(sent, hasLength(1));
+      expect(sentDates(0), ['2026-12-10']);
+    });
+
+    test('R1b the restore marker is lost while a call is out: the answer is not adopted', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final gate = Completer<void>();
+      answers.add((_) async {
+        await gate.future;
+        return ok(available: 0, usedDates: ['2026-12-10'], spent: ['2026-12-10']);
+      });
+      settle.request('reckon');
+      await Future<void>.delayed(Duration.zero);
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      gate.complete();
+      await settle.idle;
+      expect(stock(), 1);
+      expect(used(), isEmpty);
+    });
+
+    test('R2 a session reset while a call is out: the next request starts its own run at once, and the old answer is dropped',
+        () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final gate = Completer<void>();
+      answers.add((_) async {
+        await gate.future;
+        return ok(available: 0, usedDates: ['2026-12-10'], spent: ['2026-12-10'], version: 9);
+      });
+      settle.request('reckon');
+      await Future<void>.delayed(Duration.zero);
+      expect(sent, hasLength(1));
+
+      // SyncService._onUserChanged calls this for the account that signs in.
+      settle.resetForUser();
+      final gate2 = Completer<void>();
+      answers.add((_) async {
+        await gate2.future;
+        return ok(available: 3, grant: true, version: 5);
+      });
+      settle.request('pro_grant');
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(sent, hasLength(2),
+          reason: 'not folded into the previous run, which ends without reading it');
+
+      // The previous run ends while the live one is still out: it adopts
+      // nothing, and it must not clear the live run's single-flight flag.
+      gate.complete();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(stock(), 1, reason: 'the detached run adopts nothing');
+      expect(used(), isEmpty);
+      answers.add((_) => ok(available: 3, grant: true, version: 5));
+      settle.request('pro_grant');
+      await Future<void>.delayed(Duration.zero);
+      expect(sent, hasLength(2), reason: 'one run at a time: folded into the live run');
+
+      gate2.complete();
+      await settle.idle;
+      await Future<void>.delayed(Duration.zero);
+      expect(sent, hasLength(3), reason: 'the folded request follows the live run');
+      expect(stock(), 3);
+      expect(prog()['streak_freezes_first_pro_grant_done'], true);
+      expect(prog()['streak_progress_version'], 5);
+    });
+
+    test('R3 the mode changes while a call is out (simulation, device switch): the answer is not written over the old path\'s cache',
+        () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final gate = Completer<void>();
+      answers.add((_) async {
+        await gate.future;
+        return ok(available: 0, usedDates: ['2026-12-10'], spent: ['2026-12-10']);
+      });
+      settle.request('reckon');
+      await Future<void>.delayed(Duration.zero);
+      SyncService.pausedForSimulation = true;
+      gate.complete();
+      await settle.idle;
+      expect(stock(), 1);
+      expect(used(), isEmpty);
+
+      // The sink itself refuses too.
+      final wrote = StreakProgressService.instance.adoptServerRow(
+          StreakProgressService.cloudRowOfSettleAnswer(
+              {'available': 0, 'used_dates': ['2026-12-10'], 'last_refill': '2026-12-07', 'grant_done': false, 'version': 9}),
+          spentNow: 1);
+      expect(wrote, isFalse);
+      expect(stock(), 1);
+      SyncService.pausedForSimulation = false;
+      expect(
+          StreakProgressService.instance.adoptServerRow(
+              StreakProgressService.cloudRowOfSettleAnswer(
+                  {'available': 0, 'used_dates': ['2026-12-10'], 'last_refill': '2026-12-07', 'grant_done': false, 'version': 9}),
+              spentNow: 1),
+          isTrue,
+          reason: 'the same call in server mode writes (the refusal above is the guard, not the data)');
+    });
+
+    test('R4 the run limit ends a chain with something still to ask: owed, and a retry is armed', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      // Every answer is followed by a server-side cause that arrived during it.
+      for (var i = 0; i < StreakSettle.maxRunsPerRequest; i++) {
+        answers.add((_) {
+          settle.request('pro_grant');
+          return ok(available: 1, verdicts: {'2026-12-10': 'completed'});
+        });
+      }
+      await ask('reckon');
+      expect(sent, hasLength(StreakSettle.maxRunsPerRequest));
+      expect(state()['owed'], true);
+      expect(timers.where((t) => t.isActive), hasLength(1));
+      expect(timers.last.wait, StreakSettle.retryLadder.first);
+
+      // One run fewer ends clean: nothing owed, no timer.
+      timers.clear();
+      sent.clear();
+      for (var i = 0; i < StreakSettle.maxRunsPerRequest - 1; i++) {
+        final last = i == StreakSettle.maxRunsPerRequest - 2;
+        answers.add((_) {
+          if (!last) settle.request('pro_grant');
+          return ok(available: 1, verdicts: {'2026-12-10': 'completed'});
+        });
+      }
+      await ask('pro_grant');
+      expect(sent, hasLength(StreakSettle.maxRunsPerRequest - 1));
+      expect(state()['owed'], false);
+      expect(timers.where((t) => t.isActive), isEmpty);
+    });
+
+    test('R6 a spend whose answer was lost: the retry\'s row carries it with an empty spent_now, the notice still shows once',
+        () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 0, usedDates: ['2026-12-10'], verdicts: {'2026-12-10': 'covered'}));
+      await ask('reckon');
+      expect(stock(), 0);
+      expect(prog()['streak_freeze_just_used'], true);
+      expect(prog()['streak_freeze_just_used_count'], 1);
+
+      // The same row again announces nothing new.
+      clockMs += StreakSettle.staleAfter.inMilliseconds;
+      answers.add((_) => ok(available: 0, usedDates: ['2026-12-10'], verdicts: {'2026-12-10': 'covered'}));
+      await ask('tick');
+      expect(sent, hasLength(2));
+      expect(prog()['streak_freeze_just_used_count'], 1);
+
+      // A refund marker the cache did not hold lowers it.
+      clockMs += StreakSettle.staleAfter.inMilliseconds;
+      answers.add((_) => ok(available: 1, usedDates: ['2026-12-10', 'refund:2026-12-10']));
+      await ask('tick');
+      expect(prog()['streak_freeze_just_used'], false);
+      expect(prog()['streak_freeze_just_used_count'], 0);
+    });
+
+    test('R6b ledgerDelta: new plain dates and new markers, each once; no cache list means nothing to announce', () {
+      expect(StreakProgressService.ledgerDelta(null, ['2026-12-10']), (spent: 0, refunded: 0));
+      expect(StreakProgressService.ledgerDelta(<String>[], ['2026-12-10', '2026-12-10']), (spent: 1, refunded: 0));
+      expect(
+          StreakProgressService.ledgerDelta(
+              ['2026-12-08'], ['2026-12-08', '2026-12-10', 'refund:2026-12-08', '2026-12-09']),
+          (spent: 2, refunded: 1));
+      expect(StreakProgressService.ledgerDelta(['2026-12-10'], <String>[]), (spent: 0, refunded: 0));
+    });
+
+    test('R6c spent_now and the ledger name the same spend: counted once', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(
+          available: 0, usedDates: ['2026-12-10'], verdicts: {'2026-12-10': 'spent'}, spent: ['2026-12-10']));
+      await ask('reckon');
+      expect(prog()['streak_freeze_just_used_count'], 1);
+    });
+
+    test('R10 a scheduled day before the onboarding anchor is never a candidate (the server is not asked to charge it)',
+        () async {
+      await sched('2026-12-10', 'pending');
+      await sched('2026-12-11', 'pending');
+      await progress(stock: 1);
+      expect([for (final c in WorkoutRepository.instance.settleCandidates()) c.date],
+          contains('2026-12-10'),
+          reason: 'control: onboarded on 2026-11-01, the day is a miss');
+      await HiveService.instance.userBox.put('profile', {
+        'id': 'A',
+        'onboarding_completed_at': '2026-12-11T09:00:00',
+      });
+      expect(WorkoutRepository.instance.settleCandidates(), isEmpty);
+    });
+
+    test('R9 the tick moves once per change and not at all for an answer that changes nothing', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final tick = StreakProgressService.instance.freezeCacheTick;
+      final t0 = tick.value;
+      answers.add((_) => ok(available: 1, version: 3, verdicts: {'2026-12-10': 'no_stock'}));
+      await ask('reckon');
+      expect(tick.value, t0, reason: 'same row, no memory change, no completion');
+
+      clockMs += StreakSettle.staleAfter.inMilliseconds;
+      answers.add((_) => ok(available: 1, version: 3, verdicts: {'2026-12-10': 'not_workout'}));
+      await ask('tick');
+      expect(tick.value, t0 + 1, reason: 'the not-workout memory changed what the walk shows');
+
+      clockMs += StreakSettle.staleAfter.inMilliseconds;
+      answers.add((_) => ok(available: 0, usedDates: ['2026-12-09'], version: 4));
+      await ask('tick');
+      expect(tick.value, t0 + 2, reason: 'a cache change bumps once, not twice');
+
+      clockMs += StreakSettle.staleAfter.inMilliseconds;
+      answers.add((_) => ok(available: 0, usedDates: ['2026-12-09'], version: 4, completions: [
+            {'scheduled_date': '2026-12-10', 'completed_at': '2026-12-10T04:28:55.000Z'},
+          ]));
+      await ask('tick');
+      expect(
+          (HiveService.instance.workoutBox.get('schedule_2026-12-10') as Map)['status'],
+          'completed');
+      expect(tick.value, t0 + 3, reason: 'a completion written with the row unchanged still moves it');
+    });
+  });
+
+  // Seat C: mutation review of PR 501. One case per surviving single-point mutant.
+  group('B-pass seat C', () {
+    Future<void> rescueWeek() async {
+      await sched('2026-12-07', 'completed');
+      await HiveService.instance.workoutBox.put('schedule_2026-12-08',
+          {'type': 'rest', 'status': 'rest', 'rescued_into': '2026-12-09'});
+      await sched('2026-12-09', 'completed');
+      await sched('2026-12-10', 'completed');
+      await sched('2026-12-11', 'pending');
+      await progress(stock: 0, used: ['2026-12-08']);
+    }
+
+    Future<void> settleIdle() async {
+      await settle.idle;
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    test('C-E literals: the constants the plan states (S06 S11 S12 S13 S14)', () {
+      expect(StreakSettle.tickEvery, const Duration(minutes: 15));
+      expect(StreakSettle.unknownRetry, const Duration(minutes: 15));
+      expect(StreakSettle.rpcTimeout, const Duration(seconds: 15));
+      expect(StreakSettle.maxRunsPerRequest, 5);
+      expect(StreakSettle.maxCandidates, 60);
+      expect(StreakSettle.staleAfter, const Duration(minutes: 10));
+      expect(StreakSettle.retryLadder, const <Duration>[
+        Duration(seconds: 20),
+        Duration(minutes: 1),
+        Duration(minutes: 5),
+        Duration(minutes: 15),
+      ]);
+    });
+
+    test('C-W the 60-candidate cap keeps the 60 newest, in order (W01 / S12)', () {
+      final newestFirst = [for (var i = 0; i < 61; i++) 'd$i'];
+      final capped = WorkoutRepository.capCandidates(newestFirst);
+      expect(capped, hasLength(60));
+      expect(capped.first, 'd0');
+      expect(capped.last, 'd59');
+      expect(capped, newestFirst.sublist(0, 60));
+      final exactly = [for (var i = 0; i < 60; i++) i];
+      expect(WorkoutRepository.capCandidates(exactly), exactly);
+      expect(WorkoutRepository.capCandidates(<int>[]), isEmpty);
+    });
+
+    test('C-I1 a gap decided right after a fresh ok answer is sent at once (digest carries the gap) (S67)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      await ask('reckon');
+      expect(sent, hasLength(1));
+      expect(state()['owed'], false);
+      expect(sent[0]['p_gap_start'], isNull);
+
+      answers.add((_) => ok(available: 1, gap: '2026-12-11', verdicts: {'2026-12-10': 'no_stock'}));
+      settle.noteGapReset('2026-12-11');
+      await settleIdle();
+      expect(sent, hasLength(2), reason: 'a fresh answer does not hold back a new gap');
+      expect(sent[1]['p_gap_start'], '2026-12-11');
+    });
+
+    test('C-I2 an earlier gap date never replaces a later one (S68)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      settle.noteGapReset('2026-12-11');
+      await settleIdle();
+      settle.noteGapReset('2026-12-05');
+      await settleIdle();
+      expect(settle.gapOwed, '2026-12-11');
+      settle.noteGapReset('2026-12-11');
+      expect(settle.gapOwed, '2026-12-11');
+    });
+
+    test('C-J1 two rescue-owed rounds walk the ladder (S52 / S78)', () async {
+      await rescueWeek();
+      for (var i = 0; i < 3; i++) {
+        answers.add((_) => ok(available: 0, usedDates: ['2026-12-08'], version: 4));
+      }
+      await ask('reckon');
+      expect(state()['owed'], true);
+      expect(timers.last.wait, const Duration(seconds: 20));
+      timers.last.fire();
+      await settleIdle();
+      expect(sent, hasLength(2));
+      expect(timers.last.wait, const Duration(minutes: 1), reason: 'the second armed wait is the second step');
+      timers.last.fire();
+      await settleIdle();
+      expect(timers.last.wait, const Duration(minutes: 5));
+    });
+
+    test('C-J2 an ok answer resets the ladder: fail, ok, fail waits the FIRST step (S53)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => throw const SocketException('down'));
+      await ask('reckon');
+      expect(timers.last.wait, const Duration(seconds: 20));
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      timers.last.fire();
+      await settleIdle();
+      expect(state()['owed'], false);
+      clockMs += StreakSettle.staleAfter.inMilliseconds;
+      answers.add((_) => throw const SocketException('down'));
+      await ask('tick');
+      expect(sent, hasLength(3));
+      expect(timers.last.wait, const Duration(seconds: 20),
+          reason: 'the failure counter went back to zero at the ok answer');
+    });
+
+    test('C-J3 the ladder: 20 s, 1 min, 5 min, 15 min, then 15 min again (S09 / S10)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      const expected = <Duration>[
+        Duration(seconds: 20),
+        Duration(minutes: 1),
+        Duration(minutes: 5),
+        Duration(minutes: 15),
+        Duration(minutes: 15),
+      ];
+      for (var i = 0; i < expected.length; i++) {
+        answers.add((_) => throw const SocketException('down'));
+        if (i == 0) {
+          await ask('reckon');
+        } else {
+          timers.last.fire();
+          await settleIdle();
+        }
+        expect(timers.last.wait, expected[i], reason: 'failure ${i + 1}');
+      }
+      expect(sent, hasLength(5));
+    });
+
+    test('C-K after an ok answer the clock moves BACK: the next tick asks again (S15)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      await ask('reckon');
+      expect(sent, hasLength(1));
+      await ask('tick');
+      expect(sent, hasLength(1), reason: 'control: a fresh answer is not asked again');
+      clockMs -= 60 * 60 * 1000;
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      await ask('tick');
+      expect(sent, hasLength(2), reason: 'an answer stamped in the future cannot be trusted');
+    });
+
+    test('C-L an ok answer with no row is a failure: retry armed, cache unchanged (S40)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => {'status': 'ok'});
+      await ask('reckon');
+      expect(settle.lastOutcome, SettleOutcome.failed);
+      expect(timers.single.wait, const Duration(seconds: 20));
+      expect(state()['owed'], true);
+      expect(stock(), 1);
+      expect(used(), isEmpty);
+      expect(prog()['streak_progress_version'], 3);
+    });
+
+    test('C-M the not-workout memory forgets a day after a year, keeps one inside it (S43)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      await HiveService.instance.userBox.put(StreakSettle.stateKey, {
+        'not_workout': {'2026-09-02': 'fp-100-days', '2025-11-06': 'fp-400-days'},
+      });
+      expect(settle.notWorkoutDates().keys, containsAll(['2026-09-02', '2025-11-06']));
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      await ask('reckon');
+      expect(sent, hasLength(1));
+      expect(settle.notWorkoutDates().keys, ['2026-09-02']);
+    });
+
+    test('C-N1 an unknown verdict that also reveals a day: ONE call, retry armed with unknownRetry (S57)', () async {
+      await sched('2026-12-07', 'completed');
+      await sched('2026-12-08', 'pending');
+      await sched('2026-12-09', 'completed');
+      await sched('2026-12-10', 'pending');
+      await sched('2026-12-11', 'pending');
+      await progress(stock: 0);
+      answers.add((_) => ok(
+            available: 0,
+            usedDates: ['2026-12-10'],
+            verdicts: {'2026-12-10': 'spent', '2026-12-08': 'unknown'},
+            spent: ['2026-12-10'],
+          ));
+      await ask('reckon');
+      expect(sent, hasLength(1), reason: 'an unknown run waits for its plan push, no immediate follow-up');
+      expect(WorkoutRepository.instance.settleCandidates().map((c) => c.date), ['2026-12-08'],
+          reason: 'control: the adopted stock does reveal 12-08');
+      expect(planPushes, 1);
+      expect(settle.lastOutcome, SettleOutcome.unknown);
+      expect(timers.last.wait, StreakSettle.unknownRetry);
+      expect(state()['owed'], true);
+    });
+
+    test('C-N2 an after_unknown verdict keeps the run owed like unknown (one plan push, unknownRetry)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'after_unknown'}));
+      await ask('reckon');
+      expect(settle.lastOutcome, SettleOutcome.unknown);
+      expect(state()['owed'], true);
+      expect(planPushes, 1);
+      expect(timers.last.wait, StreakSettle.unknownRetry);
+      expect(stock(), 1);
+    });
+
+    test('C-O1 resetForUser cancels the armed retry (S62)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => throw const SocketException('down'));
+      await ask('reckon');
+      expect(timers.single.cancelled, false);
+      settle.resetForUser();
+      expect(timers.single.cancelled, true);
+    });
+
+    test('C-O2 resetForUser forgets which digest the plan was pushed for: the same unknown pushes again (S63)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'unknown'}));
+      await ask('reckon');
+      expect(planPushes, 1);
+      settle.resetForUser();
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'unknown'}));
+      await ask('reckon');
+      expect(sent, hasLength(2));
+      expect(planPushes, 2);
+    });
+
+    test('C-P1 refillIfNewWeek alone sends exactly one call in server mode (P02)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      expect(StreakProgressService.instance.refillIfNewWeek(), isNull);
+      await settleIdle();
+      expect(sent, hasLength(1));
+    });
+
+    test('C-P2 commitConsume alone sends exactly one call in server mode (P06)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      expect(
+          StreakProgressService.instance.commitConsume(
+              freezesAvailableAfterConsume: 0, usedDatesAfterConsume: ['2026-12-10']),
+          1,
+          reason: 'it returns the cached stock, writes nothing');
+      await settleIdle();
+      expect(sent, hasLength(1));
+      expect(stock(), 1);
+    });
+
+    test('C-P3 commitRefill alone sends exactly one call in server mode (P08)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      expect(
+          StreakProgressService.instance.commitRefill(maxFreezes: 3, thisMondayStr: '2026-12-07'),
+          1);
+      await settleIdle();
+      expect(sent, hasLength(1));
+      expect(stock(), 1);
+    });
+
+    test('C-Q an unshown notice count is carried into the next spend: 1 + 1 = 2 (P27)', () async {
+      await founderWeek();
+      await HiveService.instance.userBox.put('progress', {
+        'streak_freezes_available': 1,
+        'streak_freeze_used_dates': <String>[],
+        'streak_freezes_last_refill': '2026-12-07',
+        'streak_freezes_first_pro_grant_done': false,
+        'streak_progress_version': 3,
+        'streak_freeze_just_used': true,
+        'streak_freeze_just_used_count': 1,
+      });
+      answers.add((_) => ok(
+          available: 0, usedDates: ['2026-12-10'], verdicts: {'2026-12-10': 'spent'}, spent: ['2026-12-10']));
+      await ask('reckon');
+      expect(prog()['streak_freeze_just_used'], true);
+      expect(prog()['streak_freeze_just_used_count'], 2);
+      expect(prog()['streak_freeze_remaining_after_use'], 0,
+          reason: 'the notice names the live stock the answer left');
+    });
+
+    test('C-F same-length, different dates in used_dates still replace the cache (P31)', () async {
+      expect(StreakProgressService.freezeKeysDiffer({'u': ['2026-12-09']}, {'u': ['2026-12-10']}), true);
+      expect(StreakProgressService.freezeKeysDiffer({'u': ['2026-12-10']}, {'u': ['2026-12-10']}), false);
+      await founderWeek();
+      await progress(stock: 1, used: ['2026-12-09'], version: 4);
+      answers.add((_) => ok(available: 1, usedDates: ['2026-12-10'], version: 4));
+      await ask('reckon');
+      expect(used(), ['2026-12-10']);
+    });
+
+    test('C-G1 restore not settled: the reckon stores no streak count even with schedule rows (W19 / W20)', () async {
+      await founderWeek();
+      await HiveService.instance.userBox.put('progress', {
+        'streak_freezes_available': 1,
+        'streak_freeze_used_dates': <String>[],
+        'streak_freezes_last_refill': '2026-12-07',
+        'streak_freezes_first_pro_grant_done': false,
+        'streak_progress_version': 3,
+        'current_streak_days': 99,
+      });
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      WorkoutRepository.instance.reckonStreakDecayAndPersist();
+      await settleIdle();
+      expect(prog()['current_streak_days'], 99, reason: 'gated off: no persist');
+      expect(sent, isEmpty);
+
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      WorkoutRepository.instance.reckonStreakDecayAndPersist();
+      await settleIdle();
+      expect(prog()['current_streak_days'], 3, reason: 'control: settled, the count is stored');
+    });
+
+    test('C-G2 restore settled but no schedule row at all: the reckon stores no streak count (W19 / W20)', () async {
+      await HiveService.instance.userBox.put('progress', {
+        'streak_freezes_available': 1,
+        'streak_freeze_used_dates': <String>[],
+        'streak_freezes_last_refill': '2026-12-07',
+        'streak_freezes_first_pro_grant_done': false,
+        'streak_progress_version': 3,
+        'current_streak_days': 99,
+      });
+      expect(WorkoutRepository.instance.hasAnyScheduleRow(), false);
+      WorkoutRepository.instance.reckonStreakDecayAndPersist();
+      await settleIdle();
+      expect(prog()['current_streak_days'], 99, reason: 'an empty schedule is not a streak of 0');
+
+      await sched('2026-12-11', 'pending');
+      WorkoutRepository.instance.reckonStreakDecayAndPersist();
+      await settleIdle();
+      expect(prog()['current_streak_days'], 0, reason: 'control: with a row the count is stored');
+    });
+
+    test('C-S1 the progress merge in server mode takes the CLOUD version, never the higher one (U02)', () async {
+      final local = <String, dynamic>{
+        'streak_freezes_available': 0,
+        'streak_freeze_used_dates': ['2026-12-01'],
+        'streak_freezes_last_refill': '2026-12-07',
+        'streak_freezes_first_pro_grant_done': true,
+        'streak_progress_version': 12,
+        'current_phase': 2,
+      };
+      final cloud = {
+        'streak_freezes_available': 2,
+        'streak_freezes_used_dates': ['2026-12-01', 'refund:2026-12-01'],
+        'streak_freezes_last_refill': '2026-11-30',
+        'streak_freezes_first_pro_grant_done': false,
+        'streak_progress_version': 9,
+        'current_phase': 2,
+      };
+      final r = UserRepository.mergeCloudProgress(local: local, cloud: cloud, istToday: '2026-12-11');
+      expect(r.merged['streak_freezes_available'], 2);
+      expect(r.merged['streak_progress_version'], 9,
+          reason: 'cloud-always-wins is the general rule of the merge; the freeze post-pass leaves it alone');
+      expect(r.scheduleFreezeSyncUp, false);
+    });
+
+    test('C-S2 a server-mode freeze restore changes the five freeze keys and nothing else (R07)', () async {
+      await HiveService.instance.userBox.put('progress', {
+        'streak_freezes_available': 0,
+        'streak_freeze_used_dates': ['2026-12-10'],
+        'streak_freezes_last_refill': '2026-12-07',
+        'streak_freezes_first_pro_grant_done': true,
+        'streak_progress_version': 4,
+        'current_phase': 4,
+        'total_workouts_done': 17,
+        'current_streak_days': 5,
+        'longest_gap_days': 9,
+      });
+      final before = Map<String, dynamic>.from(prog());
+      await SyncService.instance.restoreFreezesForTest(kTestUserId, preFetched: {
+        'streak_freezes_available': 2,
+        'streak_freezes_used_dates': ['2026-12-01'],
+        'streak_freezes_last_refill': '2026-11-30',
+        'streak_freezes_first_pro_grant_done': false,
+        'streak_progress_version': 9,
+        'current_phase': 1,
+        'total_workouts_done': 1,
+      });
+      final after = prog();
+      expect(after.keys.toSet(), before.keys.toSet(), reason: 'no key added or dropped');
+      final changed = {
+        for (final k in after.keys)
+          if ('${after[k]}' != '${before[k]}') k,
+      };
+      expect(changed, StreakProgressService.freezeCacheKeys.toSet());
+      expect(after['current_phase'], 4);
+      expect(after['total_workouts_done'], 17);
+    });
+
+    test('C-S3 the lapse clamp migrator does nothing in server mode and leaves its done flag unset (G01)', () async {
+      await progress(stock: 3);
+      await HiveService.instance.userBox.put('progress', {
+        'streak_freezes_available': 8,
+        'streak_freeze_used_dates': <String>[],
+        'streak_freezes_last_refill': '2026-12-07',
+        'streak_progress_version': 3,
+      });
+      final mig = HiveService.instance.migrationBox;
+      expect(mig.get('streak_freeze_clamp_v1_done'), isNot(true));
+      await StreakFreezeClampMigrator.runIfNeeded();
+      expect(stock(), 8, reason: 'the server owns the count');
+      expect(mig.get('streak_freeze_clamp_v1_done'), isNot(true), reason: 'unset: the old path can still repair');
+
+      await engageDeviceFreezeSwitch();
+      await StreakFreezeClampMigrator.runIfNeeded();
+      expect(stock(), lessThanOrEqualTo(3), reason: 'control: the old path clamps');
+      expect(mig.get('streak_freeze_clamp_v1_done'), true, reason: 'control: and sets its flag');
+      await releaseDeviceFreezeSwitch();
+    });
+
+    test('C-T1 the token step runs before the call (S30)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final order = <String>[];
+      final orig = settle.rpcForTests!;
+      settle.rpcForTests = (p) {
+        order.add('rpc');
+        return orig(p);
+      };
+      settle.freshTokenForTests = () async => order.add('token');
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      await ask('reckon');
+      expect(order, ['token', 'rpc']);
+    });
+
+    test('C-T2 the owner changes while the token is refreshed: no call is sent (S33)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final gate = Completer<void>();
+      settle.freshTokenForTests = () => gate.future;
+      answers.add((_) => ok(available: 1));
+      settle.request('reckon');
+      await Future<void>.delayed(Duration.zero);
+      HiveUserSession.debugCurrentUidResolverForTests = () => 'someone-else';
+      gate.complete();
+      await settle.idle;
+      expect(sent, isEmpty);
+    });
+
+    test('C-T3 a throwing token step does not stop the call (S80)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      settle.freshTokenForTests = () async => throw StateError('no session');
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      await ask('reckon');
+      expect(sent, hasLength(1));
+      expect(settle.lastOutcome, SettleOutcome.ok);
+    });
+
+    test('C-U1 a new IST day asks again although the picture has no missed day (S64)', () async {
+      for (final d in ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']) {
+        await sched(d, 'completed');
+      }
+      await progress(stock: 1);
+      answers.add((_) => ok(available: 1));
+      await ask('reckon');
+      expect(sent, hasLength(1));
+      expect(WorkoutRepository.instance.settleCandidates(), isEmpty);
+      setTestClockTo(DateTime(2026, 12, 12, 0, 30));
+      clockMs += 5 * 60 * 1000;
+      answers.add((_) => ok(available: 1));
+      await ask('tick');
+      expect(sent, hasLength(2), reason: 'inside the stale bound, asked because the day changed');
+      expect(sent[1]['p_client_ist_date'], '2026-12-12');
+    });
+
+    test('C-U2 a request during a run that changes nothing does not start a second run (S28)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final gate = Completer<void>();
+      answers.add((_) async {
+        await gate.future;
+        return ok(available: 1, verdicts: {'2026-12-10': 'no_stock'});
+      });
+      settle.request('reckon');
+      await Future<void>.delayed(Duration.zero);
+      settle.request('sync_freezes');
+      gate.complete();
+      await settleIdle();
+      expect(sent, hasLength(1), reason: 'nothing changed: the follow-up check finds nothing due');
+    });
+
+    test('C-V with no visibility hook and no lifecycle state the tick asks (S71)', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      settle.visibleForTests = null;
+      expect(WidgetsBinding.instance.lifecycleState, isNull,
+          reason: 'the test binding has no lifecycle state: the "no state yet" branch');
+      answers.add((_) => ok(available: 1, verdicts: {'2026-12-10': 'no_stock'}));
+      settle.tick();
+      await settleIdle();
+      expect(sent, hasLength(1));
+    });
+  });
+
+  // Gap H of the code review: the owner changes in the MIDDLE of the
+  // completions write (not before it, which D7b covers).
+  group('B-pass owner change mid-write', () {
+    const two = [
+      {'scheduled_date': '2026-12-10', 'completed_at': '2026-12-10T04:28:55.000Z'},
+      {'scheduled_date': '2026-12-11', 'completed_at': '2026-12-11T03:00:00.000Z'},
+    ];
+    String statusOf(String d) =>
+        (HiveService.instance.workoutBox.get('schedule_$d') as Map)['status'] as String;
+
+    /// Flips the live owner as soon as the first row's write is seen.
+    StreamSubscription<dynamic> flipAfterFirstRow() => HiveService.instance.workoutBox
+        .watch(key: 'schedule_2026-12-10')
+        .listen((_) => HiveUserSession.debugCurrentUidResolverForTests = () => 'someone-else');
+
+    test('H1 the writer stops at the row after the change: the second row is not written', () async {
+      await founderWeek();
+      final sub = flipAfterFirstRow();
+      await SyncService.instance.applySettledCompletions(kTestUserId, two);
+      await sub.cancel();
+      expect(statusOf('2026-12-10'), 'completed', reason: 'control: the first row was written');
+      expect(statusOf('2026-12-11'), 'pending');
+    });
+
+    test('H2 the adoption stops there too: no settle state, no tick, no restore tick for the next owner', () async {
+      await founderWeek();
+      await progress(stock: 1);
+      final tick = StreakProgressService.instance.freezeCacheTick;
+      final t0 = tick.value;
+      final sub = flipAfterFirstRow();
+      // The row equals the cache, so nothing before the completions moves the tick.
+      answers.add((_) => ok(available: 1, version: 3, completions: two));
+      await ask('reckon');
+      await sub.cancel();
+      expect(sent, hasLength(1));
+      expect(statusOf('2026-12-11'), 'pending');
+      expect(state()['ok_at_ms'], isNull);
+      expect(state()['digest'], isNull);
+      expect(tick.value, t0);
+      expect(SyncService.instance.restoreCompletedTick.value, 0);
     });
   });
 }

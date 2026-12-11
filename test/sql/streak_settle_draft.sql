@@ -95,6 +95,7 @@ SET search_path = ''
 AS $fn$
 DECLARE
   c_tz constant text := 'Asia/Kolkata';
+  c_ms_max constant numeric := 4102444800000;  -- 2100-01-01 UTC in epoch milliseconds
   v_enabled boolean;
   v_today date;
   v_monday date;
@@ -199,11 +200,14 @@ BEGIN
   v_cap := CASE WHEN v_pro THEN 3 ELSE 1 END;
 
   -- 2. Lapse clamp, only once the subscription has been over for 72 hours (a webhook, renewal or
-  --    store-mirror lag must not destroy banked freezes).
+  --    store-mirror lag must not destroy banked freezes). Only a row that can still become or
+  --    just was PRO holds the clamp back: an 'active' or 'expired' row by its end, any row by
+  --    its creation. A cancelled or refunded row with months left does not.
   IF NOT v_pro AND v_avail > 1 AND NOT EXISTS (
     SELECT 1 FROM public.subscriptions s
     WHERE s.user_id = p_uid
-      AND (s.end_date > p_now - interval '72 hours' OR s.created_at > p_now - interval '72 hours')
+      AND ((s.status IN ('active', 'expired') AND s.end_date > p_now - interval '72 hours')
+           OR s.created_at > p_now - interval '72 hours')
   ) THEN
     v_avail := 1;
     v_clamped := true;
@@ -238,8 +242,12 @@ BEGIN
             OR coalesce(v_day ->> 'status', '') IN ('moved', 'dropped'))
            AND jsonb_typeof(v_day -> 'arranged_at_ms') = 'number' THEN
           v_ms := (v_day ->> 'arranged_at_ms')::numeric;
-          IF to_timestamp(v_ms / 1000.0) < ((v_d + 1)::timestamp AT TIME ZONE c_tz) THEN
-            v_owed := true;
+          -- A stamp outside 1970..2100 is no stamp (to_timestamp raises on a huge number, and this
+          -- loop revisits the date on every call, so one bad row would wedge the account).
+          IF v_ms >= 0 AND v_ms <= c_ms_max THEN
+            IF to_timestamp(v_ms / 1000.0) < ((v_d + 1)::timestamp AT TIME ZONE c_tz) THEN
+              v_owed := true;
+            END IF;
           END IF;
         END IF;
         -- rescued into a later day of the same week (current week only).
@@ -388,6 +396,7 @@ BEGIN
         (SELECT jsonb_build_object(
                   'scheduled_date', v_dtxt,
                   'completed_at', CASE WHEN jsonb_typeof(d.v -> 'completed_at_ms') = 'number'
+                                        AND (d.v ->> 'completed_at_ms')::numeric BETWEEN 0 AND c_ms_max
                                        THEN to_char(to_timestamp((d.v ->> 'completed_at_ms')::numeric / 1000.0) AT TIME ZONE 'UTC',
                                                     'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
                   'duration_seconds', NULL,

@@ -115,6 +115,11 @@ void main() {
         // account is unsettled and `last_workout_date` is absent (an eighth
         // deciding reader, on purpose; `shouldSkipRankWrite`).
         'lib/core/services/rank_service.dart',
+        // Server freeze settle (OI-674, 7e4b1d, code review of PR 501): no
+        // settle call before the restore for THIS account settled, so the
+        // weekly credit never lands before last week's rows (a ninth deciding
+        // reader, on purpose; `StreakSettle.historyReady`).
+        'lib/core/services/streak_settle.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');

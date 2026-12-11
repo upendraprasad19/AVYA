@@ -805,11 +805,16 @@ hours earlier (2026-12-10), and that merge cannot give a wrong spend back.
   week push last confirmed), its IST date, and a gap date still to be acknowledged.
 - **What the function reads:** `workout_schedule_completions` (a completion = never a miss), the cloud day row
   `user_schedule_weeks.days->'schedule_<date>'` of a week listed in `user_workout_plan.weeks` (anything else is
-  "no cloud evidence", never "not a workout day"), `subscriptions` (tier; the lapse clamp waits 72 hours).
+  "no cloud evidence", never "not a workout day"), `subscriptions` (tier; the lapse clamp waits 72 hours after an
+  `active` or `expired` row's end, or after any row's creation). A millisecond stamp outside 1970..2100 in a day
+  row is read as no stamp.
 - **Verdicts:** `covered`, `completed`, `unknown` (the device is newer than the cloud: nothing is spent, the
   device pushes its plan once and asks again), `not_workout`, `unfundable`, `spent`, `no_stock`, `beyond_break`.
 - **Order:** refunds for spends that were not misses, gap reset, days before this IST Monday from the old stock,
   the weekly +1, this week's days.
+- **When a device asks:** never before the restore for its account settled (an empty-handed call would credit
+  and stamp the new week, and last week's miss would then be beyond the stamp); a sign-out or account change
+  detaches a call that is still out, and its answer is dropped.
 - **Old builds:** `update_streak_progress` answers NULL (their "version mismatch") for a row the function owns, so
   an old build can no longer change the cloud count; it retries three times and drops.
 - **Restore:** `_restoreFreezes` and the progress merge's freeze family REPLACE the local keys with the cloud's

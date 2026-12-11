@@ -1426,7 +1426,7 @@ concepts:
     writers:
       - { file: supabase/functions/_shared/snapshot_merge.ts, line_range: 16-28, method: mergeSnapshotJson, notes: "Pure merge — existing row spread first, incoming client payload layered on top so it wins on any shared key. Mutation-proven: reverting to `return incoming;` reddens 2 of 4 tests in snapshot_merge_test.ts." }
       - { file: supabase/functions/daily-snapshot/index.ts, line_range: 689-754, method: "serve handler", notes: "Reads the existing row via .maybeSingle() at :719 (never .single() — a first-ever snapshot of the day has no existing row, which is a legitimate empty merge base, not an error; a genuine query error is logged at :728 (the console.error call itself, not the surrounding comment — a pre-existing imprecision in this note, corrected while re-deriving the other citations here) rather than silently degrading), merges via mergeSnapshotJson at :734, upserts the MERGED result at :743. Gated behind DISABLE_SNAPSHOT_MERGE_SAFE_UPSERT (:708, code-review finding 2 — platform tier's feature_flag requirement) which falls back to the verbatim pre-fix blind-replace. Wiring pinned by index_test.ts (source-grep — importing this module boots a real server, no import.meta.main guard, so the test reads source text rather than importing). Line numbers shifted +1 by the observation-batch-and-digest-redesign merge (PR #32, 2026-09-22) inserting one unrelated line earlier in the same file — re-verify by grep, not by citation. Re-derived from anchors 2026-11-14 (diet plan Unit 2b) after its insertions earlier in the file, and again after its B-pass fixes (+24); the previous range had already drifted." }
-      - { file: lib/core/services/sync_service.dart, line: 1347, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
+      - { file: lib/core/services/sync_service.dart, line: 1443, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
       - { file: supabase/functions/morning-alert/index.ts, line: 476, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
@@ -5165,7 +5165,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2125-2346
+        line_range: 2293-2517
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -7334,7 +7334,7 @@ concepts:
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
           core inside `RestoreFailureCollector.run`, heals titles, THEN settles.
       - file: lib/core/services/sync_service.dart
-        line_range: 238-411
+        line_range: 238-304
         method: _onUserChanged
         notes: clears `_restoreSettledUserId` and the withheld reason on an account swap, as its FIRST statement (every later step can throw; B-pass F3).
       - file: lib/core/services/sync/sync_restore_failure_collector.dart
@@ -7388,7 +7388,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 394-426
+        line_range: 403-436
         method: reckonStreakDecayAndPersist
         semantic: flag-check
         fields_read: [restoreSettledForCurrentUser]
@@ -7414,6 +7414,17 @@ concepts:
           absent (shouldSkipRankWrite). The post-restore heal and the rollover
           re-run evaluateAndPromote once settled (seat B F1). Behaviour:
           rank_evaluation_inputs_behavioral_test.dart.
+      - file: lib/core/services/streak_settle.dart
+        line_range: 292-301
+        method: historyReady
+        semantic: flag-check
+        fields_read: [restoreSettledForCurrentUser]
+        notes: |
+          OI-674 (7e4b1d, code review of PR 501): no settle call, and no
+          adoption of an answer, before the restore for this account settled;
+          an empty-handed call would credit and stamp the new week before last
+          week's rows arrive. Behaviour: streak_settle_behavioral_test.dart
+          (R1, R1b).
     behavioral_test_path: test/contracts/streak_reckon_restore_settled_behavioral_test.dart
     additional_tests:
       - test/contracts/streak_decay_reckon_permanent_ledger_test.dart  # f9d2e7 ledger + D2 reckon, repointed to the marker gate
@@ -7473,19 +7484,19 @@ concepts:
         method: _runAdvanceWith
         notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~943-948 (`runGraduationPhaseAdvance`).
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 525-668
+        line_range: 525-546
         method: resetFreezesAfterGap
         notes: writes ONLY streak_freezes_available (0) via updateProgress, then syncFreezes; flag and ledger untouched.
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 490-694
+        line_range: 505-704
         method: _calculateStreak
         semantic: flag-check
         fields_read: [schedule_<date> presence]
         notes: a rowless day before today ends the chain (no freeze spent); today is tolerated.
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 732-780
+        line_range: 742-790
         method: completionRateOverWindow
         semantic: flag-check
         fields_read: [schedule_<date> presence]
@@ -9096,7 +9107,7 @@ concepts:
         semantic: transformed
         fields_read: [shownStreakFreezes(progress, isPro), streakFreezeCap(isPro)]
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 151-232
+        line_range: 151-201
         method: settleRescueRefunds (cap)
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
@@ -11095,7 +11106,7 @@ concepts:
         notes: |
           cancelFor does NOT swallow an error (a failed cancel fails a create or edit before its put).
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1492-1496
+        line_range: 1501-1505
         method: deleteCustomExercise
         semantic: the door (repository pattern); returns the writer's WriteResult
       - file: lib/core/services/sync/sync_community.dart
@@ -16767,7 +16778,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3152-3195
+        line_range: 3173-3225
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -23860,7 +23871,7 @@ concepts:
         semantic: count
         fields_read: [via countBeatenPrs]
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1850-1859
+        line_range: 1860-1869
         method: getAllExerciseLogKeysForLifetimeSum
         semantic: aggregated
         fields_read: [sets, volume_kg, weight_kg, reps_completed]
@@ -24522,6 +24533,9 @@ concepts:
     behavioral_test_path: test/contracts/streak_settle_behavioral_test.dart
     behavioral_test_path_push: test/sync/streak_settle_wire_test.dart
     behavioral_test_path_server: test/sql/streak_settle_local.sh
+    additional_tests:
+      - test/contracts/streak_freeze_server_settle_writer_to_reader_test.dart  # the names the SQL answer and the device share (Gate 9 name)
+      - test/contracts/streak_settle_wiring_test.dart  # what plugs the settle into the app: chip providers, Home listener, resume, user change, the 15-minute tick
     description: |
       OI-674 (plan docs/plans/streak-freeze-spend-integrity.md, diagnose 7e4b1d).
       The server decides every streak-freeze spend, weekly credit, refund,

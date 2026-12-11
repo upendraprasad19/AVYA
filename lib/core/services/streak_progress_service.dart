@@ -627,6 +627,26 @@ class StreakProgressService {
     return false;
   }
 
+  /// The plain dates and the `refund:` markers that [after] holds and [before]
+  /// did not. Zero when [before] is not a list (no cache yet: nothing to
+  /// compare, so nothing is announced).
+  @visibleForTesting
+  static ({int spent, int refunded}) ledgerDelta(Object? before, Object? after) {
+    if (before is! List || after is! List) return (spent: 0, refunded: 0);
+    final had = {for (final e in before) e.toString()};
+    var spent = 0;
+    var refunded = 0;
+    for (final e in {for (final e in after) e.toString()}) {
+      if (had.contains(e)) continue;
+      if (e.startsWith('refund:')) {
+        refunded++;
+      } else {
+        spent++;
+      }
+    }
+    return (spent: spent, refunded: refunded);
+  }
+
   /// OI-674 — makes the server's row the device's freeze cache, and keeps the
   /// "a freeze was just used" notice honest: [spentNow] dates raise it,
   /// [refundedNow] dates lower it (the rule of [settleRescueRefunds]). Writes
@@ -637,12 +657,22 @@ class StreakProgressService {
     int spentNow = 0,
     int refundedNow = 0,
   }) {
+    // Only while the server decides: with the device switch set or a
+    // simulation running, the old bodies own these keys.
+    if (!StreakSettle.serverMode) return false;
     final progress = UserRepository.instance.getProgress() ?? <String, dynamic>{};
     final next = replaceFreezeKeysFromCloud(progress, cloudRow);
     final fields = <String, dynamic>{
       for (final e in next.entries)
         if (freezeKeysDiffer(progress, {e.key: e.value})) e.key: e.value,
     };
+    // The notice follows the LEDGER, not only this call's lists: a spend whose
+    // answer was lost (timeout) comes back in the retry's row with an empty
+    // `spent_now`. A date or marker the cache did not hold counts once.
+    final delta = ledgerDelta(
+        progress['streak_freeze_used_dates'], next['streak_freeze_used_dates']);
+    if (delta.spent > spentNow) spentNow = delta.spent;
+    if (delta.refunded > refundedNow) refundedNow = delta.refunded;
     if (spentNow > 0 || refundedNow > 0) {
       final unshown = progress['streak_freeze_just_used'] == true;
       final rawCount = progress['streak_freeze_just_used_count'];

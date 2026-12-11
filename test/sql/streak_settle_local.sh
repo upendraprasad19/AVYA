@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Local rehearsal of the OI-674 function settle_streak_freezes (plan
-# docs/plans/streak-freeze-spend-integrity.md, section 6.1, cases S1-S41) in a
+# docs/plans/streak-freeze-spend-integrity.md, section 6.1, cases S1-S41; S42-S46 from the code review of PR 501) in a
 # throwaway supabase/postgres container. Never touches prod.
 #
 # Fixture: minimal public.user_progress / subscriptions /
@@ -669,9 +669,15 @@ select t.sum(t.s(:'u', :'thu', '[{"d":"2026-12-10"}, {"d":"2026-12-11"}, {"d":"2
 select t.r(:'u');
 SQL
 
-run "S25b the oldest accepted day is today - 365" "ok v[12-10=spent] sp[12-10] rf[] f[c]" <<'SQL'
+run "S25b the oldest accepted day is today - 365 exactly; today - 366 is dropped" "ok v[12-08=spent] sp[12-08] rf[] f[c];ok v[] sp[] rf[] f[]" <<'SQL'
 select t.up(:'u', 1, '{}', '2025-01-06');
-select t.sum(t.s(:'u', '2026-12-08 12:00:00+05:30', '[{"d":"2025-12-10"}]'));
+select t.sum(t.s(:'u', '2026-12-08 12:00:00+05:30', '[{"d":"2025-12-08"}]'));
+select t.sum(t.s(:'u', '2026-12-08 12:00:00+05:30', '[{"d":"2025-12-07"}]'));
+SQL
+
+run "S25c local_newer as the STRING \"true\" is not the flag (only a JSON true is)" "ok v[12-09=spent] sp[12-09] rf[] f[]" <<'SQL'
+select t.up(:'u', 1, '{}', '2026-12-07');
+select t.sum(t.s(:'u', :'thu', '[{"d":"2026-12-09","local_newer":"true"}]'));
 SQL
 
 run "S37a 60 candidates accepted" "60" <<'SQL'
@@ -789,6 +795,143 @@ select t.sum(t.s(:'u', :'thu', t.c('12-08,12-03')));
 select t.r(:'u');
 SQL
 
+# ---------------------------------------------------------------- B-pass additions (PR 501)
+run "S42a a day row's arranged_at_ms out of range (huge, negative) is no stamp: no raise, no refund" "ok v[] sp[] rf[] f[];0|2026-12-08,2026-12-05|2026-12-07|f|-|t|1" <<'SQL'
+select t.up(:'u', 0, '{2026-12-08,2026-12-05}', '2026-12-07');
+select t.day(:'u', '2026-12-08', '{"type":"rest","arranged_at_ms":1e30}');
+select t.day(:'u', '2026-12-05', '{"type":"rest","arranged_at_ms":-5}');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "S42b a day row's completed_at_ms out of range: completed, the completion carries no time, no raise" "ok v[12-09=completed] sp[] rf[] f[];null" <<'SQL'
+select t.up(:'u', 1, '{}', '2026-12-07');
+select t.day(:'u', '2026-12-09', '{"type":"workout","status":"completed","completed_at_ms":1e30}');
+select t.s(:'u', :'thu', t.c('12-09')) as j \gset
+select t.sum(:'j'::jsonb);
+select coalesce((:'j'::jsonb) -> 'completions' -> 0 ->> 'completed_at', 'null');
+SQL
+
+run "S42c a day row's completed_at_ms in range is carried" "2026-12-09T05:00:00.000Z" <<'SQL'
+select t.up(:'u', 1, '{}', '2026-12-07');
+select t.day(:'u', '2026-12-09', jsonb_build_object('type', 'workout', 'status', 'completed', 'completed_at_ms', t.ms('2026-12-09 10:30:00+05:30')));
+select t.s(:'u', :'thu', t.c('12-09')) -> 'completions' -> 0 ->> 'completed_at';
+SQL
+
+run "S43a lapse: a refunded row with a year left does not hold the clamp back" "ok v[] sp[] rf[] f[k];1||2026-12-07|t|-|t|1" <<'SQL'
+select t.up(:'u', 3, '{}', '2026-12-07', true);
+select t.sub(:'u', 'refunded', '2027-11-01', '2026-01-01');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "S43b lapse: a cancelled row with time left does not hold the clamp back" "ok v[] sp[] rf[] f[k];1||2026-12-07|t|-|t|1" <<'SQL'
+select t.up(:'u', 3, '{}', '2026-12-07', true);
+select t.sub(:'u', 'cancelled', '2027-01-01', '2026-01-01');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "S43c lapse: an active row that ended 10 hours ago holds it back (renewal lag)" "ok v[] sp[] rf[] f[];3||2026-12-07|t|-|t|1" <<'SQL'
+select t.up(:'u', 3, '{}', '2026-12-07', true);
+select t.sub(:'u', 'active', (:'thu')::timestamptz - interval '10 hours', '2026-10-01');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "S44a a second call that changes ONLY the stamp is written (PRO at the cap, new week)" "3||2026-11-30|t|-|t|1;3||2026-12-07|t|-|t|2" <<'SQL'
+select t.up(:'u', 3, '{}', '2026-11-30', true);
+select t.sub(:'u', 'active', '2027-01-01', '2026-01-01');
+select t.s(:'u', '2026-12-06 12:00:00+05:30', '[]') ->> 'nothing';
+select t.r(:'u');
+select t.s(:'u', :'thu', '[]') ->> 'nothing';
+select t.r(:'u');
+SQL
+
+run "S44b a second call that changes ONLY the grant flag is written" "3||2026-12-07|f|-|t|1;ok v[] sp[] rf[] f[g];3||2026-12-07|t|-|t|2" <<'SQL'
+select t.up(:'u', 3, '{}', '2026-12-07', false);
+select t.sub(:'u', 'expired', (:'thu')::timestamptz - interval '10 hours', '2026-10-01');
+select t.s(:'u', :'thu', '[]') ->> 'nothing';
+select t.r(:'u');
+select t.sub(:'u', 'active', '2027-01-01', '2026-12-10 11:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "S44c a second call that changes ONLY the gap date is written" "0||2026-12-07|f|-|t|1;0||2026-12-07|f|2026-12-08|t|2" <<'SQL'
+select t.up(:'u', 0, '{}', '2026-12-07');
+select t.s(:'u', :'thu', '[]') ->> 'nothing';
+select t.r(:'u');
+select t.s(:'u', :'thu', '[]', '2026-12-08') ->> 'nothing';
+select t.r(:'u');
+SQL
+
+run "S44d a second call that changes ONLY the ledger (an owed refund at stock 0 is a stock change too; a marker with it)" "1|2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|2" <<'SQL'
+select t.up(:'u', 0, '{2026-12-08}', '2026-12-07');
+select t.s(:'u', :'thu', '[]') ->> 'nothing';
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.s(:'u', :'thu', '[]') ->> 'nothing';
+select t.r(:'u');
+SQL
+
+run "S44e a second call that changes ONLY the ledger (a refund and a spend in one call: the stock ends where it began)" "0|2026-12-08|2026-12-07|f|-|t|1;ok v[12-09=spent] sp[12-09] rf[12-08] f[];0|2026-12-08,refund:2026-12-08,2026-12-09|2026-12-07|f|-|t|2" <<'SQL'
+select t.up(:'u', 0, '{2026-12-08}', '2026-12-07');
+select t.s(:'u', :'thu', '[]') ->> 'nothing';
+select t.r(:'u');
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', t.c('12-09')));
+select t.r(:'u');
+SQL
+
+run "S45a gap bounds: today is accepted, today - 365 is accepted, today - 366 is not" "ok v[] sp[] rf[] f[z];0||2026-12-07|f|2026-12-10|t|1" <<'SQL'
+select t.up(:'u', 1, '{}', '2026-12-07');
+select t.sum(t.s(:'u', :'thu', '[]', '2026-12-10'));
+select t.r(:'u');
+SQL
+
+run "S45b gap bounds: today - 365 is recorded, today - 366 is ignored" "1||2026-12-07|f|-|t|1;1||2026-12-07|f|2025-12-10|t|2" <<'SQL'
+select t.up(:'u', 1, '{}', '2026-12-07');
+select t.s(:'u', :'thu', '[]', '2025-12-09') ->> 'nothing';
+select t.r(:'u');
+select t.s(:'u', :'thu', '[]', '2025-12-10') ->> 'nothing';
+select t.r(:'u');
+SQL
+
+run "S45c a credit stamped on the gap's own Monday does not survive the reset; one stamped after it does" "ok v[] sp[] rf[] f[z];0||2026-12-07|f|2026-12-07|t|1;ok v[] sp[] rf[] f[];1||2026-12-07|f|2026-12-06|t|1" <<'SQL'
+select t.up(:'u', 1, '{}', '2026-12-07');
+select t.sum(t.s(:'u', :'thu', '[]', '2026-12-07'));
+select t.r(:'u');
+select gen_random_uuid() as u2 \gset
+select t.up(:'u2', 1, '{}', '2026-12-07');
+select t.sum(t.s(:'u2', :'thu', '[]', '2026-12-06'));
+select t.r(:'u2');
+SQL
+
+run "S46a refund: type off, and status dropped, each stamped before the day ended" "ok v[] sp[] rf[12-08] f[];1|2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|1;ok v[] sp[] rf[12-08] f[];1|2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|1" <<'SQL'
+select t.up(:'u', 0, '{2026-12-08}', '2026-12-07');
+select t.day(:'u', '2026-12-08', jsonb_build_object('type', 'off', 'arranged_at_ms', t.ms('2026-12-08 09:00:00+05:30')));
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+select gen_random_uuid() as u2 \gset
+select t.up(:'u2', 0, '{2026-12-08}', '2026-12-07');
+select t.day(:'u2', '2026-12-08', jsonb_build_object('type', 'workout', 'status', 'dropped', 'arranged_at_ms', t.ms('2026-12-08 09:00:00+05:30')));
+select t.sum(t.s(:'u2', :'thu', '[]'));
+select t.r(:'u2');
+SQL
+
+run "S46b two refunds owed, room for one: the OLDER date is paid" "ok v[] sp[] rf[12-08] f[];1|2026-12-09,2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|1" <<'SQL'
+select t.up(:'u', 0, '{2026-12-09,2026-12-08}', '2026-12-07');
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.done(:'u', '2026-12-09', '2026-12-09 10:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "S46c pass 2 labels: the credit pays the newest, then no_stock, then beyond_break" "ok v[12-09=spent,12-08=no_stock,12-07=beyond_break] sp[12-09] rf[] f[c]" <<'SQL'
+select t.up(:'u', 0, '{}', null);
+select t.sum(t.s(:'u', :'thu', t.c('12-09,12-08,12-07')));
+SQL
+
 # ---------------------------------------------------------------- switch
 run "S23 switch off: disabled, nothing read or written, no row inserted" "disabled;1||2026-11-30|f|-|f|0;disabled;NO ROW" <<'SQL'
 begin;
@@ -796,9 +939,9 @@ update public.streak_settle_config set enabled = false;
 select t.up(:'u', 1, '{}', '2026-11-30');
 select t.sum(t.s(:'u', :'thu', t.c('12-09')));
 select t.r(:'u');
-select t.sum(t.s(gen_random_uuid(), :'thu', t.c('12-09')));
-select 'NO ROW' where (select count(*) from public.user_progress) = (select count(*) from public.user_progress where user_id is not null) and not exists
-  (select 1 from public.user_progress up where up.streak_freezes_server_owned and up.user_id = :'u');
+select gen_random_uuid() as fresh \gset
+select t.sum(t.s(:'fresh', :'thu', t.c('12-09')));
+select t.r(:'fresh');
 rollback;
 SQL
 

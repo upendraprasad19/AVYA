@@ -22,15 +22,59 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../helpers/hive_test_setup.dart';
 
+/// A migration file of the settle function: `NNN_streak_settle.sql`, with an
+/// optional letter after the number (`NNNa_`), in either path style.
+bool isSettleMigrationPath(String path) =>
+    RegExp(r'[/\\]\d{3}[a-z]?_streak_settle\.sql$').hasMatch(path);
+
 String _sqlFile() {
   final applied = Directory('supabase/migrations')
       .listSync()
       .whereType<File>()
-      .where((f) => RegExp(r'[/\\]\d{3}_streak_settle\.sql$').hasMatch(f.path))
+      .where((f) => isSettleMigrationPath(f.path))
       .toList();
   return applied.isNotEmpty
       ? applied.first.readAsStringSync()
       : File('test/sql/streak_settle_draft.sql').readAsStringSync();
+}
+
+/// The source with comments blanked out (string literals kept), so a check
+/// cannot be satisfied by a word in a comment.
+String _stripComments(String src) {
+  final out = StringBuffer();
+  var i = 0;
+  while (i < src.length) {
+    final c = src[i];
+    final next = i + 1 < src.length ? src[i + 1] : '';
+    if (c == '/' && next == '/') {
+      while (i < src.length && src[i] != '\n') {
+        i++;
+      }
+    } else if (c == '/' && next == '*') {
+      i += 2;
+      while (i + 1 < src.length && !(src[i] == '*' && src[i + 1] == '/')) {
+        i++;
+      }
+      i += 2;
+    } else if (c == "'" || c == '"') {
+      out.write(c);
+      i++;
+      while (i < src.length && src[i] != c) {
+        if (src[i] == r'\' && i + 1 < src.length) {
+          out.write(src[i]);
+          i++;
+        }
+        out.write(src[i]);
+        i++;
+      }
+      if (i < src.length) out.write(src[i]);
+      i++;
+    } else {
+      out.write(c);
+      i++;
+    }
+  }
+  return out.toString();
 }
 
 void main() {
@@ -91,9 +135,20 @@ void main() {
 
   group('SQL <-> device names (presence)', () {
     final sql = _sqlFile();
-    final settle = File('lib/core/services/streak_settle.dart').readAsStringSync();
-    final service =
-        File('lib/core/services/streak_progress_service.dart').readAsStringSync();
+    final settle =
+        _stripComments(File('lib/core/services/streak_settle.dart').readAsStringSync());
+    final service = _stripComments(
+        File('lib/core/services/streak_progress_service.dart').readAsStringSync());
+
+    test('the migration matcher accepts NNN_ and NNNa_, both path styles, and nothing else', () {
+      expect(isSettleMigrationPath('supabase/migrations/207_streak_settle.sql'), true);
+      expect(isSettleMigrationPath('supabase/migrations/207a_streak_settle.sql'), true);
+      expect(isSettleMigrationPath(r'supabase\migrations\207b_streak_settle.sql'), true);
+      expect(isSettleMigrationPath('supabase/migrations/20_streak_settle.sql'), false);
+      expect(isSettleMigrationPath('supabase/migrations/207ab_streak_settle.sql'), false);
+      expect(isSettleMigrationPath('supabase/migrations/207_streak_settle_draft.sql'), false);
+      expect(isSettleMigrationPath('supabase/migrations/207_other.sql'), false);
+    });
 
     test('the three parameters', () {
       final sig = RegExp(
@@ -101,10 +156,10 @@ void main() {
           .firstMatch(sql);
       expect(sig, isNotNull, reason: 'the public signature moved');
       for (var i = 1; i <= 3; i++) {
-        expect(settle, contains("'${sig!.group(i)}'"),
-            reason: 'the device must send ${sig.group(i)}');
+        expect(RegExp("'${sig!.group(i)}'\\s*:").hasMatch(settle), isTrue,
+            reason: 'the device must send ${sig.group(i)} as a key of its params map');
       }
-      expect(settle, contains(".rpc('settle_streak_freezes'"));
+      expect(RegExp(r"\.rpc\(\s*'settle_streak_freezes'").hasMatch(settle), isTrue);
     });
 
     test('a candidate is {d, local_newer}', () {
@@ -130,13 +185,19 @@ void main() {
     });
 
     test('every status and verdict the device branches on is one the function can answer', () {
-      for (final v in ['disabled', 'clock_mismatch', 'ok']) {
+      // Each branch is the comparison the device makes on `status` / `e.value`.
+      for (final v in ['disabled', 'clock_mismatch']) {
         expect(sql, contains("'status', '$v'"));
-        expect(settle, contains("'$v'"));
+        expect(RegExp("status\\s*==\\s*'$v'").hasMatch(settle), isTrue,
+            reason: 'the device must branch on status == $v');
       }
+      expect(sql, contains("'status', 'ok'"));
+      expect(RegExp(r"status\s*!=\s*'ok'").hasMatch(settle), isTrue,
+          reason: 'anything but ok is a failure on the device');
       for (final v in ['not_workout', 'unknown', 'after_unknown']) {
         expect(sql, contains("'$v'"));
-        expect(settle, contains("'$v'"));
+        expect(RegExp("e\\.value\\s*==\\s*'$v'").hasMatch(settle), isTrue,
+            reason: 'the device must branch on the verdict $v');
       }
     });
   });

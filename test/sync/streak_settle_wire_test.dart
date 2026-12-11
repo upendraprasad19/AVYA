@@ -8,8 +8,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/streak_settle.dart';
+import 'package:icanbefitter/core/services/sync/sched_unpushed_swaps.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -204,5 +206,60 @@ void main() {
     expect(prog()['streak_freezes_available'], 1);
     expect(prog()['streak_freezes_last_refill'], '2026-12-07');
     expect(rpc('update_streak_progress'), isEmpty);
+  });
+
+  test('W1b an unpushed swap goes out on the wire as local_newer: true', () async {
+    await SchedUnpushedSwaps.markAll(
+        HiveService.instance.workoutBox, ['2026-12-10']);
+    addTearDown(SchedUnpushedSwaps.resetForUser);
+    h.server.rpcResponders['settle_streak_freezes'] = (r) => StubRpcReply(
+        200, okAnswer(available: 1, verdicts: {'2026-12-10': 'unknown'}));
+    WorkoutRepository.instance.reckonStreakDecayAndPersist();
+    await settle.idle;
+
+    final calls = rpc('settle_streak_freezes');
+    expect(calls, hasLength(1));
+    expect(
+        calls.single.body,
+        containsPair('p_candidates', [
+          {'d': '2026-12-10', 'local_newer': true}
+        ]));
+  });
+
+  test('W2c positive control: the grant-flag upsert W2 looks for IS recorded on the old path', () async {
+    await engageDeviceFreezeSwitch();
+    h.server.rpcResponders['update_streak_progress'] =
+        (r) => const StubRpcReply(200, 58);
+    await SyncService.instance.syncFreezes();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(
+        progressWrites().where((r) =>
+            '${r.body}'.contains('streak_freezes_first_pro_grant_done')),
+        hasLength(1),
+        reason: 'the stub does record this write, so W2\'s empty result means something');
+    await releaseDeviceFreezeSwitch();
+  });
+
+  test('W5 the week push and settleCandidates fingerprint the same rows (K06)', () async {
+    final wb = HiveService.instance.workoutBox;
+    await wb.put('current_plan', {'phase': 1});
+    await MigratedKey.write('plan_start_date', '2026-12-07');
+    await MigratedKey.write('plan_end_date', '2026-12-13');
+    expect(WorkoutRepository.instance.settleCandidates().single.localNewer, false,
+        reason: 'control: no confirmed week yet is not newer');
+
+    await SyncService.instance.pushWorkoutPlanForSyncDomain();
+    expect(h.server.writesTo('user_schedule_weeks'), hasLength(1),
+        reason: 'the real push sent the week');
+
+    final after = WorkoutRepository.instance.settleCandidates();
+    expect(after.map((c) => c.date), ['2026-12-10']);
+    expect(after.single.localNewer, false,
+        reason: 'the week the push confirmed is the week the walk compares');
+
+    // One local row of the confirmed week changes.
+    await wb.put('schedule_2026-12-09',
+        {'type': 'PUSH', 'status': 'completed', 'x': 1});
+    expect(WorkoutRepository.instance.settleCandidates().single.localNewer, true);
   });
 }

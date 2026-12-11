@@ -77,10 +77,12 @@ proposed_fix: >
   caches with one replace rule; every device freeze body only requests in server mode. Switches: server `streak_settle_config.enabled`, device
   `disable_server_freeze_settle`, simulation. The founder's 2026-12-10 freeze comes back at the first settle (S19 pins his row shape).
 regression_test_planned: >
-  `test/sql/streak_settle_local.sh` (88 checks in a local docker Postgres, the SQL file applied verbatim twice), `test/contracts/streak_settle_behavioral_test.dart`
-  (34 tests: real Hive, the real walk, a stub for the one call), `test/sync/streak_settle_wire_test.dart` (5 tests: the real SDK client against the stub
-  server). The old bodies stay pinned by their 19 files through `test/helpers/legacy_freeze_path.dart` (none loosened).
-  MUTATION PROOF (self-attested; each mutant applied once with its match count asserted, files restored after every run). SQL: 60 mutants of the function,
+  `test/sql/streak_settle_local.sh` (111 checks in a local docker Postgres, the SQL file applied verbatim twice), `test/contracts/streak_settle_behavioral_test.dart`
+  (76 tests: real Hive, the real walk, a stub for the one call), `test/sync/streak_settle_wire_test.dart` (8 tests: the real SDK client against the stub
+  server), `test/contracts/streak_settle_wiring_test.dart` (12 tests: providers, Home listener, resume, user change, the 15-minute tick),
+  `test/contracts/streak_freeze_server_settle_writer_to_reader_test.dart` (6 tests: the names the SQL answer and the device share). The old bodies stay pinned by their 19 files through `test/helpers/legacy_freeze_path.dart` (none loosened).
+  MUTATION PROOF (self-attested; each mutant applied once with its match count asserted, files restored after every run; the numbers in this paragraph are
+  the first build's, the code review's additions are in the section Code review below). SQL: 60 mutants of the function,
   59 red, 1 equivalent (`greatest(available, 3)` against a flat 3: the CHECK keeps the count at 3 or below). First-run survivors that became tests: the row
   lock (the first S24 passed with FOR UPDATE removed, because a session that has already written serialises the next one by itself; S24c/d hold the first
   session INSIDE the function with a sleeping BEFORE UPDATE trigger) and the marker-exists test with room left (S12d second call); a flaky case (S37,
@@ -119,7 +121,10 @@ impact_analysis: >
 
 - 2026-12-10 04:28:55Z: the phone completes "Push + Core" for Thursday 2026-12-10 and pushes the completion.
 - The web tab opened on 2026-12-09 (last settled restore 2026-12-09 16:35Z) stays open. Its copy of `schedule_2026-12-10` stays `planned`: a web tab
-  keeps its own in-memory Hive copy, and a resume pulls only nutrition slots and the swap allowance.
+  keeps its own in-memory Hive copy, and a resume pulls only nutrition slots and the swap allowance. That it was THIS tab is by elimination, not
+  observed: telemetry also shows a page loaded at 2026-12-10 06:49Z (a launch-time lightweight restore, no `restore_started` beside it), and that
+  page either restored (then its Thursday is `completed`, `sync_workout.dart` `_restoreScheduleCompletions`, and it spends nothing) or did not
+  settle a restore (then its reckon is gated off). The founder has not confirmed whether two tabs were open; the fix does not depend on it.
 - IST midnight of 2026-12-11: the tab's midnight timer runs the rollover; `reckonStreakDecayAndPersist` passes its gate (the restore-settled marker is
   set once per process and never ages), the walk reads Thursday as a missed workout, `commitConsume` writes `1 -> 0` with `2026-12-10` in the ledger and
   `syncFreezes` pushes it.
@@ -142,7 +147,41 @@ spent until it has pushed. The weekly credit keeps the founder's rule (settle, t
 
 ## Evidence
 
-- `bash test/sql/streak_settle_local.sh`: ALL CASES PASSED (88 checks); 60 mutants, 59 red, 1 equivalent.
-- `flutter test test/contracts/streak_settle_behavioral_test.dart test/sync/streak_settle_wire_test.dart`: 39 tests green; 58 mutants, 56 red, 2 equivalent.
-- The 68 existing test files that touch the freeze paths: green (19 of them through the legacy selector).
+- `bash test/sql/streak_settle_local.sh`: ALL CASES PASSED (111 checks after the code review; 93 at the first commit); `python3 test/sql/streak_settle_mutations.py`: 78 mutants, 77 red, 1 equivalent (m57).
+- `flutter test` of the four new files (behavioral 76, wire 8, wiring 12, names 6): 102 tests green. Dart mutants: 58 at the first build (56 red, 2 equivalent), then the code review's (below).
+- The existing test files that touch the freeze paths (68 by the first build's grep; 177 by the wider grep of the review round, which adds rollover, restore and registry tests): green; 20 of them select the old path through the legacy selector (19 at the first build, `test/train/streak_anchor_test.dart` added by the review).
 - S19 replays the founder's row (ledger of eight dates, stock 0, stamp 2026-12-07, the completion at 04:28:55Z): the answer refunds 2026-12-10.
+
+## Code review (B-pass of PR 501, 2026-12-11)
+
+Four context-blind seats read the committed diff (the function, the device code, the strength of the new tests by mutation, the records). Record:
+`docs/reviews/a56f8ff6b-review.md`. No finding showed a wrong spend, credit or refund in the function. What changed:
+
+- **Function, two defects (both reproduced in the local harness).** `to_timestamp` raised on a millisecond stamp outside its range; the refund loop
+  revisits every ledger date on every call, so ONE bad `arranged_at_ms` in a day row (which the user's own client writes) made every later settle call
+  of that account fail. A stamp outside 1970..2100 is now no stamp (S42a/b/c). The lapse clamp's lag guard counted a row of ANY status, so a
+  `cancelled` or `refunded` row with months left kept a non-PRO user's banked stock until its end date; it now reads `active` / `expired` rows by
+  their end and any row by its creation (S43a/b/c).
+- **Device, two P2 and five smaller.** (1) A fresh or reinstalled device asked before its restore settled: an empty-handed Monday call credits and
+  stamps the new week, and last week's miss, sent after the restore, is then beyond the stamp. The plan had dropped the old path's wait on reasoning
+  that holds for the spend and not for the credit. `StreakSettle.historyReady` is now part of every guard (R1, R1b). (2) A request raised for the
+  next user while the previous user's call was out was folded into a run that ended without reading it; `resetForUser` now detaches that run by a
+  generation counter (R2). (3) The answer is not adopted when the mode changed while the call was out, and `adoptServerRow` refuses outside server
+  mode (R3). (4) The run limit ending a chain with something still to ask stays owed and arms a retry (R4). (5) The "a freeze was used" notice
+  follows the ledger, so a spend whose answer was lost still shows once (R6, R6b, R6c). (6) The cache tick moves only when something the walk reads
+  changed (R9). (7) A failure's telemetry carries the PostgREST code. A state write's rejected future is caught.
+- **Harness gaps closed (seat A):** the write test per column (S44a to S44e: a second call that changes only the stamp, the grant flag, the gap
+  date or the ledger is written), the 365-day boundaries, the gap's own Monday, `local_newer` as a string, refund for `off` / `dropped`, refund
+  order, the pass-2 labels, and S23 now reads the fresh user's row back. 18 new mutants (m61 to m78), all red; three older mutants were re-anchored
+  to the changed text.
+- **Test strength (seat C):** 170 new single-point Dart mutants against the first build's tests: 92 red, 76 survived, 2 not applied. None of the
+  survivors was a product defect. Each reachable one now has a test proven by its own mutant: the group `B-pass seat C` (C-E to C-W), the group
+  `B-pass owner change mid-write` (H1, H2), W1b / W2c / W5 on the wire, and the new wiring file. Stated as equivalent, with the reason: a candidate
+  always has a week group (W07), `init` has nothing to cancel (D04). The post-conflict retry of the old push cannot be entered in server mode; its
+  own return is source-pinned. The review fixes' own mutants: 22 for the device fixes (all red after three first-run survivors became tests: the
+  detached run's `finally`, the completions-only tick, and a redundant gate that was removed instead), 2 for the mid-write owner change (red).
+- **A test that passed for the wrong reason (seat D):** `test/train/streak_anchor_test.dart` asserts "no freeze consumed before onboarding"; in
+  server mode the walk never persists a spend, so it held whatever the anchor did. It now selects the old path, and R10 pins the anchor for the
+  candidates.
+- **Records:** two registry ranges that had swallowed new code, six older stale ranges in files this change touches, the harness count (the first
+  commit said 88; the file had 93), the order of the bug-class index.
