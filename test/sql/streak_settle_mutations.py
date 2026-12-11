@@ -1,4 +1,4 @@
-# OI-674: mutation proof of test/sql/streak_settle_draft.sql (rule 21).
+# OI-674: mutation proof of supabase/migrations/207_streak_settle.sql (rule 21; reviewed as the draft test/sql/streak_settle_draft.sql).
 # Each mutant is the SQL file with ONE protection broken (the match count is
 # asserted), run through test/sql/streak_settle_local.sh in its own container.
 # A mutant must turn the harness red. Usage (from anywhere):
@@ -8,7 +8,8 @@
 import subprocess, sys, os, tempfile, concurrent.futures as cf
 W=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'))
 OUT=tempfile.mkdtemp(prefix='streak_settle_mut_')
-src=open(W+'/test/sql/streak_settle_draft.sql').read()
+import glob
+src=open((glob.glob(W+'/supabase/migrations/[0-9][0-9][0-9]_streak_settle.sql') or [W+'/test/sql/streak_settle_draft.sql'])[0]).read()
 M=[
 ('m01_drop_covered', "IF v_dtxt = ANY (v_used) THEN\n        v_verd[i] := 'covered';", "IF false THEN\n        v_verd[i] := 'covered';"),
 ('m02_drop_completion_row', "IF v_has_completion OR (v_day IS NOT NULL", "IF (v_day IS NOT NULL"),

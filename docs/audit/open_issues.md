@@ -6402,7 +6402,7 @@ Found by the sync-storm-first-sweep batch while measuring its Day-0 web check (l
 ## OI-448 — First-PRO freeze grant fires on every web cold start (local flag unset, cloud flag true); needs a grant-pending marker plus a settle trigger
 
 - **Status**: OPEN
-- **Blocked on**: upstream_blocked, `reopen_when: store launch` (founder, 2026-11-20). Only testers exist, so the effect is cosmetic: the phantom 3 freezes are discarded when the restore succeeds, and it matters only if a restore fails or never settles. It is an L-tier sync + subscription change (plan, two review rounds, B-pass) to build before real users arrive. Open design question for then: a restore that never settles keeps the grant pending until the next boot (recommended) or gives up after N days.
+- **Blocked on**: upstream_blocked, `reopen_when: store launch` (founder, 2026-11-20). Only testers exist, so the effect is cosmetic: the phantom 3 freezes are discarded when the restore succeeds, and it matters only if a restore fails or never settles. It is an L-tier sync + subscription change (plan, two review rounds, B-pass) to build before real users arrive. Open design question for then: a restore that never settles keeps the grant pending until the next boot (recommended) or gives up after N days. **2026-12-11:** fixed by OI-674 (PR 501, migration 207): the first-PRO grant exists only in the function `settle_streak_freezes`, which grants once by the cloud flag. Stays open only for the founder's device check with OI-674.
 - **Verified**: never
 - **Identified**: 2026-11-02 · filed via mint_oi.sh from branch `freeze-refill-sync`
 
@@ -8075,7 +8075,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-674 — A long-open session spends a streak freeze on a day completed on another device (reckon trusts a stale local schedule; no refund for a completed day)
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's web deploy and two-device check (upstream_blocked, reopen_when: the founder has deployed the web build and seen that a day completed on the phone is not charged by an open web tab, and that the 2026-12-10 freeze is back). Built and landed 2026-12-11: migration 207 live, PR 501.
 - **Verified**: 2026-12-11 13:10 IST - read the code named below and the live rows (`user_progress`, `workout_schedule_completions`, `client_errors`) of the founder's account, read-only.
 - **Identified**: 2026-12-11 · filed via mint_oi.sh from branch `stale-tab-freeze-spend`
 

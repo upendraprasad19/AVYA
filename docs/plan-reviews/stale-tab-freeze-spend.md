@@ -42,6 +42,6 @@ said the marker did not matter); the plan states why, and why the first fix (a g
 Server `streak_settle_config.enabled`; device `configBox['disable_server_freeze_settle']`; `pausedForSimulation`. The old on-device path is
 kept verbatim behind them and stays pinned by its own 20 test files. Its removal is for an OI.
 
-## Not done here
+## The apply
 
-The migration is a draft (no number minted, nothing applied live). It is applied on the founder's go, before this branch merges.
+Migration `207_streak_settle` was applied live on 2026-12-11 21:54 IST on the founder's go ("Yes, apply and merge"), before this branch merges. It changed no row.

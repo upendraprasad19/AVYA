@@ -485,7 +485,7 @@ since. Applied in v7; no further round.
 
 ## 10. Build notes (2026-12-11; where the build differs from sections 2 to 6, and why)
 
-Landing A (the function), as built in `test/sql/streak_settle_draft.sql`:
+Landing A (the function), as built in `test/sql/streak_settle_draft.sql` (now `supabase/migrations/207_streak_settle.sql`, applied live 2026-12-11 21:54 IST on the founder's go):
 
 - The rule lives in `_settle_streak_freezes_at(p_uid, p_now, ...)`; the public `settle_streak_freezes` only passes
   `auth.uid()` and `now()`. The inner function, `_streak_cloud_day` and `_streak_try_date` are revoked from

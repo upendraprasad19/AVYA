@@ -1,6 +1,6 @@
 # Closure ledger - streak freeze: the server decides (OI-674, closes OI-448), PR 501.
 # Gate 40 (validate_audit_closure.dart). One terminal_state per entry; no deferred key.
-# Entries: the two landings, then the 24 findings of the code review
+# Entries: the two landings, then the 28 findings of the code review
 # (docs/reviews/a56f8ff6b-review.md), then what waits for the founder.
 
 batch: 2026-12-11_streak_freeze_server_settle
@@ -200,8 +200,9 @@ findings:
 
   - id: F-APPLY
     title: "the migration is applied live (number minted, ledger and column snapshot updated) before the merge"
-    terminal_state: blocked_on_user
-    reason: "a live prod apply needs the founder's own go (CLAUDE.md 4.3); asked 2026-12-11"
+    terminal_state: closed_in_commit
+    commit: stale-tab-freeze-spend@branch
+    verification: "migration 207 applied live 2026-12-11 21:54 IST on the founder's go; post-apply read of the functions, ACLs, columns and config row; ledger and column snapshot in the same commit"
 
   - id: F-DEVICE-CHECK
     title: "web deploy and device checks: a day completed on the phone is not charged by an open web tab; the founder's 2026-12-10 freeze comes back"

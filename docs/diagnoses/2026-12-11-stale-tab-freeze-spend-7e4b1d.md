@@ -22,9 +22,9 @@ concept: >
   under a row lock; devices ask and cache.
 sot_registry_entry: streak_freeze_server_settle
 writers:
-  - { file: test/sql/streak_settle_draft.sql, method: "_settle_streak_freezes_at (the rule; the migration file once applied): the ONE writer of the freeze columns of user_progress", line: 84 }
-  - { file: test/sql/streak_settle_draft.sql, method: "settle_streak_freezes (the door: auth.uid() and now())", line: 421 }
-  - { file: test/sql/streak_settle_draft.sql, method: "update_streak_progress (live body plus one early return for a server-owned row)", line: 444 }
+  - { file: supabase/migrations/207_streak_settle.sql, method: "_settle_streak_freezes_at (the rule; the migration file once applied): the ONE writer of the freeze columns of user_progress", line: 84 }
+  - { file: supabase/migrations/207_streak_settle.sql, method: "settle_streak_freezes (the door: auth.uid() and now())", line: 439 }
+  - { file: supabase/migrations/207_streak_settle.sql, method: "update_streak_progress (live body plus one early return for a server-owned row)", line: 463 }
   - { file: lib/core/services/streak_settle.dart, method: "StreakSettle.request / _runOnce / _adopt: asks, then caches the answer; never decides", line: 272 }
   - { file: lib/core/services/streak_progress_service.dart, method: "adoptServerRow + replaceFreezeKeysFromCloud (the ONE replace rule); the old bodies only request in server mode", line: 635 }
   - { file: lib/features/train/repositories/workout_repository.dart, method: "settleCandidates (the walk's collector) and the server-mode branch of reckonStreakDecayAndPersist; the persist site refuses", line: 329 }
@@ -66,7 +66,7 @@ forbidden_patterns_checked: >
   No Supabase or Hive call from a widget; no device path writes a freeze key in server mode (D10, W2); no second copy of the walk's predicates (the
   candidates come from the walk's own collector, D9/D20); the grant flag is no longer upserted by a device; no cloud write other than the one RPC and the
   existing plan push; SECURITY DEFINER functions with search_path = '' and explicit REVOKEs (classes 2.32, 2.36, 2.119); CREATE OR REPLACE keeps the old
-  RPC's ACL, pinned before and after (S38b). No live write was made by this batch: the migration is a draft until the founder's apply go.
+  RPC's ACL, pinned before and after (S38b). The one live write of this batch is the apply of migration 207 (2026-12-11 21:54 IST, founder go); it changed no row. (The file's second header line says three new functions; it creates four. An applied migration is immutable, so the miscount stays in the file and is stated here.)
 proposed_fix: >
   Plan `docs/plans/streak-freeze-spend-integrity.md` v7 (six independent review rounds; v1 and v2, device-side designs, did not converge; founder
   decision 2026-12-11 "Server decides"). Landing A: `settle_streak_freezes(p_client_ist_date, p_candidates, p_gap_start)`: clock check, tier, lapse clamp
@@ -96,7 +96,7 @@ touched_layers_checked:
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the behavioral tests read userBox['progress'], userBox['streak_settle_state'] and the schedule rows after every step (D1, D2, D3, D10, D14)." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "live column shapes of user_progress, user_schedule_weeks, user_workout_plan, subscriptions and workout_schedule_completions read through information_schema on 2026-12-11; UNIQUE(user_id, scheduled_date) on completions (migration 009:55); the two new columns and the config table exist only in the draft until the apply go." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "read-only queries on the founder's rows (the 2026-12-10 completion at 04:28:55Z, the ledger, the week rows, the swap of 12-10 and 12-12) and the completion-time distribution; no write." }
-  - { tier: 5, name: migrations_applied, status: deferred, evidence: "the migration is NOT applied: it needs the founder's own go (CLAUDE.md 4.3). The number is minted and the ledger and schema snapshot updated in the apply commit." }
+  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "migration 207_streak_settle applied live 2026-12-11 21:54 IST on the founder's go (.claude/apply_migration_via_api.js, HTTP 201), the exact file the local harness had just passed; backups/applied_migrations.json and backups/live_schema_columns.json updated in the same commit; post-apply read: four new functions with their ACLs, both columns, the config row with RLS on, 0 of 44 rows server-owned." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "streak_settle_config: RLS on, no policy, all revoked (S21h); the pre-existing gap (user_progress_update_own lets a user PATCH their own freeze columns) is not closed here and is filed as its own OI." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "W1 pins the exact request body on the wire against the function's parameter names; the answer shape the device parses is the one the harness reads (status, row, verdicts, spent_now, refunded_now, completions)." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "no Edge Function changed." }

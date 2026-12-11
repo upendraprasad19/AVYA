@@ -24596,9 +24596,9 @@ concepts:
         line_range: 1-9999
         method: "applySettledCompletions -- the completions an answer carried, through _restoreScheduleCompletions, owner checked"
         semantic: hive-write
-      - file: test/sql/streak_settle_draft.sql
+      - file: supabase/migrations/207_streak_settle.sql
         line_range: 1-9999
-        method: "settle_streak_freezes / _settle_streak_freezes_at / update_streak_progress -- the rule (a draft until the founder's apply go, then the migration file)"
+        method: "settle_streak_freezes / _settle_streak_freezes_at / update_streak_progress -- the rule (applied live 2026-12-11 21:54 IST as migration 207)"
         semantic: cloud-write
     reader_manifest_complete: false
     readers:

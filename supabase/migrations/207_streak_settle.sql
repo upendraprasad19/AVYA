@@ -1,7 +1,7 @@
 -- Intent: OI-674 - ONE function, settle_streak_freezes, owns the streak-freeze columns of user_progress (spend, weekly credit, refunds, first-PRO grant, lapse clamp, gap reset); devices send candidate miss dates and cache its answer. update_streak_progress stops writing a row the function owns.
 -- Destructive?: no   -- two new columns (one NOT NULL DEFAULT false, one nullable), one new server-only table with one row, three new functions, one function replaced with its live body plus an early return that no row reaches until a device calls settle_streak_freezes
 -- Rollback strategy: inline   -- instant: UPDATE public.streak_settle_config SET enabled = false (both functions then behave as before this migration); full: the last block of this file
--- Linked diagnose-doc: (written with Landing B; plan docs/plans/streak-freeze-spend-integrity.md v7, six review rounds)
+-- Linked diagnose-doc: 7e4b1d   -- plan docs/plans/streak-freeze-spend-integrity.md (six plan review rounds; code review docs/reviews/a56f8ff6b-review.md)
 
 -- WHY. A long-open web tab spent the founder's streak freeze on 2026-12-10, a day completed on the
 -- phone that morning: each device decided from its own copy of the schedule, and devices then
