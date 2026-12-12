@@ -136,6 +136,8 @@ M=[
  ('r31_any_older_week', "AND w.week_start = v_monday - 7\n", "AND w.week_start >= v_monday - 14\n"),
  ('r32_cap_raised_in_refund', "    IF v_owed AND v_avail < v_cap THEN\n", "    IF v_owed AND v_avail < v_cap THEN\n      v_cap := 3;\n"),
  ('r33_foreign_completion_covers', "               AND NOT EXISTS (SELECT 1 FROM public.workout_schedule_completions c\n                               WHERE c.user_id = p_uid AND c.scheduled_date = v_x)", "               AND NOT EXISTS (SELECT 1 FROM public.workout_schedule_completions c\n                               WHERE c.scheduled_date = v_x)"),
+ ('r34_on_the_stamp_is_behind', "AND v_x < v_stamp))", "AND v_x <= v_stamp))"),
+ ('r35_future_stamp_sets_a_horizon', "AND NOT (v_stamp IS NOT NULL AND v_stamp <= v_monday AND v_x < v_stamp))", "AND NOT (v_stamp IS NOT NULL AND v_x < v_stamp))"),
  ('r24_blocked_never_pays_reset', "          v_blocked := true;\n        ELSE", "          v_blocked := true;\n          v_cap := 0;\n        ELSE"),
 ]
 only=sys.argv[1:]

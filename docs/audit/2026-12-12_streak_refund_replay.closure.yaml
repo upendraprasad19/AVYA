@@ -1,0 +1,190 @@
+# Closure ledger - the streak freeze refund replay (OI-674), PR 508.
+# Gate 40 (validate_audit_closure.dart). One terminal_state per entry; no deferred key.
+
+batch: 2026-12-12_streak_refund_replay
+plan_review_record: docs/plan-reviews/freeze-refund-replay.md
+bpass_review: docs/reviews/freeze-refund-replay-508-review.md
+hermes_report: docs/audit/2026-12-12-hermes-streak-refund-replay.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-12-freeze-refund-without-replay-c4d9e2.md
+total_findings: 31
+closed_count: 31
+
+findings:
+  - id: P-1
+    title: "Plan round 1 - the 28-day bound and the wrong read count"
+    terminal_state: closed_in_commit
+    commit: "b08c041a9"
+    notes: "replaced by v2, then v3 (plan section 7)"
+
+  - id: P-2
+    title: "Plan round 1 - cap before replay; unreadable week vs absent day"
+    terminal_state: closed_in_commit
+    commit: "b08c041a9"
+    verification: "harness R9, R10, R17"
+
+  - id: P-3
+    title: "Plan round 2 P1 - a week with no rows is never listed: permanent denial"
+    terminal_state: closed_in_commit
+    commit: "b08c041a9"
+    notes: "v3 bounds the rule to this week and last week"
+
+  - id: P-4
+    title: "Plan round 2 P1 - a denial could turn into a payment months later"
+    terminal_state: closed_in_commit
+    commit: "b08c041a9"
+    verification: "harness R13, R27; mutant r01"
+
+  - id: H-10
+    title: "Hermes of PR 501, reopened - a refund is paid for a completion at any time"
+    terminal_state: closed_in_commit
+    commit: "b08c041a9"
+    verification: "harness R1, R13, R27; live only after the apply (entry L-1)"
+
+  - id: M-1
+    title: "Mutant survivors of the first run (m15, r24) and m55"
+    terminal_state: closed_in_commit
+    commit: "b08c041a9"
+    verification: "S12c fixture, R18; m55 killed at apply by the self-check"
+
+  - id: B-1
+    title: "Code review - P1 a missed day the same call judges blocked the refund"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    verification: "harness R19 to R22; mutants r25 to r27"
+
+  - id: B-2
+    title: "Code review - P2 the two size bounds of the replay read"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    verification: "R24, R25; r29, r30"
+
+  - id: B-3
+    title: "Code review - P2 a Saturday spend with a missed Sunday"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    verification: "R23; r28"
+
+  - id: B-4
+    title: "Code review - P2 an older listed week standing in for last week"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    verification: "R26; r31"
+
+  - id: B-5
+    title: "Code review - P2 R1 did not test the age bound"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    verification: "R27"
+
+  - id: B-6
+    title: "Code review - P2 a cap change inside the refund branch"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    verification: "R28; r32"
+
+  - id: B-7
+    title: "Code review - P2 the user filter of the completion lookup"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    verification: "R29; r33"
+
+  - id: B-8
+    title: "Code review - P2 silent fallback to migration 207 in the writer_to_reader test"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    verification: "the helper throws; a test pins the age bound; the body-diff test scans for unread definers"
+
+  - id: B-9
+    title: "Code review - the body-diff test says nothing about the replay block"
+    terminal_state: verified_clean
+    evidence: "by design; stated in the test header; the block is covered by the harness (34 mutants red)"
+
+  - id: B-10
+    title: "Code review - no local_newer protection in the replay"
+    terminal_state: verified_clean
+    evidence: "a candidate is charged by the pass (R19, R21); deep review seat E ran every uncharged path against migration 207: identical"
+
+  - id: B-11
+    title: "Code review - a denied refund is final once the week rolls"
+    terminal_state: verified_clean
+    evidence: "the stated price of closing a week; written into the plan (section 7, code review)"
+
+  - id: B-12
+    title: "Code review - docs state the old refund rule"
+    terminal_state: closed_in_commit
+    commit: "c505d5c87"
+    notes: "superseded note in docs/plans/streak-freeze-spend-integrity.md; the services guide row and the registry row change in the apply commit (entry L-1)"
+
+  - id: B-13
+    title: "Code review - a refund and a gap reset in one call"
+    terminal_state: verified_clean
+    evidence: "migration 207 behaviour, unchanged; seat E case P7 identical on both functions"
+
+  - id: B-14
+    title: "Code review - equivalent mutants"
+    terminal_state: verified_clean
+    evidence: "listed in the review file, finding 14"
+
+  - id: E-1
+    title: "Deep review - on-the-stamp and future-stamp edges untested"
+    terminal_state: closed_in_commit
+    commit: "freeze-refund-replay@branch"
+    verification: "R32, R33; r34, r35"
+
+  - id: F-1
+    title: "Deep review - the row correction guard goes stale at the Monday credit"
+    terminal_state: closed_in_commit
+    commit: "freeze-refund-replay@branch"
+    notes: "plan section 5: count minus one, guarded by the marker, RETURNING"
+
+  - id: F-2
+    title: "Deep review - the correction was named in words only"
+    terminal_state: closed_in_commit
+    commit: "freeze-refund-replay@branch"
+    notes: "exact SQL in plan section 5"
+
+  - id: G-1
+    title: "Deep review - two candidate misses: the newest takes the freeze"
+    terminal_state: closed_in_commit
+    commit: "freeze-refund-replay@branch"
+    verification: "pinned as R30"
+
+  - id: G-2
+    title: "Deep review - only the newest miss sent, an older one unjudged"
+    terminal_state: closed_in_commit
+    commit: "freeze-refund-replay@branch"
+    verification: "R31"
+
+  - id: G-3
+    title: "Deep review - no device test for a refund and a spend in one answer"
+    terminal_state: closed_in_commit
+    commit: "freeze-refund-replay@branch"
+    verification: "test C-R in test/contracts/streak_settle_behavioral_test.dart, mutated"
+
+  - id: G-4
+    title: "Deep review - the day-swap freeze-is-back sentence never shows in server mode"
+    terminal_state: upstream_blocked
+    blocker: "not this change (predates PR 508); filed as OI-681"
+    reopen_when: "OI-681 is scheduled"
+
+  - id: G-5
+    title: "Deep review - the old union merge outside server mode"
+    terminal_state: upstream_blocked
+    blocker: "the old on-device path, OI-678"
+    reopen_when: "OI-678 (waits on the device check)"
+
+  - id: L-1
+    title: "Live apply of the replay migration (mint the number, staged review, ledger, guide and registry rows)"
+    terminal_state: blocked_on_user
+    reason: "a live prod apply needs the founder's own go"
+
+  - id: L-2
+    title: "Correction of the founder row after the apply (plan section 5, step 2)"
+    terminal_state: blocked_on_user
+    reason: "a live data write needs the founder's own go"
+
+  - id: L-3
+    title: "Web deploy, APK and the two-device check"
+    terminal_state: blocked_on_user
+    reason: "founder actions"

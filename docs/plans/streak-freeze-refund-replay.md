@@ -128,12 +128,27 @@ Not chosen:
 ## 5. Live steps (each needs the founder's own go; the database must be healthy)
 
 1. Apply the migration (number minted at apply time), post-apply read of `prosecdef`, `proconfig`, ACL and `md5(prosrc)`.
-2. Founder row correction, AFTER step 1 (before it the old rule would pay 09-16 again): one UPDATE for the founder's user id,
-   guarded by `WHERE ... AND streak_freezes_available = 2 AND 'refund:2026-09-16' = ANY (streak_freezes_used_dates)`: set
-   `streak_freezes_available = 1`, REMOVE the element `refund:2026-09-16` (the ledger must not say a freeze was returned that was
-   not; the plain date 2026-09-16 stays and keeps covering that day), and bump `streak_progress_version` by one so devices adopt
-   it. Under the new rule 09-16 is final by age, so nothing pays it again. Run as the migration role (the guard's role condition is
-   false). A rollback of step 1 to the function of migration 207 would pay it again: the rollback note says so.
+2. Founder row correction, AFTER step 1 (before it the old rule would pay 09-16 again). One statement, run as the migration role
+   (migration 208's guard neutralises it for a client role, silently):
+
+   ```sql
+   UPDATE public.user_progress
+      SET streak_freezes_available = streak_freezes_available - 1,
+          streak_freezes_used_dates = array_remove(streak_freezes_used_dates, 'refund:2026-09-16'),
+          streak_progress_version = streak_progress_version + 1
+    WHERE user_id = '<founder user id>'
+      AND streak_freezes_available >= 1
+      AND 'refund:2026-09-16' = ANY (streak_freezes_used_dates)
+   RETURNING streak_freezes_available, streak_freezes_used_dates, streak_progress_version;
+   ```
+
+   It takes ONE off whatever the count is then (the wrong refund was +1), not "2 to 1": the first draft's guard `= 2` goes
+   stale at Monday's credit or at any spend and would then update no row without an error (deep review, seat F, rehearsed).
+   Zero rows returned is a failure to look into, never a success. The marker is removed (the ledger must not say a freeze was
+   returned that was not); the plain date 2026-09-16 stays and keeps covering that day. Under the new rule 09-16 is final by
+   age, so nothing pays it again (rehearsed at 12-12, 12-14 and 12-21). The devices adopt the row at their next settle answer
+   (app resume, the 15-minute tick, a reload); no device can push its own copy back. A rollback of step 1 to the function of
+   migration 207 would pay 09-16 again, so a rollback is followed by this correction once more.
 3. Other accounts: every account is a testing account (CLAUDE.md section 1); rows that settled under the old rule before step 1
    are listed read-only and reported; no automatic correction.
 
@@ -185,6 +200,11 @@ founder row's stamp was read as 2026-12-07 (credit not due this week), so the ca
   that is the harness's job (stated in the test's header).
 - Old-rule text in `docs/plans/streak-freeze-spend-integrity.md` gets a pointer to this plan; the services guide row and the
   registry row change in the apply commit, when the rule is live.
+
+### Deep review (2026-12-12, three seats): `docs/audit/2026-12-12-hermes-streak-refund-replay.md`
+
+No P0 or P1. The correction statement of section 5 was rewritten (it takes one off the count, whatever it is). Cases R30 to R33,
+mutants r34 and r35, device test C-R. OI-681 filed (the day-swap "freeze is back" sentence never shows in server mode).
 
 ## 8. Open points (answered by the rounds)
 

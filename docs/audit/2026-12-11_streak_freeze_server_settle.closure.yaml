@@ -267,8 +267,9 @@ findings:
 
   - id: H-10
     title: "P3 (Hermes L1) - a refund is paid for a completion at any time"
-    terminal_state: verified_clean
-    evidence: "by design, harness S12c"
+    terminal_state: closed_in_commit
+    commit: b08c041a9
+    notes: "REOPENED 2026-12-12: 'by design, harness S12c' was wrong (S12c varies the completion time, not the age of the spend); the founder's account got a September freeze back in December. Fixed by the refund replay (PR 508, diagnose c4d9e2, ledger docs/audit/2026-12-12_streak_refund_replay.closure.yaml); live only after that migration is applied."
 
   - id: H-11
     title: "P3 (Hermes L1) - a completion with a null completed_at"

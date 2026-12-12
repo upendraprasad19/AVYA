@@ -1405,6 +1405,42 @@ select t.sum(t.s(:'u', :'thu', '[]'));
 select t.r(:'u');
 SQL
 
+# Deep review of PR 508 (seat G): what a real device sends.
+run "R30 two later misses, BOTH candidates: refunded; the newest takes the freeze, the older one has no stock" "ok v[12-05=spent,12-04=no_stock] sp[12-05] rf[12-02] f[c];1|2026-12-02,refund:2026-12-02,2026-12-05|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-11-30');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.day(:'u', '2026-12-05', '$W');
+select t.sum(t.s(:'u', :'thu', t.c('12-05,12-04')));
+select t.r(:'u');
+SQL
+
+run "R31 the device sends only the NEWEST miss (its walk stopped there); the older miss nobody judges blocks" "ok v[12-05=no_stock] sp[] rf[] f[c];1|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-11-30');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.day(:'u', '2026-12-05', '$W');
+select t.sum(t.s(:'u', :'thu', t.c('12-05')));
+select t.r(:'u');
+SQL
+
+# Deep review of PR 508 (seat E): the edges of "behind the stamp".
+run "R32 the candidate miss is ON the stamp date (not behind it): refunded and covered" "ok v[12-03=spent] sp[12-03] rf[12-02] f[c];1|2026-12-02,refund:2026-12-02,2026-12-03|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-03');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-03', '$W');
+select t.sum(t.s(:'u', :'thu', t.c('12-03')));
+select t.r(:'u');
+SQL
+
+run "R33 a stamp in the future sets no horizon: the candidate miss does not block" "ok v[12-04=spent] sp[12-04] rf[12-02] f[];0|2026-12-02,refund:2026-12-02,2026-12-04|2026-12-14|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-14');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.sum(t.s(:'u', :'thu', t.c('12-04')));
+select t.r(:'u');
+SQL
+
 # ── G: the direct-write guard (the migration *_streak_freeze_guard.sql, else its draft) ──
 GSQL_DEFAULT="$(ls "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_streak_freeze_guard.sql 2>/dev/null | head -1)"
 [ -n "$GSQL_DEFAULT" ] || GSQL_DEFAULT="$HERE/streak_freeze_guard_draft.sql"

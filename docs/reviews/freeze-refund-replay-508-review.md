@@ -5,8 +5,8 @@ blast_radius: catastrophic
 reviewer: claude-sonnet-via-skill (four context-blind seats A, B, C, D; read-only, own copies and containers)
 lens_set: [writer_reader_drift, blast_radius_mismatch, guard_without_its_mirror, unawaited_no_error_sink]
 findings_count: 14
-verdict: pending
-verdict_note: one P1 in the rule, fixed in the fix round; a delta seat reads the changed lines before the verdict
+verdict: accepted
+verdict_note: one P1 in the rule, fixed in the fix round; the changed lines were read by delta seat E of the deep review (no P0 or P1)
 ---
 
 # Code review - the streak freeze refund replay (PR 508, OI-674)
@@ -82,6 +82,11 @@ harness cases and mutants, and the two contract tests. Plan `docs/plans/streak-f
   not already pay.
 - Seat C: every day type and status the app writes is classified the same way by the replay, by the main pass and by the device's
   streak walk; no device reader loops or shows a wrong message on a denied refund; the coach states no refund rule.
+
+## Delta on the fix round
+The lines the fix round added were read by seat E of the deep review (`docs/audit/2026-12-12-hermes-streak-refund-replay.md`): the
+new predicate is exactly the negation of the pass's `unfundable` test; no sequence of calls creates a freeze that migration 207's
+rule did not also give; two more boundary cases (R32, R33) and mutants (r34, r35) came out of it.
 
 ## Founder triage notes
 None needed: no finding asks for a product decision.
