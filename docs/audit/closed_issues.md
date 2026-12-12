@@ -8136,3 +8136,15 @@ Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts:22-24` promises mild / moderate / severe behaviours; `lib/features/ai_coach/services/injury_swap_planner.dart:68` takes `severity` and never reads it. `severity: mild` and `severity: severe` for one body part give the same swap list.
 - **Outcome**: closed_in_commit at the PR 486 merge `1a727703f` (diagnose `d8f4b2`), deployed 2026-12-09 as `ai-proxy` v139 on the founder's go. Founder chose the wording fix, not planner levels: the coach is told severity changes no swap, and to advise rest and a doctor when severe (best effort). The old text is restored by `DISABLE_COACH_PARITY_TEXT_RULES=true` together with every other parity text. The registry now holds `test/contracts/coach_injury_severity_one_rule_test.dart`. If the planner ever gets severity levels, that test reds and the text must change with it.
+
+## OI-653 — Snackbars do not go away on their own on the founder's iPhone web app (the Added to your foods message has no action and no duration, so Flutter's 4 s default should apply); 233 SnackBar sites in 63 files, cause unknown
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-12 - not reproduced: the founder saw the bar dismiss itself within minutes (2026-12-07); the only confirmed persistent-bar cause (SnackBars with an action, Flutter 3.41.4 `persist` default) was fixed by OI-676.
+- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
+- **Surfaces**: `lib/features/nutrition/widgets/custom_food_sheet.dart`
+- **What**: found 2026-12-07 in the founder's web checks, UNCONFIRMED. After saving a custom food on the iPhone web app the message "Added ... to your foods" stayed until the founder dragged it away, and the founder had seen the same in other places; a few minutes later the founder said it does go away on its own. The code gives this message Flutter's default 4 s (`custom_food_sheet.dart:830-838`: no action, no duration), and the app has 233 `SnackBar(` sites in 63 files (Flutter 3.41.4 per `test.yml`). Not reproduced; no cause found.
+- **Done when**: reproduced on the iPhone web app with a stopwatch (open the app, save a custom food, time the message) or closed as not reproduced; if it reproduces, the cause is named by file and line and one fix covers the sites.
+- **Note 2026-12-11 (OI-676)**: Flutter 3.41.4 keeps a SnackBar WITH an action on screen for ever (`persist` defaults to `action != null`). That explains the UNDO bars, not this case: "Added to your foods" has no action, so the 4 s default applies. OI-676 fixed the six action sites; this entry stays open for the iPhone case.
+- **Outcome**: closed as not reproduced on the founder's call 2026-12-12 (18:45 IST). No code change. Reopen with a stopwatch timing on the iPhone web app if it recurs.

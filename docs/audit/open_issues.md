@@ -7830,17 +7830,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found 2026-12-07 in the founder's web checks. The Coach told one PRO account "You're on a Keto strategy" (and "Your current strategy is Keto" on 2026-12-06), while the cloud `user_profile.diet_strategy` of that account reads `low_carb`. `suggestMeal` reads the cloud value (`readStoredProfile`, `suggestMeal.ts` around line 380) and its note would say Low carb (25 g carbs per serving), whereas the chat prompt takes the strategy from the snapshot the phone sends. Either the phone and the cloud copy disagree (a strategy change that did not reach the cloud, or a stale cloud row), or one side labels it wrongly. Not yet determined which.
 - **Done when**: the writer of `user_profile.diet_strategy` and the snapshot's strategy key are named by file and line, the account's device value is read, and the disagreement is explained and fixed (or shown to be a one-off); a test that the cloud copy follows the device after a strategy change.
 
-## OI-653 — Snackbars do not go away on their own on the founder's iPhone web app (the Added to your foods message has no action and no duration, so Flutter's 4 s default should apply); 233 SnackBar sites in 63 files, cause unknown
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `web-obs-1207-oi-filing`
-- **Surfaces**: `lib/features/nutrition/widgets/custom_food_sheet.dart`
-- **What**: found 2026-12-07 in the founder's web checks, UNCONFIRMED. After saving a custom food on the iPhone web app the message "Added ... to your foods" stayed until the founder dragged it away, and the founder had seen the same in other places; a few minutes later the founder said it does go away on its own. The code gives this message Flutter's default 4 s (`custom_food_sheet.dart:830-838`: no action, no duration), and the app has 233 `SnackBar(` sites in 63 files (Flutter 3.41.4 per `test.yml`). Not reproduced; no cause found.
-- **Done when**: reproduced on the iPhone web app with a stopwatch (open the app, save a custom food, time the message) or closed as not reproduced; if it reproduces, the cause is named by file and line and one fix covers the sites.
-- **Note 2026-12-11 (OI-676)**: Flutter 3.41.4 keeps a SnackBar WITH an action on screen for ever (`persist` defaults to `action != null`). That explains the UNDO bars, not this case: "Added to your foods" has no action, so the 4 s default applies. OI-676 fixed the six action sites; this entry stays open for the iPhone case.
-
 ## OI-656 — log-client-error refuses signed-out error reports whose op_type is not on its allow-list: five 401s during one sign-out and Google sign-in, and the errors behind them are lost
 
 - **Status**: OPEN
