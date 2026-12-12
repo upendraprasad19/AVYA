@@ -7705,6 +7705,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Verified**: never
 - **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-624-vote-integrity`
 - **Surfaces**: `table:community_reviews`, `table:users`, `table:user_custom_foods`, `table:user_custom_exercises`
+- **Also (2026-12-12, review of migration 208)**: `public.user_progress` carries the same default grant (live read 2026-12-11: `authenticated` and `anon` hold `TRUNCATE`, `TRIGGER`, `REFERENCES`). The freeze guard of migration 208 is a row trigger, so a `TRUNCATE` would pass it; like the tables above it is not reachable through the app's connection (PostgREST has no truncate). Include `user_progress` when the revoke is measured.
 - **Founder note (2026-12-07)**: explained in plain terms; not critical, decided later (`blocked_on_user`). Recommendation: revoke `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data (every public table to be measured first), with a live `has_table_privilege` readback and a tripwire; the live apply needs the founder's own go. Before the store launch.
 - **What**: found by the security seat of the Hermes pass on migration 203 (2026-12-06, live `relacl` and a local-docker probe at the live ACL): `anon` and `authenticated` hold `TRUNCATE`, `TRIGGER` and `REFERENCES` on `public.community_reviews`, `public.users`, `public.user_custom_foods` and `public.user_custom_exercises` (the platform default grant; no migration line grants them). `TRUNCATE` bypasses row-level security and every row trigger, so it also bypasses the vote integrity rules of migration 203 (the BEFORE INSERT vote trigger, the purge triggers) and the approval trigger; the seat ran `TRUNCATE public.community_reviews` as `authenticated` in the harness and it succeeded (on `public.users` it needs `CASCADE` because of the foreign keys). PostgREST and pg_graphql do not expose `TRUNCATE`, so it is not reachable with the app's API key and a JWT; it matters only if a database credential or direct SQL access ever leaks. Other public tables very likely carry the same default grant (not measured here).
 - **Done when**: the founder decides whether the client roles keep these three privileges; if not, a migration (draft first, rehearsal, review, the founder's own go at the live apply, `supabase/migrations/CLAUDE.md`) revokes `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data, with a live `has_table_privilege` readback and a tripwire against a newer re-grant; or the decision to keep the platform default is written here with the reason.
@@ -8098,3 +8099,36 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `lib/core/services/sync_service.dart`, `lib/core/services/sync/nutrition_slot_section.dart`, `lib/core/services/sync/nutrition_slot_engine.dart`
 - **What**: found 2026-12-11 in the founder's phone-and-web test (same account, both 1.0.0+51). A food added on the phone appeared on the web without a refresh; a delete (one item out of two, slot rewritten to rev 5 with 1 entry at 08:08:34 UTC) did not, until a manual refresh. The cloud was right. A MISSING FEATURE, not a merge defect: the pull handles a rewritten slot (`nutrition_slot_merge.dart:201-203`, rule 2 removes an entry absent from the cloud row), but it runs only at launch (`sync_service.dart:1298`), on app resume throttled to once per 2 minutes (`:325-358`, on web the tab becoming visible, not verified) and when owed after a push. No timer and no realtime channel. No `nutrition`/`nslot` client errors in the window, so no pull failed. A user on one device never meets it.
 - **Done when**: reopened and decided, or closed as not wanted.
+
+## OI-678 — Remove the old on-device streak-freeze path and its two switches once the server settle is verified on devices (OI-674 follow-on)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's web deploy, APK and two-device check of OI-674 (upstream_blocked, reopen_when: OI-674 is verified on devices)
+- **Verified**: never
+- **Identified**: 2026-12-12 · filed via mint_oi.sh from branch `streak-freeze-guard`
+
+**What.** OI-674 (PR 501, migration 207) made the database function `settle_streak_freezes` the one writer of the streak-freeze columns. The old on-device bodies were kept, reachable through two switches: the device's `configBox['disable_server_freeze_settle']` and the server's `streak_settle_config.enabled` (answer `disabled`). Kept on purpose until the new path is seen working on devices (CLAUDE.md 4.6).
+
+**To do, after the founder's web deploy, APK and two-device check of OI-674.** Delete the old bodies behind `StreakSettle.serverMode` in `streak_progress_service.dart` (`commitConsume`, `commitRefill`, `refillIfNewWeek`, `grantFirstProFreezes`, `resetToFreeCapOnLapse`, `resetFreezesAfterGap`, `settleRescueRefunds`), `syncFreezes` and its retry, the merge branches of `_restoreFreezes` and `_mergeFreezeFamily`, `StreakFreezeClampMigrator`, the device switch, and `test/helpers/legacy_freeze_path.dart` with the 19 test files that select the old path. Needs the full review tier (sync).
+
+## OI-679 — Retire update_streak_progress once no shipped build calls it (OI-674 follow-on)
+
+- **Status**: OPEN
+- **Blocked on**: OI-678 and the store launch (upstream_blocked, reopen_when: store launch)
+- **Verified**: never
+- **Identified**: 2026-12-12 · filed via mint_oi.sh from branch `streak-freeze-guard`
+
+**What.** `update_streak_progress` (migration 115, replaced by migration 207) is the old freeze push. Since migration 207 it returns NULL for a server-owned row while the switch is on, and no current build calls it in server mode. Older builds still call it for a row that is not server-owned yet.
+
+**To do.** Once no shipped build can call it (after OI-678 and after the store launch decides the oldest supported build), drop the function and the grant-flag upsert it pairs with; until then it must stay. Parked: `upstream_blocked`, `reopen_when: store launch` (the oldest supported build is decided then).
+
+## OI-680 — Stale docs/sot_registry.yaml line ranges for lib/core/services/sync/sync_workout.dart that predate OI-674 (three spans stale on main)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-12 · filed via mint_oi.sh from branch `streak-freeze-guard`
+
+**What.** During OI-674 the registry sweep (cites of every diffed file mapped through the diff hunks) showed `line_range` cites of `lib/core/services/sync/sync_workout.dart` in `docs/sot_registry.yaml` that were already off on `main` before that branch: the parity gate checks bounds only, so a stale span passes. They were shifted with the branch's own edits, not re-anchored.
+
+**To do.** Re-anchor every `line_range` / `line` cite of `sync_workout.dart` to its method's doc comment or signature (code-review skill, lens 1 inserted-lines sub-check), count how many were off, and state the count here. The title's count is the number seen at the time, not a measured total.
