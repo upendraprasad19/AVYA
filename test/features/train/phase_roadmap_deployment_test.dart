@@ -283,4 +283,26 @@ void main() {
       expect(find.textContaining('HOLDING AFTER'), findsNothing);
     });
   });
+
+  // The current phase card used a green check_circle, which reads as
+  // "finished" while the finished cards above it carried nothing.
+  group('current phase card', () {
+    testWidgets('says NOW on the running phase only, with no tick', (
+      tester,
+    ) async {
+      const names = ['FOUNDATION', 'STRENGTH', 'HYPERTROPHY'];
+      for (var i = 0; i < names.length; i++) {
+        await _pump(tester, phase: i + 1, weekInPhase: 1, rankCode: 'LS');
+        final now = find.text('NOW');
+        expect(now, findsOneWidget, reason: names[i]);
+        final card = find.ancestor(of: now, matching: find.byType(Row)).first;
+        expect(
+          find.descendant(of: card, matching: find.text(names[i])),
+          findsOneWidget,
+          reason: names[i],
+        );
+        expect(find.byIcon(Icons.check_circle), findsNothing);
+      }
+    });
+  });
 }
