@@ -599,7 +599,14 @@ class _PhaseBlock extends StatelessWidget {
             if (isLocked)
               const Icon(Icons.lock, size: 14, color: AppColors.accent)
             else if (isActive)
-              const Icon(Icons.check_circle, size: 16, color: AppColors.ok),
+              Text(
+                'NOW',
+                style: AppTypography.mono.copyWith(
+                  fontSize: 9,
+                  color: AppColors.accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
           ],
         ),
       ),
