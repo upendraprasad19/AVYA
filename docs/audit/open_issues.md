@@ -8132,3 +8132,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 **What.** During OI-674 the registry sweep (cites of every diffed file mapped through the diff hunks) showed `line_range` cites of `lib/core/services/sync/sync_workout.dart` in `docs/sot_registry.yaml` that were already off on `main` before that branch: the parity gate checks bounds only, so a stale span passes. They were shifted with the branch's own edits, not re-anchored.
 
 **To do.** Re-anchor every `line_range` / `line` cite of `sync_workout.dart` to its method's doc comment or signature (code-review skill, lens 1 inserted-lines sub-check), count how many were off, and state the count here. The title's count is the number seen at the time, not a measured total.
+
+## OI-681 — Day swap: the 'Your Streak Freeze is back' toast never shows now that the server pays the refund
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-12 · filed via mint_oi.sh from branch `freeze-refund-replay`
+
+**What.** After a missed workout is swapped into today (the missed-day rescue), the confirm sheet and the picker show "Your Streak Freeze is back." when a freeze spent on the missed day was returned (`day_swap_copy.dart:191`, shown from `swap_confirm_sheet.dart:191` and `swap_picker_sheet.dart:249` when `freezeRefunded` is true). Since OI-674 the server pays that refund: `StreakProgressService.settleRescueRefunds` only asks for a settle and returns 0 in server mode (`streak_progress_service.dart:163-166`), so `swap_service.dart:693` always passes `freezeRefunded: false`. The freeze does come back (the count on Profile rises after the answer); only the sentence is never shown. Found by the deep review of PR 508 (seat G); it predates that PR.
+
+**To do.** Decide where the sentence comes from in server mode: the settle answer's `refunded_now` arrives after the sheet has closed, so either the swap waits for that answer before it reports, or the sentence moves to a place that can react to the answer (the notice path `adoptServerRow` already has). Then a behavioural test with a server answer that refunds the rescued date. Related: a refund is silent everywhere in server mode (no text says a freeze came back).

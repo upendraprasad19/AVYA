@@ -1,5 +1,7 @@
 # Streak freeze: the server decides (OI-674, closes OI-448)
 
+> **Refund rule superseded (2026-12-12):** the refund step described here ("any week", "owed until paid") is replaced by `docs/plans/streak-freeze-refund-replay.md`: a wrong spend is refunded only for this week or last week, and only when no later missed day of last week went without cover. The text below is the record of the first build.
+
 Status: v7, 2026-12-11. CONVERGED for build after six independent review rounds (section 9): round 6 found no
 way the built system is wrong beyond the stated residuals, one mechanical P1 (a self-contradiction in the
 request rule) and mechanical P2s, all applied here. Founder decisions 2026-12-11: "go wider scope" (incl. OI-448) and, after two review

@@ -1567,6 +1567,42 @@ void main() {
           reason: 'the notice names the live stock the answer left');
     });
 
+    // The refund replay (PR 508, harness case R19): ONE answer gives a freeze back for a day that
+    // was completed and spends it on a later missed day. The freeze moved; the stock did not.
+    test('C-R one answer refunds and spends: no new notice; an unshown one is kept, not doubled', () async {
+      await founderWeek();
+      await progress(stock: 0);
+      Map<String, dynamic> moved(int version) => ok(
+            available: 0,
+            usedDates: ['2026-12-08', 'refund:2026-12-08', '2026-12-10'],
+            version: version,
+            verdicts: {'2026-12-10': 'spent'},
+            spent: ['2026-12-10'],
+            refunded: ['2026-12-08'],
+          );
+      answers.add((_) => moved(5));
+      await ask('reckon');
+      expect(stock(), 0);
+      expect(used(), ['2026-12-08', 'refund:2026-12-08', '2026-12-10']);
+      expect(prog()['streak_freeze_just_used'], false);
+      expect(prog()['streak_freeze_just_used_count'] ?? 0, 0);
+
+      await HiveService.instance.userBox.put('progress', {
+        'streak_freezes_available': 0,
+        'streak_freeze_used_dates': <String>['2026-12-08'],
+        'streak_freezes_last_refill': '2026-12-07',
+        'streak_freezes_first_pro_grant_done': false,
+        'streak_progress_version': 3,
+        'streak_freeze_just_used': true,
+        'streak_freeze_just_used_count': 1,
+      });
+      clockMs += 11 * 60 * 1000;
+      answers.add((_) => moved(6));
+      await ask('tick');
+      expect(prog()['streak_freeze_just_used'], true);
+      expect(prog()['streak_freeze_just_used_count'], 1);
+    });
+
     test('C-F same-length, different dates in used_dates still replace the cache (P31)', () async {
       expect(StreakProgressService.freezeKeysDiffer({'u': ['2026-12-09']}, {'u': ['2026-12-10']}), true);
       expect(StreakProgressService.freezeKeysDiffer({'u': ['2026-12-10']}, {'u': ['2026-12-10']}), false);
