@@ -2542,6 +2542,14 @@ added, false of the flip being performed.
 - **Test:** `test/sql/streak_settle_local.sh` (the function, 116 checks, 82 mutants), `test/contracts/streak_settle_behavioral_test.dart` (the device).
 - **Prior incidents:** `9c4a17` (restore max-merge), `a8f3d1` (same-week overwrite), `b4e7a1` (restore-settled marker), `e5c9b1` (push retry), `c9d2f6` (progress merge), OI-448 (phantom grant).
 
+### 2.205 A correction RETURNS a consumed unit without replaying what the later history would have done with it (NEW 2026-12-12, diagnose `c4d9e2`, plan `docs/plans/streak-freeze-refund-replay.md`)
+- **Telltale:** after a new "give back what was wrongly charged" rule ships, an account with a long ledger gains MORE units than the incident explains (a streak freeze count of 2 where 1 was expected); the extra one is for a wrong charge months old, and the account ran out of that unit several times since.
+- **Root-cause shape:** the refund rule asks only "was this charge wrong?"; it has no age limit and never asks "would the unit still exist today?". It is designed and tested around the incident (a charge of yesterday), so every test refund is young; the first production run walks the whole old ledger.
+- **Fix pattern:** bound a refund to the period whose books are still open (this week or last week), and replay the closed days after the charge: if a day would have consumed the unit (a workout missed without cover), pay nothing. Write no marker on a denial. Do not replay unbounded history unless the store promises it is complete (here a week with no rows is never listed).
+- **Before closing a review finding as "by design":** name the test that pins the design claim and check it covers the claim's whole input range (here: the AGE of the charge), on a fixture shaped like a real long-lived account, not like the incident.
+- **Test:** `test/sql/streak_settle_local.sh` cases R1 to R17; `test/contracts/streak_refund_replay_body_diff_test.dart`.
+- **Prior incidents:** none; born in `7e4b1d` (migration 207), finding H-10 of its deep review closed wrongly.
+
 ### 2.204 A framework default that depends on ANOTHER argument silently overrides the one you set: SnackBar `persist` defaults to `action != null`, so `duration` is ignored (NEW 2026-12-11, diagnose `5f1c9e`, OI-676)
 - **Telltale:** a transient message (an UNDO bar with `duration: 10 s`) stays on screen across tabs until tapped; a late tap acts on old state. Every site of that shape behaves the same; sites without the second argument (no `action`) dismiss normally, which hides the class.
 - **Root-cause shape:** the SDK constructor derives one default from a sibling argument (Flutter 3.41.4 `snack_bar.dart:303`, `persist = persist ?? action != null`, and `scaffold.dart:622` skips the timer), and the app never states it. Behind it, the thing the bar guards (the undo stash) had no lifetime of its own, so the UI timer was its only bound.

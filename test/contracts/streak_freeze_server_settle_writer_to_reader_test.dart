@@ -33,9 +33,35 @@ String _sqlFile() {
       .whereType<File>()
       .where((f) => isSettleMigrationPath(f.path))
       .toList();
-  return applied.isNotEmpty
+  final base = applied.isNotEmpty
       ? applied.first.readAsStringSync()
       : File('test/sql/streak_settle_draft.sql').readAsStringSync();
+  return _withEffectiveInnerFunction(base);
+}
+
+/// The refund replay REPLACES `_settle_streak_freezes_at` in a later file
+/// (`NNN_streak_settle_refund_replay.sql`, else its draft): the text read here
+/// is migration 207 with that function's EFFECTIVE definition spliced in.
+String _withEffectiveInnerFunction(String base) {
+  const open = 'CREATE OR REPLACE FUNCTION public._settle_streak_freezes_at(';
+  const close = r'$fn$;';
+  final later = Directory('supabase/migrations')
+      .listSync()
+      .whereType<File>()
+      .where((f) => RegExp(r'[/\\]\d{3}_streak_settle_refund_replay\.sql$')
+          .hasMatch(f.path))
+      .toList();
+  final draft = File('test/sql/streak_refund_replay_draft.sql');
+  final replay = later.isNotEmpty
+      ? later.single.readAsStringSync()
+      : (draft.existsSync() ? draft.readAsStringSync() : null);
+  if (replay == null) return base;
+  String cut(String sql) {
+    final i = sql.indexOf(open);
+    return sql.substring(i, sql.indexOf(close, i) + close.length);
+  }
+
+  return base.replaceFirst(cut(base), cut(replay));
 }
 
 /// The source with comments blanked out (string literals kept), so a check

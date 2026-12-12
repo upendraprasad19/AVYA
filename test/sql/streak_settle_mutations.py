@@ -5,11 +5,19 @@
 #   python3 test/sql/streak_settle_mutations.py            (all, four at a time)
 #   python3 test/sql/streak_settle_mutations.py m09 m13    (some)
 # Known equivalent: m57 (the CHECK keeps the count at 3 or below).
+# The inner function lives in TWO files since the refund replay: migration 207 (superseded copy) and the
+# replay file (effective). Each mutant is made in the file that is effective for its anchor.
 import subprocess, sys, os, tempfile, concurrent.futures as cf
 W=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'))
 OUT=tempfile.mkdtemp(prefix='streak_settle_mut_')
 import glob
 src=open((glob.glob(W+'/supabase/migrations/[0-9][0-9][0-9]_streak_settle.sql') or [W+'/test/sql/streak_settle_draft.sql'])[0]).read()
+# The refund replay file REPLACES the inner function, so a mutant of that function must be made in
+# it (a mutant of migration 207's copy would change nothing). Target of a mutant: the replay file
+# when its anchor is inside 207's inner function (or its name starts with r), else migration 207.
+rsrc=open((glob.glob(W+'/supabase/migrations/[0-9][0-9][0-9]_streak_settle_refund_replay.sql') or [W+'/test/sql/streak_refund_replay_draft.sql'])[0]).read()
+_i=src.index('CREATE OR REPLACE FUNCTION public._settle_streak_freezes_at('); _j=src.index('$fn$;',_i)
+inner207=src[_i:_j]; outer207=src[:_i]+src[_j:]
 M=[
 ('m01_drop_covered', "IF v_dtxt = ANY (v_used) THEN\n        v_verd[i] := 'covered';", "IF false THEN\n        v_verd[i] := 'covered';"),
 ('m02_drop_completion_row', "IF v_has_completion OR (v_day IS NOT NULL", "IF (v_day IS NOT NULL"),
@@ -22,7 +30,7 @@ M=[
 ('m09_no_for_update', "WHERE up.user_id = p_uid FOR UPDATE;", "WHERE up.user_id = p_uid;"),
 ('m10_credit_no_cap', "v_avail := least(v_avail + 1, greatest(v_cap, v_avail));", "v_avail := v_avail + 1;"),
 ('m11_refund_no_cap', "IF v_owed AND v_avail < v_cap THEN", "IF v_owed THEN"),
-('m12_marker_when_unpaid', "IF v_owed AND v_avail < v_cap THEN\n      v_avail := v_avail + 1;", "IF v_owed THEN\n      IF v_avail < v_cap THEN v_avail := v_avail + 1; END IF;"),
+('m12_marker_when_unpaid', [("IF v_owed AND v_avail < v_cap THEN", "IF v_owed THEN"), ("      IF NOT v_blocked THEN\n        v_avail := v_avail + 1;", "      IF NOT v_blocked THEN\n        IF v_avail < v_cap THEN v_avail := v_avail + 1; END IF;")], None),
 ('m13_no_marker_test', "CONTINUE WHEN ('refund:' || v_entry) = ANY (v_used);", ""),
 ('m14_wide_completion_window', "interval '6 hours') AT TIME ZONE c_tz)", "interval '30 hours') AT TIME ZONE c_tz)"),
 ('m15_no_window_lower_bound', "AND c.completed_at >= (v_d::timestamp AT TIME ZONE c_tz)\n", "\n"),
@@ -95,19 +103,55 @@ M=[
  ('m80_unready_still_judges', "  IF NOT coalesce(p_history_ready, true) THEN\n    v_dates := ARRAY[]::date[];", "  IF false THEN\n    v_dates := ARRAY[]::date[];"),
  ('m81_wrapper_drops_ready', "p_client_ist_date, p_candidates, p_gap_start, p_history_ready)\n$fn$;", "p_client_ist_date, p_candidates, p_gap_start, true)\n$fn$;"),
  ('m82_null_ready_is_unready', "  IF NOT coalesce(p_history_ready, true) THEN\n    v_dates", "  IF NOT coalesce(p_history_ready, false) THEN\n    v_dates"),
+# The refund replay (plan docs/plans/streak-freeze-refund-replay.md): the age bound, the replay, its evidence.
+ ('r01_no_age_bound', "    CONTINUE WHEN v_d < v_monday - 7;\n", ""),
+ ('r02_age_6', "CONTINUE WHEN v_d < v_monday - 7;", "CONTINUE WHEN v_d < v_monday - 6;"),
+ ('r03_age_8', "CONTINUE WHEN v_d < v_monday - 7;", "CONTINUE WHEN v_d < v_monday - 8;"),
+ ('r04_age_inverted', "CONTINUE WHEN v_d < v_monday - 7;", "CONTINUE WHEN v_d >= v_monday - 7;"),
+ ('r05_no_replay', "IF v_d < v_monday - 1 THEN\n        v_week := NULL;", "IF false THEN\n        v_week := NULL;"),
+ ('r06_unreadable_week_pays', "IF v_week IS NULL THEN\n          v_blocked := true;", "IF v_week IS NULL THEN\n          v_blocked := false;"),
+ ('r07_no_manifest', "          AND pl.weeks @> jsonb_build_array(to_char(w.week_start, 'YYYY-MM-DD'))\n", ""),
+ ('r09_no_days_object_guard', "          AND CASE WHEN pg_column_size(w.days) <= 262144 THEN jsonb_typeof(w.days) = 'object' ELSE false END;", ";"),
+ ('r10_range_starts_late', "v_x := v_d + 1;", "v_x := v_d + 2;"),
+ ('r11_range_ends_early', "WHILE v_x < v_monday LOOP", "WHILE v_x < v_monday - 1 LOOP"),
+ ('r12_cover_ignored', "               AND NOT (v_xtxt = ANY (v_used))\n", ""),
+ ('r13_completed_status_ignored', "               AND coalesce(v_day ->> 'status', '') <> 'completed'\n", ""),
+ ('r14_completion_row_ignored', "               AND NOT EXISTS (SELECT 1 FROM public.workout_schedule_completions c\n                               WHERE c.user_id = p_uid AND c.scheduled_date = v_x)\n", ""),
+ ('r15_off_is_a_miss', "AND NOT (coalesce(v_day ->> 'type', '') IN ('rest', 'off')\n                        OR", "AND NOT (coalesce(v_day ->> 'type', '') IN ('rest')\n                        OR"),
+ ('r16_rest_type_is_a_miss', "AND NOT (coalesce(v_day ->> 'type', '') IN ('rest', 'off')\n                        OR", "AND NOT (coalesce(v_day ->> 'type', '') IN ('off')\n                        OR"),
+ ('r17_moved_is_a_miss', "IN ('rest', 'moved', 'dropped')) THEN\n              v_blocked := true;", "IN ('rest', 'dropped')) THEN\n              v_blocked := true;"),
+ ('r18_dropped_is_a_miss', "IN ('rest', 'moved', 'dropped')) THEN\n              v_blocked := true;", "IN ('rest', 'moved')) THEN\n              v_blocked := true;"),
+ ('r19_status_rest_is_a_miss', "IN ('rest', 'moved', 'dropped')) THEN\n              v_blocked := true;", "IN ('moved', 'dropped')) THEN\n              v_blocked := true;"),
+ ('r20_non_object_day_is_a_miss', "IF v_day IS NOT NULL AND jsonb_typeof(v_day) = 'object'\n", "IF v_day IS NOT NULL\n"),
+ ('r21_sunday_needs_a_week', "IF v_d < v_monday - 1 THEN\n        v_week := NULL;", "IF v_d < v_monday THEN\n        v_week := NULL;"),
+ ('r22_wrong_week', "AND w.week_start = v_monday - 7\n", "AND w.week_start = v_monday\n"),
+ ('r23_marker_on_denied', "      IF NOT v_blocked THEN\n        v_avail := v_avail + 1;", "      IF v_blocked THEN v_used := v_used || ('refund:' || v_entry); END IF;\n      IF NOT v_blocked THEN\n        v_avail := v_avail + 1;"),
+ ('r24_blocked_never_pays_reset', "          v_blocked := true;\n        ELSE", "          v_blocked := true;\n          v_cap := 0;\n        ELSE"),
 ]
 only=sys.argv[1:]
 def one(m):
     name,a,b=m
-    n=src.count(a)
-    if n!=1: return (name,'NOT-APPLIED count=%d'%n,'')
+    pairs=a if isinstance(a,list) else [(a,b)]
+    in_inner=name.startswith('r') or all(inner207.count(x)==1 or rsrc.count(x)==1 and outer207.count(x)==0 for x,_ in pairs)
+    base=rsrc if in_inner else src
+    if not in_inner and any(outer207.count(x)!=1 for x,_ in pairs):
+        return (name,'NOT-APPLIED outside count=%s'%[outer207.count(x) for x,_ in pairs],'')
+    if any(base.count(x)!=1 for x,_ in pairs):
+        return (name,'NOT-APPLIED count=%s in %s'%([base.count(x) for x,_ in pairs],'replay' if in_inner else '207'),'')
+    out=base
+    for x,y in pairs: out=out.replace(x,y)
     f=os.path.join(OUT,'%s.sql'%name)
-    open(f,'w').write(src.replace(a,b))
-    env=dict(os.environ,FSQL=os.path.abspath(f),STREAK_SETTLE_CONTAINER='oi674-mut-'+name.split('_')[0])
+    open(f,'w').write(out)
+    env=dict(os.environ,STREAK_SETTLE_CONTAINER='oi674-mut-'+name.split('_')[0])
+    env['RSQL' if in_inner else 'FSQL']=os.path.abspath(f)
     r=subprocess.run(['bash',W+'/test/sql/streak_settle_local.sh'],env=env,capture_output=True,text=True)
     fails=[l[5:].split(' ')[0] for l in r.stdout.splitlines() if l.startswith('FAIL ')]
-    tail='' if fails else r.stdout.strip().splitlines()[-1][:120]
-    return (name,'rc=%d red=%d'%(r.returncode,len(fails)),' '.join(fails) or tail)
+    tail='' if fails else (r.stdout.strip().splitlines() or ['(no output)'])[-1][:120]
+    # A 207 mutant that leaves the inner function client-callable is stopped by the replay file's own
+    # self-check (it raises, so the file does not apply): that is a kill, reported as such.
+    if not fails and r.returncode==2 and 'the refund replay file failed to apply' in tail and 'executable by a client role' in (r.stdout+r.stderr):
+        return (name+' [207]','KILLED-AT-APPLY by the replay self-check',tail)
+    return (name+(' [replay]' if in_inner else ' [207]'),'rc=%d red=%d'%(r.returncode,len(fails)),' '.join(fails) or tail)
 ms=[m for m in M if not only or m[0].split('_')[0] in only]
 with cf.ThreadPoolExecutor(4) as ex:
     for res in ex.map(one,ms): print(*res,sep=' | ',flush=True)

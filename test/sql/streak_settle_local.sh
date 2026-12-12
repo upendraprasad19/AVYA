@@ -240,6 +240,15 @@ SQL
 
 pg < "$FSQL" || { echo "the SQL file failed to apply"; exit 2; }
 pg < "$FSQL" || { echo "the SQL file is not re-runnable"; exit 2; }
+# The refund replay (the migration *_streak_settle_refund_replay.sql, else its draft): replaces the
+# inner function of the file above, so every case below runs the EFFECTIVE function.
+RSQL_DEFAULT="$(ls "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_streak_settle_refund_replay.sql 2>/dev/null | head -1)"
+[ -n "$RSQL_DEFAULT" ] || RSQL_DEFAULT="$HERE/streak_refund_replay_draft.sql"
+RSQL="${RSQL:-$RSQL_DEFAULT}"
+[ -f "$RSQL" ] || { echo "MISSING FILE: $RSQL"; exit 2; }
+echo "rehearsing: $RSQL"
+pg < "$RSQL" || { echo "the refund replay file failed to apply"; exit 2; }
+pg < "$RSQL" || { echo "the refund replay file is not re-runnable"; exit 2; }
 
 pg <<'SQL' || { echo "helper t.s failed"; exit 2; }
 -- The settle call with the clock pinned; the device's date is the server's unless given.
@@ -411,6 +420,7 @@ run "S12c no refund: completed 07:00 the next day; nor stamped the day before" "
 select t.up(:'u', 0, '{2026-12-08,2026-12-05}', '2026-12-07');
 select t.done(:'u', '2026-12-08', '2026-12-09 07:00:00+05:30');
 select t.done(:'u', '2026-12-05', '2026-12-04 23:50:00+05:30');
+select t.day(:'u', '2026-12-06', '{"type":"rest","status":"planned"}');
 select t.sum(t.s(:'u', :'thu', '[]'));
 select t.r(:'u');
 SQL
@@ -1123,6 +1133,177 @@ check "S24d one credit, one debit" "0|2026-12-09|2026-12-07|f|-|t|1" "$(pg -t -A
 
 check "S27c no row ever left the 0..3 range or lost ownership bookkeeping" "0" \
   "$(pg -t -A -c "select count(*) from public.user_progress where streak_freezes_available not between 0 and 3")"
+
+# ── R: the refund replay. Clock: Thursday 2026-12-10 (this Monday 12-07, last week 11-30..12-06). ──
+W='{"type":"workout","status":"planned"}'
+run "R1 the founder's shape: a spend from September is final, this week's wrong spend comes back" "ok v[] sp[] rf[12-08] f[];1|2026-09-16,2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-09-16,2026-12-08}', '2026-12-07');
+select t.done(:'u', '2026-09-16', '2026-09-16 10:00:00+05:30');
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.day(:'u', '2026-12-02', '$W');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R2 last week's wrong spend, nothing missed after it (dropped, completed, rest, moved, off): refunded" "ok v[] sp[] rf[12-01] f[];1|2026-12-01,refund:2026-12-01|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-01}', '2026-12-07');
+select t.done(:'u', '2026-12-01', '2026-12-01 10:00:00+05:30');
+select t.day(:'u', '2026-12-02', '{"type":"workout","status":"dropped"}');
+select t.day(:'u', '2026-12-03', '{"type":"workout","status":"completed"}');
+select t.day(:'u', '2026-12-04', '{"type":"rest","status":"planned"}');
+select t.day(:'u', '2026-12-05', '{"type":"workout","status":"moved"}');
+select t.day(:'u', '2026-12-06', '{"type":"off","status":"planned"}');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+for X in 2026-12-03 2026-12-04 2026-12-06; do
+run "R3 a workout missed without cover on $X, after the spend: no refund, no marker" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '$X', '$W');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+done
+
+run "R4 the later missed day is covered by its own freeze: refunded" "ok v[] sp[] rf[12-02] f[];1|2026-12-02,2026-12-04,refund:2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02,2026-12-04}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R5 the later planned day has a completion row (the row was not updated): refunded" "ok v[] sp[] rf[12-02] f[];1|2026-12-02,refund:2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.done(:'u', '2026-12-04', '2026-12-09 21:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R6 a day with no row, a non-object day and a workout row with status rest are not misses: refunded" "ok v[] sp[] rf[12-02] f[];1|2026-12-02,refund:2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '"not an object"');
+select t.day(:'u', '2026-12-05', '{"type":"workout","status":"rest"}');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R7 a day object with no type and no status is a workout day: a miss, no refund" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '{"workout_name":"Legs"}');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R8 a missed day ON the spend's day or before it does not block" "ok v[] sp[] rf[12-03] f[];1|2026-12-03,refund:2026-12-03|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-03}', '2026-12-07');
+select t.done(:'u', '2026-12-03', '2026-12-03 10:00:00+05:30');
+select t.day(:'u', '2026-12-02', '$W');
+select t.day(:'u', '2026-12-03', '$W');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R9 last week is not listed in the manifest: no refund yet; once listed, refunded" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1;ok v[] sp[] rf[12-02] f[];1|2026-12-02,refund:2026-12-02|2026-12-07|f|-|t|2" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '{"type":"rest","status":"rest"}', false);
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+select t.day(:'u', '2026-12-05', '{"type":"rest","status":"rest"}', true);
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R10 no week row at all for last week: no refund, no error" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R11 a manifest that is not an array: no refund, no error" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '{"type":"rest","status":"rest"}');
+update public.user_workout_plan set weeks = '{"2026-11-30": true}'::jsonb where user_id = :'u';
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R11b a week row whose days are not an object: no refund, no error" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '{"type":"rest","status":"rest"}');
+update public.user_schedule_weeks set days = '[]'::jsonb where user_id = :'u';
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R12 last Sunday's spend (made at 00:00 on Monday): refunded with no week row needed" "ok v[] sp[] rf[12-06] f[];1|2026-12-06,refund:2026-12-06|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-06}', '2026-12-07');
+select t.done(:'u', '2026-12-06', '2026-12-06 10:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R13 the age bound: last week's Monday is still open, the Sunday before it is final" "ok v[] sp[] rf[11-30] f[];1|2026-11-29,2026-11-30,refund:2026-11-30|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-11-29,2026-11-30}', '2026-12-07');
+select t.done(:'u', '2026-11-29', '2026-11-29 10:00:00+05:30');
+select t.done(:'u', '2026-11-30', '2026-11-30 10:00:00+05:30');
+select t.day(:'u', '2026-12-01', '{"type":"rest","status":"rest"}');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R14 a miss of THIS week does not block the refund and takes the refunded freeze in the same call" "ok v[12-09=spent] sp[12-09] rf[12-08] f[];0|2026-12-08,refund:2026-12-08,2026-12-09|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-08}', '2026-12-07');
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.day(:'u', '2026-12-09', '$W');
+select t.sum(t.s(:'u', :'thu', '[{"d":"2026-12-09"}]'));
+select t.r(:'u');
+SQL
+
+run "R15 not ready: the refund is paid and no day judged; the next ready call spends it on this week's miss" "ok v[] sp[] rf[12-08] f[];1|2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|1;ok v[12-09=spent] sp[12-09] rf[] f[];0|2026-12-08,refund:2026-12-08,2026-12-09|2026-12-07|f|-|t|2" <<SQL
+select t.up(:'u', 0, '{2026-12-08}', '2026-12-07');
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.day(:'u', '2026-12-09', '$W');
+select t.sum(t.s(:'u', :'thu', '[{"d":"2026-12-09"}]', null, null, false));
+select t.r(:'u');
+select t.sum(t.s(:'u', :'thu', '[{"d":"2026-12-09"}]'));
+select t.r(:'u');
+SQL
+
+run "R16 two owed dates: the first is blocked by a later miss, the second (after that miss) is judged on its own" "ok v[] sp[] rf[12-05] f[];1|2026-12-01,2026-12-05,refund:2026-12-05|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-01,2026-12-05}', '2026-12-07');
+select t.done(:'u', '2026-12-01', '2026-12-01 10:00:00+05:30');
+select t.done(:'u', '2026-12-05', '2026-12-05 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R17 the cap is full: an owed refund stays owed, no marker" "ok v[] sp[] rf[] f[];1|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 1, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '{"type":"rest","status":"rest"}');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R18 an unreadable last week blocks only its own date: this week's owed date after it in the ledger is still refunded" "ok v[] sp[] rf[12-08] f[];1|2026-12-02,2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02,2026-12-08}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
 
 # ── G: the direct-write guard (the migration *_streak_freeze_guard.sql, else its draft) ──
 GSQL_DEFAULT="$(ls "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_streak_freeze_guard.sql 2>/dev/null | head -1)"

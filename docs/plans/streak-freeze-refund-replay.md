@@ -1,0 +1,171 @@
+# Streak freeze: a refund is paid only if the freeze could not have been used since
+
+Status: PLAN v3 (2026-12-12): review rounds 1 and 2 folded in (section 7). Nothing built, nothing live.
+Parent: OI-674, `docs/plans/streak-freeze-spend-integrity.md`, migration `207_streak_settle.sql` (applied, immutable).
+
+## 1. What happened (measured, founder account, read-only, 2026-12-12)
+
+At the first settle on the new build the function refunded TWO spends: 2026-12-10 and 2026-09-16. Count 0 -> 2.
+
+- 2026-12-10: spent this week on a day completed on the phone. Nothing happened since that could have used the freeze. Correct.
+- 2026-09-16: completed that day, so the spend was wrong. But in the week 2026-11-30 the account missed workouts on 12-02, 12-03,
+  12-04 and 12-05 with no freeze left (cloud `user_schedule_weeks`: `type: workout`, `status: planned`, no completion row), and before
+  that on 11-23 and 11-28. A freeze that had not been wrongly spent in September would have been spent on one of those days. Giving
+  it back today creates a freeze that the account's own history had already consumed. The founder's rule (2026-12-12): "any refund
+  which was supposed to happen was supposed to be consumed also last week". Correct count: 1.
+
+## 2. Writers and readers
+
+- Writer: `supabase/migrations/207_streak_settle.sql`, function `_settle_streak_freezes_at`, step 4 (the refund loop, lines 228-279):
+  for every plain ledger date before today without a `refund:` marker it pays a refund when the cloud holds the day as completed
+  (inside the day's window), moved away in time, or rescued into a later day of the same week (current week only), while the count
+  is below the cap. No other condition. The deep review raised "a refund is paid for a completion at any time" (finding H-10) and it
+  was closed as by design; that closure was wrong.
+- Readers: the device caches the answer (`StreakProgressService.replaceFreezeKeysFromCloud`); `FreezeLedger`
+  (`streak_progress_service.dart:764`) reads `refund:<date>` markers. No device rule changes: the device never decides a refund in
+  server mode.
+- Later steps of the SAME call that matter: step 7-9 judge the candidates the device sends, newest first. A missed day of the
+  CURRENT week (on or after the credited Monday) is spent from the stock, so a freeze refunded in step 4 is re-used at once on a
+  later miss of this week. A missed day BEFORE the credited Monday is `unfundable` (the horizon: a closed week stays as it was).
+  So the only refunds that survive wrongly are those where the freeze would have been used in a CLOSED week.
+
+## 3. The rule (v3)
+
+A refund puts the freeze back as if it had never been spent. So it is paid only while the account's books for that day are still
+open, and only if the freeze could not have been used since:
+
+> A wrong spend for day D is refunded only when (a) D is in this week or last week, and (b) no workout day after D and before this
+> week's Monday was missed without cover.
+
+Order inside step 4, for one ledger date D that passed an existing "owed" test: (1) age: `D >= v_monday - 7`, else skip (final, no
+marker); (2) cap room (`v_avail < v_cap`), else stop as today (stays owed, no marker); (3) the replay; (4) pay and write the marker.
+
+- **Why a week bound and why this one.** Both review rounds ended at the same place: a replay over months needs the cloud to hold
+  every week since D, and the manifest does not promise that (a week with no rows is never listed; a restore that failed drops a
+  week), which gives either permanent denials or a freeze that appears months later when old data arrives: the founder's complaint
+  again. Proof that a day was completed arrives late by hours or days (the other device syncs), so the books of a week close when
+  the next week ends. `v_monday - 7` is last week's Monday: a wrong spend for last Sunday (made at 00:00 this Monday) and for any day
+  of last week is still open; anything older is final.
+- Replay range: the days X with D < X < v_monday. With (a) this is at most the rest of LAST week (0 to 6 days); it is empty for a D
+  in the current week (so the rescue branch is never affected) and for D = last Sunday.
+- Days on or after `v_monday` are not replayed: steps 7-9 judge them with the refunded stock on the first ready call that sends
+  them (in the same call when `p_history_ready` is true).
+- Evidence: when the range is not empty, last week must be readable (listed in the manifest, a week row inside the size bounds,
+  the exact guards of `_streak_cloud_day`). D is itself a day of last week that some device judged, so that week has rows; an
+  unreadable last week means "not pushed yet", and the refund waits (no marker) until it is or until D ages out next Monday.
+- A day X of the range is "missed without cover" when ALL hold:
+  - the week row holds a day object for X (an absent day key is a day with no plan: the device walk ends the chain there without
+    spending a freeze, `workout_repository.dart:587-615`, so it is not a consumer);
+  - it is a workout day: NOT (`type` in rest/off OR `status` in rest/moved/dropped), the exact `v_not_workout` predicate of step 9;
+  - it is not completed: no `workout_schedule_completions` row for X and `status` is not `completed` (step 9's predicate);
+  - X is not in the ledger as a plain date (a plain date is cover).
+- A denied refund writes NO marker. Inside the open window it is paid by a later call if the evidence changes (a late completion row
+  for the missed day). After the window it is final. A paid refund is never taken back.
+- Implementation: one query over ONE week row (last week's), with `_streak_cloud_day`'s size and type guards before any day is
+  read, so a malformed row denies and never raises. It runs only for a date that is owed, unmarked, young enough and has cap room.
+
+Founder row under the rule: 09-16 is older than last week's Monday (2026-11-30) -> final, not refunded; 12-10 is in the current
+week -> refunded. Count 1.
+
+Stated limits (accepted, written down so nobody rediscovers them as bugs):
+- A wrong spend whose proof arrives more than one closed week late is never refunded.
+- A miss of last week that happened only BECAUSE the freeze had been wrongly spent also denies the refund (the founder's example).
+- A closed-week miss denies the refund even where the function would have called that miss `unfundable` had it been sent late.
+- The cloud can be behind a device (a newer local week not pushed yet): the replay reads the cloud's rows. Mostly this errs toward
+  denial (a completion not pushed looks like a miss); a workout day that exists only on the device cannot deny.
+- `status: rest` on a workout-type row is "not a workout" for the server (step 9) and a workout for the device walk: an existing
+  difference the replay copies.
+
+Not chosen:
+- "Refund only this week's spends": a wrong spend for a Sunday is made at 00:00 on Monday, already the next week.
+- A day-count window with no replay: pays a freeze that an uncovered miss inside the window would have used.
+- A replay with no age bound (v2) or a longer one (28 days in v1, 8 weeks in review 2): needs complete history the cloud does not
+  promise, and lets an old freeze appear when old data arrives.
+- Re-spending the refund on the old uncovered miss (repairing the broken streak): changes history the horizon rule leaves closed.
+
+## 4. Build
+
+1. `test/sql/streak_refund_replay_draft.sql` (four-tag header): `CREATE OR REPLACE FUNCTION public._settle_streak_freezes_at(...)`
+   with the body of migration 207 plus the cap-first order and the replay query in step 4, and its new DECLAREs.
+   `SECURITY DEFINER` and `SET search_path = ''` restated (a replace resets them, migrations CLAUDE.md); signature unchanged so the
+   ACL is kept; a self-check block reads `prosecdef`, `proconfig` and `has_function_privilege` for anon / authenticated.
+   No other object changes. Rollback: re-run the function text of migration 207.
+2. A contract test pins that the draft's function body equals migration 207's body except the added lines (a diff with an exact,
+   listed set of inserted lines), so a silent edit elsewhere in the 300-line body cannot ride along.
+3. Harness `test/sql/streak_settle_local.sh`: applies 207, then the draft (twice), then runs the existing S cases against the
+   REPLACED function. New cases R1.. :
+   - the founder's exact ledger and weeks (09-16 not refunded, 12-10 refunded, count 1);
+   - a wrong spend last week with no later uncovered miss -> refunded; with one -> not refunded, no marker;
+   - a later missed day that IS covered (plain ledger date) does not block; a later rest / moved / dropped day does not block;
+     a later day with no cloud row does not block; a later completed day does not block;
+   - an uncovered miss in the CURRENT week does not block the refund and is then spent by step 9 in the same call;
+   - age: D = v_monday - 7 (last Monday) eligible, D = v_monday - 8 final with a clean history and with a completion row; a
+     Sunday spend refunded on Monday (empty range, no week row needed);
+   - evidence: last week missing from the manifest / no week row / oversized `days` / oversized or non-array manifest -> not
+     refunded, no marker, no error; the week arrives -> refunded on the next call;
+   - day shapes: `type` or `status` null, a non-string, a day object without `type` (a workout: step 9's reading), a non-object day;
+   - two owed dates with cap room for one: the older is judged first (`ORDER BY`), the replay result of one does not leak to the other;
+   - `p_history_ready` false: the refund is paid, nothing judged; the following ready call spends it on this week's miss;
+   - a refund paid in the same call as a gap reset (existing behaviour, pinned); cap full: no replay runs, stays owed;
+   - the uncovered miss on D+1 and on v_monday-1 (both ends of the range); a miss on D itself or before D does not block.
+   Existing S cases whose expectation changes are counted first and listed in the diagnose doc (never loosened silently).
+4. Mutation runner: the 82 mutants of the function are re-pointed at the draft (the effective body), plus new ones: replay removed,
+   each of the four conditions of "missed without cover" removed or inverted, range bounds off by one at both ends, the age bound removed / off by one day each way / wrong
+   direction, the evidence check removed, the `X < v_monday` bound dropped (a current-week miss would deny), the cap check moved after the replay with a side effect, a
+   marker written on a denied refund.
+5. Device: no code change. THREE readers take migration 207's text by file name and must read the EFFECTIVE function instead:
+   `test/contracts/streak_freeze_server_settle_writer_to_reader_test.dart` (first file matching `NNN_streak_settle.sql`),
+   `test/sql/streak_settle_mutations.py` (glob `[0-9][0-9][0-9]_streak_settle.sql`) and the harness `DEFAULT_SQL`. The new file is
+   named `<N>_streak_settle_refund_replay.sql` (it matches neither pattern by accident); each reader gets an explicit list: 207 for
+   the objects it still defines, the new file for `_settle_streak_freezes_at`. A mutant whose anchor exists only in 207's copy of
+   the inner function is not counted.
+6. Records: new diagnose doc (own id), closure ledger entry reopening H-10, plan-review record, bug-class entry
+   ("a refund without a replay of what would have consumed it").
+
+## 5. Live steps (each needs the founder's own go; the database must be healthy)
+
+1. Apply the migration (number minted at apply time), post-apply read of `prosecdef`, `proconfig`, ACL and `md5(prosrc)`.
+2. Founder row correction, AFTER step 1 (before it the old rule would pay 09-16 again): one UPDATE for the founder's user id,
+   guarded by `WHERE ... AND streak_freezes_available = 2 AND 'refund:2026-09-16' = ANY (streak_freezes_used_dates)`: set
+   `streak_freezes_available = 1`, REMOVE the element `refund:2026-09-16` (the ledger must not say a freeze was returned that was
+   not; the plain date 2026-09-16 stays and keeps covering that day), and bump `streak_progress_version` by one so devices adopt
+   it. Under the new rule 09-16 is final by age, so nothing pays it again. Run as the migration role (the guard's role condition is
+   false). A rollback of step 1 to the function of migration 207 would pay it again: the rollback note says so.
+3. Other accounts: every account is a testing account (CLAUDE.md section 1); rows that settled under the old rule before step 1
+   are listed read-only and reported; no automatic correction.
+
+## 6. Base and ordering
+
+Migration 208 (the direct-write guard) is LIVE (applied 2026-12-12 18:44 IST, read back) but its file is in the unmerged PR 505,
+so this branch's tree stops at 207. This branch merges `main` after PR 505 lands and before its own review hash is taken; the
+harness then applies 207, the new file, 208. The founder row UPDATE of section 5 runs as the migration role, for which the guard's
+role condition is false (read from the live trigger definition: `WHEN (CURRENT_USER = ANY (ARRAY['authenticated','anon']))`). The
+founder row's stamp was read as 2026-12-07 (credit not due this week), so the call after the correction does not credit.
+
+## 7. Review round 1 (2026-12-12), folded in
+
+- Round 1 replaced v1's 28-day bound by "complete evidence since D" (v2); the read count claim "34" was wrong and is gone.
+- Cap before replay. "Re-spent in the same call" corrected to "on the first ready call that sends it".
+- A NULL day was "no evidence, never a miss": split into an unreadable WEEK (denies) and an absent DAY inside a readable week (not a miss).
+- The three file-name readers named (section 4.5). Existing S cases that change expectation: none found (every refund case is
+  dated in the current week of its clock); to be confirmed by the run.
+- Device: no path asks forever (rescue is current-week only); the kept `refund:2026-09-16` marker is skipped by the device's
+  owed scan (a date before this week's Monday).
+
+### Round 2 (2026-12-12)
+
+- P1: a week with no rows is never listed in the manifest, so v2's complete-evidence rule denied for good any spend before an empty
+  week. P1: a v2 denial could turn into a payment months later when a week row or a late completion arrived. Both removed with
+  their cause: v3 bounds the rule to this week and last week (one week row), instead of adding a second mechanism on top.
+- Query safety: reuse `_streak_cloud_day`'s guards verbatim, evidence before any day is read (section 3, implementation).
+- Founder row: remove the marker instead of keeping it (section 5).
+- Cases and mutants added (section 4.3, 4.4). Stated limit added: the cloud can be behind a device.
+
+## 8. Open points (answered by the rounds)
+
+- Is the week-level evidence test right at both ends (D's own week, the week before `v_monday`), and can a normal account fail it
+  for a recent date (a week row not pushed yet for last week)?
+- Does a plain ledger date that was itself refunded count as cover (it was completed, so it is not a miss anyway)?
+- Cost: the replay runs only for a date that already passed an "owed" test and is unrefunded and eligible; one set query per such
+  date per call. Is there a path where it runs on every call for a long time (a denied date is re-judged on every call for up to 365 days)?
+- Any reader on the device that assumes an old wrong spend is eventually refunded (`_rescueOwed`, the notice count)?
