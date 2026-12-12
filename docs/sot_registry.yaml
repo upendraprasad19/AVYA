@@ -24600,6 +24600,10 @@ concepts:
         line_range: 1-9999
         method: "settle_streak_freezes / _settle_streak_freezes_at / update_streak_progress -- the rule (applied live 2026-12-11 21:54 IST as migration 207)"
         semantic: cloud-write
+      - file: supabase/migrations/209_streak_settle_refund_replay.sql
+        line_range: 1-9999
+        method: "_settle_streak_freezes_at -- the effective body since 2026-12-13 00:18 IST: 207's text plus the refund rule (this week or last week only, and no later missed workout day without cover before this week's Monday); diagnose c4d9e2"
+        semantic: cloud-write
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/repositories/workout_repository.dart

@@ -152,6 +152,14 @@ Not chosen:
 3. Other accounts: every account is a testing account (CLAUDE.md section 1); rows that settled under the old rule before step 1
    are listed read-only and reported; no automatic correction.
 
+### Done (2026-12-13, founder go "Approved both 1 and 2")
+
+Step 1: minted `mig/209`, the draft copied byte for byte to `supabase/migrations/209_streak_settle_refund_replay.sql`, rehearsed
+on that file (174 checks), applied 2026-12-13 00:18 IST. Live read: one definition, `prosecdef` true, empty `search_path`, ACL
+`postgres` and `service_role`, `md5(prosrc)` `bedc205ac77695b0e00798c44e027f52` (the file's body). Step 2: the statement above
+returned one row: count 2 to 1, `refund:2026-09-16` removed, version 352. Step 3: 45 rows, 2 server-owned, none holds a refund
+marker older than last week. The draft file is deleted; the harness and the tests read the migration.
+
 ## 6. Base and ordering
 
 Migration 208 (the direct-write guard) is LIVE (applied 2026-12-12 18:44 IST, read back) but its file is in the unmerged PR 505,

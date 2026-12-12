@@ -176,13 +176,13 @@ findings:
 
   - id: L-1
     title: "Live apply of the replay migration (mint the number, staged review, ledger, guide and registry rows)"
-    terminal_state: blocked_on_user
-    reason: "a live prod apply needs the founder's own go"
+    terminal_state: verified_clean
+    evidence: "founder go 2026-12-12 ('Approved both 1 and 2'); migration 209 applied 2026-12-13 00:18 IST (HTTP 201) after a rehearsal of the exact file (174 checks); live read: one definition, prosecdef true, search_path empty, ACL postgres and service_role, md5(prosrc) bedc205ac77695b0e00798c44e027f52 = the file's body; ledger entry 209; the apply commit was read by a fresh review seat (seat I: no defect in the migration, five P3 notes on the records, four fixed, one on the immutable header left), its review file is added by that commit under docs/reviews/"
 
   - id: L-2
     title: "Correction of the founder row after the apply (plan section 5, step 2)"
-    terminal_state: blocked_on_user
-    reason: "a live data write needs the founder's own go"
+    terminal_state: verified_clean
+    evidence: "same go; the plan's section 5 step 2 statement run once as the migration role after the apply: one row returned, count 2 to 1, refund:2026-09-16 removed, version 351 to 352; read after: 45 rows, 2 server-owned, none with a refund marker older than last week"
 
   - id: L-3
     title: "Web deploy, APK and the two-device check"
