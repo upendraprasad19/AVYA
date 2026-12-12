@@ -1,3 +1,12 @@
+---
+staged_against: freeze-refund-replay
+reviewed_at: 2026-12-12T22:00:00+05:30
+blast_radius: catastrophic
+verdict: accepted
+verdict_note: no P0, no P1; six findings, all closed in the commit that added this report or filed (the sentence under the title said so from the start; this header gives the merge gate its line-anchored field)
+reviewer: sonnet seats (founder rule, never Opus), context-blind, read-only
+---
+
 # Deep review (Hermes pass) - the streak freeze refund replay (PR 508, OI-674)
 
 Date: 2026-12-12. Subject: `test/sql/streak_refund_replay_draft.sql` at `c505d5c87` (the draft that replaces
