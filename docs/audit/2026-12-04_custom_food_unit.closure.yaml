@@ -1,0 +1,91 @@
+# Closure ledger - custom-food-unit (programme step 6b: a custom food or drink measured in g or ml; PR 427).
+# Gate 40. One terminal_state per finding; no `deferred:` key. The B-pass was ONE round of two seats on 798b4af1; its
+# folds land in the commit that carries this file (`custom-food-unit@branch`).
+
+batch: custom-food-unit
+plan_review_record: docs/plan-reviews/custom-food-unit.md
+bpass_review: docs/reviews/custom-food-unit-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-04-custom-food-weight-unit-7d3f9a.md
+total_findings: 14
+closed_count: 14
+
+findings:
+  - id: U1-MIGRATION-200
+    title: "migration 200: user_custom_foods.weight_unit text, CHECK g/ml, no default; applied live after the founder's go"
+    terminal_state: closed_in_commit
+    commit: "eaad38228"
+    verification: "rehearsed in local docker (21 checks, six mutants red), cmp-identical copy, applied via MCP apply_migration; live after: nullable text, CHECK validated, authenticated SELECT/INSERT/UPDATE, 0 non-null rows; ledger hash verified by Gate 39; Gate 14 pass"
+
+  - id: U2-RULES-WRITER
+    title: "custom_food_rules unit helpers + the writer stating the unit on every create and edit, decisions on the merged row"
+    terminal_state: closed_in_commit
+    commit: "9fa6dc5cb"
+    verification: "test/contracts/custom_food_unit_behavioral_test.dart green; rules and writer mutants red; one equivalent mutant (contentChanged on fields) argued and re-attacked by the B-pass"
+
+  - id: U3-PROJECTION
+    title: "push projection sends weight_unit only when exactly g or ml and the switch is on; the restore round trip"
+    terminal_state: closed_in_commit
+    commit: "9fa6dc5cb"
+    verification: "test/sync/custom_food_unit_sync_test.dart green (second pass after an ml-to-g edit, legacy row, stray strings, switch, round trip to a new device); three projection mutants red"
+
+  - id: U4-SHEET
+    title: "G | ML toggle, Weight / Volume label, suffix, heading, error copy, share Switch off and disabled for ml, EDIT notice, 320 px layout"
+    terminal_state: closed_in_commit
+    commit: "9fa6dc5cb"
+    verification: "test/widgets/custom_food_unit_sheet_test.dart green; share-Switch and both servingUnit call-site mutants red"
+
+  - id: U5-DIET-AND-EF
+    title: "freePickItem off-step fallback names ml; the Grams label reads a writer-created ml food; promote-community-item skips ml"
+    terminal_state: closed_in_commit
+    commit: "9fa6dc5cb"
+    verification: "behavioral tests green; fallback mutant red; deno check clean; 5 Deno tests green, EF mutant red"
+
+  - id: U6-DOCS-REGISTRY
+    title: "plan, diagnose 7d3f9a, bug class 2.189, nested CLAUDE.md rows, naming conventions, SoT registry (cites recomputed by anchor), OI-558 item 3, OI-587 extended, programme rows 6d / 6e / 7"
+    terminal_state: closed_in_commit
+    commit: "9fa6dc5cb"
+    verification: "check_sot_registry_parity PASS after the merge with main; validate_diagnose_doc PASS; pre-commit gate loop OK"
+
+  - id: B-A1-UNREADABLE-BOX-TEST
+    title: "P2 (seat A): the 'unreadable box means ON' test never made the box unreadable"
+    terminal_state: closed_in_commit
+    commit: "custom-food-unit@branch"
+    verification: "the test closes configBox and asserts ON; mutant (catch returns false) red"
+
+  - id: B-A2-APPROVED-G-TO-ML
+    title: "P3 (seat A): an approved, submitted g food edited to ml had no test"
+    terminal_state: closed_in_commit
+    commit: "custom-food-unit@branch"
+    verification: "test added; mutant (approved branch dropped) red (E=3); the 4c lock owns refusing the edit (OI-588), named in the diagnose doc"
+
+  - id: B-A3-SWITCH-OFFERS-ML
+    title: "P3 (seat A): with the kill switch engaged the sheet still offers ml and the choice is not saved"
+    terminal_state: verified_clean
+    evidence: "debug-only switch (OI-95); the plan states the toggle is deliberately not behind the switch; recorded in the diagnose doc impact list"
+
+  - id: B-A4-TEXT-COUNT-PIN
+    title: "P3 (seat A): the exactly-two-readers pin counts text, a comment could flip it"
+    terminal_state: verified_clean
+    evidence: "brittle in the safe direction: a real third reader reddens it, a comment gives a false red that a reader fixes by rewording"
+
+  - id: B-B1-B4-DOC-WORDING
+    title: "P3 (seat B): the diagnose doc tiers 3 and 5 said the apply was pending; OI-558 item 3 wording; OI-589 / OI-590 dates; OI-590 suggestMeal wording"
+    terminal_state: closed_in_commit
+    commit: "custom-food-unit@branch"
+    verification: "diagnose tiers rewritten as verified with the live evidence, OI text and dates corrected from the clock"
+
+  - id: B-B5-REVIEW-LIST-OLD-BUILD
+    title: "P3 (seat B): get-community-review-items has no unit filter, an old build could push an ml row for review"
+    terminal_state: verified_clean
+    evidence: "a new client cannot push one (customFoodShareable false for ml); the promote guard mirrors it; every account is a testing account; the review list carries the unit in step 6e (OI-590)"
+
+  - id: LIVE-DEPLOY-PROMOTE-COMMUNITY-ITEM
+    title: "live deploy of promote-community-item (the 6a guard plus the 6b ml skip)"
+    terminal_state: blocked_on_user
+    reason: "an Edge Function deploy to the live project needs the founder's own explicit go (CLAUDE.md 4.3), independent of this merge; not yet asked or given"
+
+  - id: DEVICE-CHECK-6B
+    title: "the device check of 6b"
+    terminal_state: blocked_on_user
+    reason: "on the programme's end-of-run device list (founder's device): an ml food reads ml in the sheet and the diet chart, survives a restore on a NEW device, and an ml food edited back to g reads g in the cloud column"

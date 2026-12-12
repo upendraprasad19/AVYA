@@ -1,0 +1,648 @@
+{
+ "_note": "Recorded from the suggestMeal handler BEFORE OI-623 (commit 7c2c51d12^) over these foods; the library-only answer must stay byte for byte the same (suggestMeal_own_foods_test.ts replays it). Not regenerated from the new code.",
+ "foods": [
+  {
+   "id": "g1",
+   "name": "Alpha",
+   "category": "x",
+   "calories_std": 300,
+   "protein_std": 30,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g2",
+   "name": "Bravo",
+   "category": "x",
+   "calories_std": 300,
+   "protein_std": 25,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g3",
+   "name": "Charlie",
+   "category": "x",
+   "calories_std": 200,
+   "protein_std": 25,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g4",
+   "name": "Delta",
+   "category": "x",
+   "calories_std": 300,
+   "protein_std": 0,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g5",
+   "name": "Echo",
+   "category": "x",
+   "calories_std": 700,
+   "protein_std": 40,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g6",
+   "name": "Foxtrot",
+   "category": "x",
+   "calories_std": 300,
+   "protein_std": null,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g7",
+   "name": "Golf",
+   "category": "x",
+   "calories_std": 300,
+   "protein_std": 40,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g8",
+   "name": "Hotel Drink",
+   "category": "x",
+   "calories_std": 120,
+   "protein_std": 10,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "ml",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g9",
+   "name": "India",
+   "category": "x",
+   "calories_std": 300,
+   "protein_std": 12,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g10",
+   "name": "Juliet",
+   "category": "x",
+   "calories_std": 310,
+   "protein_std": 12,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": true,
+   "is_veg": true,
+   "is_vegan": true
+  },
+  {
+   "id": "g11",
+   "name": "Kilo",
+   "category": "x",
+   "calories_std": 300,
+   "protein_std": 40,
+   "carbs_std": 20,
+   "fat_std": 8,
+   "standard_serving_desc": "1 serving",
+   "standard_serving_g": 250,
+   "weight_unit": "g",
+   "is_indian": false,
+   "is_veg": true,
+   "is_vegan": true
+  }
+ ],
+ "cases": [
+  {
+   "name": "no target",
+   "diet": "non_veg",
+   "strategy": "balanced",
+   "args": {
+    "remainingKcal": 800
+   },
+   "answer": {
+    "query_summary": "800 kcal budget, non-veg",
+    "remaining_kcal": 800,
+    "remaining_protein_g": null,
+    "total_candidates_searched": 11,
+    "top_picks": [
+     {
+      "id": "g7",
+      "name": "Golf",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 13.3
+     },
+     {
+      "id": "g11",
+      "name": "Kilo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": false,
+      "protein_per_100kcal": 13.3
+     },
+     {
+      "id": "g3",
+      "name": "Charlie",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 200,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 12.5
+     },
+     {
+      "id": "g1",
+      "name": "Alpha",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 30,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 10
+     },
+     {
+      "id": "g2",
+      "name": "Bravo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 8.3
+     }
+    ],
+    "notes": [
+     "Filtered for food type: Non-veg."
+    ]
+   }
+  },
+  {
+   "name": "target equal to a row's protein (hit equality)",
+   "diet": "non_veg",
+   "strategy": "balanced",
+   "args": {
+    "remainingKcal": 800,
+    "remainingProteinG": 40
+   },
+   "answer": {
+    "query_summary": "800 kcal budget, 40g protein min, non-veg",
+    "remaining_kcal": 800,
+    "remaining_protein_g": 40,
+    "total_candidates_searched": 11,
+    "top_picks": [
+     {
+      "id": "g7",
+      "name": "Golf",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 13.3
+     },
+     {
+      "id": "g11",
+      "name": "Kilo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": false,
+      "protein_per_100kcal": 13.3
+     },
+     {
+      "id": "g5",
+      "name": "Echo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 700,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 5.7
+     },
+     {
+      "id": "g3",
+      "name": "Charlie",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 200,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 12.5
+     },
+     {
+      "id": "g1",
+      "name": "Alpha",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 30,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 10
+     }
+    ],
+    "notes": [
+     "Filtered for food type: Non-veg."
+    ]
+   }
+  },
+  {
+   "name": "target nobody reaches",
+   "diet": "non_veg",
+   "strategy": "balanced",
+   "args": {
+    "remainingKcal": 800,
+    "remainingProteinG": 100
+   },
+   "answer": {
+    "query_summary": "800 kcal budget, 100g protein min, non-veg",
+    "remaining_kcal": 800,
+    "remaining_protein_g": 100,
+    "total_candidates_searched": 11,
+    "top_picks": [
+     {
+      "id": "g7",
+      "name": "Golf",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 13.3
+     },
+     {
+      "id": "g11",
+      "name": "Kilo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": false,
+      "protein_per_100kcal": 13.3
+     },
+     {
+      "id": "g3",
+      "name": "Charlie",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 200,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 12.5
+     },
+     {
+      "id": "g1",
+      "name": "Alpha",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 30,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 10
+     },
+     {
+      "id": "g2",
+      "name": "Bravo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 8.3
+     }
+    ],
+    "notes": [
+     "No options reach 100g protein in this calorie budget. Top picks ranked by density.",
+     "Filtered for food type: Non-veg."
+    ]
+   }
+  },
+  {
+   "name": "indian only, veg",
+   "diet": "veg",
+   "strategy": "balanced",
+   "args": {
+    "remainingKcal": 600,
+    "remainingProteinG": 25,
+    "cuisine": "indian",
+    "mealType": "lunch"
+   },
+   "answer": {
+    "query_summary": "600 kcal budget, 25g protein min, veg, indian, lunch",
+    "remaining_kcal": 600,
+    "remaining_protein_g": 25,
+    "total_candidates_searched": 9,
+    "top_picks": [
+     {
+      "id": "g7",
+      "name": "Golf",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 13.3
+     },
+     {
+      "id": "g3",
+      "name": "Charlie",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 200,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 12.5
+     },
+     {
+      "id": "g1",
+      "name": "Alpha",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 30,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 10
+     },
+     {
+      "id": "g2",
+      "name": "Bravo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 8.3
+     },
+     {
+      "id": "g8",
+      "name": "Hotel Drink",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "ml",
+      "serving_desc": "1 serving",
+      "calories": 120,
+      "protein_g": 10,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 8.3
+     }
+    ],
+    "notes": [
+     "Filtered for food type: Veg.",
+     "Meal context: lunch. Picks are not filtered by meal type — model should use this to narrate selection.",
+     "When a pick's serving_unit is ml, give its serving_g as millilitres (ml), never grams."
+    ]
+   }
+  },
+  {
+   "name": "keto cap",
+   "diet": "non_veg",
+   "strategy": "keto",
+   "args": {
+    "remainingKcal": 800
+   },
+   "answer": {
+    "query_summary": "800 kcal budget, non-veg",
+    "remaining_kcal": 800,
+    "remaining_protein_g": null,
+    "total_candidates_searched": 0,
+    "top_picks": [],
+    "notes": [
+     "Filtered for diet strategy: Keto (at most 6 g carbs per serving; protein powders left out).",
+     "No foods matched the filters. The constraints may be too tight. Suggest a higher calorie budget or fewer filters."
+    ]
+   }
+  },
+  {
+   "name": "exclude",
+   "diet": "vegan",
+   "strategy": "balanced",
+   "args": {
+    "remainingKcal": 800,
+    "excludeIngredients": [
+     "golf"
+    ]
+   },
+   "answer": {
+    "query_summary": "800 kcal budget, vegan",
+    "remaining_kcal": 800,
+    "remaining_protein_g": null,
+    "total_candidates_searched": 10,
+    "top_picks": [
+     {
+      "id": "g11",
+      "name": "Kilo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 40,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": false,
+      "protein_per_100kcal": 13.3
+     },
+     {
+      "id": "g3",
+      "name": "Charlie",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 200,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 12.5
+     },
+     {
+      "id": "g1",
+      "name": "Alpha",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 30,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 10
+     },
+     {
+      "id": "g2",
+      "name": "Bravo",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "g",
+      "serving_desc": "1 serving",
+      "calories": 300,
+      "protein_g": 25,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 8.3
+     },
+     {
+      "id": "g8",
+      "name": "Hotel Drink",
+      "category": "x",
+      "serving_g": 250,
+      "serving_unit": "ml",
+      "serving_desc": "1 serving",
+      "calories": 120,
+      "protein_g": 10,
+      "carbs_g": 20,
+      "fat_g": 8,
+      "is_indian": true,
+      "protein_per_100kcal": 8.3
+     }
+    ],
+    "notes": [
+     "Filtered for food type: Vegan.",
+     "When a pick's serving_unit is ml, give its serving_g as millilitres (ml), never grams."
+    ]
+   }
+  }
+ ]
+}

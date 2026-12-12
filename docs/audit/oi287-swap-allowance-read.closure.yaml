@@ -1,0 +1,47 @@
+# Closure ledger - oi287-swap-allowance-read: the founder's five web observations of 2026-12-08.
+# Gate 40. One terminal_state per finding; no `deferred:` key. `oi287-swap-allowance-read@branch` is the in-branch commit form.
+
+batch: oi287-swap-allowance-read
+plan_review_record: docs/plan-reviews/oi287-swap-allowance-read.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-08-day-swap-count-per-device-1e852c.md
+  - docs/diagnoses/2026-12-08-today-done-card-reads-plan-row-60e11c.md
+  - docs/diagnoses/2026-12-08-home-swap-mark-replaces-day-symbol-7eebe2.md
+total_findings: 6
+closed_count: 6
+
+findings:
+  - id: OBS1-SWAP-COUNT
+    title: "Swap count per device: 2 used on the server, '3 swaps left' on the web app (OI-287)"
+    terminal_state: closed_in_commit
+    commit: "oi287-swap-allowance-read@branch"
+    verification: "day_swap_allowance_writer_to_reader_test.dart (refreshFromServer group), day_swap_allowance_restore_triggers_test.dart, read_mode_test.ts; 24 client + 9 server mutants all red. Live effect needs the consume-day-swap deploy (founder go)."
+
+  - id: OBS2-CALENDAR-MARK
+    title: "Home calendar: a blue system emoji replaced the dumbbell on a swapped day"
+    terminal_state: closed_in_commit
+    commit: "oi287-swap-allowance-read@branch"
+    verification: "weekly_calendar_swap_precedence_test.dart (mark, symbol kept, done wins, centre unchanged); 2 mutants red"
+
+  - id: OBS3-DONE-MINUTES
+    title: "Done card read '0 MIN': the duration lives on wlog_<date>, the card read the schedule row"
+    terminal_state: closed_in_commit
+    commit: "oi287-swap-allowance-read@branch"
+    verification: "today_card_done_numbers_behavioral_test.dart (real markCompleted: 2727 s reads 45 MIN; tap completion prints none)"
+
+  - id: OBS4-DONE-COUNT
+    title: "Done card and Train DONE row counted the plan (6) instead of what was logged (3)"
+    terminal_state: closed_in_commit
+    commit: "oi287-swap-allowance-read@branch"
+    verification: "today_card_done_numbers_behavioral_test.dart, train_past_week_in_place_behavioral_test.dart (current phase + past), past_week_days_pure_test.dart; 13 mutants red"
+
+  - id: OBS5-VIEW-CARD-CLIPPED
+    title: "VIEW CARD button cut to 'VIE...' on the narrow web layout"
+    terminal_state: closed_in_commit
+    commit: "oi287-swap-allowance-read@branch"
+    verification: "today_workout_card_view_card_button_test.dart (DONE opens the card, line never cut at 400/340/300 px, one semantics button)"
+
+  - id: NOTED-PROTEIN-LABEL-CLIPPED
+    title: "Same screenshot: the narrow web Today card also cuts 'PROTEIN' and the week word (not one of the five observations)"
+    terminal_state: blocked_on_user
+    reason: "Reported to the founder on the task board on 2026-12-08: included in this batch only if the founder says so."

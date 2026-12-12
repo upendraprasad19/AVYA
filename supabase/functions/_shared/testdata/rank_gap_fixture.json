@@ -1,0 +1,18 @@
+{
+  "_comment": "OI-538 Landing 4b-i, ruling (e): whole IST days from progress.last_workout_date to today (both IST date keys); null = absent, not exactly YYYY-MM-DD, not a real day, or after today (null PASSES the MCPO gap gate, maxGapDays 14). Read by _shared/rank_rules_test.ts (daysSinceLastWorkoutIst, rank_engine.ts) and test/contracts/server_rank_rules_parity_test.dart (daysSinceLastWorkoutIst, lib/core/services/rank_rules.dart).",
+  "cases": [
+    { "name": "14 days: the gate passes", "last": "2031-06-01", "today": "2031-06-15", "days": 14 },
+    { "name": "15 days: the gate blocks", "last": "2031-05-31", "today": "2031-06-15", "days": 15 },
+    { "name": "trained today", "last": "2031-06-15", "today": "2031-06-15", "days": 0 },
+    { "name": "across a month end", "last": "2031-05-15", "today": "2031-06-15", "days": 31 },
+    { "name": "across a leap day", "last": "2032-02-28", "today": "2032-03-01", "days": 2 },
+    { "name": "null", "last": null, "today": "2031-06-15", "days": null },
+    { "name": "not a string", "last": 20310601, "today": "2031-06-15", "days": null },
+    { "name": "future day", "last": "2031-06-16", "today": "2031-06-15", "days": null },
+    { "name": "unpadded month", "last": "2031-6-01", "today": "2031-06-15", "days": null },
+    { "name": "signed month", "last": "2031-+6-05", "today": "2031-06-15", "days": null },
+    { "name": "not a real day", "last": "2031-02-30", "today": "2031-06-15", "days": null },
+    { "name": "a timestamp, not a key", "last": "2031-06-01T00:00:00", "today": "2031-06-15", "days": null },
+    { "name": "empty", "last": "", "today": "2031-06-15", "days": null }
+  ]
+}
