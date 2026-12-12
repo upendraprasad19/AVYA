@@ -126,6 +126,16 @@ M=[
  ('r21_sunday_needs_a_week', "IF v_d < v_monday - 1 THEN\n        v_week := NULL;", "IF v_d < v_monday THEN\n        v_week := NULL;"),
  ('r22_wrong_week', "AND w.week_start = v_monday - 7\n", "AND w.week_start = v_monday\n"),
  ('r23_marker_on_denied', "      IF NOT v_blocked THEN\n        v_avail := v_avail + 1;", "      IF v_blocked THEN v_used := v_used || ('refund:' || v_entry); END IF;\n      IF NOT v_blocked THEN\n        v_avail := v_avail + 1;"),
+ # Code review of PR 508.
+ ('r25_candidate_never_unblocks', "               AND NOT (v_x = ANY (v_dates)\n                        AND NOT (v_stamp IS NOT NULL AND v_stamp <= v_monday AND v_x < v_stamp))\n", ""),
+ ('r26_any_candidate_unblocks', "AND NOT (v_stamp IS NOT NULL AND v_stamp <= v_monday AND v_x < v_stamp))", "AND true)"),
+ ('r27_unfundable_edge', "AND v_x < v_stamp))", "AND v_x > v_stamp))"),
+ ('r28_saturday_skips_replay', "IF v_d < v_monday - 1 THEN\n        v_week := NULL;", "IF v_d < v_monday - 2 THEN\n        v_week := NULL;"),
+ ('r29_days_size_bound', "AND CASE WHEN pg_column_size(w.days) <= 262144 THEN jsonb_typeof(w.days) = 'object' ELSE false END;\n        IF v_week IS NULL", "AND CASE WHEN pg_column_size(w.days) <= 262144000 THEN jsonb_typeof(w.days) = 'object' ELSE false END;\n        IF v_week IS NULL"),
+ ('r30_manifest_size_bound', "          AND CASE WHEN pg_column_size(pl.weeks) <= 65536 THEN jsonb_typeof(pl.weeks) = 'array' ELSE false END\n          AND pl.weeks @> jsonb_build_array(to_char(w.week_start, 'YYYY-MM-DD'))\n          AND CASE", "          AND CASE WHEN pg_column_size(pl.weeks) <= 65536000 THEN jsonb_typeof(pl.weeks) = 'array' ELSE false END\n          AND pl.weeks @> jsonb_build_array(to_char(w.week_start, 'YYYY-MM-DD'))\n          AND CASE"),
+ ('r31_any_older_week', "AND w.week_start = v_monday - 7\n", "AND w.week_start >= v_monday - 14\n"),
+ ('r32_cap_raised_in_refund', "    IF v_owed AND v_avail < v_cap THEN\n", "    IF v_owed AND v_avail < v_cap THEN\n      v_cap := 3;\n"),
+ ('r33_foreign_completion_covers', "               AND NOT EXISTS (SELECT 1 FROM public.workout_schedule_completions c\n                               WHERE c.user_id = p_uid AND c.scheduled_date = v_x)", "               AND NOT EXISTS (SELECT 1 FROM public.workout_schedule_completions c\n                               WHERE c.scheduled_date = v_x)"),
  ('r24_blocked_never_pays_reset', "          v_blocked := true;\n        ELSE", "          v_blocked := true;\n          v_cap := 0;\n        ELSE"),
 ]
 only=sys.argv[1:]

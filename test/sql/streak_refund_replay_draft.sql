@@ -219,6 +219,9 @@ BEGIN
       -- after v_d and before this week's Monday that was missed without cover would have taken it.
       -- (Days of this week are judged below, with the refunded stock.) The range is the rest of
       -- last week; that week must be readable (the guards of _streak_cloud_day), else no refund yet.
+      -- A missed day that THIS call judges and can still fund (a candidate not behind the stamp) is
+      -- not a blocker: the passes below charge it against the refunded stock. Blocking on it would
+      -- deny the refund and then answer no_stock for the very day the freeze was owed to.
       v_blocked := false;
       IF v_d < v_monday - 1 THEN
         v_week := NULL;
@@ -239,6 +242,8 @@ BEGIN
             v_day := v_week -> ('schedule_' || v_xtxt);
             IF v_day IS NOT NULL AND jsonb_typeof(v_day) = 'object'
                AND NOT (v_xtxt = ANY (v_used))
+               AND NOT (v_x = ANY (v_dates)
+                        AND NOT (v_stamp IS NOT NULL AND v_stamp <= v_monday AND v_x < v_stamp))
                AND coalesce(v_day ->> 'status', '') <> 'completed'
                AND NOT EXISTS (SELECT 1 FROM public.workout_schedule_completions c
                                WHERE c.user_id = p_uid AND c.scheduled_date = v_x)

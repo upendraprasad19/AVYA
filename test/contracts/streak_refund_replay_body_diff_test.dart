@@ -5,7 +5,8 @@
 // the three payout lines that moved one level deeper, and every added line sits
 // in one of three named places. A silent edit elsewhere in the body fails here.
 //
-// Behaviour of the rule: test/sql/streak_settle_local.sh (cases R1..).
+// This file does NOT check what the lines inside the replay block do (a changed
+// line there passes here): that is test/sql/streak_settle_local.sh (cases R1..).
 // Run: flutter test test/contracts/streak_refund_replay_body_diff_test.dart
 library;
 
@@ -30,7 +31,7 @@ String _replayFile() {
   final applied = Directory('supabase/migrations')
       .listSync()
       .whereType<File>()
-      .where((f) => RegExp(r'[/\\]\d{3}_streak_settle_refund_replay\.sql$')
+      .where((f) => RegExp(r'[/\\]\d{3}[a-z]?_streak_settle_refund_replay\.sql$')
           .hasMatch(f.path))
       .toList();
   expect(applied.length, lessThanOrEqualTo(1));
@@ -78,6 +79,18 @@ void main() {
         File('supabase/migrations/207_streak_settle.sql').readAsStringSync());
     now = _body(_replayFile());
     d = _diff(old, now);
+  });
+
+  test('no migration redefines the function under a file name the tests do not read', () {
+    final definers = Directory('supabase/migrations')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.sql') && f.readAsStringSync().contains(_open))
+        .map((f) => f.uri.pathSegments.last)
+        .toList();
+    final known = RegExp(r'^\d{3}[a-z]?_streak_settle(_refund_replay)?\.sql$');
+    expect(definers.where((n) => !known.hasMatch(n)), isEmpty,
+        reason: 'a new definition of the inner function: read it here and in the harness (RSQL)');
   });
 
   test('every line of migration 207 survives, except the three payout lines', () {

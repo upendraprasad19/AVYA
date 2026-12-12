@@ -1305,6 +1305,106 @@ select t.sum(t.s(:'u', :'thu', '[]'));
 select t.r(:'u');
 SQL
 
+# Code review of PR 508 (seat A, P1): a missed day of last week that THIS call judges and can fund.
+run "R19 the later miss is a candidate of this call (stamp last Monday): refunded, and the freeze covers that miss" "ok v[12-04=spent] sp[12-04] rf[12-02] f[c];1|2026-12-02,refund:2026-12-02,2026-12-04|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-11-30');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.sum(t.s(:'u', :'thu', t.c('12-04')));
+select t.r(:'u');
+SQL
+
+run "R20 the later miss is a candidate but behind the stamp (unfundable): it still blocks" "ok v[12-04=unfundable] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.sum(t.s(:'u', :'thu', t.c('12-04')));
+select t.r(:'u');
+SQL
+
+run "R21 not ready: the candidate is not judged, so it blocks; the next ready call refunds and covers it" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-11-30|f|-|t|1;ok v[12-04=spent] sp[12-04] rf[12-02] f[c];1|2026-12-02,refund:2026-12-02,2026-12-04|2026-12-07|f|-|t|2" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-11-30');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.sum(t.s(:'u', :'thu', t.c('12-04'), null, null, false));
+select t.r(:'u');
+select t.sum(t.s(:'u', :'thu', t.c('12-04')));
+select t.r(:'u');
+SQL
+
+run "R22 two later misses, one a candidate and one not: the one nobody judges still blocks" "ok v[12-04=no_stock] sp[] rf[] f[c];1|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-11-30');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.day(:'u', '2026-12-05', '$W');
+select t.sum(t.s(:'u', :'thu', t.c('12-04')));
+select t.r(:'u');
+SQL
+
+run "R23 a spend on last Saturday with a missed Sunday after it: no refund" "ok v[] sp[] rf[] f[];0|2026-12-05|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-05}', '2026-12-07');
+select t.done(:'u', '2026-12-05', '2026-12-05 10:00:00+05:30');
+select t.day(:'u', '2026-12-06', '$W');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R24 last week's row is over the size bound: unreadable, no refund" "t;ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '{"type":"rest","status":"rest"}');
+update public.user_schedule_weeks set days = days || jsonb_build_object('pad',
+         (select string_agg(md5(random()::text || g::text), '') from generate_series(1, 30000) g))
+ where user_id = :'u' and week_start = '2026-11-30';
+select pg_column_size(days) > 262144 from public.user_schedule_weeks where user_id = :'u' and week_start = '2026-11-30';
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R25 the manifest is over the size bound: unreadable, no refund" "t;ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '{"type":"rest","status":"rest"}');
+update public.user_workout_plan set weeks = weeks || (select jsonb_agg(md5(random()::text || g::text)) from generate_series(1, 8000) g)
+ where user_id = :'u';
+select pg_column_size(weeks) > 65536 from public.user_workout_plan where user_id = :'u';
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R26 only the week BEFORE last is listed and clean: last week is unreadable, no refund" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-11-25', '{"type":"rest","status":"rest"}');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+# Code review of PR 508 (seat D): cases that pass for one reason only.
+run "R27 the age bound alone: last week is readable and clean, the September spend still stays" "ok v[] sp[] rf[] f[];0|2026-09-16|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-09-16}', '2026-12-07');
+select t.done(:'u', '2026-09-16', '2026-09-16 10:00:00+05:30');
+select t.day(:'u', '2026-12-02', '{"type":"rest","status":"rest"}');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R28 a free user, a refund and the weekly credit in one call: the cap of 1 holds" "ok v[] sp[] rf[12-08] f[c];1|2026-12-08,refund:2026-12-08|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-08}', '2026-11-30');
+select t.done(:'u', '2026-12-08', '2026-12-08 10:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
+run "R29 ANOTHER user's completion on the missed day does not cover it: no refund" "ok v[] sp[] rf[] f[];0|2026-12-02|2026-12-07|f|-|t|1" <<SQL
+select t.up(:'u', 0, '{2026-12-02}', '2026-12-07');
+select t.done(:'u', '2026-12-02', '2026-12-02 10:00:00+05:30');
+select t.day(:'u', '2026-12-04', '$W');
+select t.done(gen_random_uuid(), '2026-12-04', '2026-12-04 10:00:00+05:30');
+select t.sum(t.s(:'u', :'thu', '[]'));
+select t.r(:'u');
+SQL
+
 # ── G: the direct-write guard (the migration *_streak_freeze_guard.sql, else its draft) ──
 GSQL_DEFAULT="$(ls "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_streak_freeze_guard.sql 2>/dev/null | head -1)"
 [ -n "$GSQL_DEFAULT" ] || GSQL_DEFAULT="$HERE/streak_freeze_guard_draft.sql"

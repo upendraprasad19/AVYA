@@ -36,6 +36,9 @@ open, and only if the freeze could not have been used since:
 
 > A wrong spend for day D is refunded only when (a) D is in this week or last week, and (b) no workout day after D and before this
 > week's Monday was missed without cover.
+>
+> A missed day that the same call judges and can still fund (a candidate, not behind the stamp) is not such a day: the passes charge
+> it against the refunded freeze (added by the code review of PR 508; before it the refund was denied and that day answered `no_stock`).
 
 Order inside step 4, for one ledger date D that passed an existing "owed" test: (1) age: `D >= v_monday - 7`, else skip (final, no
 marker); (2) cap room (`v_avail < v_cap`), else stop as today (stays owed, no marker); (3) the replay; (4) pay and write the marker.
@@ -160,6 +163,28 @@ founder row's stamp was read as 2026-12-07 (credit not due this week), so the ca
 - Query safety: reuse `_streak_cloud_day`'s guards verbatim, evidence before any day is read (section 3, implementation).
 - Founder row: remove the marker instead of keeping it (section 5).
 - Cases and mutants added (section 4.3, 4.4). Stated limit added: the cloud can be behind a device.
+
+### Code review of PR 508 (2026-12-12, four seats)
+
+- **P1 (seat A, reproduced): a missed day that the same call judges blocked the refund.** Free user, stock 0, a wrong spend on
+  12-02, a missed 12-04 sent as a candidate for the first time: the refund was denied and 12-04 answered `no_stock`, so the streak
+  broke on the very day the freeze was owed to. Migration 207's rule refunded and then spent on that day. Fixed in the rule: a
+  missed day that is a candidate of this call and not behind the stamp (`unfundable`) is not a blocker; the passes charge it
+  against the refunded stock. A miss nobody judges (not a candidate, or behind the stamp, or a call that is not ready) still
+  blocks. Cases R19 to R22, mutants r25 to r27. This also makes last week agree with this week (R14).
+- Seat C asked to block the replay while a `local_newer` candidate lies after the spend. Not taken: with the rule above a
+  candidate is charged by the pass, now or on the call that judges it, so the books stay even in both directions.
+- **Stated limit (seats A, B, C): a denied refund is final once the week rolls.** A refund that is blocked or unreadable is asked
+  again on every call (no marker). When the date falls out of "this week or last week" it is final, with no record. The reachable
+  loss: a completion of last week that is still not in the cloud by the Monday after (a phone offline over the weekend).
+  The spend stays, the count is one lower; nothing else is affected.
+- Test gaps closed: the two size bounds of the replay's read (R24, R25, r29, r30), a Saturday spend with a missed Sunday (R23,
+  r28), an older listed week must not stand in for last week (R26, r31). `WHILE v_x < v_monday` widened to `<=` or to today is an
+  equivalent mutant: the row read is last week's and holds no key of this week. Removing `EXIT` is a speed difference only.
+- The body-diff test proves that nothing outside the refund step changed. It says nothing about what the replay block does;
+  that is the harness's job (stated in the test's header).
+- Old-rule text in `docs/plans/streak-freeze-spend-integrity.md` gets a pointer to this plan; the services guide row and the
+  registry row change in the apply commit, when the rule is live.
 
 ## 8. Open points (answered by the rounds)
 

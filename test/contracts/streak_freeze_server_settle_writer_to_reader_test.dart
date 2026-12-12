@@ -48,14 +48,19 @@ String _withEffectiveInnerFunction(String base) {
   final later = Directory('supabase/migrations')
       .listSync()
       .whereType<File>()
-      .where((f) => RegExp(r'[/\\]\d{3}_streak_settle_refund_replay\.sql$')
+      .where((f) => RegExp(r'[/\\]\d{3}[a-z]?_streak_settle_refund_replay\.sql$')
           .hasMatch(f.path))
       .toList();
   final draft = File('test/sql/streak_refund_replay_draft.sql');
   final replay = later.isNotEmpty
       ? later.single.readAsStringSync()
       : (draft.existsSync() ? draft.readAsStringSync() : null);
-  if (replay == null) return base;
+  // Never fall back to migration 207's own body in silence: the refund step it
+  // holds is not the effective one (test/contracts/streak_refund_replay_body_diff_test.dart
+  // also fails when a migration redefines the function under another file name).
+  if (replay == null) {
+    throw StateError('no refund replay file: neither supabase/migrations/NNN_streak_settle_refund_replay.sql nor its draft');
+  }
   String cut(String sql) {
     final i = sql.indexOf(open);
     return sql.substring(i, sql.indexOf(close, i) + close.length);
@@ -186,6 +191,11 @@ void main() {
             reason: 'the device must send ${sig.group(i)} as a key of its params map');
       }
       expect(RegExp(r"\.rpc\(\s*'settle_streak_freezes'").hasMatch(settle), isTrue);
+    });
+
+    test('the text read here is the EFFECTIVE inner function (the refund replay), not migration 207\'s', () {
+      expect(sql, contains('CONTINUE WHEN v_d < v_monday - 7;'));
+      expect('CREATE OR REPLACE FUNCTION public._settle_streak_freezes_at('.allMatches(sql).length, 1);
     });
 
     test('a candidate is {d, local_newer}', () {
