@@ -218,3 +218,6 @@ Report: `docs/audit/2026-12-11-hermes-streak-freeze-server-settle.md` (26 findin
   `_restoreScheduleCompletions(` (`test/contracts/orphan_completion_synthesizes_wlog_test.dart`). The server-mode replace is now its own
   method, `_replaceFreezeCacheFromCloud`, so the old body is shorter than before; the second pin now starts at the method's definition (its
   first mention had become a call site in `applySettledCompletions`). Neither window was widened.
+- **The guard is live (2026-12-12).** On the founder's go the draft became `supabase/migrations/208_streak_freeze_guard.sql`, rehearsed on the
+  exact file (136 checks) and applied at 18:44 IST; the trigger, its role condition and the function's ACL were read back from the live
+  database. Ledger entry 208 in the same commit.
