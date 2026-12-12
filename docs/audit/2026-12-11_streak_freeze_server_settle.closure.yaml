@@ -8,8 +8,8 @@ plan_review_record: docs/plan-reviews/stale-tab-freeze-spend.md
 bpass_review: docs/reviews/a56f8ff6b-review.md
 diagnose_docs:
   - docs/diagnoses/2026-12-11-stale-tab-freeze-spend-7e4b1d.md
-total_findings: 61
-closed_count: 61
+total_findings: 64
+closed_count: 64
 
 findings:
   - id: LANDING-A-FUNCTION
@@ -215,19 +215,19 @@ findings:
     title: "P2 (Hermes L22/L14) - an older build's direct upsert of the first-PRO flag on a server-owned row"
     terminal_state: closed_in_commit
     commit: stale-tab-freeze-spend@branch
-    verification: "the guard trigger draft test/sql/streak_freeze_guard_draft.sql, proven on a local Postgres: G4; guard mutant g5; its live apply is F-GUARD-APPLY"
+    verification: "the guard trigger (migration 208, supabase/migrations/208_streak_freeze_guard.sql, applied live 2026-12-12), proven on a local Postgres: G4; guard mutant g5"
 
   - id: H-02
     title: "P2 (Hermes L23/L22) - the owner can PATCH the freeze columns, the ownership flag and the gap date"
     terminal_state: closed_in_commit
     commit: stale-tab-freeze-spend@branch
-    verification: "the guard trigger draft test/sql/streak_freeze_guard_draft.sql, proven on a local Postgres: G3, G6, G7, G8; guard mutants g1 to g7, g11, g13 to g16; its live apply is F-GUARD-APPLY"
+    verification: "the guard trigger (migration 208, supabase/migrations/208_streak_freeze_guard.sql, applied live 2026-12-12), proven on a local Postgres: G3, G6, G7, G8; guard mutants g1 to g7, g11, g13 to g16"
 
   - id: H-03
     title: "P3 (Hermes L37) - a direct write of the version at the bigint maximum wedges the settle"
     terminal_state: closed_in_commit
     commit: stale-tab-freeze-spend@branch
-    verification: "the guard trigger draft test/sql/streak_freeze_guard_draft.sql, proven on a local Postgres: G5, G5b, G7, G7b; guard mutants g8, g9, g19; its live apply is F-GUARD-APPLY"
+    verification: "the guard trigger (migration 208, supabase/migrations/208_streak_freeze_guard.sql, applied live 2026-12-12), proven on a local Postgres: G5, G5b, G7, G7b; guard mutants g8, g9, g19"
 
   - id: H-04
     title: "P2 (Hermes L15) - the server-mode freeze restore replaced the cache with no owner check after its fetch"
@@ -340,7 +340,7 @@ findings:
     title: "P2 (delta seat G) - delete then insert hands an owned row back to the old path"
     terminal_state: closed_in_commit
     commit: stale-tab-freeze-spend@branch
-    verification: "the guard trigger draft test/sql/streak_freeze_guard_draft.sql, proven on a local Postgres: G13, G13b, G13c, G13d; guard mutants g17, g18, g20, g21; its live apply is F-GUARD-APPLY"
+    verification: "the guard trigger (migration 208, supabase/migrations/208_streak_freeze_guard.sql, applied live 2026-12-12), proven on a local Postgres: G13, G13b, G13c, G13d; guard mutants g17, g18, g20, g21"
 
   - id: H-24
     title: "P3 (delta seat G) - the label of case G10 overstated what it proves"
@@ -352,7 +352,7 @@ findings:
     title: "P3 (delta seat G) - a direct write could lower the version on an owned row"
     terminal_state: closed_in_commit
     commit: stale-tab-freeze-spend@branch
-    verification: "the guard trigger draft test/sql/streak_freeze_guard_draft.sql, proven on a local Postgres: G5b; guard mutant g19; its live apply is F-GUARD-APPLY"
+    verification: "the guard trigger (migration 208, supabase/migrations/208_streak_freeze_guard.sql, applied live 2026-12-12), proven on a local Postgres: G5b; guard mutant g19"
 
   - id: H-26
     title: "P3 (delta seat G) - the owner can still delete or write a row that is not server-owned"
@@ -360,6 +360,25 @@ findings:
     evidence: "unchanged from before this PR; own row only"
 
   - id: F-GUARD-APPLY
-    title: "the guard trigger (test/sql/streak_freeze_guard_draft.sql) is applied live"
+    title: "the guard trigger is applied live (migration 208)"
+    terminal_state: closed_in_commit
+    commit: streak-freeze-guard@branch
+    verification: "applied 2026-12-12 18:44 IST on the founder's go ('go granted for guard trigger'); rehearsed on the exact file (136 checks); post-apply read of the trigger definition, prosecdef, search_path and ACL; ledger entry in the same commit; review docs/reviews of the apply commit"
+
+  # Review of the applied migration 208 (seat H, 2026-12-12).
+
+  - id: H-27
+    title: "P2 (seat H) - TRUNCATE passes the row trigger; authenticated and anon hold the platform default TRUNCATE grant on user_progress"
     terminal_state: blocked_on_user
-    reason: "a live production apply needs the founder's own go (CLAUDE.md 4.3); until then a signed-in user or an older build can change the freezes of their OWN row only"
+    reason: "the same default grant as OI-627 (parked by the founder 2026-12-07, before the store launch); user_progress is added to OI-627; not reachable through PostgREST"
+
+  - id: H-28
+    title: "P3 (seat H) - harness gaps: the version kept on a row that is not owned, the error code of the delete refusal, no switch row"
+    terminal_state: closed_in_commit
+    commit: streak-freeze-guard@branch
+    verification: "G8b, G13 (42501), G13e; the seat's three surviving mutants now red (138 checks)"
+
+  - id: H-29
+    title: "P3 (seat H) - the anon half of the role condition is pinned by the catalog check G12 only"
+    terminal_state: verified_clean
+    evidence: "anon has no auth.uid(), so RLS gives it no row to write; a behavioural case cannot differ from the mutant; G12 reads the live-shaped trigger definition"
