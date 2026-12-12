@@ -1,0 +1,101 @@
+# Closure ledger - custom-exercise-delete (delete a custom exercise; the approved flag is server-owned; PR 497).
+# Gate 40. One terminal_state per entry; no deferral key. Units C0 to C4 of docs/plans/custom-exercise-delete.md,
+# then the eight B-pass findings and the two CI pin repoints.
+
+batch: custom-exercise-delete
+plan_review_record: docs/plan-reviews/custom-exercise-delete.md
+bpass_review: docs/reviews/custom-exercise-delete-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-10-custom-exercise-approved-flag-demotion-e3b9d1.md
+total_findings: 15
+closed_count: 15
+
+findings:
+  - id: C0-SWITCHES-RULES
+    title: "Two opt-out switches, customItemsSerialised, custom_exercise_rules.dart"
+    terminal_state: closed_in_commit
+    commit: "8f2a27851"
+    verification: "test/contracts/custom_exercise_switch_reads_test.dart, custom_exercise_delete_behavioral_test.dart green"
+
+  - id: C1-WRITER-QUEUE-SETTLE
+    title: "deleteCustomExercise, the one lock, the pending-delete queue, the settle, the repository door"
+    terminal_state: closed_in_commit
+    commit: "8f2a27851"
+    verification: "test/contracts/custom_exercise_delete_behavioral_test.dart; mutation (locked refusal removed) 3 tests red"
+
+  - id: C2-DRAIN-RESTORE-SKIP
+    title: "Cloud drain with the approved filter, restore skips a queued or drained id, user-change reset"
+    terminal_state: closed_in_commit
+    commit: "ea14cb4dd"
+    verification: "test/sync/custom_exercise_delete_sync_test.dart; mutation (restore skip removed) 4 tests red"
+
+  - id: C3-APPROVED-FLAG
+    title: "approved_for_library is server-owned: not pushed, stored flag kept on edit, adopted on restore (diagnose e3b9d1)"
+    terminal_state: closed_in_commit
+    commit: "0ddf3572b"
+    verification: "test/sync/custom_exercise_approved_flag_test.dart; mutation (flag sent again) 3 tests red"
+
+  - id: C4-SHEET
+    title: "DELETE EXERCISE on the edit sheet, confirm dialog, approved line, mustExist on edit"
+    terminal_state: closed_in_commit
+    commit: "ea14cb4dd"
+    verification: "test/widgets/custom_exercise_delete_sheet_test.dart; mutation (mustExist dropped) 1 test red"
+
+  - id: CI-PIN-REPOINTS
+    title: "First CI run red on two source pins the new lines moved (API snapshot, account-switch window)"
+    terminal_state: closed_in_commit
+    commit: "2d5e7bc89"
+    verification: "CI green on 2d5e7bc89 (17 checks)"
+
+  - id: BPASS-A1
+    title: "P1: refusals went to a snackbar hidden behind the modal sheet"
+    terminal_state: closed_in_commit
+    commit: "d64267ab9"
+    verification: "sheet test cases 8, 8b, 8c, 9 assert the line inside the sheet and no snackbar; mutation M1 1 test red"
+
+  - id: BPASS-A2
+    title: "P2: DELETE with no _key was a silent no-op"
+    terminal_state: closed_in_commit
+    commit: "d64267ab9"
+    verification: "sheet test case 8d"
+
+  - id: BPASS-A3
+    title: "P2: the rule's comment claimed the repository uses it"
+    terminal_state: closed_in_commit
+    commit: "d64267ab9"
+    notes: "Comment corrected; no behaviour differs for any row a writer makes."
+
+  - id: BPASS-A4
+    title: "P2: delete not_found and generic branches untested; the locked sentence in two constants"
+    terminal_state: closed_in_commit
+    commit: "d64267ab9"
+    verification: "sheet test cases 8b, 8c and the constant equality; mutation M2 1 test red"
+
+  - id: BPASS-B1
+    title: "P2: 64 registry line cites of changed files were stale"
+    terminal_state: closed_in_commit
+    commit: "d64267ab9"
+    verification: "every cite re-derived from main's registry through the diff; check_sot_registry_parity PASS"
+
+  - id: BPASS-B2
+    title: "P2: the restore's bounded adoption had no stuck-writer test"
+    terminal_state: closed_in_commit
+    commit: "d64267ab9"
+    verification: "approved-flag test 'a writer stuck in its lock'; mutation M6 1 test red"
+
+  - id: BPASS-B3
+    title: "P2: the adoption's two owner checks were not pinned one at a time"
+    terminal_state: closed_in_commit
+    commit: "c360b074a"
+    verification: "three owner cases; mutations M3 2 red, M5 1 red, M4 3 red"
+
+  - id: BPASS-B4
+    title: "P2: the account-switch pin window wider than the change needed"
+    terminal_state: closed_in_commit
+    commit: "d64267ab9"
+    verification: "window 1250; the coach line ends at offset 1211"
+
+  - id: DEVICE-CHECK
+    title: "The delete has not been tried on a phone or the web app"
+    terminal_state: blocked_on_user
+    reason: "Founder checks the delete on a build; OI-671 and OI-672 remove the two switches after that."

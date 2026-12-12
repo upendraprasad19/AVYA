@@ -1,0 +1,44 @@
+# Closure ledger - OI-530 Landing C B-pass (two context-blind Sonnet seats), PR 367. Gate 40.
+# One terminal_state per finding; no `deferred:` key. Reviewed head 94eb3a0a (CI-green); review file
+# docs/reviews/oi530-landing-c-bpass.md (verdict accepted).
+
+batch: oi530-landing-c-bpass
+plan_review_record: docs/plan-reviews/oi530-plan-json-measure.md
+review_brief: "two fresh Sonnet seats (A client, B backfill SQL + loader + records), brief = docs/agent_brief_preamble.md + the Landing C lenses; diff origin/main...94eb3a0a"
+total_findings: 7
+closed_count: 7
+
+findings:
+  - id: A1-FULL-RESTORE-NO-PLAN-ROW-SILENT
+    title: "a full restore with no plan row and no stored manifest returns without a report"
+    terminal_state: verified_clean
+    notes: "by design: no plan row = no cloud plan for that user (as no bundle did before); a failure report would hold the restore marker closed for every new user; after the backfill the check's class c3 proves every qualifying bundle has a plan row"
+  - id: A2-FIXTURE-PROOF-STALE-MANIFEST
+    title: "restorePlanFromBundle's applied-proof could pass on a manifest an earlier call left"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-c-bpass-folds"
+    verification: "test/helpers/sched_week_restore_fixture.dart deletes SchedWeekRows.manifestKey before the restore; the 6 test files that use it stay green (137 tests)"
+  - id: B1-LOADER-IGNORES-MANIFEST
+    title: "partial_day_loader counted a week row its plan row no longer lists"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-c-bpass-folds"
+    verification: "supabase/functions/_shared/partial_day_loader_test.ts 'manifest: a week row counts only when the user's plan row lists its Monday' and 'the plan-row read asks only for users whose week row has a today row'; mutants drop-filter and any-weeks each reddened the first"
+  - id: B2-CHECK-CLAUSES-UNPROTECTED
+    title: "five check-query clauses had no damage case and no mutant"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-c-bpass-folds"
+    verification: "test/sql/oi530_backfill_local.sh damages D8-D12 and check mutants C3-C7, all killed (local docker run 2026-11-29)"
+  - id: B3-NON-STRING-WINDOW-DATES
+    title: "->> turned a non-string plan_start_date / plan_end_date into text"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-c-bpass-folds"
+    verification: "backfill and check copy a window date only when jsonb_typeof is string; fixture user 12 expects NULL in the golden and the Dart parity test; mutant M10 killed; the parity test reddens without its is-String rule"
+  - id: B4-SYNC-MD-WORDING
+    title: "sync.md fan-out paragraph still said the fan-out does not push plan_json"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-c-bpass-folds"
+    notes: "reworded to the week rows + plan row"
+  - id: B5-YEAR-0000
+    title: "schedule_0000-01-01 is dropped by Postgres and may be kept by Dart"
+    terminal_state: verified_clean
+    evidence: "recorded in the plan (section 2, known difference); the app never writes year 0; live SELECT 2026-11-29: 0 of 1034 bundle schedule keys fail the shared key rule"

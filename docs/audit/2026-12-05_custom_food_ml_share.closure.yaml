@@ -1,0 +1,165 @@
+# Closure ledger - ml-food-share (programme step 6e: share an ml custom food, OI-590; part 1 = the share rule, part 2 = the library unit).
+# Gate 40. One terminal_state per finding; no `deferred:` key. Part 1 landed in `ml-food-share@branch`; part 2 (the food_database
+# unit column, applied live as migration 202, and the code half: the promotion copy, the coach read, the one unit rule) lands in
+# `ml-food-share-part2@branch`. The two Edge Function deploys (promote-community-item, ai-proxy) are founder-owned actions (each
+# deploy needs the founder's own go), tracked as B3b and B3c, not leftovers of the code. OI-590 stays OPEN until they are done.
+
+batch: ml-food-share
+plan_review_record: docs/plan-reviews/ml-food-share.md
+bpass_review: docs/reviews/ml-food-share-bpass.md
+part2_plan_review_record: docs/plan-reviews/ml-food-share-part2.md
+part2_bpass_review: docs/reviews/ml-food-share-part2-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-05-custom-food-ml-share-e6b1f4.md
+total_findings: 26
+closed_count: 26
+
+findings:
+  - id: C1-RULE
+    title: "customFoodShareable loses its ml term and gains unitSent: an ml row is refused only when its unit would not reach the cloud"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "test/contracts/custom_food_ml_share_behavioral_test.dart (11) and custom_food_unit_behavioral_test (repointed); mutants Y1 (ml term back) and Y2 (unitSent ignored) red; self-attested"
+
+  - id: C2-WRITER-EDIT-CALL
+    title: "Both writer calls pass unitSent: unitOn: the EDIT judges the merged row, the CREATE the row plus the CHOSEN unit (B-pass seat 1 finding 1)"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "mutants Y3 (the edit passing unitSent true), Y13 (the create dropping unitSent) and Y14 (the create judging the keyless row) red; an engaged create of an ml choice stores a grams row and is NOT shared, an engaged create of a g food is shared (custom_food_ml_share_behavioral_test); self-attested"
+
+  - id: C3-SHEET
+    title: "The sheet's share Switch is enabled for ml, the hint shows only for unknown values, one review notice for g and ml"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "custom_food_unit_sheet_test (the Switch, no hint, one notice, Save with the Switch on stores the ml food submitted through the real writer); mutants Y7, Y8 and Y9 red; self-attested"
+
+  - id: C4-REVIEW-LABEL
+    title: "customFoodReviewSubtitle is the one rule for the review list line (kcal/100g, kcal/100ml, kcal per 100 g or ml for an item with no weight_unit key); the screen calls it"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "custom_food_ml_share_behavioral_test (g, ml, null, absent, oz, decimals) behavioural; community_review_unit_label_wiring_test PRESENCE ONLY (the screen is private and the repository has no seam); mutants Y4, Y5, Y6 and Y11 red"
+
+  - id: C5-EDGE-FUNCTION-SOURCE
+    title: "get-community-review-items selects weight_unit for the food kind (code only); auth, the caller exclusion, the limit and the user_id-free projection are untouched"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "community_review_rls_context_c7d4f1_test (presence only: the food select names weight_unit, the exercise select does not, no select holds user_id); mutant Y10 red; deno check --node-modules-dir=none passes; check_schema_column_refs 1153 references 0 drift"
+
+  - id: C6-GUARD-DRAFT
+    title: "The 4c approval-guard draft drops its ml term (the draft was never applied: edited, not a second migration); pin test and rehearsal follow"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "custom_food_approve_guard_local.sh 39 checks pass (an ml food with ten approve votes IS approved); the draft with the ml term re-added fails it (1 FAIL); the whole-text pin test passes; self-attested"
+
+  - id: C7-REPOINTED-TESTS
+    title: "Existing tests that asserted the old restriction are repointed, never loosened"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "custom_food_unit_behavioral_test (the shareable rule, the unshared ml row submits, the engaged edit stays false by unitSent), custom_food_unit_sheet_test (Switch, hint, notice); custom_food_unit_sync_test, custom_food_values_*, custom_food_edit_sheet_test and the lock tests read, no change needed"
+
+  - id: C8-DOCS
+    title: "Nested rows, SoT registry (custom_food_mutations, community_review_queue and its new label reader), naming conventions, the programme plan, bug class 2.189, OI-558 item 3, OI-590 rewritten, OI-620 note, the plan and diagnose"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "check_sot_registry_parity PASS; Gate-DEU and the context-artifact budget in the pre-commit loop; grep for the old restriction wording returns only historical records"
+
+  - id: C9-PROMOTE-COMMENT
+    title: "(superseded by B3a) The stale comment in promote-community-item/index.ts (it said the client's customFoodShareable refuses ml) is reworded; isPromotableFood and its tests are unchanged"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "a part 1 statement, reversed by B3a: part 1 changed a comment only and index_test.ts then pinned isPromotableFood(ml) false; since part 2b the ml term is gone and the test asserts true"
+
+  - id: C10-4C-LEDGER-ML-TERM
+    title: "The 4c ledger entry R-ML-TERM-AND-6E (the guard's ml term must go when ml sharing opens) is closed by this step"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share@branch"
+    verification: "see C6; the 4c ledger entry is flipped from upstream_blocked to closed_in_commit and its title no longer says unit not ml"
+
+  - id: B1-DEPLOY-REVIEW-ITEMS
+    title: "Deploy get-community-review-items (additive, one column that exists live): a PRECONDITION of any APK built from this branch (no /build-apk before it) and the stricter order for the web, which deploys at merge"
+    terminal_state: verified_clean
+    evidence: "get-community-review-items is deployed: the live body (v14) read 2026-12-06 selects weight_unit for the food kind, and the project memory index records the deploy of 2026-12-05 (the APK precondition is met); read-only check, nothing deployed by this batch"
+
+  - id: B2-PART2-APPLY
+    title: "Part 2a: apply the migration food_database_weight_unit (additive column with a CHECK, backfill of the library's 145 ml rows from the asset behind a count guard)"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share-part2@branch"
+    verification: "applied 2026-12-06 08:26 IST as migration 202 (version 20261206025647) after the founder's explicit go; read back live: 1431 rows, 145 ml, 0 other values, md5 of the ml id|name pairs equal to the asset's, CHECK validated, one policy and the ACL unchanged, an anon PostgREST read returns 145; rehearsal test/sql/food_database_weight_unit_local.sh (34 cases, ten mutants red), pin test test/contracts/food_database_weight_unit_migration_pin_test.dart (eight mutants red); plan docs/plans/food-database-weight-unit.md, SQL B-pass docs/reviews/food-database-weight-unit-sql-bpass.md; self-attested"
+
+  - id: B3A-PART2-CODE
+    title: "Part 2b code: one server unit rule servingUnitOf (and customFoodServingUnit as the app's one rule: isLiquidFood and the free-pick text call it), suggestMeal gives each pick serving_unit and one ml note in both handlers, promoteFoods copies weight_unit for an ml food and isPromotableFood drops its ml term, the coach-one-rule row"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share-part2@branch"
+    verification: "_shared/serving_unit_test.ts (7), suggestMeal_serving_unit_test.ts (16), promote-community-item/index_test.ts (8), test/contracts/serving_unit_parity_test.dart and diet_serving_view_writer_to_reader_test.dart (the fixture through both app consumers), coach_one_rule_registry_test and server_text_snapshot_paths_test green; 28 mutants (TypeScript and Dart; the B-pass round added the profile-read, wording, failed-copy, import and consumer mutants) each applied once with the match count confirmed, each reddened at least one test; deno check of the whole functions tree and flutter analyze of the whole project clean; self-attested"
+
+  - id: B3B-DEPLOY-PROMOTE
+    title: "Deploy promote-community-item (v24 to v25): the copy then carries the unit; until then v24 skips an ml food (nothing reaches the loop today, OI-620), and ai-proxy goes first so the library never holds an ml row that the coach would read as grams"
+    terminal_state: closed_in_commit
+    commit: "9c4fcbbaa (deployed 2026-12-06, no further code commit)"
+    verification: "deployed promote-community-item v24 to v25 on 2026-12-06 after the founder's explicit go, from a throwaway clone of main 9c4fcbbaa (token file, verify_jwt false stated, rollback payload from 6889c887f kept outside the clone); live bundle equals main 9c4fcbbaa file for file (6 of 6); the smoke POST answered the module's own 401 'Missing authorization header' (promote-community-item/index.ts:58), the known 6.17 'Smoke FAIL' with no tolerated row; the last scheduled run on v24 (2026-12-05 20:30 UTC) is success 200; the first run on v25 is 2026-12-06 20:30 UTC (02:00 IST 12-07), to be read from cron_call_log; self-attested"
+
+  - id: B3C-DEPLOY-AI-PROXY
+    title: "Deploy ai-proxy (v133 to v134): the coach reads serving_unit from suggestMeal; saved-food units go through the one server rule"
+    terminal_state: closed_in_commit
+    commit: "9c4fcbbaa (deployed 2026-12-06, no further code commit)"
+    verification: "deployed ai-proxy v133 to v134 on 2026-12-06 before promote-community-item, after the founder's explicit go, same clone and protocol; live bundle equals main 9c4fcbbaa in 90 of 91 files (the one mismatch is the type-only _shared/tools/types.ts, served empty); verify_jwt false, status ACTIVE; anon-key boot verification answered the module's own 401 'Invalid or expired token'; the coach drink check (suggestMeal returns serving_unit ml) is the device check B4; self-attested"
+
+
+  - id: B4-DEVICE-CHECK
+    title: "Device check (CLAUDE.md section 5 runtime row): share an ml drink on the phone and the web, see it in the review list of a second account labelled 'ml' (after B1), and see it locked once approved"
+    terminal_state: blocked_on_user
+    reason: "Needs a phone or a browser session and a second test account, and an approved food (approve one by SQL on a test account); the founder runs it with the bunched device checks at the end of the programme. After B3c it also covers the coach read: ask the coach "what milk drinks can I have?" and see the serving named in ml."
+
+  - id: U1-OLDER-BUILD-REVIEWER
+    title: "A reviewer on a build older than this one prints 'kcal/100g' for an ml row whatever the server sends"
+    terminal_state: upstream_blocked
+    blocker: "the label is computed on the client; an installed build cannot be changed from here"
+    reopen_when: "store launch (every account is a testing account until then, CLAUDE.md 1)"
+
+  - id: U2-OI-620
+    title: "The promotion cron never copies a trigger-approved food, so an approved ml food (like a g food) never reaches food_database"
+    terminal_state: upstream_blocked
+    blocker: "OI-620: needs a founder decision on what the library should hold"
+    reopen_when: "the founder decides whether the community feeds the library"
+
+  - id: U3-OI-621
+    title: "A re-shared food, g to ml included, is approved on the votes cast for its OLD content (the 4c lock then makes it permanent)"
+    terminal_state: upstream_blocked
+    blocker: "OI-621: a product decision on the review rule (the sheet says 'Votes already cast stay.')"
+    reopen_when: "the founder decides the stale-vote rule"
+
+  - id: V1-EF-CONTRACT
+    title: "The Edge Function's auth path, caller exclusion, limit and anonymised projection are unchanged"
+    terminal_state: verified_clean
+    evidence: "community_review_rls_context_c7d4f1_test passes (getUser(token), two .neq(user_id) filters, no select holds user_id); the diff of index.ts is one added column in one select string"
+
+  - id: V2-SCHEMA-GATE
+    title: "check_schema_column_refs accepts the new select"
+    terminal_state: verified_clean
+    evidence: "dart run scripts/check_schema_column_refs.dart: 1153 column references validated against the live schema snapshot, 0 drift (weight_unit is in user_custom_foods)"
+
+  - id: V3-COACH-ONE-RULE
+    title: "No coach-one-rule row changes for Part 1 (the label is client-side from the app's own rule; the function row stays none:)"
+    terminal_state: verified_clean
+    evidence: "docs/architecture/coach-one-rule.md fn:get-community-review-items none: reviewer queue listing; coach_one_rule_registry_test passes (32)"
+
+  - id: V4-PRE-6B-BUILDS
+    title: "A pre-6b build has no ml rule and could already share an ml row restored from the cloud; the live trigger approves it unguarded"
+    terminal_state: verified_clean
+    evidence: "read from customFoodShareable at 7d3f9a's parent and from the live trigger text; live 2026-12-05: 0 ml rows, 0 ml submitted; unchanged by this step"
+
+  - id: V5-ENGAGED-EDIT-UNSHARE
+    title: "B-pass seat 1 finding 2: an engaged-switch edit of a shared stored ml food silently withdraws it"
+    terminal_state: verified_clean
+    evidence: "disable_custom_food_unit is a debug-set rollback switch (OI-95), never set in a release build; the withdrawal is the safe direction (no ml row reaches a reviewer as grams); pinned by the engaged-edit cell in custom_food_ml_share_behavioral_test; stated in the diagnose doc B-pass residuals"
+
+  - id: V6-FLAG-READ-AT-PUSH
+    title: "B-pass seat 1 finding 3: customFoodUnitEnabled is read in two places (writer, push projection), so a flip between save and push can differ"
+    terminal_state: verified_clean
+    evidence: "same debug-only rollback switch; the push sends the stored unit and never a guess; read-in-exactly-two-places is the 6b pin (custom_food_unit_sync_test); stated in the diagnose doc B-pass residuals"
+
+  - id: D1-OI-625
+    title: "Five library rows whose unit and serving text disagree (found by the plan review seats of part 2a)"
+    terminal_state: closed_in_commit
+    commit: "ml-food-share-part2@branch"
+    verification: "filed as OI-625 on the board (an asset audit decision, not a change of part 2); the migration marks the audited 145 ids and the asset is unchanged"

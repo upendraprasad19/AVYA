@@ -1,0 +1,84 @@
+# Closure ledger - coach/app one rule, Landing 4e-ii-a1 (training volume) B-pass (three context-blind Sonnet seats), PR 417.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 38f575487 (CI-green); review file
+# docs/reviews/l4e2-progress-summary-bpass.md; fold mutants in diagnose 4e2a5c, section "B-pass fold".
+
+batch: coach-parity-l4e2a1-bpass
+plan_review_record: docs/plan-reviews/l4e2-progress-summary.md
+total_findings: 15
+closed_count: 15
+
+findings:
+  - id: A-F1-BUCKET-KEYS-LIVE-ONLY
+    title: "the bucket set read was keyed by the live rows only; an unreadable completed_at bucket row was valued weight x total reps"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    verification: "bucketKeys from every bucket summary row; Deno test A-F1 (720 from its sets); mutant AF1 red"
+  - id: A-F2-FOLD-UNCAUGHT
+    title: "a throw in the pure volume fold would fail the whole tool"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    verification: "fold and day-id computation wrapped -> volume_unavailable; Deno test A-F2; mutant AF2 red"
+  - id: A-F3-BUCKET-STEP-SERIAL
+    title: "the bucket step adds serial latency after the parallel reads"
+    terminal_state: verified_clean
+    evidence: "live read-only SQL 2026-12-03: 0 bucket summary rows, 0 bucket set rows, at most 823 set rows for one user; no bucket row in the window issues no request (test 'no in-window bucket row -> no bucket read')"
+  - id: A-F4-ESTIMATED-EXACT-ZERO
+    title: "volume_estimated was set on an exact 0 (no load)"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    verification: "volumeOfLog returns {kg: 0, estimated: false}; set_rows_volume_test.ts case; mutant AF4 red"
+  - id: B-F1-RECEIPT-NO-SET-RULE
+    title: "the receipt's no-set branch used storedVolume ?? weight x reps (0 vs 400 on the lifetime totals)"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    verification: "each row through exlogRowVolume; receipt test; mutant F1 red"
+  - id: B-F2-SIDEVOLUME-NO-SET
+    title: "the day-move merge valued a restored no-set side 0"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    verification: "sideVolume no-set side = exlogRowVolume(r); merge test 2500; mutant F2 red"
+  - id: B-F3-SETS-DETAIL
+    title: "exlogRowVolume ignored legacy sets_detail"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    verification: "the longer of sets / sets_detail (perSetList); test; mutants F3, F3b red"
+  - id: B-F4-TEST-GAPS
+    title: "no reader-level stored-vs-sets case and no writer pin"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    verification: "reader-level test; exercise_volume_hand_fold_ban_test.dart with exact allowlist; mutants F4, F4b red"
+  - id: B-F5-OTHER-VOLUME-CODE
+    title: "dead getWeeklyVolume / WeeklyVolumeBar and liveVolumeKg on a hand fold"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    notes: "dead code deleted (no callers); liveVolumeKg on volumeOfSetMaps; training_history_analyzer allowlisted as a muscle-share heuristic"
+  - id: C-F1-REGISTRY-OLD-RULE
+    title: "sot_registry edit-sheet note still said volume_kg = weight_kg x reps_completed"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    notes: "note names volumeOfSetMaps and the allowlisted flat path"
+  - id: C-F2-TRAIN-CLAUDE-CITES
+    title: "train/CLAUDE.md cited workout_write_service.dart:743 and workout_repository.dart:954"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    notes: "744 / 949, checked by grep at the fold head"
+  - id: C-F3-MANIFEST-COMPLETE
+    title: "reader manifest 'complete' omitted the analyzer and the edit sheet"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    notes: "description names both with the ban allowlist; liveVolumeKg reader added"
+  - id: C-F4-DOC-COMMENT
+    title: "stale doc comment of getAllExerciseLogKeysForLifetimeSum"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    notes: "the doc comment says every exercise log's volume by exlogRowVolume, the rule totalLifetimeVolumeKg uses"
+  - id: C-F5-RECORD-PENDING
+    title: "plan-review record bpass: pending and the review file absent"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    notes: "review file added, record bpass: accepted"
+  - id: C-F6-ELEVEN-CALLS
+    title: "'11 set calls' is logged, not asserted"
+    terminal_state: closed_in_commit
+    commit: "9728a0715"
+    notes: "diagnose says the test asserts at most 40 and the run logged 11"

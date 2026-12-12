@@ -1,0 +1,616 @@
+{
+ "adherence_pct": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "adherence_unavailable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "ai_coach_interactions": {
+  "category": "db"
+ },
+ "ai_response": {
+  "category": "db"
+ },
+ "applied_in_part": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_action_log.dart"
+ },
+ "at_current_cadence": {
+  "category": "old_build_key",
+  "reason": "a key an older app build sends in eta_next_promotion (removed by 4b-ii-a, 3d3788fa); the manual tells the coach to ignore it (OI-538 4b-ii-b)"
+ },
+ "at_plan_cadence": {
+  "category": "old_build_key",
+  "reason": "a key an older app build sends in eta_next_promotion (removed by 4b-ii-a, 3d3788fa); the manual tells the coach to ignore it (OI-538 4b-ii-b)"
+ },
+ "basic_gym": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
+ },
+ "blank_gap_days_before_phase": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
+ },
+ "bodyweight_reps": {
+  "category": "value",
+  "file": "lib/core/services/logging_type_repair_migrator.dart"
+ },
+ "breathing_cue": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
+ "build_muscle": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
+ },
+ "calories_estimate": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_meal_log.dart"
+ },
+ "calories_std": {
+  "category": "db"
+ },
+ "capability_blocked": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/types.ts"
+ },
+ "carbs_estimate": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_meal_log.dart"
+ },
+ "carbs_grams": {
+  "category": "db"
+ },
+ "carbs_std": {
+  "category": "db"
+ },
+ "ceremony_text": {
+  "category": "file_name",
+  "reason": "the server module _shared/ceremony_text.ts, named in the manual's ceremony passage; not a data key"
+ },
+ "changed_not_finished": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_action_log.dart"
+ },
+ "coaching_cues": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
+ "common_mistakes": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
+ "completed_at": {
+  "category": "db"
+ },
+ "completion_unavailable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "confirm_workout_log": {
+  "category": "value",
+  "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "consume_quota": {
+  "category": "db"
+ },
+ "create_custom_exercise": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/createCustomExercise.ts"
+ },
+ "create_custom_template": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/createCustomTemplate.ts"
+ },
+ "created_at": {
+  "category": "db"
+ },
+ "current_rank_code": {
+  "category": "db"
+ },
+ "daily_calories": {
+  "category": "db"
+ },
+ "date_from": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts"
+ },
+ "date_to": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts"
+ },
+ "days_capped": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
+ },
+ "days_since_last_workout": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
+ },
+ "deleted_at": {
+  "category": "db"
+ },
+ "deployments_complete": {
+  "category": "db"
+ },
+ "difficulty_level": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
+ "distance_km": {
+  "category": "db"
+ },
+ "distinct_workout_days": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "duration_hrs": {
+  "category": "db"
+ },
+ "duration_mins": {
+  "category": "value",
+  "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "duration_seconds": {
+  "category": "db"
+ },
+ "duration_secs": {
+  "category": "value",
+  "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "exercise_id": {
+  "category": "db"
+ },
+ "exercise_library": {
+  "category": "db"
+ },
+ "exercise_name": {
+  "category": "db"
+ },
+ "fat_estimate": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_meal_log.dart"
+ },
+ "fat_grams": {
+  "category": "db"
+ },
+ "fat_std": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "first_pr_date": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPRTimeline.ts"
+ },
+ "food_database": {
+  "category": "db"
+ },
+ "food_name": {
+  "category": "db"
+ },
+ "food_text_analysis": {
+  "category": "value",
+  "file": "supabase/functions/ai-proxy/index.ts"
+ },
+ "full_gym": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
+ },
+ "general_fitness": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
+ },
+ "generate_hotel_workout": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/generateHotelWorkout.ts"
+ },
+ "health_score": {
+  "category": "value",
+  "file": "lib/features/nutrition/widgets/cart_auditor_section.dart"
+ },
+ "home_dumbbells": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
+ },
+ "indian_traditional": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/createCustomExercise.ts"
+ },
+ "invalid_args": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/types.ts"
+ },
+ "is_active": {
+  "category": "db"
+ },
+ "is_deload": {
+  "category": "value",
+  "file": "lib/core/services/workout_schedule_read_service.dart"
+ },
+ "is_healthy": {
+  "category": "old_reply_key",
+  "reason": "the old Cart Auditor reply's per-item flag: normalizeCartReply (_shared/cart_reply.ts) maps it to verdict for a reply still in the old shape (OI-553); the new prompt no longer asks for it"
+ },
+ "is_indian": {
+  "category": "db"
+ },
+ "is_veg": {
+  "category": "db"
+ },
+ "is_vegan": {
+  "category": "db"
+ },
+ "last_workout_date": {
+  "category": "db"
+ },
+ "log_food": {
+  "category": "icbf_action",
+  "reason": "the ICBF_LOG action name inside the JSON example of write_claim_prompt.ts (a string inside a string, so the value check cannot see it); the app parses it in ai_coach_provider.dart"
+ },
+ "log_id": {
+  "category": "db"
+ },
+ "log_meal_by_text": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/nutrition/logMealByText.ts"
+ },
+ "log_measurement": {
+  "category": "value",
+  "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "log_set": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/logSet.ts"
+ },
+ "log_sleep": {
+  "category": "value",
+  "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "log_water": {
+  "category": "value",
+  "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "log_weight": {
+  "category": "value",
+  "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "lose_fat": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
+ },
+ "low_carb": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "lower_back": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts"
+ },
+ "matched_via": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
+ "meal_name": {
+  "category": "value",
+  "file": "lib/features/nutrition/providers/nutrition_provider.dart"
+ },
+ "meal_type": {
+  "category": "db"
+ },
+ "missed_days_in_phase": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
+ },
+ "model_used": {
+  "category": "db"
+ },
+ "modify_workout_for_injury": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts"
+ },
+ "name_aliases": {
+  "category": "db"
+ },
+ "non_veg": {
+  "category": "value",
+  "file": "supabase/functions/_shared/food_types.ts"
+ },
+ "not_applied": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_action_log.dart"
+ },
+ "not_needed": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/types.ts"
+ },
+ "nothing_changed": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_action_log.dart"
+ },
+ "null_as_absent": {
+  "category": "log_tag",
+  "reason": "the prefix of the one console.warn line in _shared/tools/null_as_absent.ts (Landing 3d-iv, merged from main); a server log tag, never sent to the model"
+ },
+ "nutrition_log_items": {
+  "category": "db"
+ },
+ "nutrition_logs": {
+  "category": "db"
+ },
+ "per_day": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts"
+ },
+ "phase_started_on": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
+ },
+ "play_billing": {
+  "category": "value",
+  "file": "lib/core/constants/purchase_mode.dart"
+ },
+ "pr_count": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPRTimeline.ts"
+ },
+ "pr_date": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPRTimeline.ts"
+ },
+ "pr_text": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPRTimeline.ts"
+ },
+ "primary_muscles": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
+ "pro_blocked": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/types.ts"
+ },
+ "pro_capable": {
+  "category": "value",
+  "file": "supabase/functions/_shared/day_swap_routing.ts"
+ },
+ "pro_old_app": {
+  "category": "value",
+  "file": "supabase/functions/_shared/day_swap_routing.ts"
+ },
+ "profile_missing": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "promotion_ceremony": {
+  "category": "value",
+  "file": "supabase/functions/evaluate-rank-promotions/index.ts"
+ },
+ "protein_estimate": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_meal_log.dart"
+ },
+ "protein_grams": {
+  "category": "db"
+ },
+ "protein_std": {
+  "category": "db"
+ },
+ "quantity_g": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/coach_meal_log.dart"
+ },
+ "read_failed": {
+  "category": "value",
+  "file": "lib/features/ai_coach/services/ai_snapshot_builder.dart"
+ },
+ "regenerate_plan_block": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/regeneratePlanBlock.ts"
+ },
+ "request_completion_tile": {
+  "category": "value",
+  "file": "lib/features/ai_coach/models/tool_intent.dart"
+ },
+ "reschedule_week": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/rescheduleWeek.ts"
+ },
+ "restore_unsettled": {
+  "category": "value",
+  "file": "lib/core/services/rank_rules.dart"
+ },
+ "scenario_cadence": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "schedule_template": {
+  "category": "value",
+  "file": "lib/features/ai_coach/screens/ai_coach/destructive_intent.dart"
+ },
+ "secondary_muscles": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
+ "serving_g": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "serving_unit": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "sessions_completed": {
+  "category": "value",
+  "file": "lib/core/services/workout_schedule_read_service.dart"
+ },
+ "sessions_total": {
+  "category": "value",
+  "file": "lib/core/services/workout_schedule_read_service.dart"
+ },
+ "set_number": {
+  "category": "db"
+ },
+ "shorten_workout": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/shortenWorkout.ts"
+ },
+ "snapshot_json": {
+  "category": "db"
+ },
+ "stamp_absent": {
+  "category": "value",
+  "file": "lib/core/services/rank_rules.dart"
+ },
+ "stamp_readable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "standard_serving_desc": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "standard_serving_g": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "streak_confirmed": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "streak_stored": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "swap_exercise": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/swapExercise.ts"
+ },
+ "swap_suggestions": {
+  "category": "value",
+  "file": "lib/features/nutrition/widgets/cart_auditor_section.dart"
+ },
+ "swap_workout_days": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/swapWorkoutDays.ts"
+ },
+ "switch_goal": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/plan/switchGoal.ts"
+ },
+ "target_history": {
+  "category": "db"
+ },
+ "tile_requested": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tool-loop.ts"
+ },
+ "tokens_used": {
+  "category": "db"
+ },
+ "tool_calls": {
+  "category": "db"
+ },
+ "total_calories": {
+  "category": "db"
+ },
+ "total_carbs": {
+  "category": "db"
+ },
+ "total_fat": {
+  "category": "db"
+ },
+ "total_fiber": {
+  "category": "db"
+ },
+ "total_protein": {
+  "category": "db"
+ },
+ "total_volume_kg": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getExerciseHistory.ts"
+ },
+ "upper_back": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts"
+ },
+ "user_id": {
+  "category": "db"
+ },
+ "user_message": {
+  "category": "db"
+ },
+ "user_profile": {
+  "category": "db"
+ },
+ "user_progress": {
+  "category": "db"
+ },
+ "user_says_done": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/requestCompletionTile.ts"
+ },
+ "value_cm": {
+  "category": "value",
+  "file": "lib/features/ai_coach/providers/ai_coach_provider.dart"
+ },
+ "volume_estimated": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getExerciseHistory.ts"
+ },
+ "volume_unavailable": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "warmup_protocol": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/exercise/getFormCues.ts"
+ },
+ "weeks_since_signup": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getPromotionStatus.ts"
+ },
+ "weight_change_since": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "weight_change_text": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "weight_logs": {
+  "category": "db"
+ },
+ "weight_reps": {
+  "category": "value",
+  "file": "lib/core/services/logging_type_repair_migrator.dart"
+ },
+ "weight_unit": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/nutrition/suggestMeal.ts"
+ },
+ "weighted_bodyweight": {
+  "category": "value",
+  "file": "supabase/functions/_shared/tools/workout/createCustomExercise.ts"
+ },
+ "workout_days_logged": {
+  "category": "tool_field",
+  "file": "supabase/functions/_shared/tools/progress/getProgressSummary.ts"
+ },
+ "workout_log_exercises": {
+  "category": "db"
+ },
+ "workout_log_id": {
+  "category": "db"
+ },
+ "workout_log_sets": {
+  "category": "db"
+ },
+ "workout_logs": {
+  "category": "db"
+ },
+ "workout_name": {
+  "category": "db"
+ }
+}

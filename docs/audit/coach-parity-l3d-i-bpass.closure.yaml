@@ -1,0 +1,63 @@
+# Closure ledger - coach/app one rule, Landing 3d-i B-pass (three context-blind Sonnet seats + one delta seat), PR 378.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head f9583a87 (CI-green); review file
+# docs/reviews/coach-parity-l3d-i-bpass.md; mutants in diagnose b4d2e6, section "B-pass".
+
+batch: coach-parity-l3d-i-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l3d-i.md
+total_findings: 11
+closed_count: 11
+
+findings:
+  - id: A1-REGEX-ANCHORS
+    title: "the date regex anchors were unpinned"
+    terminal_state: closed_in_commit
+    commit: "48231be7"
+    verification: "trailing / leading text cases per field; isRealCalendarDate direct cases; mutants N1, N2 red"
+  - id: A2-NON-LEAP-FEB-29
+    title: "a non-leap Feb 29 was never refused in a test"
+    terminal_state: closed_in_commit
+    commit: "48231be7"
+    verification: "2026-02-29 and 2027-02-29 in every field's impossible list; N7 / N8 recorded equivalent with reasoning"
+  - id: A3-WEEK-START-MONDAY
+    title: "rescheduleWeek.weekStart was not checked to be a Monday"
+    terminal_state: closed_in_commit
+    commit: "48231be7"
+    verification: "isMondayIfRealDate / MONDAY_MESSAGE; test 'rescheduleWeek.weekStart: a real day that is not a Monday is refused'; N4, N5, N6 red"
+  - id: B1-PATH-JOIN
+    title: "invalidArgsDetails's nested / empty path join was unpinned"
+    terminal_state: closed_in_commit
+    commit: "48231be7"
+    verification: "test 'invalidArgsDetails: dotted paths, an empty path, the first three issues'; N3 red"
+  - id: B2-SHAPE-MESSAGE-CHANGE
+    title: "the changed shape message was not stated"
+    terminal_state: closed_in_commit
+    commit: "48231be7"
+    verification: "stated in diagnose b4d2e6, section B-pass"
+  - id: C1-WRITER-LINES
+    title: "three diagnose writer lines were wrong"
+    terminal_state: closed_in_commit
+    commit: "48231be7"
+    verification: "re-measured: getPRTimeline 24/32, switchGoal 17, regeneratePlanBlock 28, rescheduleWeek 17"
+  - id: C2-READER-PATH
+    title: "the switch_goal_diff reader had no path"
+    terminal_state: closed_in_commit
+    commit: "48231be7"
+    verification: "lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart:94"
+  - id: C3-RECORD-PLACEHOLDERS
+    title: "bpass pending and the closure's commit placeholder"
+    terminal_state: closed_in_commit
+    commit: "48231be7"
+    verification: "the delta-seat commit sets bpass: accepted and the SHAs"
+  - id: C4-PLACEMENT-PIN
+    title: "the omitted-field tests cannot pin refine-before-optional against an undefined-guarded refine"
+    terminal_state: verified_clean
+    evidence: "the declarations golden reddens on that placement (seat C's mutant); stated in the diagnose"
+  - id: D1-MONDAY-MESSAGE-TEXT
+    title: "the Monday message text was unpinned (delta seat)"
+    terminal_state: closed_in_commit
+    commit: "the delta-seat commit on coach-parity-l3d-i (test only)"
+    verification: "the literal MONDAY_MESSAGE asserted; MONDAY_MESSAGE = REAL_DATE_MESSAGE re-run red (1)"
+  - id: D2-GETDAY-EQUIVALENT
+    title: "getUTCDay vs getDay survives"
+    terminal_state: verified_clean
+    evidence: "equivalent on a UTC host (Edge runtime, VPS TZ=UTC); the weekday of a written date matches Dart's DateTime.parse"
