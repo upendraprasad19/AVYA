@@ -1,6 +1,9 @@
--- OI-674 (Hermes pass of PR 501, lenses L22/L23/L37): once the settle function owns a row's
--- streak freezes, a DIRECT client write must not change them.
---
+-- Intent: OI-674 - once settle_streak_freezes owns a user_progress row, a DIRECT client write (PATCH, upsert, delete by `authenticated` or `anon`) can no longer change its streak-freeze columns, ownership flag, gap date or version.
+-- Destructive?: no   -- one new trigger function and one trigger on public.user_progress; no column, no row and no existing function changes
+-- Rollback strategy: inline   -- DROP TRIGGER user_progress_guard_freezes ON public.user_progress; DROP FUNCTION public._user_progress_guard_freezes();
+-- Linked diagnose-doc: 7e4b1d   -- deep review docs/audit/2026-12-11-hermes-streak-freeze-server-settle.md (findings H-01, H-02, H-03, H-23, H-25)
+
+-- WHY (Hermes pass of PR 501, lenses L22/L23/L37).
 -- Migration 207 made settle_streak_freezes the one writer of the freeze columns and made
 -- update_streak_progress refuse an owned row. One door stayed open: RLS user_progress_update_own
 -- lets the signed-in user PATCH (or upsert) their own row, and

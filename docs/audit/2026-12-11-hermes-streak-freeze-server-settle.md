@@ -112,3 +112,11 @@ Lenses L16 and L35 and the L11 half of the last seat reported no finding.
   seat on a "the server decides" change must be given the table's RLS policies and grants and asked
   for every DIRECT client write; the restore round-trip seat (L39) found the only P1 by asking what
   the first answer does on a device with no local row yet.
+
+## Update 2026-12-12: the guard is live
+
+The founder gave the apply go on 2026-12-12. The draft became `supabase/migrations/208_streak_freeze_guard.sql` (the reviewed text plus the
+four-tag header), was rehearsed on that exact file (136 checks) and applied at 18:44 IST. Post-apply read: the trigger and its role condition,
+the function SECURITY DEFINER with an empty search path and no EXECUTE for `anon` or `authenticated`. The draft file is removed. Findings H-01,
+H-02, H-03, H-23 and H-25 are closed live. The parts added after delta seat G's read (the delete refusal, the version kept on UPDATE) got
+their own review with the apply commit.

@@ -1355,6 +1355,8 @@ UI='aaaaaaaa-0000-4000-8000-0000000000e3'
 as_user authenticated "$UI" "INSERT INTO public.user_progress (user_id, streak_progress_version) VALUES ('$UI', -5);" >/dev/null 2>&1
 check "G7b ... nor a negative one" "0" "$(grow "$UI" | cut -d'|' -f7)"
 as_user authenticated "$UH" "$ATTACK '$UH';" >/dev/null 2>&1
+as_user authenticated "$UH" "UPDATE public.user_progress SET streak_progress_version = 9223372036854775807 WHERE user_id = '$UH';" >/dev/null 2>&1
+check "G8b a row that is NOT owned yet keeps its version too (the first settle would fail at version + 1)" "1000000000000" "$(grow "$UH" | cut -d'|' -f7)"
 check "G8 a row that is NOT owned yet: the old path's direct writes still land; ownership and the gap date do not" "3|1999-01-01|2020-01-06|t|-|f" "$(grow "$UH" | cut -d'|' -f1-6)"
 
 out=$(as_user authenticated "$UH" "SELECT (public.settle_streak_freezes('$TODAY', '[]')) ->> 'status';" 2>&1 | grep -v '^$' | tail -1)
@@ -1371,14 +1373,21 @@ check "G11 server code (the service role) is not held by the guard" "0|f" "$(gro
 
 # G13: delete, then insert again, must not hand an owned row back to the old path.
 as_user authenticated "$UG" "SELECT public.settle_streak_freezes('$TODAY', '[]');" >/dev/null 2>&1
-out=$(as_user authenticated "$UG" "DELETE FROM public.user_progress WHERE user_id = '$UG';" 2>&1 | grep -c 'cannot be deleted by a client')
-check "G13 a direct DELETE of an owned row is refused, the row stays" "1|1" "$out|$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UG'")"
+out=$(as_user authenticated "$UG" "\\set VERBOSITY verbose
+DELETE FROM public.user_progress WHERE user_id = '$UG';" 2>&1 | grep -c 'ERROR:  42501: a server-owned progress row cannot be deleted by a client')
+check "G13 a direct DELETE of an owned row is refused with 42501, the row stays" "1|1" "$out|$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UG'")"
 out=$(as_user authenticated "$UI" "DELETE FROM public.user_progress WHERE user_id = '$UI';" 2>&1 | grep -c 'cannot be deleted')
 check "G13b a row that is not owned can still be deleted by its user" "0|0" "$out|$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UI'")"
 pg -c "UPDATE public.streak_settle_config SET enabled = false" >/dev/null
 as_user authenticated "$UG" "DELETE FROM public.user_progress WHERE user_id = '$UG';" >/dev/null 2>&1
 check "G13c switch off: an owned row can be deleted (the old path owns the columns again)" "0" "$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UG'")"
 pg -c "UPDATE public.streak_settle_config SET enabled = true" >/dev/null
+as_user authenticated "$UG" "SELECT public.settle_streak_freezes('$TODAY', '[]');" >/dev/null 2>&1
+# No switch row at all reads as switch off (the settle answers `disabled` in that state).
+pg -c "CREATE TABLE t.cfg_keep AS SELECT * FROM public.streak_settle_config; DELETE FROM public.streak_settle_config" >/dev/null
+as_user authenticated "$UG" "DELETE FROM public.user_progress WHERE user_id = '$UG';" >/dev/null 2>&1
+check "G13e no switch row: an owned row can be deleted (same as switch off)" "0" "$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UG'")"
+pg -c "INSERT INTO public.streak_settle_config SELECT * FROM t.cfg_keep" >/dev/null
 as_user authenticated "$UG" "SELECT public.settle_streak_freezes('$TODAY', '[]');" >/dev/null 2>&1
 as_user service_role "" "DELETE FROM public.user_progress WHERE user_id = '$UG';" >/dev/null 2>&1
 check "G13d the service role (account deletion) deletes an owned row" "0" "$(pg -t -A -c "select count(*) from public.user_progress where user_id='$UG'")"
