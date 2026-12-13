@@ -152,6 +152,24 @@ const _liquidIds = <String>{
   'F1330',
   'F1342',
   'F1352',
+  'F1354',
+  // OI-685 (2026-12-13, founder): ghee and the cooking oils that are liquid at
+  // room temperature. Butter, lard, margarine and the nut butters stay grams.
+  'F0402',
+  'F1345',
+  'F0717',
+  'F0718',
+  'F0719',
+  'F0720',
+  'F0721',
+  'F0722',
+  'F0945',
+  'F0946',
+  'F0947',
+  'F1172',
+  'F1173',
+  'F1174',
+  'F1175',
   'F1377',
   'F1378',
   'F1379',
@@ -249,6 +267,33 @@ void main() {
       final r = rows.firstWhere((r) => r['id'] == id);
       expect(r['weight_unit'], 'ml', reason: '$id ${r['name']}');
     }
+  });
+
+  test('every ghee and cooking-oil row that is liquid reads ml; butter, lard and '
+      'margarine stay grams; the gram value is untouched (OI-685)', () {
+    final ml = {
+      'F0402', 'F1345', 'F0717', 'F0718', 'F0719', 'F0720', 'F0721', 'F0722',
+      'F0945', 'F0946', 'F0947', 'F1172', 'F1173', 'F1174', 'F1175', 'F1354',
+    };
+    final fat = RegExp(r'\b(ghee|gee|oil)\b', caseSensitive: false);
+    for (final r in rows) {
+      final id = r['id'] as String;
+      final isOil = fat.hasMatch(r['name'] as String) &&
+          (r['calories_per_100g'] as num) >= 800;
+      if (isOil) {
+        expect(ml.contains(id), isTrue, reason: '$id ${r['name']} is an oil: list it');
+      }
+      if (ml.contains(id)) {
+        expect(r['weight_unit'], 'ml', reason: id);
+      }
+    }
+    for (final id in ['F0403', 'F0404', 'F0405', 'F1176', 'F1177', 'F1231']) {
+      expect(rows.firstWhere((r) => r['id'] == id).containsKey('weight_unit'),
+          isFalse, reason: '$id is a solid fat');
+    }
+    // standard_serving_g feeds calories_std and the golden-pinned catalog.
+    final g = {for (final r in rows) r['id']: r['standard_serving_g']};
+    expect([g['F0402'], g['F0717'], g['F1345'], g['F1354']], [5, 14, 14, 13.7]);
   });
 
   test('an omission detector: no unflagged row looks like a drink unless it '

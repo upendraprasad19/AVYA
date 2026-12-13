@@ -2495,7 +2495,7 @@ concepts:
     behavioral_test_path: test/contracts/food_library_v4_upgrade_behavioral_test.dart
     description: |
       `weight_unit` ("ml", only on audited liquid rows of food_database.json,
-      145 rows; absent = grams; seed v9, OI-517). Since programme step 6b a custom
+      161 rows (145 drinks at seed v9, OI-517, plus 16 ghee and oil rows at seed v11, OI-685); absent = grams). Since programme step 6b a custom
       food (customBox row, cloud column user_custom_foods.weight_unit, 'g' or 'ml')
       carries the same key and isLiquidFood reads it too (concept
       custom_food_mutations). Since migration 202 (OI-590 part 2a, applied 2026-12-06)
@@ -2512,7 +2512,7 @@ concepts:
       - file: assets/data/food_database.json
         method: weight_unit ml on the audited liquid rows (guarded by test/contracts/food_weight_unit_asset_test.dart)
       - file: lib/core/services/seed_service.dart
-        method: _foodLibraryVersion 9 (an installed box gains the field only through the bump; now 10, concept food_library_nutrient_values)
+        method: _foodLibraryVersion 9 (an installed box gains the field only through the bump; now 11 (v11 = 16 ghee / oil rows, OI-685), concept food_library_nutrient_values)
       - file: supabase/migrations/202_food_database_weight_unit.sql
         method: the cloud half (programme step 6e part 2a, OI-590, applied 2026-12-06) - adds food_database.weight_unit and marks the same 145 ids ml behind a count guard
       - file: supabase/functions/promote-community-item/index.ts
@@ -2569,7 +2569,7 @@ concepts:
       - file: assets/data/food_database.json
         method: the four corrected rows (guarded by test/contracts/food_library_calories_macros_test.dart)
       - file: lib/core/services/seed_service.dart
-        method: _foodLibraryVersion 10 and _seedFoods (putAll keyed by id overwrites the old row)
+        method: _foodLibraryVersion 11 (v10 OI-626, v11 OI-685) and _seedFoods (putAll keyed by id overwrites the old row)
       - file: supabase/migrations/205_food_database_calories_macros_repair.sql
         method: the cloud half (OI-626, applied 2026-12-07 on the founder's go), a DO block of four UPDATEs each guarded by the old wrong value and a row count (rehearsed by test/sql/food_database_calories_macros_repair_local.sh)
     readers:
@@ -2606,7 +2606,7 @@ concepts:
       - file: scripts/patch_food_database_v4.dart
         method: main (imports kDietPlanCatalog; one-shot, idempotent)
       - file: lib/core/services/seed_service.dart
-        method: _seedFoods (putAll at food_library_version 10; v5 flips the 14 Unit 3b Low carb / Keto ids to true, v6 the 5 Low carb plan ids, v7 the 10 swap-only ids, v8 sets F0362 Surmai false, v9 adds weight_unit ml to 145 liquid rows, v10 corrects four rows' nutrient columns)
+        method: _seedFoods (putAll at food_library_version 11; v5 flips the 14 Unit 3b Low carb / Keto ids to true, v6 the 5 Low carb plan ids, v7 the 10 swap-only ids, v8 sets F0362 Surmai false, v9 adds weight_unit ml to 145 liquid rows, v10 corrects four rows' nutrient columns)
     readers:
       - file: lib/features/nutrition/services/diet_plan_swap.dart
         method: swapAlternatives
@@ -3691,7 +3691,7 @@ concepts:
           set. Own-only RLS means every row it can read is the caller's own
           approved food; the read filter hides it.
       - file: lib/core/services/seed_service.dart
-        line_range: 397-434
+        line_range: 403-440
         method: _removeOwnFoodCopies
         semantic: hive-delete (account-owned foodBox rows, once per device)
     readers:
@@ -3754,7 +3754,7 @@ concepts:
         method: communityPullRemovedEnabled
         semantic: kill-switch read (configBox)
       - file: lib/core/services/seed_service.dart
-        line_range: 436-487
+        line_range: 442-493
         method: _removePulledCommunityCopies (+ its test entry)
         semantic: hive-delete (account-owned foodBox rows and exerciseBox rows, once per device)
     readers:
