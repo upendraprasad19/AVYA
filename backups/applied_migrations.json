@@ -1681,5 +1681,14 @@
     "diagnose": "c4d9e2",
     "slug": "streak_settle_refund_replay",
     "note": "OI-674 refund replay (founder go 2026-12-12, 'Approved both 1 and 2'). One transaction with lock_timeout 5s: CREATE OR REPLACE of the one function _settle_streak_freezes_at (SECURITY DEFINER and the empty search_path restated; same signature, so the grants of migration 207 are kept). Only step 4 changes: a wrong spend is refunded only for a day of this week or last week, and only when no workout day after it and before this week's Monday was missed without cover; a denied refund writes no marker. No table, column, row or grant changed by the file. Reviewed as the draft test/sql/streak_refund_replay_draft.sql (plan docs/plans/streak-freeze-refund-replay.md, two plan review rounds; code review docs/reviews/freeze-refund-replay-508-review.md, 14 findings; deep review docs/audit/2026-12-12-hermes-streak-refund-replay.md), copied byte for byte (cmp identical) and rehearsed in local docker by test/sql/streak_settle_local.sh (174 checks) on this exact file before the apply; 34 replay mutants, all red. Applied via .claude/apply_migration_via_api.js (HTTP 201), so no supabase_migrations.schema_migrations row. Post-apply read: one definition, prosecdef true, search_path empty, ACL postgres and service_role only, md5(prosrc) bedc205ac77695b0e00798c44e027f52 and length 16583, both equal to the file's body (before: 2dd968cc68109785ae7f62c19b7ec675, 13914). After it, on the founder's second go, one guarded UPDATE as the migration role took the wrongly refunded freeze off the founder's testing row and removed its refund:2026-09-16 marker (count 2 to 1, version 351 to 352, one row returned); 45 rows, 2 server-owned, none holds a refund marker older than last week. Rollback: inline (the function text of migration 207; it pays old refunds again, so the row correction is then repeated)."
+  },
+  {
+    "migration": "210",
+    "applied_at": "2026-12-13T15:01:21+05:30",
+    "hash": "sha256:1c7500deeefe08001beca54ffb869bc7bc944fc6193f082d31ce5c9e652802ca",
+    "applier": "claude-via-management-api",
+    "diagnose": "a6c3e8",
+    "slug": "food_database_weight_unit_fats_oils",
+    "note": "OI-685 ghee and cooking oils read ml (founder go 2026-12-13). Data-only: weight_unit NULL -> 'ml' on 16 food_database rows (count guard 16). Rehearsed on the exact file in local docker (test/sql/food_database_weight_unit_fats_oils_local.sh, 7 cases, ALL PASSED). Applied via .claude/apply_migration_via_api.js (HTTP 201), no schema_migrations row. Post-apply read: 161 rows weight_unit ml, 16 of them the migration's ids. Rollback: inline (UPDATE ... SET weight_unit = NULL for the 16 ids)."
   }
 ]

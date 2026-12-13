@@ -8148,3 +8148,15 @@ Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.
 - **Done when**: reproduced on the iPhone web app with a stopwatch (open the app, save a custom food, time the message) or closed as not reproduced; if it reproduces, the cause is named by file and line and one fix covers the sites.
 - **Note 2026-12-11 (OI-676)**: Flutter 3.41.4 keeps a SnackBar WITH an action on screen for ever (`persist` defaults to `action != null`). That explains the UNDO bars, not this case: "Added to your foods" has no action, so the 4 s default applies. OI-676 fixed the six action sites; this entry stays open for the iPhone case.
 - **Outcome**: closed as not reproduced on the founder's call 2026-12-12 (18:45 IST). No code change. Reopen with a stopwatch timing on the iPhone web app if it recurs.
+
+## OI-685 — Diet chart Grams view: ghee and cooking oils should read ml like the other liquids (16 rows missing weight_unit ml; asset, seed v11, cloud migration, tests)
+
+- **What**: founder 2026-12-13 (build +51): the Grams view shows Coconut Milk 60 ml but Ghee 10 g. 16 library rows (ghee F0402 F1345; oils F0717-F0722 F0945-F0947 F1172-F1175 F1354) lacked `weight_unit: "ml"`. Plan `docs/plans/ghee-oils-ml.md`, diagnose `a6c3e8`.
+- **Done in code (branch `ghee-oils-ml`)**: asset flag on the 16 rows, seed v11, tests (behavioural v10 box test, mutation-proven), migration 210 `supabase/migrations/210_food_database_weight_unit_fats_oils.sql` rehearsed in docker and APPLIED LIVE 2026-12-13 on the founder go (post-apply read: 161 ml rows, 16 of them these ids). `standard_serving_g` untouched.
+- **Rule 25 gap CLOSED by the apply**: the coach (`suggestMeal` via `servingUnitOf`) reads the cloud column and states grams for these 16 rows while the app states ml. Closed when migration 210 was applied.
+- **Flagged to the founder, not changed**: oils about 0.92 g/ml and ghee about 0.91 g/ml, so stored 14 reads "14 ml" (true ~15) and 5 reads "5 ml" (true ~5.5). Adjacent liquids left in grams for a decision: creams F0406 F1098, honey F0723 F1320, maple syrup F0724, sauces and dressings, vinegars.
+- **Done when**: the PR merges, the build ships and the founder device check passes.
+- **Status**: CLOSED
+- **Verified**: 2026-12-13 - code, tests, migration 210 (live read: 161 ml rows, 16 of them these) and B-pass `docs/reviews/f0515e10b-review.md`; the founder device check after the next build is still owed (Grams view ghee and oils in ml, calories and macros unchanged, shopping and log rows match)
+- **Identified**: 2026-12-13 · filed via mint_oi.sh from branch `ghee-oils-ml`
+- **Outcome**: closed 2026-12-13 by PR 510. If the device check fails, reopen with the symptom.

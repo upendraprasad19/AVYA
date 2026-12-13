@@ -10459,7 +10459,8 @@
       "lunch",
       "dinner"
     ],
-    "is_everyday": true
+    "is_everyday": true,
+    "weight_unit": "ml"
   },
   {
     "id": "F0403",
@@ -18505,7 +18506,8 @@
       "dinner",
       "lunch"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0718",
@@ -18532,7 +18534,8 @@
       "dinner",
       "lunch"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0719",
@@ -18559,7 +18562,8 @@
       "dinner",
       "lunch"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0720",
@@ -18586,7 +18590,8 @@
       "dinner",
       "lunch"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0721",
@@ -18613,7 +18618,8 @@
       "dinner",
       "lunch"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0722",
@@ -18640,7 +18646,8 @@
       "dinner",
       "lunch"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0723",
@@ -24386,7 +24393,8 @@
       "lunch",
       "dinner"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0946",
@@ -24412,7 +24420,8 @@
       "lunch",
       "dinner"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0947",
@@ -24438,7 +24447,8 @@
       "lunch",
       "dinner"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F0948",
@@ -30290,7 +30300,8 @@
       "lunch",
       "dinner"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F1173",
@@ -30316,7 +30327,8 @@
       "lunch",
       "dinner"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F1174",
@@ -30342,7 +30354,8 @@
       "lunch",
       "dinner"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F1175",
@@ -30369,7 +30382,8 @@
       "dinner",
       "breakfast"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F1176",
@@ -34714,7 +34728,8 @@
       "breakfast",
       "snack"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F1346",
@@ -34944,7 +34959,8 @@
       "dinner",
       "lunch"
     ],
-    "is_everyday": false
+    "is_everyday": false,
+    "weight_unit": "ml"
   },
   {
     "id": "F1355",
