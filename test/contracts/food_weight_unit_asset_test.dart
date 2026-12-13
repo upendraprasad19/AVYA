@@ -292,8 +292,33 @@ void main() {
           isFalse, reason: '$id is a solid fat');
     }
     // standard_serving_g feeds calories_std and the golden-pinned catalog.
-    final g = {for (final r in rows) r['id']: r['standard_serving_g']};
-    expect([g['F0402'], g['F0717'], g['F1345'], g['F1354']], [5, 14, 14, 13.7]);
+    // All 16 rows, as they were on main before OI-685 (serving grams, kcal, fat).
+    const before = <String, List<num>>{
+      'F0402': [5, 45, 5],
+      'F1345': [14, 126, 14],
+      'F0717': [14, 123.8, 14],
+      'F0718': [14, 123.8, 14],
+      'F0719': [14, 120.7, 14],
+      'F0720': [14, 123.8, 14],
+      'F0721': [14, 123.8, 14],
+      'F0722': [14, 123.8, 14],
+      'F0945': [14, 119.7, 13.3],
+      'F0946': [14, 123.8, 14],
+      'F0947': [14, 123.8, 14],
+      'F1172': [14, 123.8, 14],
+      'F1173': [14, 123.8, 14],
+      'F1174': [14, 123.8, 14],
+      'F1175': [14, 123.8, 14],
+      'F1354': [13.7, 122.9, 13.7],
+    };
+    for (final e in before.entries) {
+      final r = rows.firstWhere((r) => r['id'] == e.key);
+      expect(
+        [r['standard_serving_g'], r['calories_std'], r['fat_std']],
+        e.value,
+        reason: '${e.key}: only weight_unit may be added',
+      );
+    }
   });
 
   test('an omission detector: no unflagged row looks like a drink unless it '
