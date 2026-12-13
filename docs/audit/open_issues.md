@@ -8147,11 +8147,11 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-685 — Diet chart Grams view: ghee and cooking oils should read ml like the other liquids (16 rows missing weight_unit ml; asset, seed v11, cloud migration, tests)
 
 - **What**: founder 2026-12-13 (build +51): the Grams view shows Coconut Milk 60 ml but Ghee 10 g. 16 library rows (ghee F0402 F1345; oils F0717-F0722 F0945-F0947 F1172-F1175 F1354) lacked `weight_unit: "ml"`. Plan `docs/plans/ghee-oils-ml.md`, diagnose `a6c3e8`.
-- **Done in code (branch `ghee-oils-ml`)**: asset flag on the 16 rows, seed v11, tests (behavioural v10 box test, mutation-proven), draft SQL `test/sql/food_database_weight_unit_fats_oils_draft.sql` rehearsed in docker. `standard_serving_g` untouched.
-- **Rule 25 gap until the cloud half is applied**: the coach (`suggestMeal` via `servingUnitOf`) reads the cloud column and states grams for these 16 rows while the app states ml. Closes when migration 210 is applied.
+- **Done in code (branch `ghee-oils-ml`)**: asset flag on the 16 rows, seed v11, tests (behavioural v10 box test, mutation-proven), migration 210 `supabase/migrations/210_food_database_weight_unit_fats_oils.sql` rehearsed in docker and APPLIED LIVE 2026-12-13 on the founder go (post-apply read: 161 ml rows, 16 of them these ids). `standard_serving_g` untouched.
+- **Rule 25 gap CLOSED by the apply**: the coach (`suggestMeal` via `servingUnitOf`) reads the cloud column and states grams for these 16 rows while the app states ml. Closed when migration 210 was applied.
 - **Flagged to the founder, not changed**: oils about 0.92 g/ml and ghee about 0.91 g/ml, so stored 14 reads "14 ml" (true ~15) and 5 reads "5 ml" (true ~5.5). Adjacent liquids left in grams for a decision: creams F0406 F1098, honey F0723 F1320, maple syrup F0724, sauces and dressings, vinegars.
-- **Done when**: the founder gives the go, 210 is applied (copy the draft to `supabase/migrations/210_food_database_weight_unit_fats_oils.sql`, ledger entry, schema snapshot in one commit), the build ships and the device check passes.
+- **Done when**: the PR merges, the build ships and the founder device check passes.
 - **Status**: OPEN
-- **Blocked on**: founder go for the live apply of migration 210; founder device check
+- **Blocked on**: PR merge, then the build and the founder device check
 - **Verified**: never
 - **Identified**: 2026-12-13 · filed via mint_oi.sh from branch `ghee-oils-ml`

@@ -26,12 +26,8 @@ import 'package:uuid/uuid.dart';
 const _namespace = '5a1f0b0c-9dad-11d1-80b4-00c04fd430c8';
 const _file202 = 'supabase/migrations/202_food_database_weight_unit.sql';
 // OI-685: a second, data-only migration marks 16 ghee / cooking-oil rows (the guard count is 16).
-// Until the founder's go applies it, the SQL is a DRAFT outside supabase/migrations (Gate 14: a file there
-// cannot be committed before its apply); after the apply it is copied byte for byte to the migration name and
-// the draft is deleted. This file follows whichever of the two exists.
-const _migration210 = 'supabase/migrations/210_food_database_weight_unit_fats_oils.sql';
-const _draft210 = 'test/sql/food_database_weight_unit_fats_oils_draft.sql';
-String get _file210 => File(_migration210).existsSync() ? _migration210 : _draft210;
+// Applied live 2026-12-13 (founder go); the file below is the applied migration.
+const _file210 = 'supabase/migrations/210_food_database_weight_unit_fats_oils.sql';
 final _uuidRe = RegExp(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
 
 /// Lower-cased, comments stripped (whole-line AND trailing `-- ...`), whitespace collapsed.
@@ -132,8 +128,8 @@ void main() {
   });
 
   test('only migrations 202 and 210 name food_database.weight_unit; a later one must be read here', () {
-    expect(File(_file210).existsSync(), isTrue, reason: 'the 210 draft or the applied migration');
-    final expected = <String>[_file202, if (_file210 == _migration210) _migration210];
+    expect(File(_file210).existsSync(), isTrue, reason: 'the applied migration 210');
+    final expected = <String>[_file202, _file210];
     expect(_migrationsSettingTheColumn().keys.toList()..sort(), expected,
         reason: 'a later migration touching the column needs its own pin entry here, not silence');
   });

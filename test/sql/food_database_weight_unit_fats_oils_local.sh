@@ -3,11 +3,11 @@
 # supabase/postgres container. Never touches prod. Fixture: public.food_database in its post-migration-202 shape
 # (weight_unit text with the CHECK) holding a row for every asset id, the 145 older ml rows already marked.
 # Usage: bash test/sql/food_database_weight_unit_fats_oils_local.sh   (exit 0 = every case passed)
-#   F=<path> overrides the file under test (draft before the apply, migrations/210_*.sql after it).
+#   F=<path> overrides the file under test (default: the applied migrations/210_*.sql).
 set -u -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../.."
-F="${F:-$HERE/food_database_weight_unit_fats_oils_draft.sql}"
+F="${F:-$HERE/../../supabase/migrations/210_food_database_weight_unit_fats_oils.sql}"
 ASSET="$ROOT/assets/data/food_database.json"
 C="fdwu210-pgtest"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"

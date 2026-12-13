@@ -14,7 +14,7 @@ sot_registry_entry: food_weight_unit
 writers:
   - { file: assets/data/food_database.json, method_or_widget: "weight_unit ml added on 16 rows (rows F0402, F1345, F0717-F0722, F0945-F0947, F1172-F1175, F1354; append only; standard_serving_g untouched)", line: 8 }
   - { file: lib/core/services/seed_service.dart, method_or_widget: "_foodLibraryVersion 10 to 11 so an installed foodBox gains the field", line: 273 }
-  - { file: test/sql/food_database_weight_unit_fats_oils_draft.sql, method_or_widget: "UPDATE food_database SET weight_unit ml on the 16 ids behind a count guard (a DRAFT outside supabase/migrations until the founder go; Gate 14)", line: 20 }
+  - { file: supabase/migrations/210_food_database_weight_unit_fats_oils.sql, method_or_widget: "UPDATE food_database SET weight_unit ml on the 16 ids behind a count guard (applied live 2026-12-13 on the founder go)", line: 20 }
 readers:
   - { file: lib/features/nutrition/providers/diet_serving_view_provider.dart, method_or_widget: "isLiquidFood reads the row through customFoodServingUnit", line: 47 }
   - { file: supabase/functions/_shared/serving_unit.ts, method_or_widget: "servingUnitOf (coach suggestMeal reads the cloud column)", line: 14 }
@@ -46,7 +46,7 @@ touched_layers_checked:
   - { tier: 2, name: "Hive (local state)", status: fixed_in_this_batch, evidence: "v10 box gains weight_unit through the real seed (behavioural test)." }
   - { tier: 3, name: "Postgres schema", status: verified, evidence: "food_database.weight_unit exists since migration 202; no schema change." }
   - { tier: 4, name: "Postgres data", status: verified, evidence: "read-only SELECT 2026-12-13: all 16 ids exist, all weight_unit NULL." }
-  - { tier: 5, name: "Migrations applied", status: verified, evidence: "210 is a DRAFT in test/sql and NOT applied; backups/applied_migrations.json has no 210; apply waits for the founder's go." }
+  - { tier: 5, name: "Migrations applied", status: verified, evidence: "210 APPLIED live 2026-12-13 on the founder's explicit go (HTTP 201); post-apply read: 161 rows weight_unit ml, 16 of them the migration ids; backups/applied_migrations.json carries the 210 entry; the draft was copied byte for byte (cmp) and deleted." }
   - { tier: 6, name: "Edge Function code vs deploy", status: not_applicable, evidence: "No function changed; suggestMeal reads the column through servingUnitOf." }
   - { tier: 7, name: "Cron jobs", status: not_applicable, evidence: "Not involved." }
   - { tier: 8, name: "RLS policies", status: not_applicable, evidence: "Not involved." }
