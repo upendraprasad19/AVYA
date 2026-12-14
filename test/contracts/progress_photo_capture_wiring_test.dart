@@ -13,6 +13,8 @@
 @Timeout(Duration(minutes: 2))
 library;
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/read_screen_source.dart';
@@ -176,6 +178,48 @@ void main() {
     expect(off, greaterThan(upload));
     expect(insert, greaterThan(off));
     expect(RegExp(r'var uploadStage = false;').hasMatch(capture), isTrue);
+  });
+
+  test('photo-crop 2b: read, then crop, BEFORE uploadStage = true; the '
+      'resolved upload feeds the path and the content type', () {
+    final read = capture.indexOf('var bytes = await xfile.readAsBytes();');
+    final typeAt = capture.indexOf(
+        'var type = progressPhotoContentType(xfile.name, xfile.mimeType);');
+    final cropCall = capture.indexOf('result: await crop(xfile),');
+    final resolve = capture.indexOf('resolveCroppedUpload(');
+    final assign = capture.indexOf('bytes = upload.bytes;');
+    final assignType = capture.indexOf('type = upload.type;');
+    final on = capture.indexOf('uploadStage = true;');
+    final path = capture.indexOf(r'_$bodyArea.${type.ext}');
+    final upload = capture.indexOf('.uploadBinary(');
+    final all = 'read=$read type=$typeAt crop=$cropCall resolve=$resolve '
+        'assign=$assign/$assignType on=$on path=$path upload=$upload';
+    for (final at in [read, typeAt, cropCall, resolve, assign, assignType]) {
+      expect(at, greaterThan(-1), reason: all);
+    }
+    expect(read, greaterThan(typeAt), reason: all);
+    expect(resolve, greaterThan(read), reason: all);
+    expect(cropCall, greaterThan(resolve), reason: all);
+    expect(assign, greaterThan(cropCall), reason: all);
+    expect(on, greaterThan(assignType),
+        reason: 'a crop failure or cancel is never a refusal: $all');
+    expect(path, greaterThan(on), reason: all);
+    expect(upload, greaterThan(path), reason: all);
+    expect(capture.contains('PhotoCropper? crop,'), isTrue);
+    expect(capture.contains('final bytes ='), isFalse);
+    expect(capture.contains('final type ='), isFalse);
+    for (final banned in ['CroppedFile(', 'XFile(']) {
+      expect(capture.contains(banned), isFalse, reason: banned);
+    }
+  });
+
+  test('photo-crop 2b: both progress-photo doors pass cropProgressPhoto', () {
+    final screen = File('lib/features/profile/screens/progress_photos_screen.dart')
+        .readAsStringSync();
+    expect(screen.contains('crop: cropProgressPhoto,'), isTrue);
+    final flow = File('lib/features/profile/services/photo_check_in_flow.dart')
+        .readAsStringSync();
+    expect(flow.contains('crop: deps.crop ?? cropProgressPhoto,'), isTrue);
   });
 
 

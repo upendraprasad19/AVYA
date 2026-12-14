@@ -26,6 +26,12 @@ class ProgressPhotoCopy {
   static const String hubSubtitleFree =
       '1 free photo a week · no limit with PRO';
 
+  /// The crop step after a progress photo is picked (photo-crop 2b): its
+  /// title and the two rotate buttons' tooltips.
+  static const String cropTitle = 'Crop photo';
+  static const String cropRotateLeft = 'Rotate left';
+  static const String cropRotateRight = 'Rotate right';
+
   /// The paywall feature label (letterhead: "<label> is a PRO feature").
   static const String paywallFeature = 'No-Limit Progress Photos';
 

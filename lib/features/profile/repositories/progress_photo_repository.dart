@@ -9,6 +9,7 @@ import '../../../core/services/progress_photo_files/progress_photo_file_store.da
 import '../../../core/services/subscription_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/ist_date.dart';
+import '../services/photo_crop_result.dart';
 import '../services/progress_photo_file_bytes.dart';
 import '../services/progress_photo_index.dart';
 
@@ -361,6 +362,7 @@ class ProgressPhotoRepository {
     double? weightKgAtTime,
     String? notes,
     void Function()? onPickCancelled,
+    PhotoCropper? crop,
   }) async {
     if (debugCaptureCancelled) {
       onPickCancelled?.call();
@@ -393,10 +395,28 @@ class ProgressPhotoRepository {
         onPickCancelled?.call();
         return null;
       }
+
+      // Read (and crop) BEFORE `uploadStage = true`: a read or crop failure
+      // uploaded nothing, so it is never a server refusal (photo-crop 2b).
+      var type = progressPhotoContentType(xfile.name, xfile.mimeType);
+      var bytes = await xfile.readAsBytes();
+      if (crop != null) {
+        final upload = resolveCroppedUpload(
+          result: await crop(xfile),
+          originalBytes: bytes,
+          originalType: type,
+        );
+        if (upload == null) {
+          // Backed out of the crop: as a cancelled pick, nothing uploaded and
+          // the free weekly slot unspent.
+          onPickCancelled?.call();
+          return null;
+        }
+        bytes = upload.bytes;
+        type = upload.type;
+      }
       uploadStage = true;
 
-      final type = progressPhotoContentType(xfile.name, xfile.mimeType);
-      final bytes = await xfile.readAsBytes();
       final takenAt = nowWall();
       final storagePath =
           '$userId/${takenAt.toIso8601String().replaceAll(':', '-')}_$bodyArea.${type.ext}';

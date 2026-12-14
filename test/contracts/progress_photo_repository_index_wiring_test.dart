@@ -111,9 +111,14 @@ void main() {
       final seam = callAfter('if (debugCaptureCancelled) {');
       final emptyPick = callAfter('if (xfile == null) {');
       expect(emptyPick, greaterThan(seam));
+      // photo-crop 2b: a crop the user backed out of, after the crop call and
+      // before the upload stage.
+      final cropCancel = callAfter('if (upload == null) {');
+      expect(cropCancel, greaterThan(capture.indexOf('result: await crop(xfile),')));
+      expect(cropCancel, lessThan(capture.indexOf('uploadStage = true;')));
       expect(seam, lessThan(capture.indexOf('final override = debugCaptureOverride;')),
           reason: 'the seam runs before the capture override');
-      expect('onPickCancelled?.call();'.allMatches(capture).length, 2);
+      expect('onPickCancelled?.call();'.allMatches(capture).length, 3);
     });
 
     test('delete records after the row delete, and also when the row is '

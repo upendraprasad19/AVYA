@@ -17,6 +17,7 @@ import '../../../shared/widgets/paywall_sheet.dart';
 import '../providers/profile_provider.dart';
 import '../repositories/progress_photo_repository.dart';
 import '../widgets/photo_preview_screen.dart';
+import '../services/photo_crop.dart';
 
 /// Full-screen progress photos gallery (F19).
 ///
@@ -201,6 +202,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
           source: source,
           bodyArea: area,
           onPickCancelled: () => cancelled = true,
+          crop: cropProgressPhoto,
         );
       } on ProgressPhotoProRequiredException {
         await _onProRefused();

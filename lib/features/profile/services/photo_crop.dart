@@ -21,9 +21,13 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
+import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/core/router/root_navigator_key.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+
+import 'photo_crop_result.dart';
 
 import 'photo_crop_script_stub.dart'
     if (dart.library.js_interop) 'photo_crop_script_web.dart' as script;
@@ -79,6 +83,8 @@ PhotoCropSetup photoCropUiSettings({
   bool circle = false,
   double ratio = 3 / 4,
   CropAspectRatioPreset? androidInitPreset,
+  String rotateLeftTooltip = 'Rotate left',
+  String rotateRightTooltip = 'Rotate right',
   bool Function() scriptPresent = photoCropScriptPresent,
 }) {
   final root = rootNavigatorKey.currentContext;
@@ -116,8 +122,8 @@ PhotoCropSetup photoCropUiSettings({
       size: photoCropWebSize(screen, ratio),
       translations: WebTranslations(
         title: title,
-        rotateLeftTooltip: 'Rotate left',
-        rotateRightTooltip: 'Rotate right',
+        rotateLeftTooltip: rotateLeftTooltip,
+        rotateRightTooltip: rotateRightTooltip,
         cancelButton: 'Cancel',
         cropButton: 'Done',
       ),
@@ -134,4 +140,67 @@ const String kPhotoCropUnavailableMessage =
 /// Debug-only log for the crop paths (rule 17: no detail in release).
 void photoCropLog(String message) {
   if (kDebugMode) debugPrint('[photo_crop] $message');
+}
+
+/// The progress-photo crop frame: a fixed 3:4 portrait (founder 2026-12-14).
+const CropAspectRatio kProgressPhotoCropRatio =
+    CropAspectRatio(ratioX: 3, ratioY: 4);
+
+/// Test seam (null in production): replaces the plugin call in
+/// [cropProgressPhoto], after the settings were built.
+@visibleForTesting
+Future<CroppedFile?> Function(XFile picked, List<PlatformUiSettings> settings)?
+    debugProgressPhotoCropOverride;
+
+/// The progress-photo [PhotoCropper]: a locked 3:4 frame with rotate, on
+/// Android, iOS and the web. No root navigator -> cancelled (nothing is
+/// uploaded); the web script missing or any throw -> unavailable (the photo
+/// is uploaded as picked). A top-level function: it holds no context.
+///
+/// [scriptPresent] is the builder's seam (the VM always has "the script");
+/// an optional parameter keeps this function a [PhotoCropper].
+Future<PhotoCropResult> cropProgressPhoto(
+  XFile picked, {
+  bool Function() scriptPresent = photoCropScriptPresent,
+}) async {
+  final setup = photoCropUiSettings(
+    title: ProgressPhotoCopy.cropTitle,
+    lockRatio: true,
+    ratio: kProgressPhotoCropRatio.ratioX / kProgressPhotoCropRatio.ratioY,
+    // No Android preset: `aspectRatio` below (3:4, locked) is what uCrop
+    // applies (`withAspectRatio` after the preset list).
+    rotateLeftTooltip: ProgressPhotoCopy.cropRotateLeft,
+    rotateRightTooltip: ProgressPhotoCopy.cropRotateRight,
+    scriptPresent: scriptPresent,
+  );
+  final List<PlatformUiSettings> settings;
+  switch (setup) {
+    case PhotoCropNoRoot():
+      photoCropLog('progress photo: no root navigator, cancelled');
+      return const PhotoCropCancelled();
+    case PhotoCropNoScript():
+      photoCropLog('progress photo: cropper script missing, uploading as picked');
+      return const PhotoCropUnavailable('cropper script missing');
+    case PhotoCropReady(settings: final s):
+      settings = s;
+  }
+  try {
+    final override = debugProgressPhotoCropOverride;
+    final cropped = override != null
+        ? await override(picked, settings)
+        : await ImageCropper().cropImage(
+            sourcePath: picked.path,
+            aspectRatio: kProgressPhotoCropRatio,
+            compressFormat: ImageCompressFormat.jpg,
+            compressQuality: 92,
+            maxWidth: 1536,
+            maxHeight: 2048,
+            uiSettings: settings,
+          );
+    if (cropped == null) return const PhotoCropCancelled();
+    return PhotoCropped(await cropped.readAsBytes());
+  } catch (e) {
+    photoCropLog('progress photo: crop failed: $e');
+    return PhotoCropUnavailable(e);
+  }
 }
