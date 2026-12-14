@@ -12,16 +12,23 @@ const _kMonths = [
 /// The steps a weight axis may use, in kg.
 const List<double> kWeightTrendYSteps = [0.5, 1, 2, 5, 10, 20, 50];
 
-/// The left axis for weights between [lo] and [hi]: `min` and `max` are both
-/// multiples of `step`, so the chart library's end labels ARE tick labels and
-/// no two labels can be closer than one step (the library prints a label at
-/// the axis minimum and maximum on top of the step labels; with ends that were
-/// not on a step it printed 81 next to 80).
+/// The least span of the left axis, in kg: a nearly flat series is drawn
+/// across 2 kg, so 0.2 kg of day-to-day noise does not fill the plot as if it
+/// were a trend (founder 2026-12-14, plan `docs/plans/weight-graph-fit-axis.md`).
+const double kWeightTrendYMinSpan = 2.0;
+
+/// The left axis for weights between [lo] and [hi], fitted to them so the line
+/// uses the plot's height (founder 2026-12-14: the axis used to snap out to
+/// whole steps and drew 65 to 85 for weigh-ins of 72.5 to 80.3).
 ///
 /// Headroom first (the larger of 0.3 kg and 8% of the range, on both sides),
-/// so the extreme point and the goal line never sit on the plot edge. Then the
-/// smallest step of [kWeightTrendYSteps] that needs at most [maxIntervals]
-/// intervals; if none does, the largest.
+/// then at least [kWeightTrendYMinSpan], widened equally on both sides. The
+/// ends are NOT step multiples: the graph switches the chart library's end
+/// labels off (`minIncluded` / `maxIncluded` false), so only step multiples
+/// inside the axis are labelled and no two labels can be closer than one step
+/// (OI-645: an end label printed 81 next to 80). The step is the smallest of
+/// [kWeightTrendYSteps] whose span is at most [maxIntervals] steps; if none
+/// is, the largest. Pixels play no part.
 ({double min, double max, double step}) weightTrendYAxis(double lo, double hi,
     {int maxIntervals = 5}) {
   if (hi < lo) {
@@ -30,24 +37,74 @@ const List<double> kWeightTrendYSteps = [0.5, 1, 2, 5, 10, 20, 50];
     hi = t;
   }
   final pad = math.max(0.3, (hi - lo) * 0.08);
-  lo -= pad;
-  hi += pad;
-  // The epsilons keep a value that is a step multiple up to float noise
-  // (80.00000000000001) from adding a whole interval.
-  int floorOf(double step) => (lo / step + 1e-9).floor();
-  int ceilOf(double step) => (hi / step - 1e-9).ceil();
+  var min = lo - pad;
+  var max = hi + pad;
+  if (max - min < kWeightTrendYMinSpan) {
+    final mid = (min + max) / 2;
+    min = mid - kWeightTrendYMinSpan / 2;
+    max = mid + kWeightTrendYMinSpan / 2;
+  }
+  final span = max - min;
   var step = kWeightTrendYSteps.last;
   for (final s in kWeightTrendYSteps) {
-    if (ceilOf(s) - floorOf(s) <= maxIntervals) {
+    // The epsilon keeps float noise (4.000000000000001 steps) from skipping
+    // a step that fits.
+    if (span / s <= maxIntervals + 1e-9) {
       step = s;
       break;
     }
   }
-  return (min: floorOf(step) * step, max: ceilOf(step) * step, step: step);
+  return (min: min, max: max, step: step);
 }
 
+/// The lowest and highest value the graph draws: every weigh-in and every
+/// photo dot's y (a saved weight can lie off the line). Never the goal: on
+/// Home and Reports the goal does not stretch the axis. Null with no value.
+({double lo, double hi})? weightTrendDataRange(
+    Iterable<double> weights, Iterable<double> markerYs) {
+  double? lo;
+  double? hi;
+  for (final v in [...weights, ...markerYs]) {
+    if (lo == null || v < lo) lo = v;
+    if (hi == null || v > hi) hi = v;
+  }
+  return lo == null || hi == null ? null : (lo: lo, hi: hi);
+}
+
+/// Where the goal [target] lies against the left axis.
+enum WeightTrendGoalPlacement { none, inside, below, above }
+
+/// [WeightTrendGoalPlacement.none] for no goal (0 or less), inside when it
+/// is on the axis (both ends included), else below or above it.
+WeightTrendGoalPlacement weightTrendGoalPlacement(
+    double target, ({double min, double max, double step}) axis) {
+  if (!(target > 0)) return WeightTrendGoalPlacement.none;
+  if (target < axis.min) return WeightTrendGoalPlacement.below;
+  if (target > axis.max) return WeightTrendGoalPlacement.above;
+  return WeightTrendGoalPlacement.inside;
+}
+
+/// The goal line's label sits above the line in the lower half of the axis
+/// and below it in the upper half, so it always points into the plot (used
+/// when the photo viewer's goal drawing does not choose the side itself).
+bool weightTrendGoalLabelAbove(
+        double target, ({double min, double max, double step}) axis) =>
+    target <= (axis.min + axis.max) / 2;
+
+/// The goal note in the card's legend row when the goal is off the axis:
+/// `GOAL 70 KG ↓` (below) / `GOAL 85 KG ↑` (above), whole kg like the line's
+/// `Goal: 70kg`.
+String weightTrendGoalNote(double target, {required bool below}) =>
+    'GOAL ${target.toStringAsFixed(0)} KG ${below ? '↓' : '↑'}';
+
+/// What a screen reader says for [weightTrendGoalNote].
+String weightTrendGoalNoteSpoken(double target, {required bool below}) =>
+    'Goal ${target.toStringAsFixed(0)} kilograms, '
+    '${below ? 'below' : 'above'} this range';
+
 /// A left-axis label: whole kilograms for a step of 1 or more, one decimal
-/// under it.
+/// under it. The library hands step multiples with float noise
+/// (71.99999999999999); the fixed-point text prints them whole (`72`).
 String weightTrendYLabel(double v, double step) =>
     v.toStringAsFixed(step >= 1 ? 0 : 1);
 

@@ -8,8 +8,42 @@ import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/features/profile/services/photo_timeline_graph.dart';
 import 'package:icanbefitter/features/profile/widgets/photo_timeline_graph_view.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
+import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
 
 void main() {
+  // Founder 2026-12-14: the viewer shows the way to the goal, so its graph
+  // always keeps the goal on the axis (Home and Reports do not).
+  for (final target in [0.0, 75.0]) {
+    testWidgets('the viewer\'s graph keeps the goal in range (target $target)',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 334,
+              child: PhotoTimelineGraphView(
+                graph: photoTimelineGraph(const [
+                  WeightEntryData(date: '2026-12-01', weight: 80),
+                  WeightEntryData(date: '2026-12-10', weight: 78),
+                ], const []),
+                target: target,
+                cursorIndex: 1,
+                onCursor: (_) {},
+                onRelease: () {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      final g = tester.widget<WeightTrendGraph>(find.byType(WeightTrendGraph));
+      expect(g.goalInRange, isTrue);
+      if (target > 0) {
+        expect(g.target, target);
+      }
+    });
+  }
+
   // Points at x = 0, 2 and 9 days.
   final graph = photoTimelineGraph(const [
     WeightEntryData(date: '2026-12-01', weight: 80),

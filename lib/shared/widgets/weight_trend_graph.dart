@@ -50,8 +50,13 @@ class WeightTrendCursor {
 /// - Every drawn day is a real weigh-in; the line runs straight between them.
 /// - A gold dot per weigh-in, a green dot where the day has a progress photo
 ///   (also for a photo on a day with no weigh-in, as a dot of its own).
-/// - Axis ends on step multiples ([weightTrendYAxis]), so labels never crowd;
-///   as many date labels as the width holds ([weightTrendXIntervals]).
+/// - The left axis is fitted to the drawn values ([weightTrendYAxis]); only
+///   step multiples inside it are labelled (the library's end labels are
+///   off), so labels never crowd; as many date labels as the width holds
+///   ([weightTrendXIntervals]).
+/// - The goal stretches the axis only with [goalInRange] (the photo viewer);
+///   on Home and Reports a goal off the axis draws no line (the card says
+///   where it is, [weightTrendGoalNote]).
 /// - Normal mode: the library tooltip (the real weight and date); a quick tap
 ///   near a green dot calls [onPhotoMarkerTap].
 /// - Cursor mode ([cursor] non-null): no tooltip; moves and releases reported.
@@ -67,7 +72,14 @@ class WeightTrendGraph extends StatelessWidget {
     this.progress,
     this.onPhotoMarkerTap,
     this.cursor,
+    this.goalInRange = false,
   });
+
+  /// The goal [target] stretches the left axis and its line is always drawn
+  /// (the photo viewer, with or without [progress]). False (Home, Reports):
+  /// the axis is the drawn values' only and the goal line is drawn only when
+  /// the goal lies on it ([weightTrendGoalPlacement]).
+  final bool goalInRange;
 
   /// Put on the `LineChart` itself.
   final Key? chartKey;
@@ -126,21 +138,20 @@ class WeightTrendGraph extends StatelessWidget {
     };
     final photoXs = {for (final i in photoDayIndexes) spots[i].x};
 
-    var lo = spots.first.y;
-    var hi = lo;
-    void widen(double v) {
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
+    // A saved weight can lie off the line, so the photo dots count too.
+    final range = weightTrendDataRange(
+        [for (final s in spots) s.y], [for (final m in markers) m.y])!;
+    var lo = range.lo;
+    var hi = range.hi;
+    if (goalInRange && target > 0) {
+      if (target < lo) lo = target;
+      if (target > hi) hi = target;
     }
-
-    for (final s in spots) {
-      widen(s.y);
-    }
-    for (final m in markers) {
-      widen(m.y); // a saved weight can lie off the line
-    }
-    if (target > 0) widen(target);
     final axis = weightTrendYAxis(lo, hi, maxIntervals: maxYIntervals);
+    final drawGoal = goalInRange
+        ? target > 0
+        : weightTrendGoalPlacement(target, axis) ==
+            WeightTrendGoalPlacement.inside;
 
     var maxX = spots.last.x;
     if (markers.isNotEmpty && markers.last.x > maxX) maxX = markers.last.x;
@@ -218,6 +229,10 @@ class WeightTrendGraph extends StatelessWidget {
               showTitles: true,
               reservedSize: kWeightTrendLeftReserved,
               interval: axis.step,
+              // The ends are not step multiples: only multiples inside the
+              // axis are labelled, as the grid lines are.
+              minIncluded: false,
+              maxIncluded: false,
               getTitlesWidget: (v, meta) => Text(
                   weightTrendYLabel(v, axis.step),
                   maxLines: 1,
@@ -333,7 +348,7 @@ class WeightTrendGraph extends StatelessWidget {
                 ),
               ),
             // The goal line stays the LAST horizontal line.
-            if (target > 0)
+            if (drawGoal)
               HorizontalLine(
                 y: target,
                 color: AppColors.ok.withValues(alpha: 0.5),
@@ -341,9 +356,15 @@ class WeightTrendGraph extends StatelessWidget {
                 dashArray: [4, 4],
                 label: HorizontalLineLabel(
                   show: true,
-                  alignment: goalDrawing != null && !goalDrawing.lose
-                      ? Alignment.bottomLeft
-                      : Alignment.topLeft,
+                  // The viewer's goal drawing picks its side; otherwise the
+                  // label points into the plot.
+                  alignment: goalDrawing != null
+                      ? (goalDrawing.lose
+                          ? Alignment.topLeft
+                          : Alignment.bottomLeft)
+                      : (weightTrendGoalLabelAbove(target, axis)
+                          ? Alignment.topLeft
+                          : Alignment.bottomLeft),
                   labelResolver: (_) => weightTrendGoalLabel(target,
                       withTenths: goalDrawing != null),
                   style: AppTypography.monoXs.copyWith(color: AppColors.ok),

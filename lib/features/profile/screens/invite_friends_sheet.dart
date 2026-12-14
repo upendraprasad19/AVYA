@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:icanbefitter/core/copy/referral_copy.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -23,7 +24,12 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 /// code shows [ReferralCopy.codeIssueFailed] with a Retry (OI-348 B2: it used
 /// to do nothing at all).
 class InviteFriendsSheet extends ConsumerStatefulWidget {
-  const InviteFriendsSheet({super.key, this.loadCodeForTest});
+  const InviteFriendsSheet({
+    super.key,
+    this.loadCodeForTest,
+    this.whatsAppShareForTest,
+    this.launchForTest,
+  });
 
   /// Test seam: replaces the referral-code load (the sheet's widget tests have
   /// no Supabase client, so without it only the REGENERATE state renders).
@@ -31,6 +37,16 @@ class InviteFriendsSheet extends ConsumerStatefulWidget {
   @visibleForTesting
   final Future<({String code, DateTime expiresAt})?> Function()?
   loadCodeForTest;
+
+  /// Test seam: forces the web-only WhatsApp button on or off (`kIsWeb` is
+  /// false under `flutter test`). Always null in production.
+  @visibleForTesting
+  final bool? whatsAppShareForTest;
+
+  /// Test seam: receives the WhatsApp link instead of the real launcher.
+  /// Always null in production.
+  @visibleForTesting
+  final Future<bool> Function(Uri uri)? launchForTest;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet(
@@ -160,13 +176,35 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
     }
   }
 
+  static const _playStore =
+      'https://play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter';
+
   Future<void> _share() async {
     final code = _code;
     if (code == null) return;
-    const playStore =
-        'https://play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter';
-    await Share.share(referralInviteMessage(code: code, link: playStore));
+    await Share.share(referralInviteMessage(code: code, link: _playStore));
   }
+
+  /// Web only (diagnose `7e3b9d`): WhatsApp on an iPhone keeps only the link
+  /// of a text handed over by the browser share sheet, so the message goes
+  /// through WhatsApp's own link instead. No `await` before the launch: a
+  /// browser opens a new tab only inside the tap itself.
+  Future<void> _shareOnWhatsApp() async {
+    final code = _code;
+    if (code == null) return;
+    final uri = referralWhatsAppUri(
+        referralInviteMessage(code: code, link: _playStore));
+    final launch = widget.launchForTest ??
+        (Uri u) => launchUrl(u, mode: LaunchMode.externalApplication);
+    final ok = await launch(uri);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open WhatsApp.')),
+      );
+    }
+  }
+
+  bool get _showWhatsAppShare => widget.whatsAppShareForTest ?? kIsWeb;
 
   bool get _isExpired =>
       _expiresAt == null || _expiresAt!.isBefore(DateTime.now());
@@ -350,7 +388,18 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
                         ),
                       )
                     else
+                      ...[
                       WardButton(label: 'Share My Code', onPressed: _share),
+                      if (_showWhatsAppShare) ...[
+                        const SizedBox(height: 12),
+                        WardButton(
+                          key: const ValueKey('referral-share-whatsapp'),
+                          label: 'Share on WhatsApp',
+                          variant: WardButtonVariant.outline,
+                          onPressed: _shareOnWhatsApp,
+                        ),
+                      ],
+                    ],
 
                     // Unit C (OI-336): the referrer's aggregates, BELOW the Share
                     // action so a late-arriving block never shifts the code.
@@ -516,3 +565,9 @@ String referralInviteMessage({required String code, required String link}) =>
     'Sign up and enter it within 7 days → 7 days of PRO, free.\n'
     'Tip: copy this whole message and paste it into the code box in the app.\n\n'
     '📲 $link';
+
+/// PURE. WhatsApp's own share link carrying [message] whole (diagnose
+/// `7e3b9d`). `wa.me/?text=` opens the WhatsApp app (or WhatsApp Web) with the
+/// text pre-filled and lets the person pick the chat.
+Uri referralWhatsAppUri(String message) =>
+    Uri.parse('https://wa.me/?text=${Uri.encodeComponent(message)}');
