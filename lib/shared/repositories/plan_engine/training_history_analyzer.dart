@@ -42,7 +42,7 @@ class TrainingHistoryAnalyzer {
   static List<String> weakMuscles({int recentDays = 84}) {
     try {
       final workoutBox = HiveService.instance.workoutBox;
-      final cutoff = DateTime.now().subtract(Duration(days: recentDays));
+      final cutoff = nowWall().subtract(Duration(days: recentDays));
 
       // exercise_name (lowercased) → its primary-muscle tokens, from taxonomy.
       final taxonomy = _muscleTaxonomy();
@@ -373,7 +373,7 @@ class TrainingHistoryAnalyzer {
     final demoted = <String>{};
     try {
       final workoutBox = HiveService.instance.workoutBox;
-      final cutoff = DateTime.now().subtract(Duration(days: recentDays));
+      final cutoff = nowWall().subtract(Duration(days: recentDays));
 
       for (final key in workoutBox.keys) {
         final keyStr = key.toString();
