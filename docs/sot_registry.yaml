@@ -11502,7 +11502,7 @@ concepts:
         fields_read: [via ReferralRepository.instance.hasRedeemed(user.id)]
         notes: Riverpod provider — caller of repository, no direct table access.
       - file: lib/features/profile/screens/apply_referral_sheet.dart
-        line_range: 55-72
+        line_range: 55-81
         method: _submit
         semantic: pass-through
         fields_read: [via ReferralRepository.instance.redeem(code)]
@@ -16942,11 +16942,11 @@ concepts:
         semantic: the-bounded-sequence-itself
     readers:
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 150
+        line_range: 186
         method: ref.listen
         semantic: navigates-on-success-snackbars-on-error
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 202
+        line_range: 234
         method: build
         semantic: isLoading-renders-the-spinner
     hive:
@@ -17065,7 +17065,7 @@ concepts:
         semantic: launches-the-redirect-then-arms-the-watch
     readers:
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 167
+        line_range: 186
         method: ref.listen
         semantic: navigates-on-success
     hive:
@@ -22233,7 +22233,7 @@ concepts:
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/features/profile/screens/invite_friends_sheet.dart
-        line_range: 88-120
+        line_range: 89-121
         method: _load + _regenerate (no code -> ReferralCopy.codeIssueFailed with a Retry; the button comes back)
         semantic: render
         fields_read: [code, expiresAt]

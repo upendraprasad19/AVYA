@@ -8173,3 +8173,31 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 **What.** The "LOGGING TO [slot chip]" line is a plain `Row` (no wrapping, no `Flexible`) in three places: `ai_breakdown_card.dart:92-108`, `scan_meal_section.dart:500-515` and `log_food_modes/search_mode_body.dart:66-82`. The slot defaults to the wall clock (`MealTypeNotifier.build`, `nutrition_provider.dart:1441`, `inferMealSlot`: breakfast 05:00 to 10:30, lunch 11:30 to 15:30, dinner 18:00 to 22:00, otherwise snack). The longest label is `BREAKFAST` (9 letters; the others are LUNCH, DINNER, SNACK). In the widget-test font (Ahem, one em per glyph) the AI card's row overflowed by exactly 22 px at 390 px wide and text scale 1.3, only for breakfast (a probe over the four slots, 2026-12-13): this turned CI red every morning until `unknown_caption_wrap_test.dart` pinned the slot (diagnose `b76754`). **Not measured:** whether the real fonts (the mono face and DM Sans) overflow on a real phone. My rough estimate for 390 dp at scale 1.3 is about 280 dp, which fits; at the largest accessibility scale (2.0) it is likely to overflow in the morning. That estimate is a calculation, not a measurement.
 
 **To do.** Measure the three rows with the real font files at 360 and 390 dp for scales 1.0, 1.3 and 2.0 and every slot (measure the font, memory `feedback_measure_the_font_before_claiming_a_layout`). If any overflows, make the row a `Wrap` (or `Flexible` with ellipsis) through ONE shared widget used by all three call sites, with a test over all four slots at scale 2.0 that fails on the plain `Row`. If none overflows, close with the measurement in the diagnose doc. Founder device check, if a change is made: largest system font in the morning on Log Food, Scan and Search.
+
+## OI-682 — Referral invite link carries no code: friend must copy and type it by hand (web, Android, iOS)
+
+- **Status**: OPEN
+- **Blocked on**: the iOS launch (founder 2026-12-13: the universal link is built after the iOS app exists; until then OI-686 makes the typed and pasted code work). `upstream_blocked`, `reopen_when: an ios/ project exists and the iOS app is in a store track`
+- **Verified**: never
+- **Identified**: 2026-12-13 · filed via mint_oi.sh from branch `referral-universal-link`
+
+**What.** Profile > Invite Friends shares "Use my code AVYA-XXXXXXXX within 7 days" plus the plain Play Store URL (`invite_friends_sheet.dart:165`, `_share`). The link carries no code. A friend who taps it, installs and opens the app has to remember the code and type it into "GOT A CODE?" by hand. No install-referrer read, no deep link and no clipboard read exists for referral codes (grep of `lib/`, `pubspec.yaml`, `android/`, 2026-12-13). Two further gaps found while reading the capture path: `referralCodeStashProvider` is an in-memory `Notifier<String>` (`referral_code_stash_provider.dart:17`), so a web OAuth reload or an Android process kill drops a captured code, and the Welcome field never reads the stash it writes (`welcome_screen.dart:301`).
+
+**Decision (founder 2026-12-13, first).** One permanent design for web, Android and iOS, no "patch now, rework at iOS". Link `https://app.icanbefitter.com/i/<CODE>`; iOS delivery by our own landing page plus a one-tap Paste (no vendor SDK); a signed-in friend who taps the link gets the apply sheet prefilled and one APPLY tap (never an auto-apply). Plan: `docs/plans/referral-universal-link.md`.
+
+**Out of scope.** Reward amounts and the server redeem rules (`redeem-referral`); they stay the only apply path.
+
+**Decision (founder 2026-12-13, later the same day).** Park the universal link until after the iOS launch. Build now, as OI-686: the invite message shows the code in bold on its own line and says the whole message can be pasted, and the code fields accept that paste. The draft plan `docs/plans/referral-universal-link.md` stays as the starting point; plan review 1 found twelve items it must absorb before it is built (listed at the top of that file). Still open for the founder then: whether a Play store build may share the `app.icanbefitter.com` link (ADR-0022) or shares the Play URL with `referrer=`.
+
+## OI-686 — Invite message: code bold on its own line, and the code fields accept a paste of the whole message
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-13 · filed via mint_oi.sh from branch `referral-universal-link`
+
+**What.** The invite message (`invite_friends_sheet.dart:162-172`, `_share`) shows the code inside a sentence, and the four places a friend can enter it reject a pasted message: the Welcome field and the apply sheet filter to `[A-Z0-9-]` and cut at 13 characters (`welcome_screen.dart:266-269`, `apply_referral_sheet.dart:126-129`), so a pasted message becomes its first 13 capital letters; the sign-up field and the sheet's own GOT A CODE field cut at 20 (`sign_in_screen.dart:1010-1018`, `invite_friends_sheet.dart:381-387`). On WhatsApp a long-press copies the whole message, so the friend has to type the code.
+
+**Decision (founder 2026-12-13).** The message shows the code in bold (WhatsApp `*...*`) on its own line and says the whole message can be copied and pasted in the app. Every code field looks as it does now and accepts either the typed code or a paste of the whole message, from which it keeps only the code. The code is NOT shortened. The link in the message stays the Play listing. The universal link is OI-682 (parked until the iOS launch). Plan: `docs/plans/referral-invite-message-paste.md`.
+
+**Checked and ruled out (plan section 2.4).** A code typed on the Welcome screen is not lost by a web Google sign-in: Welcome is shown only after sign-in (`app_router.dart:800-803`), so the redirect has already happened. No stash persistence is built.

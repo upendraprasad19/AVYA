@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/referral_copy.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
@@ -21,6 +22,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart' show WardButton;
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/auth/providers/referral_code_stash_provider.dart';
 import 'package:icanbefitter/features/auth/screens/sign_in_screen.dart';
 import 'package:icanbefitter/features/home/widgets/referral_credit_slot.dart';
 import 'package:icanbefitter/features/onboarding/screens/welcome_screen.dart';
@@ -283,7 +285,9 @@ void main() {
       await tester.ensureVisible(find.byType(TextField));
       await tester.enterText(find.byType(TextField), 'avya-abc12345');
       expect(tester.takeException(), isNull);
-      expect(find.text('avya-abc12345'), findsOneWidget);
+      // OI-686: a code that arrives in ONE step is shown as the code itself,
+      // uppercased (what `_applyCode` already sent).
+      expect(find.text('AVYA-ABC12345'), findsOneWidget);
     });
 
     for (final scale in [1.0, 2.0]) {
@@ -465,6 +469,102 @@ void main() {
       expect(caption, findsOneWidget);
       expect(line, findsOneWidget);
       expect(tester.getTopLeft(line).dy, greaterThan(tester.getTopLeft(caption).dy));
+    });
+  });
+
+  // OI-686: a friend long-presses the invite message (WhatsApp copies the
+  // WHOLE message) and pastes it. Every code field keeps only the code.
+  group('a pasted invite message leaves only the code (OI-686)', () {
+    const code = 'AVYA-6Z9LLH15';
+    final message = referralInviteMessage(
+        code: code, link: 'https://play.google.com/store/apps/details?id=x');
+
+    String textOf(WidgetTester tester, Finder field) => tester
+        .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)))
+        .controller
+        .text;
+
+    Future<void> pasteInto(WidgetTester tester, Finder field) async {
+      await tester.ensureVisible(field);
+      await tester.enterText(field, message);
+      await tester.pump();
+      expect(textOf(tester, field), code);
+      // Into a field that already holds text (the insert case).
+      await tester.enterText(field, 'AVYA-1');
+      await tester.enterText(field, 'AVYA-1$message');
+      await tester.pump();
+      expect(textOf(tester, field), code);
+      // A code typed by hand is left as the field leaves it today.
+      await tester.enterText(field, '');
+      await tester.enterText(field, 'AVYA-6');
+      expect(textOf(tester, field), 'AVYA-6');
+    }
+
+    testWidgets('the Profile apply sheet', (tester) async {
+      await tester.pumpWidget(_host(const ApplyReferralSheet()));
+      await tester.pumpAndSettle();
+      await pasteInto(
+          tester, find.byKey(const ValueKey('apply-referral-input')));
+    });
+
+    testWidgets('the invite sheet GOT A CODE field', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_host(const InviteFriendsSheet(), overrides: [
+        subscriptionServiceProvider.overrideWithValue(_FakeSub()),
+        _summaryIs(() async => _summary),
+        referralCreditNoticeProvider
+            .overrideWith(() => _FakeNotice(null, <String>[])),
+        referralEligibilityProvider.overrideWith((ref) async =>
+            ReferralEligibility(
+                daysRemaining: 3,
+                signupDate: DateTime(2026, 10, 1),
+                hasRedeemed: false)),
+      ]));
+      await tester.pumpAndSettle();
+      await pasteInto(tester, find.byType(TextField));
+    });
+
+    testWidgets('the Welcome field, and the stash holds the code',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_host(const WelcomeScreen()));
+      await tester.pumpAndSettle();
+      final field = find.byType(TextField);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, message);
+      await tester.pump();
+      expect(textOf(tester, field), code);
+      final container =
+          ProviderScope.containerOf(tester.element(find.byType(WelcomeScreen)));
+      expect(container.read(referralCodeStashProvider), code);
+    });
+
+    testWidgets('the sign-up form field', (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(_SignUpNotifier.new),
+        ],
+        child: const MaterialApp(home: SignInScreen()),
+      ));
+      await tester.pumpAndSettle();
+      final email = find.byType(TextFormField).first;
+      await tester.ensureVisible(email);
+      await tester.enterText(email, 'fresh@example.com');
+      await tester.ensureVisible(find.text('CONTINUE'));
+      await tester.tap(find.text('CONTINUE'));
+      await tester.pumpAndSettle();
+      final field = find.ancestor(
+          of: find.text(AppConstants.referralCodeHint, skipOffstage: false),
+          matching: find.byType(TextFormField));
+      expect(field, findsOneWidget);
+      await pasteInto(tester, field);
     });
   });
 }
