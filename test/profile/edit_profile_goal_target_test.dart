@@ -469,4 +469,48 @@ void main() {
     await tester.pump();
     expect(textOf(tester, 'Height (in)'), '70.5');
   });
+
+  // B-pass 522 P2-1: every Edit Profile field's own digit limits, each typed
+  // into an EMPTY field (an edit of a prefilled value is judged by the old
+  // value's digits, which would hide a limit).
+  testWidgets('3a-2: each field takes its longest real value and refuses '
+      'one digit more', (tester) async {
+    await boot(tester, _profile());
+    Future<String> typed(String label, String text) async {
+      await tester.ensureVisible(field(label));
+      await tester.enterText(field(label), '');
+      await tester.pump();
+      await tester.enterText(field(label), text);
+      await tester.pump();
+      return textOf(tester, label);
+    }
+
+    for (final (label, ok, refused) in const [
+      ('Height (cm)', '185', ['1850', '185.5']),
+      ('Weight (kg)', '100.5', ['1000', '100.55']),
+      ('Target Weight (kg)', '100.5', ['1000', '100.55']),
+      ('Body Fat % (optional)', '18.5', ['181', '18.55']),
+    ]) {
+      expect(await typed(label, ok), ok, reason: '$label takes $ok');
+      for (final r in refused) {
+        await tester.enterText(field(label), '');
+        await tester.pump();
+        await tester.enterText(field(label), r);
+        await tester.pump();
+        expect(textOf(tester, label), '', reason: '$label refuses $r');
+      }
+    }
+  });
+
+  testWidgets('3a-2: a stored body fat longer than 2.1 (22.333333) stays '
+      'editable', (tester) async {
+    await boot(tester, {..._profile(), 'body_fat_percent': 22.333333});
+    const label = 'Body Fat % (optional)';
+    expect(textOf(tester, label), '22.333333');
+    await tester.ensureVisible(field(label));
+    await tester.enterText(field(label), '22.33333');
+    await tester.pump();
+    expect(textOf(tester, label), '22.33333',
+        reason: 'judged by the old value\'s own digits');
+  });
 }
