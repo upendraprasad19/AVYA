@@ -78,9 +78,9 @@ Radius:    pill 100 / card-L 22 / card-M 16 / card-S 14 / row 12
 - **Streak badge:** `accentSoft` bg, `accent` w900 text, `accent`-20% border
 - **Progress bar:** `input` track, `accent` fill, height 6, radius 3
 
-## Wardroom primitives (36 exports)
+## Wardroom primitives (35 exports)
 
-Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 36 export lines. Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
+Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 35 export lines (recounted 2026-12-14 with `grep -c '^export'`: the doc said 36 while the barrel had 34; `ward_number_input.dart` made it 35). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
 
 | Primitive | File | Purpose |
 |-----------|------|---------|
@@ -104,6 +104,7 @@ Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 36 export lines. Counts 
 | WardToggle | ward_toggle.dart | 36×20 pill toggle, 150ms crossfade |
 | WardUnitToggle | ward_unit_toggle.dart | KG/LBS 2-position inline pill |
 | **Numeric** | | |
+| WardNumberInput | ward_number_input.dart | The ONE number field (number-field 3a, founder 2026-12-14): visuals from the caller, behaviour fixed: decimal or number keypad, `NumberInputFormatter` (one separator, a comma becomes a dot, never stricter than the value already there, never clamped), Next / Done (`last`), the tap that FOCUSES it selects all (one keystroke replaces an app-filled value; a tap in a focused field places the caret), Next / code / autofocus select too; text never changed by selecting. A new number field uses it, not a bare `TextField`. |
 | WardBigNumber | ward_big_number.dart | Fraunces tabular figures + JB Mono uppercase unit. Canonical stat display across Daily/Train/Nutrition/Coach/Weekly Report. |
 | WardKvRow | ward_kv_row.dart | Label + value row with dotted leader |
 | WardStatTile | ward_stat_tile.dart | Mono label + Fraunces numeric + unit |

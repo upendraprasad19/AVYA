@@ -1815,7 +1815,7 @@ concepts:
         notes: |
           Drives the Done/Idle state of the home Water QuickActionButton.
       - file: lib/features/home/widgets/water_quick_sheet.dart
-        line_range: 35-70
+        line_range: 36-71
         method: WaterQuickSheet (_openEditTarget + build)
         semantic: display-only
         fields_read: [waterTargetProvider, WaterTargetService.instance (singleton)]
@@ -6707,7 +6707,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/home/widgets/water_quick_sheet.dart
-        line_range: 67-72
+        line_range: 68-73
         method: WaterQuickSheet.build (progress bar)
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
