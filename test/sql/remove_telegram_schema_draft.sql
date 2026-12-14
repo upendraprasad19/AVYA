@@ -34,7 +34,8 @@ ALTER TABLE public.users
 
 COMMIT;
 
--- Reverse (migrations 001, 006, 008, 055, 100):
+-- Reverse (compared with the live definitions on 2026-12-14; live has these four policies and no
+-- users_own_telegram from migration 008):
 --   ALTER TABLE public.users ADD COLUMN telegram_chat_id text, ADD COLUMN telegram_connected bool DEFAULT false;
 --   CREATE TABLE public.telegram_connections (
 --     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -47,4 +48,3 @@ COMMIT;
 --   CREATE POLICY telegram_connections_insert_own ON public.telegram_connections FOR INSERT WITH CHECK ((select auth.uid()) = user_id);
 --   CREATE POLICY telegram_connections_update_own ON public.telegram_connections FOR UPDATE USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
 --   CREATE POLICY telegram_connections_delete_own ON public.telegram_connections FOR DELETE USING ((select auth.uid()) = user_id);
---   CREATE POLICY users_own_telegram ON public.telegram_connections FOR ALL USING (auth.uid() = user_id);
