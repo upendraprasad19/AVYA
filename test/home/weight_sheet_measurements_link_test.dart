@@ -443,6 +443,15 @@ void main() {
 
     wtest('control: an overflow report names the file of the widget that '
         'overflowed (so overflowsIn is not vacuous)', (tester) async {
+      // The field starts EMPTY with no history (number-field 3a-1); the
+      // control needs a weight in it, so seed the 70.0 weigh-in it measured.
+      await tester.runAsync(
+        () => HiveService.instance.healthBox.put('weight_2026-01-01', {
+          'type': 'weight_log',
+          'weight_kg': 70.0,
+          'date': '2026-01-01',
+        }),
+      );
       final reports = await openAndMeasure(
         tester,
         prompt: MeasurementPrompt.none,
