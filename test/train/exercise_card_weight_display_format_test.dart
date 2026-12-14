@@ -1,5 +1,5 @@
 // Obs 4, internal-testing batch 2026-09-15. `formatWeightDisplayValue`
-// (lib/features/train/screens/active_workout/exercise_card.dart) is the
+// (lib/core/utils/weight_text.dart since number-field 3c-0; was in exercise_card.dart) is the
 // writer for both weight-prefill sites in `_ExerciseCardState._initControllers`
 // (last-logged weight x effectiveLoadFactor, and restored setInputValues).
 // Float multiplication rarely lands on an exact value, so the pre-fix
@@ -8,7 +8,7 @@
 // input. This test is a real behavioral check on the pure formatting
 // function, not a source-grep.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icanbefitter/features/train/screens/active_workout/screen.dart';
+import 'package:icanbefitter/core/utils/weight_text.dart';
 
 void main() {
   group('formatWeightDisplayValue', () {

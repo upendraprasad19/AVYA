@@ -212,14 +212,14 @@ void main() {
               'exercise_id': 'ex_bench',
               'exercise_name': 'Bench Press',
               'sets': 4,
-              'reps': 8,
+              'reps': '8', // the writer's shape (PlannedExercise.reps is text)
               'suggested_weight': 60.0,
             },
             {
               'exercise_id': 'ex_row',
               'exercise_name': 'Barbell Row',
               'sets': 4,
-              'reps': 10,
+              'reps': '10', // the writer's shape (PlannedExercise.reps is text)
               'suggested_weight': 50.0,
             },
           ],
@@ -291,7 +291,7 @@ void main() {
               'exercise_id': 'ex_bench',
               'exercise_name': 'Bench Press',
               'sets': 4,
-              'reps': 8,
+              'reps': '8', // the writer's shape (PlannedExercise.reps is text)
             },
           ],
         },
@@ -458,7 +458,7 @@ void main() {
                 'exercise_id': 'ex_bench',
                 'exercise_name': 'Bench Press',
                 'sets': 4,
-                'reps': 8,
+                'reps': '8', // the writer's shape (PlannedExercise.reps is text)
                 'suggested_weight': 60.0,
               },
             ],
@@ -545,7 +545,7 @@ void main() {
               'exercise_id': 'ex_bench',
               'exercise_name': 'Bench Press',
               'sets': 4,
-              'reps': 8,
+              'reps': '8', // the writer's shape (PlannedExercise.reps is text)
               'suggested_weight': 60.0,
             },
           ],
@@ -599,7 +599,7 @@ void main() {
               'exercise_id': 'ex_bench',
               'exercise_name': 'Bench Press',
               'sets': 4,
-              'reps': 8,
+              'reps': '8', // the writer's shape (PlannedExercise.reps is text)
               'suggested_weight': 60.0,
             },
           ],
@@ -646,7 +646,7 @@ void main() {
               'exercise_id': 'ex_bench',
               'exercise_name': 'Bench Press',
               'sets': 4,
-              'reps': 8,
+              'reps': '8', // the writer's shape (PlannedExercise.reps is text)
             },
           ],
         },
