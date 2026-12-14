@@ -5,14 +5,14 @@ batch: remove-telegram-coach (CI red on PR 513 and on main at 2de79e3d5)
 status: fixed
 tier: m_fix
 blast_radius: platform
-related_bugs: [b76754]
+related_bugs: [b76754, d4c7a1]
 recurrence: "Same class as b76754 and d4c7a1 (a test reads the wall clock through code under test). New in this file: the other look-back in it, bodyweightTrendSignal, already used nowWall()."
 symptom: |
   From 2026-12-14 the three plan-generator sweep shards 2/5, 4/5 and 5/5 failed on main (run 49226997549, a test-and-docs-only merge) and on PR 513, in titration_plateau_gate_{build_muscle,general_fitness,lose_fat}_test.dart. The pinned "mixed under-bottom" counts moved (general_fitness: expected 2611, got 2617; build_muscle: 3995 to 3992). The same code passed on 2026-12-13.
 concept: history_analyzer_lookback_clock
 sot_registry_entry: not_applicable
 writers:
-  - { file: test/plan_generator/plan_audit/history_sim_lib.dart, method_or_widget: "HistorySim.logHistory writes exlog_* rows ending the day before the pinned today", line: 106 }
+  - { file: test/plan_generator/plan_audit/history_sim_lib.dart, method_or_widget: "HistorySim.logHistory writes exlog_* rows in the weeks before the pinned today (the last one 2 to 4 days before it)", line: 106 }
 readers:
   - { file: lib/shared/repositories/plan_engine/training_history_analyzer.dart, method_or_widget: "weakMuscles 84-day cutoff", line: 45 }
   - { file: lib/shared/repositories/plan_engine/training_history_analyzer.dart, method_or_widget: "demotedExercises 84-day cutoff", line: 376 }
