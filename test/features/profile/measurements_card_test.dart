@@ -797,7 +797,7 @@ void main() {
       // The provider is built FIRST, over an empty box ...
       expect(container.read(bodyMeasurementsProvider).entries, isEmpty);
       expect(builds, 1);
-      // ... then a record lands WITHOUT any invalidation (the Telegram pull).
+      // ... then a record lands WITHOUT any invalidation (the cloud pull).
       await tester.runAsync(() async {
         await HiveService.instance.healthBox.put('measurement_2031-06-10', {
           'date': '2031-06-10',

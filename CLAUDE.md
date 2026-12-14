@@ -71,7 +71,6 @@ node .claude/deploy_via_api.js dedsavbjuwgarrhphgnl <fn> .claude/_payload_<fn>.j
 | Food AI / Weekly report | Gemini 3.1 Flash Lite for text, scan meal and cart auditor; the PRO-only weekly report runs the same model with thinking on. One constant per tier in `supabase/functions/_shared/gemini.ts` (revert = one line) |
 | Plan Generator | Dart (local, queries Hive exercise_library, zero API cost) |
 | Payments | Web: Razorpay (WebView checkout → webhook → Supabase → poll → Hive). Android (ADR-0022): the binary's `PurchaseMode` (`--dart-define=ANDROID_PURCHASE_MODE`; a release build with no define = `none`: no price, no purchase button) decides whether any purchase UI exists; `play_billing` (OI-519, +51) sells through Play Billing via RevenueCat: `revenuecat-*` functions mirror into `subscriptions` (`docs/architecture/payment.md`) |
-| Telegram Bot | Dropped (founder, 2026-11-04). Dormant code in `telegram-bot/` (OI-476); `telegram-admin-bot` is a different, founder-ops bot |
 | Health | Google Fit / Health Connect / Samsung Health |
 
 ---

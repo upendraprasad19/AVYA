@@ -74,9 +74,8 @@ class UserConfigMigrator {
     // Hermes 2026-09-26). Per-user: leaked, it would skip another account's
     // refresh for a day. New key, never in configBox — no _flagKey bump.
     'prediction_auto_attempt_day',
-    // AI behavior + chat (per-user trial window, telegram link, channel)
+    // AI behavior + chat (per-user trial window)
     'pattern_insights', 'last_ai_greeting_date', 'ai_trial_start',
-    'telegram_connected', 'coach_channel',
     // Rate limit counters (per-user free-tier window — leaking these
     // lets a sign-out → sign-up cycle reset the daily caps).
     'ai_text_log_count_today', 'scan_meal_count_today',

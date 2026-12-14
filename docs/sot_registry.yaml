@@ -1429,7 +1429,7 @@ concepts:
       - { file: lib/core/services/sync_service.dart, line: 1443, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
-      - { file: supabase/functions/morning-alert/index.ts, line: 476, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
+      - { file: supabase/functions/morning-alert/index.ts, line: 437, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
     cloud:
       table: user_daily_snapshots
       columns: [user_id, snapshot_date, snapshot_json]

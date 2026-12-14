@@ -106,7 +106,6 @@ const corsHeaders = {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 
 const PAGE_SIZE = 200; // Users fetched per page to cap memory
 const CONCURRENCY = 20; // Parallel alert composition + delivery within each chunk
@@ -184,42 +183,6 @@ async function sendPushToUser(
     message: body,
     screen: "/home",
   });
-}
-
-/**
- * Send Telegram message (if bot token is configured and user is connected).
- */
-async function sendTelegramMessage(
-  chatId: string,
-  message: string,
-): Promise<boolean> {
-  if (!TELEGRAM_BOT_TOKEN || !chatId) return false;
-
-  try {
-    const response = await fetch(
-      `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: message,
-          parse_mode: "HTML",
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      console.error(`Telegram send failed for ${chatId}:`, errorBody);
-      return false;
-    }
-
-    return true;
-  } catch (err) {
-    console.error(`Telegram error for ${chatId}:`, err);
-    return false;
-  }
 }
 
 // ── Core: generate alert for a single user and upsert to snapshot ─────
@@ -395,7 +358,6 @@ async function deliverAlerts(
 ): Promise<{
   totalAlerts: number;
   pushSent: number;
-  telegramSent: number;
   wouldSend: number;
   wouldSendFolded: number;
   wouldSendReminderOnly: number;
@@ -407,7 +369,6 @@ async function deliverAlerts(
   let wouldSendFolded = 0;
   let wouldSendReminderOnly = 0;
   let pushSent = 0;
-  let telegramSent = 0;
   let totalAlerts = 0;
   let offset = 0;
   let hasMore = true;
@@ -514,34 +475,12 @@ async function deliverAlerts(
             pushSent++;
             await markProactiveSent(supabaseClient, snap.user_id, push.type);
           }
-
-          // Dormant (Telegram is dropped, OI-476). Reached only by a push that
-          // carries the morning alert, with the ALERT alone: a reminder-only
-          // user turned the morning check-in off and must not get its text.
-          if (push.type !== "morning_brief") return;
-          const alertMsg = snap.snapshot_json?.morning_alert as string;
-
-          // Try Telegram if connected
-          const { data: tgConn } = await supabaseClient
-            .from("telegram_connections")
-            .select("chat_id")
-            .eq("user_id", snap.user_id)
-            .eq("is_active", true)
-            .single();
-
-          if (tgConn?.chat_id) {
-            const tgOk = await sendTelegramMessage(
-              tgConn.chat_id,
-              `<b>Good Morning!</b>\n\n${alertMsg}`,
-            );
-            if (tgOk) telegramSent++;
-          }
         }),
       );
     }
   }
 
-  return { totalAlerts, pushSent, telegramSent, wouldSend, wouldSendFolded, wouldSendReminderOnly };
+  return { totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly };
 }
 
 // ── Main handler ──────────────────────────────────────────────────────
@@ -616,14 +555,14 @@ export const handler = async (
 
     if (mode === "deliver") {
       // ── DELIVERY MODE (7AM IST) ──────────────────────────────
-      // Read stored alerts page by page and deliver via push + Telegram
+      // Read stored alerts page by page and deliver via push
       console.log("morning-alert [deliver]: starting delivery run");
 
       // Kill switch for the Monday sentence, read once per run.
       const reminderOff = weeklyCheckinKillSwitchOn(Deno.env.get("DISABLE_WEEKLY_CHECKIN_REMINDER"));
       console.log(`[morning-alert.deliver] weekly_checkin_reminder=${reminderOff ? "off" : "on"}`);
 
-      const { totalAlerts, pushSent, telegramSent, wouldSend, wouldSendFolded, wouldSendReminderOnly } =
+      const { totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly } =
         await deliverAlerts(
           supabaseClient,
           todayIST,
@@ -636,7 +575,7 @@ export const handler = async (
       const elapsed = Date.now() - startTime;
       console.log(
         `morning-alert [deliver]: completed in ${elapsed}ms, ` +
-          `${totalAlerts} alerts, ${pushSent} push sent, ${telegramSent} telegram sent`,
+          `${totalAlerts} alerts, ${pushSent} push sent`,
       );
 
       await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
@@ -646,7 +585,6 @@ export const handler = async (
           mode: "deliver",
           total_alerts: totalAlerts,
           push_sent: pushSent,
-          telegram_sent: telegramSent,
           elapsed_ms: elapsed,
           ...(dryRun
             ? {

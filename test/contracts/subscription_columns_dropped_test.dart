@@ -18,8 +18,8 @@
 // presence guard, and it is presence-only by construction.
 //
 // SCOPE: shipped source only — Edge Functions (`*.ts`, tests excluded because
-// they legitimately hold fixtures), the Flutter client, the Telegram bot and
-// the QA seed. Comments are stripped first (feedback_source_grep_strip_comments
+// they legitimately hold fixtures), the Flutter client and the
+// QA seed. Comments are stripped first (feedback_source_grep_strip_comments
 // _first) so prose explaining the drop cannot satisfy or trip the scan.
 //
 // ALLOWLIST: exact snippets, not file-level skips, and each must actually
@@ -61,7 +61,7 @@ String _stripComments(String src, String path) {
 
 Iterable<File> _shippedSources() sync* {
   bool ext(File f, List<String> exts) => exts.any(f.path.endsWith);
-  for (final root in ['supabase/functions', 'lib', 'telegram-bot']) {
+  for (final root in ['supabase/functions', 'lib']) {
     final dir = Directory(root);
     if (!dir.existsSync()) continue;
     for (final f in dir.listSync(recursive: true).whereType<File>()) {

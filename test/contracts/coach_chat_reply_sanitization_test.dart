@@ -281,8 +281,8 @@ void main() {
     test('send() sanitizes BOTH the primary AND the auth-retry render — '
         'exactly 2 call sites in this method, not 1', () {
       final start = _indexOfOrFail('Future<void> send(');
-      // OI-466: this slice used to end at the NEXT `\nclass ` (the Telegram
-      // notifier). Deleting that block made the next class `PredictionData`
+      // OI-466: this slice used to end at the NEXT `\nclass ` (a notifier of the
+      // retired channel). Deleting that block made the next class `PredictionData`
       // and the slice swallowed the top-level definition of the very function
       // being counted (2 -> 3). End it at the provider declaration that closes
       // SendMessageNotifier instead: the same content as before.

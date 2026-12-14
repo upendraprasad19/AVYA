@@ -54,7 +54,7 @@ class _MeasurementsCardState extends ConsumerState<MeasurementsCard> {
   @override
   void initState() {
     super.initState();
-    // An entry the Telegram pull wrote since the provider last built appears
+    // An entry the cloud pull wrote since the provider last built appears
     // when the screen opens. After the first frame (never during build), and
     // guarded: invalidating through an unmounted element throws a StateError.
     WidgetsBinding.instance.addPostFrameCallback((_) {

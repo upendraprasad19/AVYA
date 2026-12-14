@@ -57,8 +57,6 @@ INSERT INTO public.users (
   id,
   email,
   full_name,
-  telegram_chat_id,
-  telegram_connected,
   ai_chat_started_at,
   onboarding_completed,
   last_active_at,
@@ -68,8 +66,6 @@ VALUES (
   '039b8eb3-f9e9-4673-b7eb-7f14c1a53bc4',   -- fixed UUID for QA user
   'test6@gmail.com',
   'QA Tester',
-  NULL,
-  false,
   NOW(),
   true,
   NOW(),

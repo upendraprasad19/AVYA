@@ -254,24 +254,6 @@ void main() {
       caseSensitive: false,
     );
 
-    // The ONLY non-comment lines allowed to match in lib/, pinned by their
-    // EXACT trimmed text (not a count, so swapping the string inside an
-    // allow-listed line for user copy still fails):
-    //   sync_service.dart         `'source': 'telegram'` (x2) and
-    //                             `map['source'] ?? 'telegram'` — the
-    //                             cross-channel pull, owned by OI-467
-    //   user_config_migrator.dart the `telegram_connected` migrated-key name
-    const allowedLines = <String, List<String>>{
-      'lib/core/services/sync_service.dart': [
-        "'source': 'telegram',",
-        "'source': map['source'] ?? 'telegram',",
-        "'source': 'telegram',",
-      ],
-      'lib/core/services/user_config_migrator.dart': [
-        "'telegram_connected', 'coach_channel',",
-      ],
-    };
-
     List<File> libDart() => Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
@@ -280,32 +262,75 @@ void main() {
 
     String posix(File f) => f.path.replaceAll('\\', '/');
 
-    test('no lib/ source names Telegram outside the exact-line allow-list', () {
+    test('no lib/ source names Telegram', () {
       final files = libDart();
       // Positive control: the scan is not vacuous (wrong cwd or wrong path).
       expect(files.length, greaterThan(500),
           reason: 'expected the whole lib/ tree, found ${files.length}');
-      final seen = <String>{};
-      final bad = <String>[];
-      for (final f in files) {
-        final path = posix(f);
-        final hits = stripDartComments(f.readAsStringSync())
-            .split('\n')
-            .map((l) => l.trim())
-            .where(deny.hasMatch)
-            .toList()
-          ..sort();
-        final want = [...?allowedLines[path]]..sort();
-        if (allowedLines.containsKey(path)) seen.add(path);
-        if (hits.join('\n') != want.join('\n')) {
-          bad.add('$path: matching lines $hits, expected exactly $want');
-        }
-      }
-      for (final p in allowedLines.keys) {
-        expect(seen.contains(p), isTrue,
-            reason: '$p was not scanned (path or cwd wrong)');
-      }
+      final bad = <String>[
+        for (final f in files)
+          if (stripDartComments(f.readAsStringSync())
+              .split('\n')
+              .any(deny.hasMatch))
+            posix(f),
+      ];
       expect(bad, isEmpty, reason: bad.join('\n'));
+    });
+
+    // OI-683. The founder-operations side (admin bot, daily digest, critical
+    // alerts) keeps its Telegram use; every other server file, comments
+    // included, names it no more. Test files are not scanned: they assert the
+    // absence.
+    const founderOps = <String>{
+      'supabase/functions/CLAUDE.md',
+      'supabase/functions/telegram-admin-bot/index.ts',
+      'supabase/functions/founder-digest/index.ts',
+      'supabase/functions/alert-critical-notify/index.ts',
+      'supabase/functions/_shared/telegram.ts',
+      'supabase/functions/_shared/founder_digest_content.ts',
+      'supabase/functions/_shared/payment_alert.ts',
+      'supabase/functions/_shared/gemini.ts',
+      'supabase/functions/_shared/gemini_failure_alert.ts',
+      'supabase/functions/_shared/prediction_quota_switch.ts',
+      'supabase/functions/_shared/subscription.ts',
+      'supabase/functions/_shared/tool-loop.ts',
+      'supabase/functions/_shared/cron_auth.ts',
+    };
+
+    test('only founder operations name Telegram under supabase/functions', () {
+      final matching = <String>{};
+      // The coach channel's own table and columns, denied everywhere,
+      // allow-listed founder-operations files included.
+      // Case-sensitive: the founder's secret FOUNDER_TELEGRAM_CHAT_ID stays.
+      final coachSchema = RegExp('telegram_(connections|chat_id|connected)');
+      final coachReaders = <String>[];
+      var scanned = 0;
+      for (final f in Directory('supabase/functions')
+          .listSync(recursive: true)
+          .whereType<File>()) {
+        final path = posix(f);
+        if (path.endsWith('_test.ts') || path.contains('/node_modules/')) {
+          continue;
+        }
+        scanned++;
+        final text = utf8.decode(f.readAsBytesSync(), allowMalformed: true);
+        if (text.toLowerCase().contains('telegram')) matching.add(path);
+        if (coachSchema.hasMatch(text)) coachReaders.add(path);
+      }
+      expect(scanned, greaterThan(50), reason: 'positive control');
+      expect(matching.difference(founderOps), isEmpty);
+      expect(coachReaders, isEmpty);
+    });
+
+    test('the coach bot code and the QA seed columns are gone', () {
+      // Sources, not the directory: a clone that once ran the bot keeps an
+      // ignored .env there.
+      for (final f in const ['bot.py', 'requirements.txt', '.env.example']) {
+        expect(File('telegram-bot/$f').existsSync(), isFalse, reason: f);
+      }
+      final seed = File('supabase/seed_qa.sql').readAsStringSync();
+      expect(seed, contains('public.users'), reason: 'positive control');
+      expect(seed.toLowerCase(), isNot(contains('telegram')));
     });
 
     test('no text file under assets/ or web/ names Telegram', () {
@@ -353,14 +378,9 @@ void main() {
             bad.add('${posix(f)} still has $t');
           }
         }
-        // The stored channel key may only be NAMED by the migrator's key list,
-        // exactly once (the file is not exempt from the count: a second use
-        // there would be a new reader).
-        final uses = 'coach_channel'.allMatches(src).length;
-        final isMigrator = posix(f) == 'lib/core/services/user_config_migrator.dart';
-        if (uses != (isMigrator ? 1 : 0)) {
-          bad.add('${posix(f)} names coach_channel $uses time(s), '
-              'expected ${isMigrator ? 1 : 0}');
+        // The stored channel key has no reader, writer or key list left.
+        if (src.contains('coach_channel')) {
+          bad.add('${posix(f)} names coach_channel');
         }
       }
       expect(bad, isEmpty, reason: bad.join('\n'));

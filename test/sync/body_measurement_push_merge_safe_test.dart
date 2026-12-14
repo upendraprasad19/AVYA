@@ -221,7 +221,7 @@ void main() {
       'created_at': '2026-09-21T06:00:00.000Z',
       'source': 'cloud_restore',
     });
-    // pull-shaped (source telegram)
+    // pull-shaped (source cloud_pull)
     await put('2026-09-22', {
       'id': 'cloud-id-2',
       'user_id': kTestUserId,
@@ -232,7 +232,7 @@ void main() {
       'arms': null,
       'notes': 'from chat',
       'created_at': '2026-09-22T06:00:00.000Z',
-      'source': 'telegram',
+      'source': 'cloud_pull',
     });
     await pass();
     final byDate = {for (final b in bodies()) b['date'] as String: b};
@@ -463,7 +463,7 @@ void main() {
             'hips': 95.0,
             'arms': null, // a null cloud site must not become an explicit key
             'notes': 'from chat', // only sites are merged, never notes
-            'source': 'telegram',
+            'source': 'cloud_pull',
           }),
         ];
         await pull();
@@ -498,7 +498,7 @@ void main() {
     );
 
     test('a day with no local record is stored as the cloud row, source '
-        'telegram', () async {
+        'cloud_pull', () async {
       h.server.pagedTables['body_measurements'] = [
         cloudRowFor('2026-09-23', {'hips': 96.0, 'notes': 'from chat'}),
       ];
@@ -506,7 +506,7 @@ void main() {
       final rec = local('2026-09-23');
       expect(rec['hips'], 96.0);
       expect(rec['notes'], 'from chat');
-      expect(rec['source'], 'telegram');
+      expect(rec['source'], 'cloud_pull');
       expect(rec['date'], '2026-09-23');
     });
 

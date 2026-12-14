@@ -36,7 +36,7 @@
 - [x] Home dashboard (calendar from Hive, weight sparkline, PR snapshot, compact stat widgets)
 - [x] Train screen + active workout (6 logging types, PR detection, exercise swap from Hive, Phase 2+ gate)
 - [x] Nutrition screen (AI text logs 3/10, scan meal 3mo/3day, cart auditor 1mo/3day, diet plan PDF free, saved meals)
-- [x] AI Coach screen (15 msg/day trial, reasoning PRO, voice notes PRO, prediction card, Telegram toggle)
+- [x] AI Coach screen (15 msg/day trial, reasoning PRO, voice notes PRO, prediction card)
 - [x] Profile screen (biometric sync free, progress photos PRO, weekly report first-free, subscription card ₹349/₹2999, logout)
 - Agent: @screen-agent (×5 parallel)
 - Task file: .claude/tasks/phase-5-screens.md

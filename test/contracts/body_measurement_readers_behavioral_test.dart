@@ -2,7 +2,7 @@
 library;
 
 // L2b Landing A (OI-297) - BEHAVIOURAL, the READ tier. The records a person (or
-// an older build, a restore, the Telegram bot) put in healthBox are read by
+// an older build, a restore, the retired chat bot) put in healthBox are read by
 // HealthReadService.measurementHistory / latestBySite / latestBySiteOf, and the
 // AI snapshot's `body_measurements` goes through them. The ENTRY tiers (the
 // predicate, the writer, the chat parse) are

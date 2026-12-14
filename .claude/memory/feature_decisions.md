@@ -22,7 +22,7 @@
 | Vision / Food AI | Gemini 3.1 Flash Lite | Scan Meal + Cart Auditor + body composition + media proxy |
 
 Claude Sonnet as primary coach → **REJECTED** (destroys unit economics at scale).
-WhatsApp AI Coach → **DEFERRED** (Telegram focus for now).
+WhatsApp AI Coach → **DEFERRED** (in-app coach only).
 
 ---
 
@@ -71,7 +71,7 @@ WhatsApp AI Coach → **DEFERRED** (Telegram focus for now).
 
 | Feature | Reason |
 |---------|--------|
-| WhatsApp AI Coach | Deferred. Telegram focus. Phase 2 add-on at ₹99/month |
+| WhatsApp AI Coach | Deferred. Phase 2 add-on at ₹99/month |
 | Wall of Shame / Skip Posters | 75% app deletion risk. India shame sensitivity. Skip entirely |
 | Hyper-Local Weather Context | 8% repeat use. Solves minority problem. Not worth complexity |
 | Claude Sonnet as Primary Coach | ₹3.5L–12L/month at 10K PRO users. Fatal to unit economics |

@@ -39,7 +39,6 @@
 ### 1.6 Monetisation Tables
 - [ ] `subscriptions` — Razorpay records
 - [ ] `food_corrections` — PRO macro edits
-- [ ] `telegram_connections` — phone → chat_id mapping
 
 ### 1.7 Security
 - [ ] Enable RLS on ALL 21 tables
