@@ -10,7 +10,9 @@
 ///
 /// Context: the web crop page is pushed with `Navigator.of(context)`; the
 /// builder reads the ROOT navigator's context at crop time
-/// ([AppRouter.navigatorKey]), never a caller's, because a caller (a sheet,
+/// ([rootNavigatorKey], the object `AppRouter.navigatorKey` is; imported
+/// from its own file so this one stays out of the router's import graph),
+/// never a caller's, because a caller (a sheet,
 /// a screen) may be gone by the time the picker returns.
 library;
 
@@ -20,7 +22,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_cropper/image_cropper.dart';
 
-import 'package:icanbefitter/core/router/app_router.dart';
+import 'package:icanbefitter/core/router/root_navigator_key.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 
 import 'photo_crop_script_stub.dart'
@@ -79,7 +81,7 @@ PhotoCropSetup photoCropUiSettings({
   CropAspectRatioPreset? androidInitPreset,
   bool Function() scriptPresent = photoCropScriptPresent,
 }) {
-  final root = AppRouter.navigatorKey.currentContext;
+  final root = rootNavigatorKey.currentContext;
   if (root == null) return const PhotoCropNoRoot();
   if (!scriptPresent()) return const PhotoCropNoScript();
 

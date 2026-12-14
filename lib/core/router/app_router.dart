@@ -49,6 +49,7 @@ import 'package:icanbefitter/features/onboarding/screens/plan_generation_screen.
 import 'package:icanbefitter/shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/features/dev/dev_panel_screen.dart';
 import 'package:icanbefitter/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:icanbefitter/core/router/root_navigator_key.dart';
 
 /// GoRouter configuration with auth redirect logic.
 ///
@@ -63,8 +64,9 @@ class AppRouter {
 
   /// Global navigator key — exposed for RazorpayService to show snackbars
   /// and invalidate providers after async payment callbacks.
-  static final GlobalKey<NavigatorState> navigatorKey =
-      GlobalKey<NavigatorState>(debugLabel: 'root');
+  /// The object lives in `root_navigator_key.dart` so a non-router file can
+  /// reach the root context without importing every screen.
+  static final GlobalKey<NavigatorState> navigatorKey = rootNavigatorKey;
 
   /// Set by [main] when the URL hash contains `type=recovery`
   /// (password reset from email link). [ResetPasswordScreen] reads this
