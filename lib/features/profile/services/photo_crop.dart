@@ -146,10 +146,40 @@ void photoCropLog(String message) {
 const CropAspectRatio kProgressPhotoCropRatio =
     CropAspectRatio(ratioX: 3, ratioY: 4);
 
+/// Everything the progress-photo crop asks the plugin for. One record, so
+/// the test seam sees the same values the plugin call reads: the output is
+/// JPEG because [kCroppedPhotoType] (the uploaded path and content type)
+/// says JPEG (B-pass 521 F1).
+typedef ProgressPhotoCropRequest = ({
+  String sourcePath,
+  CropAspectRatio aspectRatio,
+  ImageCompressFormat compressFormat,
+  int compressQuality,
+  int maxWidth,
+  int maxHeight,
+  List<PlatformUiSettings> uiSettings,
+});
+
+/// The request for [picked] with [settings]: a locked 3:4 JPEG, at most
+/// 1536 x 2048, quality 92 (ignored by the web plugin).
+ProgressPhotoCropRequest progressPhotoCropRequest(
+  XFile picked,
+  List<PlatformUiSettings> settings,
+) =>
+    (
+      sourcePath: picked.path,
+      aspectRatio: kProgressPhotoCropRatio,
+      compressFormat: ImageCompressFormat.jpg,
+      compressQuality: 92,
+      maxWidth: 1536,
+      maxHeight: 2048,
+      uiSettings: settings,
+    );
+
 /// Test seam (null in production): replaces the plugin call in
-/// [cropProgressPhoto], after the settings were built.
+/// [cropProgressPhoto], with the request the plugin would get.
 @visibleForTesting
-Future<CroppedFile?> Function(XFile picked, List<PlatformUiSettings> settings)?
+Future<CroppedFile?> Function(ProgressPhotoCropRequest request)?
     debugProgressPhotoCropOverride;
 
 /// The progress-photo [PhotoCropper]: a locked 3:4 frame with rotate, on
@@ -163,42 +193,49 @@ Future<PhotoCropResult> cropProgressPhoto(
   XFile picked, {
   bool Function() scriptPresent = photoCropScriptPresent,
 }) async {
-  final setup = photoCropUiSettings(
-    title: ProgressPhotoCopy.cropTitle,
-    lockRatio: true,
-    ratio: kProgressPhotoCropRatio.ratioX / kProgressPhotoCropRatio.ratioY,
-    // No Android preset: `aspectRatio` below (3:4, locked) is what uCrop
-    // applies (`withAspectRatio` after the preset list).
-    rotateLeftTooltip: ProgressPhotoCopy.cropRotateLeft,
-    rotateRightTooltip: ProgressPhotoCopy.cropRotateRight,
-    scriptPresent: scriptPresent,
-  );
-  final List<PlatformUiSettings> settings;
-  switch (setup) {
-    case PhotoCropNoRoot():
-      photoCropLog('progress photo: no root navigator, cancelled');
-      return const PhotoCropCancelled();
-    case PhotoCropNoScript():
-      photoCropLog('progress photo: cropper script missing, uploading as picked');
-      return const PhotoCropUnavailable('cropper script missing');
-    case PhotoCropReady(settings: final s):
-      settings = s;
-  }
+  // Everything inside the try: a throw while building the settings (the
+  // root context, the screen size, the web script probe) uploads the photo
+  // as picked, as a plugin throw does (B-pass 521 F2).
   try {
+    final setup = photoCropUiSettings(
+      title: ProgressPhotoCopy.cropTitle,
+      lockRatio: true,
+      ratio: kProgressPhotoCropRatio.ratioX / kProgressPhotoCropRatio.ratioY,
+      // No Android preset: `aspectRatio` below (3:4, locked) is what uCrop
+      // applies (`withAspectRatio` after the preset list).
+      rotateLeftTooltip: ProgressPhotoCopy.cropRotateLeft,
+      rotateRightTooltip: ProgressPhotoCopy.cropRotateRight,
+      scriptPresent: scriptPresent,
+    );
+    final List<PlatformUiSettings> settings;
+    switch (setup) {
+      case PhotoCropNoRoot():
+        photoCropLog('progress photo: no root navigator, cancelled');
+        return const PhotoCropCancelled();
+      case PhotoCropNoScript():
+        photoCropLog(
+            'progress photo: cropper script missing, uploading as picked');
+        return const PhotoCropUnavailable('cropper script missing');
+      case PhotoCropReady(settings: final s):
+        settings = s;
+    }
+    final r = progressPhotoCropRequest(picked, settings);
     final override = debugProgressPhotoCropOverride;
     final cropped = override != null
-        ? await override(picked, settings)
+        ? await override(r)
         : await ImageCropper().cropImage(
-            sourcePath: picked.path,
-            aspectRatio: kProgressPhotoCropRatio,
-            compressFormat: ImageCompressFormat.jpg,
-            compressQuality: 92,
-            maxWidth: 1536,
-            maxHeight: 2048,
-            uiSettings: settings,
+            sourcePath: r.sourcePath,
+            aspectRatio: r.aspectRatio,
+            compressFormat: r.compressFormat,
+            compressQuality: r.compressQuality,
+            maxWidth: r.maxWidth,
+            maxHeight: r.maxHeight,
+            uiSettings: r.uiSettings,
           );
     if (cropped == null) return const PhotoCropCancelled();
-    return PhotoCropped(await cropped.readAsBytes());
+    final bytes = await cropped.readAsBytes();
+    await script.deleteCropOutput(cropped.path);
+    return PhotoCropped(bytes);
   } catch (e) {
     photoCropLog('progress photo: crop failed: $e');
     return PhotoCropUnavailable(e);
