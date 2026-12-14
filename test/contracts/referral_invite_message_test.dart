@@ -8,10 +8,9 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/referral_code_input.dart';
 import 'package:icanbefitter/features/profile/screens/invite_friends_sheet.dart'
-    show referralInviteMessage, referralWhatsAppUri;
+    show referralInviteMessage, referralPlayLink, referralWhatsAppUri;
 
-const _link =
-    'https://play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter';
+const _link = referralPlayLink;
 
 void main() {
   test('the code stands alone on its own line, in WhatsApp bold', () {
@@ -28,6 +27,17 @@ void main() {
     expect(m.trimRight().endsWith(_link), isTrue);
   });
 
+  // Diagnose a91d4c, measured on an iPhone: a text holding the Play listing
+  // WITH its scheme reaches WhatsApp as the link alone (the code is lost);
+  // without the scheme it arrives whole and is still tappable.
+  test('the Play link in the message carries no scheme', () {
+    expect(referralPlayLink,
+        'play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter');
+    final m = referralInviteMessage(code: 'AVYA-6Z9LLH15', link: referralPlayLink);
+    expect(m.contains('://'), isFalse);
+    expect(m.contains('www.'), isFalse);
+  });
+
   // Diagnose 7e3b9d: the WhatsApp link carries the message whole, so every
   // character that means something in a URL (&, #, +, %, newline, *, emoji)
   // must come back out exactly.
@@ -37,7 +47,9 @@ void main() {
       'a&b=c#d+e%20f g\n*x* → 🎯 ?text=second',
     ]) {
       final uri = referralWhatsAppUri(m);
-      expect(uri.toString().startsWith('https://wa.me/?text='), isTrue);
+      // Not the short wa.me address: its redirect corrupts an emoji (a91d4c).
+      expect(uri.toString().startsWith('https://api.whatsapp.com/send?text='),
+          isTrue);
       expect(uri.queryParameters, {'text': m});
       expect(uri.toString().contains(' '), isFalse);
       expect(uri.toString().contains('\n'), isFalse);
