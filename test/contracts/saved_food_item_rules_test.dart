@@ -4,7 +4,8 @@
 // or `unknown` without a `saved_food_id` (or with a blank one); accepts grams of
 // 0, negative, NaN/Infinity or over 10000; reads a wrong-typed value as present;
 // `loggedUnknownItemCaption` loses the canonical order or the singular verb;
-// `statedByWholeNumber` counts "3.5", an empty text or an unchanged text as a
+// `statedByWholeNumber` counts a sign or a word (number-field 3b: "3.5" is
+// now a statement, Save stores 4), an empty text or an unchanged text as a
 // statement; `unknownAfterStated` removes a field the user did not state.
 library;
 
@@ -114,10 +115,11 @@ void main() {
       );
     });
 
-    test('a statement is exactly what Save would store: a padded number is one (Dart ignores the padding), 3.5 is not', () {
-      // Save stores int.tryParse(text) ?? 0. Both sides use that one parse.
+    test('a statement is exactly what Save would store: a padded number is one, 3.5 is one (Save stores 4), a sign or a word is not', () {
+      // Save stores wholeNumberOf(text) ?? 0. Both sides use that one parse
+      // (number-field 3b B-pass P2-2: they were int.tryParse vs parseNumberInput).
       for (final padded in [' 5', '5 ', ' 5 ']) {
-        expect(int.tryParse(padded), 5, reason: 'the parse Save makes');
+        expect(wholeNumberOf(padded), 5, reason: 'the parse Save makes');
         expect(
           statedByWholeNumber(
               initial: initial,
@@ -126,21 +128,24 @@ void main() {
           reason: 'Save stores 5 for "$padded", so the marker must clear',
         );
       }
-      expect(int.tryParse('3.5'), isNull);
+      expect(wholeNumberOf('3.5'), 4);
       expect(
         statedByWholeNumber(
             initial: initial,
             current: {'protein': '3.5', 'carbs': '20', 'fat': ''}),
-        isEmpty,
-        reason: 'Save stores 0 for "3.5", so the marker must stay',
+        {'protein'},
+        reason: 'Save stores 4 for "3.5", so the marker clears',
       );
+      for (final none in ['-5', '1e3', 'Infinity', 'abc', '.']) {
+        expect(wholeNumberOf(none), isNull, reason: none);
+      }
     });
 
-    test('3.5, garbage, an empty text and an unchanged text are none', () {
+    test('a sign, garbage, an empty text and an unchanged text are none', () {
       expect(
         statedByWholeNumber(
             initial: initial,
-            current: {'protein': '3.5', 'carbs': '20', 'fat': 'abc'}),
+            current: {'protein': '-5', 'carbs': '20', 'fat': 'abc'}),
         isEmpty,
       );
       expect(statedByWholeNumber(initial: initial, current: initial), isEmpty);

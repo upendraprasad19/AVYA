@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -659,10 +660,14 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
                 const SizedBox(width: 6),
                 SizedBox(
                   width: 64,
-                  child: TextField(
+                  // number-field 3b (diagnose 4f7a3c): the shared field; the
+                  // AI can give 12.5, so one decimal (stored values are
+                  // rounded at save, as before).
+                  child: WardNumberInput(
                     controller: item.kcalCtrl,
+                    maxIntDigits: 5,
+                    maxDecimals: 1,
                     onChanged: (_) => setState(() {}),
-                    keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     style: AppTypography.body.copyWith(
                       fontWeight: FontWeight.w700,
@@ -728,10 +733,11 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
 
   Widget _macroField(
       TextEditingController ctrl, String label, Color color) {
-    return TextField(
+    return WardNumberInput(
       controller: ctrl,
+      maxIntDigits: 4,
+      maxDecimals: 1,
       onChanged: (_) => setState(() {}),
-      keyboardType: TextInputType.number,
       textAlign: TextAlign.center,
       style: AppTypography.bodySm.copyWith(
         fontWeight: FontWeight.w700,
@@ -819,11 +825,14 @@ class _EditableItem {
 
   bool get hasContent => nameCtrl.text.trim().isNotEmpty;
 
-  double get kcalRaw => double.tryParse(kcalCtrl.text.trim()) ?? 0;
-  double get protein => double.tryParse(proteinCtrl.text.trim()) ?? 0;
-  double get carbs => double.tryParse(carbsCtrl.text.trim()) ?? 0;
-  double get fat => double.tryParse(fatCtrl.text.trim()) ?? 0;
-  double get fiber => double.tryParse(fiberCtrl.text.trim()) ?? 0;
+  // The shared parse (number-field 3b): a sign, an exponent, NaN or
+  // Infinity reads as 0, never a negative or a non-finite value that
+  // `toMap`'s `.round()` would throw on; a comma reads as a dot.
+  double get kcalRaw => parseNumberInput(kcalCtrl.text) ?? 0;
+  double get protein => parseNumberInput(proteinCtrl.text) ?? 0;
+  double get carbs => parseNumberInput(carbsCtrl.text) ?? 0;
+  double get fat => parseNumberInput(fatCtrl.text) ?? 0;
+  double get fiber => parseNumberInput(fiberCtrl.text) ?? 0;
 
   /// Atwater fallback: if the user or AI left kcal blank but macros are
   /// present, estimate kcal from 4/4/9. Otherwise use the entered kcal.

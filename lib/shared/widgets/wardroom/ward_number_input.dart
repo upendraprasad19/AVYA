@@ -37,6 +37,8 @@ class WardNumberInput extends StatefulWidget {
     this.textAlign = TextAlign.start,
     this.semanticsLabel,
     this.selectOnFocusAndTap = true,
+    this.enabled = true,
+    this.fieldKey,
   });
 
   final TextEditingController controller;
@@ -63,6 +65,15 @@ class WardNumberInput extends StatefulWidget {
 
   /// Opt-out of every select-all (none of today's callers).
   final bool selectOnFocusAndTap;
+
+  /// False makes the field read-only and unfocusable (forwarded to the
+  /// inner `TextField`; number-field 3b: a locked custom food).
+  final bool enabled;
+
+  /// A key put on the inner `TextField` itself (number-field 3b), so a test
+  /// that reads `tester.widget<TextField>(find.byKey(k))` finds the field.
+  /// The widget's own `key` stays on this wrapper.
+  final Key? fieldKey;
 
   @override
   State<WardNumberInput> createState() => _WardNumberInputState();
@@ -145,6 +156,8 @@ class _WardNumberInputState extends State<WardNumberInput> {
     Widget field = Listener(
       onPointerDown: (_) => _focusedAtDown = _node.hasFocus,
       child: TextField(
+        key: widget.fieldKey,
+        enabled: widget.enabled,
         controller: widget.controller,
         focusNode: _node,
         autofocus: widget.autofocus,

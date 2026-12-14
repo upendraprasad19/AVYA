@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Biometric sync card displaying steps and sleep from Health Connect.
@@ -172,7 +173,7 @@ class BiometricSyncCard extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
-      builder: (_) => _ManualSleepSheet(
+      builder: (_) => ManualSleepSheet(
         initialHours: sleepHours,
         onSave: onLogSleep,
       ),
@@ -180,18 +181,28 @@ class BiometricSyncCard extends StatelessWidget {
   }
 }
 
-/// Bottom sheet for manual sleep entry.
-class _ManualSleepSheet extends StatefulWidget {
+/// The hours a sleep text states, or null when Save must stay disabled: no
+/// number, or outside 0 < h <= 24 (number-field 3b, diagnose 8b2e6d; a comma
+/// reads as a dot).
+double? manualSleepHoursOf(String text) {
+  final h = parseNumberInput(text);
+  if (h == null || h <= 0 || h > 24) return null;
+  return h;
+}
+
+/// Bottom sheet for manual sleep entry. Public for its tests only.
+@visibleForTesting
+class ManualSleepSheet extends StatefulWidget {
   final double? initialHours;
   final void Function(double hours, String quality)? onSave;
 
-  const _ManualSleepSheet({this.initialHours, this.onSave});
+  const ManualSleepSheet({super.key, this.initialHours, this.onSave});
 
   @override
-  State<_ManualSleepSheet> createState() => _ManualSleepSheetState();
+  State<ManualSleepSheet> createState() => _ManualSleepSheetState();
 }
 
-class _ManualSleepSheetState extends State<_ManualSleepSheet> {
+class _ManualSleepSheetState extends State<ManualSleepSheet> {
   late TextEditingController _hoursController;
   String _quality = 'Good';
   static const _qualities = ['Poor', 'Fair', 'Good', 'Excellent'];
@@ -212,6 +223,10 @@ class _ManualSleepSheetState extends State<_ManualSleepSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final hours = manualSleepHoursOf(_hoursController.text);
+    // The range line warns only for a typed value that is not a valid number
+    // of hours; an empty field disables Save without a warning.
+    final warn = hours == null && _hoursController.text.trim().isNotEmpty;
     return Padding(
       padding:
           EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(context).viewInsets.bottom + 24),
@@ -253,14 +268,24 @@ class _ManualSleepSheetState extends State<_ManualSleepSheet> {
             ),
           ),
           const SizedBox(height: 6),
-          TextField(
+          // number-field 3b: the shared field (2 whole digits, 1 decimal; a
+          // comma reads as a dot). The range line is a helper (the hint shows
+          // only while the field is empty, so it cannot carry the warning).
+          WardNumberInput(
+            fieldKey: const ValueKey('manual_sleep_hours'),
             controller: _hoursController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            maxIntDigits: 2,
+            maxDecimals: 1,
+            last: true,
+            onChanged: (_) => setState(() {}),
             style: AppTypography.body
                 .copyWith(fontSize: 16, color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: 'e.g. 7.5',
               hintStyle: AppTypography.body.copyWith(color: AppColors.textDim),
+              helperText: '0 to 24 hours',
+              helperStyle: AppTypography.bodySm.copyWith(
+                  color: warn ? AppColors.warn : AppColors.textDim),
               filled: true,
               fillColor: AppColors.bgRaise,
               border: OutlineInputBorder(
@@ -323,14 +348,17 @@ class _ManualSleepSheetState extends State<_ManualSleepSheet> {
           const SizedBox(height: 18),
 
           // Save button — sharp 2-px gold slab
+          // Disabled (not a silent no-op) while the hours are missing or out
+          // of range.
           WardButton(
+            key: const ValueKey('manual_sleep_save'),
             label: 'Save',
-            onPressed: () {
-              final hours = double.tryParse(_hoursController.text);
-              if (hours == null || hours <= 0 || hours > 24) return;
-              widget.onSave?.call(hours, _quality.toLowerCase());
-              Navigator.of(context).pop();
-            },
+            onPressed: hours == null
+                ? null
+                : () {
+                    widget.onSave?.call(hours, _quality.toLowerCase());
+                    Navigator.of(context).pop();
+                  },
           ),
         ],
       ),

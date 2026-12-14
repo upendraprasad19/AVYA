@@ -7,6 +7,7 @@
 // it: the entry row carries `unknown_fields` and each item carries `unknown`,
 // both lists of [kLoggedUnknownFields] in this canonical order, present ONLY
 // when non-empty (every other row stays byte-identical).
+import '../utils/number_input.dart' show parseNumberInput;
 import 'custom_food_rules.dart' show customFoodUnknownFields;
 
 /// The values a logged entry can remember as unknown: exactly the macros 6a
@@ -95,7 +96,9 @@ Set<String> typedFields({
   for (final e in current.entries) {
     final text = e.value.trim();
     if (text.isEmpty) continue;
-    if (double.tryParse(text) == null) continue;
+    // The shared parse (number-field 3b): a sign, an exponent, NaN or
+    // Infinity is no statement.
+    if (parseNumberInput(text) == null) continue;
     if (text == (initial[e.key] ?? '').trim()) continue;
     out.add(e.key);
   }
@@ -115,13 +118,20 @@ String loggedUnknownItemCaption(List<String> unknown) {
   return '${cap(list)} unknown, ${u.length == 1 ? 'counts' : 'count'} as 0';
 }
 
+/// The whole number an AI-card edit field stores: [parseNumberInput] (trims,
+/// a comma is a dot, no sign, no exponent, finite), rounded; null = nothing
+/// readable. The card's Save and [statedByWholeNumber] both use it, so a
+/// statement is exactly a field Save stores a typed number for (number-field
+/// 3b B-pass P2-2).
+int? wholeNumberOf(String text) => parseNumberInput(text)?.round();
+
 /// The macros of [initial] (the texts an edit sheet was prefilled with) that the
-/// user STATED in [current]: a field counts only when its text parses as a whole
-/// number and differs from its prefill. The parse is EXACTLY the one the sheet's
-/// Save makes (`int.tryParse` of the field text; Dart's parse ignores surrounding
-/// whitespace, so " 5" is a statement and Save stores 5): "3.5" is no statement
-/// because Save would store 0 for it (a statement that cleared the marker while
-/// saving 0 would lose both). Built on [typedFields].
+/// user STATED in [current]: a field counts only when [wholeNumberOf] reads its
+/// text and the text differs from its prefill. The parse is EXACTLY the one
+/// the sheet's Save makes (" 5" is a statement and Save stores 5; "3.5" is a
+/// statement and Save stores 4; "abc" or "-5" is none and Save keeps 0), so a
+/// statement never clears the marker while Save stores 0 for it. Built on
+/// [typedFields].
 Set<String> statedByWholeNumber({
   required Map<String, String> initial,
   required Map<String, String> current,
@@ -130,7 +140,7 @@ Set<String> statedByWholeNumber({
       initial: initial,
       current: {
         for (final e in current.entries)
-          e.key: int.tryParse(e.value) != null ? e.value : '',
+          e.key: wholeNumberOf(e.value) != null ? e.value : '',
       },
     );
 

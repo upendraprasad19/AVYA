@@ -750,7 +750,7 @@ concepts:
         semantic: display-only
         fields_read: [total_calories, total_protein]
       - file: lib/features/nutrition/widgets/edit_macros_sheet.dart
-        line_range: 117-384
+        line_range: 127-408
         method: showEditMacrosSheet (edit macros bottom sheet; extracted from nutrition_screen.dart by step 6d-i)
         semantic: display-only
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, unknown_fields]
@@ -1081,7 +1081,7 @@ concepts:
           `unknown_fields` on the row only when non-empty; an Edit Macros that stated the
           value cleared the entry key, so the row then carries none.
       - file: lib/features/nutrition/widgets/edit_macros_sheet.dart
-        line_range: 38-83
+        line_range: 39-93
         method: editMacrosInitialText / editMacrosSavePlan
         semantic: derived
         fields_read: [unknown_fields, total_calories, total_protein, total_carbs, total_fat, total_fiber]
@@ -1089,7 +1089,7 @@ concepts:
           Prefill shows the stored total, BLANK with the hint "unknown" when an unknown
           field's total is 0; the save plan omits an untouched unknown field.
       - file: lib/features/nutrition/widgets/edit_macros_sheet.dart
-        line_range: 141-384
+        line_range: 151-408
         method: EditMacrosSheet
         semantic: derived
         fields_read: [unknown_fields]
@@ -1187,11 +1187,11 @@ concepts:
         fields_read: [unknown]
         notes: The caption and the '?' in an unknown macro's column (the item's own marker, never the server keys).
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 333-467
+        line_range: 333-468
         method: _showEditItemSheet
         semantic: derived
         fields_read: [unknown]
-        notes: An unknown macro starts blank with the hint '?'; SAVE passes the typed fields as `stated`, digits only.
+        notes: An unknown macro starts blank with the hint '?'; SAVE passes the typed fields as `stated`: whole numbers in the shared WardNumberInput (kcal 5 digits, grams 4, fiber 3), parsed with parseNumberInput (number-field 3b, 4f7a3c).
       - file: lib/features/ai_coach/widgets/coach_meal_items_view.dart
         line_range: 77-131
         method: _row
@@ -1599,7 +1599,7 @@ concepts:
         semantic: display-only
         fields_read: [isPro]
       - file: lib/features/nutrition/widgets/scan_meal_section.dart
-        line_range: 35-132
+        line_range: 36-133
         method: ScanMealSection build
         semantic: display-only
         fields_read: [isPro]
@@ -2469,7 +2469,7 @@ concepts:
         line_range: 20-100
         method: showDietPlanSwapSheet (alternative row text)
       - file: lib/features/nutrition/widgets/diet_plan_portion_sheet.dart
-        line_range: 14-200
+        line_range: 14-272
         method: DietPlanPortionSheet (label and the Weight field suffix g / ml)
       - file: lib/features/nutrition/widgets/diet_plan_food_search_sheet.dart
         line_range: 16-180
@@ -3541,7 +3541,7 @@ concepts:
         notes: |
           The sheet never calls the service.
       - file: lib/features/nutrition/widgets/custom_food_sheet.dart
-        line_range: 847-924
+        line_range: 849-926
         method: _confirmAndDelete
         semantic: confirm dialog, one neutral copy, _deleting flag
         notes: |

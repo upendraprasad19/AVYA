@@ -333,6 +333,12 @@ const _declined = <String, String>{
       'IST date keys and the dev-clock seam: the engine formats and compares '
       'dates through istDateStr, mondayOfIst and nowWall (sync_service.dart, '
       'streak_progress_service.dart); a clock helper, no decision',
+  'lib/core/utils/number_input.dart':
+      'the shared number-field parser (number-field 3b): reached only through '
+      'logged_unknown_rules.dart, whose typedFields reads a typed Edit Macros '
+      'field with parseNumberInput; the engine calls the marker and slot-sync '
+      'helpers of that file, never typedFields; it parses text, it chooses no '
+      'copy',
   'lib/features/ai_coach/models/coach_memory.dart':
       'the coach-memory model: pushSnapshot (sync_service.dart) parses the '
       'returned coach_memory row with CoachMemory.fromJson and mirrors it into '

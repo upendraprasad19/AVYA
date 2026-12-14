@@ -270,7 +270,10 @@ void main() {
 
     // ── Type and delete, and clear and retype the seed, stay CLEAN ───────
     await open('Legacy Protein');
-    await tester.enterText(keyed('custom_food_protein'), '3.71'); // cut to 3.7
+    // number-field 3b: a second decimal is REFUSED (the field keeps 3.7;
+    // it used to be cut to 3.7), so the field stays clean either way.
+    await tester.enterText(keyed('custom_food_protein'), '3.71');
+    expect(text('custom_food_protein'), '3.7');
     await tester.enterText(keyed('custom_food_protein'), '3.7');
     await tester.enterText(keyed('custom_food_carbs'), '');
     await tester.enterText(keyed('custom_food_carbs'), '3');
@@ -282,6 +285,18 @@ void main() {
         reason: 'M: a sticky onChanged flag converts 3.7 and stores 12.3333');
     expect(r['carbs_per_100g'], 10);
     expect(r['submitted_to_db'], isTrue);
+
+    // ── number-field 3b (diagnose 6a1c4f): a decimal COMMA keeps its decimal.
+    // The old `allow(^\d*\.?\d{0,1})` kept only its match, so `1,5` was
+    // saved as 1 with no sign to the user.
+    await open('Legacy Protein'); // 30 g serving
+    await tester.enterText(keyed('custom_food_fat'), '1,5');
+    await tester.pumpAndSettle();
+    expect(text('custom_food_fat'), '1.5');
+    await save('Save changes');
+    r = row(_u2);
+    expect(r['fat_per_100g'], closeTo(5.0, 1e-9),
+        reason: '1.5 g per 30 g serving is 5 per 100 g (cut: 1 g, 3.33)');
 
     // ── Weight-only edit keeps the density; the serving weight IS content ──
     await open('Density');
