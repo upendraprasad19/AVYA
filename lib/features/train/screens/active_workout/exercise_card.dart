@@ -285,7 +285,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
       lastReps: lastPerf.lastReps,
       planReps: exercise.reps,
       loggingType: exercise.loggingType,
-      fallback: planRepsPrefill(exercise.reps) ?? 8,
+      fallback: trainPlanReps(exercise.reps),
     ).toString();
 
     // Weight: prefer last session's weight for weight-based exercises.
@@ -430,7 +430,6 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
     }
   }
 
-  /// Parse a reps string like "6-10" to its midpoint (8), or "10" to 10.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -841,7 +840,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
       totalSets: numSets,
       weight: double.tryParse(t.weight),
       repsTarget: int.tryParse(widget.exercise.reps) ??
-          planRepsPrefill(widget.exercise.reps) ?? 8,
+          trainPlanReps(widget.exercise.reps),
       repsCompleted: int.tryParse(t.reps) ?? int.tryParse(t.duration) ?? 0,
       rpeHistory: const [],
       restRemainingSecs: null,
@@ -908,7 +907,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
       totalSets: numSets,
       weight: double.tryParse(weightText),
       repsTarget: int.tryParse(widget.exercise.reps) ??
-          planRepsPrefill(widget.exercise.reps) ?? 8,
+          trainPlanReps(widget.exercise.reps),
       repsCompleted: repsCompleted,
       rpeHistory: const [], // RPE not surfaced per-set in current UI
       restRemainingSecs: null, // rest timer hidden per user feedback

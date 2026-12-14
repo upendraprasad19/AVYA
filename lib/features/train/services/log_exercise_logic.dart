@@ -334,6 +334,11 @@ int? planRepsPrefill(String repsStr) {
   return int.tryParse(repsStr);
 }
 
+/// The Train card's reps for a plan row: [planRepsPrefill], else 8 (AMRAP,
+/// timed or empty reps). The card's three readers call this, so the 8 is
+/// pinned in one place (PR 523 B-pass P2).
+int trainPlanReps(String repsStr) => planRepsPrefill(repsStr) ?? 8;
+
 /// The reps a set row is prefilled with: last session's FIRST-set reps, unless
 /// that is above twice the plan's top reps, which one stray log (a typo or a
 /// test entry) would otherwise carry into every later session; then the plan's
