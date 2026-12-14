@@ -41,6 +41,19 @@ class UploadOutcome {
   const UploadOutcome(this.result, {this.url, this.errorMessage});
 }
 
+/// The outcome of a profile picture / banner upload that cannot crop, or
+/// null when the crop can run (photo-crop PR 2a, diagnose abbc2d): no root
+/// navigator (the app is tearing down) is a SILENT cancel (no message, so
+/// `profile_content.dart` shows nothing); no Cropper.js on the web is an
+/// error with [kPhotoCropUnavailableMessage].
+UploadOutcome? uploadOutcomeForCropSetup(PhotoCropSetup setup) =>
+    switch (setup) {
+      PhotoCropNoRoot() => const UploadOutcome(UploadResult.cancelled),
+      PhotoCropNoScript() => const UploadOutcome(UploadResult.error,
+          errorMessage: kPhotoCropUnavailableMessage),
+      PhotoCropReady() => null,
+    };
+
 // ── User Profile ─────────────────────────────────────────────────
 
 /// The side effects of a food-type change (diet plan Unit 2a), injectable for
@@ -288,17 +301,12 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
         ratio: 1,
         androidInitPreset: CropAspectRatioPreset.square,
       );
-      final List<PlatformUiSettings> uiSettings;
-      switch (setup) {
-        case PhotoCropNoRoot():
-          return const UploadOutcome(UploadResult.cancelled);
-        case PhotoCropNoScript():
-          photoCropLog('uploadAvatar: cropper script not loaded');
-          return const UploadOutcome(UploadResult.error,
-              errorMessage: kPhotoCropUnavailableMessage);
-        case PhotoCropReady(:final settings):
-          uiSettings = settings;
+      final refusal = uploadOutcomeForCropSetup(setup);
+      if (refusal != null) {
+        photoCropLog('uploadAvatar: no crop (${setup.runtimeType})');
+        return refusal;
       }
+      final uiSettings = (setup as PhotoCropReady).settings;
       final cropped = await ImageCropper().cropImage(
         sourcePath: picked.path,
         aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
@@ -375,17 +383,12 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
         ratio: 3,
         androidInitPreset: CropAspectRatioPreset.ratio16x9,
       );
-      final List<PlatformUiSettings> uiSettings;
-      switch (setup) {
-        case PhotoCropNoRoot():
-          return const UploadOutcome(UploadResult.cancelled);
-        case PhotoCropNoScript():
-          photoCropLog('uploadBanner: cropper script not loaded');
-          return const UploadOutcome(UploadResult.error,
-              errorMessage: kPhotoCropUnavailableMessage);
-        case PhotoCropReady(:final settings):
-          uiSettings = settings;
+      final refusal = uploadOutcomeForCropSetup(setup);
+      if (refusal != null) {
+        photoCropLog('uploadBanner: no crop (${setup.runtimeType})');
+        return refusal;
       }
+      final uiSettings = (setup as PhotoCropReady).settings;
       final cropped = await ImageCropper().cropImage(
         sourcePath: picked.path,
         aspectRatio: const CropAspectRatio(ratioX: 3, ratioY: 1),

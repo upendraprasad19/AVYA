@@ -125,10 +125,11 @@ PhotoCropSetup photoCropUiSettings({
   ]);
 }
 
-/// The user-facing line when the crop cannot run (the web script did not
+/// The user-facing reason when the crop cannot run (the web script did not
 /// load). Generic in every build (rule 17).
+/// Shown after "Upload failed: " (`profile_content.dart`).
 const String kPhotoCropUnavailableMessage =
-    'Photo crop is not available right now. Reload the page and try again.';
+    'the photo editor did not load. Reload the page and try again.';
 
 /// Debug-only log for the crop paths (rule 17: no detail in release).
 void photoCropLog(String message) {

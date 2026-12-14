@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_cropper/image_cropper.dart';
 
 import 'package:icanbefitter/core/router/app_router.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/photo_crop.dart';
 
 import '../helpers/read_screen_source.dart';
@@ -116,6 +117,44 @@ void main() {
       expect([s(1440, 900, 1).width, s(1440, 900, 1).height], [500, 500]);
       expect([s(1440, 600, 1).width, s(1440, 600, 1).height], [500, 400]);
       expect([s(10, 10, 1).width, s(10, 10, 1).height], [1, 1]);
+    });
+  });
+
+  group('what the profile picture / banner upload answers when it cannot '
+      'crop (B-pass P2)', () {
+    test('no root navigator: a SILENT cancel (no message, so no snackbar)',
+        () {
+      final out = uploadOutcomeForCropSetup(const PhotoCropNoRoot())!;
+      expect(out.result, UploadResult.cancelled);
+      expect(out.errorMessage, isNull);
+    });
+
+    test('no Cropper.js on the web: an error naming the reason', () {
+      final out = uploadOutcomeForCropSetup(const PhotoCropNoScript())!;
+      expect(out.result, UploadResult.error);
+      expect(out.errorMessage, kPhotoCropUnavailableMessage);
+    });
+
+    test('settings ready: no refusal, the crop runs', () {
+      expect(uploadOutcomeForCropSetup(const PhotoCropReady([])), isNull);
+    });
+
+    test('both uploads ask it between the builder and the crop (presence)',
+        () {
+      final src = readSourceFileStripped(
+          'lib/features/profile/providers/profile_provider.dart');
+      for (final name in ['uploadAvatar()', 'uploadBanner()']) {
+        final start = src.indexOf('Future<UploadOutcome> $name');
+        expect(start, greaterThanOrEqualTo(0), reason: name);
+        final builder = src.indexOf('photoCropUiSettings(', start);
+        final ask = src.indexOf('uploadOutcomeForCropSetup(setup)', start);
+        final crop = src.indexOf('cropImage(', start);
+        expect(builder, greaterThan(start), reason: name);
+        expect(ask, greaterThan(builder), reason: name);
+        expect(crop, greaterThan(ask), reason: name);
+        expect(src.indexOf('return refusal;', ask), lessThan(crop),
+            reason: '$name returns the refusal before cropping');
+      }
     });
   });
 
