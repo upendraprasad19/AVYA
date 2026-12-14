@@ -38,6 +38,7 @@ import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_chips.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_notes.dart';
 import 'package:icanbefitter/shared/widgets/food_type_chips.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
@@ -611,31 +612,35 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: _buildTextField(
+                    // Imperial height is TOTAL inches with one decimal
+                    // (prefilled `(cm / 2.54).toStringAsFixed(1)`).
+                    child: _buildNumberField(
                       controller: _heightController,
                       label: _isMetric ? 'Height (cm)' : 'Height (in)',
                       icon: Icons.height,
-                      isDecimal: !_isMetric,
-                      isNumeric: _isMetric,
+                      maxIntDigits: 3,
+                      maxDecimals: _isMetric ? 0 : 1,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.gridGap),
                   Expanded(
-                    child: _buildTextField(
+                    child: _buildNumberField(
                       controller: _weightController,
                       label: _isMetric ? 'Weight (kg)' : 'Weight (lbs)',
                       icon: Icons.monitor_weight_outlined,
-                      isDecimal: true,
+                      maxIntDigits: 3,
+                      maxDecimals: 1,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.gridGap),
-              _buildTextField(
+              _buildNumberField(
                 controller: _targetWeightController,
                 label: _isMetric ? 'Target Weight (kg)' : 'Target Weight (lbs)',
                 icon: Icons.flag,
-                isDecimal: true,
+                maxIntDigits: 3,
+                maxDecimals: 1,
               ),
               const SizedBox(height: AppSpacing.sectionGap),
 
@@ -778,43 +783,70 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     required TextEditingController controller,
     required String label,
     required IconData icon,
-    bool isNumeric = false,
-    bool isDecimal = false,
   }) {
+    // Text only (name, phone, city); number fields use [_buildNumberField].
     return TextField(
       controller: controller,
-      keyboardType: isDecimal
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : isNumeric
-              ? TextInputType.number
-              : TextInputType.text,
-      inputFormatters: isNumeric
-          ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)]
-          : isDecimal
-              ? [FilteringTextInputFormatter.allow(RegExp(r'[\d.]')), LengthLimitingTextInputFormatter(5)]
-              : [LengthLimitingTextInputFormatter(50)],
-      style: AppTypography.body.copyWith(fontSize: 15, fontWeight: FontWeight.w400, color: AppColors.textPrimary),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim),
-        prefixIcon: Icon(icon, color: AppColors.textSecondary, size: 18),
-        filled: true,
-        fillColor: AppColors.input,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.row),
-          borderSide: BorderSide(color: AppColors.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.row),
-          borderSide: BorderSide(color: AppColors.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.row),
-          borderSide: BorderSide(color: AppColors.accent, width: 1.5),
-        ),
+      keyboardType: TextInputType.text,
+      inputFormatters: [LengthLimitingTextInputFormatter(50)],
+      style: _fieldTextStyle,
+      decoration: _fieldDecoration(label: label, icon: icon),
+    );
+  }
+
+  static final TextStyle _fieldTextStyle = AppTypography.body.copyWith(
+      fontSize: 15, fontWeight: FontWeight.w400, color: AppColors.textPrimary);
+
+  /// The ONE decoration of this form's text fields (the text builder and the
+  /// number fields), so they cannot drift apart (number-field 3a-2).
+  InputDecoration _fieldDecoration({
+    required String label,
+    required IconData icon,
+    String? suffixText,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim),
+      suffixText: suffixText,
+      prefixIcon: Icon(icon, color: AppColors.textSecondary, size: 18),
+      filled: true,
+      fillColor: AppColors.input,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.row),
+        borderSide: BorderSide(color: AppColors.border),
       ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.row),
+        borderSide: BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.row),
+        borderSide: BorderSide(color: AppColors.accent, width: 1.5),
+      ),
+    );
+  }
+
+  /// A number field of this form: the shared [WardNumberInput] (digits and
+  /// one separator, a comma read as a dot, the focusing tap selects all,
+  /// never rewritten) with this form's decoration. A prefilled value outside
+  /// the limits is never rewritten, and an edit of it is judged by its own
+  /// digits (the shared rule), so the stored-kg rule still sees an untouched
+  /// field as untouched.
+  Widget _buildNumberField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    required int maxIntDigits,
+    required int maxDecimals,
+  }) {
+    return WardNumberInput(
+      controller: controller,
+      maxIntDigits: maxIntDigits,
+      maxDecimals: maxDecimals,
+      style: _fieldTextStyle,
+      decoration: _fieldDecoration(label: label, icon: icon),
     );
   }
 
@@ -1742,45 +1774,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         Row(
           children: [
             Expanded(
-              child: TextField(
+              child: WardNumberInput(
                 controller: _bodyFatController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                ],
-                style: AppTypography.body.copyWith(fontSize: 15, color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  labelText: 'Body Fat % (optional)',
-                  labelStyle: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim),
+                maxIntDigits: 2,
+                maxDecimals: 1,
+                style: AppTypography.body
+                    .copyWith(fontSize: 15, color: AppColors.textPrimary),
+                decoration: _fieldDecoration(
+                  label: 'Body Fat % (optional)',
+                  icon: Icons.monitor_heart_outlined,
                   suffixText: hasValue ? '%' : null,
-                  prefixIcon: const Icon(
-                    Icons.monitor_heart_outlined,
-                    color: AppColors.textSecondary,
-                    size: 18,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.input,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.row),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.row),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.row),
-                    borderSide: const BorderSide(
-                      color: AppColors.accent,
-                      width: 1.5,
-                    ),
-                  ),
                 ),
               ),
             ),
