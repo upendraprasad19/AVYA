@@ -226,7 +226,7 @@ Shell: `WardFrame`.
 Header: `WardLetterhead`, `WardDispatchHeader`, `WardEyebrow`, `WardRule`, `WardTabHeader`.
 Surface: `WardCard`, `WardAvatar`, `WardInsightQuote`, `WardGlassGrid`, `WardDashedBorder`.
 Action: `WardButton`, `WardChip`, `WardRadioRow`, `WardToggle`, `WardUnitToggle`.
-Numeric: `WardBigNumber`, `WardKvRow`, `WardStatTile`.
+Numeric: `WardBigNumber`, `WardKvRow`, `WardStatTile`, `WardNumberInput` (the one number field; its rules `NumberInputFormatter` / `parseNumberInput` in `lib/core/utils/number_input.dart`).
 Meter: `WardBar`, `WardSpark`, `WardRing`, `WardMultiRing`, `WardRingData`.
 Structure: `WardAchievementStrip`, `WardAchievement`, `WardPhaseDots`, `WardPhaseBlock`, `WardSessionRow`, `WardSessionTable`, `WardCategorySidebar`, `WardSetChips`, `WardSetChip`, `WardStatusStrip`.
 Badge / Glyph: `WardSealBadge`, `WardRankInsignia`, `WardRankPill`, `WardFreezeBadge`, plus the 5 glyph painters from `ward_glyphs.dart` (`AnchorGlyph`, `CompassRoseGlyph`, `TierChevronsGlyph`, `SealGlyph`, `RankBarGlyph`).
