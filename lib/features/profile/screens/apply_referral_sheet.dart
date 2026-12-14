@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/utils/referral_code_input.dart';
 import 'package:icanbefitter/features/profile/repositories/referral_repository.dart';
 
 class ApplyReferralSheet extends ConsumerStatefulWidget {
@@ -123,6 +124,7 @@ class _ApplyReferralSheetState extends ConsumerState<ApplyReferralSheet> {
               controller: _controller,
               textCapitalization: TextCapitalization.characters,
               inputFormatters: [
+                const ReferralCodeInputFormatter(),
                 FilteringTextInputFormatter.allow(RegExp(r'[A-Z0-9-]')),
                 LengthLimitingTextInputFormatter(13),
               ],

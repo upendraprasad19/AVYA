@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/utils/referral_code_input.dart';
 import 'package:icanbefitter/features/auth/providers/referral_code_stash_provider.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -265,6 +266,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 controller: _referralController,
                 textCapitalization: TextCapitalization.characters,
                 inputFormatters: [
+                  const ReferralCodeInputFormatter(),
                   FilteringTextInputFormatter.allow(RegExp(r'[A-Z0-9\-]')),
                   LengthLimitingTextInputFormatter(13),
                 ],

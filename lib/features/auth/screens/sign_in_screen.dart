@@ -13,6 +13,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/utils/referral_code_input.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/auth_provider.dart';
@@ -1015,6 +1016,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 ),
                 cursorColor: AppColors.accent,
                 maxLength: 20,
+                inputFormatters: const [ReferralCodeInputFormatter()],
                 textCapitalization: TextCapitalization.characters,
                 decoration: InputDecoration(
                   hintText: AppConstants.referralCodeHint,
