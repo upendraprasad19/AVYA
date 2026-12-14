@@ -1,0 +1,169 @@
+// Regression for diagnose 3f8d1c (founder report 2026-12-14, number-field
+// programme 3a-0): the water target could not be typed. The edit-target
+// sheet clamped EVERY keystroke into 2500..4000 and rewrote the field, so a
+// "3" became "2500" at once. BEHAVIOURAL, through the public door (Home's
+// water sheet -> EDIT TARGET -> the target sheet) on real Hive.
+@Timeout(Duration(minutes: 3))
+library;
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/water_target_service.dart';
+import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/home/widgets/water_quick_sheet.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+
+import '../helpers/hive_test_setup.dart';
+
+void main() {
+  testWidgets('typography warmup - GoogleFonts caches before any Hive mock',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Column(children: [
+            for (final s in <TextStyle>[
+              AppTypography.display, AppTypography.h1, AppTypography.h2,
+              AppTypography.h3, AppTypography.body, AppTypography.bodySm,
+              AppTypography.mono, AppTypography.monoXs, AppTypography.numeric,
+              AppTypography.buttonLabel, AppTypography.displayItalicAccent,
+              AppTypography.displayXL, AppTypography.displayL,
+              AppTypography.displayM, AppTypography.titleL,
+              AppTypography.titleM, AppTypography.titleS, AppTypography.bodyL,
+              AppTypography.bodyM, AppTypography.bodyS, AppTypography.label,
+              AppTypography.micro,
+            ])
+              Text('a', style: s),
+          ]),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('a'), findsWidgets);
+  });
+
+  group('the water target can be typed', () {
+    late Directory dir;
+
+    setUp(() async {
+      dir = await setUpHiveForTests();
+    });
+
+    tearDown(() async {
+      await tearDownHiveForTests(dir);
+    });
+
+    Future<void> openTargetSheet(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // A Save leaves Hive's box watchers waiting in the fake zone; close the
+      // session HERE, with real time between pumps, or the next test's
+      // closeAll hangs (memory: testwidgets save leaves hive close hang).
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+        var closed = false;
+        final closing =
+            HiveUserSession.closeAll().whenComplete(() => closed = true);
+        for (var i = 0; i < 80 && !closed; i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)));
+          await tester.pump();
+        }
+        await closing;
+      });
+      await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(home: Scaffold(body: WaterQuickSheet())),
+      ));
+      await tester.pump();
+      await tester.tap(find.text('EDIT TARGET'));
+      await tester.pumpAndSettle();
+      expect(find.text('SET WATER TARGET'), findsOneWidget);
+    }
+
+    Finder field() => find.descendant(
+        of: find.byType(WardNumberInput), matching: find.byType(TextField));
+    String text(WidgetTester t) => t.widget<TextField>(field()).controller!.text;
+    bool saveEnabled(WidgetTester t) => t
+        .widget<WardButton>(find.widgetWithText(WardButton, 'SAVE TARGET'))
+        .onPressed != null;
+    Color? rangeColor(WidgetTester t) => t
+        .widget<Text>(find.byKey(const Key('water_target_range_line')))
+        .style
+        ?.color;
+
+    /// SAVE pops the sheet and the Home sheet writes the override to Hive.
+    /// That write is real disk I/O: let the real event loop run between
+    /// pumps until the confirmation snackbar shows (bounded).
+    Future<void> tapSaveAndLetItWrite(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(WardButton, 'SAVE TARGET'));
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump(const Duration(milliseconds: 50));
+        if (find.text('Target updated ✓').evaluate().isNotEmpty) break;
+      }
+      expect(find.text('Target updated ✓'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    testWidgets('3, 30, 300, 3000 show exactly as typed; SAVE stores 3000',
+        (tester) async {
+      await openTargetSheet(tester);
+      for (final typed in ['3', '30', '300', '3000']) {
+        await tester.enterText(field(), typed);
+        await tester.pump();
+        expect(text(tester), typed, reason: 'typing is never rewritten');
+      }
+      expect(saveEnabled(tester), isTrue);
+      expect(rangeColor(tester), AppColors.textGhost);
+      await tapSaveAndLetItWrite(tester);
+      expect(WaterTargetService.instance.currentTargetMl(), 3000);
+    });
+
+    testWidgets('below the range: shown as typed, SAVE disabled, the range '
+        'line in the warn colour', (tester) async {
+      await openTargetSheet(tester);
+      await tester.enterText(field(), '300');
+      await tester.pump();
+      expect(text(tester), '300');
+      expect(saveEnabled(tester), isFalse);
+      expect(rangeColor(tester), AppColors.warn);
+    });
+
+    testWidgets('9999: shown as typed, SAVE and + disabled; - gives 3900, '
+        'which SAVE stores', (tester) async {
+      await openTargetSheet(tester);
+      await tester.enterText(field(), '9999');
+      await tester.pump();
+      expect(text(tester), '9999');
+      expect(saveEnabled(tester), isFalse);
+      expect(rangeColor(tester), AppColors.warn);
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pump();
+      expect(text(tester), '9999', reason: '+ is disabled at the ceiling');
+      await tester.tap(find.byIcon(Icons.remove));
+      await tester.pump();
+      expect(text(tester), '3900',
+          reason: 'the steppers start from the typed value, brought into range');
+      expect(saveEnabled(tester), isTrue);
+      await tapSaveAndLetItWrite(tester);
+      expect(WaterTargetService.instance.currentTargetMl(), 3900);
+    });
+
+    testWidgets('an empty field: SAVE disabled (it would save an unseen '
+        'value), the range line not warned', (tester) async {
+      await openTargetSheet(tester);
+      await tester.enterText(field(), '');
+      await tester.pump();
+      expect(saveEnabled(tester), isFalse);
+      expect(rangeColor(tester), AppColors.textGhost);
+    });
+  });
+}
