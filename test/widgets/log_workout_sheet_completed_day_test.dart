@@ -43,6 +43,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/log_workout_sheet.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/models.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_button.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -58,6 +59,21 @@ class _FakePathProvider extends PathProviderPlatform
 }
 
 const _fakeUserId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+/// A schedule exercise in the WRITER's shape: `PlannedExercise.toMap` stores
+/// reps as TEXT (number-field 3c-0, diagnose 7b3d9e). A hand-written
+/// `'reps': 8` is the reader's type and hid the crash.
+Map<String, dynamic> _planned(String name, String reps,
+        {int sets = 4, double? weight}) =>
+    PlannedExercise(
+      exerciseId: name,
+      exerciseName: name,
+      loggingType: 'weight_reps',
+      sets: sets,
+      reps: reps,
+      restSeconds: 90,
+      suggestedWeight: weight,
+    ).toMap();
 bool _hiveReady = false;
 
 /// Opens Hive + mocks path_provider on first call. Idempotent, and
@@ -148,7 +164,7 @@ void main() {
         'type': 'workout',
         'status': 'completed',
         'exercises': [
-          {'exercise_name': 'Bench Press', 'sets': 4, 'reps': 8},
+          _planned('Bench Press', '8'),
         ],
       });
       await _pumpSheet(tester);
@@ -168,7 +184,7 @@ void main() {
         'type': 'workout',
         'status': 'planned',
         'exercises': [
-          {'exercise_name': 'Bench Press', 'sets': 4, 'reps': 8},
+          _planned('Bench Press', '8'),
         ],
       });
       await _pumpSheet(tester);
@@ -176,6 +192,58 @@ void main() {
       expect(find.text('LOG TODAY\'S WORKOUT'), findsOneWidget);
       expect(find.text('WORKOUT ALREADY LOGGED'), findsNothing);
       expect(find.text('NO WORKOUT SCHEDULED TODAY'), findsNothing);
+    });
+  });
+
+  group('LogWorkoutSheet — a planned day in the writer\'s shape (3c-0, 7b3d9e)',
+      () {
+    testWidgets(
+        'reps "8-12", "10" and "AMRAP" open the form (no throw): the boxes '
+        'hold 10, 10 and blank; sets and the plan weight prefill',
+        (tester) async {
+      await _seed(tester, {
+        'type': 'workout',
+        'status': 'planned',
+        'exercises': [
+          _planned('Bench Press', '8-12', weight: 62.25),
+          _planned('Squat', '10', sets: 3),
+          _planned('Plank Hold', 'AMRAP', sets: 2),
+        ],
+      });
+      await _pumpSheet(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('LOG TODAY\'S WORKOUT'), findsOneWidget);
+      String? textOf(TextField f) => f.controller?.text;
+      final texts = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .map(textOf)
+          .toList();
+      // Per row: SETS, REPS, KG.
+      expect(texts, ['4', '10', '62.25', '3', '10', '', '2', '', '']);
+    });
+  });
+
+  group('plan prefill readers (pure)', () {
+    test('reps: number or text, never a throw', () {
+      expect(planRepsText('8-12'), '10');
+      expect(planRepsText('10'), '10');
+      expect(planRepsText('6-AMRAP'), '9');
+      expect(planRepsText('AMRAP'), isNull);
+      expect(planRepsText('30s'), isNull);
+      expect(planRepsText(8), '8');
+      expect(planRepsText(null), isNull);
+      expect(planRepsText(true), isNull);
+    });
+    test('sets and weight: number or text, never a throw', () {
+      expect(planSetsText(4), '4');
+      expect(planSetsText('3'), '3');
+      expect(planSetsText('x'), isNull);
+      expect(planWeightText(62.25), '62.25');
+      expect(planWeightText(27.900000000000002), '27.9');
+      expect(planWeightText(60), '60');
+      expect(planWeightText('40.5'), '40.5');
+      expect(planWeightText(0), isNull);
+      expect(planWeightText(double.nan), isNull);
     });
   });
 }

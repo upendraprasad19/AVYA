@@ -42,6 +42,7 @@ export 'ward_glyphs.dart';
 export 'ward_insight_quote.dart';
 export 'ward_kv_row.dart';
 export 'ward_letterhead.dart';
+export 'ward_number_input.dart';
 export 'ward_phase_block.dart';
 export 'ward_phase_dots.dart';
 // audit-2026-05-16 E.11 — `rank_chip.dart` + `rank_insignia.dart` DELETED.

@@ -43,7 +43,7 @@ CREATE TABLE public.telegram_connections (
   CONSTRAINT telegram_connections_user_id_unique UNIQUE (user_id)
 );
 ALTER TABLE public.telegram_connections ENABLE ROW LEVEL SECURITY;
-CREATE POLICY users_own_telegram ON public.telegram_connections FOR ALL USING (auth.uid() = user_id);
+CREATE POLICY telegram_connections_select_own ON public.telegram_connections FOR SELECT USING ((select auth.uid()) = user_id);
 INSERT INTO public.users (id, email, full_name) VALUES ('00000000-0000-0000-0000-000000000001', 'a@x.test', 'A');
 SQL
 

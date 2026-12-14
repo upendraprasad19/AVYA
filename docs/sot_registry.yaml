@@ -1547,7 +1547,7 @@ concepts:
           (phases_2_to_12, ai_coach_unlimited, progress_photos) through
           verifyFromServer() with a 5-min cache TTL.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 588-649
+        line_range: 609-670
         method: SubscriptionInfoNotifier / subscriptionInfoProvider
         semantic: pass-through
         fields_read: [isPro, expiresAt, plan, isVerifying]
@@ -1815,7 +1815,7 @@ concepts:
         notes: |
           Drives the Done/Idle state of the home Water QuickActionButton.
       - file: lib/features/home/widgets/water_quick_sheet.dart
-        line_range: 35-70
+        line_range: 36-71
         method: WaterQuickSheet (_openEditTarget + build)
         semantic: display-only
         fields_read: [waterTargetProvider, WaterTargetService.instance (singleton)]
@@ -2116,7 +2116,7 @@ concepts:
       concept; merged into one entry at 2a's sync with main.)
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 111-166
+        line_range: 123-178
         method: setFoodType + _applyFoodType (UserProfileNotifier; the Diet Plan screen's door)
         notes: |
           Serialised through a chained future (a failed link does not block
@@ -2126,7 +2126,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2022-2527
+        line_range: 2025-2530
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 1005-1006
@@ -2162,7 +2162,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1454-1488
+        line_range: 1486-1520
         method: _buildDietPreferenceChips (FoodTypeChips; no Keto)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2246,7 +2246,7 @@ concepts:
       a COMPLETE stored four-pack and keeps its own zeros otherwise.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 168-208
+        line_range: 180-220
         method: setDietStrategy + _applyDietStrategy (UserProfileNotifier; the Diet Plan screen's door)
         notes: |
           Serialised; captures the user id at call time and writes nothing
@@ -2259,7 +2259,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2022-2527
+        line_range: 2025-2530
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -2381,7 +2381,7 @@ concepts:
       configBox['disable_diet_supplements']; removal tracked as OI-512.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 210-244
+        line_range: 222-256
         method: setDietSupplements + _applyDietSupplements (UserProfileNotifier; the Diet Plan screen's door; serialised, account check, no-op on an equal stored bool, one updateProfile, pushSnapshot when signed in)
       - file: lib/core/services/sync/sync_profile.dart
         line_range: 241-245
@@ -5520,7 +5520,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 557-566
+        line_range: 559-568
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -5673,7 +5673,7 @@ concepts:
           splash-time verify doesn't downgrade an optimistic isPro=true
           before the webhook lands.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 542-649
+        line_range: 563-670
         method: subscriptionInfoProvider (isVerifying field)
         semantic: flag-check
         fields_read: [isPaymentInFlight]
@@ -6707,7 +6707,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/home/widgets/water_quick_sheet.dart
-        line_range: 67-72
+        line_range: 68-73
         method: WaterQuickSheet.build (progress bar)
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
@@ -7785,7 +7785,7 @@ concepts:
           entry always wins (the block no-ops when a row already exists).
           Consumed by the readiness sheet's SLEEP axis via sleepAxisFromHours.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 762-770
+        line_range: 783-791
         method: logSleep
         # Was `BiometricNotifier.logSleep`. check_sot_registry_parity's
         # _extractSymbol takes the FIRST identifier of a dotted value, so the
@@ -7800,7 +7800,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 666-736
+        line_range: 687-757
         method: BiometricNotifier.build (biometricProvider)
         semantic: latest
         fields_read: [type, sleep_hours, date]
@@ -7879,7 +7879,7 @@ concepts:
     sync_methods: [_syncSleepLogs]
     restore_methods: [_restoreSleepLogs]
     ist_sites:
-      - { file: lib/features/profile/providers/profile_provider.dart, line: 775, fn: logSleep }
+      - { file: lib/features/profile/providers/profile_provider.dart, line: 796, fn: logSleep }
     telemetry:
       failure_op_types: [upsert_sleep_log]
     class_constraints: |
@@ -7909,7 +7909,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2022-2527
+        line_range: 2025-2530
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -7971,7 +7971,7 @@ concepts:
           defect) — closed with a dedicated assertion, verified to fail on
           that same mutation before being accepted.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 71-92
+        line_range: 83-104
         method: UserProfileNotifier.build
         semantic: pass-through
         fields_read: [full_name]
@@ -8095,7 +8095,7 @@ concepts:
       public URL is identical after a re-upload; the stored `?v=` is what moves.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 270-425
+        line_range: 282-446
         method: uploadAvatar / uploadBanner
         notes: |
           Store ProfileImageUrl.versioned(publicUrl, version: now-millis) into
@@ -8329,7 +8329,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 555-566
+        line_range: 557-568
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -9153,7 +9153,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 666-736
+        line_range: 687-757
         method: BiometricNotifier.build (stepsToday)
         semantic: pass-through
         fields_read: [todayStepLogOf(healthBox.values, istDateStr(nowWall()))]
@@ -9187,7 +9187,7 @@ concepts:
         semantic: pass-through
         fields_read: [weightEntriesOf(healthBox.toMap())]
       - file: lib/features/home/widgets/weight_log_sheet.dart
-        line_range: 88-110
+        line_range: 91-112
         method: _loadLastWeightData
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()).last]
@@ -10772,7 +10772,7 @@ concepts:
           WeightLogNotifier.logWeight (line 779) calls HealthWriteService.logWeight
           + invalidates the canonical provider set.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 666-775
+        line_range: 687-796
         method: BiometricNotifier (sleep) + logSleep
         semantic: latest
         fields_read: [type, sleep_hours, date]
@@ -13168,7 +13168,7 @@ concepts:
       then local; kill-switch disable_bodyfat_heal. No daily_calories backfill.
     writers:
       - file: lib/features/onboarding/screens/stats_screen.dart
-        method: _onContinue (route extra body_fat_pct)
+        method: _onCalibrate (route extra body_fat_pct)
         notes: forwards the RAW nullable body-fat (was `bodyFat ?? 18.0`).
       - file: lib/features/onboarding/screens/plan_screen.dart
         method: _computeTargets (preview) + _onReportForDuty (setAnswer body_fat_percent)
@@ -13395,7 +13395,7 @@ concepts:
         method: InjuryVocab.normalize / canonicalTokens / chipTokens / toggleChip
         notes: canonical 9-token set + read-side alias (back to lower_back, free-text to token); Ship 3 added chipTokens (single chip-UI source == none ∪ canonicalTokens) + chipLabel + pure toggleChip shared by both chip screens
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1513-1578
+        line_range: 1545-1610
         method: _buildInjuriesChips + profile reader
         notes: chips emit canonical tokens (via InjuryVocab.chipTokens/toggleChip Ship 3); reader normalizes legacy stored values
       - file: lib/features/onboarding/screens/details_screen.dart
@@ -16784,12 +16784,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 889-900
+        line_range: 891-902
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 737-855
+        line_range: 739-857
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
@@ -17290,7 +17290,7 @@ concepts:
         method: reloadUrlFor
         semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
-        line_range: 138-158
+        line_range: 140-160
         method: "/confirm GoRoute pageBuilder"
         semantic: falls-back-to-pendingConfirmTokenHash-when-query-params-empty
     hive:
@@ -17678,16 +17678,16 @@ concepts:
         line_range: 2027-2032
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 521-615
+        line_range: 543-637
         method: LogExerciseController.reopen
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 685-713
+        line_range: 664-692
         method: _onFieldChanged
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 746-780
+        line_range: 725-759
         method: _mirrorFrom
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 812-843
+        line_range: 791-822
         method: _onLogPressed
     readers:
       - file: lib/features/train/providers/train_provider.dart
@@ -17700,28 +17700,28 @@ concepts:
         line_range: 1645-1660
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 521-615
+        line_range: 543-637
         method: LogExerciseController.log
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 650-675
+        line_range: 672-697
         method: undoRecordFor
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 681-693
+        line_range: 703-715
         method: visibleUndoRecord
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 704-737
+        line_range: 726-759
         method: logToastText
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 741-747
+        line_range: 763-769
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
         line_range: 1547-1578
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 365-376
+        line_range: 387-398
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 656-732
+        line_range: 678-754
         method: workingSetCounts + workingProgress + finishGuard
 
   - concept: active_workout_exercise_order
@@ -20583,7 +20583,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2217-2232
+        line_range: 2220-2235
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -22538,7 +22538,7 @@ concepts:
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
-        line_range: 58-71
+        line_range: 60-74
         method: initState
         notes: |
           _WeightLogSheetState.initState. The link decision, latched once: the flag is read first, and only then the
@@ -23955,7 +23955,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 758-846
+        line_range: 780-868
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]
@@ -23965,7 +23965,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 1031-1320
+        line_range: 1010-1299
         method: _chatEntryIn / _chatKeptBack / _chatLoggedHeader / _entryRows / _buildLogRow (didUpdateWidget re-inits the controllers on the KEEP transition)
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]

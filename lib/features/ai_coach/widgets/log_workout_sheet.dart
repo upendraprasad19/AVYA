@@ -17,7 +17,9 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/utils/ist_date.dart';
+import '../../../core/utils/weight_text.dart';
 import '../../../shared/widgets/wardroom/ward_button.dart';
+import '../../train/services/log_exercise_logic.dart' show planRepsPrefill;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
 
@@ -128,13 +130,12 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
       final m = Map<String, dynamic>.from(ex);
       final name = (m['exercise_name'] as String?) ?? '';
       if (name.isEmpty) continue;
-      String? numStr(num? v) => v?.toString();
       captures.add(_ExerciseCapture(
         exerciseId: (m['exercise_id'] as String?) ?? name,
         name: name,
-        planSets: numStr(m['sets'] as num?),
-        planReps: numStr(m['reps'] as num?),
-        planWeight: numStr(m['suggested_weight'] as num?),
+        planSets: planSetsText(m['sets']),
+        planReps: planRepsText(m['reps']),
+        planWeight: planWeightText(m['suggested_weight']),
       ));
     }
     setState(() {
@@ -348,3 +349,37 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
     return SizedBox(width: width, child: field);
   }
 }
+
+// ── Plan prefills (number-field 3c-0, diagnose 7b3d9e) ─────────────────────
+// The schedule row's exercises are written by `PlannedExercise.toMap`
+// (`lib/shared/repositories/plan_engine/models.dart`): `reps` is TEXT
+// (`"8-12"`, `"10"`, `"AMRAP"`), `sets` an int, `suggested_weight` a double.
+// Each reader takes a number OR text and never throws, so no row shape can
+// crash the sheet (it threw `String is not a subtype of num?` on every
+// planned day).
+
+/// The SETS prefill: a whole number, or null.
+@visibleForTesting
+String? planSetsText(Object? v) {
+  if (v is num) return v.round().toString();
+  if (v is String) return int.tryParse(v.trim())?.toString();
+  return null;
+}
+
+/// The REPS prefill: the plan text through the Train card's own rule
+/// ([planRepsPrefill]); null (a blank box) for text that is not a number.
+@visibleForTesting
+String? planRepsText(Object? v) {
+  if (v is num) return v.round().toString();
+  if (v is String) return planRepsPrefill(v)?.toString();
+  return null;
+}
+
+/// The KG prefill: the app's weight text (no float noise), or null.
+@visibleForTesting
+String? planWeightText(Object? v) {
+  final w = v is num ? v.toDouble() : (v is String ? double.tryParse(v.trim()) : null);
+  if (w == null || !w.isFinite || w <= 0) return null;
+  return formatWeightDisplayValue(w);
+}
+

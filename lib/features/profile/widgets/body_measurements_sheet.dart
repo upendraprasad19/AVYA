@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/measurement_units.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 
 /// The body-measurements entry sheet (L2b Landing B, B4): four optional fields
@@ -377,20 +378,16 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
           Semantics(
             label: spec.label,
             textField: true,
-            child: TextField(
-              controller: _controllers[site],
+            // The shared number field (number-field 3a-2): the same 3 whole
+            // digits and 1 decimal as before, Next / Done by row. An
+            // over-long paste is now REFUSED (the field keeps its text)
+            // instead of cut to a number the user did not enter.
+            child: WardNumberInput(
+              controller: _controllers[site]!,
               focusNode: _nodes[site],
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              textInputAction: isLastRow
-                  ? TextInputAction.done
-                  : TextInputAction.next,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                  RegExp(r'^\d{0,3}\.?\d{0,1}'),
-                ),
-              ],
+              maxIntDigits: 3,
+              maxDecimals: 1,
+              last: isLastRow,
               style: AppTypography.body.copyWith(color: AppColors.textPrimary),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(

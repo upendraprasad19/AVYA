@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -311,14 +312,31 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
     super.dispose();
   }
 
+  /// The whole number typed in the field, or null when it holds none.
+  int? _typedMl() => parseNumberInput(_controller.text)?.round();
+
+  /// Whether the typed value can be saved: inside the floor..ceiling range.
+  bool _typedInRange() {
+    final typed = _typedMl();
+    return typed != null &&
+        typed >= WaterTargetService.floorMl &&
+        typed <= WaterTargetService.ceilingMl;
+  }
+
+  /// Where the steppers start: the typed value brought into the range, else
+  /// the last in-range value (never a stale neighbour of a value typed since).
+  int _stepBase() => (_typedMl() ?? _selectedMl)
+      .clamp(WaterTargetService.floorMl, WaterTargetService.ceilingMl)
+      .toInt();
+
   void _increment() {
-    final next = (_selectedMl + _step)
+    final next = (_stepBase() + _step)
         .clamp(WaterTargetService.floorMl, WaterTargetService.ceilingMl);
     _setMl(next.toInt());
   }
 
   void _decrement() {
-    final next = (_selectedMl - _step)
+    final next = (_stepBase() - _step)
         .clamp(WaterTargetService.floorMl, WaterTargetService.ceilingMl);
     _setMl(next.toInt());
   }
@@ -332,27 +350,22 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
     });
   }
 
+  /// Typing is never rewritten (it used to be clamped on every keystroke,
+  /// so a "3" became the floor at once and no target could be typed;
+  /// diagnose 3f8d1c). The value is followed only while it is in range.
   void _onTextChanged(String value) {
-    final parsed = int.tryParse(value);
-    if (parsed == null) return;
-    final clamped = parsed
-        .clamp(WaterTargetService.floorMl, WaterTargetService.ceilingMl)
-        .toInt();
-    if (clamped != _selectedMl) setState(() => _selectedMl = clamped);
-    // Resync controller text if clamping changed the value, to prevent stale
-    // display (e.g. user types "9999" → display corrects to "4000").
-    if (clamped != parsed) {
-      _controller.value = TextEditingValue(
-        text: clamped.toString(),
-        selection: TextSelection.collapsed(offset: clamped.toString().length),
-      );
-    }
+    setState(() {
+      if (_typedInRange()) _selectedMl = _typedMl()!;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final atFloor = _selectedMl <= WaterTargetService.floorMl;
-    final atCeiling = _selectedMl >= WaterTargetService.ceilingMl;
+    final base = _stepBase();
+    final atFloor = base <= WaterTargetService.floorMl;
+    final atCeiling = base >= WaterTargetService.ceilingMl;
+    final canSave = _typedInRange();
+    final outOfRange = _controller.text.isNotEmpty && !canSave;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -392,8 +405,9 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
             Text(
               '${WaterTargetService.floorMl ~/ 1000}.${(WaterTargetService.floorMl % 1000) ~/ 100} – '
               '${WaterTargetService.ceilingMl ~/ 1000}.${(WaterTargetService.ceilingMl % 1000) ~/ 100} L range',
+              key: const Key('water_target_range_line'),
               style: AppTypography.monoXs.copyWith(
-                color: AppColors.textGhost,
+                color: outOfRange ? AppColors.warn : AppColors.textGhost,
                 letterSpacing: 1.2,
               ),
             ),
@@ -413,14 +427,12 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
                 // Editable numeric input
                 SizedBox(
                   width: 110,
-                  child: TextField(
+                  child: WardNumberInput(
                     controller: _controller,
                     onChanged: _onTextChanged,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(4),
-                    ],
+                    maxIntDigits: 4,
+                    maxDecimals: 0,
+                    last: true,
                     textAlign: TextAlign.center,
                     style: AppTypography.h2.copyWith(
                       color: AppColors.accent,
@@ -472,8 +484,10 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
             WardButton(
               label: 'SAVE TARGET',
               variant: WardButtonVariant.primary,
-              onPressed: () => Navigator.of(context)
-                  .pop((reset: false, newMl: _selectedMl)),
+              onPressed: canSave
+                  ? () => Navigator.of(context)
+                      .pop((reset: false, newMl: _typedMl()!))
+                  : null,
             ),
 
             // Reset link — only shown when user has an active override

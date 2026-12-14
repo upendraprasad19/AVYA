@@ -17,6 +17,7 @@ import '../../../shared/widgets/paywall_sheet.dart';
 import '../providers/profile_provider.dart';
 import '../repositories/progress_photo_repository.dart';
 import '../widgets/photo_preview_screen.dart';
+import '../services/photo_crop.dart';
 
 /// Full-screen progress photos gallery (F19).
 ///
@@ -193,8 +194,16 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
     setState(() => _uploading = true);
     try {
       final String? id;
+      // Backing out of the picker returns null too; it is not a failure
+      // (diagnose 4c1e7b): no snackbar for it.
+      var cancelled = false;
       try {
-        id = await _repo.capture(source: source, bodyArea: area);
+        id = await _repo.capture(
+          source: source,
+          bodyArea: area,
+          onPickCancelled: () => cancelled = true,
+          crop: cropProgressPhoto,
+        );
       } on ProgressPhotoProRequiredException {
         await _onProRefused();
         return;
@@ -206,6 +215,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
         return;
       }
       if (!mounted) return;
+      if (id == null && cancelled) return;
       if (id == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Upload failed — try again')),

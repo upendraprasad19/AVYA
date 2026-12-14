@@ -1,6 +1,10 @@
 // Stats CONTINUE vs the target-weight rules (founder call 2026-11-01).
 // Writer: StatsScreen._onCalibrate -> validateTargetWeight -> dialog | go(details).
 // Reader: the Details route receives `extra['target_weight_kg']` + `seeded_for_goal`.
+// 3a-1 (2026-12-14): Stats no longer prefills 75.0 / 175, so every fixture
+// carries a height (a fixture's own `height_cm` wins), and an empty TARGET
+// shows the goal suggestion as a HINT under the label `TARGET · SUGGESTED`;
+// CONTINUE with an empty target commits that suggestion.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +21,8 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => StatsScreen(goal: goal, initial: initial),
+        builder: (_, __) => StatsScreen(
+            goal: goal, initial: {'height_cm': 175.0, ...initial}),
       ),
       GoRoute(
         path: '/onboarding/details',
@@ -134,12 +139,41 @@ void main() {
     expect(detailsExtra?['seeded_for_goal'], 'lose_fat');
   });
 
-  testWidgets('a blank target is rejected for a Cut', (tester) async {
+  testWidgets('a blank target with a shown suggestion continues with it',
+      (tester) async {
     await tallScreen(tester);
     await tester.pumpWidget(build('lose_fat', {'weight_kg': 75.0}));
     await tester.enterText(targetField(), '');
+    await tester.pump();
+    expect(tester.widget<TextField>(targetField()).decoration?.hintText,
+        '70.0');
+    await tapContinue(tester);
+    expect(find.byKey(const ValueKey('target_weight_dialog')), findsNothing);
+    expect(detailsExtra?['target_weight_kg'], 70.0);
+  });
+
+  testWidgets('a blank target with NO suggestion (40 kg on a Cut) is rejected',
+      (tester) async {
+    await tallScreen(tester);
+    await tester.pumpWidget(build('lose_fat', {'weight_kg': 40.0}));
+    await tester.pump();
+    // The suggestion 40 - 5 clamps to 40, which fails the Cut rule: no ghost.
+    expect(tester.widget<TextField>(targetField()).decoration?.hintText,
+        '\u2014');
+    expect(find.text('TARGET'), findsOneWidget);
     await tapContinue(tester);
     expect(find.text('Enter your target weight to continue.'), findsOneWidget);
+    expect(detailsExtra, isNull);
+  });
+
+  testWidgets('an empty height at CONTINUE gives the numbers snackbar',
+      (tester) async {
+    await tallScreen(tester);
+    await tester
+        .pumpWidget(build('lose_fat', {'weight_kg': 75.0, 'height_cm': null}));
+    await tapContinue(tester);
+    expect(find.text('Check weight and height \u2014 those need numbers.'),
+        findsOneWidget);
     expect(detailsExtra, isNull);
   });
 
@@ -181,11 +215,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(goalExtra?['target_weight_kg'], isNull,
         reason: 'a blank target is forwarded as null, not left to a stale spread');
-    // Re-open Stats with those extras: it must reseed (-5), not resurrect a stale value.
+    // Re-open Stats with those extras: the target is EMPTY with the -5
+    // suggestion as its hint, never a resurrected stale value.
     await tester.pumpWidget(build('lose_fat', {...?goalExtra}));
     await tester.pump();
     final tf = tester.widget<TextField>(targetField());
-    expect(tf.controller?.text, '70.0');
+    expect(tf.controller?.text, '');
+    expect(tf.decoration?.hintText, '70.0');
+    expect(find.text('TARGET \u00B7 SUGGESTED'), findsOneWidget);
   });
 
   testWidgets('blank BACK does not resurrect a stale target from the incoming extras',
@@ -204,7 +241,9 @@ void main() {
     expect(goalExtra?['target_weight_kg'], isNull);
     await tester.pumpWidget(build('lose_fat', {...?goalExtra}));
     await tester.pump();
-    expect(tester.widget<TextField>(targetField()).controller?.text, '70.0');
+    final tf = tester.widget<TextField>(targetField());
+    expect(tf.controller?.text, '');
+    expect(tf.decoration?.hintText, '70.0');
   });
 
   testWidgets('blank BACK writes explicit nulls for weight, height and body fat',

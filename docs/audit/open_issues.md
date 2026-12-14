@@ -8167,8 +8167,18 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-683 — Remove the dropped Telegram coach channel completely (code, tests, seed, docs, coach-only cloud schema); keep telegram-admin-bot
 
 - **Status**: OPEN
-- **Blocked on**: the founder: the `morning-alert` deploy and, separately, the live apply of the schema drop (with a Supabase-branch dry run or a waiver; local rehearsal not run, Docker is not installed on the founder's machine).
-- **Verified**: 2026-12-13 - code, docs and tests changed on branch `remove-telegram-coach`; nothing deployed or applied
+- **Blocked on**: the founder: the live apply of the schema drop, with a Supabase-branch dry run or a waiver (local rehearsal not run, Docker is not installed on the founder's machine).
+- **Verified**: 2026-12-14 - merged (PR 513, `9e92e5444`); `morning-alert` v51 deployed, dry runs of generate and deliver returned 200 with no `telegram_sent`. Read-only live check for the drop: 0 rows, 0 linked users, no view, function, cron job or publication depends on the table or columns, and no deployed function names them.
 - **Identified**: 2026-12-13 · filed via mint_oi.sh from branch `remove-telegram-coach`
 - **What**: plan `docs/plans/2026-12-13-remove-telegram-coach.md`. The founder-operations Telegram bot (admin console, daily digest, critical alerts) stays.
-- **Done when**: `morning-alert` deployed and its dry run returns no `telegram_sent` (which also takes OI-196's and OI-476's sender out of prod); `test/sql/remove_telegram_schema_draft.sql` applied as a numbered migration with ledger, `live_schema_columns.json`, `database.md`, `database-schema.md` and the table counts updated in the same commit; A17 re-run on the next build.
+- **Done when**: `test/sql/remove_telegram_schema_draft.sql` applied as a numbered migration with ledger, `live_schema_columns.json`, `database.md`, `database-schema.md` and the table counts updated in the same commit; both `founder_metrics` RPCs still answer after the apply; A17 re-run on the next build.
+
+## OI-688 — Target weight range: onboarding and plan screen store 40-250 kg, Edit Profile accepts 30-300 kg
+
+- **Status**: OPEN
+- **Blocked on**: the founder: which single range (see Decision needed)
+- **Verified**: never
+- **Identified**: 2026-12-14 · filed via mint_oi.sh from branch `number-field-1`
+- **What**: onboarding Stats (`_onCalibrate`) and the plan screen clamp the target weight into 40..250 kg; Edit Profile's Save accepts a typed target of 30..300 kg (66..661 lb). Since diagnose `3e7b1d` (PR 520) onboarding refuses a typed target outside 40..250 instead of moving it silently, so neither screen rewrites a typed value, but the two ranges still differ, and on Cut at a weight of 30..40 kg onboarding can accept no target at all.
+- **Decision needed (founder)**: one range for both screens (40..250, or 30..300 with the plan screen's clamp widened), or keep them apart with a reason.
+- **Done when**: both screens and the plan screen use one named range constant, with a test that reads it on both sides.
