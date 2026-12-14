@@ -181,6 +181,10 @@ Round 3 (converged; 2 P2, 2 nits): the registry range moves by one line with the
 (re-cited 89-121); a paste over a selection that shares characters with its neighbours
 stayed untouched (reading (i) above, built and pinned); two codes side by side and
 self-similar codes (not reachable inside 13 / 20 characters, not built).
+B-pass (`docs/reviews/ca63d9465-review.md`, 3 P3, no code change): the doc wording now says a
+paste that holds a code replaces the whole field text; `_submit` and three sign-in registry
+cites re-cited from their anchors; an undo that a platform reports as one replacement of a
+hand-typed code plus extra characters is reduced to the code (accepted, not built against).
 
 ## 8. Built (2026-12-13)
 `lib/core/utils/referral_code_input.dart` (new); the formatter first on the four fields;
@@ -196,4 +200,4 @@ early return removed (0 at first: the table lacked the selected-code case; 1 aft
 added); asterisks dropped from the message (1); the code glued to a letter in the message (7).
 Re-run green: every test file that names one of the four screens (393 tests),
 `server_constants_parity_test`, `purchase_literal_inventory_test`. Whole-project analyze: no
-warning, no error. Owed: PR CI, B-pass if the measured tier asks for it, founder device check.
+warning, no error. PR 512 CI green on `ca63d9465`; B-pass done. Owed: founder device check.

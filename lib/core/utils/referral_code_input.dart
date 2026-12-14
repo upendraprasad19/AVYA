@@ -97,8 +97,10 @@ List<String> referralInsertedCandidates({
 /// The rule: only text that was just INSERTED is ever reduced to a code.
 /// Nothing is extracted from text the field already held, so typing (one
 /// character at a time), deleting, a selection move and a composing commit
-/// all pass through untouched. Put it FIRST in `inputFormatters`, before any
-/// filter or length limit, so it sees the whole paste.
+/// all pass through untouched. When an inserted stretch does hold a code,
+/// the WHOLE field text becomes that code (text already there is replaced).
+/// Put it FIRST in `inputFormatters`, before any filter or length limit, so
+/// it sees the whole paste.
 class ReferralCodeInputFormatter extends TextInputFormatter {
   const ReferralCodeInputFormatter();
 
