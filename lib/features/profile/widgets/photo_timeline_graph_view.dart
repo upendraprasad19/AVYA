@@ -73,6 +73,8 @@ class PhotoTimelineGraphView extends StatelessWidget {
         days: graph.days,
         markers: graph.markers,
         target: target,
+        // The viewer shows the way to the goal: it stays on the axis.
+        goalInRange: true,
         progress: progress,
         maxYIntervals: (plotHeight / 44).floor().clamp(3, 6),
         lane: lane,

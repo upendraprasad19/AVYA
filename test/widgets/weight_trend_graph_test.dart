@@ -189,14 +189,26 @@ void main() {
 
     testWidgets('the axis lines and the goal line are drawn under the bars',
         (tester) async {
-      await _pumpCard(tester, _run(10, (i) => 80), target: 78);
+      // Flat 80 draws 79..81: a goal of 80.5 is on the axis.
+      await _pumpCard(tester, _run(10, (i) => 80), target: 80.5);
       final extra = _data(tester).extraLinesData;
       expect(extra.extraLinesOnTop, isFalse);
       expect(extra.horizontalLines.first.y, _data(tester).minY);
       expect(extra.horizontalLines.first.color, AppColors.border);
-      expect(extra.horizontalLines.last.y, 78);
+      expect(extra.horizontalLines.last.y, 80.5);
+      // In the upper half its label sits under the line, inside the plot.
+      expect(extra.horizontalLines.last.label.alignment, Alignment.bottomLeft);
       expect(extra.verticalLines.single.x, 0);
       expect(_data(tester).borderData.show, isFalse);
+    });
+
+    testWidgets('a goal off the axis (Home) draws no goal line; the card '
+        'says where it is', (tester) async {
+      await _pumpCard(tester, _run(10, (i) => 80), target: 78);
+      final extra = _data(tester).extraLinesData;
+      expect(extra.horizontalLines, hasLength(1));
+      expect(_data(tester).minY, closeTo(79, 1e-9));
+      expect(find.text('GOAL 78 KG ↓'), findsOneWidget);
     });
   });
 
