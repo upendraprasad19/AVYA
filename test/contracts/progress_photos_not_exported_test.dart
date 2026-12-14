@@ -69,6 +69,8 @@ const _readers = <String, String>{
       'the Photos hub (routes only)',
   'lib/features/profile/services/photo_check_in_flow.dart':
       'the add-photo flow',
+  'lib/features/profile/services/photo_crop.dart':
+      'the crop step after a pick (in-app; copy lines only)',
   'lib/features/profile/services/photo_then_vs_now.dart':
       'then vs now rules (pure)',
   'lib/features/profile/services/photo_timeline_graph.dart':

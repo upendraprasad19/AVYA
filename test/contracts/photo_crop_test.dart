@@ -12,6 +12,7 @@
 library;
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +20,10 @@ import 'package:image_cropper/image_cropper.dart';
 
 import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/features/profile/services/photo_crop.dart';
+import 'package:icanbefitter/features/profile/services/photo_crop_result.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../helpers/read_screen_source.dart';
 
@@ -158,7 +162,185 @@ void main() {
     });
   });
 
+  group('photo-crop 2b: what a progress-photo crop uploads (pure)', () {
+    final original = Uint8List.fromList([1, 2, 3]);
+    const png = (ext: 'png', mime: 'image/png');
+
+    test('cropped: the crop bytes, as JPEG', () {
+      final cropped = Uint8List.fromList([9, 9]);
+      final up = resolveCroppedUpload(
+          result: PhotoCropped(cropped),
+          originalBytes: original,
+          originalType: png)!;
+      expect(up.bytes, same(cropped));
+      expect(up.type, (ext: 'jpg', mime: 'image/jpeg'));
+    });
+
+    test('unavailable: the ORIGINAL bytes and type (fail open)', () {
+      final up = resolveCroppedUpload(
+          result: const PhotoCropUnavailable('x'),
+          originalBytes: original,
+          originalType: png)!;
+      expect(up.bytes, same(original));
+      expect(up.type, png);
+    });
+
+    test('cancelled: nothing to upload', () {
+      expect(
+          resolveCroppedUpload(
+              result: const PhotoCropCancelled(),
+              originalBytes: original,
+              originalType: png),
+          isNull);
+    });
+
+    test('the frame is 3:4 portrait', () {
+      expect(kProgressPhotoCropRatio.ratioX, 3);
+      expect(kProgressPhotoCropRatio.ratioY, 4);
+    });
+  });
+
+  group('photo-crop 2b: cropProgressPhoto', () {
+    tearDown(() => debugProgressPhotoCropOverride = null);
+    final picked = XFile('picked.jpg');
+
+    test('no root navigator: cancelled, the plugin never called', () async {
+      var calls = 0;
+      debugProgressPhotoCropOverride = (_) async {
+        calls++;
+        return null;
+      };
+      expect(await cropProgressPhoto(picked), isA<PhotoCropCancelled>());
+      expect(calls, 0);
+    });
+
+    testWidgets('no Cropper.js: unavailable (upload as picked), the plugin '
+        'never called', (tester) async {
+      await _pumpRoot(tester, const Size(390, 844));
+      var calls = 0;
+      debugProgressPhotoCropOverride = (_) async {
+        calls++;
+        return null;
+      };
+      final r = await cropProgressPhoto(picked, scriptPresent: () => false);
+      expect(r, isA<PhotoCropUnavailable>());
+      expect(calls, 0);
+    });
+
+    testWidgets('settings: a locked 3:4 frame, the copy title and tooltips, a '
+        '3:4 web box inside a 390 x 844 phone', (tester) async {
+      await _pumpRoot(tester, const Size(390, 844));
+      List<PlatformUiSettings>? seen;
+      debugProgressPhotoCropOverride = (r) async {
+        seen = r.uiSettings;
+        return null;
+      };
+      await tester.runAsync(() => cropProgressPhoto(picked));
+      final web = seen!.whereType<WebUiSettings>().single;
+      expect(web.size!.width, 358);
+      expect(web.size!.height, 477, reason: '358 / (3/4) = 477.3, floored');
+      expect(web.translations!.title, ProgressPhotoCopy.cropTitle);
+      expect(web.translations!.rotateLeftTooltip,
+          ProgressPhotoCopy.cropRotateLeft);
+      expect(web.rotatable, isTrue);
+      final android = seen!.whereType<AndroidUiSettings>().single;
+      expect(android.lockAspectRatio, isTrue);
+      expect(android.cropStyle, CropStyle.rectangle);
+      expect(android.toolbarTitle, ProgressPhotoCopy.cropTitle);
+      expect(seen!.whereType<IOSUiSettings>().single.aspectRatioLockEnabled,
+          isTrue);
+    });
+
+    testWidgets('the user backs out (null): cancelled', (tester) async {
+      await _pumpRoot(tester, const Size(390, 844));
+      debugProgressPhotoCropOverride = (_) async => null;
+      final r = await tester.runAsync(() => cropProgressPhoto(picked));
+      expect(r, isA<PhotoCropCancelled>());
+    });
+
+    testWidgets('the plugin throws: unavailable (upload as picked)',
+        (tester) async {
+      await _pumpRoot(tester, const Size(390, 844));
+      debugProgressPhotoCropOverride = (_) async => throw StateError('x');
+      final r = await tester.runAsync(() => cropProgressPhoto(picked));
+      expect(r, isA<PhotoCropUnavailable>());
+    });
+
+    testWidgets('a confirmed crop: its bytes', (tester) async {
+      await _pumpRoot(tester, const Size(390, 844));
+      final dir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('photo_crop_test'));
+      addTearDown(() => tester.runAsync(() => dir!.delete(recursive: true)));
+      final file = File('${dir!.path}/c.jpg');
+      await tester.runAsync(() => file.writeAsBytes([7, 8, 9]));
+      debugProgressPhotoCropOverride = (_) async => CroppedFile(file.path);
+      final r = await tester.runAsync(() => cropProgressPhoto(picked));
+      expect(r, isA<PhotoCropped>());
+      expect((r! as PhotoCropped).bytes, [7, 8, 9]);
+      // B-pass 521 F4: the cropped body photo does not stay in the cache.
+      expect(await tester.runAsync(() => file.exists()), isFalse);
+    });
+
+    testWidgets('B-pass 521 F1: the plugin is asked for a locked 3:4 JPEG at '
+        'most 1536 x 2048, quality 92, from the picked file; JPEG is what '
+        'kCroppedPhotoType uploads as', (tester) async {
+      await _pumpRoot(tester, const Size(390, 844));
+      ProgressPhotoCropRequest? seen;
+      debugProgressPhotoCropOverride = (r) async {
+        seen = r;
+        return null;
+      };
+      await tester.runAsync(() => cropProgressPhoto(XFile('/x/picked.jpg')));
+      expect(seen!.sourcePath, '/x/picked.jpg');
+      expect(seen!.compressFormat, ImageCompressFormat.jpg);
+      expect(kCroppedPhotoType, (ext: 'jpg', mime: 'image/jpeg'));
+      expect(seen!.compressQuality, 92);
+      expect(seen!.maxWidth, 1536);
+      expect(seen!.maxHeight, 2048);
+      expect(seen!.aspectRatio.ratioX, 3);
+      expect(seen!.aspectRatio.ratioY, 4);
+      expect(seen!.uiSettings.whereType<WebUiSettings>(), hasLength(1));
+    });
+
+    testWidgets('B-pass 521 F2: a throw while building the settings uploads '
+        'the photo as picked (unavailable), never a failure', (tester) async {
+      await _pumpRoot(tester, const Size(390, 844));
+      var calls = 0;
+      debugProgressPhotoCropOverride = (_) async {
+        calls++;
+        return null;
+      };
+      final r = await tester.runAsync(() => cropProgressPhoto(picked,
+          scriptPresent: () => throw StateError('probe failed')));
+      expect(r, isA<PhotoCropUnavailable>());
+      expect(calls, 0);
+    });
+  });
+
   group('wiring (presence)', () {
+    test('B-pass 521 F1: the progress-photo plugin call takes every '
+        'argument from the request the seam sees', () {
+      final src = readSourceFileStripped(
+          'lib/features/profile/services/photo_crop.dart');
+      final at = src.indexOf('await ImageCropper().cropImage(',
+          src.indexOf('Future<PhotoCropResult> cropProgressPhoto('));
+      expect(at, greaterThan(0));
+      final call = src.substring(at, src.indexOf(');', at));
+      for (final a in [
+        'sourcePath: r.sourcePath,',
+        'aspectRatio: r.aspectRatio,',
+        'compressFormat: r.compressFormat,',
+        'compressQuality: r.compressQuality,',
+        'maxWidth: r.maxWidth,',
+        'maxHeight: r.maxHeight,',
+        'uiSettings: r.uiSettings,',
+      ]) {
+        expect(call, contains(a));
+      }
+      expect(':'.allMatches(call).length, 7,
+          reason: 'no argument beyond the request');
+    });
+
     test('every cropImage( in lib/ is fed by photoCropUiSettings( and never '
         'a hand-written settings list', () {
       var calls = 0;
@@ -183,8 +365,8 @@ void main() {
           from = at + 'cropImage('.length;
         }
       }
-      expect(calls, greaterThanOrEqualTo(2),
-          reason: 'the avatar and the banner crop exist');
+      expect(calls, greaterThanOrEqualTo(3),
+          reason: 'the avatar, the banner and the progress-photo crop exist');
     });
 
     test('the profile picture / banner path has no dart:io and no File(',
