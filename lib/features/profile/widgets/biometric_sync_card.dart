@@ -199,10 +199,10 @@ class ManualSleepSheet extends StatefulWidget {
   const ManualSleepSheet({super.key, this.initialHours, this.onSave});
 
   @override
-  State<ManualSleepSheet> createState() => ManualSleepSheetStateX();
+  State<ManualSleepSheet> createState() => _ManualSleepSheetState();
 }
 
-class ManualSleepSheetStateX extends State<ManualSleepSheet> {
+class _ManualSleepSheetState extends State<ManualSleepSheet> {
   late TextEditingController _hoursController;
   String _quality = 'Good';
   static const _qualities = ['Poor', 'Fair', 'Good', 'Excellent'];

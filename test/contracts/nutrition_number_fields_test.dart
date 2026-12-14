@@ -288,6 +288,25 @@ void main() {
       }
     });
 
+    test('an untouched field keeps its prefill value, even a legacy negative '
+        '(B-pass P2-1); a changed field is parsed', () {
+      final legacy = {...initial, 'fat': '-5'};
+      final untouched = editMacrosSavePlan(
+        initial: legacy,
+        current: {...legacy, 'calories': '320'},
+        unknown: const [],
+      );
+      expect(untouched.fat, -5,
+          reason: 'only calories changed: the stored -5 is not zeroed');
+      expect(untouched.calories, 320);
+      final changed = editMacrosSavePlan(
+        initial: legacy,
+        current: {...legacy, 'fat': '7'},
+        unknown: const [],
+      );
+      expect(changed.fat, 7);
+    });
+
     test('typedFields: a sign, an exponent or a word is no statement', () {
       for (final bad in ['-5', '+5', '1e9', 'Infinity', 'NaN']) {
         expect(

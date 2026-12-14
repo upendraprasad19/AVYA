@@ -49,8 +49,11 @@ Map<String, String> editMacrosInitialText(Map<String, dynamic> meal) {
   return out;
 }
 
-/// What Save sends, pure. A known field is `tryParse(text) ?? 0` as it always
-/// was; an UNKNOWN field is sent only when typed (null = leave the stored total
+/// What Save sends, pure. A known field is `parseNumberInput(text) ?? 0`, except
+/// a field whose text still equals its prefill, which sends the prefill's own
+/// value as before (`double.tryParse`), so a legacy stored negative total is
+/// never zeroed by a save that did not touch it (number-field 3b B-pass P2-1);
+/// an UNKNOWN field is sent only when typed (null = leave the stored total
 /// alone); [stated] are the typed unknown fields.
 typedef EditMacrosSavePlan = ({
   double calories,
@@ -67,18 +70,24 @@ EditMacrosSavePlan editMacrosSavePlan({
   required List<String> unknown,
 }) {
   final typed = typedFields(initial: initial, current: current);
+  double valueOf(String f) {
+    final text = current[f] ?? '';
+    if (text == (initial[f] ?? '')) return double.tryParse(text) ?? 0;
+    return parseNumberInput(text) ?? 0;
+  }
+
   double? macro(String f) {
-    final v = parseNumberInput(current[f] ?? '') ?? 0;
+    final v = valueOf(f);
     if (!unknown.contains(f)) return v;
     return typed.contains(f) ? v : null;
   }
 
   return (
-    calories: parseNumberInput(current['calories'] ?? '') ?? 0,
+    calories: valueOf('calories'),
     protein: macro('protein'),
     carbs: macro('carbs'),
     fat: macro('fat'),
-    fiber: parseNumberInput(current['fiber'] ?? '') ?? 0,
+    fiber: valueOf('fiber'),
     stated: {for (final f in unknown) if (typed.contains(f)) f},
   );
 }

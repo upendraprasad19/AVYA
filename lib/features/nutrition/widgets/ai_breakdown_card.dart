@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
-import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -427,11 +426,11 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                   onTap: () {
                     ref.read(aiBreakdownProvider.notifier).updateItem(
                           index,
-                          calories: _wholeOf(calCtrl.text) ?? item.calories,
-                          protein: _wholeOf(proteinCtrl.text) ?? 0,
-                          carbs: _wholeOf(carbsCtrl.text) ?? 0,
-                          fat: _wholeOf(fatCtrl.text) ?? 0,
-                          fiber: _wholeOf(fiberCtrl.text) ?? item.fiber,
+                          calories: wholeNumberOf(calCtrl.text) ?? item.calories,
+                          protein: wholeNumberOf(proteinCtrl.text) ?? 0,
+                          carbs: wholeNumberOf(carbsCtrl.text) ?? 0,
+                          fat: wholeNumberOf(fatCtrl.text) ?? 0,
+                          fiber: wholeNumberOf(fiberCtrl.text) ?? item.fiber,
                           stated: statedByWholeNumber(
                             initial: initialTexts,
                             current: {
@@ -470,7 +469,6 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
 
   /// A field's whole number, or null (number-field 3b: the shared parse, so
   /// a sign, an exponent or `Infinity` can never reach the save).
-  static int? _wholeOf(String text) => parseNumberInput(text)?.round();
 
   Widget _editField(String label, TextEditingController ctrl, Color color,
       {String? hint, int maxIntDigits = 4, bool last = false}) {

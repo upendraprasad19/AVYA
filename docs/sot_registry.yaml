@@ -750,7 +750,7 @@ concepts:
         semantic: display-only
         fields_read: [total_calories, total_protein]
       - file: lib/features/nutrition/widgets/edit_macros_sheet.dart
-        line_range: 118-399
+        line_range: 127-408
         method: showEditMacrosSheet (edit macros bottom sheet; extracted from nutrition_screen.dart by step 6d-i)
         semantic: display-only
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, unknown_fields]
@@ -1081,7 +1081,7 @@ concepts:
           `unknown_fields` on the row only when non-empty; an Edit Macros that stated the
           value cleared the entry key, so the row then carries none.
       - file: lib/features/nutrition/widgets/edit_macros_sheet.dart
-        line_range: 39-84
+        line_range: 39-93
         method: editMacrosInitialText / editMacrosSavePlan
         semantic: derived
         fields_read: [unknown_fields, total_calories, total_protein, total_carbs, total_fat, total_fiber]
@@ -1089,7 +1089,7 @@ concepts:
           Prefill shows the stored total, BLANK with the hint "unknown" when an unknown
           field's total is 0; the save plan omits an untouched unknown field.
       - file: lib/features/nutrition/widgets/edit_macros_sheet.dart
-        line_range: 142-399
+        line_range: 151-408
         method: EditMacrosSheet
         semantic: derived
         fields_read: [unknown_fields]
@@ -1181,13 +1181,13 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The coach door; the same extras rule as the AI tab.
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 233-332
+        line_range: 232-331
         method: _buildItemRow
         semantic: derived
         fields_read: [unknown]
         notes: The caption and the '?' in an unknown macro's column (the item's own marker, never the server keys).
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 334-469
+        line_range: 333-468
         method: _showEditItemSheet
         semantic: derived
         fields_read: [unknown]
