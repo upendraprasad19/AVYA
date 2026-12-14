@@ -19,7 +19,11 @@ List<WeightTrendDayPoint> _days(List<double> kgs) => [
     ];
 
 Future<void> _pump(WidgetTester tester, List<double> kgs,
-    {double target = 0, WeightTrendProgress? progress}) async {
+    {double target = 0,
+    WeightTrendProgress? progress,
+    // Every case here is the photo viewer's drawing, which keeps the goal
+    // on the axis (founder 2026-12-14); Home's cases pass false.
+    bool goalInRange = true}) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: Center(
@@ -31,6 +35,7 @@ Future<void> _pump(WidgetTester tester, List<double> kgs,
             markers: const [],
             target: target,
             progress: progress,
+            goalInRange: goalInRange,
           ),
         ),
       ),
@@ -60,6 +65,19 @@ void main() {
     expect(goal.label.alignment, Alignment.topLeft);
     expect(data.lineBarsData.first.belowBarData.show, isTrue);
     expect(_underlay, findsNothing);
+  });
+
+  testWidgets('Home (goal not kept in range): a goal under the data draws no '
+      'line and does not stretch the axis', (tester) async {
+    await _pump(tester, [84, 82, 80], target: 75.5, goalInRange: false);
+    final data = _data(tester);
+    // Only the axis line.
+    expect(data.extraLinesData.horizontalLines, hasLength(1));
+    expect(data.extraLinesData.horizontalLines.single.y, data.minY);
+    final a = weightTrendYAxis(80, 84);
+    expect(data.minY, closeTo(a.min, 1e-9));
+    expect(data.maxY, closeTo(a.max, 1e-9));
+    expect(data.minY > 75.5, isTrue);
   });
 
   testWidgets('a Cut with progress: axis line, START line (label under it, at '

@@ -133,9 +133,11 @@ const double kWeightTrendBottomReserved = 20;
 
 /// The weight-trend card: range chips, a legend, the shared graph
 /// ([WeightTrendGraph]: every real weigh-in of the range, a gold dot per
-/// weigh-in and a green one where the day has a progress photo, a dashed goal
-/// line, a **date-proportional** x-axis so the gap between weigh-ins renders
-/// at its true width).
+/// weigh-in and a green one where the day has a progress photo, a left axis
+/// fitted to the weigh-ins, a dashed goal line when the goal lies on it (else
+/// the legend row's goal note, [weightTrendGoalNote]), a
+/// **date-proportional** x-axis so the gap between weigh-ins renders at its
+/// true width).
 ///
 /// Obs 4 (2026-06-02): the old Home sparkline drew a single dot when only one
 /// point fell in the range (the founder logged after a 7+ day gap → lone dot,
@@ -260,6 +262,19 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
     // The app's one rule of "reached" (OI-638).
     final reachedGoal =
         targetReached(goal: widget.goal, latest: latest, target: target);
+    // Where the goal lies against the graph's own axis: the SAME rule on the
+    // same values the graph is handed, so the note and the line agree. Only
+    // when a graph is drawn (two days or more).
+    final dataRange = days.length >= 2
+        ? weightTrendDataRange(
+            [for (final d in days) d.weight], [for (final m in markers) m.y])
+        : null;
+    final goalPlacement = dataRange == null
+        ? WeightTrendGoalPlacement.none
+        : weightTrendGoalPlacement(
+            target, weightTrendYAxis(dataRange.lo, dataRange.hi));
+    final noteBelow = goalPlacement == WeightTrendGoalPlacement.below;
+    final showNote = noteBelow || goalPlacement == WeightTrendGoalPlacement.above;
 
     return _card(
       child: Column(
@@ -322,20 +337,52 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
           ),
           // The legend line is always reserved, so switching chips never
           // changes the card's height.
+          // One row scaled down as a whole when it does not fit (a large
+          // system font, a narrow card): it never overflows and stays 18 px.
+          // No flex child may sit inside the FittedBox.
           SizedBox(
             height: 18,
-            child: !(showGold || showGreen)
+            child: !(showGold || showGreen || showNote)
                 ? null
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: Row(
-                      key: const Key('weight_trend_legend'),
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showGold) _legendEntry(AppColors.accent, 'WEIGH-IN'),
-                        if (showGold && showGreen) const SizedBox(width: 12),
-                        if (showGreen) Flexible(child: _photoLegendEntry()),
-                      ],
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showGold || showGreen)
+                            Row(
+                              key: const Key('weight_trend_legend'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (showGold)
+                                  _legendEntry(AppColors.accent, 'WEIGH-IN'),
+                                if (showGold && showGreen)
+                                  const SizedBox(width: 12),
+                                // With the note the short form keeps the
+                                // row inside a 320 px screen.
+                                if (showGreen)
+                                  _photoLegendEntry(short: showNote),
+                              ],
+                            ),
+                          if ((showGold || showGreen) && showNote)
+                            const SizedBox(width: 16),
+                          if (showNote)
+                            Semantics(
+                              label: weightTrendGoalNoteSpoken(target,
+                                  below: noteBelow),
+                              excludeSemantics: true,
+                              child: Text(
+                                  weightTrendGoalNote(target, below: noteBelow),
+                                  key: const Key('weight_trend_goal_note'),
+                                  maxLines: 1,
+                                  style: AppTypography.monoXs.copyWith(
+                                      color: AppColors.ok, letterSpacing: 1.5)),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
           ),
@@ -353,8 +400,14 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
               children: [
                 const Icon(Icons.check_circle, size: 14, color: AppColors.ok),
                 const SizedBox(width: 6),
-                Text("You've reached your goal weight!",
-                    style: AppTypography.bodySm.copyWith(color: AppColors.ok)),
+                // Flexible: at a large system font the line overflowed the
+                // card (found 2026-12-14 by the fitted-axis tests).
+                Flexible(
+                  child: Text("You've reached your goal weight!",
+                      textAlign: TextAlign.center,
+                      style:
+                          AppTypography.bodySm.copyWith(color: AppColors.ok)),
+                ),
               ],
             ),
           ],
@@ -408,8 +461,9 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
         ],
       );
 
-  /// The legend's photo entry: the lane's chip, small, and what a tap does.
-  Widget _photoLegendEntry() => Row(
+  /// The legend's photo entry: the lane's chip, small, and what a tap does
+  /// ([short]: `PHOTO` alone, beside the goal note).
+  Widget _photoLegendEntry({required bool short}) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
@@ -425,16 +479,15 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
                 const Icon(Icons.photo_camera, size: 6, color: AppColors.ok),
           ),
           const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-                widget.onPhotoMarkerTap != null
-                    ? kWeightTrendLegendPhotoTap
-                    : kWeightTrendLegendPhoto,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.monoXs
-                    .copyWith(color: AppColors.textMute, letterSpacing: 1.5)),
-          ),
+          // Not Flexible: it sits inside the legend row's FittedBox, which
+          // scales the whole row instead of cutting this text.
+          Text(
+              widget.onPhotoMarkerTap != null && !short
+                  ? kWeightTrendLegendPhotoTap
+                  : kWeightTrendLegendPhoto,
+              maxLines: 1,
+              style: AppTypography.monoXs
+                  .copyWith(color: AppColors.textMute, letterSpacing: 1.5)),
         ],
       );
 

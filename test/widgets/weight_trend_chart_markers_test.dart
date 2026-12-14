@@ -96,7 +96,7 @@ void main() {
   final gapAtFive = _entries([0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]);
 
   testWidgets('no photos: one straight bar of gold dots, no touch callback, '
-      'the axis on step multiples', (tester) async {
+      'the axis fitted to the data', (tester) async {
     await _pump(tester, gapAtFive);
     final data = _data(tester);
     expect(data.lineBarsData, hasLength(1));
@@ -105,9 +105,9 @@ void main() {
     expect(bar.isCurved, isFalse);
     expect(data.minX, 0);
     expect(data.maxX, 13);
-    // 80 flat: 0.3 kg of headroom, snapped to the 0.5 step.
-    expect(data.minY, 79.5);
-    expect(data.maxY, 80.5);
+    // 80 flat: drawn across the 2 kg minimum span (founder 2026-12-14).
+    expect(data.minY, closeTo(79, 1e-9));
+    expect(data.maxY, closeTo(81, 1e-9));
     expect(data.lineTouchData.touchCallback, isNull);
     for (var i = 0; i < 13; i++) {
       expect(_dot(data, i).color, AppColors.accent);
@@ -204,7 +204,8 @@ void main() {
   });
 
   testWidgets('the axes widen for a photo after the last point and for a '
-      'saved weight off the line, with and without a goal', (tester) async {
+      'saved weight off the line; a goal under the data does not widen them '
+      '(founder 2026-12-14)', (tester) async {
     final photos = [
       _photo('after', _start.add(const Duration(days: 16)), kg: 84),
     ];
@@ -217,11 +218,14 @@ void main() {
     expect(data.maxY > 84, isTrue);
 
     await _pump(tester, gapAtFive, photos: photos, target: 75);
+    await tester.pump(const Duration(milliseconds: 300));
     data = _data(tester);
-    final b = weightTrendYAxis(75, 84);
-    expect(data.minY, b.min);
-    expect(data.maxY, b.max);
-    expect(data.minY < 75, isTrue);
+    expect(data.minY, closeTo(a.min, 1e-9));
+    expect(data.maxY, closeTo(a.max, 1e-9));
+    expect(data.minY > 75, isTrue);
+    // No goal line on the plot: the legend row names it.
+    expect(data.extraLinesData.horizontalLines, hasLength(1));
+    expect(find.text('GOAL 75 KG ↓'), findsOneWidget);
   });
 
   testWidgets('the tooltip is the real weight and date of the touched point; '
@@ -508,5 +512,155 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_photoLegend, findsOneWidget);
     });
+  });
+
+  // Founder 2026-12-14 (plan docs/plans/weight-graph-fit-axis.md): the axis
+  // is fitted to the weigh-ins; a goal off it is named in the legend row.
+  group('the goal note', () {
+    final _note = find.byKey(const Key('weight_trend_goal_note'));
+    final legendRow = find.ancestor(
+        of: find.byType(FittedBox).first, matching: find.byType(SizedBox));
+
+    List<WeightTrendPoint> falling() =>
+        _entries(List.generate(14, (i) => i), kgOf: (d) => 80 - d * 0.5);
+
+    testWidgets('a goal under the data: the note, the short photo entry, no '
+        'goal line, and the note agrees with the graph', (tester) async {
+      await _pump(tester, falling(), target: 70, photos: [
+        _photo('a', _start.add(const Duration(days: 5))),
+      ]);
+      expect(find.text('GOAL 70 KG ↓'), findsOneWidget);
+      expect(
+          find.descendant(of: _legend, matching: find.text('PHOTO')),
+          findsOneWidget);
+      expect(find.textContaining('TAP TO VIEW'), findsNothing);
+      final data = _data(tester);
+      expect(data.extraLinesData.horizontalLines, hasLength(1));
+      expect(70 < data.minY, isTrue);
+      // What a screen reader says.
+      expect(tester.getSemantics(_note).label,
+          'Goal 70 kilograms, below this range');
+    });
+
+    testWidgets('a goal above the data: ↑, and the semantics say above',
+        (tester) async {
+      await _pump(tester, falling(), target: 90);
+      expect(find.text('GOAL 90 KG ↑'), findsOneWidget);
+      expect(tester.getSemantics(_note).label,
+          'Goal 90 kilograms, above this range');
+    });
+
+    testWidgets('a goal on the axis: the dashed line, no note, the full '
+        'photo legend', (tester) async {
+      await _pump(tester, falling(), target: 75, photos: [
+        _photo('a', _start.add(const Duration(days: 5))),
+      ]);
+      expect(_note, findsNothing);
+      expect(find.textContaining('TAP TO VIEW'), findsOneWidget);
+      final lines = _data(tester).extraLinesData.horizontalLines;
+      expect(lines, hasLength(2));
+      expect(lines.last.y, 75);
+    });
+
+    testWidgets('a photo dot off the line widens the axis for the note too: '
+        'card and graph read the same range', (tester) async {
+      // Weigh-ins 80 .. 76.5 with none on day 6; a photo that day saved at
+      // 74 kg draws its own dot there and stretches the axis below 74.
+      final days = [for (var i = 0; i < 14; i++) if (i != 6) i];
+      await _pump(tester, _entries(days, kgOf: (d) => 80 - d * 0.25),
+          target: 73.6,
+          photos: [_photo('p', _start.add(const Duration(days: 6)), kg: 74)]);
+      final data = _data(tester);
+      expect(data.minY < 73.6, isTrue, reason: '${data.minY}');
+      expect(_note, findsNothing);
+      expect(data.extraLinesData.horizontalLines.last.y, 73.6);
+    });
+
+    testWidgets('no goal: no note, no line', (tester) async {
+      await _pump(tester, falling());
+      expect(_note, findsNothing);
+      expect(_data(tester).extraLinesData.horizontalLines, hasLength(1));
+    });
+
+    testWidgets('one weigh-in draws no graph and no note', (tester) async {
+      await _pump(tester, _entries([0]), target: 70);
+      expect(find.byType(LineChart), findsNothing);
+      expect(_note, findsNothing);
+    });
+
+    testWidgets('more than 120 days and no photo: the note alone, no legend',
+        (tester) async {
+      await _pump(tester, _entries(List.generate(130, (i) => i)), target: 70);
+      // The All chip draws every day: gold dots are off above 120.
+      await tester.ensureVisible(find.text('All'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+      expect(_legend, findsNothing);
+      expect(_note, findsOneWidget);
+    });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('a 320 px screen at text scale $scale: the legend row '
+          'never overflows and stays 18 px', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = const Size(320, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                child: WeightTrendChart(
+                  entries: falling(),
+                  targetWeight: 300,
+                  photos: [_photo('a', _start.add(const Duration(days: 5)))],
+                  onPhotoMarkerTap: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(_note, findsOneWidget);
+        final row = tester.getSize(legendRow);
+        expect(row.height, 18);
+        expect(row.width <= 320 - 44, isTrue);
+      });
+    }
+
+    testWidgets('a range chip that brings the goal onto the axis swaps the '
+        'note for the line', (tester) async {
+      // 60 days falling 0.1 kg a day: 85 .. 79.1. Goal 81.
+      await _pump(tester,
+          _entries(List.generate(60, (i) => i), kgOf: (d) => 85 - d * 0.1),
+          target: 81);
+      await tester.ensureVisible(find.text('1W'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1W'));
+      await tester.pumpAndSettle();
+      // The last week (with the weigh-in carried in before it) is about
+      // 79.8 .. 79.1, drawn up to about 80.1: the goal is above it.
+      expect(find.text('GOAL 81 KG ↑'), findsOneWidget,
+          reason: '${_data(tester).minY}..${_data(tester).maxY}');
+      await tester.ensureVisible(find.text('All'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+      expect(_note, findsNothing);
+      expect(_data(tester).extraLinesData.horizontalLines.last.y, 81);
+    });
+  });
+
+  testWidgets('the goal reached line wraps at a large font instead of '
+      'overflowing the card', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(tester, _entries([0, 1, 2]), target: 80);
+    expect(tester.takeException(), isNull);
+    expect(find.text("You've reached your goal weight!"), findsOneWidget);
   });
 }
