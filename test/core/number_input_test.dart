@@ -80,6 +80,14 @@ void main() {
           reason: 'a NEW third decimal is still refused');
     });
 
+    test('a prefilled 12345 in a 4-digit field stays editable (the int side)',
+        () {
+      expect(_edit('12345', '1234', ints: 4, decs: 0), '1234');
+      expect(_edit('12345', '12346', ints: 4, decs: 0), '12346');
+      expect(_edit('12345', '123456', ints: 4, decs: 0), '12345',
+          reason: 'a NEW sixth digit is still refused');
+    });
+
     test('imperial total inches 68.9 edits to 69.9', () {
       expect(_edit('68.9', '69.9'), '69.9');
     });
