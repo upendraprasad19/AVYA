@@ -21,6 +21,7 @@ import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/meal_slot_inference.dart';
@@ -67,17 +68,17 @@ EditMacrosSavePlan editMacrosSavePlan({
 }) {
   final typed = typedFields(initial: initial, current: current);
   double? macro(String f) {
-    final v = double.tryParse(current[f] ?? '') ?? 0;
+    final v = parseNumberInput(current[f] ?? '') ?? 0;
     if (!unknown.contains(f)) return v;
     return typed.contains(f) ? v : null;
   }
 
   return (
-    calories: double.tryParse(current['calories'] ?? '') ?? 0,
+    calories: parseNumberInput(current['calories'] ?? '') ?? 0,
     protein: macro('protein'),
     carbs: macro('carbs'),
     fat: macro('fat'),
-    fiber: double.tryParse(current['fiber'] ?? '') ?? 0,
+    fiber: parseNumberInput(current['fiber'] ?? '') ?? 0,
     stated: {for (final f in unknown) if (typed.contains(f)) f},
   );
 }
@@ -231,6 +232,18 @@ class _EditMacrosSheetState extends ConsumerState<EditMacrosSheet> {
     Navigator.of(context).pop();
   }
 
+  // number-field 3b (diagnose 4f7a3c): the shared field, whole numbers only
+  // (the prefill is an int): a sign, an exponent, a letter or a decimal is
+  // refused; the save parses with `parseNumberInput`, so `-5`, `1e9` and
+  // `Infinity` can never reach `updateFoodLog`'s `.round()`.
+  static const Map<String, int> _maxIntDigits = {
+    'calories': 5,
+    'protein': 4,
+    'carbs': 4,
+    'fat': 4,
+    'fiber': 3,
+  };
+
   Widget _macroField(String label, String field, Color accentColor) {
     return Expanded(
       child: Column(
@@ -244,10 +257,12 @@ class _EditMacrosSheetState extends ConsumerState<EditMacrosSheet> {
             ),
           ),
           const SizedBox(height: 4),
-          TextField(
-            key: Key('edit_macros_field_$field'),
-            controller: _ctl[field],
-            keyboardType: TextInputType.number,
+          WardNumberInput(
+            fieldKey: Key('edit_macros_field_$field'),
+            controller: _ctl[field]!,
+            maxIntDigits: _maxIntDigits[field]!,
+            maxDecimals: 0,
+            last: field == 'fiber',
             style: AppTypography.h3.copyWith(color: accentColor),
             decoration: InputDecoration(
               filled: true,

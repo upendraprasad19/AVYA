@@ -9,13 +9,14 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_meal_items_view.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/widgets/ai_breakdown_card.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 
 class _Notifier extends AiBreakdownNotifier {
   @override
@@ -117,30 +118,38 @@ void main() {
       expect(find.text('Fat unknown, counts as 0'), findsOneWidget);
     });
 
-    testWidgets('a typed 0 is a statement; a space or a sign cannot be typed',
+    testWidgets('a typed 0 is a statement; a space or a sign is refused '
+        '(number-field 3b: the field keeps its text, nothing is cut)',
         (tester) async {
       final c = await _pump(tester);
       await tester.tap(find.byIcon(Icons.edit).first);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(1), ' 5');
-      expect(tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text, '5',
-          reason: 'digits only: the space never reaches Save, which would parse it as null');
+      expect(tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text, '',
+          reason: 'refused: the blank unknown protein stays blank');
       await tester.enterText(find.byType(TextField).at(3), '-3');
-      expect(tester.widget<TextField>(find.byType(TextField).at(3)).controller!.text, '3');
+      expect(tester.widget<TextField>(find.byType(TextField).at(3)).controller!.text, '');
       await tester.enterText(find.byType(TextField).at(3), '0');
       await tester.tap(find.text('SAVE'));
       await tester.pumpAndSettle();
-      expect(_items(c).first.unknown, isEmpty);
+      expect(_items(c).first.unknown, ['protein'],
+          reason: 'fat was stated (0); the refused protein was not');
       expect(_items(c).first.fat, '0g');
     });
 
-    testWidgets('the digits-only formatter is on every number field', (tester) async {
+    testWidgets('every number field is the shared field with no decimals',
+        (tester) async {
       await _pump(tester);
       await tester.tap(find.byIcon(Icons.edit).first);
       await tester.pumpAndSettle();
-      for (final f in tester.widgetList<TextField>(find.byType(TextField))) {
-        expect(f.inputFormatters, isNotNull);
-        expect(f.inputFormatters!.any((x) => x is FilteringTextInputFormatter), isTrue);
+      final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+      final numbers = tester.widgetList<WardNumberInput>(find.byType(WardNumberInput)).toList();
+      expect(numbers, hasLength(5));
+      expect(numbers.map((n) => n.maxIntDigits), [5, 4, 4, 4, 3]);
+      expect(numbers.every((n) => n.maxDecimals == 0), isTrue);
+      expect(numbers.last.last, isTrue, reason: 'Done on fiber');
+      for (final f in fields.skip(fields.length - 5)) {
+        expect(f.inputFormatters!.any((x) => x is NumberInputFormatter), isTrue);
       }
     });
   });

@@ -7,6 +7,7 @@
 // it: the entry row carries `unknown_fields` and each item carries `unknown`,
 // both lists of [kLoggedUnknownFields] in this canonical order, present ONLY
 // when non-empty (every other row stays byte-identical).
+import '../utils/number_input.dart' show parseNumberInput;
 import 'custom_food_rules.dart' show customFoodUnknownFields;
 
 /// The values a logged entry can remember as unknown: exactly the macros 6a
@@ -95,7 +96,9 @@ Set<String> typedFields({
   for (final e in current.entries) {
     final text = e.value.trim();
     if (text.isEmpty) continue;
-    if (double.tryParse(text) == null) continue;
+    // The shared parse (number-field 3b): a sign, an exponent, NaN or
+    // Infinity is no statement.
+    if (parseNumberInput(text) == null) continue;
     if (text == (initial[e.key] ?? '').trim()) continue;
     out.add(e.key);
   }

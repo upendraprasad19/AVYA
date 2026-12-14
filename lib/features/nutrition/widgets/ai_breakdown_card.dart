@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -390,7 +391,8 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                 children: [
                   Expanded(
                       child: _editField(
-                          'Calories', calCtrl, AppColors.accent)),
+                          'Calories', calCtrl, AppColors.accent,
+                          maxIntDigits: 5)),
                   const SizedBox(width: 6),
                   Expanded(
                       child: _editField('Protein (g)', proteinCtrl,
@@ -414,7 +416,8 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                   const SizedBox(width: 6),
                   Expanded(
                       child:
-                          _editField('Fiber (g)', fiberCtrl, AppColors.ok)),
+                          _editField('Fiber (g)', fiberCtrl, AppColors.ok,
+                              maxIntDigits: 3, last: true)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -424,12 +427,11 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                   onTap: () {
                     ref.read(aiBreakdownProvider.notifier).updateItem(
                           index,
-                          calories:
-                              int.tryParse(calCtrl.text) ?? item.calories,
-                          protein: int.tryParse(proteinCtrl.text) ?? 0,
-                          carbs: int.tryParse(carbsCtrl.text) ?? 0,
-                          fat: int.tryParse(fatCtrl.text) ?? 0,
-                          fiber: int.tryParse(fiberCtrl.text) ?? item.fiber,
+                          calories: _wholeOf(calCtrl.text) ?? item.calories,
+                          protein: _wholeOf(proteinCtrl.text) ?? 0,
+                          carbs: _wholeOf(carbsCtrl.text) ?? 0,
+                          fat: _wholeOf(fatCtrl.text) ?? 0,
+                          fiber: _wholeOf(fiberCtrl.text) ?? item.fiber,
                           stated: statedByWholeNumber(
                             initial: initialTexts,
                             current: {
@@ -466,8 +468,12 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
     );
   }
 
+  /// A field's whole number, or null (number-field 3b: the shared parse, so
+  /// a sign, an exponent or `Infinity` can never reach the save).
+  static int? _wholeOf(String text) => parseNumberInput(text)?.round();
+
   Widget _editField(String label, TextEditingController ctrl, Color color,
-      {String? hint}) {
+      {String? hint, int maxIntDigits = 4, bool last = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -485,14 +491,15 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
             borderRadius: BorderRadius.circular(AppRadius.sharp),
             border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
-          child: TextField(
+          // Whole numbers only (the shared field with no decimals): a space, a
+          // sign or a point is refused, so it can never save 0 or read as a
+          // statement under the typed-field marker rule. Calories 5 digits,
+          // macros 4, fiber 3 (number-field 3b).
+          child: WardNumberInput(
             controller: ctrl,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: false),
-            // Whole numbers only: Save parses with int.tryParse, so a space, a
-            // sign or a point would save 0 (and, with a typed-field marker rule,
-            // must never read as a statement).
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            maxIntDigits: maxIntDigits,
+            maxDecimals: 0,
+            last: last,
             style: AppTypography.body.copyWith(
               fontWeight: FontWeight.w600,
               color: color,

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -26,6 +25,7 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/custom_food_estimate.dart';
 import '../services/custom_food_estimator.dart';
@@ -327,6 +327,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                             _unit,
                             fieldKey: const Key('custom_food_serving_g'),
                             onChangedText: (_) => _onWeightChanged(),
+                            maxIntDigits: 5,
                             hint: '100')),
                   ],
                 ),
@@ -403,6 +404,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                         child: _buildNumberField(
                             'Fiber', _ctl['fiber']!, 'g',
                             fieldKey: const Key('custom_food_fiber'),
+                            last: true,
                             hint: 'optional')),
                     const SizedBox(width: 8),
                     const Expanded(child: SizedBox()),
@@ -966,6 +968,8 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       String label, TextEditingController controller, String suffix,
       {Key? fieldKey,
       String hint = '0',
+      int maxIntDigits = 6,
+      bool last = false,
       void Function(String)? onChangedText}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -985,17 +989,20 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
           child: Row(
             children: [
               Expanded(
-                child: TextField(
-                  key: fieldKey,
+                // number-field 3b (diagnose 6a1c4f): the shared field. A comma
+                // reads as a dot and a second decimal is REFUSED (the old
+                // `allow(^\d*\.?\d{0,1})` kept only its match, so `1,5`
+                // became `1` and `3.71` became `3.7`). Weight 5.1, values
+                // 6.1 (a 10000 g serving of a 2000 kcal / 100 g food is
+                // 200000); the 1..10000 weight rule stays in the validator.
+                child: WardNumberInput(
+                  fieldKey: fieldKey,
                   controller: controller,
                   enabled: !_locked,
+                  maxIntDigits: maxIntDigits,
+                  maxDecimals: 1,
+                  last: last,
                   onChanged: (v) => setState(() => onChangedText?.call(v)),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d*\.?\d{0,1}')),
-                  ],
                   style: AppTypography.body.copyWith(color: AppColors.textPrimary),
                   decoration: InputDecoration(
                     hintText: hint,

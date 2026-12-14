@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import '../services/diet_plan_free_item.dart';
 import '../providers/diet_serving_view_provider.dart';
 import '../services/diet_plan_generator.dart';
@@ -67,6 +69,23 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
   late final double _maxM;
   late final TextEditingController _grams;
 
+  /// Whether the box holds the user's own typing (number-field 3b, diagnose
+  /// 2d8e5b). Until the first edit (and after every stepper tap, which writes
+  /// a valid value) the box shows `_m`; a `standard_serving_g` under 0.5 g
+  /// opens with text `0` while `_m` is valid, so validity is judged on `_m`
+  /// until the user types.
+  bool _edited = false;
+
+  /// The amount Add would add equals what the box shows: the typed grams
+  /// within 1..2000, or the sheet's own value before any typing.
+  bool get _inRange {
+    if (!_edited) return true;
+    final g = parseNumberInput(_grams.text);
+    return g != null &&
+        g >= kDietPortionMinGrams &&
+        g <= kDietPortionMaxGrams;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +119,7 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
     setState(() {
       _m = m.clamp(lo, hi).toDouble();
       _grams.text = _fmtG(_stdG * _m);
+      _edited = false;
     });
   }
 
@@ -108,11 +128,18 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
     _setM(snapped + dir * _step);
   }
 
+  /// `_m` follows the box only for a value inside 1..2000 g; outside it (or
+  /// empty) the box is left as typed and Add is disabled, so the amount added
+  /// is never one the box does not show (it used to clamp `_m` and keep the
+  /// text: `5000` in the box added 2000 g, `0` added 1 g).
   void _onGrams(String text) {
-    final g = double.tryParse(text.trim());
-    if (g == null) return;
-    final clamped = g.clamp(kDietPortionMinGrams, kDietPortionMaxGrams).toDouble();
-    setState(() => _m = clamped / _stdG);
+    setState(() {
+      _edited = true;
+      final g = parseNumberInput(text);
+      if (g != null && g >= kDietPortionMinGrams && g <= kDietPortionMaxGrams) {
+        _m = g / _stdG;
+      }
+    });
   }
 
   @override
@@ -121,6 +148,11 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
     final dim = AppTypography.bodySm
         .copyWith(fontSize: 12, color: AppColors.textDim);
     final hasCalories = dietRowHasCalories(widget.row);
+    final inRange = _inRange;
+    // While the box is out of range the name and the macro line keep the last
+    // valid amount, drawn at the disabled opacity so they never read as what
+    // Add will add.
+    final shownOpacity = inRange ? 1.0 : 0.45;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
@@ -128,11 +160,15 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(item.name,
-                style: AppTypography.body.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary)),
+            Opacity(
+              key: const ValueKey('diet_portion_name_opacity'),
+              opacity: shownOpacity,
+              child: Text(item.name,
+                  style: AppTypography.body.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary)),
+            ),
             if (widget.processed || widget.yours) ...[
               const SizedBox(height: 4),
               Text(widget.yours ? 'Yours' : 'Processed',
@@ -173,10 +209,12 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
                 const SizedBox(width: 12),
                 SizedBox(
                   width: 96,
-                  child: TextField(
-                    key: const ValueKey('diet_portion_grams'),
+                  child: WardNumberInput(
+                    fieldKey: const ValueKey('diet_portion_grams'),
                     controller: _grams,
-                    keyboardType: TextInputType.number,
+                    maxIntDigits: 4,
+                    maxDecimals: 0,
+                    last: true,
                     onChanged: _onGrams,
                     style: AppTypography.body
                         .copyWith(color: AppColors.textPrimary),
@@ -185,20 +223,28 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
                         suffixText: widget.view == DietServingView.grams &&
                                 isLiquidFood(item.foodId)
                             ? 'ml'
-                            : 'g'),
+                            : 'g',
+                        suffixStyle: AppTypography.body.copyWith(
+                            color: inRange
+                                ? AppColors.textDim
+                                : AppColors.warn)),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            Text(
-              '${item.calories} kcal · P ${item.protein}g · '
-              'C ${item.carbs}g · F ${item.fat}g',
-              key: const ValueKey('diet_portion_macros'),
-              style: AppTypography.body.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.accent),
+            Opacity(
+              key: const ValueKey('diet_portion_macros_opacity'),
+              opacity: shownOpacity,
+              child: Text(
+                '${item.calories} kcal · P ${item.protein}g · '
+                'C ${item.carbs}g · F ${item.fat}g',
+                key: const ValueKey('diet_portion_macros'),
+                style: AppTypography.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.accent),
+              ),
             ),
             if (!hasCalories) ...[
               const SizedBox(height: 8),
@@ -212,8 +258,9 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
               width: double.infinity,
               child: FilledButton(
                 key: const ValueKey('diet_portion_add'),
-                onPressed:
-                    hasCalories ? () => Navigator.of(context).pop(item) : null,
+                onPressed: hasCalories && inRange
+                    ? () => Navigator.of(context).pop(item)
+                    : null,
                 child: const Text('Add to plan'),
               ),
             ),

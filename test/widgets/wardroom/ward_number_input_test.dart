@@ -241,4 +241,53 @@ void main() {
     await tester.enterText(find.byKey(const Key('b')), '17.5');
     expect(form.b.text, '175');
   });
+
+  // number-field 3b: `enabled` and `fieldKey` are forwarded to the TextField.
+  testWidgets('enabled: false: the TextField is disabled and a tap leaves it '
+      'unfocused', (tester) async {
+    final c = TextEditingController(text: '12');
+    final node = FocusNode();
+    addTearDown(c.dispose);
+    addTearDown(node.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: WardNumberInput(
+          controller: c,
+          focusNode: node,
+          maxIntDigits: 3,
+          maxDecimals: 0,
+          enabled: false,
+        ),
+      ),
+    ));
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(node.hasFocus, isFalse);
+    expect(c.text, '12');
+  });
+
+  testWidgets('fieldKey sits on the TextField; the widget key on the wrapper',
+      (tester) async {
+    final c = TextEditingController(text: '5');
+    addTearDown(c.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: WardNumberInput(
+          key: const Key('wrapper'),
+          fieldKey: const ValueKey('inner'),
+          controller: c,
+          maxIntDigits: 3,
+          maxDecimals: 0,
+        ),
+      ),
+    ));
+    expect(tester.widget(find.byKey(const ValueKey('inner'))), isA<TextField>());
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('inner'))).controller,
+        same(c));
+    expect(tester.widget(find.byKey(const Key('wrapper'))), isA<WardNumberInput>());
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue,
+        reason: 'enabled by default');
+  });
 }
+
