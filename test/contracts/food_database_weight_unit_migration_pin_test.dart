@@ -25,6 +25,9 @@ import 'package:uuid/uuid.dart';
 
 const _namespace = '5a1f0b0c-9dad-11d1-80b4-00c04fd430c8';
 const _file202 = 'supabase/migrations/202_food_database_weight_unit.sql';
+// OI-685: a second, data-only migration marks 16 ghee / cooking-oil rows (the guard count is 16).
+// Applied live 2026-12-13 (founder go); the file below is the applied migration.
+const _file210 = 'supabase/migrations/210_food_database_weight_unit_fats_oils.sql';
 final _uuidRe = RegExp(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
 
 /// Lower-cased, comments stripped (whole-line AND trailing `-- ...`), whitespace collapsed.
@@ -100,15 +103,34 @@ void main() {
   test('every ml row of the asset is marked by a migration that sets food_database.weight_unit', () {
     final marked = <String>{
       for (final n in _migrationsSettingTheColumn().values) ..._uuidRe.allMatches(n).map((m) => m.group(0)!),
+      ..._uuidRe.allMatches(_normalise(File(_file210).readAsStringSync())).map((m) => m.group(0)!),
     };
     final assetIds = _assetMlCloudIds();
-    expect(assetIds.length, 145, reason: 'the audited ml set of the asset');
+    expect(assetIds.length, 145 + 16, reason: 'the audited ml set of the asset (145 drinks + 16 fats and oils, OI-685)');
     expect(assetIds.difference(marked), isEmpty,
         reason: 'an asset ml row no migration marks (the seed scripts do not set the cloud column)');
   });
 
-  test('only migration 202 (so far) names food_database.weight_unit; a later one must be read here', () {
-    expect(_migrationsSettingTheColumn().keys.toList()..sort(), [_file202],
+  test('migration 210 is the data-only fats and oils marking: 16 distinct ids, guard 16, nothing else', () {
+    final n = _normalise(File(_file210).readAsStringSync());
+    expect(
+        n,
+        "set local lock_timeout = '5s'; do \$do\$ declare n integer; begin update public.food_database "
+        "set weight_unit = 'ml' where id in (<ids>); get diagnostics n = row_count; if n <> 16 then "
+        "raise exception 'food_database_weight_unit_fats_oils: expected 16 ml rows, updated %', n; "
+        "end if; end \$do\$;"
+            .replaceFirst('<ids>', n.substring(n.indexOf('where id in (') + 13, n.indexOf('); get diagnostics'))));
+    final seg = n.substring(n.indexOf('where id in (') + 13, n.indexOf('); get diagnostics'));
+    final ids = _uuidRe.allMatches(seg).map((m) => m.group(0)!).toList();
+    expect(ids.length, 16);
+    expect(ids.toSet().length, 16);
+    expect(seg.replaceAll(_uuidRe, '').replaceAll(RegExp(r"[\s(),']"), ''), isEmpty);
+  });
+
+  test('only migrations 202 and 210 name food_database.weight_unit; a later one must be read here', () {
+    expect(File(_file210).existsSync(), isTrue, reason: 'the applied migration 210');
+    final expected = <String>[_file202, _file210];
+    expect(_migrationsSettingTheColumn().keys.toList()..sort(), expected,
         reason: 'a later migration touching the column needs its own pin entry here, not silence');
   });
 }
