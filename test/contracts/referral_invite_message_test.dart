@@ -8,7 +8,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/referral_code_input.dart';
 import 'package:icanbefitter/features/profile/screens/invite_friends_sheet.dart'
-    show referralInviteMessage;
+    show referralInviteMessage, referralWhatsAppUri;
 
 const _link =
     'https://play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter';
@@ -26,6 +26,23 @@ void main() {
     expect(m, contains('copy this whole message and paste it'));
     expect(m, contains('within 7 days → 7 days of PRO'));
     expect(m.trimRight().endsWith(_link), isTrue);
+  });
+
+  // Diagnose 7e3b9d: the WhatsApp link carries the message whole, so every
+  // character that means something in a URL (&, #, +, %, newline, *, emoji)
+  // must come back out exactly.
+  test('the WhatsApp link round-trips the whole message', () {
+    for (final m in [
+      referralInviteMessage(code: 'AVYA-6Z9LLH15', link: _link),
+      'a&b=c#d+e%20f g\n*x* → 🎯 ?text=second',
+    ]) {
+      final uri = referralWhatsAppUri(m);
+      expect(uri.toString().startsWith('https://wa.me/?text='), isTrue);
+      expect(uri.queryParameters, {'text': m});
+      expect(uri.toString().contains(' '), isFalse);
+      expect(uri.toString().contains('\n'), isFalse);
+      expect(uri.fragment, isEmpty);
+    }
   });
 
   test('pasting the message yields exactly its code, for any code', () {

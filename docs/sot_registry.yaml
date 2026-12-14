@@ -22233,7 +22233,7 @@ concepts:
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/features/profile/screens/invite_friends_sheet.dart
-        line_range: 89-121
+        line_range: 105-137
         method: _load + _regenerate (no code -> ReferralCopy.codeIssueFailed with a Retry; the button comes back)
         semantic: render
         fields_read: [code, expiresAt]
