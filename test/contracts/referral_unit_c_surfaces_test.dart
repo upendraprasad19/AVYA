@@ -290,6 +290,71 @@ void main() {
       expect(find.text('AVYA-ABC12345'), findsOneWidget);
     });
 
+    // Diagnose 7e3b9d: WhatsApp on an iPhone keeps only the link of a text
+    // handed over by the browser share sheet. On web the sheet offers
+    // WhatsApp's own link, which carries the whole message.
+    Future<void> openShareState(WidgetTester tester,
+        {bool? whatsApp, Future<bool> Function(Uri)? launch}) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_host(
+        InviteFriendsSheet(
+          loadCodeForTest: () async => (
+            code: 'AVYA-6Z9LLH15',
+            expiresAt: DateTime.now().add(const Duration(days: 5)),
+          ),
+          whatsAppShareForTest: whatsApp,
+          launchForTest: launch,
+        ),
+        overrides: overrides(),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    const whatsAppKey = ValueKey('referral-share-whatsapp');
+
+    testWidgets('on web, Share on WhatsApp opens wa.me with the WHOLE invite '
+        'message', (tester) async {
+      final launched = <Uri>[];
+      await openShareState(tester, whatsApp: true, launch: (u) async {
+        launched.add(u);
+        return true;
+      });
+      await tester.ensureVisible(find.byKey(whatsAppKey));
+      await tester.tap(find.byKey(whatsAppKey));
+      await tester.pumpAndSettle();
+      expect(launched, hasLength(1));
+      final uri = launched.single;
+      expect(uri.scheme, 'https');
+      expect(uri.host, 'wa.me');
+      expect(uri.path, '/');
+      const link = 'https://play.google.com/store/apps/details'
+          '?id=com.icanbefitter.icanbefitter';
+      expect(uri.queryParameters.keys, ['text']);
+      expect(uri.queryParameters['text'],
+          referralInviteMessage(code: 'AVYA-6Z9LLH15', link: link));
+      expect(find.text('Could not open WhatsApp.'), findsNothing);
+      // The ordinary share button is still there for every other app.
+      expect(find.byType(WardButton), findsNWidgets(2));
+    });
+
+    testWidgets('a launch that fails says so', (tester) async {
+      await openShareState(tester, whatsApp: true, launch: (_) async => false);
+      await tester.ensureVisible(find.byKey(whatsAppKey));
+      await tester.tap(find.byKey(whatsAppKey));
+      await tester.pump();
+      expect(find.text('Could not open WhatsApp.'), findsOneWidget);
+    });
+
+    testWidgets('off the web (the default under test) the WhatsApp button is '
+        'not shown', (tester) async {
+      await openShareState(tester);
+      expect(find.byKey(whatsAppKey), findsNothing);
+      expect(find.byType(WardButton), findsOneWidget);
+    });
+
     for (final scale in [1.0, 2.0]) {
       testWidgets('fits 360x640 at ${scale}x text with the keyboard open, '
           'without overflow', (tester) async {
