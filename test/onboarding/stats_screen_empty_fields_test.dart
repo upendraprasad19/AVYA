@@ -139,11 +139,10 @@ void main() {
       (tester) async {
     tallScreen(tester);
     for (final (w, h) in const [('30', '100'), ('300', '250')]) {
-      await tester.pumpWidget(build('general_fitness', null));
+      // recomp has no goal rule: its suggestion (clamped into 40..250) is
+      // committed, so only the weight and height ranges are under test.
+      await tester.pumpWidget(build('recomp', null));
       await type(tester, 0, w);
-      // A typed target: at 30 kg the suggestion clamps to 40, outside the
-      // Maintain window, so none is offered (and none may be committed).
-      await type(tester, 1, w);
       await type(tester, 2, h);
       await tapText(tester, 'CONTINUE');
       expect(detailsExtra?['weight_kg'], double.parse(w), reason: w);
@@ -177,6 +176,7 @@ void main() {
     expect(goalExtra?['target_weight_kg'], isNull,
         reason: 'BACK writes the user\'s target only, never the ghost');
     expect(goalExtra?['weight_kg'], 75.0);
+    expect(goalExtra?['height_cm'], 178.0, reason: 'B-pass 520 F4');
 
     await tester.pumpWidget(build('lose_fat', null));
     await type(tester, 0, '75');
@@ -231,5 +231,94 @@ void main() {
     await tester.pump();
     expect(tf(tester, 1).controller?.text, '');
     expect(tf(tester, 1).decoration?.hintText, '78.0');
+  });
+
+  // B-pass 520 F1: just outside each edge is refused (the edges themselves
+  // continue, above).
+  testWidgets('just outside the edges: weight 29.9 / 300.5, height 99 / 251',
+      (tester) async {
+    tallScreen(tester);
+    for (final (w, h, msg) in const [
+      ('29.9', '175', 'Enter a weight between 30 and 300 kg'),
+      ('300.5', '175', 'Enter a weight between 30 and 300 kg'),
+      ('75', '99', 'Enter a height between 100 and 250 cm'),
+      ('75', '251', 'Enter a height between 100 and 250 cm'),
+    ]) {
+      await tester.pumpWidget(build('recomp', null));
+      await type(tester, 0, w);
+      await type(tester, 2, h);
+      await tapText(tester, 'CONTINUE');
+      expect(find.text(msg), findsOneWidget, reason: '$w / $h');
+      expect(detailsExtra, isNull, reason: '$w / $h');
+      // Let the snackbar go before the next case.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    }
+  });
+
+  // B-pass 520 F2: Build at 250 kg seeds 250 (the clamp), which is not above
+  // the weight: no suggestion, and CONTINUE commits nothing.
+  testWidgets('build_muscle at 250 kg: no suggestion, nothing committed',
+      (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(build('build_muscle', null));
+    await type(tester, 0, '250');
+    expect(tf(tester, 1).decoration?.hintText, '—');
+    expect(find.text('TARGET'), findsOneWidget);
+    await type(tester, 2, '180');
+    await tapText(tester, 'CONTINUE');
+    expect(detailsExtra, isNull);
+  });
+
+  // B-pass 520 F3: a target from before seeded_for_goal existed is kept.
+  testWidgets('a legacy target with no seeded_for_goal shows as typed text',
+      (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(build('build_muscle', {
+      'weight_kg': 75.0,
+      'height_cm': 178.0,
+      'target_weight_kg': 80.0,
+    }));
+    await tester.pump();
+    expect(tf(tester, 1).controller?.text, '80.0');
+  });
+
+  // B-pass 520 F6: a half-typed weight outside 30..300 shows no suggestion
+  // (it showed `SUGGESTED 40.0` while "7" was typed toward 72).
+  testWidgets('a half-typed weight "7" shows no suggestion', (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(build('build_muscle', null));
+    await type(tester, 0, '7');
+    expect(tf(tester, 1).decoration?.hintText, '—');
+    expect(find.text('TARGET'), findsOneWidget);
+    await type(tester, 0, '72');
+    expect(find.text('TARGET · SUGGESTED'), findsOneWidget);
+  });
+
+  // Diagnose 3e7b1d: a typed target outside 40..250 (or unreadable) is
+  // refused with a message, never moved into the range silently.
+  testWidgets('a typed target outside 40..250 is refused, the edges continue',
+      (tester) async {
+    tallScreen(tester);
+    for (final t in const ['0', '39.9', '250.5', '.']) {
+      await tester.pumpWidget(build('recomp', null));
+      await type(tester, 0, '75');
+      await type(tester, 1, t);
+      await type(tester, 2, '178');
+      await tapText(tester, 'CONTINUE');
+      expect(find.text('Enter a target between 40 and 250 kg'),
+          findsOneWidget, reason: t);
+      expect(detailsExtra, isNull, reason: t);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    }
+    for (final (w, t) in const [('75', '40'), ('200', '250')]) {
+      await tester.pumpWidget(build('recomp', null));
+      await type(tester, 0, w);
+      await type(tester, 1, t);
+      await type(tester, 2, '178');
+      await tapText(tester, 'CONTINUE');
+      expect(detailsExtra?['target_weight_kg'], double.parse(t), reason: t);
+    }
   });
 }

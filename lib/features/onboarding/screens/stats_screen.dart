@@ -79,14 +79,15 @@ class _StatsScreenState extends State<StatsScreen> {
     if (mounted) setState(() {});
   }
 
-  /// The target suggested from the CURRENT weight text, or null when there is
-  /// no usable weight or the suggestion would fail the goal's own rule (the
+  /// The target suggested from the CURRENT weight text, or null when the
+  /// weight is not one CONTINUE accepts (30..300 kg: a half-typed "7" shows
+  /// no suggestion, B-pass 520 F6) or the suggestion would fail the goal's own rule (the
   /// 40..250 clamp edges, e.g. 40 kg on a Cut): then the hint is `—` and an
   /// empty target at CONTINUE gets the missing-target popup, never a number
   /// the user did not type.
   double? _suggestion() {
     final weight = parseNumberInput(_weight.text);
-    if (weight == null || weight <= 0) return null;
+    if (weight == null || weight < 30 || weight > 300) return null;
     final s = seedTargetWeight(
       goal: widget.goal,
       currentKg: weight,
@@ -490,6 +491,15 @@ class _StatsScreenState extends State<StatsScreen> {
     }
     if (height < 100 || height > 250) {
       _showStatsSnackBar('Enter a height between 100 and 250 cm');
+      return;
+    }
+    // A TYPED target is saved as typed or refused, never moved into
+    // 40..250 by the clamp below (diagnose 3e7b1d: a typed 0 or 300 was
+    // silently saved as 40 or 250 on every goal, and a lone "." as the
+    // current weight on a goal without a rule).
+    if (_targetWeight.text.isNotEmpty &&
+        (targetWeight == null || targetWeight < 40 || targetWeight > 250)) {
+      _showStatsSnackBar('Enter a target between 40 and 250 kg');
       return;
     }
     // Target weight must agree with the goal (Cut below, Build above, Maintain

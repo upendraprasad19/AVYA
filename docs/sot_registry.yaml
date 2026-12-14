@@ -13168,7 +13168,7 @@ concepts:
       then local; kill-switch disable_bodyfat_heal. No daily_calories backfill.
     writers:
       - file: lib/features/onboarding/screens/stats_screen.dart
-        method: _onContinue (route extra body_fat_pct)
+        method: _onCalibrate (route extra body_fat_pct)
         notes: forwards the RAW nullable body-fat (was `bodyFat ?? 18.0`).
       - file: lib/features/onboarding/screens/plan_screen.dart
         method: _computeTargets (preview) + _onReportForDuty (setAnswer body_fat_percent)
