@@ -9187,7 +9187,7 @@ concepts:
         semantic: pass-through
         fields_read: [weightEntriesOf(healthBox.toMap())]
       - file: lib/features/home/widgets/weight_log_sheet.dart
-        line_range: 88-110
+        line_range: 91-112
         method: _loadLastWeightData
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()).last]
@@ -22538,7 +22538,7 @@ concepts:
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
-        line_range: 58-71
+        line_range: 60-74
         method: initState
         notes: |
           _WeightLogSheetState.initState. The link decision, latched once: the flag is read first, and only then the
