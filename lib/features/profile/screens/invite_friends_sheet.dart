@@ -176,8 +176,11 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
     }
   }
 
-  static const _playStore =
-      'https://play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter';
+  // No `https://` on purpose (diagnose `a91d4c`): WhatsApp on an iPhone keeps
+  // ONLY the link of a text that holds the Play listing with its scheme, and
+  // drops the code with the rest. Without the scheme the text arrives whole
+  // and WhatsApp still shows the address as a tappable link.
+  static const _playStore = referralPlayLink;
 
   Future<void> _share() async {
     final code = _code;
@@ -185,10 +188,9 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
     await Share.share(referralInviteMessage(code: code, link: _playStore));
   }
 
-  /// Web only (diagnose `7e3b9d`): WhatsApp on an iPhone keeps only the link
-  /// of a text handed over by the browser share sheet, so the message goes
-  /// through WhatsApp's own link instead. No `await` before the launch: a
-  /// browser opens a new tab only inside the tap itself.
+  /// Web only (diagnose `7e3b9d`): a direct way into WhatsApp with the message
+  /// pre-filled. No `await` before the launch: a browser opens a new tab only
+  /// inside the tap itself.
   Future<void> _shareOnWhatsApp() async {
     final code = _code;
     if (code == null) return;
@@ -566,8 +568,17 @@ String referralInviteMessage({required String code, required String link}) =>
     'Tip: copy this whole message and paste it into the code box in the app.\n\n'
     '📲 $link';
 
+/// The Play listing as the invite message carries it: WITHOUT a scheme
+/// (diagnose `a91d4c`, measured on the founder's iPhone 2026-12-14: with
+/// `https://` WhatsApp kept only the link; without it the whole text arrived
+/// and the address was still tappable).
+const referralPlayLink =
+    'play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter';
+
 /// PURE. WhatsApp's own share link carrying [message] whole (diagnose
-/// `7e3b9d`). `wa.me/?text=` opens the WhatsApp app (or WhatsApp Web) with the
-/// text pre-filled and lets the person pick the chat.
-Uri referralWhatsAppUri(String message) =>
-    Uri.parse('https://wa.me/?text=${Uri.encodeComponent(message)}');
+/// `7e3b9d`): it opens the WhatsApp app (or WhatsApp Web) with the text
+/// pre-filled and lets the person pick the chat. `api.whatsapp.com/send`, not
+/// the short `wa.me`: the short address's redirect turns an emoji into U+FFFD
+/// (diagnose `a91d4c`).
+Uri referralWhatsAppUri(String message) => Uri.parse(
+    'https://api.whatsapp.com/send?text=${Uri.encodeComponent(message)}');

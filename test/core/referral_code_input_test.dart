@@ -6,12 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/referral_code_input.dart';
 import 'package:icanbefitter/features/profile/screens/invite_friends_sheet.dart'
-    show referralInviteMessage;
+    show referralInviteMessage, referralPlayLink;
 
 const _code = 'AVYA-6Z9LLH15';
 const _other = 'AVYA-ABCDEFGH';
-const _link =
-    'https://play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter';
+const _link = referralPlayLink;
 final _message = referralInviteMessage(code: _code, link: _link);
 
 /// One edit as the framework reports it: [old] with [selStart, selEnd)

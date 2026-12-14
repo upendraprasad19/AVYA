@@ -56,3 +56,5 @@ touched_layers_checked:
 # Referral share: WhatsApp on an iPhone kept only the link
 
 The web app hands the invite message to the browser share sheet as plain text. Notes and Telegram on the founder's iPhone showed the whole text; WhatsApp showed only the Play link. The app cannot change what WhatsApp's share extension keeps, so on web the invite sheet now also offers "Share on WhatsApp", which opens WhatsApp's own `wa.me/?text=` link with the whole message.
+
+**Correction, same day (diagnose `a91d4c`):** the cause named here was incomplete. The founder's re-check lost the text through `wa.me` too; the trigger is the Play listing written with `https://` inside the text. The button stays; the message and the WhatsApp address were changed there.

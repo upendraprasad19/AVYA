@@ -315,7 +315,7 @@ void main() {
 
     const whatsAppKey = ValueKey('referral-share-whatsapp');
 
-    testWidgets('on web, Share on WhatsApp opens wa.me with the WHOLE invite '
+    testWidgets('on web, Share on WhatsApp opens WhatsApp with the WHOLE invite '
         'message', (tester) async {
       final launched = <Uri>[];
       await openShareState(tester, whatsApp: true, launch: (u) async {
@@ -328,10 +328,13 @@ void main() {
       expect(launched, hasLength(1));
       final uri = launched.single;
       expect(uri.scheme, 'https');
-      expect(uri.host, 'wa.me');
-      expect(uri.path, '/');
-      const link = 'https://play.google.com/store/apps/details'
+      expect(uri.host, 'api.whatsapp.com');
+      expect(uri.path, '/send');
+      // a91d4c: the Play listing WITHOUT a scheme, or WhatsApp on an iPhone
+      // keeps the link alone.
+      const link = 'play.google.com/store/apps/details'
           '?id=com.icanbefitter.icanbefitter';
+      expect(uri.queryParameters['text'], isNot(contains('://')));
       expect(uri.queryParameters.keys, ['text']);
       expect(uri.queryParameters['text'],
           referralInviteMessage(code: 'AVYA-6Z9LLH15', link: link));
