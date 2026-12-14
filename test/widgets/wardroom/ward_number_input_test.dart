@@ -156,6 +156,58 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(form.bNode.hasFocus, isFalse);
+    expect(form.aNode.hasFocus, isFalse,
+        reason: 'Done closes the keyboard; it never wraps to the first field');
+  });
+
+  testWidgets('with a caller onEditingComplete (the SDK handling is off): '
+      'it runs, then Next moves on and Done on the last field unfocuses',
+      (tester) async {
+    final a = TextEditingController(text: '1');
+    final b = TextEditingController(text: '2');
+    final aNode = FocusNode();
+    final bNode = FocusNode();
+    addTearDown(() {
+      a.dispose();
+      b.dispose();
+      aNode.dispose();
+      bNode.dispose();
+    });
+    final calls = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          WardNumberInput(
+            key: const Key('ca'),
+            controller: a,
+            focusNode: aNode,
+            maxIntDigits: 3,
+            maxDecimals: 0,
+            onEditingComplete: () => calls.add('a'),
+          ),
+          WardNumberInput(
+            key: const Key('cb'),
+            controller: b,
+            focusNode: bNode,
+            maxIntDigits: 3,
+            maxDecimals: 0,
+            last: true,
+            onEditingComplete: () => calls.add('b'),
+          ),
+        ]),
+      ),
+    ));
+    await tester.tap(find.byKey(const Key('ca')));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    expect(calls, ['a']);
+    expect(bNode.hasFocus, isTrue, reason: 'Next moves to the next field');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(calls, ['a', 'b']);
+    expect(aNode.hasFocus || bNode.hasFocus, isFalse,
+        reason: 'Done on the last field unfocuses, never wraps');
   });
 
   testWidgets('focus by code selects all', (tester) async {

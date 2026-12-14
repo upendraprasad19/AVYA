@@ -48,6 +48,8 @@ class WardNumberInput extends StatefulWidget {
   /// The last field of its form: Done on the keypad, and Done unfocuses.
   final bool last;
   final ValueChanged<String>? onChanged;
+  /// Runs on Next / Done BEFORE this widget moves focus itself; it must not
+  /// move focus (that would hop twice).
   final VoidCallback? onEditingComplete;
   final List<TextInputFormatter> extraFormatters;
   final TextStyle? style;
@@ -121,7 +123,11 @@ class _WardNumberInputState extends State<WardNumberInput> {
   }
 
   /// A set `onEditingComplete` replaces the SDK's own Next / Done handling,
-  /// so one is passed only when needed, and then does that work itself.
+  /// so one is passed only when needed, and then does that work itself:
+  /// the caller's [WardNumberInput.onEditingComplete] runs FIRST, then this
+  /// widget moves focus (next field, or unfocus on [WardNumberInput.last]).
+  /// A caller must therefore never move focus in its own callback, or focus
+  /// hops twice.
   VoidCallback? get _editingComplete {
     if (!widget.last && widget.onEditingComplete == null) return null;
     return () {

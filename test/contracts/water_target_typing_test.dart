@@ -157,6 +157,39 @@ void main() {
       expect(WaterTargetService.instance.currentTargetMl(), 3900);
     });
 
+    testWidgets('the range edges: 2500 and 4000 save, 2499 and 4001 do not',
+        (tester) async {
+      await openTargetSheet(tester);
+      for (final (typed, ok) in const [
+        ('2499', false),
+        ('2500', true),
+        ('4000', true),
+        ('4001', false),
+      ]) {
+        await tester.enterText(field(), typed);
+        await tester.pump();
+        expect(saveEnabled(tester), ok, reason: typed);
+        expect(rangeColor(tester), ok ? AppColors.textGhost : AppColors.warn,
+            reason: typed);
+      }
+    });
+
+    testWidgets('cleared after an in-range value: + steps from that value',
+        (tester) async {
+      await openTargetSheet(tester);
+      // A value no default could be, so the fallback is provably the typed
+      // one and not the target the sheet opened with.
+      final opened = text(tester);
+      final typed = opened == '3700' ? '3300' : '3700';
+      await tester.enterText(field(), typed);
+      await tester.pump();
+      await tester.enterText(field(), '');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pump();
+      expect(text(tester), '${int.parse(typed) + 100}');
+    });
+
     testWidgets('an empty field: SAVE disabled (it would save an unseen '
         'value), the range line not warned', (tester) async {
       await openTargetSheet(tester);
