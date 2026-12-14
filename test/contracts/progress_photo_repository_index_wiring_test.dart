@@ -96,11 +96,29 @@ void main() {
 
     test('a cancelled pick tells the caller before the null return', () {
       expect(capture, contains('void Function()? onPickCancelled,'));
-      final call = capture.indexOf('onPickCancelled?.call();');
-      final ret = capture.indexOf('return null;', call);
-      expect(call, greaterThan(capture.indexOf('if (xfile == null) {')));
-      expect(ret, greaterThan(call));
-      expect('onPickCancelled?.call();'.allMatches(capture).length, 1);
+      // Each call is found from its OWN anchor, never the bare first indexOf
+      // (photo-crop 2b: the test seam `debugCaptureCancelled` comes first).
+      int callAfter(String anchor) {
+        final at = capture.indexOf(anchor);
+        expect(at, greaterThan(-1), reason: anchor);
+        final call = capture.indexOf('onPickCancelled?.call();', at);
+        expect(call, greaterThan(at), reason: anchor);
+        expect(capture.indexOf('return null;', call), greaterThan(call),
+            reason: anchor);
+        return call;
+      }
+
+      final seam = callAfter('if (debugCaptureCancelled) {');
+      final emptyPick = callAfter('if (xfile == null) {');
+      expect(emptyPick, greaterThan(seam));
+      // photo-crop 2b: a crop the user backed out of, after the crop call and
+      // before the upload stage.
+      final cropCancel = callAfter('if (upload == null) {');
+      expect(cropCancel, greaterThan(capture.indexOf('result: await crop(xfile),')));
+      expect(cropCancel, lessThan(capture.indexOf('uploadStage = true;')));
+      expect(seam, lessThan(capture.indexOf('final override = debugCaptureOverride;')),
+          reason: 'the seam runs before the capture override');
+      expect('onPickCancelled?.call();'.allMatches(capture).length, 3);
     });
 
     test('delete records after the row delete, and also when the row is '

@@ -20,6 +20,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/widgets/weight_log_sheet.dart';
 import 'package:icanbefitter/features/home/widgets/weight_photo_check_in_row.dart';
+import 'package:icanbefitter/features/profile/services/photo_crop_result.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
@@ -84,6 +85,7 @@ class _Flow {
           required String bodyArea,
           double? weightKgAtTime,
           void Function()? onPickCancelled,
+          PhotoCropper? crop,
         }) async {
           captures++;
           weightSeen = true;

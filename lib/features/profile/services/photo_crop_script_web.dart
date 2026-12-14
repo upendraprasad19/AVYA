@@ -12,3 +12,7 @@ import 'dart:js_interop_unsafe';
 
 /// Whether `window.Cropper` exists.
 bool cropperScriptLoaded() => globalContext.has('Cropper');
+
+/// On the web the crop output is an in-memory blob URL, not a file: nothing
+/// to delete here (the page frees it on reload).
+Future<void> deleteCropOutput(String path) async {}
