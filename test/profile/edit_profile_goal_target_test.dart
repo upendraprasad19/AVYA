@@ -428,4 +428,45 @@ void main() {
     expect(find.textContaining('Target weight must be between'), findsNothing);
     expect((await storedProfile(tester))['target_weight_kg'], 28.0);
   });
+
+  // ── number-field 3a-2: the shared number field ─────────────────────────
+
+  testWidgets('3a-2: the tap that focuses the weight field selects its text',
+      (tester) async {
+    await boot(tester, _profile());
+    await tester.ensureVisible(field('Weight (kg)'));
+    await tester.tap(field('Weight (kg)'));
+    await tester.pump();
+    final c = tester.widget<TextField>(field('Weight (kg)')).controller!;
+    expect(c.text, '75.0');
+    expect(c.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 4));
+  });
+
+  testWidgets('3a-2: an untouched prefilled 72.55 kg saves the stored kg '
+      'unchanged (never the one-decimal text)', (tester) async {
+    await boot(tester, _profile(weight: 72.55, target: 68.0));
+    await tapSave(tester);
+    expect((await storedProfile(tester))['current_weight_kg'], 72.55);
+  });
+
+  testWidgets('3a-2: imperial height is total inches with one decimal: the '
+      'prefilled 68.9 edits to 69.9', (tester) async {
+    await boot(tester, _profile(), metric: false);
+    expect(textOf(tester, 'Height (in)'), '68.9');
+    await tester.enterText(field('Height (in)'), '69.9');
+    await tester.pump();
+    expect(textOf(tester, 'Height (in)'), '69.9');
+    await tester.enterText(field('Height (in)'), '69.95');
+    await tester.pump();
+    expect(textOf(tester, 'Height (in)'), '69.9',
+        reason: 'a second decimal is refused, the text kept');
+ 
+    // Cleared and retyped: one decimal is allowed from an empty field too.
+    await tester.enterText(field('Height (in)'), '');
+    await tester.pump();
+    await tester.enterText(field('Height (in)'), '70.5');
+    await tester.pump();
+    expect(textOf(tester, 'Height (in)'), '70.5');
+  });
 }
