@@ -4,18 +4,8 @@ part of 'screen.dart';
 // Supports all 6 logging types: weight_reps, bodyweight_reps,
 // weighted_bodyweight, timed, cardio, distance
 
-// Obs 4, internal-testing batch 2026-09-15. `lastWeight * effectiveLoadFactor`
-// is a float multiplication that rarely lands on an exact value, so the old
-// `w == w.roundToDouble() ? ... : w.toString()` fallback printed float noise
-// like `27.900000000000002` into the weight input. Round to 2dp first (the
-// precision every other weight display in this app uses), then still strip a
-// clean trailing `.0`.
-String formatWeightDisplayValue(double w) {
-  final rounded = double.parse(w.toStringAsFixed(2));
-  return rounded == rounded.roundToDouble()
-      ? rounded.toInt().toString()
-      : rounded.toString();
-}
+// `formatWeightDisplayValue` lives in `lib/core/utils/weight_text.dart`
+// (number-field 3c-0: the coach's Log workout sheet uses it too).
 
 /// One LOG per exercise: the screen's handler for a LOG tap on this card.
 typedef LogExerciseCallback = LogOutcomeKind Function(Set<int> setIndexes);
@@ -295,7 +285,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
       lastReps: lastPerf.lastReps,
       planReps: exercise.reps,
       loggingType: exercise.loggingType,
-      fallback: _parseRepsMidpoint(exercise.reps),
+      fallback: trainPlanReps(exercise.reps),
     ).toString();
 
     // Weight: prefer last session's weight for weight-based exercises.
@@ -438,17 +428,6 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         _mirrored.putIfAbsent(f, () => {})[t] = text;
       }
     }
-  }
-
-  /// Parse a reps string like "6-10" to its midpoint (8), or "10" to 10.
-  static int _parseRepsMidpoint(String repsStr) {
-    if (repsStr.contains('-')) {
-      final parts = repsStr.split('-');
-      final low = int.tryParse(parts[0].trim()) ?? 8;
-      final high = int.tryParse(parts[1].trim()) ?? 12;
-      return ((low + high) / 2).round();
-    }
-    return int.tryParse(repsStr) ?? 8;
   }
 
   @override
@@ -861,7 +840,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
       totalSets: numSets,
       weight: double.tryParse(t.weight),
       repsTarget: int.tryParse(widget.exercise.reps) ??
-          _parseRepsMidpoint(widget.exercise.reps),
+          trainPlanReps(widget.exercise.reps),
       repsCompleted: int.tryParse(t.reps) ?? int.tryParse(t.duration) ?? 0,
       rpeHistory: const [],
       restRemainingSecs: null,
@@ -928,7 +907,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
       totalSets: numSets,
       weight: double.tryParse(weightText),
       repsTarget: int.tryParse(widget.exercise.reps) ??
-          _parseRepsMidpoint(widget.exercise.reps),
+          trainPlanReps(widget.exercise.reps),
       repsCompleted: repsCompleted,
       rpeHistory: const [], // RPE not surfaced per-set in current UI
       restRemainingSecs: null, // rest timer hidden per user feedback

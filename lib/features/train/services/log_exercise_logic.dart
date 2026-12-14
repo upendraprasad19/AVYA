@@ -317,6 +317,28 @@ const Set<String> _repsCeilingTypes = {
 int? planTopReps(String planReps) =>
     int.tryParse(planReps.split('-').last.trim());
 
+/// The reps a plan's reps text prefills (number-field 3c-0; was the Train
+/// card's private `_parseRepsMidpoint`): a range is its midpoint (`"8-12"` ->
+/// 10; an unreadable end takes 8 / 12 as before, so `"6-AMRAP"` -> 9), a plain
+/// number is itself (`"10"` -> 10), and text that is no number and no range
+/// (`"AMRAP"`, `"30s"`) is null: the Train card falls back to 8 as it always
+/// did, the coach's Log workout sheet leaves the box blank (a plank is never
+/// pre-logged as 8 reps).
+int? planRepsPrefill(String repsStr) {
+  if (repsStr.contains('-')) {
+    final parts = repsStr.split('-');
+    final low = int.tryParse(parts[0].trim()) ?? 8;
+    final high = int.tryParse(parts[1].trim()) ?? 12;
+    return ((low + high) / 2).round();
+  }
+  return int.tryParse(repsStr);
+}
+
+/// The Train card's reps for a plan row: [planRepsPrefill], else 8 (AMRAP,
+/// timed or empty reps). The card's three readers call this, so the 8 is
+/// pinned in one place (PR 523 B-pass P2).
+int trainPlanReps(String repsStr) => planRepsPrefill(repsStr) ?? 8;
+
 /// The reps a set row is prefilled with: last session's FIRST-set reps, unless
 /// that is above twice the plan's top reps, which one stray log (a typo or a
 /// test entry) would otherwise carry into every later session; then the plan's
