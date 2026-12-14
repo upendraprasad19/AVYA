@@ -257,6 +257,9 @@ void main() {
         'row turns to done; the weight field is never re-created', (
       tester,
     ) async {
+      // A weigh-in, so the field holds a weight and SAVE is enabled (an empty
+      // field disables SAVE since number-field 3a-1).
+      await seedWeight(tester, '2026-11-18', 80.0);
       await open(tester);
       final fieldState = tester.state(find.byType(TextField));
       final saveBefore = tester.widget<ElevatedButton>(
@@ -341,10 +344,12 @@ void main() {
         expect(flow.weightSeen, isTrue);
       }
 
-      wtest('no weight history, field untouched: null (never the 70.0 '
-          'placeholder)', (tester) async {
+      wtest('no weight history, field untouched: the field is EMPTY (no '
+          'made-up 70.0) and the photo gets no weight', (tester) async {
         await open(tester);
-        expect(find.text('70.0'), findsOneWidget);
+        expect(find.text('70.0'), findsNothing);
+        expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+            isEmpty);
         await addPhoto(tester);
         expect(flow.weight, isNull);
       });
