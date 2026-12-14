@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/utils/referral_code_input.dart';
 import 'package:icanbefitter/features/profile/providers/referral_eligibility_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/referral_repository.dart';
@@ -160,14 +161,11 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
   }
 
   Future<void> _share() async {
-    if (_code == null) return;
+    final code = _code;
+    if (code == null) return;
     const playStore =
         'https://play.google.com/store/apps/details?id=com.icanbefitter.icanbefitter';
-    final message =
-        '🎯 Try AVYA — premium fitness coaching with an AI coach who actually knows you.\n\n'
-        'Use my code $_code within 7 days → 7 days of PRO, free.\n\n'
-        '📲 $playStore';
-    await Share.share(message);
+    await Share.share(referralInviteMessage(code: code, link: playStore));
   }
 
   bool get _isExpired =>
@@ -385,6 +383,9 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
                             ),
                             textCapitalization: TextCapitalization.characters,
                             maxLength: 20,
+                            inputFormatters: const [
+                              ReferralCodeInputFormatter(),
+                            ],
                             decoration: InputDecoration(
                               hintText: AppConstants.referralCodeHint,
                               hintStyle: AppTypography.bodyM.copyWith(
@@ -500,3 +501,18 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
     );
   }
 }
+
+/// PURE. The invite message the share sheet sends (OI-686).
+///
+/// The code stands alone on its own line between asterisks (WhatsApp shows it
+/// bold; other apps show the asterisks, which every code field tolerates), and
+/// the message says it can be pasted whole: each code field keeps only the
+/// code (`ReferralCodeInputFormatter`). Pinned by
+/// `test/contracts/referral_invite_message_test.dart`.
+String referralInviteMessage({required String code, required String link}) =>
+    '🎯 Try AVYA — premium fitness coaching with an AI coach who actually knows you.\n\n'
+    'Your invite code:\n'
+    '*$code*\n\n'
+    'Sign up and enter it within 7 days → 7 days of PRO, free.\n'
+    'Tip: copy this whole message and paste it into the code box in the app.\n\n'
+    '📲 $link';
