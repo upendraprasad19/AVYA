@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,8 +25,8 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
-import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
+import 'package:icanbefitter/features/profile/services/photo_crop.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -41,6 +40,19 @@ class UploadOutcome {
   final String? errorMessage;
   const UploadOutcome(this.result, {this.url, this.errorMessage});
 }
+
+/// The outcome of a profile picture / banner upload that cannot crop, or
+/// null when the crop can run (photo-crop PR 2a, diagnose abbc2d): no root
+/// navigator (the app is tearing down) is a SILENT cancel (no message, so
+/// `profile_content.dart` shows nothing); no Cropper.js on the web is an
+/// error with [kPhotoCropUnavailableMessage].
+UploadOutcome? uploadOutcomeForCropSetup(PhotoCropSetup setup) =>
+    switch (setup) {
+      PhotoCropNoRoot() => const UploadOutcome(UploadResult.cancelled),
+      PhotoCropNoScript() => const UploadOutcome(UploadResult.error,
+          errorMessage: kPhotoCropUnavailableMessage),
+      PhotoCropReady() => null,
+    };
 
 // ── User Profile ─────────────────────────────────────────────────
 
@@ -280,25 +292,28 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
         return const UploadOutcome(UploadResult.cancelled, errorMessage: 'No image selected. Check gallery permissions in Settings.');
       }
 
-      // Crop to square (circle preview)
+      // Crop to square (circle preview). The settings come from the ONE
+      // builder, which adds the web settings the plugin requires there.
+      final setup = photoCropUiSettings(
+        title: 'Crop Photo',
+        lockRatio: true,
+        circle: true,
+        ratio: 1,
+        androidInitPreset: CropAspectRatioPreset.square,
+      );
+      final refusal = uploadOutcomeForCropSetup(setup);
+      if (refusal != null) {
+        photoCropLog('uploadAvatar: no crop (${setup.runtimeType})');
+        return refusal;
+      }
+      final uiSettings = (setup as PhotoCropReady).settings;
       final cropped = await ImageCropper().cropImage(
         sourcePath: picked.path,
         aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
         compressQuality: 92,
         maxWidth: 800,
         maxHeight: 800,
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: 'Crop Photo',
-            toolbarColor: AppColors.bg,
-            toolbarWidgetColor: AppColors.textPrimary,
-            backgroundColor: AppColors.bg,
-            activeControlsWidgetColor: AppColors.accent,
-            cropStyle: CropStyle.circle,
-            initAspectRatio: CropAspectRatioPreset.square,
-            lockAspectRatio: true,
-          ),
-        ],
+        uiSettings: uiSettings,
       );
       if (cropped == null) {
         debugPrint('[ProfileProvider.uploadAvatar] cropper returned null — user dismissed crop screen');
@@ -308,7 +323,9 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
       final userId = SupabaseService.instance.currentUser?.id;
       if (userId == null) return const UploadOutcome(UploadResult.error, errorMessage: 'Not signed in');
 
-      final bytes = await File(cropped.path).readAsBytes();
+      // The cropper's own reader: on the web the result is a blob URL that
+      // dart:io File cannot open.
+      final bytes = await cropped.readAsBytes();
       final filePath = '$userId/avatar.jpg';
 
       final publicUrl = await UserRepository.uploadImage(
@@ -359,24 +376,26 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
         return const UploadOutcome(UploadResult.cancelled, errorMessage: 'No image selected. Check gallery permissions in Settings.');
       }
 
-      // Crop to 3:1 banner aspect ratio
+      // Crop to 3:1 banner aspect ratio (settings from the ONE builder).
+      final setup = photoCropUiSettings(
+        title: 'Crop Banner',
+        lockRatio: true,
+        ratio: 3,
+        androidInitPreset: CropAspectRatioPreset.ratio16x9,
+      );
+      final refusal = uploadOutcomeForCropSetup(setup);
+      if (refusal != null) {
+        photoCropLog('uploadBanner: no crop (${setup.runtimeType})');
+        return refusal;
+      }
+      final uiSettings = (setup as PhotoCropReady).settings;
       final cropped = await ImageCropper().cropImage(
         sourcePath: picked.path,
         aspectRatio: const CropAspectRatio(ratioX: 3, ratioY: 1),
         compressQuality: 95,
         maxWidth: 1920,
         maxHeight: 640,
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: 'Crop Banner',
-            toolbarColor: AppColors.bg,
-            toolbarWidgetColor: AppColors.textPrimary,
-            backgroundColor: AppColors.bg,
-            activeControlsWidgetColor: AppColors.accent,
-            initAspectRatio: CropAspectRatioPreset.ratio16x9,
-            lockAspectRatio: true,
-          ),
-        ],
+        uiSettings: uiSettings,
       );
       if (cropped == null) {
         debugPrint('[ProfileProvider.uploadBanner] cropper returned null — user dismissed crop screen');
@@ -386,7 +405,9 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
       final userId = SupabaseService.instance.currentUser?.id;
       if (userId == null) return const UploadOutcome(UploadResult.error, errorMessage: 'Not signed in');
 
-      final bytes = await File(cropped.path).readAsBytes();
+      // The cropper's own reader: on the web the result is a blob URL that
+      // dart:io File cannot open.
+      final bytes = await cropped.readAsBytes();
       final filePath = '$userId/banner.jpg';
 
       final publicUrl = await UserRepository.uploadImage(

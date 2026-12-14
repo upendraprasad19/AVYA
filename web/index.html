@@ -24,6 +24,15 @@
        razorpay_web_checkout_web.dart if blocked/offline. -->
   <script defer src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
+  <!-- Cropper.js 1.6.2 for the image_cropper web plugin (profile picture,
+       banner and progress-photo crop; plan docs/plans/photo-crop.md).
+       VENDORED (MIT, web/vendor/cropperjs/LICENSE; sha512 matches cdnjs SRI),
+       same-origin, and a plain synchronous script: the Flutter bootstrap
+       below is async and could otherwise run first. The app checks for
+       `window.Cropper` before opening the crop page (photo_crop.dart). -->
+  <link rel="stylesheet" href="vendor/cropperjs/cropper.min.css">
+  <script src="vendor/cropperjs/cropper.min.js"></script>
+
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Personalised fitness & nutrition for the disciplined. Built on 14 years of military training.">
 
