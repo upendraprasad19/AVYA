@@ -264,7 +264,13 @@ class SeedService {
   /// of the `openfoodfacts_india_v2` import carried one wrong column each
   /// (F1211 calories, F1346 carbs, F1388 fat, F1219 protein). `putAll` keyed
   /// by id overwrites them; without the bump an installed box keeps them.
-  static const int _foodLibraryVersion = 10;
+  ///
+  /// v11 (2026-12-13 ghee and cooking oils in ml, OI-685): 16 rows (ghee
+  /// F0402 / F1345 and the liquid oils F0717-F0722, F0945-F0947, F1172-F1175,
+  /// F1354) gain `weight_unit: "ml"`, so the Grams view reads ml for them.
+  /// `standard_serving_g` and every nutrient value are unchanged. Without the
+  /// bump an installed food box never gains the field.
+  static const int _foodLibraryVersion = 11;
   static const String _foodVersionKey = 'food_library_version';
 
   final HiveService _hive = HiveService.instance;
