@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import '../onboarding_step_telemetry.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/onboarding/widgets/target_weight_dialog.dart';
@@ -42,26 +42,29 @@ class _StatsScreenState extends State<StatsScreen> {
     super.initState();
     logOnboardingStep('stats');
     final init = widget.initial ?? const <String, dynamic>{};
+    // 3a-1 (2026-12-14): weight and height start EMPTY with no route extra
+    // (the old '75.0' / '175' seeds had to be backspaced); a value that came
+    // back in the extras (BACK then forward) is the user's own.
     _weight = TextEditingController(
-      text: (init['weight_kg'] as num?)?.toStringAsFixed(1) ?? '75.0',
+      text: (init['weight_kg'] as num?)?.toStringAsFixed(1) ?? '',
     );
-    // AI.1 — target weight seed. Goal-derived (Cut -5, Build +3, Maintain =
-    // current) via the pure `seedTargetWeight`, which also RESEEDS when the stored
-    // target was seeded for a different goal (Stats -> BACK -> other goal -> Stats).
-    final seedWeight =
-        (init['weight_kg'] as num?)?.toDouble() ?? 75.0;
-    final seedTarget = seedTargetWeight(
-      goal: widget.goal,
-      currentKg: seedWeight,
-      storedTarget: init['target_weight_kg'],
-      seededForGoal: init['seeded_for_goal'],
-    );
+    // The target's TEXT is the user's target only: a stored target for the
+    // same goal (or a legacy extra with no `seeded_for_goal`). A target kept
+    // for another goal is dropped. While the text is empty the hint shows the
+    // goal-derived suggestion (`_suggestion`), which CONTINUE commits.
+    final stored = init['target_weight_kg'];
+    final seededFor = init['seeded_for_goal'];
+    final keepStored =
+        stored is num && (seededFor == null || seededFor == widget.goal);
     _targetWeight = TextEditingController(
-      text: seedTarget.toStringAsFixed(1),
+      text: keepStored ? stored.toDouble().toStringAsFixed(1) : '',
     );
     _height = TextEditingController(
-      text: (init['height_cm'] as num?)?.toStringAsFixed(0) ?? '175',
+      text: (init['height_cm'] as num?)?.toStringAsFixed(0) ?? '',
     );
+    // The suggestion follows the typed weight.
+    _weight.addListener(_onWeightChanged);
+    _targetWeight.addListener(_onWeightChanged);
     // Body fat is OPTIONAL — default blank so users aren't nudged to
     // over-commit to a guess. BmrCalculator falls back to Mifflin-St Jeor
     // (height + weight + age + sex) when body_fat_pct is null, so leaving
@@ -72,8 +75,33 @@ class _StatsScreenState extends State<StatsScreen> {
     _activity = (init['activity_level'] as String?) ?? 'moderate';
   }
 
+  void _onWeightChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// The target suggested from the CURRENT weight text, or null when there is
+  /// no usable weight or the suggestion would fail the goal's own rule (the
+  /// 40..250 clamp edges, e.g. 40 kg on a Cut): then the hint is `—` and an
+  /// empty target at CONTINUE gets the missing-target popup, never a number
+  /// the user did not type.
+  double? _suggestion() {
+    final weight = parseNumberInput(_weight.text);
+    if (weight == null || weight <= 0) return null;
+    final s = seedTargetWeight(
+      goal: widget.goal,
+      currentKg: weight,
+      storedTarget: null,
+      seededForGoal: null,
+    );
+    final check =
+        validateTargetWeight(goal: widget.goal, current: weight, target: s);
+    return check == TargetWeightCheck.ok ? s : null;
+  }
+
   @override
   void dispose() {
+    _weight.removeListener(_onWeightChanged);
+    _targetWeight.removeListener(_onWeightChanged);
     _weight.dispose();
     _targetWeight.dispose();
     _targetFocus.dispose();
@@ -215,21 +243,34 @@ class _StatsScreenState extends State<StatsScreen> {
                 unit: 'KG',
                 controller: _weight,
                 highlight: true,
-                decimal: true,
+                maxIntDigits: 3,
+                maxDecimals: 1,
+                hint: '\u2014',
+                semanticsLabel: 'Weight in kilograms',
               ),
             ),
             // AI.1 — target weight lives next to current weight so the
             // pairing reads visually. Same gold border treatment.
             SizedBox(
               width: tileWidth,
-              child: _StatField(
-                label: 'TARGET',
-                unit: 'KG',
-                controller: _targetWeight,
-                focusNode: _targetFocus,
-                highlight: true,
-                decimal: true,
-              ),
+              child: Builder(builder: (_) {
+                final suggestion = _targetWeight.text.isEmpty
+                    ? _suggestion()
+                    : null;
+                return _StatField(
+                  label: suggestion == null
+                      ? 'TARGET'
+                      : 'TARGET \u00B7 SUGGESTED',
+                  unit: 'KG',
+                  controller: _targetWeight,
+                  focusNode: _targetFocus,
+                  highlight: true,
+                  maxIntDigits: 3,
+                  maxDecimals: 1,
+                  hint: suggestion?.toStringAsFixed(1) ?? '\u2014',
+                  semanticsLabel: 'Target weight in kilograms',
+                );
+              }),
             ),
             SizedBox(
               width: tileWidth,
@@ -237,7 +278,10 @@ class _StatsScreenState extends State<StatsScreen> {
                 label: 'HEIGHT',
                 unit: 'CM',
                 controller: _height,
-                decimal: false,
+                maxIntDigits: 3,
+                maxDecimals: 0,
+                hint: '\u2014',
+                semanticsLabel: 'Height in centimetres',
               ),
             ),
             SizedBox(
@@ -246,8 +290,11 @@ class _StatsScreenState extends State<StatsScreen> {
                 label: 'BODY FAT',
                 unit: '% \u00B7 OPT',
                 controller: _bodyFat,
-                decimal: false,
+                maxIntDigits: 2,
+                maxDecimals: 0,
                 hint: '\u2014',
+                semanticsLabel: 'Body fat percent, optional',
+                last: true,
               ),
             ),
           ],
@@ -406,24 +453,43 @@ class _StatsScreenState extends State<StatsScreen> {
     if (mounted) _targetFocus.requestFocus();
   }
 
-  void _onCalibrate() {
-    final weight = double.tryParse(_weight.text);
-    final height = double.tryParse(_height.text);
-    final bodyFat = double.tryParse(_bodyFat.text);
-    final targetWeight = double.tryParse(_targetWeight.text);
-    if (weight == null || height == null || weight <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Check weight and height — those need numbers.',
-            style: AppTypography.bodySm.copyWith(
-              color: AppColors.textPrimary,
-            ),
+  void _showStatsSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: AppTypography.bodySm.copyWith(
+            color: AppColors.textPrimary,
           ),
-          backgroundColor: AppColors.bad,
-          behavior: SnackBarBehavior.floating,
         ),
-      );
+        backgroundColor: AppColors.bad,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _onCalibrate() {
+    final weight = parseNumberInput(_weight.text);
+    final height = parseNumberInput(_height.text);
+    final bodyFat = parseNumberInput(_bodyFat.text);
+    // An empty target takes the shown suggestion (founder 2026-12-14: "leave
+    // it empty and the suggestion is used"); no suggestion -> null -> the
+    // missing-target popup below.
+    final targetWeight = _targetWeight.text.isEmpty
+        ? _suggestion()
+        : parseNumberInput(_targetWeight.text);
+    if (weight == null || height == null || weight <= 0) {
+      _showStatsSnackBar('Check weight and height — those need numbers.');
+      return;
+    }
+    // 3a-1: Edit Profile's own ranges (weight 30..300 kg, height 100..250 cm):
+    // with no prefilled seed a half-typed "7" or "17" is likelier.
+    if (weight < 30 || weight > 300) {
+      _showStatsSnackBar('Enter a weight between 30 and 300 kg');
+      return;
+    }
+    if (height < 100 || height > 250) {
+      _showStatsSnackBar('Enter a height between 100 and 250 cm');
       return;
     }
     // Target weight must agree with the goal (Cut below, Build above, Maintain
@@ -483,10 +549,13 @@ class _StatField extends StatelessWidget {
     required this.label,
     required this.unit,
     required this.controller,
+    required this.maxIntDigits,
+    required this.maxDecimals,
+    required this.semanticsLabel,
     this.highlight = false,
-    this.decimal = false,
     this.hint,
     this.focusNode,
+    this.last = false,
   });
 
   final String label;
@@ -494,13 +563,30 @@ class _StatField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode? focusNode;
   final bool highlight;
-  final bool decimal;
-  /// Placeholder shown when the controller is empty — used on optional
-  /// fields (e.g. body fat) so the tile doesn't look like a missing zero.
+  final int maxIntDigits;
+  final int maxDecimals;
+  final String semanticsLabel;
+  /// Done on the keyboard (the last tile); the others move on with Next.
+  final bool last;
+  /// Placeholder shown when the controller is empty: `—` on an empty field,
+  /// the suggestion on an empty TARGET (ghost colour, never a value).
   final String? hint;
 
   @override
   Widget build(BuildContext context) {
+    final numberStyle = AppTypography.numeric.copyWith(
+      fontSize: 26,
+      color: AppColors.textPrimary,
+      letterSpacing: -0.5,
+      height: 1,
+      fontWeight: FontWeight.w700,
+    );
+    final labelStyle = AppTypography.monoXs.copyWith(
+      fontSize: 8,
+      color: AppColors.textMute,
+      letterSpacing: 2,
+      fontWeight: FontWeight.w700,
+    );
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -516,14 +602,27 @@ class _StatField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label.toUpperCase(),
-            style: AppTypography.monoXs.copyWith(
-              fontSize: 8,
-              color: AppColors.textMute,
-              letterSpacing: 2,
-              fontWeight: FontWeight.w700,
-            ),
+          // One line always (`TARGET · SUGGESTED` is wider than a 320 dp
+          // tile): scaled down to fit. The invisible one-letter line keeps
+          // the label row at full line height, so a scaled label never makes
+          // its tile shorter (or taller) than its row neighbour.
+          Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              Opacity(
+                opacity: 0,
+                child: Text('W', maxLines: 1, style: labelStyle),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  label.toUpperCase(),
+                  maxLines: 1,
+                  style: labelStyle,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Row(
@@ -531,40 +630,22 @@ class _StatField extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Flexible(
-                child: TextField(
+                child: WardNumberInput(
                   controller: controller,
                   focusNode: focusNode,
-                  keyboardType: decimal
-                      ? const TextInputType.numberWithOptions(decimal: true)
-                      : TextInputType.number,
-                  inputFormatters: decimal
-                      ? [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'[0-9.]'),
-                          ),
-                        ]
-                      : [FilteringTextInputFormatter.digitsOnly],
-                  style: AppTypography.numeric.copyWith(
-                    fontSize: 26,
-                    color: AppColors.textPrimary,
-                    letterSpacing: -0.5,
-                    height: 1,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  maxIntDigits: maxIntDigits,
+                  maxDecimals: maxDecimals,
+                  last: last,
+                  semanticsLabel: semanticsLabel,
+                  style: numberStyle,
                   decoration: InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                     hintText: hint,
-                    hintStyle: hint == null
-                        ? null
-                        : AppTypography.numeric.copyWith(
-                            fontSize: 26,
-                            color: AppColors.textGhost,
-                            letterSpacing: -0.5,
-                            height: 1,
-                            fontWeight: FontWeight.w700,
-                          ),
+                    hintStyle: numberStyle.copyWith(
+                      color: AppColors.textGhost,
+                    ),
                   ),
                 ),
               ),
