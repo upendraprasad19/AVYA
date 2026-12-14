@@ -537,19 +537,31 @@ void main() {
       expect(find.textContaining('switch?'), findsNothing);
     });
 
-    testWidgets('typing is filtered to a leading digit prefix with at most one '
-        'decimal: 1234.56 keeps 1234 (the range check rejects it), 82.37 keeps '
-        '82.3 and letters never enter', (tester) async {
+    testWidgets('number-field 3a-2: an over-long or non-number entry is '
+        'REFUSED (the field keeps its text, never cut to a number the user '
+        'did not enter); typed key by key, 82.3 is taken and a further 7 is '
+        'not', (tester) async {
       await open(tester, host([_empty]));
-      await tester.enterText(field(1), '1234.56');
+      String text() => tester.widget<TextField>(field(1)).controller!.text;
+      for (final refused in ['1234.56', '82.37', 'abc']) {
+        await tester.enterText(field(1), refused);
+        await tester.pump();
+        expect(text(), '', reason: refused);
+      }
+      // Key by key: each edit is judged from the text before it.
+      var typed = '';
+      for (final key in ['8', '2', '.', '3', '7']) {
+        typed += key;
+        await tester.enterText(field(1), typed);
+        await tester.pump();
+        typed = text();
+      }
+      expect(text(), '82.3');
+      // A comma is read as a dot.
+      await tester.enterText(field(1), '');
+      await tester.enterText(field(1), '82,5');
       await tester.pump();
-      expect(tester.widget<TextField>(field(1)).controller!.text, '1234');
-      await tester.enterText(field(1), '82.37');
-      await tester.pump();
-      expect(tester.widget<TextField>(field(1)).controller!.text, '82.3');
-      await tester.enterText(field(1), 'abc');
-      await tester.pump();
-      expect(tester.widget<TextField>(field(1)).controller!.text, '');
+      expect(text(), '82.5');
     });
 
     // ── Save ────────────────────────────────────────────────────────────────
