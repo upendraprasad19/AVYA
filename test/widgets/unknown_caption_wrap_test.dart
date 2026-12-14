@@ -24,6 +24,18 @@ import 'package:icanbefitter/features/nutrition/widgets/ai_breakdown_card.dart';
 
 const _all = ['protein', 'carbs', 'fat'];
 
+/// The card's "LOGGING TO" chip defaults to the slot for the WALL CLOCK
+/// (`MealTypeNotifier.build` -> `inferMealSlot(DateTime.now())`). This test is
+/// about the caption, not that chip row, so the slot is pinned: unpinned, the
+/// 9-letter label `BREAKFAST` (05:00 - 10:30 IST) overflowed the row by 22 px in
+/// the Ahem test font at text scale 1.3 and CI went red every morning while it
+/// stayed green the rest of the day (OI-348 walk, 2026-12-13, diagnose
+/// b76754). Lunch, dinner and snack pass at any hour.
+class _PinnedSlot extends MealTypeNotifier {
+  @override
+  String build() => 'lunch';
+}
+
 class _Notifier extends AiBreakdownNotifier {
   @override
   AiBreakdownData? build() => const AiBreakdownData(
@@ -81,7 +93,10 @@ void main() {
           'row and wraps', (tester) async {
         await _setUp(tester, scale);
         await tester.pumpWidget(ProviderScope(
-          overrides: [aiBreakdownProvider.overrideWith(() => _Notifier())],
+          overrides: [
+            aiBreakdownProvider.overrideWith(() => _Notifier()),
+            mealTypeProvider.overrideWith(() => _PinnedSlot()),
+          ],
           child: const MaterialApp(
             home: Scaffold(
                 body: SingleChildScrollView(child: AiBreakdownCard())),

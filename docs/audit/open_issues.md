@@ -8125,6 +8125,17 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 **To do.** Not diagnosed yet. First read the bug history (`docs/diagnoses/INDEX.md`, the voice-input plan `docs/plans/voice-input-unified.md`, and OI-524's `disable_speech_segment_accumulate` kill switch, which accumulates segments across platform restarts). Then reproduce on the device with timestamps (start, each partial, the status callback and the final) to see whether the plugin reports `done` or `notListening` at about 18 to 20 s and what error code came with it. Name writer and reader by file:line before proposing a fix. Check whether the session restarts transparently after the platform ends it (the accumulate path) and why it did not here, or whether the Android recognizer's own limit needs a restart loop. Test on web as well: the web path sets no `pauseFor` (`:116`). Founder device re-check: speak one continuous 40-second sentence on the Coach tab and on Log Food; the words must keep forming until Stop.
 
+## OI-687 — The 'LOGGING TO' meal slot row is a plain Row in three places and overflowed 22 px in the test font when the clock reads breakfast (real-font effect unmeasured)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-13 · filed via mint_oi.sh from branch `fix-caption-test-slot-clock`
+
+**What.** The "LOGGING TO [slot chip]" line is a plain `Row` (no wrapping, no `Flexible`) in three places: `ai_breakdown_card.dart:92-108`, `scan_meal_section.dart:500-515` and `log_food_modes/search_mode_body.dart:66-82`. The slot defaults to the wall clock (`MealTypeNotifier.build`, `nutrition_provider.dart:1441`, `inferMealSlot`: breakfast 05:00 to 10:30, lunch 11:30 to 15:30, dinner 18:00 to 22:00, otherwise snack). The longest label is `BREAKFAST` (9 letters; the others are LUNCH, DINNER, SNACK). In the widget-test font (Ahem, one em per glyph) the AI card's row overflowed by exactly 22 px at 390 px wide and text scale 1.3, only for breakfast (a probe over the four slots, 2026-12-13): this turned CI red every morning until `unknown_caption_wrap_test.dart` pinned the slot (diagnose `b76754`). **Not measured:** whether the real fonts (the mono face and DM Sans) overflow on a real phone. My rough estimate for 390 dp at scale 1.3 is about 280 dp, which fits; at the largest accessibility scale (2.0) it is likely to overflow in the morning. That estimate is a calculation, not a measurement.
+
+**To do.** Measure the three rows with the real font files at 360 and 390 dp for scales 1.0, 1.3 and 2.0 and every slot (measure the font, memory `feedback_measure_the_font_before_claiming_a_layout`). If any overflows, make the row a `Wrap` (or `Flexible` with ellipsis) through ONE shared widget used by all three call sites, with a test over all four slots at scale 2.0 that fails on the plain `Row`. If none overflows, close with the measurement in the diagnose doc. Founder device check, if a change is made: largest system font in the morning on Log Food, Scan and Search.
+
 ## OI-683 — Remove the dropped Telegram coach channel completely (code, tests, seed, docs, coach-only cloud schema); keep telegram-admin-bot
 
 - **Status**: OPEN
