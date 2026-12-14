@@ -294,6 +294,13 @@ class ProgressPhotoRepository {
   static Future<String?> Function(ImageSource source, String bodyArea)?
       debugCaptureOverride;
 
+  /// Test seam (false in production): [capture] behaves as if the user backed
+  /// out of the picker: it calls `onPickCancelled` and returns null. The
+  /// existing [debugCaptureOverride] cannot model that (it never sees the
+  /// callback).
+  @visibleForTesting
+  static bool debugCaptureCancelled = false;
+
   /// Screen seam for [ensureFreeSlotOpen] (null in production): return
   /// normally for an open slot, throw [PhotoQuotaException] for a used one.
   @visibleForTesting
@@ -355,6 +362,10 @@ class ProgressPhotoRepository {
     String? notes,
     void Function()? onPickCancelled,
   }) async {
+    if (debugCaptureCancelled) {
+      onPickCancelled?.call();
+      return null;
+    }
     final override = debugCaptureOverride;
     if (override != null) return override(source, bodyArea);
 
