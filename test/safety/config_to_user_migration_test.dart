@@ -111,7 +111,7 @@ void main() {
     await HiveUserSession.closeAll();
   });
 
-  test('v2 sweep — copies all 25 deferred user-scoped keys', () async {
+  test('v2 sweep — copies every deferred user-scoped key', () async {
     // Seed configBox with the full v2 deferred set.
     final cfg = HiveService.instance.configBox;
     final v2Seed = <String, dynamic>{
@@ -124,8 +124,6 @@ void main() {
       'pattern_insights': {'date': '2026-05-04', 'count': 2},
       'last_ai_greeting_date': '2026-05-04',
       'ai_trial_start': '2026-04-15T08:00:00Z',
-      'telegram_connected': false,
-      'coach_channel': 'in_app',
       // Rate counters
       'ai_text_log_count_today': 7,
       'scan_meal_count_today': 1,

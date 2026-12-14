@@ -63,7 +63,7 @@ Map<String, dynamic> _pullCopy({String id = _cloudId}) => {
       'total_fat': 0,
       'total_fiber': 4,
       'created_at': _iso(const Duration(seconds: 1)),
-      'source': 'telegram_label_stand_in',
+      'source': 'pull_label_stand_in',
     };
 
 Map<String, dynamic> _cloudRow() => {

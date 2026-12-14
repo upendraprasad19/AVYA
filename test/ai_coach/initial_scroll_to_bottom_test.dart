@@ -103,7 +103,7 @@ void main() {
 
     // RETIRED (OI-466): the test here pinned the OI-232 `ref.listen(
     // channelProvider ...)` that re-landed the chat at the bottom after a
-    // round-trip through the Telegram view. That view, the channel switch and
+    // round-trip through the retired channel view. That view, the channel switch and
     // channelProvider are deleted, so the remount it guarded cannot happen;
     // the first-paint gate tests above and below are untouched.
     // (Original fix doc: 2026-09-22-coach-scroll-channel-switch-c1b9d4.)

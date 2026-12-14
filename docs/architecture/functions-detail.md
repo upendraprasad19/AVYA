@@ -263,7 +263,7 @@ _Moved verbatim from `supabase/functions/CLAUDE.md` (original lines 250-250, con
 | Pitfall | How to avoid | Source |
 |---|---|---|
 
-| **A Telegram fetch error's `.message` carries the bot token** | Deno's `fetch` rejects with `TypeError: error sending request for url (https://api.telegram.org/bot<TOKEN>/sendMessage)…`. `console.error(err)`, `String(err)` or `logCronEnd(..., { errorSummary: err.message })` therefore writes the token into function logs / `cron_call_log`. `founder-digest` wraps its send in a private try/catch and surfaces `err.name` only (`telegramErrorSummary`, pinned by its `index_test.ts`). ⚠ `morning-alert`'s sender (`supabase/functions/morning-alert/index.ts`, `sendTelegramMessage` — its `catch (err) { console.error(..., err) }`) does NOT have this guard — filed as an OI in the OI-153 close-out, not fixed there (different function, different blast radius). | OI-153 (2026-09-12) |
+| **A Telegram fetch error's `.message` carries the bot token** | Deno's `fetch` rejects with `TypeError: error sending request for url (https://api.telegram.org/bot<TOKEN>/sendMessage)…`. `console.error(err)`, `String(err)` or `logCronEnd(..., { errorSummary: err.message })` therefore writes the token into function logs / `cron_call_log`. `founder-digest` wraps its send in a private try/catch and surfaces `err.name` only (`telegramErrorSummary`, pinned by its `index_test.ts`). | OI-153 (2026-09-12) |
 
 ## Tests pinning the rules here: one-per-line inventory (full)
 

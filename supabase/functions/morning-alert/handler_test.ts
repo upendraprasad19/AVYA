@@ -193,7 +193,6 @@ function baseTables() {
     user_profile: [{ id: 1, user_id: "u1", target_history: null as unknown, primary_goal: null }],
     nutrition_logs: [] as any[],
     user_preferences: [] as any[],
-    telegram_connections: [] as any[],
   };
 }
 
@@ -601,31 +600,13 @@ Deno.test("Monday deliver, preferences unreadable: everyone gets the alert with 
   });
 });
 
-Deno.test("the dormant Telegram block is reached only by a push that carries the morning alert", async () => {
+Deno.test("deliver sends by push only: no per-user messaging table is read (OI-683)", async () => {
   const { tables, rows } = mondayCast();
   const fake = makeFake(tables, rows);
-  await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () => run('{"mode":"deliver"}', fake));
-  const asked = fake.queries
-    .filter((q) => q.table === "telegram_connections")
-    .map((q) => q.filters.find(([op, col]) => op === "eq" && col === "user_id")?.[2]);
-  assertEquals([...asked].sort(), ["A", "C", "G"]);
-});
-
-// B-pass finding 1: the bot token is read at module load, so a real Telegram send cannot be asserted here. The pin
-// is on the source: the dormant block's text is built from the ALERT alone, never from the push body (which may end
-// with the Monday sentence), and it sits behind the morning_brief guard.
-Deno.test("the dormant Telegram block sends the alert alone, never the push body (source pin)", async () => {
-  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url)))
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^\s*\/\/.*$/gm, "");
-  const guard = src.indexOf('if (push.type !== "morning_brief") return;');
-  const alertDef = src.indexOf("const alertMsg = snap.snapshot_json?.morning_alert as string;");
-  const send = src.indexOf("await sendTelegramMessage(");
-  assert(guard > 0 && alertDef > guard && send > alertDef, `guard=${guard} alertDef=${alertDef} send=${send}`);
-  assertEquals(src.split("sendTelegramMessage(").length - 1, 2, "one definition, one call");
-  const call = src.slice(send, src.indexOf(");", send));
-  assertEquals(call.replace(/\s+/g, " "), "await sendTelegramMessage( tgConn.chat_id, `<b>Good Morning!</b>\\n\\n${alertMsg}`, ");
-  assertEquals(src.slice(alertDef).includes("push.body"), false);
+  const r = await withEnv("DISABLE_WEEKLY_CHECKIN_REMINDER", undefined, () => run('{"mode":"deliver"}', fake));
+  assert(r.seen.pushes.length > 0, "positive control: the run delivered pushes");
+  assertEquals(fake.queries.filter((q) => q.table === "telegram_connections").length, 0);
+  assertEquals("telegram_sent" in r.body, false);
 });
 
 // OI-638 unit 2, through the handler: the goal of yesterday's snapshot row reaches the near-goal line.

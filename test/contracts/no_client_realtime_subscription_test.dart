@@ -1,7 +1,7 @@
 // Guard for batch realtime-weight-off (2026-11-04): the client opens NO
 // Supabase Realtime subscription. The PRO `weight_logs` stream (the former
 // lib/core/services/sync/sync_realtime.dart) was deleted because its only
-// intended producer (Telegram) is dropped and every attach cost a
+// intended producer (the retired chat bot) is dropped and every attach cost a
 // `realtime.list_changes()` poller + a tenant init on the server.
 //
 // PRESENCE-ONLY protection (CLAUDE.md 4.4 rule 21): a source scan proves the

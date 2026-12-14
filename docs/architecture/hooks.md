@@ -556,7 +556,6 @@ node .claude/deploy_via_api.js dedsavbjuwgarrhphgnl <fn> .claude/_payload_<fn>.j
 | Weekly AI Report | Gemini 3.1 Flash Lite, thinking on (PRO-only) |
 | Plan Generator | Dart (local, queries Hive exercise_library, zero API cost) |
 | Payments | Razorpay (WebView checkout → webhook → Supabase → poll → Hive) |
-| Telegram Bot | Separate project (OpenClaw VPS, @ICanbeFitterBot) — NOT in this repo |
 | Health | Google Fit / Health Connect / Samsung Health |
 
 ---
@@ -621,7 +620,7 @@ The user has **two Supabase accounts** with different logins. These are NOT the 
 | 🏠 Home | Dashboard | Streak, weekly calendar, quick actions, today's workout, nutrition snapshot, weight sparkline, PR snapshot |
 | 🏋️ Train | Workouts | Phase plan, week selector, active workout mode, exercise swap, template builder, hold week |
 | 🥗 Nutrition | Food Logging | BMR/TDEE, 2-tab Log Food (AI + Scan), food search (~1.4K DB), AI analysis (PRO), saved meals, water tracking, diet plan generator + PDF export |
-| 💬 AI Coach | Chat | In-app chat, Telegram toggle, quick prompt chips, reasoning tab (PRO), photo/video upload (PRO) |
+| 💬 AI Coach | Chat | In-app chat, quick prompt chips, reasoning tab (PRO), photo/video upload (PRO) |
 | 👤 Profile | Settings | Bio stats, goal card, edit profile, health sync, reports, subscription, logout |
 
 ---

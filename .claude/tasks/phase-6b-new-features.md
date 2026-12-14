@@ -26,7 +26,6 @@
   - Store generated message in a new table or user_daily_snapshots field
 - [ ] Separate delivery function at 7AM IST:
   - Push notification (FCM) for all users
-  - Telegram message for Telegram-connected users
 - [ ] Cost: FREE users ₹0/user. PRO users ~₹0.05/user/day.
 
 ### 6B.3 Beat My Coach Challenge Generator
@@ -51,7 +50,7 @@
 ## Completion Criteria
 - Rolling context cron runs without error, reduces message count
 - Morning alert messages generated and stored by 2:30AM IST
-- Morning alerts delivered at 7AM IST via FCM + Telegram
+- Morning alerts delivered at 7AM IST via FCM
 - Beat My Coach generates valid challenge from exercise library
 - Future Prediction returns valid JSON with realistic predictions
 - All functions have error handling and retry logic

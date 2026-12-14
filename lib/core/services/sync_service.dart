@@ -1298,7 +1298,7 @@ class SyncService {
       // once per launch until it sticks.
       await _replayPendingOnboardingSync(userId);
 
-      // Pull recent cross-channel logs (Telegram → Hive, last 24h).
+      // Pull recent cross-channel logs (cloud → Hive, last 24h).
       await pullRecentCrossChannelLogs();
 
       // OI-348 Landing 1a-ii (§4.9): meals from other devices (new mode;
@@ -2892,10 +2892,10 @@ class SyncService {
     }
   }
 
-  // ── Cross-Channel Sync (Telegram → Hive) ────────────────────
+  // ── Cross-Channel Sync (cloud → Hive) ─────────────────────────
 
   /// Pulls logs from Supabase that were created in the last 24 hours
-  /// from other channels (e.g. Telegram bot). Merges into local Hive
+  /// by another client of the account. Merges into local Hive
   /// without overwriting existing entries.
   ///
   /// OI-348 walk B1 hotfix (Landing 1a-i, diagnose `b1d2a8`): the NUTRITION
@@ -2975,7 +2975,7 @@ class SyncService {
         'date': date,
         'weight_kg': map['weight_kg'],
         'created_at': map['created_at'],
-        'source': 'telegram',
+        'source': 'cloud_pull',
       });
     }
   }
@@ -2996,7 +2996,7 @@ class SyncService {
       if (nutritionBox.get(id) != null) continue;
       await nutritionBox.put(id, {
         ...map,
-        'source': map['source'] ?? 'telegram',
+        'source': map['source'] ?? 'cloud_pull',
       });
     }
   }
@@ -3024,7 +3024,7 @@ class SyncService {
       } else {
         await healthBox.put(key, {
           ...map,
-          'source': 'telegram',
+          'source': 'cloud_pull',
         });
       }
     }

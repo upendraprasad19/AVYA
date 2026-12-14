@@ -3,7 +3,7 @@
 //
 // WRITER: `SyncService._pullNutritionLogs` (sync_service.dart) puts every cloud
 //   `nutrition_logs` row under the row's own `id` (a UUID) as `{...row,
-//   'source': row['source'] ?? 'telegram'}`; the row has exactly the columns of
+//   'source': row['source'] ?? 'cloud_pull'}`; the row has exactly the columns of
 //   the live table (backups/live_schema_columns.json), so no `items`.
 // READER: `isNutritionPullCopy` (sync_nutrition.dart), which decides what
 //   `_cleanupNutritionPullCopies` deletes.
@@ -65,7 +65,7 @@ Map<String, dynamic> _cloudRow(List<String> columns) => {
 /// The writer's put, byte for byte in shape: key = row id, value = row plus
 /// the source label (`sync_service.dart` `_pullNutritionLogs`).
 MapEntry<String, Map<String, dynamic>> _writerPut(Map<String, dynamic> row) =>
-    MapEntry(row['id'] as String, {...row, 'source': row['source'] ?? 'telegram'});
+    MapEntry(row['id'] as String, {...row, 'source': row['source'] ?? 'cloud_pull'});
 
 void main() {
   group('nutrition_pull_copy_cleanup writer -> reader', () {
@@ -84,7 +84,7 @@ void main() {
       expect(body, contains("final id = map['id'] as String? ?? '';"));
       expect(body, contains('await nutritionBox.put(id, {'));
       expect(body, contains('...map,'));
-      expect(body, contains("'source': map['source'] ?? 'telegram',"));
+      expect(body, contains("'source': map['source'] ?? 'cloud_pull',"));
     });
 
     test('what the writer puts, from the live columns, is a pull copy', () {

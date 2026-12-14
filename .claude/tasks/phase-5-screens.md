@@ -116,8 +116,6 @@
 ## 5.4 AI Coach Screen
 
 ### Layout
-- Channel toggle: [In-App Chat] [Telegram]
-- If Telegram not connected → connect prompt
 - Chat interface with message bubbles
 
 ### Features

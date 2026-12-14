@@ -241,9 +241,9 @@ Future<void> confirmClearCoachConversation(
 /// The AI Coach overflow menu (OI-466). A top-level function, not a member of
 /// the `_CompactHeader` extension, so a test can pump the exact entries the
 /// real header offers: it needs no `ref` and no `context`. The menu holds
-/// `Clear conversation` and, on a free account, `Upgrade to PRO`. There is no
-/// channel switch: Telegram is dropped, and with it the toggle and the
-/// "Coming Soon" view the toggle led to.
+/// `Clear conversation` and, on a free account, `Upgrade to PRO`. The coach
+/// lives in the app only, so there is no channel switch in this menu
+/// (OI-466, OI-683).
 ///
 /// OI-479: `Clear conversation` is disabled while [isSending] (a reply is in
 /// flight); it opens a confirmation dialog in the header's handler.
