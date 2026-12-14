@@ -151,6 +151,7 @@ void main() {
       ProgressPhotoRepository.debugDeleteOverride = null;
       ProgressPhotoRepository.debugCaptureOverride = null;
       ProgressPhotoRepository.debugEnsureFreeSlotOverride = null;
+      ProgressPhotoRepository.debugCaptureCancelled = false;
       await tearDownHiveForTests(dir);
     });
 
@@ -750,6 +751,38 @@ void main() {
 
       expect(find.text('Upload failed — try again'), findsOneWidget);
       expect(paywall, findsNothing);
+    });
+
+    testWidgets('backing out of the picker is not a failure: no "Upload '
+        'failed", and Add works again (diagnose 4c1e7b)', (tester) async {
+      await makePro(tester);
+      readFn = () async => _three;
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      ProgressPhotoRepository.debugCaptureCancelled = true;
+
+      await openAddAndPickGallery(tester);
+
+      expect(find.text('Upload failed — try again'), findsNothing);
+      expect(paywall, findsNothing);
+      // Not stuck busy: Add opens the source sheet again.
+      await tester.tap(find.text('Add photo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gallery'), findsOneWidget);
+    });
+
+    testWidgets('a null id WITHOUT a cancelled pick is still "Upload failed" '
+        '(the control for the case above)', (tester) async {
+      await makePro(tester);
+      readFn = () async => _three;
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      ProgressPhotoRepository.debugCaptureCancelled = false;
+      ProgressPhotoRepository.debugCaptureOverride = (_, _) async => null;
+
+      await openAddAndPickGallery(tester);
+
+      expect(find.text('Upload failed — try again'), findsOneWidget);
     });
 
     testWidgets('PRO: a successful capture re-reads and shows the new photo',

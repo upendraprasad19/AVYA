@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:icanbefitter/core/copy/target_impact_copy.dart';
 import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/measurement_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -12,6 +11,8 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/weight_photo_flags.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import '../providers/home_provider.dart';
 import '../../profile/providers/measurement_flag_provider.dart';
 import '../../profile/providers/measurement_prompt_provider.dart';
@@ -31,7 +32,6 @@ class WeightLogSheet extends ConsumerStatefulWidget {
 
 class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
   late TextEditingController _controller;
-  double _weight = 70.0;
   String? _lastDate;
   double? _lastWeight;
 
@@ -51,15 +51,18 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
   bool _showPhotoCheckIn = false;
 
   /// The text the weight field opened with. A field still showing it holds a
-  /// PREFILL (the last weigh-in, or the 70.0 placeholder), not a weight the
-  /// user typed: see [_photoWeight].
+  /// PREFILL (the last weigh-in or the profile weight), not a weight the user
+  /// typed: see [_photoWeight]. Empty when there is neither: the field starts
+  /// empty, never with a made-up number (number-field 3a-1, founder
+  /// 2026-12-14).
   String _seedText = '';
 
   @override
   void initState() {
     super.initState();
     _loadLastWeightData();
-    _controller = TextEditingController(text: _weight.toStringAsFixed(1));
+    _controller =
+        TextEditingController(text: _lastWeight?.toStringAsFixed(1) ?? '');
     _seedText = _controller.text;
     _showMeasurementsLink = ref.read(measurementsEnabledProvider) &&
         ref.read(measurementPromptProvider) != MeasurementPrompt.none;
@@ -72,19 +75,19 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
 
   /// The weight stored with a photo added from this sheet: the field's value
   /// (20-300 kg) only when the user TYPED it now (the text differs from the
-  /// prefill) or it is a weigh-in logged today; otherwise null. Never the
-  /// 70.0 placeholder and never an earlier day's weigh-in carried forward: the
-  /// weight graph will plot this number at the photo's date.
+  /// prefill) or it is a weigh-in logged today; otherwise null. Never an
+  /// earlier day's weigh-in carried forward: the weight graph will plot this
+  /// number at the photo's date.
   double? _photoWeight() {
-    final parsed = double.tryParse(_controller.text);
+    final parsed = parseNumberInput(_controller.text);
     if (parsed == null || parsed < 20 || parsed > 300) return null;
     final typedNow = _controller.text != _seedText;
     final loggedToday = _lastDate != null && _lastDate == istTodayStr();
     return (typedNow || loggedToday) ? parsed : null;
   }
 
-  /// Read last weight from Hive — sets _weight, _lastWeight, _lastDate
-  /// but does NOT touch _controller (not yet initialized).
+  /// Read last weight from Hive — sets _lastWeight, _lastDate but does NOT
+  /// touch _controller (not yet initialized).
   void _loadLastWeightData() {
     // OI-538 Landing 3b: the latest entry of the ONE weigh-in list, so the
     // sheet, Home's chart and the coach name the same last weight.
@@ -103,7 +106,6 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
     }
 
     if (latestWeight != null) {
-      _weight = latestWeight;
       _lastWeight = latestWeight;
       _lastDate = latestDate.isNotEmpty ? latestDate : null;
     }
@@ -115,27 +117,45 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
     super.dispose();
   }
 
+  /// The weight the field holds, or null when it holds none: read from the
+  /// TEXT every time (a stale copy once let "7" + SAVE log 7.0 kg and the
+  /// steppers jump from a value that was cleared; diagnose 9a4e2b).
+  double? _typed() => parseNumberInput(_controller.text);
+
+  /// Whether SAVE may log: a weight in 20..300 kg.
+  bool get _canSave {
+    final w = _typed();
+    return w != null && w >= 20 && w <= 300;
+  }
+
+  /// The steppers start from what is in the field, else the last weight,
+  /// else 70.0 (a starting point only for a tap on an empty field).
   void _increment(double delta) {
+    const fallback = 70.0;
+    final base = _typed() ?? _lastWeight ?? fallback;
+    var next = ((base + delta) * 10).roundToDouble() / 10;
+    if (next < 20) next = 20;
+    if (next > 300) next = 300;
     setState(() {
-      _weight = ((_weight + delta) * 10).roundToDouble() / 10;
-      if (_weight < 20) _weight = 20;
-      if (_weight > 300) _weight = 300;
-      _controller.text = _weight.toStringAsFixed(1);
+      _controller.text = next.toStringAsFixed(1);
     });
   }
 
+  /// Test entry to [_save] past the disabled button: `_save` re-checks the
+  /// range itself (diagnose 9a4e2b), and only a direct call can prove it.
+  @visibleForTesting
+  Future<void> saveForTest() => _save();
+
   Future<void> _save() async {
-    final parsed = double.tryParse(_controller.text);
-    if (parsed != null && parsed >= 20 && parsed <= 300) {
-      _weight = parsed;
-    }
+    final weight = _typed();
+    if (weight == null || weight < 20 || weight > 300) return;
 
     // Bug w7r4c3 (APK Test #16.2) — await the HealthWriteService put
     // before invalidating, otherwise the provider rebuilds reading
     // stale Hive and the entries-count footer stays at the prior value
     // while the chart picks up the new dot on a later rebuild.
     final result =
-        await ref.read(weightLogNotifierProvider.notifier).logWeight(_weight);
+        await ref.read(weightLogNotifierProvider.notifier).logWeight(weight);
     if (!mounted) return;
     ref.invalidate(weightHistoryProvider);
     ref.invalidate(todayWeightLoggedProvider);
@@ -232,38 +252,43 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     IntrinsicWidth(
-                      child: TextField(
+                      child: WardNumberInput(
                         controller: _controller,
                         autofocus: true,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d{0,3}\.?\d{0,1}')),
-                        ],
+                        maxIntDigits: 3,
+                        maxDecimals: 1,
+                        last: true,
+                        semanticsLabel: 'Weight in kilograms',
                         style: AppTypography.display.copyWith(
                           color: AppColors.accent,
                           height: 1,
                         ),
                         textAlign: TextAlign.center,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: InputBorder.none,
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
+                          hintText: '\u2014',
+                          hintStyle: AppTypography.display.copyWith(
+                            color: AppColors.textGhost,
+                            height: 1,
+                          ),
                         ),
-                        onChanged: (val) {
-                          final parsed = double.tryParse(val);
-                          if (parsed != null) {
-                            _weight = parsed;
-                          }
-                        },
+                        // Rebuild for SAVE's state and the KG warning.
+                        onChanged: (_) => setState(() {}),
                       ),
                     ),
                     const SizedBox(width: 6),
+                    // Turns the warn colour while the typed weight is outside
+                    // 20..300 kg: the reason SAVE is disabled, with no added
+                    // line (the sheet's height never changes).
                     Text(
                       'KG',
+                      key: const Key('weight_sheet_unit'),
                       style: AppTypography.mono.copyWith(
-                        color: AppColors.textMute,
+                        color: _controller.text.isNotEmpty && !_canSave
+                            ? AppColors.warn
+                            : AppColors.textMute,
                         letterSpacing: 2,
                       ),
                     ),
@@ -291,10 +316,12 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _save,
+              onPressed: _canSave ? _save : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 foregroundColor: Colors.black,
+                disabledBackgroundColor: AppColors.line2,
+                disabledForegroundColor: AppColors.textMute,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.sharp),
@@ -304,7 +331,7 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
               child: Text(
                 'SAVE',
                 style: AppTypography.mono.copyWith(
-                  color: Colors.black,
+                  color: _canSave ? Colors.black : AppColors.textMute,
                   letterSpacing: 2,
                   fontWeight: FontWeight.w900,
                 ),

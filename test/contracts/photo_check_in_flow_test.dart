@@ -4,11 +4,15 @@
 // record what the flow called and with which arguments. The decisions mirror
 // the Photos screen's Add button: gate, then (free only) the weekly slot
 // BEFORE anything is picked, then the source, then the capture.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
 import 'package:icanbefitter/features/profile/services/photo_check_in_flow.dart';
+import 'package:icanbefitter/features/profile/services/photo_crop.dart';
+import 'package:icanbefitter/features/profile/services/photo_crop_result.dart';
 
 class _Calls {
   final log = <String>[];
@@ -16,6 +20,7 @@ class _Calls {
   String? bodyArea;
   double? weight;
   bool weightSeen = false;
+  PhotoCropper? crop;
 }
 
 typedef _Capture = Future<String?> Function({
@@ -23,6 +28,7 @@ typedef _Capture = Future<String?> Function({
   required String bodyArea,
   double? weightKgAtTime,
   void Function()? onPickCancelled,
+  PhotoCropper? crop,
 });
 
 PhotoCheckInDeps _deps(
@@ -36,8 +42,10 @@ PhotoCheckInDeps _deps(
   bool paymentInFlight = false,
   bool stillPro = false,
   _Capture? capture,
+  PhotoCropper? crop,
 }) {
   return PhotoCheckInDeps(
+    crop: crop,
     gate: () async {
       c.log.add('gate');
       return pro;
@@ -59,8 +67,10 @@ PhotoCheckInDeps _deps(
           required String bodyArea,
           double? weightKgAtTime,
           void Function()? onPickCancelled,
+          PhotoCropper? crop,
         }) async {
           c.log.add('capture');
+          c.crop = crop;
           c.source = source;
           c.bodyArea = bodyArea;
           c.weight = weightKgAtTime;
@@ -170,6 +180,52 @@ void main() {
     expect(c.log, ['gate', 'slot', 'source', 'capture']);
   });
 
+  testWidgets('photo-crop 2b: capture gets the 3:4 crop by default',
+      (tester) async {
+    final c = _Calls();
+    await run(tester, _deps(c));
+    expect(identical(c.crop, cropProgressPhoto), isTrue,
+        reason: 'no injected crop -> cropProgressPhoto');
+  });
+
+  testWidgets('photo-crop 2b: an injected crop is the one capture gets, and '
+      'a crop the user backs out of is cancelled, not failed', (tester) async {
+    final c = _Calls();
+    var crops = 0;
+    Future<PhotoCropResult> backOut(XFile picked) async {
+      crops++;
+      return const PhotoCropCancelled();
+    }
+
+    final outcome = await run(
+        tester,
+        _deps(c, crop: backOut, capture: ({
+          required ImageSource source,
+          required String bodyArea,
+          double? weightKgAtTime,
+          void Function()? onPickCancelled,
+          PhotoCropper? crop,
+        }) async {
+          c.log.add('capture');
+          expect(identical(crop, backOut), isTrue);
+          // As the repository does: a crop that resolves to nothing is a
+          // cancelled pick (resolveCroppedUpload -> null).
+          final upload = resolveCroppedUpload(
+            result: await crop!(XFile('picked.jpg')),
+            originalBytes: Uint8List(1),
+            originalType: (ext: 'jpg', mime: 'image/jpeg'),
+          );
+          if (upload == null) {
+            onPickCancelled?.call();
+            return null;
+          }
+          return 'row-1';
+        }));
+    expect(crops, 1);
+    expect(outcome, PhotoCheckInOutcome.cancelled);
+    expect(c.log, ['gate', 'slot', 'source', 'capture']);
+  });
+
   testWidgets('capture returned null without a cancel: failed, and the index '
       'is refreshed (the insert may have landed)', (tester) async {
     final c = _Calls();
@@ -222,6 +278,7 @@ void main() {
           required String bodyArea,
           double? weightKgAtTime,
           void Function()? onPickCancelled,
+          PhotoCropper? crop,
         }) async {
           throw StateError('boom');
         }));

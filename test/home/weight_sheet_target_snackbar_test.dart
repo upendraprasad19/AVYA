@@ -115,6 +115,10 @@ void main() {
       ));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
+      // No weight history here, so the field starts EMPTY and SAVE is
+      // disabled until a weight is typed (number-field 3a-1).
+      await tester.enterText(find.byType(TextField), '72.5');
+      await tester.pump();
       await tester.tap(find.text('SAVE'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));

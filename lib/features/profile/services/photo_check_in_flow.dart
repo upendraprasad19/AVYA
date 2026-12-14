@@ -9,6 +9,8 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 
 import '../repositories/progress_photo_repository.dart';
+import '../services/photo_crop.dart';
+import '../services/photo_crop_result.dart';
 
 /// How one weekly photo check-in attempt ended (weight photo timeline, slice
 /// 1; plan `docs/plans/weight-photo-checkin.md`, 3.3).
@@ -45,6 +47,7 @@ class PhotoCheckInDeps {
     this.paymentInFlight,
     this.verifyStillPro,
     this.refreshIndex,
+    this.crop,
   });
 
   /// The server-verified verdict: true = no weekly limit, false = the free
@@ -60,12 +63,16 @@ class PhotoCheckInDeps {
     required String bodyArea,
     double? weightKgAtTime,
     void Function()? onPickCancelled,
+    PhotoCropper? crop,
   })? capture;
   final bool Function()? paymentInFlight;
 
   /// A FORCED server verify; a timeout counts as still paid.
   final Future<bool> Function()? verifyStillPro;
   final Future<void> Function()? refreshIndex;
+
+  /// The crop after the pick; null = [cropProgressPhoto] (the 3:4 frame).
+  final PhotoCropper? crop;
 }
 
 /// The `body_area` label of a photo added from the weight sheet (any pose:
@@ -118,6 +125,7 @@ Future<PhotoCheckInOutcome> runPhotoCheckIn(
         bodyArea: kPhotoCheckInBodyArea,
         weightKgAtTime: weightKg,
         onPickCancelled: () => pickCancelled = true,
+        crop: deps.crop ?? cropProgressPhoto,
       );
     } on ProgressPhotoProRequiredException {
       final inFlight = (deps.paymentInFlight ??
