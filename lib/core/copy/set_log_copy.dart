@@ -79,3 +79,9 @@ String partialSaveCopy(
   };
   return 'Partly saved. Not saved: ${failedNames.join(', ')}. $reason';
 }
+
+/// The FINISH dialog's line while its MIN : SEC boxes hold no duration (an
+/// empty box, or seconds above 59): COMPLETE is disabled and this says why,
+/// so the cue is not colour alone (number-field 3c-2b, d6c2f4).
+const String kFinishDurationInvalidMessage =
+    'Enter whole minutes and 0–59 seconds.';

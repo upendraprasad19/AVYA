@@ -142,10 +142,10 @@ class _FinishDurationDialogState extends State<_FinishDurationDialog> {
     final duration = finishDurationSeconds(minCtrl.text, secCtrl.text);
     final disabled = blocked || duration == null;
     return AlertDialog(
-      // OFF stays non-scrolling (byte-identical) unless the block line is
-      // shown: at 320 dp, a large font and the keyboard up it can overflow
-      // (flip R7-01).
-      scrollable: logMode || blocked,
+      // OFF stays non-scrolling (byte-identical) unless the block line or
+      // the duration line is shown: at 320 dp, a large font and the keyboard
+      // up it can overflow (flip R7-01; 3c-2b).
+      scrollable: logMode || blocked || duration == null,
       backgroundColor: AppColors.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -203,6 +203,16 @@ class _FinishDurationDialogState extends State<_FinishDurationDialog> {
               ),
             ],
           ),
+          // Why COMPLETE is disabled, in words (not colour alone).
+          if (duration == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                kFinishDurationInvalidMessage,
+                key: const Key('finish_duration_error'),
+                style: AppTypography.bodySm.copyWith(color: AppColors.warn),
+              ),
+            ),
         ],
       ),
       actions: [

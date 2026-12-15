@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/copy/set_log_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -312,6 +313,80 @@ void main() {
           TextInputAction.next);
       expect(tester.widget<TextField>(dialogBox(1)).textInputAction,
           TextInputAction.done);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('a "." is refused in both boxes (whole minutes and seconds)',
+        (tester) async {
+      await pumpScreen(tester,
+          exercises: [exercise(name: 'Bench Press')],
+          seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 125));
+      await openFinish(tester);
+      await tester.enterText(dialogBox(0), '12');
+      await tester.enterText(dialogBox(0), '12.');
+      expect(boxText(tester, 0), '12');
+      await tester.enterText(dialogBox(1), '30');
+      await tester.enterText(dialogBox(1), '3.');
+      expect(boxText(tester, 1), '30');
+      await unmountScreen(tester);
+    });
+
+    testWidgets('flag OFF: an invalid duration says why in words, and the '
+        'dialog scrolls while that line shows (B-pass nit 2)', (tester) async {
+      await pumpScreen(tester,
+          exercises: [exercise(name: 'Bench Press')],
+          seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 125),
+          logMode: false);
+      await openFinish(tester);
+      final error = find.byKey(const Key('finish_duration_error'));
+      expect(error, findsNothing);
+      expect(dialogScrollable(tester), isFalse);
+      await tester.enterText(dialogBox(1), '75');
+      await tester.pump();
+      expect(error, findsOneWidget);
+      expect(find.text(kFinishDurationInvalidMessage), findsOneWidget);
+      expect(colorOf(tester, kFinishDurationInvalidMessage), AppColors.warn);
+      expect(dialogScrollable(tester), isTrue);
+      await tester.enterText(dialogBox(1), '15');
+      await tester.pump();
+      expect(error, findsNothing);
+      expect(dialogScrollable(tester), isFalse);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('COMPLETE clears the coach snapshot (A7)', (tester) async {
+      final h = await pumpScreen(tester,
+          exercises: [exercise(name: 'Bench Press')],
+          seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 125));
+      await tester.runAsync(() => ActiveWorkoutPersistence.writeState(
+          exerciseName: 'Bench Press',
+          currentSet: 3,
+          totalSets: 3,
+          weight: 60,
+          repsTarget: 8,
+          repsCompleted: 8,
+          rpeHistory: const [],
+          restRemainingSecs: null));
+      expect(HiveService.instance.workoutBox.get('active_session'), isNotNull);
+      await openFinish(tester);
+      await complete(tester);
+      expect(h.state.isComplete, isTrue);
+      expect(HiveService.instance.workoutBox.get('active_session'), isNull);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('CONTINUE closes the dialog and applies nothing typed',
+        (tester) async {
+      final h = await pumpScreen(tester,
+          exercises: [exercise(name: 'Bench Press')],
+          seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 125));
+      await openFinish(tester);
+      await tester.enterText(dialogBox(0), '40');
+      await tester.tap(find.widgetWithText(TextButton, 'CONTINUE'));
+      await tester.pumpAndSettle();
+      expect(find.text('Complete Workout?'), findsNothing);
+      expect(h.state.isComplete, isFalse);
+      expect(h.state.elapsedSeconds, 125);
       await unmountScreen(tester);
     });
   });
