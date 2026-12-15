@@ -23,6 +23,9 @@ import 'package:flutter_riverpod/misc.dart'
     show Override, ProviderBase;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/utils/weight_text.dart';
+import 'package:icanbefitter/core/copy/set_log_copy.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -1296,11 +1299,14 @@ void main() {
   });
 
   group('input', () {
-    final w = DraftSetInputFormatter(decimal: true);
-    final r = DraftSetInputFormatter(decimal: false);
+    // number-field 3c-1: the sheet's boxes are the shared field; weight 4.2,
+    // reps 3.0. `DraftSetInputFormatter` is deleted; its walk-down is the
+    // shared formatter's deletion rule (see test/core/number_input_test.dart).
+    final w = NumberInputFormatter(maxIntDigits: 4, maxDecimals: 2);
+    final r = NumberInputFormatter(maxIntDigits: 3, maxDecimals: 0);
     TextEditingValue v(String t) =>
         TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
-    String fmt(DraftSetInputFormatter f, String a, String b) =>
+    String fmt(NumberInputFormatter f, String a, String b) =>
         f.formatEditUpdate(v(a), v(b)).text;
 
     test('rejects, never trims', () {
@@ -1337,9 +1343,10 @@ void main() {
       final weight = find.byKey(const ValueKey('draft_weight_0'));
       final reps = find.byKey(const ValueKey('draft_reps_0'));
       String text(Finder f) => tester.widget<TextField>(f).controller!.text;
-      expect(text(weight), '-5.0');
+      // The prefill is formatWeightDisplayValue: -5.0 shows as -5.
+      expect(text(weight), '-5');
       await tester.showKeyboard(weight);
-      for (final t in ['-5.', '-5', '-', '']) {
+      for (final t in ['-', '']) {
         tester.testTextInput.updateEditingValue(v(t));
         await tester.pump();
         expect(text(weight), t);
@@ -1351,6 +1358,102 @@ void main() {
         await tester.pump();
         expect(text(reps), t);
       }
+      await closeSheet(tester, 'Edit X');
+      await done(tester);
+    });
+  });
+
+  group('draft edit save keeps what you did not edit (3a9c1f)', () {
+    List<({double? weightKg, int? reps})>? plan(
+        List<DraftSet> sets, List<String> w, List<String> r) {
+      final wi = [
+        for (final x in sets)
+          x.weightKg == null ? '' : formatWeightDisplayValue(x.weightKg!),
+      ];
+      final ri = [for (final x in sets) x.reps?.toString() ?? ''];
+      return draftEditSavePlan(
+          sets: sets,
+          weightInitial: wi,
+          weightText: w.isEmpty ? wi : w,
+          repsInitial: ri,
+          repsText: r.isEmpty ? ri : r);
+    }
+
+    test('an untouched 62.25 stays 62.25 (it was saved as 62.3)', () {
+      final p = plan([DraftSet(weightKg: 62.25, reps: 8)], const [], const []);
+      expect(p!.single.weightKg, 62.25);
+      expect(p.single.reps, 8);
+    });
+
+    test('62.123 shows 62.12; changing only reps keeps 62.123', () {
+      final p = plan([DraftSet(weightKg: 62.123, reps: 8)], const [], ['10']);
+      expect(p!.single.weightKg, 62.123);
+      expect(p.single.reps, 10);
+    });
+
+    test('retyping the prefill text is no change', () {
+      final p = plan([DraftSet(weightKg: 62.123, reps: 8)], ['62.12'], const []);
+      expect(p!.single.weightKg, 62.123);
+    });
+
+    test('a changed box is parsed; empty is no value', () {
+      final p = plan([DraftSet(weightKg: 60, reps: 8)], ['72,5'], ['']);
+      expect(p!.single.weightKg, 72.5);
+      expect(p.single.reps, isNull);
+    });
+
+    test('a changed box that is not a number blocks the save', () {
+      for (final bad in ['.', '-5.', '-', '-1005']) {
+        expect(plan([DraftSet(weightKg: -5, reps: 8)], [bad], const []), isNull,
+            reason: bad);
+      }
+    });
+
+    test('a changed reps box that is not a number blocks the save (B-pass)',
+        () {
+      // A seeded -3 backspaced to '-'.
+      expect(plan([DraftSet(weightKg: 60, reps: -3)], const [], ['-']), isNull);
+    });
+
+    test('an untouched seeded negative saves unchanged', () {
+      final p = plan([DraftSet(weightKg: -5, reps: -3)], const [], const []);
+      expect(p!.single.weightKg, -5);
+      expect(p.single.reps, -3);
+    });
+
+    testWidgets('SAVE CHANGES untouched keeps 62.25; a lone "." shows the '
+        'line and saves nothing', (tester) async {
+      await ensureHive(tester);
+      final s = await pumpSlot(tester, seed: draftOf([
+        DraftExercise(
+            name: 'X',
+            loggingType: 'weight_reps',
+            sets: [DraftSet(weightKg: 62.25, reps: 8)]),
+      ]));
+      await openSheetFor(tester, 0);
+      await tester.tap(find.text('SAVE CHANGES'));
+      await tester.pumpAndSettle();
+      expect(s.draft!.exercises.single.sets.single.weightKg, 62.25);
+
+      await openSheetFor(tester, 0);
+      // The weight box takes 2 decimals, not 3 (B-pass: the limit was unpinned).
+      final wBox = find.byKey(const ValueKey('draft_weight_0'));
+      await tester.enterText(wBox, '62.5');
+      await tester.enterText(wBox, '62.255');
+      expect(tester.widget<TextField>(wBox).controller!.text, '62.5');
+      await tester.enterText(wBox, '62.75');
+      expect(tester.widget<TextField>(wBox).controller!.text, '62.75');
+      await tester.enterText(find.byKey(const ValueKey('draft_weight_0')), '.');
+      await tester.tap(find.text('SAVE CHANGES'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('draft_edit_error')), findsOneWidget);
+      expect(find.text(kNumberUnreadableMessage), findsOneWidget);
+      expect(find.text('Edit X'), findsOneWidget, reason: 'the sheet stays open');
+      expect(s.draft!.exercises.single.sets.single.weightKg, 62.25);
+      await tester.enterText(find.byKey(const ValueKey('draft_weight_0')), '');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('draft_edit_error')), findsNothing,
+          reason: 'the next edit clears the line');
       await closeSheet(tester, 'Edit X');
       await done(tester);
     });

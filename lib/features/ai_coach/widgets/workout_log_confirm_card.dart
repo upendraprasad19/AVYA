@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/copy/set_log_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
+import 'package:icanbefitter/core/utils/weight_text.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -664,40 +667,37 @@ class _ExerciseRow extends ConsumerWidget {
 
 // ── Set input ────────────────────────────────────────────────────
 
-/// The edit sheet's number filter. A keystroke or paste that would make the
-/// text invalid is REJECTED (the old text stays), never trimmed; a deletion
-/// is always accepted, so a seeded `-5.0` can be backspaced away; a text-equal
-/// value (a composing commit) passes unchanged.
-class DraftSetInputFormatter extends TextInputFormatter {
-  /// Weight (one `.`, `,` read as `.`) when true; reps (digits) when false.
-  final bool decimal;
-
-  DraftSetInputFormatter({required this.decimal});
-
-  static final _weight = RegExp(r'^\d*\.?\d*$');
-  static final _reps = RegExp(r'^\d*$');
-
-  static bool isDeletion(String oldText, String newText) {
-    if (newText.length >= oldText.length) return false;
-    var p = 0;
-    while (p < newText.length && newText[p] == oldText[p]) {
-      p++;
+/// What the edit sheet's SAVE CHANGES writes for each set, pure (number-field
+/// 3c-1, diagnose 3a9c1f). Per field: a box whose text still equals its prefill
+/// keeps the draft's OWN value (an untouched 62.25 or 62.123 is never rounded
+/// by its text); a changed box is read with [parseNumberInput] (empty = no
+/// value; reps rounded). Null when a changed box is non-empty and unreadable
+/// (a lone `.`, a `-5.` left by a deletion): nothing is saved.
+@visibleForTesting
+List<({double? weightKg, int? reps})>? draftEditSavePlan({
+  required List<DraftSet> sets,
+  required List<String> weightInitial,
+  required List<String> weightText,
+  required List<String> repsInitial,
+  required List<String> repsText,
+}) {
+  final out = <({double? weightKg, int? reps})>[];
+  for (var i = 0; i < sets.length; i++) {
+    double? weight = sets[i].weightKg;
+    if (weightText[i] != weightInitial[i]) {
+      final t = weightText[i].trim();
+      weight = t.isEmpty ? null : parseNumberInput(t);
+      if (t.isNotEmpty && weight == null) return null;
     }
-    return oldText.substring(p + oldText.length - newText.length) ==
-        newText.substring(p);
+    int? reps = sets[i].reps;
+    if (repsText[i] != repsInitial[i]) {
+      final t = repsText[i].trim();
+      reps = t.isEmpty ? null : parseNumberInput(t)?.round();
+      if (t.isNotEmpty && reps == null) return null;
+    }
+    out.add((weightKg: weight, reps: reps));
   }
-
-  @override
-  TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
-    if (newValue.text == oldValue.text) return newValue;
-    final value = decimal && newValue.text.contains(',')
-        ? newValue.copyWith(text: newValue.text.replaceAll(',', '.'))
-        : newValue;
-    if (isDeletion(oldValue.text, value.text)) return value;
-    if ((decimal ? _weight : _reps).hasMatch(value.text)) return value;
-    return oldValue;
-  }
+  return out;
 }
 
 // ── Exercise Edit Bottom Sheet ──────────────────────────────────
@@ -720,6 +720,12 @@ class _ExerciseEditSheet extends StatefulWidget {
 class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
   late List<TextEditingController> _weightControllers;
   late List<TextEditingController> _repsControllers;
+  late List<String> _weightInitial;
+  late List<String> _repsInitial;
+
+  /// Shown above SAVE CHANGES while a changed box holds text that is not a
+  /// number (a lone `.`, a `-5.` left by a deletion); cleared on the next edit.
+  String? _error;
 
   // Captured at open: the row's ref is unusable once a new draft has
   // replaced the card (b7f3e2), and the notifier instance outlives it.
@@ -731,13 +737,19 @@ class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
     super.initState();
     _draftId = widget.parentRef.read(workoutDraftProvider)?.id;
     _notifier = widget.parentRef.read(workoutDraftProvider.notifier);
-    _weightControllers = widget.exercise.sets
-        .map((s) => TextEditingController(
-            text: s.weightKg?.toStringAsFixed(1) ?? ''))
-        .toList();
-    _repsControllers = widget.exercise.sets
-        .map((s) => TextEditingController(text: s.reps?.toString() ?? ''))
-        .toList();
+    _weightInitial = [
+      for (final s in widget.exercise.sets)
+        s.weightKg == null ? '' : formatWeightDisplayValue(s.weightKg!),
+    ];
+    _repsInitial = [
+      for (final s in widget.exercise.sets) s.reps?.toString() ?? '',
+    ];
+    _weightControllers = [
+      for (final t in _weightInitial) TextEditingController(text: t),
+    ];
+    _repsControllers = [
+      for (final t in _repsInitial) TextEditingController(text: t),
+    ];
   }
 
   @override
@@ -752,11 +764,22 @@ class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
   }
 
   void _save() {
+    final plan = draftEditSavePlan(
+      sets: widget.exercise.sets,
+      weightInitial: _weightInitial,
+      weightText: [for (final c in _weightControllers) c.text],
+      repsInitial: _repsInitial,
+      repsText: [for (final c in _repsControllers) c.text],
+    );
+    if (plan == null) {
+      setState(() => _error = kNumberUnreadableMessage);
+      return;
+    }
     final draftId = _draftId;
     if (draftId != null) {
       for (int i = 0; i < widget.exercise.sets.length; i++) {
-        final weight = double.tryParse(_weightControllers[i].text);
-        final reps = int.tryParse(_repsControllers[i].text);
+        final weight = plan[i].weightKg;
+        final reps = plan[i].reps;
         _notifier.updateSet(
           draftId,
           widget.exerciseIndex,
@@ -771,6 +794,10 @@ class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
       }
     }
     Navigator.of(context).pop();
+  }
+
+  void _clearError(String _) {
+    if (_error != null) setState(() => _error = null);
   }
 
   @override
@@ -820,14 +847,12 @@ class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
                   const SizedBox(width: 12),
                   if (isWeighted) ...[
                     Expanded(
-                      child: TextField(
-                        key: ValueKey('draft_weight_$i'),
+                      child: WardNumberInput(
+                        fieldKey: ValueKey('draft_weight_$i'),
                         controller: _weightControllers[i],
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          DraftSetInputFormatter(decimal: true),
-                        ],
+                        maxIntDigits: 4,
+                        maxDecimals: 2,
+                        onChanged: _clearError,
                         style: AppTypography.body.copyWith(
                           color: AppColors.textPrimary,
                         ),
@@ -851,13 +876,13 @@ class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
                     const SizedBox(width: 8),
                   ],
                   Expanded(
-                    child: TextField(
-                      key: ValueKey('draft_reps_$i'),
+                    child: WardNumberInput(
+                      fieldKey: ValueKey('draft_reps_$i'),
                       controller: _repsControllers[i],
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        DraftSetInputFormatter(decimal: false),
-                      ],
+                      maxIntDigits: 3,
+                      maxDecimals: 0,
+                      last: i == widget.exercise.sets.length - 1,
+                      onChanged: _clearError,
                       style: AppTypography.body.copyWith(
                         color: AppColors.textPrimary,
                       ),
@@ -883,6 +908,14 @@ class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
             );
           }),
 
+          if (_error != null) ...[
+            Text(
+              _error!,
+              key: const ValueKey('draft_edit_error'),
+              style: AppTypography.body.copyWith(color: AppColors.warn),
+            ),
+            const SizedBox(height: 8),
+          ],
           const SizedBox(height: 12),
 
           // Save button — sharp 2-px accent slab

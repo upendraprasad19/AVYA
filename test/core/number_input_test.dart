@@ -99,6 +99,51 @@ void main() {
     });
   });
 
+  group('NumberInputFormatter: a malformed value can be deleted (3c-1)', () {
+    test('a coach draft of -5.0 walks down to empty, one key at a time', () {
+      var t = '-5.0';
+      for (final next in ['-5.', '-5', '-', '']) {
+        t = _edit(t, next, ints: 4, decs: 2);
+        expect(t, next);
+      }
+    });
+
+    test('a shape-valid result of the deletion must pass the normal rule', () {
+      expect(_edit('1.234.5', '1234.5'), '1.234.5',
+          reason: '4 integer digits in a 3.1 box (old text had 1)');
+      expect(_edit('1.234.5', '1.2345'), '1.2345',
+          reason: 'within the old text\'s own 4 decimals after its first dot');
+    });
+
+    test('a still-malformed result is accepted (refused at save instead)', () {
+      expect(_edit('-100.5', '-1005'), '-1005');
+      expect(parseNumberInput('-1005'), isNull);
+    });
+
+    test('a shape-valid old text gets no help: limits always hold', () {
+      expect(_edit('12.34', '1234', decs: 2), '12.34');
+      expect(_edit('100.5', '1005'), '100.5');
+    });
+
+    test('a deletion result has its comma read as a dot, like typing', () {
+      expect(_edit('-5,0', '5,0', ints: 4, decs: 2), '5.0');
+    });
+
+    test('an insertion into a malformed value is still refused', () {
+      expect(_edit('-5', '-5.'), '-5');
+      expect(_edit('-', '--'), '-');
+    });
+
+    test('a text-equal update (composing only) passes as given', () {
+      final f = NumberInputFormatter(maxIntDigits: 4, maxDecimals: 2);
+      const composing = TextEditingValue(
+          text: '-5.0',
+          selection: TextSelection.collapsed(offset: 4),
+          composing: TextRange(start: 0, end: 4));
+      expect(f.formatEditUpdate(_v('-5.0'), composing), composing);
+    });
+  });
+
   group('parseNumberInput', () {
     test('reads numbers, a comma as a dot, the partial shapes', () {
       expect(parseNumberInput('72.5'), 72.5);
