@@ -565,13 +565,13 @@ void main() {
           reason: 'prefilled values parse — confirm must be enabled');
 
       await tester.enterText(
-          find.widgetWithText(TextField, 'KG').first, 'abc');
+          find.widgetWithText(TextField, 'KG').first, '.');
       await tester.pump();
 
       btn = tester.widget<WardButton>(
           find.widgetWithText(WardButton, 'LOG WORKOUT'));
       expect(btn.onPressed, isNull,
-          reason: '\'abc\' does not parse as a double — confirm must DISABLE '
+          reason: 'a lone "." does not parse as a double — confirm must DISABLE '
               'instead of coercing to 0.0 at dispatch');
       expect(container.read(pendingToolIntentsProvider), isEmpty);
       await tester.runAsync(tearDownHive);

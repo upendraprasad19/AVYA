@@ -28,6 +28,12 @@ const String kNotSavedGeneric = 'Not saved. Try again.';
 /// Edit-sheet code for a minutes field that does not parse, or rounds to 0 s.
 const String kMinutesFormatCode = 'minutes_format';
 
+/// A changed number box whose text is not a number (a lone `.`, a `-5.` left
+/// by a deletion): the coach draft edit sheet (3c-1) and the edit-workout-log
+/// sheet (3c-2c) refuse the save with this line.
+const String kNumberUnreadableMessage =
+    'Check the numbers: one box is not a number.';
+
 /// The one sentence a refusal [code] shows (OI-389 U7). [loggingType] picks
 /// the unit for a duration refusal. Any other code, or none, is the generic
 /// line; the raw [raw] error is appended only when [debug] (never in release).

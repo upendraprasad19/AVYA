@@ -19,6 +19,7 @@ import '../../../core/theme/typography.dart';
 import '../../../core/utils/ist_date.dart';
 import '../../../core/utils/weight_text.dart';
 import '../../../shared/widgets/wardroom/ward_button.dart';
+import '../../../shared/widgets/wardroom/ward_number_input.dart';
 import '../../train/services/log_exercise_logic.dart' show planRepsPrefill;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
@@ -308,11 +309,15 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
           const SizedBox(height: 8),
           Row(
             children: [
-              _field(c, 'SETS', c.sets, 64),
+              _field(c, 'SETS', c.sets, 64, ints: 2, decimals: 0),
               const SizedBox(width: 8),
-              _field(c, 'REPS', c.reps, 64),
+              _field(c, 'REPS', c.reps, 64, ints: 3, decimals: 0),
               const SizedBox(width: 8),
-              Expanded(child: _field(c, 'KG', c.weight, null)),
+              Expanded(
+                  child: _field(c, 'KG', c.weight, null,
+                      ints: 4,
+                      decimals: 2,
+                      last: identical(c, _captures.last))),
             ],
           ),
         ],
@@ -320,13 +325,19 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
     );
   }
 
+  /// One number box on the shared field (number-field 3c-1): SETS 2.0,
+  /// REPS 3.0 (a field width only, not a coach rule), KG 4.2; Next moves
+  /// along the row and on to the next row, the last row's KG says Done.
   Widget _field(
       _ExerciseCapture c, String label, TextEditingController ctrl,
-      double? width) {
-    final field = TextField(
+      double? width,
+      {required int ints, required int decimals, bool last = false}) {
+    final field = WardNumberInput(
       controller: ctrl,
+      maxIntDigits: ints,
+      maxDecimals: decimals,
+      last: last,
       onChanged: (_) => setState(() {}),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
       style: AppTypography.body.copyWith(fontSize: 13),
       decoration: InputDecoration(
         isDense: true,

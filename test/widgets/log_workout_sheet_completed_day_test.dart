@@ -221,6 +221,30 @@ void main() {
       // Per row: SETS, REPS, KG.
       expect(texts, ['4', '10', '62.25', '3', '10', '', '2', '', '']);
     });
+    testWidgets(
+        'number-field 3c-1: the shared field; Next on every box but the last '
+        "row's KG (Done); REPS refuses a 4th digit and a sign", (tester) async {
+      await _seed(tester, {
+        'type': 'workout',
+        'status': 'planned',
+        'exercises': [
+          _planned('Bench Press', '8-12', weight: 62.25),
+          _planned('Squat', '10', sets: 3),
+        ],
+      });
+      await _pumpSheet(tester);
+      final fields =
+          tester.widgetList<TextField>(find.byType(TextField)).toList();
+      expect(fields.map((f) => f.textInputAction).toList(), [
+        TextInputAction.next, TextInputAction.next, TextInputAction.next,
+        TextInputAction.next, TextInputAction.next, TextInputAction.done,
+      ]);
+      final reps = find.byType(TextField).at(1);
+      await tester.enterText(reps, '1234');
+      expect(tester.widget<TextField>(reps).controller!.text, '10');
+      await tester.enterText(reps, '-5');
+      expect(tester.widget<TextField>(reps).controller!.text, '10');
+    });
   });
 
   group('plan prefill readers (pure)', () {

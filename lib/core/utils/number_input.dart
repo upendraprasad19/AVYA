@@ -20,6 +20,17 @@ import 'package:flutter/services.dart';
 ///   is refused: the old value stays, with its selection. Nothing is cut or
 ///   clamped, so the field never shows a number the user did not enter.
 ///
+/// Two edits pass that the rule above alone would refuse (number-field 3c-1):
+/// - an edit that leaves the text unchanged (a selection or composing range
+///   only) is returned as given;
+/// - a pure DELETION from an old text that is itself malformed (a coach draft
+///   of `-5.0`, a `1.2.3` from elsewhere), so such a value can be backspaced
+///   away. A shape-valid result of that deletion must still pass the rule
+///   above (never beyond the old text's own digit counts nor, where the old
+///   text was within them, the field's limits); a still-malformed result is
+///   accepted here and refused at save, because [parseNumberInput] reads it
+///   as null.
+///
 /// Formatters run only on edits: text set by code is never judged.
 class NumberInputFormatter extends TextInputFormatter {
   NumberInputFormatter({required this.maxIntDigits, required this.maxDecimals})
@@ -34,6 +45,18 @@ class NumberInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
       TextEditingValue oldValue, TextEditingValue newValue) {
+    if (newValue.text == oldValue.text) return newValue;
+    if (!_shape.hasMatch(oldValue.text) &&
+        _isDeletion(oldValue.text, newValue.text)) {
+      final ok = !_shape.hasMatch(newValue.text) ||
+          numberInputAccepts(
+            newValue.text,
+            oldText: oldValue.text,
+            maxIntDigits: maxIntDigits,
+            maxDecimals: maxDecimals,
+          );
+      return ok ? newValue : oldValue;
+    }
     final text = newValue.text.replaceAll(',', '.');
     final value = text == newValue.text
         ? newValue
@@ -46,6 +69,17 @@ class NumberInputFormatter extends TextInputFormatter {
     )
         ? value
         : oldValue;
+  }
+
+  /// [next] is [prev] with one contiguous range removed (and nothing added).
+  static bool _isDeletion(String prev, String next) {
+    if (next.length >= prev.length) return false;
+    var start = 0;
+    while (start < next.length && prev[start] == next[start]) {
+      start++;
+    }
+    return prev.substring(start + prev.length - next.length) ==
+        next.substring(start);
   }
 
   static ({int ints, int decimals}) _parts(String text) {
