@@ -28,6 +28,14 @@ const String kNotSavedGeneric = 'Not saved. Try again.';
 /// Edit-sheet code for a minutes field that does not parse, or rounds to 0 s.
 const String kMinutesFormatCode = 'minutes_format';
 
+/// Edit-sheet code for a changed box whose text is not a number (3c-2c).
+const String kNumberUnreadableCode = 'number_unreadable';
+
+/// Edit-sheet code for a changed per-set reps box above the app's bound
+/// (3c-2c). Its sentence is passed in as `repsTooHighMessage`: the bound lives
+/// in a features file this core file cannot import.
+const String kRepsAboveMaxCode = 'reps_above_max';
+
 /// A changed number box whose text is not a number (a lone `.`, a `-5.` left
 /// by a deletion): the coach draft edit sheet (3c-1) and the edit-workout-log
 /// sheet (3c-2c) refuse the save with this line.
@@ -37,11 +45,14 @@ const String kNumberUnreadableMessage =
 /// The one sentence a refusal [code] shows (OI-389 U7). [loggingType] picks
 /// the unit for a duration refusal. Any other code, or none, is the generic
 /// line; the raw [raw] error is appended only when [debug] (never in release).
+/// [repsTooHighMessage] is the sentence for [kRepsAboveMaxCode] (null: the
+/// generic line).
 String toFailureCopy(
   String? code, {
   String loggingType = 'cardio',
   String? raw,
   bool debug = kDebugMode,
+  String? repsTooHighMessage,
 }) {
   switch (code) {
     case 'duration_out_of_range':
@@ -52,6 +63,10 @@ String toFailureCopy(
       return kNotSavedDistance;
     case kMinutesFormatCode:
       return kNotSavedMinutesFormat;
+    case kNumberUnreadableCode:
+      return 'Not saved. $kNumberUnreadableMessage';
+    case kRepsAboveMaxCode when repsTooHighMessage != null:
+      return 'Not saved. $repsTooHighMessage';
     default:
       return (debug && raw != null && raw.isNotEmpty)
           ? '$kNotSavedGeneric ($raw)'
@@ -68,6 +83,7 @@ String partialSaveCopy(
   List<String> failedNames, {
   String? firstCode,
   String loggingType = 'cardio',
+  String? repsTooHighMessage,
 }) {
   final reason = switch (firstCode) {
     'duration_out_of_range' => loggingType == 'timed'
@@ -75,6 +91,8 @@ String partialSaveCopy(
         : 'A set can be up to 360 min.',
     'distance_out_of_range' => 'A set can be up to 300 km.',
     kMinutesFormatCode => 'Enter the minutes as a number, like 12.5.',
+    kNumberUnreadableCode => kNumberUnreadableMessage,
+    kRepsAboveMaxCode when repsTooHighMessage != null => repsTooHighMessage,
     _ => 'Try again.',
   };
   return 'Partly saved. Not saved: ${failedNames.join(', ')}. $reason';
