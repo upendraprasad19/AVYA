@@ -641,6 +641,19 @@ const Map<String, TripwireAllow> _tripwireAllow = <String, TripwireAllow>{
         'nothing on public.subscriptions changed; the live verify of this migration read ok on all 25 lines.',
     contentHash: '4fecffda0b058008',
   ),
+  // OI-184 + OI-78 (diagnose c4d9e1), applied live 2026-12-15. REVOKE and GRANT statements only: it narrows what anon and authenticated
+  // hold on six server-only tables, two sequences and four functions, and on public.subscriptions it removes everything from PUBLIC, anon
+  // and authenticated and grants SELECT back to authenticated. It creates, drops and alters no policy or trigger.
+  '211_revoke_client_grants_oi184_oi78.sql': TripwireAllow(
+    reason: 'Re-verified 2026-12-15 on the live project AFTER the apply (read-only pg_policies, pg_trigger, has_table_privilege): the three '
+        'storage.objects policies that name progress-photos (progress_photos_delete_own, progress_photos_insert_own, progress_photos_select_own, '
+        'authenticated) and the four public.progress_photos policies keep their names, commands and roles; the single subscriptions_select_own '
+        'policy (SELECT, public) is unchanged; trg_progress_photo_pro is still enabled on public.progress_photos and is SECURITY DEFINER, so the '
+        'PRO test it runs does not depend on the caller holding a privilege on public.subscriptions; authenticated still holds SELECT on '
+        'public.subscriptions (has_table_privilege true, INSERT false), so a policy or trigger that reads it as the invoking role still can. '
+        'The migration only removes privileges (no GRANT to anon or authenticated beyond that SELECT), so it cannot reopen a second door.',
+    contentHash: '7cb7a37d93810376',
+  ),
 };
 
 /// Migrations that deliberately re-state the rule's Storage INSERT policy (`file -> ruleSqlHash`).

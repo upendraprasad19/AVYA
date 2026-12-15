@@ -1690,5 +1690,14 @@
     "diagnose": "a6c3e8",
     "slug": "food_database_weight_unit_fats_oils",
     "note": "OI-685 ghee and cooking oils read ml (founder go 2026-12-13). Data-only: weight_unit NULL -> 'ml' on 16 food_database rows (count guard 16). Rehearsed on the exact file in local docker (test/sql/food_database_weight_unit_fats_oils_local.sh, 7 cases, ALL PASSED). Applied via .claude/apply_migration_via_api.js (HTTP 201), no schema_migrations row. Post-apply read: 161 rows weight_unit ml, 16 of them the migration's ids. Rollback: inline (UPDATE ... SET weight_unit = NULL for the 16 ids)."
+  },
+  {
+    "migration": "211",
+    "applied_at": "2026-12-15T12:20:50+05:30",
+    "hash": "sha256:cbc8fa574cccd5cc35bb13dffbce1615d1bc6ec29d71a0740dbe702ed5cc22cc",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "c4d9e1",
+    "slug": "revoke_client_grants_oi184_oi78",
+    "note": "OI-184 + OI-78 (founder 'approved' 2026-12-15): REVOKE ALL on usage_counters, account_deletion_log, admin_metrics_daily, cron_call_log, subscriptions, promo_code_uses and the sequences cron_call_log_id_seq, admin_metrics_daily_id_seq from PUBLIC/anon/authenticated (SELECT kept for authenticated on subscriptions and promo_code_uses); REVOKE EXECUTE from PUBLIC/anon/authenticated + GRANT service_role on get_users_with_message_count, match_memories, morning_alert_pick_quarter, cleanup_usage_counters. Self-contained BEGIN/COMMIT with SET LOCAL lock_timeout 5s. Rehearsed in local docker (test/sql/revoke_client_grants_oi184_oi78_local.sh, 31 cases + 7 mutants). Applied via MCP apply_migration (schema_migrations version 20261215065050). Live verify before: 102 violations (82 table, 12 sequence, 8 function); after: 0, authenticated keeps SELECT on subscriptions/promo_code_uses, no INSERT, anon none, RLS still on. Rollback: inline commented GRANT block at file end."
   }
 ]

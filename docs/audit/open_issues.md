@@ -92,57 +92,6 @@ External Hermes cross-check on 2026-05-17 evening surfaced 13 REAL findings (3 P
 
 # OI-43 lens-scan findings (filed 2026-05-17, ready for follow-up batches)
 
-## OI-78 — 3 more public-schema RPCs retain the PUBLIC-default-ACL anon/authenticated EXECUTE gap (P3)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-07-31 (round-1 review of Unit 5, re-engagement-prefilter) — live
-  `has_function_privilege` query against `dedsavbjuwgarrhphgnl` for every non-trigger
-  `public`-schema function.
-- **Identified**: 2026-07-31 · round-1 review of Unit 5 (OI-48, re-engagement-prefilter), while
-  independently re-verifying migration 117's claim that `find_orphan_chat_media` was the only
-  instance of the migrations-090/091 gap class still live. The same `has_function_privilege`
-  query applied repo-wide surfaced 3 more.
-- **What's wrong**: none of these three ever had their PUBLIC-default grant revoked. Migrations
-  090/091 (2026-06-11) fixed 9 SECURITY DEFINER functions (live-verified prosecdef=true); migration
-  117 fixed the sibling `find_orphan_chat_media` (created by migration 071, 2026-05-17 — ~25 days
-  BEFORE 090/091, not after as an earlier draft of this entry said). None of the 4 functions this OI
-  and migration 117 cover were missed for timing reasons — 090/091's REVOKE pass specifically
-  targeted SECURITY DEFINER functions, and all 4 (these 3 plus `find_orphan_chat_media`) are plain
-  SQL/STABLE, categorically outside that scope regardless of creation order:
-  - `get_users_with_message_count(int)` — created `010_...sql:76`, never revoked. Sole caller:
-    `rolling-context/index.ts:137` (service_role).
-  - `match_memories(uuid,vector,int,float8)` — created `20260331000001_...sql:70`, never
-    revoked. Sole caller: `_shared/memory_retrieval.ts:114` (service_role).
-  - `morning_alert_pick_quarter(...)` — `046_...sql:50` grants `authenticated, service_role`
-    explicitly but never revokes the PUBLIC-default grant anon still inherits. Sole caller:
-    `morning-alert/index.ts:577` (service_role).
-  None are `SECURITY DEFINER` (all run with the caller's own privileges), and each table they
-  touch has an RLS backstop consistent with the reasoning migration 117 documents for
-  `find_orphan_chat_media` (verify per-function before treating that as established rather than
-  assumed) — so this is unwanted attack surface, not a confirmed live data leak. Severity is P3
-  for that reason, matching the pre-fix `find_orphan_chat_media` classification.
-  **Not in scope, seen and deliberately excluded (round-2 review N7):** `email_is_registered`
-  is also anon+authenticated-executable and SECURITY DEFINER, but that is an intentional,
-  reviewed exception (migration 106, pre-auth sign-in flow — `revoke all from public; grant
-  execute to anon, authenticated;` explicitly) documented as the "15/16" carve-out in the
-  2026-06-11 audit closure. Noted here so a future sweep doesn't rediscover it as a "4th
-  instance" of this OI's class.
-- **Fix shape**: same pattern as migrations 090/091/117 — `REVOKE EXECUTE ... FROM PUBLIC, anon,
-  authenticated` + `GRANT EXECUTE ... TO service_role` (or `TO authenticated, service_role` where
-  a real authenticated caller exists — confirm per function, don't assume service-role-only).
-  Given this is the fourth time this exact gap class has been found by whichever unit happens to
-  be using one of these functions as a reference pattern, the more durable fix is a structural
-  gate: a live query enumerating every `public`-schema function's `anon`/`authenticated` EXECUTE
-  privilege against an explicit allowlist (mirroring how `check_schema_column_refs.dart` already
-  does this for column references), run at `/build-apk` or in CI, so a 5th instance can't ship
-  silently. Whether to fix the 3 functions one-by-one or build the gate first is a scoping call
-  for whoever picks this up — not pre-decided here.
-- **Blast radius estimate**: likely `platform` (migration touching 3 existing functions' grants
-  only, no DDL/table change) — confirm via `scripts/blast_radius_from_diff.dart` at diff time;
-  the `SECURITY DEFINER` content-rule will NOT fire here since none of these are SECURITY
-  DEFINER, so don't assume catastrophic without checking.
-
 ## OI-80 — check_snapshot_contract silently skips one reader citation while counting it (P2)
 
 - **Status**: OPEN
@@ -2535,84 +2484,6 @@ Do NOT re-propose v1. Verified clean by round 2: sending `''` to `user_profile.c
 - **Class**: `feedback_green_check_input_set_width` — the gate's input set silently excluded 4.5% of the citations it exists to police. Also `feedback_bad_news_vs_no_news`: an unchecked citation and a valid one both report nothing.
 
 **UPDATE 2026-09-26 (backlog triage + `ci-green-batch-a`):** OI-209 closed as a duplicate of this entry. Its census, re-measured 2026-09-26 by simulating the gate regex: **39** bare single-number `line_range` entries (was 30); of the 28 that name a symbol, **21** would go stale if bare-N were parsed (OI-209 said 15); 11 are prose. Related blind spot found the same day — see OI-207's UPDATE: `method: a / b / c` fails `_bareSymbolRe` and is prose-skipped entirely (417 of 663 dash-form entries).
-## OI-184 — 4 tables rely on RLS-zero-policy default-deny alone; the raw grants under it were never narrowed (P2, systemic, pre-existing)
-
-- **Status**: OPEN
-- **Blocked on**: none — mechanically straightforward (a `REVOKE` batch), but
-  sized as its own reviewed unit (4 live tables, needs the same live
-  before/after ACL diff discipline this batch used for migration 130), not a
-  drive-by edit inside slice 4.
-- **Verified**: 2026-09-11 — LIVE, via the Management API (read-only queries,
-  no DDL): for all 4 tables, `pg_class.relrowsecurity = true`,
-  `count(*) from pg_policies = 0`, and `has_table_privilege('anon'|
-  'authenticated', <table>, 'SELECT'|'INSERT'|'UPDATE'|'DELETE'|'TRUNCATE')`
-  all return `true`. Re-derive with the query in "Proposed repair" below
-  rather than trusting this snapshot.
-- **What**: `usage_counters`, `account_deletion_log`, `admin_metrics_daily`,
-  and `cron_call_log` each have RLS ENABLED with ZERO policies — Postgres's
-  implicit default-deny is CURRENTLY the only thing stopping `anon`/
-  `authenticated` from reading/writing them, because all 4 ALSO hold full
-  raw table-level grants (SELECT/INSERT/UPDATE/DELETE/TRUNCATE) for both
-  roles. Two of the four are more precisely wrong than "pre-existing since
-  128": `admin_metrics_daily`'s OWN creating migration
-  (`102_admin_metrics_daily_snapshot.sql:54-55`) explicitly ran
-  `revoke all on public.admin_metrics_daily from public; grant select,
-  insert, update on public.admin_metrics_daily to service_role;` — but live
-  state shows the narrowing did not take: `anon`/`authenticated` hold full
-  CRUD anyway. This is the exact class `feedback_revoke_from_public_not_role.md`
-  names: revoking from the PUBLIC pseudo-role does not touch a privilege a
-  named role (`anon`/`authenticated`) holds directly (Supabase's platform
-  provisioning grants broadly to those roles at schema level, not through
-  PUBLIC) — the same trap diagnose a9d3f1 documents for function EXECUTE,
-  here on tables. That same migration's comment (`102:45-48`) also called
-  `account_deletion_log` "the documented exception" with RLS NOT enabled —
-  but live state shows RLS IS enabled on it. No migration file anywhere runs
-  `ENABLE ROW LEVEL SECURITY` on either `account_deletion_log` or
-  `cron_call_log` (checked: `grep -rin "row level security"
-  supabase/migrations/*.sql` returns zero hits naming either) — RLS on both
-  was turned on by an action this repo's migration history does not trace,
-  which is itself worth noting independent of the grants question.
-- **Consequence**: SAFE TODAY (RLS's default-deny blocks SELECT/INSERT/
-  UPDATE/DELETE for any non-`rolbypassrls` role) but fragile on two axes:
-  (1) it would weaken the instant any future policy is added to any of
-  these 4 tables for an unrelated reason — a narrow, well-intentioned
-  own-row policy for one command opens exactly that command up to the FULL
-  breadth the un-narrowed grant allows, with no narrower backstop behind it,
-  because the raw grant was never reduced to match the intended access
-  pattern; (2) RLS does not cover `TRUNCATE` at all in Postgres, and all 4
-  tables grant it to `anon`/`authenticated` directly. (2) is NOT reachable
-  through the app's actual client surface today — PostgREST's REST API
-  exposes only SELECT/INSERT/UPDATE/DELETE verbs, never TRUNCATE — so this
-  requires a direct Postgres wire-protocol connection under one of these
-  roles, which the app's clients do not have; noted as excess privilege
-  worth closing, not as a live exploit path.
-- **Surfaced by**: Hermes L2 (findings 2 + 6), OI-162 slice 4 hermes-pass,
-  2026-09-11 — while investigating `usage_counters`' own RLS-zero-policy
-  posture for migration 130's B-pass. The compacted summary this session
-  inherited named these same 4 tables and this same shape from EARLIER
-  session work; re-verified live rather than trusted, because the earlier
-  claim turned out to need correction on exactly the two points above
-  (migration 102's own narrowing attempt, and account_deletion_log's RLS
-  provenance) that a memory-only citation would have missed.
-- **Proposed repair**: mirror migration 130's own pattern — for each table,
-  `REVOKE ALL ON <table> FROM anon, authenticated;` (naming the ROLES
-  directly, not `PUBLIC` — the exact fix `feedback_revoke_from_public_not_role.md`
-  prescribes), keeping `service_role`'s grant. Re-verify live before/after
-  via the query in "Verified" above (same discipline as this batch's
-  `test/sql/oi162_slice4_quota_boundary_and_acl_live_verify.sql` Part B).
-  Not done here: 4 tables × before/after ACL diff × its own B-pass is a
-  properly separable unit, not a drive-by inside slice 4's delete-account/
-  verify-payment scope.
-- **Blast radius**: `supabase/migrations/**` — platform tier (live grants on
-  4 tables, one of them, `usage_counters`, load-bearing for two rate limits
-  this batch just shipped).
-- **Related**: OI-162 (parent), diagnose a9d3f1 (the function-EXECUTE
-  sibling of this same class), `feedback_revoke_from_public_not_role.md`.
-
-
-**Note 2026-10-25 (payment-hardening hermes pass, seat C, L2).** Also measure `promo_code_uses` and `subscriptions`: no migration revokes their table privileges, so the platform default (all eight privileges, TRUNCATE included, for `anon` and `authenticated`, as migration 163 measured on `promo_codes`) is inferred, not measured. RLS blocks row access on both; TRUNCATE ignores RLS but PostgREST does not expose it.
-**Note 2026-11-06 (migration 172 Hermes pass, seat C, L2).** `cron_call_log` is one of the four tables above, and from migration 172 the bound "at most two rows per `function_name` past 10 days" rests on this default-deny alone: where RLS is off (migration 068 says it stays disabled, so any fresh replay of the migrations) or a policy appears, a client with the anon key could insert arbitrary names and each would now be kept for good. The 172 apply therefore reads `relrowsecurity` and the policy count before and after (the plan's Live apply section). Revoking `anon` and `authenticated` on this table is still this OI's job, not 172's.
-
 ## OI-185 — `check_schema_column_refs.dart` validates only the FIRST line of a multi-line insert/update map (P2, gate gap, pre-existing)
 
 - **Status**: OPEN
@@ -8166,3 +8037,12 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Founder call needed**: should a custom exercise's default reps for a rep-counting type (`weight_reps`, `bodyweight_reps`, `weighted_bodyweight`) be bounded at 60, the number a logged set allows? That change needs an Edge Function deploy (the tool's zod schema) plus the app's `kCustomExerciseDefaultBounds`, changed together (the parity test pins them equal).
 - **Evidence** (number-field 3c-2d, 2026-12-15, plan `docs/plans/number-field-3c.md` v7 fold P2-6): `supabase/functions/_shared/tools/workout/createCustomExercise.ts` `defaultReps: z.number().int().min(1).max(100)`; the app adopted the same 1..100 (`lib/core/services/custom_exercise_rules.dart` `kCustomExerciseDefaultBounds`, rule 25, `test/contracts/custom_exercise_bounds_parity_test.dart`). The live set row refuses reps above `kLogRepsMax` = 60 for those types (`lib/features/train/services/log_exercise_logic.dart` `repsAboveCeiling`). So an exercise created with 80 default reps prefills a value its LOG button refuses. Until the call, the sheet states the live limit under Default Reps (`Logged sets allow up to 60`).
+
+## OI-690 — Platform default privileges hand anon/authenticated every new public table, sequence and function; 3 more serial sequences (alerts, daily_quotes, subscription_events) still hold rwU for both roles
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Identified**: 2026-12-15 · filed via mint_oi.sh from branch `oi184-oi78-revoke-grants`
+- **Verified**: 2026-12-15, live, read-only (`pg_default_acl`, `pg_class.relacl` for `relkind = 'S'`): the `public`-schema default ACLs for owners `postgres` and `supabase_admin` grant `anon`, `authenticated` and `service_role` all table privileges (`arwdDxtm`), `rwU` on sequences and EXECUTE on functions, so every NEW public table, sequence and function starts open to the client roles. Three serial sequences outside OI-184's table list hold `anon=rwU, authenticated=rwU`: `alerts_id_seq`, `daily_quotes_id_seq`, `subscription_events_id_seq` (OI-184/OI-78's migration 211 closes only the two behind its own tables, `cron_call_log_id_seq` and `admin_metrics_daily_id_seq`).
+- **What's wrong**: RLS is the only protection for each new table, and nothing covers a sequence (`nextval` / `setval` ignore RLS). Found by round-2 plan review of the OI-184 + OI-78 unit (lens C, completeness).
+- **Fix shape**: (1) revoke the three sequences from `anon`/`authenticated` and re-measure which of their tables' clients, if any, need INSERT (a client insert needs sequence USAGE, so check each writer first); (2) decide whether to `ALTER DEFAULT PRIVILEGES ... REVOKE` for the `public` schema (a policy change: every later migration would then need explicit GRANTs, so list each client-facing table first) or to add a gate that fails a migration creating a public object with no explicit ACL line. Founder decision on (2).
