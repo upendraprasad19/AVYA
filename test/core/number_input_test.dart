@@ -125,6 +125,10 @@ void main() {
       expect(_edit('100.5', '1005'), '100.5');
     });
 
+    test('a deletion result has its comma read as a dot, like typing', () {
+      expect(_edit('-5,0', '5,0', ints: 4, decs: 2), '5.0');
+    });
+
     test('an insertion into a malformed value is still refused', () {
       expect(_edit('-5', '-5.'), '-5');
       expect(_edit('-', '--'), '-');

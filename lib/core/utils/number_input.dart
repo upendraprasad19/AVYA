@@ -46,21 +46,21 @@ class NumberInputFormatter extends TextInputFormatter {
   TextEditingValue formatEditUpdate(
       TextEditingValue oldValue, TextEditingValue newValue) {
     if (newValue.text == oldValue.text) return newValue;
-    if (!_shape.hasMatch(oldValue.text) &&
-        _isDeletion(oldValue.text, newValue.text)) {
-      final ok = !_shape.hasMatch(newValue.text) ||
-          numberInputAccepts(
-            newValue.text,
-            oldText: oldValue.text,
-            maxIntDigits: maxIntDigits,
-            maxDecimals: maxDecimals,
-          );
-      return ok ? newValue : oldValue;
-    }
     final text = newValue.text.replaceAll(',', '.');
     final value = text == newValue.text
         ? newValue
         : newValue.copyWith(text: text);
+    if (!_shape.hasMatch(oldValue.text) &&
+        _isDeletion(oldValue.text, newValue.text)) {
+      final ok = !_shape.hasMatch(text) ||
+          numberInputAccepts(
+            text,
+            oldText: oldValue.text,
+            maxIntDigits: maxIntDigits,
+            maxDecimals: maxDecimals,
+          );
+      return ok ? value : oldValue;
+    }
     return numberInputAccepts(
       text,
       oldText: oldValue.text,

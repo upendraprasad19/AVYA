@@ -1409,6 +1409,12 @@ void main() {
       }
     });
 
+    test('a changed reps box that is not a number blocks the save (B-pass)',
+        () {
+      // A seeded -3 backspaced to '-'.
+      expect(plan([DraftSet(weightKg: 60, reps: -3)], const [], ['-']), isNull);
+    });
+
     test('an untouched seeded negative saves unchanged', () {
       final p = plan([DraftSet(weightKg: -5, reps: -3)], const [], const []);
       expect(p!.single.weightKg, -5);
@@ -1430,6 +1436,13 @@ void main() {
       expect(s.draft!.exercises.single.sets.single.weightKg, 62.25);
 
       await openSheetFor(tester, 0);
+      // The weight box takes 2 decimals, not 3 (B-pass: the limit was unpinned).
+      final wBox = find.byKey(const ValueKey('draft_weight_0'));
+      await tester.enterText(wBox, '62.5');
+      await tester.enterText(wBox, '62.255');
+      expect(tester.widget<TextField>(wBox).controller!.text, '62.5');
+      await tester.enterText(wBox, '62.75');
+      expect(tester.widget<TextField>(wBox).controller!.text, '62.75');
       await tester.enterText(find.byKey(const ValueKey('draft_weight_0')), '.');
       await tester.tap(find.text('SAVE CHANGES'));
       await tester.pumpAndSettle();
