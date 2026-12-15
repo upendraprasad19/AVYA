@@ -86,6 +86,12 @@ void main() {
           reason: 'blank reps are fine (the default)');
       expect(customExerciseDefaultsError(old, {'default_duration_seconds': 3601}),
           kCustomDurationBoundMessage);
+      expect(
+          customExerciseDefaultsError(
+              {'default_reps': ' AMRAP '}, {'default_reps': 'AMRAP'}),
+          isNull,
+          reason: 'B-pass nit 3: the sheet trims; a padded legacy text left '
+              'alone is not a change');
     });
   });
 

@@ -66,7 +66,9 @@ class CustomRepsInputFormatter extends TextInputFormatter {
 /// `WorkoutRepository.createCustomExercise` (the same path the AI coach tool
 /// uses), then invokes [onCreated] with the stored row so the caller can add
 /// it to the current workout or template immediately. A rejected create
-/// (duplicate name, failed write) shows a snackbar and keeps the sheet open.
+/// (a default out of the coach's bounds, a duplicate name, a failed write)
+/// shows its reason INSIDE the sheet and keeps it open (3c-2d; a snackbar
+/// sat behind the sheet).
 ///
 /// EDIT mode (`existing != null`, entry: tapping a chip in YOUR EXERCISES):
 /// prefills every field from the existing row, LOCKS the name (renaming
@@ -291,6 +293,13 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
     setState(() => _error = text);
   }
 
+  /// Clears the inline reason once the user changes a default (or saves
+  /// again), so a fixed box never sits under a stale "Default sets: 1 to 10."
+  void _clearError() {
+    if (_error == null || !mounted) return;
+    setState(() => _error = null);
+  }
+
   /// Edit mode: confirm, then delete through the repository door.
   Future<void> _delete() async {
     if (_saving) return;
@@ -363,6 +372,8 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
   }
 
   Future<void> _saveOnce() async {
+    // 3c-2d B-pass: a reason from an earlier SAVE never outlives the next one.
+    _clearError();
     final isEdit = _isEdit;
     final name = isEdit
         ? (widget.existing!['name'] as String? ?? '')
@@ -847,6 +858,7 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
             maxIntDigits: ints,
             maxDecimals: 0,
             last: last,
+            onChanged: (_) => _clearError(),
             style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
             decoration: InputDecoration(
               border: InputBorder.none,
@@ -881,6 +893,7 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
           child: TextField(
             key: const Key('custom_default_reps'),
             controller: _repsCtrl,
+            onChanged: (_) => _clearError(),
             keyboardType: TextInputType.text,
             textInputAction: TextInputAction.done,
             inputFormatters: const [CustomRepsInputFormatter()],

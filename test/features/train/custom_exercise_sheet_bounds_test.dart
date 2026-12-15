@@ -25,6 +25,11 @@ Future<void> _clear(WidgetTester tester) => tester.runAsync(() async {
 
 Future<void> _pumpSheet(WidgetTester tester,
     {Map<String, dynamic>? existing}) async {
+  // A tall phone, so the whole sheet (capped at 85% of the screen) and its
+  // SAVE fit even with the inline reason line showing.
+  tester.view.physicalSize = const Size(800, 1600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
   final nav = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
       MaterialApp(navigatorKey: nav, home: const Scaffold()));
@@ -172,5 +177,83 @@ void main() {
     expect(saved['submitted_to_library'], isTrue);
     expect(saved['default_sets'], 12);
     expect(saved['default_reps'], 'AMRAP');
+  });
+
+  Future<void> pickType(WidgetTester tester, String label) async {
+    await tester.tap(find.text('Weight + Reps'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('B-pass P2-1: blank sets save 3; a blank timed duration saves 30',
+      (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    await _pumpSheet(tester);
+    await tester.enterText(find.byType(TextField).first, 'Band Row');
+    await tester.enterText(_sets, '');
+    await _save(tester);
+    expect(_error, findsNothing);
+    expect(_rows().single['default_sets'], 3);
+
+    await _clear(tester);
+    await _pumpSheet(tester);
+    await tester.enterText(find.byType(TextField).first, 'Wall Sit');
+    await pickType(tester, 'Timed');
+    await tester.enterText(find.byKey(const Key('custom_default_duration')), '');
+    await _save(tester);
+    expect(_error, findsNothing);
+    expect(_rows().single['default_duration_seconds'], 30);
+  });
+
+  testWidgets('B-pass P2-2: a bad reps text left behind a switch to Timed '
+      'never blocks SAVE', (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    await _pumpSheet(tester);
+    await tester.enterText(find.byType(TextField).first, 'Wall Sit');
+    await tester.enterText(_reps, '12-8');
+    await pickType(tester, 'Timed');
+    await _save(tester);
+    expect(_error, findsNothing);
+    final row = _rows().single;
+    expect(row.containsKey('default_reps'), isFalse);
+    expect(row['default_duration_seconds'], 30);
+  });
+
+  testWidgets('B-pass nit 1: the inline reason clears once a box changes',
+      (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    await _pumpSheet(tester);
+    await tester.enterText(find.byType(TextField).first, 'Band Row');
+    await tester.enterText(_sets, '11');
+    await _save(tester);
+    expect(find.text(kCustomSetsBoundMessage), findsOneWidget);
+    await tester.enterText(_sets, '4');
+    await tester.pump();
+    expect(_error, findsNothing);
+    await tester.enterText(_reps, '12-8');
+    await _save(tester);
+    expect(find.text(kCustomRepsBoundMessage), findsOneWidget);
+    await tester.enterText(_reps, '12');
+    await tester.pump();
+    expect(_error, findsNothing);
+  });
+
+  testWidgets('B-pass nit 1: a new SAVE clears the old reason even when it '
+      'stops early (name cleared)', (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    await _pumpSheet(tester);
+    await tester.enterText(find.byType(TextField).first, 'Band Row');
+    await tester.enterText(_sets, '11');
+    await _save(tester);
+    expect(find.text(kCustomSetsBoundMessage), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '');
+    await _save(tester);
+    expect(_error, findsNothing);
+    expect(_rows(), isEmpty);
   });
 }

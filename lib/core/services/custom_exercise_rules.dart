@@ -84,7 +84,10 @@ String? customExerciseDefaultsError(
     Map<String, dynamic> old, Map<String, dynamic> edited) {
   final b = kCustomExerciseDefaultBounds;
   bool changed(String key, Object? oldValue) =>
-      edited.containsKey(key) && '${edited[key]}' != '${oldValue ?? ''}';
+      edited.containsKey(key) &&
+      // Trimmed both sides: the sheet trims what it reads, so a legacy
+      // " AMRAP " that is left alone is not a change (3c-2d B-pass nit 3).
+      '${edited[key]}'.trim() != '${oldValue ?? ''}'.trim();
   if (changed('default_sets', old['default_sets'])) {
     final v = edited['default_sets'];
     if (v is! int || v < b.setsMin || v > b.setsMax) {
