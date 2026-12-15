@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/copy/set_log_copy.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/screens/active_workout/screen.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart';
@@ -35,6 +36,110 @@ void main() {
       expect(controllerAt(tester, 6).text, '');
       expect(controllerAt(tester, 7).text, '');
       expect(h.state.setInputValues.containsKey('0-3'), isFalse);
+    });
+  });
+
+  // number-field 3c-2a: the set row is the shared field (limits refused,
+  // never cut); the flag-OFF path reads decimal cardio minutes (7e3d5b) and
+  // refuses what the live path refuses (b8e4d2).
+  group('number-field 3c-2a: set row limits and the flag-OFF bounds', () {
+    Future<CardHarness> pumpType(WidgetTester tester, String type,
+            {bool logMode = false}) =>
+        pumpCard(tester,
+            seed: ActiveWorkoutData(
+                exercises: [exercise(name: 'X', type: type, sets: '1')]),
+            logMode: logMode,
+            lastPerf: const LastPerformanceData());
+    Future<void> checkSet1(WidgetTester tester) =>
+        tapWithRealIo(tester, interactiveCheckTiles.first);
+
+    testWidgets('e5b1c8: the SEC box holds 10800 (it was cut to 1080)',
+        (tester) async {
+      await pumpType(tester, 'timed', logMode: true);
+      await tester.enterText(fieldAt(0), '10800');
+      expect(controllerAt(tester, 0).text, '10800');
+      await tester.enterText(fieldAt(0), '108000');
+      expect(controllerAt(tester, 0).text, '10800',
+          reason: 'a 6th digit is refused, never cut');
+    });
+
+    testWidgets('the REPS box takes 2 digits; KG takes 2 decimals',
+        (tester) async {
+      await pumpType(tester, 'weight_reps', logMode: true);
+      await tester.enterText(fieldAt(1), '12');
+      await tester.enterText(fieldAt(1), '120');
+      expect(controllerAt(tester, 1).text, '12');
+      await tester.enterText(fieldAt(0), '62.25');
+      await tester.enterText(fieldAt(0), '62.255');
+      expect(controllerAt(tester, 0).text, '62.25');      expect(
+          tester
+              .widgetList<TextField>(find.byType(TextField))
+              .every((f) => f.textInputAction == TextInputAction.done),
+          isTrue,
+          reason: 'Done on every set box: Next would jump past the card');
+    });
+
+    testWidgets('7e3d5b: flag OFF, a cardio set of 12.5 minutes can be '
+        'marked complete', (tester) async {
+      final h = await pumpType(tester, 'cardio');
+      await tester.enterText(fieldAt(0), '12.5');
+      await tester.enterText(fieldAt(1), '3');
+      await checkSet1(tester);
+      expect(find.text('Enter duration before marking complete'), findsNothing);
+      expect(h.state.isSetChecked(0, 0), isTrue);
+    });
+
+    testWidgets('flag OFF refuses 361 cardio minutes', (tester) async {
+      final h = await pumpType(tester, 'cardio');
+      await tester.enterText(fieldAt(0), '361');
+      await tester.enterText(fieldAt(1), '3');
+      await checkSet1(tester);
+      expect(find.text(kSetMinutesMaxMessage), findsOneWidget);
+      expect(h.state.isSetChecked(0, 0), isFalse);
+    });
+
+    testWidgets('flag OFF refuses 301 km', (tester) async {
+      final h = await pumpType(tester, 'cardio');
+      await tester.enterText(fieldAt(0), '30');
+      await tester.enterText(fieldAt(1), '301');
+      await checkSet1(tester);
+      expect(find.text(kSetKmMaxMessage), findsOneWidget);
+      expect(h.state.isSetChecked(0, 0), isFalse);
+    });
+
+    testWidgets('flag OFF refuses 21601 timed seconds', (tester) async {
+      final h = await pumpType(tester, 'timed');
+      await tester.enterText(fieldAt(0), '21601');
+      await checkSet1(tester);
+      expect(find.text(kSetSecondsMaxMessage), findsOneWidget);
+      expect(h.state.isSetChecked(0, 0), isFalse);
+    });
+
+    testWidgets('a blocked LOG focuses the failing box with its text '
+        'selected and unchanged (focus by code selects all)', (tester) async {
+      await pumpType(tester, 'weight_reps', logMode: true);
+      await tester.enterText(fieldAt(0), '50');
+      await tester.enterText(fieldAt(1), '61');
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.tap(find.text('Fix reps'));
+      await tester.pump();
+      expect(hasFocus(tester, 1), isTrue);
+      final c = controllerAt(tester, 1);
+      expect(c.text, '61');
+      expect(c.selection,
+          const TextSelection(baseOffset: 0, extentOffset: 2));
+    });
+
+    testWidgets('b8e4d2: flag OFF, reps above 60 show the one message',
+        (tester) async {
+      final h = await pumpType(tester, 'bodyweight_reps');
+      await tester.enterText(fieldAt(0), '61');
+      await checkSet1(tester);
+      expect(find.text(kRepsTooHighMessage), findsOneWidget);
+      expect(find.textContaining('Cloud rejects'), findsNothing);
+      expect(h.state.isSetChecked(0, 0), isFalse);
     });
   });
 

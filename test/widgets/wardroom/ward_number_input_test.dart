@@ -100,6 +100,33 @@ void main() {
     expect(form.a.text, '72.5');
   });
 
+  testWidgets('selectAllOnEveryTap (3c-2a, a faded set box): a second tap '
+      'selects all again', (tester) async {
+    final c = TextEditingController(text: '60');
+    addTearDown(c.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 200,
+          child: WardNumberInput(
+            key: const Key('f'),
+            controller: c,
+            maxIntDigits: 4,
+            maxDecimals: 2,
+            selectAllOnEveryTap: true,
+          ),
+        ),
+      ),
+    ));
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const Key('f')));
+      await tester.pump();
+      await _apart(tester);
+      expect(c.selection, _all('60'), reason: 'tap ${i + 1}');
+    }
+    expect(c.text, '60');
+  });
+
   testWidgets('one keystroke after the focusing tap replaces the value',
       (tester) async {
     await pumpForm(tester);

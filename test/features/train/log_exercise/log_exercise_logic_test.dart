@@ -114,10 +114,12 @@ void main() {
     ]) {
       expect(off.contains("'$m'"), isTrue, reason: 'OFF validator lost "$m"');
     }
-    expect(
-        off.contains(
-            r"'Reps must be ≤ $_repsMax per set. Typo? Cloud rejects values above this.'"),
-        isTrue);
+    // number-field 3c-2a (b8e4d2): the OFF path returns the ONE reps message
+    // (it no longer claims the cloud rejects values above 60).
+    expect(off.contains('return kRepsTooHighMessage;'), isTrue,
+        reason: 'the OFF validator must use the shared reps message');
+    expect(kRepsTooHighMessage, 'Reps must be ≤ 60 per set. Typo?');
+    expect(src.contains('Cloud rejects'), isFalse);
     expect(src.contains('static const int _repsMin = $kLogRepsMin;'), isTrue);
     expect(src.contains('static const int _repsMax = $kLogRepsMax;'), isTrue);
   });

@@ -917,12 +917,12 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
   /// Returns an error message if required fields are empty, or null if valid.
   ///
   /// APK Test #15.1 / Bug E — also enforces realistic per-set bounds
-  /// (reps 1..60) matching the cloud CHECK constraint added in migration
-  /// 060. Pre-fix the field accepted any int, so a typo like "135" (3
-  /// keys vs 1) shipped to cloud and resurfaced as "LAST: 50KG · 135 REPS"
-  /// for the founder. The cloud constraint is the canonical defender;
-  /// this client-side check surfaces the error inline instead of after
-  /// a sync attempt fails.
+  /// (reps 1..60). Pre-fix the field accepted any int, so a typo like "135"
+  /// (3 keys vs 1) was saved and resurfaced as "LAST: 50KG · 135 REPS" for
+  /// the founder. The 1..60 bound is the APP's own: the cloud accepts up to
+  /// 10000 since migrations 084/085 (3c-2a, b8e4d2). The flag-OFF path uses
+  /// the live validator's message and its seconds / minutes / km bounds
+  /// (`timedSecondsTooLong`, `cardioMinutesTooLong`, `kmTooFar`), never copies.
   /// closes-diagnose: 2026-05-12-rep-validation-e6a2d4
   static const int _repsMin = 1;
   static const int _repsMax = 60;
@@ -930,7 +930,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
   String? _validateRepsBound(int reps) {
     if (reps < _repsMin) return 'Enter reps before marking complete';
     if (reps > _repsMax) {
-      return 'Reps must be ≤ $_repsMax per set. Typo? Cloud rejects values above this.';
+      return kRepsTooHighMessage;
     }
     return null;
   }
@@ -951,16 +951,25 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         final reps = int.tryParse(_repsControllers[setIdx].text) ?? 0;
         return _validateRepsBound(reps);
       case 'timed':
-        final duration = int.tryParse(_durationControllers[setIdx].text) ?? 0;
+        final durationText = _durationControllers[setIdx].text;
+        final duration = int.tryParse(durationText) ?? 0;
         if (duration <= 0) return 'Enter duration before marking complete';
+        if (timedSecondsTooLong(durationText)) return kSetSecondsMaxMessage;
         return null;
       case 'cardio':
-        final duration = int.tryParse(_durationControllers[setIdx].text) ?? 0;
-        if (duration <= 0) return 'Enter duration before marking complete';
+        // Decimal minutes (bug 7, 3c-2a 7e3d5b): "12.5" is 750 s, as the
+        // live path and _valuesOf read it; int.tryParse refused it.
+        final minutesText = _durationControllers[setIdx].text;
+        final seconds = cardioMinutesToSeconds(minutesText) ?? 0;
+        if (seconds <= 0) return 'Enter duration before marking complete';
+        if (cardioMinutesTooLong(minutesText)) return kSetMinutesMaxMessage;
+        if (kmTooFar(_distanceControllers[setIdx].text)) return kSetKmMaxMessage;
         return null;
       case 'distance':
-        final distance = double.tryParse(_distanceControllers[setIdx].text) ?? 0;
+        final distanceText = _distanceControllers[setIdx].text;
+        final distance = double.tryParse(distanceText) ?? 0;
         if (distance <= 0) return 'Enter distance before marking complete';
+        if (kmTooFar(distanceText)) return kSetKmMaxMessage;
         return null;
       default:
         return null;
