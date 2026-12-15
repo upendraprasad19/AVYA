@@ -79,6 +79,17 @@ void main() {
           reason: 'Done on every set box: Next would jump past the card');
     });
 
+    testWidgets('the cardio MIN and KM boxes take 2 decimals (B-pass P2-1)',
+        (tester) async {
+      await pumpType(tester, 'cardio', logMode: true);
+      await tester.enterText(fieldAt(0), '12.25');
+      await tester.enterText(fieldAt(0), '12.255');
+      expect(controllerAt(tester, 0).text, '12.25');
+      await tester.enterText(fieldAt(1), '12.25');
+      await tester.enterText(fieldAt(1), '12.255');
+      expect(controllerAt(tester, 1).text, '12.25');
+    });
+
     testWidgets('7e3d5b: flag OFF, a cardio set of 12.5 minutes can be '
         'marked complete', (tester) async {
       final h = await pumpType(tester, 'cardio');

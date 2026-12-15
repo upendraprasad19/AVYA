@@ -19,6 +19,22 @@ SetValidation v(String type,
         distanceText: km);
 
 void main() {
+  // B-pass P2-2 (PR 526): the bound itself is allowed, one step past it is not.
+  group('set bounds are inclusive (3c-2a helpers)', () {
+    test('timedSecondsTooLong: 21600 ok, 21601 too long', () {
+      expect(timedSecondsTooLong('21600'), isFalse);
+      expect(timedSecondsTooLong('21601'), isTrue);
+    });
+    test('cardioMinutesTooLong: 360 ok, 360.5 too long', () {
+      expect(cardioMinutesTooLong('360'), isFalse);
+      expect(cardioMinutesTooLong('360.5'), isTrue);
+    });
+    test('kmTooFar: 300 ok, 300.01 too far', () {
+      expect(kmTooFar('300'), isFalse);
+      expect(kmTooFar('300.01'), isTrue);
+    });
+  });
+
   group('validateSetInputs: field order, kind and messages', () {
     test('weight_reps checks weight first, then reps', () {
       final a = v('weight_reps', w: '', r: '');
