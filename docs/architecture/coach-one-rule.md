@@ -73,8 +73,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `tool:suggestMeal` | own food values the app cannot write (a serving of 0, below 0 or over 10000, a per-100 value over 100) or a row with only serving values (the stated divergences of the two fixtures) | - | - | - | own: `docs/plans/coach-suggest-own-foods.md` the app cannot write those values and its rule has no range check; the server reads such a serving as none and such a value as unknown, and says whole numbers where the app may show a legacy decimal |
 | `tool:logSet` | accepted weight / reps / sets bounds | - | - | - | OI-604 |
 | `tool:createCustomExercise` | accepted name length, categories and logging types | - | - | - | OI-604 |
-| `tool:createCustomExercise` | default sets, reps and duration bounds (1-10 sets, 1-100 reps, 5-3600 s) | `lib/core/services/custom_exercise_rules.dart` `kCustomExerciseDefaultBounds` | - | - | test: `test/contracts/custom_exercise_bounds_parity_test.dart` |
-| `tool:createCustomExercise` | default reps up to 100 while a logged set allows up to 60 | - | - | - | OI-689 |
+| `tool:createCustomExercise` | default sets, reps and duration bounds (1-10 sets, 1-60 reps, 5-3600 s; reps equal a logged set's `kLogRepsMax`, OI-689 closed) | `lib/core/services/custom_exercise_rules.dart` `kCustomExerciseDefaultBounds` | - | - | test: `test/contracts/custom_exercise_bounds_parity_test.dart` |
 | `tool:createCustomTemplate` | accepted name length and the duplicate-name trim | - | - | - | OI-604 |
 | `tool:shortenWorkout` | accepted target minutes (10-120) | - | - | - | OI-604 |
 | `tool:modifyWorkoutForInjury` | severity changes no swap (the coach text says so) | `lib/features/ai_coach/services/injury_swap_planner.dart` `InjurySwapPlanner.plan` | - | - | test: `test/contracts/coach_injury_severity_one_rule_test.dart` |

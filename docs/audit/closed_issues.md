@@ -8201,3 +8201,15 @@ Server coach tool `supabase/functions/_shared/tools/progress/getProgressSummary.
 - **Blast radius**: `supabase/functions/morning-alert/**` — platform (cron EF; PRO push + Telegram delivery).
 - **Related**: OI-153 (where the class was found while writing the digest's sender).
 - **Outcome**: closed in the OI-683 batch: the sender that logged the raw error and the chat id is deleted from `morning-alert`. Live only after the `morning-alert` deploy (OI-683).
+
+## OI-689 — Coach createCustomExercise allows defaultReps up to 100; a logged set allows reps up to 60
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-15 — parity test pins the tool, the record and `kLogRepsMax` together (`test/contracts/custom_exercise_bounds_parity_test.dart`); Deno `createCustomExercise_test.ts` refuses 61
+- **Identified**: 2026-12-15 · filed via mint_oi.sh from branch `number-field-3c-2d`
+- **Surfaces**: `tool:createCustomExercise`
+
+- **Founder call needed**: should a custom exercise's default reps for a rep-counting type (`weight_reps`, `bodyweight_reps`, `weighted_bodyweight`) be bounded at 60, the number a logged set allows? That change needs an Edge Function deploy (the tool's zod schema) plus the app's `kCustomExerciseDefaultBounds`, changed together (the parity test pins them equal).
+- **Evidence** (number-field 3c-2d, 2026-12-15, plan `docs/plans/number-field-3c.md` v7 fold P2-6): `supabase/functions/_shared/tools/workout/createCustomExercise.ts` `defaultReps: z.number().int().min(1).max(100)`; the app adopted the same 1..100 (`lib/core/services/custom_exercise_rules.dart` `kCustomExerciseDefaultBounds`, rule 25, `test/contracts/custom_exercise_bounds_parity_test.dart`). The live set row refuses reps above `kLogRepsMax` = 60 for those types (`lib/features/train/services/log_exercise_logic.dart` `repsAboveCeiling`). So an exercise created with 80 default reps prefills a value its LOG button refuses. Until the call, the sheet states the live limit under Default Reps (`Logged sets allow up to 60`).
+- **Outcome**: founder call 2026-12-15 (chat): cap at 60. Closed on branch `oi-689-coach-reps-60` (plan `docs/plans/oi-689-coach-reps-60.md`): the tool's `defaultReps` `.max(60)`, `kCustomExerciseDefaultBounds.repsMax` 60, the Default Reps box 2 digits; a stored legacy value above 60 still saves untouched. Live after the `ai-proxy` deploy.

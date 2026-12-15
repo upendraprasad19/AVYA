@@ -32,14 +32,14 @@ bool customExerciseLocked(Map row) => row['approved_for_library'] == true;
 /// Coach and app use one rule (rule 25): these are the coach tool's own
 /// numbers (`supabase/functions/_shared/tools/workout/createCustomExercise.ts`
 /// `defaultSets` / `defaultReps` / `defaultDurationSeconds`), pinned by
-/// `test/contracts/custom_exercise_bounds_parity_test.dart`. Reps up to 100 is
-/// the coach's number; a logged set still allows up to `kLogRepsMax` (60) reps
-/// (the sheet says so; the gap is an OI for the founder).
+/// `test/contracts/custom_exercise_bounds_parity_test.dart`. Reps top out at
+/// 60, the same as a logged set (`kLogRepsMax`, founder call 2026-12-15,
+/// OI-689; the parity test pins all three together).
 const kCustomExerciseDefaultBounds = (
   setsMin: 1,
   setsMax: 10,
   repsMin: 1,
-  repsMax: 100,
+  repsMax: 60,
   durationMin: 5,
   durationMax: 3600,
 );
