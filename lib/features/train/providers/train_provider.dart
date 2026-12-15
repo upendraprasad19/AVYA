@@ -2556,7 +2556,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // completed, while today's row stayed `planned` forever. That corrupted
     // every downstream reader of the log date (streak, PRs, ProgressionResolver,
     // e1RM history, adherence). `completeWorkout` has exactly ONE caller —
-    // finish_dialog.dart:163, a live user finishing right now — so today is
+    // the FINISH dialog's COMPLETE (finish_dialog.dart, _FinishDurationDialog),
+    // a live user finishing right now — so today is
     // always the correct date. Clamped rather than blanket-replaced so the
     // healthy path (scheduled == today) is provably unchanged.
     final workoutDate = resolveSessionDate(
