@@ -5389,14 +5389,6 @@ OI-342: the founder confirmed the 90 percent ceiling stands as a ceiling (permis
 
 Impact: a user with the largest accessibility font on a short phone may see clipped content on the very first screen. Fix shape (to plan): make the whole body scroll when the CTA does not fit (for example a `LayoutBuilder` with a minimum-height `SingleChildScrollView` over the hero and CTA, keeping the CTA pinned to the bottom when there is room), with a 360x640 test at 2x and a real-font measurement.
 
-## OI-350 — verify-payment captures an authorized payment and echoes its Razorpay status before it checks that the payment belongs to the caller: any signed-in user who knows a pay_ id can trigger the capture or read the status
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-10-17 - by reading `supabase/functions/verify-payment/index.ts` on `origin/main` and on branch `oi341-purchase-in-trial` (found by hermes pass seat 2, L23; the diff does not change it): after the payment-id checks the function calls Razorpay `GET /v1/payments/<id>` with the account credentials, auto-captures an `authorized` payment (POST `.../capture`) and answers `Payment status is '<status>', not 'captured'`, all BEFORE the `payment.notes.user_id !== userId` ownership check (403). Any signed-in user who knows a well-formed `pay_` id can therefore cause the capture of another user's authorized payment or read its Razorpay status. Not exploitable for entitlement (the ownership check still precedes the insert) and ids are not guessable, so impact is low. Fix: move the ownership check above the capture and the status echo (needs the payment fetched first, so fetch, check notes.user_id, then capture). Catastrophic tier (a payment function): plan reviewed twice, B-pass, hermes, own deploy go.
-- **Identified**: 2026-10-17 · filed via mint_oi.sh from branch `oi341-purchase-in-trial`
-- **Update 2026-10-24 (payment-hardening U1, diagnose b5e8d2)**: OI-359 is the SAME defect; one fix closes both. Fixed in code on branch `payment-hardening`: the 400/403 ownership guards now run directly after the Razorpay GET, before the capture and the status echo (Deno 'U1:' tests, `verify_payment_owner_before_capture_writer_to_reader_test.dart`). Stays OPEN until the verify-payment deploy (founder-gated, plan section 6).
-
 ## OI-351 — razorpay-webhook: after a payment.authorized auto-capture, a failed insert (or a failed stacking read) leaves the stale authorized payload retrying a capture that Razorpay refuses as already captured, a 502 loop for up to 24 hours until the separate payment.captured event records the row
 
 - **Status**: OPEN
@@ -5444,26 +5436,6 @@ Source: batch 3 of `docs/plans/active-workout-log-exercise.md` (founder 2-+-1 sp
 Scope (post-flip polish): each set's own last values for returning users, once-only hints via `MigratedKey` in `UserConfigMigrator.userScopedKeys`, non-superset auto-scroll. The new-user mirror MECHANISM moved to OI-356. The faded prefill moved to the flip batch (`docs/plans/log-exercise-flip.md` §2, 2026-10-20: faded vs normal only, no gold for typed values, founder decision) and shipped there.
 
 Impact: NOT a flip precondition (founder 2026-10-19); polish after the flag is on.
-
-## OI-359 — verify-payment calls Razorpay capture before the payment-owner check (another user's authorized payment id gets captured early)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-10-20 - by code read (hermes pass seat L23 on OI-341 Piece B1, not introduced by it): `supabase/functions/verify-payment/index.ts` runs the `authorized && !captured` capture block (~:404-436) BEFORE the `notes.user_id !== userId` 403 (~:458-482). A signed-in user X who passes user Y's authorized-but-uncaptured payment id makes the service capture Y's payment early; no row is written for X, and the capture amount comes from Razorpay, not the caller. Bounded by the 20-per-10-minute `consume_quota` limit and the strict `pay_` id shape. Impact: only the timing of Y's capture changes.
-- **Identified**: 2026-10-20 · filed via mint_oi.sh from branch `oi341-piece-b-door`
-- **Update 2026-10-24 (payment-hardening U1, diagnose b5e8d2)**: a duplicate of OI-350 (same defect, found again by a later hermes pass); fixed by the same change. Stays OPEN until the verify-payment deploy.
-
-Fix: move the ownership check above the capture call. Not done in Piece B1 because B1 keeps the OFF path byte-identical to `origin/main` (the golden recordings) as its ship-dark proof; the move changes that path, so it needs its own regression test and golden refresh. Catastrophic tier.
-
-## OI-360 — verify-payment and razorpay-webhook log whole PostgREST error objects and Razorpay notes (row data such as the signature can reach function logs)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-10-20 - by code read (hermes pass seat L40 on OI-341 Piece B1, not introduced by it): `verify-payment/index.ts` (~:663-666) and `razorpay-webhook/index.ts` (~:663) `console.error` the whole PostgREST `insertError`; for a 23502/23503 violation Postgres puts "Failing row contains (...)" in `details`, which carries the user id, order id and `razorpay_signature` (in the webhook, the real HMAC header). `razorpay-webhook` also logs the whole `notes` object when `user_id` is missing (~:484) and the Razorpay capture error body / thrown error (~:442, ~:463); `notes` is free-form. The Piece B1 ON path is clean (it logs only a SQLSTATE or a fixed code).
-- **Identified**: 2026-10-20 · filed via mint_oi.sh from branch `oi341-piece-b-door`
-- **Update 2026-10-24 (payment-hardening U0, diagnose d1a4f6)**: wording correction: in `verify-payment` the stored signature is a sentinel (`verified_via_api:<12 chars>`); what leaked there is the user, order and payment ids in `details`. The webhook's insert failure carried the REAL HMAC header. Fixed in code for every payment-path log site (`_shared/payment_log_safe.ts`, one built string per console call, pinned by `payment_log_safety_writer_to_reader_test.dart`), plus R-6 (redeemPromo now checks the returned errors). Stays OPEN until the three deploys.
-
-Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Telegram errors carrying the bot token). Not done in Piece B1 because it changes the OFF path that B1 keeps byte-identical to `origin/main`. Catastrophic tier.
 
 ## OI-362 — Active Workout: remove the per-set (OFF) path and the enable_log_exercise_button kill switch once A12 passes
 
