@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:icanbefitter/core/copy/set_log_copy.dart';
@@ -11,6 +10,8 @@ import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/number_input.dart';
+import 'package:icanbefitter/core/utils/weight_text.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -109,9 +110,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     // is named, and the sheet stays open with the typed values instead of
     // claiming "Workout log updated".
     final failedNames = <String>[];
-    String? firstCode;
-    String? firstType;
-    String? firstRaw;
+    final first = EditSheetFirstFailure();
     var savedCount = 0;
     try {
       final gate = EditWorkoutLogSheet.debugSaveGate;
@@ -120,8 +119,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
         final built = editSheetUpdatesFor(row);
         if (built.errorCode != null) {
           failedNames.add(row.exerciseName);
-          firstCode ??= built.errorCode;
-          firstType ??= row.loggingType;
+          first.record(code: built.errorCode, type: row.loggingType);
           continue;
         }
         final updates = built.updates;
@@ -136,11 +134,10 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
           debugPrint(
               '[EditWorkoutLogSheet] editLog failed for ${row.logId}: ${result.errorMessage}');
           failedNames.add(row.exerciseName);
-          if (firstCode == null && firstRaw == null) {
-            firstCode = result.code;
-            firstType = row.loggingType;
-            firstRaw = result.errorMessage;
-          }
+          first.record(
+              code: result.code,
+              type: row.loggingType,
+              raw: result.errorMessage);
         } else {
           savedCount++;
         }
@@ -164,10 +161,14 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
 
     if (failedNames.isNotEmpty) {
       final text = savedCount == 0
-          ? toFailureCopy(firstCode,
-              loggingType: firstType ?? 'cardio', raw: firstRaw)
+          ? toFailureCopy(first.code,
+              loggingType: first.type ?? 'cardio',
+              raw: first.raw,
+              repsTooHighMessage: kRepsTooHighMessage)
           : partialSaveCopy(failedNames,
-              firstCode: firstCode, loggingType: firstType ?? 'cardio');
+              firstCode: first.code,
+              loggingType: first.type ?? 'cardio',
+              repsTooHighMessage: kRepsTooHighMessage);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -430,56 +431,60 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     switch (loggingType) {
       case 'bodyweight_reps':
         return [
-          Expanded(child: _compactField(setRow.repsCtrl)),
+          Expanded(child: _compactField(setRow.repsCtrl, ints: 2, last: true)),
         ];
       case 'weighted_bodyweight':
         return [
-          Expanded(child: _compactField(setRow.weightCtrl, allowDecimal: true)),
+          Expanded(
+              child: _compactField(setRow.weightCtrl, ints: 4, decimals: 2)),
           const SizedBox(width: 8),
-          Expanded(child: _compactField(setRow.repsCtrl)),
+          Expanded(child: _compactField(setRow.repsCtrl, ints: 2, last: true)),
         ];
       case 'timed':
         return [
-          Expanded(child: _compactField(setRow.durationCtrl)),
+          Expanded(
+              child: _compactField(setRow.durationCtrl, ints: 5, last: true)),
         ];
       case 'cardio':
         return [
           // OI-389 (D2): decimal minutes.
           Expanded(
-              child: _compactField(setRow.durationCtrl, allowDecimal: true)),
+              child: _compactField(setRow.durationCtrl, ints: 3, decimals: 2)),
           const SizedBox(width: 8),
           Expanded(
-              child: _compactField(setRow.distanceCtrl, allowDecimal: true)),
+              child: _compactField(setRow.distanceCtrl,
+                  ints: 3, decimals: 2, last: true)),
         ];
       case 'distance':
         return [
           Expanded(
-              child: _compactField(setRow.distanceCtrl, allowDecimal: true)),
+              child: _compactField(setRow.distanceCtrl, ints: 3, decimals: 2)),
           const SizedBox(width: 8),
           Expanded(
-              child: _compactField(setRow.weightCtrl, allowDecimal: true)),
+              child: _compactField(setRow.weightCtrl,
+                  ints: 4, decimals: 2, last: true)),
         ];
       default: // weight_reps
         return [
-          Expanded(child: _compactField(setRow.weightCtrl, allowDecimal: true)),
+          Expanded(
+              child: _compactField(setRow.weightCtrl, ints: 4, decimals: 2)),
           const SizedBox(width: 8),
-          Expanded(child: _compactField(setRow.repsCtrl)),
+          Expanded(child: _compactField(setRow.repsCtrl, ints: 2, last: true)),
         ];
     }
   }
 
-  /// Compact input field for per-set rows — no label, just the value.
+  /// Compact input field for per-set rows — no label, just the value. The
+  /// shared number field (number-field 3c-2c, 5c9e1a): [ints] / [decimals]
+  /// are refused past, never cut; Next moves along the row, [last] (the
+  /// row's final box) is Done.
   Widget _compactField(TextEditingController ctrl,
-      {bool allowDecimal = false}) {
-    return TextField(
+      {required int ints, int decimals = 0, bool last = false}) {
+    return WardNumberInput(
       controller: ctrl,
-      keyboardType: TextInputType.numberWithOptions(decimal: allowDecimal),
-      inputFormatters: [
-        if (allowDecimal)
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
-        else
-          FilteringTextInputFormatter.digitsOnly,
-      ],
+      maxIntDigits: ints,
+      maxDecimals: decimals,
+      last: last,
       textAlign: TextAlign.center,
       style: AppTypography.h3.copyWith(
         fontSize: 16,
@@ -517,21 +522,23 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
       case 'bodyweight_reps':
         return Row(
           children: [
-            Expanded(child: _numField(row.setsCtrl, 'Sets')),
+            Expanded(child: _numField(row.setsCtrl, 'Sets', ints: 2)),
             const SizedBox(width: 8),
-            Expanded(child: _numField(row.repsCtrl, 'Total Reps')),
+            Expanded(
+                child: _numField(row.repsCtrl, 'Total Reps',
+                    ints: 4, last: true)),
           ],
         );
       case 'weighted_bodyweight':
         return Row(
           children: [
-            Expanded(child: _numField(row.setsCtrl, 'Sets')),
+            Expanded(child: _numField(row.setsCtrl, 'Sets', ints: 2)),
             const SizedBox(width: 8),
-            Expanded(child: _numField(row.repsCtrl, 'Total Reps')),
+            Expanded(child: _numField(row.repsCtrl, 'Total Reps', ints: 4)),
             const SizedBox(width: 8),
             Expanded(
                 child: _numField(row.weightCtrl, '+Weight (kg)',
-                    allowDecimal: true)),
+                    ints: 4, decimals: 2, last: true)),
           ],
         );
       case 'timed':
@@ -539,10 +546,11 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
           children: [
             Row(
               children: [
-                Expanded(child: _numField(row.setsCtrl, 'Sets')),
+                Expanded(child: _numField(row.setsCtrl, 'Sets', ints: 2)),
                 const SizedBox(width: 8),
                 Expanded(
-                    child: _numField(row.durationCtrl, 'Total Duration (s)')),
+                    child: _numField(row.durationCtrl, 'Total Duration (s)',
+                        ints: 5, last: true)),
               ],
             ),
             _buildDurationHint(row.durationCtrl),
@@ -556,11 +564,11 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
           children: [
             Expanded(
                 child: _numField(row.durationCtrl, 'Duration (min)',
-                    allowDecimal: true)),
+                    ints: 3, decimals: 2)),
             const SizedBox(width: 8),
             Expanded(
                 child: _numField(row.distanceCtrl, 'Distance (km)',
-                    allowDecimal: true)),
+                    ints: 3, decimals: 2, last: true)),
           ],
         );
       case 'distance':
@@ -568,23 +576,23 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
           children: [
             Expanded(
                 child: _numField(row.distanceCtrl, 'Distance (km)',
-                    allowDecimal: true)),
+                    ints: 3, decimals: 2)),
             const SizedBox(width: 8),
             Expanded(
                 child: _numField(row.weightCtrl, 'Load (kg)',
-                    allowDecimal: true)),
+                    ints: 4, decimals: 2, last: true)),
           ],
         );
       default: // weight_reps
         return Row(
           children: [
-            Expanded(child: _numField(row.setsCtrl, 'Sets')),
+            Expanded(child: _numField(row.setsCtrl, 'Sets', ints: 2)),
             const SizedBox(width: 8),
-            Expanded(child: _numField(row.repsCtrl, 'Total Reps')),
+            Expanded(child: _numField(row.repsCtrl, 'Total Reps', ints: 4)),
             const SizedBox(width: 8),
             Expanded(
                 child: _numField(row.weightCtrl, 'Weight (kg)',
-                    allowDecimal: true)),
+                    ints: 4, decimals: 2, last: true)),
           ],
         );
     }
@@ -615,18 +623,16 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     );
   }
 
+  /// A labelled aggregate box (a log with no per-set data) on the shared
+  /// number field (3c-2c): Sets 2.0, Total Reps 4.0 (a day's total; the
+  /// cloud holds up to 10000), seconds 5.0, minutes and km 3.2, kg 4.2.
   Widget _numField(TextEditingController ctrl, String label,
-      {bool allowDecimal = false}) {
-    return TextField(
+      {required int ints, int decimals = 0, bool last = false}) {
+    return WardNumberInput(
       controller: ctrl,
-      keyboardType:
-          TextInputType.numberWithOptions(decimal: allowDecimal),
-      inputFormatters: [
-        if (allowDecimal)
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
-        else
-          FilteringTextInputFormatter.digitsOnly,
-      ],
+      maxIntDigits: ints,
+      maxDecimals: decimals,
+      last: last,
       style: AppTypography.h3.copyWith(
         fontSize: 16,
         color: AppColors.textPrimary,
@@ -712,6 +718,37 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
   }
 }
 
+/// The edit sheet's first failed row, recorded as ONE unit (3c-2c B-pass):
+/// its code, logging type and raw error always come from the SAME row, so a
+/// service failure on one row and a refusal on another never mix into one
+/// sentence (the type picks the unit of a duration refusal).
+@visibleForTesting
+class EditSheetFirstFailure {
+  bool _recorded = false;
+  String? code;
+  String? type;
+  String? raw;
+
+  void record({String? code, required String type, String? raw}) {
+    if (_recorded) return;
+    _recorded = true;
+    this.code = code;
+    this.type = type;
+    this.raw = raw;
+  }
+}
+
+/// The opening text of a weight or km box: at most 2 decimals
+/// (`formatWeightDisplayValue`, 3c-2c), never "0" for a positive value (a
+/// 0.004 km shows "0.004", as before; the box keeps its stored value either
+/// way). Empty for 0 or less.
+@visibleForTesting
+String editLogDecimalPrefill(double v) {
+  if (v <= 0) return '';
+  final t = formatWeightDisplayValue(v);
+  return t == '0' ? v.toString() : t;
+}
+
 /// Per-set controllers for individual set editing.
 /// Per-set edit row. Carries one set's controllers (reps / weight /
 /// duration / distance).
@@ -727,11 +764,22 @@ class EditLogSetRow {
   final TextEditingController durationCtrl;
   final TextEditingController distanceCtrl;
 
+  /// The text each box opened with, and the stored value that text came from
+  /// (number-field 3c-2c, 5c9e1a): at save a box whose text still equals its
+  /// initial text writes the stored value unchanged, so a 22.679 kg shown as
+  /// "22.68" is never rounded by a save of another field. Duration is the
+  /// stored SECONDS (never re-read from the cardio minutes text).
+  final ({String reps, String weight, String duration, String distance})
+      initial;
+  final ({int reps, double weight, int duration, double distance}) stored;
+
   EditLogSetRow({
     required this.repsCtrl,
     required this.weightCtrl,
     required this.durationCtrl,
     required this.distanceCtrl,
+    required this.initial,
+    required this.stored,
   });
 
   /// APK Test #15.3 / Bug 6 (e1f8a2) — accept BOTH 'duration_sec'
@@ -757,21 +805,30 @@ class EditLogSetRow {
         0;
     final distance = (set['distance_km'] as num?)?.toDouble() ?? 0;
 
-    String fmtDouble(double v) =>
-        v == v.truncateToDouble() ? v.toStringAsFixed(0) : v.toString();
-
+    // 3c-2c: weight and km show at most 2 decimals (`formatWeightDisplayValue`,
+    // no float noise); the stored value keeps the rest.
+    final initial = (
+      reps: reps > 0 ? reps.toString() : '',
+      weight: editLogDecimalPrefill(weight),
+      duration: duration > 0
+          ? (loggingType == 'cardio'
+              ? secondsToMinutesInput(duration)
+              : duration.toString())
+          : '',
+      distance: editLogDecimalPrefill(distance),
+    );
     return EditLogSetRow(
-      repsCtrl: TextEditingController(text: reps > 0 ? reps.toString() : ''),
-      weightCtrl:
-          TextEditingController(text: weight > 0 ? fmtDouble(weight) : ''),
-      durationCtrl: TextEditingController(
-          text: duration > 0
-              ? (loggingType == 'cardio'
-                  ? secondsToMinutesInput(duration)
-                  : duration.toString())
-              : ''),
-      distanceCtrl: TextEditingController(
-          text: distance > 0 ? fmtDouble(distance) : ''),
+      repsCtrl: TextEditingController(text: initial.reps),
+      weightCtrl: TextEditingController(text: initial.weight),
+      durationCtrl: TextEditingController(text: initial.duration),
+      distanceCtrl: TextEditingController(text: initial.distance),
+      initial: initial,
+      stored: (
+        reps: reps > 0 ? reps : 0,
+        weight: weight > 0 ? weight : 0.0,
+        duration: duration > 0 ? duration : 0,
+        distance: distance > 0 ? distance : 0.0,
+      ),
     );
   }
 
@@ -847,6 +904,18 @@ class EditLogExerciseRow {
   final TextEditingController durationCtrl;
   final TextEditingController distanceCtrl;
 
+  /// The aggregate boxes' opening text and the stored values it came from
+  /// (3c-2c, see [EditLogSetRow.initial]); empty / zero on a per-set row.
+  final ({
+    String sets,
+    String reps,
+    String weight,
+    String duration,
+    String distance
+  }) aggregateInitial;
+  final ({int sets, int reps, double weight, int duration, double distance})
+      aggregateStored;
+
   EditLogExerciseRow._({
     required this.logId,
     required this.exerciseName,
@@ -863,6 +932,10 @@ class EditLogExerciseRow {
     required this.weightCtrl,
     required this.durationCtrl,
     required this.distanceCtrl,
+    this.aggregateInitial =
+        (sets: '', reps: '', weight: '', duration: '', distance: ''),
+    this.aggregateStored =
+        (sets: 0, reps: 0, weight: 0.0, duration: 0, distance: 0.0),
   });
 
   /// APK Test #15.3 / Bug 6 (e1f8a2) — prefer canonical `'sets'`
@@ -955,8 +1028,20 @@ class EditLogExerciseRow {
     // no_top_level_distance_km_reads_test).
     final distance = WorkoutReadService.aggregateDistanceKm(log);
 
-    String fmtDouble(double v) =>
-        v == v.truncateToDouble() ? v.toStringAsFixed(0) : v.toString();
+    // OI-389 (D2): a cardio box holds decimal minutes, even under 60 s
+    // (30 s → "0.5"); every other type keeps seconds. 3c-2c: weight and km
+    // show at most 2 decimals; the stored values keep the rest.
+    final initial = (
+      sets: sets > 0 ? sets.toString() : '',
+      reps: reps > 0 ? reps.toString() : '',
+      weight: editLogDecimalPrefill(weight),
+      duration: duration > 0
+          ? (type == 'cardio'
+              ? secondsToMinutesInput(duration)
+              : duration.toString())
+          : '',
+      distance: editLogDecimalPrefill(distance),
+    );
 
     return EditLogExerciseRow._(
       logId: logId,
@@ -969,20 +1054,19 @@ class EditLogExerciseRow {
       hasAggregateDistance: hasAggregateDist,
       hadPerSetDistance: hadPerSetDist,
       setRows: [],
-      setsCtrl: TextEditingController(text: sets > 0 ? sets.toString() : ''),
-      repsCtrl: TextEditingController(text: reps > 0 ? reps.toString() : ''),
-      weightCtrl:
-          TextEditingController(text: weight > 0 ? fmtDouble(weight) : ''),
-      // OI-389 (D2): a cardio box holds decimal minutes, even under 60 s
-      // (30 s → "0.5"); every other type keeps seconds.
-      durationCtrl: TextEditingController(
-          text: duration > 0
-              ? (type == 'cardio'
-                  ? secondsToMinutesInput(duration)
-                  : duration.toString())
-              : ''),
-      distanceCtrl: TextEditingController(
-          text: distance > 0 ? fmtDouble(distance) : ''),
+      setsCtrl: TextEditingController(text: initial.sets),
+      repsCtrl: TextEditingController(text: initial.reps),
+      weightCtrl: TextEditingController(text: initial.weight),
+      durationCtrl: TextEditingController(text: initial.duration),
+      distanceCtrl: TextEditingController(text: initial.distance),
+      aggregateInitial: initial,
+      aggregateStored: (
+        sets: sets > 0 ? sets : 0,
+        reps: reps > 0 ? reps : 0,
+        weight: weight > 0 ? weight : 0.0,
+        duration: duration > 0 ? duration : 0,
+        distance: distance > 0 ? distance : 0.0,
+      ),
     );
   }
 
@@ -1000,9 +1084,17 @@ class EditLogExerciseRow {
 
 /// The `editLog` update map one sheet row stands for (OI-389 U7), extracted
 /// pure so it is testable without mounting the sheet. `errorCode` is set
-/// (and `updates` must not be written) when a cardio minutes field holds text
-/// that does not parse, or rounds to 0 s: saving it as 0 would erase the
-/// set's minutes under "Workout log updated".
+/// (and `updates` must not be written), in this order:
+/// - [kMinutesFormatCode]: a CHANGED cardio minutes box does not parse, or
+///   rounds to 0 s (saving it as 0 would erase the set's minutes);
+/// - [kNumberUnreadableCode]: any other CHANGED box is not a number (a lone
+///   `.`, a `-5` left by a deletion; 3c-2c, 5c9e1a: it saved as 0, the set
+///   map dropped it, and the sheet said "Workout log updated");
+/// - [kRepsAboveMaxCode]: a CHANGED per-set reps box of a rep-counting type
+///   is above [kLogRepsMax] ([repsAboveCeiling], the live path's rule).
+/// An UNCHANGED box (text equal to the text it opened with) writes its stored
+/// value, so a legacy blank, a reps above 60, or a 22.679 kg shown as "22.68"
+/// never blocks or changes a save of another field.
 @visibleForTesting
 ({Map<String, dynamic> updates, String? errorCode}) editSheetUpdatesFor(
     EditLogExerciseRow row) {
@@ -1025,6 +1117,29 @@ class EditLogExerciseRow {
     return secs;
   }
 
+  // 3c-2c: one box's value. Unchanged → the stored value; changed → the
+  // shared parser (`parseNumberInput`), blank = 0, unreadable flags the row.
+  var unreadable = false;
+  var repsHigh = false;
+  double box(TextEditingController c, String initial, num stored) {
+    if (c.text == initial) return stored.toDouble();
+    final t = c.text.trim();
+    if (t.isEmpty) return 0;
+    final v = parseNumberInput(t);
+    if (v == null) {
+      unreadable = true;
+      return 0;
+    }
+    return v;
+  }
+
+  int wholeBox(TextEditingController c, String initial, int stored) =>
+      box(c, initial, stored).round();
+  int durationBox(TextEditingController c, String initial, int stored) {
+    if (c.text == initial) return stored;
+    return isCardio ? minutesBox(c.text) : wholeBox(c, initial, stored);
+  }
+
   if (row.hasPerSetData) {
     // ── Per-set data path: recompute aggregates from individual sets ──
     final setsDetail = <Map<String, dynamic>>[];
@@ -1038,12 +1153,18 @@ class EditLogExerciseRow {
 
     for (int i = 0; i < row.setRows.length; i++) {
       final setRow = row.setRows[i];
-      final reps = int.tryParse(setRow.repsCtrl.text) ?? 0;
-      final weight = double.tryParse(setRow.weightCtrl.text) ?? 0;
-      final duration = isCardio
-          ? minutesBox(setRow.durationCtrl.text)
-          : int.tryParse(setRow.durationCtrl.text) ?? 0;
-      final distance = double.tryParse(setRow.distanceCtrl.text) ?? 0;
+      final init = setRow.initial;
+      final stored = setRow.stored;
+      final reps = wholeBox(setRow.repsCtrl, init.reps, stored.reps);
+      if (setRow.repsCtrl.text != init.reps &&
+          repsAboveCeiling(setRow.repsCtrl.text, row.loggingType)) {
+        repsHigh = true;
+      }
+      final weight = box(setRow.weightCtrl, init.weight, stored.weight);
+      final duration =
+          durationBox(setRow.durationCtrl, init.duration, stored.duration);
+      final distance =
+          box(setRow.distanceCtrl, init.distance, stored.distance);
 
       final setMap = <String, dynamic>{
         'set_number': i + 1,
@@ -1149,13 +1270,14 @@ class EditLogExerciseRow {
     updates['best_single_set_duration'] = bestSingleSetDuration;
   } else {
     // ── Legacy flattened path (old logs without sets_detail) ──
-    final sets = int.tryParse(row.setsCtrl.text) ?? 0;
-    final reps = int.tryParse(row.repsCtrl.text) ?? 0;
-    final weight = double.tryParse(row.weightCtrl.text) ?? 0;
-    final duration = isCardio
-        ? minutesBox(row.durationCtrl.text)
-        : int.tryParse(row.durationCtrl.text) ?? 0;
-    final distance = double.tryParse(row.distanceCtrl.text) ?? 0;
+    final init = row.aggregateInitial;
+    final stored = row.aggregateStored;
+    final sets = wholeBox(row.setsCtrl, init.sets, stored.sets);
+    final reps = wholeBox(row.repsCtrl, init.reps, stored.reps);
+    final weight = box(row.weightCtrl, init.weight, stored.weight);
+    final duration =
+        durationBox(row.durationCtrl, init.duration, stored.duration);
+    final distance = box(row.distanceCtrl, init.distance, stored.distance);
 
     switch (row.loggingType) {
       case 'weight_reps':
@@ -1233,5 +1355,7 @@ class EditLogExerciseRow {
     // flags for no behavioural gain.
   }
   if (bad) return (updates: updates, errorCode: kMinutesFormatCode);
+  if (unreadable) return (updates: updates, errorCode: kNumberUnreadableCode);
+  if (repsHigh) return (updates: updates, errorCode: kRepsAboveMaxCode);
   return (updates: updates, errorCode: null);
 }

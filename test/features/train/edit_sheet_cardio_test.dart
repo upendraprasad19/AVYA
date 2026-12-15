@@ -113,7 +113,9 @@ void main() {
     await ensureHive(tester);
     await _seed(tester, [('Rowing Machine', 'cardio', _rowing)]);
     await _pumpSheet(tester);
-    await tester.enterText(_fieldWith('12.5'), '12.5.');
+    // 3c-2c: the shared field refuses '12.5.' as typed; a lone '.' is
+    // accepted while typing and refused at save (minutes_format).
+    await tester.enterText(_fieldWith('12.5'), '.');
     await tapWithRealIo(tester, find.text('SAVE CHANGES'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Workout log updated'), findsNothing);
@@ -134,7 +136,9 @@ void main() {
     ]);
     await _pumpSheet(tester);
     final before = _prBuilds;
-    await tester.enterText(_fieldWith('12.5'), '12.5.');
+    // 3c-2c: the shared field refuses '12.5.' as typed; a lone '.' is
+    // accepted while typing and refused at save (minutes_format).
+    await tester.enterText(_fieldWith('12.5'), '.');
     await tester.enterText(_fieldWith('8'), '9');
     await tapWithRealIo(tester, find.text('SAVE CHANGES'));
     await tester.pump(const Duration(seconds: 1));

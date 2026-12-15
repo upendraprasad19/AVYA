@@ -102,6 +102,15 @@ bool timedSecondsTooLong(String text) =>
 bool cardioMinutesTooLong(String text) =>
     (cardioMinutesToSeconds(text) ?? 0) > kMaxSetDurationSec;
 
+/// A per-set reps text above the app's bound ([kLogRepsMax]) on a rep-counting
+/// type ([_repsCeilingTypes]): the upper half of the live path's 1..60 rule,
+/// shared with the edit-workout-log sheet (number-field 3c-2c, 5c9e1a). A
+/// blank or 0 is not above it (the edit sheet accepts them; the live path
+/// keeps its own "empty" failure).
+bool repsAboveCeiling(String text, String loggingType) =>
+    _repsCeilingTypes.contains(loggingType) &&
+    (int.tryParse(text.trim()) ?? 0) > kLogRepsMax;
+
 /// A KM text above a set's bound (300 km, OI-382).
 bool kmTooFar(String text) =>
     (double.tryParse(text.trim()) ?? 0) > kMaxSetDistanceKm;
@@ -132,7 +141,7 @@ SetValidation validateSetInputs({
       return const SetValidation.failure(
           SetField.reps, SetFailureKind.empty, kEnterRepsMessage);
     }
-    if (r > kLogRepsMax) {
+    if (repsAboveCeiling(repsText, loggingType)) {
       return const SetValidation.failure(
           SetField.reps, SetFailureKind.outOfRange, kRepsTooHighMessage);
     }

@@ -259,8 +259,8 @@ concepts:
           writes back; field names must match the WorkoutWriteService contract
           (set_number, sets[], reps_completed, weight_kg, volume_kg).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 992-1094
-        method: EditLogExerciseRow.fromLog (aggregate reads at :1033 and :1042; save guards at :195 and :255)
+        line_range: 941-1361
+        method: EditLogExerciseRow.fromLog (aggregate reads through WorkoutReadService.aggregateSetCount / aggregateDurationSeconds) and editSheetUpdatesFor (the save guards; re-cited by anchor in number-field 3c-2c, the old inner line cites were stale)
         semantic: aggregated
         fields_read: [sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, distance_km, logging_type, exercise_name]
         notes: |
@@ -277,8 +277,8 @@ concepts:
           deliberately-typed 0.
           Behavioral: test/contracts/exlog_aggregate_read_behavioral_test.dart
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 52-73
-        method: _EditWorkoutLogSheetState._loadRows
+        line_range: 74-83
+        method: _loadRows (in _EditWorkoutLogSheetState)
         semantic: pass-through
         fields_read: [via WorkoutRepository.getExerciseLogsForDate(widget.date) → id, plus shape that EditLogExerciseRow.fromLog ingests]
         notes: |
@@ -286,7 +286,7 @@ concepts:
           Filters to `log['id'] is String` (Hive key injected by the
           repository) and constructs per-row EditLogExerciseRow models.
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 919-990
+        line_range: 941-1071
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [exercise_name, logging_type, sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, duration_sec, distance_km]
@@ -412,8 +412,8 @@ concepts:
           Hive key as `id` field on both paths (Bug F fix — required by
           EditWorkoutLogSheet's `log['id'] is String` filter).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 52-73
-        method: _EditWorkoutLogSheetState._loadRows
+        line_range: 74-83
+        method: _loadRows (in _EditWorkoutLogSheetState)
         semantic: pass-through
         fields_read: [via WorkoutRepository.getExerciseLogsForDate(widget.date)]
       - file: lib/features/train/screens/train/expanded_exercises.dart
@@ -2865,7 +2865,7 @@ concepts:
         semantic: display-only
         fields_read: [via getExerciseLogsForDate aggregator]
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 919-990
+        line_range: 941-1071
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [sets (canonical) OR sets_detail (legacy)]
@@ -6400,7 +6400,7 @@ concepts:
         line_range: 433-468
         method: exerciseLogsForIstDate / exerciseLogEntriesForIstDate (the keyed day read)
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 99-198
+        line_range: 100-199
         method: _save (invalidates the PR list through a container captured before the first await)
       - file: lib/features/train/providers/train_provider.dart
         line_range: 2506-2525
@@ -17678,7 +17678,7 @@ concepts:
         line_range: 2027-2032
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 556-650
+        line_range: 565-659
         method: LogExerciseController.reopen
       - file: lib/features/train/screens/active_workout/exercise_card.dart
         line_range: 664-692
@@ -17700,28 +17700,28 @@ concepts:
         line_range: 1645-1660
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 556-650
+        line_range: 565-659
         method: LogExerciseController.log
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 685-710
+        line_range: 694-719
         method: undoRecordFor
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 716-728
+        line_range: 725-737
         method: visibleUndoRecord
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 739-772
+        line_range: 748-781
         method: logToastText
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 776-782
+        line_range: 785-791
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
         line_range: 1547-1578
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 400-411
+        line_range: 409-420
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 691-767
+        line_range: 795-894
         method: workingSetCounts + workingProgress + finishGuard
 
   - concept: active_workout_exercise_order
@@ -23955,7 +23955,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 793-881
+        line_range: 802-890
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]
