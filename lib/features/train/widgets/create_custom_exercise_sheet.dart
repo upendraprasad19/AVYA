@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/custom_exercise_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -14,6 +15,50 @@ import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../repositories/workout_repository.dart';
+import '../services/log_exercise_logic.dart' show kLogRepsMax;
+
+/// The custom exercise's Default Reps box (number-field 3c-2d, 9b4f2e): `N`,
+/// `N-` while typing, or `N-M`, digits only, at most 3 digits each. It is
+/// never stricter than the old text (a legacy longer number keeps its own
+/// digit count) and always accepts a pure deletion, so a legacy `AMRAP` or
+/// `8 to 12` can be backspaced away. Refused, never cut. A text keyboard: a
+/// number pad cannot type `-`. The bounds are checked at save
+/// ([customRepsTextError]).
+@visibleForTesting
+class CustomRepsInputFormatter extends TextInputFormatter {
+  const CustomRepsInputFormatter();
+
+  static int _longestDigitRun(String t) {
+    var best = 0, run = 0;
+    for (final c in t.codeUnits) {
+      run = (c >= 48 && c <= 57) ? run + 1 : 0;
+      if (run > best) best = run;
+    }
+    return best;
+  }
+
+  static bool _isDeletion(String oldText, String newText) {
+    if (newText.length >= oldText.length) return false;
+    var p = 0;
+    while (p < newText.length && oldText[p] == newText[p]) {
+      p++;
+    }
+    return oldText.substring(p + oldText.length - newText.length) ==
+        newText.substring(p);
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final oldText = oldValue.text;
+    final newText = newValue.text;
+    if (newText == oldText) return newValue;
+    if (_isDeletion(oldText, newText)) return newValue;
+    final limit = _longestDigitRun(oldText) > 3 ? _longestDigitRun(oldText) : 3;
+    final shape = RegExp('^(\\d{1,$limit}(-\\d{0,$limit})?)?\$');
+    return shape.hasMatch(newText) ? newValue : oldValue;
+  }
+}
 
 /// Bottom sheet for creating OR editing a custom exercise.
 ///
@@ -333,17 +378,20 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
         _showError(WardroomCopy.customExerciseUpdateFailed);
         return;
       }
+      // 3c-2d: the coach's bounds, on the fields this edit changed only.
+      final boundsError =
+          customExerciseDefaultsError(widget.existing!, _editedDefaults());
+      if (boundsError != null) {
+        _showError(boundsError);
+        return;
+      }
       final updated = CreateCustomExerciseSheet.buildEditPayload(
         widget.existing!,
         category: _category,
         loggingType: _loggingType,
-        defaultSets: int.tryParse(_setsCtrl.text) ?? 3,
-        defaultReps: _showRepsField
-            ? (_repsCtrl.text.trim().isEmpty ? '10' : _repsCtrl.text.trim())
-            : null,
-        defaultDurationSeconds: _showDurationField
-            ? (int.tryParse(_durationCtrl.text.trim()) ?? 30)
-            : null,
+        defaultSets: _sets,
+        defaultReps: _showRepsField ? _repsToSave : null,
+        defaultDurationSeconds: _showDurationField ? _durationSeconds : null,
         primaryMuscles: _resolvedMuscles,
         submittedToLibrary: _shareWithCommunity,
       );
@@ -368,6 +416,13 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
     // (diagnose d5c2e8): duplicate-name guard, 60-char cap, deterministic id,
     // and the WorkoutWriteService stamps + lock. Equipment stays `[]` — the
     // sheet has no equipment field.
+    // 3c-2d: the coach's bounds, checked here first and shown in the sheet
+    // (the writer checks again for the coach door).
+    final boundsError = customExerciseDefaultsError(const {}, _editedDefaults());
+    if (boundsError != null) {
+      _showError(boundsError);
+      return;
+    }
     String? error;
     Map<String, dynamic>? created;
     try {
@@ -376,13 +431,9 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
         category: _category,
         loggingType: _loggingType,
         primaryMuscles: _resolvedMuscles,
-        defaultSets: int.tryParse(_setsCtrl.text) ?? 3,
-        defaultReps: _showRepsField
-            ? (_repsCtrl.text.trim().isEmpty ? '10' : _repsCtrl.text.trim())
-            : null,
-        defaultDurationSeconds: _showDurationField
-            ? (int.tryParse(_durationCtrl.text.trim()) ?? 30)
-            : null,
+        defaultSets: _sets,
+        defaultReps: _showRepsField ? _repsToSave : null,
+        defaultDurationSeconds: _showDurationField ? _durationSeconds : null,
         submittedToLibrary: _shareWithCommunity,
       );
       // Hand the caller the row AS STORED (with source/created_at), read
@@ -400,14 +451,10 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
     }
     if (!mounted) return;
     if (error != null) {
-      // Rejected (duplicate name / write failed): keep the sheet open.
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error, style: AppTypography.bodySm),
-          backgroundColor: AppColors.card,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      // Rejected (duplicate name / a bound / write failed): keep the sheet
+      // open and say why INSIDE it (3c-2d, plan fold P2-7: a snackbar sits
+      // behind the modal sheet).
+      _showError(error);
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
@@ -428,6 +475,21 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
       );
     }
   }
+
+  // 3c-2d: the values a save writes. A blank sets or duration box keeps
+  // today's default (3 / 30 s, stated in the box's hint); blank reps save
+  // '10'. The bounds check reads the reps text AS THE USER LEFT IT (blank is
+  // fine), never the substituted default.
+  int get _sets => int.tryParse(_setsCtrl.text.trim()) ?? 3;
+  String get _repsLeft => _repsCtrl.text.trim();
+  String get _repsToSave => _repsLeft.isEmpty ? '10' : _repsLeft;
+  int get _durationSeconds => int.tryParse(_durationCtrl.text.trim()) ?? 30;
+
+  Map<String, dynamic> _editedDefaults() => {
+        'default_sets': _sets,
+        if (_showRepsField) 'default_reps': _repsLeft,
+        if (_showDurationField) 'default_duration_seconds': _durationSeconds,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -535,29 +597,29 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
             Row(
               children: [
                 Expanded(
-                  child: _numericField(
+                  child: _numberBox(
                     label: 'Default Sets',
                     controller: _setsCtrl,
+                    ints: 2,
+                    hint: '3 if empty',
+                    last: !_showRepsField && !_showDurationField,
+                    fieldKey: const Key('custom_default_sets'),
                   ),
                 ),
                 if (_showRepsField) ...[
                   const SizedBox(width: 10),
-                  Expanded(
-                    child: _numericField(
-                      label: 'Default Reps',
-                      controller: _repsCtrl,
-                      hint: '10 or 8-12',
-                      numericOnly: false,
-                    ),
-                  ),
+                  Expanded(child: _repsField()),
                 ],
                 if (_showDurationField) ...[
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _numericField(
+                    child: _numberBox(
                       label: 'Default Duration (sec)',
                       controller: _durationCtrl,
-                      hint: '30',
+                      ints: 4,
+                      hint: '30 s if empty',
+                      last: true,
+                      fieldKey: const Key('custom_default_duration'),
                     ),
                   ),
                 ],
@@ -758,22 +820,86 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
     );
   }
 
-  Widget _numericField({
+  /// A whole-number default on the shared number field (3c-2d): refused,
+  /// never cut; Next, or Done on the last box shown for the logging type.
+  Widget _numberBox({
     required String label,
     required TextEditingController controller,
-    String? hint,
-    bool numericOnly = true,
+    required int ints,
+    required String hint,
+    required bool last,
+    required Key fieldKey,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _fieldLabel(label),
         const SizedBox(height: 6),
-        _sharpTextField(
-          controller: controller,
-          hint: hint,
-          keyboardType:
-              numericOnly ? TextInputType.number : TextInputType.text,
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.bgRaise,
+            borderRadius: BorderRadius.circular(2),
+            border: Border.all(color: AppColors.line2, width: 2),
+          ),
+          child: WardNumberInput(
+            controller: controller,
+            fieldKey: fieldKey,
+            maxIntDigits: ints,
+            maxDecimals: 0,
+            last: last,
+            style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              isDense: true,
+              hintText: hint,
+              hintStyle: AppTypography.body.copyWith(color: AppColors.textMute),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Default Reps (3c-2d): `10` or `8-12` on a text keyboard, through
+  /// [CustomRepsInputFormatter]; Done (it is the last box when shown). The
+  /// helper states the live limit, because a logged set allows up to
+  /// [kLogRepsMax] reps while the coach's bound for a default is higher.
+  Widget _repsField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel('Default Reps'),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.bgRaise,
+            borderRadius: BorderRadius.circular(2),
+            border: Border.all(color: AppColors.line2, width: 2),
+          ),
+          child: TextField(
+            key: const Key('custom_default_reps'),
+            controller: _repsCtrl,
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.done,
+            inputFormatters: const [CustomRepsInputFormatter()],
+            style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              isDense: true,
+              hintText: '10 or 8-12',
+              hintStyle: AppTypography.body.copyWith(color: AppColors.textMute),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Logged sets allow up to $kLogRepsMax',
+          key: const Key('custom_reps_live_limit'),
+          style: AppTypography.bodyS.copyWith(color: AppColors.textMute),
         ),
       ],
     );

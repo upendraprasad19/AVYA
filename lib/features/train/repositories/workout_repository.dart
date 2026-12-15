@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
+import 'package:icanbefitter/core/services/custom_exercise_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -1366,6 +1367,16 @@ class WorkoutRepository {
         'invalid_input',
         'Exercise name must be 60 characters or less.',
       );
+    }
+    // number-field 3c-2d (9b4f2e): the coach tool's bounds, for both doors
+    // (the sheet checks the same rule first and shows it inline).
+    final boundsError = customExerciseDefaultsError(const {}, {
+      'default_sets': defaultSets,
+      'default_reps': ?defaultReps,
+      'default_duration_seconds': ?defaultDurationSeconds,
+    });
+    if (boundsError != null) {
+      throw CreateCustomExerciseException('invalid_input', boundsError);
     }
 
     // Deterministic v5 UUID per docs/architecture/database.md. The sheet and

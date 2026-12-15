@@ -25,3 +25,82 @@ String shownCustomExerciseId(String key, Map row) {
 /// An exercise the community approved is locked: the row other users read, so
 /// it is not deleted. Server-owned flag, read only through this function.
 bool customExerciseLocked(Map row) => row['approved_for_library'] == true;
+
+/// The bounds of a custom exercise's defaults (number-field 3c-2d, 9b4f2e).
+/// Here, pure, beside the other custom-exercise rules: the create writer
+/// (`WorkoutRepository.createCustomExercise`) and the sheet both read it.
+/// Coach and app use one rule (rule 25): these are the coach tool's own
+/// numbers (`supabase/functions/_shared/tools/workout/createCustomExercise.ts`
+/// `defaultSets` / `defaultReps` / `defaultDurationSeconds`), pinned by
+/// `test/contracts/custom_exercise_bounds_parity_test.dart`. Reps up to 100 is
+/// the coach's number; a logged set still allows up to `kLogRepsMax` (60) reps
+/// (the sheet says so; the gap is an OI for the founder).
+const kCustomExerciseDefaultBounds = (
+  setsMin: 1,
+  setsMax: 10,
+  repsMin: 1,
+  repsMax: 100,
+  durationMin: 5,
+  durationMax: 3600,
+);
+
+final String kCustomSetsBoundMessage =
+    'Default sets: ${kCustomExerciseDefaultBounds.setsMin} to '
+    '${kCustomExerciseDefaultBounds.setsMax}.';
+final String kCustomRepsBoundMessage =
+    'Default reps: ${kCustomExerciseDefaultBounds.repsMin} to '
+    '${kCustomExerciseDefaultBounds.repsMax}, like 10 or 8-12.';
+final String kCustomDurationBoundMessage =
+    'Default duration: ${kCustomExerciseDefaultBounds.durationMin} to '
+    '${kCustomExerciseDefaultBounds.durationMax} seconds.';
+
+/// A custom exercise's reps text: null when fine. Null or empty is fine (the
+/// default); `N` or `N-M` with each in the bounds and `M >= N` is fine;
+/// anything else (`12-8`, `0`, `AMRAP`) is [kCustomRepsBoundMessage]. The
+/// writer (create) and the sheet (create, and edit on a CHANGED reps field
+/// only) both call it, so a legacy `AMRAP` survives an edit that leaves it.
+String? customRepsTextError(String? text) {
+  final t = text?.trim() ?? '';
+  if (t.isEmpty) return null;
+  final m = RegExp(r'^(\d{1,3})(?:-(\d{1,3}))?$').firstMatch(t);
+  if (m == null) return kCustomRepsBoundMessage;
+  final b = kCustomExerciseDefaultBounds;
+  final low = int.parse(m.group(1)!);
+  final high = m.group(2) == null ? low : int.parse(m.group(2)!);
+  if (low < b.repsMin || high > b.repsMax || high < low) {
+    return kCustomRepsBoundMessage;
+  }
+  return null;
+}
+
+/// The first bound a custom exercise's [edited] defaults break, or null.
+/// Checks only the fields whose value differs from [old] (the stored row; an
+/// empty map for a create), so a legacy exercise with 12 stored sets saves
+/// when only its name, muscles or sharing change. Keys: `default_sets` (int),
+/// `default_reps` (the text as the user left it; blank is fine),
+/// `default_duration_seconds` (int; the stored row may carry the cloud twin
+/// `default_duration_secs`). A key absent from [edited] is not checked.
+String? customExerciseDefaultsError(
+    Map<String, dynamic> old, Map<String, dynamic> edited) {
+  final b = kCustomExerciseDefaultBounds;
+  bool changed(String key, Object? oldValue) =>
+      edited.containsKey(key) && '${edited[key]}' != '${oldValue ?? ''}';
+  if (changed('default_sets', old['default_sets'])) {
+    final v = edited['default_sets'];
+    if (v is! int || v < b.setsMin || v > b.setsMax) {
+      return kCustomSetsBoundMessage;
+    }
+  }
+  if (changed('default_reps', old['default_reps'])) {
+    final error = customRepsTextError(edited['default_reps']?.toString());
+    if (error != null) return error;
+  }
+  if (changed('default_duration_seconds',
+      old['default_duration_secs'] ?? old['default_duration_seconds'])) {
+    final v = edited['default_duration_seconds'];
+    if (v is! int || v < b.durationMin || v > b.durationMax) {
+      return kCustomDurationBoundMessage;
+    }
+  }
+  return null;
+}
