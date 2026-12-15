@@ -22,6 +22,18 @@ String finishBlockedLine(ActiveWorkoutData data) {
   return WardroomCopy.activeFinishZeroSetBlocked;
 }
 
+/// The workout duration the finish dialog's two boxes hold, in seconds, or
+/// null while they do not hold one: a box is empty or not a whole number, or
+/// the seconds are above 59 (number-field 3c-2b, d6c2f4). Nothing is clamped:
+/// the old dialog saved a pasted `90` seconds as 59, `-5` as 0 and an empty
+/// box as the timer's value, without saying so.
+int? finishDurationSeconds(String minutesText, String secondsText) {
+  final m = int.tryParse(minutesText.trim());
+  final s = int.tryParse(secondsText.trim());
+  if (m == null || s == null || m < 0 || s < 0 || s > 59) return null;
+  return m * 60 + s;
+}
+
 /// [onComplete] runs in the COMPLETE handler, before the dialog closes and the
 /// (un-awaited) save starts: the screen clears its UNDO toast there (batch 2).
 ///
@@ -32,16 +44,104 @@ String finishBlockedLine(ActiveWorkoutData data) {
 void _showFinishDialog(
     BuildContext context, WidgetRef ref, ActiveWorkoutData data,
     {bool logMode = false, VoidCallback? onComplete}) {
-  // Pre-fill with current elapsed seconds — user can edit before confirming.
-  final mins = data.elapsedSeconds ~/ 60;
-  final secs = data.elapsedSeconds % 60;
-  final minCtrl = TextEditingController(text: mins.toString());
-  final secCtrl = TextEditingController(text: secs.toString().padLeft(2, '0'));
-  final blocked = !data.isSaved && !data.hasSaveableSet;
-
   showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => _FinishDurationDialog(
+      ref: ref,
+      data: data,
+      logMode: logMode,
+      onComplete: onComplete,
+    ),
+  );
+}
+
+/// The finish dialog's body (3c-2b): it owns the MIN and SEC controllers,
+/// disposes them in its own [State.dispose] (never after the `showDialog`
+/// future, which completes while the exit transition still shows the boxes),
+/// and rebuilds per keystroke so COMPLETE is disabled while the duration is
+/// not one ([finishDurationSeconds] null).
+class _FinishDurationDialog extends StatefulWidget {
+  const _FinishDurationDialog({
+    required this.ref,
+    required this.data,
+    required this.logMode,
+    required this.onComplete,
+  });
+
+  final WidgetRef ref;
+  final ActiveWorkoutData data;
+  final bool logMode;
+  final VoidCallback? onComplete;
+
+  @override
+  State<_FinishDurationDialog> createState() => _FinishDurationDialogState();
+}
+
+class _FinishDurationDialogState extends State<_FinishDurationDialog> {
+  // Pre-fill with current elapsed seconds — user can edit before confirming.
+  late final TextEditingController minCtrl = TextEditingController(
+      text: (widget.data.elapsedSeconds ~/ 60).toString());
+  late final TextEditingController secCtrl = TextEditingController(
+      text: (widget.data.elapsedSeconds % 60).toString().padLeft(2, '0'));
+
+  @override
+  void dispose() {
+    minCtrl.dispose();
+    secCtrl.dispose();
+    super.dispose();
+  }
+
+  InputDecoration get _boxDecoration => InputDecoration(
+        filled: true,
+        fillColor: AppColors.bgRaise,
+        // Horizontal 4, not 8 (3c-2b, plan fold P2-7): three digits of
+        // Fraunces at 22 px measure 40 px at w600 (digit advances 937..1350
+        // of 2000 em, letter spacing -1.5), exactly the 40 px an 8 px pad
+        // left in the 56 px box; 4 leaves 48. The box stays 56 so U-D5 holds.
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sharp),
+          borderSide: const BorderSide(color: AppColors.line2),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sharp),
+          borderSide: const BorderSide(color: AppColors.line2),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sharp),
+          borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
+        ),
+      );
+
+  Widget _box(TextEditingController c,
+          {required int ints, required bool last}) =>
+      SizedBox(
+        width: 56,
+        child: WardNumberInput(
+          controller: c,
+          maxIntDigits: ints,
+          maxDecimals: 0,
+          last: last,
+          onChanged: (_) => setState(() {}),
+          textAlign: TextAlign.center,
+          style: AppTypography.numeric.copyWith(
+            fontSize: 22,
+            color: AppColors.accent,
+          ),
+          decoration: _boxDecoration,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final ref = widget.ref;
+    final logMode = widget.logMode;
+    final blocked = !data.isSaved && !data.hasSaveableSet;
+    final duration = finishDurationSeconds(minCtrl.text, secCtrl.text);
+    final disabled = blocked || duration == null;
+    return AlertDialog(
       // OFF stays non-scrolling (byte-identical) unless the block line is
       // shown: at 320 dp, a large font and the keyboard up it can overflow
       // (flip R7-01).
@@ -77,41 +177,9 @@ void _showFinishDialog(
             crossAxisAlignment: WrapCrossAlignment.center,
             runSpacing: 6,
             children: [
-              // Minutes field
-              SizedBox(
-                width: 56,
-                child: TextField(
-                  controller: minCtrl,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.numeric.copyWith(
-                    fontSize: 22,
-                    color: AppColors.accent,
-                  ),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: AppColors.bgRaise,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 10),
-                    border: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppRadius.sharp),
-                      borderSide: const BorderSide(color: AppColors.line2),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppRadius.sharp),
-                      borderSide: const BorderSide(color: AppColors.line2),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppRadius.sharp),
-                      borderSide: const BorderSide(
-                          color: AppColors.accent, width: 1.5),
-                    ),
-                  ),
-                ),
-              ),
+              // Minutes field: whole minutes, up to 999 typed (a longer
+              // timer value stays editable by the old-text rule).
+              _box(minCtrl, ints: 3, last: false),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Text(
@@ -122,46 +190,14 @@ void _showFinishDialog(
                   ),
                 ),
               ),
-              // Seconds field
-              SizedBox(
-                width: 56,
-                child: TextField(
-                  controller: secCtrl,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.numeric.copyWith(
-                    fontSize: 22,
-                    color: AppColors.accent,
-                  ),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: AppColors.bgRaise,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 10),
-                    border: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppRadius.sharp),
-                      borderSide: const BorderSide(color: AppColors.line2),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppRadius.sharp),
-                      borderSide: const BorderSide(color: AppColors.line2),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppRadius.sharp),
-                      borderSide: const BorderSide(
-                          color: AppColors.accent, width: 1.5),
-                    ),
-                  ),
-                ),
-              ),
+              // Seconds field: 0..59, anything else disables COMPLETE.
+              _box(secCtrl, ints: 2, last: true),
               const SizedBox(width: 8),
               Text(
                 'MIN : SEC',
+                key: const Key('finish_duration_label'),
                 style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textDim,
+                  color: duration == null ? AppColors.warn : AppColors.textDim,
                   letterSpacing: 1.5,
                 ),
               ),
@@ -171,7 +207,7 @@ void _showFinishDialog(
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
+          onPressed: () => Navigator.of(context).pop(),
           child: Text(
             'CONTINUE',
             style: AppTypography.mono.copyWith(
@@ -183,8 +219,10 @@ void _showFinishDialog(
         ),
         TextButton(
           // OI-361: nothing to save, nothing to complete. Cancel stays on the
-          // screen; the line above says how out.
-          onPressed: blocked ? null : () {
+          // screen; the line above says how out. 3c-2b: a duration the boxes
+          // do not hold disables it too (never clamped, never the timer's).
+          onPressed: disabled ? null : () {
+            final ctx = context;
             // `blocked` is a snapshot from when the dialog opened. Re-check
             // the live state before any side effect, so a state that lost its
             // last saveable set never clears the coach snapshot or the UNDO
@@ -196,19 +234,14 @@ void _showFinishDialog(
               Navigator.of(ctx).pop();
               return;
             }
-            // Apply user-edited duration before completing
-            final editedMins =
-                (int.tryParse(minCtrl.text) ?? mins).clamp(0, 999);
-            final editedSecs =
-                (int.tryParse(secCtrl.text) ?? secs).clamp(0, 59);
-            final totalSeconds = editedMins * 60 + editedSecs;
+            // Apply the duration the boxes hold, exactly as typed.
             ref
                 .read(activeWorkoutProvider.notifier)
-                .setElapsedSeconds(totalSeconds);
+                .setElapsedSeconds(duration);
             // A7: clear mid-workout state immediately on completion so
             // the AI coach snapshot reflects null (session over) right away.
             ActiveWorkoutPersistence.clearState();
-            onComplete?.call();
+            widget.onComplete?.call();
             Navigator.of(ctx).pop();
             ref.read(activeWorkoutProvider.notifier).completeWorkout();
           },
@@ -216,14 +249,14 @@ void _showFinishDialog(
             'COMPLETE',
             style: AppTypography.mono.copyWith(
               fontSize: 11,
-              color: blocked ? AppColors.textMute : AppColors.accent,
+              color: disabled ? AppColors.textMute : AppColors.accent,
               letterSpacing: 2,
             ),
           ),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 /// The count line and, in LOG mode, the guard lines (flip §3); the zero-set

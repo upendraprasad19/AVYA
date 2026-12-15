@@ -12,6 +12,8 @@ import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
+import 'package:icanbefitter/features/train/screens/active_workout/screen.dart'
+    show finishDurationSeconds;
 import 'package:icanbefitter/features/train/services/active_workout_persistence.dart';
 
 import 'card_harness.dart';
@@ -197,6 +199,119 @@ void main() {
           reason: 'the edited duration is not applied');
       expect(HiveService.instance.workoutBox.get('active_session'), isNotNull,
           reason: 'the coach snapshot is not cleared');
+      await unmountScreen(tester);
+    });
+  });
+
+  // number-field 3c-2b (d6c2f4): the duration COMPLETE saves is the one the
+  // boxes hold. The old dialog clamped a pasted 90 s to 59, -5 to 0, more
+  // than 999 min to 999, and saved the timer's value for an empty box.
+  group('3c-2b: the finish duration is the one typed (d6c2f4)', () {
+    Finder dialogBox(int i) => find
+        .descendant(
+            of: find.byType(AlertDialog), matching: find.byType(TextField))
+        .at(i);
+    String boxText(WidgetTester tester, int i) =>
+        tester.widget<TextField>(dialogBox(i)).controller!.text;
+    Color? labelColor(WidgetTester tester) => tester
+        .widget<Text>(find.byKey(const Key('finish_duration_label')))
+        .style
+        ?.color;
+    Future<void> complete(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await tester.tap(completeButton);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    test('finishDurationSeconds: whole minutes and 0..59 seconds only', () {
+      expect(finishDurationSeconds('12', '30'), 750);
+      expect(finishDurationSeconds('0', '0'), 0);
+      expect(finishDurationSeconds('1000', '05'), 60005,
+          reason: 'no 999-minute clamp');
+      expect(finishDurationSeconds('12', '59'), 779);
+      expect(finishDurationSeconds('12', '60'), isNull);
+      expect(finishDurationSeconds('12', '90'), isNull,
+          reason: 'was saved as 59');
+      expect(finishDurationSeconds('', '30'), isNull,
+          reason: 'was the timer value');
+      expect(finishDurationSeconds('12', ''), isNull);
+      expect(finishDurationSeconds('-5', '0'), isNull, reason: 'was 0');
+      expect(finishDurationSeconds('12', '-1'), isNull);
+      expect(finishDurationSeconds('1.5', '0'), isNull);
+    });
+
+    testWidgets('90 seconds disables COMPLETE and turns MIN : SEC warn; 30 '
+        'enables it and saves exactly 12:30', (tester) async {
+      final h = await pumpScreen(tester,
+          exercises: [exercise(name: 'Bench Press')],
+          seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 125));
+      await openFinish(tester);
+      expect(boxText(tester, 0), '2');
+      expect(boxText(tester, 1), '05');
+      expect(completeEnabled(tester), isTrue);
+      expect(labelColor(tester), AppColors.textDim);
+      await tester.enterText(dialogBox(0), '12');
+      await tester.enterText(dialogBox(1), '90');
+      await tester.pump();
+      expect(completeEnabled(tester), isFalse);
+      expect(labelColor(tester), AppColors.warn);
+      await tester.enterText(dialogBox(1), '30');
+      await tester.pump();
+      expect(completeEnabled(tester), isTrue);
+      expect(labelColor(tester), AppColors.textDim);
+      await complete(tester);
+      expect(h.state.isComplete, isTrue);
+      expect(h.state.elapsedSeconds, 750);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('an empty box disables COMPLETE (it saved the timer value)',
+        (tester) async {
+      final h = await pumpScreen(tester,
+          exercises: [exercise(name: 'Bench Press')],
+          seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 125));
+      await openFinish(tester);
+      await tester.enterText(dialogBox(0), '');
+      await tester.pump();
+      expect(completeEnabled(tester), isFalse);
+      await tester.tap(completeButton, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(h.state.isComplete, isFalse);
+      expect(find.text('Complete Workout?'), findsOneWidget);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('a timer above 999 minutes saves as it is (no clamp)',
+        (tester) async {
+      final h = await pumpScreen(tester,
+          exercises: [exercise(name: 'Bench Press')],
+          seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 60005));
+      await openFinish(tester);
+      expect(boxText(tester, 0), '1000');
+      await complete(tester);
+      expect(h.state.isComplete, isTrue);
+      expect(h.state.elapsedSeconds, 60005, reason: 'was 999:05');
+      await unmountScreen(tester);
+    });
+
+    testWidgets('MIN takes 3 digits and SEC 2; a longer entry is refused, '
+        'never cut; Next on MIN, Done on SEC', (tester) async {
+      await pumpScreen(tester,
+          exercises: [exercise(name: 'Bench Press')],
+          seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 125));
+      await openFinish(tester);
+      await tester.enterText(dialogBox(0), '120');
+      await tester.enterText(dialogBox(0), '1200');
+      expect(boxText(tester, 0), '120');
+      await tester.enterText(dialogBox(1), '45');
+      await tester.enterText(dialogBox(1), '450');
+      expect(boxText(tester, 1), '45');
+      expect(tester.widget<TextField>(dialogBox(0)).textInputAction,
+          TextInputAction.next);
+      expect(tester.widget<TextField>(dialogBox(1)).textInputAction,
+          TextInputAction.done);
       await unmountScreen(tester);
     });
   });
