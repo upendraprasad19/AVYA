@@ -46,4 +46,21 @@ void main() {
     expect(b >= 0 && l > b && c > l, isTrue);
   });
   test('lock_timeout cap present', () => expect(sql, contains("SET LOCAL lock_timeout = '5s'")));
+
+  // Hermes L1 + L22 (2026-12-15): test/edge_functions/pgvector_test.dart called match_memories as a
+  // SIGNED-IN user and swallowed any error containing "function" as "RPC not deployed", so after this
+  // migration T20/T22/T23 would have gone green-as-skipped asserting nothing. Pin the repair.
+  group('live pgvector test follows the service-only contract', () {
+    final live = File('test/edge_functions/pgvector_test.dart').readAsStringSync()
+        .split('\n').where((l) => !l.trimLeft().startsWith('//')).join('\n');
+    test('no catch maps a match_memories error to "not deployed"', () {
+      expect(live, isNot(contains('match_memories RPC not deployed')));
+      expect(RegExp(r"rpc\('match_memories'").allMatches(live).length, 1,
+          reason: 'exactly one client call remains: the refusal test');
+    });
+    test('the refusal is asserted by SQLSTATE and by message', () {
+      expect(live, contains("expect(caught!.code, '42501'"));
+      expect(live, contains("contains('permission denied for function')"));
+    });
+  });
 }

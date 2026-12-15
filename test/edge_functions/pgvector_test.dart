@@ -117,30 +117,32 @@ void main() {
   });
 
   group('pgvector — Memory Storage', () {
-    // T20: match_memories returns empty for user with no memories
-    test('T20: match_memories returns empty when no memories exist', () async {
-      final queryVec = syntheticVector(42);
-
+    // T20: match_memories is SERVICE-ONLY since migration 211 (OI-78). A signed-in
+    // client must be REFUSED at EXECUTE. The retrieval semantics (identical vector
+    // matches, orthogonal vector does not, empty user is empty) cannot run as a
+    // client any more: they moved to test/sql/match_memories_semantics_local.sh,
+    // which runs the real function body. There is NO swallowing catch here: the
+    // old one treated any message containing "function" as "RPC not deployed", so
+    // the 42501 refusal read as a skip and the test asserted nothing.
+    test('T20: an authenticated client is REFUSED match_memories (42501)',
+        () async {
+      PostgrestException? caught;
       try {
-        final results = await client.rpc('match_memories', params: {
+        await client.rpc('match_memories', params: {
           'p_user_id': userId,
-          'p_query_embedding': queryVec.toString(),
+          'p_query_embedding': syntheticVector(42).toString(),
           'p_match_count': 5,
           'p_similarity_threshold': 0.65,
         });
-
-        expect(results, isA<List>());
-        expect((results as List), isEmpty,
-            reason: 'No memories should exist for clean user');
-      } catch (e) {
-        // If match_memories RPC doesn't exist, skip gracefully
-        if (e.toString().contains('function') ||
-            e.toString().contains('does not exist')) {
-          markTestSkipped('match_memories RPC not deployed');
-        } else {
-          rethrow;
-        }
+      } on PostgrestException catch (e) {
+        caught = e;
       }
+      expect(caught, isNotNull,
+          reason: 'match_memories must not be callable with a user JWT');
+      expect(caught!.code, '42501',
+          reason: 'expected SQLSTATE 42501; got ${caught.code} ${caught.message}');
+      expect(caught.message, contains('permission denied for function'),
+          reason: 'must be the EXECUTE revoke (migration 211), not another 42501');
     });
 
     // T21: Insert a memory embedding
@@ -169,84 +171,6 @@ void main() {
         if (e.toString().contains('relation') ||
             e.toString().contains('does not exist')) {
           markTestSkipped('memory_embeddings table not deployed');
-        } else {
-          rethrow;
-        }
-      }
-    });
-
-    // T22: Retrieve similar memories via match_memories
-    test('T22: match_memories retrieves similar embeddings', () async {
-      final embedding = syntheticVector(200);
-
-      try {
-        // Insert a memory
-        await client.from('memory_embeddings').insert({
-          'user_id': userId,
-          'embedding': embedding.toString(),
-          'content': 'User does 4-day push/pull/legs split',
-          'source_type': 'coaching_note',
-          'metadata': {},
-        });
-
-        // Query with a very similar vector (same seed = identical)
-        final results = await client.rpc('match_memories', params: {
-          'p_user_id': userId,
-          'p_query_embedding': embedding.toString(),
-          'p_match_count': 5,
-          'p_similarity_threshold': 0.65,
-        });
-
-        expect(results, isA<List>());
-        final list = results as List;
-        expect(list, isNotEmpty,
-            reason: 'Same vector should match with high similarity');
-        expect((list.first as Map)['content'], contains('push/pull/legs'));
-      } catch (e) {
-        if (e.toString().contains('function') ||
-            e.toString().contains('does not exist')) {
-          markTestSkipped('match_memories RPC not deployed');
-        } else {
-          rethrow;
-        }
-      }
-    });
-
-    // T23: Threshold filter — orthogonal vector returns empty
-    test('T23: orthogonal vector returns no matches (below threshold)',
-        () async {
-      final embeddingSeed100 = syntheticVector(100);
-      final embeddingSeed999 = syntheticVector(999);
-
-      try {
-        // Insert a memory with seed=100
-        await client.from('memory_embeddings').insert({
-          'user_id': userId,
-          'embedding': embeddingSeed100.toString(),
-          'content': 'User dislikes cardio',
-          'source_type': 'conversation',
-          'metadata': {},
-        });
-
-        // Query with a very different vector (seed=999)
-        // Due to random orthogonality, cosine similarity should be near 0
-        final results = await client.rpc('match_memories', params: {
-          'p_user_id': userId,
-          'p_query_embedding': embeddingSeed999.toString(),
-          'p_match_count': 5,
-          'p_similarity_threshold': 0.65,
-        });
-
-        expect(results, isA<List>());
-        // With high threshold (0.65) and random vectors, no match expected
-        final list = results as List;
-        expect(list, isEmpty,
-            reason:
-                'Random orthogonal vector should not match (similarity < 0.65)');
-      } catch (e) {
-        if (e.toString().contains('function') ||
-            e.toString().contains('does not exist')) {
-          markTestSkipped('match_memories RPC not deployed');
         } else {
           rethrow;
         }
