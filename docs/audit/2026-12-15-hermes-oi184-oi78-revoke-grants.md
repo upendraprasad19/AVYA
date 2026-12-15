@@ -5,8 +5,8 @@ blast_radius: catastrophic
 lens_set: [L1, L14, L22, L35]
 seats: "L1 and L22 Sonnet (live read-only SELECTs allowed); L14 and L35 Haiku (repo only, no database); consolidation by the session's author, who also set no verdict"
 findings_count: 1
-verdict: pending
-verdict_note: awaiting founder triage. Lower assurance than the skill's Opus default: two Haiku seats on the mechanical lenses (founder chose the mixed setup, 2026-12-15). The catastrophic rating comes from the words SECURITY DEFINER in a header comment of migration 211 (content rule), not from the file's statements.
+verdict: accepted
+verdict_note: accepted by the founder 2026-12-15 ("accepted"). Lower assurance than the skill's Opus default: two Haiku seats on the mechanical lenses (founder chose the mixed setup, 2026-12-15). The catastrophic rating comes from the words SECURITY DEFINER in a header comment of migration 211 (content rule), not from the file's statements.
 ---
 
 # Hermes cross-lens review — OI-184 + OI-78 grant revoke (migration 211)
@@ -33,7 +33,7 @@ Migration 211 is applied to prod (version 20261215065050; live verify 102 violat
 - **Header caller list:** the immutable header of 211 lists production callers only. This report and the diagnose doc `c4d9e1` carry the correction (the live test caller).
 
 ## Triage notes
-<founder: set each finding to accepted / false_alarm and the verdict>
+Founder: accepted 2026-12-15. Finding 1 (pgvector_test caller) was fixed in this batch before triage; the two PARTIAL notes (rollback omits PUBLIC; stale all_migrations_combined.sql) are documentation notes, no action in this unit (OI-690 covers the default-privilege class).
 
 ## Tuning entry
 - **2026-12-15** - blast-radius catastrophic - 1 finding (found twice); 0 false_alarm; tuning: callers of a revoked object must be searched in `test/` and `integration_test/` as well as `lib/` and `supabase/functions/`, and each test hit must be asked what ROLE it signs in as; and a `catch` that matches the word "function" turns a permission refusal into a skip.
