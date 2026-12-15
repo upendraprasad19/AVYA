@@ -26,16 +26,22 @@ final _day = DateTime(2026, 10, 20, 9);
 
 Future<void> _seed(WidgetTester tester, String name, String type,
         List<ExerciseSet> sets) =>
+    _seedAll(tester, [(name, type, sets)]);
+
+Future<void> _seedAll(WidgetTester tester,
+        List<(String, String, List<ExerciseSet>)> rows) =>
     tester.runAsync(() async {
       await HiveService.instance.workoutBox.clear();
-      await HiveService.instance.exerciseBox
-          .put('lib_$name', {'name': name, 'logging_type': type});
-      final r = await WorkoutWriteService.instance.logExercise(
-          date: _day,
-          exerciseName: name,
-          sets: sets,
-          source: WriteSource.activeWorkout);
-      expect(r.success, isTrue, reason: r.errorMessage);
+      for (final (name, type, sets) in rows) {
+        await HiveService.instance.exerciseBox
+            .put('lib_$name', {'name': name, 'logging_type': type});
+        final r = await WorkoutWriteService.instance.logExercise(
+            date: _day,
+            exerciseName: name,
+            sets: sets,
+            source: WriteSource.activeWorkout);
+        expect(r.success, isTrue, reason: r.errorMessage);
+      }
     });
 
 Future<void> _pumpSheet(WidgetTester tester) async {
@@ -118,5 +124,30 @@ void main() {
     expect(find.text('Not saved. $kRepsTooHighMessage'), findsOneWidget);
     final sets = _stored('Bench Press')['sets'] as List;
     expect((sets.first as Map)['reps'], 8);
+  });
+
+  testWidgets('B-pass P2-1: one row refused for reps 61 and another saved: '
+      'the partial line names the reps reason', (tester) async {
+    await ensureHive(tester);
+    await _seedAll(tester, [
+      ('Bench Press', 'weight_reps', [const ExerciseSet(weightKg: 60, reps: 8)]),
+      ('Pull Up', 'bodyweight_reps', [const ExerciseSet(weightKg: 0, reps: 10)]),
+    ]);
+    await _pumpSheet(tester);
+    final benchReps = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == '8');
+    final pullReps = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == '10');
+    await tester.enterText(benchReps, '61');
+    await tester.enterText(pullReps, '12');
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+        find.text(partialSaveCopy(['Bench Press'],
+            firstCode: kRepsAboveMaxCode,
+            repsTooHighMessage: kRepsTooHighMessage)),
+        findsOneWidget);
+    expect(_stored('Pull Up')['reps_completed'], 12);
+    expect(((_stored('Bench Press')['sets'] as List).first as Map)['reps'], 8);
   });
 }

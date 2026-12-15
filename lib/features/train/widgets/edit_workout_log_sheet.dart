@@ -110,9 +110,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     // is named, and the sheet stays open with the typed values instead of
     // claiming "Workout log updated".
     final failedNames = <String>[];
-    String? firstCode;
-    String? firstType;
-    String? firstRaw;
+    final first = EditSheetFirstFailure();
     var savedCount = 0;
     try {
       final gate = EditWorkoutLogSheet.debugSaveGate;
@@ -121,8 +119,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
         final built = editSheetUpdatesFor(row);
         if (built.errorCode != null) {
           failedNames.add(row.exerciseName);
-          firstCode ??= built.errorCode;
-          firstType ??= row.loggingType;
+          first.record(code: built.errorCode, type: row.loggingType);
           continue;
         }
         final updates = built.updates;
@@ -137,11 +134,10 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
           debugPrint(
               '[EditWorkoutLogSheet] editLog failed for ${row.logId}: ${result.errorMessage}');
           failedNames.add(row.exerciseName);
-          if (firstCode == null && firstRaw == null) {
-            firstCode = result.code;
-            firstType = row.loggingType;
-            firstRaw = result.errorMessage;
-          }
+          first.record(
+              code: result.code,
+              type: row.loggingType,
+              raw: result.errorMessage);
         } else {
           savedCount++;
         }
@@ -165,13 +161,13 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
 
     if (failedNames.isNotEmpty) {
       final text = savedCount == 0
-          ? toFailureCopy(firstCode,
-              loggingType: firstType ?? 'cardio',
-              raw: firstRaw,
+          ? toFailureCopy(first.code,
+              loggingType: first.type ?? 'cardio',
+              raw: first.raw,
               repsTooHighMessage: kRepsTooHighMessage)
           : partialSaveCopy(failedNames,
-              firstCode: firstCode,
-              loggingType: firstType ?? 'cardio',
+              firstCode: first.code,
+              loggingType: first.type ?? 'cardio',
               repsTooHighMessage: kRepsTooHighMessage);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -722,6 +718,37 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
   }
 }
 
+/// The edit sheet's first failed row, recorded as ONE unit (3c-2c B-pass):
+/// its code, logging type and raw error always come from the SAME row, so a
+/// service failure on one row and a refusal on another never mix into one
+/// sentence (the type picks the unit of a duration refusal).
+@visibleForTesting
+class EditSheetFirstFailure {
+  bool _recorded = false;
+  String? code;
+  String? type;
+  String? raw;
+
+  void record({String? code, required String type, String? raw}) {
+    if (_recorded) return;
+    _recorded = true;
+    this.code = code;
+    this.type = type;
+    this.raw = raw;
+  }
+}
+
+/// The opening text of a weight or km box: at most 2 decimals
+/// (`formatWeightDisplayValue`, 3c-2c), never "0" for a positive value (a
+/// 0.004 km shows "0.004", as before; the box keeps its stored value either
+/// way). Empty for 0 or less.
+@visibleForTesting
+String editLogDecimalPrefill(double v) {
+  if (v <= 0) return '';
+  final t = formatWeightDisplayValue(v);
+  return t == '0' ? v.toString() : t;
+}
+
 /// Per-set controllers for individual set editing.
 /// Per-set edit row. Carries one set's controllers (reps / weight /
 /// duration / distance).
@@ -782,13 +809,13 @@ class EditLogSetRow {
     // no float noise); the stored value keeps the rest.
     final initial = (
       reps: reps > 0 ? reps.toString() : '',
-      weight: weight > 0 ? formatWeightDisplayValue(weight) : '',
+      weight: editLogDecimalPrefill(weight),
       duration: duration > 0
           ? (loggingType == 'cardio'
               ? secondsToMinutesInput(duration)
               : duration.toString())
           : '',
-      distance: distance > 0 ? formatWeightDisplayValue(distance) : '',
+      distance: editLogDecimalPrefill(distance),
     );
     return EditLogSetRow(
       repsCtrl: TextEditingController(text: initial.reps),
@@ -1007,13 +1034,13 @@ class EditLogExerciseRow {
     final initial = (
       sets: sets > 0 ? sets.toString() : '',
       reps: reps > 0 ? reps.toString() : '',
-      weight: weight > 0 ? formatWeightDisplayValue(weight) : '',
+      weight: editLogDecimalPrefill(weight),
       duration: duration > 0
           ? (type == 'cardio'
               ? secondsToMinutesInput(duration)
               : duration.toString())
           : '',
-      distance: distance > 0 ? formatWeightDisplayValue(distance) : '',
+      distance: editLogDecimalPrefill(distance),
     );
 
     return EditLogExerciseRow._(

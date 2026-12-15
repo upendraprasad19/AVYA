@@ -259,7 +259,7 @@ concepts:
           writes back; field names must match the WorkoutWriteService contract
           (set_number, sets[], reps_completed, weight_kg, volume_kg).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 914-1334
+        line_range: 941-1361
         method: EditLogExerciseRow.fromLog (aggregate reads through WorkoutReadService.aggregateSetCount / aggregateDurationSeconds) and editSheetUpdatesFor (the save guards; re-cited by anchor in number-field 3c-2c, the old inner line cites were stale)
         semantic: aggregated
         fields_read: [sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, distance_km, logging_type, exercise_name]
@@ -277,8 +277,8 @@ concepts:
           deliberately-typed 0.
           Behavioral: test/contracts/exlog_aggregate_read_behavioral_test.dart
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 62-83
-        method: _EditWorkoutLogSheetState._loadRows
+        line_range: 74-83
+        method: _loadRows (in _EditWorkoutLogSheetState)
         semantic: pass-through
         fields_read: [via WorkoutRepository.getExerciseLogsForDate(widget.date) → id, plus shape that EditLogExerciseRow.fromLog ingests]
         notes: |
@@ -286,7 +286,7 @@ concepts:
           Filters to `log['id'] is String` (Hive key injected by the
           repository) and constructs per-row EditLogExerciseRow models.
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 914-1044
+        line_range: 941-1071
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [exercise_name, logging_type, sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, duration_sec, distance_km]
@@ -412,8 +412,8 @@ concepts:
           Hive key as `id` field on both paths (Bug F fix — required by
           EditWorkoutLogSheet's `log['id'] is String` filter).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 62-83
-        method: _EditWorkoutLogSheetState._loadRows
+        line_range: 74-83
+        method: _loadRows (in _EditWorkoutLogSheetState)
         semantic: pass-through
         fields_read: [via WorkoutRepository.getExerciseLogsForDate(widget.date)]
       - file: lib/features/train/screens/train/expanded_exercises.dart
@@ -2865,7 +2865,7 @@ concepts:
         semantic: display-only
         fields_read: [via getExerciseLogsForDate aggregator]
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 914-1044
+        line_range: 941-1071
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [sets (canonical) OR sets_detail (legacy)]
@@ -6400,7 +6400,7 @@ concepts:
         line_range: 433-468
         method: exerciseLogsForIstDate / exerciseLogEntriesForIstDate (the keyed day read)
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 100-203
+        line_range: 100-199
         method: _save (invalidates the PR list through a container captured before the first await)
       - file: lib/features/train/providers/train_provider.dart
         line_range: 2506-2525

@@ -205,4 +205,32 @@ void main() {
           'Partly saved. Not saved: Row. Try again.');
     });
   });
+
+  group('B-pass folds', () {
+    test('a positive km below 5 m never shows as "0" (Nit-1)', () {
+      expect(editLogDecimalPrefill(0.004), '0.004');
+      expect(editLogDecimalPrefill(22.679), '22.68');
+      expect(editLogDecimalPrefill(60), '60');
+      expect(editLogDecimalPrefill(0), '');
+      final row = perSet('cardio', [
+        {'set_number': 1, 'duration_sec': 600, 'distance_km': 0.004},
+      ]);
+      expect(row.setRows[0].distanceCtrl.text, '0.004');
+      row.setRows[0].durationCtrl.text = '11';
+      expect(set0(editSheetUpdatesFor(row).updates)['distance_km'], 0.004);
+    });
+
+    test('the first failed row is recorded as one unit (Nit-3)', () {
+      final f = EditSheetFirstFailure()
+        ..record(code: null, type: 'timed', raw: 'PGRST002')
+        ..record(code: kMinutesFormatCode, type: 'cardio');
+      expect(f.code, isNull);
+      expect(f.type, 'timed');
+      expect(f.raw, 'PGRST002');
+      final g = EditSheetFirstFailure()
+        ..record(code: kRepsAboveMaxCode, type: 'weight_reps')
+        ..record(code: 'db_down', type: 'cardio', raw: 'x');
+      expect((g.code, g.type, g.raw), (kRepsAboveMaxCode, 'weight_reps', null));
+    });
+  });
 }
