@@ -7388,7 +7388,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 403-436
+        line_range: 404-437
         method: reckonStreakDecayAndPersist
         semantic: flag-check
         fields_read: [restoreSettledForCurrentUser]
@@ -7493,13 +7493,13 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 505-704
+        line_range: 506-705
         method: _calculateStreak
         semantic: flag-check
         fields_read: [schedule_<date> presence]
         notes: a rowless day before today ends the chain (no freeze spent); today is tolerated.
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 742-790
+        line_range: 743-791
         method: completionRateOverWindow
         semantic: flag-check
         fields_read: [schedule_<date> presence]
@@ -11109,7 +11109,7 @@ concepts:
         notes: |
           cancelFor does NOT swallow an error (a failed cancel fails a create or edit before its put).
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1501-1505
+        line_range: 1512-1516
         method: deleteCustomExercise
         semantic: the door (repository pattern); returns the writer's WriteResult
       - file: lib/core/services/sync/sync_community.dart
@@ -11215,7 +11215,7 @@ concepts:
           custom-picker-fix (2026-09-17): the sheet's EDIT mode now routes
           through here (source `edit_sheet`).
       - file: lib/features/train/widgets/create_custom_exercise_sheet.dart
-        line_range: 222-428
+        line_range: 269-477
         method: _save
         notes: |
           CREATE mode calls WorkoutRepository.createCustomExercise (d5c2e8,
@@ -21283,6 +21283,65 @@ concepts:
       (map['is_pr'], the cloud row; the Hive row stores no is_pr since 4e-i-b3-ii-b), so the follow-up re-pushes a restored row only when the rule disagrees with the cloud. A new
       writer of exlog_ rows that bypasses the push relies on its caller's trailing syncWorkoutData() (as
       ExlogKeyMigrator and the heal do). Twin rows still share one cloud row's content: OI-567 (b2).
+  - concept: train_number_field_bounds
+    domain: workout
+    behavioral_test_path: test/contracts/custom_exercise_defaults_bounds_behavioral_test.dart
+    additional_tests:
+      - test/contracts/custom_exercise_bounds_parity_test.dart
+      - test/contracts/edit_log_number_boxes_behavioral_test.dart
+      - test/contracts/rep_input_validation_test.dart
+      - test/features/train/log_exercise/log_exercise_logic_test.dart
+      - test/features/train/custom_exercise_sheet_bounds_test.dart
+    description: |
+      number-field 3c (plan docs/plans/number-field-3c.md v7). The ONE home of each number a Train input refuses past:
+      kMaxSetDurationSec (21600 s a set, workout_write_service.dart), kLogRepsMax (60 reps a logged set of a
+      rep-counting type, log_exercise_logic.dart; its sentence kRepsTooHighMessage) and kCustomExerciseDefaultBounds
+      (a custom exercise's default sets 1-10, reps 1-100, duration 5-3600 s, core/services/custom_exercise_rules.dart; the coach tool's
+      own numbers, rule 25, pinned by custom_exercise_bounds_parity_test.dart). Readers never copy a number: the live
+      and flag-OFF set validators call timedSecondsTooLong / cardioMinutesTooLong / kmTooFar / repsAboveCeiling, the
+      edit-workout-log sheet calls repsAboveCeiling on a CHANGED per-set reps box, and the custom exercise create
+      writer and sheet call customExerciseDefaultsError / customRepsTextError (changed fields only on an edit). The gap
+      between a 100-rep default and a 60-rep logged set is OI-689 (founder call).
+    writers:
+      - file: lib/core/services/workout_write_service.dart
+        line_range: 1-9999
+        method: kMaxSetDurationSec
+        notes: the set duration bound (constant).
+      - file: lib/features/train/services/log_exercise_logic.dart
+        line_range: 1-9999
+        method: kLogRepsMax / kRepsTooHighMessage
+        notes: the logged-set reps bound and its sentence (constants).
+      - file: lib/core/services/custom_exercise_rules.dart
+        line_range: 1-9999
+        method: kCustomExerciseDefaultBounds
+        notes: the custom exercise default bounds (a const record), pure, with customExerciseDefaultsError / customRepsTextError.
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/train/services/log_exercise_logic.dart
+        line_range: 1-9999
+        method: validateSetInputs / timedSecondsTooLong / cardioMinutesTooLong / kmTooFar / repsAboveCeiling
+        semantic: pass-through
+        fields_read: [kMaxSetDurationSec, kLogRepsMax]
+      - file: lib/features/train/screens/active_workout/exercise_card.dart
+        line_range: 1-9999
+        method: _ExerciseCardState._validateSetInputs (flag OFF)
+        semantic: pass-through
+        fields_read: [kMaxSetDurationSec, kLogRepsMax]
+      - file: lib/features/train/widgets/edit_workout_log_sheet.dart
+        line_range: 1-9999
+        method: editSheetUpdatesFor
+        semantic: pass-through
+        fields_read: [kLogRepsMax]
+      - file: lib/features/train/repositories/workout_repository.dart
+        line_range: 1-9999
+        method: createCustomExercise (calls customExerciseDefaultsError)
+        semantic: pass-through
+        fields_read: [kCustomExerciseDefaultBounds]
+      - file: lib/features/train/widgets/create_custom_exercise_sheet.dart
+        line_range: 1-9999
+        method: _CreateCustomExerciseSheetState._saveOnce
+        semantic: pass-through
+        fields_read: [kCustomExerciseDefaultBounds, kLogRepsMax]
   - concept: exercise_volume_rule
     domain: workout
     behavioral_test_path: test/contracts/exercise_volume_rule_parity_test.dart
@@ -23887,7 +23946,7 @@ concepts:
         semantic: count
         fields_read: [via countBeatenPrs]
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1860-1869
+        line_range: 1871-1880
         method: getAllExerciseLogKeysForLifetimeSum
         semantic: aggregated
         fields_read: [sets, volume_kg, weight_kg, reps_completed]
