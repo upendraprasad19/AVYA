@@ -13,6 +13,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/custom_exercise_rules.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show kLogRepsMax;
 
 import '../helpers/ts_string_lexer.dart';
 
@@ -48,6 +50,10 @@ void main() {
 
   test('defaultReps bounds equal the app record', () {
     expect(boundsOf(code, 'defaultReps'), (b.repsMin, b.repsMax));
+  });
+
+  test('OI-689: a default reps top equals a logged set\'s top', () {
+    expect(b.repsMax, kLogRepsMax);
   });
 
   test('defaultDurationSeconds bounds equal the app record', () {

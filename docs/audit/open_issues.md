@@ -8027,17 +8027,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Decision needed (founder)**: one range for both screens (40..250, or 30..300 with the plan screen's clamp widened), or keep them apart with a reason.
 - **Done when**: both screens and the plan screen use one named range constant, with a test that reads it on both sides.
 
-## OI-689 — Coach createCustomExercise allows defaultReps up to 100; a logged set allows reps up to 60
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-15 · filed via mint_oi.sh from branch `number-field-3c-2d`
-- **Surfaces**: `tool:createCustomExercise`
-
-- **Founder call needed**: should a custom exercise's default reps for a rep-counting type (`weight_reps`, `bodyweight_reps`, `weighted_bodyweight`) be bounded at 60, the number a logged set allows? That change needs an Edge Function deploy (the tool's zod schema) plus the app's `kCustomExerciseDefaultBounds`, changed together (the parity test pins them equal).
-- **Evidence** (number-field 3c-2d, 2026-12-15, plan `docs/plans/number-field-3c.md` v7 fold P2-6): `supabase/functions/_shared/tools/workout/createCustomExercise.ts` `defaultReps: z.number().int().min(1).max(100)`; the app adopted the same 1..100 (`lib/core/services/custom_exercise_rules.dart` `kCustomExerciseDefaultBounds`, rule 25, `test/contracts/custom_exercise_bounds_parity_test.dart`). The live set row refuses reps above `kLogRepsMax` = 60 for those types (`lib/features/train/services/log_exercise_logic.dart` `repsAboveCeiling`). So an exercise created with 80 default reps prefills a value its LOG button refuses. Until the call, the sheet states the live limit under Default Reps (`Logged sets allow up to 60`).
-
 ## OI-690 — Platform default privileges hand anon/authenticated every new public table, sequence and function; 3 more serial sequences (alerts, daily_quotes, subscription_events) still hold rwU for both roles
 
 - **Status**: OPEN

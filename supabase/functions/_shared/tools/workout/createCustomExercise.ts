@@ -41,7 +41,7 @@ const schema = z.object({
   defaultSets: z.number().int().min(1).max(10).optional().describe(
     "Suggested default set count. Defaults to 3 if omitted.",
   ),
-  defaultReps: z.number().int().min(1).max(100).optional().describe(
+  defaultReps: z.number().int().min(1).max(60).optional().describe(
     "Suggested default reps per set. Required for weight_reps / bodyweight_reps / weighted_bodyweight. Omit for timed / cardio / distance.",
   ),
   defaultDurationSeconds: z.number().int().min(5).max(3600).optional().describe(

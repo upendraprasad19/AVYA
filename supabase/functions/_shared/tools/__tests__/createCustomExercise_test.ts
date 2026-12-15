@@ -29,6 +29,17 @@ Deno.test("createCustomExercise — schema accepts full optional fields", () => 
   assertEquals(result.success, true);
 });
 
+Deno.test("createCustomExercise — defaultReps tops out at 60 (OI-689)", () => {
+  const base = {
+    name: "Bottle Curl",
+    category: "pull",
+    equipment: "bodyweight",
+    loggingType: "weight_reps",
+  };
+  assertEquals(createCustomExerciseTool.schema.safeParse({ ...base, defaultReps: 60 }).success, true);
+  assertEquals(createCustomExerciseTool.schema.safeParse({ ...base, defaultReps: 61 }).success, false);
+});
+
 Deno.test("createCustomExercise — schema rejects name < 3 chars", () => {
   const result = createCustomExerciseTool.schema.safeParse({
     name: "Hi",

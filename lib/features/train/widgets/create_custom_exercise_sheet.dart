@@ -18,12 +18,12 @@ import '../repositories/workout_repository.dart';
 import '../services/log_exercise_logic.dart' show kLogRepsMax;
 
 /// The custom exercise's Default Reps box (number-field 3c-2d, 9b4f2e): `N`,
-/// `N-` while typing, or `N-M`, digits only, at most 3 digits each. It is
-/// never stricter than the old text (a legacy longer number keeps its own
-/// digit count) and always accepts a pure deletion, so a legacy `AMRAP` or
-/// `8 to 12` can be backspaced away. Refused, never cut. A text keyboard: a
-/// number pad cannot type `-`. The bounds are checked at save
-/// ([customRepsTextError]).
+/// `N-` while typing, or `N-M`, digits only, at most 2 digits each (the top
+/// is 60, OI-689). It is never stricter than the old text (a legacy longer
+/// number keeps its own digit count) and always accepts a pure deletion, so a
+/// legacy `AMRAP` or `8 to 12` can be backspaced away. Refused, never cut. A
+/// text keyboard: a number pad cannot type `-`. The bounds are checked at
+/// save ([customRepsTextError]).
 @visibleForTesting
 class CustomRepsInputFormatter extends TextInputFormatter {
   const CustomRepsInputFormatter();
@@ -54,7 +54,7 @@ class CustomRepsInputFormatter extends TextInputFormatter {
     final newText = newValue.text;
     if (newText == oldText) return newValue;
     if (_isDeletion(oldText, newText)) return newValue;
-    final limit = _longestDigitRun(oldText) > 3 ? _longestDigitRun(oldText) : 3;
+    final limit = _longestDigitRun(oldText) > 2 ? _longestDigitRun(oldText) : 2;
     final shape = RegExp('^(\\d{1,$limit}(-\\d{0,$limit})?)?\$');
     return shape.hasMatch(newText) ? newValue : oldValue;
   }
@@ -876,8 +876,8 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
 
   /// Default Reps (3c-2d): `10` or `8-12` on a text keyboard, through
   /// [CustomRepsInputFormatter]; Done (it is the last box when shown). The
-  /// helper states the live limit, because a logged set allows up to
-  /// [kLogRepsMax] reps while the coach's bound for a default is higher.
+  /// helper states the limit before SAVE: a default, like a logged set, allows
+  /// up to [kLogRepsMax] reps (OI-689).
   Widget _repsField() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

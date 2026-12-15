@@ -32,13 +32,13 @@ String _type(String old, String typed) => const CustomRepsInputFormatter()
 
 void main() {
   group('customRepsTextError', () {
-    test('blank, N and N-M within 1..100 with M >= N are fine', () {
-      for (final t in [null, '', '  ', '1', '10', '100', '8-12', '12-12', '1-100']) {
+    test('blank, N and N-M within 1..60 with M >= N are fine', () {
+      for (final t in [null, '', '  ', '1', '10', '60', '8-12', '12-12', '1-60']) {
         expect(customRepsTextError(t), isNull, reason: '$t');
       }
     });
     test('out of range, reversed or not a number is the bound message', () {
-      for (final t in ['0', '101', '12-8', '0-5', '8-101', '8-', 'AMRAP', '8 to 12', '-5']) {
+      for (final t in ['0', '61', '12-8', '0-5', '8-61', '100', '8-', 'AMRAP', '8 to 12', '-5']) {
         expect(customRepsTextError(t), kCustomRepsBoundMessage, reason: t);
       }
     });
@@ -55,7 +55,7 @@ void main() {
       expect(customExerciseDefaultsError(const {}, d(10, reps: '10')), isNull);
       expect(customExerciseDefaultsError(const {}, d(0)), kCustomSetsBoundMessage);
       expect(customExerciseDefaultsError(const {}, d(11)), kCustomSetsBoundMessage);
-      expect(customExerciseDefaultsError(const {}, d(3, reps: '101')),
+      expect(customExerciseDefaultsError(const {}, d(3, reps: '61')),
           kCustomRepsBoundMessage);
       expect(customExerciseDefaultsError(const {}, d(3, secs: 5)), isNull);
       expect(customExerciseDefaultsError(const {}, d(3, secs: 3600)), isNull);
@@ -86,6 +86,12 @@ void main() {
           reason: 'blank reps are fine (the default)');
       expect(customExerciseDefaultsError(old, {'default_duration_seconds': 3601}),
           kCustomDurationBoundMessage);
+      expect(customExerciseDefaultsError({'default_reps': '80'}, {'default_reps': '70'}),
+          kCustomRepsBoundMessage,
+          reason: 'OI-689: a changed legacy 61-100 is checked against 60');
+      expect(customExerciseDefaultsError({'default_reps': '80'}, {'default_reps': '80'}),
+          isNull,
+          reason: 'OI-689: a legacy 80 left alone still saves');
       expect(
           customExerciseDefaultsError(
               {'default_reps': ' AMRAP '}, {'default_reps': 'AMRAP'}),
@@ -96,12 +102,16 @@ void main() {
   });
 
   group('CustomRepsInputFormatter: refused, never cut', () {
-    test('N, N- and N-M while typing; 3 digits each', () {
+    test('N, N- and N-M while typing; 2 digits each (OI-689)', () {
       expect(_type('', '8'), '8');
       expect(_type('8', '8-'), '8-');
       expect(_type('8-', '8-12'), '8-12');
-      expect(_type('100', '1000'), '100');
-      expect(_type('8-12', '8-120'), '8-120');
+      expect(_type('10', '100'), '10');
+      expect(_type('', '123'), '');
+      expect(_type('8-12', '8-120'), '8-12');
+      expect(_type('100', '1000'), '100',
+          reason: 'a legacy 3-digit value keeps its own count, no more');
+      expect(_type('8-100', '8-1000'), '8-100');
       expect(_type('8-120', '8-1200'), '8-120');
       expect(_type('8', '8a'), '8');
       expect(_type('', '-'), '');
@@ -112,6 +122,8 @@ void main() {
       expect(_type('AMRAP', 'AMRA'), 'AMRA');
       expect(_type('8 to 12', '8 to 1'), '8 to 1');
       expect(_type('8 to 12', '8 to 12x'), '8 to 12');
+      expect(_type('80', '8'), '8', reason: 'a legacy 80 backspaces');
+      expect(_type('100', '10'), '10');
       expect(_type('1000', '1001'), '1001',
           reason: 'a legacy 4-digit value keeps its own digit count');
     });
@@ -159,11 +171,11 @@ void main() {
       }
     }
 
-    test('11 sets, 101 reps, 12-8, 3601 s: invalid_input, nothing stored',
+    test('11 sets, 61 reps, 12-8, 3601 s: invalid_input, nothing stored',
         () async {
       for (final (sets, reps, secs, msg) in [
         (11, '10', null, kCustomSetsBoundMessage),
-        (3, '101', null, kCustomRepsBoundMessage),
+        (3, '61', null, kCustomRepsBoundMessage),
         (3, '12-8', null, kCustomRepsBoundMessage),
         (3, null, 3601, kCustomDurationBoundMessage),
       ]) {
@@ -176,7 +188,7 @@ void main() {
 
     test('the edges and a range save', () async {
       expect(await create(sets: 10, reps: '8-12'), isNull);
-      expect(await create(sets: 1, reps: '100'), isNull);
+      expect(await create(sets: 1, reps: '60'), isNull);
       expect(await create(secs: 3600), isNull);
       expect(await create(secs: 5), isNull);
       final stored = HiveService.instance.customBox.values
@@ -184,7 +196,7 @@ void main() {
           .map((m) => m['default_reps'])
           .whereType<String>()
           .toSet();
-      expect(stored, {'8-12', '100'});
+      expect(stored, {'8-12', '60'});
     });
   });
 }
