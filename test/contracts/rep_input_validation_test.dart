@@ -85,8 +85,13 @@ void main() {
 
     test('_validateRepsBound rejects values above _repsMax with clear copy',
         () {
+      // number-field 3c-2a (b8e4d2): the message is the shared
+      // kRepsTooHighMessage ('Reps must be ≤ $kLogRepsMax per set. Typo?').
       expect(
-        activeWorkoutSrc.contains('Reps must be ≤ \$_repsMax per set'),
+        activeWorkoutSrc.contains('return kRepsTooHighMessage;') &&
+            File('lib/features/train/services/log_exercise_logic.dart')
+                .readAsStringSync()
+                .contains("'Reps must be ≤ \$kLogRepsMax per set. Typo?'"),
         isTrue,
         reason:
             'when reps > _repsMax, error message must include the bound + '

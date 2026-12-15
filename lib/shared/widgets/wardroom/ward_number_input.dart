@@ -37,6 +37,7 @@ class WardNumberInput extends StatefulWidget {
     this.textAlign = TextAlign.start,
     this.semanticsLabel,
     this.selectOnFocusAndTap = true,
+    this.selectAllOnEveryTap = false,
     this.enabled = true,
     this.fieldKey,
   });
@@ -65,6 +66,12 @@ class WardNumberInput extends StatefulWidget {
 
   /// Opt-out of every select-all (none of today's callers).
   final bool selectOnFocusAndTap;
+
+  /// Every tap selects the whole text, not only the tap that focuses the
+  /// field (number-field 3c-2a). The Train set row passes it for a FADED box,
+  /// which holds the app's own prefill: a second tap there still selects it
+  /// all, as it always did. Needs [selectOnFocusAndTap].
+  final bool selectAllOnEveryTap;
 
   /// False makes the field read-only and unfocusable (forwarded to the
   /// inner `TextField`; number-field 3b: a locked custom food).
@@ -130,7 +137,10 @@ class _WardNumberInputState extends State<WardNumberInput> {
 
   /// Runs after the tap's own caret placement.
   void _onTap() {
-    if (widget.selectOnFocusAndTap && !_focusedAtDown) _selectAll();
+    if (widget.selectOnFocusAndTap &&
+        (!_focusedAtDown || widget.selectAllOnEveryTap)) {
+      _selectAll();
+    }
   }
 
   /// A set `onEditingComplete` replaces the SDK's own Next / Done handling,

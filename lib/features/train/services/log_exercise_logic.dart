@@ -79,18 +79,32 @@ ExerciseSet exerciseSetFromInput(
   );
 }
 
-/// Same bounds as `exercise_card.dart` `_repsMin`/`_repsMax` (the cloud CHECK
-/// added in migration 060; diagnose 2026-05-12-rep-validation-e6a2d4).
+/// Same bounds as `exercise_card.dart` `_repsMin`/`_repsMax`. The 1..60 rule is
+/// the APP's own (diagnose 2026-05-12-rep-validation-e6a2d4); the cloud
+/// accepts up to 10000 since migrations 084/085 (number-field 3c-2a, b8e4d2).
 const int kLogRepsMin = 1;
 const int kLogRepsMax = 60;
 
-// Messages are VERBATIM copies of `_validateSetInputs` / `_validateRepsBound`
-// in exercise_card.dart (pinned by a parity test). The OFF path keeps its own
-// method untouched.
+// The four "Enter ..." messages are VERBATIM copies of `_validateSetInputs` /
+// `_validateRepsBound` in exercise_card.dart (pinned by a parity test). The
+// reps message is ONE constant both paths use (number-field 3c-2a, b8e4d2:
+// it used to say the cloud rejects values above 60, which is false).
 const String kEnterWeightMessage = 'Enter weight before marking complete';
 const String kEnterRepsMessage = 'Enter reps before marking complete';
-const String kRepsTooHighMessage =
-    'Reps must be ≤ $kLogRepsMax per set. Typo? Cloud rejects values above this.';
+const String kRepsTooHighMessage = 'Reps must be ≤ $kLogRepsMax per set. Typo?';
+
+/// A timed set's SECONDS text above a set's bound (6 hours). The live and the
+/// flag-OFF validators both call these three, never a copy (3c-2a).
+bool timedSecondsTooLong(String text) =>
+    (int.tryParse(text.trim()) ?? 0) > kMaxSetDurationSec;
+
+/// A cardio set's decimal MINUTES text above a set's bound (360 min).
+bool cardioMinutesTooLong(String text) =>
+    (cardioMinutesToSeconds(text) ?? 0) > kMaxSetDurationSec;
+
+/// A KM text above a set's bound (300 km, OI-382).
+bool kmTooFar(String text) =>
+    (double.tryParse(text.trim()) ?? 0) > kMaxSetDistanceKm;
 const String kEnterDurationMessage = 'Enter duration before marking complete';
 const String kEnterDistanceMessage = 'Enter distance before marking complete';
 
@@ -146,7 +160,7 @@ SetValidation validateSetInputs({
         return const SetValidation.failure(SetField.duration,
             SetFailureKind.outOfRange, kSetMinimumSecondMessage);
       }
-      if (secs > kMaxSetDurationSec) {
+      if (cardioMinutesTooLong(t)) {
         return const SetValidation.failure(
             SetField.duration, SetFailureKind.outOfRange, kSetMinutesMaxMessage);
       }
@@ -161,7 +175,7 @@ SetValidation validateSetInputs({
       return const SetValidation.failure(
           SetField.duration, SetFailureKind.empty, kEnterDurationMessage);
     }
-    if (d! > kMaxSetDurationSec) {
+    if (timedSecondsTooLong(t)) {
       return const SetValidation.failure(
           SetField.duration, SetFailureKind.outOfRange, kSetSecondsMaxMessage);
     }
@@ -169,9 +183,8 @@ SetValidation validateSetInputs({
   }
 
   /// OI-382: a km above 300 is refused wherever a KM box exists.
-  SetValidation? kmTooFar() {
-    final km = double.tryParse(distanceText.trim()) ?? 0;
-    return km > kMaxSetDistanceKm
+  SetValidation? kmFailure() {
+    return kmTooFar(distanceText)
         ? const SetValidation.failure(
             SetField.distance, SetFailureKind.outOfRange, kSetKmMaxMessage)
         : null;
@@ -193,14 +206,14 @@ SetValidation validateSetInputs({
     case 'cardio':
       final d = duration();
       if (!d.isOk) return d;
-      return kmTooFar() ?? const SetValidation.ok();
+      return kmFailure() ?? const SetValidation.ok();
     case 'distance':
       final distance = double.tryParse(distanceText.trim()) ?? 0;
       if (distance <= 0) {
         return const SetValidation.failure(
             SetField.distance, SetFailureKind.empty, kEnterDistanceMessage);
       }
-      return kmTooFar() ?? const SetValidation.ok();
+      return kmFailure() ?? const SetValidation.ok();
     default:
       return const SetValidation.ok();
   }

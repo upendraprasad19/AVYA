@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 
 import '../services/log_exercise_logic.dart' show SetField;
 
@@ -210,6 +211,20 @@ class SetInputRow extends StatelessWidget {
     }
   }
 
+  /// The digits each box takes: before and after the dot.
+  static ({int ints, int decimals}) _limits(SetField field, bool isInt) {
+    switch (field) {
+      case SetField.weight:
+        return (ints: 4, decimals: 2);
+      case SetField.reps:
+        return (ints: 2, decimals: 0);
+      case SetField.duration:
+        return isInt ? (ints: 5, decimals: 0) : (ints: 3, decimals: 2);
+      case SetField.distance:
+        return (ints: 3, decimals: 2);
+    }
+  }
+
   Widget _compactInput(
     TextEditingController controller,
     String hint,
@@ -234,29 +249,20 @@ class SetInputRow extends StatelessWidget {
     // hintText already speaks it.
     final box = SizedBox(
       height: 38,
-      child: TextField(
+      // The shared number field (number-field 3c-2a): the tap that focuses a
+      // box selects all of it; a FADED box (the app's own prefill) selects
+      // all on EVERY tap, as it always did. Limits per box (refused, never
+      // cut): KG 4.2, REPS 2.0, SEC 5.0 (a set may last 6 hours,
+      // kMaxSetDurationSec 21600), MIN 3.2, KM 3.2. Done on every box: Next
+      // would jump to buttons or the card behind.
+      child: WardNumberInput(
         controller: controller,
         focusNode: focusNode,
+        maxIntDigits: _limits(field, isInt).ints,
+        maxDecimals: _limits(field, isInt).decimals,
+        last: true,
+        selectAllOnEveryTap: faded,
         onChanged: onChanged == null ? null : (_) => onChanged!(field),
-        // A tap on an app-filled value selects all of it, so typing replaces
-        // it. `selectAllOnFocus` does not fire on a tap (the tap focus change
-        // is flagged internal); onTap runs after the tap's own selection.
-        onTap: faded
-            ? () => controller.selection = TextSelection(
-                baseOffset: 0, extentOffset: controller.text.length)
-            : null,
-        keyboardType: isInt
-            ? TextInputType.number
-            : const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: isInt
-            ? [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4),
-              ]
-            : [
-                FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                LengthLimitingTextInputFormatter(6),
-              ],
         textAlign: TextAlign.center,
         style: AppTypography.h2.copyWith(
           fontSize: 15,
