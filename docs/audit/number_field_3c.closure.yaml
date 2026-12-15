@@ -69,7 +69,7 @@ findings:
       3c-2d. kCustomExerciseDefaultBounds (the coach tool's numbers, parity test), the create
       writer refuses, the sheet checks changed fields; test/contracts/custom_exercise_defaults_bounds_behavioral_test.dart,
       test/features/train/custom_exercise_sheet_bounds_test.dart; 12 mutants red. The 100 vs 60
-      reps gap is OI-689 (founder call).
+      reps gap was OI-689, closed 2026-12-15 (founder call: 60, PR 531).
 
   - id: B7
     title: "With the new logger off, a cardio set of 12.5 minutes could not be marked complete (int.tryParse)"
