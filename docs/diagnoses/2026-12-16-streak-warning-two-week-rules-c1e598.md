@@ -66,7 +66,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column or table changes; the rule reads existing columns only." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data is migrated or rewritten." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "streak-guardian changes bytes; deploy waits for the founder's go after merge." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "streak-guardian v42 deployed 2026-12-16 on the founder's go from main 63fc8a2c; decoded live files equal 8d01ce445 (21/21); unauthenticated POST answers the module's own 401; rollback source = v41 = fa430aa4e (20/20)." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "no secret involved." }
