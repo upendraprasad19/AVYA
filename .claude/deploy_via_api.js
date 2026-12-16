@@ -622,6 +622,17 @@ function archivePayload(fnName, files, headSha) {
   }
 }
 
+// The deploy may have landed (thrown fetch, 5xx): keep the copy as vunknown_<sha>_<pid>.json.
+function keepUnknown(pendingPath, why) {
+  if (!pendingPath) return;
+  try {
+    const { finalPath } = archiveLib.finalize(pendingPath, null);
+    console.error(`[deploy] ${why}: deploy state unknown. Archive kept as ${path.relative(REPO_ROOT, finalPath)} for manual triage.`);
+  } catch (e) {
+    console.error(`[deploy] ${why}: could not rename the pending archive (${e.message}); it stays at ${pendingPath}.`);
+  }
+}
+
 // After a 2xx deploy: name the archive by the version Supabase returned (falling
 // back to a GET of the function), then prune to the 3 newest per function.
 async function finalizeArchive(pendingPath, responseText, fnName, projectRef, deployStartedMs) {
@@ -636,14 +647,7 @@ async function finalizeArchive(pendingPath, responseText, fnName, projectRef, de
         headers: { Authorization: `Bearer ${accessToken}` },
         signal: AbortSignal.timeout(15000),
       });
-      if (r.ok) {
-        const txt = await r.text();
-        let updated = null;
-        try { updated = JSON.parse(txt).updated_at; } catch (e) { /* not JSON */ }
-        if (typeof updated === 'number' && updated >= deployStartedMs - 5000) {
-          version = archiveLib.parseVersion(txt);
-        }
-      }
+      if (r.ok) version = archiveLib.fallbackVersion(await r.text(), deployStartedMs);
     }
     if (version == null) {
       console.warn('[deploy] Deploy response carried no version and the function read could not confirm one: archive will be named vunknown_<sha>.json.');
@@ -981,8 +985,8 @@ async function confirmOrAbort() {
     });
   } catch (e) {
     // The request may have reached the server before the socket died: the deploy state is
-    // UNKNOWN, so the pre-POST copy is kept.
-    if (pendingArchive) console.error(`[deploy] POST threw; deploy state unknown. Pending archive kept: ${path.relative(REPO_ROOT, pendingArchive)}`);
+    // UNKNOWN, so the pre-POST copy is kept as vunknown_*.
+    keepUnknown(pendingArchive, 'POST threw');
     throw e;
   }
   const dt = Date.now() - t0;
@@ -992,10 +996,10 @@ async function confirmOrAbort() {
 
   if (!res.ok) {
     if (pendingArchive) {
-      if (res.status >= 400 && res.status < 500) {
+      if (archiveLib.isDefiniteRejection(res.status)) {
         archiveLib.discard(pendingArchive); // definite rejection: nothing deployed
       } else {
-        console.error(`[deploy] HTTP ${res.status}: deploy state unknown. Pending archive kept: ${path.relative(REPO_ROOT, pendingArchive)}`);
+        keepUnknown(pendingArchive, `HTTP ${res.status}`);
       }
     }
     process.exit(1);

@@ -82,7 +82,7 @@ void main() {
       for (const v of [1,2,3,4,5]) l.finalize(w('x'+v,1),v);
     ''';
     final names = node('$js$list').split(',');
-    expect(names, contains('vunknown_mystery.json'));
+    expect(names, contains('vunknown_mystery_1.json'));
     expect(names.where((n) => !n.startsWith('vunknown')).toList(),
         ['v3_x3.json', 'v4_x4.json', 'v5_x5.json']);
   });
@@ -98,16 +98,44 @@ void main() {
     expect(node(js), 'true true true\ntrue false true\ntrue');
   });
 
-  test('the stale sweep removes only an old pending file whose writer is gone', () {
+  test('nothing is swept: an old pending file from a dead writer survives later archives', () {
     final js = '$mk'
         '''
-      const dead=w('crashed',2000000000), alive=w('slow',process.pid), fresh=w('live',2000000001);
-      const t=new Date(Date.now()-l.PENDING_STALE_MS-5000);
-      fs.utimesSync(dead,t,t); fs.utimesSync(alive,t,t);
-      w('trigger',3);
-      console.log(fs.existsSync(dead), fs.existsSync(alive), fs.existsSync(fresh));
+      const old=w('crashed',2000000000);
+      const t=new Date(Date.now()-48*3600*1000); fs.utimesSync(old,t,t);
+      w('later',3); l.finalize(w('later2',4),9);
+      console.log(fs.existsSync(old));
     ''';
-    expect(node(js), contains('false true true'));
+    expect(node(js), 'true');
+  });
+
+  test('only a definite rejection may discard; 408/499/5xx/network may not', () {
+    expect(
+        node('console.log([400,401,403,404,409,413,422,429].every(l.isDefiniteRejection))'),
+        'true');
+    expect(
+        node('console.log([200,201,408,499,500,502,503,504].some(l.isDefiniteRejection))'),
+        'false');
+  });
+
+  test('the GET fallback is believed only for a function updated by THIS deploy', () {
+    const body = '{"version":141,"updated_at":%T}';
+    String run(int updated, int started) => node(
+        "console.log(l.fallbackVersion('${body.replaceFirst('%T', '$updated')}',$started))");
+    expect(run(100000, 100000), '141');
+    expect(run(95000, 100000), '141'); // within the 5 s clock-skew allowance
+    expect(run(94999, 100000), 'null'); // someone else's older deploy
+    expect(node('''console.log(l.fallbackVersion('{"version":141,"updated_at":"2026-12-16"}',1))'''),
+        'null'); // not an epoch number: refuse rather than guess
+    expect(node("console.log(l.fallbackVersion('nope',1))"), 'null');
+  });
+
+  test('an unknown outcome keeps both copies when two deploys share a sha (nosha)', () {
+    final js = '$mk'
+        '''
+      l.finalize(w('nosha',11),null); l.finalize(w('nosha',22),null);
+    ''';
+    expect(node('$js$list'), 'vunknown_nosha_11.json,vunknown_nosha_22.json');
   });
 
   test('finalize fails loudly (not silently) when the pending file vanished', () {
@@ -119,22 +147,23 @@ void main() {
     expect(r.stderr as String, contains('pending archive vanished'));
   });
 
-  test('deploy_via_api.js wiring: archive before POST; only a 4xx discards; finalize after the guard',
-      () {
-    int at(String s) => script.indexOf(s);
+  test('deploy_via_api.js wiring: archive before POST; only a definite rejection discards; the rest kept', () {
+    int at(String x) => script.indexOf(x);
     final archive = at('const pendingArchive = archivePayload(');
     final post = at('console.log(`[deploy] POST \${url}`);');
-    final discard4xx = at('archiveLib.discard(pendingArchive); // definite rejection');
+    final threw = at("keepUnknown(pendingArchive, 'POST threw');");
+    final reject = at('if (archiveLib.isDefiniteRejection(res.status)) {');
+    final discard = at('archiveLib.discard(pendingArchive); // definite rejection');
+    final fiveXx = at('keepUnknown(pendingArchive, `HTTP \${res.status}`);');
     final fin = at('await finalizeArchive(pendingArchive, text, fnName, projectRef, t0);');
-    expect([archive, post, discard4xx, fin].every((i) => i > 0), isTrue,
-        reason: '$archive $post $discard4xx $fin');
+    final all = [archive, post, threw, reject, discard, fiveXx, fin];
+    expect(all.every((i) => i > 0), isTrue, reason: '$all');
     expect(archive < post, isTrue, reason: 'the copy is written BEFORE the POST');
-    expect(post < discard4xx && discard4xx < fin, isTrue);
-    expect(script.contains('res.status >= 400 && res.status < 500'), isTrue);
+    expect(post < threw && threw < reject && reject < discard && discard < fiveXx && fiveXx < fin,
+        isTrue, reason: '$all');
     expect('archiveLib.discard('.allMatches(script).length, 1,
-        reason: 'a thrown fetch or a 5xx must KEEP the pending copy (deploy state unknown)');
-    expect(script, contains('updated >= deployStartedMs - 5000'),
-        reason: 'the GET fallback only believes a function updated by THIS deploy');
+        reason: 'a thrown fetch or a 5xx must KEEP the copy (deploy state unknown)');
+    expect(script, contains('archiveLib.fallbackVersion('));
     expect(script, contains('Archive finalize failed (non-fatal)'),
         reason: 'finalizeArchive swallows its own errors so a good deploy still exits 0');
   });
