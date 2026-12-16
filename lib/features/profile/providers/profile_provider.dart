@@ -288,8 +288,8 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
         source: ImageSource.gallery,
       );
       if (picked == null) {
-        debugPrint('[ProfileProvider.uploadAvatar] picker returned null — user cancelled or permission denied');
-        return const UploadOutcome(UploadResult.cancelled, errorMessage: 'No image selected. Check gallery permissions in Settings.');
+        debugPrint('[ProfileProvider.uploadAvatar] picker returned null (user cancelled)');
+        return const UploadOutcome(UploadResult.cancelled);
       }
 
       // Crop to square (circle preview). The settings come from the ONE
@@ -372,8 +372,8 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
         source: ImageSource.gallery,
       );
       if (picked == null) {
-        debugPrint('[ProfileProvider.uploadBanner] picker returned null — user cancelled or permission denied');
-        return const UploadOutcome(UploadResult.cancelled, errorMessage: 'No image selected. Check gallery permissions in Settings.');
+        debugPrint('[ProfileProvider.uploadBanner] picker returned null (user cancelled)');
+        return const UploadOutcome(UploadResult.cancelled);
       }
 
       // Crop to 3:1 banner aspect ratio (settings from the ONE builder).
