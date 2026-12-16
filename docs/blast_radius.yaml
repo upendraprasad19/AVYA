@@ -95,6 +95,10 @@ paths:
   # prices an order. Each alone sits under `_shared/**` (platform) and would skip hermes while changing a payment path.
   - { glob: "supabase/functions/_shared/payment_log_safe*.ts", tier: catastrophic }
   - { glob: "supabase/functions/_shared/promo_rules*.ts", tier: catastrophic }
+  # OI-608 (coach one-rule Batch 1b): the one promo-price rule every order, verify and webhook charges by. Alone it
+  # would be platform via `_shared/**` and skip hermes while changing what a promo payment costs.
+  - { glob: "supabase/functions/_shared/promo_price*.ts", tier: catastrophic }
+  - { glob: "supabase/functions/_shared/testdata/promo_price_fixture.json", tier: catastrophic }   # the rule's expected values (B-pass)
   - { glob: "supabase/migrations/*pseudonymize*.sql", tier: catastrophic }
   - { glob: "supabase/migrations/*rls*.sql", tier: catastrophic }
   - { glob: "supabase/migrations/*security_definer*.sql", tier: catastrophic }
@@ -554,6 +558,7 @@ paths:
   # UnitPrefFlags gates it. Push rules, so engine code (listed in _engine of the sync-engine completeness test).
   # Declared ABOVE the lib/core/** catch-alls (first match wins).
   - { glob: "lib/core/utils/unit_prefs_rule.dart", tier: platform }   # unitPrefsPushEntries: the unit-preference push rule
+  - { glob: "lib/core/utils/promo_price.dart", tier: platform }   # OI-608: discountedPaise, the promo charge the paywall shows (server port catastrophic above)
   - { glob: "lib/core/services/unit_pref_flags.dart", tier: platform }   # UnitPrefFlags (kill switch, gates the push keys)
 
   # OI-538 Landing 4e-i-b1 (2026-12-03, diagnose 4e1b1a): the exercise-log push (sync_workout.dart

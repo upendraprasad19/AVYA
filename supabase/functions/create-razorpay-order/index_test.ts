@@ -656,3 +656,25 @@ t("U3: the limit message names the real wait in minutes (the bucket is a fixed h
   assertEquals(retryMinutes(3600), "60 minutes");
   return Promise.resolve();
 });
+
+// ── OI-608 (rule 25): the order amount at a discount other than 50 % ───────────
+// Every golden above uses 50 %; at 15 % a swapped argument or the other plan's base gives a different
+// amount, so these pin the wiring of both doors to `_shared/promo_price.ts` `discountedPaise`.
+for (const [plan, amount] of [["monthly", 29665], ["yearly", 254915]] as const) {
+  t(`OI-608: strict door, a usable 15 % code on ${plan} -> the order amount is ${amount} paise, as origin/main`, async () => {
+    const sc = () => withPromo(promo({ discount_pct: 15 }), { body: { plan, promo_code: "half50" } });
+    const r = await run(newHandler, sc(), SHUT);
+    assertEquals(r.res.status, 200);
+    assertEquals(r.body.promo_applied, true);
+    assertEquals(orderBody(r.server)!.amount, amount);
+    assertEquals(orderBody((await run(originHandler, sc(), { guards: "true" })).server)!.amount, amount);
+  });
+  t(`OI-608: tolerant door (guards off), an expired 15 % code on ${plan} -> ${amount} paise, as origin/main`, async () => {
+    const yesterday = istDateStr(new Date(Date.now() - 86_400_000));
+    const sc = () => withPromo(promo({ discount_pct: 15, valid_until: yesterday }), { body: { plan, promo_code: "half50" } });
+    const now = await run(newHandler, sc(), { guards: "true" });
+    assertEquals(now.res.status, 200);
+    assertEquals(orderBody(now.server)!.amount, amount);
+    assertEquals(orderBody(now.server), orderBody((await run(originHandler, sc(), SHUT)).server));
+  });
+}

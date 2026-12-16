@@ -7336,16 +7336,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Evidence** (4f plan review round 1, seat B; re-read by the coordinator): `supabase/functions/streak-guardian/message.ts:34` "You're in the top 5% of users", `supabase/functions/morning-alert/message.ts:79` "top 5% of AVYA users", `:85` "what 99% of people only dream about": no data or app rule backs either number. Milestone pushes at streak days 7/14/30/50/100 (`streak-guardian/message.ts:27-39`, `morning-alert/message.ts:73-86`) and workout counts 10/50/100 (`morning-alert/message.ts:89-95`) have no app counterpart (the app's streak badges are weeks 4/8/12, `lib/core/services/badge_service.dart:55-57`). Also (4f-i B-pass seat B): "you're within 2kg of your goal weight" (`morning-alert/message.ts:105-107`, `streak-guardian/message.ts:42-44`, `Math.abs(weight - targetWeight) < 2`) has no app rule; the app's weight chart counts a goal as reached within 0.2 kg (`lib/shared/widgets/weight_trend_chart.dart:141`).
 
-## OI-608 — Promo discount: server Math.round(paise*(100-pct)/100) and the paywall's _discountedPaise are two copies with no shared fixture (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:validate-promo`, `fn:create-razorpay-order`, `fn:razorpay-webhook`, `fn:verify-payment`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/create-razorpay-order/index.ts:291,327`, `verify-payment/index.ts:127-128` and `razorpay-webhook/index.ts:149-150,214` compute `Math.round(paise * (100 - pct) / 100)`; the paywall's `_discountedPaise` (`lib/shared/widgets/paywall_sheet.dart:317-321`) computes `(basePaise * (100 - pct) / 100).round()`. The same formula today, written twice with no shared fixture (rule 25: never a second copy). JS `Math.round` and Dart `round()` differ at a negative .5 only, so no input differs today; the defect is the second copy.
-
 ## OI-610 — A name shared by an approved community row and a bundled compound row: the server never treats it as compound, the app's first-row-in-box-order lookup can (one rule, OI-538 4f)
 
 - **Status**: OPEN

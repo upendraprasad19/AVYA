@@ -66,6 +66,8 @@ import '../helpers/ts_string_lexer.dart';
 const String kOrder = 'supabase/functions/create-razorpay-order/index.ts';
 const String kWebhook = 'supabase/functions/razorpay-webhook/index.ts';
 const String kVerify = 'supabase/functions/verify-payment/index.ts';
+/// OI-608: the one promo-price rule the three payment functions call (`discountedPaise`).
+const String kPromoPrice = 'supabase/functions/_shared/promo_price.ts';
 const String kHarness = 'supabase/functions/_shared/payment_writer_harness.ts';
 const String kAdmin = 'supabase/functions/admin-dashboard-data/index.ts';
 const String kTelegram = 'supabase/functions/telegram-admin-bot/index.ts';
@@ -745,6 +747,7 @@ final Map<String, RegExp> kUseNames = {
   kOrder: RegExp(r'_PAISE\b|amountPaise|discountPct|originalPaise|(?:const|let)\s+plan\b|\bplan\s*(?:===|!==)'),
   kWebhook: RegExp(r'_PAISE\b|amountPaise|actualPaise|expectedPaise|finalPaise|discountedPrice|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|\bpct\b|\bendDate\b|setDate|plainEndDate|p_plan|(?:const|let)\s+plan\b|\bplan\s*(?:===|!==)'),
   kVerify: RegExp(r'_PAISE\b|amountPaise|actualPaise|expectedPaise|finalPaise|discountedPrice|discounted(?:Monthly|Yearly)|originalPaise|fullPrice|\bpct\b|\bendDate\b|setDate|plainEndDate|p_plan|(?:const|let)\s+plan\b|\bplan\s*(?:===|!==)'),
+  kPromoPrice: RegExp(r'\bpct\b|basePaise'),
   kHarness: RegExp(r'_PAISE\b'),
   kStacking: RegExp(r'setDate|\bend\b|p_plan'),
   kAdmin: RegExp(r'PRICE_INR|yearlyInr|monthlyInr'),
@@ -1123,10 +1126,10 @@ void main() {
       line(kWebhook, 'const fullPrice = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;', 'const fullPrice = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE * 2;', 'webhook ternary * 2');
       line(kWebhook, 'originalPaise: MONTHLY_PAISE, discountPct: 0', 'originalPaise: MONTHLY_PAISE * 2, discountPct: 0', 'originalPaise * 2');
       line(kVerify, 'if (amountPaise === MONTHLY_PAISE)', 'if (amountPaise + 1 === MONTHLY_PAISE)', 'compare left side');
-      line(kWebhook, 'Math.round(MONTHLY_PAISE * (100 - pct) / 100)', 'Math.round(YEARLY_PAISE * (100 - pct) / 100)', 'discountedMonthly from the yearly price');
-      line(kVerify, 'Math.round(YEARLY_PAISE * (100 - pct) / 100)', 'Math.round(YEARLY_PAISE * (100 - pct) / 50)', 'discountedYearly divisor');
+      line(kWebhook, 'discountedPaise(MONTHLY_PAISE, pct)', 'discountedPaise(YEARLY_PAISE, pct)', 'discountedMonthly from the yearly price');
+      _redWith(_with(kPromoPrice, (s) => _once(s, 'return Math.round(basePaise * (100 - pct) / 100);', 'return Math.round(basePaise * (100 - pct) / 50);')), changed, 'the promo-price port divisor (OI-608)');
       line(kOrder, 'amount: amountPaise,', 'amount: amountPaise * 2,', 'the charged amount doubled');
-      line(kOrder, 'amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);', 'amountPaise = Math.round(amountPaise * (100 - discountPct) / 50);', 'promo divisor');
+      line(kOrder, 'amountPaise = discountedPaise(amountPaise, discountPct);', 'amountPaise = discountedPaise(amountPaise, discountPct * 2);', 'promo pct doubled');
       line(kHarness, 's.amount ?? MONTHLY_PAISE', 's.amount ?? YEARLY_PAISE', 'harness default price');
       _redWith(_with(kWebhook, (s) => '$s\nconst zz = MONTHLY_PAISE * 3;\n'), changed, 'a new line using a price');
     });
@@ -1260,9 +1263,9 @@ const Map<String, List<String>> kUseLines = {
     r'''let amountPaise = plan === "monthly" ? MONTHLY_PAISE : YEARLY_PAISE;''',
     r'''let discountPct = 0;''',
     r'''discountPct = promo!.discount_pct as number;''',
-    r'''amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);''',
+    r'''amountPaise = discountedPaise(amountPaise, discountPct);''',
     r'''discountPct = promo.discount_pct as number;''',
-    r'''amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);''',
+    r'''amountPaise = discountedPaise(amountPaise, discountPct);''',
     r'''amount: amountPaise,''',
     r'''billing_cycle: plan === "monthly" ? "monthly" : "annual",''',
     r'''discount_pct: discountPct,''',
@@ -1278,8 +1281,8 @@ const Map<String, List<String>> kUseLines = {
     r'''if (amountPaise === YEARLY_PAISE) {''',
     r'''return { plan: "yearly", promoApplied: false, promoCode: null, originalPaise: YEARLY_PAISE, discountPct: 0 };''',
     r'''const pct = promo.discount_pct as number;''',
-    r'''const discountedMonthly = Math.round(MONTHLY_PAISE * (100 - pct) / 100);''',
-    r'''const discountedYearly = Math.round(YEARLY_PAISE * (100 - pct) / 100);''',
+    r'''const discountedMonthly = discountedPaise(MONTHLY_PAISE, pct);''',
+    r'''const discountedYearly = discountedPaise(YEARLY_PAISE, pct);''',
     r'''if (amountPaise === discountedMonthly) {''',
     r'''return { plan: "monthly", promoApplied: true, promoCode, originalPaise: MONTHLY_PAISE, discountPct: pct };''',
     r'''if (amountPaise === discountedYearly) {''',
@@ -1289,7 +1292,7 @@ const Map<String, List<String>> kUseLines = {
     r'''return { expectedPaise: fullPrice, promoApplied: false, discountPct: 0 };''',
     r'''return { expectedPaise: fullPrice, promoApplied: false, discountPct: 0 };''',
     r'''const pct = promo.discount_pct as number;''',
-    r'''const discountedPrice = Math.round(fullPrice * (100 - pct) / 100);''',
+    r'''const discountedPrice = discountedPaise(fullPrice, pct);''',
     r'''return { expectedPaise: discountedPrice, promoApplied: true, discountPct: pct };''',
     r'''originalPaise: number,''',
     r'''finalPaise: number,''',
@@ -1332,8 +1335,8 @@ const Map<String, List<String>> kUseLines = {
     r'''if (amountPaise === YEARLY_PAISE) {''',
     r'''return { plan: "yearly", promoApplied: false, promoCode: null, originalPaise: YEARLY_PAISE, discountPct: 0 };''',
     r'''const pct = promo.discount_pct as number;''',
-    r'''const discountedMonthly = Math.round(MONTHLY_PAISE * (100 - pct) / 100);''',
-    r'''const discountedYearly = Math.round(YEARLY_PAISE * (100 - pct) / 100);''',
+    r'''const discountedMonthly = discountedPaise(MONTHLY_PAISE, pct);''',
+    r'''const discountedYearly = discountedPaise(YEARLY_PAISE, pct);''',
     r'''if (amountPaise === discountedMonthly) {''',
     r'''return { plan: "monthly", promoApplied: true, promoCode, originalPaise: MONTHLY_PAISE, discountPct: pct };''',
     r'''if (amountPaise === discountedYearly) {''',
@@ -1361,6 +1364,10 @@ const Map<String, List<String>> kUseLines = {
     r'''`payment_id=${paymentId} user_id=${userId} plan=${plan} amount_paise=${actualPaise} ` +''',
     r'''derived.originalPaise,''',
     r'''actualPaise,''',
+  ],
+  kPromoPrice: [
+    r'''export function discountedPaise(basePaise: number, pct: number): number {''',
+    r'''return Math.round(basePaise * (100 - pct) / 100);''',
   ],
   kHarness: [
     r'''export const MONTHLY_PAISE = 34900;''',

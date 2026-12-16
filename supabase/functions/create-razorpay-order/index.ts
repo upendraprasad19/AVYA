@@ -54,6 +54,7 @@ import { encode as base64Encode } from "https://deno.land/std@0.177.0/encoding/b
 import { isEnvExactlyTrue, isStackingEnabled, isTrialPurchaseEnabled } from "../_shared/subscription_stacking.ts";
 import { boundedText, errorName, pgErrorCode, razorpayErrorSummary, stackFrames } from "../_shared/payment_log_safe.ts";
 import { promoUsableAt } from "../_shared/promo_rules.ts";
+import { discountedPaise } from "../_shared/promo_price.ts";
 import { ORDER_ABUSE_GUARDS_DISABLE_ENV, retryMinutes, secondsLeftInBucket } from "../_shared/order_abuse_guards.ts";
 
 const corsHeaders = {
@@ -288,7 +289,7 @@ export async function handler(req: Request): Promise<Response> {
         });
       }
       discountPct = promo!.discount_pct as number;
-      amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);
+      amountPaise = discountedPaise(amountPaise, discountPct);
       appliedPromoCode = promoCode;
     } else if (promoCode) {
       // Kill switch ON: the pre-OI-366 tolerant path, verbatim (its logs bound the client-supplied code).
@@ -324,7 +325,7 @@ export async function handler(req: Request): Promise<Response> {
             );
           }
           discountPct = promo.discount_pct as number;
-          amountPaise = Math.round(amountPaise * (100 - discountPct) / 100);
+          amountPaise = discountedPaise(amountPaise, discountPct);
           appliedPromoCode = promoCode;
         }
       }
