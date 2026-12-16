@@ -1,7 +1,8 @@
 /**
  * streak-guardian — Daily 20:00 IST (8 PM, 14:30 UTC) cron.
  *
- * Finds users with streak > 2 weeks who have NOT logged a workout today.
+ * Finds users with a live streak of 7+ days (OI-598, `_shared/streak_risk.ts`, the app's coach-card rule) who have
+ * NOT logged a workout today.
  * Sends a push notification via OneSignal to nudge them, only when the app agrees (OI-538 Landing 4a, diagnose
  * 85e99f): today is a `planned` day on Home's week strip (`_shared/strip_day.ts`) and the stored streak is still the
  * value the app's walk returns today (`_shared/streak_fresh.ts`), both read from the app's schedule
@@ -32,6 +33,7 @@ import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
+import { STREAK_RISK_MIN_DAYS, streakRiskEligible } from "../_shared/streak_risk.ts";
 import { addDaysToKey, loadScheduleRequests, SCHEDULE_ROWS_MAX_USERS } from "../_shared/schedule_rows.ts";
 import { completedInCloud, isGhostDay, loadDayVetoes, vetoedByCloudStatus } from "../_shared/schedule_vetoes.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
@@ -147,7 +149,8 @@ export const handler = async (
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const todayIST = deps.todayIST ? deps.todayIST() : getTodayIST();
 
-    // 1. Find users with active streaks > 2 weeks.
+    // 1. Find users with a live streak of 7+ days (OI-598: the app's "streak at risk" rule, founder 2026-12-16;
+    //    it used to be 2+ finished streak WEEKS while the app's card needed 3+).
     //    OI-79: paged — an un-ranged read caps at 1000 with no error, so past
     //    1000 users on a streak the tail would silently stop being guarded.
     //
@@ -159,7 +162,7 @@ export const handler = async (
     //    data). `fetchAllPages` throws, so the error now propagates to the outer
     //    catch → cron telemetry "failed" → next tick retries. The genuinely-empty
     //    case still exits 200.
-    const streakUsers = await fetchAllPages<Record<string, unknown>>(
+    const streakUsers = (await fetchAllPages<Record<string, unknown>>(
       () =>
         supabase
           .from("user_progress")
@@ -171,21 +174,21 @@ export const handler = async (
           // Founder's account 2026-08-05: current_streak_weeks=4 (frozen; last
           // workout 2026-05-22) but current_streak_days=0 → "Don't break your
           // 28-day streak" landed beside "streak at 0 days". Both numbers now come
-          // from THIS row, so they cannot disagree, and `>= 1` means a user whose
-          // live streak is already 0 is never told they have one to protect.
-          // Diagnose e3b9d7.
-          .select("user_id, current_streak_weeks, current_streak_days, last_workout_date")
-          .gte("current_streak_weeks", 2)
-          .gte("current_streak_days", 1),
+          // from THIS row, so they cannot disagree, and a user whose live streak is
+          // already 0 is never told they have one to protect (diagnose e3b9d7).
+          // OI-598: the days gate is now the whole rule, `STREAK_RISK_MIN_DAYS`
+          // (7); the weeks gate is gone.
+          .select("user_id, current_streak_days, last_workout_date")
+          .gte("current_streak_days", STREAK_RISK_MIN_DAYS),
       { orderBy: "id", label: "streak-guardian streak-users" },
-    );
+    )).filter((u) => streakRiskEligible(u.current_streak_days as number));
 
     if (streakUsers.length === 0) {
       await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
-          message: "No users with streak > 2 weeks",
+          message: "No users with a 7+ day streak",
           users_checked: 0,
           ...(dryRun ? { dry_run: true } : {}),
         }),
@@ -348,7 +351,6 @@ export const handler = async (
 
     for (const user of candidates) {
       const userId = user.user_id as string;
-      const streakWeeks = user.current_streak_weeks as number;
 
       // Unit C (§2.24), preserved in DIRECTION through the OI-98 move:
       // a user with NO stored preferences still gets the nudge (a user whose
@@ -411,7 +413,7 @@ export const handler = async (
       const snap = snapshot?.snapshot_json ?? {};
       // From the user_progress row this user was SELECTED on — not from the
       // snapshot — so the number gating the send is the number the copy quotes.
-      // No `?? streakWeeks * 7` fallback: `.gte("current_streak_days", 1)` above
+      // No `?? weeks * 7` fallback: the `.gte("current_streak_days", ...)` above
       // means SQL already excluded NULL (a NULL fails `>=`), so a fallback here
       // would be unreachable today AND would silently restore the exact
       // two-source contradiction this fix removes if that gate were ever
@@ -431,7 +433,6 @@ export const handler = async (
       // hit a PR" in real time. Diagnose e3b9d7.
       const { title, message } = selectStreakMessage({
         streakDays,
-        streakWeeks,
         weight,
         targetWeight,
         goal,

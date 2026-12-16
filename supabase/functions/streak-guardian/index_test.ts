@@ -2,47 +2,47 @@ import { assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { pickStreakMessage } from "./message.ts";
 
 Deno.test("pickStreakMessage: day 7 milestone", () => {
-  const r = pickStreakMessage({ streakDays: 7, streakWeeks: 1, weight: null, targetWeight: null });
+  const r = pickStreakMessage({ streakDays: 7, weight: null, targetWeight: null });
   assertEquals(r.title, "1 week strong!");
   assertEquals(r.message, "You've hit 7 days straight — that's the hardest week done. Don't stop now!");
 });
 
 Deno.test("pickStreakMessage: day 14 milestone", () => {
-  const r = pickStreakMessage({ streakDays: 14, streakWeeks: 2, weight: null, targetWeight: null });
+  const r = pickStreakMessage({ streakDays: 14, weight: null, targetWeight: null });
   assertEquals(r.title, "2 weeks! You're building a habit.");
   assertEquals(r.message, "14 days of consistency. Most people quit by now — you didn't. Keep going!");
 });
 
 Deno.test("pickStreakMessage: day 30 milestone", () => {
-  const r = pickStreakMessage({ streakDays: 30, streakWeeks: 4, weight: null, targetWeight: null });
+  const r = pickStreakMessage({ streakDays: 30, weight: null, targetWeight: null });
   assertEquals(r.title, "30-day warrior!");
 });
 
 Deno.test("pickStreakMessage: day 50 milestone", () => {
-  const r = pickStreakMessage({ streakDays: 50, streakWeeks: 7, weight: null, targetWeight: null });
+  const r = pickStreakMessage({ streakDays: 50, weight: null, targetWeight: null });
   assertEquals(r.title, "50 days. Legendary.");
 });
 
 Deno.test("pickStreakMessage: day 100 milestone", () => {
-  const r = pickStreakMessage({ streakDays: 100, streakWeeks: 14, weight: null, targetWeight: null });
+  const r = pickStreakMessage({ streakDays: 100, weight: null, targetWeight: null });
   assertEquals(r.title, "100-DAY STREAK!");
 });
 
 Deno.test("pickStreakMessage: every-10-day milestone (e.g. 60) uses the templated title/message", () => {
-  const r = pickStreakMessage({ streakDays: 60, streakWeeks: 8, weight: null, targetWeight: null });
+  const r = pickStreakMessage({ streakDays: 60, weight: null, targetWeight: null });
   assertEquals(r.title, "60-day milestone!");
   assertEquals(r.message, "60 days of showing up. That's elite. Don't let today be the one you miss.");
 });
 
 Deno.test("pickStreakMessage: near goal weight (within 2kg) takes priority over the standard nudge", () => {
-  const r = pickStreakMessage({ streakDays: 12, streakWeeks: 1, weight: 70, targetWeight: 71 });
+  const r = pickStreakMessage({ streakDays: 12, weight: 70, targetWeight: 71 });
   assertEquals(r.title, "Almost at your goal weight!");
 });
 
 Deno.test("pickStreakMessage: standard nudge rotates through 4 variants by streakDays % 4, title fixed", () => {
   const seen = new Set<string>();
   for (const days of [12, 13, 22, 23]) {
-    const r = pickStreakMessage({ streakDays: days, streakWeeks: 2, weight: null, targetWeight: null });
+    const r = pickStreakMessage({ streakDays: days, weight: null, targetWeight: null });
     assertEquals(r.title, "Don't break your streak!");
     seen.add(r.message);
   }
@@ -101,6 +101,8 @@ interface FakeWrite {
 function makeFake(
   tables: Record<string, any[]>,
   failWhen: (q: FakeQuery) => boolean = () => false,
+  // A filter the fake does NOT apply (the row comes back anyway), to prove a guard after the read holds alone.
+  ignoreFilter: (table: string, op: string, col: string) => boolean = () => false,
 ) {
   const queries: FakeQuery[] = [];
   const writes: FakeWrite[] = [];
@@ -152,14 +154,17 @@ function makeFake(
         if (write) return { data: null, error: null };
         let rows = (tables[table] ?? []).filter((r) =>
           q.filters.every(([op, col, val]) => {
+            if (ignoreFilter(table, op, col)) return true;
             const v = r[col];
             switch (op) {
               case "eq": return v === val;
               case "neq": return v !== val;
               case "in": return (val as unknown[]).includes(v);
               case "is": return val === null ? v === null || v === undefined : v === val;
-              case "gte": return v !== null && v !== undefined && String(v) >= String(val);
-              case "lte": return v !== null && v !== undefined && String(v) <= String(val);
+              // Numbers compare as numbers (OI-598: as text "12" >= "7" is false, which silently dropped candidates
+              // once the days gate became 7); dates and other text compare as text, as PostgREST does for them.
+              case "gte": return v !== null && v !== undefined && (typeof v === "number" && typeof val === "number" ? v >= val : String(v) >= String(val));
+              case "lte": return v !== null && v !== undefined && (typeof v === "number" && typeof val === "number" ? v <= val : String(v) <= String(val));
               case "not": {
                 const [nop, nval] = val as [string, string];
                 if (nop === "is") return !(nval === null ? v === null || v === undefined : v === nval);
@@ -273,22 +278,22 @@ const pdInfo = (over: Partial<PartialDayInfo> = {}): PartialDayInfo => ({
 });
 
 // One input per message family of pickStreakMessage (11 families).
-const FAMILIES: Array<{ name: string; input: { streakDays: number; streakWeeks: number; weight: number | null; targetWeight: number | null } }> = [
-  { name: "day 7", input: { streakDays: 7, streakWeeks: 1, weight: null, targetWeight: null } },
-  { name: "day 14", input: { streakDays: 14, streakWeeks: 2, weight: null, targetWeight: null } },
-  { name: "day 30", input: { streakDays: 30, streakWeeks: 4, weight: null, targetWeight: null } },
-  { name: "day 50", input: { streakDays: 50, streakWeeks: 7, weight: null, targetWeight: null } },
-  { name: "day 100", input: { streakDays: 100, streakWeeks: 14, weight: null, targetWeight: null } },
-  { name: "every-10 milestone", input: { streakDays: 60, streakWeeks: 8, weight: null, targetWeight: null } },
-  { name: "near goal weight", input: { streakDays: 12, streakWeeks: 1, weight: 70, targetWeight: 71 } },
-  { name: "standard 0", input: { streakDays: 12, streakWeeks: 2, weight: null, targetWeight: null } },
-  { name: "standard 1", input: { streakDays: 13, streakWeeks: 2, weight: null, targetWeight: null } },
-  { name: "standard 2", input: { streakDays: 22, streakWeeks: 2, weight: null, targetWeight: null } },
-  { name: "standard 3", input: { streakDays: 23, streakWeeks: 2, weight: null, targetWeight: null } },
+const FAMILIES: Array<{ name: string; input: { streakDays: number; weight: number | null; targetWeight: number | null } }> = [
+  { name: "day 7", input: { streakDays: 7, weight: null, targetWeight: null } },
+  { name: "day 14", input: { streakDays: 14, weight: null, targetWeight: null } },
+  { name: "day 30", input: { streakDays: 30, weight: null, targetWeight: null } },
+  { name: "day 50", input: { streakDays: 50, weight: null, targetWeight: null } },
+  { name: "day 100", input: { streakDays: 100, weight: null, targetWeight: null } },
+  { name: "every-10 milestone", input: { streakDays: 60, weight: null, targetWeight: null } },
+  { name: "near goal weight", input: { streakDays: 12, weight: 70, targetWeight: 71 } },
+  { name: "standard 0", input: { streakDays: 12, weight: null, targetWeight: null } },
+  { name: "standard 1", input: { streakDays: 13, weight: null, targetWeight: null } },
+  { name: "standard 2", input: { streakDays: 22, weight: null, targetWeight: null } },
+  { name: "standard 3", input: { streakDays: 23, weight: null, targetWeight: null } },
 ];
 
 Deno.test("selectStreakMessage: exact string of plan 4.3 for left 1 and 2+", () => {
-  const input = { streakDays: 9, streakWeeks: 2, weight: null, targetWeight: null };
+  const input = { streakDays: 9, weight: null, targetWeight: null };
   assertEquals(
     selectStreakMessage({ ...input, partialDay: pdInfo({ left: 1 }) }).message,
     "1 exercise left in Push Day. Finish and tap Complete to keep your 9-day streak.",
@@ -446,13 +451,13 @@ Deno.test("handler: the loader's partial user gets the partial line with the fam
   const { status } = await run(deps);
   assertEquals(status, 200);
   const a = byUser(sent, "u1");
-  assertEquals(a.title, pickStreakMessage({ streakDays: 9, streakWeeks: 2, weight: null, targetWeight: null }).title);
+  assertEquals(a.title, pickStreakMessage({ streakDays: 9, weight: null, targetWeight: null }).title);
   assertEquals(a.message, "1 exercise left in Push Day. Finish and tap Complete to keep your 9-day streak.");
   assertEquals(a.screen, "/train");
   const b = byUser(sent, "u2");
   assertEquals(
     b.message,
-    pickStreakMessage({ streakDays: 12, streakWeeks: 2, weight: null, targetWeight: null }).message,
+    pickStreakMessage({ streakDays: 12, weight: null, targetWeight: null }).message,
   );
   assertEquals(byUser(sent, "u3"), undefined, "u3 switched streak alerts off");
 });
@@ -487,7 +492,7 @@ Deno.test("handler: a loadPartialDays that THROWS still sends today's family mes
   assertEquals(sent.length, 2);
   assertEquals(
     byUser(sent, "u1").message,
-    pickStreakMessage({ streakDays: 9, streakWeeks: 2, weight: null, targetWeight: null }).message,
+    pickStreakMessage({ streakDays: 9, weight: null, targetWeight: null }).message,
   );
 });
 
@@ -586,6 +591,48 @@ Deno.test("4a: null, malformed, future and >56-day last_workout_date -> not read
   await run(deps);
   assertEquals(scheduleCalls, [{ ids: ["u6"], from: YESTERDAY, to: TODAY }]);
   assertEquals(sent.map((p) => p.userId), ["u6"]);
+});
+
+Deno.test("OI-598: a 7-day streak is warned whatever its finished weeks; a 6-day streak is not", async () => {
+  const fake = makeFake({
+    ...tables(),
+    user_progress: [
+      // 7 live days and 0 counted weeks: the new user the old 2-weeks gate left out (founder 2026-12-16).
+      { id: 1, user_id: "u1", current_streak_weeks: 0, current_streak_days: 7, last_workout_date: YESTERDAY },
+      // 6 live days: below the app's rule, however many weeks were counted before.
+      { id: 2, user_id: "u2", current_streak_weeks: 5, current_streak_days: 6, last_workout_date: YESTERDAY },
+    ],
+  });
+  const { deps, sent, scheduleCalls } = mkDeps(fake, undefined, async () => ({
+    days: scheduleOf({}, ["u1", "u2"]),
+    failed: false,
+  }));
+  await run(deps);
+  assertEquals(scheduleCalls.map((c) => c.ids), [["u1"]]);
+  assertEquals(sent.map((p) => p.userId), ["u1"]);
+});
+
+Deno.test("OI-598: the after-read streakRiskEligible filter alone keeps a 6-day streak out when the read returns it", async () => {
+  // The database `.gte` is the first guard; this fake ignores it, so the 6-day row comes back and only the
+  // port's filter after the paged read can stop the push (B-pass: each guard alone hid the other's mutant).
+  const fake = makeFake(
+    {
+      ...tables(),
+      user_progress: [
+        { id: 1, user_id: "u1", current_streak_weeks: 0, current_streak_days: 7, last_workout_date: YESTERDAY },
+        { id: 2, user_id: "u2", current_streak_weeks: 5, current_streak_days: 6, last_workout_date: YESTERDAY },
+      ],
+    },
+    undefined,
+    (table, op, col) => table === "user_progress" && op === "gte" && col === "current_streak_days",
+  );
+  const { deps, sent, scheduleCalls } = mkDeps(fake, undefined, async () => ({
+    days: scheduleOf({}, ["u1", "u2"]),
+    failed: false,
+  }));
+  await run(deps);
+  assertEquals(scheduleCalls.map((c) => c.ids), [["u1"]]);
+  assertEquals(sent.map((p) => p.userId), ["u1"]);
 });
 
 Deno.test("4a: the read reaches back 56 days at most", async () => {
@@ -894,7 +941,7 @@ Deno.test("H-5 / H-6: one failed 100-user chunk skips only its users and the run
 const NEAR_TITLE = "Almost at your goal weight!";
 const STD_TITLE = "Don't break your streak!";
 const nearInput = (weight: number, targetWeight: number, goal?: unknown) => ({
-  streakDays: 12, streakWeeks: 1, weight, targetWeight, ...(goal === undefined ? {} : { goal }),
+  streakDays: 12, weight, targetWeight, ...(goal === undefined ? {} : { goal }),
 });
 
 Deno.test("pickStreakMessage near goal: a Cut past or within 0.5 kg of its target is the standard family; short of it, near goal", () => {

@@ -91,7 +91,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `fn:streak-guardian` | invented statistics and milestone numbers in push copy | - | - | - | OI-607 |
 | `fn:morning-alert` | the streak is current | `lib/features/train/repositories/workout_repository.dart` `WorkoutRepository.currentStreak` | `supabase/functions/_shared/streak_fresh.ts` `streakIsCurrent` | `supabase/functions/_shared/testdata/streak_fresh_fixture.json` | pinned |
 | `fn:morning-alert` | invented statistics and milestone numbers in push copy | - | - | - | OI-607 |
-| `fn:streak-guardian` | who gets the streak push (streak weeks >= 2, the app needs > 2) | - | - | - | OI-598 |
+| `fn:streak-guardian` | who gets the streak push (a live streak of 7+ days, as the app's "streak at risk" coach card; founder 2026-12-16) | `lib/features/ai_coach/services/streak_risk_rule.dart` `streakRiskEligible` | `supabase/functions/_shared/streak_risk.ts` `streakRiskEligible` | `supabase/functions/_shared/testdata/streak_risk_fixture.json` | pinned |
 | `fn:morning-alert` | yesterday's nutrition on target | `lib/features/nutrition/providers/nutrition_history_provider.dart` `buildNutritionHistoryData` | `supabase/functions/_shared/on_target.ts` `nutritionWindow` | `supabase/functions/_shared/testdata/on_target_fixture.json` | pinned |
 | `fn:evaluate-rank-promotions` | streak is current (fresh) for the streak gate | `lib/features/train/repositories/workout_repository.dart` `WorkoutRepository.currentStreak` | - | - | test: `test/contracts/server_push_day_rules_parity_test.dart` |
 | `fn:evaluate-rank-promotions` | rank ladder (rungs and gates) | `lib/core/services/rank_ladder_data.dart` `kRankLadder` | `supabase/functions/_shared/rank_engine.ts` `kRankLadder` | `supabase/functions/_shared/testdata/rank_ladder_fixture.json` | pinned |
@@ -133,8 +133,8 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `fn:ai-proxy` | an unknown protein, carbs or fat in a logged meal, left out of its number (captain manual unknownValues, meals_today rows), `lib/features/ai_coach/services/ai_snapshot_builder.dart` | - | - | - | test: `test/contracts/coach_meals_today_unknown_marker_test.dart` |
 | `fn:ai-proxy` | the free day-swap allowance in the coach's routing line | `lib/core/services/day_swap/day_swap_allowance.dart` `DaySwapAllowance.freeLimit` | `supabase/functions/_shared/day_swap_routing.ts` `DAY_SWAP_FREE_FALLBACK_LINE` | - | test: `test/contracts/server_constants_parity_test.dart` |
 | `fn:compute-coach-signals` | plateau_risk_score (written NULL, stripped by the app) | - | - | - | OI-606 |
-| `fn:consume-day-swap` | how far ahead a week may be swapped | - | - | - | OI-594 |
-| `fn:expiry-reminder` | days left on the subscription | - | - | - | OI-597 |
+| `fn:consume-day-swap` | how far ahead a week may be swapped (8 weeks on both sides; founder 2026-12-16) | `lib/core/services/day_swap/day_swap_rules.dart` `swapHorizonOf` | `supabase/functions/consume-day-swap/logic.ts` `validateWeekStart` | `supabase/functions/_shared/testdata/day_swap_horizon_fixture.json` | pinned |
+| `fn:expiry-reminder` | days left on the subscription, and its words (the Home banner's) | `lib/core/utils/days_until_expiry.dart` `daysUntilExpiryAt` | `supabase/functions/_shared/days_until_expiry.ts` `daysUntilExpiryAt` | `supabase/functions/_shared/testdata/days_until_expiry_fixture.json` | pinned |
 | `fn:validate-promo` | the discounted price of a promo code | - | - | - | OI-608 |
 | `fn:restore-user-snapshot` | none | - | - | - | none: restores the user's own cloud rows to the device; states no number or rule |
 | `tool:regeneratePlanBlock` | none | - | - | - | none: weeks 1-12, days 3-6 and the goals are the app planner's own clamps and choices |
@@ -189,8 +189,8 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `fn:weekly-recalc` | detected experience score and the total workouts floor | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` the score is server-only; the floor counts completed IST days as the app does |
 | `fn:proactive-coach-promotion` | sessions logged in the promotion message | - | - | - | own: `docs/plans/2026-12-01-coach-parity-l4.md` it quotes the stored total the app shows; only the cloud copy can lag |
 | `fn:proactive-coach-promotion` | rank display names in the promotion message | - | - | - | OI-615 |
-| `fn:streak-guardian` | planned exercises left today (the 9 pm partial-day count) | - | - | - | OI-616 |
-| `fn:workout-window-closing` | planned exercises left today (the 8 pm partial-day count) | - | - | - | OI-616 |
+| `fn:streak-guardian` | planned exercises left today (the 9 pm partial-day count, `supabase/functions/_shared/partial_day_count.ts`, reached through `loadPartialDays`) | `lib/features/train/services/coach_day_completion.dart` `plannedExerciseLoggedName` | - | `supabase/functions/_shared/testdata/partial_day_count_fixture.json` | test: `test/contracts/partial_day_count_parity_test.dart` |
+| `fn:workout-window-closing` | planned exercises left today (the 8 pm partial-day count, `supabase/functions/_shared/partial_day_count.ts`, reached through `loadPartialDays`) | `lib/features/train/services/coach_day_completion.dart` `plannedExerciseLoggedName` | - | `supabase/functions/_shared/testdata/partial_day_count_fixture.json` | test: `test/contracts/partial_day_count_parity_test.dart` |
 | `fn:morning-alert` | within 2 kg of the goal weight | - | - | - | OI-607 |
 | `fn:streak-guardian` | within 2 kg of the goal weight | - | - | - | OI-607 |
 | `fn:morning-alert` | target weight reached (the near-goal line is not sent to a user who has reached the target; asked about the snapshot's profile weight) | `lib/features/onboarding/target_weight_check.dart` `targetReached` | `supabase/functions/_shared/target_reached.ts` `targetReached` | `supabase/functions/_shared/testdata/target_reached_fixture.json` | pinned |

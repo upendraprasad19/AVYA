@@ -16,7 +16,11 @@ enum DaySwapRefusal {
   started,
   rescheduled,
   skipped,
-  allowanceSpent;
+  allowanceSpent,
+
+  /// OI-594: the week starts more than [DaySwapRules.maxWeeksAhead] weeks
+  /// after this one; the server (`consume-day-swap`) would not count it.
+  tooFarAhead;
 
   /// Picker label (spec §5.2 table); null where the picker shows none.
   String? get label => switch (this) {
@@ -28,7 +32,8 @@ enum DaySwapRefusal {
         DaySwapRefusal.sameDay ||
         DaySwapRefusal.differentWeek ||
         DaySwapRefusal.noRow ||
-        DaySwapRefusal.allowanceSpent =>
+        DaySwapRefusal.allowanceSpent ||
+        DaySwapRefusal.tooFarAhead =>
           null,
       };
 
@@ -44,6 +49,7 @@ enum DaySwapRefusal {
         DaySwapRefusal.rescheduled => 'rescheduled',
         DaySwapRefusal.skipped => 'skipped',
         DaySwapRefusal.allowanceSpent => 'allowance_spent',
+        DaySwapRefusal.tooFarAhead => 'too_far_ahead',
       };
 }
 

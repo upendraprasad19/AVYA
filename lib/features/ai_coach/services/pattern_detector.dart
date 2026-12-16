@@ -11,6 +11,8 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/schedule_day_eligibility.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
 
+import 'streak_risk_rule.dart';
+
 /// How far back [PatternDetector]'s weight alert reads weigh-ins (OI-538
 /// 4e-ii-a2-ii-a): the 14-day period plus at most 14 days for its anchor.
 const int kWeightAlertLookbackDays = 28;
@@ -118,36 +120,14 @@ class PatternDetector {
 
   // ── 1. Streak Risk ───────────────────────────────────────── HIGH
 
-  /// IF current_streak_weeks > 2 AND no workout today AND time > 7pm.
-  CoachingInsight? _streakRisk() {
-    final progress = _user.getProgress();
-    if (progress == null) return null;
-
-    final streakWeeks =
-        (progress['current_streak_weeks'] as num?)?.toInt() ?? 0;
-    if (streakWeeks <= 2) return null;
-
-    final now = DateTime.now();
-    final todaySchedule = _workouts.getTodaySchedule();
-    if (todaySchedule == null) return null;
-    if (todaySchedule['type'] != 'workout') return null;
-    if (todaySchedule['status'] == 'completed') return null;
-
-    // Only alert after 7pm.
-    if (now.hour < 19) return null;
-
-    final timeStr = '${now.hour}:${now.minute.toString().padLeft(2, '0')}';
-
-    return CoachingInsight(
-      patternId: 'streak_risk',
-      severity: InsightSeverity.high,
-      coachNotice: "User's $streakWeeks-week streak at risk. "
-          "No workout today. It's $timeStr.",
-      userMessage: 'Your $streakWeeks-week streak is at risk! '
-          "You haven't worked out today.",
-      pushWorthy: true,
-    );
-  }
+  /// A live streak of 7+ days (OI-598, [streakRiskEligible], the push's rule
+  /// too) AND today's planned workout not done AND after 7 pm.
+  CoachingInsight? _streakRisk() => streakRiskInsightFor(
+        now: DateTime.now(),
+        todaySchedule: _workouts.getTodaySchedule(),
+        // The live walk Home shows (read-only), asked only after the cheap gates.
+        streakDays: _workouts.currentStreak,
+      );
 
   // ── 2. Plateau Detector ──────────────────────────────────── HIGH
 
@@ -616,4 +596,36 @@ class PatternDetector {
   // IST date key — matches the IST-keyed nutrition rows this helper queries
   // (was device-local '${date.year}-...', drifting on off-IST devices).
   String _formatDate(DateTime date) => istDateStr(date);
+}
+
+/// The "streak at risk" coach card (OI-598): pure, so the rule is testable.
+/// [streakDays] is read only when the day itself qualifies (a planned,
+/// unfinished `workout` day, after 19:00), so the walk is not run for nothing.
+/// The card names the DAYS number: a 7-day streak may have counted 0 finished
+/// weeks.
+@visibleForTesting
+CoachingInsight? streakRiskInsightFor({
+  required DateTime now,
+  required Map<dynamic, dynamic>? todaySchedule,
+  required int Function() streakDays,
+}) {
+  if (todaySchedule == null) return null;
+  if (todaySchedule['type'] != 'workout') return null;
+  if (todaySchedule['status'] == 'completed') return null;
+  // Only alert after 7pm.
+  if (now.hour < 19) return null;
+
+  final days = streakDays();
+  if (!streakRiskEligible(days)) return null;
+
+  final timeStr = '${now.hour}:${now.minute.toString().padLeft(2, '0')}';
+  return CoachingInsight(
+    patternId: 'streak_risk',
+    severity: InsightSeverity.high,
+    coachNotice: "User's $days-day streak at risk. "
+        "No workout today. It's $timeStr.",
+    userMessage: 'Your $days-day streak is at risk! '
+        "You haven't worked out today.",
+    pushWorthy: true,
+  );
 }

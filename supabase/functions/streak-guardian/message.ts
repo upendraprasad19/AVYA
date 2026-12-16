@@ -3,7 +3,6 @@ import { targetReached } from "../_shared/target_reached.ts";
 
 export interface StreakInput {
   streakDays: number;
-  streakWeeks: number;
   weight: number | null;
   targetWeight: number | null;
   /** The snapshot's `profile.primary_goal`, raw. Absent or not text: the rule's no-direction arm. */
@@ -15,17 +14,18 @@ export interface StreakMessage {
   message: string;
 }
 
-function standardVariants(weeks: number, days: number): string[] {
+// OI-598: the push now reaches a 7-day streak, whose finished-weeks count can be 0, so no line prints weeks.
+function standardVariants(days: number): string[] {
   return [
-    `It's getting late. Your ${weeks}-week streak is waiting for today's workout.`,
+    `It's getting late. Your ${days}-day streak is waiting for today's workout.`,
     `${days} days of consistency so far. One workout keeps it alive.`,
-    `You didn't come this far to only come this far. ${weeks} weeks and counting!`,
+    `You didn't come this far to only come this far. ${days} days and counting!`,
     `Your future self will thank you. Log a workout before midnight to keep your streak.`,
   ];
 }
 
 export function pickStreakMessage(input: StreakInput): StreakMessage {
-  const { streakDays, streakWeeks, weight, targetWeight, goal } = input;
+  const { streakDays, weight, targetWeight, goal } = input;
 
   if (streakDays === 7) {
     return { title: "1 week strong!", message: "You've hit 7 days straight — that's the hardest week done. Don't stop now!" };
@@ -53,7 +53,7 @@ export function pickStreakMessage(input: StreakInput): StreakMessage {
     return { title: "Almost at your goal weight!", message: "You're within 2kg of your target. Don't miss today — every session counts now." };
   }
 
-  const variants = standardVariants(streakWeeks, streakDays);
+  const variants = standardVariants(streakDays);
   return { title: "Don't break your streak!", message: variants[streakDays % variants.length] };
 }
 

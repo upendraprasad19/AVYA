@@ -10,6 +10,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { sendPushNotification } from "../_shared/send_notification.ts";
+import { daysUntilExpiryAt, expiryDaysText } from "../_shared/days_until_expiry.ts";
 import { markProactiveSent, shouldSendProactive } from "../_shared/proactive_dedup.ts";
 import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
 import {
@@ -123,10 +124,8 @@ serve(async (req: Request) => {
       const userId = sub.user_id as string;
       const endDate = new Date(sub.end_date as string);
 
-      // Calculate days remaining.
-      const daysLeft = Math.ceil(
-        (endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-      );
+      // Days remaining: the app's rule (OI-597, rule 25), whole days truncated, as the Home banner counts.
+      const daysLeft = daysUntilExpiryAt(endDate.getTime(), now.getTime());
 
       // Check notification preferences.
       //
@@ -168,12 +167,8 @@ serve(async (req: Request) => {
       }
 
       // Send push notification.
-      const daysText =
-        daysLeft <= 0
-          ? "today"
-          : daysLeft === 1
-            ? "tomorrow"
-            : `in ${daysLeft} days`;
+      // The app banner's words (OI-597): "in 0 days", "in 1 day", "in 2 days".
+      const daysText = expiryDaysText(daysLeft);
 
       const ok = await sendPushNotification({
         userId,

@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/utils/days_until_expiry.dart';
 
 /// Severity of the Home subscription-expiry banner (diagnose 2026-06-06).
 /// `expiringSoon` = still PRO with < 7 days left; `lapsed` = PRO has expired and
@@ -1176,8 +1177,8 @@ class SubscriptionService {
   int daysUntilExpiry() {
     final expiry = expiresAt;
     if (expiry == null) return -1;
-    final diff = expiry.difference(DateTime.now()).inDays;
-    return diff < 0 ? 0 : diff;
+    // OI-597: the one rule, shared with the expiry-reminder push.
+    return daysUntilExpiryAt(expiry, DateTime.now());
   }
 
   /// Returns true if the subscription expires within 7 days.

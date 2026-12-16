@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/services/subscription_service.dart'
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/days_until_expiry.dart';
 
 /// Home PRO-expiry banner (diagnose 2026-06-06) — sticky, dismiss-per-day.
 ///
@@ -31,7 +32,7 @@ class SubscriptionExpiryBanner extends StatelessWidget {
     final accent = lapsed ? AppColors.bad : AppColors.warn;
     final title = lapsed
         ? 'Your PRO has expired'
-        : 'PRO expires in $daysLeft ${daysLeft == 1 ? 'day' : 'days'}';
+        : 'PRO expires ${expiryDaysText(daysLeft)}';
     final meta = lapsed
         ? 'RENEW TO KEEP YOUR COACH, REPORTS & FULL PLAN'
         : 'RENEW TO STAY PRO';
