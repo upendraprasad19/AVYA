@@ -47,5 +47,15 @@
   "1.0.0+50": {
     "artifact": "aab",
     "built_at": "2026-11-21T06:07:31.225231Z"
+  },
+  "1.0.0+51": {
+    "artifact": "aab",
+    "built_at": "2026-12-09T14:24:32.574013Z",
+    "purchase_mode": "play_billing"
+  },
+  "1.0.0+52": {
+    "artifact": "aab",
+    "built_at": "2026-12-16T03:47:02.393754Z",
+    "purchase_mode": "none"
   }
 }
