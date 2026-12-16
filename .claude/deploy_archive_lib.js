@@ -97,7 +97,9 @@ function finalize(pendingPath, version) {
   // The rename has happened: from here on a prune problem must NOT make the caller think the
   // archive was not named. Each entry is tolerated on its own.
   const all = [];
-  for (const n of fs.readdirSync(dir)) {
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (e) { /* nothing to prune */ }
+  for (const n of names) {
     if (!VERSIONED.test(n) || path.join(dir, n) === finalPath) continue;
     try { all.push({ p: path.join(dir, n), v: Number(VERSIONED.exec(n)[1]), m: fs.statSync(path.join(dir, n)).mtimeMs }); } catch (e) { /* vanished */ }
   }

@@ -226,6 +226,12 @@ void main() {
         reason: '$all');
     expect(script.contains('archiveLib.discard('), isFalse,
         reason: 'the script never discards directly: settleFailure decides (definite rejection only)');
+    for (final marker in [
+      "settleFailedDeploy(pendingArchive, null, 'POST threw');\n    throw e;",
+      "settleFailedDeploy(pendingArchive, null, 'reading the response failed');\n    throw e;",
+    ]) {
+      expect(script, contains(marker), reason: 'the original error must be rethrown after settling');
+    }
     expect(script, contains('archiveLib.settleSuccess('));
     expect(script, contains('archiveLib.settleFailure('));
   });
