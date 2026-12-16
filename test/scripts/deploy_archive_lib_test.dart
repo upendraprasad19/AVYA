@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/spawn.dart';
+
 /// `.claude/deploy_archive_lib.js` (archive name + prune of `deploy_via_api.js`) and
 /// the call-site wiring in `deploy_via_api.js`. The lib is run black-box by node in a
 /// temp dir; the wiring is a source pin (presence only: the script POSTs to prod, so
@@ -16,8 +18,8 @@ void main() {
   late Directory tmp;
 
   String node(String js) {
-    final r = Process.runSync('node', ['-e', 'const l=require(${jsonEncode(lib)});$js'],
-        workingDirectory: tmp.path);
+    final r = runSpawn('node', ['-e', 'const l=require(${jsonEncode(lib)});$js'],
+        why: 'deploy_archive_lib via node', workingDirectory: tmp.path);
     if (r.exitCode != 0) fail('node failed: ${r.stderr}');
     return (r.stdout as String).trim();
   }
@@ -204,10 +206,10 @@ void main() {
   });
 
   test('finalize fails loudly (not silently) when the pending file vanished', () {
-    final r = Process.runSync('node', [
+    final r = runSpawn('node', [
       '-e',
       "const l=require(${jsonEncode(lib)});l.finalize('${tmp.path}/vpending_x_1.json',3)"
-    ]);
+    ], why: 'finalize of a vanished pending file');
     expect(r.exitCode, isNot(0));
     expect(r.stderr as String, contains('pending archive vanished'));
   });
