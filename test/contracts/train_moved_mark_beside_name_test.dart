@@ -63,9 +63,18 @@ void main() {
       await tearDownHiveForTests(dir);
     });
 
-    testWidgets('the name keeps real width beside the mark, the ⇅, EX and TODAY',
-        (tester) async {
-      tester.view.physicalSize = const Size(360, 640);
+    // FONTS: `flutter test` cannot load Google Fonts, so any Text here renders in
+    // the wide fallback face (a "measured" TODAY chip came out 74.5 dp; on the
+    // phone it is 54, read from the founder's screenshot). So every fixed item is
+    // a SizedBox of its REAL-font width, and the assertions are about the name
+    // CELL (the real DaySwapNameCell), not text glyph widths. Real widths:
+    // label 36, ⇅ slot 32 (the real DaySwapRowTrailing), gap 8, EX 30 (min),
+    // gap 12, status = chip + 2 + 16 chevron: TODAY chip 54, IN PROGRESS chip
+    // ~98 (11 chars at DM Mono 9 px: 5.4 advance + 1.5 spacing, + 20 padding +
+    // 2 border; the widest chip, WardroomCopy.trainInProgressChip).
+    Future<void> pumpRow(WidgetTester tester,
+        {required double width, required double chipWidth}) async {
+      tester.view.physicalSize = Size(width, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
@@ -76,50 +85,96 @@ void main() {
               // the card's 22 dp margin + the row's 14 dp padding
               padding: const EdgeInsets.symmetric(horizontal: 36),
               child: Row(children: [
-                const SizedBox(width: 36, child: Text('WED')),
+                const SizedBox(width: 36),
                 const Expanded(
-                  child: Row(children: [
-                    Flexible(
-                        child: Text('PUSH',
-                            key: ValueKey('name'),
-                            overflow: TextOverflow.ellipsis)),
-                    DaySwapMovedMark(date: wed),
-                  ]),
+                  child: DaySwapNameCell(
+                      key: ValueKey('cell'),
+                      name: 'PUSH',
+                      style: TextStyle(fontSize: 14),
+                      date: wed),
                 ),
                 const DaySwapRowTrailing(date: wed),
                 const SizedBox(width: 8),
-                const SizedBox(width: 40, child: Text('5 EX')),
+                const SizedBox(width: 30),
                 const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 78),
-                  child: const Text('TODAY'),
-                ),
+                SizedBox(width: chipWidth + 2 + 16),
               ]),
             ),
           ),
         ),
       ));
       await tester.pump();
+    }
+
+    testWidgets('moved + TODAY at 360 dp: the name cell keeps real width and the mark',
+        (tester) async {
+      await pumpRow(tester, width: 360, chipWidth: 54);
+      expect(tester.takeException(), isNull);
       expect(find.byKey(const ValueKey('train_moved_mark_$wed')),
           findsOneWidget);
-      expect(tester.getSize(find.byKey(const ValueKey('name'))).width,
-          greaterThan(40));
+      // 288 - 36 - 32 - 8 - 30 - 12 - 72 = 98 dp for name + mark
+      expect(tester.getSize(find.byKey(const ValueKey('cell'))).width,
+          greaterThan(80));
+    });
+
+    testWidgets('moved + IN PROGRESS at 360 dp: the cell still fits the mark',
+        (tester) async {
+      await pumpRow(tester, width: 360, chipWidth: 98);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('train_moved_mark_$wed')),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'moved + IN PROGRESS at 320 dp: the cell is too narrow, draws nothing, no overflow',
+        (tester) async {
+      await pumpRow(tester, width: 320, chipWidth: 98);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('train_moved_mark_$wed')), findsNothing);
+    });
+
+    testWidgets('a cell under the minimum width draws nothing and cannot overflow',
+        (tester) async {
+      await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: Row(children: [
+              SizedBox(
+                width: 10,
+                child: DaySwapNameCell(
+                    name: 'PUSH', style: TextStyle(fontSize: 14), date: wed),
+              ),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
   });
 
   group('week_rows.dart wiring (source pin, presence only)', () {
     final src = File('lib/features/train/screens/train/week_rows.dart')
         .readAsStringSync();
-    test('the name row carries the mark; no MOVED chip anywhere in lib', () {
-      expect(src, contains('DaySwapMovedMark(date: istDateStr(day.date!))'));
-      expect(src, contains('Flexible('));
+    test('the name cell carries the mark; no MOVED chip anywhere in lib', () {
+      expect(src, contains('DaySwapNameCell('));
+      expect(src, contains('date: day.date != null ? istDateStr(day.date!) : null'));
       expect(src, isNot(contains('movedTag')));
-      for (final f in Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))) {
-        expect(f.readAsStringSync(), isNot(contains("'⇄ MOVED'")),
-            reason: f.path);
+      // any quoted string holding the word MOVED, in the train and day-swap
+      // trees (comments are not quoted strings; ⇄ is one spelling of many).
+      final quotedMoved = RegExp("['\"][^'\"\\n]*\\bMOVED\\b[^'\"\\n]*['\"]");
+      for (final dir in ['lib/features/train', 'lib/core/services/day_swap']) {
+        for (final f in Directory(dir)
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.dart'))) {
+          final code = f
+              .readAsStringSync()
+              .split('\n')
+              .map((l) => l.replaceFirst(RegExp(r'//.*$'), ''))
+              .join('\n');
+          expect(quotedMoved.hasMatch(code), isFalse, reason: f.path);
+        }
       }
     });
   });

@@ -59,6 +59,36 @@ class DaySwapMovedMark extends ConsumerWidget {
   }
 }
 
+/// The workout name plus its ⇄ mark, the Train row's flexible cell. The mark
+/// keeps its width and the name ellipsizes before it. A cell narrower than
+/// [kMinNameCellWidth] (a long IN PROGRESS chip beside a moved day on a narrow
+/// phone, or a large text scale) draws nothing: the mark cannot shrink, so a
+/// narrower Row would overflow. [date] is null for a day with no calendar date.
+class DaySwapNameCell extends StatelessWidget {
+  const DaySwapNameCell(
+      {super.key, required this.name, required this.style, this.date});
+
+  /// Narrowest cell that can hold the 14 dp mark and its 6 dp gap.
+  static const double kMinNameCellWidth = 24;
+
+  final String name;
+  final TextStyle style;
+  final String? date;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      if (c.maxWidth < kMinNameCellWidth) return const SizedBox.shrink();
+      return Row(children: [
+        Flexible(
+          child: Text(name, style: style, overflow: TextOverflow.ellipsis),
+        ),
+        if (date != null) DaySwapMovedMark(date: date!),
+      ]);
+    });
+  }
+}
+
 /// The ⇅ slot: always 32 dp wide (an empty box for a day that cannot move) so
 /// the icons line up down the list.
 class DaySwapRowTrailing extends ConsumerWidget {
@@ -84,12 +114,18 @@ class DaySwapRowTrailing extends ConsumerWidget {
     return Semantics(
       label: DaySwapCopy.swapSemanticsLabel(date),
       button: true,
-      child: IconButton(
-        icon: const Icon(Icons.swap_vert, size: 18, color: AppColors.accent),
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-        onPressed: () => SwapPickerSheet.show(context,
-            sourceDate: date, origin: DaySwapOrigin.trainPicker),
+      // Exactly 32 dp, like the empty slot of a day that cannot move: the
+      // IconButton alone measured 34 dp, which broke the column.
+      child: SizedBox(
+        width: 32,
+        height: 32,
+        child: IconButton(
+          icon: const Icon(Icons.swap_vert, size: 18, color: AppColors.accent),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          onPressed: () => SwapPickerSheet.show(context,
+              sourceDate: date, origin: DaySwapOrigin.trainPicker),
+        ),
       ),
     );
   }

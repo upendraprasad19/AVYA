@@ -11,21 +11,11 @@ part of 'screen.dart';
 /// of` file is visible to anyone importing `screen.dart` (task-25-fix1, F2 —
 /// the caller must not add layout residue when the kill switch is off).
 ///
-/// task-25-fix2 (coordinator correction, spec lines ~217/699/736,
-/// task-25-brief.md design decision 3): the kill switch
-/// (`disable_day_swap_train_ui`) stops NEW swaps — it hides the ⇅
-/// affordance and the drag interaction — but it must not hide the "⇄
-/// MOVED" tag of a swap that already happened, because that tag is a
-/// DISPLAY of past state, not an affordance. So with the switch off this
-/// slot is empty ONLY when the day is not already moved; a moved,
-/// not-yet-completed day still gets [DaySwapRowTrailing] (which itself
-/// hides the ⇅ when the switch is off, via `enabled && state.movable`) so
-/// its MOVED tag keeps showing. `SwapService.instance.weekStates` is read
-/// directly (not through `daySwapWeekProvider`) because this is a plain
-/// function, not a widget — it uses the exact same `DaySwapDayState.isMoved`
-/// (`DaySwapRules.isMoved`, DONE-wins-over-MOVED already baked in there) that
-/// [DaySwapRowTrailing] itself watches via the provider, so both sides agree
-/// on one canonical predicate.
+/// Founder 2026-12-16 (diagnose `5d2f8a`): the "⇄ MOVED" chip is gone. The kill
+/// switch (`disable_day_swap_train_ui`) stops NEW swaps, so with it set this slot
+/// is empty; the moved mark beside the name ([DaySwapNameCell]) is a DISPLAY of
+/// past state and is drawn whatever the switch says, on a done day too (it reads
+/// the raw `is_swapped`, as Home's calendar does).
 List<Widget> daySwapRowTrailingSlot(String? date) {
   if (date == null) return const [];
   // The kill switch hides the ⇅ affordance; the moved mark is drawn beside the
@@ -264,25 +254,17 @@ extension _WeekRows on _TrainScreenState {
               // Workout name + the ⇄ moved mark (same mark as Home's calendar).
               // The mark never shrinks; the name takes what is left.
               Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        restNotDone ? 'Rest' : day.name,
-                        style: (restNotDone
-                                ? AppTypography.bodySm
-                                : AppTypography.h3.copyWith(fontSize: 14))
-                            .copyWith(
-                          color: restNotDone
-                              ? AppColors.textDim.withValues(alpha: 0.5)
-                              : AppColors.textPrimary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (day.date != null)
-                      DaySwapMovedMark(date: istDateStr(day.date!)),
-                  ],
+                child: DaySwapNameCell(
+                  name: restNotDone ? 'Rest' : day.name,
+                  style: (restNotDone
+                          ? AppTypography.bodySm
+                          : AppTypography.h3.copyWith(fontSize: 14))
+                      .copyWith(
+                    color: restNotDone
+                        ? AppColors.textDim.withValues(alpha: 0.5)
+                        : AppColors.textPrimary,
+                  ),
+                  date: day.date != null ? istDateStr(day.date!) : null,
                 ),
               ),
 
@@ -293,14 +275,16 @@ extension _WeekRows on _TrainScreenState {
               ...daySwapRowTrailingSlot(
                   day.date != null ? istDateStr(day.date!) : null),
 
-              // Exercise count: a fixed 40 dp box (empty for a rest row) so the
-              // ⇅ column and the status column line up down the list.
-              SizedBox(
-                width: 40,
+              // Exercise count: at least 30 dp (an empty box for a rest row) so
+              // the ⇅ column and the status column line up; it grows for "12 EX"
+              // and for a large text scale, never shrinks below the text.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 30),
                 child: restNotDone
                     ? null
                     : Align(
                         alignment: Alignment.centerRight,
+                        widthFactor: 1,
                         child: Text(
                           '${day.exerciseCount} EX',
                           style: AppTypography.monoXs.copyWith(

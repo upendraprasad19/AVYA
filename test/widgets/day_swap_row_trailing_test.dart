@@ -155,7 +155,7 @@ void main() {
       await tester.runAsync(() => HiveService.instance.workoutBox
           .put('schedule_$fri', workout(fri, 'Legs + Core', isSwapped: true)));
       await pump(tester, fri);
-      expect(find.text('⇄ MOVED'), findsNothing);
+      expect(find.textContaining('MOVED'), findsNothing);
       expect(find.byIcon(Icons.swap_horiz), findsNothing);
       expect(find.byIcon(Icons.swap_vert), findsOneWidget);
     });
@@ -163,7 +163,9 @@ void main() {
     testWidgets('a day that cannot move keeps a 32 dp empty slot',
         (tester) async {
       await pump(tester, sat);
-      final box = tester.widget<SizedBox>(find.byType(SizedBox).first);
+      final box = tester.widget<SizedBox>(find.descendant(
+          of: find.byType(DaySwapRowTrailing),
+          matching: find.byType(SizedBox)));
       expect(box.width, 32);
     });
 
