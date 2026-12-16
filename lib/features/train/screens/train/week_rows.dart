@@ -1,7 +1,7 @@
 part of 'screen.dart';
 
 /// The Train week-list row's day-swap trailing slot: the [DaySwapRowTrailing]
-/// widget (a fixed 32 dp ⇅ slot) plus the 8px gap it needs before the EX count
+/// widget (the 32 dp ⇅ button, nothing for a day that cannot move) plus the 8px gap it needs before the EX count
 /// — or an empty list when [date] is null (no real calendar date) or the kill
 /// switch is set. Extracted as a top-level
 /// function (rather than left inline in `_buildCompactRow`) so it is

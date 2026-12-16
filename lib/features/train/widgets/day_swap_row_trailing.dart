@@ -89,8 +89,10 @@ class DaySwapNameCell extends StatelessWidget {
   }
 }
 
-/// The ⇅ slot: always 32 dp wide (an empty box for a day that cannot move) so
-/// the icons line up down the list.
+/// The ⇅ button, exactly 32 dp, or nothing for a day that cannot move (and with
+/// the kill switch set). No placeholder: a row with no ⇅ has nothing to line up,
+/// and a reserved empty slot took 32 dp from the name and tipped the 360 dp
+/// IN PROGRESS row of `train_logged_so_far_behavioral_test.dart` into overflow.
 class DaySwapRowTrailing extends ConsumerWidget {
   const DaySwapRowTrailing({super.key, required this.date});
 
@@ -110,12 +112,12 @@ class DaySwapRowTrailing extends ConsumerWidget {
             title: ''));
     final enabled = daySwapTrainUiEnabled();
 
-    if (!(enabled && state.movable)) return const SizedBox(width: 32);
+    if (!(enabled && state.movable)) return const SizedBox.shrink();
     return Semantics(
       label: DaySwapCopy.swapSemanticsLabel(date),
       button: true,
-      // Exactly 32 dp, like the empty slot of a day that cannot move: the
-      // IconButton alone measured 34 dp, which broke the column.
+      // Exactly 32 dp: the IconButton alone measured 34 dp, which broke the
+      // column of ⇅ icons.
       child: SizedBox(
         width: 32,
         height: 32,

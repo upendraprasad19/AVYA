@@ -117,6 +117,7 @@ void main() {
 
     testWidgets('shows the ⇅ affordance on a movable day', (tester) async {
       await pump(tester, fri);
+      expect(tester.getSize(find.byType(DaySwapRowTrailing)).width, 32);
       expect(find.byIcon(Icons.swap_vert), findsOneWidget);
       expect(find.bySemanticsLabel(DaySwapCopy.swapSemanticsLabel(fri)),
           findsOneWidget);
@@ -160,13 +161,10 @@ void main() {
       expect(find.byIcon(Icons.swap_vert), findsOneWidget);
     });
 
-    testWidgets('a day that cannot move keeps a 32 dp empty slot',
+    testWidgets('a day that cannot move takes no width (no placeholder)',
         (tester) async {
       await pump(tester, sat);
-      final box = tester.widget<SizedBox>(find.descendant(
-          of: find.byType(DaySwapRowTrailing),
-          matching: find.byType(SizedBox)));
-      expect(box.width, 32);
+      expect(tester.getSize(find.byType(DaySwapRowTrailing)), Size.zero);
     });
 
     group('DaySwapMovedMark (the ⇄ beside the name, same rule as Home)', () {
