@@ -101,6 +101,8 @@ interface FakeWrite {
 function makeFake(
   tables: Record<string, any[]>,
   failWhen: (q: FakeQuery) => boolean = () => false,
+  // A filter the fake does NOT apply (the row comes back anyway), to prove a guard after the read holds alone.
+  ignoreFilter: (table: string, op: string, col: string) => boolean = () => false,
 ) {
   const queries: FakeQuery[] = [];
   const writes: FakeWrite[] = [];
@@ -152,6 +154,7 @@ function makeFake(
         if (write) return { data: null, error: null };
         let rows = (tables[table] ?? []).filter((r) =>
           q.filters.every(([op, col, val]) => {
+            if (ignoreFilter(table, op, col)) return true;
             const v = r[col];
             switch (op) {
               case "eq": return v === val;
@@ -600,6 +603,29 @@ Deno.test("OI-598: a 7-day streak is warned whatever its finished weeks; a 6-day
       { id: 2, user_id: "u2", current_streak_weeks: 5, current_streak_days: 6, last_workout_date: YESTERDAY },
     ],
   });
+  const { deps, sent, scheduleCalls } = mkDeps(fake, undefined, async () => ({
+    days: scheduleOf({}, ["u1", "u2"]),
+    failed: false,
+  }));
+  await run(deps);
+  assertEquals(scheduleCalls.map((c) => c.ids), [["u1"]]);
+  assertEquals(sent.map((p) => p.userId), ["u1"]);
+});
+
+Deno.test("OI-598: the after-read streakRiskEligible filter alone keeps a 6-day streak out when the read returns it", async () => {
+  // The database `.gte` is the first guard; this fake ignores it, so the 6-day row comes back and only the
+  // port's filter after the paged read can stop the push (B-pass: each guard alone hid the other's mutant).
+  const fake = makeFake(
+    {
+      ...tables(),
+      user_progress: [
+        { id: 1, user_id: "u1", current_streak_weeks: 0, current_streak_days: 7, last_workout_date: YESTERDAY },
+        { id: 2, user_id: "u2", current_streak_weeks: 5, current_streak_days: 6, last_workout_date: YESTERDAY },
+      ],
+    },
+    undefined,
+    (table, op, col) => table === "user_progress" && op === "gte" && col === "current_streak_days",
+  );
   const { deps, sent, scheduleCalls } = mkDeps(fake, undefined, async () => ({
     days: scheduleOf({}, ["u1", "u2"]),
     failed: false,

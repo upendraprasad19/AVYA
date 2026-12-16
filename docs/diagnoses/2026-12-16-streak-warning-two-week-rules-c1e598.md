@@ -57,6 +57,9 @@ regression_test_planned: >
   ".gte(current_streak_weeks, 2)"; the ~25 streakWeeks fixture fields in streak-guardian/index_test.ts. MUTATION PROOF
   (self-attested, applied once, match count 1, restored): STREAK_RISK_MIN_DAYS 7 -> 6: 3 Deno tests red (including the
   handler case that would send the 6-day user); Dart >= -> >: 2 Dart tests red.
+  B-pass (2026-12-16): the server's two guards (the .gte read and the streakRiskEligible filter after it) each hid the
+  other's mutant; a new handler case whose fake ignores the .gte proves the filter alone. Mutant: the filter removed (match
+  count 0 after): that case red (1 of 77), restored.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "the card's rule and text; pure streakRiskInsightFor tested; flutter analyze clean." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the card reads the existing read-only walk currentStreak() (no consume, no write), as Home does." }

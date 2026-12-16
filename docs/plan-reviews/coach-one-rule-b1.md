@@ -6,7 +6,7 @@ review_rounds: 2
 ground_truth_verified: true
 verdict: converged
 bpass: pending
-bpass_review: pending
+bpass_review: docs/reviews/coach-one-rule-b1-bpass.md
 ---
 
 # Plan-review record — coach one-rule Batch 1 (OI-597, OI-598, OI-594, OI-616)
@@ -44,4 +44,4 @@ Every file:line in v3 was re-read on `main` @ `6723f0f3d` and on the branch; the
 
 ## B-pass
 
-Pending: dispatched after CI is green on the PR; the founder sets `bpass: accepted` after reading it.
+B-pass ran 2026-12-16 on 99362ef55 (4 findings: 3 fixed, 1 informational); review `docs/reviews/coach-one-rule-b1-bpass.md`. The founder sets `bpass: accepted` after reading it.

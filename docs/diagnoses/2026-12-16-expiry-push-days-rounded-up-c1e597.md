@@ -51,6 +51,9 @@ regression_test_planned: >
   supabase/functions/_shared/days_until_expiry_test.ts (fixture, -0 check). MUTATION PROOF (self-attested, applied once,
   match count 1, restored from a saved copy): port Math.trunc -> Math.ceil: the Deno file red; Dart helper rounded up
   (inMicroseconds / microsecondsPerDay).ceil(): 7 of 16 Dart tests red.
+  B-pass (2026-12-16): the push source pin now strips comments and anchors the two declarations and the message slot.
+  Mutants: the port call kept only in a comment with a hand floor below it, and daysText built by hand with the call in a
+  trailing comment: each red on 'daysLeft comes from the port' (1 of 18), restored.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "pure helper extracted, banner byte-identical (subscription_expiry_banner_behavioral_test.dart and subscription_service_test.dart green)." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "no Hive read or write." }
