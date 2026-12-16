@@ -158,3 +158,30 @@ Deno.test("partialDayKillSwitchOn: exactly lowercase 'true' (M36)", () => {
     assertEquals(partialDayKillSwitchOn(v), false, String(v));
   }
 });
+
+// OI-616 (rule 25): the port over the fixture the app's own rule is tested on
+// (test/contracts/partial_day_count_parity_test.dart). The server may only be QUIETER than the app,
+// and only for a reason from the fixture's closed list.
+const partialFixture = JSON.parse(
+  await Deno.readTextFile(new URL("./testdata/partial_day_count_fixture.json", import.meta.url)),
+) as {
+  quieter_reasons: string[];
+  cases: Array<{
+    note: string;
+    plan_row: unknown;
+    logged_names: string[];
+    server: { planned: number; logged: number; left: number } | null;
+    relation: string;
+  }>;
+};
+
+for (const c of partialFixture.cases) {
+  Deno.test(`countPartialDay fixture: ${c.note} -> ${c.server === null ? "null" : `left ${c.server.left}`}`, () => {
+    assertEquals(countPartialDay(c.plan_row, c.logged_names), c.server);
+    if (c.relation !== "equal") {
+      assert(c.relation.startsWith("quieter:"), c.relation);
+      assert(partialFixture.quieter_reasons.includes(c.relation.slice("quieter:".length)), c.relation);
+      assertEquals(c.server, null, "a quieter case is one where the server says nothing");
+    }
+  });
+}

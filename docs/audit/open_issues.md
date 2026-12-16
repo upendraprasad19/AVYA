@@ -7245,16 +7245,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/captain_manual.ts:325` (`free ${FREE_VISION_DAILY_CAP}/day combined`; the caps are the live trigger, migration 153) against `lib/core/constants/app_constants.dart:93-104` (the app shows 3 scans + 1 cart free, 10 + 10 PRO). The totals are already tied: `test/contracts/ai_message_limit_parity_test.dart:101-125` requires the server cap to be >= the sum of the app's per-feature allowances (migration 114). What differs is the wording: the coach tells a free user "4 a day, combined", the app lets them spend 3 scans + 1 cart. Decide one wording (quote the app's split, or state the combined budget with the split as its parts) and make the manual and the app say it.
 
-## OI-594 — consume-day-swap refuses a week more than 8 weeks ahead; the app's day swap has no horizon (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:consume-day-swap`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/consume-day-swap/logic.ts:14` `MAX_WEEKS_AHEAD = 8`, refused at `:82`; the app's `SwapService.swapDays` has no horizon and Train lets the user pick any plan week. A swap > 8 weeks ahead succeeds on the phone, the server answers an error, the phone copy keeps its +1 (server never corrects it).
-
 ## OI-595 — i-see-you-callout reads the night one day too early: app stores last night under today's sleep_log key (one rule, OI-538 4f)
 
 - **Status**: OPEN
@@ -7264,26 +7254,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `fn:i-see-you-callout`
 
 - **Evidence** (4f inventory, verified by reading both sides): Writer `lib/core/services/health_sync_service.dart:207-216` `syncSleepOnly` stores `fetchSleepHoursLastNight()` under `sleep_log_<IST today>`; app reader `lib/features/train/widgets/readiness_sheet.dart:164` reads today's key. Server `supabase/functions/i-see-you-callout/pr_moment.ts:35-38` `sleepNightOf` reads `istDatePlus(day, -1)`: for a PR on day D it reads the night before D-1. The 4e-i-a B-pass choice (seat C finding 1) misread the key convention.
-
-## OI-597 — expiry-reminder rounds days left up (ceil); the app's daysUntilExpiry rounds down (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:expiry-reminder`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/expiry-reminder/index.ts:127` `Math.ceil((end - now) / day)`; app `lib/core/services/subscription_service.dart:1179` `expiry.difference(DateTime.now()).inDays` (floor). 2.5 days left: the push says 3, the app says 2. (The push window is 3 days, `index.ts:4,61`, and the app's banner turns amber under 7: two different windows, not a stated number.)
-
-## OI-598 — streak-guardian fires at current_streak_weeks >= 2; the app's streak insight needs > 2 (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:streak-guardian`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/streak-guardian/index.ts:178` `.gte("current_streak_weeks", 2)`; app `lib/features/ai_coach/services/pattern_detector.dart:127-128` returns null for `streakWeeks <= 2`. A 2-week streak gets the push and no in-app streak insight. Its own log line says "No users with streak > 2 weeks" (`streak-guardian/index.ts:188`) while the query is `>= 2`.
 
 ## OI-599 — suggestMeal filters food type and diet-strategy carbs by its own rules, not the app's passesDiet / keto smallest-portion cap (one rule, OI-538 4f)
 
@@ -7425,17 +7395,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `fn:proactive-coach-promotion`
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/proactive-coach-promotion/congrats.ts:6-18` `RANK_LABELS` repeats the eleven display names of `lib/core/services/rank_ladder_data.dart:79-180` (`displayName`); the names agree today, but it is a second copy (rule 25) the rank ladder port `_shared/rank_engine.ts` `LADDER` could supply.
-
-
-## OI-616 — The 8 pm / 9 pm partial-day count (_shared/partial_day_count.ts) is a hand copy of the app's decideCoachDay / loggedPlannedExerciseCount with no shared fixture (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:streak-guardian`, `fn:workout-window-closing`
-
-- **Evidence** (4f-i B-pass seat B, re-read by the coordinator): `supabase/functions/_shared/partial_day_count.ts:1-8` says it is the server's mirror of `decideCoachDay` + `loggedPlannedExerciseCount` (`lib/features/train/services/coach_day_completion.dart:96`); the 9 pm push (`streak-guardian/message.ts:70`) and the 8 pm push (`workout-window-closing/message.ts:21`) state "N exercise(s) left" from it. Only Deno tests read it (`_shared/partial_day_count_test.ts`); no fixture is shared with a Dart test, so a change to the app's rule leaves the pushes on the old count (rule 25: never a second copy). morning-alert uses only `partialDayWorkoutName`, not the count.
 
 
 ## OI-617 — Remove the disable_logged_unknown_marker switch once the logged-unknown marker is verified on a device (programme step 6d-i)

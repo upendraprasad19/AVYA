@@ -9213,7 +9213,7 @@ concepts:
         fields_read: [weightEntriesOf(healthBoxMap) date / weight, a non-finite weight dropped, through weighIns]
         notes: OI-538 4e-ii-a2-ii-a; the device weigh-in list of the alert and the nudge signal below.
       - file: lib/features/ai_coach/services/pattern_detector.dart
-        line_range: 238-288
+        line_range: 227-277
         method: _weightTrendAlert
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
@@ -11723,7 +11723,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 295-295
+        line_range: 296-296
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -21465,7 +21465,7 @@ concepts:
         fields_read: [weight_logs.date, weight_logs.weight_kg]
         notes: a failed or thrown read is "unavailable", never an empty week.
       - file: lib/features/ai_coach/services/pattern_detector.dart
-        line_range: 238-288
+        line_range: 227-277
         method: _weightTrendAlert (weight_trend_up / weight_trend_down)
         semantic: aggregated
         fields_read: [deviceWeighIns, weightChangeOver, roundChange, weightChangeLine]
@@ -25290,3 +25290,140 @@ concepts:
     class_constraints: |
       1. A new long-running caller (over 120 s) names its own timeout: the default would clip it.
       2. A timeout never re-sends: the handler may still run.
+
+  - concept: days_until_expiry_rule
+    domain: subscription
+    behavioral_test_path: test/contracts/days_until_expiry_parity_test.dart
+    description: |
+      OI-597 (rule 25, diagnose c1e597): whole days from now to the PRO end, truncated, never
+      negative, and the banner's words ("in 0 days" / "in 1 day" / "in N days"). The app's
+      daysUntilExpiryAt / expiryDaysText (lib/core/utils/days_until_expiry.dart) are the rule;
+      the expiry-reminder push reads the port _shared/days_until_expiry.ts. One fixture,
+      supabase/functions/_shared/testdata/days_until_expiry_fixture.json.
+    writers:
+      - file: lib/core/utils/days_until_expiry.dart
+        line_range: 1-9999
+        method: daysUntilExpiryAt
+        semantic: whole-days-truncated-never-negative
+    readers:
+      - file: lib/core/services/subscription_service.dart
+        line_range: 1-9999
+        method: daysUntilExpiry
+        semantic: the-home-banner-number
+      - file: supabase/functions/expiry-reminder/index.ts
+        line_range: 1-9999
+        method: serve
+        semantic: the-push-number-and-words-through-the-port
+    hive:
+      box: null
+      key: null
+      shape: "none"
+    cloud:
+      table: subscriptions
+      columns: [end_date]
+    forbidden_legacy_patterns:
+      - "Math.ceil in expiry-reminder"
+    class_constraints: |
+      1. A new text that states days left on PRO uses this rule and these words.
+
+  - concept: streak_risk_rule
+    domain: workout
+    behavioral_test_path: test/contracts/streak_risk_parity_test.dart
+    description: |
+      OI-598 (rule 25, founder 2026-12-16, diagnose c1e598): who is warned that a streak is at
+      risk. A live streak of 7+ days, the same for the app's coach card (streak_risk_rule.dart,
+      read by PatternDetector._streakRisk over WorkoutRepository.currentStreak()) and the 8 pm
+      streak-guardian push (_shared/streak_risk.ts over user_progress.current_streak_days). One
+      fixture, supabase/functions/_shared/testdata/streak_risk_fixture.json. Weeks no longer decide.
+    writers:
+      - file: lib/features/ai_coach/services/streak_risk_rule.dart
+        line_range: 1-9999
+        method: streakRiskEligible
+        semantic: seven-day-live-streak-is-warned
+    readers:
+      - file: lib/features/ai_coach/services/pattern_detector.dart
+        line_range: 1-9999
+        method: streakRiskInsightFor
+        semantic: the-coach-card
+      - file: supabase/functions/streak-guardian/index.ts
+        line_range: 1-9999
+        method: handler
+        semantic: the-8-pm-push-audience-through-the-port
+    hive:
+      box: workoutBox
+      key: "schedule_<istDate> (read by the existing streak walk)"
+      shape: "unchanged"
+    cloud:
+      table: user_progress
+      columns: [current_streak_days, last_workout_date]
+    forbidden_legacy_patterns:
+      - "current_streak_weeks as the streak-warning gate"
+    class_constraints: |
+      1. A new streak warning uses streakRiskEligible on both sides.
+
+  - concept: day_swap_horizon
+    domain: workout
+    behavioral_test_path: test/services/day_swap/day_swap_horizon_test.dart
+    description: |
+      OI-594 (rule 25, founder 2026-12-16: 8 weeks on both sides, diagnose c1e594): a day swap in
+      a week more than 8 weeks after this one is refused by SwapService.swapDays and preview
+      (DaySwapRefusal.tooFarAhead) before any write or count; the server's validateWeekStart
+      (consume-day-swap/logic.ts, MAX_WEEKS_AHEAD) is the same window. One fixture,
+      supabase/functions/_shared/testdata/day_swap_horizon_fixture.json. A past week keeps the
+      existing past lock.
+    writers:
+      - file: lib/core/services/swap_service.dart
+        line_range: 1-9999
+        method: swapDays
+        semantic: refuses-a-week-past-the-horizon-before-writing
+    readers:
+      - file: lib/core/services/day_swap/day_swap_rules.dart
+        line_range: 1-9999
+        method: swapHorizonOf
+        semantic: past-ok-toofar-against-this-week
+      - file: supabase/functions/consume-day-swap/logic.ts
+        line_range: 1-9999
+        method: validateWeekStart
+        semantic: the-servers-window
+    hive:
+      box: workoutBox
+      key: "schedule_<istDate>"
+      shape: "unchanged; a refused swap writes nothing"
+    cloud:
+      table: usage_counters
+      columns: [quota_key, window_start]
+    forbidden_legacy_patterns:
+      - "a swap path that skips swapDays"
+    class_constraints: |
+      1. DaySwapRules.maxWeeksAhead equals MAX_WEEKS_AHEAD (server_constants_parity_test.dart and the fixture).
+
+  - concept: partial_day_count_rule
+    domain: workout
+    behavioral_test_path: test/contracts/partial_day_count_parity_test.dart
+    description: |
+      OI-616 (rule 25, diagnose c1e616): the 8 pm / 9 pm "N exercises left" count
+      (_shared/partial_day_count.ts countPartialDay) against the app's own rule
+      (coach_day_completion.dart plannedExercisesOf, plannedExerciseLoggedName, decideCoachDay).
+      One fixture, supabase/functions/_shared/testdata/partial_day_count_fixture.json; the server
+      is never louder than the app, quieter only for a listed reason.
+    writers:
+      - file: lib/features/train/services/coach_day_completion.dart
+        line_range: 1-9999
+        method: plannedExerciseLoggedName
+        semantic: current-name-then-swapped-from
+    readers:
+      - file: supabase/functions/_shared/partial_day_count.ts
+        line_range: 1-9999
+        method: countPartialDay
+        semantic: the-reminders-count
+    hive:
+      box: workoutBox
+      key: "exlog_<istDate>_<hash of the lower-cased trimmed name>"
+      shape: "unchanged"
+    cloud:
+      table: workout_log_exercises
+      columns: [exercise_id, workout_log_id]
+    forbidden_legacy_patterns:
+      - "a second partial-day count without the fixture"
+    class_constraints: |
+      1. A change to either rule changes the fixture, and both tests run it.

@@ -8375,3 +8375,47 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Founder call needed**: should a custom exercise's default reps for a rep-counting type (`weight_reps`, `bodyweight_reps`, `weighted_bodyweight`) be bounded at 60, the number a logged set allows? That change needs an Edge Function deploy (the tool's zod schema) plus the app's `kCustomExerciseDefaultBounds`, changed together (the parity test pins them equal).
 - **Evidence** (number-field 3c-2d, 2026-12-15, plan `docs/plans/number-field-3c.md` v7 fold P2-6): `supabase/functions/_shared/tools/workout/createCustomExercise.ts` `defaultReps: z.number().int().min(1).max(100)`; the app adopted the same 1..100 (`lib/core/services/custom_exercise_rules.dart` `kCustomExerciseDefaultBounds`, rule 25, `test/contracts/custom_exercise_bounds_parity_test.dart`). The live set row refuses reps above `kLogRepsMax` = 60 for those types (`lib/features/train/services/log_exercise_logic.dart` `repsAboveCeiling`). So an exercise created with 80 default reps prefills a value its LOG button refuses. Until the call, the sheet states the live limit under Default Reps (`Logged sets allow up to 60`).
 - **Outcome**: founder call 2026-12-15 (chat): cap at 60. Closed on branch `oi-689-coach-reps-60` (plan `docs/plans/oi-689-coach-reps-60.md`): the tool's `defaultReps` `.max(60)`, `kCustomExerciseDefaultBounds.repsMax` 60, the Default Reps box 2 digits; a stored legacy value above 60 still saves untouched. Live after the `ai-proxy` deploy.
+
+## OI-597 — expiry-reminder rounds days left up (ceil); the app's daysUntilExpiry rounds down (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-16 — fixture `days_until_expiry_fixture.json` read by `_shared/days_until_expiry_test.ts` and `test/contracts/days_until_expiry_parity_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:expiry-reminder`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/expiry-reminder/index.ts:127` `Math.ceil((end - now) / day)`; app `lib/core/services/subscription_service.dart:1179` `expiry.difference(DateTime.now()).inDays` (floor). 2.5 days left: the push says 3, the app says 2. (The push window is 3 days, `index.ts:4,61`, and the app's banner turns amber under 7: two different windows, not a stated number.)
+- **Outcome**: closed 2026-12-16 on branch `coach-one-rule-b1` (plan `docs/plans/coach-one-rule-batch1.md` U1, diagnose `c1e597`): the push counts days with the port `_shared/days_until_expiry.ts` of the app's `daysUntilExpiryAt` (truncated, never negative) and says the Home banner's words, `in 0 days` / `in 1 day` / `in N days` (founder 2026-12-16). Live after the `expiry-reminder` deploy.
+
+## OI-598 — streak-guardian fires at current_streak_weeks >= 2; the app's streak insight needs > 2 (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-16 — fixture `streak_risk_fixture.json` read by `_shared/streak_risk_test.ts` and `test/contracts/streak_risk_parity_test.dart`; handler test `streak-guardian/index_test.ts` (7 days, 0 weeks: sent; 6 days: not)
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:streak-guardian`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/streak-guardian/index.ts:178` `.gte("current_streak_weeks", 2)`; app `lib/features/ai_coach/services/pattern_detector.dart:127-128` returns null for `streakWeeks <= 2`. A 2-week streak gets the push and no in-app streak insight. Its own log line says "No users with streak > 2 weeks" (`streak-guardian/index.ts:188`) while the query is `>= 2`.
+- **Outcome**: closed 2026-12-16 on branch `coach-one-rule-b1` (U2, diagnose `c1e598`). Founder 2026-12-16: both old rules (push 2+ finished weeks, app card 3+) left out new users, so the rule changed on BOTH sides to a live streak of 7+ days (`_shared/streak_risk.ts` / `streak_risk_rule.dart`); the card reads the live walk `currentStreak()` and names days; the two reminder lines that printed a weeks number print days. Freeze wording and the 7/14/30/50/100 milestone texts stay for OI-607. Live after the `streak-guardian` deploy and the next app build.
+
+## OI-594 — consume-day-swap refuses a week more than 8 weeks ahead; the app's day swap has no horizon (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-16 — fixture `day_swap_horizon_fixture.json` read by `consume-day-swap/horizon_fixture_test.ts` and `test/contracts/day_swap_horizon_parity_test.dart`; behavioural `test/services/day_swap/day_swap_horizon_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:consume-day-swap`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/consume-day-swap/logic.ts:14` `MAX_WEEKS_AHEAD = 8`, refused at `:82`; the app's `SwapService.swapDays` has no horizon and Train lets the user pick any plan week. A swap > 8 weeks ahead succeeds on the phone, the server answers an error, the phone copy keeps its +1 (server never corrects it).
+- **Outcome**: closed 2026-12-16 on branch `coach-one-rule-b1` (U3, diagnose `c1e594`). Founder 2026-12-16: 8 weeks on both sides. `SwapService.swapDays` and `preview` refuse a week more than 8 weeks ahead (`DaySwapRefusal.tooFarAhead`, `DaySwapRules.swapHorizonOf`) before anything is written or counted; a past week keeps the `past` lock. Reachable only through a coach-scheduled template day (Train reaches about 6 weeks). Server unchanged; app half rides the next build.
+
+## OI-616 — The 8 pm / 9 pm partial-day count (_shared/partial_day_count.ts) is a hand copy of the app's decideCoachDay / loggedPlannedExerciseCount with no shared fixture (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-16 — fixture `partial_day_count_fixture.json` read by `_shared/partial_day_count_test.ts` and `test/contracts/partial_day_count_parity_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:streak-guardian`, `fn:workout-window-closing`
+
+- **Evidence** (4f-i B-pass seat B, re-read by the coordinator): `supabase/functions/_shared/partial_day_count.ts:1-8` says it is the server's mirror of `decideCoachDay` + `loggedPlannedExerciseCount` (`lib/features/train/services/coach_day_completion.dart:96`); the 9 pm push (`streak-guardian/message.ts:70`) and the 8 pm push (`workout-window-closing/message.ts:21`) state "N exercise(s) left" from it. Only Deno tests read it (`_shared/partial_day_count_test.ts`); no fixture is shared with a Dart test, so a change to the app's rule leaves the pushes on the old count (rule 25: never a second copy). morning-alert uses only `partialDayWorkoutName`, not the count.
+- **Outcome**: closed 2026-12-16 on branch `coach-one-rule-b1` (U4, diagnose `c1e616`): one fixture runs the port `countPartialDay` and the app's own `plannedExercisesOf` / `plannedExerciseLoggedName` (extracted pure core) / `decideCoachDay`; the server is checked never louder than the app, and quieter only for a listed reason (`stale_plan_guard`). No server change, no deploy.

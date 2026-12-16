@@ -478,6 +478,9 @@ class SwapService {
         .current(DaySwapRules.mondayOf(dateA), isPro: isPro);
     final pair = DaySwapRules.pairRefusal(dateA, dateB);
     if (pair != null) return DaySwapPreview(allowance: allowance, refusal: pair);
+    // OI-594: the same order as swapDays (pair, then horizon).
+    final far = DaySwapRules.horizonRefusal(dateA, today: istTodayStr());
+    if (far != null) return DaySwapPreview(allowance: allowance, refusal: far);
     final rows = <String, Map<String, dynamic>?>{
       for (final d in DaySwapRules.weekDates(dateA)) d: _row(d),
     };
@@ -515,6 +518,14 @@ class SwapService {
     final pair = DaySwapRules.pairRefusal(dateA, dateB);
     if (pair != null) {
       return _refused(DaySwapRefused(reason: pair, date: dateA), origin);
+    }
+    // OI-594 (founder 2026-12-16): a week more than 8 weeks ahead is refused
+    // here too, before the lock, the write and the count: the server would
+    // not count it, so the phone's +1 would never be corrected. Reachable
+    // through a coach-scheduled template day.
+    final far = DaySwapRules.horizonRefusal(dateA, today: istTodayStr());
+    if (far != null) {
+      return _refused(DaySwapRefused(reason: far, date: dateA), origin);
     }
     final weekStart = DaySwapRules.mondayOf(dateA);
     // One swap per WEEK at a time. The allowance check (inside `build`, under
