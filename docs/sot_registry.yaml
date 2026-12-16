@@ -19855,9 +19855,14 @@ concepts:
         fields_read: [via daySwapControllerProvider (lib/features/train/providers/day_swap_provider.dart)]
       - file: lib/features/train/screens/train/week_rows.dart
         line_range: 1-9999
-        method: "Train week list (Task 25, U5) -- drag + ⇅ + MOVED tag via DaySwapRowTrailing / DaySwapDragWrapper"
+        method: "Train week list (Task 25, U5) -- drag + ⇅ via DaySwapRowTrailing / DaySwapDragWrapper; the moved mark beside the name via DaySwapNameCell (5d2f8a)"
         semantic: pass-through
         fields_read: [via daySwapWeekProvider (lib/features/train/providers/day_swap_provider.dart)]
+      - file: lib/features/train/widgets/day_swap_row_trailing.dart
+        line_range: 1-9999
+        method: "DaySwapMovedMark (5d2f8a) -- the gold swap mark beside a Train row's name; reads the row's RAW is_swapped through daySwapWeekProvider (a done day keeps it, as Home's calendar does)"
+        semantic: pass-through
+        fields_read: [is_swapped via daySwapWeekProvider (lib/features/train/providers/day_swap_provider.dart)]
       - file: lib/features/home/screens/home_screen.dart
         line_range: 1-9999
         method: "Home weekly-calendar long-press (Task 26) -- opens SwapPickerSheet.show; no schedule read of its own"

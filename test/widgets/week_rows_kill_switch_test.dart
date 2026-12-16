@@ -32,7 +32,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/train/screens/train/screen.dart';
@@ -130,33 +129,32 @@ void main() {
         // DaySwapRowTrailing wraps its own content in a Row too, so the
         // OUTER one (mine, first in tree order) is the one under test.
         final row = tester.widgetList<Row>(find.byType(Row)).first;
-        // A, DaySwapRowTrailing, SizedBox, B.
+        // A, DaySwapRowTrailing, SizedBox (the 8 px gap), B.
         expect(row.children.length, 4);
         expect(find.byType(DaySwapRowTrailing), findsOneWidget);
-        expect(find.byType(SizedBox), findsOneWidget);
+        expect((row.children[2] as SizedBox).width, 8);
       });
 
-      // task-25-fix2 (coordinator correction): the switch stops NEW swaps,
-      // not the display of a swap that already happened. Spec lines ~217,
-      // ~699, ~736 + task-25-brief.md design decision 3: the "⇄ MOVED" tag
-      // stays until the day is completed, kill switch or not.
-      testWidgets(
-          'OFF plus a swapped, uncompleted day — MOVED shows, no ⇅ affordance',
-          (tester) async {
-        await tester.runAsync(() async {
-          await HiveService.instance.configBox
-              .put('disable_day_swap_train_ui', true);
-          await HiveService.instance.workoutBox.put('schedule_2026-09-25', {
-            'date': '2026-09-25',
-            'type': 'workout',
-            'workout_name': 'Pull + Core',
-            'status': 'planned',
-            'is_swapped': true,
-            'exercises': <Map<String, dynamic>>[],
+      // Founder 2026-12-16: the "⇄ MOVED" chip is gone; the ⇄ mark beside the
+      // name (DaySwapMovedMark) is display of past state and is tested in
+      // day_swap_row_trailing_test.dart. With the switch OFF the slot holds
+      // only the ⇅ affordance, so it is empty whatever the day's state.
+      for (final status in ['planned', 'completed']) {
+        testWidgets('OFF plus a swapped $status day: the slot is empty',
+            (tester) async {
+          await tester.runAsync(() async {
+            await HiveService.instance.configBox
+                .put('disable_day_swap_train_ui', true);
+            await HiveService.instance.workoutBox.put('schedule_2026-09-25', {
+              'date': '2026-09-25',
+              'type': 'workout',
+              'workout_name': 'Pull + Core',
+              'status': status,
+              'is_swapped': true,
+              'exercises': <Map<String, dynamic>>[],
+            });
           });
-        });
-        await tester.pumpWidget(ProviderScope(
-          child: MaterialApp(
+          await tester.pumpWidget(MaterialApp(
             home: Scaffold(
               body: Row(children: [
                 const Text('A'),
@@ -164,46 +162,14 @@ void main() {
                 const Text('B'),
               ]),
             ),
-          ),
-        ));
-        await tester.pump();
-        expect(find.byType(DaySwapRowTrailing), findsOneWidget);
-        expect(find.text(DaySwapCopy.movedTag), findsOneWidget);
-        expect(find.byIcon(Icons.swap_vert), findsNothing);
-      });
-
-      testWidgets(
-          'OFF plus a swapped AND completed day — no MOVED tag (DONE wins, spec)',
-          (tester) async {
-        await tester.runAsync(() async {
-          await HiveService.instance.configBox
-              .put('disable_day_swap_train_ui', true);
-          await HiveService.instance.workoutBox.put('schedule_2026-09-25', {
-            'date': '2026-09-25',
-            'type': 'workout',
-            'workout_name': 'Pull + Core',
-            'status': 'completed',
-            'is_swapped': true,
-            'exercises': <Map<String, dynamic>>[],
-          });
+          ));
+          await tester.pump();
+          final row = tester.widget<Row>(find.byType(Row));
+          expect(row.children.length, 2);
+          expect(find.byType(DaySwapRowTrailing), findsNothing);
+          expect(find.byIcon(Icons.swap_vert), findsNothing);
         });
-        await tester.pumpWidget(MaterialApp(
-          home: Scaffold(
-            body: Row(children: [
-              const Text('A'),
-              ...daySwapRowTrailingSlot('2026-09-25'),
-              const Text('B'),
-            ]),
-          ),
-        ));
-        await tester.pump();
-        final row = tester.widget<Row>(find.byType(Row));
-        // Pre-feature shape again: a completed, swapped day is exactly like
-        // "no swapped rows" from this slot's point of view (DONE wins).
-        expect(row.children.length, 2);
-        expect(find.byType(DaySwapRowTrailing), findsNothing);
-        expect(find.text(DaySwapCopy.movedTag), findsNothing);
-      });
+      }
     });
 
     group('wrapWithDaySwapAllowanceFooter (the below-card footer)', () {

@@ -1,8 +1,9 @@
 part of 'screen.dart';
 
 /// The Train week-list row's day-swap trailing slot: the [DaySwapRowTrailing]
-/// widget plus the 8px gap it needs before the EX count — or an empty list
-/// when [date] is null (no real calendar date). Extracted as a top-level
+/// widget (the 32 dp ⇅ button, nothing for a day that cannot move) plus the 8px gap it needs before the EX count
+/// — or an empty list when [date] is null (no real calendar date) or the kill
+/// switch is set. Extracted as a top-level
 /// function (rather than left inline in `_buildCompactRow`) so it is
 /// directly testable: `_buildCompactRow`/`_buildCompactWeekRows` are private
 /// extension methods on `_TrainScreenState` and cannot be pumped from a
@@ -10,28 +11,16 @@ part of 'screen.dart';
 /// of` file is visible to anyone importing `screen.dart` (task-25-fix1, F2 —
 /// the caller must not add layout residue when the kill switch is off).
 ///
-/// task-25-fix2 (coordinator correction, spec lines ~217/699/736,
-/// task-25-brief.md design decision 3): the kill switch
-/// (`disable_day_swap_train_ui`) stops NEW swaps — it hides the ⇅
-/// affordance and the drag interaction — but it must not hide the "⇄
-/// MOVED" tag of a swap that already happened, because that tag is a
-/// DISPLAY of past state, not an affordance. So with the switch off this
-/// slot is empty ONLY when the day is not already moved; a moved,
-/// not-yet-completed day still gets [DaySwapRowTrailing] (which itself
-/// hides the ⇅ when the switch is off, via `enabled && state.movable`) so
-/// its MOVED tag keeps showing. `SwapService.instance.weekStates` is read
-/// directly (not through `daySwapWeekProvider`) because this is a plain
-/// function, not a widget — it uses the exact same `DaySwapDayState.isMoved`
-/// (`DaySwapRules.isMoved`, DONE-wins-over-MOVED already baked in there) that
-/// [DaySwapRowTrailing] itself watches via the provider, so both sides agree
-/// on one canonical predicate.
+/// Founder 2026-12-16 (diagnose `5d2f8a`): the "⇄ MOVED" chip is gone. The kill
+/// switch (`disable_day_swap_train_ui`) stops NEW swaps, so with it set this slot
+/// is empty; the moved mark beside the name ([DaySwapNameCell]) is a DISPLAY of
+/// past state and is drawn whatever the switch says, on a done day too (it reads
+/// the raw `is_swapped`, as Home's calendar does).
 List<Widget> daySwapRowTrailingSlot(String? date) {
   if (date == null) return const [];
-  if (!daySwapTrainUiEnabled()) {
-    final week = SwapService.instance.weekStates(date);
-    final isMoved = week.any((d) => d.date == date && d.isMoved);
-    if (!isMoved) return const [];
-  }
+  // The kill switch hides the ⇅ affordance; the moved mark is drawn beside the
+  // name by [DaySwapMovedMark] and is not part of this slot.
+  if (!daySwapTrainUiEnabled()) return const [];
   return [
     DaySwapRowTrailing(date: date),
     const SizedBox(width: 8),
@@ -262,10 +251,11 @@ extension _WeekRows on _TrainScreenState {
                 ),
               ),
 
-              // Workout name
+              // Workout name + the ⇄ moved mark (same mark as Home's calendar).
+              // The mark never shrinks; the name takes what is left.
               Expanded(
-                child: Text(
-                  restNotDone ? 'Rest' : day.name,
+                child: DaySwapNameCell(
+                  name: restNotDone ? 'Rest' : day.name,
                   style: (restNotDone
                           ? AppTypography.bodySm
                           : AppTypography.h3.copyWith(fontSize: 14))
@@ -274,42 +264,54 @@ extension _WeekRows on _TrainScreenState {
                         ? AppColors.textDim.withValues(alpha: 0.5)
                         : AppColors.textPrimary,
                   ),
-                  overflow: TextOverflow.ellipsis,
+                  date: day.date != null ? istDateStr(day.date!) : null,
                 ),
               ),
 
-              // Day-swap trailing controls: "⇄ MOVED" tag + ⇅ affordance
-              // (Task 24/25). Self-contained; skipped for a day with no
-              // real calendar date (a not-yet-generated future phase), and
-              // for a non-moved dated day when the kill switch is off — a
-              // moved-but-not-completed day still gets it so the MOVED tag
-              // keeps showing (task-25-fix2) — see daySwapRowTrailingSlot's
-              // doc comment.
+              // Day-swap trailing control: the ⇅ affordance (Task 24/25), a
+              // fixed 32 dp slot. Skipped for a day with no real calendar
+              // date and when the kill switch is set — see
+              // daySwapRowTrailingSlot's doc comment.
               ...daySwapRowTrailingSlot(
                   day.date != null ? istDateStr(day.date!) : null),
 
-              // Exercise count (only for workout days, a counted rest-type
-              // row included)
-              if (!restNotDone) ...[
-                Text(
-                  '${day.exerciseCount} EX',
-                  style: AppTypography.monoXs.copyWith(
-                    color: AppColors.textDim,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
+              // Exercise count: at least 30 dp (an empty box for a rest row) so
+              // the ⇅ column and the status column line up; it grows for "12 EX"
+              // and for a large text scale, never shrinks below the text.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 30),
+                child: restNotDone
+                    ? null
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        widthFactor: 1,
+                        child: Text(
+                          '${day.exerciseCount} EX',
+                          style: AppTypography.monoXs.copyWith(
+                            color: AppColors.textDim,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 12),
 
               // Status indicator
-              _buildStatusIndicator(
-                status,
-                isExpanded: (status == _RowStatus.done ||
-                        status == _RowStatus.today ||
-                        restLogged) &&
-                    ref.watch(expandedDayProvider) == dayIndex,
-                inProgress: inProgress,
-                restLogged: restLogged,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 78),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  widthFactor: 1,
+                  child: _buildStatusIndicator(
+                    status,
+                    isExpanded: (status == _RowStatus.done ||
+                            status == _RowStatus.today ||
+                            restLogged) &&
+                        ref.watch(expandedDayProvider) == dayIndex,
+                    inProgress: inProgress,
+                    restLogged: restLogged,
+                  ),
+                ),
               ),
             ],
           ),
