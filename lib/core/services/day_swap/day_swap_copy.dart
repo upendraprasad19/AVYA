@@ -249,6 +249,7 @@ class DaySwapCopy {
       DaySwapRefusal.rescheduled => 'was rescheduled',
       DaySwapRefusal.skipped => 'was skipped',
       DaySwapRefusal.noRow => 'has no workout planned',
+      DaySwapRefusal.tooFarAhead => 'is more than 8 weeks ahead',
       DaySwapRefusal.sameDay ||
       DaySwapRefusal.differentWeek ||
       DaySwapRefusal.allowanceSpent =>
@@ -272,6 +273,8 @@ class DaySwapCopy {
             isPro ? proSpent(limit) : spentTitleFree,
           DaySwapRefusal.sameDay => sameDayLine,
           DaySwapRefusal.differentWeek => differentWeekLine,
+          // OI-594: explicit, so it never depends on the fallthrough below.
+          DaySwapRefusal.tooFarAhead => staleLine(reason, date),
           _ => staleLine(reason, date),
         };
     }

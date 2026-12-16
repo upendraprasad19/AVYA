@@ -66,7 +66,9 @@ void main() {
       expect(
         // OI-538 Landing 4a: the row also supplies `last_workout_date` (the
         // freshness guard, `_shared/streak_fresh.ts`).
-        RegExp(r'\.select\(\s*"user_id,\s*current_streak_weeks,\s*'
+        // OI-598 (2026-12-16): `current_streak_weeks` left the select with the
+        // weeks gate; the days number is the whole rule now.
+        RegExp(r'\.select\(\s*"user_id,\s*'
                 r'current_streak_days,\s*last_workout_date"\s*\)')
             .hasMatch(src),
         isTrue,
@@ -75,21 +77,29 @@ void main() {
       );
     });
 
-    test('eligibility GATES on current_streak_days >= 1', () {
+    test('eligibility GATES on current_streak_days >= STREAK_RISK_MIN_DAYS', () {
       // Selecting it is not enough — without the gate a live-0 user is still
-      // chosen and still told to protect a streak.
+      // chosen and still told to protect a streak. OI-598 (founder
+      // 2026-12-16): the gate is the app's coach-card rule, a 7-day live
+      // streak (`_shared/streak_risk.ts`), which also excludes 0.
       expect(
-        RegExp(r'\.gte\(\s*"current_streak_days"\s*,\s*1\s*\)').hasMatch(src),
+        RegExp(r'\.gte\(\s*"current_streak_days"\s*,\s*STREAK_RISK_MIN_DAYS\s*\)')
+            .hasMatch(src),
         isTrue,
         reason: 'THE FOUNDER CASE: current_streak_days=0 must not be eligible.',
       );
-    });
-
-    test('the weeks gate survives — this is additive, not a replacement', () {
       expect(
-        RegExp(r'\.gte\(\s*"current_streak_weeks"\s*,\s*2\s*\)').hasMatch(src),
+        RegExp(r'import\s*\{\s*STREAK_RISK_MIN_DAYS,\s*streakRiskEligible\s*\}\s*'
+                r'from\s*"\.\./_shared/streak_risk\.ts"')
+            .hasMatch(src),
         isTrue,
       );
+    });
+
+    test('the weeks gate is gone: weeks never decide who is warned (OI-598)', () {
+      // Replaces "the weeks gate survives": the push needed 2+ finished
+      // weeks while the app's card needed 3+, and both left out new users.
+      expect(src.contains('current_streak_weeks'), isFalse);
     });
 
     test('streakDays reads from the user_progress row, NOT the snapshot', () {
@@ -112,7 +122,7 @@ void main() {
       // silently restore the exact two-source contradiction if that gate were
       // ever loosened. The guarantee lives in the query.
       expect(
-        RegExp(r'streakDays\s*=.*\?\?\s*streakWeeks\s*\*\s*7').hasMatch(src),
+        RegExp(r'streakDays\s*=.*\?\?\s*\w*[wW]eeks\s*\*\s*7').hasMatch(src),
         isFalse,
       );
     });

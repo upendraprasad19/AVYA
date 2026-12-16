@@ -10,6 +10,9 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.d
 import '../workout_write_service.dart' show ScheduledDaySwapWrite;
 import 'day_swap_result.dart';
 
+/// OI-594: where a week sits against this week ([DaySwapRules.swapHorizonOf]).
+enum SwapHorizon { past, ok, tooFar }
+
 class DaySwapRules {
   DaySwapRules._();
 
@@ -73,6 +76,34 @@ class DaySwapRules {
     final monday = mondayOf(istDate);
     return [for (var i = 0; i < 7; i++) addDays(monday, i)];
   }
+
+  /// OI-594 (rule 25, founder 2026-12-16: 8 weeks on both sides): how far
+  /// ahead a week may be swapped, the server's `MAX_WEEKS_AHEAD`
+  /// (`supabase/functions/consume-day-swap/logic.ts`), pinned by
+  /// `supabase/functions/_shared/testdata/day_swap_horizon_fixture.json`.
+  static const int maxWeeksAhead = 8;
+
+  /// Where the week of [date] sits against the week of [today] (both IST
+  /// dates): the server's two refusals, `week_start_in_past` and
+  /// `week_start_too_far_ahead`, as one rule.
+  static SwapHorizon swapHorizonOf({
+    required String date,
+    required String today,
+  }) {
+    final days = utcDate(mondayOf(date))
+        .difference(utcDate(mondayOf(today)))
+        .inDays;
+    if (days < 0) return SwapHorizon.past;
+    if (days > maxWeeksAhead * 7) return SwapHorizon.tooFar;
+    return SwapHorizon.ok;
+  }
+
+  /// The swap-time refusal of the horizon: only the far side. A past week
+  /// keeps the existing `past` lock and its words.
+  static DaySwapRefusal? horizonRefusal(String date, {required String today}) =>
+      swapHorizonOf(date: date, today: today) == SwapHorizon.tooFar
+          ? DaySwapRefusal.tooFarAhead
+          : null;
 
   /// Refusal for the PAIR, before any row is read.
   static DaySwapRefusal? pairRefusal(String dateA, String dateB) {

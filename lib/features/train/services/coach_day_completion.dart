@@ -114,13 +114,24 @@ String? loggedNameForPlannedExercise(
   bool Function(Map row)? accept,
 }) {
   final box = HiveService.instance.workoutBox;
-  bool hit(String? name) {
-    if (name == null || name.trim().isEmpty) return false;
+  return plannedExerciseLoggedName(ex, (name) {
     final value = box.get(WorkoutWriteService.exlogKey(date, name));
     if (value == null) return false;
     if (accept == null) return true;
     return value is Map && accept(value);
-  }
+  });
+}
+
+/// The pure core of [loggedNameForPlannedExercise] (OI-616, rule 25): the
+/// name under which planned exercise [ex] counts as logged, given [hasLog]
+/// for a non-blank name; the CURRENT `exercise_name` first, then
+/// `swapped_from`. The 8 pm / 9 pm reminders' port
+/// (`supabase/functions/_shared/partial_day_count.ts` `countPartialDay`) is
+/// pinned to it by `supabase/functions/_shared/testdata/
+/// partial_day_count_fixture.json`.
+String? plannedExerciseLoggedName(Map ex, bool Function(String name) hasLog) {
+  bool hit(String? name) =>
+      name != null && name.trim().isNotEmpty && hasLog(name);
 
   final current = ex['exercise_name'] as String?;
   if (hit(current)) return current;
