@@ -8419,3 +8419,14 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 
 - **Evidence** (4f-i B-pass seat B, re-read by the coordinator): `supabase/functions/_shared/partial_day_count.ts:1-8` says it is the server's mirror of `decideCoachDay` + `loggedPlannedExerciseCount` (`lib/features/train/services/coach_day_completion.dart:96`); the 9 pm push (`streak-guardian/message.ts:70`) and the 8 pm push (`workout-window-closing/message.ts:21`) state "N exercise(s) left" from it. Only Deno tests read it (`_shared/partial_day_count_test.ts`); no fixture is shared with a Dart test, so a change to the app's rule leaves the pushes on the old count (rule 25: never a second copy). morning-alert uses only `partialDayWorkoutName`, not the count.
 - **Outcome**: closed 2026-12-16 on branch `coach-one-rule-b1` (U4, diagnose `c1e616`): one fixture runs the port `countPartialDay` and the app's own `plannedExercisesOf` / `plannedExerciseLoggedName` (extracted pure core) / `decideCoachDay`; the server is checked never louder than the app, and quieter only for a listed reason (`stale_plan_guard`). No server change, no deploy.
+
+## OI-608 — Promo discount: server Math.round(paise*(100-pct)/100) and the paywall's _discountedPaise are two copies with no shared fixture (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-16 — fixture `promo_price_fixture.json` read by `_shared/promo_price_test.ts` and `test/contracts/promo_price_parity_test.dart`; 15 % wiring cases in the three payment functions' Deno suites, each against the frozen origin module
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:validate-promo`, `fn:create-razorpay-order`, `fn:razorpay-webhook`, `fn:verify-payment`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/create-razorpay-order/index.ts:291,327`, `verify-payment/index.ts:127-128` and `razorpay-webhook/index.ts:149-150,214` compute `Math.round(paise * (100 - pct) / 100)`; the paywall's `_discountedPaise` (`lib/shared/widgets/paywall_sheet.dart:317-321`) computes `(basePaise * (100 - pct) / 100).round()`. The same formula today, written twice with no shared fixture (rule 25: never a second copy). JS `Math.round` and Dart `round()` differ at a negative .5 only, so no input differs today; the defect is the second copy.
+- **Outcome**: closed 2026-12-16 on branch `coach-one-rule-b1b` (diagnose `c1e608`, plan `docs/plans/coach-one-rule-batch1b.md`). One rule: `lib/core/utils/promo_price.dart` `discountedPaise` (the paywall) and its port `supabase/functions/_shared/promo_price.ts` `discountedPaise` (create-razorpay-order x2, verify-payment x2, razorpay-webhook x3), the expression unchanged. Founder 2026-12-16: no kill switch (§4.6 waived; the integers are identical for every stored discount). Server half live only after the founder-approved deploys of the three payment functions.

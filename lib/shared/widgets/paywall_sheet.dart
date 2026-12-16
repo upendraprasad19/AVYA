@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/play_billing_service.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/utils/promo_price.dart';
 import 'package:icanbefitter/shared/widgets/paywall_play_body.dart';
 import 'package:icanbefitter/shared/widgets/paywall_unavailable_body.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -306,10 +307,10 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
     }
   }
 
-  /// Discounted charge in **paise**, computed byte-for-byte the way the
-  /// server does it in `create-razorpay-order`:
-  ///   amountPaise = Math.round(basePaise * (100 - discountPct) / 100)
-  /// (in-sync sweep 2026-06-07 / F35). Rounding at paise granularity here —
+  /// Discounted charge in **paise**, by the one promo-price rule the server
+  /// also charges by: `discountedPaise` (`lib/core/utils/promo_price.dart`,
+  /// server port `supabase/functions/_shared/promo_price.ts`, OI-608; first
+  /// aligned in the in-sync sweep 2026-06-07 / F35). Rounding at paise granularity here —
   /// not at rupee granularity — is what keeps the displayed price equal to the
   /// amount Razorpay is actually asked to charge. The old helper rounded in
   /// whole rupees, so e.g. ₹349 @ 15% displayed ₹297 while the server charged
@@ -317,7 +318,7 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
   int _discountedPaise(int basePrice) {
     final basePaise = basePrice * 100;
     if (!_promoApplied || _promoDiscountPct <= 0) return basePaise;
-    return (basePaise * (100 - _promoDiscountPct) / 100).round();
+    return discountedPaise(basePaise, _promoDiscountPct);
   }
 
   /// Discounted price in whole rupees, derived from the server-consistent

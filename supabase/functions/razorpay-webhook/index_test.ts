@@ -1120,3 +1120,34 @@ for (const [label, answer, expected] of [
     },
   });
 }
+
+// ── OI-608 (rule 25): a promo payment at a discount other than 50 % ────────────
+// Every promo scenario above uses 50 %; at 15 % a swapped argument or the other plan's base in
+// `_shared/promo_price.ts` `discountedPaise` resolves a different plan or none, so these pin the wiring.
+const promo15 = (amount: number): Scenario => ({
+  rows: [],
+  amount,
+  notes: { promo_code: "HALF50" },
+  promoRows: [{ code: "HALF50", discount_pct: 15, is_active: true, valid_until: "2099-01-01T00:00:00Z", max_uses: null, used_count: 0 }],
+});
+
+for (const [plan, amount] of [["monthly", 29665], ["yearly", 254915]] as const) {
+  t(`OI-608: a 15 % promo payment of ${amount} paise records one ${plan} row, as origin/main`, async () => {
+    const now = await run(newHandler, promo15(amount), undefined);
+    const golden = await run(originHandler, promo15(amount), undefined);
+    assertEquals(now.res.status, 200);
+    assertEquals(now.res.status, golden.res.status);
+    const rows = subscriptionInserts(now.server);
+    assertEquals(rows.length, 1);
+    assertEquals((rows[0].body as Record<string, unknown>).plan, plan);
+    assertEquals((rows[0].body as Record<string, unknown>).plan, (subscriptionInserts(golden.server)[0].body as Record<string, unknown>).plan);
+  });
+}
+
+t("OI-608: a 15 % promo payment one paise off (29666) matches no plan: no row, as origin/main", async () => {
+  const now = await run(newHandler, promo15(29666), undefined);
+  const golden = await run(originHandler, promo15(29666), undefined);
+  assertEquals(now.res.status, golden.res.status);
+  assertEquals(now.res.status >= 400, true);
+  assertEquals(subscriptionInserts(now.server).length, 0);
+});

@@ -50,6 +50,7 @@ import {
   recordPaidSubscription,
 } from "../_shared/subscription_stacking.ts";
 import { checkStackingMismatch, reportPaymentRecordFailure } from "../_shared/payment_alert.ts";
+import { discountedPaise } from "../_shared/promo_price.ts";
 import { boundedText, codeToken, errorName, notesShape, pgErrorCode, razorpayErrorSummary, stackFrames } from "../_shared/payment_log_safe.ts";
 
 const corsHeaders = {
@@ -146,8 +147,8 @@ async function derivePlanFromAmount(
       }
 
       const pct = promo.discount_pct as number;
-      const discountedMonthly = Math.round(MONTHLY_PAISE * (100 - pct) / 100);
-      const discountedYearly = Math.round(YEARLY_PAISE * (100 - pct) / 100);
+      const discountedMonthly = discountedPaise(MONTHLY_PAISE, pct);
+      const discountedYearly = discountedPaise(YEARLY_PAISE, pct);
 
       if (amountPaise === discountedMonthly) {
         return { plan: "monthly", promoApplied: true, promoCode, originalPaise: MONTHLY_PAISE, discountPct: pct };
@@ -211,7 +212,7 @@ async function computeExpectedAmount(
   }
 
   const pct = promo.discount_pct as number;
-  const discountedPrice = Math.round(fullPrice * (100 - pct) / 100);
+  const discountedPrice = discountedPaise(fullPrice, pct);
   return { expectedPaise: discountedPrice, promoApplied: true, discountPct: pct };
 }
 

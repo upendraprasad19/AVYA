@@ -11770,11 +11770,11 @@ concepts:
       functions; pinned by test/contracts/migration_152_drop_subscription_mirror_test.dart.
     writers:
       - file: supabase/functions/razorpay-webhook/index.ts
-        line_range: 770-782
+        line_range: 771-783
         method: subscriptions insert (the ONLY entitlement write)
         notes: The users.update mirror write this handler used to make was removed; the insert is the whole write.
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 697-784
+        line_range: 698-785
         method: subscriptions insert / canonical end_date
         notes: Same — no users mirror write; the response reports the canonical row's end_date.
       - file: supabase/migrations/038_redeem_referral_atomic.sql
@@ -16285,7 +16285,7 @@ concepts:
       enforced at merge.
     writers:
       - file: docs/blast_radius.yaml
-        line_range: 39-724
+        line_range: 39-728
         method: paths list (declaration order, first match wins)
         notes: |
           THE canonical writer. Exact-path rules must be declared ABOVE the
@@ -18210,7 +18210,7 @@ concepts:
          .maybeSingle() then synthesises PGRST116 and strips PRO.
     writers:
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 701-713
+        line_range: 702-714
         method: payment confirmation handler — subscription insert
         semantic: cloud-write
         notes: |
@@ -18218,7 +18218,7 @@ concepts:
           for an existing active row, so a renewal bought before the old
           end_date lapses leaves TWO active rows for one user.
       - file: supabase/functions/razorpay-webhook/index.ts
-        line_range: 770-793
+        line_range: 771-794
         method: webhook handler — subscription insert
         semantic: cloud-write
         notes: |
@@ -22669,11 +22669,11 @@ concepts:
         method: isEnvExactlyTrue / isStackingEnabled / isTrialPurchaseEnabled / plainEndDate
         notes: The ONE strict "true" switch rule for both secrets (read once per request) and the OFF-branch arithmetic (setDate, byte-identical to origin/main).
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 626-784
+        line_range: 627-785
         method: the insert branch (stackingOn)
         notes: ON assigns canonicalEndDateIso and weInsertedTheRow from the RPC answer; OFF is today's insert and 23505 arms, and sets offInserted only on its own successful insert (the alarm's precondition, consumed after the promo).
       - file: supabase/functions/razorpay-webhook/index.ts
-        line_range: 712-812
+        line_range: 713-813
         method: the insert branch (stackingOn)
         notes: ON assigns endDate (returned as expires_at) and alreadyProcessed = !inserted; OFF is today's insert and 23505 arms, and sets offInserted only on its own successful insert (the alarm's precondition, consumed after the promo).
     readers:
@@ -22741,17 +22741,17 @@ concepts:
       base, subscription_end_date_stacking).
     writers:
       - file: supabase/functions/create-razorpay-order/index.ts
-        line_range: 118-407
+        line_range: 119-408
         method: handler (the guard block, doorOpen, stacksAfter)
         notes: The one guard read, the shut/open decision, and the stacks_after response field and order note.
     readers:
       - file: supabase/functions/razorpay-webhook/index.ts
-        line_range: 712-852
+        line_range: 713-853
         method: the insert branch (OFF-branch mismatch alarm)
         semantic: detect-door-on-order-recorded-off
         notes: Does NOT read stacks_after (payment notes come from the client's checkout options); it reads the database for an active referral_trial row after its own OFF insert.
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 626-820
+        line_range: 627-821
         method: the insert branch (OFF-branch mismatch alarm)
         semantic: detect-door-on-order-recorded-off
         notes: Same alarm as the webhook. The client reader of stacks_after is trial_stacking_client_estimate (Piece B2b).
@@ -23541,12 +23541,12 @@ concepts:
       test/contracts/verify_payment_owner_before_capture_writer_to_reader_test.dart.
     writers:
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 435-469
+        line_range: 436-470
         method: handler — the 400 / 403 ownership guards directly after the Razorpay GET
         semantic: flag-check
     readers:
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 471-523
+        line_range: 472-524
         method: handler — the capture POST and the status echo, reachable only past the guards
         semantic: cloud-write
       - file: lib/core/services/razorpay_service.dart
@@ -23580,11 +23580,11 @@ concepts:
       Source pin: test/contracts/verify_payment_verified_means_active_row_writer_to_reader_test.dart.
     writers:
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 626-784
+        line_range: 627-785
         method: handler — the insert branch with its three replay doors, each gated by the replay gate
         semantic: flag-check
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 849-882
+        line_range: 850-883
         method: the replay decision and its two soft-failure responses (module level, after the handler)
         semantic: flag-check
     readers:
@@ -23630,15 +23630,15 @@ concepts:
         semantic: pure
     readers:
       - file: supabase/functions/verify-payment/index.ts
-        line_range: 1-886
+        line_range: 1-887
         method: every log site on the payment path (insert failure, capture refusal, plan mismatch, pre-SELECT, promo, replay refused / unconfirmed)
         semantic: log
       - file: supabase/functions/razorpay-webhook/index.ts
-        line_range: 1-883
+        line_range: 1-884
         method: every log site on the payment path (insert failure, notes, user_id, capture, plan, promo)
         semantic: log
       - file: supabase/functions/create-razorpay-order/index.ts
-        line_range: 1-411
+        line_range: 1-412
         method: the Razorpay order refusal, the counter and promo failures
         semantic: log
       - file: supabase/functions/validate-promo/index.ts
@@ -23673,12 +23673,12 @@ concepts:
       to "U2 (15c)".
     writers:
       - file: supabase/functions/razorpay-webhook/index.ts
-        line_range: 263-309
+        line_range: 264-310
         method: rereadIsCaptured
         semantic: cloud-read
     readers:
       - file: supabase/functions/razorpay-webhook/index.ts
-        line_range: 546-606
+        line_range: 547-607
         method: handler — captureRefused branch (recover, or 502)
         semantic: flag-check
     hive:
@@ -23705,7 +23705,7 @@ concepts:
       retries 502/503/504, and each retry would spend a unit.
     writers:
       - file: supabase/functions/create-razorpay-order/index.ts
-        line_range: 141-193
+        line_range: 142-194
         method: handler — consume_quota('create_order', bucketStart, ORDER_QUOTA_LIMIT)
         semantic: cloud-write
       - file: supabase/functions/_shared/order_abuse_guards.ts
@@ -23714,7 +23714,7 @@ concepts:
         semantic: pure
     readers:
       - file: supabase/functions/create-razorpay-order/index.ts
-        line_range: 154-193
+        line_range: 155-194
         method: handler — usedCount === -1 / rateErr refusals
         semantic: flag-check
       - file: lib/core/services/razorpay_service.dart
@@ -23759,7 +23759,7 @@ concepts:
         semantic: cloud-write
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 256-307
+        line_range: 257-308
         method: _validatePromoCode — valid == true, else shows data['reason']; the call passes spendsQuotaPerCall (OI-414), so a thrown gateway error reaches the catch after one attempt
         semantic: cloud-read
       - file: supabase/functions/_shared/founder_digest_content.ts
@@ -23793,7 +23793,7 @@ concepts:
         semantic: pure
     readers:
       - file: supabase/functions/create-razorpay-order/index.ts
-        line_range: 263-292
+        line_range: 264-293
         method: handler — strict promo at order time
         semantic: flag-check
       - file: supabase/functions/validate-promo/index.ts
@@ -24191,7 +24191,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 466-476
+        line_range: 467-477
         method: _PaywallSheetState.build (none-mode branch)
         semantic: flag-check
         fields_read: [showsPurchaseUi]
@@ -25426,3 +25426,48 @@ concepts:
       - "a second partial-day count without the fixture"
     class_constraints: |
       1. A change to either rule changes the fixture, and both tests run it.
+
+  - concept: promo_price_rule
+    domain: subscription
+    behavioral_test_path: test/contracts/promo_price_parity_test.dart
+    description: |
+      OI-608 (rule 25, diagnose c1e608): the discounted charge of a promo code in paise,
+      Math.round(base * (100 - pct) / 100). The app's discountedPaise (lib/core/utils/promo_price.dart,
+      shown by the paywall) is the rule; the three payment functions charge and accept through the port
+      _shared/promo_price.ts discountedPaise. One fixture,
+      supabase/functions/_shared/testdata/promo_price_fixture.json. The discount is 1..90 by the
+      promo_codes CHECK (migration 160), so Dart round() and JS Math.round agree on every input.
+    writers:
+      - file: lib/core/utils/promo_price.dart
+        line_range: 1-9999
+        method: discountedPaise
+        semantic: discounted-paise-half-up
+    readers:
+      - file: lib/shared/widgets/paywall_sheet.dart
+        line_range: 1-9999
+        method: _discountedPaise
+        semantic: the-paywall-price
+      - file: supabase/functions/create-razorpay-order/index.ts
+        line_range: 1-9999
+        method: handler
+        semantic: the-order-amount-through-the-port
+      - file: supabase/functions/verify-payment/index.ts
+        line_range: 1-9999
+        method: derivePlanFromAmount
+        semantic: the-promo-amounts-a-payment-may-carry
+      - file: supabase/functions/razorpay-webhook/index.ts
+        line_range: 1-9999
+        method: computeExpectedAmount
+        semantic: the-promo-amounts-a-payment-may-carry
+    hive:
+      box: null
+      key: null
+      shape: "none"
+    cloud:
+      table: promo_codes
+      columns: [discount_pct]
+    forbidden_legacy_patterns:
+      - "Math.round(... * (100 - pct) / 100) written in a payment function"
+    class_constraints: |
+      1. A new text or check that states a promo price calls discountedPaise; a change to the rule changes
+         the fixture, and both tests run it.
