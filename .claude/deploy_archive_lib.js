@@ -46,7 +46,12 @@ function writePending(checkoutRoot, fnName, files, shortSha, pid = process.pid) 
   const dir = archiveDir(checkoutRoot, fnName);
   fs.mkdirSync(dir, { recursive: true });
   const p = path.join(dir, `vpending_${shortSha}_${pid}.json`);
-  fs.writeFileSync(p, JSON.stringify(files, null, 2), 'utf-8');
+  try {
+    fs.writeFileSync(p, JSON.stringify(files, null, 2), 'utf-8');
+  } catch (e) {
+    try { fs.unlinkSync(p); } catch (e2) { /* nothing was written */ }
+    throw e; // no truncated archive is left behind; the caller deploys unarchived and says so
+  }
   return p;
 }
 
@@ -82,17 +87,50 @@ function finalize(pendingPath, version) {
   if (!fs.existsSync(pendingPath)) throw new Error(`pending archive vanished: ${pendingPath}`);
   const dir = path.dirname(pendingPath);
   const known = Number.isInteger(version) && version > 0;
-  const finalPath = path.join(dir, known ? versionedName(version, m[1]) : `vunknown_${m[1]}_${m[2]}.json`);
+  let finalPath = path.join(dir, known ? versionedName(version, m[1]) : `vunknown_${m[1]}_${m[2]}.json`);
+  // Same version + sha is the same payload (overwrite is fine); an unknown outcome must never
+  // overwrite an earlier unknown one (a reused pid with the same sha).
+  if (!known && fs.existsSync(finalPath)) finalPath = finalPath.replace(/\.json$/, `_${Date.now()}.json`);
   fs.renameSync(pendingPath, finalPath);
   if (!known) return { finalPath, pruned: [] };
   // Newest = highest real version; mtime only breaks ties (a checkout or pull resets mtimes).
-  const all = fs.readdirSync(dir)
-    .filter((n) => VERSIONED.test(n) && path.join(dir, n) !== finalPath)
-    .map((n) => ({ p: path.join(dir, n), v: Number(VERSIONED.exec(n)[1]), m: fs.statSync(path.join(dir, n)).mtimeMs }))
-    .sort((a, b) => (b.v - a.v) || (b.m - a.m));
+  // The rename has happened: from here on a prune problem must NOT make the caller think the
+  // archive was not named. Each entry is tolerated on its own.
+  const all = [];
+  for (const n of fs.readdirSync(dir)) {
+    if (!VERSIONED.test(n) || path.join(dir, n) === finalPath) continue;
+    try { all.push({ p: path.join(dir, n), v: Number(VERSIONED.exec(n)[1]), m: fs.statSync(path.join(dir, n)).mtimeMs }); } catch (e) { /* vanished */ }
+  }
+  all.sort((a, b) => (b.v - a.v) || (b.m - a.m));
   const pruned = [];
-  for (const stale of all.slice(KEEP - 1)) { fs.unlinkSync(stale.p); pruned.push(stale.p); }
+  for (const stale of all.slice(KEEP - 1)) {
+    try { fs.unlinkSync(stale.p); pruned.push(stale.p); } catch (e) { /* leave it */ }
+  }
   return { finalPath, pruned };
 }
 
-module.exports = { KEEP, isDefiniteRejection, fallbackVersion, archiveDir, versionedName, parseVersion, writePending, discard, finalize };
+// 2xx: name the archive by the version in the response; else ask `getText` (an injected
+// async function returning the function's JSON text, or null; it may THROW) and believe the
+// answer only for a function updated by this deploy. Whatever happens in the lookup, the
+// archive ends as v<version>_ or vunknown_, never left as vpending_.
+async function settleSuccess(pendingPath, responseText, getText, deployStartedMs) {
+  let version = parseVersion(responseText);
+  if (version == null) {
+    try {
+      const t = await getText();
+      if (t != null) version = fallbackVersion(t, deployStartedMs);
+    } catch (e) { /* version stays null */ }
+  }
+  return { version, ...finalize(pendingPath, version) };
+}
+
+// Non-2xx or a thrown request. Only a definite rejection discards; anything else may have
+// deployed, so the copy is kept as vunknown_.
+function settleFailure(pendingPath, status) {
+  if (status != null && isDefiniteRejection(status)) {
+    return { discarded: discard(pendingPath), finalPath: null };
+  }
+  return { discarded: false, finalPath: finalize(pendingPath, null).finalPath };
+}
+
+module.exports = { settleSuccess, settleFailure, KEEP, isDefiniteRejection, fallbackVersion, archiveDir, versionedName, parseVersion, writePending, discard, finalize };

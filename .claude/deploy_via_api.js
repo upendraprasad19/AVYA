@@ -601,7 +601,8 @@ function parseMultipartFiles(buf, contentType) {
 const archiveLib = require('./deploy_archive_lib.js');
 
 // Written BEFORE the POST (a copy survives a failed network call) as
-// vpending_<sha>.json; finalizeArchive() renames it to the returned version.
+// vpending_<sha>_<pid>.json; settled afterwards by deploy_archive_lib.js (settleSuccess /
+// settleFailure): v<version>_<sha>.json, vunknown_<sha>_<pid>.json, or discarded.
 function archivePayload(fnName, files, headSha) {
   try {
     // The sha must be PROVENANCE, not just "whatever HEAD happened to be".
@@ -617,48 +618,49 @@ function archivePayload(fnName, files, headSha) {
     console.log(`[deploy] Archived payload (version pending) to ${path.relative(REPO_ROOT, pendingPath)}`);
     return pendingPath;
   } catch (e) {
-    console.warn(`[deploy] Archive failed (non-fatal): ${e.message}`);
+    console.warn(`[deploy] Archive failed (non-fatal, the deploy continues UNARCHIVED): ${e.message}`);
     return null;
   }
 }
 
-// The deploy may have landed (thrown fetch, 5xx): keep the copy as vunknown_<sha>_<pid>.json.
-function keepUnknown(pendingPath, why) {
+// Failure path. Only a definite rejection discards; a thrown fetch, an unreadable body or a
+// 5xx may have deployed, so the copy is kept as vunknown_<sha>_<pid>.json.
+function settleFailedDeploy(pendingPath, status, why) {
   if (!pendingPath) return;
   try {
-    const { finalPath } = archiveLib.finalize(pendingPath, null);
-    console.error(`[deploy] ${why}: deploy state unknown. Archive kept as ${path.relative(REPO_ROOT, finalPath)} for manual triage.`);
+    const r = archiveLib.settleFailure(pendingPath, status);
+    if (r.finalPath) {
+      console.error(`[deploy] ${why}: deploy state unknown. Archive kept as ${path.relative(REPO_ROOT, r.finalPath)} for manual triage.`);
+    } else if (!r.discarded) {
+      console.error(`[deploy] ${why}: could not delete the pending archive ${pendingPath}; remove it by hand.`);
+    }
   } catch (e) {
-    console.error(`[deploy] ${why}: could not rename the pending archive (${e.message}); it stays at ${pendingPath}.`);
+    console.error(`[deploy] ${why}: could not settle the pending archive (${e.message}); it stays at ${pendingPath}.`);
   }
 }
 
-// After a 2xx deploy: name the archive by the version Supabase returned (falling
-// back to a GET of the function), then prune to the 3 newest per function.
+// After a 2xx deploy: name the archive by the version Supabase returned (falling back to a
+// guarded GET of the function, see settleSuccess), then prune to the 3 newest per function.
 async function finalizeArchive(pendingPath, responseText, fnName, projectRef, deployStartedMs) {
   if (!pendingPath) return;
+  const getText = async () => {
+    const r = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/functions/${fnName}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    return r.ok ? await r.text() : null;
+  };
   try {
-    let version = archiveLib.parseVersion(responseText);
-    if (version == null) {
-      // Fallback: ask the API, but only believe it when the function was updated by
-      // THIS deploy (a concurrent deploy between the POST and the GET would otherwise
-      // hand us its version).
-      const r = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/functions/${fnName}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (r.ok) version = archiveLib.fallbackVersion(await r.text(), deployStartedMs);
-    }
-    if (version == null) {
-      console.warn('[deploy] Deploy response carried no version and the function read could not confirm one: archive will be named vunknown_<sha>.json.');
-    }
-    const { finalPath, pruned } = archiveLib.finalize(pendingPath, version);
+    const { version, finalPath, pruned } = await archiveLib.settleSuccess(pendingPath, responseText, getText, deployStartedMs);
+    if (version == null) console.warn('[deploy] No version could be confirmed for this deploy.');
     console.log(`[deploy] Archive named ${path.relative(REPO_ROOT, finalPath)} — commit it with your branch.`);
     for (const p of pruned) console.log(`[deploy] Pruned old archive ${path.relative(REPO_ROOT, p)}`);
   } catch (e) {
-    console.warn(`[deploy] Archive finalize failed (non-fatal), pending copy kept: ${e.message}`);
+    console.warn(`[deploy] Archive finalize failed (non-fatal): ${e.message}`);
+    settleFailedDeploy(pendingArchiveStillPending(pendingPath), null, 'Archive finalize failed');
   }
 }
+function pendingArchiveStillPending(p) { return fs.existsSync(p) ? p : null; }
 
 function currentHeadSha() {
   try {
@@ -986,22 +988,22 @@ async function confirmOrAbort() {
   } catch (e) {
     // The request may have reached the server before the socket died: the deploy state is
     // UNKNOWN, so the pre-POST copy is kept as vunknown_*.
-    keepUnknown(pendingArchive, 'POST threw');
+    settleFailedDeploy(pendingArchive, null, 'POST threw');
     throw e;
   }
   const dt = Date.now() - t0;
-  const text = await res.text();
+  let text;
+  try {
+    text = await res.text();
+  } catch (e) {
+    settleFailedDeploy(pendingArchive, null, 'reading the response failed');
+    throw e;
+  }
   console.log(`[deploy] HTTP ${res.status} in ${dt}ms`);
   console.log(`[deploy] Response body: ${text}`);
 
   if (!res.ok) {
-    if (pendingArchive) {
-      if (archiveLib.isDefiniteRejection(res.status)) {
-        archiveLib.discard(pendingArchive); // definite rejection: nothing deployed
-      } else {
-        keepUnknown(pendingArchive, `HTTP ${res.status}`);
-      }
-    }
+    settleFailedDeploy(pendingArchive, res.status, `HTTP ${res.status}`);
     process.exit(1);
   }
 

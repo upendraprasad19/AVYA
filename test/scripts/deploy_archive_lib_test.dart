@@ -138,6 +138,71 @@ void main() {
     expect(node('$js$list'), 'vunknown_nosha_11.json,vunknown_nosha_22.json');
   });
 
+  test('settleSuccess: a GET that THROWS still ends as vunknown_, never vpending_', () {
+    final js = '$mk'
+        '''
+      l.settleSuccess(w('ok',7),'{"no":"version"}',async()=>{throw new Error('timeout')},1)
+        .then(r=>{console.log(r.version===null, require('path').basename(r.finalPath)); console.log(fs.readdirSync(dir()).sort().join(','))});
+    ''';
+    expect(node(js), 'true vunknown_ok_7.json\nvunknown_ok_7.json');
+  });
+
+  test('settleSuccess: a version in the response needs no GET; a stale GET is refused', () {
+    final js = '$mk'
+        '''
+      (async()=>{
+        const a=await l.settleSuccess(w('a',1),'{"version":12}',async()=>{throw new Error('must not be called')},1);
+        const b=await l.settleSuccess(w('b',2),'{}',async()=>'{"version":99,"updated_at":10}',1000000);
+        const c=await l.settleSuccess(w('c',3),'{}',async()=>'{"version":13,"updated_at":1000000}',1000000);
+        console.log(a.version,b.version,c.version);
+      })();
+    ''';
+    expect(node(js), '12 null 13');
+  });
+
+  test('settleFailure: only a definite rejection discards; the rest is kept as vunknown_', () {
+    final js = '$mk'
+        '''
+      const r1=l.settleFailure(w('rej',1),401);
+      const r2=l.settleFailure(w('five',2),503);
+      const r3=l.settleFailure(w('net',3),null);
+      console.log(r1.discarded, r1.finalPath, r2.finalPath.endsWith('vunknown_five_2.json'), r3.finalPath.endsWith('vunknown_net_3.json'));
+    ''';
+    expect(node('$js$list'), 'true null true true\nvunknown_five_2.json,vunknown_net_3.json');
+  });
+
+  test('a reused pid with the same sha never overwrites an earlier unknown archive', () {
+    final js = '$mk'
+        '''
+      l.finalize(w('nosha',5),null); l.finalize(w('nosha',5),null);
+    ''';
+    expect(node('$js$list').split(',').length, 2);
+  });
+
+  test('a prune that cannot delete an old entry still reports the finalized file', () {
+    final js = '$mk'
+        '''
+      const d=dir();
+      for (const v of [1,2,3]) fs.mkdirSync(d+'/v'+v+'_dir.json'); // unlink on a directory throws
+      const r=l.finalize(w('new',1),9);
+      console.log(require('path').basename(r.finalPath), r.pruned.length);
+    ''';
+    expect(node(js), 'v9_new.json 0');
+  });
+
+  test('a failed pending write (disk full) leaves nothing behind', () {
+    // /dev/full makes writeFileSync fail with ENOSPC after the open succeeded, the real shape
+    // of a truncated archive. A symlink stands in for the pending path.
+    if (!File('/dev/full').existsSync()) return;
+    final js = '$mk'
+        '''
+      const d=dir(); fs.symlinkSync('/dev/full', d+'/vpending_bad_1.json');
+      try { w('bad',1); console.log('no throw'); } catch(e) { console.log('threw', e.code); }
+      console.log(fs.existsSync(d+'/vpending_bad_1.json') || (()=>{try{fs.lstatSync(d+'/vpending_bad_1.json');return true}catch(e){return false}})());
+    ''';
+    expect(node(js), 'threw ENOSPC\nfalse');
+  });
+
   test('finalize fails loudly (not silently) when the pending file vanished', () {
     final r = Process.runSync('node', [
       '-e',
@@ -147,24 +212,21 @@ void main() {
     expect(r.stderr as String, contains('pending archive vanished'));
   });
 
-  test('deploy_via_api.js wiring: archive before POST; only a definite rejection discards; the rest kept', () {
+  test('deploy_via_api.js wiring: archive before POST; every failure goes through settleFailedDeploy', () {
     int at(String x) => script.indexOf(x);
     final archive = at('const pendingArchive = archivePayload(');
     final post = at('console.log(`[deploy] POST \${url}`);');
-    final threw = at("keepUnknown(pendingArchive, 'POST threw');");
-    final reject = at('if (archiveLib.isDefiniteRejection(res.status)) {');
-    final discard = at('archiveLib.discard(pendingArchive); // definite rejection');
-    final fiveXx = at('keepUnknown(pendingArchive, `HTTP \${res.status}`);');
+    final threw = at("settleFailedDeploy(pendingArchive, null, 'POST threw');");
+    final body = at("settleFailedDeploy(pendingArchive, null, 'reading the response failed');");
+    final status = at('settleFailedDeploy(pendingArchive, res.status, `HTTP \${res.status}`);');
     final fin = at('await finalizeArchive(pendingArchive, text, fnName, projectRef, t0);');
-    final all = [archive, post, threw, reject, discard, fiveXx, fin];
+    final all = [archive, post, threw, body, status, fin];
     expect(all.every((i) => i > 0), isTrue, reason: '$all');
-    expect(archive < post, isTrue, reason: 'the copy is written BEFORE the POST');
-    expect(post < threw && threw < reject && reject < discard && discard < fiveXx && fiveXx < fin,
-        isTrue, reason: '$all');
-    expect('archiveLib.discard('.allMatches(script).length, 1,
-        reason: 'a thrown fetch or a 5xx must KEEP the copy (deploy state unknown)');
-    expect(script, contains('archiveLib.fallbackVersion('));
-    expect(script, contains('Archive finalize failed (non-fatal)'),
-        reason: 'finalizeArchive swallows its own errors so a good deploy still exits 0');
+    expect(archive < post && post < threw && threw < body && body < status && status < fin, isTrue,
+        reason: '$all');
+    expect(script.contains('archiveLib.discard('), isFalse,
+        reason: 'the script never discards directly: settleFailure decides (definite rejection only)');
+    expect(script, contains('archiveLib.settleSuccess('));
+    expect(script, contains('archiveLib.settleFailure('));
   });
 }
