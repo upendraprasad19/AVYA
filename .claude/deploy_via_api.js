@@ -624,26 +624,35 @@ function archivePayload(fnName, files, headSha) {
 
 // After a 2xx deploy: name the archive by the version Supabase returned (falling
 // back to a GET of the function), then prune to the 3 newest per function.
-async function finalizeArchive(pendingPath, responseText, fnName, projectRef) {
+async function finalizeArchive(pendingPath, responseText, fnName, projectRef, deployStartedMs) {
   if (!pendingPath) return;
   try {
     let version = archiveLib.parseVersion(responseText);
     if (version == null) {
+      // Fallback: ask the API, but only believe it when the function was updated by
+      // THIS deploy (a concurrent deploy between the POST and the GET would otherwise
+      // hand us its version).
       const r = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/functions/${fnName}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
         signal: AbortSignal.timeout(15000),
       });
-      if (r.ok) version = archiveLib.parseVersion(await r.text());
+      if (r.ok) {
+        const txt = await r.text();
+        let updated = null;
+        try { updated = JSON.parse(txt).updated_at; } catch (e) { /* not JSON */ }
+        if (typeof updated === 'number' && updated >= deployStartedMs - 5000) {
+          version = archiveLib.parseVersion(txt);
+        }
+      }
     }
     if (version == null) {
-      console.warn('[deploy] Archive left as vpending_* (deploy response carried no version).');
-      return;
+      console.warn('[deploy] Deploy response carried no version and the function read could not confirm one: archive will be named vunknown_<sha>.json.');
     }
     const { finalPath, pruned } = archiveLib.finalize(pendingPath, version);
     console.log(`[deploy] Archive named ${path.relative(REPO_ROOT, finalPath)} — commit it with your branch.`);
     for (const p of pruned) console.log(`[deploy] Pruned old archive ${path.relative(REPO_ROOT, p)}`);
   } catch (e) {
-    console.warn(`[deploy] Archive finalize failed (non-fatal): ${e.message}`);
+    console.warn(`[deploy] Archive finalize failed (non-fatal), pending copy kept: ${e.message}`);
   }
 }
 
@@ -971,7 +980,9 @@ async function confirmOrAbort() {
       body,
     });
   } catch (e) {
-    if (pendingArchive) archiveLib.discard(pendingArchive);
+    // The request may have reached the server before the socket died: the deploy state is
+    // UNKNOWN, so the pre-POST copy is kept.
+    if (pendingArchive) console.error(`[deploy] POST threw; deploy state unknown. Pending archive kept: ${path.relative(REPO_ROOT, pendingArchive)}`);
     throw e;
   }
   const dt = Date.now() - t0;
@@ -980,11 +991,17 @@ async function confirmOrAbort() {
   console.log(`[deploy] Response body: ${text}`);
 
   if (!res.ok) {
-    if (pendingArchive) archiveLib.discard(pendingArchive);
+    if (pendingArchive) {
+      if (res.status >= 400 && res.status < 500) {
+        archiveLib.discard(pendingArchive); // definite rejection: nothing deployed
+      } else {
+        console.error(`[deploy] HTTP ${res.status}: deploy state unknown. Pending archive kept: ${path.relative(REPO_ROOT, pendingArchive)}`);
+      }
+    }
     process.exit(1);
   }
 
-  await finalizeArchive(pendingArchive, text, fnName, projectRef);
+  await finalizeArchive(pendingArchive, text, fnName, projectRef, t0);
 
   // I3: post-deploy smoke step. Runs on forward deploys AND rollbacks
   // (rollbacks need verification too — you just deployed *something*).

@@ -7,10 +7,14 @@
 // code is the NAME: `v<N>` was "files in the dir + 1", capped by the 3-file prune at 4,
 // so it meant nothing. It is now the Supabase function version the deploy returned.
 // The archive is written BEFORE the POST (a copy survives a failed network call), so it
-// is first `vpending_<sha>_<pid>.json` and is renamed once the version is known. A
-// deploy that fails discards its pending file; a crashed one leaves it, and a later
-// archive of the same function removes pending files older than PENDING_STALE_MS.
-// Pending files are never counted by the prune.
+// is first `vpending_<sha>_<pid>.json` and is renamed once the version is known. Only a
+// DEFINITE rejection (HTTP 4xx) discards it: a thrown fetch or a 5xx may still have
+// deployed, so that copy is kept. A later archive of the same function sweeps pending
+// files older than PENDING_STALE_MS whose writer process is gone. A deploy that
+// succeeded but whose version could not be learned becomes `vunknown_<sha>.json`.
+// Pending and unknown files are never counted by the prune; the file just finalized is
+// never pruned (a rollback recreates the function at a LOW version while legacy v4 files
+// from the old file-count naming still sit in the directory).
 const fs = require('fs');
 const path = require('path');
 
@@ -18,6 +22,10 @@ const KEEP = 3;
 const PENDING_STALE_MS = 60 * 60 * 1000;
 const VERSIONED = /^v(\d+)_.+\.json$/;
 const PENDING = /^vpending_(.+)_(\d+)\.json$/;
+
+function pidAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
 
 function archiveDir(checkoutRoot, fnName) {
   return path.join(checkoutRoot, 'backups', 'edge_function_payloads', fnName);
@@ -44,7 +52,11 @@ function writePending(checkoutRoot, fnName, files, shortSha, pid = process.pid) 
     if (!PENDING.test(n)) continue;
     const p = path.join(dir, n);
     try {
-      if (now - fs.statSync(p).mtimeMs > PENDING_STALE_MS) fs.unlinkSync(p);
+      const pid = Number(PENDING.exec(n)[2]);
+      if (now - fs.statSync(p).mtimeMs > PENDING_STALE_MS && !pidAlive(pid)) {
+        fs.unlinkSync(p);
+        console.warn(`[deploy] swept stale pending archive ${n}`);
+      }
     } catch (e) { /* raced with another deploy: leave it */ }
   }
   const p = path.join(dir, `vpending_${shortSha}_${pid}.json`);
@@ -57,22 +69,25 @@ function discard(pendingPath) {
   try { fs.unlinkSync(pendingPath); return true; } catch (e) { return false; }
 }
 
-// Rename a pending archive to its version name, then prune. Returns { finalPath, pruned }.
+// Rename a pending archive to its version name (`vunknown_` when the version could not
+// be learned), then prune. Returns { finalPath, pruned }.
 function finalize(pendingPath, version) {
   const m = PENDING.exec(path.basename(pendingPath));
   if (!m) throw new Error(`not a pending archive: ${pendingPath}`);
   if (!fs.existsSync(pendingPath)) throw new Error(`pending archive vanished: ${pendingPath}`);
   const dir = path.dirname(pendingPath);
-  const finalPath = path.join(dir, versionedName(version, m[1]));
+  const known = Number.isInteger(version) && version > 0;
+  const finalPath = path.join(dir, known ? versionedName(version, m[1]) : `vunknown_${m[1]}.json`);
   fs.renameSync(pendingPath, finalPath);
+  if (!known) return { finalPath, pruned: [] };
   // Newest = highest real version; mtime only breaks ties (a checkout or pull resets mtimes).
   const all = fs.readdirSync(dir)
-    .filter((n) => VERSIONED.test(n))
+    .filter((n) => VERSIONED.test(n) && path.join(dir, n) !== finalPath)
     .map((n) => ({ p: path.join(dir, n), v: Number(VERSIONED.exec(n)[1]), m: fs.statSync(path.join(dir, n)).mtimeMs }))
     .sort((a, b) => (b.v - a.v) || (b.m - a.m));
   const pruned = [];
-  for (const stale of all.slice(KEEP)) { fs.unlinkSync(stale.p); pruned.push(stale.p); }
+  for (const stale of all.slice(KEEP - 1)) { fs.unlinkSync(stale.p); pruned.push(stale.p); }
   return { finalPath, pruned };
 }
 
-module.exports = { KEEP, PENDING_STALE_MS, archiveDir, versionedName, parseVersion, writePending, discard, finalize };
+module.exports = { KEEP, pidAlive, PENDING_STALE_MS, archiveDir, versionedName, parseVersion, writePending, discard, finalize };
