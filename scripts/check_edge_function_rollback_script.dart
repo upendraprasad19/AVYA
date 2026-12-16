@@ -85,7 +85,7 @@ void main(List<String> args) {
   if (!archiveDir.existsSync()) {
     failures.add(
       'backups/edge_function_payloads/ directory missing (every deploy '
-      'archives <fn>/v<N>_<sha>.json here; pruned to 3 most recent)',
+      'archives <fn>/v<version>_<sha>.json here; pruned to 3 most recent)',
     );
   }
 

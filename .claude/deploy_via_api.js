@@ -64,7 +64,8 @@
  *      asserts a tolerated response (2xx for most, 401 for auth-required
  *      functions like verify-payment). Smoke failures log a WARN with the
  *      rollback command pre-baked; do NOT auto-rollback (operator call).
- *   3. Payload archive — every deploy writes `backups/edge_function_payloads/<fn>/v<N>_<sha>.json`.
+ *   3. Payload archive — every deploy writes `backups/edge_function_payloads/<fn>/v<version>_<sha>.json`
+ *      in this script's own checkout (<version> = the Supabase function version).
  *      Pruned to the 3 most recent on every deploy. Regenerable from git
  *      so no PII concerns; serves as a fast-path for "redeploy v(N-1)".
  *
@@ -163,7 +164,7 @@ FLAGS
 
 I3 SAFETY FEATURES (audit 2026-05-20)
   - Every forward deploy archives its payload under
-    backups/edge_function_payloads/<fn>/v<N>_<sha>.json
+    backups/edge_function_payloads/<fn>/v<version>_<sha>.json (own checkout)
     (pruned to 3 most recent per function).
   - Every forward deploy runs a post-deploy smoke check:
       POST <fn-url>  body={"smoke":true}
@@ -596,18 +597,13 @@ function parseMultipartFiles(buf, contentType) {
 }
 
 // --- I3: payload archive -------------------------------------------------
-const ARCHIVE_DIR = path.resolve(REPO_ROOT, 'backups', 'edge_function_payloads');
+// Root = this script's own checkout (a worktree commits it on its branch); name = v<Supabase version>_<sha>.
+const archiveLib = require('./deploy_archive_lib.js');
 
+// Written BEFORE the POST (a copy survives a failed network call) as
+// vpending_<sha>.json; finalizeArchive() renames it to the returned version.
 function archivePayload(fnName, files, headSha) {
   try {
-    const dir = path.join(ARCHIVE_DIR, fnName);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    // Filename: v<N>_<sha>.json — N is monotonic per-function counter
-    // derived from how many archives currently exist + 1.
-    const existing = fs.readdirSync(dir).filter((n) => n.endsWith('.json'));
-    const nextN = existing.length + 1;
     // The sha must be PROVENANCE, not just "whatever HEAD happened to be".
     // headSha comes from REPO_ROOT, but --functions-dir can point at a
     // DIFFERENT worktree, so the two routinely disagree. Observed 2026-08-10:
@@ -617,25 +613,37 @@ function archivePayload(fnName, files, headSha) {
     // Anyone doing rollback archaeology would check out that sha and find
     // source that never produced this payload. Verify before claiming.
     const shortSha = provenanceSha(fnName, files, headSha);
-    const archivePath = path.join(dir, `v${nextN}_${shortSha}.json`);
-    fs.writeFileSync(archivePath, JSON.stringify(files, null, 2), 'utf-8');
-    console.log(`[deploy] Archived payload to ${path.relative(REPO_ROOT, archivePath)}`);
-
-    // Prune to most recent 3 by mtime.
-    const allArchives = fs.readdirSync(dir)
-      .filter((n) => n.endsWith('.json'))
-      .map((n) => ({ name: n, path: path.join(dir, n), mtime: fs.statSync(path.join(dir, n)).mtimeMs }))
-      .sort((a, b) => b.mtime - a.mtime);
-    if (allArchives.length > 3) {
-      for (const stale of allArchives.slice(3)) {
-        fs.unlinkSync(stale.path);
-        console.log(`[deploy] Pruned old archive ${path.relative(REPO_ROOT, stale.path)}`);
-      }
-    }
-    return archivePath;
+    const pendingPath = archiveLib.writePending(REPO_ROOT, fnName, files, shortSha);
+    console.log(`[deploy] Archived payload (version pending) to ${path.relative(REPO_ROOT, pendingPath)}`);
+    return pendingPath;
   } catch (e) {
     console.warn(`[deploy] Archive failed (non-fatal): ${e.message}`);
     return null;
+  }
+}
+
+// After a 2xx deploy: name the archive by the version Supabase returned (falling
+// back to a GET of the function), then prune to the 3 newest per function.
+async function finalizeArchive(pendingPath, responseText, fnName, projectRef) {
+  if (!pendingPath) return;
+  try {
+    let version = archiveLib.parseVersion(responseText);
+    if (version == null) {
+      const r = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/functions/${fnName}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (r.ok) version = archiveLib.parseVersion(await r.text());
+    }
+    if (version == null) {
+      console.warn('[deploy] Archive left as vpending_* (deploy response carried no version).');
+      return;
+    }
+    const { finalPath, pruned } = archiveLib.finalize(pendingPath, version);
+    console.log(`[deploy] Archive named ${path.relative(REPO_ROOT, finalPath)} — commit it with your branch.`);
+    for (const p of pruned) console.log(`[deploy] Pruned old archive ${path.relative(REPO_ROOT, p)}`);
+  } catch (e) {
+    console.warn(`[deploy] Archive finalize failed (non-fatal): ${e.message}`);
   }
 }
 
@@ -948,26 +956,35 @@ async function confirmOrAbort() {
   // Archive the payload BEFORE posting so we keep a copy even if the
   // network call fails partway through.
   const headSha = currentHeadSha();
-  archivePayload(fnName, payload, mode === 'rollback-git' ? resolvedSha : headSha);
+  const pendingArchive = archivePayload(fnName, payload, mode === 'rollback-git' ? resolvedSha : headSha);
 
   console.log(`[deploy] POST ${url}`);
   const t0 = Date.now();
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': `multipart/form-data; boundary=${boundary}`,
-    },
-    body,
-  });
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+      },
+      body,
+    });
+  } catch (e) {
+    if (pendingArchive) archiveLib.discard(pendingArchive);
+    throw e;
+  }
   const dt = Date.now() - t0;
   const text = await res.text();
   console.log(`[deploy] HTTP ${res.status} in ${dt}ms`);
   console.log(`[deploy] Response body: ${text}`);
 
   if (!res.ok) {
+    if (pendingArchive) archiveLib.discard(pendingArchive);
     process.exit(1);
   }
+
+  await finalizeArchive(pendingArchive, text, fnName, projectRef);
 
   // I3: post-deploy smoke step. Runs on forward deploys AND rollbacks
   // (rollbacks need verification too — you just deployed *something*).

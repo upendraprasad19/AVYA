@@ -84,7 +84,7 @@ Use this to sanity-check the SHA before pulling the trigger.
 3. Writes the reconstructed payload to
    `.claude/_payload_<fn>_rollback_<short-sha>.json`.
 4. Prompts the operator to type `yes` (skip with `--yes` for CI).
-5. Archives the payload to `backups/edge_function_payloads/<fn>/v<N>_<sha>.json`
+5. Archives the payload to `backups/edge_function_payloads/<fn>/v<version>_<sha>.json`
    (pruned to the 3 most recent per function).
 6. POSTs to `https://api.supabase.com/v1/projects/<ref>/functions/deploy?slug=<fn>`.
 7. Runs the post-deploy smoke step: `POST` to the deployed function URL
@@ -152,7 +152,7 @@ verified it via another channel), pass `--no-smoke`. Discouraged.
 Every rollback leaves:
 - The reconstructed payload at `.claude/_payload_<fn>_rollback_<sha>.json`
   (gitignored — not committed).
-- An archived payload at `backups/edge_function_payloads/<fn>/v<N>_<sha>.json`
+- An archived payload at `backups/edge_function_payloads/<fn>/v<version>_<sha>.json`
   (committed; serves as the historical record).
 - A snapshot of the cloud-pre-rollback state (if applicable) at
   `.claude/_snapshots/<fn>_<ts>.json` (gitignored).

@@ -127,7 +127,7 @@ The script (B3 deliverable from audit 2026-05-20), read from `deploy_via_api.js`
 3. Diffs it against HEAD and asks for confirmation (`--yes` skips the prompt; `--dry-run` stops after the diff and needs no token)
 4. Deploys, then runs the smoke step (unless `--no-smoke`)
 
-The deployed payload is also archived under `backups/edge_function_payloads/<fn>/v<N>_<short-sha>.json` (last 3 retained per function).
+The deployed payload is also archived under `backups/edge_function_payloads/<fn>/v<version>_<short-sha>.json`, in the checkout the script runs from, so a worktree commits it on its own branch (`<version>` is the Supabase function version the deploy returned; last 3 retained per function; a deploy whose response carried no version leaves `vpending_<sha>_<pid>.json`; a failed deploy discards its pending file).
 
 ### 3.3 Communicate rollback
 
