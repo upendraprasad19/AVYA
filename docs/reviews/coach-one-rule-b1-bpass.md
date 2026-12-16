@@ -5,8 +5,8 @@ blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror, missing_input, asserted_fixture_value]
 findings_count: 4
-verdict: pending
-verdict_note: the founder sets accepted after reading the triage below; all four findings have a non-pending status.
+verdict: accepted
+verdict_note: accepted 2026-12-16 by the author under the founder's delegation in chat ("after the B pass, can you not take that decision"); every finding terminal (3 fixed and mutation-proven, 1 informational), CI green on 6c224fb5.
 ---
 
 # Code Review — coach-one-rule-b1 (PR #540), B-pass
@@ -79,7 +79,7 @@ The fixes below land in one commit on top of 99362ef55.
 16 mutants. 12 turned tests red. Of the 4 survivors, 3 are Findings 2 and 4, plus the Dart-side view of Finding 2 (the registry test keeps the import alone). Full table in the seat's report, kept in the session transcript.
 
 ## Founder triage notes
-<filled in by founder during triage>
+Founder delegated the accept decision to the author in chat on 2026-12-16. Accepted: findings 1-3 fixed (each mutation-proven), finding 4 false_alarm by the seat's own account; CI green on 6c224fb5 with the fixes.
 
 ## Tuning entry
 - **2026-12-16** - blast-radius platform - 4 findings; 1 false_alarm (informational equivalent mutant); tuning: none to the lenses. The inserted-lines sub-check found 7 stale cites; the author's hunk-mapping sweep over main's registry found 27, plus one phantom reader. Run the sweep before dispatch, not after.
