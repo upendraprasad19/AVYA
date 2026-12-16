@@ -57,5 +57,10 @@
     "artifact": "aab",
     "built_at": "2026-12-16T03:47:02.393754Z",
     "purchase_mode": "none"
+  },
+  "1.0.0+53": {
+    "artifact": "aab",
+    "built_at": "2026-12-16T15:04:47.368825Z",
+    "purchase_mode": "none"
   }
 }

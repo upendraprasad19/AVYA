@@ -2556,3 +2556,11 @@ added, false of the flip being performed.
 - **Fix pattern:** state the argument at every site, enforce it with a gate over the call's own arguments (`scripts/check_snackbar_action_persist.dart`, a depth-1 walk with strings and comments blanked), pin the SDK default in a widget test so an upgrade is noticed, and give the guarded state its own time bound (`NutritionWriteService.kUndoWindow`, clock stepped back reads as expired).
 - **Test:** `test/widgets/action_snackbar_dismisses_test.dart`, `test/contracts/undo_window_behavioral_test.dart`, `test/scripts/snackbar_action_persist_lib_test.dart`.
 - **Prior incidents:** none; OI-653 (a bar without an action that also stays) is NOT explained by it.
+
+### 2.206 A store refuses a permission the app never needed, and only at the last step (`b3e8a5`)
+
+- **Telltale:** a release passes CI, the build and internal testing, then Play's pre-submit check on "Publishing overview" reports "Use alternative system pickers for photos / videos".
+- **Root-cause shape:** a manifest declares `READ_MEDIA_IMAGES` for work the system chooser (`image_picker`) does without any permission; a library can also merge one in.
+- **Fix pattern:** strip it with `tools:node="remove"` (not only delete the line), test every `android/app/src/*/AndroidManifest.xml`, and check the MERGED release manifest of the built bundle. Read Play's checks on each release.
+- **Test:** `test/contracts/android_media_permission_test.dart`.
+- **Prior incidents:** none found.
