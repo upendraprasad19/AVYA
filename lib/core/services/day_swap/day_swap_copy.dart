@@ -124,8 +124,6 @@ class DaySwapCopy {
       '${_join(w.runDates.map(weekdayShort).toList())} as rest days in a row.';
 
   // ── After a swap (toast) ────────────────────────────────────────
-  static const movedTag = '⇄ MOVED';
-
   static String toastTitle(String dateA, String dateB) {
     final (first, second) = _ordered(dateA, dateB);
     return '${weekdayLong(first)} and ${weekdayLong(second)} swapped.';

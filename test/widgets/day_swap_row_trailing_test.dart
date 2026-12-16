@@ -142,23 +142,65 @@ void main() {
       expect(find.text(DaySwapCopy.pickerTitle(fri)), findsOneWidget);
     });
 
-    testWidgets('shows the MOVED tag for a swapped, not-yet-completed day',
+    Future<void> pumpMark(WidgetTester tester, String date) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [subscriptionInfoProvider.overrideWith(() => _Sub(true))],
+        child: MaterialApp(home: Scaffold(body: DaySwapMovedMark(date: date))),
+      ));
+      await tester.pump();
+    }
+
+    testWidgets('no chip text any more: the trailing slot draws only the ⇅',
         (tester) async {
       await tester.runAsync(() => HiveService.instance.workoutBox
           .put('schedule_$fri', workout(fri, 'Legs + Core', isSwapped: true)));
       await pump(tester, fri);
-      expect(find.text(DaySwapCopy.movedTag), findsOneWidget);
+      expect(find.text('⇄ MOVED'), findsNothing);
+      expect(find.byIcon(Icons.swap_horiz), findsNothing);
+      expect(find.byIcon(Icons.swap_vert), findsOneWidget);
     });
 
-    testWidgets('the MOVED tag stays even when the kill switch is set',
+    testWidgets('a day that cannot move keeps a 32 dp empty slot',
         (tester) async {
-      await tester.runAsync(() => HiveService.instance.workoutBox
-          .put('schedule_$fri', workout(fri, 'Legs + Core', isSwapped: true)));
-      await tester.runAsync(() => HiveService.instance.configBox
-          .put('disable_day_swap_train_ui', true));
-      await pump(tester, fri);
-      expect(find.text(DaySwapCopy.movedTag), findsOneWidget);
-      expect(find.byIcon(Icons.swap_vert), findsNothing);
+      await pump(tester, sat);
+      final box = tester.widget<SizedBox>(find.byType(SizedBox).first);
+      expect(box.width, 32);
+    });
+
+    group('DaySwapMovedMark (the ⇄ beside the name, same rule as Home)', () {
+      testWidgets('shows for a swapped, not-yet-completed day',
+          (tester) async {
+        await tester.runAsync(() => HiveService.instance.workoutBox.put(
+            'schedule_$fri', workout(fri, 'Legs + Core', isSwapped: true)));
+        await pumpMark(tester, fri);
+        expect(find.byKey(ValueKey('train_moved_mark_$fri')), findsOneWidget);
+        expect(find.bySemanticsLabel('Moved'), findsOneWidget);
+      });
+
+      testWidgets('STAYS on a swapped day that is already completed',
+          (tester) async {
+        await tester.runAsync(() => HiveService.instance.workoutBox.put(
+            'schedule_$sat',
+            workout(sat, 'Legs + Core',
+                status: 'completed', isSwapped: true)));
+        await pumpMark(tester, sat);
+        expect(find.byKey(ValueKey('train_moved_mark_$sat')), findsOneWidget);
+      });
+
+      testWidgets('is absent on a day that was never swapped', (tester) async {
+        await pumpMark(tester, fri);
+        expect(find.byIcon(Icons.swap_horiz), findsNothing);
+      });
+
+      testWidgets('is not hidden by the kill switch (display of past state)',
+          (tester) async {
+        await tester.runAsync(() => HiveService.instance.workoutBox.put(
+            'schedule_$fri', workout(fri, 'Legs + Core', isSwapped: true)));
+        await tester.runAsync(() => HiveService.instance.configBox
+            .put('disable_day_swap_train_ui', true));
+        await pumpMark(tester, fri);
+        expect(find.byKey(ValueKey('train_moved_mark_$fri')), findsOneWidget);
+      });
     });
   });
 }

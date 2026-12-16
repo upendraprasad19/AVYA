@@ -1,8 +1,9 @@
 part of 'screen.dart';
 
 /// The Train week-list row's day-swap trailing slot: the [DaySwapRowTrailing]
-/// widget plus the 8px gap it needs before the EX count — or an empty list
-/// when [date] is null (no real calendar date). Extracted as a top-level
+/// widget (a fixed 32 dp ⇅ slot) plus the 8px gap it needs before the EX count
+/// — or an empty list when [date] is null (no real calendar date) or the kill
+/// switch is set. Extracted as a top-level
 /// function (rather than left inline in `_buildCompactRow`) so it is
 /// directly testable: `_buildCompactRow`/`_buildCompactWeekRows` are private
 /// extension methods on `_TrainScreenState` and cannot be pumped from a
@@ -27,11 +28,9 @@ part of 'screen.dart';
 /// on one canonical predicate.
 List<Widget> daySwapRowTrailingSlot(String? date) {
   if (date == null) return const [];
-  if (!daySwapTrainUiEnabled()) {
-    final week = SwapService.instance.weekStates(date);
-    final isMoved = week.any((d) => d.date == date && d.isMoved);
-    if (!isMoved) return const [];
-  }
+  // The kill switch hides the ⇅ affordance; the moved mark is drawn beside the
+  // name by [DaySwapMovedMark] and is not part of this slot.
+  if (!daySwapTrainUiEnabled()) return const [];
   return [
     DaySwapRowTrailing(date: date),
     const SizedBox(width: 8),
@@ -262,54 +261,73 @@ extension _WeekRows on _TrainScreenState {
                 ),
               ),
 
-              // Workout name
+              // Workout name + the ⇄ moved mark (same mark as Home's calendar).
+              // The mark never shrinks; the name takes what is left.
               Expanded(
-                child: Text(
-                  restNotDone ? 'Rest' : day.name,
-                  style: (restNotDone
-                          ? AppTypography.bodySm
-                          : AppTypography.h3.copyWith(fontSize: 14))
-                      .copyWith(
-                    color: restNotDone
-                        ? AppColors.textDim.withValues(alpha: 0.5)
-                        : AppColors.textPrimary,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        restNotDone ? 'Rest' : day.name,
+                        style: (restNotDone
+                                ? AppTypography.bodySm
+                                : AppTypography.h3.copyWith(fontSize: 14))
+                            .copyWith(
+                          color: restNotDone
+                              ? AppColors.textDim.withValues(alpha: 0.5)
+                              : AppColors.textPrimary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (day.date != null)
+                      DaySwapMovedMark(date: istDateStr(day.date!)),
+                  ],
                 ),
               ),
 
-              // Day-swap trailing controls: "⇄ MOVED" tag + ⇅ affordance
-              // (Task 24/25). Self-contained; skipped for a day with no
-              // real calendar date (a not-yet-generated future phase), and
-              // for a non-moved dated day when the kill switch is off — a
-              // moved-but-not-completed day still gets it so the MOVED tag
-              // keeps showing (task-25-fix2) — see daySwapRowTrailingSlot's
-              // doc comment.
+              // Day-swap trailing control: the ⇅ affordance (Task 24/25), a
+              // fixed 32 dp slot. Skipped for a day with no real calendar
+              // date and when the kill switch is set — see
+              // daySwapRowTrailingSlot's doc comment.
               ...daySwapRowTrailingSlot(
                   day.date != null ? istDateStr(day.date!) : null),
 
-              // Exercise count (only for workout days, a counted rest-type
-              // row included)
-              if (!restNotDone) ...[
-                Text(
-                  '${day.exerciseCount} EX',
-                  style: AppTypography.monoXs.copyWith(
-                    color: AppColors.textDim,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
+              // Exercise count: a fixed 40 dp box (empty for a rest row) so the
+              // ⇅ column and the status column line up down the list.
+              SizedBox(
+                width: 40,
+                child: restNotDone
+                    ? null
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '${day.exerciseCount} EX',
+                          style: AppTypography.monoXs.copyWith(
+                            color: AppColors.textDim,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 12),
 
               // Status indicator
-              _buildStatusIndicator(
-                status,
-                isExpanded: (status == _RowStatus.done ||
-                        status == _RowStatus.today ||
-                        restLogged) &&
-                    ref.watch(expandedDayProvider) == dayIndex,
-                inProgress: inProgress,
-                restLogged: restLogged,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 78),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  widthFactor: 1,
+                  child: _buildStatusIndicator(
+                    status,
+                    isExpanded: (status == _RowStatus.done ||
+                            status == _RowStatus.today ||
+                            restLogged) &&
+                        ref.watch(expandedDayProvider) == dayIndex,
+                    inProgress: inProgress,
+                    restLogged: restLogged,
+                  ),
+                ),
               ),
             ],
           ),

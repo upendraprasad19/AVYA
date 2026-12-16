@@ -56,7 +56,6 @@ void main() {
             after: pro(used: 1),
             currentWeekStart: week),
         'Legs + Core is now tomorrow. 2 swaps left this week.');
-    expect(DaySwapCopy.movedTag, '⇄ MOVED');
   });
 
   test('toast names the other workout when the earlier date got a rest day',
