@@ -37,7 +37,7 @@ proposed_fix: |
 regression_test_planned: |
   test/contracts/android_media_permission_test.dart: every src/*/AndroidManifest.xml asks for no media permission; main carries the three removals and keeps CAMERA; both cancel branches return no message. Source-level (presence) only.
 mutation_proof: |
-  4 mutants, each applied (asserted) and red: marker dropped from IMAGES (2 failures); VIDEO removal deleted (1); permission added to the debug manifest (1); cancel message restored (1).
+  7 mutants, each applied (asserted) and red: marker dropped from IMAGES (2 failures); VIDEO removal deleted (1); permission added to the debug manifest (1); cancel message restored (1); CAMERA stripped (1); single-quoted VIDEO in debug (1); good return commented out above a messaged one (1).
 impact_analysis: |
   Android manifest and two strings. Photo picking uses the system chooser and CAMERA, both unchanged. Not verified here: a phone run; the merged release manifest is checked after the +53 build.
 touched_layers_checked:

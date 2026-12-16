@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/read_screen_source.dart';
+
 const _media = [
   'READ_MEDIA_IMAGES',
   'READ_MEDIA_VIDEO',
@@ -38,7 +40,12 @@ void main() {
           .allMatches(entry.value)
           .map((m) => m.group(0)!);
       for (final tag in tags) {
-        if (!_media.any((p) => tag.contains('android.permission.$p"'))) continue;
+        // Either quote style is valid XML.
+        if (!_media.any(
+          (p) => RegExp('android\\.permission\\.$p["\']').hasMatch(tag),
+        )) {
+          continue;
+        }
         expect(tag.contains('tools:node="remove"'), isTrue,
             reason: '${entry.key}: $tag would ship a media permission');
       }
@@ -59,14 +66,23 @@ void main() {
   });
 
   test('the camera permission stays', () {
-    expect(main, contains('android:name="android.permission.CAMERA"'));
+    final camera = RegExp(
+      r'<uses-permission\b[^>]*android\.permission\.CAMERA["\x27][^>]*>',
+    );
+    expect(camera.hasMatch(main), isTrue, reason: 'main must declare CAMERA');
+    for (final entry in manifests.entries) {
+      for (final tag in camera.allMatches(entry.value)) {
+        expect(tag.group(0)!.contains('tools:node="remove"'), isFalse,
+            reason: '${entry.key} strips the camera permission');
+      }
+    }
   });
 
   // Source check: pickImage needs a platform channel.
   test('cancelling the avatar or banner picker shows no message', () {
-    final source =
-        File('lib/features/profile/providers/profile_provider.dart')
-            .readAsStringSync();
+    final source = readSourceFileStripped(
+      'lib/features/profile/providers/profile_provider.dart',
+    );
     final blocks = RegExp(r'if \(picked == null\) \{(.*?)\n\s*\}', dotAll: true)
         .allMatches(source)
         .map((m) => m.group(1)!)
