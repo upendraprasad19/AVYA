@@ -42,7 +42,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column or table changes." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data is written or migrated; user_custom_foods is read as before." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "ai-proxy is the one bundle whose behaviour changes (the only caller of runToolLoop and geminiChatWithTools); deployed from the merge commit after the merge, the live version read first as the rollback. Six other bundles carry gemini.ts and never reach the changed path; they are not redeployed." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "ai-proxy is the one bundle whose behaviour changes (the only caller of runToolLoop and geminiChatWithTools); deployed from the merge commit after the merge, the live version read first as the rollback. DONE 2026-12-18 03:44 IST: ai-proxy v146 to v147 from 062328e46 (PR 557), read back file for file equal to that commit, booted (the module answered its own 401 to an anon bearer); rollback source: main at 384a06a14 (v146). No forced meal ask had run yet at that time. Six other bundles carry gemini.ts and never reach the changed path; they are not redeployed." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "no cron-dispatched function reaches the changed code." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
