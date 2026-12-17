@@ -325,7 +325,8 @@ Deno.test("ai-proxy: the switch is read once, logged, and feeds the head and the
   // pushes after them: no index write, no suffix text of its own.
   assertEquals(count(proxy, "chatLeadParts("), 1);
   assertEquals(
-    count(proxy, "const promptParts: string[] = chatLeadParts({\n      chatSuffixOff,\n      isChatChannel,\n      writeClaimRule: ruleOn,\n      mealItems: mealOn,\n    });"),
+    // OI-591: + parityTextRules (the app's water sizes in the ICBF block follow the parity switch).
+    count(proxy, "const promptParts: string[] = chatLeadParts({\n      chatSuffixOff,\n      isChatChannel,\n      writeClaimRule: ruleOn,\n      mealItems: mealOn,\n      parityTextRules: parityTextOn,\n    });"),
     1,
   );
   // Every mention of promptParts in code is the declaration, a .push( or the

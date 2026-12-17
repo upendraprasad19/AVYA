@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
@@ -455,16 +456,8 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       final daysPerWeek = _parseInt(a['days_per_week'], fallback: 4);
       final equipmentAccess =equipmentAccessOf(a);
 
-      final dob = DateTime.tryParse(dobString);
-      int age = 25;
-      if (dob != null) {
-        final now = DateTime.now();
-        age = now.year - dob.year;
-        if (now.month < dob.month ||
-            (now.month == dob.month && now.day < dob.day)) {
-          age--;
-        }
-      }
+      // OI-692: the app's one age rule; no usable age keeps the fallback 25.
+      final int age = ageYearsOn(dobString, DateTime.now()) ?? 25;
 
       final lifestyleActivity =
           a['lifestyle_activity'] as String? ?? 'desk_job';
@@ -857,16 +850,8 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   void _generatePrediction(Map<String, dynamic> profile) async {
     try {
       final dob = profile['date_of_birth'] as String? ?? '';
-      int age = 25;
-      final dobDate = DateTime.tryParse(dob);
-      if (dobDate != null) {
-        final now = DateTime.now();
-        age = now.year - dobDate.year;
-        if (now.month < dobDate.month ||
-            (now.month == dobDate.month && now.day < dobDate.day)) {
-          age--;
-        }
-      }
+      // OI-692: the app's one age rule; no usable age keeps the fallback 25.
+      final int age = ageYearsOn(dob, DateTime.now()) ?? 25;
 
       const rulesBlock = '''
 CRITICAL OUTPUT RULES:

@@ -133,6 +133,14 @@ export function isFloorRank(code: string | null | undefined): boolean {
   return code != null && code === kRankLadder[0].code;
 }
 
+// OI-615: the ONE server reader of a rank's display name (the ladder's `displayName`, which
+// supabase/functions/_shared/testdata/rank_ladder_fixture.json pins to the app's kRankLadder). An
+// unknown code reads as the code itself. ceremony_text.ts and proactive-coach-promotion/congrats.ts
+// each held a hand copy of these names before.
+export function rankDisplayName(code: string): string {
+  return kRankLadder.find((e) => e.code === code)?.displayName ?? code;
+}
+
 export function ranksUpTo(code: string): RankLadderEntry[] {
   const target = kRankLadder.find((r) => r.code === code);
   if (!target) return [kRankLadder[0]];

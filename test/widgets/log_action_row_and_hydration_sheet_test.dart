@@ -123,6 +123,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.read(waterIntakeProvider), 250,
           reason: 'the sheet must write through WaterIntakeNotifier.addWater');
+      // B-pass 297678e87 finding 1: each button logs the amount it shows.
+      await tester.tap(find.textContaining('500'));
+      await tester.pumpAndSettle();
+      expect(c.read(waterIntakeProvider), 750,
+          reason: 'the + 500ML button logs 500 ml');
     });
 
     testWidgets('the close button dismisses the sheet', (tester) async {

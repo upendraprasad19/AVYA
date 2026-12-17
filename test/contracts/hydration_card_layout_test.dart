@@ -19,12 +19,13 @@ void main() {
     // Water row primitives
     expect(source.contains('WardGlassGrid'), isTrue,
         reason: 'Water row must include WardGlassGrid (8-cell)');
-    expect(source.contains("'+ 250ML'") || source.contains('+ 250ML'),
-        isTrue,
+    // OI-591: the two quick-add amounts are the GLASS (250) and BOTTLE (500)
+    // entries of the one size table, labelled '+ <ml>ML' (was two literals).
+    expect(source.contains("_quickAddButton(waterQuickSize('glass'))"), isTrue,
         reason: 'Water row must show the +250ML quick-add button');
-    expect(source.contains("'+ 500ML'") || source.contains('+ 500ML'),
-        isTrue,
+    expect(source.contains("_quickAddButton(waterQuickSize('bottle'))"), isTrue,
         reason: 'Water row must show the +500ML quick-add button');
+    expect(source.contains(r"final label = '+ ${size.ml}ML';"), isTrue);
 
     // Urine row primitives
     expect(source.contains('URINE STATUS') || source.contains('URINE'),

@@ -23,6 +23,7 @@
 /// SyncQueue entry per write.
 library;
 
+import 'package:icanbefitter/core/utils/age_years.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -210,7 +211,7 @@ class StatSnapshotService {
         'weight_kg': profile['current_weight_kg'],
         'body_fat_pct': profile['body_fat_percent'],
         'height_cm': profile['height_cm'],
-        'age_years': _ageFromDob(profile['date_of_birth'] as String?),
+        'age_years': ageYearsOn(profile['date_of_birth'], DateTime.now()),
         'measurements': null,
         'photos': null,
         'avg_calories_7d': 0,
@@ -272,7 +273,7 @@ class StatSnapshotService {
         'weight_kg': _latestWeight(),
         'body_fat_pct': profile?['body_fat_percent'],
         'height_cm': profile?['height_cm'],
-        'age_years': _ageFromDob(profile?['date_of_birth'] as String?),
+        'age_years': ageYearsOn(profile?['date_of_birth'], DateTime.now()),
         'avg_calories_7d': averages['calories'],
         'avg_protein_7d': averages['protein'],
         'avg_steps_7d': averages['steps'],
@@ -327,7 +328,7 @@ class StatSnapshotService {
         'weight_kg': _latestWeight(),
         'body_fat_pct': profile?['body_fat_percent'],
         'height_cm': profile?['height_cm'],
-        'age_years': _ageFromDob(profile?['date_of_birth'] as String?),
+        'age_years': ageYearsOn(profile?['date_of_birth'], DateTime.now()),
         'measurements': measurements,
         'photos': photos.isEmpty ? null : photos,
         'avg_calories_7d': averages['calories'],
@@ -410,18 +411,8 @@ class StatSnapshotService {
 
   // ── Helpers ────────────────────────────────────────────────────
 
-  int? _ageFromDob(String? dobIso) {
-    if (dobIso == null || dobIso.isEmpty) return null;
-    final dob = DateTime.tryParse(dobIso);
-    if (dob == null) return null;
-    final now = DateTime.now();
-    var age = now.year - dob.year;
-    if (now.month < dob.month ||
-        (now.month == dob.month && now.day < dob.day)) {
-      age--;
-    }
-    return age;
-  }
+  // OI-692: `age_years` is the app's one age rule (age_years.dart); the
+  // private copy that lived here is gone.
 
   /// OI-538 Landing 3b: the weight Home's chart shows as latest (the ONE
   /// weigh-in list, newest DAY last). It used to take the row written last

@@ -5,8 +5,9 @@
 // its pre-3d-iii text (PARITY_TOOL_OLD in parity_text_legacy.ts, same ids)
 // on the OUTPUT of toolToFunctionDeclaration. Every entry matches exactly
 // once in both states (parity_text_rules_test.ts). No entry names
-// logMealByText or scheduleTemplate (applyWriteClaimDescriptions rewrites
-// those two before the declarations are built).
+// scheduleTemplate, and the one logMealByText entry (OI-601) names a clause
+// applyWriteClaimDescriptions does not rewrite (that function rewrites those
+// two tools before the declarations are built).
 
 import type { GeminiFunctionDeclaration, GeminiSchema } from "./tools/zodToGemini.ts";
 import { PARITY_TOOL_OLD } from "./parity_text_legacy.ts";
@@ -82,6 +83,10 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
     "How bad the user says it is. It does NOT change the swaps: mild, moderate and severe get the same swap list, so never say otherwise. When severe, also tell the user to rest that area and see a doctor before training it." },
   { id: "getFormCues.exercise_name", tool: "getFormCues", path: "exercise_name", new:
     "The exercise's name as the app shows it, or another name the library lists for it (e.g. 'Bench Press', 'Romanian Deadlift', 'Pull Up'). Use the name from the user's workout if available." },
+  // OI-601: suggestMeal exists (PRO), so the text no longer says it is "coming later". This row and
+  // applyWriteClaimDescriptions never touch the same span of the description (parity_text_rules_test.ts).
+  { id: "logMealByText.suggestMeal", tool: "logMealByText", path: "description", new:
+    "(the suggestMeal tool answers that, when it is offered)" },
 ];
 
 /** The schema node a dotted property path names (null when absent). */

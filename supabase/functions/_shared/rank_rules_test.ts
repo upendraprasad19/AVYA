@@ -9,6 +9,7 @@ import {
   type EvalState,
   parseStampMs,
   qualifies,
+  rankDisplayName,
   rankServiceDaysOf,
   rankServiceWeeksOf,
 } from "./rank_engine.ts";
@@ -80,6 +81,8 @@ Deno.test("rank_ladder_fixture: kRankLadder and kRankGates, every field", () => 
   for (const r of ladder.rungs) {
     const e = kRankLadder.find((x) => x.code === r.code)!;
     assertEquals([e.ordinal, e.minWeeks, e.isTerminal], [r.ordinal, r.min_weeks, r.is_terminal], r.code);
+    // OI-615: the one server reader of a rank's name, against the fixture the Dart test reads.
+    assertEquals(rankDisplayName(r.code), r.display_name, `${r.code} display name`);
     const g = kRankGates[r.code] as Record<string, number | undefined>;
     for (const f of fields) assertEquals(g[f] ?? null, r.gate[f], `${r.code}.${f}`);
     assertEquals(Object.keys(g).filter((k) => !fields.includes(k)), [], `${r.code}: a gate field the fixture does not know`);
