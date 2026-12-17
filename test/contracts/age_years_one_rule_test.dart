@@ -101,6 +101,9 @@ void main() {
       expect(stat.contains('_ageFromDob'), isFalse);
       final repo = code('lib/shared/repositories/user_repository.dart');
       expect(repo.contains('final ruleAge = ageYearsOn(dob, DateTime.now());'), isTrue);
+      // B-pass 297678e87 finding 2: this site's own fallback is 25.
+      expect(RegExp(r'int age = 25;\s*final ruleAge = ageYearsOn\(')
+          .hasMatch(repo), isTrue);
       expect(repo.contains('if (ruleAge != null && ruleAge > 0) age = ruleAge;'), isTrue);
       final resolver = code('lib/core/utils/nutrition_targets_resolver.dart');
       expect(resolver.contains('final ruleAge = ageYearsOn(dob, now ?? DateTime.now());'), isTrue);
@@ -136,6 +139,13 @@ void main() {
       expect(ageYearsOn('2027-01-01', now), isNull);
       expect(ageYearsOn('1890-01-01', now), isNull);
       expect(ageYearsOn(DateTime(1994, 3, 1), now), isNull);
+      // B-pass 297678e87 finding 2: the plausibility edge itself.
+      String born(int yearsAgo) =>
+          '${now.year - yearsAgo}-01-01';
+      expect(ageYearsOn(born(kImplausibleAgeYears - 1), now),
+          kImplausibleAgeYears - 1);
+      expect(ageYearsOn(born(kImplausibleAgeYears), now), isNull);
+      expect(kImplausibleAgeYears, 120);
     });
   });
 

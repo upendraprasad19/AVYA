@@ -19,6 +19,7 @@ import 'package:icanbefitter/core/constants/water_sizes.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/home/widgets/water_quick_sheet.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -26,6 +27,13 @@ String _code(String path) => File(path)
     .readAsLinesSync()
     .where((l) => !l.trimLeft().startsWith('//'))
     .join('\n');
+
+class _CountingWater extends WaterIntakeNotifier {
+  @override
+  int build() => 0;
+  @override
+  Future<void> addWater(int ml) async => state = state + ml;
+}
 
 void main() {
   final fixture = jsonDecode(File(
@@ -70,6 +78,14 @@ void main() {
     final card = _code('lib/features/nutrition/widgets/hydration_card.dart');
     expect(RegExp(r'_quickAddButton\(\s*[^w]').hasMatch(card.replaceFirst(
         'Widget _quickAddButton(WaterQuickSize size)', '')), isFalse);
+    // B-pass 297678e87 finding 3: the sync part file keeps a typed glass
+    // size for the cloud `glasses` column; it must equal the table's.
+    final sync = _code('lib/core/services/sync/sync_nutrition.dart');
+    final typed = RegExp(r"'glasses': \(raw / (\d+)\)\.round\(\),")
+        .allMatches(sync)
+        .toList();
+    expect(typed, hasLength(1));
+    expect(int.parse(typed.single.group(1)!), waterQuickSize('glass').ml);
     final provider =
         _code('lib/features/nutrition/providers/nutrition_provider.dart');
     expect(
@@ -130,14 +146,26 @@ void main() {
         }
         await closing;
       });
-      await tester.pumpWidget(const ProviderScope(
-        child: MaterialApp(home: Scaffold(body: WaterQuickSheet())),
+      await tester.pumpWidget(ProviderScope(
+        overrides: [waterIntakeProvider.overrideWith(_CountingWater.new)],
+        child: const MaterialApp(home: Scaffold(body: WaterQuickSheet())),
       ));
       await tester.pump();
       for (final s in sizes) {
         final size = waterQuickSize(s['key'] as String);
         expect(find.text('${s['ml']}ML'), findsOneWidget);
         expect(find.text(size.label), findsOneWidget);
+      }
+      // B-pass 297678e87 finding 1: each button LOGS the amount it shows.
+      final c = ProviderScope.containerOf(
+          tester.element(find.byType(WaterQuickSheet)));
+      for (final s in sizes) {
+        final before = c.read(waterIntakeProvider);
+        await tester.tap(find.text('${s['ml']}ML'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(c.read(waterIntakeProvider) - before, s['ml'],
+            reason: 'the ${s['ml']}ML button logs ${s['ml']} ml');
       }
       expect(tester.takeException(), isNull);
     });

@@ -15,6 +15,11 @@
 // test/contracts/age_years_one_rule_test.dart holds the rule: no other file
 // under lib/ subtracts a birth year, and the snapshot's `profile.age` is this
 // function's answer (absent when it is null). Pure: no Hive, no Riverpod.
+//
+// The DAY each caller passes is its own (B-pass 297678e87, finding 5): the
+// coach snapshot passes the IST calendar day (root CLAUDE.md §4.5; pinned by
+// "the day is IST" in the test above), the other callers the device's clock.
+// The two differ only on a device not set to IST, within hours of a birthday.
 library;
 
 /// An age at or above this is treated as unreadable, not as a very old user.
