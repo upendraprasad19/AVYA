@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/hive_service.dart';
+import '../../../core/services/workout_write_service.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -21,21 +22,32 @@ import '../../../core/utils/weight_text.dart';
 import '../../../shared/widgets/wardroom/ward_button.dart';
 import '../../../shared/widgets/wardroom/ward_number_input.dart';
 import '../../train/services/log_exercise_logic.dart'
-    show logSetBoundsError, planRepsPrefill;
+    show logSetBoundsError, logSetTypeFieldError, planRepsPrefill;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
+import '../services/tool_dispatcher.dart' show coachExerciseNameForId;
 
 /// One capture row: a scheduled exercise plus the controllers for its sets.
 class _ExerciseCapture {
   final String exerciseId;
   final String name;
+
+  /// OI-693: the name the dispatcher will log this row under and the
+  /// library's logging type for it, read once when the sheet loads (null: the
+  /// library does not know the name, or could not be read; a rep row).
+  final String logName;
+  final String? libraryType;
   final TextEditingController sets;
+
+  /// The middle box: reps, or SECONDS for a [isTimed] row.
   final TextEditingController reps;
   final TextEditingController weight;
 
   _ExerciseCapture({
     required this.exerciseId,
     required this.name,
+    required this.logName,
+    required this.libraryType,
     required String? planSets,
     required String? planReps,
     required String? planWeight,
@@ -43,10 +55,30 @@ class _ExerciseCapture {
         reps = TextEditingController(text: planReps ?? ''),
         weight = TextEditingController(text: planWeight ?? '');
 
+  /// A library `timed` exercise (a plank, a hold): logged by seconds. Its
+  /// reps were stored as an empty set before OI-693.
+  bool get isTimed => libraryType == 'timed';
+
+  /// The kg typed; a blank box on a timed row is 0 (the writer keeps no
+  /// weight for a timed set, so the row does not ask for one).
+  double? get _weightValue {
+    final t = weight.text.trim();
+    if (t.isEmpty && isTimed) return 0;
+    return double.tryParse(t);
+  }
+
   bool get isComplete {
     final setsTxt = sets.text.trim();
     final repsTxt = reps.text.trim();
     final weightTxt = weight.text.trim();
+    if (isTimed) {
+      // Seconds above 0: a typed 0 is an incomplete row, like a blank one,
+      // so the sheet never confirms a log the dispatcher has nothing to store
+      // for.
+      return int.tryParse(setsTxt) != null &&
+          (int.tryParse(repsTxt) ?? 0) > 0 &&
+          _weightValue != null;
+    }
     if (setsTxt.isEmpty || repsTxt.isEmpty || weightTxt.isEmpty) return false;
     // Review round 1 (e8f4a3) finding 9 — parse validity: garbage like
     // 'abc' must DISABLE confirm, not coerce to 0.0 / 0 / 1 at dispatch.
@@ -61,13 +93,41 @@ class _ExerciseCapture {
   /// a box is empty or unparsable (that row is incomplete, not out of range).
   String? get boundsError {
     if (!isComplete) return null;
-    return logSetBoundsError(
-      weightKg: double.parse(weight.text.trim()),
-      reps: int.parse(reps.text.trim()),
+    final value = int.parse(reps.text.trim());
+    final bounds = logSetBoundsError(
+      weightKg: _weightValue,
+      reps: isTimed ? null : value,
+      durationSec: isTimed ? value : null,
       sets: int.parse(sets.text.trim()),
       loggingType: null,
     );
+    // OI-693: the dispatcher's type-field check, on the same name and type.
+    return bounds ??
+        logSetTypeFieldError(
+          name: logName,
+          // As the dispatcher: the library's type, else today's stored row's.
+          type: libraryType ??
+              WorkoutWriteService.knownLoggingTypeOf(logName, nowWall()),
+          reps: isTimed ? null : value,
+          durationSec: isTimed ? value : null,
+        );
   }
+
+  /// The `log_set` payload of this row: a rep row's is key for key what it
+  /// always was; a timed row sends its seconds and `reps: 0`.
+  Map<String, dynamic> payload(String dateKey) => {
+        'exerciseId': exerciseId,
+        'weightKg': _weightValue ?? 0.0,
+        'reps': isTimed ? 0 : (int.tryParse(reps.text.trim()) ?? 0),
+        'sets': int.tryParse(sets.text.trim()) ?? 1,
+        if (isTimed) 'durationSeconds': int.tryParse(reps.text.trim()) ?? 0,
+        'date': dateKey,
+      };
+
+  String get previewSummary => isTimed
+      ? 'Log $name — ${sets.text.trim()}×${reps.text.trim()}s'
+      : 'Log $name — ${sets.text.trim()}×${reps.text.trim()} '
+          '@ ${weight.text.trim()}kg';
 
   void dispose() {
     sets.dispose();
@@ -146,11 +206,17 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
       final m = Map<String, dynamic>.from(ex);
       final name = (m['exercise_name'] as String?) ?? '';
       if (name.isEmpty) continue;
+      final exerciseId = (m['exercise_id'] as String?) ?? name;
+      final (logName, libraryType) = _logNameAndType(exerciseId);
       captures.add(_ExerciseCapture(
-        exerciseId: (m['exercise_id'] as String?) ?? name,
+        exerciseId: exerciseId,
         name: name,
+        logName: logName,
+        libraryType: libraryType,
         planSets: planSetsText(m['sets']),
-        planReps: planRepsText(m['reps']),
+        // A timed row's box holds SECONDS: plan text such as "30-60 sec"
+        // would prefill 21 through the reps range rule, so it starts blank.
+        planReps: libraryType == 'timed' ? null : planRepsText(m['reps']),
         planWeight: planWeightText(m['suggested_weight']),
       ));
     }
@@ -158,6 +224,19 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
       _captures = captures;
       _loaded = true;
     });
+  }
+
+  /// OI-693: the name the dispatcher logs [exerciseId] under
+  /// (`coachExerciseNameForId(id) ?? id`) and the library's type for it. Any
+  /// failure to read the boxes (not open, no session) is "no type": the row
+  /// is then the rep row it always was.
+  static (String, String?) _logNameAndType(String exerciseId) {
+    try {
+      final logName = coachExerciseNameForId(exerciseId) ?? exerciseId;
+      return (logName, WorkoutWriteService.libraryLoggingTypeOf(logName));
+    } catch (_) {
+      return (exerciseId, null);
+    }
   }
 
   @override
@@ -193,17 +272,9 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
       intents.add(ToolIntent(
         id: 'sheet_log_${now.millisecondsSinceEpoch}_$i',
         type: 'log_set',
-        payload: {
-          'exerciseId': c.exerciseId,
-          'weightKg': double.tryParse(c.weight.text.trim()) ?? 0.0,
-          'reps': int.tryParse(c.reps.text.trim()) ?? 0,
-          'sets': int.tryParse(c.sets.text.trim()) ?? 1,
-          'date': dateKey,
-        },
+        payload: c.payload(dateKey),
         confirmationClass: ConfirmationClass.trivial,
-        previewSummary:
-            'Log ${c.name} — ${c.sets.text.trim()}×${c.reps.text.trim()} '
-            '@ ${c.weight.text.trim()}kg',
+        previewSummary: c.previewSummary,
         createdAt: now,
       ));
     }
@@ -345,7 +416,9 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
             children: [
               _field(c, 'SETS', c.sets, 64, ints: 2, decimals: 0),
               const SizedBox(width: 8),
-              _field(c, 'REPS', c.reps, 64, ints: 3, decimals: 0),
+              c.isTimed
+                  ? _field(c, 'SEC', c.reps, 76, ints: 5, decimals: 0)
+                  : _field(c, 'REPS', c.reps, 64, ints: 3, decimals: 0),
               const SizedBox(width: 8),
               Expanded(
                   child: _field(c, 'KG', c.weight, null,

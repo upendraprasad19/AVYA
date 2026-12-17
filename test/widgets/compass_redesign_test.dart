@@ -763,4 +763,130 @@ void main() {
               'shift the day on hosts east of IST');
     });
   });
+
+  group('OI-693 — a timed row is logged by seconds', () {
+    Map<String, dynamic> scheduleOf(List<Map<String, dynamic>> exercises) =>
+        {'type': 'workout', 'status': 'planned', 'exercises': exercises};
+
+    testWidgets(
+        'a library timed row: SEC box, blank (the plan text "30-60 sec" '
+        'prefills nothing), 5 digits, blank KG allowed, 0 is incomplete; the '
+        'intent carries durationSeconds; a rep row is key for key the old one',
+        (tester) async {
+      await tester.runAsync(setUpHive);
+      final todayKey = istDateStr(nowWall());
+      await tester.runAsync(() async {
+        await HiveService.instance.exerciseBox
+            .put('ex_plank', {'name': 'Plank', 'logging_type': 'timed'});
+        await HiveService.instance.exerciseBox.put(
+            'ex_bench', {'name': 'Bench Press', 'logging_type': 'weight_reps'});
+        await HiveService.instance.workoutBox.put(
+            'schedule_$todayKey',
+            scheduleOf([
+              {
+                'exercise_id': 'ex_plank',
+                'exercise_name': 'Plank',
+                'sets': 3,
+                'reps': '30-60 sec',
+              },
+              {
+                'exercise_id': 'ex_bench',
+                'exercise_name': 'Bench Press',
+                'sets': 4,
+                'reps': '8',
+                'suggested_weight': 60.0,
+              },
+            ]));
+      });
+
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: LogWorkoutSheet())),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final sec = find.widgetWithText(TextField, 'SEC');
+      expect(sec, findsOneWidget);
+      expect(find.widgetWithText(TextField, 'REPS'), findsOneWidget);
+      expect((tester.widget(sec) as TextField).controller!.text, '',
+          reason: '"30-60 sec" must not prefill 21 through the reps range rule');
+      WardButton button() => tester
+          .widget<WardButton>(find.widgetWithText(WardButton, 'LOG WORKOUT'));
+      expect(button().onPressed, isNull, reason: 'a blank SEC is incomplete');
+
+      await tester.enterText(sec, '0');
+      await tester.pump();
+      expect(button().onPressed, isNull,
+          reason: '0 seconds is nothing to log: the dispatcher would refuse it');
+      expect(find.textContaining('logged by time'), findsNothing,
+          reason: 'a 0 is an incomplete row, like a blank one: no message');
+
+      await tester.enterText(sec, '21601');
+      await tester.pump();
+      expect((tester.widget(sec) as TextField).controller!.text, '21601',
+          reason: 'the box takes 5 digits');
+      expect(find.text('Plank: Up to 6 hours per set.'), findsOneWidget);
+      expect(button().onPressed, isNull);
+
+      await tester.enterText(sec, '45');
+      await tester.pump();
+      expect(button().onPressed, isNotNull,
+          reason: 'a timed row is complete with a blank KG');
+
+      await tester.tap(find.text('LOG WORKOUT'));
+      await tester.pumpAndSettle();
+      final intents = container.read(pendingToolIntentsProvider);
+      expect(intents.length, 2);
+      final plank =
+          intents.firstWhere((i) => i.payload['exerciseId'] == 'ex_plank');
+      expect(plank.payload, {
+        'exerciseId': 'ex_plank',
+        'weightKg': 0.0,
+        'reps': 0,
+        'sets': 3,
+        'durationSeconds': 45,
+        'date': todayKey,
+      });
+      expect(plank.previewSummary, 'Log Plank — 3×45s');
+      final bench =
+          intents.firstWhere((i) => i.payload['exerciseId'] == 'ex_bench');
+      expect(bench.payload.keys.toList(),
+          ['exerciseId', 'weightKg', 'reps', 'sets', 'date']);
+      expect(bench.payload['reps'], 8);
+      expect(bench.previewSummary, 'Log Bench Press — 4×8 @ 60kg');
+      await tester.runAsync(tearDownHive);
+    });
+
+    testWidgets('a row whose id the library does not hold is a rep row, as for '
+        'the dispatcher (which looks the type up by the same name)',
+        (tester) async {
+      await tester.runAsync(setUpHive);
+      final todayKey = istDateStr(nowWall());
+      await tester.runAsync(() async {
+        // The NAME "Plank" is a timed library exercise, but this row's id is
+        // not in the box: the dispatcher logs it under the id string, whose
+        // type the library does not know. The sheet must agree.
+        await HiveService.instance.exerciseBox
+            .put('E1', {'name': 'Plank', 'logging_type': 'timed'});
+        await HiveService.instance.workoutBox.put(
+            'schedule_$todayKey',
+            scheduleOf([
+              {
+                'exercise_id': 'ex_unknown',
+                'exercise_name': 'Plank',
+                'sets': 3,
+                'reps': '10',
+              },
+            ]));
+      });
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: LogWorkoutSheet())),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.widgetWithText(TextField, 'SEC'), findsNothing);
+      expect(find.widgetWithText(TextField, 'REPS'), findsOneWidget);
+      await tester.runAsync(tearDownHive);
+    });
+  });
 }

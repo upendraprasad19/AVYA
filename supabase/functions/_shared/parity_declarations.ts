@@ -26,6 +26,11 @@ export interface ParityToolText {
 }
 
 export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
+  // OI-693: the tool takes a duration and a distance. Sentence-level rows (the rest of each text is unchanged).
+  { id: "logSet.description", tool: "logSet", path: "description", new:
+    "Log a completed exercise (sets × reps × weight, or a duration and/or a distance for a timed or cardio exercise)." },
+  { id: "logSet.reps", tool: "logSet", path: "reps", new:
+    "Repetitions per set; omit for a timed or cardio log." },
   { id: "logSet.exerciseId", tool: "logSet", path: "exerciseId", new:
     "The exercise being logged: its exact name as the snapshot shows it (a planned exercise: current_plan_summary.weekly_sessions[].exercises[].name; a custom exercise: custom_exercises[].name), or a custom exercise's id." },
   { id: "swapExercise.exerciseId", tool: "swapExercise", path: "exerciseId", new:

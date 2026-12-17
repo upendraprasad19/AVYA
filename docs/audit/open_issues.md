@@ -7852,26 +7852,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What's wrong**: PR 538 replaced the Train row's "⇄ MOVED" chip with a small ⇄ mark beside the name, so `DaySwapCopy.movedTag` has no reader. It was kept only because `lib/core/services/` is account tier: deleting it would have put the whole branch under the plan-review record (two reviews plus the founder's B-pass verdict).
 - **Fix shape**: delete the constant and the line `expect(DaySwapCopy.movedTag, '⇄ MOVED');` in `day_swap_copy_test.dart`, in the next change that touches `lib/core/services/day_swap/` for a real reason (it then carries its own review), and drop the comment about it in `test/contracts/train_moved_mark_beside_name_test.dart`.
 
-## OI-693 — Coach logSet has no duration or distance field, yet the manual routes a cardio walk to it: the time is lost, and above 60 the log is refused
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b3f`
-- **Surfaces**: `supabase/functions/_shared/tools/workout/logSet.ts`, `supabase/functions/_shared/captain_manual.ts` (the "long walk" example), `lib/features/ai_coach/services/tool_dispatcher.dart` (`_executeLogSet`)
-- **What's wrong**: found by the B-pass of PR 549 (`docs/reviews/337815f99-review.md`, finding 2), read on both sides. The coach's `logSet` tool takes only `weightKg`, `reps` and `sets`. The captain manual's example for "I went on a long walk instead" tells the model to emit `logSet (cardio walk)` when the user gives a duration, so the model puts the minutes in `reps`. `_executeLogSet` writes sets of weight x reps and the writer clears `reps` for a cardio or timed exercise (`fieldsClearedFor`), so the row is saved with NO duration: the walk's time is lost. That predates PR 549. Since PR 549 (OI-604 part 1: reps 1-60 for a tool that has no logging type) a value above 60 is refused instead (it was refused above 100 before); the tool now adds a note for the model that a duration does not go in reps.
-- **Fix shape**: decide where a coach-logged cardio or timed exercise goes. Either `logSet` gains optional `durationSeconds` / `distanceKm` that the dispatcher passes to `ExerciseSet` (and the app's bounds for them, `kMaxSetDurationSec`, 300 km, through the same port pattern as `log_set_bounds.ts`), or the manual routes cardio and timed logs to the workout-log tag, which already carries `duration_mins`. Then correct the manual's example (a parity manual pair).
-
-## OI-694 — Coach tag draft: a cardio distance is shown on the confirm card but never saved, and a distance-only cardio exercise is written as a 0-second set
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b3f2`
-- **Surfaces**: `lib/features/ai_coach/services/conversational_log_handler.dart` (`draftExerciseSets`), `lib/features/ai_coach/widgets/workout_log_confirm_card.dart` (`_summary`), `lib/features/ai_coach/providers/ai_coach_provider.dart` (`_parseExercise`)
-- **What's wrong**: found by the B-pass of PR 551 (`docs/reviews/dd7ec5413-review.md`, finding 4), read in the code. A coach tag draft's cardio exercise keeps `distance_km` from the reply (`_parseExercise`), the confirm card prints it (`30min · 5km`), and `draftExerciseSets` writes one set carrying only the minutes: the distance is never saved. A cardio exercise with a distance and no minutes counts as loggable and is written as a 0-second set. Older than OI-604; since PR 551 the prompts no longer ask the model for a distance (with the parity texts on), so a new reply rarely carries one, but an old-style reply or the switch off still does.
-- **Fix shape**: one decision with OI-693 (where a coach-logged cardio or timed exercise goes): either the draft passes the distance to the writer (`ExerciseSet.distanceKm` exists, OI-389) and the prompt asks for it again, or the card stops showing a distance and a distance-only cardio exercise becomes a no-set row. Not a registry row today: the server states nothing here.
-
 ## OI-695 — Health Connect sleep sync before waking stores a partial night that is never replaced that day
 
 - **Status**: OPEN
@@ -7891,3 +7871,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `lib/core/services/badge_service.dart` (`checkAll`), `lib/features/train/services/workout_completion_bookkeeping.dart` (the count step), `supabase/functions/morning-alert/message.ts` (workout count moments)
 - **What's wrong**: found while closing OI-607, read in the code. The workout badges (10 and 50 workouts) are checked against `WorkoutReadService.completedWorkoutDayCount()`, the completed days this DEVICE holds (the stored total is used only when that count is 0, `badge_service.dart` `checkAll`). The stored `total_workouts_done` is a monotonic lifetime counter (`max(stored + 1, days)` at completion, never lowered by a delete or a restore; floored by `weekly-recalc`), and it is what the rank rule, the Profile count and the morning push's 10 / 50 / 100 moments read. After a deleted workout, or on a device whose restore holds fewer days than the account's history, the two numbers differ: a push can celebrate workout 50 while the badge is not unlocked (or the badge can wait for days the device no longer holds). Two app numbers for one moment; a push cannot close it (its registry rows are `own:`).
 - **Fix shape**: one decision: the badge reads the stored lifetime total (as the rank does), or keeps the device count and the push moments are documented as the lifetime count. If the badge moves, a behavioural test with a stored total above the device's day count.
+
+## OI-697 — Coach Log workout sheet: a planned cardio or distance exercise has no minutes or distance box, so it is logged by reps and kg
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b5`
+- **Surfaces**: `lib/features/ai_coach/widgets/log_workout_sheet.dart` (`_ExerciseCapture`, `_buildRow`), `lib/features/ai_coach/services/tool_dispatcher.dart` (`_executeLogSet`)
+- **What's wrong**: found while building OI-693 (plan review round 4, read in the code). The coach's Log workout sheet shows SETS, REPS and KG for every planned exercise; since OI-693 a library `timed` row shows SEC instead. A planned library `cardio` or `distance` exercise (15 library names, e.g. a treadmill run or a farmers carry) still gets REPS and KG: the user cannot type minutes or a distance there, and what they type is stored as a set of reps and kg (the writer keeps those for a cardio or distance set that has no duration and no km). Train's own card asks such an exercise for minutes and km. Nothing is lost that the user typed; the row just cannot say what Train's card can. The `log_set` payload and the dispatcher already take `durationSeconds` and `distanceKm` (OI-693), so only the sheet's boxes are missing.
+- **Fix shape**: for a row whose library type is `cardio` the sheet shows MIN and KM boxes (the Train card's limits: MIN 3.2, KM 3.2; `cardioMinutesToSeconds`), for `distance` KG and KM; the row's `boundsError` passes them to `logSetBoundsError`; the payload carries `durationSeconds` / `distanceKm`. Not a registry row: the server states nothing here.

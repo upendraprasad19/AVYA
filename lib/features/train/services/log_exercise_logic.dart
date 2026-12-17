@@ -105,6 +105,8 @@ const String kWeightNegativeMessage = 'Weight cannot be negative.';
 const String kRepsTooLowMessage = 'Reps must be at least $kLogRepsMin per set.';
 const String kSetsTooManyMessage = 'A log holds at most $kLogSetsMax sets.';
 const String kSetsTooFewMessage = 'A log needs at least $kLogSetsMin set.';
+const String kDurationNegativeMessage = 'Duration cannot be negative.';
+const String kDistanceNegativeMessage = 'Distance cannot be negative.';
 
 /// Types whose `weight_kg` the writer keeps: only they carry a weight bound.
 const Set<String> _weightBoundTypes = {'weight_reps', 'weighted_bodyweight'};
@@ -124,10 +126,16 @@ bool canAddSet(int numSets) => numSets < kLogSetsMax;
 /// 500 kg) is checked for the weight-carrying types and a null type; reps
 /// (outside 1..60) for the rep-counting types and a null type; sets (outside
 /// 1..20) whenever a count is given. Any other type string gets no weight or
-/// reps check (the writer clears those fields for it).
+/// reps check (the writer clears those fields for it). A duration (seconds,
+/// negative or above [kMaxSetDurationSec]) and a distance (km, negative or
+/// above [kMaxSetDistanceKm]) are checked whenever given, for every type
+/// (OI-693: the coach doors hand them over; the writer bounds the raw values
+/// the same way). Order: weight, reps, duration, distance, sets.
 String? logSetBoundsError({
   double? weightKg,
   int? reps,
+  int? durationSec,
+  double? distanceKm,
   int? sets,
   String? loggingType,
 }) {
@@ -143,6 +151,14 @@ String? logSetBoundsError({
     if (reps < kLogRepsMin) return kRepsTooLowMessage;
     if (reps > kLogRepsMax) return kRepsTooHighMessage;
   }
+  if (durationSec != null) {
+    if (durationSec < 0) return kDurationNegativeMessage;
+    if (durationSec > kMaxSetDurationSec) return kSetSecondsMaxMessage;
+  }
+  if (distanceKm != null) {
+    if (distanceKm < 0) return kDistanceNegativeMessage;
+    if (distanceKm > kMaxSetDistanceKm) return kSetKmMaxMessage;
+  }
   if (sets != null) {
     // B-pass dd7ec5413 finding 1: 0 sets passed every door, then the writer
     // refused it in its own words.
@@ -155,11 +171,13 @@ String? logSetBoundsError({
 /// A timed set's SECONDS text above a set's bound (6 hours). The live and the
 /// flag-OFF validators both call these three, never a copy (3c-2a).
 bool timedSecondsTooLong(String text) =>
-    (int.tryParse(text.trim()) ?? 0) > kMaxSetDurationSec;
+    logSetBoundsError(durationSec: int.tryParse(text.trim()) ?? 0) ==
+    kSetSecondsMaxMessage;
 
 /// A cardio set's decimal MINUTES text above a set's bound (360 min).
 bool cardioMinutesTooLong(String text) =>
-    (cardioMinutesToSeconds(text) ?? 0) > kMaxSetDurationSec;
+    logSetBoundsError(durationSec: cardioMinutesToSeconds(text) ?? 0) ==
+    kSetSecondsMaxMessage;
 
 /// A per-set reps text above the app's bound ([kLogRepsMax]) on a rep-counting
 /// type ([_repsCeilingTypes]): the upper half of the live path's 1..60 rule,
@@ -172,7 +190,32 @@ bool repsAboveCeiling(String text, String loggingType) =>
 
 /// A KM text above a set's bound (300 km, OI-382).
 bool kmTooFar(String text) =>
-    (double.tryParse(text.trim()) ?? 0) > kMaxSetDistanceKm;
+    logSetBoundsError(distanceKm: double.tryParse(text.trim()) ?? 0) ==
+    kSetKmMaxMessage;
+
+/// OI-693: a time or rep type must carry its own field, as Train's form
+/// demands. [type] is the LIBRARY's logging type for [name]
+/// (`WorkoutWriteService.libraryLoggingTypeOf`); null (a name the library does
+/// not know), `cardio` and `distance` ask nothing: the writer keeps weight and
+/// reps for a Farmers Carry or Sled Push sent the old way. `timed` without a
+/// duration above 0 would be stored as an EMPTY set (the writer clears its
+/// reps and weight), and a rep type without reps as a set of 0 reps, which
+/// Train never writes. Used by the coach's three doors (the dispatcher, the
+/// Log workout sheet, the tag draft); nothing is written on a refusal.
+String? logSetTypeFieldError({
+  required String name,
+  required String? type,
+  int? reps,
+  int? durationSec,
+}) {
+  if (type == null || type == 'cardio' || type == 'distance') return null;
+  if (type == 'timed') {
+    return (durationSec ?? 0) > 0
+        ? null
+        : '$name is logged by time. Give a duration.';
+  }
+  return (reps ?? 0) > 0 ? null : '$name is logged by reps. Give the reps.';
+}
 const String kEnterDurationMessage = 'Enter duration before marking complete';
 const String kEnterDistanceMessage = 'Enter distance before marking complete';
 

@@ -10,6 +10,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/copy/set_log_copy.dart';
+import 'package:icanbefitter/core/services/workout_write_service.dart'
+    show kMaxSetDistanceKm, kMaxSetDurationSec;
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart';
 
 const _fixturePath =
@@ -27,6 +30,8 @@ void main() {
       'weightMaxKg': kLogWeightMaxKg,
       'setsMax': kLogSetsMax,
       'setsMin': kLogSetsMin,
+      'durationMaxSec': kMaxSetDurationSec,
+      'distanceMaxKm': kMaxSetDistanceKm,
     });
   });
 
@@ -42,6 +47,8 @@ void main() {
         logSetBoundsError(
           weightKg: (c['weightKg'] as num?)?.toDouble(),
           reps: (c['reps'] as num?)?.toInt(),
+          durationSec: (c['durationSec'] as num?)?.toInt(),
+          distanceKm: (c['distanceKm'] as num?)?.toDouble(),
           sets: (c['sets'] as num?)?.toInt(),
           loggingType: c['loggingType'] as String?,
         ),
@@ -49,6 +56,58 @@ void main() {
       );
     });
   }
+
+  test('OI-693: the fixture holds duration and distance cases on both sides', () {
+    final timed = cases
+        .where((c) => c['durationSec'] != null || c['distanceKm'] != null)
+        .toList();
+    expect(timed.length, greaterThanOrEqualTo(20));
+    for (final m in [
+      null,
+      kSetSecondsMaxMessage,
+      kSetKmMaxMessage,
+      kDurationNegativeMessage,
+      kDistanceNegativeMessage,
+    ]) {
+      expect(timed.where((c) => c['error'] == m), isNotEmpty, reason: '$m');
+    }
+  });
+
+  test('OI-693: the three text helpers still mean "above the ceiling"', () {
+    // Each compares the rule's answer to ITS max message, so a negative (which
+    // the rule refuses in another sentence) is still "not too long".
+    expect(timedSecondsTooLong('21600'), isFalse);
+    expect(timedSecondsTooLong('21601'), isTrue);
+    expect(timedSecondsTooLong('-5'), isFalse);
+    expect(cardioMinutesTooLong('360'), isFalse);
+    expect(cardioMinutesTooLong('360.1'), isTrue);
+    expect(cardioMinutesTooLong('-5'), isFalse);
+    expect(kmTooFar('300'), isFalse);
+    expect(kmTooFar('300.1'), isTrue);
+    expect(kmTooFar('-1'), isFalse);
+    // Train's own validator answers a negative km as it did: not "too far".
+    final v = validateSetInputs(
+        loggingType: 'cardio', durationText: '30', distanceText: '-1');
+    expect(v.message, isNot(kSetKmMaxMessage));
+  });
+
+  test('OI-693: a time or rep type must carry its own field', () {
+    String? f(String? type, {int? reps, int? durationSec}) =>
+        logSetTypeFieldError(
+            name: 'X', type: type, reps: reps, durationSec: durationSec);
+    expect(f('timed', reps: 30), 'X is logged by time. Give a duration.');
+    expect(f('timed', durationSec: 0), 'X is logged by time. Give a duration.');
+    expect(f('timed', durationSec: 45), isNull);
+    for (final t in ['weight_reps', 'bodyweight_reps', 'weighted_bodyweight']) {
+      expect(f(t, durationSec: 1800), 'X is logged by reps. Give the reps.');
+      expect(f(t, reps: 0), 'X is logged by reps. Give the reps.');
+      expect(f(t, reps: 8), isNull);
+    }
+    for (final t in <String?>['cardio', 'distance', null]) {
+      expect(f(t), isNull, reason: '$t');
+      expect(f(t, reps: 8), isNull, reason: '$t');
+    }
+  });
 
   test('the reps sentence is the one Train already shows', () {
     expect(logSetBoundsError(reps: 61), kRepsTooHighMessage);

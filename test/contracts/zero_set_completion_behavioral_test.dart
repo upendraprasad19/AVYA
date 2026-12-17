@@ -78,6 +78,16 @@ void main() {
           isTrue);
     });
 
+    test('OI-694: a distance alone on a non-cardio set is still no set (the '
+        'writer clears it for a weight or rep exercise)', () {
+      final e = DraftExercise(
+          name: 'Row',
+          loggingType: 'weight_reps',
+          sets: [DraftSet(distanceKm: 2)]);
+      expect(draftExerciseSets(e), isEmpty);
+      expect(draftHasLoggableSet(draft([e])), isFalse);
+    });
+
     test('cardio counts (its synthetic set)', () {
       expect(
           draftHasLoggableSet(draft([

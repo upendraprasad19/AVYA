@@ -1,11 +1,13 @@
 {
-  "_doc": "OI-604: the bounds of one logged set. Read by supabase/functions/_shared/log_set_bounds_test.ts and test/contracts/log_set_bounds_parity_test.dart. null = the argument is not given.",
+  "_doc": "OI-604: the bounds of one logged set. Read by supabase/functions/_shared/log_set_bounds_test.ts and test/contracts/log_set_bounds_parity_test.dart. null = the argument is not given. OI-693: durationSec (seconds) and distanceKm are per set and are omitted where not given. No case the logSet tool runs pairs reps 0 with a duration or a distance: the rule called directly refuses a reps of 0 it is handed, while the tool and the app dispatcher never hand it a 0 on a call that carries a duration or a distance (0 there means 'not given').",
   "constants": {
     "repsMin": 1,
     "repsMax": 60,
     "weightMaxKg": 500,
     "setsMax": 20,
-    "setsMin": 1
+    "setsMin": 1,
+    "durationMaxSec": 21600,
+    "distanceMaxKm": 300
   },
   "cases": [
     {
@@ -247,6 +249,278 @@
       "sets": 0,
       "loggingType": "timed",
       "error": "A log needs at least 1 set."
+    },
+    {
+      "name": "null type, a walk: 1800 s and 5 km, 0 kg, 1 set",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 1,
+      "loggingType": null,
+      "error": null,
+      "durationSec": 1800,
+      "distanceKm": 5
+    },
+    {
+      "name": "null type, 1 s",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 1,
+      "loggingType": null,
+      "error": null,
+      "durationSec": 1
+    },
+    {
+      "name": "null type, 21600 s (the ceiling)",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 1,
+      "loggingType": null,
+      "error": null,
+      "durationSec": 21600
+    },
+    {
+      "name": "null type, 21601 s",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 1,
+      "loggingType": null,
+      "error": "Up to 6 hours per set.",
+      "durationSec": 21601
+    },
+    {
+      "name": "null type, 0.1 km",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 1,
+      "loggingType": null,
+      "error": null,
+      "distanceKm": 0.1
+    },
+    {
+      "name": "null type, 300 km (the ceiling)",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 1,
+      "loggingType": null,
+      "error": null,
+      "distanceKm": 300
+    },
+    {
+      "name": "null type, 300.1 km",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 1,
+      "loggingType": null,
+      "error": "Up to 300 km per set.",
+      "distanceKm": 300.1
+    },
+    {
+      "name": "null type, reps 10 with 1800 s",
+      "weightKg": 20,
+      "reps": 10,
+      "sets": 3,
+      "loggingType": null,
+      "error": null,
+      "durationSec": 1800
+    },
+    {
+      "name": "null type, 61 reps with a duration (reps are checked before the duration)",
+      "weightKg": 20,
+      "reps": 61,
+      "sets": 3,
+      "loggingType": null,
+      "error": "Reps must be ≤ 60 per set. Typo?",
+      "durationSec": 21601
+    },
+    {
+      "name": "null type, 21601 s and 301 km (duration before distance)",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 1,
+      "loggingType": null,
+      "error": "Up to 6 hours per set.",
+      "durationSec": 21601,
+      "distanceKm": 301
+    },
+    {
+      "name": "null type, 301 km and 21 sets (distance before sets)",
+      "weightKg": 0,
+      "reps": null,
+      "sets": 21,
+      "loggingType": null,
+      "error": "Up to 300 km per set.",
+      "distanceKm": 301
+    },
+    {
+      "name": "null type, negative duration",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": null,
+      "error": "Duration cannot be negative.",
+      "durationSec": -1
+    },
+    {
+      "name": "null type, negative distance",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": null,
+      "error": "Distance cannot be negative.",
+      "distanceKm": -0.5
+    },
+    {
+      "name": "duration only, 0 s (a 0 the rule is handed is inside the bounds)",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": null,
+      "error": null,
+      "durationSec": 0
+    },
+    {
+      "name": "timed type, 21600 s",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "timed",
+      "error": null,
+      "durationSec": 21600
+    },
+    {
+      "name": "timed type, 21601 s",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "timed",
+      "error": "Up to 6 hours per set.",
+      "durationSec": 21601
+    },
+    {
+      "name": "timed type, 300 km",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "timed",
+      "error": null,
+      "distanceKm": 300
+    },
+    {
+      "name": "timed type, 300.1 km",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "timed",
+      "error": "Up to 300 km per set.",
+      "distanceKm": 300.1
+    },
+    {
+      "name": "cardio type, 21600 s",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "cardio",
+      "error": null,
+      "durationSec": 21600
+    },
+    {
+      "name": "cardio type, 21601 s",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "cardio",
+      "error": "Up to 6 hours per set.",
+      "durationSec": 21601
+    },
+    {
+      "name": "cardio type, 300 km",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "cardio",
+      "error": null,
+      "distanceKm": 300
+    },
+    {
+      "name": "cardio type, 300.1 km",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "cardio",
+      "error": "Up to 300 km per set.",
+      "distanceKm": 300.1
+    },
+    {
+      "name": "distance type, 21600 s",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "distance",
+      "error": null,
+      "durationSec": 21600
+    },
+    {
+      "name": "distance type, 21601 s",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "distance",
+      "error": "Up to 6 hours per set.",
+      "durationSec": 21601
+    },
+    {
+      "name": "distance type, 300 km",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "distance",
+      "error": null,
+      "distanceKm": 300
+    },
+    {
+      "name": "distance type, 300.1 km",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "distance",
+      "error": "Up to 300 km per set.",
+      "distanceKm": 300.1
+    },
+    {
+      "name": "weight_reps type, 21600 s",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "weight_reps",
+      "error": null,
+      "durationSec": 21600
+    },
+    {
+      "name": "weight_reps type, 21601 s",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "weight_reps",
+      "error": "Up to 6 hours per set.",
+      "durationSec": 21601
+    },
+    {
+      "name": "weight_reps type, 300 km",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "weight_reps",
+      "error": null,
+      "distanceKm": 300
+    },
+    {
+      "name": "weight_reps type, 300.1 km",
+      "weightKg": null,
+      "reps": null,
+      "sets": null,
+      "loggingType": "weight_reps",
+      "error": "Up to 300 km per set.",
+      "distanceKm": 300.1
     }
   ]
 }

@@ -7,19 +7,11 @@ import { assert, assertEquals, assertStringIncludes } from "https://deno.land/st
 import { WATER_QUICK_SIZES, waterSizesLine } from "./water_sizes.ts";
 import { chatLeadParts } from "./ai_proxy_prompt_parts.ts";
 import {
-  DRAFT_CARDIO_EXAMPLE_NEW,
-  DRAFT_CARDIO_EXAMPLE_OLD,
-  DRAFT_TYPES_SENTENCE_NEW,
-  DRAFT_TYPES_SENTENCE_OLD,
   icbfLogInstructions,
   mediaIcbfLogInstructions,
   WATER_LINE_OLD,
 } from "./write_claim_prompt.ts";
 
-// OI-604: the opt-in's second swap (the draft-types sentence and its example), undone, so the
-// water assertions below read the water swap alone.
-const undoDraftTypes = (s: string) =>
-  s.replace(DRAFT_TYPES_SENTENCE_NEW, DRAFT_TYPES_SENTENCE_OLD).replace(DRAFT_CARDIO_EXAMPLE_NEW, DRAFT_CARDIO_EXAMPLE_OLD);
 const draftTypes = JSON.parse(
   await Deno.readTextFile(new URL("./testdata/draft_logging_types_fixture.json", import.meta.url)),
 ) as { types: string[]; not_named: string[] };
@@ -56,7 +48,7 @@ Deno.test("both blocks: with waterSizes the app's line replaces the old one, onc
           const off = build(enabled, { mealItems, workoutAsk, waterSizes: false });
           assertEquals(off, base);
           assertEquals(base.split(WATER_LINE_OLD).length - 1, 1);
-          assertEquals(undoDraftTypes(on), base.replace(WATER_LINE_OLD, waterSizesLine()));
+          assertEquals(on, base.replace(WATER_LINE_OLD, waterSizesLine()));
           assertEquals(on.split(waterSizesLine()).length - 1, 1);
           assert(!on.includes("750ml") || on.includes("1 large bottle=750ml"));
           assert(!on.includes(WATER_LINE_OLD));
@@ -66,42 +58,22 @@ Deno.test("both blocks: with waterSizes the app's line replaces the old one, onc
   }
 });
 
-Deno.test("both blocks (OI-604): with the opt-in the type sentence says minutes and the example has no distance; each old string occurs once in the base", () => {
-  for (const enabled of ALL) {
-    for (const mealItems of ALL) {
-      for (const workoutAsk of ALL) {
-        for (const build of [icbfLogInstructions, mediaIcbfLogInstructions]) {
-          const base = build(enabled, { mealItems, workoutAsk });
-          const on = build(enabled, { mealItems, workoutAsk, waterSizes: true });
-          for (const old of [DRAFT_TYPES_SENTENCE_OLD, DRAFT_CARDIO_EXAMPLE_OLD]) {
-            assertEquals(base.split(old).length - 1, 1);
-            assertEquals(on.split(old).length - 1, 0);
-          }
-          for (const neu of [DRAFT_TYPES_SENTENCE_NEW, DRAFT_CARDIO_EXAMPLE_NEW]) {
-            assertEquals(base.split(neu).length - 1, 0);
-            assertEquals(on.split(neu).length - 1, 1);
-          }
-          assertEquals(
-            on,
-            base.replace(WATER_LINE_OLD, waterSizesLine())
-              .replace(DRAFT_TYPES_SENTENCE_OLD, DRAFT_TYPES_SENTENCE_NEW)
-              .replace(DRAFT_CARDIO_EXAMPLE_OLD, DRAFT_CARDIO_EXAMPLE_NEW),
-          );
-          // The workout example and its sentence name no distance at all.
-          const start = on.indexOf('"action":"confirm_workout_log"');
-          const workoutPart = on.slice(start, on.indexOf(DRAFT_TYPES_SENTENCE_NEW) + DRAFT_TYPES_SENTENCE_NEW.length);
-          assert(start >= 0 && !workoutPart.includes("distance"), workoutPart);
-        }
-      }
+// OI-693 / OI-694: the draft saves a cardio exercise's distance again, so the type sentence and the
+// example are the same text with the opt-in on or off (the OI-604 swap is gone).
+const TYPES_SENTENCE_RE = /logging_type: [^\n]*?\(time\/distance\)\./;
+
+Deno.test("the type sentence names each type the draft saves, and no other; the cardio example carries its distance", () => {
+  for (const waterSizes of ALL) {
+    for (const build of [icbfLogInstructions, mediaIcbfLogInstructions]) {
+      const text = build(true, { waterSizes });
+      const sentence = text.match(TYPES_SENTENCE_RE)?.[0] ?? "";
+      // Type TOKENS, never substrings: "distance" occurs inside "cardio (time/distance)".
+      const named = [...sentence.matchAll(/([a-z_]+) \(/g)].map((m) => m[1]);
+      assertEquals(named, draftTypes.types);
+      for (const t of draftTypes.not_named) assert(!named.includes(t), t);
+      assertEquals(text.split('"logging_type":"cardio","duration_mins":30,"distance_km":5}').length - 1, 1);
     }
   }
-});
-
-Deno.test("the type sentence (OI-604) names each type the draft saves, and no other", () => {
-  const named = [...DRAFT_TYPES_SENTENCE_NEW.matchAll(/([a-z_]+) \(/g)].map((m) => m[1]);
-  assertEquals(named, draftTypes.types);
-  for (const t of draftTypes.not_named) assert(!DRAFT_TYPES_SENTENCE_NEW.includes(t), t);
-  assert(!DRAFT_TYPES_SENTENCE_NEW.includes("distance"));
   // The example carries one exercise per saved type.
   const on = mediaIcbfLogInstructions(true, { waterSizes: true });
   for (const t of draftTypes.types) assertEquals(on.split(`"logging_type":"${t}"`).length - 1, 1, t);
