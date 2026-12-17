@@ -129,6 +129,16 @@ void main() {
       expect(s.completedSets, 2);
     });
 
+    test('OI-604: addSet stops at kLogSetsMax rows', () {
+      final c = containerWith(ActiveWorkoutData(
+          exercises: [ex('Bench', sets: '${kLogSetsMax - 1}')]));
+      final n = c.read(activeWorkoutProvider.notifier);
+      n.addSet(0);
+      expect(c.read(activeWorkoutProvider).exercises[0].sets, '$kLogSetsMax');
+      n.addSet(0);
+      expect(c.read(activeWorkoutProvider).exercises[0].sets, '$kLogSetsMax');
+    });
+
     test('interplay with removeLastSet / addSet / toggleSet', () {
       final c = containerWith(ActiveWorkoutData(exercises: [ex('Bench')]));
       final n = c.read(activeWorkoutProvider.notifier);
