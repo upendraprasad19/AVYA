@@ -2333,6 +2333,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     if (exerciseIndex < 0 || exerciseIndex >= state.exercises.length) return;
     final ex = state.exercises[exerciseIndex];
     final current = int.tryParse(ex.sets) ?? 3;
+    // OI-604: a log holds at most kLogSetsMax sets (the coach's rule too).
+    if (!canAddSet(current)) return;
     final newExercises = List<ExerciseData>.from(state.exercises);
     newExercises[exerciseIndex] = ex.copyWith(sets: '${current + 1}');
     state = state.copyWith(exercises: newExercises);

@@ -180,6 +180,118 @@ void main() {
     });
   });
 
+  group('OI-604: a changed weight box above 500 kg', () {
+    test('refused with its own code; 500 saves', () {
+      final row = perSet('weight_reps', [
+        {'set_number': 1, 'weight_kg': 60, 'reps': 8},
+      ]);
+      row.setRows[0].weightCtrl.text = '501';
+      expect(editSheetUpdatesFor(row).errorCode, kWeightAboveMaxCode);
+      row.setRows[0].weightCtrl.text = '500';
+      final ok = editSheetUpdatesFor(row);
+      expect(ok.errorCode, isNull);
+      expect(set0(ok.updates)['weight_kg'], 500);
+    });
+
+    test('an UNCHANGED stored 600 kg never blocks a reps edit', () {
+      final row = perSet('weight_reps', [
+        {'set_number': 1, 'weight_kg': 600, 'reps': 8},
+      ]);
+      row.setRows[0].repsCtrl.text = '9';
+      final r = editSheetUpdatesFor(row);
+      expect(r.errorCode, isNull);
+      expect(set0(r.updates)['weight_kg'], 600);
+    });
+
+    test('reps above 60 wins over weight above 500 (first refusal)', () {
+      final row = perSet('weight_reps', [
+        {'set_number': 1, 'weight_kg': 60, 'reps': 8},
+      ]);
+      row.setRows[0].weightCtrl.text = '501';
+      row.setRows[0].repsCtrl.text = '61';
+      expect(editSheetUpdatesFor(row).errorCode, kRepsAboveMaxCode);
+    });
+
+    test('a changed weight on a type that carries no weight is never refused',
+        () {
+      // B-pass 337815f99 finding 5: the row's own type decides, not "any".
+      final row = perSet('timed', [
+        {'set_number': 1, 'duration_sec': 60, 'weight_kg': 5},
+      ]);
+      row.setRows[0].weightCtrl.text = '600';
+      expect(editSheetUpdatesFor(row).errorCode, isNull);
+    });
+
+    EditLogExerciseRow aggregate() => EditLogExerciseRow.fromLog('exlog_x', {
+          'exercise_name': 'X',
+          'logging_type': 'weight_reps',
+          'sets_completed': 3,
+          'reps_completed': 24,
+          'weight_kg': 60,
+        });
+
+    test('aggregate row: a changed weight above 500 kg is refused', () {
+      final row = aggregate();
+      expect(row.hasPerSetData, isFalse);
+      row.weightCtrl.text = '9000';
+      expect(editSheetUpdatesFor(row).errorCode, kWeightAboveMaxCode);
+      row.weightCtrl.text = '500';
+      expect(editSheetUpdatesFor(row).errorCode, isNull);
+    });
+
+    test('aggregate row: a changed Sets box above 20 is refused; 20 saves', () {
+      final row = aggregate();
+      row.setsCtrl.text = '21';
+      expect(editSheetUpdatesFor(row).errorCode, kSetsAboveMaxCode);
+      row.setsCtrl.text = '20';
+      final ok = editSheetUpdatesFor(row);
+      expect(ok.errorCode, isNull);
+      expect(ok.updates['sets_completed'], 20);
+    });
+
+    test('aggregate row: an UNCHANGED stored 30 sets and 600 kg never block',
+        () {
+      final row = EditLogExerciseRow.fromLog('exlog_x', {
+        'exercise_name': 'X',
+        'logging_type': 'weight_reps',
+        'sets_completed': 30,
+        'reps_completed': 240,
+        'weight_kg': 600,
+      });
+      row.repsCtrl.text = '250';
+      final r = editSheetUpdatesFor(row);
+      expect(r.errorCode, isNull);
+      expect(r.updates['sets_completed'], 30);
+      expect(r.updates['weight_kg'], 600);
+    });
+
+    test('the copy carries the sets sentence', () {
+      expect(
+          toFailureCopy(kSetsAboveMaxCode,
+              debug: false, setsTooManyMessage: kSetsTooManyMessage),
+          'Not saved. $kSetsTooManyMessage');
+      expect(toFailureCopy(kSetsAboveMaxCode, debug: false), kNotSavedGeneric);
+      expect(
+          partialSaveCopy(['Row'],
+              firstCode: kSetsAboveMaxCode,
+              setsTooManyMessage: kSetsTooManyMessage),
+          'Partly saved. Not saved: Row. $kSetsTooManyMessage');
+    });
+
+    test('the copy carries the weight sentence', () {
+      expect(
+          toFailureCopy(kWeightAboveMaxCode,
+              debug: false, weightTooHighMessage: kWeightTooHighMessage),
+          'Not saved. $kWeightTooHighMessage');
+      expect(toFailureCopy(kWeightAboveMaxCode, debug: false), kNotSavedGeneric);
+      expect(
+          partialSaveCopy(['Row'],
+              firstCode: kWeightAboveMaxCode,
+              weightTooHighMessage: kWeightTooHighMessage),
+          'Partly saved. Not saved: Row. $kWeightTooHighMessage');
+    });
+  });
+
   group('copy for the two new codes', () {
     test('toFailureCopy', () {
       expect(toFailureCopy(kNumberUnreadableCode, debug: false),
