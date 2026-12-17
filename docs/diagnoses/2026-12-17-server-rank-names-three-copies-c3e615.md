@@ -41,7 +41,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column or table changes." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data is migrated or rewritten." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "proactive-coach-promotion, evaluate-rank-promotions, ai-proxy (it bundles ceremony_text.ts): bytes change; deployed from the merge commit after the merge, rollback version read first (plan docs/plans/coach-one-rule-batch3.md)." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "deployed 2026-12-17 16:01 IST from the merge commit 71ba3feb7 (PR #548): ai-proxy v142, ai-media-proxy v47, proactive-coach-promotion v28, evaluate-rank-promotions v36, weekly-report v58 (every function whose bundle holds a changed file); the live files equal the merge commit file for file (decoded multipart body) and each function answers its own 401 to an anon bearer. Rollback point: the previous live version of each, found equal to a known commit before the deploy." }
   - { tier: 7, name: cron_jobs, status: verified, evidence: "evaluate-rank-promotions keeps its handler and seam; only the name lookup moved. Its suite is green (evaluate-rank-promotions/index_test.ts)." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }

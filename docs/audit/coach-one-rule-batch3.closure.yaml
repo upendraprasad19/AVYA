@@ -1,0 +1,87 @@
+# Closure ledger: coach-one-rule Batch 3 (rule 25: OI-591, OI-593, OI-601, OI-615, OI-692, OI-664, OI-604).
+# Gate 40 (validate_audit_closure.dart). One terminal_state per unit; no `deferred:` key.
+# Plan docs/plans/coach-one-rule-batch3.md. Four PRs: #548 (five items), #549 (OI-604 part 1), #550 (OI-664),
+# #551 (OI-604 part 2). Each had an independent B-pass after CI was green; every finding is terminal in its PR.
+# Deploys are recorded in the diagnose docs' tier 6 and on the closed entries.
+
+batch: coach-one-rule-batch3
+plan_review_records:
+  - docs/plan-reviews/coach-one-rule-b3.md
+  - docs/plan-reviews/coach-one-rule-b3f.md
+  - docs/plan-reviews/coach-one-rule-b3e.md
+  - docs/plan-reviews/coach-one-rule-b3f2.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-17-coach-water-bottle-750-app-500-c3e591.md
+  - docs/diagnoses/2026-12-17-coach-scan-cart-combined-budget-wording-c3e593.md
+  - docs/diagnoses/2026-12-17-logmealbytext-description-stale-clause-c3e601.md
+  - docs/diagnoses/2026-12-17-server-rank-names-three-copies-c3e615.md
+  - docs/diagnoses/2026-12-17-app-age-computed-nine-ways-c3e692.md
+  - docs/diagnoses/2026-12-17-coach-tag-and-tile-lines-stale-c3e664.md
+  - docs/diagnoses/2026-12-17-log-set-bounds-coach-tool-vs-train-c3f604.md
+  - docs/diagnoses/2026-12-17-coach-doors-log-bounds-and-names-d4f604.md
+total_findings: 7
+closed_count: 7
+
+findings:
+  - id: OI-591
+    title: "the coach's named water sizes differed from the app's buttons (a bottle was 750 ml, the app logs 500)"
+    terminal_state: closed_in_commit
+    commit: 4572e96ae
+    verification: >
+      One app table (kWaterQuickSizes) and its server port (_shared/water_sizes.ts), one fixture read by a Deno and a
+      Dart test; the buttons are tap-tested for what they log (B-pass fix 0d30c2ade). Deployed from 71ba3feb7 (PR #548).
+
+  - id: OI-593
+    title: "the coach stated one combined scan budget; the app shows meal scans and cart checks separately"
+    terminal_state: closed_in_commit
+    commit: 4572e96ae
+    verification: >
+      The manual states the app's split (free 3 scans + 1 cart check a day, PRO 10 + 10), held to the app's constants by
+      a parity test. Founder choice asked 2026-12-17, built as recommended. Deployed from 71ba3feb7 (PR #548).
+
+  - id: OI-601
+    title: "logMealByText's description named a timer and a tool that was 'coming later'"
+    terminal_state: closed_in_commit
+    commit: 4572e96ae
+    verification: >
+      A PARITY_TOOL_TEXTS pair; a Deno test that no served tool text describes a timer card or a tool that is coming
+      later, over every switch state. Deployed from 71ba3feb7 (PR #548).
+
+  - id: OI-615
+    title: "three server copies of the rank names"
+    terminal_state: closed_in_commit
+    commit: 4572e96ae
+    verification: >
+      One server reader (rankDisplayName) imported by the three functions, held to the app's list by a fixture both
+      sides read. Deployed from 71ba3feb7 (PR #548).
+
+  - id: OI-692
+    title: "the app computed an age in several places, not always the same way"
+    terminal_state: closed_in_commit
+    commit: 4572e96ae
+    verification: >
+      One pure ageYearsOn (lib/core/utils/age_years.dart) used by every reader; behavioural pins for the fallback and
+      the plausibility edge (B-pass fix 0d30c2ade). App only: ships with the next app build.
+
+  - id: OI-664
+    title: "the coach's CONFIRM / SKIP, day-swap and completion-tile sentences stayed on screen after their card or tile was gone"
+    terminal_state: closed_in_commit
+    commit: 139bd515d
+    verification: >
+      Three sentence families, each worded from its own fact at render time; the parity test fails on a server sentence
+      with no client list. B-pass d4bdf2a91: 5 findings, 4 fixed with tests in 7e26e3b75 (the bubble text is one pure
+      function the tests run), 1 stated behaviour; the mutation proofs are in the diagnose doc. App only: ships with the
+      next app build.
+
+  - id: OI-604
+    title: "the coach's write doors and tools refused or accepted inputs the app does not (set bounds, names, trims, logging types)"
+    terminal_state: closed_in_commit
+    commit: 7f28208c8
+    verification: >
+      Part 1 (337815f99, PR #549): logSetBoundsError and its port, Train, the edit sheet and the logSet tool, one
+      fixture. Part 2 (7f28208c8, PR #551): the coach sheet, the dispatcher and the tag draft call the same rule; one
+      name rule (customNameError) in the app and both coach tools; the tag instructions name the types the draft is
+      told to send; the server's own numbers are own: rows. B-pass dd7ec5413: 5 findings, 4 fixed in f18b258c2 (a lower
+      bound of 1 set; the draft checked with no type; CONFIRM needs a writable exercise; a registry row), 1
+      pre-existing gap filed as OI-694; the part 1 review's gap is OI-693. Founder choice asked 2026-12-17, built as
+      recommended (reps 1-60, weight up to 500 kg, 1-20 sets). Deployed from 81db3a830 and 6a9bab15c.
