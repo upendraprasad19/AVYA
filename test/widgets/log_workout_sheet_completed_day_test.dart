@@ -312,6 +312,20 @@ void main() {
       await tester.pump();
       expect(find.byKey(line), findsNothing);
       expect(enabled(tester), isTrue);
+
+      // B-pass dd7ec5413 finding 1: 0 sets was confirmed here and refused by
+      // the writer.
+      for (final zero in ['0', '00']) {
+        await tester.enterText(sets, zero);
+        await tester.pump();
+        expect(tester.widget<Text>(find.byKey(line)).data,
+            'Squat: A log needs at least 1 set.');
+        expect(enabled(tester), isFalse);
+      }
+      await tester.enterText(sets, '1');
+      await tester.pump();
+      expect(find.byKey(line), findsNothing);
+      expect(enabled(tester), isTrue);
     });
 
     testWidgets('an empty box is incomplete, not out of range: no line',

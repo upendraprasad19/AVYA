@@ -52,8 +52,9 @@ void main() {
       expect(r?.message, kRepsTooHighMessage);
     });
 
-    test('an invented type does not skip the bounds; timed and cardio keep '
-        'the rule\'s own answer for them', () {
+    test('no type label skips the bounds (the writer resolves the type from '
+        'the library, not from the model\'s word); cardio has no set values',
+        () {
       expect(
           draftBoundsError(
                   ex([DraftSet(weightKg: 600, reps: 8)], type: 'strength'))
@@ -64,11 +65,35 @@ void main() {
                   ex([DraftSet(weightKg: 40, reps: 61)], type: 'distance'))
               ?.message,
           kRepsTooHighMessage);
+      // B-pass dd7ec5413 finding 2: a weight exercise the model labelled
+      // `timed` is stored by the writer with its reps and weight.
+      expect(
+          draftBoundsError(ex([DraftSet(reps: 500, weightKg: 900)],
+                  type: 'timed'))
+              ?.message,
+          kWeightTooHighMessage);
       expect(
           draftBoundsError(
-              ex([DraftSet(reps: 90, durationSecs: 60)], type: 'timed')),
+                  ex([DraftSet(reps: 90, durationSecs: 60)], type: 'timed'))
+              ?.message,
+          kRepsTooHighMessage);
+      expect(
+          draftBoundsError(ex([DraftSet(durationSecs: 60)], type: 'timed')),
           isNull,
-          reason: 'the writer clears a timed set\'s reps');
+          reason: 'a timed set with only a duration carries nothing to bound');
+      for (final t in [
+        'weight_reps', 'bodyweight_reps', 'weighted_bodyweight', 'timed',
+        'distance', 'strength',
+      ]) {
+        expect(
+            draftBoundsError(ex([DraftSet(weightKg: 600, reps: 8)], type: t))
+                ?.message,
+            kWeightTooHighMessage,
+            reason: t);
+        expect(draftBoundsError(ex([DraftSet(weightKg: 60, reps: 8)], type: t)),
+            isNull,
+            reason: t);
+      }
       expect(
           draftBoundsError(DraftExercise(
               name: 'Run', loggingType: 'cardio', sets: [], durationMins: 30)),
@@ -77,6 +102,20 @@ void main() {
 
     test('a negative value stays with the writer and the card\'s own text', () {
       expect(draftBoundsError(ex([DraftSet(weightKg: -5, reps: 8)])), isNull);
+    });
+
+    test('no set to write is not a bounds error (the OI-361 path owns it); '
+        'draftHasConfirmableSet needs one exercise a CONFIRM would write', () {
+      expect(draftBoundsError(ex([])), isNull);
+      expect(draftBoundsError(ex([DraftSet(), DraftSet()])), isNull);
+      WorkoutDraft d(List<DraftExercise> e) =>
+          WorkoutDraft(id: 'w', exercises: e, date: DateTime.now());
+      final over = ex([DraftSet(weightKg: 600, reps: 8)]);
+      final good = ex([DraftSet(weightKg: 60, reps: 8)]);
+      expect(draftHasConfirmableSet(d([over])), isFalse);
+      expect(draftHasConfirmableSet(d([ex([])])), isFalse);
+      expect(draftHasConfirmableSet(d([over, ex([])])), isFalse);
+      expect(draftHasConfirmableSet(d([over, good])), isTrue);
     });
 
     test('more than 20 written sets: no row to name; blank rows do not count',
@@ -148,6 +187,7 @@ void main() {
         (500.5, 8, 3, kWeightTooHighMessage),
         (-1, 8, 3, kWeightNegativeMessage),
         (80, 8, 21, kSetsTooManyMessage),
+        (80, 8, 0, kSetsTooFewMessage),
       ];
       for (final (w, r, s, message) in cases) {
         final res = await logSet(weightKg: w, reps: r, sets: s);

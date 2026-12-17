@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
@@ -45,6 +46,8 @@ List<Map> exlogs() => [
         if (k.toString().startsWith('exlog_'))
           Map.from(HiveService.instance.workoutBox.get(k) as Map),
     ];
+
+bool anyExlog() => exlogs().isNotEmpty;
 
 void main() {
   Directory? dir;
@@ -108,6 +111,16 @@ void main() {
     expect(
         find.textContaining('set 1: Weight must be ≤ 500 kg per set. Typo?'),
         findsOneWidget);
+    // Two exercises would be written: CONFIRM is enabled.
+    expect(
+        tester
+            .widget<GestureDetector>(find
+                .ancestor(
+                    of: find.text('CONFIRM \u00B7 LOG WORKOUT'),
+                    matching: find.byType(GestureDetector))
+                .first)
+            .onTap,
+        isNotNull);
 
     final first = await tester.runAsync(() => submitWorkoutDraft(seed, ref));
     expect(first!.failedIndices, [0]);
@@ -153,6 +166,31 @@ void main() {
             {'Deadlift', 'Squat'}),
         isEmpty);
 
+    await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
+  });
+
+  testWidgets('every exercise past the rule: CONFIRM is disabled, the rows say '
+      'why, and the "no sets" line is not shown (B-pass dd7ec5413 finding 5)',
+      (tester) async {
+    await ensureHive(tester);
+    final seed = draft([
+      lift('Deadlift', [DraftSet(weightKg: 600, reps: 5)]),
+      lift('Squat', [DraftSet(weightKg: 40, reps: 61)]),
+    ]);
+    await pumpWithDraft(tester, seed, (_) {});
+    expect(find.textContaining('Weight must be ≤ 500 kg per set. Typo?'),
+        findsOneWidget);
+    expect(find.textContaining('Reps must be ≤ 60 per set. Typo?'),
+        findsOneWidget);
+    final confirm = tester.widget<GestureDetector>(find
+        .ancestor(
+            of: find.text('CONFIRM \u00B7 LOG WORKOUT'),
+            matching: find.byType(GestureDetector))
+        .first);
+    expect(confirm.onTap, isNull);
+    expect(find.text(WardroomCopy.coachDraftNoSets), findsNothing);
+
+    expect(anyExlog(), isFalse);
     await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
   });
 }

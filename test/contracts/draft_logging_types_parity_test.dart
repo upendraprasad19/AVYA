@@ -17,7 +17,7 @@ void main() {
   test('kDraftLoggingTypes is the fixture\'s list', () {
     expect(kDraftLoggingTypes, (fixture['types'] as List).toSet());
     expect(kDraftLoggingTypes.length, (fixture['types'] as List).length);
-    for (final t in fixture['not_saved'] as List) {
+    for (final t in fixture['not_named'] as List) {
       expect(kDraftLoggingTypes.contains(t), isFalse);
     }
   });

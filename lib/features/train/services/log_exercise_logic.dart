@@ -99,10 +99,12 @@ const String kRepsTooHighMessage = 'Reps must be ≤ $kLogRepsMax per set. Typo?
 /// read `_shared/testdata/log_set_bounds_fixture.json`.
 const double kLogWeightMaxKg = 500;
 const int kLogSetsMax = 20;
+const int kLogSetsMin = 1;
 const String kWeightTooHighMessage = 'Weight must be ≤ 500 kg per set. Typo?';
 const String kWeightNegativeMessage = 'Weight cannot be negative.';
 const String kRepsTooLowMessage = 'Reps must be at least $kLogRepsMin per set.';
 const String kSetsTooManyMessage = 'A log holds at most $kLogSetsMax sets.';
+const String kSetsTooFewMessage = 'A log needs at least $kLogSetsMin set.';
 
 /// Types whose `weight_kg` the writer keeps: only they carry a weight bound.
 const Set<String> _weightBoundTypes = {'weight_reps', 'weighted_bodyweight'};
@@ -120,8 +122,8 @@ bool canAddSet(int numSets) => numSets < kLogSetsMax;
 /// The one bounds rule of a logged set: the message of the first bound
 /// broken, or null. A null argument is not checked. Weight (negative, or above
 /// 500 kg) is checked for the weight-carrying types and a null type; reps
-/// (outside 1..60) for the rep-counting types and a null type; sets (above
-/// 20) whenever a count is given. Any other type string gets no weight or
+/// (outside 1..60) for the rep-counting types and a null type; sets (outside
+/// 1..20) whenever a count is given. Any other type string gets no weight or
 /// reps check (the writer clears those fields for it).
 String? logSetBoundsError({
   double? weightKg,
@@ -141,7 +143,12 @@ String? logSetBoundsError({
     if (reps < kLogRepsMin) return kRepsTooLowMessage;
     if (reps > kLogRepsMax) return kRepsTooHighMessage;
   }
-  if (sets != null && sets > kLogSetsMax) return kSetsTooManyMessage;
+  if (sets != null) {
+    // B-pass dd7ec5413 finding 1: 0 sets passed every door, then the writer
+    // refused it in its own words.
+    if (sets < kLogSetsMin) return kSetsTooFewMessage;
+    if (sets > kLogSetsMax) return kSetsTooManyMessage;
+  }
   return null;
 }
 

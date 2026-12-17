@@ -6,6 +6,7 @@ import {
   LOG_REPS_MAX,
   LOG_REPS_MIN,
   LOG_SETS_MAX,
+  LOG_SETS_MIN,
   LOG_WEIGHT_MAX_KG,
   logSetBoundsError,
   REPS_TOO_HIGH_MESSAGE,
@@ -26,7 +27,7 @@ const fixture = JSON.parse(
 
 Deno.test("log set bounds: the port's numbers are the fixture's", () => {
   assertEquals(
-    { repsMin: LOG_REPS_MIN, repsMax: LOG_REPS_MAX, weightMaxKg: LOG_WEIGHT_MAX_KG, setsMax: LOG_SETS_MAX },
+    { repsMin: LOG_REPS_MIN, repsMax: LOG_REPS_MAX, weightMaxKg: LOG_WEIGHT_MAX_KG, setsMax: LOG_SETS_MAX, setsMin: LOG_SETS_MIN },
     fixture.constants,
   );
 });
@@ -58,7 +59,7 @@ for (const c of toolCases) {
     if (!r.success) {
       const messages = r.error.issues.map((i) => i.message);
       // A floor the schema itself keeps (reps 0, a negative weight) answers in zod's words first.
-      const floor = (c.reps as number) < 1 || (c.weightKg as number) < 0;
+      const floor = (c.reps as number) < 1 || (c.weightKg as number) < 0 || (c.sets as number) < 1;
       // The model reads the app's sentence; a reps refusal also carries the tool's own hint.
       const hint = c.error === REPS_TOO_HIGH_MESSAGE ? LOG_SET_REPS_HINT : "";
       if (!floor) assertEquals(messages, [`${c.error}${hint}`]);

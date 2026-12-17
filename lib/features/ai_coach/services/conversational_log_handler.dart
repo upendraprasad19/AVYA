@@ -287,9 +287,11 @@ List<ExerciseSet> draftExerciseSets(DraftExercise exercise) {
 bool _draftSetCarries(DraftSet s) =>
     (s.weightKg ?? 0) > 0 || (s.reps ?? 0) > 0 || (s.durationSecs ?? 0) > 0;
 
-/// OI-604: the logging types the tag draft saves (the media prompt names
-/// exactly these). No production reader: `draft_logging_types_parity_test`
-/// reads it against the fixture the server's sentence test reads.
+/// OI-604: the logging types the model is TOLD to send in a tag draft (both
+/// tag-instruction prompts name exactly these four; the writer itself stores
+/// whatever type the library resolves for the name). No production reader:
+/// `draft_logging_types_parity_test` reads it against the fixture the
+/// server's sentence test reads.
 const Set<String> kDraftLoggingTypes = {
   'weight_reps',
   'bodyweight_reps',
@@ -310,14 +312,17 @@ class DraftBoundsIssue {
 /// [draftExerciseSets] would write, UPPER bounds only: reps and weight are
 /// each passed only when above 0 (a weight-only set is still written; a
 /// negative value stays with the writer's floors and the card's own text).
-/// The type is passed only when it is `timed` or `cardio`, else null: the
-/// model's type string is taken raw, and an invented one must not skip the
-/// bounds. Used by [submitWorkoutDraft] (a failed index, nothing written) and
-/// by the confirm card's row text.
+/// The rule runs with a NULL type, as at the sheet and the dispatcher: the
+/// draft's `loggingType` is the model's word, while the writer resolves the
+/// type from the library by name, so a set the model labelled `timed` on a
+/// weight exercise is stored with its reps and weight (B-pass dd7ec5413
+/// finding 2). Stated: a set carrying reps above 60 or a weight above 500 kg
+/// is refused whatever its label. Cardio has no per-set values. Used by
+/// [submitWorkoutDraft] (a failed index, nothing written) and by the confirm
+/// card's row text and CONFIRM button.
 DraftBoundsIssue? draftBoundsError(DraftExercise exercise) {
-  final t = exercise.loggingType;
-  final type = (t == 'timed' || t == 'cardio') ? t : null;
-  if (t != 'cardio') {
+  const String? type = null;
+  if (exercise.loggingType != 'cardio') {
     for (var i = 0; i < exercise.sets.length; i++) {
       final s = exercise.sets[i];
       if (!_draftSetCarries(s)) continue;
@@ -331,10 +336,17 @@ DraftBoundsIssue? draftBoundsError(DraftExercise exercise) {
       if (e != null) return DraftBoundsIssue(i, e);
     }
   }
-  final count = logSetBoundsError(
-      sets: draftExerciseSets(exercise).length, loggingType: type);
+  // Upper bound only: an exercise with no set to write is the OI-361 path.
+  final n = draftExerciseSets(exercise).length;
+  final count = n > 0 ? logSetBoundsError(sets: n, loggingType: type) : null;
   return count == null ? null : DraftBoundsIssue(null, count);
 }
+
+/// B-pass dd7ec5413 finding 5: true when a CONFIRM would write at least one
+/// exercise (it has a set and no set past the logging rule). The card enables
+/// CONFIRM on this; the submit keeps its own per-exercise check.
+bool draftHasConfirmableSet(WorkoutDraft draft) => draft.exercises.any(
+    (e) => draftExerciseSets(e).isNotEmpty && draftBoundsError(e) == null);
 
 /// OI-361: true when [submitWorkoutDraft] would write at least one set. The
 /// confirm card and the submit share it.

@@ -1,12 +1,12 @@
 {
-  "_note": "OI-604: the logging types the coach's tag draft saves. Read by supabase/functions/_shared/water_sizes_test.ts (the prompt's type sentence names each, no other, no distance) and test/contracts/draft_logging_types_parity_test.dart (kDraftLoggingTypes).",
+  "_note": "OI-604: the logging types the model is told to send in a coach tag draft (the writer stores the type the library resolves). Read by supabase/functions/_shared/water_sizes_test.ts (the prompt's type sentence names each, no other, no distance) and test/contracts/draft_logging_types_parity_test.dart (kDraftLoggingTypes).",
   "types": [
     "weight_reps",
     "bodyweight_reps",
     "timed",
     "cardio"
   ],
-  "not_saved": [
+  "not_named": [
     "weighted_bodyweight",
     "distance"
   ]

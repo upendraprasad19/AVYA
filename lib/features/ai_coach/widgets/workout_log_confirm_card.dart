@@ -142,6 +142,9 @@ class _WorkoutLogConfirmCardState
     final submitting = view == WorkoutCardState.submitting;
     // OI-361: nothing to write, nothing to confirm (the submit's own guard).
     final canLog = draftHasLoggableSet(draft);
+    // B-pass dd7ec5413 finding 5: CONFIRM needs one exercise it would write
+    // (each row past the logging rule already says why).
+    final canConfirm = draftHasConfirmableSet(draft);
     final exercises = saved
         ? [
             for (final e in draft.exercises)
@@ -239,7 +242,7 @@ class _WorkoutLogConfirmCardState
               _discardConfirmRow(draft, stacked)
             else
               _actionRow(draft, stacked,
-                  submitting: submitting, canLog: canLog),
+                  submitting: submitting, canLog: canConfirm),
           ],
         ],
       ),

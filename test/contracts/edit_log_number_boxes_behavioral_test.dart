@@ -249,6 +249,14 @@ void main() {
       expect(ok.updates['sets_completed'], 20);
     });
 
+    test('aggregate row: a changed Sets box of 0 is never answered with the '
+        '"at most 20" code (B-pass dd7ec5413: the rule gained a lower bound; '
+        'this legacy row keeps what it did)', () {
+      final row = aggregate();
+      row.setsCtrl.text = '0';
+      expect(editSheetUpdatesFor(row).errorCode, isNot(kSetsAboveMaxCode));
+    });
+
     test('aggregate row: an UNCHANGED stored 30 sets and 600 kg never block',
         () {
       final row = EditLogExerciseRow.fromLog('exlog_x', {

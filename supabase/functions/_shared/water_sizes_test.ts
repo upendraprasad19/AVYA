@@ -22,7 +22,7 @@ const undoDraftTypes = (s: string) =>
   s.replace(DRAFT_TYPES_SENTENCE_NEW, DRAFT_TYPES_SENTENCE_OLD).replace(DRAFT_CARDIO_EXAMPLE_NEW, DRAFT_CARDIO_EXAMPLE_OLD);
 const draftTypes = JSON.parse(
   await Deno.readTextFile(new URL("./testdata/draft_logging_types_fixture.json", import.meta.url)),
-) as { types: string[]; not_saved: string[] };
+) as { types: string[]; not_named: string[] };
 
 // The fixture test/contracts/water_sizes_parity_test.dart reads against the app's kWaterQuickSizes.
 const fixture = JSON.parse(
@@ -100,7 +100,7 @@ Deno.test("both blocks (OI-604): with the opt-in the type sentence says minutes 
 Deno.test("the type sentence (OI-604) names each type the draft saves, and no other", () => {
   const named = [...DRAFT_TYPES_SENTENCE_NEW.matchAll(/([a-z_]+) \(/g)].map((m) => m[1]);
   assertEquals(named, draftTypes.types);
-  for (const t of draftTypes.not_saved) assert(!DRAFT_TYPES_SENTENCE_NEW.includes(t), t);
+  for (const t of draftTypes.not_named) assert(!DRAFT_TYPES_SENTENCE_NEW.includes(t), t);
   assert(!DRAFT_TYPES_SENTENCE_NEW.includes("distance"));
   // The example carries one exercise per saved type.
   const on = mediaIcbfLogInstructions(true, { waterSizes: true });

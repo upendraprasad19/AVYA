@@ -6409,7 +6409,7 @@ concepts:
         line_range: 228-235
         method: execute (a failed log_set refreshes the workout surfaces)
       - file: lib/features/ai_coach/services/conversational_log_handler.dart
-        line_range: 406-412
+        line_range: 418-424
         method: _refreshAfterEarlyStop (the draft submit's one early-stop tail, stopEarly)
     reader_manifest_complete: true
     readers:
@@ -17672,7 +17672,7 @@ concepts:
         line_range: 2027-2032
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 632-726
+        line_range: 639-733
         method: LogExerciseController.reopen
       - file: lib/features/train/screens/active_workout/exercise_card.dart
         line_range: 664-692
@@ -17694,28 +17694,28 @@ concepts:
         line_range: 1645-1660
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 632-726
+        line_range: 639-733
         method: LogExerciseController.log
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 761-786
+        line_range: 768-793
         method: undoRecordFor
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 792-804
+        line_range: 799-811
         method: visibleUndoRecord
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 815-848
+        line_range: 822-855
         method: logToastText
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 852-858
+        line_range: 859-865
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
         line_range: 1547-1578
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 476-487
+        line_range: 483-494
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 862-961
+        line_range: 869-968
         method: workingSetCounts + workingProgress + finishGuard
 
   - concept: active_workout_exercise_order
@@ -21377,12 +21377,12 @@ concepts:
         fields_read: [kLogRepsMax, kLogWeightMaxKg, kLogSetsMax]
       - file: lib/features/ai_coach/services/conversational_log_handler.dart
         line_range: 1-9999
-        method: draftBoundsError (upper bounds over draftExerciseSets) / submitWorkoutDraft (a failed index)
+        method: draftBoundsError (upper bounds over draftExerciseSets, NULL type) / draftHasConfirmableSet / submitWorkoutDraft (a failed index)
         semantic: pass-through
         fields_read: [kLogRepsMax, kLogWeightMaxKg, kLogSetsMax]
       - file: lib/features/ai_coach/widgets/workout_log_confirm_card.dart
         line_range: 1-9999
-        method: _ExerciseRow._badSet (draftBoundsError, shown before CONFIRM)
+        method: _ExerciseRow._badSet (draftBoundsError, shown before CONFIRM) and the CONFIRM button (draftHasConfirmableSet)
         semantic: pass-through
         fields_read: [kLogRepsMax, kLogWeightMaxKg, kLogSetsMax]
   - concept: exercise_volume_rule
@@ -24056,7 +24056,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 869-957
+        line_range: 876-964
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]
