@@ -144,3 +144,13 @@ Deno.test("logSet (OI-693): a weight and reps beside a duration are all in the p
   const intent = await logSetTool.intentBuilder!(parsed, ctx());
   assertEquals(intent.previewSummary, "Log: Farmers Carry 40kg · 2 reps · 90 s · 0.1 km × 3 sets");
 });
+
+// B-pass 66519a1c2 finding 4: a 0 beside reps is "not given" in the PAYLOAD too (an older app
+// build, the action log and the tool card read it).
+Deno.test("logSet (OI-693): reps with a 0 duration and a 0 distance build exactly the old four-key payload", async () => {
+  const parsed = logSetTool.schema.parse({ exerciseId: "ex_bench", weightKg: 80, reps: 10, sets: 4, durationSeconds: 0, distanceKm: 0 });
+  const intent = await logSetTool.intentBuilder!(parsed, ctx());
+  assertEquals(intent.payload, { exerciseId: "ex_bench", weightKg: 80, reps: 10, sets: 4 });
+  assertEquals(Object.keys(intent.payload), ["exerciseId", "weightKg", "reps", "sets"]);
+  assertEquals(intent.previewSummary, "Log: ex_bench 80kg × 10 × 4 sets");
+});

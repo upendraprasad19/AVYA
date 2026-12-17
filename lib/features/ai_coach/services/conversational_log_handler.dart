@@ -359,7 +359,10 @@ class DraftBoundsIssue {
 /// confirm card's row text and CONFIRM button.
 DraftBoundsIssue? draftBoundsError(DraftExercise exercise) {
   const String? type = null;
-  final libraryType = WorkoutWriteService.libraryLoggingTypeOf(exercise.name);
+  // The library's type, else the type of the row today already holds for
+  // the name (the writer re-shapes stored and new sets by one type).
+  final libraryType =
+      WorkoutWriteService.knownLoggingTypeOf(exercise.name, nowWall());
   if (exercise.loggingType == 'cardio') {
     final written = draftExerciseSets(exercise);
     if (written.isEmpty) return null; // nothing to write: the OI-361 path

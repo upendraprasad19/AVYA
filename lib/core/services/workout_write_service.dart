@@ -430,6 +430,28 @@ class WorkoutWriteService {
     return null;
   }
 
+  /// The logging type a log of [exerciseName] on [date]'s IST day will be
+  /// judged by before a coach write: the library's ([libraryLoggingTypeOf]),
+  /// else the `logging_type` of the row that day already holds for the name,
+  /// else null (nothing knows the name yet). [logExercise] resolves the type
+  /// over the stored and the incoming sets and re-shapes ALL of them by it,
+  /// so a coach door must not add a set of another shape to a stored row.
+  static String? knownLoggingTypeOf(String exerciseName, DateTime date) {
+    final library = libraryLoggingTypeOf(exerciseName);
+    if (library != null) return library;
+    try {
+      final row =
+          HiveService.instance.workoutBox.get(exlogKey(date, exerciseName));
+      if (row is Map) {
+        final t = row['logging_type'];
+        if (t is String && t.isNotEmpty) return t;
+      }
+    } catch (_) {
+      // Box not open: nothing known.
+    }
+    return null;
+  }
+
   /// APK Test #12.5 / Class 1a — library-aware logging_type resolver.
   ///
   /// Consults the bundled exercise library first. For known exercises

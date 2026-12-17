@@ -105,7 +105,9 @@ class _ExerciseCapture {
     return bounds ??
         logSetTypeFieldError(
           name: logName,
-          type: libraryType,
+          // As the dispatcher: the library's type, else today's stored row's.
+          type: libraryType ??
+              WorkoutWriteService.knownLoggingTypeOf(logName, nowWall()),
           reps: isTimed ? null : value,
           durationSec: isTimed ? value : null,
         );

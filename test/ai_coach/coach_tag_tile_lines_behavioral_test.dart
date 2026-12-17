@@ -726,13 +726,13 @@ void main() {
       expect(m.turnAt, isNotNull);
       // The bubble is read later the SAME IST day (a tile closes with its
       // day). Half an hour later, unless the suite runs in the last half hour
-      // before IST midnight: then one second later, or this test read "no
+      // before IST midnight: then at the turn's own instant, which is always
+      // its own day (B-pass 66519a1c2 finding 5: "one second later" still
+      // crossed midnight in the day's last second). This test read "no
       // longer open" every night from 23:30 (seen red on CI and locally,
       // 2026-12-17 23:48 IST).
       final halfHour = turn.add(const Duration(minutes: 30));
-      final later = istDateStr(halfHour) == istDateStr(turn)
-          ? halfHour
-          : turn.add(const Duration(seconds: 1));
+      final later = istDateStr(halfHour) == istDateStr(turn) ? halfHour : turn;
       expect(shown(c2, m, clock: () => later), _tile,
           reason: 'an open tile of this very turn must not read "no longer open"');
     });

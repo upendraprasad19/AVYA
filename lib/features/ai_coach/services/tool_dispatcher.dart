@@ -420,31 +420,6 @@ class ToolDispatcher {
     final resolvedName = _resolveExerciseName(exerciseId);
     final name = resolvedName ?? exerciseId;
 
-    // OI-693: a time or rep type must carry its own field. Reps on a Plank
-    // were stored as an EMPTY set (the writer clears them) that still counted
-    // the exercise as logged; a duration alone on Bench Press likewise.
-    final libraryType = WorkoutWriteService.libraryLoggingTypeOf(name);
-    final typeFieldError = logSetTypeFieldError(
-        name: name, type: libraryType, reps: reps, durationSec: durationSec);
-    if (typeFieldError != null) {
-      return ToolExecutionResult.failure(typeFieldError);
-    }
-    // A name the library does not know, sent with a duration and neither reps
-    // nor a distance: the writer's data-shape rule reads a duration WITH a
-    // weight as `weight_reps` and clears the duration. Weight 0 makes it
-    // `timed`, which keeps no weight anyway.
-    final storedWeightKg = (libraryType == null &&
-            durationSec != null &&
-            reps <= 0 &&
-            distanceKm == null)
-        ? 0.0
-        : weightKg;
-    // The slot the log filled, for a name the library does not know (the
-    // writer honours a hint only then): both -> cardio, a distance -> distance.
-    final String? loggingTypeHint = distanceKm == null
-        ? null
-        : (durationSec != null ? 'cardio' : 'distance');
-
     // Plan A A-11: route through WorkoutWriteService.logExercise — ONE call
     // with sets[length=N] yields ONE deterministic exlog row, replacing the
     // old per-set logSetWithPrRescan loop that produced N duplicate rows
@@ -471,13 +446,42 @@ class ToolDispatcher {
       return const ToolExecutionResult.failure(
           "That date isn't a real day, so nothing was logged.");
     }
+    // OI-693: a time or rep type must carry its own field. Reps on a Plank
+    // were stored as an EMPTY set (the writer clears them) that still counted
+    // the exercise as logged; a duration alone on Bench Press likewise. The
+    // type is the library's, else the type of the row this day already holds
+    // for the name (B-pass 66519a1c2 finding 2: the writer resolves the type
+    // over the stored AND the new sets and re-shapes all of them by it, so a
+    // duration sent onto a stored rep row was appended as an empty set, and
+    // reps sent onto a stored timed row retyped it).
+    final knownType = WorkoutWriteService.knownLoggingTypeOf(name, date);
+    final typeFieldError = logSetTypeFieldError(
+        name: name, type: knownType, reps: reps, durationSec: durationSec);
+    if (typeFieldError != null) {
+      return ToolExecutionResult.failure(typeFieldError);
+    }
+    // A name nothing knows yet, with no distance: the writer has only the
+    // data shape to go by (a duration with no weight is `timed`, which clears
+    // reps; a weight is `weight_reps`, which clears the duration). So the log
+    // is made ONE thing: with reps it is a rep log, as that call always was,
+    // and the duration is not stored; with a duration and no reps it is a
+    // timed log and the weight is 0 (`timed` keeps no weight anyway).
+    final shapeDecides = knownType == null && distanceKm == null;
+    final storedDurationSec = (shapeDecides && reps > 0) ? null : durationSec;
+    final storedWeightKg =
+        (shapeDecides && durationSec != null && reps <= 0) ? 0.0 : weightKg;
+    // The slot the log filled, for a name the library does not know (the
+    // writer honours a hint only then): both -> cardio, a distance -> distance.
+    final String? loggingTypeHint = distanceKm == null
+        ? null
+        : (durationSec != null ? 'cardio' : 'distance');
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final exerciseSets = List<ExerciseSet>.generate(
       sets,
       (i) => ExerciseSet(
         weightKg: storedWeightKg,
         reps: reps < 0 ? 0 : reps,
-        durationSec: durationSec,
+        durationSec: storedDurationSec,
         distanceKm: distanceKm,
         loggedAtMs: nowMs + i, // tiny offset prevents 60s-window self-dedup
       ),

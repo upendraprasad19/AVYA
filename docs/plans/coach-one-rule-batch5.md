@@ -210,6 +210,14 @@ and weight and sets always. That holds for the tool, the dispatcher and the shee
    (`:26` and the dispatcher, card, sheet, draft). The `logSet.ts:28` comment. OI-693 and OI-694 move to
    `closed_issues.md` (neither title is a 4f title); the new sheet OI is opened.
 
+### After the B-pass (docs/reviews/66519a1c2-review.md)
+
+The type-field check judges by `WorkoutWriteService.knownLoggingTypeOf` (the library's type, else the type of the
+row the day already holds), at the dispatcher, the sheet's check and the draft: the writer re-shapes stored and new
+sets by ONE type, so a set of another shape is refused instead of being appended empty. A name nothing knows yet,
+sent reps and a duration with no distance, is a rep log (the duration is not stored); this replaces the line below
+that said it is stored `timed`.
+
 ### Stated
 
 - A cardio log with a distance changes that exercise's PR value from time to distance, exactly as a Train log with a

@@ -254,6 +254,75 @@ void main() {
           List.filled(2, [40.0, 2]));
     });
 
+    // ── B-pass 66519a1c2 ────────────────────────────────────────────────
+    test('F1: a 0 DISTANCE is "not given" too: with reps 0 the log is refused '
+        'by the reps floor, with reps it takes the old path', () async {
+      final none = await logSet('Walking', reps: 0, distanceKm: 0);
+      expect(none.success, isFalse);
+      expect(none.errorMessage, kRepsTooLowMessage);
+      expect(exlogs(), isEmpty);
+      final reps = await logSet('Bench Press',
+          weightKg: 60, reps: 8, durationSeconds: 0, distanceKm: 0);
+      expect(reps.success, isTrue, reason: '${reps.errorMessage}');
+      final set = setsOf(onlyRow()).single;
+      expect([set['weight_kg'], set['reps']], [60.0, 8]);
+      expect(set.containsKey('distance_km'), isFalse);
+      expect(set.containsKey('duration_sec'), isFalse);
+    });
+
+    test('F2: a name nothing knows, sent reps AND a duration, is a rep log as '
+        'that call always was (the reps are not cleared)', () async {
+      final res = await logSet('Burpee Ladder', reps: 10, durationSeconds: 60);
+      expect(res.success, isTrue, reason: '${res.errorMessage}');
+      final row = onlyRow();
+      expect(row['logging_type'], 'bodyweight_reps');
+      expect(setsOf(row).single['reps'], 10);
+      expect(setsOf(row).single.containsKey('duration_sec'), isFalse);
+    });
+
+    test('F2: a set of another shape is not added to the row the day already '
+        'holds: a duration onto a stored rep row, reps onto a stored timed row',
+        () async {
+      expect((await logSet('Sandbag Carry Lift', weightKg: 20, reps: 5))
+          .success, isTrue);
+      final onRep = await logSet('Sandbag Carry Lift', durationSeconds: 60);
+      expect(onRep.success, isFalse);
+      expect(onRep.errorMessage,
+          'Sandbag Carry Lift is logged by reps. Give the reps.');
+      var row = onlyRow();
+      expect(setsOf(row).map((s) => [s['weight_kg'], s['reps']]), [
+        [20.0, 5]
+      ], reason: 'no empty set was appended');
+
+      await clearLogs();
+      expect((await logSet('Wall Sit Hold', durationSeconds: 60)).success,
+          isTrue);
+      final onTimed = await logSet('Wall Sit Hold', weightKg: 10, reps: 12);
+      expect(onTimed.success, isFalse);
+      expect(onTimed.errorMessage,
+          'Wall Sit Hold is logged by time. Give a duration.');
+      row = onlyRow();
+      expect(row['logging_type'], 'timed');
+      expect(setsOf(row).map((s) => s['duration_sec']), [60],
+          reason: 'the stored timed set kept its duration');
+      // The same shape again is added as before.
+      expect((await logSet('Wall Sit Hold', durationSeconds: 90)).success,
+          isTrue);
+      expect(setsOf(onlyRow()).map((s) => s['duration_sec']), [60, 90]);
+    });
+
+    test('F3: a weighted ruck (a name nothing knows, a weight, a duration and '
+        'a distance) keeps its weight: cardio keeps one', () async {
+      final res = await logSet('Ruck March',
+          weightKg: 10, durationSeconds: 1800, distanceKm: 3);
+      expect(res.success, isTrue, reason: '${res.errorMessage}');
+      final row = onlyRow();
+      expect(row['logging_type'], 'cardio');
+      final set = setsOf(row).single;
+      expect([set['weight_kg'], set['duration_sec'], set['distance_km']],
+          [10.0, 1800, 3.0]);
+    });
+
     test('a log with nothing in it still reads the reps sentence', () async {
       for (final reps in <int?>[0, null]) {
         final res = await logSet('Bench Press', weightKg: 80, reps: reps);
@@ -358,7 +427,7 @@ void main() {
 
     test('a set without its library type\'s own field is refused by its row: '
         'a weight-only set on a rep exercise, reps on a timed one, and a '
-        'cardio-labelled draft of a rep exercise', () {
+        'cardio-labelled draft of a rep exercise', () async {
       final weightOnly =
           draftBoundsError(lift('Bench Press', [DraftSet(), DraftSet(weightKg: 40)]));
       expect(weightOnly?.setIndex, 1);
@@ -370,8 +439,24 @@ void main() {
       final cardioLabel = draftBoundsError(cardio('Bench Press', mins: 30));
       expect(cardioLabel?.setIndex, isNull);
       expect(cardioLabel?.message, 'Bench Press is logged by reps. Give the reps.');
+      // B-pass F2: a name nothing knew is judged by the row today already
+      // holds for it.
       // The same shapes on a name the library does not know ask nothing.
       expect(draftBoundsError(lift('Curl', [DraftSet(weightKg: 12)])), isNull);
+      await WorkoutWriteService.instance.logExercise(
+        date: nowWall(),
+        exerciseName: 'Curl',
+        sets: [ExerciseSet(weightKg: 12, reps: 8)],
+        source: WriteSource.aiCoach,
+      );
+      expect(draftBoundsError(lift('Curl', [DraftSet(weightKg: 12)]))?.message,
+          'Curl is logged by reps. Give the reps.');
+      expect(
+          draftBoundsError(lift('Curl', [DraftSet(durationSecs: 60)],
+                  type: 'timed'))
+              ?.message,
+          'Curl is logged by reps. Give the reps.',
+          reason: 'a timed set would be appended to the stored rep row empty');
       expect(draftBoundsError(lift('Bench Press', [DraftSet(weightKg: 40, reps: 8)])),
           isNull);
       expect(draftBoundsError(lift('Plank', [DraftSet(durationSecs: 45)], type: 'timed')),
