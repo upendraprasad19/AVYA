@@ -177,100 +177,126 @@ test reddens.
 
 ## Unit E. OI-664: the other prescribed lines settle too
 
-**PR 3 of this batch** (branch `coach-one-rule-b3e`). Section v2: the whole-plan reviews and this section's own
-review #1 (1 P0, 11 P1, all taken) are folded in; review #2 runs on this text. Client-only: no Edge Function bytes
-change, no deploy.
+**PR 3 of this batch** (branch `coach-one-rule-b3e`). Section v3: the whole-plan reviews, this section's review #1
+(1 P0, 11 P1, all taken) and review #2 (verdict converged; 4 P1 and 3 P2, all taken below) are folded in.
+Client-only: no Edge Function bytes change, no deploy.
 
 **Writer / reader.** `lib/features/ai_coach/services/queued_line_settlement.dart` `settledReplyText` renders the
 six `queuedApplyLines` as a settled word from the linked card's fact (`intentFactOf`). Not covered:
 (a) "Queued. Tap CONFIRM to log it." and (b) "Queued. It logs in 5 seconds unless you tap SKIP."
-(`write_claim_detector.ts` `QUEUED_LINES` `confirm` / `skip`, still prescribed by `write_claim_prompt.ts:67,69`;
-legacy tag cards: `PendingLogAction` and the workout draft, in memory, removed after they settle, no link to the
-reply); (c) "Confirm below and it's done." (`day_swap_routing.ts:51`, served only with the write-claim rule off;
-the day-swap card is a typed intent already linked through `tool_intents`); (d) "Tap Complete workout on the tile
-below to finish today." (`completion_tile_routing.ts` `COMPLETION_TILE_REPLY_LINE`) and its sibling
-`COMPLETION_TILE_FC2_AUTO_TEXT`; the tile's state is `coachBox['completion_prompt_<IST date>']`
-(`completion_prompt_store.dart`: `created_at`, restamped by `reshow`, and `resolved_at`), not linked to a reply.
-All four are built; none is closed as "not needed" (the cost would be a saved water card still reading "It logs in
-5 seconds unless you tap SKIP.").
+(`write_claim_detector.ts:94-102` `QUEUED_LINES` `confirm` / `skip`, still prescribed by
+`write_claim_prompt.ts:67,69`; legacy tag cards: `PendingLogAction` and the workout draft, in memory, removed
+after they settle, no link to the reply); (c) "Confirm below and it's done." (`day_swap_routing.ts:57-58`, served
+only with the write-claim rule switched off: with the rule on, the default, the server replaces it with "Tap APPLY
+below to swap them.", already one of the six; the day-swap card is a typed intent linked through `tool_intents`);
+(d) "Tap Complete workout on the tile below to finish today." (`completion_tile_routing.ts`
+`COMPLETION_TILE_REPLY_LINE`) and its sibling `COMPLETION_TILE_FC2_AUTO_TEXT`; the tile's state is
+`coachBox['completion_prompt_<IST date>']` (`completion_prompt_store.dart`: `created_at`, always UTC, restamped by
+`reshow`, and `resolved_at`), not linked to a reply. All four are built; none is closed as "not needed".
 
 **Fix.**
-1. Families. `QueuedSpan` gains `family` (apply, dayCard, tag, tile; default apply) and `settleQueuedLines`
-   settles each span by its OWN family (today one word is applied to all spans, `:440-453`; a reply can hold an
-   apply sentence and a tag sentence). Three new exact-needle lists beside `queuedApplyLines`, which stays at six
-   (`queued_line_sentences_parity_test.dart:39-40`): `dayCardLines`, `tagLines`, `tileLines`. No lead-in rule for
-   the new lists (the apply lead-in `queued. tap apply` is not a prefix of any of them, and the two tile needles end
-   differently). The pre-filter `_mayHoldQueuedLine` (`:589`) accepts the single lower-case words `apply`,
-   `confirm`, `skip`, `tile`. The kill switch `disable_queued_line_settle` is read after the spans are found
-   (`:542`) and so returns the stored text for every family. The file header and the comment at `:34-38` ("tag
-   lines are NOT covered") are rewritten.
-2. Words. apply and dayCard: the existing words from the linked cards' facts. tag: the existing neutral
-   `kQueuedSettledNoCard` ("That card is no longer open.") for every end state (logged, skipped, expired, never
-   made, app restarted): an in-memory `Logged.` would turn neutral after a restart, so it is not used. tile: a new
-   `That tile is no longer open.` for every end state (the row does not record how it ended, and "no longer open"
-   is also true of a tile that was never shown).
-3. (c) day swap: `dayCardLines = ["Confirm below and it's done."]`, same facts as APPLY through the existing link.
-4. (a)/(b) tag cards. The reply bubble carries no key today (`ai_coach_provider.dart:1139-1146`; the restore path
+1. Families. `QueuedSpan` gains `family` (apply, tag, tile; default apply) and `settleQueuedLines` settles each
+   span by its OWN family (today `_settledWord`, `:337`, is one word for all spans; a reply can hold an apply
+   sentence and a tag sentence). Its signature changes to take one fact per family; the fuzz test (`:732`) and the
+   `state:` calls of the rules test are repointed in the same commit. The merge loop (`:172-180`) widens a
+   prescribed span across a following one only within ONE family. New exact-needle lists beside
+   `queuedApplyLines`, which stays at six (`queued_line_sentences_parity_test.dart:39-40`): `tagLines`,
+   `tileLines`, and `applyExtraLines` (see 3). No lead-in rule for the new lists; the 160-character bound applies
+   to lead-in variants only. The pre-filter `_mayHoldQueuedLine` (`:589`) accepts the lower-case words `apply`,
+   `confirm`, `skip`, `tile` (one extra scan per bubble; byte-identical output when nothing matches). The kill
+   switch `disable_queued_line_settle` is read after the spans are found (`:542`) and returns the stored text for
+   every family. The file header and the comment at `:34-38` are rewritten.
+2. Words and states. apply: the existing words from the linked cards' facts, including the `unbackedFresh` and
+   unlinked states, which apply to the APPLY family ONLY: `settledReplyText` (`:~545`) today returns the
+   "I couldn't queue that" word for every span when `refs.isEmpty` on a fresh reply, and almost every tag or tile
+   reply has no refs. tag: the existing neutral `kQueuedSettledNoCard` ("That card is no longer open.") for every
+   end state (logged, skipped, expired, never made, app restarted). tile: a new `That tile is no longer open.` for
+   every end state.
+3. (c) day swap: no family of its own. `applyExtraLines = ["Confirm below and it's done."]` is matched as an
+   apply-family needle and settles from the same linked facts as APPLY. Reason for not more: the sentence reaches
+   a user only with the server's write-claim rule switched off.
+4. (a)/(b) tag cards. The reply bubble carries no key today (`ai_coach_provider.dart:1139-1146`; restore
    `:352-359`), so:
-   - `ChatMessage` gains `replyKey` (the turn's Hive key), set at the three live reply sites and in
-     `ChatHistoryNotifier.build` (`entry.key`). NOT `coachKey`: `chat_area.dart:150` derives `isSavingMedia` from
-     it and would spin on the reply.
-   - The cards stay where they are created (moving `addActions` before the two awaits would start the 5 s
-     auto-save before the reply is stored and leave cards behind on a throw). Instead a small
-     `Notifier<Set<String>>` (`coachTagExpectedProvider`, cleared on an auth change like its neighbours, at most 50
-     keys) holds "a card is expected for this reply": the key is added right after `_registerQueuedIntents`, before
-     `replaceLastMessage`, only when `aiResponse.actions.isNotEmpty`, and removed in a `finally` after
-     `addActions` on every exit. No time grace.
-   - `PendingLogAction` gains an optional `replyKey`; `addActions(..., {String? replyKey})` stores it.
-     `WorkoutDraft` gains `replyKey` and the notifier a `_heldReplyKey` beside `_heldDraftData`
-     (`setDraft(data, {replyKey})`, `:2210`).
+   - `ChatMessage` gains optional `replyKey` (the turn's Hive key, a String), set at the three live reply sites
+     (`:826`, `:1171`, `:1265` regions) and in `ChatHistoryNotifier.build` (`entry.key`), and copied in
+     `copyWithMediaState` (`:144`). NOT `coachKey`: `chat_area.dart:150` derives `isSavingMedia` from it.
+   - The cards stay where they are created. A small `Notifier<Set<String>>` (`coachTagExpectedProvider`, emits a
+     NEW set on every change, cleared on an auth change, at most 50 keys) holds "a card is expected for this
+     reply": the key is added right after `_registerQueuedIntents`, before `replaceLastMessage`, only when
+     `aiResponse.actions.isNotEmpty`, and removed in a `finally` that wraps the region from that add to after
+     `addIntents`. The auth re-send inside the catch (`:1245-1265`) has its OWN try/finally for its own add and
+     remove (a double remove of the same key is harmless). No time grace.
+   - `PendingLogAction` gains a non-final `replyKey`, assigned in `addActions(..., {String? replyKey})` right after
+     `_parse` (no constructor edits). `WorkoutDraft` gains `replyKey` AND `heldReplyKey` as STATE fields
+     (constructor, `_parseDraft`, every field of the hand-written `copyWith`, `:2118-2145`): the notifier keeps
+     `_heldReplyKey` beside `_heldDraftData` (set and overwritten together at `:2219`, reset in `build()` `:2174`),
+     `_emit` (`:2190`) writes `heldReplyKey: _heldReplyKey` the way it derives `hasHeldDraft`, and
+     `_applyHeldOrClear` (`:2323`) passes the held key into the new draft. `setDraft(data, {replyKey})`.
+   - `addActions` also records, in a second small set (`coachTagCoveredProvider`, same cap and clearing), the reply
+     keys for which it dropped an action because a typed card covers it (`:1760`, `:1772`).
    - A tag sentence of reply K is LIVE when: K is expected; or a card in the UNFILTERED
-     `pendingLogActionsProvider` (not the filtered list of `chat_area.dart:25-27`) has `replyKey == K` and is
-     neither logged nor dismissed; or the workout draft has `replyKey == K` and is not saved (a failed card stays
-     on screen with Retry, so it is live); or the held draft's key is K; or any typed card linked to the reply is
-     live (`IntentFact.live`: a legacy card suppressed by `TypedLogCoverage` beside a live typed card must not read
-     closed). Otherwise it reads the neutral word. Nothing durable is added; after a restart every tag sentence
-     reads the neutral word.
-   - `settledReplyText` gains ONE optional named argument (the tag fact); `chat_area.dart` computes it from the
-     three providers. Its ~12 callers compile unchanged.
-5. (d) tile. A pure `tileFactOf(rows, replyAt, now)`: candidates are `completion_prompt_<reply's IST day>` and
-   the next day's (a reply at 23:59 whose tile is written after midnight). The reply's tile is a candidate with
-   `created_at >= replyAt` (a `reshow` restamps it; an OLD resolved row from earlier that day fails the test and
-   cannot flash "no longer open" before the reshow write). Live: such a row, unresolved, dated IST today (the chat
-   does not draw an unresolved tile of a past day, `:225-229`). No such row: live for 2 minutes after `replyAt`
-   (the tile row is written after the bubble is built; a tile-specific grace, NOT the 1 h `kToolIntentTtl`),
-   then the neutral tile word; a row that appears later flips the sentence back on the next rebuild. `replyAt` is
-   the bubble's own timestamp (live: the reply time; rebuilt: the turn's key time + 1 s, `:335,:364`; both are
-   earlier than the tile write). Stated residue: a reply whose turn wrote no tile keeps its line while a LATER
-   reply's tile is open (the tile is then really below); a tile completed from Train refreshes with the next chat
-   rebuild, as the tile card itself does.
-6. Server: nothing changes. `requestCompletionTile.ts:42` keeps its literal (its header says it imports only zod
-   and `types.ts`); a Deno assertion is added that the tool's queued note ends with `COMPLETION_TILE_REPLY_LINE`
-   (if none exists), so the second copy cannot drift.
-7. Parity (`queued_line_sentences_parity_test.dart`): the regex at `:30` also reads `confirm` / `skip` into
-   `tagLines`; the day-swap FIRST literal (the `.replace(` argument, `:44-45` reads only the replacement) equals
-   `dayCardLines`; both tile constants equal `tileLines`; "a model reply holding each server sentence is matched"
-   runs for every family; the header is corrected.
-8. Tests (`queued_line_settlement_rules_test.dart` and a provider-level test): the case at `:81-93` that lists the
-   CONFIRM and SKIP sentences as unchanged moves to the tag tests. New: tag live -> logged / skipped -> neutral at
-   once (the unfiltered read); first frame with an expected key and no card -> kept; a throwing
-   `updateInteractionWithResponse` -> the `finally` closes it; held draft kept, replaced held draft closed; typed
-   live + suppressed tag kept, typed settled + no tag card closed; day swap live / applied / dismissed / unlinked;
-   tile open, resolved, old resolved row inside and past the 2 minutes, the 23:59 case, an unresolved row of a past
-   day, the reshow flip-back; the kill switch per family; a reply with an apply AND a tag sentence.
+     `pendingLogActionsProvider` has `replyKey == K`, is neither logged nor dismissed, and is not a stale food card
+     (`isStaleFood`); or the workout draft has `replyKey == K` and is not saved (a failed card with Retry is live);
+     or the draft's `heldReplyKey` is K; or K is in the covered set AND a typed card linked to the reply is live
+     (`IntentFact.live`). Otherwise the neutral word. Nothing durable is added: after a restart, and for a restored
+     cloud reply, every tag sentence reads the neutral word. Stated residue: a food card that goes stale flips its
+     sentence at the next rebuild, not on the hour (no timer).
+   - `settledReplyText` gains ONE optional named argument (the tag fact); `chat_area.dart` (which already watches
+     both card providers unfiltered, `:25-29`) computes it and adds watches of the two new sets.
+5. (d) tile. `settledReplyText` already takes a `clock` and reads `coachBox`; it reads the two candidate rows and
+   calls a pure `tileFactOf(rows, replyAt, now, todayIst)` (`now` and `todayIst` come from the ONE clock seam).
+   Candidates: `completion_prompt_<reply's IST day>` and the next day's. The reply's tile is a candidate with
+   `created_at >= replyAt` (instant comparison, zone-safe). `replyAt` is the TURN time: live, the bubble's reply
+   time; rebuilt, the turn key's `created_at` WITHOUT the +1 s sort offset (`:364`), carried as a separate
+   `ChatMessage.turnAt` so the margin does not rest on the model call taking longer than a second. Live: such a
+   row, unresolved, dated IST today. No such row: live for 2 minutes after `replyAt` (a tile-specific grace, NOT
+   the 1 h `kToolIntentTtl`), then the neutral tile word; a row that appears later flips the sentence back on the
+   next rebuild. Stated residue: no timer, so the 2-minute flip shows at the next rebuild; a reply whose own
+   request showed no tile reads "no longer open" while an OLDER unresolved tile (`created_at < replyAt`) is on
+   screen; a tile completed from Train refreshes with the next chat rebuild, as the tile card does.
+6. Server: nothing changes and no Deno test is added: `requestCompletionTile_test.ts:53` already asserts the
+   tool's note equals `COMPLETION_TILE_QUEUED_NOTE`, which embeds `COMPLETION_TILE_REPLY_LINE`.
+7. Parity (`queued_line_sentences_parity_test.dart`): the regex at `:30` also reads `confirm` / `skip`; test 1
+   partitions the detector's sentences BY ENTRY NAME (`apply_*` and `fc2` equal `queuedApplyLines`; `confirm` and
+   `skip` equal `tagLines`); the day-swap literal is read with a regex anchored on `.replace(\s*"` (the same words
+   appear in the backtick block at `:51`) and equals `applyExtraLines`; both tile constants
+   (`NAME\s*=\s*"([^"]*)"`) equal `tileLines`; "a model reply holding each server sentence is matched" runs for
+   every family; the header is corrected.
+8. Tests (`queued_line_settlement_rules_test.dart` and provider-level tests based on
+   `coach_queued_reply_order_test.dart`): the case at `:81-93` moves to the tag tests. New, tag: live -> logged /
+   skipped -> neutral at once; first frame with an expected key and no card -> kept; a throwing
+   `updateInteractionWithResponse` -> the `finally` closes it; a throw in the auth re-send after its add; the
+   media-path key; the draft keeps `replyKey` across `beginSubmit`, a failed submit and `updateSet`; held draft
+   kept, replaced held draft closed; covered tag + typed live kept; NOT covered + typed live + water logged ->
+   closed; typed settled + no tag card closed; a fresh tag-only reply with EMPTY refs reads the tag word, never
+   the unbacked word; a rebuilt bubble (`ChatHistoryNotifier.build`) carries `replyKey` and reads neutral; a
+   restored cloud reply reads neutral; the expected set is cleared on an auth change; a stale food card reads
+   closed. Tile: open, resolved, old resolved row inside and past the 2 minutes, `created_at == replyAt`, the 23:59
+   case, an unresolved row of a past day, the reshow flip-back. Mixed: apply + tag, tile + apply, tag + tile in one
+   reply. Day swap: live / applied / dismissed / unlinked. The kill switch per family; plain prose holding
+   "skip", "confirm" or "tile" is returned unchanged.
 9. Docs: `lib/features/ai_coach/CLAUDE.md` row `coach_queued_line_settlement`; SoT registry; diagnose doc.
 
-**Build order.** (1) families, lists, pre-filter, words: pure, with the rules and parity tests; (2) day swap, then
-the tile; (3) the tag plumbing (`replyKey`, the expected set, `addActions` / `setDraft`, the `finally`s), as its own
-commit inside the PR.
+**Build order.** (1) families, lists, pre-filter, words, the apply-only unbacked rule: pure, with the rules and
+parity tests; (2) the day-swap needle, then the tile; (3) the tag plumbing (`replyKey`, the two sets,
+`addActions` / `setDraft`, the `finally`s), as its own commit inside the PR.
 **Mutation.** Each family's fact rule inverted; each list emptied; the pre-filter back to `apply` only; the
-`finally` removal dropped; the early expected add dropped; `>=` to `>` in the tile rule. Each confirmed applied
-(`grep -c`) before the red is read.
+`finally` removal dropped; the early expected add dropped; `>=` to `>` in the tile rule; `replyKey` dropped from
+the draft's `copyWith`; the unbacked state applied to the tag family. Each confirmed applied (`grep -c`) before
+the red is read.
 
 ## Unit F. OI-604: one set of limits for logging and creating, coach and app
 
-**PR 2 of this batch** (branch `coach-one-rule-b3f`). Section v2: the whole-plan reviews and this section's own
-review #1 (6 P1, 4 P2, all taken) are folded in; review #2 runs on this text.
+**Two PRs** (section v4). Reviews #1 (6 P1, 4 P2), #2 (3 P1, 6 P2) and #3 (4 P1, 3 P2) are all folded in. Rounds
+#2 and #3 found nothing material in the Train doors, the edit sheet or the server tool, and new design points each
+time in the coach doors and the names, so the unit is split (root CLAUDE.md §4.12.1):
+- **PR 2a** (branch `coach-one-rule-b3f`): step 1, the Train, twin, edit-sheet and `addSet` doors of step 2, step 3
+  and the `tool:logSet` registry row. Converged (two rounds with no P0/P1 on this scope). OI-604 stays OPEN.
+- **PR 2b** (branch `coach-one-rule-b3f2`): the coach doors of step 2 (Log workout sheet, `_executeLogSet`, tag
+  draft), steps 4 to 6, the remaining registry rows, and the OI-604 close. Review #4 on that scope: converged (no P0/P1; its P2 points
+  are written in below). Between the two PRs the server tool already refuses 61..100 reps and the coach sheet does not yet: the
+  sheet's capture goes straight to the dispatcher, not through the server tool, so nothing is confirmed and then
+  refused.
 
 **Writer / reader (measured).** `logSet.ts:8-14`: weight 0..500, reps 1..100, sets 1..20. App: reps 1..60 on
 Train (`lib/features/train/services/log_exercise_logic.dart` `kLogRepsMax`, `repsAboveCeiling`, for the
@@ -291,74 +317,133 @@ saves no distance for any type.
 1. App rule. `log_exercise_logic.dart`: `kLogWeightMaxKg = 500`, `kLogSetsMax = 20` beside `kLogRepsMax`, a
    message constant `kWeightTooHighMessage` beside `kRepsTooHighMessage` (which is NOT reworded: it is pinned
    verbatim), and one pure `logSetBoundsError({double? weightKg, int? reps, int? sets, String? loggingType})`
-   returning a message or null. Weight above 500 is refused for `weight_reps`, `weighted_bodyweight` and a null
-   type; reps outside 1..60 for the rep-counting types (`_repsCeilingTypes`) and a null type; sets above 20
-   whenever a count is given. `repsAboveCeiling` stays (the edit sheet and its test use it), implemented from the
-   same constants.
+   returning a message or null. A null argument is not checked. Weight above 500 (or negative) is refused for
+   `weight_reps`, `weighted_bodyweight` and a null type; reps outside 1..60 for the rep-counting types
+   (`_repsCeilingTypes`) and a null type; sets above 20 whenever a count is given. Any other type string (timed,
+   cardio, distance, or a string the model invented) gets no weight or reps check: the writer clears those fields
+   (`fieldsClearedFor`). `bodyweight_reps` with weight 0 passes; a `weighted_bodyweight` added load has no lower
+   bound today and gets none. `repsAboveCeiling` stays, implemented from the same constants.
 2. Doors.
    - Train live card: `validateSetInputs` calls the rule in its `weight_reps` / `weighted_bodyweight` cases
-     (`SetFailureKind.outOfRange`, the existing "fix weight" label). `addSet` (`train_provider.dart:2332`) stops at
-     `kLogSetsMax` rows.
-   - The flag-off twin `lib/features/train/screens/active_workout/exercise_card.dart` `_validateSetInputs` (`:938`;
-     reachable only with the debug kill switch `enable_log_exercise_button` false) calls the same rule;
-     `test/contracts/rep_input_validation_test.dart` gains the weight literal.
+     (`SetFailureKind.outOfRange`, the existing `WardroomCopy.activeBlockedFixWeight` label). `addSet`
+     (`train_provider.dart:2332`) stops at `kLogSetsMax` rows AND its two plus buttons
+     (`exercise_card.dart:1432,1672`) are disabled at that count (no silent no-op).
+   - The flag-off twin `lib/features/train/screens/active_workout/exercise_card.dart` `_validateSetInputs` (`:938`)
+     calls the same rule; the new weight line stays inside the 2500-character window that
+     `test/contracts/rep_input_validation_test.dart` greps (3+ `_validateRepsBound(` and `return
+     kRepsTooHighMessage;` unchanged).
    - Edit sheet: `editSheetUpdatesFor` (`edit_workout_log_sheet.dart:1094-1160`) checks weight on a CHANGED box
-     only, with a new code beside `kRepsAboveMaxCode`; the aggregate path stays unchecked (the "Total Reps 120"
-     case); no set-count check (a stored row above a bound stays editable).
-   - Coach Log workout sheet: `isComplete` uses the rule, so confirm is blocked and the reason shown.
-   - `_executeLogSet`: the rule with a NULL type before the write (it has only a name; the writer's private
-     resolver reads one box, the dispatcher's another, and copying either would be a second rule);
-     `ToolExecutionResult.failure(message)`, nothing written. Stated change: a timed exercise sent with reps above
-     60 is refused, where the writer used to drop the reps.
-   - Tag draft: the submit loop of `submitWorkoutDraft` (`:414-435`) refuses an exercise with a set out of bounds
-     as a `failed` index (the existing retry path), and `_badSet` (`workout_log_confirm_card.dart:506`) names the
-     first such set ("set N: ..."). `draftEditSavePlan` is unchanged.
-   - The writer `logExercise` keeps floors only (restore, edit and heal paths write through it; the cloud allows
-     reps to 10000).
+     only, with a new code beside `kRepsAboveMaxCode`, mapped in `set_log_copy.dart` (`:68`, `:95`) through a new
+     OPTIONAL `weightTooHighMessage` parameter (existing callers and tests that pass only `repsTooHighMessage`
+     compile unchanged); the aggregate path stays unchecked; no set-count check.
+   - Coach Log workout sheet (`log_workout_sheet.dart` `isComplete`) and `_executeLogSet`
+     (`tool_dispatcher.dart:377-390`) BOTH call the rule with a NULL type, so the sheet can never confirm what the
+     dispatcher then refuses; both pass `sets` too (the sheet's box allows up to 99). The sheet SHOWS the rule's
+     message of the first failing row as one line above the LOG WORKOUT button (today `isComplete`, `:41`, is a
+     bare bool and the button is just disabled, `:~199`); a test asserts the line is visible. It comes from a sibling getter
+     `boundsError` on `_ExerciseCapture`, which is null while any of the three boxes is empty or unparsable (the
+     guard `isComplete` uses: an empty box is incomplete, not out of range), and the line names the exercise. A
+     row whose plan prefill is already out of range (a reps text such as "60-90" prefills 75) shows the line on
+     open; a sheet test covers it. The dispatcher has
+     only a name (the writer's resolver reads one box, the
+     dispatcher's another; copying either would be a second rule); it returns
+     `ToolExecutionResult.failure(message)`, nothing written. Stated changes: (i) a timed exercise sent by the
+     coach tool with reps above 60 is refused, where the writer used to drop the reps; (ii) the coach sheet
+     refuses reps outside 1..60, weight above 500 and more than 20 sets for every row; a timed row's reps box,
+     which the sheet already requires and the writer ignores, is held to 1..60 as well (reps 0 used to be sent).
+   - Tag draft: `submitWorkoutDraft` (`:414-435`) runs the rule over the OUTPUT of `draftExerciseSets(exercise)`
+     (the sets that carry something; blank `DraftSet()` rows are dropped first, as
+     `zero_set_completion_behavioral_test.dart:65` requires), and UPPER
+     bounds only: `reps` AND `weightKg` are each passed only when `> 0` (a weight-only set, `DraftSet(weightKg:
+     40)`, is still written as today; a negative weight stays with the writer's floors and the existing `_badSet`
+     text, which `workout_log_confirm_card_saved_signal_test.dart:531` pins as `set 1: 8 @ -5.0kg`), plus the
+     count of those sets against 20. The type passed is the exercise's `loggingType` only when it is `timed` or
+     `cardio`, else NULL (`_parseExercise`, `ai_coach_provider.dart:2369`, takes the model's string raw: an
+     invented type such as "strength" must not skip the bounds). A set out of bounds makes the
+     exercise a `failed` index (the existing path: no writer call, not retried automatically; each CONFIRM
+     refuses again until the user edits the set in the pencil sheet). `_badSet`
+     (`workout_log_confirm_card.dart:506`, which today `continue`s on any good set) gains a NEW branch BEFORE that `continue`. It and the submit loop
+     both call ONE pure helper `draftBoundsError(exercise)` beside `draftExerciseSets` (the argument rule above
+     lives there once); the branch appends its message to "set N: ..." and, since `_badSet` feeds `_summary`
+     (`:542`), the card shows it before any CONFIRM (a card test covers it); N stays the index in `exercise.sets` (the rows the user sees, blanks included). More than 20
+     sets has no single set to name and gets its own line with the rule's message. `draftEditSavePlan` is unchanged.
+   - The writer `logExercise` keeps floors only (restore, edit and heal paths write through it).
 3. Server. `_shared/log_set_bounds.ts` exports `logSetBoundsError` (the port, same name); `logSet.ts` imports it
-   and applies it in a `superRefine`, so the refusal reaches the model as `invalid_args` with the message
-   ("reps must be 1-60 per set", via `tool-loop.ts:553-571`). No logSet description is edited (the weight text
-   already says "Cap 500kg"; the reps text is in the frozen goldens). Fixture
-   `_shared/testdata/log_set_bounds_fixture.json` (60 / 61 reps, 500 / 500.5 kg, 20 / 21 sets, 0 reps, bodyweight
-   weight 0, a null type, a timed type): a Deno test runs it through `logSetTool.schema`, a Dart test through the
-   app's `logSetBoundsError`.
+   and applies it in an object-level `superRefine`, with the field-level `.max(100)` / `.max(500)` / `.max(20)`
+   REMOVED (int, min and nonnegative stay), so the port is the only upper bound and one message reaches the model
+   as `invalid_args` (`tool-loop.ts:553-571`). `zodToGemini.ts:54` and `null_as_absent.ts:34` unwrap `ZodEffects`
+   and field `.min/.max` are not emitted, so the declaration and the frozen goldens are byte-identical. The server
+   never knows the type: it always runs the null-type rule. No logSet description is edited. Fixture
+   `_shared/testdata/log_set_bounds_fixture.json` (60 / 61 reps, 500 / 500.5 kg, 20 / 21 sets, null type with reps
+   0, negative weight, bodyweight weight 0, reps 60 on `weighted_bodyweight`, a timed type with reps 90): a Deno
+   test runs the null-type cases through `logSetTool.schema` and every case through the port; a Dart test runs
+   every case through the app's `logSetBoundsError`.
 4. Names. `lib/core/services/custom_exercise_rules.dart` gains `kCustomNameMax = 60` and a pure
-   `customNameError(String)` (blank after `trim()`, or longer than 60), used by
-   `WorkoutRepository.createCustomExercise`, `createTemplate` (on the stem) and the create sheet. Server port
-   `_shared/custom_name_rules.ts` `customNameError` (over `dartTrim`), imported by BOTH tools (`superRefine` in
-   place of `.min(3).max(60)`); the template's two `.trim()` calls become `dartTrim`. Fixture
-   `_shared/testdata/custom_name_fixture.json` (1, 2, 60, 61 characters, blank, spaces only, a U+0085 name built
-   from a char code, never a literal: §4.9) read by a Deno and a Dart test. `createCustomExercise`'s name
-   description "3-60 chars" becomes "1-60 chars" through a `PARITY_TOOL_TEXTS` / `PARITY_TOOL_OLD` pair (frozen
-   goldens; row count 26 -> 27). `createCustomExercise_test.ts:43` and `createCustomTemplate_test.ts:60` (a
-   2-character name refused) are rewritten to blank names, with 1- and 2-character names accepted.
-5. Media sentence. `kDraftLoggingTypes = {weight_reps, bodyweight_reps, timed, cardio}` beside
-   `draftExerciseSets` (the four the model is offered; `weighted_bodyweight` saves like `weight_reps` and
-   `distance` is not offered). The sentence's "cardio (time/distance)" becomes "cardio (minutes)" behind a new
-   builder opt-in passed from the parity text switch (the `waterSizes` pattern; frozen goldens untouched). A
-   fixture of the four types; a Deno test that the sentence names each and no other and no "distance"; a Dart
-   test of the const.
-6. The server's own, each an `own:` row whose reason is written here: `createCustomExercise` categories (eight;
-   the app's sheet offers six of them and its writer accepts any: the app refuses nothing the tool sends) and
-   logging types (six; the sheet offers four; same); `createCustomTemplate` sets 1..10, exercises 1..15 per day,
-   days 1..7, day name 1..40 and a 60-character name stem (ceilings on what a model writes in one call; the
-   Template Builder has none, so a person can save 16 exercises or a 61-character name that the coach refuses: a
-   stated, founder-visible difference); `shortenWorkout` 10..120 minutes (the app has no screen for it; the
-   dispatcher is its only caller). Surfaces named for the registry test: `tool:createCustomExercise`,
-   `tool:createCustomTemplate`, `tool:shortenWorkout`.
-7. Registry: `tool:logSet` `pinned` (App `log_exercise_logic.dart` `logSetBoundsError`, Port
-   `_shared/log_set_bounds.ts` `logSetBoundsError`, the fixture); row 76 becomes names `pinned`
-   (`customNameError` both sides, the name fixture), categories `own:`, logging types `own:`; row 78 becomes name
-   `pinned` and ceilings `own:`; row 79 `own:`; row 173 `test:` naming `kDraftLoggingTypes`. OI-604 closed in the
-   same commit (T7). `lib/features/train/CLAUDE.md:81` updated.
+   `customNameError(String raw, {required String what})` ("Exercise" / "Template": today's two wordings are kept;
+   blank after `trim()`, or TRIMMED length above 60; Dart and JS both count UTF-16 units), used by
+   `WorkoutRepository.createCustomExercise`, `createTemplate` (on the stem; its only caller is the coach's
+   dispatcher), the create sheet, AND the Template Builder: `template_builder_screen.dart` `_saveTemplate` (`:383`,
+   today `isEmpty` only) calls it and shows its message, and the name field gets `maxLength: 60` (a "0/60"
+   counter appears). The builder also EDITS templates, and a coach-made row is stored as `<stem> - <day name>`
+   (day name up to 40), so a stored name can exceed 60: the LENGTH check applies only to a create, or to an edit
+   whose trimmed name differs from the TRIMMED `_originalName` (`:55-56`, stored raw; the builder shows the full
+   stored name, so the comparison is on the same string; the precedent is `TemplateNames.blocksSave`, "an
+   edit that keeps its name always saves"); the field's `maxLength: 60` is set only when the screen opens with no
+   name or a name of at most 60 (Flutter would cut a longer initial name on the first keystroke). `maxLength`
+   counts characters as shown while the rule counts UTF-16 units, so an emoji name can read under 60 and still be
+   refused with the message. The blank check stays unconditional. So the app and the
+   coach refuse the same NEW names. Stated changes: the builder no longer saves a new 61-character name; its blank
+   message changes from 'Please enter a template name' (`:388`) to "Template name cannot be empty.". The port
+   imports `dartTrim` from the module that defines it (`exercise_cues.ts`). Server port
+   `_shared/custom_name_rules.ts` `customNameError` (over `dartTrim`), imported by BOTH tools (a field-level
+   `superRefine` in place of `.min(3).max(60)`); the template's two `.trim()` calls become `dartTrim`. Fixture
+   `_shared/testdata/custom_name_fixture.json` (1, 2, 60, 61 characters, 60 plus surrounding spaces, blank,
+   spaces only, a U+0085 name built from a char code, never a literal: §4.9) read by one Deno and one Dart test.
+   The `.describe` text of `createCustomExercise`'s `name` keeps "3-60 chars" in source and is swapped to
+   "1-60 chars" only through a `PARITY_TOOL_TEXTS` / `PARITY_TOOL_OLD` pair (count 26 -> 27,
+   `parity_text_rules_test.ts:227`); with the switch OFF the text says 3 while the rule accepts 1 (stated).
+   `createCustomExercise_test.ts:43` and `createCustomTemplate_test.ts:60` (a 2-character name refused) are
+   rewritten to blank names, with 1- and 2-character names accepted.
+5. Media sentence. Both ICBF builders reuse the ONE existing opt-in (`opts.waterSizes`, whose doc comment becomes
+   "the parity-text opt-in"; both production sites already pass the switch, so the source pins
+   `water_sizes_test.ts:64` and `coach_write_claim_wiring_test.dart:134` are untouched). With it on, "cardio
+   (time/distance)" becomes "cardio (minutes)" and the example on the line above (`:153`, `:197`) loses
+   `,"distance_km":5`; each swap is an `*_OLD` / `*_NEW` constant pair beside `WATER_LINE_OLD`, and the tests
+   assert each old string occurs exactly once in the base text (the swap helper is silent on a miss) (the draft saves minutes only). `water_sizes_test.ts:43` is split: the water swap, and the
+   sentence swap. `kDraftLoggingTypes = {weight_reps, bodyweight_reps, timed, cardio}` beside `draftExerciseSets`
+   has no production reader; it exists for the Dart test. A fixture of the four types; a Deno test that the ON
+   sentence names each, no other, and no "distance"; a Dart test of the const against the same fixture.
+6. The server's own, each an `own:` row citing this file with the reason written here. `createCustomExercise`
+   categories (eight; the app's sheet `_categories` offers six and its writer accepts any, so the app refuses
+   nothing the tool sends) and logging types (six; the writer accepts any). `createCustomTemplate` sets 1..10,
+   exercises 1..15 per day, days 1..7 and day name 1..40: numbers only the server states, ceilings on what a model
+   writes in one call; the Template Builder has no such ceiling. (The template NAME is not here: it is `pinned`,
+   step 4.) `shortenWorkout` 10..120 minutes: the app's `/SHORTEN` chip is only a prompt and the dispatcher is the
+   tool's sole caller.
+7. Registry, all in the commit that closes OI-604 (T7): `tool:logSet` `pinned` (App
+   `lib/features/train/services/log_exercise_logic.dart` `logSetBoundsError`, Port
+   `supabase/functions/_shared/log_set_bounds.ts` `logSetBoundsError`, the fixture); one name row per tool,
+   `pinned` (App `lib/core/services/custom_exercise_rules.dart` `customNameError`, Port
+   `supabase/functions/_shared/custom_name_rules.ts` `customNameError`, the name fixture); the `own:` rows of step
+   6 with `-` in App / Port / Fixture; `fn:ai-media-proxy` (row 173) `test:` citing the DART test, App
+   `lib/features/ai_coach/services/conversational_log_handler.dart` `kDraftLoggingTypes`, Port `-`, Fixture the
+   four-types JSON (a two-sided fixture must be some row's Fixture, T6). `lib/features/train/CLAUDE.md:81`
+   updated; the closing commit also corrects the OI's own "Also (number-field 3c-1)" paragraph as it moves to
+   `closed_issues.md`. Each name field keeps its `.describe` (applied on the inner string).
 
 **Old builds.** The tool refuses 61..100 reps at once with the app's message; an old app's own doors keep what
-they accepted. **Build order.** (1) the Dart rule, Train live and twin, edit sheet, `addSet`; (2) the server port,
-`logSet.ts`, fixture; (3) coach sheet, `_executeLogSet`, draft; (4) names; (5) the media sentence; (6) registry,
-docs, OI close. Step 4 is independent and leaves first if this section's review #2 finds new material in it.
-**Mutation.** The server's reps max back to 100; the weight check removed from the Dart rule; the draft loop's
-check dropped (its own behavioural test: a 600 kg draft is a failed index, nothing written); `dartTrim` back to
-`.trim()`; `addSet`'s cap removed.
+they accepted. **Build order.** PR 2a: (1) the Dart rule, Train live and twin, edit sheet, `addSet` and its
+buttons; (2) the server port, `logSet.ts`, fixture, the `tool:logSet` row. PR 2b: (3) coach sheet,
+`_executeLogSet`, draft; (4) names incl. the builder; (5) the media sentence; (6) the other rows, docs, OI close. Fixtures and both symbol exports exist before step 6.
+**Tests added beyond the fixtures.** Sheet: reps 61 and weight 501 disable confirm, reps 60 does not. Draft: a
+600 kg set is a failed index with nothing written; the user edits it to 60 and the retry saves; a blank row plus
+a good set still saves; a weight-only set still saves. Draft: an exercise typed "strength" with 600 kg is a failed index; a set of
+8 at -5 kg keeps today's text. Builder: a new 61-character name is refused with the message; an edit of a stored
+70-character name saves unchanged. `logSet_test.ts` is checked for any case at reps 61..100 expecting acceptance.
+Plus buttons disabled at 20 rows.
+**Mutation.** The server's port bound back to 100 reps; the weight check removed from the Dart rule; the draft
+loop's check dropped; the draft fed `exercise.sets` instead of `draftExerciseSets`; the sheet given the row's
+type instead of null; the builder's check removed; `dartTrim` back to `.trim()`; `addSet`'s cap removed.
 
 ## Unit G. OI-692: the app computes an age one way
 
