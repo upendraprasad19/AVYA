@@ -7215,26 +7215,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   **PART 2 (blocked on the founder's go), design:** migration `food_database_weight_unit` (additive, `Destructive?: no`, rollback inline `DROP COLUMN`): `ALTER TABLE public.food_database ADD COLUMN weight_unit text CHECK (weight_unit IS NULL OR weight_unit IN ('g','ml'))`, then `UPDATE ... SET weight_unit = 'ml' WHERE id IN (<the asset's ml ids that exist live>)` generated from `assets/data/food_database.json` (145 ml rows of 1444; live has 1431 rows, so the list is intersected with live ids by SELECT before the apply); `backups/live_schema_columns.json` regenerated in the same commit. Then code: `promoteFoods` copies `weight_unit` (`'g'|'ml'|null`) and `isPromotableFood` loses its ml term (its Deno test flips); `suggestMeal` selects the column and each pick carries `serving_unit` (`'g'|'ml'`, the app's `customFoodServingUnit` rule ported with ONE fixture a Deno test and a Dart test both read), the tool description is NOT changed (the parity golden pins it; a response note says to give an ml pick in ml, corrected 2026-12-06 in `docs/plans/food-database-weight-unit.md` section 6.1 item 2), and `docs/architecture/coach-one-rule.md` gets a `pinned` row. Deploy order: migration, `promote-community-item`, `get-community-review-items` (first, for Part 1), `ai-proxy`. Part 2 is built on one branch (`ml-food-share-part2`, one PR): the apply commit of the migration first, then the code (corrected 2026-12-06: this sentence said code naming the column keeps `Supabase Integration Tests` red, so none of Part 2 could be committed; the job runs `test/supabase/` and `test/edge_functions/` against the deployed backend and no test there reads `food_database`, so only the DEPLOY of the code must follow the apply). Stated, not fixed here (B-pass 6e seat 2): every food approved before OI-620 is fixed, ml or g, is locked but never copied, and the OI-620 fix must also handle those already-approved foods (a `promoted` marker or a `food_database` presence check), since `promoteFoods` reads `approved = true` as already promoted; a reviewer on an older build prints `kcal/100g` for an ml row (`reopen_when: store launch`); OI-620 (the cron skips a trigger-approved food) and OI-621 (a re-shared food is approved on its old votes, g to ml included) apply to ml foods too.
 - **Done when**: an ml food can be shared (done, Part 1), reviewed with its unit named (done), promoted with it and read by the coach as ml (Part 2: the column is live, the code is merged with PR 442; this closes when `promote-community-item` and `ai-proxy` are deployed and the device check B4 has passed).
 
-## OI-592 — weekly-report derives sessions and adherence itself, invents tdee 2000 / weight 70 defaults, says Sunday 21:00 and bounds promotions in UTC (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:weekly-report`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/weekly-report/index.ts`: sessions / `adherencePct` from a rolling 7 days over `days_per_week`, uncapped (`:350-351`), not `_shared/adherence.ts` (`server_adherence_rule`); `tdee || 2000`, `current_weight_kg || 70` and `days_per_week || 4` (`:341`, `:343`, `:350`), values the app never invents; "Sunday at 21:00 IST" (`:391`) against the 20:00 push; promotions bounded by `weekStart + "T00:00:00Z"` (`:360`), a UTC instant, not the IST Monday.
-
-## OI-595 — i-see-you-callout reads the night one day too early: app stores last night under today's sleep_log key (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:i-see-you-callout`
-
-- **Evidence** (4f inventory, verified by reading both sides): Writer `lib/core/services/health_sync_service.dart:207-216` `syncSleepOnly` stores `fetchSleepHoursLastNight()` under `sleep_log_<IST today>`; app reader `lib/features/train/widgets/readiness_sheet.dart:164` reads today's key. Server `supabase/functions/i-see-you-callout/pr_moment.ts:35-38` `sleepNightOf` reads `istDatePlus(day, -1)`: for a PR on day D it reads the night before D-1. The 4e-i-a B-pass choice (seat C finding 1) misread the key convention.
-
 ## OI-599 — suggestMeal filters food type and diet-strategy carbs by its own rules, not the app's passesDiet / keto smallest-portion cap (one rule, OI-538 4f)
 
 - **Status**: OPEN
@@ -7254,16 +7234,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `fn:compute-coach-signals`
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/compute-coach-signals/index.ts:78` writes it through `upsertCoachMemory` (the value NULL since `:138`; RPC shape `:126-149`) (since OI-538 4d-i, diagnose 65d0a1); the app parses it (`lib/features/ai_coach/models/coach_memory.dart:93,131`) and the snapshot removes it (`ai_snapshot_builder.dart:1091`). Remove the column, the field and the strip together (schema change: migration + `backups/live_schema_columns.json`).
-
-## OI-607 — Push copy states invented statistics (top 5% of users, 99% of people) and milestone numbers with no app rule (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:streak-guardian`, `fn:morning-alert`
-
-- **Evidence** (4f plan review round 1, seat B; re-read by the coordinator): `supabase/functions/streak-guardian/message.ts:34` "You're in the top 5% of users", `supabase/functions/morning-alert/message.ts:79` "top 5% of AVYA users", `:85` "what 99% of people only dream about": no data or app rule backs either number. Milestone pushes at streak days 7/14/30/50/100 (`streak-guardian/message.ts:27-39`, `morning-alert/message.ts:73-86`) and workout counts 10/50/100 (`morning-alert/message.ts:89-95`) have no app counterpart (the app's streak badges are weeks 4/8/12, `lib/core/services/badge_service.dart:55-57`). Also (4f-i B-pass seat B): "you're within 2kg of your goal weight" (`morning-alert/message.ts:105-107`, `streak-guardian/message.ts:42-44`, `Math.abs(weight - targetWeight) < 2`) has no app rule; the app's weight chart counts a goal as reached within 0.2 kg (`lib/shared/widgets/weight_trend_chart.dart:141`).
 
 ## OI-610 — A name shared by an approved community row and a bundled compound row: the server never treats it as compound, the app's first-row-in-box-order lookup can (one rule, OI-538 4f)
 
@@ -7901,3 +7871,23 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `lib/features/ai_coach/services/conversational_log_handler.dart` (`draftExerciseSets`), `lib/features/ai_coach/widgets/workout_log_confirm_card.dart` (`_summary`), `lib/features/ai_coach/providers/ai_coach_provider.dart` (`_parseExercise`)
 - **What's wrong**: found by the B-pass of PR 551 (`docs/reviews/dd7ec5413-review.md`, finding 4), read in the code. A coach tag draft's cardio exercise keeps `distance_km` from the reply (`_parseExercise`), the confirm card prints it (`30min · 5km`), and `draftExerciseSets` writes one set carrying only the minutes: the distance is never saved. A cardio exercise with a distance and no minutes counts as loggable and is written as a 0-second set. Older than OI-604; since PR 551 the prompts no longer ask the model for a distance (with the parity texts on), so a new reply rarely carries one, but an old-style reply or the switch off still does.
 - **Fix shape**: one decision with OI-693 (where a coach-logged cardio or timed exercise goes): either the draft passes the distance to the writer (`ExerciseSet.distanceKm` exists, OI-389) and the prompt asks for it again, or the card stops showing a distance and a distance-only cardio exercise becomes a no-set row. Not a registry row today: the server states nothing here.
+
+## OI-695 — Health Connect sleep sync before waking stores a partial night that is never replaced that day
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b4`
+- **Surfaces**: `lib/core/services/health_sync_service.dart` (`fetchSleepHoursLastNight`, `shouldWriteSyncedSleep`, `syncSleepOnly`, `_syncToHiveLocked`)
+- **What's wrong**: found while fixing OI-595, read in the code. `fetchSleepHoursLastNight` sums the sleep sessions from 18:00 yesterday to NOW, and `shouldWriteSyncedSleep` writes only when today's `sleep_log_<date>` key is absent (`hours > 0 && existingRow == null`). A sync that runs while the user is still asleep (a 03:00 app open, a background sync) stores the hours slept so far under today's date, and no later sync that day replaces it. The readiness check-in and, since OI-595, the server's PR-after-bad-sleep callout both read that row, so a full night can read as a short one. Not a coach/app difference (both read the same row); an app-side writer weakness older than Batch 4.
+- **Fix shape**: let a later Health Connect reading replace an earlier Health Connect row of the same day when it is larger (the row carries `source`; a manual or coach entry still always wins), with a behavioural test at the pure decision (`shouldWriteSyncedSleep` gains the existing row's source and hours).
+
+## OI-696 — Workout badges count completed days held on the device while the lifetime total (rank, morning push milestones) is a stored monotonic counter
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b4`
+- **Surfaces**: `lib/core/services/badge_service.dart` (`checkAll`), `lib/features/train/services/workout_completion_bookkeeping.dart` (the count step), `supabase/functions/morning-alert/message.ts` (workout count moments)
+- **What's wrong**: found while closing OI-607, read in the code. The workout badges (10 and 50 workouts) are checked against `WorkoutReadService.completedWorkoutDayCount()`, the completed days this DEVICE holds (the stored total is used only when that count is 0, `badge_service.dart` `checkAll`). The stored `total_workouts_done` is a monotonic lifetime counter (`max(stored + 1, days)` at completion, never lowered by a delete or a restore; floored by `weekly-recalc`), and it is what the rank rule, the Profile count and the morning push's 10 / 50 / 100 moments read. After a deleted workout, or on a device whose restore holds fewer days than the account's history, the two numbers differ: a push can celebrate workout 50 while the badge is not unlocked (or the badge can wait for days the device no longer holds). Two app numbers for one moment; a push cannot close it (its registry rows are `own:`).
+- **Fix shape**: one decision: the badge reads the stored lifetime total (as the rank does), or keeps the device count and the push moments are documented as the lifetime count. If the badge moves, a behavioural test with a stored total above the device's day count.

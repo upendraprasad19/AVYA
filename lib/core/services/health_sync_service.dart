@@ -206,13 +206,16 @@ class HealthSyncService {
     try {
       final hours = await fetchSleepHoursLastNight();
       final hive = HiveService.instance;
-      final todayStr = istTodayStr();
+      // ONE instant for the guard and the write (OI-595): the night is stored
+      // under `sleepRowDateFor(wall)`, the morning it ended.
+      final wall = nowWall();
+      final todayStr = sleepRowDateFor(wall);
       if (!shouldWriteSyncedSleep(
           hours, hive.healthBox.get('sleep_log_$todayStr'))) {
         return false;
       }
       await HealthWriteService.instance.logSleep(
-        date: nowWall(),
+        date: wall,
         hours: hours!,
         quality: 'auto',
         source: WriteSource.healthConnect,
@@ -357,19 +360,21 @@ class HealthSyncService {
     // gate: a steps denial must not kill sleep, just as a sleep denial must not
     // kill steps. A manual / AI-coach entry ALWAYS wins, matching Weight below.
     final sleepHours = await fetchSleepHoursLastNight();
-    if (shouldWriteSyncedSleep(
-        sleepHours, hive.healthBox.get('sleep_log_$todayStr'))) {
+    // ONE instant for the guard and the write (OI-595), read after the fetch.
+    final sleepWall = nowWall();
+    if (shouldWriteSyncedSleep(sleepHours,
+        hive.healthBox.get('sleep_log_${sleepRowDateFor(sleepWall)}'))) {
       // Through the WriteService, not a raw put: it stamps `duration_hrs`
       // alongside `sleep_hours` (the cloud push reads duration_hrs with NO
       // fallback, so a raw put would upsert NULL over a good row), takes the
       // per-day lock, and fires the cloud sync.
       await HealthWriteService.instance.logSleep(
-        // nowWall(), NOT `now` (raw DateTime.now()): the guard above keys on
-        // istTodayStr(), which honours the dev-panel test clock. Passing the
-        // raw clock lets the guard check one date and the write land on
-        // another under time-travel -- which is exactly the surface used to
-        // verify this feature on-device.
-        date: nowWall(),
+        // The guard's own instant, NOT `now` (raw DateTime.now()): the wall
+        // clock honours the dev-panel test clock. Passing the raw clock lets
+        // the guard check one date and the write land on another under
+        // time-travel -- which is exactly the surface used to verify this
+        // feature on-device.
+        date: sleepWall,
         hours: sleepHours!,
         quality: 'auto',
         source: WriteSource.healthConnect,

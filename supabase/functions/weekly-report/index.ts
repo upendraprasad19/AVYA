@@ -8,7 +8,9 @@ import {
 import { weeklyReportDietStrategyLine } from "../_shared/diet_strategies.ts";
 import { dietPreferenceLine } from "../_shared/food_types.ts";
 import { istDateStr } from "../_shared/ist_date.ts";
-import { buildDayMap, istDatesEnding } from "../_shared/exercise_day.ts";
+import { buildDayMap, istDatesEnding, istDateWindow } from "../_shared/exercise_day.ts";
+import { type Adherence, anchorKeyOf, workoutAdherence } from "../_shared/adherence.ts";
+import { readAdherenceInputs } from "../_shared/adherence_reads.ts";
 import type { SummaryRow } from "../_shared/live_exercise_rows.ts";
 import { fetchWleWindow } from "../_shared/wle_window_read.ts";
 import { weekWorkoutRows } from "./week_rows.ts";
@@ -17,6 +19,10 @@ import { weeklyNutritionBlock, weeklyNutritionReadsOf } from "./nutrition_block.
 import { loadActiveLibrary, loadPlateauScan } from "../_shared/plateau_scan.ts";
 import { plateauToneLine, toneInstructionFor } from "./plateau_tone.ts";
 import { readWeekWeights, weeklyWeightLine } from "./weight_block.ts";
+import {
+  adherencePctForTone, NOT_SET_TEXT, storedCountText, storedNumberText, storedWordText, weekAdherenceText,
+  weekWorkoutLines, workoutSummaryOf,
+} from "./week_facts.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
 } from "../_shared/sanitize_for_prompt.ts";
@@ -177,9 +183,8 @@ serve(async (req: Request) => {
     }
 
     // ── Gather last 7 days of data ─────────────────────────────
-    // audit-2026-05-11 H-9 — IST-anchored 7-day window so the
-    // weekly report covers the user's actual training week
-    // (Mon-Sun IST), not UTC.
+    // audit-2026-05-11 H-9 — IST-anchored 7-day window: the 7 IST dates
+    // ending today (not Mon-Sun, not UTC).
     const now = new Date();
     // L1b (B3): exactly 7 IST dates ending today (was 8) — the SAME window
     // for the nutrition, exercise and workout-summary reads so the report's
@@ -187,6 +192,12 @@ serve(async (req: Request) => {
     const weekDates = istDatesEnding(7, now);
     const sevenDaysAgoStr = weekDates[0];
     const todayStr = weekDates[weekDates.length - 1];
+    // OI-592 (rule 25): the adherence reads of the coach tool and the app's rule, started here so they run beside
+    // the reads below; never rejects, `null` = unavailable.
+    const adherenceP = readAdherenceInputs(supabase, targetUserId, sevenDaysAgoStr, todayStr, 7, {
+      label: "weekly-report",
+      deadlineMs: 10000,
+    });
     const dayMap = await buildDayMap(now);
 
     // 1. Nutrition logs for the past 7 days
@@ -218,7 +229,7 @@ serve(async (req: Request) => {
     const { data: userProfile, error: profileError } = await supabase
       .from("user_profile")
       .select(
-        "current_weight_kg, target_weight_kg, primary_goal, fitness_experience, days_per_week, activity_level, diet_preference, bmr, tdee, daily_calories, protein_grams, carbs_grams, fat_grams, target_history, diet_strategy",
+        "current_weight_kg, target_weight_kg, primary_goal, fitness_experience, days_per_week, activity_level, diet_preference, bmr, tdee, daily_calories, protein_grams, carbs_grams, fat_grams, target_history, onboarding_completed_at, diet_strategy",
       )
       .eq("user_id", targetUserId)
       .single();
@@ -228,11 +239,17 @@ serve(async (req: Request) => {
     }
 
     // 3. User progress
-    const { data: userProgress } = await supabase
+    // OI-592: no row is "not set" (maybeSingle), a failed read is "unavailable"; neither prints a default.
+    const { data: userProgress, error: progressError } = await supabase
       .from("user_progress")
       .select("current_phase, current_week, current_streak_weeks, total_workouts_done")
       .eq("user_id", targetUserId)
-      .single();
+      .maybeSingle();
+    if (progressError) {
+      console.error("Progress query error:", progressError);
+    }
+    const profileFailed = profileError != null;
+    const progressFailed = progressError != null;
 
     // 3b. Unit 3D-a (FOB-4): a Phase-I user in a hold week TODAY (as the app shows it, `holdOrdinalForDate(today)`)
     // reads the hold, not the clamped "Current week: 4". Fails closed: no progress row, a phase other than exactly 1
@@ -245,8 +262,9 @@ serve(async (req: Request) => {
     // completed_at (the write time); one live row per exercise-day.
     let exerciseRaw: SummaryRow[] = [];
     let exerciseError: { message?: string } | null = null;
+    let exerciseTruncated = false;
     try {
-      exerciseRaw = (await fetchWleWindow<SummaryRow>((ids, withCount) =>
+      const wle = await fetchWleWindow<SummaryRow>((ids, withCount) =>
         supabase
           .from("workout_log_exercises")
           .select(
@@ -255,7 +273,9 @@ serve(async (req: Request) => {
           )
           .eq("user_id", targetUserId)
           .in("workout_log_id", ids)
-          .is("deleted_at", null), weekDates, { maxPages: 5, label: "weekly-report:wle" })).rows;
+          .is("deleted_at", null), weekDates, { maxPages: 5, label: "weekly-report:wle" });
+      exerciseRaw = wle.rows;
+      exerciseTruncated = wle.truncated;
     } catch (e) {
       exerciseError = { message: String(e) };
     }
@@ -300,7 +320,9 @@ serve(async (req: Request) => {
       }
     }
 
-    const workoutError = exerciseError || summaryError;
+    // OI-592: a failed or page-cut exercise read means the week's rows are not all here; the report says so and
+    // sends no workout tiles (never a week of zeros). The summary read (RPE only) is another read.
+    const exerciseUnavailable = exerciseError !== null || exerciseTruncated;
 
     // 5. Weight (OI-538 4e-ii-a2-i): the window's weigh-ins and the last one before it, by the app's rule
     //    (weight_block.ts); a failed read is "unavailable", never an empty week.
@@ -338,17 +360,33 @@ serve(async (req: Request) => {
           ).toFixed(1)
         : "N/A";
 
-    const tdee = (userProfile?.tdee as number) || 2000;
-    const goal = (userProfile?.primary_goal as string) || "general_fitness";
-    const weight = (userProfile?.current_weight_kg as number) || 70;
 
     // ── Weight trend (the app's rule, weight_block.ts) ──────────
     const weightChange = weeklyWeightLine({ ...weekWeights, from: sevenDaysAgoStr, to: todayStr });
 
     // ── Build AI prompt ────────────────────────────────────────
     // Determine adherence for tone scaling
-    const plannedDays = (userProfile?.days_per_week as number) || 4;
-    const adherencePct = plannedDays > 0 ? Math.round((workoutDays / plannedDays) * 100) : 0;
+    // OI-592 (rule 25): the app's adherence over these 7 IST dates (`workoutAdherence`), from the same reads the
+    // coach tool uses. A failed read, a failed profile read (the anchor) or a throw = unavailable (null).
+    const adherenceInputs = await adherenceP;
+    let adherence: Adherence | null = null;
+    if (adherenceInputs !== null && !profileFailed) {
+      try {
+        const anchor = anchorKeyOf(userProfile?.onboarding_completed_at ?? null, adherenceInputs.earliestLogDate);
+        adherence = workoutAdherence(adherenceInputs.rows, anchor, sevenDaysAgoStr, todayStr, adherenceInputs.cloud);
+      } catch (e) {
+        console.error(`[weekly-report] adherence fold failed: ${e instanceof Error ? e.name : "error"}`);
+        adherence = null;
+      }
+    }
+    const adherencePct = adherencePctForTone(adherence);
+    const weekFacts = {
+      unavailable: exerciseUnavailable,
+      daysTrained: workoutDays,
+      totalSets,
+      prNames: prs.map((p: Record<string, unknown>) => String(p.exercise_name)),
+      avgRpe,
+    };
 
     // Determine if user earned a rank promotion this week
     const weekStart = sevenDaysAgoStr;
@@ -357,7 +395,7 @@ serve(async (req: Request) => {
       .select("id")
       .eq("user_id", targetUserId)
       .eq("channel", "promotion_ceremony")
-      .gte("created_at", weekStart + "T00:00:00Z")
+      .gte("created_at", istDateWindow([weekStart]).start)
       .limit(1)
       .maybeSingle();
     const hadRankPromotion = rankPromoThisWeek != null;
@@ -387,20 +425,19 @@ serve(async (req: Request) => {
 
     const systemPrompt = `${captainManual()}
 
-You are delivering the SUNDAY STRATEGIC BRIEF — the weekly briefing the user
-receives on Sunday at 21:00 IST. This is a mission debrief and forward order,
-not a cheerleading session.
+You are delivering the SUNDAY STRATEGIC BRIEF — the user's weekly briefing.
+This is a mission debrief and forward order, not a cheerleading session.
 
 RESPONSE FORMAT (plain text, no markdown headings, no bullet symbols — use em-dash where lists are needed):
 
 1. HEADER LINE: "Sunday brief — ${briefDate}. Stand to."
 2. LAST WEEK VERDICT (3-4 lines):
-   — Sessions: X/${plannedDays} completed. [One-word verdict: Solid / Acceptable / Below standard / Absent]
+   — Sessions: the Planned sessions completed line, as written. [One-word verdict: Solid / Acceptable / Below standard / Absent; when none were planned or it is unavailable, give no verdict and say so]
    — Volume: reference total sets or weight delta vs prior week if available in user data
    — Top lift: best exercise result this week (exercise name, weight, reps)
    — Nutrition: protein average vs target. Mention fiber if relevant.
 3. THIS WEEK MISSION (3-4 lines):
-   — Sessions scheduled: X days
+   — Sessions scheduled: the Plan days per week line, as written (when it says not set, say so)
    — Risk factors: any pattern worth flagging (low sleep trend, upcoming festival, missed days cluster)
    — One specific focus point for the coming week
 4. CLOSING: one of — "Carry on." / "Stand to." / "Eyes on the numbers." — match to tone
@@ -430,20 +467,20 @@ HARD RULES:
     const userMessage = `Generate my weekly nutrition and fitness report based on this data:
 
 **USER PROFILE:**
-- Current weight: ${weight} kg
-- Target weight: ${userProfile?.target_weight_kg ?? "not set"} kg
-- Goal: ${sanitizeIdentifier(goal.replace(/_/g, " "), {
-      fallback: "general fitness",
-    })}
+- Current weight: ${storedNumberText(userProfile?.current_weight_kg, "kg", profileFailed)}
+- Target weight: ${storedNumberText(userProfile?.target_weight_kg, "kg", profileFailed)}
+- Goal: ${
+      storedWordText(userProfile?.primary_goal, profileFailed, (g) =>
+        sanitizeIdentifier(g.replace(/_/g, " "), { fallback: NOT_SET_TEXT }))
+    }
 - Experience: ${
       sanitizeIdentifier(userProfile?.fitness_experience as string | null, {
         fallback: "unknown",
       })
     }
 - Activity level: ${
-      sanitizeIdentifier(userProfile?.activity_level as string | null, {
-        fallback: "moderate",
-      })
+      storedWordText(userProfile?.activity_level, profileFailed, (v) =>
+        sanitizeIdentifier(v, { fallback: NOT_SET_TEXT }))
     }
 - Diet preference: ${
       // Diet plan Unit 2b: a closed label set (Veg, Non-veg, Eggetarian,
@@ -459,26 +496,25 @@ HARD RULES:
         })
         : dietPreferenceLine(userProfile?.diet_preference)
     }
-- TDEE: ${tdee} kcal
+- TDEE: ${storedNumberText(userProfile?.tdee, "kcal", profileFailed)}
 - Daily calorie target: ${nutrition.calorieTargetText}
 - Daily protein target: ${nutrition.proteinTargetText}${dietStrategyLine ? `\n${dietStrategyLine}` : ""}
 
 ${nutrition.weekSection}
 
 **THIS WEEK'S WORKOUTS:**
-- Workout days: ${workoutDays}/${userProfile?.days_per_week ?? 4} planned
-- Total sets completed: ${totalSets}
-- PRs hit: ${prs.length}${prs.length > 0 ? ` (${prs.map((p: Record<string, unknown>) => p.exercise_name).join(", ")})` : ""}
-- Average RPE: ${avgRpe}
+${weekWorkoutLines(weekFacts).join("\n")}
+- Planned sessions completed: ${weekAdherenceText(adherence)}
+- Plan days per week: ${storedNumberText(userProfile?.days_per_week, "", profileFailed)}
 
 **WEIGHT TREND:**
 - ${weightChange}
 
 **PROGRESS:**
-- Current phase: ${userProgress?.current_phase ?? 1}
+- Current phase: ${storedCountText(userProgress?.current_phase, progressFailed)}
 - ${weekLine}
-- Streak: ${userProgress?.current_streak_weeks ?? 0} weeks
-- Total workouts all time: ${userProgress?.total_workouts_done ?? 0}`;
+- Streak weeks: ${storedCountText(userProgress?.current_streak_weeks, progressFailed)}
+- Total workouts all time: ${storedCountText(userProgress?.total_workouts_done, progressFailed)}`;
 
     // ── Call MODEL_PRO with thinking ON (MODEL_FALLBACK on 5xx/429/404) ──
     // jsonMode: false — Captain Brief returns plain text, not JSON.
@@ -700,12 +736,8 @@ ${nutrition.weekSection}
         on_target_days: nutrition.compliance?.onTarget ?? null,
         judged_days: nutrition.compliance?.judged ?? null,
       },
-      workout_summary: {
-        days_trained: workoutDays,
-        total_sets: totalSets,
-        prs_hit: prs.length,
-        avg_rpe: avgRpe,
-      },
+      // OI-592: absent when the exercise read was not whole (the app hides the tiles for a missing summary).
+      ...(workoutSummaryOf(weekFacts) ? { workout_summary: workoutSummaryOf(weekFacts) } : {}),
     });
   } catch (err) {
     // Sanitised 5xx: never leak raw exception / SQL text.

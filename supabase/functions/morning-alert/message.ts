@@ -73,19 +73,20 @@ export function generateFreeAlert(
   // The goal lives only inside the snapshot's `profile` block (the app's builder writes no top-level alias).
   const goal = (snap.profile as { primary_goal?: unknown } | null | undefined)?.primary_goal;
 
-  // Check for milestone events first — these take priority
+  // Check for milestone events first — these take priority. Rule 25, OI-607: each states only the user's own
+  // fact; no statistic about other people (pin `_shared/push_copy_claims_test.ts`).
   // Streak milestones
   if (streakDays === 7) {
     return `${firstName}, you just hit 7 DAYS straight! First week complete — that's the hardest one. ${todayWorkout ? `${todayWorkout} is up today.` : "Keep the momentum!"} Let's make it 14!`;
   }
   if (streakDays === 30) {
-    return `30 DAYS, ${firstName}! A full month of consistency. You're in the top 5% of AVYA users. ${todayWorkout ? `${todayWorkout} today — let's go!` : "What a milestone!"}`;
+    return `30 DAYS, ${firstName}! A full month of consistency. ${todayWorkout ? `${todayWorkout} today — let's go!` : "What a milestone!"}`;
   }
   if (streakDays === 50) {
     return `FIFTY DAYS, ${firstName}! Half a century of showing up for yourself. ${todayWorkout ? `${todayWorkout} is scheduled.` : "Legendary consistency."} You're built different.`;
   }
   if (streakDays === 100) {
-    return `${firstName}, 100 DAYS! Triple digits. You've done what 99% of people only dream about. ${todayWorkout ? `Day 101 starts with ${todayWorkout}.` : "Unstoppable."}`;
+    return `${firstName}, 100 DAYS! Triple digits. ${todayWorkout ? `Day 101 starts with ${todayWorkout}.` : "Unstoppable."}`;
   }
 
   // Workout count milestones

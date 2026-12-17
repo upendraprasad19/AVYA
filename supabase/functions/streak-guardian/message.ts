@@ -24,6 +24,8 @@ function standardVariants(days: number): string[] {
   ];
 }
 
+// Rule 25, OI-607: a push states only the user's own fact (their streak, their count). No statistic about other
+// people: none is measured (pin `_shared/push_copy_claims_test.ts`).
 export function pickStreakMessage(input: StreakInput): StreakMessage {
   const { streakDays, weight, targetWeight, goal } = input;
 
@@ -31,10 +33,10 @@ export function pickStreakMessage(input: StreakInput): StreakMessage {
     return { title: "1 week strong!", message: "You've hit 7 days straight — that's the hardest week done. Don't stop now!" };
   }
   if (streakDays === 14) {
-    return { title: "2 weeks! You're building a habit.", message: "14 days of consistency. Most people quit by now — you didn't. Keep going!" };
+    return { title: "2 weeks! You're building a habit.", message: "14 days of consistency. Keep going!" };
   }
   if (streakDays === 30) {
-    return { title: "30-day warrior!", message: "A full month of training. You're in the top 5% of users. Log today to keep it alive!" };
+    return { title: "30-day warrior!", message: "A full month of training. Log today to keep it alive!" };
   }
   if (streakDays === 50) {
     return { title: "50 days. Legendary.", message: "Half a century of consistency. This streak is worth protecting — don't miss today!" };

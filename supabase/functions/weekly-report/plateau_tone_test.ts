@@ -31,16 +31,28 @@ Deno.test("weekly-report passes the promotion read and the adherence it computes
   const code = src.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
   // The two inputs, defined exactly as on origin/main (a polarity or arithmetic change must edit these on purpose).
   assert(code.includes("const hadRankPromotion = rankPromoThisWeek != null;"), "the promotion flag changed");
-  assert(
-    code.includes("const adherencePct = plannedDays > 0 ? Math.round((workoutDays / plannedDays) * 100) : 0;"),
-    "the adherence changed",
-  );
+  // OI-592: the adherence is the app's rule (`workoutAdherence` through `adherencePctForTone`), no longer days
+  // trained over `days_per_week || 4`.
+  assert(code.includes("const adherencePct = adherencePctForTone(adherence);"), "the adherence changed");
   // And handed over by name, as shorthand properties, inside the one call.
   const call = code.slice(code.indexOf("const toneInstruction = await toneInstructionFor({"));
   const body = call.slice(0, call.indexOf("plateauTone: async () =>"));
   assert(/^\s*hadRankPromotion,\s*$/m.test(body), "hadRankPromotion is not passed as itself");
   assert(/^\s*adherencePct,\s*$/m.test(body), "adherencePct is not passed as itself");
   assertEquals((body.match(/,/g) ?? []).length, 2, "an extra argument in the call");
+});
+
+Deno.test("OI-592: MIRROR needs a stated adherence under 80; null (none planned, or unavailable) is never MIRROR", async () => {
+  const none = () => Promise.resolve(null);
+  assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: null, plateauTone: none }), TONE_BRIEFING);
+  assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 79, plateauTone: none }), TONE_MIRROR);
+  assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 0, plateauTone: none }), TONE_MIRROR);
+  assertEquals(await toneInstructionFor({ hadRankPromotion: false, adherencePct: 80, plateauTone: none }), TONE_BRIEFING);
+  // null still reaches the plateau branch.
+  assertEquals(
+    await toneInstructionFor({ hadRankPromotion: false, adherencePct: null, plateauTone: () => Promise.resolve("TONE: X") }),
+    "TONE: X",
+  );
 });
 
 Deno.test("the tone texts are the ones before 4d-ii (byte for byte)", () => {
