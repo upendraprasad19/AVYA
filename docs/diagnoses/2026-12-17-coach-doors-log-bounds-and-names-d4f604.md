@@ -50,7 +50,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column or table changes." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data is migrated or rewritten." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "ai-proxy (both tools, the tag instructions) and ai-media-proxy (the media tag instructions): bytes change; deployed from the merge commit after the merge, rollback version read first (plan docs/plans/coach-one-rule-batch3.md)." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "deployed 2026-12-17 19:10 IST from the merge commit 6a9bab15c (PR #551): ai-proxy v144, ai-media-proxy v48, weekly-report v59 (every function whose bundle holds a changed file; weekly-report only carries the tool-text tables); the live files equal the merge commit file for file and each function answers its own 401 to an anon bearer. Rollback points: ai-proxy v143 (81db3a830), ai-media-proxy v47 and weekly-report v58 (71ba3feb7), each confirmed live before the deploy." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "no cron job reads this." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
