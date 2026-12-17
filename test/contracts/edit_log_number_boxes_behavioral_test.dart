@@ -180,6 +180,52 @@ void main() {
     });
   });
 
+  group('OI-604: a changed weight box above 500 kg', () {
+    test('refused with its own code; 500 saves', () {
+      final row = perSet('weight_reps', [
+        {'set_number': 1, 'weight_kg': 60, 'reps': 8},
+      ]);
+      row.setRows[0].weightCtrl.text = '501';
+      expect(editSheetUpdatesFor(row).errorCode, kWeightAboveMaxCode);
+      row.setRows[0].weightCtrl.text = '500';
+      final ok = editSheetUpdatesFor(row);
+      expect(ok.errorCode, isNull);
+      expect(set0(ok.updates)['weight_kg'], 500);
+    });
+
+    test('an UNCHANGED stored 600 kg never blocks a reps edit', () {
+      final row = perSet('weight_reps', [
+        {'set_number': 1, 'weight_kg': 600, 'reps': 8},
+      ]);
+      row.setRows[0].repsCtrl.text = '9';
+      final r = editSheetUpdatesFor(row);
+      expect(r.errorCode, isNull);
+      expect(set0(r.updates)['weight_kg'], 600);
+    });
+
+    test('reps above 60 wins over weight above 500 (first refusal)', () {
+      final row = perSet('weight_reps', [
+        {'set_number': 1, 'weight_kg': 60, 'reps': 8},
+      ]);
+      row.setRows[0].weightCtrl.text = '501';
+      row.setRows[0].repsCtrl.text = '61';
+      expect(editSheetUpdatesFor(row).errorCode, kRepsAboveMaxCode);
+    });
+
+    test('the copy carries the weight sentence', () {
+      expect(
+          toFailureCopy(kWeightAboveMaxCode,
+              debug: false, weightTooHighMessage: kWeightTooHighMessage),
+          'Not saved. $kWeightTooHighMessage');
+      expect(toFailureCopy(kWeightAboveMaxCode, debug: false), kNotSavedGeneric);
+      expect(
+          partialSaveCopy(['Row'],
+              firstCode: kWeightAboveMaxCode,
+              weightTooHighMessage: kWeightTooHighMessage),
+          'Partly saved. Not saved: Row. $kWeightTooHighMessage');
+    });
+  });
+
   group('copy for the two new codes', () {
     test('toFailureCopy', () {
       expect(toFailureCopy(kNumberUnreadableCode, debug: false),

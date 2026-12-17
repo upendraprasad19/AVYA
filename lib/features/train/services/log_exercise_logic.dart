@@ -93,6 +93,54 @@ const String kEnterWeightMessage = 'Enter weight before marking complete';
 const String kEnterRepsMessage = 'Enter reps before marking complete';
 const String kRepsTooHighMessage = 'Reps must be ≤ $kLogRepsMax per set. Typo?';
 
+/// OI-604 (rule 25, coach and app use one rule): the bounds of ONE logged
+/// set, the same for every door into a log (Train, the edit sheet, the coach).
+/// The server port is `supabase/functions/_shared/log_set_bounds.ts`; both
+/// read `_shared/testdata/log_set_bounds_fixture.json`.
+const double kLogWeightMaxKg = 500;
+const int kLogSetsMax = 20;
+const String kWeightTooHighMessage = 'Weight must be ≤ 500 kg per set. Typo?';
+const String kWeightNegativeMessage = 'Weight cannot be negative.';
+const String kRepsTooLowMessage = 'Reps must be at least $kLogRepsMin per set.';
+const String kSetsTooManyMessage = 'A log holds at most $kLogSetsMax sets.';
+
+/// Types whose `weight_kg` the writer keeps: only they carry a weight bound.
+const Set<String> _weightBoundTypes = {'weight_reps', 'weighted_bodyweight'};
+
+/// A weight above the app's bound ([kLogWeightMaxKg]) on a weight-carrying
+/// type, or on an unknown one (null: the coach doors have no type).
+bool weightAboveCeiling(num kg, String? loggingType) =>
+    (loggingType == null || _weightBoundTypes.contains(loggingType)) &&
+    kg > kLogWeightMaxKg;
+
+/// The one bounds rule of a logged set: the message of the first bound
+/// broken, or null. A null argument is not checked. Weight (negative, or above
+/// 500 kg) is checked for the weight-carrying types and a null type; reps
+/// (outside 1..60) for the rep-counting types and a null type; sets (above
+/// 20) whenever a count is given. Any other type string gets no weight or
+/// reps check (the writer clears those fields for it).
+String? logSetBoundsError({
+  double? weightKg,
+  int? reps,
+  int? sets,
+  String? loggingType,
+}) {
+  final weightApplies =
+      loggingType == null || _weightBoundTypes.contains(loggingType);
+  final repsApplies =
+      loggingType == null || _repsCeilingTypes.contains(loggingType);
+  if (weightKg != null && weightApplies) {
+    if (weightKg < 0) return kWeightNegativeMessage;
+    if (weightAboveCeiling(weightKg, loggingType)) return kWeightTooHighMessage;
+  }
+  if (reps != null && repsApplies) {
+    if (reps < kLogRepsMin) return kRepsTooLowMessage;
+    if (reps > kLogRepsMax) return kRepsTooHighMessage;
+  }
+  if (sets != null && sets > kLogSetsMax) return kSetsTooManyMessage;
+  return null;
+}
+
 /// A timed set's SECONDS text above a set's bound (6 hours). The live and the
 /// flag-OFF validators both call these three, never a copy (3c-2a).
 bool timedSecondsTooLong(String text) =>
@@ -206,9 +254,24 @@ SetValidation validateSetInputs({
         return const SetValidation.failure(
             SetField.weight, SetFailureKind.empty, kEnterWeightMessage);
       }
+      final weightError =
+          logSetBoundsError(weightKg: weight, loggingType: loggingType);
+      if (weightError != null) {
+        return SetValidation.failure(
+            SetField.weight, SetFailureKind.outOfRange, weightError);
+      }
       return reps();
     case 'bodyweight_reps':
+      return reps();
     case 'weighted_bodyweight':
+      // The added load is optional (blank = 0); only its ceiling is checked.
+      final addedError = logSetBoundsError(
+          weightKg: double.tryParse(weightText.trim()) ?? 0,
+          loggingType: loggingType);
+      if (addedError != null) {
+        return SetValidation.failure(
+            SetField.weight, SetFailureKind.outOfRange, addedError);
+      }
       return reps();
     case 'timed':
       return duration();

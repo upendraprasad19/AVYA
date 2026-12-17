@@ -36,6 +36,10 @@ const String kNumberUnreadableCode = 'number_unreadable';
 /// in a features file this core file cannot import.
 const String kRepsAboveMaxCode = 'reps_above_max';
 
+/// Edit-sheet code for a changed per-set weight box above the app's bound
+/// (OI-604). Its sentence is passed in as `weightTooHighMessage`, like reps.
+const String kWeightAboveMaxCode = 'weight_above_max';
+
 /// A changed number box whose text is not a number (a lone `.`, a `-5.` left
 /// by a deletion): the coach draft edit sheet (3c-1) and the edit-workout-log
 /// sheet (3c-2c) refuse the save with this line.
@@ -53,6 +57,7 @@ String toFailureCopy(
   String? raw,
   bool debug = kDebugMode,
   String? repsTooHighMessage,
+  String? weightTooHighMessage,
 }) {
   switch (code) {
     case 'duration_out_of_range':
@@ -67,6 +72,8 @@ String toFailureCopy(
       return 'Not saved. $kNumberUnreadableMessage';
     case kRepsAboveMaxCode when repsTooHighMessage != null:
       return 'Not saved. $repsTooHighMessage';
+    case kWeightAboveMaxCode when weightTooHighMessage != null:
+      return 'Not saved. $weightTooHighMessage';
     default:
       return (debug && raw != null && raw.isNotEmpty)
           ? '$kNotSavedGeneric ($raw)'
@@ -84,6 +91,7 @@ String partialSaveCopy(
   String? firstCode,
   String loggingType = 'cardio',
   String? repsTooHighMessage,
+  String? weightTooHighMessage,
 }) {
   final reason = switch (firstCode) {
     'duration_out_of_range' => loggingType == 'timed'
@@ -93,6 +101,8 @@ String partialSaveCopy(
     kMinutesFormatCode => 'Enter the minutes as a number, like 12.5.',
     kNumberUnreadableCode => kNumberUnreadableMessage,
     kRepsAboveMaxCode when repsTooHighMessage != null => repsTooHighMessage,
+    kWeightAboveMaxCode when weightTooHighMessage != null =>
+      weightTooHighMessage,
     _ => 'Try again.',
   };
   return 'Partly saved. Not saved: ${failedNames.join(', ')}. $reason';

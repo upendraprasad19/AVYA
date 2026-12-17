@@ -164,11 +164,13 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
           ? toFailureCopy(first.code,
               loggingType: first.type ?? 'cardio',
               raw: first.raw,
-              repsTooHighMessage: kRepsTooHighMessage)
+              repsTooHighMessage: kRepsTooHighMessage,
+              weightTooHighMessage: kWeightTooHighMessage)
           : partialSaveCopy(failedNames,
               firstCode: first.code,
               loggingType: first.type ?? 'cardio',
-              repsTooHighMessage: kRepsTooHighMessage);
+              repsTooHighMessage: kRepsTooHighMessage,
+              weightTooHighMessage: kWeightTooHighMessage);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1091,7 +1093,9 @@ class EditLogExerciseRow {
 ///   `.`, a `-5` left by a deletion; 3c-2c, 5c9e1a: it saved as 0, the set
 ///   map dropped it, and the sheet said "Workout log updated");
 /// - [kRepsAboveMaxCode]: a CHANGED per-set reps box of a rep-counting type
-///   is above [kLogRepsMax] ([repsAboveCeiling], the live path's rule).
+///   is above [kLogRepsMax] ([repsAboveCeiling], the live path's rule);
+/// - [kWeightAboveMaxCode]: a CHANGED per-set weight box of a weight-carrying
+///   type is above [kLogWeightMaxKg] ([weightAboveCeiling], OI-604).
 /// An UNCHANGED box (text equal to the text it opened with) writes its stored
 /// value, so a legacy blank, a reps above 60, or a 22.679 kg shown as "22.68"
 /// never blocks or changes a save of another field.
@@ -1121,6 +1125,7 @@ class EditLogExerciseRow {
   // shared parser (`parseNumberInput`), blank = 0, unreadable flags the row.
   var unreadable = false;
   var repsHigh = false;
+  var weightHigh = false;
   double box(TextEditingController c, String initial, num stored) {
     if (c.text == initial) return stored.toDouble();
     final t = c.text.trim();
@@ -1161,6 +1166,10 @@ class EditLogExerciseRow {
         repsHigh = true;
       }
       final weight = box(setRow.weightCtrl, init.weight, stored.weight);
+      if (setRow.weightCtrl.text != init.weight &&
+          weightAboveCeiling(weight, row.loggingType)) {
+        weightHigh = true;
+      }
       final duration =
           durationBox(setRow.durationCtrl, init.duration, stored.duration);
       final distance =
@@ -1357,5 +1366,6 @@ class EditLogExerciseRow {
   if (bad) return (updates: updates, errorCode: kMinutesFormatCode);
   if (unreadable) return (updates: updates, errorCode: kNumberUnreadableCode);
   if (repsHigh) return (updates: updates, errorCode: kRepsAboveMaxCode);
+  if (weightHigh) return (updates: updates, errorCode: kWeightAboveMaxCode);
   return (updates: updates, errorCode: null);
 }

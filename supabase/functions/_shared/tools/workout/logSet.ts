@@ -1,19 +1,25 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
+import { logSetBoundsError } from "../../log_set_bounds.ts";
 
+// OI-604 (rule 25): the upper bounds are the app's, through the one port `logSetBoundsError` (the
+// tool has no logging type, so the null-type rule runs). A field-level maximum would be a second copy.
 const schema = z.object({
   exerciseId: z.string().min(1).describe(
     "The exercise being logged: its exact name as the snapshot shows it (a planned exercise: current_plan_summary.weekly_sessions[].exercises[].name; a custom exercise: custom_exercises[].name), or a custom exercise's id.",
   ),
-  weightKg: z.number().nonnegative().max(500).describe(
+  weightKg: z.number().nonnegative().describe(
     "Weight lifted in kilograms. 0 for bodyweight exercises. Cap 500kg.",
   ),
-  reps: z.number().int().min(1).max(100).describe(
+  reps: z.number().int().min(1).describe(
     "Repetitions per set.",
   ),
-  sets: z.number().int().min(1).max(20).describe(
+  sets: z.number().int().min(1).describe(
     "Number of sets completed at this weight × reps.",
   ),
+}).superRefine((v, ctx) => {
+  const message = logSetBoundsError({ weightKg: v.weightKg, reps: v.reps, sets: v.sets });
+  if (message !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
 });
 
 type LogSetArgs = z.infer<typeof schema>;

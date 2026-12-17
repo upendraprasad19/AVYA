@@ -117,5 +117,28 @@ void main() {
               '/ weighted_bodyweight through _validateRepsBound. Found '
               '$occurrences references; need ≥3.');
     });
+
+    // OI-604 (presence only; the rule's behaviour is pinned by
+    // log_set_bounds_parity_test.dart): the flag-off twin and the two plus
+    // buttons use the app's one bounds rule, never a typed number.
+    test('the twin refuses a weight above the app bound through the rule', () {
+      final marker = 'String? _validateSetInputs(int setIdx) {';
+      final start = activeWorkoutSrc.indexOf(marker);
+      expect(start, greaterThan(0));
+      final body = activeWorkoutSrc.substring(
+          start, (start + 2500).clamp(0, activeWorkoutSrc.length));
+      expect(RegExp(r'logSetBoundsError\(').allMatches(body).length, 2);
+      expect("loggingType: 'weight_reps'".allMatches(body).length, 1);
+      expect("loggingType: 'weighted_bodyweight'".allMatches(body).length, 1);
+      expect('if (weightErr != null) return weightErr;'.allMatches(body).length,
+          1);
+      expect('if (addedErr != null) return addedErr;'.allMatches(body).length,
+          1);
+      expect(body.contains('500'), isFalse);
+    });
+
+    test('both plus buttons are disabled at kLogSetsMax', () {
+      expect('>= kLogSetsMax'.allMatches(activeWorkoutSrc).length, 2);
+    });
   });
 }

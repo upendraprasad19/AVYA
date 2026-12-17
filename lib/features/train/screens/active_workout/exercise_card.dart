@@ -941,6 +941,9 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         final weight = double.tryParse(_weightControllers[setIdx].text) ?? 0;
         final reps = int.tryParse(_repsControllers[setIdx].text) ?? 0;
         if (weight <= 0) return 'Enter weight before marking complete';
+        final weightErr =
+            logSetBoundsError(weightKg: weight, loggingType: 'weight_reps');
+        if (weightErr != null) return weightErr;
         final repsErr = _validateRepsBound(reps);
         if (repsErr != null) return repsErr;
         return null;
@@ -949,6 +952,10 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         return _validateRepsBound(reps);
       case 'weighted_bodyweight':
         final reps = int.tryParse(_repsControllers[setIdx].text) ?? 0;
+        final addedErr = logSetBoundsError(
+            weightKg: double.tryParse(_weightControllers[setIdx].text) ?? 0,
+            loggingType: 'weighted_bodyweight');
+        if (addedErr != null) return addedErr;
         return _validateRepsBound(reps);
       case 'timed':
         final durationText = _durationControllers[setIdx].text;
@@ -1427,7 +1434,8 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
             _StepperButton(
               icon: Icons.add,
               semanticLabel: 'Add a set',
-              onTap: reviewMode
+              // OI-604: a log holds at most kLogSetsMax sets.
+              onTap: reviewMode || _numSets >= kLogSetsMax
                   ? null
                   : () => notifier.addSet(widget.exerciseIndex),
             ),
@@ -1667,9 +1675,11 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                             const SizedBox(width: 6),
                             // Add set (+)
                             GestureDetector(
-                              onTap: () => ref
-                                  .read(activeWorkoutProvider.notifier)
-                                  .addSet(widget.exerciseIndex),
+                              onTap: numSets >= kLogSetsMax
+                                  ? null
+                                  : () => ref
+                                      .read(activeWorkoutProvider.notifier)
+                                      .addSet(widget.exerciseIndex),
                               child: Container(
                                 width: 28,
                                 height: 28,
