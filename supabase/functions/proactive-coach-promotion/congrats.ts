@@ -1,22 +1,11 @@
+// OI-615: rank names come from the one ladder (rank_engine.ts rankDisplayName), not a local map.
+import { rankDisplayName } from "../_shared/rank_engine.ts";
+
 export interface CongratsContext {
   full_name: string | null;
   total_workouts_done: number;
   primary_goal: string | null;
 }
-
-const RANK_LABELS: Record<string, string> = {
-  SD2: "Seaman 2nd Class",
-  SD1: "Seaman 1st Class",
-  LS: "Leading Seaman",
-  PO: "Petty Officer",
-  CPO: "Chief Petty Officer",
-  MCPO: "Master Chief Petty Officer",
-  SubLt: "Sub Lieutenant",
-  Lt: "Lieutenant",
-  LtCdr: "Lieutenant Commander",
-  Cdr: "Commander",
-  Capt: "Captain",
-};
 
 function goalToCopy(primaryGoal: string | null): string {
   switch (primaryGoal) {
@@ -65,7 +54,7 @@ export function composeCongrats(
   rankCode: string,
   variantIndex?: number,
 ): string {
-  const rankLabel = RANK_LABELS[rankCode] ?? rankCode;
+  const rankLabel = rankDisplayName(rankCode);
   const name = firstNameOf(ctx.full_name);
   const goal = goalToCopy(ctx.primary_goal);
   // Deterministic default when the caller doesn't pin one: keyed on rank

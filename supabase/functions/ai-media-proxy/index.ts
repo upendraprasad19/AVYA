@@ -15,7 +15,7 @@ import {
 } from "../_shared/write_claim_prompt.ts";
 import { logWriteClaimDetection } from "../_shared/write_claim_detector.ts";
 import { mediaReplyLead } from "../_shared/media_reply_lead.ts";
-import { isChatSuffixDisabled } from "../_shared/parity_text_legacy.ts";
+import { isChatSuffixDisabled, isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import {
   asAuthoredPrompt,
   asPrincipalMessage,
@@ -744,6 +744,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     // (DISABLE_COACH_CHAT_SUFFIX exactly "true" disables; OFF = the persona
     // lead and the workout ask as before 3d-v).
     const mediaSuffixOff = isChatSuffixDisabled();
+    // OI-591: the parity text rules switch, read ONCE per request
+    // (DISABLE_COACH_PARITY_TEXT_RULES exactly "true" disables; OFF = the
+    // water line as before OI-591). ON = the app's own named water sizes.
+    const mediaParityTextOn = !isParityTextRulesDisabled();
     console.log(`[ai-media-proxy] chat_suffix=${!mediaSuffixOff}`);
 
     // Build system prompt (same as ai-proxy-pro + image analysis instructions)
@@ -757,7 +761,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       "\n- If it's a grocery/ingredient photo: identify items, suggest meal ideas, note macro-friendly options." +
       "\n- If it's a nutrition label: parse the label and assess if it fits the user's goals." +
       "\n- For any other photo: relate your analysis to the user's fitness journey." +
-      mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff }) +
+      mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff, waterSizes: mediaParityTextOn }) +
       writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }) +
       // OI-538 Landing 3c: the switch DISABLE_COACH_RECENT_ACTIONS_RULE is
       // read ONCE per request, inside this call.

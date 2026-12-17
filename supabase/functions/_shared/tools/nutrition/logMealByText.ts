@@ -102,7 +102,7 @@ export const logMealByTextTool: ToolDefinition<Args> = {
   confirmationClass: "trivial",
   tier: "free",
   description:
-    "Parse a free-text meal description and log it to the user's nutrition for today. Use this when the user says things like 'log [food]', 'I just ate [food]', 'add [food]', or casually reports eating something (e.g. 'had dal chawal', 'just finished lunch — rajma rice'). The system parses Indian dishes, portion sizes (katori, plate, piece), and computes calories/macros. Always trivial-class — the user gets a 5-second auto-confirm card showing the parsed nutrition. Do NOT use this for 'what should I eat' questions (that's suggestMeal, coming later in Phase C).",
+    "Parse a free-text meal description and log it to the user's nutrition for today. Use this when the user says things like 'log [food]', 'I just ate [food]', 'add [food]', or casually reports eating something (e.g. 'had dal chawal', 'just finished lunch — rajma rice'). The system parses Indian dishes, portion sizes (katori, plate, piece), and computes calories/macros. Always trivial-class — the user gets a 5-second auto-confirm card showing the parsed nutrition. Do NOT use this for 'what should I eat' questions (the suggestMeal tool answers that, when it is offered).",
   schema,
   // Async intentBuilder — calls Gemini to parse the description before
   // emitting the log intent. See _shared/food_parser.ts.

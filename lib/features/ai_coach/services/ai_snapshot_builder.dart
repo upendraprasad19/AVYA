@@ -142,7 +142,14 @@ class AiSnapshotBuilder {
       'is_first_ever_message': isFirstEverMessage,
       'profile': {
         'name': profile['full_name'] ?? '',
-        'age': _calculateAge(profile['date_of_birth'] as String?),
+        // OI-692: the app's one age rule; ABSENT when the date of birth is
+        // missing or unreadable (was 0), which the manual reads as "off".
+        // The day is IST's (the date key of the wall clock, read as a
+        // calendar date).
+        'age': ?ageYearsOn(
+          profile['date_of_birth'],
+          DateTime.parse(istDateStr(nowWall())),
+        ),
         'gender': profile['gender'] ?? '',
         'height_cm': profile['height_cm'] ?? 0,
         'current_weight_kg': profile['current_weight_kg'] ?? 0,
@@ -827,18 +834,6 @@ class AiSnapshotBuilder {
     }
 
     return result;
-  }
-
-  int _calculateAge(String? dateOfBirth) {
-    if (dateOfBirth == null) return 0;
-    final dob = DateTime.tryParse(dateOfBirth);
-    if (dob == null) return 0;
-    final now = DateTime.now();
-    int age = now.year - dob.year;
-    if (now.month < dob.month || (now.month == dob.month && now.day < dob.day)) {
-      age--;
-    }
-    return age;
   }
 
   /// OI-538 Landing 3c: `recent_actions` = [CoachActionLog.entriesForSnapshot]

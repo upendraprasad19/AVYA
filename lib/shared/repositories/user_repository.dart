@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/age_years.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -1197,19 +1198,11 @@ class UserRepository {
       return;
     }
 
+    // OI-692: the app's one age rule; no usable age (missing, unreadable,
+    // under one year) keeps this site's fallback of 25.
     int age = 25; // fallback
-    if (dob != null) {
-      final birthDate = DateTime.tryParse(dob);
-      if (birthDate != null) {
-        final now = DateTime.now();
-        age = now.year - birthDate.year;
-        if (now.month < birthDate.month ||
-            (now.month == birthDate.month && now.day < birthDate.day)) {
-          age--;
-        }
-        if (age <= 0) age = 25;
-      }
-    }
+    final ruleAge = ageYearsOn(dob, DateTime.now());
+    if (ruleAge != null && ruleAge > 0) age = ruleAge;
 
     final bodyFat = (profile['body_fat_percent'] as num?)?.toDouble();
     final targets = BmrCalculator.calculateTargets(

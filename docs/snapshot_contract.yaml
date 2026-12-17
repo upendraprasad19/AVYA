@@ -74,7 +74,7 @@ keys:
     writer_line: 139
     shape:
       - name: string
-      - age: int (calculated from date_of_birth)
+      - age: int, optional (the app's one age rule, ageYearsOn in lib/core/utils/age_years.dart, on the IST day; ABSENT when the date of birth is missing or unreadable, OI-692)
       - gender: string
       - height_cm: int
       - current_weight_kg: num

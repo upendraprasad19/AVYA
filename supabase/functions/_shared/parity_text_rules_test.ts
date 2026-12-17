@@ -31,7 +31,7 @@ const { applyParityDeclarations, parityPathNode, PARITY_TOOL_TEXTS } = await imp
 );
 const { PARITY_TOOL_OLD, isParityTextRulesDisabled } = await import("./parity_text_legacy.ts");
 const { allTools } = await import("./tools/registry.ts");
-const { applyWriteClaimDescriptions } = await import("./write_claim_prompt.ts");
+const { applyWriteClaimDescriptions, MEAL_OLD_CARD, MEAL_NEW_CARD, MEAL_OLD_LOG, MEAL_NEW_LOG } = await import("./write_claim_prompt.ts");
 const { toolToFunctionDeclaration } = await import("./tools/zodToGemini.ts");
 const { runToolLoop } = await import("./tool-loop.ts");
 import type { GeminiFunctionDeclaration, GeminiSchema } from "./tools/zodToGemini.ts";
@@ -223,8 +223,8 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 }
 
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
-  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence. Landing 4e-ii-b: + getProgressSummary.adherence. OI-600: + modifyWorkoutForInjury.severity.
-  assertEquals(PARITY_TOOL_TEXTS.length, 25);
+  // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence. Landing 4e-ii-b: + getProgressSummary.adherence. OI-600: + modifyWorkoutForInjury.severity. OI-601: + logMealByText.suggestMeal.
+  assertEquals(PARITY_TOOL_TEXTS.length, 26);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);
@@ -240,10 +240,66 @@ Deno.test("every tool-text entry matches exactly once under ON and its old text 
   }
 });
 
-Deno.test("no entry names a tool applyWriteClaimDescriptions rewrites", () => {
+Deno.test("no entry touches a span applyWriteClaimDescriptions rewrites (OI-601: one logMealByText entry, on another clause)", () => {
+  const spans = [MEAL_OLD_CARD, MEAL_NEW_CARD, MEAL_OLD_LOG, MEAL_NEW_LOG];
   for (const r of PARITY_TOOL_TEXTS) {
-    assert(r.tool !== "logMealByText" && r.tool !== "scheduleTemplate", r.id);
+    assert(r.tool !== "scheduleTemplate", r.id);
+    if (r.tool !== "logMealByText") continue;
+    assertEquals(r.id, "logMealByText.suggestMeal");
+    for (const text of [r.new, PARITY_TOOL_OLD[r.id]]) {
+      for (const span of spans) {
+        assert(!text.includes(span) && !span.includes(text), `${r.id} overlaps a write-claim span`);
+      }
+    }
   }
+  // The write-claim layer still finds its own sentences in the new base text.
+  const wcOn = declsFor(true, false).find((d) => d.name === "logMealByText")!.description;
+  assertStringIncludes(wcOn, MEAL_NEW_CARD);
+  assertStringIncludes(wcOn, MEAL_NEW_LOG);
+});
+
+// OI-601: what the coach is served with every rule on (the order of tool-loop.ts: write-claim
+// descriptions, the converter, then the parity texts). No description of any tool, or of any of its
+// fields, may describe a timer card or a tool that is "coming later". The one tool that did is
+// supabase/functions/_shared/tools/nutrition/logMealByText.ts.
+function allDescriptions(s: unknown, out: string[] = []): string[] {
+  if (Array.isArray(s)) for (const v of s) allDescriptions(v, out);
+  else if (s && typeof s === "object") {
+    for (const [k, v] of Object.entries(s)) {
+      if (k === "description" && typeof v === "string") out.push(v);
+      else allDescriptions(v, out);
+    }
+  }
+  return out;
+}
+
+// The registry row of this rule (docs/architecture/coach-one-rule.md) names this file.
+const MEAL_TOOL_FILE = "supabase/functions/_shared/tools/nutrition/logMealByText.ts";
+const STALE_TOOL_PHRASES = ["auto-confirm", "5-second", "5 seconds", "coming later", "Phase C", "Phase D"];
+
+Deno.test("OI-601: no served tool text describes a timer card or a tool that is coming later", async () => {
+  let seen = 0;
+  for (const mi of [true, false]) {
+    for (const isPro of [true, false]) {
+      const served = applyParityDeclarations(
+        applyWriteClaimDescriptions(allTools(isPro, ALL_CAPS), true, { mealItems: mi }).map(toolToFunctionDeclaration),
+        true,
+      );
+      assert(served.some((d) => d.name === "logMealByText"));
+      for (const d of served) {
+        for (const text of allDescriptions(d)) {
+          seen++;
+          for (const p of STALE_TOOL_PHRASES) assert(!text.includes(p), `${d.name}: "${p}" in "${text.slice(0, 80)}"`);
+        }
+      }
+    }
+  }
+  assert(seen > 100, `only ${seen} descriptions read`);
+  const meal = declsFor(true, true).find((d) => d.name === "logMealByText")!.description;
+  assertStringIncludes(meal, "(the suggestMeal tool answers that, when it is offered)");
+  const base = await Deno.readTextFile(new URL("../../../" + MEAL_TOOL_FILE, import.meta.url));
+  assertEquals(count(base, "(the suggestMeal tool answers that, when it is offered)"), 1);
+  assert(!base.includes("coming later"));
 });
 
 // The free lists gained getExerciseHistory in OI-538 Landing 4e-iii (founder decision 1: exercise history is free).
@@ -364,5 +420,7 @@ Deno.test("ai-proxy reads the switch once, logs it, and passes it to both sites"
   assertEquals(count(src, "const parityTextOn = !isParityTextRulesDisabled();"), 1);
   assertEquals(count(src, "parity_text_rules=${parityTextOn}"), 1);
   assertEquals(count(src, "antiFabricationRule(parityTextOn)"), 1);
-  assertEquals(count(src, "parityTextRules: parityTextOn,"), 1);
+  // Two sites since OI-591: chatLeadParts (the app's water sizes in the ICBF block) and runToolLoop.
+  assertEquals(count(src, "parityTextRules: parityTextOn,"), 2);
+  assertEquals(count(src, "mealItems: mealOn,\n      parityTextRules: parityTextOn,\n    });"), 1);
 });

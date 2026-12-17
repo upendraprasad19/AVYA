@@ -26,6 +26,18 @@ export const PRO_CHAT_DAILY_CAP = 20;
 export const FREE_VISION_DAILY_CAP = 4;
 export const PRO_VISION_DAILY_CAP = 20;
 
+/**
+ * OI-593: the per-feature allowances the APP shows and stops at
+ * (lib/core/constants/app_constants.dart: freeScanMealPerDay, proScanMealPerDay,
+ * freeCartAuditorPerDay, proCartAuditorPerDay). The coach states these, never the
+ * combined counter above, which is their sum and the server's ceiling
+ * (test/contracts/ai_message_limit_parity_test.dart holds all of it equal).
+ */
+export const FREE_SCAN_MEAL_DAILY = 3;
+export const PRO_SCAN_MEAL_DAILY = 10;
+export const FREE_CART_AUDITOR_DAILY = 1;
+export const PRO_CART_AUDITOR_DAILY = 10;
+
 /** PRO coach-chat media reads per IST day (ai-media-proxy `consume_quota`). */
 export const PRO_IMAGE_DAILY_CAP = 10;
 export const PRO_VIDEO_DAILY_CAP = 5;

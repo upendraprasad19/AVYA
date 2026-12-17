@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/age_years.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -684,17 +685,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     // Age derived from DOB on Identity step; legacy chat users may
     // still have a raw `age` int in widget.data.
     int age = 30;
-    final dobString = widget.data['date_of_birth'];
-    DateTime? dob;
-    if (dobString is String) dob = DateTime.tryParse(dobString);
-    if (dobString is DateTime) dob = dobString;
-    if (dob != null) {
-      final now = DateTime.now();
-      age = now.year - dob.year;
-      if (now.month < dob.month ||
-          (now.month == dob.month && now.day < dob.day)) {
-        age--;
-      }
+    // OI-692: the app's one age rule. A DateTime in the route extras is
+    // read as its calendar date.
+    final dobRaw = widget.data['date_of_birth'];
+    final ruleAge = ageYearsOn(
+      dobRaw is DateTime ? dobRaw.toIso8601String() : dobRaw,
+      DateTime.now(),
+    );
+    if (ruleAge != null) {
+      age = ruleAge;
     } else if (widget.data['age'] is int) {
       age = widget.data['age'] as int;
     }
