@@ -182,6 +182,13 @@ export interface ToolLoopOptions {
    * name snapshot keys back to their pre-3d-iii bytes (applyParityDeclarations).
    */
   parityTextRules?: boolean;
+  /**
+   * OI-650: the tool the FIRST round must call (decided once per request by the
+   * handler, `forcedFirstToolFor` in `_shared/meal_ask.ts`). Used only on round 0
+   * and only when that tool is in the list this request offers; later rounds
+   * are AUTO. Absent / null = every round AUTO, as before.
+   */
+  forceFirstTool?: string | null;
 }
 
 export interface ToolLoopResult {
@@ -376,6 +383,12 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     opts.parityTextRules !== false,
   );
 
+  // OI-650: never name a tool the request does not carry (a free caller is not offered a PRO tool).
+  const forcedFirst = typeof opts.forceFirstTool === "string" &&
+      visibleTools.some((t) => t.name === opts.forceFirstTool)
+    ? opts.forceFirstTool
+    : undefined;
+
   for (let round = 0; round < maxRounds; round++) {
     roundsExecuted = round + 1;
 
@@ -392,7 +405,14 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
         // 1024 default → 2048 at the call site (coach is the only caller).
         maxTokens: 2048,
         requestId: opts.ctx.requestId,
+        forcedFunction: round === 0 ? forcedFirst : undefined,
       });
+      if (round === 0 && forcedFirst !== undefined) {
+        // What was SENT (ai-proxy's size line says what was asked).
+        console.log(
+          `[tool-loop] forced_first_tool=${resp.forcedApplied ? "applied" : "not_applied"} request_id=${opts.ctx.requestId}`,
+        );
+      }
     } catch (e) {
       // Hard Gemini failure — abandon the loop. Surface a generic apology
       // unless we already have partial text from an earlier round.

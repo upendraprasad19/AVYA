@@ -4,11 +4,14 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { fakeSb } from "./fake_sb.ts";
 import {
+  OWN_ANY_CUISINE_NOTE,
   OWN_CUISINE_NOTE,
+  OWN_SLOT_NOTE,
   OWN_PICK_NOTE,
   OWN_READ_FAILED_NOTE,
   ownCarbsUnknownNote,
   ownNameAllowed,
+  suggestMealOwnFoodReachOff,
   suggestMealOwnFoodsOff,
   suggestMealTool,
 } from "../nutrition/suggestMeal.ts";
@@ -141,11 +144,14 @@ Deno.test("the carbs cap: a known low-carb own food is offered, an unknown one i
   assert(res.notes.includes(ownCarbsUnknownNote(1)), JSON.stringify(res.notes));
 });
 
-Deno.test("cuisine indian: own foods are not tagged, none is offered, one note says so (none when there is no saved food)", async () => {
-  const withSaved = await run([lib("Dal", 20)], [own("Amul Shake")], { args: { cuisine: "indian" } });
+const REACH_OFF = { DISABLE_SUGGESTMEAL_OWN_FOOD_REACH: "true" };
+
+Deno.test("OI-650 switch on, cuisine indian: own foods are not tagged, none is offered, one note says so (none when there is no saved food)", async () => {
+  const withSaved = await run([lib("Dal", 20)], [own("Amul Shake")], { args: { cuisine: "indian" }, env: REACH_OFF });
   assertEquals(names(withSaved.res).includes("Amul Shake"), false);
   assert(withSaved.res.notes.includes(OWN_CUISINE_NOTE));
-  const none = await run([lib("Dal", 20)], [], { args: { cuisine: "indian" } });
+  assertEquals(withSaved.res.notes.includes(OWN_ANY_CUISINE_NOTE), false);
+  const none = await run([lib("Dal", 20)], [], { args: { cuisine: "indian" }, env: REACH_OFF });
   assertEquals(none.res.notes.includes(OWN_CUISINE_NOTE), false);
 });
 
@@ -244,9 +250,10 @@ Deno.test("the pre-2b switch restores the whole pre-2b tool: no own read", async
   assertEquals(names(res).includes("Amul Shake"), false);
 });
 
-Deno.test("the own note comes from the FINAL picks: an own food outside the top five adds no note", async () => {
+Deno.test("OI-650 switch on: the own note comes from the FINAL picks: an own food outside the top five adds no note", async () => {
   const strong = [1, 2, 3, 4, 5].map((i) => lib(`Strong ${i}`, 60 + i));
-  const { res } = await run(strong, [own("Weak Shake", { protein_per_100g: 1 })]);
+  const { res } = await run(strong, [own("Weak Shake", { protein_per_100g: 1 })], { env: REACH_OFF });
+  assertEquals(res.notes.includes(OWN_SLOT_NOTE), false);
   assertEquals(names(res).includes("Weak Shake"), false);
   assertEquals(res.notes.includes(OWN_PICK_NOTE), false);
 });
@@ -367,3 +374,128 @@ Deno.test("suggestMeal.ts reads no saved-food table of its own (only through the
   assert(code.includes("loadSavedFoodRows("));
 });
 
+
+// ---------- OI-650 (docs/plans/coach-one-rule-batch5.md, PR 2) ----------
+
+const strong5 = () => [1, 2, 3, 4, 5].map((i) => lib(`Strong ${i}`, 60 + i));
+const count = (xs: string[], x: string) => xs.filter((y) => y === x).length;
+
+Deno.test("OI-650 A: cuisine indian offers an own food; one note says it has no cuisine tag, first among the own notes", async () => {
+  const { res } = await run([lib("Dal", 20)], [own("Amul Shake"), own("Mystery Mix", { carbs_per_100g: null })], {
+    args: { cuisine: "indian" },
+    strategy: "low_carb",
+  });
+  assert(names(res).includes("Amul Shake"), JSON.stringify(names(res)));
+  assertEquals(count(res.notes, OWN_ANY_CUISINE_NOTE), 1);
+  assertEquals(res.notes.includes(OWN_CUISINE_NOTE), false);
+  // order: the cuisine note before the carbs-unknown note (the old note's place)
+  assert(res.notes.indexOf(OWN_ANY_CUISINE_NOTE) < res.notes.indexOf(ownCarbsUnknownNote(1)), JSON.stringify(res.notes));
+  assertEquals(res.notes.indexOf(OWN_ANY_CUISINE_NOTE) + 1, res.notes.indexOf(ownCarbsUnknownNote(1)));
+});
+
+Deno.test("OI-650 A: no cuisine note when no own food survives the filters, when none is saved, or without cuisine indian", async () => {
+  const filtered = await run([lib("Dal", 20)], [own("Chicken Roll")], { args: { cuisine: "indian" }, diet: "veg" });
+  assertEquals(filtered.res.notes.includes(OWN_ANY_CUISINE_NOTE), false);
+  assertEquals(filtered.res.notes.includes(OWN_CUISINE_NOTE), false);
+  const none = await run([lib("Dal", 20)], [], { args: { cuisine: "indian" } });
+  assertEquals(none.res.notes.includes(OWN_ANY_CUISINE_NOTE), false);
+  for (const args of [{}, { cuisine: "any" }, { cuisine: "western" }]) {
+    const { res } = await run([lib("Dal", 20)], [own("Amul Shake")], { args });
+    assert(names(res).includes("Amul Shake"));
+    assertEquals(res.notes.includes(OWN_ANY_CUISINE_NOTE), false, JSON.stringify(args));
+  }
+});
+
+Deno.test("OI-650 C: the fifth place goes to the best own food when five library rows outrank it; one slot note, in its place", async () => {
+  const foods = [...strong5(), lib("Strong 0", 59)];
+  const { res } = await run(foods, [own("Weak Shake", { protein_per_100g: 1 }), own("Better Shake", { protein_per_100g: 4 })], {
+    args: { remainingProteinG: 200 },
+  });
+  assertEquals(names(res), ["Strong 5", "Strong 4", "Strong 3", "Strong 2", "Better Shake"]);
+  assertEquals(res.top_picks[4].own, true);
+  assertEquals(count(res.notes, OWN_SLOT_NOTE), 1);
+  assert(res.notes.includes(OWN_PICK_NOTE));
+  assertEquals(res.total_candidates_searched, 8);
+  // order: protein note, slot note, food-type note
+  const protein = res.notes.findIndex((x: string) => x.startsWith("No options reach"));
+  const type = res.notes.findIndex((x: string) => x.startsWith("Filtered for food type"));
+  assert(protein >= 0 && type >= 0, JSON.stringify(res.notes));
+  assertEquals(res.notes.indexOf(OWN_SLOT_NOTE), protein + 1);
+  assertEquals(type, protein + 2);
+});
+
+Deno.test("OI-650 C: an own food already in the five (at place five exactly) is not moved, not doubled, and adds no slot note", async () => {
+  // four stronger library rows, the own food fifth, weaker library rows after it
+  const foods = [lib("S1", 64), lib("S2", 63), lib("S3", 62), lib("S4", 61), lib("W1", 2), lib("W2", 1)];
+  const { res } = await run(foods, [own("Mid Shake", { protein_per_100g: 15 })]); // 30 g in 200 kcal: density 15 > W rows
+  assertEquals(names(res), ["S1", "S2", "S3", "S4", "Mid Shake"]);
+  assertEquals(res.notes.includes(OWN_SLOT_NOTE), false);
+  assertEquals(res.top_picks.filter((p: any) => p.own === true).length, 1);
+  // ranked first: still once, no slot note
+  const top = await run(strong5(), [own("Top Shake", { protein_per_100g: 60 })]);
+  assertEquals(names(top.res)[0], "Top Shake");
+  assertEquals(top.res.top_picks.length, 5);
+  assertEquals(top.res.notes.includes(OWN_SLOT_NOTE), false);
+});
+
+Deno.test("OI-650 C: five candidates or fewer change nothing; no saved food changes nothing", async () => {
+  const few = await run([lib("A", 30), lib("B", 25)], [own("Weak Shake", { protein_per_100g: 1 })]);
+  assertEquals(names(few.res), ["A", "B", "Weak Shake"]);
+  assertEquals(few.res.notes.includes(OWN_SLOT_NOTE), false);
+  const six = [...strong5(), lib("Strong 0", 59)];
+  const a = await run(six, []);
+  const b = await run(six, [], { env: REACH_OFF });
+  assertEquals(a.res, b.res);
+  assertEquals(names(a.res).length, 5);
+});
+
+Deno.test("OI-650 C: an own food with unknown protein can take the place (marked unknown); one with unknown carbs under a cap never does", async () => {
+  const unknown = await run(strong5(), [own("Mystery Mix", { protein_per_100g: null })]);
+  assertEquals(names(unknown.res)[4], "Mystery Mix");
+  assertEquals(unknown.res.top_picks[4].unknown, ["protein"]);
+  assert(unknown.res.notes.includes(OWN_SLOT_NOTE));
+  const capped = await run(strong5().map((f) => ({ ...f, carbs_std: 3 })), [own("No Carb Info", { carbs_per_100g: null })], { strategy: "keto" });
+  assertEquals(names(capped.res).includes("No Carb Info"), false);
+  assertEquals(capped.res.notes.includes(OWN_SLOT_NOTE), false);
+  assertEquals(capped.res.top_picks.length, 5);
+});
+
+Deno.test("OI-650 C: with a protein target the 'no option reaches' note reads the FINAL five", async () => {
+  // exactly five hits and a non-hit own food: the placed own food takes the fifth hit's place, four hits remain, no note
+  const hits = await run(strong5(), [own("Weak Shake", { protein_per_100g: 1 })], { args: { remainingProteinG: 61 } });
+  assertEquals(names(hits.res)[4], "Weak Shake");
+  assertEquals(hits.res.notes.some((x: string) => x.startsWith("No options reach")), false);
+  // the own food is the ONLY hit and ranks first: no slot note, no protein note
+  const onlyHit = await run(strong5(), [own("Big Shake", { protein_per_100g: 40 })], { args: { remainingProteinG: 70 } });
+  assertEquals(names(onlyHit.res)[0], "Big Shake");
+  assertEquals(onlyHit.res.notes.some((x: string) => x.startsWith("No options reach")), false);
+  assertEquals(onlyHit.res.notes.includes(OWN_SLOT_NOTE), false);
+});
+
+Deno.test("OI-650 switch on: every recorded request answers as it did before the change, byte for byte", async () => {
+  const gold = JSON.parse(await Deno.readTextFile(new URL("../../testdata/suggest_meal_pre_oi650.json", import.meta.url)));
+  assert(gold.cases.length >= 27);
+  let differsWhenOn = 0;
+  for (const c of gold.cases) {
+    const off = await run(gold.foods, c.saved, { diet: c.diet, strategy: c.strategy, args: c.args, env: REACH_OFF });
+    assertEquals(off.res, c.answer, c.name);
+    const on = await run(gold.foods, c.saved, { diet: c.diet, strategy: c.strategy, args: c.args });
+    if (JSON.stringify(on.res) !== JSON.stringify(c.answer)) differsWhenOn++;
+    // without a saved food the new rule changes nothing
+    if (c.saved.length === 0) assertEquals(on.res, c.answer, `${c.name} (default)`);
+  }
+  // the golden is not vacuous: the default path differs from it on several requests
+  assert(differsWhenOn >= 5, `only ${differsWhenOn} recorded requests differ under the new rule`);
+});
+
+Deno.test("OI-650: the switch is exactly the string true", () => {
+  for (const [v, want] of [["true", true], ["TRUE", false], ["1", false], ["", false]] as const) {
+    Deno.env.set("DISABLE_SUGGESTMEAL_OWN_FOOD_REACH", v);
+    try {
+      assertEquals(suggestMealOwnFoodReachOff(), want, v);
+    } finally {
+      Deno.env.delete("DISABLE_SUGGESTMEAL_OWN_FOOD_REACH");
+    }
+  }
+  assertEquals(suggestMealOwnFoodReachOff(), false);
+});

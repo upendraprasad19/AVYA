@@ -73,3 +73,7 @@ Seat C (design correctness): no P0 or P1; 4 P2 (items 3 and 2 and 1 above, the o
 ## 11. Deployed
 
 2026-12-07 on the founder's go: `ai-proxy` v136 to v137 (host-shell: `emit_payload.js` then `deploy_via_api.js` from a tree whose `supabase/functions` equals `origin/main` at `43cab2879`; `deno check` clean; 68 own-food and saved-food Deno tests green with CI's flags; smoke HTTP 401, the tolerated answer; rollback `node .claude/deploy_via_api.js --rollback ai-proxy 8a44b1d00`). Before the deploy the live bundle was compared file by file with git at `8a44b1d00`: identical except an empty `_shared/tools/types.ts` returned by the read (types only, no runtime export), and a deploy of `main` changes exactly `_shared/saved_foods.ts` and `_shared/tools/nutrition/suggestMeal.ts`. `DISABLE_SUGGESTMEAL_OWN_FOODS` is unset (the offer is ON). Not exercised end to end live: the device check (ask the coach for a meal idea as PRO with a saved food) is the founder's.
+
+## 12. Changed by OI-650 (2026-12-18)
+
+Decision 4's cuisine rule ("own foods have no cuisine tag, so an Indian-only request offers none", also section 6 (c)) is reversed: an own food is offered whatever cuisine is asked, with one note (`OWN_ANY_CUISINE_NOTE`). Decision 5 gains one place: when no own food ranks in the five, the fifth goes to the best-ranked own food (`OWN_SLOT_NOTE`). Switch `DISABLE_SUGGESTMEAL_OWN_FOOD_REACH` restores this plan's answers. Plan: `docs/plans/coach-one-rule-batch5.md` (PR 2); diagnose `b5b650`.
