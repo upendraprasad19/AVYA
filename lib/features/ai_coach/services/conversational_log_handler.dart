@@ -18,6 +18,8 @@ import 'package:icanbefitter/features/profile/providers/body_measurements_provid
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show logSetBoundsError;
 import 'package:icanbefitter/features/train/services/workout_completion_bookkeeping.dart';
 import '../providers/ai_coach_provider.dart';
 import 'coach_meal_log.dart';
@@ -273,15 +275,65 @@ List<ExerciseSet> draftExerciseSets(DraftExercise exercise) {
   }
   return [
     for (final s in exercise.sets)
-      if ((s.weightKg ?? 0) > 0 ||
-          (s.reps ?? 0) > 0 ||
-          (s.durationSecs ?? 0) > 0)
+      if (_draftSetCarries(s))
         ExerciseSet(
           weightKg: s.weightKg ?? 0,
           reps: s.reps ?? 0,
           durationSec: s.durationSecs,
         ),
   ];
+}
+
+bool _draftSetCarries(DraftSet s) =>
+    (s.weightKg ?? 0) > 0 || (s.reps ?? 0) > 0 || (s.durationSecs ?? 0) > 0;
+
+/// OI-604: the logging types the tag draft saves (the media prompt names
+/// exactly these). No production reader: `draft_logging_types_parity_test`
+/// reads it against the fixture the server's sentence test reads.
+const Set<String> kDraftLoggingTypes = {
+  'weight_reps',
+  'bodyweight_reps',
+  'timed',
+  'cardio',
+};
+
+/// What [draftBoundsError] found: [setIndex] is the row in `exercise.sets`
+/// (the rows the user sees, blanks included), or null when the exercise holds
+/// more sets than a log takes.
+class DraftBoundsIssue {
+  final int? setIndex;
+  final String message;
+  const DraftBoundsIssue(this.setIndex, this.message);
+}
+
+/// OI-604: the app's one logging rule ([logSetBoundsError]) over the sets
+/// [draftExerciseSets] would write, UPPER bounds only: reps and weight are
+/// each passed only when above 0 (a weight-only set is still written; a
+/// negative value stays with the writer's floors and the card's own text).
+/// The type is passed only when it is `timed` or `cardio`, else null: the
+/// model's type string is taken raw, and an invented one must not skip the
+/// bounds. Used by [submitWorkoutDraft] (a failed index, nothing written) and
+/// by the confirm card's row text.
+DraftBoundsIssue? draftBoundsError(DraftExercise exercise) {
+  final t = exercise.loggingType;
+  final type = (t == 'timed' || t == 'cardio') ? t : null;
+  if (t != 'cardio') {
+    for (var i = 0; i < exercise.sets.length; i++) {
+      final s = exercise.sets[i];
+      if (!_draftSetCarries(s)) continue;
+      final w = s.weightKg ?? 0;
+      final r = s.reps ?? 0;
+      final e = logSetBoundsError(
+        weightKg: w > 0 ? w : null,
+        reps: r > 0 ? r : null,
+        loggingType: type,
+      );
+      if (e != null) return DraftBoundsIssue(i, e);
+    }
+  }
+  final count = logSetBoundsError(
+      sets: draftExerciseSets(exercise).length, loggingType: type);
+  return count == null ? null : DraftBoundsIssue(null, count);
 }
 
 /// OI-361: true when [submitWorkoutDraft] would write at least one set. The
@@ -418,6 +470,12 @@ Future<DraftSubmitOutcome> submitWorkoutDraft(WorkoutDraft draft, WidgetRef ref)
       }
       if (!stillCurrent()) {
         return stopEarly();
+      }
+      // OI-604: a set past the logging rule is a failed exercise, never
+      // written; each CONFIRM refuses again until the user edits it.
+      if (draftBoundsError(exercise) != null) {
+        failed.add(i);
+        continue;
       }
       final result = await WorkoutWriteService.instance.logExercise(
         date: now,

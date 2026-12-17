@@ -111,18 +111,35 @@ function header(enabled: boolean): string {
 /**
  * OI-591: the water line both blocks held before (typed sizes; "1 bottle=750ml" while the app's
  * BOTTLE button logs 500 ml). It stays in the blocks so the frozen goldens keep their bytes; with
- * [opts.waterSizes] the builders replace it with waterSizesLine(), the app's own sizes
- * (_shared/water_sizes.ts). Callers pass the parity-text switch (DISABLE_COACH_PARITY_TEXT_RULES
+ * [opts.waterSizes] (the parity-text opt-in: it also carries the OI-604 draft-types swap below)
+ * the builders replace it with waterSizesLine(), the app's own sizes (_shared/water_sizes.ts). Callers pass the parity-text switch (DISABLE_COACH_PARITY_TEXT_RULES
  * exactly "true" = this old line).
  */
 export const WATER_LINE_OLD = "Water: 2 glasses=500ml, 1 bottle=750ml, 1 cup=250ml, 1 litre=1000ml.";
+
+/**
+ * OI-604: the tag draft saves minutes for cardio and no distance for any type
+ * (lib/features/ai_coach/services/conversational_log_handler.dart `draftExerciseSets`,
+ * `kDraftLoggingTypes`), so with the parity-text opt-in the type sentence says "cardio (minutes)"
+ * and the example carries no distance. Each old string occurs once in each block (water_sizes_test.ts).
+ */
+export const DRAFT_TYPES_SENTENCE_OLD =
+  "logging_type: weight_reps (weight+reps), bodyweight_reps (reps only), timed (duration), cardio (time/distance).";
+export const DRAFT_TYPES_SENTENCE_NEW =
+  "logging_type: weight_reps (weight+reps), bodyweight_reps (reps only), timed (duration), cardio (minutes).";
+export const DRAFT_CARDIO_EXAMPLE_OLD = '"logging_type":"cardio","duration_mins":30,"distance_km":5}';
+export const DRAFT_CARDIO_EXAMPLE_NEW = '"logging_type":"cardio","duration_mins":30}';
+
+function draftTypesSwap(out: string): string {
+  return swap(swap(out, DRAFT_TYPES_SENTENCE_OLD, DRAFT_TYPES_SENTENCE_NEW), DRAFT_CARDIO_EXAMPLE_OLD, DRAFT_CARDIO_EXAMPLE_NEW);
+}
 
 export function icbfLogInstructions(
   enabled: boolean,
   opts: { mealItems?: boolean; workoutAsk?: boolean; waterSizes?: boolean } = {},
 ): string {
   let out = icbfBlock(enabled);
-  if (opts.waterSizes === true) out = swap(out, WATER_LINE_OLD, waterSizesLine());
+  if (opts.waterSizes === true) out = draftTypesSwap(swap(out, WATER_LINE_OLD, waterSizesLine()));
   if (opts.mealItems === true) {
     out = swap(out, AI_FOOD_TAG_LINE, "");
     out = swap(out, TAG_RULES_WITH_ATE, TAG_RULES_WITHOUT_ATE);
@@ -169,7 +186,7 @@ export function mediaIcbfLogInstructions(
   opts: { mealItems?: boolean; workoutAsk?: boolean; waterSizes?: boolean } = {},
 ): string {
   let out = mediaIcbfBlock(enabled);
-  if (opts.waterSizes === true) out = swap(out, WATER_LINE_OLD, waterSizesLine());
+  if (opts.waterSizes === true) out = draftTypesSwap(swap(out, WATER_LINE_OLD, waterSizesLine()));
   if (opts.mealItems === true) {
     out = swap(out, MEDIA_FOOD_TAG_LINE, MEDIA_FOOD_ITEMS_TAG_LINE);
     out = swap(out, ONE_TAG_LINE, ONE_TAG_LINE + MEDIA_FOOD_ITEMS_RULES);

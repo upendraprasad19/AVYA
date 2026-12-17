@@ -7245,18 +7245,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/nutrition/suggestMeal.ts:118-152` (`EGG_RE` / `FISH_RE` / `MEAT_RE`, `VEGAN_ABSOLUTE_RE`; re-cited 2026-12-06 after step 6e part 2b moved them by 4 and 5 lines) and `:185-186`, `:266` (keto 6 g / low carb 25 g of `carbs_std`) against `lib/features/nutrition/services/diet_plan_generator.dart:1339` `passesDiet`, `diet_plan_food_search.dart:52-64` word lists, `curated_diet_plan_generator.dart:147,368` (keto 6 g at the smallest portion; no low-carb item cap). Inputs: `Basa Fillet, Grilled` (`is_veg:false`) offered to a pescatarian by the coach, never by the app; `Pav Bhaji` (`is_vegan:true`) offered to a vegan by the app, dropped by the coach.
 
-## OI-604 — Coach write tools refuse inputs the app accepts (logSet 500 kg / 100 reps / 20 sets, name minimum 3, extra categories and logging types, JS trim vs Dart trim) (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `tool:createCustomExercise`, `tool:createCustomTemplate`, `tool:shortenWorkout`, `fn:ai-media-proxy`
-- **Part 1 done (2026-12-17, diagnose `c3f604`)**: the logSet tool and Train use one rule (`logSetBoundsError`: reps 1-60, weight up to 500 kg, at most 20 sets; founder choice asked 2026-12-17, built as recommended), so its registry row is `pinned` and it left the Surfaces line. Still open here: the coach's doors on the device (the Log workout sheet, the dispatcher's `_executeLogSet`, the tag draft), the name rules, the media prompt's logging types and the `own:` rows (plan `docs/plans/coach-one-rule-batch3.md`, Unit F, PR 2b).
-
-- **Also (number-field 3c-1, 2026-12-15)**: the coach Log workout sheet's REPS box is 3 digits and its confirm card's edit sheet is weight 4.2 / reps 3.0. These are field widths only, not a shared bound; the app still has no reps or weight bound on these sheets, so this OI's question stays open there too.
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/workout/logSet.ts:8-16` (weight 0-500, reps 1-100, sets 1-20; the app caps characters only, `set_input_row.dart:253-258`); `createCustomExercise.ts:5-38` and `plan/createCustomTemplate.ts:35` (name minimum 3; app 1, `workout_repository.dart:1285-1308`, `:1491-1495`); `createCustomExercise` categories `calisthenics` / `indian_traditional` and logging types `weighted_bodyweight` / `distance` the sheet never offers; `createCustomTemplate.ts:54,59` JS `.trim()` where the app's `exerciseDuplicateKey` uses Dart trim (U+0085; `_shared/exercise_cues.ts` `dartTrim` exists). Also (4f-i build readers): `plan/createCustomTemplate.ts:4-41` sets 1-10, exercises 1-15 per day, days 1-7 that the template builder does not cap; the media prompt's workout logging types (`fn:ai-media-proxy`).
-
 ## OI-606 — Remove coach_memory.plateau_risk_score: compute-coach-signals writes NULL and the snapshot strips it (OI-538 4f)
 
 - **Status**: OPEN

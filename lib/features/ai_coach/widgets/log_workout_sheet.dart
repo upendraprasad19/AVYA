@@ -20,7 +20,8 @@ import '../../../core/utils/ist_date.dart';
 import '../../../core/utils/weight_text.dart';
 import '../../../shared/widgets/wardroom/ward_button.dart';
 import '../../../shared/widgets/wardroom/ward_number_input.dart';
-import '../../train/services/log_exercise_logic.dart' show planRepsPrefill;
+import '../../train/services/log_exercise_logic.dart'
+    show logSetBoundsError, planRepsPrefill;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
 
@@ -52,6 +53,20 @@ class _ExerciseCapture {
     return double.tryParse(weightTxt) != null &&
         int.tryParse(repsTxt) != null &&
         int.tryParse(setsTxt) != null;
+  }
+
+  /// OI-604: the app's one logging rule ([logSetBoundsError]) over this row,
+  /// with a NULL type, exactly as the dispatcher's `_executeLogSet` runs it,
+  /// so the sheet never confirms what the dispatcher then refuses. Null while
+  /// a box is empty or unparsable (that row is incomplete, not out of range).
+  String? get boundsError {
+    if (!isComplete) return null;
+    return logSetBoundsError(
+      weightKg: double.parse(weight.text.trim()),
+      reps: int.parse(reps.text.trim()),
+      sets: int.parse(sets.text.trim()),
+      loggingType: null,
+    );
   }
 
   void dispose() {
@@ -156,9 +171,19 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
   bool get _allComplete =>
       _captures.isNotEmpty && _captures.every((c) => c.isComplete);
 
+  /// OI-604: the first row the logging rule refuses, worded with its name.
+  String? get _firstBoundsError {
+    for (final c in _captures) {
+      final e = c.boundsError;
+      if (e != null) return '${c.name}: $e';
+    }
+    return null;
+  }
+
   void _confirm() {
     if (_submitted) return; // e8f4a3 B-pass P3c double-tap latch
     if (!_allComplete) return;
+    if (_firstBoundsError != null) return;
     _submitted = true;
     final dateKey = istDateStr(nowWall());
     final now = DateTime.now();
@@ -245,6 +270,7 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
   }
 
   Widget _buildForm(BuildContext context) {
+    final boundsError = _firstBoundsError;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -284,9 +310,17 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
           ),
         ),
         const SizedBox(height: 14),
+        if (boundsError != null) ...[
+          Text(
+            boundsError,
+            key: const Key('log_workout_sheet_bounds_error'),
+            style: AppTypography.bodyS.copyWith(color: AppColors.red),
+          ),
+          const SizedBox(height: 8),
+        ],
         WardButton(
           label: 'LOG WORKOUT',
-          onPressed: _allComplete ? _confirm : null,
+          onPressed: _allComplete && boundsError == null ? _confirm : null,
         ),
       ],
     );

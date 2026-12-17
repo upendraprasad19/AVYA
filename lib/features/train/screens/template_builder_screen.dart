@@ -119,6 +119,7 @@ class _TemplateBuilderScreenState
             // Template name
             TextField(
               controller: _nameController,
+              maxLength: templateBuilderNameMaxLength(_originalName),
               style: AppTypography.h2.copyWith(fontSize: 18),
               decoration: InputDecoration(
                 hintText: 'Template Name',
@@ -381,11 +382,14 @@ class _TemplateBuilderScreenState
 
   Future<void> _saveTemplate() async {
     final name = _nameController.text.trim();
-    if (name.isEmpty) {
+    final nameError = templateBuilderNameError(
+        text: _nameController.text,
+        originalName: _editingTemplateId == null ? null : _originalName);
+    if (nameError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Please enter a template name',
+            nameError,
             style: AppTypography.bodySm,
           ),
           backgroundColor: AppColors.bad,

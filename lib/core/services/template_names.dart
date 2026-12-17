@@ -1,4 +1,5 @@
 import '../utils/exercise_name_identity.dart';
+import 'custom_exercise_rules.dart';
 import 'hive_service.dart';
 
 /// The one name rule for a workout template: a name is held once in the
@@ -103,3 +104,27 @@ List<Map<String, dynamic>> templatesInLibraryOrder(
   });
   return sorted;
 }
+
+/// OI-604: the Template Builder's name check, pure. Blank after `trim()` is
+/// always refused. The length is checked on a create ([originalName] null)
+/// and on an edit whose trimmed name differs from the trimmed stored one: an
+/// edit that keeps its name always saves (the `TemplateNames.blocksSave`
+/// precedent), since a coach-made row is stored as `<stem> - <day name>` and
+/// can be longer than the rule. The Builder passes a null [originalName] for
+/// every create, also one opened with a name (OI-604, the one name rule).
+String? templateBuilderNameError(
+    {required String text, required String? originalName}) {
+  final error = customNameError(text, what: 'Template');
+  if (error == null) return null;
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return error;
+  if (originalName != null && trimmed == originalName.trim()) return null;
+  return error;
+}
+
+/// OI-604: the name field's `maxLength`, or null when the screen opened with
+/// a stored name longer than the rule (Flutter would cut it at a keystroke).
+int? templateBuilderNameMaxLength(String? originalName) =>
+    (originalName == null || originalName.length <= kCustomNameMax)
+        ? kCustomNameMax
+        : null;

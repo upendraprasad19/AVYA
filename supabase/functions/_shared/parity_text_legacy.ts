@@ -128,6 +128,8 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "Optional. Hypothetical workouts/week to project against (e.g. 5 for 'what if I train 5 days?'). If omitted, returns both at actual 4-week cadence and at plan cadence.",
   "logMealByText.suggestMeal":
     "(that's suggestMeal, coming later in Phase C)",
+  "createCustomExercise.name":
+    "Display name for the new exercise. 3-60 chars.",
 };
 
 // ── OI-538 Landing 3d-v: the chat suffix and the media reply lead ──

@@ -504,6 +504,9 @@ class _ExerciseRow extends ConsumerWidget {
   /// The first set the submit would drop or that carries a negative value,
   /// so the user can see what to fix.
   String? get _badSet {
+    // OI-604: the logging rule's verdict, shown before any CONFIRM.
+    final bounds = draftBoundsError(exercise);
+    if (bounds != null && bounds.setIndex == null) return bounds.message;
     for (var i = 0; i < exercise.sets.length; i++) {
       final s = exercise.sets[i];
       final negative = (s.weightKg ?? 0) < 0 ||
@@ -512,7 +515,12 @@ class _ExerciseRow extends ConsumerWidget {
       final blank = (s.weightKg ?? 0) <= 0 &&
           (s.reps ?? 0) <= 0 &&
           (s.durationSecs ?? 0) <= 0;
-      if (!negative && !blank) continue;
+      if (!negative && !blank) {
+        if (bounds != null && bounds.setIndex == i) {
+          return 'set ${i + 1}: ${bounds.message}';
+        }
+        continue;
+      }
       if (exercise.loggingType == 'timed') {
         return 'set ${i + 1}: ${s.durationSecs ?? 0}s';
       }

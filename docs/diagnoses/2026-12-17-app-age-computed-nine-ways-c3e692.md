@@ -10,8 +10,8 @@ symptom: >
 concept: Rule 25 (coach and app use one rule), OI-692. Several copies of the age rule inside the app; the coach read one of the unchecked ones.
 sot_registry_entry: ai_snapshot_building
 writers:
-  - { file: lib/core/utils/age_years.dart, method: "ageYearsOn (moved here from diet_supplements_rule.dart, which re-exports it): the app's ONE age computation", line: 32 }
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "buildAiContext profile.age = ageYearsOn(dob, <the IST date of nowWall()>), ABSENT when null (was _calculateAge: 0 or unchecked)", line: 147 }
+  - { file: lib/core/utils/age_years.dart, method: "ageYearsOn (moved here from diet_supplements_rule.dart, which re-exports it): the app's ONE age computation", line: 37 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method: "buildAiContext profile.age = ageYearsOn(dob, <the IST date of nowWall()>), ABSENT when null (was _calculateAge: 0 or unchecked)", line: 149 }
   - { file: lib/core/services/stat_snapshot_service.dart, method: "age_years = ageYearsOn (three sites; the private _ageFromDob is deleted)", line: 214 }
 readers:
   - { file: supabase/functions/_shared/captain_manual.ts, method_or_widget: "the supplements passage: snapshot.profile.age is 18 or more, absent = off", line: 439 }
