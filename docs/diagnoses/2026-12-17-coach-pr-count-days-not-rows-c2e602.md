@@ -69,3 +69,7 @@ impact_analysis: >
 # Coach PR count: one per exercise per day, as the app counts
 
 See the front matter.
+
+## B-pass (review docs/reviews/a41a62b2b-review.md)
+
+B-pass F2: the row construction in the tool was unpinned (id-before-name and `is_pr !== false` survived). A tool test now covers two ids of one exercise name on one day (1 PR) and a null flag; both mutants red.

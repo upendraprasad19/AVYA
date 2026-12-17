@@ -572,3 +572,22 @@ Deno.test("OI-602: pr_count counts PRs as the app does, one per exercise per day
   assertEquals(r.workout_days_logged, 1);
   assertEquals(r.pr_count, 2);
 });
+
+Deno.test("OI-602 (B-pass F2): the PR is keyed by the exercise NAME, and only a true flag counts", async () => {
+  // two summary rows of one exercise name under different ids on one day: the app keys a PR by name, so one PR
+  const sameName = fakeSb({
+    workout_log_exercises: [
+      await wle(today, { id: 1, exercise_id: "bench-a", exercise_name: "Bench Press", is_pr: true }),
+      await wle(today, { id: 2, exercise_id: "bench-b", exercise_name: "bench press ", is_pr: true }),
+    ],
+  });
+  assertEquals((await getProgressSummaryTool.handler!(mkCtx(sameName.sb), { periodDays: 7 })).pr_count, 1);
+  // a null flag is not a PR (only `true` is)
+  const nullFlag = fakeSb({
+    workout_log_exercises: [
+      await wle(today, { id: 1, exercise_id: "bench", is_pr: null }),
+      await wle(today, { id: 2, exercise_id: "squat", is_pr: true }),
+    ],
+  });
+  assertEquals((await getProgressSummaryTool.handler!(mkCtx(nullFlag.sb), { periodDays: 7 })).pr_count, 1);
+});

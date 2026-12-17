@@ -73,3 +73,7 @@ impact_analysis: >
 # Body-composition estimate: the user's real stats, or unknown
 
 See the front matter.
+
+## B-pass (review docs/reviews/a41a62b2b-review.md)
+
+B-pass F7: a fixture case pins that a gender stored with outer spaces is sent trimmed.

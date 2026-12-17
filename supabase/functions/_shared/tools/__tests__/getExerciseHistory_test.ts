@@ -307,4 +307,14 @@ Deno.test("getExerciseHistory — OI-603: an empty window still gets the journey
   const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Bench Press", weeks: 4 });
   assertEquals(r.total_sessions, 0);
   assertEquals(r.notes.includes("First log 1 Jun: 60 kg · now 70 kg"), true);
+  // B-pass F5: with a journey the exercise has history, so no "check the spelling" advice beside it
+  assertEquals(r.notes.some((n) => n.includes("Check the spelling")), false);
+  assertEquals(r.notes.some((n) => n.includes("it was logged before that")), true);
+});
+
+Deno.test("getExerciseHistory — an exercise never logged keeps the spelling advice and gets no journey line", async () => {
+  const { sb } = fakeSb({ workout_log_exercises: [] });
+  const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Bench Press", weeks: 4 });
+  assertEquals(r.notes.some((n) => n.includes("Check the spelling")), true);
+  assertEquals(r.notes.some((n) => n.startsWith("First log")), false);
 });

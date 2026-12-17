@@ -71,3 +71,7 @@ impact_analysis: >
 # Coach progression note: the app's journey line over all history
 
 See the front matter.
+
+## B-pass (review docs/reviews/a41a62b2b-review.md)
+
+B-pass F3 and F5: a fixture case with a first day in another unit than the PR (app side by a real restore) and a port-level test for two logs on one day (a restore holds one per day and name, so the fixture cannot); both mutants red. In an empty window an exercise that has history is no longer told to check its spelling beside the journey line.

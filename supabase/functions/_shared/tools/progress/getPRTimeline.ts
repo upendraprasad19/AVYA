@@ -126,9 +126,12 @@ async function handler(
       notes: values.truncated
         ? [`The read limit was reached before every log of "${name}" was read: PRs may exist that are not listed. Do not tell the user there are none.`]
         : [
-          `No PR records found for "${name}"${args.from || args.to ? " in the specified date range" : ""}. Check the exercise name against snapshot.personal_records[].exercise or try getExerciseHistory to see all logged sets.`,
+          // OI-603: the app shows the journey line whatever range is picked. With a journey the exercise HAS logged
+          // history, so the "check the exercise name" advice would contradict it (B-pass F5).
+          journey
+            ? `No PR records found for "${name}"${args.from || args.to ? " in the specified date range" : ""}; the exercise has logged history (try getExerciseHistory for the sessions).`
+            : `No PR records found for "${name}"${args.from || args.to ? " in the specified date range" : ""}. Check the exercise name against snapshot.personal_records[].exercise or try getExerciseHistory to see all logged sets.`,
           ...(values.valuesAvailable ? [] : [unavailableNote]),
-          // OI-603: the app shows the journey line whatever range is picked.
           ...(journey ? [journey] : []),
         ],
     };

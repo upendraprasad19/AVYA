@@ -44,3 +44,23 @@ Deno.test("prDayLabel: day and month, no year; a non-date comes back as given", 
 Deno.test("prJourneyNote: no PR gives no line", () => {
   assertEquals(prJourneyNote([], "bench press", null), null);
 });
+
+// B-pass F3: a restore holds one log per day and name, so the fixture cannot put two valued logs of one name on one
+// day; the port's "best of the day" is pinned here directly (the app's buildExercisePrSeries keeps the greatest).
+Deno.test("prJourneyNote: two logs on one day give that day's GREATEST value, and only the PR's unit joins", () => {
+  // deno-lint-ignore no-explicit-any
+  const log = (day: string, value: number, unit = "kg"): any => ({
+    day, nameKey: "bench press", isPr: false, setCount: 1, createdAt: "", log: {},
+    value: { value, unit, loggingType: "weight_reps" }, text: `${value} ${unit}`,
+  });
+  const pr = { value: 70, unit: "kg", loggingType: "weight_reps", text: "70 kg", day: "2026-11-09" };
+  assertEquals(
+    prJourneyNote([log("2026-11-01", 40), log("2026-11-01", 55), log("2026-11-01", 50), log("2026-11-09", 70)], "bench press", pr),
+    "First log 1 Nov: 55 kg · now 70 kg",
+  );
+  // an earlier day in another unit is not a point
+  assertEquals(
+    prJourneyNote([log("2026-10-01", 99, "reps"), log("2026-11-01", 55), log("2026-11-09", 70)], "bench press", pr),
+    "First log 1 Nov: 55 kg · now 70 kg",
+  );
+});

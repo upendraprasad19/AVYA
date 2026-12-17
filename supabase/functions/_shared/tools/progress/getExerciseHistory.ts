@@ -113,9 +113,12 @@ async function handler(
       notes: values.truncated
         ? [`The read limit was reached before every log of "${args.exerciseId}" was read: sessions in this window may exist that are not listed. Do not tell the user there are none.`]
         : [
-          `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
+          // OI-603: the app shows the journey line whatever range is picked. With a journey the exercise HAS history,
+          // so the "check the spelling" advice would contradict it (B-pass F5).
+          journey
+            ? `No sessions of "${args.exerciseId}" in the last ${args.weeks} weeks; it was logged before that.`
+            : `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
           ...(values.valuesAvailable ? [] : [unavailableNote]),
-          // OI-603: the app shows the journey line whatever range is picked.
           ...(journey ? [journey] : []),
         ],
     };

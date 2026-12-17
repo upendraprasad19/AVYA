@@ -356,6 +356,13 @@ Deno.test("OI-605: the job never reads workout_logs; a workout_logs failure cann
   assertEquals(body.status, "success");
   assertEquals(promotionUpserts(fake).map(upsertUser).sort(), ["A", "B", "C"]);
   assertEquals(fake.queries.filter((q) => q.table === "workout_logs").length, 0);
+  // B-pass F1: the fake ignores column lists, so nothing above fails when the batch select drops the column (every
+  // row and ceremony would then state 0). Every user_progress read must ask for it.
+  const progressReads = fake.queries.filter((q) => q.table === "user_progress");
+  assert(progressReads.length > 0, "the job reads user_progress");
+  for (const q of progressReads) {
+    assert(q.select.split(",").map((c) => c.trim()).includes("total_workouts_done"), `select: ${q.select}`);
+  }
   assertEquals(errors.filter((e) => e.includes("totalWorkouts")).length, 0);
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   assertEquals(src.includes("countDistinctDates"), false);

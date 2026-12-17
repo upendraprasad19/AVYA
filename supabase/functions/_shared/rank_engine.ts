@@ -111,11 +111,6 @@ export async function highestQualified(s: EvalState): Promise<RankLadderEntry> {
   return winner;
 }
 
-// The floor rung (ordinal 0) every account holds from sign-up (diagnose
-// 8b1f3d). Written to rank_promotions as history, never announced: no
-// ceremony row, no coach message, no push. Mirrors `isFloorRank` in
-// lib/core/services/rank_ladder_data.dart; the trigger migration's
-// WHEN (NEW.rank_code <> '<floor>') literal is pinned equal to both.
 /**
  * The workout count the rank rule states: the STORED `user_progress.total_workouts_done` (rule 25, OI-605). Port of
  * the app's `RankService.totalWorkoutsDone()` (lib/core/services/rank_service.dart): a stored number of any kind
@@ -129,6 +124,11 @@ export function storedTotalWorkouts(v: unknown): number {
   return t === 0 ? 0 : t; // never -0
 }
 
+// The floor rung (ordinal 0) every account holds from sign-up (diagnose
+// 8b1f3d). Written to rank_promotions as history, never announced: no
+// ceremony row, no coach message, no push. Mirrors `isFloorRank` in
+// lib/core/services/rank_ladder_data.dart; the trigger migration's
+// WHEN (NEW.rank_code <> '<floor>') literal is pinned equal to both.
 export function isFloorRank(code: string | null | undefined): boolean {
   return code != null && code === kRankLadder[0].code;
 }

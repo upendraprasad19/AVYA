@@ -291,7 +291,9 @@ class AiSnapshotBuilder {
       // (`getWorkoutAdherence`: planned training days, completed, missed,
       // floor rate, no rate with nothing planned), on EVERY turn, so the
       // coach never infers adherence from `cadence`. Omitted on a read
-      // failure (the server's key-by-key merge keeps the day's last good one).
+      // failure: the chat turn then carries no figure (the manual falls back
+      // to the tool), and the pushed daily snapshot keeps the day's last good
+      // one (the server merges that push key by key).
       'workout_adherence_4w': ?_workoutAdherence4w(),
 
       'active_workout': ActiveWorkoutPersistence.readState(),
@@ -1762,6 +1764,11 @@ class AiSnapshotBuilder {
     }
   }
 
+  /// Test seam: replaces the adherence read of `workout_adherence_4w` (a test
+  /// makes it throw). Reset it in `tearDown`.
+  @visibleForTesting
+  static Map<String, int> Function()? debugWorkoutAdherence4w;
+
   /// The window of `workout_adherence_4w`, in days.
   static const int kSnapshotAdherenceDays = 28;
 
@@ -1769,6 +1776,8 @@ class AiSnapshotBuilder {
   /// null when the read throws (the key is then omitted).
   Map<String, int>? _workoutAdherence4w() {
     try {
+      final seam = debugWorkoutAdherence4w;
+      if (seam != null) return seam();
       return WorkoutRepository.instance
           .getWorkoutAdherence(days: kSnapshotAdherenceDays);
     } catch (e) {
@@ -1777,11 +1786,12 @@ class AiSnapshotBuilder {
     }
   }
 
-  /// The profile's stored `days_per_week`, null when none (or not a number).
+  /// The profile's stored `days_per_week` (the app stores an int; the plan
+  /// summary reads it as one), null when none is stored.
   int? _storedDaysPerWeek() {
     final profile = _hive.userBox.get('profile');
     final v = profile is Map ? profile['days_per_week'] : null;
-    return v is num ? v.toInt() : null;
+    return v is int ? v : null;
   }
 
   double _computeWorkoutsPerWeekLast4Weeks() {

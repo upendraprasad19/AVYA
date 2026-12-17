@@ -194,6 +194,9 @@ Deno.test("getPRTimeline — OI-603: the journey line covers ALL history, never 
   });
   assertEquals(empty.pr_count, 0);
   assertEquals(empty.notes.includes("First log 1 Feb: 90 kg · now 120 kg"), true);
+  // B-pass F5: with a journey the exercise has history, so no "check the exercise name" advice beside it
+  assertEquals(empty.notes.some((n) => n.includes("Check the exercise name")), false);
+  assertEquals(empty.notes.some((n) => n.includes("has logged history")), true);
 });
 
 Deno.test("getPRTimeline — OI-603: one PR on record says so without denying a trend the journey line then gives", async () => {

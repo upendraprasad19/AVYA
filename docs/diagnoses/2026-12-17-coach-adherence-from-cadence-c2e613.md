@@ -76,3 +76,7 @@ impact_analysis: >
 # Coach adherence: the app's own count, never the cadence
 
 See the front matter.
+
+## B-pass (review docs/reviews/a41a62b2b-review.md)
+
+B-pass F6: a throwing adherence read omits the key (test seam debugWorkoutAdherence4w; the empty-map mutant red). plan_target reads an int, as the plan summary's own cast does. Cost measured: getWorkoutAdherence(days: 28) takes 4.1 ms per call on a 4,380-key workout box (two years of schedule, workout and exercise rows) on the build machine; it runs once per snapshot build.

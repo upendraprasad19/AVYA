@@ -76,3 +76,7 @@ impact_analysis: >
 # Promotion job: the stored workout count, not a recount
 
 See the front matter.
+
+## B-pass (review docs/reviews/a41a62b2b-review.md)
+
+B-pass F1 and F4: the job's test fake ignores column lists, so a select without total_workouts_done passed every test and would have stated 0 for everyone; the test now asserts every user_progress read selects the column (mutant red). storedTotalWorkouts sits above the isFloorRank comment, not inside it.

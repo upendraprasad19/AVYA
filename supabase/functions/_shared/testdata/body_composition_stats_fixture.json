@@ -96,6 +96,22 @@
     "gender": "male"
    },
    "expected_stats_line": "User stats: male, unknown years old, unknown cm tall, unknown kg."
+  },
+  {
+   "name": "a gender stored with outer spaces is sent trimmed",
+   "profile": {
+    "current_weight_kg": 65,
+    "height_cm": 168,
+    "gender": "  female ",
+    "date_of_birth": "1998-01-10"
+   },
+   "expected_body": {
+    "weight_kg": 65,
+    "height_cm": 168,
+    "gender": "female",
+    "age": 28
+   },
+   "expected_stats_line": "User stats: female, 28 years old, 168 cm tall, 65 kg."
   }
  ]
 }

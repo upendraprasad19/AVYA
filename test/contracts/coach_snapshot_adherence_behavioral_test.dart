@@ -75,6 +75,16 @@ void main() {
     expect(a.containsKey('rate_percent'), isFalse);
   });
 
+  test('a read that throws omits the KEY (never an empty map, never a 0 rate)', () async {
+    await seed();
+    AiSnapshotBuilder.debugWorkoutAdherence4w = () => throw StateError('boom');
+    addTearDown(() => AiSnapshotBuilder.debugWorkoutAdherence4w = null);
+    final ctx = AiCoachRepository.instance.buildAiContext();
+    expect(ctx.containsKey('workout_adherence_4w'), isFalse);
+    // the rest of the snapshot is still built
+    expect(ctx.containsKey('cadence'), isTrue);
+  });
+
   test('the key is in the never-trimmed set (a halved map would lose rate_percent)', () {
     expect(AiSnapshotBuilder.trimKeepKeys, contains('workout_adherence_4w'));
   });
